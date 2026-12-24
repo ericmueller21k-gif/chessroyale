@@ -32,9 +32,10 @@ import { Avatar } from "../components/Items.tsx";
 import { Breakdown } from "../components/Breakdown.tsx";
 import { pawnLook } from "../looks.ts";
 import { Glyph } from "../components/Glyph.tsx";
+import { useFitLines } from "../components/Fit.tsx";
 // (The status box on your own pick: its own module since Nov 26, Squads' frame shows it too.)
 import { LinkDown } from "../components/SlotIdle.tsx";
-import { t as tx, type Key } from "../i18n/index.ts";
+import { lang, t as tx, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 export { LinkDown, SlotIdle } from "../components/SlotIdle.tsx";
 import { seenKey, useBoardAnimations, useMotionTrail, useReplay, useStillKey } from "../hooks.ts";
@@ -150,17 +151,28 @@ export function WatchScreen({
   // The power-up row keeps its place through the other team's vote (Nov 8, Eric: nothing on the match screen moves): your
   // power-ups, all greyed, in the same place as on your own turn (Play), with no history to step through.
   const fifty = isCrowdFifty(match);
-  const powerInBox = [useMedia(LOCKED_PHONE), useMedia(CROWD_FRAME)].some(Boolean) && fifty;
+  const phone = useMedia(LOCKED_PHONE);
+  const powerInBox = [phone, useMedia(CROWD_FRAME)].some(Boolean) && fifty;
   const you = standings.find((s) => s.isYou);
   // (Cut in a 50 v 50 rework: watching to the podium, Spectate on the cut screen; C3.)
   const spectating = !!you?.out;
+  const who = counting ? tx("vote.counting") : extraWait ? tx("crowd.onExtraTime", { name: extraWait.name }) : tx("crowd.sideChoosing", { side: sideName(side) });
+  const next = counting ? "" : extraWait ? tx("crowd.secsLeft", { n: extraWait.secs }) : spectating ? tx("crowd.watching") : oneEach(match) ? tx("crowd.youNext") : tx("crowd.teamNext");
+  // (A phone's one row, and the line over the board: words too long for them in another language get smaller, and nothing moves.)
+  const status = useRef<HTMLDivElement>(null);
+  const nameLine = useRef<HTMLDivElement>(null);
+  const fitted = phone && fifty && lang() !== "en";
+  useFitLines(status, `${fitted} ${match.reconnecting} ${String(done).length} ${choosing.length} ${who} ${next}`, 9);
+  useFitLines(nameLine, `${fitted} ${side} ${choosing.length === 1} ${spectating} ${deadline > 0}`, 9);
   const powerRow = fifty ? <LockedPowerRow match={match} /> : null;
   return (
     <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`}>
       <Hud match={match} />
       <div class="board-area">
-        <div class="opening-name">
+        <div ref={nameLine} class="opening-name">
+          <span class="name-line" data-fit={fitted ? "" : undefined}>
           {rich("crowd.isChoosing", { who: <strong>{choosing.length === 1 ? sideName(side) : tx(side === "w" ? "match.whiteTeam" : "match.blackTeam")}</strong> })}<span class="on-team"> · {spectating ? tx("crowd.youWatch") : rich("crowd.youreOn", { team: <strong>{sideName(team)}</strong> })}</span>
+          </span>
         </div>
         <div class="board-row" data-tut="board">
           <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} read={!!match.boss} />
@@ -180,15 +192,14 @@ export function WatchScreen({
         <SlotSkeleton match={match} />
         <div class={fifty ? "play-slot" : undefined}>
           {match.reconnecting ? <LinkDown /> : (
-          <div class="waiting-banner" role="status">
+          <div ref={status} class="waiting-banner" role="status">
             <span class="waiting-dots" aria-hidden="true">
               <i />
               <i />
               <i />
             </span>
-            <span>
-              <strong>{counting ? tx("vote.counting") : extraWait ? tx("crowd.onExtraTime", { name: extraWait.name }) : tx("crowd.sideChoosing", { side: sideName(side) })}</strong>{" "}
-              {counting ? "" : extraWait ? tx("crowd.secsLeft", { n: extraWait.secs }) : spectating ? tx("crowd.watching") : oneEach(match) ? tx("crowd.youNext") : tx("crowd.teamNext")}
+            <span data-fit={fitted ? "" : undefined}>
+              <strong>{who}</strong> {next}
             </span>
             {choosing.length > 1 && (
               <span class="waiting-count">

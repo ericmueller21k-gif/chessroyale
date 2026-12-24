@@ -2,7 +2,7 @@ import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { usePane } from "../pane.ts";
 import { onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_POWERS, CROWD_MIDGAME, extraTimeAt } from "@chessroyale/core";
 import { applyMove, fenAtPly, legalMoves, sideToMove } from "@chessroyale/chess";
 import { Board, type Arrow } from "../components/Board.tsx";
@@ -45,7 +45,8 @@ import { REFUSED_MS, refusedLine, stormLine, swapLine, throughLine, trainLine } 
 import { Hud } from "./Hud.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { notTwice } from "../characters/said.ts";
-import { t as tx } from "../i18n/index.ts";
+import { lang, t as tx } from "../i18n/index.ts";
+import { useFitLines } from "../components/Fit.tsx";
 
 const HINT_BRUSHES = ["green", "blue", "yellow"] as const;
 const DARK_COST = BOSS_POWERS.darkTryCost;
@@ -188,6 +189,10 @@ export function PlayScreen({
   const alone = !!match.boss && alive.length === 1;
   const moved = waiting && picked && !crowd ? { fen: applyMove(board.fen, picked), lastMove: picked } : null;
   const doneCount = alive.filter((s) => match.done.has(s.id)).length;
+  // (A phone's line over a 50 v 50's board: words too long for it in another language get smaller, so the board stays where it is.)
+  const nameLine = useRef<HTMLDivElement>(null);
+  const fitName = useMedia(LOCKED_PHONE) && fifty && lang() !== "en";
+  useFitLines(nameLine, `${fitName} ${side} ${waiting} ${clock !== undefined} ${String(doneCount).length} ${alive.length}`, 9);
   // A Boss Battle party's battle: the seats (colors) and your pick this turn, which can still change.
   const partySeats = match.party?.seats ?? null;
   const partyPick = partySeats ? (match.myPick ?? null) : null;
@@ -315,11 +320,11 @@ export function PlayScreen({
       <div class="board-area">
         {/* (A boss battle has no line above its board: its dock says what's happening, and "N/M picked" is in it, Eric, Oct 24.) */}
         {(!match.boss || match.final) && (
-        <div class="opening-name">
+        <div ref={nameLine} class="opening-name">
           {match.final ? (
             <FinalTurnLabel match={match} side={side} />
           ) : match.settings.mode === "crowd" ? (
-            <>
+            <span class="name-line" data-fit={fitName ? "" : undefined}>
               {/* (On a phone, dropped while the lit "▲" note is in the line, to leave room for the clock at the board's
                   top right.) */}
               <span class="pick-for">{tx("match.yourPickFor")} </span>
@@ -340,7 +345,7 @@ export function PlayScreen({
                   </span>
                 </>
               )}
-            </>
+            </span>
           ) : (
             <span class="opening-title" title={board.openingName}>{board.openingName}</span>
           )}

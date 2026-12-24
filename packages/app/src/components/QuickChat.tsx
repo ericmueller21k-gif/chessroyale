@@ -1,5 +1,5 @@
 import { Fit } from "./Fit.tsx";
-import { t } from "../i18n/index.ts";
+import { inEnglish, lang, t } from "../i18n/index.ts";
 import { sayWords } from "../say-words.ts";
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -454,6 +454,7 @@ function ToSwitch({ chat, disabled = false }: { chat: MatchChat; disabled?: bool
           type="button"
           aria-pressed={chat.to === to}
           class={chat.to === to ? "on" : ""}
+          data-en={lang() === "en" ? undefined : inEnglish(to === "team" ? "chat.team" : "chat.all")}
           disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();

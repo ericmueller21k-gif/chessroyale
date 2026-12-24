@@ -80,6 +80,8 @@
 /* (In another language it stands where the English line does, clear of the gear or 8 px under it (`--es-down`), and a longer one takes the
    size that fits the room there: 52 px a side by the gear.) */
 .results-top > .es-head > .es-line[style*="--es-en"] {
+  align-self: stretch;
+  text-align: center;
   --es-reach: calc(var(--es-en) * var(--es-en-px));
   --es-down: clamp(0px, (var(--es-reach) - (50vw - var(--gutter, 14px) - 52px - env(safe-area-inset-right))) * 100, 8px);
   margin-top: var(--es-down);

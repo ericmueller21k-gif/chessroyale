@@ -430,6 +430,10 @@ p {
 
 /* An opening's name (Classic) stays on one line, cut with "…" when it's long: a name that wrapped pushed the board down
    a line on a phone when the next round put you on its board (docs/decisions/2026-10-15-flaky-e2e-batch.md). */
+.name-line[data-fit] {
+  display: block;
+  white-space: nowrap;
+}
 .opening-title {
   display: block;
   white-space: nowrap;
@@ -3669,6 +3673,11 @@ button.history-label {
     font-size: 13px;
     line-height: 1;
     white-space: nowrap;
+  }
+  /* (Another language's words take the room the row has, never more: Crowd.tsx fits them to it.) */
+  .screen.game.crowd-50 .play-slot > .waiting-banner > [data-fit] {
+    flex: 1 1 auto;
+    width: 0;
   }
   /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is choosing. Your team moves next. 50/50" stays
      one line inside the board's width down to 320 px; measured at 13 px it needs 344 px.) */
@@ -17139,7 +17148,7 @@ button.fd-seat {
 }
 .qto button {
   border: 0;
-  padding: 0 7px;
+  padding: 0 var(--qto-pad, 7px);
   background: none;
   color: #9aa2b1;
   font: inherit;
@@ -17148,6 +17157,23 @@ button.fd-seat {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
+}
+/* (In another language the button keeps its English width, unseen, and a longer word uses all but 2 px of
+   the padding before it shrinks.) */
+.qto button[data-en] {
+  display: inline-grid;
+  padding: 0 2px;
+  align-items: center;
+  justify-items: center;
+}
+.qto button[data-en]::before {
+  content: attr(data-en);
+  padding: 0 calc(var(--qto-pad, 7px) - 2px);
+  visibility: hidden;
+}
+.qto button[data-en]::before,
+.qto button[data-en] > .fit {
+  grid-area: 1 / 1;
 }
 .qto button.on {
   background: var(--accent);
@@ -17171,7 +17197,7 @@ button.fd-seat {
 }
 .qchat-split .qto button {
   min-width: 30px;
-  padding: 0 4px;
+  --qto-pad: 4px;
   letter-spacing: 0.02em;
 }
 .qchat-split .qhead-btn {
@@ -17869,7 +17895,7 @@ img.qicon {
 }
 .qchat-tab .qto button {
   min-width: 30px;
-  padding: 0 6px;
+  --qto-pad: 6px;
 }
 /* Folded, the scoreboard keeps its share of the width beside chat (or all of it): only its height folds. */
 .screen.game .under-board > .mini-tower.closed {

@@ -15,7 +15,7 @@ import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
 import { TowerBar, TowerColTitle, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
 import { t, told } from "../i18n/index.ts";
-import { Fit } from "../components/Fit.tsx";
+import { Fit, FitWords } from "../components/Fit.tsx";
 
 /**
  * Your total time left (the bank), ticking down while you think. Each move
@@ -183,8 +183,8 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                     {countdown ? (
                       // (A narrow phone's line under "Move 34" has about 60 px: "to 34v34", "1v1 at 43" there; C3.)
                       <>
-                        <span class="cd-long">{told("match", countdown)}</span>
-                        <span class="cd-short">{told("match", shortCountdown(countdown))}</span>
+                        <span class="cd-long"><FitWords words={told("match", countdown)} en={countdown} /></span>
+                        <span class="cd-short"><FitWords words={told("match", shortCountdown(countdown))} en={shortCountdown(countdown)} /></span>
                       </>
                     ) : movesLeft <= 1 ? (
                       t("match.cutNow")
