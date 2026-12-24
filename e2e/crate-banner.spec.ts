@@ -409,6 +409,16 @@ test("crates: a bonus crate opens itself after the item's card, and both items a
   expect(await place(), "the stage stays put").toEqual(before);
   // The end: the bonus's item on the card, and both on their tiles with their names; a tap changes which one is big.
   await expect(pair).toBeVisible({ timeout: 45_000 });
+  // (Nothing scrolls the layer, even a box pushed far below it: a tap while the card still formed slid the stage up 25 px, Dec 24.)
+  const slid = await layer.evaluate((el) => {
+    const low = el.appendChild(document.createElement("div"));
+    low.style.cssText = "position: absolute; top: 200%; width: 1px; height: 1px";
+    low.scrollIntoView();
+    const by = el.scrollTop;
+    low.remove();
+    return by;
+  });
+  expect(slid, "the layer's own scroll").toBe(0);
   await expect(pair.getByRole("button")).toHaveCount(2);
   await expect(pair.getByRole("button").first()).toHaveText(first);
   await expect(card.locator(".reveal-name")).toHaveText((await pair.getByRole("button").last().textContent())!);
