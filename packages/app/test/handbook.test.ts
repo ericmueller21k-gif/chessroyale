@@ -338,7 +338,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
     expect(t).toContain("it doesn't count against you");
     expect(t).toContain("Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over. A coin balance below zero carries over to the new account too.");
-    expect(t).toContain(`A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for ${P.closed.keepDays} days`);
+    expect(t).toContain(`An account closed after a second chargeback can't sign in, with a password, by email or with Google, and its coins and items can't be used. We keep its data for ${P.closed.keepDays} days`);
     expect(t).not.toContain("never bought with real money");
     // The numbers are read, never typed: change the settings and the words follow.
     const was = { b: { ...B }, keep: P.closed.keepDays };

@@ -124,6 +124,25 @@ describe("an email typed at sign-up gets its account back", () => {
     expect((await bob.say("Ann")).body).toMatchObject({ over: true });
   });
 
+  it("signed in to one account, another's username at its own step gets nothing: the other account stays signed in, its password and sessions as they were", async () => {
+    const w = await world();
+    const [ann, bo] = [w.browser(), w.browser()];
+    const id = await ann.signUp("Ann", MAIL);
+    const boId = await bo.signUp("Bo", "bo@gmail.com");
+    const kept = () => w.db.prepare("SELECT (SELECT hash FROM passwords WHERE user_id = ?1) AS hash, (SELECT group_concat(token_hash) FROM sessions WHERE user_id = ?1) AS sessions").get(id);
+    const before = kept();
+    // Bo's own address, proven where Bo isn't signed in: Bo's step, which only Bo's username finishes.
+    const b = w.browser();
+    expect((await b.prove("bo@gmail.com")).body).toEqual({ claim: true });
+    const other = await b.say("Ann");
+    expect(other).toMatchObject({ status: 400, body: { message: L.claimWrong } });
+    expect(JSON.stringify(other.body)).toBe(JSON.stringify((await b.say("Nobody99")).body));
+    expect(kept()).toEqual(before);
+    expect(await ann.me()).toMatchObject({ id, signedIn: true, typedEmail: MAIL });
+    expect((await w.browser().signIn("Ann")).status).toBe(200);
+    expect((await b.say("Bo")).body.user.id).toBe(boId);
+  });
+
   it("wrong usernames are counted by address for a day, across codes and browsers; past them only a new account is left", async () => {
     const w = await world();
     const ann = w.browser();
@@ -315,6 +334,10 @@ describe("an email typed at sign-up gets its account back", () => {
     expect((await getUser(w.sql, id))!.email).toBe(MAIL);
     const di = await w.browser().signUp("Di", "di@gmail.com");
     w.db.prepare("INSERT INTO claim_tries (email, n, since) VALUES ('di@gmail.com', 3, ?)").run(Date.now());
+    // (The old age question's column isn't in one.)
+    expect((await accountDownload(w.sql, (await getUser(w.sql, di))!, Date.now())).account).not.toHaveProperty("age_ok_at");
+    // (Wrong usernames typed for her address are hers to see too.)
+    expect(await accountDownload(w.sql, (await getUser(w.sql, di))!, Date.now())).toMatchObject({ unconfirmedEmail: { email: "di@gmail.com", wrong_usernames: 3, wrong_usernames_since: new Date().toISOString() } });
     await deleteAccount(w.sql, (await getUser(w.sql, di))!, Date.now());
     expect(w.typed()).toEqual([]);
     expect(w.db.prepare("SELECT COUNT(*) AS n FROM claim_tries").get()).toEqual({ n: 0 });

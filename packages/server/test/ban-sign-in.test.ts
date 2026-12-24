@@ -489,7 +489,7 @@ describe("a closed account can't sign in (payments PR 9: the 2nd chargeback clos
     const before = await users(w.sql);
     const b = browser(w);
     const r = await b.emailSignIn("pia@example.com");
-    expect([r.status, r.body, r.banHeader]).toEqual([403, { message: BUY_LINES.closed }, null]);
+    expect([r.status, r.body, r.banHeader]).toEqual([403, { message: BUY_LINES.closed, closed: true }, null]);
     expect(await sessionsOf(w.sql, pia.id)).toBe(0);
     // (The code is spent: the same code again is refused as any used code.)
     expect((await b.call("/api/auth/email/verify", { json: { email: "pia@example.com", code: w.codes.get("pia@example.com") } })).status).toBe(400);

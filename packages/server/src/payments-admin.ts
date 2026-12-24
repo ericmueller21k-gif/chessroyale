@@ -281,7 +281,7 @@ ${action(
   `Erases it now, as Delete account does.${s.closedAt !== null ? " It can't be reopened after." : ""}${keeps}`,
   back,
 )}
-<form class="row" method="post" action="/admin/payments/account/${esc(userId)}" autocomplete="off"><input type="hidden" name="action" value="support-code">${back}<input type="text" name="code" placeholder="Support code" aria-label="Support code" required maxlength="20"${why ? " disabled" : ""}><button${why ? " disabled" : ""}>Check</button><span class="muted">${esc(why ?? PAY_LINES.codeMeans)}</span></form>`;
+<form class="row" method="post" action="/admin/payments/account/${esc(userId)}" autocomplete="off"><input type="hidden" name="action" value="support-code">${back}<button disabled hidden></button><input type="text" name="code" placeholder="Support code" aria-label="Support code" required maxlength="20"${why ? " disabled" : ""}><button${why ? " disabled" : ""}>Check</button><span class="muted">${esc(why ?? PAY_LINES.codeMeans)}</span></form>`;
 }
 
 /** Checks a support code for the account open on the page (support-code.ts): whether it's right, and the day it was shown. Never logged. */

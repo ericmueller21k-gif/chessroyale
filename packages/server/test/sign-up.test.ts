@@ -505,6 +505,23 @@ describe("changing a password", () => {
     expect((await a.call("/api/me")).body.user.signedIn).toBe(false);
     expect((await browser(w).signIn("Ann", "ten loud engines")).status).toBe(200);
   });
+
+  it("nor is it changed by a browser signed out while its change was on the way", async () => {
+    const w = await setUp();
+    const a = browser(w);
+    const id = (await a.signUp("Ann")).body.user.id as string;
+    const kept = () => w.db.prepare("SELECT p.hash, u.pass_at FROM passwords p JOIN users u ON u.id = p.user_id WHERE u.id = ?").get(id);
+    const before = kept();
+    // (Its session ends just before the write, after every check of it.)
+    const real = w.env.DB as { prepare: (q: string) => unknown; batch: unknown };
+    let ended = 0;
+    w.env.DB = { ...real, batch: real.batch, prepare: (q: string) => (q.includes("SET pass_at = ?") && !ended++ && w.db.exec("DELETE FROM sessions"), real.prepare(q)) };
+    expect((await a.post("/api/me/password", { password: "nine quiet harbors", now: PASS })).status).toBe(401);
+    expect(ended).toBe(1);
+    w.env.DB = real;
+    expect(kept()).toEqual(before);
+    expect((await browser(w).signIn("Ann")).status).toBe(200);
+  });
 });
 
 describe("the key passwords are sealed with", () => {
@@ -591,8 +608,15 @@ describe("a username's account is an account", () => {
     expect((await b.signUp("Bo")).body.admin).toBeUndefined();
   });
 
-  it("a replayed Google callback signs nobody in on another device", async () => {
+  it("Google's answer is used once: its cookie goes with it, and a replayed callback signs nobody in, here or on another device", async () => {
     const w = await setUp();
+    const once = browser(w);
+    const mine = new URL((await once.call("/api/auth/google/start?next=/")).location!).searchParams.get("state");
+    expect(once.jar.get("hc_oauth")).toBe(mine);
+    await once.call(`/api/auth/google/callback?state=${mine}&code=c`);
+    expect(once.jar.has("hc_session")).toBe(true);
+    expect(once.jar.has("hc_oauth")).toBe(false);
+    expect((await once.call(`/api/auth/google/callback?state=${mine}&code=c`)).location).toBe(`${origin}/?signin=failed`);
     const p = browser(w);
     const state = new URL((await p.call("/api/auth/google/start?next=/")).location!).searchParams.get("state");
     const q = browser(w);

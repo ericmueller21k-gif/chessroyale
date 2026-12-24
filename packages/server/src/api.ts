@@ -589,6 +589,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // brought into the EU goes too.)
     if (readCookie(request, GUEST_COOKIE) !== null) headers.append("set-cookie", cookie(GUEST_COOKIE, "", 0));
     if (redirect) {
+      // (Back from Google: this trip's cookies are done, as after a refusal.)
+      for (const c of [STATE_COOKIE, NEXT_COOKIE]) headers.append("set-cookie", cookie(c, "", 0));
       headers.set("location", redirect);
       return new Response(null, { status: 302, headers });
     }
@@ -975,8 +977,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const joining = await joiner();
     const linking = await googleLink(sql, joining, claims.sub, extra);
     const ban = await signInBan(sql, "google", claims.sub, extra, now, joining);
+    // (The code for support only where Google proves the account is theirs: its own Google account, or an address Google vouches for.)
+    const theirs = <T extends { google_sub: string | null }>(u: T | null) => (u && (u.google_sub === claims.sub || extra.link) ? u : null);
     const refuse = async (id: string) => {
-      const refused = await supportFor(await getUser(sql, id), await banRedirect(sql, token, id, `${back}?signin=banned`));
+      const refused = await supportFor(theirs(await getUser(sql, id)), await banRedirect(sql, token, id, `${back}?signin=banned`));
       refused.headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       refused.headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return refused;
@@ -991,8 +995,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const closed = await closedSignIn(sql, "google", claims.sub, extra.email);
     if (closed) {
       const age = ageClosed(closed, now);
-      // (Its code only where Google proves the account is theirs: its own Google account, or an address Google vouches for.)
-      return supportFor(closed.google_sub === claims.sub || extra.link ? closed : null, sentBack(age ? `signin=closed&age=${age.min}&days=${age.days}` : "signin=closed"));
+      return supportFor(theirs(closed), sentBack(age ? `signin=closed&age=${age.min}&days=${age.days}` : "signin=closed"));
     }
     const young = youngMark(request);
     const ours = !!(await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", claims.sub));

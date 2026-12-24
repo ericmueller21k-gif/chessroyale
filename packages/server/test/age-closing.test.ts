@@ -5,7 +5,7 @@ import { accountDownload, deleteAccount, eraseClosed } from "../src/account-data
 import { handleAccountApi } from "../src/api.ts";
 import { friendsState, searchPlayers } from "../src/friends.ts";
 import { claimIfFree } from "../src/names.ts";
-import { PAY_LINES, findAccount, reopen } from "../src/payments-admin.ts";
+import { PAY_LINES, eraseAccount, findAccount, reopen } from "../src/payments-admin.ts";
 import { answerBand, buyStatus, chargeback, closedBefore, creditPurchase, recordCheckout } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -240,6 +240,22 @@ describe("erased on day 7", () => {
     vi.setSystemTime(T0 + KEEP);
     expect((await browser(w).post("/api/auth/signup", { name: "Kiddo", password: PASS })).status).toBe(200);
     expect((await browser(w).byCode("kid@gmail.com")).status).toBe(200);
+  });
+
+  it("erased early by an admin: the log says the day it closed, with no word of its player's age; a chargeback's closing keeps its reason", async () => {
+    const w = await setUp();
+    const b = browser(w);
+    const id = await kid(w, b);
+    await b.tooYoung();
+    expect(await eraseAccount(w.sql, "admin:e", id, T0 + 1)).toMatchObject({ erased: true });
+    const other = await signInWithIdentity(w.sql, null, "email", "wes@example.com", {}, 1);
+    await w.sql.run("UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", T0, other.id);
+    expect(await eraseAccount(w.sql, "admin:e", other.id, T0 + 1)).toMatchObject({ erased: true });
+    const log = (await w.sql.all<{ detail: string }>("SELECT detail FROM payments_log WHERE action = 'erase' ORDER BY id")).map((l) => l.detail);
+    expect(log).toHaveLength(2);
+    expect(log[0]).toContain("closed 2026-12-24");
+    expect(JSON.stringify(await w.sql.all("SELECT * FROM payments_log"))).not.toMatch(/under|13|14/);
+    expect(log[1]).toContain("closed 2026-12-24 (chargebacks)");
   });
 
   it("a chargeback's closing still waits its 90 days", async () => {

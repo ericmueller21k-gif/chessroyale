@@ -29,8 +29,11 @@ export async function supportCode(env: Keys, u: Owner, now: number): Promise<str
 /** The day (its start) a typed code was shown for this account, in the last PASSWORD.supportCode.days, or null: it isn't one. */
 export async function supportCodeDay(env: Keys, u: Owner, typed: string, now: number): Promise<number | null> {
   const keys = passwordKeys(env);
-  const code = cleanCode(typed.slice(0, 64), true);
-  if (!keys || code.length !== PASSWORD.supportCode.letters) return null;
+  const { letters } = PASSWORD.supportCode;
+  // (What was typed is counted too: cleanCode cuts a longer one at its length.)
+  const typedLetters = typed.slice(0, 64).replace(/[^0-9a-z]/gi, "");
+  const code = cleanCode(typedLetters, true);
+  if (!keys || typedLetters.length !== letters || code.length !== letters) return null;
   const today = Math.floor(now / DAY);
   for (let day = today; day > today - PASSWORD.supportCode.days; day--)
     for (const key of [keys.now, keys.old]) if (key && (await codeOf(key, u, day)) === code) return day * DAY;
