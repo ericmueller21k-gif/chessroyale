@@ -22,6 +22,7 @@ import {
   toastOnScreen,
   unblockPlayer,
   useFriends,
+  friendsLoading,
 } from "../friends.ts";
 import { FdButton } from "./FrontDoor.tsx";
 import { useMedia } from "./QuickChat.tsx";
@@ -271,10 +272,12 @@ export function InviteRow({ inv, onNote }: { inv: InviteEntry; onNote: (t: strin
 export function InviteFriends() {
   const [open, setOpen] = useState(false);
   const { status } = useFriends();
-  if (status !== "on") return null;
+  // (Greyed while your list loads, so what's under it never moves down as the list comes.)
+  const loading = friendsLoading();
+  if (status !== "on" && !loading) return null;
   return (
     <>
-      <FdButton class="fr-invite-friends" onClick={() => setOpen(true)}>
+      <FdButton class="fr-invite-friends" disabled={loading} onClick={() => setOpen(true)}>
         {t("friends.inviteFriends")}
       </FdButton>
       {open && <InviteSheet onClose={() => setOpen(false)} />}

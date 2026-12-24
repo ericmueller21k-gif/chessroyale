@@ -1,12 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
+import { LANGUAGES, lang } from "../i18n/index.ts";
 import { play, type SoundName } from "../sound.ts";
 
 // (Every banner's title face, bundled (styles.css `.fb-text`), is fetched on first use: ask for it now, so no banner's first frame
 // draws in a fallback. Once the page has loaded: a font fetched before that holds the page's load open, and a reload from stale.ts
-// in that window cut it off, #1257's xp.spec.ts:675 run.)
+// in that window cut it off, #1257's xp.spec.ts:675 run. The language's own name asks for its letters' file too: Cyrillic for Russian.)
 if (typeof document !== "undefined") {
-  const face = () => void document.fonts?.load('italic 900 10px "Banner Inter"').catch(() => {});
+  const face = () => void document.fonts?.load('italic 900 10px "Banner Inter"', `A ${LANGUAGES.find((l) => l.code === lang())?.name}`).catch(() => {});
   if (document.readyState === "complete") face();
   else addEventListener("load", face, { once: true });
 }

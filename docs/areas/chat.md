@@ -74,7 +74,7 @@ Lane: `social`.
   a to h; [2026-12-13-eight-lines.md](../decisions/2026-12-13-eight-lines.md)) and `maxEmoji` emoji (the defaults until they choose:
   good luck, have fun, let's go, nice move, wow, oops, GG, thanks; the crowd's three plans left them with the cap of 7, and "Let's go!"
   came in with the 8th). A stored list longer than the cap reads as its first `maxLines`; a stored list of 7 stays 7 until the player
-  adds one. The profile counts "n/8". Bots use the whole list.
+  adds one. The profile counts "n/8". Bots use the whole list. On a narrow phone the field's hint gets smaller words, never under 8 px (Dec 24).
 - **The 1 v 1's start** (Dec 13, [2026-12-13-duel-start.md](../decisions/2026-12-13-duel-start.md); [ranked.md](ranked.md), "the
   start"): from the vote's result to the first move, your picked lines are buttons on your side of the board and a tap says the line
   from your pawn in a speech bubble (the town's look); the other player's lines come from their pawn. It's the game's chat (the app's

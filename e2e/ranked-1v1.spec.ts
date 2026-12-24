@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
+import { CHAT_PACKS, DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
 import { DUEL_PONG } from "@chessroyale/chess/duel";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
@@ -695,6 +695,95 @@ test("on a phone a 16-letter name beside a rank and a flag is whole in both stri
   await whole("the vote");
   await waitForPlay(a, b);
   await whole("the game");
+});
+
+/** Dec 24 (the layout audit's 120 and 121): names whole in the vote were cut once "10:00" showed, and an offer moved the chat 28 to 48 px. */
+test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; a draw offer from a 16-letter name keeps the row's height and both buttons whole, and nothing under it moves; every phrase fits its tile in the start", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Maximilian Wolfe");
+  const b = await player(browser, "Bartholomew King");
+  await a.setViewportSize({ width: 390, height: 664 });
+  await b.setViewportSize({ width: 360, height: 640 });
+  await meet(a, b, poolName());
+  const strips = (p: Page) =>
+    p.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".dv-strip")].map((strip) => {
+        const name = strip.querySelector<HTMLElement>(".dv-name")!;
+        const words = document.createRange();
+        words.selectNodeContents(name);
+        const box = name.getBoundingClientRect();
+        return { name: name.textContent, px: getComputedStyle(name).fontSize, width: Math.round(box.width * 10) / 10, clock: Math.round(strip.querySelector(".dv-clock")!.getBoundingClientRect().width * 10) / 10, whole: words.getBoundingClientRect().width < box.width + 0.02 };
+      }),
+    );
+  for (const p of [a, b]) await expect(p.locator(".dv-strip .dv-clock").first()).toHaveText("–:––");
+  await a.evaluate(() => document.fonts.ready);
+  const vote = [await strips(a), await strips(b)];
+  for (const s of vote.flat()) expect(s.whole, `"${s.name}" in the vote`).toBe(true);
+  for (const p of [a, b]) await p.evaluate(() => (window as unknown as { duel: { pick(zone: string): void } }).duel.pick("rapid"));
+  // Every phrase a player can pick, in a tile of the start: whole inside it on each phone, in letters 10% wider than this machine's (the
+  // words are in the device's own font, wider on some).
+  const phrases = CHAT_PACKS.filter((p) => p.kind === "phrases" && !p.retired).flatMap((p) => p.lines.map((l) => l.text));
+  const tile = b.locator(".dv-sx-line").first();
+  await expect(tile).toBeVisible();
+  for (const [width, height] of [[320, 568], [390, 664], [440, 786], [360, 640]] as const) {
+    await b.setViewportSize({ width, height });
+    const out = await tile.evaluate((e, phrases) => {
+      const was = e.textContent;
+      e.style.letterSpacing = "0.06em";
+      const run = phrases.filter((phrase) => {
+        e.firstChild!.textContent = phrase;
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        const [w, t] = [words.getBoundingClientRect(), e.getBoundingClientRect()];
+        return w.left < t.left || w.right > t.right || w.top < t.top || w.bottom > t.bottom || parseFloat(getComputedStyle(e).fontSize) < 8;
+      });
+      e.firstChild!.textContent = was;
+      e.style.letterSpacing = "";
+      return run;
+    }, phrases);
+    expect(out, `${width} px: phrases that run out of their tile`).toEqual([]);
+  }
+  await waitForPlay(a, b);
+  for (const p of [a, b]) await expect(p.locator(".dv-strip .dv-clock").first()).toHaveText("10:00");
+  expect([await strips(a), await strips(b)], "at 10:00, as in the vote").toEqual(vote);
+  const { white, black } = await bySide(a, b);
+  await tapMove(white, "e2e4");
+  await expect(black.locator(".dv-status")).toContainText("Your first move", { timeout: 10_000 });
+  await tapMove(black, "e7e5");
+  await expect(white.locator(".dv-you .dv-clock")).toHaveText(/^9:/, { timeout: 10_000 });
+  expect([await strips(a), await strips(b)], "at 9:59, as in the vote").toEqual(vote);
+  // The draw row, for the one who is asked, at each phone size: before the offer, with it (letters 10% wider, as in the tiles), and with
+  // words as long as another language's.
+  const rows = async (words?: string) => {
+    const out = [];
+    for (const [width, height] of [[440, 786], [390, 664], [360, 640], [320, 568]] as const) {
+      await black.setViewportSize({ width, height });
+      out.push(
+        await black.evaluate((words) => {
+          const said = document.querySelector<HTMLElement>(".dv-draw-words");
+          if (said && words) said.textContent = words;
+          if (said) said.style.letterSpacing = "0.06em";
+          const slot = document.querySelector(".dv-draw-slot")!.getBoundingClientRect();
+          const chat = document.querySelector(".dv-chat")!.getBoundingClientRect();
+          const buttons = [...document.querySelectorAll<HTMLElement>(".dv-draw .btn")].map((e) => {
+            const r = e.getBoundingClientRect();
+            return r.top === slot.top && r.bottom === slot.bottom && r.width >= 60 && r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth;
+          });
+          return { boxes: { at: innerWidth, slot: [slot.top, slot.height], chat: [chat.top, chat.height] }, buttons, cut: said ? said.scrollHeight - said.clientHeight : 0 };
+        }, words),
+      );
+    }
+    return out;
+  };
+  const before = (await rows()).map((r) => r.boxes);
+  await white.getByRole("button", { name: "Offer a draw" }).click();
+  await expect(black.locator(".dv-draw-words")).toHaveText(/ offers a draw$/);
+  const offer = await rows();
+  expect(offer.map((r) => r.boxes), "the offer moves nothing").toEqual(before);
+  for (const r of offer) expect([...r.buttons, r.cut], `${r.boxes.at} px: Accept, Decline and the words whole`).toEqual([true, true, 0]);
+  const longer = await rows("Bartholomew King bietet dir in dieser Partie jetzt ein Remis an");
+  expect(longer.map((r) => r.boxes), "longer words move nothing").toEqual(before);
+  for (const r of longer) expect(r.buttons, `${r.boxes.at} px: both buttons whole beside longer words`).toEqual([true, true]);
 });
 
 /**

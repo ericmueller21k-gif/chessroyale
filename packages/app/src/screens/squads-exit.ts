@@ -14,6 +14,8 @@ export interface SquadsActions {
   onResign: () => void;
   /** Leave and queue again (solo), or back to your party. */
   onAgain: () => void;
+  /** That was tapped, the next lobby being asked for: its button greyed. */
+  asking?: boolean;
   /** You came with a party: "Back to your party" instead of the solo queue. */
   party: boolean;
 }

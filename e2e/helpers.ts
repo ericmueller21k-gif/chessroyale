@@ -1648,3 +1648,21 @@ export async function holdClock(p: Page) {
     }
   }
 }
+
+/**
+ * The pages a tap goes through (`pages`: a name and what's in view only there), in order, each once as it comes: read at every change to
+ * the page and every frame, so one up for a single frame counts too (Dec 24, finding 124: home between a result and the next queue).
+ */
+export async function pagesSeen(page: Page, pages: Record<string, string>): Promise<() => Promise<string[]>> {
+  await page.evaluate((pages) => {
+    const seen: string[] = ((window as any).__pagesSeen = []);
+    const look = () => {
+      const now = Object.keys(pages).filter((k) => [...document.querySelectorAll<HTMLElement>(pages[k]!)].some((e) => e.checkVisibility())).join("+") || "none";
+      if (seen.at(-1) !== now) seen.push(now);
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, attributes: true });
+    const frame = () => (look(), requestAnimationFrame(frame));
+    frame();
+  }, pages);
+  return () => page.evaluate(() => (window as any).__pagesSeen as string[]);
+}

@@ -168,3 +168,41 @@ test("QUEEN DOWN!: up its length as the boss takes your queen, your turn after i
   }
   await check(page, "QUEEN DOWN! (Big Boy takes it) → your turn");
 });
+
+/**
+ * A translated title fits its share of the banner (Dec 24): it's measured in the font it's drawn in. The banner asked only whether the
+ * font's Latin file was in, so a Russian title was sized by a fallback's narrower letters and ran past its place once its own file came.
+ * No Russian boss texts are needed: the English file's title is swapped for a Russian one on its way.
+ */
+test("a Russian title is sized in the banner's own font and stays in its place", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  const title = "КОМНАТА СМЕХА!";
+  await page.route(/\/assets\/english-boss-.*\.js$/, async (route) => {
+    const res = await route.fetch();
+    const body = await res.text();
+    expect(body).toContain("FUNHOUSE!");
+    await route.fulfill({ response: res, body: body.replace("FUNHOUSE!", title) });
+  });
+  await asAdmin(page);
+  await page.goto("/?debug&clock=40&bossMoves=8&boss=clown&power=funhouse&laststand=0");
+  // (The banner's first fallback, narrower than its own face, as a phone's is: a computer whose fallback is Inter hides the miss.)
+  await page.addStyleTag({ content: '@font-face { font-family: "Arial Black"; src: url("/fonts/archivo-cyrillic.woff2"); size-adjust: 75%; }' });
+  await page.evaluate((w) => document.fonts.load('10px "Arial Black"', w), title);
+  await bossAloneFromHome(page);
+  const banner = page.locator(".power-cut").filter({ hasText: title });
+  for (let i = 0; i < 2 && !(await banner.isVisible()); i++) {
+    await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
+    await play(page, await quietMove(page, calm()));
+  }
+  await expect(banner).toBeVisible({ timeout: 40_000 });
+  // (The words' own file is in, so the lines are as wide as they're going to be.)
+  await expect.poll(() => page.evaluate((w) => document.fonts.check('italic 900 10px "Banner Inter"', w), title), { intervals: [50] }).toBe(true);
+  const share = () => banner.evaluate((el) => Math.max(...[...el.querySelectorAll<HTMLElement>(".kc-line")].map((l) => l.offsetWidth)) / (el as HTMLElement).offsetWidth);
+  await expect.poll(share, { timeout: 700, intervals: [50], message: "the title's longest line, as a share of the banner" }).toBeLessThanOrEqual(0.42);
+});
+
+/** A page in Russian fetches the banners' Russian letters once it has loaded, as every page does the Latin ones (FightBanner.tsx). */
+test("the banner's font is ready for the language shown before the first banner", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/?lang=ru");
+  await expect.poll(() => page.evaluate(() => document.fonts.check('italic 900 10px "Banner Inter"', "ЖAя!"))).toBe(true);
+});
