@@ -776,6 +776,52 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     r.dispose();
   }, 120_000);
 
+  // (The crash hunt, Dec 23, match 2006: your own move, taken in the flash, left the dark's to come a turn late: an illegal move that ended
+  // the battle, and every reload of it.)
+  it.each([
+    ["the God King's move", (m: SoloMatch) => m.callKing()],
+    ["his Strike", (m: SoloMatch) => m.callKing(true)],
+    ["a move", (m: SoloMatch) => m.submit(m.runner.crowdAllowed()?.[0] ?? "")],
+  ])("Hollow alone, the dark playing your move: %s in its flash does nothing, and the dark's move is the turn's, once", async (_, act) => {
+    const m = battle({ ...ALONE, bossId: "hollow", bossPowerTest: undefined } as Settings);
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    const st = m.runner.state;
+    const boss = st.boss!;
+    (m.runner as unknown as { state: typeof st }).state = { ...st, boss: { ...boss, powers: { ...boss.powers!, strand: { out: 3 }, forced: { turn: boss.crowdMoves + 1, at: 3 } } } };
+    const self = m as unknown as { darkNote: unknown; pickTurn: () => Promise<void> };
+    self.darkNote = { move: "e2e4", at: Date.now(), tries: 3, out: true, bulbs: 3, forced: true };
+    const charges = boss.kingCharges;
+    void self.pickTurn();
+    await step(200);
+    act(m);
+    expect(m.phase).toMatchObject({ kind: "play" });
+    expect((m.phase as { strike?: unknown }).strike).toBeFalsy();
+    const scored = vi.spyOn(m as unknown as { score: (move: string | null) => Promise<void> }, "score");
+    await until(m, () => m.moves.length === 1, "the dark's move");
+    expect(m.moves[0]!.move).toBe(m.runner.state.boss!.powers!.forced!.move);
+    expect(m.runner.state.boss!.kingCharges).toBe(charges);
+    await until(m, () => yourTurn(m), "your next turn");
+    await step(2_000);
+    expect(scored).toHaveBeenCalledTimes(1);
+    m.dispose();
+  }, 120_000);
+
+  it("Hollow alone, his last bulb out: nothing of yours is taken while the screen goes black, and the battle ends as his", async () => {
+    const m = battle({ ...ALONE, bossId: "hollow", bossPowerTest: undefined } as Settings);
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    const self = m as unknown as { darkNote: unknown; blackoutTurn: () => void };
+    self.darkNote = { move: "e2e4", at: Date.now(), tries: 3, out: true, bulbs: 0, blackout: true };
+    self.blackoutTurn();
+    await step(200);
+    for (const act of [() => m.callKing(), () => m.callKing(true), () => m.submit("e2e4")]) act();
+    expect(m.phase).toMatchObject({ kind: "play" });
+    expect((m.phase as { strike?: unknown }).strike).toBeFalsy();
+    expect(m.kingCan()).toBe(false);
+    m.dispose();
+  }, 120_000);
+
   it("a Solo raid kept on the crowd's move, its strike due: the rejoin strikes first, before his reply, as it would have", async () => {
     const m = battle({ ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: "gingerbread", bossFixedElo: 1600 } as Settings, true);
     m.start();
@@ -830,6 +876,26 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     );
     for (let i = 0; i < 300 && outcome === null; i++) await step();
     expect(outcome).toBe("no first round");
+    r.dispose();
+  }, 120_000);
+
+  // (The crash hunt, Dec 23: Hollow's late move, kept as it was scored, threw there on every reload, and nobody heard.)
+  it("kept with a move that can't be played: the resume fails, never a match stopped for good", async () => {
+    const m = battle(ALONE);
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    pick(m);
+    await until(m, () => yourTurn(m) && m.moves.length === 1, "your second turn");
+    const k = loadKeptSolo()!;
+    m.dispose();
+    const r = new SoloMatch([engine], "Ann", { ...DEFAULT_SETTINGS, ...k.settings }, false, false);
+    let outcome: string | null = null;
+    void r.resume({ ...k.kept, pending: { move: "a1a8", thinkMs: 1_000 } }).then(
+      () => void (outcome = "resumed"),
+      () => void (outcome = "failed"),
+    );
+    for (let i = 0; i < 300 && outcome === null; i++) await step();
+    expect(outcome).toBe("failed");
     r.dispose();
   }, 120_000);
 

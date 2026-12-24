@@ -9,6 +9,7 @@ import { pickLine } from "../characters/boss-beats.ts";
 import { rememberBoss } from "../boss-history.ts";
 import { bannerOn, dueQueenBanner, resetBattleBanners } from "../battle-banners.ts";
 import { bossKit } from "../characters/kits.ts";
+import { notePowers } from "../champion-reacts.ts";
 import { bossMoveCues, kingSay, resetKingSpeech } from "../godKing.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { GodKingPortrait, kingSquare } from "../components/GodKing.tsx";
@@ -376,6 +377,10 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // (Moo's daze: he's drawn powered up until its `calm`, noted from the moment's start.)
   noteMooMoments(own("moo"), moments);
   const moment = momentAt(moments, now);
+  // What the champion answers on your turn (champion-reacts.ts). (Before the dock's cues of the same paint: his turn's start.)
+  useLayoutEffect(() => {
+    if (!intro && !loading) notePowers(match, boss, moments);
+  }, [moments]);
   // Each moment's line, into the boss's voice: its text box keeps it up for its time, into the crowd's turn.
   useMomentSpeech(boss, moments, now);
   const funhouse = moments.find((m) => m.kind === "funhouse") ?? null;

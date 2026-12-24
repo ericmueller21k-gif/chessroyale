@@ -1,4 +1,4 @@
-import { CHROMAS, ETCH_TIERS, FISCHER, MYTHIC_CRATE, PAYMENTS, RIDER, TRACKERS, championOdds, championPool, bundleCrates, centsForCoins, crateAndKey, crateName, etchingChance, keyOdds, offerOdds, presentChance, tierEtchings, tierInfo, type ChampionCopy, type CrateOffer, type ItemTier, type OfferOdds, type ShopOffer } from "@chessroyale/core";
+import { CHROMAS, CRATE_BONUS, ETCH_TIERS, FISCHER, MYTHIC_CRATE, PAYMENTS, RIDER, TRACKERS, championOdds, championPool, bundleCrates, centsForCoins, crateAndKey, crateList, etchingChance, keyOdds, offerOdds, presentChance, tierEtchings, tierInfo, type ChampionCopy, type CrateOffer, type ItemTier, type OfferOdds, type ShopOffer } from "@chessroyale/core";
 
 /**
  * What a buy pop-up says about something random (Dec 23; docs/areas/shop.md, "A buy's odds"): its odds by rarity, the rarest item's chance,
@@ -43,9 +43,7 @@ const dollarsRow = (sold: boolean, low: number, high = low): OddsRow[] => (sold 
 /** What the gems are the odds of, where the buy's own name doesn't say it: the bundle's crates one by one, and the crates a key opens. */
 function oddsLabel(offer: ShopOffer): string | undefined {
   if (offer === "bundle") return "Odds for each crate";
-  if (offer !== "key") return undefined;
-  const names = bundleCrates().map((id) => crateName(id).replace(/ Crate$/, ""));
-  return `Odds in a ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ` : ""}${names.at(-1)} Crate`;
+  return offer === "key" ? `Odds in a ${crateList(bundleCrates())}` : undefined;
 }
 
 /** A crate strip's tile as a gem, in the colors of the crate's own page. */
@@ -59,6 +57,8 @@ export function crateFacts(offer: ShopOffer, priceOf: (o: ShopOffer) => number, 
   const one = all.length === 1 && all[0]!.rarest.items === 1;
   const each = all.length === 1 && !one ? " each" : "";
   const rows: OddsRow[] = [{ name: one ? "Rarest item" : "Rarest items", value: `${range(chance(Math.min(...rare)), chance(Math.max(...rare)))}${each}` }];
+  // (Every opening of a series or boss crate rolls it: core's bonusOddsLine, the crate pages' and the Handbook's words.)
+  if (CRATE_BONUS.chance > 0) rows.push({ name: "Bonus item", value: chance(CRATE_BONUS.chance) });
   if (offer === "boss" || offer === "bundle") rows.push(...dollarsRow(sold, priceOf(offer)));
   else {
     const { low, high } = crateAndKey(offer === "key" ? undefined : offer, priceOf);
@@ -90,7 +90,7 @@ export function championFacts(owned: readonly ChampionCopy[], roll: readonly str
 }
 
 /** The Forge's rows, under its own list of tiers. */
-export const forgeRows = (sold: boolean = PAYMENTS.live): OddsRow[] => {
+export const forgeRows = (price: number = TRACKERS.forgePrice, sold: boolean = PAYMENTS.live): OddsRow[] => {
   const rare = Math.min(...ETCH_TIERS.flatMap((t) => tierEtchings(t).map((e) => etchingChance(e.id))));
-  return [{ name: "Rarest etchings", value: `${chance(rare)} each` }, ...dollarsRow(sold, TRACKERS.forgePrice)];
+  return [{ name: "Rarest etchings", value: `${chance(rare)} each` }, ...dollarsRow(sold, price)];
 };

@@ -1,10 +1,10 @@
 import type { ComponentChildren, JSX } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
-import { lazyGroup } from "../lazy.tsx";
+import { lazyGroup, worded } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
-import { account, buyCrateKey, buyShopCrate, buyShopItem, priceNow, type CratesBought } from "../account.ts";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { account, buyCrateKey, buyShopCrate, buyShopItem, itemPrice, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -34,7 +34,7 @@ type Area = (typeof AREAS)[number][0];
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-export function ShopScreen({ onBack, initial, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
+function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
   const { profile, config, failed } = useAccount();
   // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
   const loadingAccount = !profile && !failed && (!config || config.accounts);
@@ -85,8 +85,8 @@ export function ShopScreen({ onBack, initial, onHandbook, demo }: { onBack: () =
       <div class="shop-head">
         <BackButton onClick={onBack} />
         {/* (The coin count opens the coin pop-up over the shop: Eric, Dec 2, "it should be like a pop-up, big pop-up".) */}
-        <button type="button" class="shop-coins shop-coins-buy" aria-label={`${shop?.coins ?? 0} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
-          <Coin size={30} /> {shop?.coins ?? 0}
+        <button type="button" class="shop-coins shop-coins-buy" aria-label={`${count(shop?.coins ?? 0)} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
+          <Coin size={30} /> {count(shop?.coins ?? 0)}
           <span class="shop-coins-plus" aria-hidden="true">
             +
           </span>
@@ -183,11 +183,11 @@ export function ShopScreen({ onBack, initial, onHandbook, demo }: { onBack: () =
                     </button>
                   ) : (
                     <button type="button" class="btn btn-small btn-primary" disabled={busy !== null} onClick={() => void act(item.id, buyShopItem)}>
-                      {SHOP_FREE || item.price === 0 ? (
+                      {itemPrice(item.id) === 0 ? (
                         "Get · Free"
                       ) : (
                         <>
-                          Buy · <Coin /> {item.price}
+                          Buy · <Coin /> {itemPrice(item.id)}
                         </>
                       )}
                     </button>
@@ -564,3 +564,6 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
     </ShopPop>
   );
 }
+
+/** (The settings' words too: the locker's boards are named as Settings names them.) */
+export const ShopScreen = worded(ShopTabs, ["settings"], <div class="screen"><PageLoading /></div>);

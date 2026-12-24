@@ -4,7 +4,7 @@ import { duelAnchorLevel, duelClocks } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
-import { caseDetail, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
+import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
@@ -416,7 +416,47 @@ describe("a flag from the games, for a person", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ userId: s.ann.id, level: "review", status: "pool" });
     expect(list[0]!.score).toBe(list[0]!.signals!.evidence);
-    expect((await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 90 * MIN }))!.duel).toMatchObject({ level: "review" });
+    const page = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 90 * MIN }))!;
+    expect(page.duel).toMatchObject({ level: "review" });
+    // The case page's first line, in plain words (Dec 23).
+    expect(caseLine(page, null, false, T0 + 90 * MIN)).toMatch(/^1 v 1: moves an engine plays and people rarely do, (in one of|over) \d+ games, [\d.]+ times the review bar of \d+\.$/);
+  });
+
+  it("the case page's 1 v 1 level: one line open, the numbers folded without the case's reason again, and the games that were read before the ones that weren't", async () => {
+    const s = await setup();
+    for (let k = 0; k < 8; k++) {
+      await agreed(s, line(10 + k), T0 + k * 10 * MIN);
+      await price(s.sql, { w: RARE, b: PLAIN }, T0 + k * 10 * MIN + 2 * MIN);
+    }
+    // (Two newer games, not checked yet.)
+    for (const k of [40, 41]) await s.play(line(k), T0 + (90 + k) * MIN);
+    const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 140 * MIN }))!;
+    expect(d.duels.slice(0, 2).map((g) => !!g.check)).toEqual([false, false]);
+    // (Two pool games past the lock's bar lock Ann, and nobody reads a locked player's games: some of the older ones aren't read either.)
+    const read = d.duels.filter((g) => g.check).length;
+    expect(read).toBeGreaterThan(1);
+    const html = casePage(d, null, { block: null, nameHeld: null, log: [] });
+    const card = /<div class="card"><b>1 v 1 level:[\s\S]*?<\/details><\/div>/.exec(html)![0];
+    const text = (h: string) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const open = text(card.replace(/<details[\s\S]*?<\/details>/, ""));
+    expect(open).toMatch(/^1 v 1 level: review · [\d.]+ times the review bar of \d+ · \d+ of 10 games read Weigh their 1 v 1 games now$/);
+    expect(open).toContain(`· ${read} of 10 games read`);
+    expect(card).toContain("<details><summary>The full numbers</summary>");
+    expect(card).toMatch(/evidence <b>[\d.]+<\/b>/);
+    // (Why the level stands is in the fold; what the case's full reason says already, just above, isn't said again.)
+    const plain = (h: string) => text(h).replace(/&#39;/g, "'");
+    const why = d.duel!.reasons;
+    expect(why.length).toBeGreaterThan(1);
+    const said = casePage({ ...d, case: { ...d.case!, reason: why.join("; ") } }, null, { block: null, nameHeld: null, log: [] });
+    for (const r of why) {
+      expect(plain(card)).toContain(r);
+      expect(plain(said).split(r).length - 1, r).toBe(1);
+    }
+    // Read first (newest first), then "Not checked yet" (newest first).
+    const at = (id: string) => html.indexOf(`<b>1 v 1</b> ${id.slice(0, 5)}`);
+    const want = [...d.duels.filter((g) => g.check), ...d.duels.filter((g) => !g.check)].map((g) => at(g.id));
+    expect(want).toEqual([...want].sort((a, b) => a - b));
+    expect(want[0]).toBeGreaterThan(0);
   });
 
   it("a person's Clear: off the 1 v 1 tab at once, and the games before it never counted again", async () => {

@@ -1335,6 +1335,7 @@ export const STRANGER: BossRules = {
       play: (b, engines) => strangerBattle.playWell(b, engines),
       apply: (b, answer) => strangerBattle.applyWell(b, pickOf(answer)),
       moment: () => "gravity",
+      edits: true,
     },
     // (Soul Blade, at the start of his turn in a battle that brings it (Dec 14): the host's engines pick the pair; the server lands one on
     // its own list, else the first on it. It waits while no pair fits now; never one can with the material left: skipped, bladeSkip.)
@@ -1348,6 +1349,7 @@ export const STRANGER: BossRules = {
       play: async (b, engines) => strangerBattle.applyBlade(b, await bladeFrom(engines, strangerBattle.bladeCandidates(b))),
       apply: (b, answer) => strangerBattle.applyBlade(b, pickOf(answer)),
       moment: (result) => (result ? "soulblade" : null),
+      edits: true,
     },
     // (His Cyclone, at the start of his turn in a battle that brings it (Dec 13): the host's engines score the piece's squares, the
     // server picks and keeps which one is real; no answer, nothing. Not his ultimate: the quiet around one holds it.)
@@ -1363,6 +1365,7 @@ export const STRANGER: BossRules = {
       },
       apply: (b, answer) => strangerBattle.applyCyclone(b, pickOf(answer)),
       moment: (result) => (result ? "cyclone" : null),
+      edits: true,
     },
   ],
   // (What plays while he thinks, his thinking waiting for it: his block, his finisher. BossRules.turnHoldMs.)

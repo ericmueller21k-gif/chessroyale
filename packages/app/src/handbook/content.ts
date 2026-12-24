@@ -121,7 +121,7 @@ export interface HandbookSources {
   bossCrate: CrateDef;
   bossRideColors: readonly string[];
   mythicCrate: CrateDef;
-  /** An opening's chance of a bonus crate (CRATE_BONUS). */
+  /** An opening's chance of a bonus item (CRATE_BONUS). */
   crateBonus: number;
   colors: readonly { name: string; weight: number }[];
   purity: readonly { low: number; high: number; weight: number }[];
@@ -374,7 +374,7 @@ This section is the ${C.name}'s official rules. Along with everything above:
 - **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
 - **A player found cheating is disqualified,** and the places move up. Until the prizes are paid they follow the new places; once paid, they stay as they were paid.
 - **Coins and items have no cash value** and can't be exchanged for money.
-- **We may cancel or move a week's event before it starts,** and we say so on the Events card. If something goes wrong while one runs, we may cancel it, and a cancelled event pays no prizes.
+- **We may cancel or move a week's event before it starts,** and we say so on the Events card. If something goes wrong while one runs, we may cancel it, and a canceled event pays no prizes.
 - **Your name, look and results show publicly** on the event's standings and in Past winners.
 `,
   };
@@ -501,7 +501,7 @@ function crates(src: HandbookSources): HandbookSection {
     const odds = championOdds([], roll);
     const names = odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id));
     return `
-- **${who} ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each as likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
+- **${who} ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each equally likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
 - **${whose} color is random:** ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}.`;
   };
   const fights = "Your champion fights in the God King's place in your boss battles, and only you see it.";
@@ -530,11 +530,11 @@ ${stripRows}
 
 **Transcendent** is a second spin: ${second}.
 
-**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each as likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each as likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
+**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each equally likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each equally likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
 ${only.map((line) => `\n${line}\n`).join("")}
-**Bonus crates:** ${bonusOddsLine(src.crateBonus)}
+**Bonus items:** ${bonusOddsLine(src.crateBonus)}
 
 | Color | Chance |
 |---|---|
@@ -556,7 +556,7 @@ function xp(src: HandbookSources): HandbookSection {
     id: "xp",
     title: "XP, quests and coins",
     body: `
-- **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
+- **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds up to ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
 - **Guests can try the first ${num(GUEST.bosses)} bosses for ${num(GUEST.trialMinutes)} minutes.** Signing up is free, any email address works, and it opens everything else, including XP.
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}, so that crate opens.` : ""}
 - **Play a game every day to build a day streak.** It counts when you make at least ${num(X.dailyMinMoves)} moves of your own, and a game against bots or a boss on your own must also last a little while.
@@ -616,7 +616,7 @@ function refunds(src: HandbookSources): HandbookSection {
 - **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
-- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crate keys and random champions" : "Crate keys"} can't be returned.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crates, crate keys and random champions" : "Crates and crate keys"} can't be returned.
 - **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.
@@ -662,7 +662,7 @@ export function scoresheets(): HandbookSection {
     body: `
 **An etching on an item keeps count of something you do while you wear it,** like the pawns you take or the rooks you take with a knight. Each item's etchings are on its scoresheet, which you can see on the item's card. The counts stay with the item, even when you trade it.
 
-- **The blacksmith in the town shop sells forges for ${n(T.forgePrice, "coin")}.** A forge etches one etching onto an item you pick, and its tier is random: ${odds}. Within a tier, every etching is as likely. In Belgium, forges can't be bought with coins.
+- **The blacksmith in the town shop sells forges for ${n(T.forgePrice, "coin")}.** A forge etches one etching onto an item you pick, and its tier is random: ${odds}. Within a tier, every etching is equally likely. In Belgium, forges can't be bought with coins.
 - **${FORGE_LINES.block.tier}** Welcome items, HunChess rides and the Weekly Cup's prize can't be forged.
 - **An item has ${n(T.slots, "slot")}.** A Silver, Gold or Platinum etching takes one, and a Transcendent etching takes all ${num(T.slots)} and counts one piece's captures, moves and checks. Forging onto a full item replaces an etching you pick, and that etching's count is gone for good.
 - **When you open one of these items from a crate, it has a ${pct(T.crateChance, 0)} chance of coming with its own etching.** That one is shown in your games and is never replaced. In a 1 v 1, when a move adds to it, both players see its new count pop up by your clock, and either player can tap your pawn to see it. Focus mode in Settings turns the pop-ups off.

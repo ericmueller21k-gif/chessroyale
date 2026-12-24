@@ -528,7 +528,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   ban, lift, reset the name and icon; admins only: [chat.md](chat.md), "Moderation") and an Account data card (Dec 2: **Download data**
   and **Erase** for a banned or closed account, greyed with why otherwise; the Payments tab's actions, [payments.md](payments.md); an
   erased banned account keeps its file, as when the player deletes it), and a box on the list opens any player's page by id or profile
-  link.
+  link. A player's page reads top to bottom (Dec 23): one plain line (`caseLine`: what was seen, how far past the bar, over how many games),
+  the games, Decide, Account data, Chat. Enter in a field presses nothing (`NO_ENTER`), and every button that acts on the account asks
+  first, naming the player and what it does (`askButton`; the pressed button's `data-confirm`, else its form's). The 1 v 1 level shows one
+  line, its numbers folded, and the games that were read come before those not checked yet.
 - **Emails:** a ban notice (the ban screen's line, with the admin's note if any), a ban lifted ("Sign in again to play online") and a
   review cleared go to the player's sign-in address through Resend. An appeal turned down says to email support; neither email says solo stays open.
 

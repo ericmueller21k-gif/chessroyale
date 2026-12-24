@@ -2,6 +2,7 @@ import { BATTLE_TOWER, CRYSTAL_BALL, bossDef, DICE_ITEM, TOWER_PARTY, TOWER_SHOP
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
+import { readTogether } from "./reads.ts";
 import { applyOp, cond, ledgerAccount, leg, newId, zeroItemStatements, zeroStatements, type Cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
 import {
@@ -566,15 +567,13 @@ const RUN_BEST_KIND = "CASE WHEN squad = 1 THEN 'party' ELSE 'solo' END";
  * climbs of that kind now (RUN_BEST, by RUN_BEST_KIND). So a climb that turns squad stops counting for the solo best at once, its earlier
  * floors too (Eric: "it still counts as a squad"). `party` is the squad best. 0: none.
  */
-export async function towerBests(sql: Sql, userId: string): Promise<Record<TowerKind, number>> {
-  const found = await sql.all<{ kind: string; floor: number | null }>(
-    `SELECT kind, MAX(floor) AS floor FROM (
-       SELECT kind, floor FROM tower_best WHERE user_id = ?
-       UNION ALL SELECT ${RUN_BEST_KIND} AS kind, ${RUN_BEST} AS floor FROM tower_runs WHERE user_id = ?
-     ) GROUP BY kind`,
-    userId,
-    userId,
-  );
+export const towerBests = async (sql: Sql, userId: string): Promise<Record<TowerKind, number>> => bestsOf(await sql.all<BestRow>(BESTS, userId));
+type BestRow = { kind: string; floor: number | null };
+const BESTS = `SELECT kind, MAX(floor) AS floor FROM (
+       SELECT kind, floor FROM tower_best WHERE user_id = ?1
+       UNION ALL SELECT ${RUN_BEST_KIND} AS kind, ${RUN_BEST} AS floor FROM tower_runs WHERE user_id = ?1
+     ) GROUP BY kind`;
+function bestsOf(found: readonly BestRow[]): Record<TowerKind, number> {
   const best = (kind: TowerKind) => Math.max(0, found.find((b) => b.kind === kind)?.floor ?? 0);
   return { solo: best("solo"), party: best("party") };
 }
@@ -626,19 +625,26 @@ const floorResting = (run: TowerRun, pool: readonly string[]) => sideRefusal(run
 
 /** GET /api/tower: your open runs (between floors, the next floor's bosses as dealt now) and your bests. */
 export async function towerState(sql: Sql, userId: string, pool: readonly string[]): Promise<TowerState> {
-  const [rows, best, marks, notice] = await Promise.all([
+  const [rows, kept] = await Promise.all([
     sql.all<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, userId),
-    towerBests(sql, userId),
-    unlockRows(sql, userId),
-    sql.first<{ off: number | null }>("SELECT tower_notice_off AS off FROM users WHERE id = ?", userId),
+    // (The bests, the bosses unlocked and the notice in one read, Dec 23: home asks for this on every load.)
+    sql.all<{ what: "best" | "boss" | "notice"; id: string; n: number | null }>(
+      `SELECT 'best' AS what, kind AS id, floor AS n FROM (${BESTS})
+       UNION ALL SELECT 'boss', boss, NULL FROM boss_unlocks WHERE user_id = ?1
+       UNION ALL SELECT 'notice', '', tower_notice_off FROM users WHERE id = ?1`,
+      userId,
+    ),
   ]);
+  const of = (what: string) => kept.filter((k) => k.what === what);
+  const best = bestsOf(of("best").map((k) => ({ kind: k.id, floor: k.n })));
+  const marks = of("boss").map((k) => k.id).sort();
   const unlocked = marks.filter((b) => !b.startsWith(FAREWELL));
   const names = await namesOf(sql, rows.flatMap((r) => (r.kind === "party" ? (membersOf(r.members)?.uids ?? []) : [])));
   const run = (kind: TowerKind) => {
     const row = rows.find((r) => r.kind === kind);
     return row ? viewOf(row, pool, names) : null;
   };
-  return { runs: { solo: run("solo"), party: run("party") }, best, unlocked, farewell: pendingFarewells(marks), notice: notice?.off !== 1 };
+  return { runs: { solo: run("solo"), party: run("party") }, best, unlocked, farewell: pendingFarewells(marks), notice: of("notice")[0]?.n !== 1 };
 }
 
 /** POST /api/tower/notice: the squad heads-up's "Don't show this again", ticked (Dec 4): never shown to this account again. */
@@ -1234,7 +1240,12 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   const pool = towerPool(env.off, undefined, { unfinished: env.testSwitches, admin: !!env.admin });
   const answer = (a: TowerAnswer) => json(a.body, a.status);
   // (With the bosses beaten, for the boss tiles' marks: boss-marks.ts, Dec 3.)
-  if (path === "/api/tower") return request.method === "GET" ? json({ ...(await towerState(sql, userId, pool)), beaten: await bossMarks(sql, userId) }) : null;
+  if (path === "/api/tower") {
+    if (request.method !== "GET") return null;
+    const reads = readTogether(sql);
+    const [state, beaten] = await Promise.all([towerState(reads, userId, pool), bossMarks(reads, userId)]);
+    return json({ ...state, beaten });
+  }
   // (The seal's shop, Dec 5: an item's `unlockAfter` reads your best floor, solo or squad, the higher.)
   const best = async () => Math.max(...Object.values(await towerBests(sql, userId)));
   // (While the shop rests (PAUSE_SHOP) its card still shows, every Buy greyed with why: `paused`. The review of #1276, m4.)

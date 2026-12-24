@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BUY_LINES, MONTHS, PAYMENTS, birthYears, capLine, returnsLeftLine, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { account, limitedGuest } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
@@ -17,7 +17,6 @@ import {
   chargebackSeen,
   checkout,
   checkoutRequest,
-  confirmPaid,
   count,
   earnLine,
   headsUpOff,
@@ -45,6 +44,7 @@ import {
   sendRefundComment,
   startStripeCheckout,
   statusWord,
+  watchPaid,
   type BuyAnswer,
   type PurchaseLine,
   type PurchasesRead,
@@ -216,21 +216,33 @@ const LicenseLine = () => (
 
 /**
  * Stripe's checkout (PR 8, Dec 13; the server's answer says `checkout: "stripe"`): the pack, its coins and the server's price, and Pay,
- * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card, so
- * a second Pay after a lost answer makes the same session. With Stripe's test key (admins only while packs aren't on sale), it says so and
- * gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
+ * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card. The
+ * browser's back from Stripe's page to this card as it was left (a page kept whole) frees its buttons (Dec 23): Pay then opens a new page,
+ * or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only
+ * while packs aren't on sale), it says so and gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
  */
 function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; test: boolean; onCancel: () => void; onReload: (line: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [request] = useState(checkoutRequest);
+  const [request, setRequest] = useState(checkoutRequest);
+  const closed = useRef(false);
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => e.persisted && setBusy(false);
+    addEventListener("pageshow", back);
+    return () => {
+      closed.current = true;
+      removeEventListener("pageshow", back);
+    };
+  }, []);
   const pay = () => {
     setBusy(true);
     setMsg(null);
     startStripeCheckout(pack, request)
-      .then((url) => location.assign(url))
+      // (Closed before the answer came: the player stays here.)
+      .then((url) => void (closed.current || location.assign(url)))
       .catch((e: unknown) => {
         if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
+        if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());
         setMsg((e as Error).message);
         setBusy(false);
       });
@@ -299,8 +311,8 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
       .then((s) => {
         if (!live) return;
         setStatus(s);
-        // (Not on the way back from Stripe's page: the heads-up came before that Buy.)
-        if (s.headsUp && !returned) setMoment({ kind: "headsUp" });
+        // (Not on the way back from Stripe's page: the heads-up came before that Buy. Not where nothing can be bought: the line says why.)
+        if (s.headsUp && !returned && !s.line) setMoment({ kind: "headsUp" });
       })
       .catch((e: unknown) => live && setFailed((e as Error).message));
     return () => {
@@ -308,43 +320,33 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
     };
   }, [ask, user]);
   // Back from Stripe's page (PR 8): the server credits this account's checkout from Stripe's word and says how it went; still being
-  // confirmed, asked again every 2 seconds, 5 times. Left without paying: says no money was taken.
+  // confirmed, it's asked again until it's settled (payments.ts watchPaid). Left without paying: says no money was taken.
   useEffect(() => {
     if (!returned || !ask) return;
     if (returned === "canceled") return void setNote(COIN_WORDS.canceled);
     let live = true;
     setNote(COIN_WORDS.checking);
-    const tries = { n: 0 };
-    const ask_ = (): void =>
-      void confirmPaid(returned).then(
-        (r) => {
-          if (!live) return;
-          if (r.status === "paid") {
-            setNote(`${count(r.coins)} coins added.`);
-            // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
-            // sale now, opened once the coin's image is in. The first purchase's pop-up comes after it.)
-            const reveal = !revealShown(returned);
-            if (!reveal) play("menuSelect");
-            const packs = loadBuy().then(
-              (s) => (live && setStatus(s), s.packs),
-              () => PAYMENTS.packs,
-            );
-            if (!reveal) return void (r.first && setMoment({ kind: "first" }));
-            void Promise.all([packs, loadCoin()]).then(([sold, img]) => {
-              if (!live) return;
-              markRevealShown(returned);
-              setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
-            });
-          } else if (r.status === "pending" && ++tries.n < 5) {
-            setNote(r.message);
-            setTimeout(() => live && ask_(), 2000);
-          } else setNote(r.message);
-        },
-        (e: unknown) => live && setNote((e as Error).message),
+    const watch = watchPaid(returned, (r) => {
+      if (r.status !== "paid") return setNote(r.message);
+      setNote(`${count(r.coins)} coins added.`);
+      // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
+      // sale now, opened once the coin's image is in. The first purchase's pop-up comes after it.)
+      const reveal = !revealShown(returned);
+      if (!reveal) play("menuSelect");
+      const packs = loadBuy().then(
+        (s) => (live && setStatus(s), s.packs),
+        () => PAYMENTS.packs,
       );
-    ask_();
+      if (!reveal) return void (r.first && setMoment({ kind: "first" }));
+      void Promise.all([packs, loadCoin()]).then(([sold, img]) => {
+        if (!live) return;
+        markRevealShown(returned);
+        setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
+      });
+    });
     return () => {
       live = false;
+      watch.stop();
     };
   }, [returned, ask]);
   const tap = (packId: string) => {
@@ -612,6 +614,7 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
         <RefundAsk
           line={moment.line}
           onCancel={() => setMoment(null)}
+          onRefused={() => void load()}
           onDone={(r) => {
             setMoment({ kind: "refunded", order: moment.line.order, cents: r.cents });
             void load();
@@ -635,8 +638,8 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** A refund to confirm: what comes back and what comes off; Refund, or Cancel. The server's line if it refuses. */
-function RefundAsk({ line, onCancel, onDone }: { line: PurchaseLine & { refund: { coins: number; cents: number } }; onCancel: () => void; onDone: (r: { coins: number; cents: number }) => void }) {
+/** A refund to confirm: what comes back and what comes off; Refund, or Cancel. The server's line if it refuses, and the list under it read again (`onRefused`). */
+function RefundAsk({ line, onCancel, onRefused, onDone }: { line: PurchaseLine & { refund: { coins: number; cents: number } }; onCancel: () => void; onRefused: () => void; onDone: (r: { coins: number; cents: number }) => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const go = () => {
@@ -647,6 +650,7 @@ function RefundAsk({ line, onCancel, onDone }: { line: PurchaseLine & { refund: 
       .catch((e: unknown) => {
         setMsg((e as Error).message);
         setBusy(false);
+        onRefused();
       });
   };
   return (

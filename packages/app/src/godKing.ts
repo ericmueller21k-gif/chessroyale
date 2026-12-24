@@ -12,19 +12,46 @@
  *   boss's slips): a low chance, and at most one every few moves.
  * - small talk (idle, the tap-me nudge, winning or losing): rests for several
  *   moves after any line, then gets a little likelier with each quiet move.
+ * - reactions (Dec 23): his answer to a boss's power and his cheering, on your turn. champion-reacts.ts decides when; no line of them comes
+ *   twice in a battle.
  * Each line then stays up for its time, and takes its turn, by the rule every
  * speaker shares (speech.tsx): a critical line cuts in on a remark or small
  * talk; anything else waits for the line before it.
  */
 
-import { KING_SPEECH } from "@chessroyale/core";
+import { KING_SPEECH, type PowerEventKind } from "@chessroyale/core";
 import { championVoice } from "./champion-on.ts";
-import { onlyNoise } from "./characters/champion-voices.ts";
+import { onlyNoise, type ChampionLines } from "./characters/champion-voices.ts";
+import { KING_POWER_LINES } from "./characters/king-power-lines.ts";
 import { applyMove, blunderCost, inCheck, legalMoves, pieceAt, queenInDanger, toSan, type BlunderCost } from "@chessroyale/chess";
 import { CRITICAL, LOW, NORMAL, Voice, type Priority, type Spoken } from "./speech.tsx";
 import { KING_VS_RECLUSE } from "./characters/recluse-lines.ts";
 
+/** What a boss's power is to him (champion-reacts.ts, POWER_REACTS). */
+export type PowerReact =
+  /** No honest move: a piece moved, stolen, painted or hidden, or a move out of turn. */
+  | "tricked"
+  /** The power took a piece of ours. */
+  | "hurt"
+  /** Our clock. */
+  | "rushed"
+  /** Pieces of ours that can't move. */
+  | "stuck"
+  /** Squares or lines we can't use. */
+  | "closed"
+  /** Marked or started; it hasn't landed yet. */
+  | "aimed"
+  /** The boss gained a piece, a shield or strength. */
+  | "stronger"
+  /** It missed, ended or did little. */
+  | "shrugged";
+/** Cheering you on: ahead after winning a piece, a run of good moves, his army thin, the end in sight. */
+export type CheerCue = "ahead" | "streak" | "thin" | "nearly";
+export const REACT_CUES = ["tricked", "hurt", "rushed", "stuck", "closed", "aimed", "stronger", "shrugged", "ahead", "streak", "thin", "nearly"] as const satisfies readonly (PowerReact | CheerCue)[];
+export type ReactCue = PowerReact | CheerCue;
+
 export type KingCue =
+  | ReactCue
   | "intro"
   | "idle"
   | "nudge"
@@ -166,16 +193,113 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   rushAsk: ["Put the pieces back where they came from. Hurry!", "Every piece to its own square. Quickly now!", "You saw the board. Set it right, fast!"],
   rushWell: ["Well remembered!", "Every piece home. Well done!", "Sharp eyes! The board is ours again."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball sleeps for now.", "No ball today. Trust the board."],
+  // His answers to a boss's powers (Dec 23, champion-reacts.ts). Each has to be true of every power of its kind, and names no boss: a tower
+  // floor has several. A power's own line of his is in characters/king-power-lines.ts.
+  tricked: [
+    "Oh, for the love of me!",
+    "A cheap trick. I have seen better.",
+    "That was no honest move!",
+    "Cheating, in front of a god?",
+    "Is anyone reading the rules?",
+    "I will remember that insult.",
+  ],
+  hurt: [
+    "I liked that one!",
+    "That one will be avenged!",
+    "Grr. That was one of mine.",
+    "Rude. Very rude.",
+    "The bards will sing of that soldier.",
+    "Oh, now I'm angry.",
+  ],
+  rushed: [
+    "Breathe. A god is never late.",
+    "Now the clock is a weapon too? Coward.",
+    "Hands off our clock!",
+    "Let it tick. Play your move.",
+    "Haste is for thieves and squires.",
+    "Quick hands, cool head.",
+  ],
+  stuck: [
+    "Stand firm. This will pass.",
+    "We move what we can. Onward!",
+    "Nobody told me we could cheat.",
+    "I have been stuck in worse places.",
+    "Fine. We fight with the rest.",
+    "Hold on, brave one. We'll be back.",
+  ],
+  closed: [
+    "Blocked? Then we go around.",
+    "I was going to stand there!",
+    "Fewer squares, so choose well.",
+    "A wall can't stop a good plan.",
+    "Whose board is this? Ours!",
+    "There is always another road.",
+  ],
+  aimed: [
+    "I do not like the look of that.",
+    "I see what you are planning, tyrant.",
+    "Trouble is coming. Be ready for it.",
+    "Something is brewing. I can smell it.",
+    "Keep one eye on that.",
+    "A threat is not yet a blow.",
+  ],
+  stronger: [
+    "So the tyrant wants more. Good.",
+    "More for them? More glory for us.",
+    "The higher they climb, the longer the fall.",
+    "Big is not the same as brave.",
+    "Hmph. I was stronger at breakfast.",
+    "Then we strike harder.",
+  ],
+  shrugged: [
+    "Ha! Is that all?",
+    "My cape hits harder than that.",
+    "All that noise for nothing.",
+    "We still stand. Let them worry.",
+    "I barely felt a breeze.",
+    "It passes. We remain.",
+  ],
+  // Cheering you on, a step at a time.
+  ahead: [
+    "We are ahead. Keep it up!",
+    "That's the way. Take another!",
+    "You fight like a king today.",
+    "The scales tip our way.",
+    "Good. Now press, and do not rush.",
+    "One more like that!",
+  ],
+  streak: [
+    "Move after move, you've got this.",
+    "You're in fine form. Keep going!",
+    "I could watch this all day.",
+    "Steady hands. Keep them steady.",
+    "Not one bad move. Keep it up!",
+  ],
+  thin: [
+    "Look how few are left. Keep going!",
+    "Their ranks are thin. Press on!",
+    "That army is running out of soldiers.",
+    "They can't hold much longer.",
+    "That throne room is nearly empty.",
+  ],
+  nearly: [
+    "So close now. Finish it well.",
+    "I can see the crown from here!",
+    "One last push. Stay calm.",
+    "The win is near. Stay sharp.",
+    "Do not blink now. It's almost won.",
+    "I can almost hear the crowd.",
+  ],
 };
 
 /** The lines he says now: the champion's own (characters/champion-voices.ts), else these. */
-export const kingLines = (): Readonly<Record<KingCue, readonly string[]>> => championVoice().lines ?? KING_LINES;
+export const kingLines = (): ChampionLines => championVoice().lines ?? KING_LINES;
 
 /**
  * Each cue's kind: critical cues always speak; remarks and small talk (`paced`) roll KING_SPEECH.chance. A `lead` always
- * speaks too, but a critical line cuts in on it.
+ * speaks too, but a critical line cuts in on it. A `react` is paced by champion-reacts.ts.
  */
-type Kind = "critical" | "lead" | "remark" | "paced" | "info";
+type Kind = "critical" | "lead" | "remark" | "paced" | "info" | "react";
 const KIND: Record<KingCue, Kind> = {
   intro: "critical",
   idle: "paced",
@@ -218,6 +342,18 @@ const KIND: Record<KingCue, Kind> = {
   dough: "critical",
   shotQueen: "critical",
   shotRook: "critical",
+  tricked: "react",
+  hurt: "react",
+  rushed: "react",
+  stuck: "react",
+  closed: "react",
+  aimed: "react",
+  stronger: "react",
+  shrugged: "react",
+  ahead: "react",
+  streak: "react",
+  thin: "react",
+  nearly: "react",
 };
 
 /**
@@ -231,11 +367,13 @@ const TEACHING: Record<KingCue, boolean> = {
   intro: false, idle: false, queenLost: false, queenWon: false, greatMove: false, goodMove: false, badMove: false,
   crowdCapture: false, crowdCheck: false, bossCapture: false, staggered: false, struck: false, kingPlays: false, winning: false,
   losing: false, lastStand: false, lastWords: false, rise: false, funhouse: false, rushWell: false,
+  tricked: false, hurt: false, rushed: false, stuck: false, closed: false, aimed: false, stronger: false, shrugged: false, ahead: false, streak: false,
+  thin: false, nearly: false,
 };
 export const TEACHES: ReadonlySet<KingCue> = new Set((Object.keys(TEACHING) as KingCue[]).filter((c) => TEACHING[c]));
 
 /** How much each kind of line matters to his voice: critical cuts in; a remark waits its turn ahead of small talk. */
-const PRIORITY: Record<Kind, Priority> = { critical: CRITICAL, lead: NORMAL, remark: NORMAL, paced: LOW, info: LOW };
+const PRIORITY: Record<Kind, Priority> = { critical: CRITICAL, lead: NORMAL, remark: NORMAL, react: NORMAL, paced: LOW, info: LOW };
 
 /** His voice: one line at a time, each for its time (speech.tsx); his bubble in the dock draws from it (useVoice). */
 export const kingVoice = new Voice(false, "sayKing", kingWords);
@@ -263,6 +401,10 @@ export function holdKing(until: number) {
   heldUntil = until;
 }
 export const kingBattle = () => battle;
+/** A tip's exchange is under way. */
+export const kingHeld = (now = Date.now()) => now < heldUntil;
+/** Crowd moves so far this battle (both boards' on two). */
+export const kingMoves = () => moveNo;
 const THROUGH_HOLD: ReadonlySet<KingCue> = new Set(["struck", "kingPlays", "lastStand", "lastWords", "rise", "rushAsk", "rushWell", "ballNo"]);
 
 /** A small, stable hash (FNV-1a): the same pick on every screen. */
@@ -278,8 +420,8 @@ const isSilly = () => onlyNoise(championVoice());
 /** The longest noise over a subtitle: one row of his bubble on a phone or a computer. */
 export const NOISE_CHARS = 16;
 /** A silly champion's short noises for `cue`: his lines' opening sentences, as many as `NOISE_CHARS` takes (a line whose first is longer has none). */
-export const sillyNoises = (lines: Readonly<Record<KingCue, readonly string[]>>, cue: KingCue): string[] =>
-  lines[cue].flatMap((line) => {
+export const sillyNoises = (lines: ChampionLines, cue: KingCue): string[] =>
+  (lines[cue] ?? []).flatMap((line) => {
     let out = "";
     for (const s of line.match(/\S.*?(?:[.!?…]+(?=\s|$)|$)/gu) ?? []) {
       const next = out ? `${out} ${s}` : s;
@@ -289,7 +431,7 @@ export const sillyNoises = (lines: Readonly<Record<KingCue, readonly string[]>>,
     return out || [];
   });
 /** His shortest noise of all. */
-export const shortestNoise = (lines: Readonly<Record<KingCue, readonly string[]>>): string => [...TEACHES].flatMap((c) => sillyNoises(lines, c)).reduce((a, b) => (b.length < a.length ? b : a));
+export const shortestNoise = (lines: ChampionLines): string => [...TEACHES].flatMap((c) => sillyNoises(lines, c)).reduce((a, b) => (b.length < a.length ? b : a));
 
 /**
  * What the champion makes of a line said into his voice. A silly champion never speaks English (Eric, Dec 21): a line that isn't one of
@@ -315,12 +457,25 @@ export function kingTurn(key: string) {
 }
 const lastLine = new Map<KingCue, string>();
 const spoken = new Set<string>();
+/** The reactions said this battle: none comes twice. */
+const reacted = new Set<string>();
+
+const unsaid = (all: readonly string[] = []) => all.filter((l) => !reacted.has(l));
+/** His own lines for one power not said yet this battle. */
+const ownLines = (power: PowerEventKind) => unsaid((kingLines() === KING_LINES ? KING_POWER_LINES : championVoice().powers)?.[power]);
+export const ownLineLeft = (power: PowerEventKind): boolean => ownLines(power).length > 0;
+/** What the champion can still say for a reaction this battle: his own line for the `power`, if he has one, else the kind's; none: a gesture. */
+export function reactLines(cue: KingCue, power?: PowerEventKind): string[] {
+  const own = power ? ownLines(power) : [];
+  return own.length ? own : unsaid(kingLines()[cue]);
+}
 
 /**
  * Says a line for `cue` (unless the dice, a recent line or a repeat of `key`
  * say otherwise). `key` names the moment, so a screen drawn twice speaks once.
+ * `power`: the power a reaction answers; the champion's own line for it comes before the kind's.
  */
-export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => number = Math.random): string | null {
+export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => number = Math.random, power?: PowerEventKind): string | null {
   // Fallen, he stays silent (Eric, Oct 9: the blizzard's word too), but for his last words and his return.
   // (Dash's Scramble Rush: his word with it, fallen or not.)
   if (fallen && cue !== "lastWords" && cue !== "rise" && cue !== "rushAsk" && cue !== "rushWell") return null;
@@ -330,7 +485,7 @@ export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => 
   spoken.add(key);
   if (spoken.size > 300) spoken.clear();
   const kind = KIND[cue];
-  if (kind !== "critical" && kind !== "lead") {
+  if (kind !== "critical" && kind !== "lead" && kind !== "react") {
     if (now - lastAt < KING_SPEECH.quietMs) return null;
     if (kind === "remark" && moveNo - remarkAt < KING_SPEECH.remarkGapMoves) return null;
     const base = KING_SPEECH.chance[cue] ?? 0;
@@ -338,14 +493,17 @@ export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => 
     if (rng() >= chance) return null;
   }
   // (A silly champion's line that teaches: the God King's words, which his voice subtitles, `kingWords`.)
-  const lines = (TEACHES.has(cue) && isSilly() ? KING_LINES : kingLines())[cue];
-  const options = lines.length > 1 ? lines.filter((l) => l !== lastLine.get(cue)) : lines;
+  const lines = (TEACHES.has(cue) && isSilly() ? KING_LINES : kingLines())[cue] ?? [];
+  const options = kind === "react" ? reactLines(cue, power) : lines.length > 1 ? lines.filter((l) => l !== lastLine.get(cue)) : lines;
+  // (A champion with no line for it, or none left this battle.)
+  if (!options.length) return null;
   const text = options[Math.floor(rng() * options.length)]!;
   lastLine.set(cue, text);
+  if (kind === "react") reacted.add(text);
   kingVoice.say(text, key, PRIORITY[kind], now);
   lastAt = now;
   quietMoves = 0;
-  if (kind === "remark") remarkAt = moveNo;
+  if (kind === "remark" || kind === "react") remarkAt = moveNo;
   return text;
 }
 
@@ -370,6 +528,7 @@ export function resetKingSpeech() {
   remarkAt = -Infinity;
   lastLine.clear();
   spoken.clear();
+  reacted.clear();
   turns.clear();
 }
 
@@ -393,7 +552,7 @@ export function crowdMoveCues(fen: string, played: string, loss: number | null):
 }
 
 /** The number of the move about to be played in `fen` (its full-move field: 1 for either side's first move). */
-const moveNumber = (fen: string): number => Number(fen.split(" ")[5]) || 1;
+export const moveNumber = (fen: string): number => Number(fen.split(" ")[5]) || 1;
 
 /** The side to move in `fen` (the crowd, as its move begins) is threatened with mate in one: if it passed, the other side could mate. */
 export function mateThreatened(fen: string): boolean {
@@ -416,7 +575,7 @@ export function mateThreatened(fen: string): boolean {
  * (your queen attacked, your king in check, a mate threatened: each only when it wasn't so at the crowd's last move,
  * `prevFen`), his opening line, out of charges, how it's going, the nudge, small talk. `ours`: the crowd's chances.
  */
-export function turnCues(s: { fen: string; side: "w" | "b"; charges: number; ply: number; ours?: number; struckAt?: number; prevFen?: string; noHelp?: boolean }): { cue: KingCue; key: string }[] {
+export function turnCues(s: { fen: string; side: "w" | "b"; charges: number; ply: number; ours?: number; struckAt?: number; prevFen?: string; noHelp?: boolean; reacts?: boolean }): { cue: KingCue; key: string }[] {
   const { fen, side, prevFen } = s;
   const out: { cue: KingCue; key: string }[] = [];
   if (s.struckAt) out.push({ cue: "struck", key: `struck-${s.struckAt}` });
@@ -426,6 +585,8 @@ export function turnCues(s: { fen: string; side: "w" | "b"; charges: number; ply
   // (A boss his help doesn't work against, the Hidden Boss: his own opening line, and nothing about calling him.)
   out.push({ cue: s.noHelp ? "foeIntro" : "intro", key: "intro" });
   if (s.charges <= 0 && !s.noHelp) out.push({ cue: "spent", key: "spent" });
+  // (He's about to react this turn, champion-reacts.ts: no small talk before it.)
+  if (s.reacts) return out;
   if (s.ours !== undefined) {
     if (s.ours >= 0.85) out.push({ cue: "winning", key: `winning-${fen}` });
     else if (s.ours <= 0.15 && !s.noHelp) out.push({ cue: "losing", key: `losing-${fen}` });

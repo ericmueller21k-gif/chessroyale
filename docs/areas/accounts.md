@@ -187,7 +187,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md)). **Still open:** the check stops a record that isn't
   shaped like a game, and any record that passes, made up or recorded from a real game, can be sent again; so since Dec 3 a solo result
   pays only a small allowance of coins (none Dec 3 to 5) and its levels wait (`SOLO_PAY`, below). A test server's `?xpgame` game keeps the device's move count. Fair play's
-  boss results guard keeps what the device said. A friends' lobby's win pays once an XP day per opponent. A match that rested on one device's word (Nov 10: a host scoring alone, a boss move nobody checked) pays as a solo game, under both solo caps; in the Hidden Boss's phase 2 online, a move of his from a device or the server's quick move does so for its board players only (`phase2Unvouched`, Nov 13). A Squads squad on its own party's devices' word (a lobby of one party and bots) isn't solo-capped for XP: since Nov 25 only its coins go the solo way (the review's m2; Play coins, below). Merging a guest adds its XP; deleting closes it in the ledger; the download has it all.
+  boss results guard keeps what the device said. A friends' lobby's win pays once an XP day per opponent, and since Dec 23 a private room's time XP is capped at `XP.roomMinutesPerDay` (240) minutes an XP day ("Daily limit"; its time legs' source is `room`; [2026-12-23-pvp-pay.md](../decisions/2026-12-23-pvp-pay.md)). A match that rested on one device's word (Nov 10: a host scoring alone, a boss move nobody checked) pays as a solo game, under both solo caps; in the Hidden Boss's phase 2 online, a move of his from a device or the server's quick move does so for its board players only (`phase2Unvouched`, Nov 13). A Squads squad on its own party's devices' word (a lobby of one party and bots) isn't solo-capped for XP: since Nov 25 only its coins go the solo way (the review's m2; Play coins, below). Merging a guest adds its XP; deleting closes it in the ledger; the download has it all.
 - **Play coins** (Nov 25; [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md); the rules in core's `play-coins.ts`
   `gameCoins`, the numbers `PLAY_COINS`; the payments design's section 6): every counted game pays coins with its XP, in `grantXp`'s
   own batch (`server/play-coins.ts`): `coins:<game>:<ledger id>` (reason `play`: 1.8 of XP's minutes, at least 1 online, until the XP
@@ -389,7 +389,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   for everyone by the Worker variable `PAUSE_FRIENDS` ("1"). The screens are on [hub.md](hub.md).
 - **Round trips (Nov 10, [load regression](../decisions/2026-11-10-load-regression.md)):** every D1 read from the Worker is a round trip
   (about 40 ms), so a route reads what it can at once (`Promise.all`): `/api/me` in 4 (5 with the D1 touch; it was 28 one after another),
-  `/api/quests` and `/api/friends` in 3. `packages/server/test/me-round-trips.test.ts` counts them on a fake D1; keep new reads beside
+  `/api/quests` in 3 and `/api/friends` in 2 (Dec 23). `packages/server/test/me-round-trips.test.ts` counts them on a fake D1; keep new reads beside
   the others, not after them. In front of every route, the ban gate (Nov 13, [fairplay.md](fairplay.md)) adds one read for a request
   with a session, at most once per session per Worker instance every `FAIRPLAY.banCheckMs` (60 s); none without a session.
 

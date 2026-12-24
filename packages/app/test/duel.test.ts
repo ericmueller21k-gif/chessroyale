@@ -63,6 +63,20 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
+  it("the server too busy (D1 overloaded): the search goes on and asks again when told, with the ticket it has", async () => {
+    vi.stubGlobal("location", { search: "" });
+    const busy = { busy: true, message: "Servers are busy. Try again in a moment.", retryMs: 1 };
+    const answers: object[] = [busy, { searching: true, ticket: "t-1" }, busy, { code: "ABCDE" }];
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response(JSON.stringify(answers.shift()), { status: 200 })));
+    vi.resetModules();
+    const { DuelQueue } = await import("../src/duel.ts");
+    const q = new DuelQueue();
+    await q.start();
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1", "/api/1v1/play?search=TAB-1", "/api/1v1/play?ticket=t-1", "/api/1v1/play?ticket=t-1"]);
+    expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
+  });
+
   it("a search is saved for a reload after every ask, carried on with its ticket and wait, and forgotten once found", async () => {
     const saved = new Map<string, string>();
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) });

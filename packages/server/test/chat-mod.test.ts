@@ -208,7 +208,7 @@ describe("fair play's review page: a player's chat", () => {
         `Chat: <span class="cleared">open</span> · Name and icon: <span class="cleared">theirs to change</span> · <a href="/profile/${troll.id}">Their profile (name and icon)</a>`,
       );
       // (Nothing to release until a reset holds them: the button shows greyed.)
-      expect(page).toContain('<button name="action" value="chat:release" disabled>Let them change name and icon</button>');
+      expect(page).toContain('value="chat:release" disabled>Let them change name and icon</button>');
       const form = (fields: Record<string, string>, origin = "https://x") =>
         handleAdmin(new Request(`https://x/admin/fairplay/case/${troll.id}`, { method: "POST", headers: { origin, cookie }, body: new URLSearchParams(fields) }), env);
       // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
@@ -232,7 +232,7 @@ describe("fair play's review page: a player's chat", () => {
       // The reset holds (Dec 3): the page says so, and its button lets them change the name and icon again.
       const held = await (await get(`/admin/fairplay/case/${troll.id}`)).text();
       expect(held).toContain(`Name and icon: <b class="banned">held</b> since`);
-      expect(held).toContain('<button name="action" value="chat:release">Let them change name and icon</button>');
+      expect(held).toContain('value="chat:release">Let them change name and icon</button>');
       expect(held).toContain("<td>name and icon reset (held)</td>");
       await form({ action: "chat:release", chat_reason: "new name agreed by email" });
       expect(await getUser(sql, troll.id)).toMatchObject({ name: "Player", name_held: null });

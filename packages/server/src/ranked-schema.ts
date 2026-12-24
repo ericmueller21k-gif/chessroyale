@@ -287,6 +287,9 @@ export async function marksOf(sql: Sql, userId: string, mode: LeaveMode = "1v1")
   return rows.filter((r) => r.mode === mode).map((r) => ({ kind: r.kind === "leave" ? "leave" : "dodge", at: r.at, games: r.games, rp: r.rp }));
 }
 
+/** A player's ranked 1 v 1 row, in one wording for every part of an answer that asks for it, so it's read once (reads.ts readTogether). */
+export const RANKED_ROW = "SELECT rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak FROM ranked_1v1 WHERE user_id = ?";
+
 /** What the leave rules read of a person's row in their mode. */
 type LeavesRow = { games: number; last_at: number | null; ladder: number | null };
 
@@ -300,7 +303,7 @@ export async function rankedLeaves(sql: Sql, userId: string, now: number, mode: 
     marksOf(sql, userId, mode),
     read ??
       (mode === "1v1"
-        ? sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_1v1 WHERE user_id = ?", userId)
+        ? sql.first<LeavesRow>(RANKED_ROW, userId)
         : sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode)),
   ]);
   const games = row?.games ?? 0;

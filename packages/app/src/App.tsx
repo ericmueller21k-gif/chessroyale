@@ -141,7 +141,7 @@ const pageLoading = (
     <PageLoading />
   </div>
 );
-const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen", pageLoading);
+const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen", pageLoading);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
@@ -2264,7 +2264,13 @@ export function App() {
     setTowerBack(null);
     history.replaceState(null, "", `/tower${location.search}`);
     use(m);
-    if (e.game) void m.resume(e.game);
+    // (A kept game that can't be played on: dropped, and the same floor from its start, no life spent. Dec 23.)
+    if (e.game)
+      void m.resume(e.game).catch(() => {
+        m.dispose();
+        const { game: _game, ...kept } = m.tower!.floorKept;
+        void startTowerFloor({ ...e, kept, game: null });
+      });
     else m.start();
     return true;
   };
@@ -2567,7 +2573,7 @@ export function App() {
   const playNear = !!match || !!inLine || raidOpen || !!squads || !!duelQueue || !!duel || !!awayMatch || !!awaySquads;
   useEffect(() => {
     if (!playNear) return;
-    void enginePool();
+    void enginePool().catch(() => {});
     void game.preload();
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);

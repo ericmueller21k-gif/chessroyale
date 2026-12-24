@@ -310,7 +310,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     own `pool` (`/api/play`, `/api/squads/play`, `/api/squads/party`, `/api/1v1/play`: `testPool` in `index.ts`); a 1 v 1
     game's own `clock=SECONDS` (each side's clock, no increment: `/api/1v1/play`); a crate's forced
     `fischer` and `shiny` (`/api/locker/open`: since Nov 9 only where `TEST_SWITCHES` is "1", never an admin's on production), and its
-    `bonus` (Nov 24: `true` or a crate's id; where `TEST_SWITCHES` is "1" an opening gives a bonus crate only when asked, so tests' counts
+    `bonus` (Nov 24: `true` or a crate's id; where `TEST_SWITCHES` is "1" an opening gives a bonus item only when asked, so tests' counts
     stay put; production always rolls its own and ignores it: shop.md, "The bonus crate"). One check,
     `testSwitchesOn` (`admin.ts`). And the Worker variable `CUTSCENE_HOLD_MS` (1 000 to 120 000, only with `TEST_SWITCHES` "1"; the e2e
     server's is 12 000): the Hidden Boss's cutscene's hold online instead of `RECLUSE_CUTSCENE.holdMs`, the scene sped up to fit it.
@@ -320,7 +320,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   - **The app's** (read only through `testParams()` in `packages/app/src/test-switches.ts`; `/api/auth/config` says
     `testSwitches` where the server has them on, `/api/me` says `admin`): all of the above, and `debug` (the match on
     `window`), `nolanding`, `boss=<id>` (skips the boss menu), `win`, `mate`, `lateStart=MS` (Dec 9: a town challenge's battle starts that much later under its transition, for the late card), `spare` (Dec 7: `spare=0` or `1`; solo, the boss never plays a move that ends the game while he has another; on in every e2e page without it, the harness's `bossesSpare` in `e2e/helpers.ts`), `phase`, `cutscene=SECONDS` (1 to 120: the Hidden Boss's
-    cutscene sped up into that long, solo), `laststand`, `side`, `wip` and
+    cutscene sped up into that long, solo), `laststand`, `cheer=ahead|streak|thin|nearly` (Dec 23: your champion gives that cheer from your second move), `side`, `wip` and
     `kit`, a crate page's `fischer`, `shiny` and `bonus` (`bonus=1` or `bonus=<crate id>`) and its "Testing:" boxes, `tease=shoot|back|miss` (Dec 6: a boss crate's opening teases that way, as the page opened; the app's alone, the server never sees it), and 1 v 1's `fewAfter=SECONDS` (the "Few players
     online" choice sooner) and `clock` (the bot game's clock too), and `quests=mock|done|entry` (the daily quests overlay mockup over home with fake data, Nov 9: `quests-mock.ts`), and `cardMs=MS` (home's Boss Battle card turns to the
   next boss this often instead of every 30 s), and `town=A` or `town=B` (home's Chess Town button shows that picture instead of a random one: not gated, anyone's address), and `barslot=1` (the boss bar's free room for a boss's own prop drawn with a
@@ -796,7 +796,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   (needs a server with the test switches on). An admin sees the same live at `/sizes`. A screen with no scene yet gets one line in
   `scenes.ts` (and its drawing in `scene-views.tsx`). Unit: `packages/app/test/scenes.test.ts`; e2e: `e2e/sizes.spec.ts`.
 - Load: see `DEPLOY.md`, "Load testing". Run wrangler from a copy you aren't editing (it reloads on every change).
-  **Last staging run: Dec 17, 1,000 players** ([report](../../reports/load/staging-1000-dec.md)): 677 failed on arrival with D1
+  **Last staging run: Dec 24, 1,000 players** ([report](../../reports/load/staging-1000-dec24.md)): 863 got into a match, and D1 still
+  overloads in the arriving minute, answered "busy" with nobody's account or PLAY lost. 48 met an address not ready and 89 a refused socket
+  the generator never retried; both are fixed in the test.
+  **Dec 17, 1,000 players** ([report](../../reports/load/staging-1000-dec.md)): 677 failed on arrival with D1
   overloaded ("too many resources consumed within a 10 second window"). An arriving player costs about 62 D1 statements (a new guest's
   `/api/me` alone 37; October's whole arrival was about 11), and steady play about 7 reads per player per minute. D1 on the arrival path
   is the first choke point, already at 1,000; the lobbies, matchmaker and live hub held (moves 42 ms p50). The proposed fixes are listed
@@ -812,6 +815,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   every arrival call's number is held by `arrival.test.ts`; Dec 22: 15, the session read once a call, and
   [who reads it](../../reports/load/local-500-sessions.md)), an overloaded D1 is answered "busy" (`overloadAnswer`) and the app waits in
   line on the splash. `run.ts --signed-in KEY` load-tests signed-in players on a local server.
+  **Since Dec 23** ([decision](../decisions/2026-12-23-arrival-reads-part-2.md), [numbers](../../reports/load/arrival-2026-12-23.md)): a
+  new account's home is 46 statements and a later one 30; 1 v 1 PLAY 11 (it was 25). `arrival.test.ts` holds each call's number exactly:
+  a read added or saved changes it in the same PR. An overload keeps a 1 v 1 or Auto chess search going. Staging's next run, when Eric
+  says yes: `scripts/load/staging.sh check --yes` (`check` alone says its cost and starts nothing).
 
 ## Rules for this area
 

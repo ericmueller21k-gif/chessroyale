@@ -1,4 +1,4 @@
-import { OPS, championAsset, crateDef, xpDayStart, type BonusRoll, type ChampionCopy, type CrateRoll, type SpendPlan } from "@chessroyale/core";
+import { OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /**
@@ -216,6 +216,17 @@ export const leg = {
   coins: (user: string, delta: number, source: string | null = null) => {
     if (delta < 0) throw new Error("ledger: coins are spent through spendLegs (earned first: purchases.ts applySpend), never leg.coins");
     return walletLeg("coins", user, delta, source);
+  },
+  /** Coins a deleted account of the same person owed (Dec 23; purchases.ts restoreCounts): off the wallet, made if there's none, below zero. */
+  debt: (user: string, coins: number): Leg => {
+    if (coins <= 0) throw new Error("ledger: a debt is more than 0 coins");
+    return {
+      kind: "coins",
+      asset: "",
+      delta: -coins,
+      source: null,
+      writes: (o) => [stmt(`INSERT INTO wallets (user_id, coins) SELECT ?, ? WHERE ${o.sql} ON CONFLICT (user_id) DO UPDATE SET coins = coins + excluded.coins`, user, -coins, ...o.params)],
+    };
   },
   crates: (user: string, delta: number, source: string | null = null) => walletLeg("crates", user, delta, source),
   keys: (user: string, delta: number, source: string | null = null) => walletLeg("keys", user, delta, source),
@@ -461,7 +472,7 @@ export function takeBackLegs(user: string, ref: string, coins: number, remaining
 }
 
 /**
- * Bonus crates (Nov 24; core bonus-crate.ts): held where their crate is (a series crate's count in `series_crates`, a boss crate's row in
+ * Bonus crates held (given Nov 24 to Dec 23; since then a bonus crate opens on the spot and none is given to hold: core bonus-crate.ts): held where their crate is (a series crate's count in `series_crates`, a boss crate's row in
  * `boss_crates`) under their crate's id with this prefix ("bonus:winter-1", "bonus:boss-tiger"). So each is a count of its own and the
  * ledger's asset, and it closes with an erased account and shows in the account's download as every crate
  * does, with no new column and no migration. Its opening takes it as any crate, and never rolls a bonus (locker.ts openCrate,
@@ -480,27 +491,6 @@ export function foldBonus(held: Record<string, number>): { all: Record<string, n
     if (crate !== stored) bonus[crate] = (bonus[crate] ?? 0) + n;
   }
   return { all, bonus };
-}
-
-/**
- * An opening's bonus (`b`), as legs of the opening's own op: the crate, as a bonus one, into your series crates (a new boss_crates row
- * `row` for a boss's crate), and its crate key when it opens with one. `source`: what the opening gave (its item's id).
- */
-export function bonusLegs(user: string, b: BonusRoll, source: string, row: string, now: number): Leg[] {
-  return [
-    crateDef(b.crate) ? leg.seriesCrates(user, bonusAsset(b.crate), 1, source) : leg.bossCrateIn(user, row, bonusAsset(b.crate), now),
-    ...(b.key ? [leg.keys(user, 1, source)] : []),
-  ];
-}
-
-/** The bonus an opening (op `opId`) gave, as stored (every attempt at the opening answers this). Null: none. */
-export async function openedBonus(sql: Sql, opId: string): Promise<BonusRoll | null> {
-  const legs = await sql.all<{ asset_kind: string; asset_id: string }>(
-    "SELECT asset_kind, asset_id FROM ledger WHERE op_id = ? AND delta > 0 AND asset_kind IN ('series_crate', 'boss_crate', 'keys') ORDER BY leg",
-    opId,
-  );
-  const crate = legs.find((l) => l.asset_kind !== "keys" && l.asset_id.startsWith(BONUS_PREFIX));
-  return crate ? { crate: crate.asset_id.slice(BONUS_PREFIX.length), key: legs.some((l) => l.asset_kind === "keys") } : null;
 }
 
 /** One event: its key, why, its guard, its legs (one account's), and any rows that go with it that aren't balances. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHROMAS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bundleCrates, centsForCoins, championPool, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
+import { CHROMAS, CRATE_BONUS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bonusOddsLine, bundleCrates, centsForCoins, championPool, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
 import { chance, championFacts, crateFacts, forgeRows, inDollars } from "../src/components/buy-odds.ts";
 import { handbookSections } from "../src/handbook/content.ts";
 import { COIN_WORDS, cratesLine } from "../src/payments.ts";
@@ -60,6 +60,11 @@ describe("the buy pop-ups' odds", () => {
     expect(MYTHIC_CRATE.strip.every((x) => x.tier === "fischer")).toBe(true);
     expect(crateFacts("gift", offerPrice).label).toBeUndefined();
   });
+  it("every crate and the key say the bonus item's chance, as the crate pages do; a champion and the Forge have none", () => {
+    for (const o of ["gift", "beta", "spring", "boss", "bundle", "key"] as const) expect(row(crateFacts(o, offerPrice).rows, "Bonus item"), o).toBe(chance(CRATE_BONUS.chance));
+    expect(bonusOddsLine()).toContain(`a bonus item ${chance(CRATE_BONUS.chance)} of the time`);
+    for (const rows of [championFacts([], SHOP.champions.roll, 500).rows, forgeRows()]) expect(row(rows, "Bonus item")).toBeUndefined();
+  });
   it("the odds are what the rolls give: the Boss Crate and the bundle, whose crate is random too", () => {
     const rng = mulberry32(7);
     const N = 15_000;
@@ -106,10 +111,10 @@ describe("the full cost", () => {
     expect(row(crateFacts("gift", offerPrice, false).rows, "Crate and its key")).toBe(String(both));
     expect(row(crateFacts("gift", (o) => offerPrice(o) + 10, false).rows, "Crate and its key")).toBe(String(both + 20));
     expect(row(crateFacts("key", offerPrice, false).rows, "Crate and its key")).toBe(String(both));
-    for (const o of ["boss", "bundle"] as const) expect(crateFacts(o, offerPrice, true).rows.map((r) => r.name)).toEqual(["Rarest items", "To buy these coins"]);
+    for (const o of ["boss", "bundle"] as const) expect(crateFacts(o, offerPrice, true).rows.map((r) => r.name)).toEqual(["Rarest items", "Bonus item", "To buy these coins"]);
   });
   it("dollars show only while coins are sold (PAYMENTS.live)", () => {
-    const rows = (sold?: boolean) => JSON.stringify([crateFacts("gift", offerPrice, sold).rows, crateFacts("boss", offerPrice, sold).rows, championFacts([], SHOP.champions.roll, 500, sold).rows, forgeRows(sold)]);
+    const rows = (sold?: boolean) => JSON.stringify([crateFacts("gift", offerPrice, sold).rows, crateFacts("boss", offerPrice, sold).rows, championFacts([], SHOP.champions.roll, 500, sold).rows, forgeRows(500, sold)]);
     expect(rows(false)).not.toContain("$");
     expect(rows(true).split("$").length - 1).toBe(4);
     expect(rows()).toBe(rows(PAYMENTS.live));
