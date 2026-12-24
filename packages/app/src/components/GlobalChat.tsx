@@ -2,7 +2,7 @@ import { Fit } from "./Fit.tsx";
 import { clockLocale, t, type Key } from "../i18n/index.ts";
 import { sayWords } from "../say-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_TYPED, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
+import { CHAT_TYPED, GLOBAL_CHAT, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
 import { account, limitedGuest, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { chatBlockNow, chatBlockText } from "../chat-mod.ts";
@@ -10,6 +10,7 @@ import { TYPE_LOCK_TEXT, chatOn, onChatOn, setChatOn } from "../chat-on.ts";
 import { ChatText, sayLabel, EmojiPicker } from "../chat-emoji.tsx";
 import { globalChat, lineText, type GlobalLine } from "../global-chat.ts";
 import { openProfile } from "../profile-nav.ts";
+import { cutTownText, withChatCode } from "../town/chat-net.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { GearIcon } from "./MatchMenu.tsx";
 
@@ -306,7 +307,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
             onPick={(code) => {
               const at = field.current?.selectionStart ?? draft.length;
               const before = draft.slice(0, at);
-              setDraft(`${before}${before && !before.endsWith(" ") ? " " : ""}${code} ${draft.slice(at)}`.slice(0, 200));
+              setDraft(withChatCode(draft, `${before}${before && !before.endsWith(" ") ? " " : ""}${code} ${draft.slice(at)}`, GLOBAL_CHAT.maxChars));
               setPicker(false);
               field.current?.focus();
             }}
@@ -341,13 +342,16 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
               type="text"
               enterKeyHint="send"
               autoComplete="off"
-              maxLength={200}
               aria-label={t("chat.sendMessage")}
               placeholder={why ?? (waitS > 0 ? t("chat.nextIn", { n: waitS }) : t("chat.sendMessage"))}
               disabled={!!why}
               value={why ? "" : draft}
               onInput={(e) => {
-                setDraft(e.currentTarget.value);
+                // (It stops at the server's own limit, as the match chat's: QuickChat.tsx, Dec 24.)
+                const el = e.currentTarget;
+                const cut = cutTownText(el.value, GLOBAL_CHAT.maxChars);
+                if (cut !== el.value) el.value = cut;
+                setDraft(cut);
                 if (globalChat.error) globalChat.clearError();
               }}
               onKeyDown={(e) => e.key === "Escape" && setPicker(false)}

@@ -459,8 +459,8 @@ function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false 
   return <ResultsScreen match={match} placement={1} winner={youName()} onAgain={noop} onHome={noop} />;
 }
 
-/** The longest message a chat takes (200 letters). */
-const LONG_LINE = "Good luck everyone, and please someone keep an eye on the queen this time, because last floor we lost her on move 9 and it took all three of us the rest of the game to win it back. Ready if you are!";
+/** As long as a chat message gets (GLOBAL_CHAT.maxChars: 80). */
+const LONG_LINE = "Good luck everyone, and please someone keep an eye on the queen on Wrangler's g7";
 
 /** A party of three's floor won, run by the server (Dec 24): its chat (the longest message, then a short one) under the way back. */
 function TowerPartyScene() {

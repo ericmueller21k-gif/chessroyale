@@ -6,5 +6,6 @@
   Whole at 8 px beats cut at 9. The clerk's seats give up their gaps, then shrink to 11 px, then take two rows.
 - **The small players' lists** draw ratings at 11 px with a smaller flame.
 - **A party floor's end page** has its button over the chat, as a raid's, and no line on ranking.
-- **Chat messages** wrap in every feed that scrolls. The phone's split chat and the pop-ups over the board are as before.
+- **Chat messages** wrap in every feed, a phone's Chat tab too, so none is cut. The match's and the global chat's fields stop at the server's 80 letters
+  (they took 200, and a longer message was refused and lost).
 - **The tower shop's title** lines up with its row.

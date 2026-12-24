@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { BANNED_LINE, pausedLine } from "@chessroyale/core";
+import { BANNED_LINE, GLOBAL_CHAT, pausedLine } from "@chessroyale/core";
 import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
@@ -619,7 +619,7 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
     await expect.poll(async () => (await floorNow(page))?.mates ?? null, { timeout: 60_000 }).toBe(0);
   });
 
-test("a party floor's end page: Back to the tower over the chat and inside a computer's window, no word on ranking; a 200-letter message whole in a feed that keeps its size, the newest line in view (Dec 24)", async ({ page }) => {
+test("a party floor's end page: Back to the tower over the chat and inside a computer's window, no word on ranking; the longest chat message whole in a feed that keeps its size, the newest line in view (Dec 24)", async ({ page }) => {
   await page.goto("/?scene=tower-party");
   const back = page.getByRole("button", { name: "Back to the Battle Tower" });
   const feed = page.locator(".qfeed.scroll");
@@ -633,16 +633,18 @@ test("a party floor's end page: Back to the tower over the chat and inside a com
     const range = document.createRange();
     const right = () => (range.selectNodeContents(words), Math.max(...[...range.getClientRects()].map((r) => r.right)));
     const box = el.getBoundingClientRect();
+    const whole = words.textContent!.length;
     const rows = () => (range.selectNodeContents(words), new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size);
     const long = { rows: rows(), inside: right() <= box.right, height: el.clientHeight };
-    // One word of 200 letters: broken, still inside the feed.
-    words.firstChild!.nodeValue = "x".repeat(200);
+    // One word that long: broken, still inside the feed.
+    words.firstChild!.nodeValue = "W".repeat(whole);
     const word = { rows: rows(), inside: right() <= box.right, height: el.clientHeight };
     el.querySelector<HTMLElement>(".qline")!.style.display = "none";
-    return { long, word, alone: el.clientHeight };
+    return { whole, long, word, alone: el.clientHeight };
   });
+  expect(read.whole, "as long as a message gets").toBe(GLOBAL_CHAT.maxChars);
+  expect(read.word.rows, "a long word on more than one row").toBeGreaterThan(1);
   for (const r of [read.long, read.word]) {
-    expect(r.rows, "more than one row").toBeGreaterThan(1);
     expect(r.inside, "inside the feed").toBe(true);
     expect(r.height, "the feed's height, the long line there or not").toBe(read.alone);
   }

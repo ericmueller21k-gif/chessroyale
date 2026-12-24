@@ -16,6 +16,7 @@ import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
+import { cutTownText, withChatCode } from "../town/chat-net.ts";
 import { media } from "../media";
 
 /**
@@ -222,7 +223,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         <EmojiPicker
           onPick={(code) => {
             const d = kept.draft;
-            setDraft(`${d}${d && !d.endsWith(" ") ? " " : ""}${code} `.slice(0, 200));
+            setDraft(withChatCode(d, `${d}${d && !d.endsWith(" ") ? " " : ""}${code} `, GLOBAL_CHAT.maxChars));
             setPicker(false);
             field.current?.focus();
           }}
@@ -253,12 +254,17 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
             type="text"
             enterKeyHint="send"
             autoComplete="off"
-            maxLength={200}
             aria-label={t("chat.sendMessage")}
             placeholder={why ?? t(!chat.hasTeams() ? "chat.sendMessage" : chat.to === "team" ? "chat.messageTeam" : "chat.messageAll")}
             disabled={shut}
             value={shut ? "" : draft}
-            onInput={(e) => setDraft(e.currentTarget.value)}
+            onInput={(e) => {
+              // (It stops at the server's own limit, as the town's: it took 200, and past 80 the message was refused and lost. Dec 24.)
+              const el = e.currentTarget;
+              const cut = cutTownText(el.value, GLOBAL_CHAT.maxChars);
+              if (cut !== el.value) el.value = cut;
+              setDraft(cut);
+            }}
             onKeyDown={(e) => e.key === "Escape" && setPicker(false)}
           />
         )}

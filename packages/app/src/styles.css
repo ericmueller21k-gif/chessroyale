@@ -17166,19 +17166,23 @@ button.fd-seat {
 .qfeed.scroll > :first-child {
   margin-top: auto;
 }
+/* (A long message is read whole: its words go on under the name, as the global chat's do. Dec 24.) */
 .qline {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 5px;
   min-width: 0;
   min-height: 22px;
   font-size: 12px;
   line-height: 16px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.qline > * {
+  vertical-align: middle;
+}
+.qline > * + * {
+  margin-left: 5px;
 }
 .qicon {
-  flex: none;
+  display: inline-block;
   width: 18px;
   height: 18px;
   border-radius: 4px;
@@ -17197,11 +17201,9 @@ img.qicon {
   text-overflow: ellipsis;
 }
 .qline-name {
-  flex: 0 4 auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-width: 0;
   max-width: 60%;
   min-height: 22px;
   padding: 0;
@@ -17210,6 +17212,7 @@ img.qicon {
   color: var(--qc-name);
   font: inherit;
   font-weight: 800;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
@@ -17225,36 +17228,11 @@ img.qicon {
   border-width: 1px;
   border-color: #8a93a3;
 }
-.qline-text {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 66%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .qline.emoji .qline-text {
   font-size: 17px;
 }
-/* Where the feed scrolls, a long message is read whole: its words go on under the name, as the global chat's do (Dec 24). */
-.qfeed.scroll .qline {
-  display: block;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.qfeed.scroll .qline > * {
-  vertical-align: middle;
-}
-.qfeed.scroll .qline > * + * {
-  margin-left: 5px;
-}
-.qfeed.scroll .qicon {
-  display: inline-block;
-}
-.qfeed.scroll .qline-to {
-  display: inline-block;
-}
 .qline-to {
-  flex: none;
+  display: inline-block;
   padding: 0 3px;
   border: 1px solid var(--qc-edge);
   border-radius: 4px;
