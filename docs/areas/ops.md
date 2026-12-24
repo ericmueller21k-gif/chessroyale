@@ -13,7 +13,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   D1 (`hunchess`) for accounts, results, the locker, fair play and budgets. The domain is hunchess.com.
 - **Deploy:** every push to `main` builds (`npm run build`) and deploys (`npx wrangler deploy`) through Workers Builds.
   The "Workers Builds: chessroyale" check fails instantly on PR branches (Cloudflare's preview build for non-production
-  branches): only `check` (typecheck and unit tests, `.github/workflows/check.yml`: since Nov 6 `unit` and `chess`, packages/chess's tests,
+  branches): only `check` (typecheck and unit tests, `.github/workflows/check.yml`: since Nov 6 `unit` (two halves
+  since Dec 24: packages/app, and the rest; [decision](../decisions/2026-12-24-unit-tests-two-halves.md)) and `chess`, packages/chess's tests,
   run side by side and `check` is green when both are) and the e2e run decide whether a PR
   is green. On a PR `chess` plays 1 in 4 of `boss-kit-side.test.ts`'s pairs (rotated by the PR number; main plays every
   pair: [decision](../decisions/2026-11-27-kit-side-sample.md)) and 1 in 4 of `packages/server/test/boss-kit-parity.test.ts`'s battles
