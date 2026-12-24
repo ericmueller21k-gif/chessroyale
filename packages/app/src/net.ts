@@ -553,18 +553,32 @@ export class NetMatch implements GameView {
     this.hint = [];
     this.emit();
     // (A boss power limits the moves: the hints are the best of the allowed ones. Sawyer's Saw Swap: its moves as the judge scores them.)
-    const allowed = this.boss?.powers?.allowed ?? undefined;
-    void this.engines()
-      .then(async (engines) => {
-        const all = await this.top.get(engines[0]!, fen);
-        const top = allowed ? judgeCandidates({ allowed }, all, (await allowedSearch(engines[0]!, { fen, allowed }, all)) ?? []) : all;
-        return this.withSwap(engines[0]!, fen, top);
-      })
+    void this.topHere(fen)
       .then((top) => {
         if (this.phase.kind === "play" && this.phase.board.fen === fen) {
           this.hint = hintsFrom(fen, top);
           this.emit();
         }
+      })
+      .catch(() => undefined);
+  }
+  /** The best moves of this turn's position, of those a boss power allows. */
+  private async topHere(fen: string): Promise<MoveScore[]> {
+    const allowed = this.boss?.powers?.allowed ?? undefined;
+    const engines = await this.engines();
+    const all = await this.top.get(engines[0]!, fen);
+    const top = allowed ? judgeCandidates({ allowed }, all, (await allowedSearch(engines[0]!, { fen, allowed }, all)) ?? []) : all;
+    return this.withSwap(engines[0]!, fen, top);
+  }
+  /** The turn missed as the battle was lost on time was never scored: this device finds its best move, for the result's review. */
+  private bestOfMissed() {
+    const missed = this.moves.at(-1);
+    if (!missed || missed.move !== null || missed.bestMove) return;
+    void this.topHere(missed.fen)
+      .then(([best]) => {
+        if (!best) return;
+        this.moves = this.moves.map((m) => (m === missed ? { ...missed, bestMove: best.move } : m));
+        this.emit();
       })
       .catch(() => undefined);
   }
@@ -855,6 +869,7 @@ export class NetMatch implements GameView {
         if (m.moves.length < this.moves.length) return;
         this.moves = m.moves;
         this.judgedKey = m.upTo;
+        this.bestOfMissed();
         return this.emit();
       case "moved":
         if (m.key !== this.key) return;

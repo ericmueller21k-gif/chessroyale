@@ -50,6 +50,7 @@ import {
   maskedFen,
   toSan,
   loggedMoves,
+  noteMissed,
   noteMoves,
   roundDecided,
   type MovesLog,
@@ -1734,6 +1735,18 @@ export class LobbyCore {
   private sendMoves(playerId: string) {
     const mine = loggedMoves(this.r.moves, playerId);
     if (mine.length) this.send(playerId, { t: "myMoves", moves: mine, upTo: this.r.moves!.upTo }, false);
+  }
+
+  /** Lost on time with nobody's move in: the turn is in everyone's own moves, for the result's review only (nothing counts or scores it). */
+  private missedAsLost() {
+    const { stage, round } = this.runner!.state;
+    const log = (this.r.moves ??= { boards: [], by: {}, upTo: this.r.round!.key });
+    for (const [boardId, ids] of this.runner!.groups) {
+      const people = ids.filter((id) => !!this.human(id) && !this.human(id)!.resident);
+      if (noteMissed(log, stage, round, this.runner!.boards.get(boardId)!.fen, people, this.settings.missedMoveScore)) this.r.movesV = (this.r.movesV ?? 0) + 1;
+    }
+    log.upTo = this.r.round!.key;
+    for (const h of this.r.humans) this.sendMoves(h.id);
   }
 
   /** Sends a (re)connected player everything they need: welcome, lobby, their moves so far, the current phase, any host work. */
@@ -4444,9 +4457,15 @@ export class LobbyCore {
     if (!this.roundDone() && this.extendForExtraTime()) return;
     // (The battle's one clock out and no move in: lost on time now, with nothing to score.)
     const clockEnd = this.runner.matchClockEndsAt();
-    if (clockEnd !== null && this.io.now() >= clockEnd && !this.r.humans.some((h) => this.doneThisRound(h.id))) return this.matchClockEnd();
+    if (clockEnd !== null && this.io.now() >= clockEnd && !this.r.humans.some((h) => this.doneThisRound(h.id))) {
+      this.missedAsLost();
+      return this.matchClockEnd();
+    }
     // (As much for the bank of any boss battle: a party's, Santa's match. Dec 24.)
-    if (this.runner.boss && this.io.now() >= this.r.round.deadline && !this.r.humans.some((h) => this.doneThisRound(h.id)) && this.runner.loseOnTime(!!this.r.party)) return this.lostOnTime();
+    if (this.runner.boss && this.io.now() >= this.r.round.deadline && !this.r.humans.some((h) => this.doneThisRound(h.id)) && this.runner.loseOnTime(!!this.r.party)) {
+      this.missedAsLost();
+      return this.lostOnTime();
+    }
     if (this.r.round.extra) this.runner.spendExtraTimes(this.r.round.extra);
     this.r.phase = "scoring";
     // (Each person's own moves (XP's minimum and the daily reward's, boss tokens, the Welcome Crate): every turn they took, a pick
