@@ -470,8 +470,9 @@ function TowerPartyScene() {
     const chat = sceneChat();
     chat.onLog(
       [
-        { n: 1, from: "p2", say: "", text: LONG_LINE, to: "all", team: null, at: 0 },
-        { n: 2, from: "you", say: "", text: "Will do", to: "all", team: null, at: 0 },
+        // (`&lines=8`: that many, for a feed with more than it shows.)
+        ...Array.from({ length: Number(new URLSearchParams(location.search).get("lines") ?? 2) - 1 }, (_, i) => ({ n: i + 1, from: "p2", say: "" as const, text: LONG_LINE, to: "all" as const, team: null, at: 0 })),
+        { n: 99, from: "you", say: "", text: "Will do", to: "all", team: null, at: 0 },
       ],
       [],
     );

@@ -51,6 +51,8 @@ Lane: `social`.
   options' "Show new messages as a bubble while chat is hidden") and its pref (`brc.chatBubbles`) are gone, in every
   mode: a line shows only in the chat box or tab (and an emoji's float on the scoreboard); while chat is hidden the
   Chat tab counts what's new. e2e `chat.spec.ts` watches that nothing of a new line shows outside the box.
+- **A long message wraps wherever the feed scrolls** (Dec 24: the match, the end page, the lobby); the feed keeps its size and follows the newest line. The
+  phone's split chat keeps one row a line.
 - **The town square's chat log** is its own thing (a fading log in the top left of `/town`: the bosses' and kids' chatter,
   and signed-in players' typed messages, below): its look in [town-square.md](town-square.md), "The chat log". Since Nov 12 the
   server also says "Ann has entered the town." when a player comes in (once per visit, a quick reconnect skipped, a burst as one

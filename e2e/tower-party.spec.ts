@@ -124,6 +124,17 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   await expect(clerk.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
   const start = clerk.getByRole("button", { name: "Start together", exact: true });
   await expect(start).toBeEnabled({ timeout: 20_000 });
+  // (Dec 24: the invite page flashed up before every party floor. What every frame shows from here to the first move, one word a change.)
+  for (const p of [ann.page, bo.page])
+    await p.evaluate(() => {
+      const seen: string[] = ((window as any).__screens = []);
+      const look = () => {
+        const now = document.querySelector(".screen.lobby") ? "invite page" : document.querySelector(".hb-board") ? "battle" : document.querySelector("canvas.town-shop-canvas") ? "room" : "neither";
+        if (now !== seen.at(-1)) seen.push(now);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
   await start.click();
   for (const p of [ann.page, bo.page]) await expect.poll(async () => (await floorNow(p))?.floor ?? null, { timeout: 60_000 }).toBe(1);
   // (Each sees the other's pawn walk in: one mate in the floor room.)
@@ -132,6 +143,7 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   await expect.poll(async () => { const f = await floorNow(ann.page); return !!f && f.t !== null && f.go !== null && f.t > f.go - 900; }, { timeout: 15_000 }).toBe(true);
   await still(ann.page, "party-walk-in");
   for (const p of [ann.page, bo.page]) await expect.poll(() => phase(p), { timeout: 120_000 }).toBe("play");
+  for (const p of [ann.page, bo.page]) expect(((await p.evaluate(() => (window as any).__screens)) as string[]).slice(-2), "the floor's room straight into its battle").toEqual(["room", "battle"]);
   await expect(ann.page.locator(".tw-strip, .tw-col-title").first()).toContainText("Floor 1");
   // (Dec 22: beside "P1/2" the hearts lay over "Floor 1" at 360 and 390 px. The title ends before them, all of it on screen, on their row.)
   const size = ann.page.viewportSize()!;
@@ -146,6 +158,26 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
       { message: `the title and the hearts at ${width} x ${height}` })
       .toEqual({ apart: true, whole: true, row: true });
   }
+  // (Dec 24: the best rating's flame pushed it onto the power-ups, "1942" and "0" read as "19420". 4 px or more between them in every row, the
+  // ratings' right edges in one line, with two digits of power-ups too.)
+  await ann.page.evaluate(() => {
+    const m = (window as any).match;
+    const real = m.standings.bind(m);
+    m.standings = () => real().map((s: any, i: number) => ({ ...s, rating: [1942, 1888][i], powerUps: [0, 10][i] }));
+  });
+  await expect(ann.page.locator(".tower-row .t-elo.top .glyph-fire")).toBeVisible();
+  const list = await ann.page.evaluate(() => {
+    const box = (e: Element) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return r.getBoundingClientRect();
+    };
+    return [...document.querySelectorAll(".tower-rows .tower-row")].filter((row) => row.getClientRects().length).map((row) => ({ rating: box(row.querySelector(".t-elo")!).right, pu: box(row.querySelector(".t-pu")!).left }));
+  });
+  expect(list).toHaveLength(2);
+  for (const r of list) expect(r.pu - r.rating, "between the rating and the power-ups").toBeGreaterThanOrEqual(4);
+  expect(Math.abs(list[0]!.rating - list[1]!.rating), "the ratings' right edges in one line").toBeLessThanOrEqual(0.5);
+  await ann.page.evaluate(() => delete (window as any).match.standings);
   await ann.page.setViewportSize(size);
 
   // (Ann's floor pays a level-up, as the server's answer says: a one-move floor pays no XP itself.)
@@ -581,3 +613,36 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
     await start("Start");
     await expect.poll(async () => (await floorNow(page))?.mates ?? null, { timeout: 60_000 }).toBe(0);
   });
+
+test("a party floor's end page: Back to the tower over the chat and inside a computer's window, no word on ranking; a 200-letter message whole in a feed that keeps its size, the newest line in view (Dec 24)", async ({ page }) => {
+  await page.goto("/?scene=tower-party");
+  const back = page.getByRole("button", { name: "Back to the Battle Tower" });
+  const feed = page.locator(".qfeed.scroll");
+  await expect(feed.locator(".qline")).toHaveCount(2);
+  await expect(page.getByText(/^Unranked/)).toHaveCount(0);
+  const [b, f] = [(await back.boundingBox())!, (await feed.boundingBox())!];
+  expect(b.y + b.height, "the button over the chat").toBeLessThanOrEqual(f.y);
+  if (test.info().project.name !== "phone") expect(b.y + b.height, "the button inside the window").toBeLessThanOrEqual(page.viewportSize()!.height);
+  const read = await feed.evaluate((el) => {
+    const words = el.querySelector(".qline .qline-text")!;
+    const range = document.createRange();
+    const right = () => (range.selectNodeContents(words), Math.max(...[...range.getClientRects()].map((r) => r.right)));
+    const box = el.getBoundingClientRect();
+    const rows = () => (range.selectNodeContents(words), new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size);
+    const long = { rows: rows(), inside: right() <= box.right, height: el.clientHeight };
+    // One word of 200 letters: broken, still inside the feed.
+    words.firstChild!.nodeValue = "x".repeat(200);
+    const word = { rows: rows(), inside: right() <= box.right, height: el.clientHeight };
+    el.querySelector<HTMLElement>(".qline")!.style.display = "none";
+    return { long, word, alone: el.clientHeight };
+  });
+  for (const r of [read.long, read.word]) {
+    expect(r.rows, "more than one row").toBeGreaterThan(1);
+    expect(r.inside, "inside the feed").toBe(true);
+    expect(r.height, "the feed's height, the long line there or not").toBe(read.alone);
+  }
+  // More lines than the feed holds: it follows the newest.
+  await page.goto("/?scene=tower-party&lines=8");
+  await expect(feed.locator(".qline")).toHaveCount(8);
+  await expect.poll(() => feed.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+});
