@@ -23,7 +23,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   third loss ends the run. Every floor is one snug room in HunChess's colors (the town's
   challenge room as the model: `town/shops/challenge.ts`), its number big on both side walls; you walk in to the board and the
   floor's bosses come out of the top door. Between floors you may stop: the run is saved on the server (guests too) and resumes
-  on that floor; a solo floor rejoins after a reload.
+  on that floor; a solo floor rejoins after a reload (its page waits: crowd.md, "Coming back").
 - A party (up to 4) picks every move: the most picked is played, a tie goes to the engine's best (`partyMove`, `partyCloseCp` 0), the
   Boss Battle party's no-pick rules. Every member keeps a copy of the party's climb (below, "The party").
 - Built on **the board layer** (`packages/chess/src/board-layer.ts`, built Nov 18): one state per square, edge and piece, every
@@ -625,7 +625,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   way (TowerBar.tsx `Beaten`, the last 9), and "New best!" once the server says so (its row kept). Its Back opens the lobby on the square
   facing the clerk (`enterRoom`'s "straight" with `atKeeper`), his card closed, never the floor room; as it shows (`shopReady`) he says a line
   naming the floor and then a come-again line, in his bubble (the lobby's scene, `tower-scene.ts` `towerLobbyFx`'s `labels`, from the host's
-  `tower.clerk()`: Town.tsx `clerkS`; timing `SHOP_FEEL.clerkEnd`; his card opening ends them, Dec 24). The lines and their pure picker: `characters/tower-clerk-climb.ts`
+  `tower.clerk()`: Town.tsx `clerkS`; timing `SHOP_FEEL.clerkEnd`; his card opening ends them, Dec 24; his name tag waits while he talks, as any shopkeeper's does, `ShopRoom.tsx` `drawKeeperTag`). The lines and their pure picker: `characters/tower-clerk-climb.ts`
   (by floor 1-3, 4-10, 11-25, 26+, a new best, the top; never his last pick). A floor won or a life spent with lives left goes back to the
   floor room as before. `?clerkend=22` (admins testing) opens the town in the lobby with his lines for floor 22; the end page's scenes are
   `tower-climb-over` and `tower-climb-best`. Checks: app `test/tower-clerk-climb.test.ts`; `e2e/battle-tower.spec.ts`, the lives test's end

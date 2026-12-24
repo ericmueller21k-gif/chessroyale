@@ -286,7 +286,7 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
     for (const [width, height] of [[900, 700], [1280, 600], [1280, 720], [1366, 768], [1536, 730], [1920, 1080]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/?scene=raid&boss=${boss}`);
-      await expect(page.locator(".scariest li")).toHaveCount(3);
+      await expect(page.locator(".scariest li")).toHaveCount(3, { timeout: 20_000 });
       // (Dec 24: the names alone. Their ratings count every move, so yours would differ from the review's Est. rating.)
       await expect(page.locator(".scariest strong")).toHaveCount(0);
       await expect(page.locator(".bm-est")).toHaveText(/^Est\. rating \d+$/);

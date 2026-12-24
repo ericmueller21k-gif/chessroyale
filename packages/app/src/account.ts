@@ -306,6 +306,21 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /**
+ * A POST whose answer the caller reads whole, refusals too (PLAY, a new lobby). No answer, or one that isn't ours (a bare 500's page), says
+ * the app couldn't be reached, never the browser's own words for it (Dec 24).
+ */
+export async function postFor<T extends object>(path: string): Promise<{ res: Response; body: T }> {
+  try {
+    const res = await fetch(path, { method: "POST" });
+    const body: unknown = await res.json();
+    if (body && typeof body === "object") return { res, body: body as T };
+  } catch {
+    // Said below.
+  }
+  throw new Error(t("notices.offline"));
+}
+
+/**
  * A guest where sign-in is set up asks our server only what core's guestMayCall names (Eric, Dec 14: "I don't want anything wasting our
  * server resources for them"). Installed once as the app starts (main.tsx), around `fetch` itself, so every caller is covered, the ones
  * that fetch on their own too (the tower, friends, Squads, 1 v 1): a request to any other `/api/` route is answered here, unsent, as the
@@ -485,6 +500,7 @@ async function runLoad(name?: string): Promise<void> {
   // splash for 20 s). (Only the page's first load holds the splash: a Try again, or a load with the account already shown, doesn't.)
   const splash = setTimeout(() => {
     if (busy || load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
+    splashGaveUp = true;
     set({ config: { accounts: false, google: false, email: false, ...(state.config?.testSwitches ? { testSwitches: true } : {}) }, failed: "offline" });
     loadStep("last");
   }, FRONT_DOOR.splashWaitMs);
@@ -501,11 +517,12 @@ async function runLoad(name?: string): Promise<void> {
     const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
     if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
-    if (!config.accounts) return void ((loadedBy = load), set({ config, age, failed: null }), loadStep("last"));
+    if (!config.accounts) return void ((loadedBy = load), (splashGaveUp = false), set({ config, age, failed: null }), loadStep("last"));
     if (!busy) loadStep("account");
     const { soloOpen, ...profile } = await me;
     if (load < loadedBy) return latestLoad;
     loadedBy = load;
+    splashGaveUp = false;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
     set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(asked.kept, profile.user.id, soloOpen) });
     // (A board picked while it loaded: saved now. A failure shows the account's board again: saveBoard.)
@@ -519,6 +536,7 @@ async function runLoad(name?: string): Promise<void> {
     // answer keeps its test switch when only your profile failed (Oct 25: a CI run lost its ?boss= link that way, the switch going with
     // the profile).
     if (load !== loads || loadedBy >= load) return latestLoad;
+    splashGaveUp = false;
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
   } finally {
@@ -530,6 +548,8 @@ let lastName: string | undefined;
 let loads = 0;
 /** The newest load that succeeded: an older load's answer never writes over it (audit pass 3, item 29). */
 let loadedBy = 0;
+/** The splash has given up on the first load, which is still out (or the Try again after it): `failed` says offline, and the account may yet come. */
+let splashGaveUp = false;
 
 /**
  * The kept solo battle as the load found it (step 2): this account's, not stale and still open on the server (`soloOpen`): offered on its
@@ -955,7 +975,9 @@ export async function buyBoard(item: string): Promise<void> {
 let boardWanted: { by: string | null; item: string | null } | null = null;
 let boardSaving: Promise<void> | null = null;
 /** Your account on its way: no profile yet, and none failed (Shop.tsx's `loadingAccount`). */
-const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
+export const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
+/** Nobody can say yet whose account this is: on its way, or still out after the splash gave up on it (chat-on.ts). */
+export const accountUnknown = () => accountLoading() || (splashGaveUp && !state.profile);
 export function putOnBoard(item: string | null): Promise<void> {
   if (!state.profile && !accountLoading()) return Promise.resolve();
   // (`by`: whose pick it is; null while the account loads, and that account's once it has: sendBoard.)

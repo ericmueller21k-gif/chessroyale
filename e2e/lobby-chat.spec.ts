@@ -328,6 +328,26 @@ test("a private lobby: chat while you wait for the host", { tag: "@phone-only" }
   await chat.locator(".chat-emo-pick").first().click();
   await chat.getByRole("button", { name: "Send", exact: true }).click();
   await expect(chat.locator(".qline.you").locator("svg[data-emoji]")).toBeVisible();
+  // The longest message a player may type shows whole, wrapped; the box keeps its size and the feed is at its newest line (Dec 24: only
+  // its first 25 to 35 letters showed, and nothing opened the rest).
+  const empty = await box(chat);
+  const long = "Good luck everyone, and please somebody keep an eye on the knight on f6 tonight!";
+  expect(long.length).toBe(80);
+  await expect(async () => {
+    await chat.getByRole("textbox", { name: "Send a message" }).fill(long);
+    await chat.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(chat.locator(".qline.you", { hasText: long })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  const whole = await chat.locator(".qline.you", { hasText: long }).evaluate((line) => {
+    const words = line.querySelector(".qline-text")!;
+    const feed = line.closest(".qfeed")!;
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const [w, f] = [range.getBoundingClientRect(), feed.getBoundingClientRect()];
+    return { inside: w.left >= f.left && w.right <= f.right && w.top >= f.top && w.bottom <= f.bottom + 0.5, cut: getComputedStyle(words).whiteSpace === "nowrap" };
+  });
+  expect(whole, "every word inside the feed, on more than one line").toEqual({ inside: true, cut: false });
+  expect(await box(chat), "the chat's box keeps its size and place").toEqual(empty);
   // It doesn't crowd out the start button.
   const start = page.getByRole("button", { name: /^Start with/ });
   await expect(start).toBeVisible();

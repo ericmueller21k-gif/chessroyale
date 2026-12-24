@@ -71,9 +71,12 @@ export interface ChatHost {
  * player without an account (a bot) is muted for this match only.
  */
 /** Why this device's player can't type or send a line (MatchChat.typeLock), or null: the same for any chat, a bot game's lines too. */
-export function typeLockNow(): "quick" | "off" | "young" | "guest" | null {
+export function typeLockNow(): "quick" | "wait" | "off" | "young" | "guest" | null {
   if (!CHAT_TYPED) return "quick";
-  if (!chatOn()) return "off";
+  const on = chatOn();
+  // (Your account on its way: greyed, with no word of why until it's known.)
+  if (on === null) return "wait";
+  if (!on) return "off";
   if (tooYoung()) return "young";
   if (!account().profile?.user.signedIn) return "guest";
   return null;
@@ -196,7 +199,7 @@ export class MatchChat {
 
   /** This device gets players' typed lines: chat on (its opt-in). A device answered too young too since Dec 3 (Eric: it reads as a guest). */
   readsTyped(): boolean {
-    return CHAT_TYPED && chatOn();
+    return CHAT_TYPED && !!chatOn();
   }
 
   /** This player types: signed in, chat on, not too young (a guest or a device too young reads). */
@@ -210,7 +213,7 @@ export class MatchChat {
    * device answered too young, reads only; "guest": signed out, reads only. Each sees the same field, greyed with why. "quick": typed chat
    * off everywhere (CHAT_TYPED), the preset lines for everyone.
    */
-  typeLock(): "quick" | "off" | "young" | "guest" | null {
+  typeLock(): "quick" | "wait" | "off" | "young" | "guest" | null {
     return typeLockNow();
   }
 

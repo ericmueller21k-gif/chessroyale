@@ -39,6 +39,12 @@ export function clerkSaying(lines: readonly string[], ms: number): string | null
   return null;
 }
 
+/** When his last line is said, in ms after the lobby showed. */
+export function clerkSaidMs(lines: readonly string[]): number {
+  const F = SHOP_FEEL.clerkEnd;
+  return lines.reduce<number>((ms, line) => ms + F.lineMs + F.perCharMs * line.length + F.gapMs, F.firstMs) - F.gapMs;
+}
+
 /**
  * The lobby's scene: its two side walls, your best on the board (`best`: as last read, or null), and the clerk's lines as a climb ends
  * (`clerk`: as Town.tsx keeps them, or null), in his bubble over him, as a keeper's Talk line shows (ShopRoom.tsx `keeperSay`).
@@ -56,6 +62,11 @@ export function towerLobbyFx(best: () => number | null, clerk: () => ClerkSay | 
       const b = best();
       if (b !== was || (b !== null && !lines)) [was, lines] = [b, bestLines(b)];
       return lines;
+    },
+    // (From his first line to the end of his last, the breath between them too, so his tag doesn't blink there.)
+    keeperTalks: (now) => {
+      const c = clerk();
+      return !!c && c.t0 !== null && now - c.t0 >= SHOP_FEEL.clerkEnd.firstMs && now - c.t0 < clerkSaidMs(c.lines);
     },
     labels: (now) => {
       const text = saying(now);

@@ -109,7 +109,7 @@
       // loading now. The app moves it as each step finishes (loadbar.ts calls hcLoad); it never goes back. No step for STALL ms, or
       // a script that won't load: the line says so, with "Try again". Gone with the shell as the first real screen draws.
       (function () {
-        var AFTER = 2000, STALL = 20000; // FRONT_DOOR.loadBarAfterMs and loadBarStallMs (a unit test checks they agree)
+        var AFTER = 2000, STALL = 20000, AGAIN = 5000; // FRONT_DOOR.loadBarAfterMs, loadBarStallMs and loadAgainMs (a unit test checks they agree)
         var shell = document.getElementById("shell");
         var bar = document.createElement("div");
         bar.className = "hc-load";
@@ -143,7 +143,19 @@
           host();
           bar.className = "hc-load on";
         }, Math.max(0, AFTER - performance.now()));
-        window.hcLoadFail = function () { fail("Couldn't load the game."); };
+        // Then the page loads again by itself, once (Dec 24: for some seconds after a deploy the script's name can be answered with this
+        // page). Only if the server answers, and never within a minute of the last time: stale.ts's own mark, so the two never add up.
+        window.hcLoadFail = function () {
+          fail("Couldn't load the game.");
+          setTimeout(function () {
+            fetch("/version.json", { cache: "no-store" }).then(function (res) {
+              var KEY = "brc.staleReloadAt";
+              if (!res.ok || !shell.isConnected || Date.now() - Number(sessionStorage.getItem(KEY)) < 60000) return;
+              sessionStorage.setItem(KEY, Date.now());
+              location.reload();
+            }).catch(function () {});
+          }, AGAIN);
+        };
         if (window.hcLoadFailed) window.hcLoadFail();
         window.hcLoad = function (to, text) {
           if (!shell.isConnected || bar.className.indexOf("failed") >= 0) return;

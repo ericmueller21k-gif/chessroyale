@@ -174,7 +174,7 @@ export interface VoteHost {
  * the first vote doesn't see it again in the second.
  */
 function FirstVoteHint({ open, done }: { open: boolean; done: boolean }) {
-  return <VoteHint show={useVoteHint(open, done)} text={t("vote.dragHint")} class="vh-zones" />;
+  return <VoteHint show={useVoteHint(open, done)} k="vote.dragHint" class="vh-zones" />;
 }
 
 /** A Crowd match's votes, the one held among them (heldVotes: by the message's id, else its settings' pregameVotes). */
