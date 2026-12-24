@@ -795,7 +795,7 @@ export async function reportPlayer(
   if (n >= FAIRPLAY.reports.perDay) return { ok: false, message: SERVER_LINES.manyReports };
   const lines = typed ? await read() : null;
   await sql.run(
-    "INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    `INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE} AND ${ACCOUNT_THERE}`,
     reporter.id,
     target,
     why,
@@ -804,6 +804,8 @@ export async function reportPlayer(
     chat ? line!.text : null,
     chat ? line!.at : null,
     lines ? storedHeld({ ...lines, readAt: now }) : null,
+    reporter.id,
+    target,
   );
   // (A real player's report of a resident is kept as any, for a person to read; it opens no case: residents.ts.)
   if (about.resident === 1) return { ok: true };
