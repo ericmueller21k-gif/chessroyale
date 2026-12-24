@@ -23,6 +23,10 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and
   once more after a window resize settles, never per frame. Used by the side menu's items, Settings' theme buttons and Sign out, and the
   queue's Leave, Cancel and Exit.
+  `hold`: the label keeps its own English words' width both ways, whatever its box does (a tag, a column several labels size);
+  `hold="least"`: only shorter words keep it (a tab with room to spare). Words made by a function: `<FitWords words={nth(7)}
+  en={asEnglish(() => nth(7))} />`. A title centered in a grid has `min-width: 100%`, so longer words use the free room first.
+  It stops at 0.6 of the font, so check the size drawn: under about 11 px (8 in the pixel font) a shorter word is better.
 - **Loading:** the English of the areas home and the side menu are made of (`FIRST` in `index.ts`) is in the main bundle; every other file
   is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
   - a lazy screen: `lazyGroup(() => import("./X.tsx"), ["x"])`;
@@ -36,7 +40,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
   `App.tsx`'s home notes), the chats, Daily Quests, the Weekly Cup, Settings, the Handbook's frame, the tutorials' list, the match's
   screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto Chess, the votes, the end pages), the shop, the boss battles, the Battle Tower, Chess Town, the dungeon, the Colosseum, the claw machine.
-  Each screen moved joins the guard's `SCREENS` list, a test a screen. Still English: the
+  Each screen moved joins the guard's screens (the five spec files below), a test a screen. Still English: the
   profile's "Wearing" tiles (their words load with the locker; left for now, Dec 23). A text core keeps too (the server or a test reads
   it) says the same in both (`i18n.test.ts`).
 - **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.

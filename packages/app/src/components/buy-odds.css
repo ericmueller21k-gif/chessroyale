@@ -80,6 +80,9 @@
 .bo-gems.many li > span {
   --room: 6px;
 }
+.bo-gems.many li > .one {
+  --room: 0px;
+}
 .bo-gems.many li > .two {
   width: min-content;
   min-width: 0;
