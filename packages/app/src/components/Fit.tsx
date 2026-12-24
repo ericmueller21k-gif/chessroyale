@@ -121,7 +121,7 @@ export function useFitRow(root: RefObject<HTMLElement>, words: string, gap = 4) 
 }
 
 /**
- * Short lines under each other in `root`, each block marked `data-rows` over its English twin (the element before it, not drawn, which gives the
+ * Short lines under each other in `root`, each block marked `data-rows`, over the English lines in its parent's `::before` (not drawn, they give the
  * room): a block that takes more rows than the English, or is too wide, has its lines run on as one text (class `run`), then gets smaller,
  * down to `min` px (its rows closer under 9 px, where three may take the room of two). All of them in one layout a round (a list can hold 100). `words`: what they say.
  */
@@ -136,8 +136,11 @@ export function useFitRows(root: RefObject<HTMLElement>, words: string, min = 8)
         Object.assign(b.style, { fontSize: "", lineHeight: "" });
       }
       const size = left[0] ? parseFloat(getComputedStyle(left[0]).fontSize) : 0;
+      for (const b of left) b.style.display = "none";
+      const room = new Map(left.map((b) => [b, b.parentElement!.offsetHeight]));
+      for (const b of left) b.style.display = "";
       for (let px = size + 0.25; left.length && px >= min; px -= 0.25) {
-        left = left.filter((b) => b.offsetHeight > (b.previousElementSibling as HTMLElement).offsetHeight || wordsWidth(b) > b.getBoundingClientRect().width + 0.02);
+        left = left.filter((b) => b.offsetHeight > room.get(b)! || wordsWidth(b) > b.getBoundingClientRect().width + 0.02);
         for (const b of left)
           if (px > size) b.classList.add("run");
           else Object.assign(b.style, { fontSize: `${px}px`, lineHeight: px < 9 ? "1" : "" });

@@ -73,22 +73,10 @@ const pureWords = (it: { blemish: number }) => percent(purity(it.blemish).toFixe
 function Finish({ it }: { it: TradeItem | ItemInstance }) {
   const says = () => (showsPurity(it.def) ? [colorName(it), pureWords(it)] : ["HunChess", ""]) as [string, string];
   const [color, pure] = says();
-  if (lang() === "en")
-    return (
-      <>
-        <span class="small">{color}</span>
-        <span class="small muted">{pure}</span>
-      </>
-    );
   return (
-    <span class="small trade-finish">
-      <span aria-hidden="true">
-        {asEnglish(says).map((w) => (
-          <i key={w} data-en={w} />
-        ))}
-      </span>
+    <span class="trade-finish" data-en={asEnglish(says).join("\n")}>
       <span data-rows>
-        <span>{color}</span> <span class="muted">{pure}</span>
+        <span class="small">{color}</span> <span class="small muted">{pure}</span>
       </span>
     </span>
   );

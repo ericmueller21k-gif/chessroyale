@@ -146,34 +146,36 @@
   text-align: center;
   text-wrap: balance;
 }
-/* (A little closer than the name, for the picture.) */
-.trade-cell .locker-item .small {
-  line-height: 1.1;
-}
-/* Another language's color and purity lie over the English ones, which aren't drawn and give the height, 3 px in from the card's border. */
+/* The color and the purity lie over the English ones, which aren't drawn and give the height. In another language they stay 3 px from the
+   card's border. (Their rows a little closer than the name's, for the picture.) */
 .trade-finish {
+  flex: none;
   display: grid;
   width: 100%;
+  font-size: 11px;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
 }
-.trade-finish > span {
-  grid-area: 1 / 1;
-  align-self: start;
-}
-.trade-finish > :first-child {
-  visibility: hidden;
-}
-.trade-finish i {
-  display: block;
-  font-style: normal;
-}
-.trade-finish i::before {
+.trade-finish::before {
   content: attr(data-en);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre-line;
 }
 .trade-finish > [data-rows] {
+  grid-area: 1 / 1;
+  align-self: start;
   min-width: 0;
+}
+:root:not([lang="en"]) .trade-finish > [data-rows] {
   margin: 0 3px;
 }
-.trade-finish > [data-rows]:not(.run) > span {
+.trade-cell .trade-finish .small {
+  font-size: inherit;
+  line-height: inherit;
+}
+.trade-finish > [data-rows]:not(.run) > .small {
   display: block;
 }
 .trade-cell .locker-item:disabled {
@@ -204,7 +206,7 @@
 .trade-cell .trade-held > :not(.trade-held-line) {
   opacity: 0.38;
 }
-.trade-cell .trade-held > :is(strong, .small) {
+.trade-cell .trade-held > :is(strong, .trade-finish) {
   opacity: 0.75;
 }
 .trade-cell .trade-held > .locker-art {
@@ -230,7 +232,7 @@
     --held-h: 23px;
   }
   /* (Its lines a little closer: the longest name takes three rows, "Puddles' Watering Hose", and its two colors two.) */
-  .trade-cell .trade-held :is(strong, .small, .trade-held-line) {
+  .trade-cell .trade-held :is(strong, .trade-finish, .trade-held-line) {
     line-height: 1;
   }
 }
