@@ -211,7 +211,9 @@ export class MatchLink {
       this.pingAt = null;
       return this.heartbeat();
     }
-    if (this.retryTimer) this.again();
+    // (Not linked: a try now. One already out may have begun as the phone slept, and be stuck.)
+    this.drop();
+    this.again();
   };
 
   /** The browser is back online: a try now, whatever the wait; still linked, a ping says whether it lived. */

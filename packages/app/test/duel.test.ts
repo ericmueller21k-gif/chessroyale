@@ -691,7 +691,7 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     vi.stubGlobal("addEventListener", (t: string, f: () => void) => void (on[t] = f));
     vi.stubGlobal("removeEventListener", (t: string) => void delete on[t]);
     vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
-    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+    vi.stubGlobal("document", { addEventListener: (t: string, f: () => void) => void (on[t] = f), removeEventListener() {}, visibilityState: "visible" });
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ open: true }))));
     vi.useFakeTimers();
@@ -739,6 +739,11 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
       hung.onopen!();
       await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + DUEL_LINK.pingEveryMs * 2 + DUEL_LINK.reconnectMaxMs);
       expect(made.at(-1), name).not.toBe(hung);
+      // Back in the app with a try stuck (it began as the phone slept): a new one now, not once it's given up.
+      await vi.advanceTimersByTimeAsync(DUEL_LINK.reconnectMaxMs);
+      const stuck = made.length;
+      on.visibilitychange!();
+      expect(made.length, name).toBe(stuck + 1);
       // Tries that open only to be closed wait longer each time, as ones that never open do (it was about 150 a minute).
       const before = made.length;
       for (let i = 0; i < 600; i++) {
