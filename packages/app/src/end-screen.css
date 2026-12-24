@@ -53,6 +53,10 @@
 .es-title.es-title-long {
   font-size: 15px;
 }
+/* (The headline's box spans its column, so it's the same size whatever the words are.) */
+.results-top > .es-head {
+  align-self: stretch;
+}
 /* Clear of the match's gear (Dec 5: at 360 px "You resigned" ran under it and read "You resignec"; docs/decisions/2026-12-05-small-fixes.md).
    The gear stands over the screen's top corner (.mm-corner: 44 px in the gutter), so a centered title has the window less that corner
    and a 14 px gap (its 3 px shadow inside it; Dec 17: 4 px read as touching) on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
