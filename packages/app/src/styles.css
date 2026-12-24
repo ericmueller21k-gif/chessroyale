@@ -12956,7 +12956,7 @@ button.fd-logo {
   flex: none;
   display: flex;
   justify-content: flex-end;
-  padding-top: 10px;
+  padding: 6px 0; /* (Its ✕'s box clear of the chat's own gear under it.) */
 }
 .chat-sheet > .gchat {
   flex: 1 1 0;
