@@ -550,13 +550,12 @@ function xp(src: HandbookSources): HandbookSection {
 - **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds up to ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
 - **Guests can try the first ${num(GUEST.bosses)} bosses for ${num(GUEST.trialMinutes)} minutes.** Signing up is free and opens everything else, including XP.
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}.` : ""}
-- **Play a game every day to build a day streak.** It counts when you make at least ${num(X.dailyMinMoves)} moves of your own, and a game against bots or a boss on your own must also last a little while.
-- **Day 3 of each week of your streak adds a crate key,** and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak.
+- **Play a game every day to build a day streak.** Day 3 of each week of it adds a crate key, and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest**, and can reroll each daily once a day for free.
 - **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
 - **Games against bots, boss battles you fight alone or with bots and Battle Tower floors earn XP, your daily crate and up to ${num(SOLO_PAY.coinsPerDay)} coins a day, but no boss tokens.** The same goes for boss raids nobody else joins.
-- **A level you reach in one of these games** gives its rewards in a later game that earns full coins, like a 50 v 50 or a 1 v 1. A streak day's key or boss crate waits the same way.
+- **A level you reach in one of these games** gives its rewards in a later game that earns full coins, like a 50 v 50 or a 1 v 1.
 - **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
 `,
   };
