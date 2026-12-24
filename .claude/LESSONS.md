@@ -795,3 +795,5 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A retry has an end, and a rejoin sends the whole screen** (Dec 23, [story](../docs/history/lessons.md#the-turn-two-devices-passed-back-and-forth-dec-23-2026)):
   whatever is asked of another device counts who was asked, and a loop fixed in one place is looked for in every other. A message about
   something during a turn is sent with `remember` false and sent again after the turn, never kept in its place.
+- **A new key is a new canvas, so it's drawn again** (Dec 24, [story](../docs/history/lessons.md#the-woodpecker-that-left-after-his-first-peck-dec-24-2026)):
+  the effect that draws a canvas depends on whatever its `key` does. A test of a drawn figure reads its pixels, after the moment that changes it.

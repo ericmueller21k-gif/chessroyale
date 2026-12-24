@@ -147,7 +147,8 @@ for (let n = FROM; n < TO; n++) {
 
     const end = Date.now() + 100_000;
     let reloads = 0;
-    let blank = 0;
+    // (A battle picked up again in the middle of a boss's search says "Connecting…" until it's in: blank is what lasts past 5 s.)
+    let blank = { since: 0, told: false, most: 0, at: "" };
     let still = { key: "", since: Date.now() };
     let acted = "";
     let actedAt = 0;
@@ -163,9 +164,17 @@ for (let n = FROM; n < TO; n++) {
         bad.push(`nothing moves for 45 s: ${key}`);
         break;
       }
-      blank = s.drawn < 20 || (["play", "boss"].includes(s.kind) && !s.screen) ? blank + 1 : 0;
-      if (blank === 8 && process.env.HUNT_SHOTS) await page.screenshot({ path: `${process.env.HUNT_SHOTS}/blank-${n}.png` });
-      if (blank === 8) bad.push(`blank: ${s.drawn} elements, ${key}`);
+      if (s.drawn >= 20 && (s.screen || !["play", "boss"].includes(s.kind))) blank = { ...blank, since: 0, told: false };
+      else {
+        blank.since ||= Date.now();
+        const ms = Date.now() - blank.since;
+        if (ms > blank.most) blank = { ...blank, most: ms, at: key };
+        if (ms > 5000 && !blank.told) {
+          blank.told = true;
+          if (process.env.HUNT_SHOTS) await page.screenshot({ path: `${process.env.HUNT_SHOTS}/blank-${n}.png` });
+          bad.push(`blank for 5 s: ${s.drawn} elements, ${key}`);
+        }
+      }
       // A reload at any moment: a power's, his thinking, your move's scoring.
       if (s.ply > 1 && reloads < 6 && chance(s.kind === "boss" ? 0.012 : 0.004)) {
         reloads++;
@@ -214,7 +223,7 @@ for (let n = FROM; n < TO; n++) {
       await page.waitForTimeout(int(30, 120));
     }
     const last = await look(page).catch(() => null);
-    if (process.env.HUNT_OUT) appendFileSync(process.env.HUNT_OUT, `${JSON.stringify({ n, boss: boss.id, ply: last?.ply, kind: last?.kind, reloads, compared, compares, parts: last?.parts.length, kinds, extra, bad, log: log.slice(-12) })}\n`);
+    if (process.env.HUNT_OUT) appendFileSync(process.env.HUNT_OUT, `${JSON.stringify({ n, boss: boss.id, ply: last?.ply, kind: last?.kind, reloads, compared, compares, blank: [blank.most, blank.at], parts: last?.parts.length, kinds, extra, bad, log: log.slice(-12) })}\n`);
     expect(bad, log.slice(-8).join("\n")).toEqual([]);
   });
 }
