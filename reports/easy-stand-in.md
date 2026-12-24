@@ -83,6 +83,8 @@ The tower, Big Boy, Ginger and Grex, 20 battles each: floor 6 (an 800 player) 58
 
 ## Every level without Maia (Dec 24)
 
+(The first version, #1756. Changed later that day, below.)
+
 `tower-sim.ts levels` on GitHub's runners, then `scores`. The player's score: a win 1, a draw a half. All 14 bosses together, 98 games a
 cell, so a cell is good to about 5 points (one standard error) and a difference between two cells to about 7.
 
@@ -146,3 +148,67 @@ no Soul Blade, a 1400 player scored 4%, 0% and 1% against him at Easy, Medium an
 furthest from Maia, without her now against with her: Alfil 82% and 51%, Ginger 54% and 30%, Folio 39% and 21%, all easier; Wrangler
 25% and 57%, Grex 15% and 35%, harder. The tower's floors with one boss lean the same way for all five. Of the bosses who gain pieces,
 Hollow (44% and 60%) and Grex don't show the Stranger's fault, and Santa isn't on the stand-in. Why Alfil is so easy wasn't looked into.
+
+## Once he's winning (later on Dec 24)
+
+**The cause.** Once he is well ahead, nearly all his moves score exactly 1 (26 of 29 in one of Alfil's games), so a draw by score picks one
+at random and he wanders. Only the engine's own order still tells them apart. So `won`: when his best move is worth 99% or more he
+draws from the engine's first three moves. Not at Maia 1000 or under, so Very easy and floors 1 to 13 are as they were.
+
+With it a tighter draw does make him harder. The tuning pass, about 40 games a cell, the 1400 player / the 2000 player:
+
+| Level | Draw: score |
+| --- | --- |
+| Easy | 9: 54 / 69, 13: 78 / 95, 18: 80 / 94 |
+| Medium | 5.5: 28 / 40, 8: 33 / 55, 11: 62 / 78 |
+| Hard | 3: 10 / 14, 5: 14 / 26, 7: 32 / 53 |
+| Very hard | 1.5: 5 / 18, 3: 8 / 14, 4.5: 18 / 22 |
+
+Then two full runs on new seeds, 98 games a cell. In the first, Very hard was no harder than Hard. The table took each level's draw from the run that
+fits better (bold), so its four cells weren't all played in one run.
+
+| | Easy | Medium | Hard | Very hard |
+| --- | ---: | ---: | ---: | ---: |
+| First run: draws 9.5, 7, 5, 3.5 | **61 / 82** | **40 / 59** | 18 / 24 | 21 / 20 |
+| Second run: draws 9, 6.5, 5.5, 3 | 56 / 65 | 31 / 37 | **21 / 29** | **15 / 18** |
+
+Against Maia, good to about 5 points a cell:
+
+| | Very easy | Easy | Medium | Hard | Very hard |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1400 player, with Maia | 99% | 46% | 28% | 12% | 9% |
+| 1400 player, #1756 | 100% | 60% | 33% | 22% | 3% (Stockfish) |
+| **1400 player, now** | 98% | 61% | 40% | 21% | 15% |
+| 2000 player, with Maia | 99% | 79% | 53% | 40% | 27% |
+| 2000 player, #1756 | 100% | 72% | 47% | 28% | 7% (Stockfish) |
+| **2000 player, now** | 99% | 82% | 59% | 29% | 18% |
+
+Every level is harder than the one below it for both players. More than 10 points from Maia: Easy and Medium for the 1400 player (15 and 12
+easier) and Hard for the 2000 player (11 harder).
+
+### The tower, 1400 player
+
+Both runs together, 84 games a floor (42 on floors 13, 14 and 30). Their draws differ from the table's by half a point at most.
+
+| Floor | Bosses | Maia | #1756 | Now |
+| --- | ---: | ---: | ---: | ---: |
+| 13 | 1 | 61% | 71% | 73% |
+| 14 | 2 | 67% | 95% | 95% |
+| 17 | 1 | 50% | 61% | 49% |
+| 18 | 2 | 64% | 65% | 57% |
+| 20 | the Stranger | 50% | 92% | 67% |
+| 21 | 1 | 48% | 45% | 36% |
+| 29 | 1 | 43% | 39% | 26% |
+| 30 | the Stranger | 19% | 10% (Stockfish) | 14% (Stockfish) |
+| 37 | 1 | 25% | 35% | 27% |
+| 49 | 1 | 31% | 32% | 29% |
+
+**The Stranger** without his own limit: floor 30 gave 54% on the stand-in, much further from Maia's 19% than Stockfish is, so he keeps it. In
+Boss Battle at Medium, Hard and Very hard the player scored 0% against him with the limit or without it, and 0 to 5% with Maia (9 to 14 games a cell).
+
+**Boss by boss** (Easy, Medium and Hard, both players, 42 games a boss on each side, good to about 10 points). Alfil is fixed: 40%, against
+51% with Maia and 82% before. The furthest off now: Folio 69% (Maia 21%), Ginger 67% (30%) and the tiger 50% (26%), all easier; Wrangler
+12% (57%), harder. Why wasn't looked into.
+
+**Not covered:** when no device answers, the engine server plays that one move. It searches his moves in groups, so its first three in a won
+position are any sound moves, not the best.

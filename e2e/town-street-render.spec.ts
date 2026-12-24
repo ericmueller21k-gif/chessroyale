@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, settled, tapInTown, test, townHeld } from "./helpers.ts";
+import { asAdmin, settled, tapInTown, test, townHeld, townTap } from "./helpers.ts";
 import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
 import { snowOn } from "../packages/app/src/town/snow.ts";
 
@@ -607,12 +607,13 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
 
   // A tap on a square walks you there; an arrow key walks you on.
   const [c0, r0] = await you(page);
-  const at = (await page.evaluate(([c, r]) => (window as unknown as E).__townAt("tap-square", [c, r]), [c0, r0 + 2] as const))!;
-  expect(at).not.toBeNull();
-  await page.mouse.click(a.x + at.x, a.y + at.y);
-  await expect.poll(() => you(page)).toEqual([c0, r0 + 2]);
+  // (The first of three squares that's clear: one of the town's bots walks over a square, or stops on it for half a minute, Dec 24.)
+  let to: readonly [number, number] | undefined;
+  for (const sq of [[c0, r0 + 2], [c0 + 2, r0 + 2], [c0 - 2, r0 + 2]] as const) if (!to && (await townTap(page, "tap-square", sq))) to = sq;
+  expect(to, "a square drawn and clear").toBeDefined();
+  await expect.poll(() => you(page)).toEqual(to);
   await page.keyboard.down("ArrowRight");
-  await expect.poll(async () => (await you(page))[0]).toBeGreaterThan(c0);
+  await expect.poll(async () => (await you(page))[0]).toBeGreaterThan(to![0]);
   await page.keyboard.up("ArrowRight");
   // The zoom steps in and out, and the frames keep coming.
   await page.getByRole("button", { name: "Zoom out" }).click();
