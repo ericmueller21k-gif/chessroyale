@@ -3,7 +3,7 @@
   "trades.with": "Échange avec {name}",
   "trades.giftTo": "Cadeau à {name}",
   "trades.giftFrom": "Un cadeau de {name}",
-  "trades.never": "Non échangeable",
+  "trades.never": "Lié au compte",
   "trades.held": "Échange le {day}",
   "trades.finish": "{color}, pureté {purity}",
   "trades.goldBlack": "HunChess or et noir",
