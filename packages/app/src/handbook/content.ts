@@ -412,7 +412,7 @@ ${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday
 
 ### The Battle Tower's shop {#tower-shop}
 - Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb, and he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started.
-- On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}. From your ninth move on, a best move is a move that's clearly better than every other one.
+- On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}.
 - His counter shows three items. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
 - You can hold three items. Between floors, the seal will buy back anything you hold for half of what you paid.
 - The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square. An item whose moment never comes stays with you for the next floor.
