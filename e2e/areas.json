@@ -444,6 +444,7 @@
         "packages/app/src/characters/bunny*.ts",
         "packages/app/src/characters/baboon*.ts",
         "packages/app/src/champion-on.ts",
+        "packages/app/src/champion-load.ts",
         "packages/app/public/sounds/god-king/**",
         "e2e/silly-fit.ts"
       ],

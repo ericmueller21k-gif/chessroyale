@@ -29,11 +29,32 @@ const failed = new Set<ChampionId>();
 const inNow = new Set<ChampionId>([DEFAULT_CHAMPION]);
 export const championIn = (id: ChampionId) => void inNow.add(id);
 export const isChampionIn = (id: ChampionId): boolean => inNow.has(id);
+/** One whose file didn't come in time: the God King stands in for him for the whole battle, even if it comes meanwhile (champion-load.ts). */
+let standsIn: ChampionId | null = null;
+export const standInFor = (id: ChampionId | null) => void (standsIn = id);
+export const isStoodInFor = (id: ChampionId): boolean => standsIn === id;
 
-/** The account's, set as it loads and changes (main.tsx). */
-let worn: ChampionWorn | null = null;
+/**
+ * The account's, set as it loads and changes (main.tsx). Kept on the device, so a page that opens into a match has him before the account
+ * answers (Dec 24); a sign-out clears it with the rest (account.ts).
+ */
+const WORN_KEY = "hunchess.championWorn";
+let worn: ChampionWorn | null = ((): ChampionWorn | null => {
+  try {
+    const on = JSON.parse(globalThis.localStorage?.getItem(WORN_KEY) ?? "null") as ChampionWorn | null;
+    return on && isChampion(on.champion) ? { champion: on.champion, chroma: isChroma(on.chroma) ? on.chroma : null, colors: on.colors === "secondary" ? "secondary" : "primary" } : null;
+  } catch {
+    return null;
+  }
+})();
 export function setAccountChampion(on: ChampionWorn | null) {
   worn = on;
+  try {
+    if (on) globalThis.localStorage?.setItem(WORN_KEY, JSON.stringify(on));
+    else globalThis.localStorage?.removeItem(WORN_KEY);
+  } catch {
+    // Not important.
+  }
 }
 /** A tester's choice, where the test switches count. (Asked only when there is one: the champions' words are read in Node too, where there's no page to ask.) */
 const tested = (): ChampionId | null => {
@@ -58,7 +79,7 @@ export function championPicked(): ChampionId {
 /** The champion in play: the one picked, once his file is in (a match waits for it: champion-load.ts); until then the God King, in name and figure alike. */
 export function championId(): ChampionId {
   const id = championPicked();
-  return isChampionIn(id) ? id : DEFAULT_CHAMPION;
+  return isChampionIn(id) && !isStoodInFor(id) ? id : DEFAULT_CHAMPION;
 }
 export function setChampion(id: ChampionId) {
   kept = isChampion(id) ? id : null;

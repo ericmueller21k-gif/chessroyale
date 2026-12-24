@@ -100,6 +100,7 @@ import { soloFormsBeaten } from "./public-profile.ts";
 import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
+import { noteBattle } from "./champion-load.ts";
 import { game } from "./lazy-game.ts";
 import { dropPlace, reloadOnTap, setPlace, setStart, takePlace } from "./stale.ts";
 
@@ -2650,6 +2651,9 @@ export function App() {
     void game.preload();
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);
+  // (A champion's file that didn't come in time: never swapped in under a battle, asked for again after it.)
+  const inBattle = (!!match && !unmet(match)) || !!twoBoards;
+  useLayoutEffect(() => noteBattle(inBattle), [inBattle]);
   const lineState = useRef(inLine);
   lineState.current = inLine;
   const inLineNow = (run: number) => run === lineRun.current && !!lineState.current;
