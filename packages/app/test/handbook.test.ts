@@ -205,6 +205,8 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).not.toMatch(/(^|\n|- )Games that earn XP also earn coins/);
     expect(t).toContain(`Most games that earn XP also earn coins, up to ${PLAY_COINS.perDay} a day, with a bonus for wins.`);
     expect(t).toContain("A level you reach in one of these games gives its rewards in a later game that earns full coins");
+    // (Beside "10 moves or more" earning XP: the streak asks for more of your own.)
+    expect(t).toContain(`A game counts once you've made ${XP.dailyMinMoves} moves of your own.`);
     // (Solo games' small allowance, Dec 5.)
     expect(t).toContain(`earn XP, your daily crate and up to ${SOLO_PAY.coinsPerDay} coins a day, but no boss tokens.`);
   });

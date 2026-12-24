@@ -2,7 +2,7 @@
 
 Eric: "a full sweep of things that can be just trimmed from a text standpoint ... in our rule book ... just ask yourself, is this redundant?"
 
-The Handbook's own sections went from 4,534 words to 3,820. What went: a rule told twice, and what its own screen already says (the seal's
+The Handbook's own sections went from 4,534 words to 3,832. What went: a rule told twice, and what its own screen already says (the seal's
 counter, the item cards, the streak's pop-up, the Weekly Cup's page, the vote for the speed).
 
 **Calls:**

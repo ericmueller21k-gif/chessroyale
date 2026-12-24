@@ -550,7 +550,7 @@ function xp(src: HandbookSources): HandbookSection {
 - **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds up to ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
 - **Guests can try the first ${num(GUEST.bosses)} bosses for ${num(GUEST.trialMinutes)} minutes.** Signing up is free and opens everything else, including XP.
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}.` : ""}
-- **Play a game every day to build a day streak.** Day 3 of each week of it adds a crate key, and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak.
+- **Play a game every day to build a day streak.** A game counts once you've made ${num(X.dailyMinMoves)} moves of your own. Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest**, and can reroll each daily once a day for free.
 - **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
