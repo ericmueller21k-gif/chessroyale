@@ -168,7 +168,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The blue buy pop-up** (Dec 13; [2026-12-13-blue-buy-pop.md](../decisions/2026-12-13-blue-buy-pop.md)): `BuyPop` and `ShopPop` are the crate screens' blue
   window (`ff-window locker-dialog`, as `RewardBox` and `TokenBox`). A buy shows the item's name, its card's art, a line in a four-line box, the rows (your coins,
   price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; the key's card line) and ▶ Buy / ▶ Cancel
-  (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got. No
+  (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got (not for a crate its title names). No
   animation but the bundle's drop; one size through every step (shop.spec measures the crate's, the key's and the bundle's). CSS: `.shop-pop*` in styles.css.
 - **A buy's odds** (Dec 23; [2026-12-23-buy-odds.md](../decisions/2026-12-23-buy-odds.md)): under the coin rows, every random buy shows its odds by rarity (a champion's:
   its colors), the rarest item's chance, a crate's bonus item, a crate with its key in coins, and dollars only while coins are sold (`PAYMENTS.live`; tests: `?coinsales`). The facts are
