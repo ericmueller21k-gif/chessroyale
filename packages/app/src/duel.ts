@@ -118,6 +118,8 @@ export interface DuelSnapshot {
   pending?: { move: string; at: number };
   /** The game's socket dropped and is being reconnected (a game against a person). */
   reconnecting?: boolean;
+  /** Opened at its own address, and the server hasn't answered yet: nobody was just found (it may be long over). */
+  back?: boolean;
 }
 
 /**
@@ -318,6 +320,8 @@ export class NetDuel implements DuelSession {
   constructor(
     readonly code: string,
     readonly watch = false,
+    /** Opened at its own address (a reload, the app opened again), not found by a search just now. */
+    readonly back = false,
   ) {}
 
   subscribe(fn: () => void): () => void {
@@ -552,6 +556,7 @@ export class NetDuel implements DuelSession {
       ...(p ? { pending: { move: p.uci, at: p.at } } : {}),
       // (Only once the game is on screen: before the first welcome the stage shows, waiting.)
       ...(v && this.link.down ? { reconnecting: true } : {}),
+      ...(!v && this.back ? { back: true } : {}),
     };
   }
 

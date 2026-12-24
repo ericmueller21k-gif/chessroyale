@@ -122,7 +122,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     the "Expanding the search" box (Keep waiting, or a bot). The search starts only once the stage can be drawn (the match's chunk
     loaded: App.tsx `searchOnceDrawn`, Dec 21, [2026-12-21-duel-search-after-stage.md](../decisions/2026-12-21-duel-search-after-stage.md)),
     so a player who meets a waiting opponent at once still sees the whole versus moment;
-  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"); as the
+  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"; loaded again at the
+    game's address, no words, their room kept, Dec 24: `snap.back`); as the
     versus moment starts the opponent's pawn drops onto it (0.42 s), their name and rank rise in under it, "VS" pops in
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board
     (the bot game: the same, with the bot's pawn);
@@ -164,6 +165,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     in), at most `joinSeconds` (10), or it's called off ("no_show", nothing recorded);
   - **the way back** (Dec 24): this device keeps the game's code (`brc.1v1.current`, duel.ts `keptDuel`) from its first word to its end, a
     resign or a leave, so the app opened at `/` goes back into it (`duelRejoin`, App.tsx; its status asked first). Newest game wins;
+    The account not loading shows home, as with no game kept; come late, it takes you in only from an idle home (App.tsx `homeIdle`).
   - **versus** (`versusMs`, 2.5 s): the "found" moment on the stage (above): both players' pawns, names and ranks;
   - **the vote** (`voteSeconds`, 10; Eric, Nov 25, was 5): three zones on the game's own board (ranks 4 and 5; Bullet, Blitz, Rapid left to
     right from either side), each player's dressed pawn off the grid on their own side's line between their second and
