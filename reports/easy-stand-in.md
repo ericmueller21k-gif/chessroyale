@@ -212,3 +212,47 @@ Boss Battle at Medium, Hard and Very hard the player scored 0% against him with 
 
 **Not covered:** when no device answers, the engine server plays that one move. It searches his moves in groups, so its first three in a won
 position are any sound moves, not the best.
+
+## Boss by boss (Dec 24)
+
+Wrangler was much too hard without Maia, Folio, Ginger and the tiger much too easy. 840 logged games (`SIM_LOG=1`, five bosses, with and
+without Maia) and Stockfish's score of every position in about 670 of them gave one cause with two halves: without Maia a decided game stayed decided.
+
+- **Losing, he gave up.** At 1% or less every move scores about 0, so the draw picked any of them and he gave away the rest. Once the player
+  had reached 97%, they went on to score 93% against Ginger, 86% against the tiger and 77% against Folio. With Maia: 51%, 44%, 62%.
+- **Winning, he never slipped.** Wrangler's showdown puts him ahead by about move 8 on either brain. By move 20 the player was back at 36%
+  with Maia and down to 15% without. Maia gives a lead back about as often as the stand-in does when it draws twice as loosely, and that held
+  at Easy, Medium and Hard.
+
+So `ahead` (80% or more: twice as loose) and `decided` (99% or more, or 1% or less: of the moves that tie, the engine's first three), which
+replaces `won`. The draws went to 9, 6.5, 5 and 2 (from 9.5, 7, 5.5 and 3): with the old ones the 1400 player scored 57, 39, 23 and 25, so
+Very hard was no harder than Hard.
+
+The player's score, Easy, Medium and Hard together, both players. Every column pools its runs: Maia and "now" 126 games a boss, "before" 168
+(two of its runs had draws half a point apart), good to about 4 points. "Now" is new seeds, played after the last change.
+
+| Boss | With Maia | Before | Now |
+| --- | ---: | ---: | ---: |
+| Wrangler | 46 | 18 | 37 |
+| Folio | 34 | 51 | 45 |
+| Ginger | 32 | 58 | 48 |
+| The tiger | 28 | 47 | 40 |
+| Grex | 34 | 27 | 26 |
+
+Ginger is still 16 easier than with Maia; the others are within 12.
+
+Every boss, 98 games a cell, good to about 5 points:
+
+| | Easy | Medium | Hard | Very hard |
+| --- | ---: | ---: | ---: | ---: |
+| 1400 player, with Maia | 46% | 28% | 12% | 9% |
+| **1400 player, now** | 59% | 35% | 20% | 11% |
+| 2000 player, with Maia | 79% | 53% | 40% | 27% |
+| **2000 player, now** | 67% | 42% | 33% | 21% |
+
+The tower, the 1400 player, 42 games a floor (Maia, the section above, now): floor 14: 67, 95, 99. 17: 50, 49, 64. 18: 64, 57, 51.
+20: 50, 67, 73. 21: 48, 36, 52. 29: 43, 26, 36. 37: 25, 27, 33. 49: 31, 29, 32. Very easy and
+floors 1 to 12 draw exactly as before, and floor 13's draw goes from 9.93 to 9.85. Floor 14 deals two bosses, each meant for Maia 830, so
+the rule doesn't reach it: it's as easy as it was.
+
+Very easy, a 600 player, every boss, 84 games each: 76 won before and 77 now.

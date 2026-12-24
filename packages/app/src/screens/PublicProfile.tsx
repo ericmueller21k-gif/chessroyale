@@ -7,6 +7,7 @@ import { BossArt } from "../components/BossPortrait.tsx";
 import { FriendsBadge, InviteButton, useProfileActions } from "../components/Friends.tsx";
 import { TradeLayer } from "../components/Trade.tsx";
 import { onTradesChange, openTradeWith, tradesWaiting, tradingOn } from "../trades.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { Recent, RecluseForms, ReportSheet, TowerBests, WearingRows } from "../components/ProfileParts.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -511,8 +512,7 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
 const WIDE_FROM = 744;
 
 export function PublicProfileScreen({ target, onBack, match }: { target: ProfileTarget; onBack: () => void; /** Opened during an online match: its lobby's code (a report made here is about this match). */ match?: string }) {
-  const [, rerender] = useState(0);
-  useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const { profile: me } = account();
   const uid = target.uid ?? (target.you ? me?.user.id : undefined);
   const own = !!me && uid === me.user.id;
@@ -555,8 +555,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
   // (Friend trades: the open trade with them, its page over this one; the count of theirs waiting for you on the button.)
   const [trade, setTrade] = useState<{ id: string; framed: boolean } | null>(null);
   const [trading, setTrading] = useState(false);
-  const [, redraw] = useState(0);
-  useEffect(() => onTradesChange(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onTradesChange);
   const waiting = uid ? tradesWaiting(uid) : 0;
   const startTrade = async (button: HTMLElement) => {
     if (!uid) return;

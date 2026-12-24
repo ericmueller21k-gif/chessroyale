@@ -1,5 +1,5 @@
 /** The champion's wordless reaction (champion-reacts.ts decides when): the one playing, drawn by his unit in the dock (BossDock.tsx). */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 export type Gesture = "fist" | "point" | "wince";
 type Playing = { kind: Gesture; at: number };
@@ -12,7 +12,7 @@ export function gestureNow(kind: Gesture, at = Date.now()) {
 }
 export function useKingGesture(): Playing | null {
   const [g, set] = useState<Playing | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     listeners.add(set);
     return () => void listeners.delete(set);
   }, []);

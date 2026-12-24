@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AGE_GATE, SIGN_IN, birthYears, cleanCode } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { useServerStatus } from "../status.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
@@ -63,8 +64,7 @@ const EMAIL_BOXES = { updates: "signin.emailUpdates", offers: "signin.emailOffer
  * question a sign-in waits on (with the email boxes) the same height too. `next` is where Google sends you back to. See docs/decisions/2026-11-12-signin-without-age.md and 2026-10-16-age-gate-and-real-money.md.
  */
 export function SignIn(props: SignInProps) {
-  const [, rerender] = useState(0);
-  useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const [view, setView] = useState<"in" | "up">(props.oneWay ? "in" : (props.start ?? "in"));
   // (The email boxes live here, so the question's and the ways in's are the same two.)
   const [emails, setEmails] = useState<EmailChoices>(() => ({ updates: !!account().config?.updatesTicked, offers: false }));

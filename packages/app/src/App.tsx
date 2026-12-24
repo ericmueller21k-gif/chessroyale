@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact
 import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
+import { useRedrawOn } from "./hooks.ts";
 import { BoardFoot } from "./board-foot.ts";
 import { unlockAudio } from "./components/Countdown.tsx";
 import { RaceTower } from "./components/RaceTower.tsx";
@@ -923,18 +924,9 @@ export function App() {
 
   // The Hidden Boss's chatter, all through his fight, whatever screen shows it.
   useRecluseTalk(match);
-  useEffect(() => {
-    if (!match) return;
-    const off = match.subscribe(() => rerender(undefined));
-    // (Refused or over before this was listening: the server's last word, so nothing after it would draw it.)
-    if (match instanceof NetMatch && (match.error || match.gone)) rerender(undefined);
-    return () => {
-      off();
-    };
-  }, [match]);
-
-  useEffect(() => squads?.subscribe(() => rerender(undefined)), [squads]);
-  useEffect(() => party?.subscribe(() => rerender(undefined)), [party]);
+  useRedrawOn(match);
+  useRedrawOn(squads);
+  useRedrawOn(party);
   // A resign in Squads that recorded nothing (or got no answer): home.
   useEffect(() => {
     if (squads?.left && !squads.resigned && !squads.resigning && !squads.gone) leaveSquads();
@@ -1639,12 +1631,12 @@ export function App() {
     if (t === undefined) searchSince.current.set(o, (t = Date.now()));
     return t;
   };
-  useEffect(() => awayMatch?.subscribe(() => rerender(undefined)), [awayMatch]);
-  useEffect(() => awaySquads?.subscribe(() => rerender(undefined)), [awaySquads]);
+  useRedrawOn(awayMatch);
+  useRedrawOn(awaySquads);
   // (Only while the side menu asks, or waits for the game to be out: a two-board match and a 1 v 1 redraw their own screens, not the app,
   // and the question's words follow the game. A match and a Squads lobby always redraw the app, above.)
   const sideOpen = !!sideAsk || !!sideNext;
-  useEffect(() => (sideOpen ? (twoBoards ?? duel)?.subscribe(() => rerender(undefined)) : undefined), [sideOpen, twoBoards, duel]);
+  useRedrawOn(sideOpen ? (twoBoards ?? duel) : null);
   /** 50 v 50's public queue, still gathering: a lobby you can step out of and stay queued in (not a raid's, a party's, Solo's or a friends' lobby). */
   const steppable = (m: AnyMatch | null): m is NetMatch =>
     m instanceof NetMatch && m.auto && !m.partyPass && !m.settings.raid && m.settings.mode === "crowd" && (m.phase.kind === "lobby" || m.phase.kind === "loading") && !m.gone && !m.error && !m.resuming;
@@ -1949,7 +1941,7 @@ export function App() {
   // 50 v 50's party: its changes redraw; turned away (a lapsed invite, the party gone): home with why; the leader's Cancel while
   // its lobby still fills: out of the lobby, back to the party; the lobby filled (the match begins): the party's socket closes, and
   // its screen stays until the match's own (nothing shifts at the fill: M4). Its code is kept while its screen is up, for a reload.
-  useEffect(() => crowdParty?.subscribe(() => rerender(undefined)), [crowdParty]);
+  useRedrawOn(crowdParty);
   useEffect(() => {
     if (!crowdParty) return markCrowdPartyScreen(null);
     const inLobby = match instanceof NetMatch && !!match.partyPass && match.partyPass === crowdPass.current;

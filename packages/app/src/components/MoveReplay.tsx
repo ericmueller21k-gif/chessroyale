@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { squareAt } from "./SquadsBlocks.tsx";
 import { COACH_MARKS, coachDone, coachDue, nextCoachMark, nextReplayMode, onReplayChange, replayMode, setReplayMode, tagText, type ReplayMode } from "../move-replay.ts";
 import { t, told, type Key } from "../i18n/index.ts";
@@ -24,7 +24,7 @@ export function ReplayIcon({ size = 20 }: { size?: number }) {
 /** The replay button's setting (per account on this device), kept in step wherever it's drawn. */
 export function useReplayMode(): ReplayMode {
   const [mode, setMode] = useState(replayMode);
-  useEffect(() => onReplayChange(() => setMode(replayMode())), []);
+  useLayoutEffect(() => onReplayChange(() => setMode(replayMode())), []);
   return mode;
 }
 
