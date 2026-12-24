@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CROWD_VOTES, type Settings } from "@chessroyale/core";
 import { inCheck, legalMoves } from "@chessroyale/chess";
-import { useFitLines } from "./Fit.tsx";
+import { Fit, FitWords, useFitLines } from "./Fit.tsx";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { pawnLook } from "../looks.ts";
 import { nth, nthRoom } from "../screens/StageBreak.tsx";
-import { dec, t, told } from "../i18n/index.ts";
+import { asEnglish, dec, enRows, t, told } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { stagesAhead, type GameView, type Standing } from "../game.ts";
 
@@ -47,12 +47,12 @@ function Step({ p, place, titles }: { p: Standing | undefined; place: 1 | 2 | 3;
   return (
     <div class={`pod-step pod-${place}`}>
       <div class="pod-tags">
-        {winner && <span class="pod-tag win">{t("results.winner")}</span>}
-        {best && <span class="pod-tag best">{t("results.bestPlayer")}</span>}
+        {winner && <span class="pod-tag win"><Fit k="results.winner" /></span>}
+        {best && <span class="pod-tag best"><Fit k="results.bestPlayer" /></span>}
       </div>
       <div class="pod-pawn">{p && <Avatar look={pawnLook(p).look} side={p.team === "b" ? "b" : "w"} outlined />}</div>
       <div class="pod-name" data-fit="two">{p ? <PlayerName name={p.name} uid={p.uid} you={p.isYou} bot={p.isBot}>{p.isYou ? t("results.you") : p.name}</PlayerName> : "—"}</div>
-      <div class="pod-pts muted">{p ? lostPerMove(p.perMove) : ""}</div>
+      <div class="pod-pts muted">{p && <FitWords words={lostPerMove(p.perMove)} en={asEnglish(() => lostPerMove(p.perMove))} />}</div>
       <div class="pod-block">{place}</div>
     </div>
   );
@@ -98,7 +98,9 @@ export function CrowdPodium({
   return (
     <div class="podium" ref={page}>
       <p class="pod-mode muted">{modeLine(s)}</p>
-      <h2 class="pod-head">{endWords(gameWinner, fen, s)}</h2>
+      <h2 class="pod-head" data-en-rows={enRows(() => endWords(gameWinner, fen, s))}>
+        <span>{endWords(gameWinner, fen, s)}</span>
+      </h2>
       <p class="pod-sub muted">
         {lastMove ? t("results.moveN", { n: lastMove }) : ""}
         {lastMove && oneVOne && lastMove >= oneVOne ? ` · ${t("results.oneFrom", { n: oneVOne })}` : ""}

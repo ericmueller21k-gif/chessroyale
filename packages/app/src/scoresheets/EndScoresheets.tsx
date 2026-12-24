@@ -8,6 +8,7 @@
  * each game shows its own. Only asked when something you wear has an etching.
  */
 import { t } from "../i18n/index.ts";
+import { Fit } from "../components/Fit.tsx";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { itemDef, itemName, tierInfo, type EtchCounts, type ItemInstance } from "@chessroyale/core";
 import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
@@ -98,7 +99,7 @@ export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMove
   return (
     <div class="locker-dialog-back ss-pop-back" onClick={onClose}>
       <div class="ff-window locker-dialog ss-pop" role="dialog" aria-modal="true" aria-label={t("results.scoresheets")} data-testid="scoresheets-popup" onClick={(e) => e.stopPropagation()}>
-        <h2 class="ff-title ss-pop-title">{t("results.scoresheets")}</h2>
+        <h2 class="ff-title ss-pop-title"><Fit k="results.scoresheets" /></h2>
         <div class="ss-pop-list">
           {moved.map(({ it, on, plus }) => (
             <section key={it.id} class="ss-pop-item">
@@ -134,7 +135,7 @@ function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
   return (
     <>
       <button type="button" class="ss-end-line" data-testid="scoresheets-line" onClick={() => setOpen(true)}>
-        {t("results.scoresheets")} <span aria-hidden="true">›</span>
+        <Fit k="results.scoresheets" /> <span aria-hidden="true">›</span>
       </button>
       {open && <ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />}
     </>
