@@ -1024,17 +1024,16 @@ export function HomeScreen({
               <RankLine line={homeModeRankLine(mode === "crowd" || mode === "squads" ? mode : null)} />
             </span>
           </button>
+          {/* (Under your rank, lined up with it: Eric, Dec 24. A light sweep crosses its words.) */}
+          <button type="button" class="fd-hero-profile" data-tour="profile" onClick={onProfile}>
+            <span class="fd-hero-profile-text">View profile</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
         </div>
       </div>
       </div>
-      {/* (Eric, Nov 11: "View profile" in the card's top right, a normal blue, a chevron and a light sweep; the same screen the pawn opened.
-          Out of the flow (styles.css, `.fd-hero-profile`): nothing else on the card moves.) */}
-      <button type="button" class="fd-hero-profile" data-tour="profile" onClick={onProfile}>
-        <span class="fd-hero-profile-text">View profile</span>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 6l6 6-6 6" />
-        </svg>
-      </button>
       <TutorialsLink />
     </section>
   );
