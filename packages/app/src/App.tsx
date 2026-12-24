@@ -963,8 +963,9 @@ export function App() {
       setRejoining(false);
     });
   }, []);
-  // An invite to a party you're already in (or the party you were in, from its link): straight back in.
-  useEffect(() => {
+  // An invite to a party you're already in (or the party you were in, from its link): straight back in. (A layout effect: before the
+  // first paint, or the card for players without a party showed for a frame.)
+  useLayoutEffect(() => {
     if (partyLinkCode && currentParty() === partyLinkCode) joinParty(partyLinkCode);
   }, []);
   // A test lobby's link (/squads/test/pairs, /squads/test): made once your account is known (admins only, or SQUADS_TEST).
@@ -1768,6 +1769,7 @@ export function App() {
         mode: "squads",
         name: t("common.squads"),
         since: sinceOf(c),
+        party: !!c.party,
         detail: () => {
           const l = c.lobby;
           const people = Math.max(1, l?.players.filter((p) => !p.isBot).length ?? 1);
@@ -1985,16 +1987,24 @@ export function App() {
   const joinParty = async (code: string) => {
     setPartyError(null);
     setPartyOpen(true);
+    const p = new PartyClient(code.toUpperCase(), partyPlaced);
+    const show = () =>
+      setParty((old) => {
+        if (old !== p) old?.close();
+        return p;
+      });
+    // (The party you're in: its own card at once, as this device last knew it. Until Dec 24 the card for players without a party showed
+    // while the server was asked, and your party grew out of it.)
+    if (currentParty() === p.code) show();
     const open = await partyStatus(code);
+    // (Left meanwhile, with the sheet's X.)
+    if (p.done) return;
     if (open === false) {
       forgetParty(code);
+      setParty((old) => (old === p ? null : old));
       return setPartyError(t("notices.partyClosed"));
     }
-    const p = new PartyClient(code.toUpperCase(), partyPlaced);
-    setParty((old) => {
-      old?.close();
-      return p;
-    });
+    show();
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
     p.connect();
   };

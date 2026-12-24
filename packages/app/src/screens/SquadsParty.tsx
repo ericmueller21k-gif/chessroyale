@@ -55,7 +55,10 @@ export function PartySheet({
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, []);
-  const p = party?.party ?? null;
+  // (Until the server answers: the party as this device last knew it, PLAY greyed; one it never knew, its card at full size with empty rows.)
+  const p = party?.party ?? party?.last?.party ?? null;
+  const me = party?.memberId ?? party?.last?.me ?? null;
+  const youLead = !!me && p?.leaderId === me;
   const copy = async () => {
     if (!party) return;
     try {
@@ -104,36 +107,39 @@ export function PartySheet({
             <InviteFriends />
             <ul class="sq-party-members" aria-label={t("party.members")}>
               {p?.members.map((m) => (
-                <li key={m.id} class={`${m.connected ? "" : "away"}${m.id === party.memberId ? " you" : ""}`}>
+                <li key={m.id} class={`${m.connected ? "" : "away"}${m.id === me ? " you" : ""}`}>
                   <span class={`fd-dot${m.connected ? "" : " off"}`} aria-hidden="true" />
-                  <span class="sq-party-name">{m.id === party.memberId ? t("party.nameYou", { name: m.name }) : m.name}</span>
+                  <span class="sq-party-name">{m.id === me ? t("party.nameYou", { name: m.name }) : m.name}</span>
                   {m.id === p.leaderId && <span class="sq-party-lead">{t("party.leader")}</span>}
                 </li>
               ))}
-              {p && Array.from({ length: Math.max(0, p.max - p.members.length) }, (_, i) => (
+              {Array.from({ length: Math.max(0, (p?.max ?? SQUADS.partyMax) - (p?.members.length ?? 0)) }, (_, i) => (
                 <li key={`e${i}`} class="empty">
                   <span class="fd-dot off" aria-hidden="true" />
-                  <span class="sq-party-name muted">{t("party.openSeat")}</span>
+                  <span class="sq-party-name muted">{p && t("party.openSeat")}</span>
                 </li>
               ))}
             </ul>
+            {/* (One height whatever it says, PLAY's, so the card is the same size for everyone in the party.) */}
             {p?.state === "queueing" ? (
               <div class="sq-party-state" role="status">
-                <strong>{t("party.finding")}</strong>
-                {p.busy && <span class="muted small">{p.busy.message}</span>}
-                {party.isLeader && (
+                <span class="sq-party-finding">
+                  <strong>{t("party.finding")}</strong>
+                  {p.busy && <span class="muted small">{p.busy.message}</span>}
+                </span>
+                {youLead && (
                   <FdButton class="small" onClick={() => party.cancel()}>
                     {t("common.cancel")}
                   </FdButton>
                 )}
               </div>
-            ) : party.isLeader ? (
-              <button type="button" class="fd-play sq-party-play" disabled={!connected} onClick={() => party.queue()}>
+            ) : youLead ? (
+              <button type="button" class="fd-play sq-party-play" disabled={!connected || !party.party} onClick={() => party.queue()}>
                 {t("party.play", { n: connected })}
               </button>
             ) : (
               <p class="sq-party-state muted" role="status">
-                {t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
+                {p && t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
               </p>
             )}
             {party.error && <p class="fd-error">{party.error}</p>}

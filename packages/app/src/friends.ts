@@ -24,6 +24,8 @@ const emit = () => listeners.forEach((l) => l());
 
 export const friendsState = () => state;
 export const friendsStatus = () => status;
+/** You have a friends list and it hasn't come yet. */
+export const friendsLoading = () => !!forAccount && status === "unknown";
 /**
  * The list's first load for this account: "waiting" until its answer (none to wait for where a guest must sign in), "failed" when none
  * came (offline, a server error; the list stays as it was), else "done". Settings' `data-settled` waits on it: FriendSettings draws its

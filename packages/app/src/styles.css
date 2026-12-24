@@ -23387,12 +23387,19 @@ button.sq-tiny {
   letter-spacing: 0.06em;
   color: var(--fd-gold-text);
 }
+/* (PLAY's height, .sq-party-play: the card keeps its size whoever leads and while the party is in line.) */
 .sq-party-state {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
   text-align: center;
   margin: 0;
+}
+.sq-party-finding {
+  display: grid;
+  gap: 2px;
 }
 .sq-party-play {
   height: 56px;
@@ -25617,7 +25624,7 @@ button.sq-tiny {
     display: none;
   }
   .dv-strip .dv-clock {
-    min-width: 60px;
+    min-width: 69px;
     padding: 0 6px;
   }
 }
@@ -25631,6 +25638,10 @@ button.sq-tiny {
 @container (max-width: 260px) {
   .dv-strip .dv-rank-btn .dv-rank {
     display: none;
+  }
+  .dv-strip .dv-clock {
+    min-width: 63px;
+    padding: 0 3px;
   }
 }
 .dv-strip-pawn {
@@ -25843,9 +25854,11 @@ button.sq-tiny {
   font-weight: 700;
 }
 /* The clock: always here, in chess's own style (m:ss, the last ten seconds in tenths). */
+/* (Its least width is "10:00"'s, here and in the narrow strips above, whatever it shows: the name beside it is fitted once, in the vote, and at
+   Rapid the clock then took 9 px of it. Dec 24.) */
 .dv-clock {
   flex: none;
-  min-width: 72px;
+  min-width: 73px;
   text-align: center;
   font: 800 20px/30px "Archivo", sans-serif;
   font-variant-numeric: tabular-nums;
@@ -25893,21 +25906,54 @@ button.sq-tiny {
 }
 .dv-draw {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
   font-weight: 700;
 }
+.dv-draw-slot .dv-draw > .btn {
+  flex: none;
+}
 .dv-draw-sent {
   margin: 0;
 }
-/* The phone's draw row (Offer a draw, Draw offered, or Accept and Decline): one button's height whatever it holds (Dec 11). */
+/* The phone's draw row (Offer a draw, Draw offered, or Accept and Decline): one button's height whatever it holds (Dec 11). Its words take
+   what the two buttons leave, on two lines at most, dots at the very end (Dec 24: "Decline" dropped to a second row beside a long name). */
 .dv-draw-slot {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  height: 40px;
+}
+.dv-draw-slot :is(.dv-draw-words, .dv-draw-sent) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* (Smaller words where a 16-letter name needs a line of its own beside the two buttons.) */
+@media (max-width: 380px) {
+  .dv-draw-slot :is(.dv-draw-words, .dv-draw-sent) {
+    font-size: 14px;
+  }
+}
+/* (The narrowest phones, 320 px. "Bartholomew King's first move: 19 s" stays on one line, and the line keeps its height.) */
+@media (max-width: 340px) {
+  .screen.game.duel-screen .dv-status {
+    font-size: 14px;
+    line-height: 19.2px;
+  }
+  .dv-draw-slot .dv-draw-words {
+    font-size: 12px;
+  }
+  .dv-draw-slot .dv-draw > .btn {
+    padding: 0 10px;
+  }
 }
 .dv-result {
   display: flex;
@@ -26345,7 +26391,8 @@ button.sq-tiny {
     top: calc(62.5% + var(--r) * 12.5%);
     left: calc(var(--c) * 25%);
     width: 25%;
-    font-size: 12px;
+    /* (12 px from a 290 px board, a 360 px phone's; smaller only on a 320 px phone's, 220 px, where "Good luck!" ran out of its tile.) */
+    font-size: clamp(8px, calc(var(--board-size) * 0.0414), 12px);
     white-space: nowrap;
     overflow-wrap: normal;
     scale: 0.94;

@@ -42,6 +42,8 @@ export interface AwaySearch {
   name: string;
   /** When the search began (ms, this device's clock). */
   since: number;
+  /** Your party is in line, not you alone (Squads). */
+  party?: boolean;
   /**
    * The queue type and the lobby's count, now: its words, and an ending dropped where the row is narrow (a 360 px phone, a
    * 1280 px computer's column): ["Solo queue · 37 of 100", " in the lobby"].
