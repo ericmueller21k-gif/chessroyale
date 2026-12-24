@@ -58,3 +58,18 @@ profile.stat.best, profile.stat.brilliant, quests.weekly, scoresheets.questDone.
   so the window is 26 px shorter. A longer wording, like "19 gravures, par exemple : …", uses the second line again.
 - **de** the bundle's question starts with a small letter ("das Paket aus Kisten…").
 - **pt** "Peões capturados" on a card with four etchings ends in dots, as long English names do.
+
+## 5. Every label drawn under the floor (11 px; 8 px in the pixel font), with the words above in place
+
+`Fit` stops at 60% of the English size, so a label that is small in English can go under the floor. English's own size is after the slash.
+Where nothing shorter is found, the small size stays as it is today.
+
+- **Quest rewards' names and the reward tag** (English is under 11 px itself): de Schlüssel 5.0, Schmiede 5.0, fr Caisse 6.6, pt Chave 7.1, Caixa 7.9, ru Ключ 7.9 / 8.3; de Belohnung 7.5 / 10.
+- **"Not tradeable" on a tile:** de 8.9, ru 9.4 / 10. (These two keep their short word: part 3.)
+- **Color chips on a crate's page** / 12: pt Vermelho 7.5, Esmeralda 10.0, Amarelo 10.1, Opala 10.4, Meia-noite 10.5, Cobalto 10.6, Pérola 10.7; ru Перламутр 7.5, Красный 7.6, Шалфей 8.8,
+  Кобальт 9.9, Жёлтый 10.2; fr Rouge 9.3, Émeraude 10.3, Opale 10.4, Sauge 10.6; es Medianoche 9.5, Esmeralda 10.0, Amarillo 10.3, Ópalo 10.3, Cobalto 10.6; de Ozeanblau 9.9, Mitternacht 10.1.
+- **Odds names, only on a 360 px phone** / 11: the Boss Crate's six: de Gewöhnlich and Ungewöhnlich 9.5, Selten 10.0, Episch 10.2; pt Cavaleiro and Transcendente 9.4; fr Monture and Transcendant 10.4;
+  ru Необычный and Редкий 10.2, Эпик 10.5. A champion's twelve colors: ru Инферно and Перламутр 9.1, Царский 9.9, Витраж 10.9; es Cobalto and Medianoche 10.5.
+- **Scoresheet counts** / 11: es jugadas 9.9, de Schach 10.6, pt xeques 10.7, fr échecs 10.8.
+- **The rest is in part 2:** the special offer's tag, the Forge's coins, the level meter, the key's name on a wide screen, the Locker's tabs on a wide screen.
+- In the pixel font the smallest are fr and es crates.pickNone (8.7 and 8.4 / 11), over the floor of 8.
