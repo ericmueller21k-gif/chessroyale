@@ -41,6 +41,8 @@ export interface RoomHost {
     waiting: () => readonly string[] | null;
     /** The clerk's lines as a climb ends (Dec 20), as you land in the lobby; null: none. */
     clerk: () => ClerkSay | null;
+    /** His card opens: his words end, so it never lies over half of them (Dec 24). */
+    clerkDone: () => void;
   };
   /** The Hidden Boss's room, as the town's screen keeps it. */
   hidden: {

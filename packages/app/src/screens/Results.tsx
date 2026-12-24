@@ -1,7 +1,7 @@
 import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
 import { MiniBoard } from "../components/MiniBoard.tsx";
-import { elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
+import { bossEndAlone, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
@@ -42,7 +42,7 @@ const UNAUDITED_LINE: Key = "results.unaudited";
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 const PARTIED_LINE: Key = "results.partied";
 
-export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeTo, homeText = t(homeTo === "dungeon" ? "results.backToDungeon" : homeTo === "town" ? "results.backToTown" : "results.home"), pair, practice = false }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Where its leaving button goes, if not home: "Back to town" after a boss challenged in the town. */ homeTo?: "dungeon" | "town"; /** That button's words, a screen's own. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] }; /** The tutorial's made-up match (sceneGame): its whole page for a guest too, its rank's row whatever your account has. */ practice?: boolean }) {
+export function ResultsScreen({ match, placement, winner, onAgain, asking, onHome, homeTo, homeText = t(homeTo === "dungeon" ? "results.backToDungeon" : homeTo === "town" ? "results.backToTown" : "results.home"), pair, practice = false }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; /** Play again was tapped, the next game being asked for: its button greyed. */ asking?: boolean; onHome: () => void; /** Where its leaving button goes, if not home: "Back to town" after a boss challenged in the town. */ homeTo?: "dungeon" | "town"; /** That button's words, a screen's own. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] }; /** The tutorial's made-up match (sceneGame): its whole page for a guest too, its rank's row whatever your account has. */ practice?: boolean }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // (A tutorial's made-up match: it drops no token.)
@@ -87,7 +87,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
     .slice(0, 3);
   // A boss battle is won or lost against the boss: your place is only your rank in the crowd. (Alone, you're always
   // "1st of 1", which used to read "You won the match!" right above "The Iron Bishop won.")
-  const alone = !!bossResult && match.totalPlayers === 1;
+  const alone = bossEndAlone(match);
   // You left before the end: you resigned (a loss), or you were already out (your place stood; no winner yet).
   const left = match.phase.kind === "results" ? match.phase.left : undefined;
   // (Crowd 50 v 50's removal for being away counts as resigning: CrowdMisses.)
@@ -191,7 +191,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
       )
     ) : podium ? (
-      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} />
+      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} asking={asking} />
     ) : (
       <div class={`trophy${resigned ? " resigned" : ""}`} aria-hidden="true">
         {resigned ? <FlagIcon size={56} /> : <Glyph id={placement === 1 ? "trophy" : placement <= 4 ? "medal" : "pawn"} />}
@@ -244,7 +244,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
               {homeText}
             </button>
             {onAgain && (
-              <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} onClick={onAgain}>
+              <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} disabled={asking} onClick={onAgain}>
                 {t("results.playAgain")}
               </button>
             )}
@@ -261,7 +261,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
       {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
       {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
       {!podium && onAgain && (
-        <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
+        <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} disabled={asking} onClick={onAgain}>
           {t("results.playAgain")}
         </button>
       )}

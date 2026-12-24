@@ -145,6 +145,20 @@ test("the panel under the board is never empty: every tap, every remembered layo
   expectSameBoxes(await boardBox(), onBoardTab, "the board, the chat tab against the scoreboard");
   // (A line typed from T's field, our emoji in it.)
   await p.getByRole("button", { name: "Type a message", exact: true }).click();
+  // (Each hint the field can show is whole on a narrow phone, never under 8 px, what's typed keeping its 14 px: Dec 24.)
+  for (const [width, height] of [[320, 568], [360, 640], [390, 664]] as const) {
+    await p.setViewportSize({ width, height });
+    const hint = await p.locator(".qchat-tab .qpop .qtype-field").evaluate((e, hints) => {
+      const s = getComputedStyle(e, "::placeholder");
+      const words = document.createElement("span");
+      words.style.cssText = `position: absolute; white-space: nowrap; font: ${s.font}`;
+      document.body.append(words);
+      const widths = hints.map((h) => ((words.textContent = h), words.getBoundingClientRect().width));
+      words.remove();
+      return { cut: hints.filter((_, i) => widths[i]! > e.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(e).paddingLeft)), small: parseFloat(s.fontSize) < 8, typed: getComputedStyle(e).fontSize };
+    }, ["Send a message", "Message your team", "Message everyone", "Sign in to chat.", "Chat is read-only."]);
+    expect(hint, `the field's hints at ${width} px`).toEqual({ cut: [], small: false, typed: "14px" });
+  }
   await p.locator(".qchat-tab .qpop").getByRole("textbox", { name: "Send a message" }).fill("hello :crown:");
   await p.locator(".qchat-tab .qpop").getByRole("textbox", { name: "Send a message" }).press("Enter");
   await expect(p.locator(".qchat-tab .qfeed .qline").first()).toBeVisible();

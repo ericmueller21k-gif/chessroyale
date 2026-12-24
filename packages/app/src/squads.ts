@@ -1102,7 +1102,18 @@ export const currentParty = (kind: PartyKind = "squads") => {
 export function forgetParty(code: string, kind: PartyKind = "squads") {
   store(partyKey(code, kind), null);
   store(`${partyKey(code, kind)}.placed`, null);
+  store(`${partyKey(code, kind)}.last`, null);
   if (stored(partyCurrentKey(kind)) === code.toUpperCase()) store(partyCurrentKey(kind), null);
+}
+
+/** A Squads party as this device last knew it (its people, and which one is you): its card shows this until the server answers. */
+function lastParty(code: string): { party: NetParty; me: string } | null {
+  try {
+    const v = JSON.parse(stored(`${partyKey(code)}.last`) ?? "null") as { party: NetParty; me: string } | null;
+    return Array.isArray(v?.party?.members) ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 /** GET /api/squads/party/CODE (or Boss Battle's): open or not; null when it can't tell. */
@@ -1144,6 +1155,8 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
 export class PartyClient {
   party: NetParty | null = null;
   memberId: string | null = null;
+  /** Until `party` comes: a Squads party as this device last knew it. */
+  readonly last: { party: NetParty; me: string } | null;
   error: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
@@ -1161,7 +1174,9 @@ export class PartyClient {
     /** Placed: the lobby, its pass, and (a Boss Battle party) your seat in it. */
     private readonly onPlaced: (lobby: string, pass: string, seat: number) => void,
     readonly kind: PartyKind = "squads",
-  ) {}
+  ) {
+    this.last = kind === "squads" ? lastParty(code) : null;
+  }
 
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -1228,6 +1243,7 @@ export class PartyClient {
       case "party": {
         this.party = msg.party;
         const p = msg.party.placed;
+        if (this.kind === "squads" && this.memberId) store(`${partyKey(this.code)}.last`, JSON.stringify({ party: { ...msg.party, state: "open", placed: undefined, busy: undefined }, me: this.memberId }));
         // Placed (a lobby with seats for everyone): join it, once per placing (a reload doesn't join an old one).
         if (msg.party.state === "placed" && p && this.kind === "crowd") {
           // (A 50 v 50 party: its socket stays open. Each placing once on this page: the app joins only while that lobby still waits

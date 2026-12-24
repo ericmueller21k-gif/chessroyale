@@ -262,6 +262,12 @@ async function measure({ noise, short, lines, longest }: { noise: string; short:
     }
     // (The words alone are held to the God King's own box, below.)
     if (sub && (box.l < 0 || box.t < 0 || box.r > innerWidth || box.b > innerHeight)) bad("the bubble is off the screen");
+    // (Never your own row of a phone strip's players' list, where it comes to rest: Dec 24.)
+    const you = document.querySelector<HTMLElement>(".dk-strip .dk-panel .tower-row.you");
+    if (you?.offsetHeight) {
+      const [r, top] = [boxOf(you), boxOf(you.parentElement!).t + new DOMMatrixReadOnly(you.style.transform).m42];
+      if (over(box, { l: r.l, t: top, r: r.r, b: top + r.b - r.t })) bad("covers your row");
+    }
     const what = guarded();
     // (Within a pixel: two boxes laid out at different widths can end a fraction of one apart.)
     const mine = what.map((g) => over(box, g.box));

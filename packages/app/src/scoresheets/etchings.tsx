@@ -9,7 +9,7 @@ import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type Etch
 import type { EtchingView } from "../account.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
 import { Glyph } from "../components/Glyph.tsx";
-import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
+import { inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import "./scoresheets.css";
 import wp from "../board/pieces/hunchess/wp.svg?url";
@@ -93,7 +93,7 @@ const Count = ({ k, n }: { k: Key; n: number }) => <FitWords words={t(k, { n, sh
  */
 export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" | "slot" | "count" | "moves" | "checks">; plus?: EtchCounts }) {
   const def = etchingDef(e.etching);
-  const says = () => (def ? etchingWord(def.id) : t("scoresheets.etchingAny"));
+  const name = def ? etchingWord(def.id) : t("scoresheets.etchingAny");
   const own = e.slot === CRATE_SLOT;
   const add = (n: number | undefined) => (n ? <i class="ss-plus">+{num(n)}</i> : null);
   if (def?.stat.kind === "grand") {
@@ -101,7 +101,7 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
       <div class="ss-row ss-row-grand" style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
         <TierGem tier={e.tier} />
         <EtchMark stat={def.stat} />
-        <span class="ss-row-name ss-prism"><FitWords words={says()} en={asEnglish(says)} /></span>
+        <span class="ss-row-name ss-prism">{name}</span>
         {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
         <span class="ss-grand-counts">
           <span>
@@ -124,7 +124,7 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
     <div class="ss-row" style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
       <TierGem tier={e.tier} />
       {def && <EtchMark stat={def.stat} />}
-      <span class="ss-row-name"><FitWords words={says()} en={asEnglish(says)} /></span>
+      <span class="ss-row-name">{name}</span>
       {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
       {/* (As wide as the English count: Spanish writes 1234, and the name would take the comma's room.) */}
       <strong class="ss-row-count">

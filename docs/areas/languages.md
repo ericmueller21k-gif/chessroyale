@@ -40,7 +40,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
   `App.tsx`'s home notes), the chats, Daily Quests, the Weekly Cup, Settings, the Handbook's frame, the tutorials' list, the match's
   screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto Chess, the votes, the end pages), the shop, the boss battles, the Battle Tower, Chess Town, the dungeon, the Colosseum, the claw machine.
-  Each screen moved joins the guard's screens (the five spec files below), a test a screen. Still English: the
+  Each screen moved joins the `measureScreens` list of one of the guard's five specs, a test a screen. Still English: the
   profile's "Wearing" tiles (their words load with the locker; left for now, Dec 23). A text core keeps too (the server or a test reads
   it) says the same in both (`i18n.test.ts`).
 - **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.

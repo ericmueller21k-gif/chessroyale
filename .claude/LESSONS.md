@@ -170,6 +170,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Names that looked short** (Oct 7, [story](../docs/history/lessons.md#tests-that-leaned-on-a-lucky-seed-and-names-that-looked-short-oct-7-2026)):
   check text that must fit by measuring it in the real font and box, with some room for other fonts (an iPhone's runs
   wider than headless Chrome's), not by counting characters. (The same lesson's rule about seeds is under "Tests".)
+  A size worked out from words measured in one font or browser is wrong in the next: let the box hold its own widest words, or keep 10%
+  to spare and force wider letters in the test. Measure in CI's browser, the headless shell: it rounds each letter to whole pixels (Dec 24).
 
 - **Bosses off their platform's middle, one at a time** (Dec 4, [story](../docs/history/lessons.md#bosses-off-their-platforms-middle-one-at-a-time-dec-4-2026)):
   - A figure's place comes from its drawing, measured (characters/stand.ts `bodyOf`), never from a number per character: a fix for one
