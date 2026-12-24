@@ -901,6 +901,8 @@ export function App() {
   useEffect(() => {
     if (!match) return;
     const off = match.subscribe(() => rerender(undefined));
+    // (Refused or over before this was listening: the server's last word, so nothing after it would draw it.)
+    if (match instanceof NetMatch && (match.error || match.gone)) rerender(undefined);
     return () => {
       off();
     };

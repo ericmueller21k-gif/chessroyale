@@ -34,7 +34,8 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
 - **A held seat whose player never connects** (Dec 24, [decision](../decisions/2026-12-24-held-seats.md)): a seat is held 20 s
   (`reservationMs`). The matchmaker keeps the lobbies it filled earlier (`earlier`, in memory) and a second after their holds lapse offers
   their free seats to the next players first, again after each further hold while a lobby still waits. 50 v 50 and raids; parties and
-  Squads still go to the filling lobby or a new one. Tests: `held-seats.test.ts` (the real matchmaker and lobbies on a fake clock).
+  Squads still go to the filling lobby or a new one. In too late, the app asks again behind the queue screen, twice at most (App.tsx
+  `askingAgain`). Tests: `held-seats.test.ts` (the real matchmaker and lobbies on a fake clock), `busy.spec.ts`.
 - **A seating that fails** (a lobby or game that couldn't be opened, or any call in it that threw: `create`, `reserve`,
   storage; docs/decisions/2026-10-17-seating-throw-puts-back.md): `form()` catches it in one place, logs it
   (`Matchmaker.form`, counted as `mm.seatThrew` when it threw, `mm.createFailed` when a create answered no), and stops
