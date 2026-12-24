@@ -3,7 +3,7 @@
  * same order, each about as long as his, since the bubbles and the banners are sized for his. He is an old American battle mage: dry and
  * a bit grumpy, fond of his hat, and never surprised by the weather. A line that teaches says what to do first; the joke comes second.
  */
-import type { ChampionLines } from "./champion-voices.ts";
+import type { ChampionLines, PowerLines } from "./champion-voices.ts";
 
 export const STORM_WIZARD_LINES: ChampionLines = {
   intro: [
@@ -82,4 +82,149 @@ export const STORM_WIZARD_LINES: ChampionLines = {
   rushAsk: ["Put the pieces back where they came from. Hurry!", "Every piece to its own square. Move it!", "You saw the board. Put it back, fast!"],
   rushWell: ["What a memory!", "Every piece is home. Nice work!", "Sharp eyes! I lose my hat daily."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball won't work now.", "No ball today. Trust your eyes."],
+  // Answers to a boss's powers, then cheering you on (godKing.ts ReactCue; champion-reacts.ts). Each is true of every power of its kind.
+  tricked: [
+    "Hey! I was watching that.",
+    "I blink for one second, and look at this.",
+    "In my day, we took turns.",
+    "Put that back where you found it!",
+    "Keep that up and you'll be a toad.",
+    "Somebody check its sleeves.",
+  ],
+  hurt: [
+    "I had plans for that.",
+    "That one was about to retire.",
+    "I'm adding that to its bill.",
+    "Ow. Now I'm awake.",
+    "I only just learned that one's name.",
+    "The sky saw that.",
+  ],
+  rushed: [
+    "I'm three hundred. What's the hurry?",
+    "My hourglass never gave me this trouble.",
+    "I liked sundials better.",
+    "Nobody ever rushed a good storm.",
+    "Ignore the ticking. I ignore my knees.",
+    "Somebody unplug that clock.",
+  ],
+  stuck: [
+    "My back does that every morning.",
+    "Sit tight, kid. This blows over.",
+    "Fine. The others can do the walking.",
+    "Nobody panic. I've napped through worse.",
+    "It'll wear off. Everything does.",
+    "Don't tug. You'll only pull something.",
+  ],
+  closed: [
+    "Watch your step. And your hem.",
+    "I've seen roomier broom closets.",
+    "Well, there goes the scenic route.",
+    "Fine. I hated that square anyway.",
+    "Who's going to clean this up?",
+    "Take the long way. You're young.",
+  ],
+  aimed: [
+    "My left knee says trouble's coming.",
+    "I know a gathering storm when I see one.",
+    "I'd bring an umbrella for whatever that is.",
+    "I don't like it, but I don't like much.",
+    "Eyes open. Hats on.",
+    "Well, that's not decoration.",
+  ],
+  stronger: [
+    "Great. It's been eating its greens.",
+    "Taller trees make better lightning rods.",
+    "I was strong once. It ruined my back.",
+    "Big deal. I did that at your age.",
+    "Somebody's been reading my spell books.",
+    "Now I need a bigger bolt.",
+  ],
+  shrugged: [
+    "I've sneezed worse.",
+    "And I held on to my hat for that?",
+    "Light drizzle. We'll dry off.",
+    "I stayed up past eight for this.",
+    "Call me when it starts.",
+    "That spell needs work.",
+  ],
+  ahead: [
+    "Clear skies ahead. Keep going!",
+    "Look at that. I nearly smiled.",
+    "My beard is standing up. Good sign.",
+    "You're ahead. Act natural.",
+    "That's one less of them to rain on.",
+    "Keep it up and I'll lend you my hat.",
+  ],
+  streak: [
+    "Good move after good move. Who are you?",
+    "You're crackling! I know the feeling.",
+    "Careful, you'll put me to shame.",
+    "I'd take notes if I had my glasses.",
+    "Don't stop now. I'm wide awake.",
+  ],
+  thin: [
+    "It's getting awfully quiet over there.",
+    "A stiff breeze would finish them.",
+    "The clouds are parting, and so is that army.",
+    "Plenty of room over there now.",
+    "Fewer and fewer. I can stop squinting.",
+  ],
+  nearly: [
+    "Nearly there. I'll warm up the soup.",
+    "One more good gust and it's over.",
+    "Steady now. Bring it on home.",
+    "Finish it, kid. My bed is calling.",
+    "I'm fixing my hat for the victory picture.",
+    "This boss will grumble about us for years.",
+  ],
+};
+
+/** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
+export const STORM_WIZARD_POWER_LINES: PowerLines = {
+  // Ginger
+  freeze: ["A cookie that does ice? Baking has changed."],
+  // Boingo
+  pie: ["There's pie in my beard. It's lemon."],
+  // Grex
+  candle: ["Fireworks? This hat is very flammable!"],
+  // Hollow
+  dark: ["Who blew out the candles? I was reading."],
+  // Big Boy
+  bounce: ["My hip can't take that kind of bouncing."],
+  // Sawyer
+  boardsaw: ["Great, now we own two small boards."],
+  // Wrangler
+  drag: ["Rope my hat and we'll have words, cowboy."],
+  // Alfil
+  slam: ["Pawns in the clouds. That's a new forecast."],
+  // Chub & Chirp
+  hop: ["A rabbit on a bug. I need to lie down."],
+  // Smudgy
+  repaint: ["It took our piece with a paintbrush?"],
+  // Moo & Moon
+  moonbeam: ["The sky is my job, cow!"],
+  // Puddles
+  cheer: ["It grew soldiers from seeds. I grow basil."],
+  // Babur
+  place: ["A balloon near my lightning? Bold."],
+  // Folio
+  crease: ["It folded the board. I can't fold a map."],
+  // Timber
+  gnaw: ["It ate our pawn. Keep it away from my staff!"],
+  // Dash
+  slap: ["That cat stole our time. I have little left!"],
+  // Don Dough
+  doughRise: ["Bread shouldn't stand up on its own."],
+  // Chandy
+  upgrade: ["More parts on that rifle? My staff has one."],
+  // Birdie
+  trainSmash: ["A train indoors, run by a bird. I'm too old."],
+  // The Stranger
+  frostfire: ["That ice has fire in it. Nice work, sadly."],
+  // Santa
+  sleigh: ["No gift for me, again. Three hundred years!"],
+  // The Abominable Snowman
+  snowball: ["Snowballs? Fine. I throw hail."],
+  // The Hidden Boss
+  bullet: ["No time for a nap now, kid. Play fast."],
 };

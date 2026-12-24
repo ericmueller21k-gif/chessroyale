@@ -3,7 +3,7 @@
  * order, each about as long as his, since the bubbles and the banners are sized for his. She is as royal as he is, in her own words.
  * She never sounds like the queen on the board: that one is always "the queen piece", or plainly the boss's.
  */
-import type { ChampionLines } from "./champion-voices.ts";
+import type { ChampionLines, PowerLines } from "./champion-voices.ts";
 
 export const GOD_QUEEN_LINES: ChampionLines = {
   intro: [
@@ -82,4 +82,151 @@ export const GOD_QUEEN_LINES: ChampionLines = {
   rushAsk: ["Put every piece back where it was standing. Quick!", "Each piece goes back to its own square. Hurry!", "You remember the board. Put it back, fast!"],
   rushWell: ["What a memory!", "They're all home. Well done!", "Good eyes! The board is back in order."],
   ballNo: ["The Crystal Ball won't work right now.", "The Crystal Ball is dark for now.", "The ball is blank. Trust yourself."],
+  // Answers to a boss's powers (champion-reacts.ts), each true of every power of its kind.
+  tricked: [
+    "Who allowed that? I did not.",
+    "I have banished people for less than that.",
+    "That is not how we do things here.",
+    "I keep a dungeon for cheaters.",
+    "That was illegal. I wrote the laws.",
+    "I saw that. So did the whole realm.",
+  ],
+  hurt: [
+    "Someone will kneel.",
+    "I knew that soldier's mother.",
+    "They will answer to me for that.",
+    "How dare they!",
+    "I was saving that one for the parade.",
+    "Now it's personal.",
+  ],
+  rushed: [
+    "A ruler sets the pace, so set it.",
+    "I once made an entire army wait for my tea.",
+    "Nobody hurries me.",
+    "Of all the petty tricks. A clock!",
+    "I've ignored louder things than a clock.",
+    "Be quick, but be graceful.",
+  ],
+  stuck: [
+    "I did not order anyone to halt!",
+    "The rest of you, step forward.",
+    "Release them. I won't ask again.",
+    "Let's call it a rest, and work around it.",
+    "They'll come back furious. Good.",
+    "This is still shorter than a royal dinner.",
+  ],
+  closed: [
+    "Who put that in my way?",
+    "This land is mine. I have papers.",
+    "I never take detours. Fine, just once.",
+    "My floor plan did not include this.",
+    "I'll want all of that back.",
+    "They can't close the whole board.",
+  ],
+  aimed: [
+    "The boss looks pleased. I hate that.",
+    "I know a plot when I see one. That's one.",
+    "My eyebrow just went up. Be careful.",
+    "Whatever that is, I did not invite it.",
+    "I don't trust that.",
+    "We still have time. Use it well.",
+  ],
+  stronger: [
+    "They needed extra help. How telling.",
+    "Let them have it. They'll need it.",
+    "That only makes my story better.",
+    "Is that meant to impress me?",
+    "Good. I was starting to feel sorry for it.",
+    "It still has to face us.",
+  ],
+  shrugged: [
+    "Do try harder.",
+    "My jester has a better act than that.",
+    "Not even my crown moved.",
+    "And they practiced that for weeks.",
+    "Oh, were you finished?",
+    "Good. Back to business.",
+  ],
+  // Cheering you on, a step at a time.
+  ahead: [
+    "Ahead, and in fine style!",
+    "That's how you run a kingdom!",
+    "I'm giving you a castle for that.",
+    "We lead. Don't let go of it.",
+    "Notice how the boss stopped gloating?",
+    "Carry on exactly like that.",
+  ],
+  streak: [
+    "You're making this look easy. It isn't.",
+    "My generals should study this.",
+    "Another good one! Don't stop.",
+    "My sword is getting bored. Well done.",
+    "What a run! My court is on its feet.",
+  ],
+  thin: [
+    "Count them. It won't take long anymore.",
+    "Their army could share one horse now.",
+    "There's hardly anyone left to surrender.",
+    "Keep at it. They're running low.",
+    "They'll be down to the furniture soon.",
+  ],
+  nearly: [
+    "Almost. Don't hand them a thing.",
+    "I can hear them packing the throne.",
+    "Steady now. End it cleanly.",
+    "Someone wake the trumpeters. We're close.",
+    "They have nowhere left to hide. Finish it.",
+    "I'm already practicing my victory wave.",
+  ],
+};
+
+/** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
+export const GOD_QUEEN_POWER_LINES: PowerLines = {
+  // Ginger
+  freeze: ["I'd like that cookie broken in half."],
+  // Boingo
+  pie: ["Throwing dessert? Who raised this clown?"],
+  // Grex
+  spark: ["On fire? I just had that floor polished!"],
+  // Hollow
+  dark: ["I give orders in the light, thank you."],
+  // Big Boy
+  block: ["I will not be stopped by a toy."],
+  // Sawyer
+  split: ["Cut one pawn, get two? I want that saw."],
+  // Wrangler
+  drag: ["My soldiers are not cattle!"],
+  // Alfil
+  fuse: ["I'll need a bigger gate for that elephant."],
+  // Chub & Chirp
+  hop: ["Nobody jumps over my pawn without asking!"],
+  // Smudgy
+  camouflage: ["There's a spy in that row of pawns."],
+  // Moo & Moon
+  moonbeam: ["The moon is taking sides now?"],
+  // Puddles
+  plantMany: ["Whatever he's growing, I won't eat it."],
+  cheer: ["A garden should not fight back."],
+  // Babur
+  place: ["That balloon had better be a gift."],
+  // Folio
+  fold: ["Unfold my soldier this instant!"],
+  // Timber
+  build: ["He made a soldier out of firewood."],
+  // Dash
+  slap: ["That cat owes us every second back."],
+  // Don Dough
+  doughRise: ["The bread has joined their army."],
+  // Chandy
+  lockOn: ["Lower that rifle. This is a royal court."],
+  // Birdie
+  trainSignal: ["Who laid tracks through my kingdom?"],
+  // The Stranger
+  frostfire: ["Our finest, frozen! He knew who to pick."],
+  // The Abominable Snowman
+  snowball: ["Snow belongs outside the palace!"],
+  // Santa
+  sleigh: ["That's not what I asked for, Santa."],
+  // The Hidden Boss
+  bullet: ["My speeches run longer than a minute."],
 };
