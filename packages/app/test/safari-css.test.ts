@@ -16,7 +16,7 @@ test("words a player can select are selectable in Safari too", () => {
   expect(missing).toEqual([]);
 });
 
-/** Safari read a `vw`, `dvh` or `cqw` inside `atan2()` as bare px (Dec 24): each goes through a registered length (styles.css, `--len-a`). */
+/** Safari gives 0 for a `vw`, `dvh` or `cqw` inside `atan2()` (Dec 24): each goes through a registered length (styles.css, `--len-a`). */
 test("a length divided with tan(atan2()) comes through --len-a or --len-b", () => {
   const uses = sheets.flatMap(({ f, css }) => [...css.matchAll(/atan2\(([^,]{0,40})/g)].map(([, a]) => `${f}: ${a}`));
   expect(uses.length).toBeGreaterThan(8);

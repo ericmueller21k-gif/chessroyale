@@ -1,6 +1,6 @@
 /* A length for `tan(atan2(a, b))` (a / b as a number: CSS can't divide two lengths yet) goes through one of these two, worked out in px first:
-   Safari read `78vw` or `100cqw` in there as 78 or 100 px (Dec 24: the boss and your pawn half their size on a phone's end page, gone on a
-   sideways iPad's). Set on the element that uses it. */
+   Safari gives 0 for a `78vw` or `100cqw` in there (Dec 24: the boss and your pawn were gone from a phone's end page). Set on the element
+   that uses it. */
 @property --len-a {
   syntax: "<length>";
   inherits: false;
