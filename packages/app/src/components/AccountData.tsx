@@ -53,7 +53,7 @@ export function AccountData() {
           }
         }}
       >
-        Download my data: everything we keep about your account ›
+        Download my data: everything we keep about your account&nbsp;›
       </a>
       {!confirming ? (
         <button type="button" class={`fd-row-link fd-row-danger${guest ? " guest-locked" : ""}`} onClick={() => guestTap() || setConfirming(true)}>

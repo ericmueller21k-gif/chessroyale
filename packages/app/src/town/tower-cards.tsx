@@ -12,7 +12,7 @@ import { BYE_WAIT, upWords } from "./shops/tower-floor.ts";
 import type { RoomCards } from "./shops/extras.ts";
 
 export const TOWER_LOBBY_CARDS: RoomCards = {
-  talk: (h) => <TowerDesk onGo={h.tower.go} onBest={h.tower.setBest} />,
+  talk: (h) => <TowerDesk onGo={h.tower.go} onBest={h.tower.setBest} onOpen={h.tower.clerkDone} />,
   // (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.)
   aside: (_h, room, close) => <TowerShop seal={room.art.aside ?? null} says={room.def.aside?.says ?? []} inParty={!!towerParty()} onClose={close} />,
   pass: (h, to) =>

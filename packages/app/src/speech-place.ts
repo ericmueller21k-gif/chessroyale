@@ -16,6 +16,7 @@
  * - **Clear of the other bosses' heads** on a tower floor of several beside the board (`liftOver`): a box above its speaker that would
  *   cover another boss is lifted straight up past his top, its tail still pointing down at its speaker.
  * - Neither fits: null, and the box keeps its own place (SpeechBox then only keeps it on the screen).
+ * - **Never over your own row** of the players' list in a phone's strip (Dec 24, `offYourRow`): under it, else over it; no room, he's quiet.
  *
  * `choosePlace` is pure (unit-tested); `placeBubble` reads the page and calls it.
  */
@@ -28,7 +29,8 @@ export interface Box {
   right: number;
   bottom: number;
 }
-export type Tail = "down" | "left" | "right";
+/** (`up`: the box under him. `none`: not shown at all, no room for it: styles.css.) */
+export type Tail = "down" | "left" | "right" | "up" | "none";
 /** Where the bubble goes (page px, its top-left), which way its tail points and where along that edge it sits (px from its left or top). */
 export interface Place {
   left: number;
@@ -43,6 +45,8 @@ export interface Place {
   lift?: number;
   /** Found only with a figure whose room his head reaches into left out of it: his words may cover that one. */
   loose?: boolean;
+  /** Placed by your row in the players' list (`offYourRow`), not by his head. */
+  row?: boolean;
 }
 
 /** The gap between the bubble's edge and the head it points at: the tail's length and a little air. */
@@ -296,9 +300,13 @@ export const TAIL_TIP = 10;
  * Whether a bubble `e` standing at `box` (page px), its tail pointing `tail`, still fits by a speaker whose head is `head`: its tail still
  * reaches his head (over it, or level with it beside him, no more than TAIL_REACH further off than it was placed), it's clear of his head
  * and a tail's length around it, inside its room, and over none of the things it never covers (nor, above him, those it keeps off
- * there). A line keeps its place while it does (SpeechBox). `lift`: how far it was lifted over another boss, added to its tail's reach. `loose`: as it was placed (Place).
+ * there). A line keeps its place while it does (SpeechBox). `lift`: how far it was lifted over another boss, added to its tail's reach.
  */
-export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away = false, lift = 0, loose = false): boolean {
+export function stillFits(e: HTMLElement, box: Box, head: Box, { tail, lift = 0, loose = false, row = false }: Place, away = false): boolean {
+  const you = yourRow(e);
+  if (you && hits(box, you)) return false;
+  // (By your row: kept while it's clear of it and on the page. Not shown: looked at again each time, for room.)
+  if (row) return tail !== "none" && box.right <= innerWidth && box.bottom <= pageEdges().bottom;
   const far = BUBBLE_GAP + TAIL_REACH;
   const figs = visibleBoxes(FIGURE_SEL, e).filter((o) => !loose || !hits(o, head));
   const cap = capOver(e);
@@ -369,6 +377,72 @@ function otherBosses(e: Element): Box[] {
 /** A box above him reaches up over a computer's move list. */
 const overList = (e: Element, p: Place, w: number, h: number) => visibleBoxes(".mv-side", e).some((o) => hits({ left: p.left, top: p.top, right: p.left + w, bottom: p.top + h }, o));
 
+/**
+ * Your own row in the players' list left of the champion (a phone's strip), where it comes to rest: a row slides to a new place, and a box
+ * moves off it once, not after it. Null with no such row on the screen.
+ */
+function yourRow(e: Element): Box | null {
+  if (!e.closest(".boss-dock.dk-strip")) return null;
+  const row = document.querySelector<HTMLElement>(".dk-panel .tower-row.you");
+  const r = row?.getBoundingClientRect();
+  if (!r?.height) return null;
+  const top = row!.parentElement!.getBoundingClientRect().top + new DOMMatrixReadOnly(row!.style.transform).m42;
+  return { left: r.left, right: r.right, top, bottom: top + r.height };
+}
+
+/** The room between your row and a box by it, and the least between a box and the page's bottom edge (px). */
+const ROW_GAP = 2;
+/**
+ * Where a champion's words go in a phone's strip when his own place there (the stylesheet's, over the list's first rows) would cover your
+ * row (Dec 24: his opening line hid your name and points for 6 s) or your pawn. Null: his own place is clear, or as good as there is. Else under your row: beside him while he
+ * still stands level with the box, else under him, as wide as the strip, so the line takes the fewest rows. Else over your row. No room:
+ * `none`, he's quiet. The words' size is measured, so a longer language finds its own place. docs/decisions/2026-12-24-words-off-your-row.md.
+ */
+function offYourRow(e: HTMLElement, you: Box): Place | null {
+  const unit = e.closest(".gk-unit")?.getBoundingClientRect();
+  const panel = document.querySelector(".dk-panel")?.getBoundingClientRect();
+  if (!unit || !panel) return null;
+  const others = visibleBoxes(`${FIGURE_SEL}, .dk-mate-art, .dk-mate-state`, e);
+  const was = e.style.cssText;
+  e.style.cssText = "animation:none";
+  const own = e.getBoundingClientRect();
+  const at = { left: own.left, top: own.top, right: own.right, bottom: own.bottom + BUBBLE_DIP };
+  const clear = !hits(at, you);
+  if (clear && !others.some((o) => hits(at, o))) {
+    e.style.cssText = was;
+    return null;
+  }
+  e.style.cssText = "animation:none;max-width:none;width:max-content";
+  const line = Math.ceil(e.getBoundingClientRect().width) + 1;
+  const page = bubbleBounds(e);
+  const foot = pageEdges().bottom - ROW_GAP;
+  /** The line in a box between `from` and `to`, at `top`, if it fits over `end`; `below`: under him, not beside him. */
+  const box = (from: number, to: number, top: number, end: number, below: boolean): Place | null => {
+    const width = Math.min(line, Math.floor(to - from));
+    if (width < BUBBLE_MIN_W) return null;
+    e.style.width = `${width}px`;
+    const h = e.getBoundingClientRect().height;
+    if (top + h > end || [...e.querySelectorAll(".speech-clip, .speech-sub")].some((s) => s.scrollWidth > s.clientWidth + 1)) return null;
+    const left = Math.round(to - width);
+    const spot = { left, top: Math.round(top), width, row: true };
+    return below ? { ...spot, tail: "up", at: Math.round(clamp((unit.left + unit.right) / 2 - left, TAIL_INSET, width - TAIL_INSET)) } : { ...spot, tail: "right", at: Math.round(Math.min(TAIL_INSET, h / 2)) };
+  };
+  // (As wide as the strip, then into the page's margins.)
+  const side = Math.min(unit.left, ...others.map((o) => o.left)) - BUBBLE_GAP;
+  const beside = (top: number, end: number) => box(panel.left, side, top, end, false) ?? box(page.left, side, top, end, false);
+  const under = you.bottom + ROW_GAP;
+  const feet = Math.max(under, unit.bottom + TAIL_TIP, ...others.map((o) => o.bottom + ROW_GAP));
+  const switched = document.querySelector(".dk-panel .bp-tabs")?.getBoundingClientRect().bottom ?? panel.top;
+  const place =
+    (under + TAIL_INSET <= unit.bottom ? beside(under, foot) : null) ??
+    box(panel.left, unit.right, feet, foot, true) ??
+    box(page.left, page.right, feet, foot, true) ??
+    beside(under, foot) ??
+    beside(switched + ROW_GAP, you.top - BUBBLE_DIP);
+  e.style.cssText = was;
+  return place ?? (clear ? null : { left: 0, top: 0, tail: "none", at: 0, row: true });
+}
+
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
 export const BUBBLE_MIN_W = 96;
 
@@ -393,7 +467,8 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
     e.classList.toggle("fit1", wasSmall);
     return undefined;
   }
-  const hard = visibleBoxes(hardSel(away), e);
+  const you = yourRow(e);
+  const hard = [...visibleBoxes(hardSel(away), e), ...(you ? [you] : [])];
   const soft = visibleBoxes(SOFT_SEL, e).filter((b) => !hits(b, head));
   const figures = visibleBoxes(FIGURE_SEL, e);
   let figs = figures;
@@ -439,6 +514,10 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
     figs = figures.filter((b) => !hits(b, head));
     place = fitted();
     if (place) place = { ...place, loose: true };
+  }
+  if (!place && you) {
+    e.classList.toggle("fit1", ownSmall);
+    place = offYourRow(e, you);
   }
   e.classList.toggle("fit1", wasSmall);
   e.style.width = was;

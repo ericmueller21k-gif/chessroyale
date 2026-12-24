@@ -1088,7 +1088,7 @@ export function HomeScreen({
         </>
       )}
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
-      <WelcomeNotice held={tourUp} />
+      <WelcomeNotice held={tourUp} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
       {forgerUp && <ItemForgerDone onGo={onChessTown} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}

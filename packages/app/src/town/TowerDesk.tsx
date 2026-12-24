@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { BATTLE_TOWER, TOWER_PARTY } from "@chessroyale/core";
 import { Confirm } from "../components/MatchMenu.tsx";
@@ -38,11 +38,11 @@ const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * finding 11): the party's four seats (each other member's Kick: the leader's, greyed during a floor), the line saying what START does
  * (`plan`) or how your climb stands, READY or START and Leave party, then your solo climb (its lives and floors lost: Nov 20; Continue or
  * Start, End run, Alone). What doesn't apply now shows greyed: the party's half until you're in one, the solo half while you are.
- * `onGo`: a floor of yours is ready, you walk into the elevator (Town.tsx).
+ * `onOpen`: the card has just opened (what the clerk is saying ends: Dec 24). `onGo`: a floor of yours is ready, you walk into the elevator (Town.tsx).
  * `standIn`: the tutorial's desk (tutorial/tower/): its climb and open parties given, nothing asked of the server, kept or changed, and no
  * party of yours in it.
  */
-export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => void; onBest: (best: number) => void; standIn?: DeskStandIn }) {
+export function TowerDesk({ onGo, onBest, onOpen, standIn }: { onGo: (kind: RunKind) => void; onBest: (best: number) => void; onOpen?: () => void; standIn?: DeskStandIn }) {
   const [st, setSt] = useState<TowerState | null>(null);
   const [busy, setBusy] = useState(true);
   const [note, setNote] = useState<string | null>(null);
@@ -58,6 +58,7 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
    */
   const [opens, setOpens] = useState<{ parties: OpenParty[]; message: string | null } | null>(null);
   useEffect(maiaEarly, []);
+  useLayoutEffect(() => onOpen?.(), []);
   useEffect(() => {
     if (standIn) return setOpens({ parties: [...standIn.parties], message: null });
     let live = true;

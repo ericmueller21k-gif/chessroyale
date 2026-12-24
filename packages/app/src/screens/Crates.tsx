@@ -538,16 +538,38 @@ function WelcomeRow({ row, onOpen }: { row: WelcomeRowView; onOpen: () => void }
 }
 
 /**
+ * How many boss tokens stand in a row: the fewest rows that hold `n` of them in `width` px, each as full as the others, so none is left
+ * alone on the last (Dec 24: 13, then the 14th by itself). A coin is 42 px and the gap 4 (styles.css `.crates-tab .token-grid`).
+ */
+export function tokenColumns(n: number, width: number): number {
+  const most = Math.max(1, Math.floor((width + 4) / 46));
+  const rows = Math.ceil(n / most);
+  return Math.max(1, Math.ceil(n / Math.max(1, rows)));
+}
+
+/**
  * Your boss tokens (Nov 2, shops round 2), beside your keys and crates: every live boss's token with how many you have (greyed at
  * none: shown, not hidden), and any other boss's you hold (an admin's: Timber's, for admins first). From boss battles; spent on a
  * boss's crate in its shop in the town.
  */
 function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: boolean }) {
   const bosses = tokenBosses().filter((b) => admin || !!tokens[b.id] || isPlayable(b));
+  const grid = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(0);
+  // (Before the first paint, and again as the page's width changes.)
+  useLayoutEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    const fit = () => setCols(tokenColumns(bosses.length, el.clientWidth));
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    fit();
+    return () => ro.disconnect();
+  }, [bosses.length]);
   return (
     <section class="token-stock" aria-label="Boss tokens">
       <h3 class="ff-title">Boss tokens</h3>
-      <div class="token-grid">
+      <div class="token-grid" ref={grid} style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}>
         {bosses.map((b) => {
           const n = tokens[b.id] ?? 0;
           return (

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { CAPSULE_TEXT, WELCOME_GIFT, WELCOME_TEXT, welcomeOpens } from "@chessroyale/core";
 import { welcomeNoticeSeen } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
@@ -6,7 +6,6 @@ import { play } from "../sound.ts";
 import { popupFree, takePopup } from "../first-games.ts";
 import { CapsuleArt } from "./CapsuleArt.tsx";
 import { HunchessCrateArt } from "./Items.tsx";
-import { InventoryLayer } from "./PageLayer.tsx";
 
 /**
  * The one-time "You earned a Welcome Crate!" notice (Eric, Nov 6; server/welcome.ts): when the server says your Welcome Crate is
@@ -18,9 +17,10 @@ import { InventoryLayer } from "./PageLayer.tsx";
  * Nov 27 (Eric: "a golden ride beta crate is given when you open the game for the first time on the main page, and it says go to your
  * inventory to view it"): the first, given on the first visit, says "A Welcome Crate is waiting in your inventory" and when it opens
  * (level 5); the second keeps "You earned a Welcome Crate!". Beside OK, **Go to inventory** closes it for good too and opens your
- * inventory's Crates tab as a layer over this screen (`InventoryLayer`, as the reward card's), whose Back returns here.
+ * inventory's Crates tab: the shop's own page (`onShop`, as home's other ways there; Dec 24, a layer until then, which on a computer has no
+ * side menu and no friends column: that's for the reward card, over a run or a match), whose Back returns here.
  */
-export function WelcomeNotice({ held = false }: { held?: boolean }) {
+export function WelcomeNotice({ held = false, onShop }: { held?: boolean; onShop: (tab: "crates") => void }) {
   const profile = useAccount().profile;
   const welcome = profile?.locker?.welcome;
   // (`held`: home's walkthrough is open over it. It waits, unseen and with no Escape of its own, until that closes; review of #1012, S4.)
@@ -33,7 +33,6 @@ export function WelcomeNotice({ held = false }: { held?: boolean }) {
   const title = both ? CAPSULE_TEXT.waiting : first ? WELCOME_TEXT.waiting : WELCOME_TEXT.earned;
   // (The level words only below the level it opens at, for either crate; review of #1012, N3.)
   const below = !welcomeOpens(profile?.xp ?? 0);
-  const [inventory, setInventory] = useState(false);
   const ok = useRef<HTMLButtonElement>(null);
   const close = () => {
     play("menuClose");
@@ -48,7 +47,6 @@ export function WelcomeNotice({ held = false }: { held?: boolean }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [due]);
-  if (inventory) return <InventoryLayer onClose={() => setInventory(false)} />;
   if (!due) return null;
   return (
     <div class="locker-dialog-back" onClick={close}>
@@ -77,7 +75,7 @@ export function WelcomeNotice({ held = false }: { held?: boolean }) {
             class="ff-button small"
             onClick={() => {
               close();
-              setInventory(true);
+              onShop("crates");
             }}
           >
             ▶ Go to inventory

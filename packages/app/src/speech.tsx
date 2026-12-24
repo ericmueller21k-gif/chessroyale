@@ -592,7 +592,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
         const top = r.top - m.m42;
         const left = r.left - m.m41;
         const box = { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight };
-        if (stillFits(e, box, head, cur.place.tail, away, cur.place.lift, cur.place.loose) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return true;
+        if (stillFits(e, box, head, cur.place, away) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return true;
       }
       const res = placeBubble(e, head, ownSmall.current, away);
       if (!res) return true;
