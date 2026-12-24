@@ -441,6 +441,7 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
   const reward = placed ? squadsRewardLine(placed, !!lobby.test) : "";
   // (The side menu has Settings: the gear shows where there is none, as on a boss battle's end page. Dec 22.)
   const sidebar = useMedia(GAME_MENU);
+  const lined = () => (placed ? (won ? t("squads.championsWon") : squadName(placed.squadId)) : t("squads.bracketDecided"));
   const titled = () => (placed ? (won ? t("squads.victory") : t("squads.placeOf", { place: placementText(placed.placement), of: 8 })) : t("squads.decided"));
   return (
     <div class="screen results mm-screen sq-results es-screen">
@@ -453,7 +454,8 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
       <EndHeadline
         title={titled()}
         en={asEnglish(titled)}
-        line={placed ? (won ? t("squads.championsWon") : squadName(placed.squadId)) : t("squads.bracketDecided")}
+        line={lined()}
+        lineEn={asEnglish(lined)}
         tone={won ? "win" : placed ? "loss" : "draw"}
       />
       {/* (Your place is the headline's, said once: Dec 21.) */}

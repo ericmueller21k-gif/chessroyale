@@ -198,7 +198,7 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
         <div class="nav-middle bm-step-mid">
           <span class="bm-step-text">
             <span>
-              {t("results.moveOf", { n: at + 1, of: played.length })} ·
+              <Fit k="results.moveOf" vars={{ n: at + 1, of: played.length }} hold /> ·
             </span>{" "}
             <span>
               {m.move ? m.san : t("results.noMove")}
@@ -304,7 +304,7 @@ export function GameSteps({ moves, orientation }: { moves: readonly string[]; or
         </button>
         <div class="nav-middle bm-step-mid">
           <span class="bm-step-text">
-            {t("results.moveOf", { n: at + 1, of: moves.length })} · {moveNo(before)}
+            <Fit k="results.moveOf" vars={{ n: at + 1, of: moves.length }} hold /> · {moveNo(before)}
             {before.split(" ")[1] === "w" ? "." : "…"} {toSan(before, moves[at]!)}
           </span>
         </div>
@@ -366,7 +366,7 @@ export function BoardReview({ board }: { board: Pick<SimulBoardView, "history" |
           <Chevrons back />
         </button>
         <div class="nav-middle bm-step-mid">
-          <span class="bm-step-text">{s.ply === 0 ? t("results.theStart") : `${t("results.moveOf", { n: s.ply, of: last })} · ${s.san}`}</span>
+          <span class="bm-step-text">{s.ply === 0 ? t("results.theStart") : <><Fit k="results.moveOf" vars={{ n: s.ply, of: last }} hold /> · {s.san}</>}</span>
         </div>
         <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={at === last} onClick={() => step(1)}>
           <Chevrons />

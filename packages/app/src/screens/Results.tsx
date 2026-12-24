@@ -139,7 +139,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         : t("results.placeOf", { place: nth(placement), of: match.totalPlayers });
   const title = titled();
   const name = boss ? bossInText(boss.name, true) : "";
-  const headLine = tower
+  const lined = () => tower
     ? tower.line
     : pair
     ? pair.line
@@ -282,7 +282,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             <MatchMenu exit={exitFor(match)} />
           </div>
         )}
-        <EndHeadline title={title} en={asEnglish(titled)} line={headLine} tone={tone} />
+        <EndHeadline title={title} en={asEnglish(titled)} line={lined()} lineEn={tower ? tower.lineEn : asEnglish(lined)} tone={tone} />
         {left ? (
           // (Your place when you left; the match went on without you, or, solo, stopped there.)
           !alone && (

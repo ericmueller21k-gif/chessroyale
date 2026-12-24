@@ -4297,9 +4297,8 @@ button.history-label {
     transform: translateY(16px) scale(0.92);
   }
 }
-/* (These two lines are as wide as the page, whatever their words.) */
-.results-top > .team-result,
-.results-top > .sq-rank-line {
+/* (As wide as the page, whatever its words.) */
+.results-top > .team-result {
   align-self: stretch;
   text-align: center;
 }
@@ -5314,6 +5313,11 @@ button.history-label {
 }
 .vote-card.lose {
   opacity: 0.45;
+}
+/* (The name and its line are as wide as the card, whatever their words.) */
+.vote-card > strong,
+.vote-card-blurb {
+  justify-self: stretch;
 }
 .vote-card strong {
   font-size: 14px;
@@ -23197,6 +23201,7 @@ button.sq-tiny {
 /* Knocked out, through, spectating. */
 /* Your Squads rank from this lobby (R2): one line, there from the first frame; the tier's color once it has moved. */
 .sq-rank-line {
+  align-self: stretch;
   margin: 0;
   min-height: 1.4em;
   font-size: 14px;

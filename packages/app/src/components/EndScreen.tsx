@@ -67,7 +67,7 @@ const titleCap = (title: string) => (title.length > 12 ? "15px" : "22px");
 
 /** `plain`: the line in body type, still. A long line (over 22 characters) a size smaller, so it stays on one line on a phone.
  * `en`: the title in English: the row keeps the height its size gives, whatever size another language's title takes. */
-export function EndHeadline({ title, en, line, tone, plain = false }: { title: ComponentChildren; en?: string; line: string; tone: EndTone; plain?: boolean }) {
+export function EndHeadline({ title, en, line, lineEn = line, tone, plain = false }: { title: ComponentChildren; en?: string; line: string; lineEn?: string; tone: EndTone; plain?: boolean }) {
   return (
     <div class={`es-head es-${tone}${plain ? " es-plain" : ""}`} data-tut="end-head">
       {/* (Its letter count, so a title fits clear of the match's gear: end-screen.css, `.results-top > .es-head > .es-title`.) */}
@@ -81,7 +81,7 @@ export function EndHeadline({ title, en, line, tone, plain = false }: { title: C
       {/* (The match's line when it has one. A screen whose headline has none (you resigned, out in the crowd) never gets one later, so
           no blank line is kept: it was a gap three times the one under the title, Nov 25.) */}
       {line && (
-        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line" style={plain ? undefined : { "--es-n": String(line.length), ...pixelCentered(line) }}>
+        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line" style={plain ? undefined : { "--es-n": String(line.length), ...(lineEn !== line ? { "--es-en": String(lineEn.length), "--es-en-px": lineEn.length > 22 ? "5px" : "6px" } : {}), ...pixelCentered(line) }}>
           {line}
         </p>
       )}

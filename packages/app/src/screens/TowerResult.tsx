@@ -8,7 +8,7 @@ import type { GameView } from "../game.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { loadTowerAhead } from "../town/tower-ahead.ts";
 import { Fit } from "../components/Fit.tsx";
-import { t } from "../i18n/index.ts";
+import { asEnglish, t } from "../i18n/index.ts";
 import { Beaten } from "./TowerBar.tsx";
 
 /** The next floor's line: "Next: floor 9 · 2 bosses · rating 1270". */
@@ -38,6 +38,8 @@ export interface TowerEndView {
   climb?: TowerClimbView;
   /** The headline's line: "Floor 3 cleared!", "Floor 4 lost · 1 life left" (never the tower's floor count). */
   line: string;
+  /** The same in English: its place under the title is the English one's in every language (EndHeadline). */
+  lineEn: string;
   tone: "win" | "loss" | "draw";
   /** Under it, by the button: "Next: floor 4 · 3 bosses · rating 660", the recap, or "Saving your run…" (a won floor's: none, Dec 10). */
   sub: string;
@@ -117,7 +119,7 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
   const on = won || play.lives > 0;
   const status = said ? said.status : on && floor >= BATTLE_TOWER.floors ? "top" : on ? "open" : "out";
   const n = floor + 1;
-  const line = free
+  const lined = () => free
     ? t("tower.leftWaits", { floor })
     : status === "top"
       ? won
@@ -143,7 +145,8 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
   return {
     ...(status === "out" && !free ? { title: t("tower.climbOver") } : {}),
     ...(climb ? { climb } : {}),
-    line,
+    line: lined(),
+    lineEn: asEnglish(lined),
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
     sub,
     state: free ? "free" : status === "open" ? (won ? "won" : "lost") : status,
@@ -171,7 +174,7 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
   const tower = !left ? towerFound(match) : 0;
   const lives = won ? going : going - 1;
   const top = floor >= BATTLE_TOWER.floors && lives >= 0;
-  const line = left
+  const lined = () => left
     ? t("tower.youLeft", { floor })
     : top && won
       ? t("tower.top")
@@ -187,7 +190,8 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
   return {
     ...(!left && !top && lives < 0 ? { title: t("tower.climbOver") } : {}),
     ...(over ? { climb: { floor, cleared: tp.beaten.length + (won ? 1 : 0), bosses: [...tp.beaten.flat(), ...(won ? tp.bosses : [])], newBest: null } } : {}),
-    line,
+    line: lined(),
+    lineEn: asEnglish(lined),
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
     sub,
     state: left ? "out" : top ? "top" : won ? "won" : lives >= 0 ? "lost" : "out",
