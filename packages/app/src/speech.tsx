@@ -145,6 +145,7 @@ export class Voice {
     if (this.said.has(key) || at < this.hushedUntil) return false;
     const w = this.words && asked.sub === undefined ? { ...asked, ...this.words(asked.text, key) } : asked;
     this.said.add(key);
+    this.takenAt = at;
     if (this.said.size > 400) this.said.delete(this.said.values().next().value!);
     this.advance(at);
     const cur = this.now;
@@ -211,6 +212,15 @@ export class Voice {
     if (up || this.queue.length < n) for (const f of this.listeners) f();
   }
   private hushedUntil = 0;
+  private takenAt = 0;
+  /** When its newest line was said (shown then, or waiting its turn since); 0: none this battle. */
+  get lastSaid(): number {
+    return this.takenAt;
+  }
+  /** Nothing up and nothing waiting at `now`. */
+  silent(now = Date.now()): boolean {
+    return !this.line(now) && !this.now && !this.queue.length;
+  }
   /** The hush lifted early: its scene taken off the screen (the match left during it). */
   unhush() {
     this.hushedUntil = 0;
@@ -223,6 +233,7 @@ export class Voice {
   reset() {
     this.now = null;
     this.queue = [];
+    this.takenAt = 0;
     this.said.clear();
     for (const f of this.listeners) f();
   }
