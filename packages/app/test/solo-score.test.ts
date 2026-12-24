@@ -92,6 +92,8 @@ describe("Boss alone plays on Boss Battle's clock, 10 + 10 (Eric, Oct 30: \"10 m
     for (let i = 0; i < 60 && !m.runner.boss?.result; i++) await vi.advanceTimersByTimeAsync(500);
     expect(m.runner.boss?.result).toBe("boss");
     expect(m.runner.bossTimedOut).toBe(true);
+    // (The review shows the turn you missed, with the engine's best move once it has one.)
+    expect(m.moves).toMatchObject([{ fen: p.board.fen, move: null, bestMove: legalMoves(p.board.fen)[0] }]);
     expect(m.runner.boardOf("you")!.history).toHaveLength(ply);
     m.dispose();
   }, 30_000);
@@ -109,6 +111,8 @@ describe("Boss alone plays on Boss Battle's clock, 10 + 10 (Eric, Oct 30: \"10 m
     await vi.advanceTimersByTimeAsync(p.deadline - Date.now() + 1000);
     expect(m.phase).toMatchObject({ kind: "results", bossResult: "boss", timeout: true });
     expect([...kinds]).toEqual(["results"]);
+    // (The turn you missed is still in your moves, though nothing scored it.)
+    expect(m.moves).toMatchObject([{ fen: p.board.fen, move: null, loss: null }]);
     m.dispose();
   }, 30_000);
 

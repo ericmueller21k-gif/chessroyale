@@ -2470,10 +2470,35 @@ export class SoloMatch implements GameView {
     }
     // (On the battle's one clock there is no move to score: lost on time now, never after a wait for the engine (Eric, Dec 22).)
     const clockEnd = this.runner.matchClockEndsAt();
-    if (this.phase.kind === "play" && clockEnd !== null && Date.now() >= clockEnd) return this.matchClockEnd();
+    if (this.phase.kind === "play" && clockEnd !== null && Date.now() >= clockEnd) {
+      this.noteMissed();
+      return this.matchClockEnd();
+    }
     // (As much for the bank of any boss battle: before, up to the engine's answer and then the reveal of a move that wasn't played. Dec 24.)
-    if (this.phase.kind === "play" && this.runner.boss && this.runner.loseOnTime(!!this.settings.soloParty)) return void this.nextRound();
+    if (this.phase.kind === "play" && this.runner.boss && this.runner.loseOnTime(!!this.settings.soloParty)) {
+      this.noteMissed();
+      return void this.nextRound();
+    }
     this.submit(null);
+  }
+
+  /**
+   * The turn you missed as the battle was lost on time, kept in your moves as a scored one is (the result's review shows it), though
+   * nothing scored it: the engine's best move joins it when its search, begun as the turn did, is in. Nothing waits for that.
+   */
+  private noteMissed() {
+    if (this.phase.kind !== "play") return;
+    const { stage, round } = this.runner.state;
+    const missed: MoveRecord = { stage, round, fen: this.phase.board.fen, move: null, san: "—", loss: null, roundScore: this.settings.missedMoveScore };
+    this.moves.push(missed);
+    void this.runner.topMovesFor(missed.fen).then(
+      ([best]) => {
+        if (!best) return;
+        this.moves = this.moves.map((m) => (m === missed ? { ...missed, bestMove: best.move } : m));
+        this.emit();
+      },
+      () => undefined,
+    );
   }
 
   /** This move's Extra time by `now`: the deadline your extras give (null: none on this move) and how many have started. */

@@ -393,9 +393,13 @@ describe("Boss Battle party: the review's fixes (#420)", () => {
     B.advance(r.deadline - B.now + DEFAULT_SETTINGS.lateGraceMs + 10);
     expect(B.core.record.phase).toBe("scoring");
     const reveals = B.all("p1", "reveal").length;
+    const move = B.core.record.round!.picks["p1"]!.move;
     B.hostScores();
     expect(B.core.record.phase).toBe("results");
     expect(B.all("p1", "reveal")).toHaveLength(reveals);
+    // (Each device keeps its own moves from the reveals: this turn's come as they do to someone back in the match, before the results.)
+    expect(B.last("p1", "myMoves")!.moves.at(-1)).toMatchObject({ fen: r.board!.fen, move });
+    expect(B.last("p2", "myMoves")!.moves.at(-1)).toMatchObject({ fen: r.board!.fen, move: null });
     expect(B.last("p1", "results")).toMatchObject({ timeout: true, bossResult: "boss" });
   });
 

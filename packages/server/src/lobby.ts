@@ -1730,14 +1730,19 @@ export class LobbyCore {
     this.sendTally(id);
   }
 
+  /** A player's own judged moves so far (a device keeps them from the reveals: back in the match, or after a turn with none). */
+  private sendMoves(playerId: string) {
+    const mine = loggedMoves(this.r.moves, playerId);
+    if (mine.length) this.send(playerId, { t: "myMoves", moves: mine, upTo: this.r.moves!.upTo }, false);
+  }
+
   /** Sends a (re)connected player everything they need: welcome, lobby, their moves so far, the current phase, any host work. */
   resendTo(playerId: string) {
     const h = this.human(playerId);
     if (!h) return;
     this.io.send(playerId, { t: "welcome", playerId, token: h.token, code: this.r.code });
     this.io.send(playerId, this.lobbyMessage("all"));
-    const mine = loggedMoves(this.r.moves, playerId);
-    if (mine.length) this.send(playerId, { t: "myMoves", moves: mine, upTo: this.r.moves!.upTo }, false);
+    this.sendMoves(playerId);
     this.resendPhase(playerId);
     this.resendExtraTime(playerId);
     if (playerId === this.r.hostId) this.resendHostWork();
@@ -4681,7 +4686,10 @@ export class LobbyCore {
       return;
     }
     // (The bank ran out on this turn with someone's move in: it isn't played, so there is no reveal of it to wait for. Dec 24.)
-    if (runner.bossOutOfTime()) return this.lostOnTime();
+    if (runner.bossOutOfTime()) {
+      for (const h of this.r.humans) this.sendMoves(h.id);
+      return this.lostOnTime();
+    }
     this.r.phase = "reveal";
     if (this.settings.mode === "crowd" && report.boards[0]) this.noteLiveVotes(report.boards[0]);
     // Crowd: a bot on the team that made a great move may say so.
