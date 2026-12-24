@@ -132,7 +132,7 @@ export function useFitRows(root: RefObject<HTMLElement>, words: string, min = 9)
       for (const b of left) (b.classList.remove("run"), (b.style.fontSize = ""));
       const size = left[0] ? parseFloat(getComputedStyle(left[0]).fontSize) : 0;
       for (let px = size + 0.25; left.length && px >= min; px -= 0.25) {
-        left = left.filter((b) => b.offsetHeight > (b.previousElementSibling as HTMLElement).offsetHeight || b.scrollWidth > b.clientWidth);
+        left = left.filter((b) => b.offsetHeight > (b.previousElementSibling as HTMLElement).offsetHeight || wordsWidth(b) > b.getBoundingClientRect().width + 0.02);
         for (const b of left) px > size ? b.classList.add("run") : (b.style.fontSize = `${px}px`);
       }
     };
@@ -147,11 +147,14 @@ export function useFitRows(root: RefObject<HTMLElement>, words: string, min = 9)
 
 /** Whether one of them is cut as it stands. */
 function tooLong(els: readonly HTMLElement[]): boolean {
-  return els.some((el) => {
-    const words = document.createRange();
-    words.selectNodeContents(el);
-    return words.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.02;
-  });
+  return els.some((el) => wordsWidth(el) > el.getBoundingClientRect().width + 0.02);
+}
+
+/** How wide its words are drawn, past its box too. */
+function wordsWidth(el: HTMLElement): number {
+  const words = document.createRange();
+  words.selectNodeContents(el);
+  return words.getBoundingClientRect().width;
 }
 
 function fitLines(els: readonly HTMLElement[], min: number): void {
