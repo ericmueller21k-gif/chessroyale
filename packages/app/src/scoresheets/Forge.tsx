@@ -35,6 +35,7 @@ import {
   type ItemInstance,
 } from "@chessroyale/core";
 import { account, buyForge, forgeItem, limitedGuest, onAccountChange, priceNow, type EtchingView, type ForgeView } from "../account.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { BuyOddsRows } from "../components/BuyOdds.tsx";
 import { forgeRows } from "../components/buy-odds.ts";
 import { coinSalesAsked } from "../test-switches.ts";
@@ -137,8 +138,7 @@ function buyBlock(coins: number): string | null {
  * the odds, and the Forge button at the very bottom with the line under it (your coins, why it's greyed, or the server's refusal).
  */
 export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts `forge-window*`): its coins, forges and greyed reason. */ scene?: { coins: number; forges: ForgeView[]; why: string | null } }) {
-  const [, changed] = useState(0);
-  useEffect(() => onAccountChange(() => changed((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const [flow, setFlow] = useState<{ forge: ForgeView; fresh: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");

@@ -58,3 +58,21 @@ describe("key listeners go in a layout effect (the lost Escape)", () => {
     expect(keyListenersInEffects(join(SRC, "x.tsx"), code("useEffect").replace("addEventListener", "document.addEventListener"))).toEqual(["src/x.tsx:5"]);
   });
 });
+
+/**
+ * The change nobody heard (Nov 14, Dec 23 and Dec 24; docs/decisions/2026-12-24-listen-hook.md): a component that began listening to a store
+ * in a `useEffect` missed what came between its draw and the paint. `useRedrawOn` (hooks.ts) listens from the draw.
+ */
+const BARE = /\buseEffect\(\(\) =>\s*(?!\{)[^\n]*(?:\.subscribe|\bon\w+Change)\(/;
+
+describe("a component listens to a store from its draw (the change nobody heard)", () => {
+  it("no bare useEffect in packages/app/src listens to a store", () => {
+    const found = files(SRC).filter((f) => BARE.test(readFileSync(f, "utf8"))).map((f) => relative(SRC, f));
+    expect(found, "use useRedrawOn (hooks.ts), or useLayoutEffect where it sets a value").toEqual([]);
+  });
+
+  it("finds the bare forms, not the hook's or a layout effect's", () => {
+    for (const bad of ["useEffect(() => party?.subscribe(() => redraw(1)), [party]);", "useEffect(() => (own ? onAccountChange(draw) : undefined), [own]);"]) expect(BARE.test(bad)).toBe(true);
+    for (const good of ["useRedrawOn(party);", "useLayoutEffect(() => onMuteChange(draw), []);", "useEffect(() => {\n  look();\n  return match.subscribe(look);\n}, []);"]) expect(BARE.test(good)).toBe(false);
+  });
+});
