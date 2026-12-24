@@ -103,7 +103,7 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
-  it("the server failing mid-search (an update restarts the matchmaker under the ask it's holding): asked again; a tap it can't take, a paused mode and a server that stays down are said", async () => {
+  it("the server failing mid-search (an update restarts the matchmaker under the ask it's holding): asked again, the first ask too; a paused mode and a server that stays down are said", async () => {
     vi.stubGlobal("location", { search: "" });
     vi.useFakeTimers();
     try {
@@ -127,9 +127,12 @@ describe("the 1 v 1 queue and game in the app", () => {
       const back = await run([on, down, [502, {}], [200, { expired: true }], down, on, [200, { code: "ABCDE" }]]);
       expect(back.asked).toEqual(["search=TAB-1", "ticket=t-1", "ticket=t-1", "ticket=t-1", "search=TAB-1", "search=TAB-1", "ticket=t-1"].map((q) => `/api/1v1/play?${q}`));
       expect(back.state).toEqual({ kind: "found", code: "ABCDE" });
-      const refused = await run([down, on]);
-      expect([refused.asked.length, refused.state.kind]).toEqual([1, "refused"]);
-      const paused = await run([on, [503, { message: "Paused.", paused: "ranked1v1" }], on]);
+      // (The first ask is held as every other is, the screen already searching: the same search, by its name.)
+      const first = await run([down, on, [200, { code: "ABCDE" }]]);
+      expect(first.asked).toEqual(["search=TAB-1", "search=TAB-1", "ticket=t-1"].map((q) => `/api/1v1/play?${q}`));
+      expect(first.state).toEqual({ kind: "found", code: "ABCDE" });
+      // (A 503 that says why is the server's own answer: a paused mode, ranked off.)
+      const paused = await run([on, [503, { message: "Paused." }], on]);
       expect([paused.asked.length, paused.state.kind]).toEqual([2, "refused"]);
       const gone = await run([on]);
       expect([gone.asked.length, gone.state.kind]).toEqual([2 + RANKED_1V1.searchRetries, "refused"]);

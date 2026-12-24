@@ -8,4 +8,4 @@ and town. No game or coin was lost. Three things broke for the player, now fixed
 - **A 1 v 1 or Auto Chess search.** Every deploy ended it with "Couldn't find a match". It asks again now, 10 times in a row at most.
 - **The app's styles missing** for some seconds after a deploy left the page unstyled. It says "Couldn't load the game." and loads again.
 
-**Calls made:** a first tap on PLAY that fails still says so at once, and a paused mode still stops the search.
+**Calls made:** a search the server keeps failing says so after about 20 seconds, where it used to at once. A paused mode still stops it at once.
