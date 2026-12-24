@@ -1317,9 +1317,10 @@ export async function dashboardRefund(
     const status = p.status === "disputed" ? "disputed" : full ? "refunded" : me ? "part_refunded" : p.status;
     const opId = `dashboard:${me && p.ref ? `${p.ref}:` : ""}${newId(9)}`;
     const asRead = cond(
-      "NOT EXISTS (SELECT 1 FROM refunds WHERE stripe_ref = ?) AND EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = ? AND remaining = ? AND refunded_cents = ?)",
+      "NOT EXISTS (SELECT 1 FROM refunds WHERE stripe_ref = ?) AND EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND ref IS ? AND status = ? AND remaining = ? AND refunded_cents = ?)",
       refund.id,
       p.session_id,
+      p.ref,
       p.status,
       p.remaining,
       p.refunded_cents,
@@ -1618,7 +1619,8 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
       // never fight one). It's recorded and the purchase marked disputed, but it isn't a chargeback: no coins to take, no count, no
       // hold, no message and never closing (the director's call, Dec 2; the review's finding 1).)
       const opId = chargebackOpId(p.ref);
-      const as = "status = 'refunded'";
+      // (Still its account's: one deleted since the read has dropped the ref, and the record kept must not name it.)
+      const as = "status = 'refunded' AND ref = ?";
       await sql.batch([
         stmt(
           `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, stripe_ref, status, created_at)
@@ -1631,8 +1633,9 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
           dispute,
           now,
           p.session_id,
+          p.ref,
         ),
-        disputed(p.session_id, cond(`${as} AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, opId)),
+        disputed(p.session_id, cond(`${as} AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, p.ref, opId)),
         // (Its refund's money still pending (a failed send): void, as below.)
         stmt(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, p.session_id, opId),
       ]);
@@ -1645,13 +1648,12 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
     const credited = p.status !== "unclaimed" && !!p.ref && !(await sql.first(NEVER_CREDITED, p.session_id));
     const me = credited ? await ledgerAccount(sql, p.user_id) : null;
     if (!me || !p.ref) {
-      // (No account to take from: only the record, once. The refunds row goes in while the purchase isn't disputed yet, then it is.)
+      // (No account to take from: only the record, once. The refunds row goes in while the purchase isn't disputed yet, then it is. Its
+      // account is the purchase's own in the statement: a delete since the read has made it the shared deleted one's.)
       await sql.batch([
         stmt(
           `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, stripe_ref, status, created_at)
-           SELECT 'deleted:' || lower(hex(randomblob(12))), ?, ?, 'chargeback', ?, 0, ?, 'lost', ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status != 'disputed')`,
-          p.session_id,
-          p.user_id,
+           SELECT 'deleted:' || lower(hex(randomblob(12))), session_id, user_id, 'chargeback', ?, 0, ?, 'lost', ? FROM purchases WHERE session_id = ? AND status != 'disputed'`,
           money,
           dispute,
           now,

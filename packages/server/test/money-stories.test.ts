@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { PAYMENTS, SHOP_ITEMS, keyPrice, taxBack } from "@chessroyale/core";
 import { buyItem, buyKey, ensureSchema, grantReward, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount, eraseClosed } from "../src/account-data.ts";
@@ -215,7 +215,8 @@ class World {
   /** What happened, one line a step: shown when a seed fails. */
   log: string[] = [];
   request = 0;
-  alerts = 0;
+  /** What support was told. */
+  alerts: string[] = [];
   constructor(
     readonly rng: Rng,
     readonly raw: Sql,
@@ -245,7 +246,7 @@ class World {
   webhook = async (e: Event) => {
     const body = JSON.stringify({ type: e.type, livemode: false, data: { object: e.object } });
     const request = new Request("https://hunchess.com/api/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": await signPayload(body, WHSEC, Math.floor(this.now / 1000)) } });
-    return (await handleStripeWebhook(request, env, { sql: this.sql, fetcher: this.stripe.fetcher, now: this.now, alert: () => void this.alerts++ })).status;
+    return (await handleStripeWebhook(request, env, { sql: this.sql, fetcher: this.stripe.fetcher, now: this.now, alert: (line) => void this.alerts.push(line) })).status;
   };
   buy = (u: User, pack: { id: string; cents: number }) =>
     startCheckout(this.sql, this.client, u, { pack: pack.id, cents: pack.cents, request: `story-request-${++this.request}` }, { country: "US", paused: this.paused.on, onSale: true, origin: "https://hunchess.com", now: this.now });
@@ -416,8 +417,8 @@ const STEPS: [number, Step][] = [
       if (!again) w.stripe.events.splice(i, 1);
       // (An event that never comes: only those the sweep makes up for.)
       if (e.type.startsWith("checkout.") && w.rng.chance(0.15)) return `${e.type} ${String(e.object.id)} is lost`;
-      hear(w, e);
       mustBe(await w.webhook(e), 200, e.type);
+      hear(w, e);
       // (An account a dispute closes has its open checkouts closed at Stripe too; one paid already goes back.)
       for (const s of w.sales) if (s.status === "pending" && s.who?.closed === w.now) settle(w, s);
       heard(w);
@@ -674,8 +675,11 @@ function hear(w: World, e: Event) {
   const s = w.sales.find((x) => x.session === e.object.id || x.pi === e.object.payment_intent);
   if (!s) return;
   // (Every event about a payment starts from the payment itself: a refund or a dispute may come before the word that it was paid.)
-  if (e.type !== "checkout.session.expired") settle(w, s);
-  else if (s.status === "pending") s.status = "expired";
+  // (One that can't be credited goes back at once, before the refund we heard of is read.)
+  if (e.type !== "checkout.session.expired") {
+    settle(w, s);
+    for (const o of s.owed) if (o.pressed === w.now) sent(w, s, o);
+  } else if (s.status === "pending") s.status = "expired";
   if (e.type === "charge.refunded") {
     for (const r of w.stripe.refunds.filter((x) => x.pi === s.pi && !x.key && x.live)) if (!s.handled.has(r.id)) byHand(w, s, r);
     if (w.stripe.returned(s.pi) >= s.cents + s.tax) for (const o of unsettled(s)) if (!w.stripe.refunds.some((x) => x.key === `${s.session}:${o.kind}` && x.live)) o.state = "void";
@@ -724,6 +728,7 @@ async function same(w: World) {
 async function sound(w: World) {
   expect(await ledgerCheck(w.raw, 50)).toEqual([]);
   const users = new Set((await w.raw.all<{ id: string }>("SELECT id FROM users")).map((u) => u.id));
+  for (const x of await w.raw.all<{ user_id: string }>("SELECT user_id FROM wallets UNION SELECT user_id FROM inventory")) expect(users.has(x.user_id), `a wallet or an item of ${x.user_id}, who's gone`).toBe(true);
   const legs = await w.raw.all<{ op_id: string; asset_kind: string; delta: number; source_id: string | null }>("SELECT op_id, asset_kind, delta, source_id FROM ledger WHERE asset_kind = 'coins' AND source_id IS NOT NULL");
   const refunds = await refundsOf(w.raw);
   for (const r of await rowsOf(w.raw)) {
@@ -788,7 +793,9 @@ async function settled(w: World) {
     // (What the buyer has back is what we say we gave, its tax with it, to the cent a proportion rounds.)
     const back = w.stripe.returned(s.pi);
     const said = r!.refunded_cents + taxBack(s.tax, r!.refunded_cents, s.cents);
-    expect(Math.abs(back - said), `${s.id}: ${back} went back and we say ${said}`).toBeLessThanOrEqual(mine.length);
+    // (Unless support sent another amount than ours was to: its alert asks for the difference by hand.)
+    const told = w.stripe.refunds.some((x) => x.pi === s.pi && w.alerts.some((a) => a.includes(`${x.id} made by hand`)));
+    if (!told) expect(Math.abs(back - said), `${s.id}: ${back} went back and we say ${said}`).toBeLessThanOrEqual(mine.length);
     // (A deleted account's sale refunded in part by hand stays `paid`: only the record, and `refunded` in full.)
     if (r!.status === "paid" && r!.user_id !== "deleted") expect(back).toBe(0);
   }
@@ -797,6 +804,7 @@ async function settled(w: World) {
 async function world(seed: number) {
   const rng = seeded(seed);
   seedCrypto(rng);
+  forgetTax();
   const { sql } = memoryDb();
   await ensureSchema(sql);
   return new World(rng, sql);
@@ -808,9 +816,91 @@ const told = async (seed: number, w: World, tell: () => Promise<void>) => {
     throw new Error(`seed ${seed}: ${e instanceof Error ? e.message : String(e)}\n${w.log.slice(-Number(process.env.STORY_LOG ?? 25)).join("\n")}`, { cause: e });
   }
 };
+
+// ---------------- At once ----------------
+
+/** What two or three requests of one moment do, mostly about one person and one of their purchases. */
+async function moment(w: World, users: Map<string, User>): Promise<string> {
+  const { rng } = w;
+  const by = "admin:a@example.com";
+  const email = rng.pick([...users.keys()]);
+  const u = users.get(email)!;
+  const mine = await w.raw.all<{ session_id: string }>("SELECT session_id FROM purchases WHERE user_id = ? ORDER BY session_id", u.id);
+  const sale = rng.pick(mine)?.session_id;
+  const pi = sale && w.stripe.sessions.get(sale)!.pi;
+  const about = w.stripe.events.filter((e) => sale && (e.object.id === sale || e.object.payment_intent === pi));
+  const order = sale ? await orderNumber(sale) : null;
+  const owned = rng.pick(await w.raw.all<{ item_id: string }>("SELECT item_id FROM inventory WHERE user_id = ? ORDER BY item_id", u.id))?.item_id;
+  const item = rng.pick(ITEMS);
+  const said: string[] = [];
+  const hears = (events: Event[]) => {
+    const e = rng.pick(events);
+    if (!e) return null;
+    return ["hears", async () => {
+      // (Stripe sends it again until we say we have it; now and then it does so anyway.)
+      // (Changed twice while it was read: the server asks for it again on purpose.)
+      const status = await w.webhook(e).catch((x: Error) => (x.message.includes("changed twice") ? 500 : Promise.reject(x)));
+      if (status === 200 && rng.chance(0.8)) w.stripe.events = w.stripe.events.filter((x) => x !== e);
+      return `${e.type} ${status}`;
+    }] as const;
+  };
+  const kinds: [number, () => readonly [string, () => Promise<unknown>] | null][] = [
+    [8, () => hears(about)],
+    [3, () => hears(w.stripe.events)],
+    [4, () => (sale ? ["comes back", () => returnCheck(w.sql, w.client, u.id, sale, w.now)] : null)],
+    [4, () => ["buys coins", () => w.buy(u, rng.pick(PAYMENTS.packs))]],
+    [6, () => (order ? ["refunds", () => refundCoins(w.sql, u.id, order, w.now, w.send)] : null)],
+    [3, () => (order ? ["support refunds", () => refundOrder(w.sql, by, order, w.now, w.send)] : null)],
+    [1, () => ["support refunds all", () => refundAll(w.sql, by, u.id, w.now, w.send)]],
+    [4, () => ["buys an item", () => buyItem(w.sql, u.id, item.id, w.now, false, item.price)]],
+    [2, () => ["buys a key", () => buyKey(w.sql, u.id, `story-key-${++w.request}`, w.now, false, keyPrice())]],
+    [3, () => (owned ? ["returns an item", () => returnItem(w.sql, u.id, owned, w.now)] : null)],
+    [3, () => ["deletes the account", () => deleteAccount(w.sql, u, w.now)]],
+    [3, () => ["the schedule", () => w.schedule()]],
+    [1, () => ["support lifts the hold", () => liftHold(w.sql, by, u.id, w.now)]],
+    [1, () => ["support reopens", () => reopen(w.sql, by, u.id, w.now)]],
+    [1, () => ["support erases", () => eraseAccount(w.sql, by, u.id, w.now)]],
+  ];
+  const all = kinds.flatMap(([n, k]) => Array.from({ length: n }, () => k));
+  const actors: (() => Promise<unknown>)[] = [];
+  for (let tries = 0; actors.length < 2 + rng.int(2) && tries < 20; tries++) {
+    const a = rng.pick(all)();
+    if (a) actors.push(a[1]), said.push(a[0]);
+  }
+  const fault = rng.chance(0.4) ? 0.08 : 0;
+  const out = await w.turns.together(actors, fault);
+  // (Nothing went wrong but the meeting itself: every request has an answer.)
+  if (!fault) for (const [i, o] of out.entries()) if (o.status === "rejected") throw new Error(`${said[i]} broke: ${o.reason instanceof Error ? o.reason.stack : String(o.reason)}`);
+  const how = (o: PromiseSettledResult<unknown>) => (o.status === "rejected" ? String(o.reason) : (JSON.stringify(o.value) ?? "done").slice(0, 120));
+  return `${email} ${sale ?? ""}: ${said.map((x, i) => `${x} -> ${how(out[i]!)}`).join(" | ")}`;
+}
+/** What happens at Stripe between moments: a buyer pays, the bank disputes, a refund fails, support refunds there. */
+async function meanwhile(w: World): Promise<string | null> {
+  const { rng } = w;
+  const has = new Set((await w.raw.all<{ session_id: string }>("SELECT session_id FROM purchases")).map((r) => r.session_id));
+  const all = [...w.stripe.sessions.values()];
+  // (A checkout we keep no purchase of was never shown to the buyer.)
+  const open = rng.pick(all.filter((s) => s.status === "open" && has.has(s.id)));
+  if (open && rng.chance(0.7)) return w.stripe.pay(open, rng.chance(0.9) ? "US" : null, rng.chance(0.5) ? 0 : rng.int(Math.floor(open.cents / 8))), `${open.id} is paid from ${open.country}`;
+  const paid = rng.pick(all.filter((s) => s.status === "complete" && s.disputed === null));
+  if (paid && rng.chance(0.08)) return w.stripe.dispute(paid), `the bank disputes ${paid.id}`;
+  const went = rng.pick(w.stripe.refunds.filter((r) => r.live && r.key));
+  if (went && rng.chance(0.05)) return (went.live = false), `${went.id} fails at Stripe after all`;
+  // (Support sends what's owed, as its alert asks: one of ours not sent yet, or one that failed.)
+  const ours = paid ? await w.raw.all<{ cents: number; status: string; stripe_ref: string | null }>("SELECT cents, status, stripe_ref FROM refunds WHERE session_id = ? AND status IN ('pending', 'sent') AND kind != 'dashboard' ORDER BY created_at, op_id", paid.id) : [];
+  const owed = ours.find((o) => o.status === "pending" || w.stripe.refunds.some((r) => r.id === o.stripe_ref && !r.live));
+  // (One made there that we haven't heard of yet: support waits for it.)
+  const known = new Set((await w.raw.all<{ stripe_ref: string }>("SELECT stripe_ref FROM refunds WHERE stripe_ref IS NOT NULL")).map((x) => x.stripe_ref));
+  if (paid && !w.stripe.refunds.some((x) => x.pi === paid.pi && !x.key && !known.has(x.id)) && rng.chance(0.08)) {
+    const left = paid.cents + paid.tax - w.stripe.returned(paid.pi);
+    const r = w.stripe.refund(paid.pi, owed ? Math.min(left, owed.cents + taxBack(paid.tax, owed.cents, paid.cents)) : rng.chance(0.5) ? null : 1 + rng.int(Math.max(1, left)), null);
+    if (typeof r !== "string") return `by hand in Stripe: ${r.id}, ${r.amount} of ${paid.id}`;
+  }
+  return null;
+}
+
 const weighted = STEPS.flatMap(([n, s]) => Array.from({ length: n }, () => s));
 
-beforeEach(() => forgetTax());
 afterAll(() => void vi.unstubAllGlobals());
 
 describe("buying coins, as random stories", () => {
@@ -825,6 +915,32 @@ describe("buying coins, as random stories", () => {
           if (!line) continue;
           w.say(line);
           await same(w);
+        }
+        await settled(w);
+      });
+    }
+  }, 120_000);
+
+  it("at once, with calls that fail: no coin made or lost at any moment, and in the end the money at Stripe and the coins tell one story", async () => {
+    for (const seed of seeds(40)) {
+      const w = await world(seed);
+      await told(seed, w, async () => {
+        const users = new Map<string, User>();
+        for (let i = 0; i < 30; i++) {
+          for (const p of w.people) {
+            const there = users.get(p.email) && (await w.raw.first("SELECT 1 AS ok FROM users WHERE id = ?", users.get(p.email)!.id));
+            const u = there ? null : await w.signIn(p.email);
+            if (u) users.set(p.email, u), await grantReward(w.raw, u.id, w.rng.int(600), 0, undefined, w.now);
+          }
+          const ms = w.rng.pick([1000, 1000, 30_000, 20 * MIN, 3 * DAY]) + w.rng.int(1000);
+          // (No long time passes without the schedule.)
+          if (ms > DAY) w.pass(20 * MIN), await w.schedule();
+          w.pass(ms);
+          const line = await meanwhile(w);
+          if (line) w.say(line);
+          w.pass(1000 + w.rng.int(1000));
+          w.say(await moment(w, users));
+          await sound(w);
         }
         await settled(w);
       });
