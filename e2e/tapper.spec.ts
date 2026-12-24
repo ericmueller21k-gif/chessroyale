@@ -111,6 +111,32 @@ function probe() {
       steps: history.length,
     };
   };
+  /** Buttons a finger can press but no eye can see, and ones in plain sight with something over their middle (not a window's scrim). */
+  T.odd = () => {
+    const out: string[] = [];
+    for (const e of document.querySelectorAll('button, a[href], [role="button"], [role="tab"]')) {
+      if ((e as any).disabled || e.closest("[inert]")) continue;
+      const r = e.getBoundingClientRect();
+      const x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (r.width < 8 || r.height < 8 || x < 1 || y < 1 || x > innerWidth - 1 || y > innerHeight - 1) continue;
+      let clipped = false, seen = 1;
+      for (let a: Element | null = e; a; a = a.parentElement) {
+        const c = getComputedStyle(a);
+        seen *= Number(c.opacity);
+        if (c.visibility === "hidden" && a === e) clipped = true;
+        const b = a.getBoundingClientRect();
+        if (a !== e && c.overflow !== "visible" && c.position !== "static" && (x < b.left || x > b.right || y < b.top || y > b.bottom)) clipped = true;
+        if (a !== e && /auto|scroll|hidden|clip/.test(c.overflowX + c.overflowY) && (x < b.left || x > b.right || y < b.top || y > b.bottom)) clipped = true;
+      }
+      if (clipped) continue;
+      const at = document.elementFromPoint(x, y);
+      const mine = !!at && (e.contains(at) || !!at.closest("label")?.contains(e));
+      const name = (q: Element) => `${q.tagName.toLowerCase()}.${(q.getAttribute("class") ?? "").split(/\s+/).slice(0, 2).join(".")}`;
+      if (mine && seen < 0.05) out.push(`unseen button|${words(e)} [${name(e)}]`);
+      else if (!mine && at && seen > 0.5 && !at.contains(e) && getComputedStyle(e).pointerEvents !== "none") out.push(`covered button|${words(e)} [${name(e)}] under ${name(at)}`);
+    }
+    return out;
+  };
   /** What a finger could tap now: its middle is its own. */
   T.taps = () =>
     [...document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="switch"], [role="radio"], [role="menuitem"], [role="option"], input, select, textarea, summary')].flatMap((e) => {
@@ -212,7 +238,7 @@ async function run(page: Page, n: number, newcomer: boolean) {
     await page.goto(to, { waitUntil: "domcontentloaded" }).catch(() => undefined);
     await wait(1500);
   };
-  const start = () => (process.env.TAPPER_AT ? process.env.TAPPER_AT : chance(0.3) ? `/?scene=${pick(SCENES.filter((s) => s.view)).id}` : chance(0.1) ? `/?boss=${pick(BOSS_ROSTER).id}&nolanding` : pick(PATHS));
+  const start = () => (process.env.TAPPER_AT ? process.env.TAPPER_AT : chance(0.12) ? `/?scene=${pick(SCENES.filter((s) => s.view)).id}` : chance(0.15) ? `/boss?boss=${pick(BOSS_ROSTER).id}` : pick(PATHS));
 
   await go("/?nolanding");
   if (signedIn) {
@@ -280,6 +306,7 @@ async function run(page: Page, n: number, newcomer: boolean) {
     await go(start());
   };
 
+  let oddBefore: string[] = [];
   let same = 0;
   let duo = 0;
   let wasWide = 0;
@@ -323,6 +350,10 @@ async function run(page: Page, n: number, newcomer: boolean) {
       await wait(300);
       continue;
     }
+    // (Twice in a row, so nothing on its way in or out counts.)
+    const odd = l.windows.length ? [] : ((await page.evaluate(() => (window as any).__tapper.odd()).catch(() => [])) as string[]);
+    for (const o of odd) if (oddBefore.includes(o)) await find(o.split("|")[0]!, `${at}: ${o.split("|")[1]}`);
+    oddBefore = odd;
     // ---- What it does next ----
     const all = await taps();
     const r = g();
