@@ -1816,7 +1816,7 @@ const SHINE_BOX: Record<string, [number, number, number, number]> = {
 };
 
 /** Where each item sits on the pawn's square, to frame it alone (a card, the strip): x, y, w, h. */
-const FRAMES: Record<string, [number, number, number, number]> = {
+export const FRAMES: Record<string, [number, number, number, number]> = {
   "christmas-board": [8, 8, 84, 84],
   "bunny-ears": [36, -8, 28, 35],
   "bunny-nose": [36, 26, 28, 13],
@@ -1960,6 +1960,22 @@ const ATTACH_TO: Record<string, keyof Anchors> = {
 };
 /** A piece's anchors (a skin's, or the pawn's). */
 const anchorsFor = (skin?: string) => (skin && SKIN_ANCHORS[skin]) || PAWN_ANCHORS;
+/** The highest an item may rise on the pawn's square (`avatar-cap` cuts it there). */
+export const CAP = -9;
+/** The top of each tall head item's drawing, its outline included: on a head higher than the pawn's (the snowman's, the gingerbread man's) it would pass the cap. */
+export const TALL: Record<string, number> = { "bunny-ears": -6.2, "easter-bunny-hood": -7.8, "rabbit-top-hat": -6.2, "party-hat": 0.8, "fire-ice-crown": -3.3 };
+/**
+ * Where a head or face item goes on a piece: its attach line moved onto its anchor, and a tall one drawn smaller about that line where it
+ * would pass the cap, so all of it shows (Dec 24: the ears were cut off flat). On the pawn, and the skins that show it, always its own size.
+ */
+export function fitOn(skin: string | undefined, slot: ItemSlot, def: string): string {
+  const line = ATTACH[def];
+  if ((slot !== "head" && slot !== "face") || line === undefined) return "translate(0 0)";
+  const to = anchorsFor(skin)[ATTACH_TO[def] ?? slot];
+  const top = TALL[def];
+  const k = top === undefined ? 1 : Math.min(1, (to - CAP) / (line - top));
+  return k === 1 ? `translate(0 ${to - line})` : `translate(${(50 * (1 - k)).toFixed(2)} ${(to - line * k).toFixed(2)}) scale(${k.toFixed(3)})`;
+}
 
 /** One item, drawn into an existing svg on the pawn's square. */
 export function ItemLayer({ def, finish: asked, side = "w" }: { def: string; finish: Finish; side?: "w" | "b" }) {
@@ -2245,7 +2261,7 @@ function RidingAvatar({ id, c, mount, side, rider, live }: { id: string; c: Ride
       <svg class="avatar-ride" viewBox={rideView(id, c, k)}>
         <defs>
           <clipPath id="avatar-cap">
-            <rect x="-12" y="-9" width="124" height="112" />
+            <rect x="-12" y={CAP} width="124" height="112" />
           </clipPath>
         </defs>
         <RideLayers id={id} c={c} d={d} finish={mount} side={side} anim="idle" f={f} k={k}>
@@ -2277,17 +2293,13 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
       return it ? [{ slot, it }] : [];
     })
     .sort((a, b) => order(a.slot, a.it.def) - order(b.slot, b.it.def));
-  const anchors = anchorsFor(skin?.def);
-  /** How far to move an item so its attach line meets its anchor on this piece. */
-  const shift = (slot: ItemSlot, def: string) =>
-    (slot === "head" || slot === "face") && ATTACH[def] !== undefined ? anchors[ATTACH_TO[def] ?? slot] - ATTACH[def]! : 0;
   // (Items may rise a little above the square, never more: the clip caps their height.)
   const items = (back: boolean) => (
     <g clip-path="url(#avatar-cap)">
       {worn
         .filter(({ it }) => behindPiece(it.def) === back)
         .map(({ slot, it }) => (
-          <g key={slot} transform={`translate(0 ${shift(slot, it.def)})`}>
+          <g key={slot} transform={fitOn(skin?.def, slot, it.def)}>
             <ItemLayer def={it.def} finish={it} side={side} />
           </g>
         ))}
@@ -2318,7 +2330,7 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
       <svg class={`avatar-items ${back ? "back" : "front"}`} viewBox="0 0 100 100">
         <defs>
           <clipPath id="avatar-cap">
-            <rect x="-12" y="-9" width="124" height="112" />
+            <rect x="-12" y={CAP} width="124" height="112" />
           </clipPath>
         </defs>
         {items(back)}

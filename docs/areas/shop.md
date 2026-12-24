@@ -270,6 +270,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   (head, face, eyes, neck, mouth: each piece's own lines; a mustache sits at the mouth, under a snowman's carrot).
   Every face item is tagged above or below a hat (`faceLayer` in crates.ts; Eric, Oct 30): goggles and shades are drawn
   over a hat, every other face item under it (a smiley under a pirate hat's brim). A new face item must say which.
+  A tall head item (`TALL` in Items.tsx) is drawn smaller on the snowman and the gingerbread man, so the 9-point cap never cuts it (Dec 24).
   Weapons don't move with the piece: they're drawn where every piece's side (or shoulder) is. Your
   pawn wears your equipped items on the vote board, the cut screen and your profile; other players' looks come with
   them into a lobby; bots wear simple seeded outfits (`BOT_LOOKS`). What others see you wear is always read from your locker on the
