@@ -1027,3 +1027,26 @@ describe("Wrangler's moments", () => {
     expect(withoutPiece(START_FEN, "e2")).not.toBe(START_FEN);
   });
 });
+
+describe("the scout whose engine never starts (the crash hunt, Dec 23, match 147: a phone short of memory, a file that never loads)", () => {
+  it("holds his turn showdownTurnMs at most, once; after that he never waits for it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const scout = new ShowdownScout(() => new Promise(() => undefined));
+      const ends = async (ms: number) => {
+        let over = false;
+        scout.scout(START_FEN);
+        // (Your turn: it asks for its engine and waits on it.)
+        await vi.advanceTimersByTimeAsync(1000);
+        scout.stop();
+        void scout.idle().then(() => (over = true));
+        await vi.advanceTimersByTimeAsync(ms);
+        return over;
+      };
+      expect(await ends(BOSS_POWERS.showdownTurnMs)).toBe(true);
+      expect(await ends(0)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -104,6 +104,7 @@ export const SCENES: readonly Scene[] = [
   { id: "forger-quest", name: "Item Forger: the quests card, 3 of 5", view: "forgerQuest" },
   { id: "forger-done", name: "Item Forger: Quest complete!", view: "forgerDone" },
   { id: "forge-crate-reveal", name: "Forge Crate: its reveal", view: "forgeCrateReveal" },
+  { id: "bonus-opening", name: "Crate opening: a bonus item, playing (the longest names, an etching)", view: "bonusOpening" },
   { id: "welcome-chest", name: "Welcome Chest: its page", view: "welcomeChest" },
   { id: "welcome-chest-reveal", name: "Welcome Chest: a reveal card", view: "welcomeChestReveal" },
   { id: "bundle-bought", name: "Shop: the Crate + Key Bundle bought (its drop; `&crates=` its crates)", view: "bundleBought" },

@@ -689,6 +689,10 @@ export class FloorPlay {
     /** Your best floor (solo) as the run's screen last read it. */
     readonly best: number,
   ) {}
+  /** The floor as it's kept now. */
+  get floorKept(): KeptFloor {
+    return this.kept;
+  }
   get floor(): number {
     return this.kept.floor;
   }

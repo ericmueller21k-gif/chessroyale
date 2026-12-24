@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useState } from "preact/hooks";
 import "../board/pieces.css";
 import "../styles.css";
-import { BOSS_CRATES, CLAUS_CRATE, CRATES, MYTHIC_CRATE, TIERS, itemDef, opensWithKey, type CrateRoll, type ItemInstance, type ItemTier } from "@chessroyale/core";
+import { BOSS_CRATES, CLAUS_CRATE, CRATES, MYTHIC_CRATE, TIERS, bossCrateDef, crateDef, itemDef, type CrateRoll, type ItemInstance, type ItemTier } from "@chessroyale/core";
 import type { Tease } from "../crate-open/tease.ts";
 import { CrateOpening } from "../screens/Crates.tsx";
 import { unlockAudio } from "../sound.ts";
@@ -14,7 +14,7 @@ import { unlockAudio } from "../sound.ts";
  *
  * Query: `tier=`, `look=beta|winter|hunchess`, `fischer=0|1` (Legendary and Mythic come through Fischer Random in the game: on by
  * default for them), `delay=` (ms the fake server takes: 300), `capture=1` (opens at once, no controls), `bonus=<crate id>` (the
- * opening also gives that bonus crate, Nov 24: its card after the item's). A boss crate (Dec 5): `look=boss`; `rider=<id>` lands on its
+ * opening also gives that bonus crate, which opens after it: Dec 23; `bonusitem=<id>`, its item). A boss crate (Dec 5): `look=boss`; `rider=<id>` lands on its
  * rider tile with that crate rider; `look=mythic` (Dec 6) opens the Mythic Crate, always through Transcendent, and `look=claus` (Dec 17) the
  * Claus Crate, the same way (`rider=santas-sleigh` lands on Santa's Sleigh);`tease=shoot|back|miss` teases a box's landing that way (with `rider=`, the way its landing teases).
  */
@@ -27,8 +27,12 @@ function fakeRoll(look: string, tier: ItemTier, fischer: boolean, delay: number)
   const item: ItemInstance = { id: "preview", def, color: "red", color2: "yellow", blemish: 9, seed: 7 };
   const roll: CrateRoll = { fischer, def, color: item.color, color2: item.color2 ?? undefined, blemish: item.blemish, seed: item.seed };
   const b = q.get("bonus");
-  const bonus = b ? { crate: b, key: opensWithKey(b) } : undefined;
-  return { crate, open: () => new Promise<{ roll: CrateRoll; item: ItemInstance }>((ok) => setTimeout(() => ok({ roll, item, ...(bonus ? { bonus } : {}) }), delay)) };
+  const second = b ? (crateDef(b) ?? bossCrateDef(b)) : undefined;
+  // (Its item: `bonusitem=`, or its first Rare one.)
+  const def2 = second && (q.get("bonusitem") ?? second.items.find((i) => itemDef(i)?.tier === "rare") ?? second.items[0]!);
+  const item2: ItemInstance = { id: "preview2", def: def2 ?? def, color: "blue", blemish: 30, seed: 11 };
+  const opened = second && { crate: second.id, item: item2, roll: { fischer: false, def: item2.def, color: item2.color, blemish: item2.blemish, seed: item2.seed } };
+  return { crate, open: () => new Promise<{ roll: CrateRoll; item: ItemInstance }>((ok) => setTimeout(() => ok({ roll, item, ...(opened ? { opened } : {}) }), delay)) };
 }
 
 function Page() {

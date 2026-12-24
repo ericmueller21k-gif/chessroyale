@@ -4654,6 +4654,13 @@ export interface JudgeConfig {
   refereeWaitMs: number;
 }
 
+/**
+ * This device's Stockfish workers (app engine.ts). `startLateMs`: once one has started, another is waited for this long at most (a phone
+ * short of memory may never start it): a match begins on those that did, and nothing waits forever on one that didn't. `giveUpMs`: none
+ * started for this long, and nothing more of the engine's file coming down: the start says it couldn't load. Dec 23.
+ */
+export const DEVICE_ENGINES = { startLateMs: 8_000, giveUpMs: 30_000 };
+
 export const JUDGES: JudgeConfig = {
   /** The switch: off, the lobby's host scores every round as before (one device, the engine server re-checking close calls). */
   on: true,
@@ -5483,11 +5490,12 @@ export const CRATE_OPEN = {
  * The bonus crate (Eric, Nov 24: "like League of Legends does this ... a crate and key combo in addition to whatever item you get ...
  * it's a 25% chance, and then every crate possible that exists, even ones that have been retired, just evenly spread ... And if it
  * requires a key, though, then we need to give it a key as well"; docs/decisions/2026-11-24-bonus-crate.md; core `bonus-crate.ts`,
- * the server's opens). Every crate opening (a series crate's, a boss crate's) rolls it on the server, in the same op as the item; a
- * bonus crate's own opening never does (Eric: "you can't just keep crating into other crates").
+ * the server's opens). Every crate opening (a series crate's, a boss crate's) rolls it on the server, in the same op as the item, and
+ * since Dec 23 the bonus crate opens right there: its item is yours, and no crate or key goes into your inventory
+ * (docs/decisions/2026-12-23-bonus-crate-opens.md). It never rolls another (Eric: "you can't just keep crating into other crates").
  */
 export const CRATE_BONUS = {
-  /** The chance an opening also gives a bonus crate (and its key, if it opens with one). */
+  /** The chance an opening also gives a bonus crate, opened on the spot: a bonus item. */
   chance: 0.25,
 } as const;
 
