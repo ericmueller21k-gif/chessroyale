@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import { CHAT } from "../packages/app/src/town/chat.ts";
+import { CHAT, phoneChatFoot } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
-import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, holdClock, settled } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, holdClock, settled, tapInTown } from "./helpers.ts";
 
 /**
  * This file: the box itself (its place and look, the stream and its scrolling, what's kept, moving it, the edge chips, the
@@ -793,3 +793,67 @@ test("the keyboard opening doesn't resize or move the town: while the typing lin
   await expect(screen).not.toHaveAttribute("style", /height|transform/);
   expectSameBoxes(await rectOf(page, "canvas.town-canvas"), cv0);
 });
+
+/**
+ * Every shop as you walk in on a phone (Dec 24, layout finding 137): the chat box lay over the Shopkeeper, so a tap on him opened typing.
+ * The room is drawn lower by what he needs (ShopRoom.tsx, `lowerView`): he and his tag are under the box, your pawn and the way out are
+ * on the screen and off the keys at each phone size, the real tap walks you to his card, and the view never jumps on the way.
+ */
+const PHONES = [[320, 568], [360, 640], [440, 786], [390, 664]] as const;
+for (const homes of [["tiger", "gardener", "alfil", "bigboy", "hollow"], ["pig", "gingerbread", "folio", "smudgy", "clown"], ["grex", "sawyer", "hopper", "moo"]])
+  test(`the Shopkeeper stands clear of the chat box as you walk in, and a tap on him walks you to him, on every phone: ${homes.join(", ")}`, { tag: "@phone-only" }, async ({ page: p }) => {
+    test.setTimeout(150_000);
+    await p.setViewportSize({ width: 390, height: 664 });
+    await enterTown(p, `/town?sky=day&debug&townroom=${room}`);
+    const shop = p.locator("canvas.town-shop-canvas");
+    for (const home of homes) {
+      const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
+      await tapInTown(p, "home", home, door);
+      await door.getByRole("button", { name: "Go in" }).click();
+      await expect(shop).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+      for (const [width, height] of PHONES) {
+        const where = `${home}, ${width} x ${height}`;
+        await p.setViewportSize({ width, height });
+        await expect.poll(() => shop.evaluate((cv) => cv.getBoundingClientRect().width), { message: where }).toBeCloseTo(width, 0);
+        await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const at = await p.evaluate(() => {
+          const w = window as any;
+          const map = document.querySelector("canvas.town-shop-canvas")!.getBoundingClientRect();
+          const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+          return { chat: box(".town-chat").bottom - map.top, keeper: w.__shopCam().keeper as { hy: number }, foot: w.__shopRide().foot as [number, number], keys: { x: box(".town-key").left - map.left, y: box(".town-controls").top - map.top }, door: w.__shopAt("pic", "out"), h: map.height };
+        });
+        expect(phoneChatFoot(at.h), `the room's idea of the box's foot (${where})`).toBeCloseTo(at.chat, 0);
+        // (His tag's pill is 21 px tall over his head.)
+        expect(at.keeper.hy - 21, `his tag's top is under the chat box (${where})`).toBeGreaterThanOrEqual(at.chat);
+        expect(at.foot[1] < at.keys.y || at.foot[0] + 24 < at.keys.x, `your pawn is off the keys (${where}: ${JSON.stringify(at)})`).toBe(true);
+        expect(at.door, `the way out is on the screen (${where})`).not.toBeNull();
+      }
+      // His tap, as a finger makes it: what's on top there is the room, not the chat.
+      const map = (await shop.boundingBox())!;
+      const tapHim = async () => {
+        const b = await p.evaluate(() => (window as any).__shopCam().keeper as { x0: number; x1: number; hy: number; y1: number });
+        await p.touchscreen.tap(map.x + (b.x0 + b.x1) / 2, map.y + (b.hy + b.y1) / 2);
+      };
+      const from = (await shop.getAttribute("data-you"))!;
+      await p.evaluate(() => {
+        const w = window as any;
+        w.__lows = [];
+        const look = () => (w.__lows.push(w.__shopCam?.()?.low ?? 0), (w.__lowRaf = requestAnimationFrame(look)));
+        look();
+      });
+      await tapHim();
+      const card = p.getByRole("dialog", { name: "Shopkeeper", exact: true });
+      // (Grex's forklift can roll into your way, and you stop: a second tap goes round it, as in shop.spec.ts. A tap that never set you off fails.)
+      if (home === "grex" && !(await card.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
+        await expect(shop, "the tap set you off").not.toHaveAttribute("data-you", from);
+        await tapHim();
+      }
+      await expect(card, `his card, in ${home}`).toBeVisible({ timeout: 15_000 });
+      await expect(p.locator(".town-chat"), `typing never opened, in ${home}`).toHaveAttribute("data-typing", "0");
+      const lows = await p.evaluate(() => (cancelAnimationFrame((window as any).__lowRaf), (window as any).__lows as number[]));
+      expect(Math.max(...lows.slice(1).map((l, i) => Math.abs(l - lows[i]!))), `the view eases back, never jumps, in ${home}`).toBeLessThan(12);
+      expect(lows.at(-1), `the view is where it always was at the counter, in ${home}`).toBe(0);
+      await p.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(shop).toHaveCount(0, { timeout: 15_000 });
+    }
+  });
