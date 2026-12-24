@@ -80,8 +80,8 @@
 .bo-gems.many li > span {
   --room: 6px;
 }
-/* (A narrow phone's gems are 12 px apart, 14 px in the grid: two long names side by side never touch.) */
-@media (max-width: 385px) {
+/* (A narrow phone's gems are 12 px apart, 14 px in the grid, and a computer's too, in half its pop-up: two long names side by side never touch.) */
+@media (max-width: 385px), (min-width: 1024px) {
   .bo-gems:not(.six, .many) li > span {
     --room: 4px;
   }
