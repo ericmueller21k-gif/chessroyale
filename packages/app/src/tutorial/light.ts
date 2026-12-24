@@ -95,57 +95,218 @@ export const covers = (p: Area, lit: readonly SpotBox[]): boolean => covered(p, 
 export const boardsIn = (root: HTMLElement): SpotBox[] =>
   [...document.querySelectorAll<HTMLElement>(".board.hb")].filter(drawn).map((el) => drawnBox(el, root)).filter((b) => b.width >= 200);
 
-/**
- * The boards to dim less while something is lit, so the game can still be read: every big one that no sheet or pop-up covers (one a part
- * draws, or one on the page's body; the app under the tutorial and the kit's own layer don't count).
- */
+/** The sheets and pop-ups up now, those a part draws and those on the page's body (not the app under the tutorial, nor the kit's own layer). */
+const sheets = () => [...document.querySelectorAll<HTMLElement>('.tut-stage :is([role="dialog"], [role="alertdialog"], [aria-modal="true"]), body > :not(#app, .tut-over)')].filter(drawn);
+/** An element's box measured from `o`, the root's own. */
+const from = (r: DOMRect, o: DOMRect): Area => ({ left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top });
+
+/** The boards to dim less while something is lit, so the game can still be read: every big one that no sheet or pop-up covers. */
 export function openBoards(boards: readonly SpotBox[], root: HTMLElement): SpotBox[] {
   if (!boards.length) return [];
   const o = root.getBoundingClientRect();
-  const over = [...document.querySelectorAll<HTMLElement>('.tut-stage :is([role="dialog"], [role="alertdialog"], [aria-modal="true"]), body > :not(#app, .tut-over)')]
-    .filter(drawn)
-    .map((el) => el.getBoundingClientRect())
-    .map((r) => ({ left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top }));
+  const over = sheets().map((el) => from(el.getBoundingClientRect(), o));
   return boards.filter((b) => over.every((p) => overlap(p, areaOf(b)) < 0.05 * b.width * b.height));
+}
+
+/** Something his box on a computer would rather not cover: what covering any of it costs, and each px of it. */
+export interface Thing extends Area {
+  cost: number;
+  px: number;
+}
+/** What it costs to cover each kind: a button, a clock, a bubble or a small thing a step may name; a count or score; a figure; words; a piece. */
+const COST = { key: [1000, 0.05], count: [120, 0.02], figure: [30, 0], words: [12, 0.004], piece: [2, 0] } as const;
+/** The room he leaves round a button or a clock (px). */
+const KEY_ROOM = 4;
+/** Whether his box there covers a button, a clock or the like. */
+export const onKey = (p: Area, things: readonly Thing[]): boolean => things.some((t) => t.cost >= COST.key[0] && overlap(p, t) >= 1);
+const MODAL = '[aria-modal="true"]';
+const CLOCK = /\d:\d\d/;
+const COUNT = /^[^\p{L}]*\d[^\p{L}]*$/u;
+
+/**
+ * Everything on the screen now that his box should keep off, found by the page itself: buttons, clocks, bubbles and the small things steps name
+ * (`data-tut`), then counts, figures, words and the boards' pieces. Not what a sheet hides or a list has scrolled away; and what a pop-up keeps you
+ * from tapping counts for less.
+ */
+export function thingsIn(root: HTMLElement): Thing[] {
+  const o = root.getBoundingClientRect();
+  const screen: Area = { left: 0, top: 0, right: root.clientWidth, bottom: root.clientHeight };
+  const most = screen.right * screen.bottom;
+  const over = sheets().map((el) => ({ el, at: from(el.getBoundingClientRect(), o) }));
+  const cut = (a: Area, b: Area): Area => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+  const seen = new Map<Element, Area>();
+  /** The part of the screen an element's own content shows in: its lists and pages cut it. */
+  const within = (el: Element | null): Area => {
+    if (!el || el === document.body) return screen;
+    let a = seen.get(el);
+    if (!a) {
+      a = within(el.parentElement);
+      if (getComputedStyle(el).overflow !== "visible") a = cut(a, from(el.getBoundingClientRect(), o));
+      seen.set(el, a);
+    }
+    return a;
+  };
+  const found: Thing[] = [];
+  const popUp = over.filter((s) => s.el.matches(MODAL) || s.el.querySelector(MODAL)).at(-1)?.el;
+  const add = (el: Element, r: DOMRect, [cost, px]: readonly [number, number]) => {
+    const a = cut(from(r, o), within(el.parentElement));
+    if (a.right - a.left < 3 || a.bottom - a.top < 3) return;
+    const [x, y] = [(a.left + a.right) / 2, (a.top + a.bottom) / 2];
+    if (over.some((s) => !s.el.contains(el) && !el.contains(s.el) && x > s.at.left && x < s.at.right && y > s.at.top && y < s.at.bottom && s.el.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) return;
+    const [least, each] = cost === COST.key[0] && popUp && !popUp.contains(el) && !el.contains(popUp) ? COST.count : [cost, px];
+    const room = cost === COST.key[0] ? KEY_ROOM : 0;
+    found.push({ left: a.left - room, top: a.top - room, right: a.right + room, bottom: a.bottom + room, cost: least, px: each });
+  };
+  const shows = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  for (const top of [document.querySelector(".tut-stage"), ...document.querySelectorAll("body > :not(#app, .tut-over)")]) {
+    if (!top) continue;
+    for (const el of top.querySelectorAll('button, [role="button"], a[href], input, [role="timer"], .bc-bubble, .gk-bubble, .tut-town-bubble, [data-tut]')) {
+      const r = el.getBoundingClientRect();
+      const button = !el.matches("[data-tut]") || el.matches('button, [role="button"], [role="timer"]');
+      if (el.closest(".board.hb") || el.querySelector(".board.hb") || r.width * r.height > most * (button ? 0.2 : 0.03)) continue;
+      // (A thing steps name counts while it's still fading in.)
+      if (!(el.matches("[data-tut]") ? el.checkVisibility({ visibilityProperty: true }) : shows(el))) continue;
+      add(el, r, COST.key);
+    }
+    for (const el of top.querySelectorAll('canvas, [data-tut~="you-pawn"]')) {
+      const r = el.getBoundingClientRect();
+      if (!el.closest(".board.hb") && r.width * r.height < most * 0.2 && shows(el)) add(el, r, COST.figure);
+    }
+    for (const el of top.querySelectorAll(".board.hb piece")) add(el, el.getBoundingClientRect(), COST.piece);
+    const words = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n; (n = words.nextNode()); ) {
+      const [text, el] = [n.nodeValue!.trim(), n.parentElement!];
+      if (!text || el.closest("style, script, .board.hb") || !shows(el)) continue;
+      range.selectNodeContents(n);
+      add(el, range.getBoundingClientRect(), CLOCK.test(text) ? COST.key : COUNT.test(text) && !text.endsWith(".") ? COST.count : COST.words);
+    }
+  }
+  return found;
 }
 
 /** The skip's strip at the top (tutorial.css). */
 const STRIP_H = 28;
-/** The box's shapes on a computer, his own first: the narrower ones fit beside a board, the wide one under or over a sheet, the last beside a board in a small window. */
-const SHAPES = [[340, 168], [300, 186], [260, 216], [520, 122], [164, 300]] as const;
-
 /**
- * Where the narrator's box may stand on a screen of W x H, his own place first. A phone: its foot, its top, then right over or under what's lit.
- * A computer: the corners, lower right first, in each of the box's shapes, then beside what's lit.
+ * The box's shapes on a computer, his own first: the narrower ones fit beside a board, the wide one under or over a sheet, the last beside a board
+ * in a small window. Each is as low as it can be with every English line in it at the letters' full size: three rows in his own (Dec 23).
  */
+const SHAPES = [[340, 122], [300, 136], [260, 158], [520, 96], [164, 250]] as const;
+/** How far he stands from what he's talking about, and how far still counts as beside it. */
+const GAP = 16;
+const NEAR = 120;
+/** How finely a computer's screen is searched for a place (px). */
+const STEP = 20;
+
+const boxAt = (left: number, top: number, w: number, h: number): Area => ({ left, top, right: left + w, bottom: top + h });
+
+/** Where the narrator's box may stand on a phone or an upright tablet, his own place first: its foot, its top, then right over or under what's lit. */
 export function placesFor(W: number, H: number, lit: readonly SpotBox[], safe = { top: 0, bottom: 0 }): Area[] {
   const top = STRIP_H + 8 + safe.top;
-  const box = (left: number, y: number, w: number, h: number): Area => ({ left, top: y, right: left + w, bottom: y + h });
-  if (W < 900) {
-    const w = Math.min(520, W - 24);
-    const left = Math.round((W - w) / 2);
-    const foot = H - 12 - safe.bottom;
-    return [122, 96].flatMap((h) => {
-      const near = lit.flatMap((s) => [s.top - h - 10, s.top + s.height + 10]).filter((y) => y >= top && y + h <= foot);
-      return [foot - h, top, ...near].map((y) => box(left, y, w, h));
-    });
-  }
-  const corners = SHAPES.flatMap(([w, h]) => [box(W - w - 16, H - h - 16, w, h), box(16, H - h - 16, w, h), box(W - w - 16, top, w, h), box(16, top, w, h)]);
-  const beside = SHAPES.flatMap(([w, h]) =>
-    lit.flatMap((s) => {
-      const y = Math.round(Math.max(top, Math.min(H - h - 16, s.top + s.height / 2 - h / 2)));
-      const x = Math.round(Math.max(16, Math.min(W - w - 16, s.left + s.width / 2 - w / 2)));
-      return [box(s.left + s.width + 12, y, w, h), box(s.left - w - 12, y, w, h), box(x, s.top + s.height + 12, w, h), box(x, s.top - h - 12, w, h)];
-    }),
-  ).filter((p) => p.left >= 8 && p.right <= W - 8 && p.top >= top && p.bottom <= H - 8);
-  return [...corners, ...beside];
+  const w = Math.min(520, W - 24);
+  const left = Math.round((W - w) / 2);
+  const foot = H - 12 - safe.bottom;
+  return [122, 96].flatMap((h) => {
+    const near = lit.flatMap((s) => [s.top - h - 10, s.top + s.height + 10]).filter((y) => y >= top && y + h <= foot);
+    return [foot - h, top, ...near].map((y) => boxAt(left, y, w, h));
+  });
 }
 
-/** The first place that covers nothing lit, none of `clear` (a step's own) and none of `boards` (a computer's); else those in that order; else the least of what's lit. */
-export function placeFor(places: readonly Area[], lit: readonly SpotBox[], boards: readonly SpotBox[] = [], clear: readonly SpotBox[] = []): Area {
+/** How far apart two boxes are (0: they touch). */
+const apart = (a: Area, b: Area) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+
+/** Whether his box there is too far from what the step is about to be beside it. */
+export const farFrom = (p: Area, about: SpotBox | null): boolean => !!about && apart(p, areaOf(about)) > NEAR;
+
+/** What a computer's step is about: its glow, else the last thing lit; nothing when that's a whole board or most of the screen. */
+export function aboutOf(W: number, H: number, lit: readonly SpotBox[], glow: SpotBox | null, boards: readonly SpotBox[]): SpotBox | null {
+  const s = glow ?? lit.at(-1);
+  if (!s || s.width * s.height > 0.5 * W * H || boards.some((b) => overlap(areaOf(s), areaOf(b)) > 0.8 * b.width * b.height)) return null;
+  return s;
+}
+
+/** The way the glow slides from one spot to the next, in 8 boxes: it never passes under his. */
+export function wayOf(from: SpotBox, to: SpotBox): SpotBox[] {
+  const at = (a: number, b: number, k: number) => a + ((b - a) * k) / 8;
+  return Array.from({ length: 8 }, (_, k) => ({ ...to, left: at(from.left, to.left, k), top: at(from.top, to.top, k), width: at(from.width, to.width, k), height: at(from.height, to.height, k) }));
+}
+
+/** What each px between his box and what he talks about costs, and a place of its own (the board's top, the screen's corners) on top of half that. */
+const FAR = 0.12;
+const SPOT = 20;
+/** What each of `SHAPES` costs, and each square under him: more when he talks about nothing on it, for then the board is bright. */
+const SHAPE_COST = [0, 1, 3, 3, 16];
+const SQUARE_COST = [1, 4] as const;
+
+/**
+ * Where the narrator's box stands on a computer (Eric, Dec 23): the cheapest place on the screen. Never over what's lit; clear of buttons and
+ * clocks, then counts, words, pieces and squares (`things`, `boards`); and as near what the step is about as that leaves, beside it best of all.
+ * With nothing near free: the board's top right, the screen's, or the top of the board. About nothing, or all of a board: there from the start.
+ * `was`: his place on the step before, kept while it's still beside what this one is about and about as good.
+ */
+export function standBy(W: number, H: number, at: { lit: readonly SpotBox[]; about: SpotBox | null; boards: readonly SpotBox[]; things: readonly Thing[]; was: Area | null }): Area {
+  const { lit, about, boards, things, was } = at;
+  const top = STRIP_H + 8;
+  let best: Area | null = null;
+  let least = Infinity;
+  const price = (p: Area, base: number, most = Infinity): number => {
+    if (base >= most || p.left < 8 || p.right > W - 8 || p.top < top || p.bottom > H - 8 || covered(p, lit, 4) >= 1) return Infinity;
+    let n = base;
+    for (const t of things) {
+      const o = overlap(p, t);
+      if (o < 1) continue;
+      n += t.cost + o * t.px;
+      if (n >= most) return Infinity;
+    }
+    for (const b of boards) n += (SQUARE_COST[about ? 0 : 1] * covered(p, [b])) / (b.width / 8) ** 2;
+    return n;
+  };
+  const look = (p: Area, base: number) => {
+    const n = price(p, base, least);
+    if (n < least) [best, least] = [p, n];
+  };
+  const between = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
+  SHAPES.forEach(([w, h], i) => {
+    const c = SHAPE_COST[i]!;
+    if (about) {
+      const [x, y] = [between(about.left + about.width / 2 - w / 2, 16, W - w - 16), between(about.top + about.height / 2 - h / 2, top, H - h - 16)];
+      look(boxAt(about.left + about.width + GAP, y, w, h), c);
+      look(boxAt(about.left - w - GAP, y, w, h), c + 0.5);
+      look(boxAt(x, about.top + about.height + GAP, w, h), c + 1);
+      look(boxAt(x, about.top - h - GAP, w, h), c + 1.5);
+    }
+    // (A place of its own costs half its way too: across the screen from what he talks about he's easy to miss.)
+    const own = (x: number, y: number, more: number) => {
+      const p = boxAt(Math.round(x), Math.max(top, Math.round(y)), w, h);
+      look(p, c + more + (about ? SPOT + (FAR / 2) * apart(p, areaOf(about)) : 0));
+    };
+    for (const b of boards) {
+      own(b.left + b.width + GAP, b.top, 0);
+      own(b.left - w - GAP, b.top, 6);
+      own(b.left + b.width / 2 - w / 2, b.top, 3);
+    }
+    own(W - w - 16, top, 2);
+    own(16, top, 8);
+    own(W - w - 16, H - h - 16, 9);
+    own(16, H - h - 16, 10);
+  });
+  // (Anywhere else, the nearer the better: beside what he talks about, or the board's top right.)
+  const b = boards[0];
+  const by = about ? areaOf(about) : b ? { left: b.left + b.width, right: b.left + b.width, top: b.top, bottom: b.top } : { left: W, right: W, top, bottom: top };
+  SHAPES.forEach(([w, h], i) => {
+    for (let y = top; y <= H - h - 8; y += STEP)
+      for (let x = 8; x <= W - w - 8; x += STEP) {
+        const p = boxAt(x, y, w, h);
+        const far = apart(p, by);
+        look(p, SHAPE_COST[i]! + 2 + FAR * Math.max(far, GAP + 2 * (GAP - far)));
+      }
+  });
+  if (about && was && !farFrom(was, about) && price(was, 0) <= least + SPOT) return was;
+  return best ?? SHAPES.flatMap(([w, h]) => [boxAt(W - w - 16, top, w, h), boxAt(16, top, w, h), boxAt(W - w - 16, H - h - 16, w, h), boxAt(16, H - h - 16, w, h)]).reduce((a, p) => (covered(p, lit) < covered(a, lit) - 1 ? p : a));
+}
+
+/** A phone's: the first place that covers nothing lit and none of `clear` (a step's own); else nothing lit; else the least of it. */
+export function placeFor(places: readonly Area[], lit: readonly SpotBox[], clear: readonly SpotBox[] = []): Area {
   const free = places.filter((p) => covered(p, lit, 4) < 1);
-  const off = free.filter((p) => covered(p, clear) < 1);
-  const best = off.length ? off : free;
-  if (best.length) return best.find((p) => covered(p, boards) < 1) ?? best[0]!;
-  return places.reduce((a, b) => (covered(b, lit) < covered(a, lit) - 1 ? b : a));
+  return free.find((p) => covered(p, clear) < 1) ?? free[0] ?? places.reduce((a, b) => (covered(b, lit) < covered(a, lit) - 1 ? b : a));
 }

@@ -68,12 +68,12 @@ export const SQUADS_STEPS: readonly Step<SquadsDemo>[] = [
       await d.half();
       await d.end(SQUADS.moveShowSeconds * 1000);
     },
-    say: k("boards"),
+    say: [k("boards"), k("boardsWatch")],
     light: "sq-boards",
   },
   { id: "order", say: k("order"), light: "sq-turns" },
   ...move("g1f3", { id: "next-board", before: (d) => d.half(), say: k("nextBoard"), vars: (d) => ({ mate: mate(d, 1) }) }),
-  { id: "clock", say: k("clock"), vars: () => ({ free: clock.delaySeconds }), light: "sq-clock" },
+  { id: "clock", say: [k("clock"), k("clockFree")], vars: () => ({ free: clock.delaySeconds }), light: "sq-clock" },
   { id: "clock-quick", say: k("clockQuick"), vars: () => ({ add: clock.incrementSeconds }), light: "sq-clock" },
   { id: "standings", before: (d) => listFrom(d, "all"), say: k("standings"), light: "sq-standings", after: (d) => listFrom(d, "top") },
   ...move("c3d5", { id: "relay-mate", skipAhead: true, before: (d) => d.ahead(8, "w"), say: k("relayMate"), after: async (d) => (await d.move(), d.end(900)) }),
