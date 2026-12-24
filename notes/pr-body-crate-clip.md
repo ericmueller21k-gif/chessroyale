@@ -9,9 +9,10 @@ From the run's trace: the test tapped an item's tile about 75 ms after the end c
 **What players see:** nothing new. The layer can no longer slide by a tap or a focused button.
 
 **Changed checks (old → new)**
-- New in "a bonus crate opens itself…": a box put far below the layer is scrolled into view, and the layer's own scroll stays 0. Nothing removed or changed.
+- New in "a bonus crate opens itself…": a box put far below the layer is scrolled into view, and the layer's own scroll stays 0.
+- "seen" at the end: read once, right away → read until it's cleared (within the usual wait). The app clears it when the end card has formed; a fast tap got there first, once in 12 local runs on main. Nothing removed.
 
-**Proven:** the new check fails on main's build (665 px on a phone, 812 on a computer) and passes with the fix. All of `crate-banner.spec.ts` and `champion-open.spec.ts` pass on phone and computer (24 tests).
+**Proven:** the new check fails on main's build (665 px on a phone, 812 on a computer) and passes with the fix. All of `crate-banner.spec.ts` and `champion-open.spec.ts` pass on phone and computer (24 tests). The bonus crate test alone: 10 of 10.
 
 **Lane:** light (one line of CSS and its check). No key-size sheet: no box moves.
 
