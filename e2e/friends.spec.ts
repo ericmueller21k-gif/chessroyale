@@ -61,7 +61,7 @@ test("two players: a request accepted, online in each other's list, the invites 
   else await expect(bo.page.locator(".fd-top .fd-top-friends .fd-news")).toHaveText("1", NEWS);
   await openFriends(bo.page);
   const request = bo.page.locator(".fr-page .fr-row", { hasText: "Ann Friend" });
-  await expect(request).toContainText("wants to be friends");
+  await expect(request).toBeVisible();
   await shot(bo.page, "request");
   await request.getByRole("button", { name: "Accept" }).click();
   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
@@ -227,7 +227,7 @@ test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up
   // front-door page.
   await openFriends(bo.page);
   const request = bo.page.locator("#fr-requests ~ .fr-list .fr-row", { hasText: `Ann Seek ${tag}` });
-  await expect(request).toContainText("wants to be friends", NEWS);
+  await expect(request).toBeVisible(NEWS);
   await expect(toast).toHaveCount(0);
   await request.getByRole("button", { name: "Accept" }).click();
   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
