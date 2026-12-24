@@ -195,10 +195,10 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 ## 4. What's next
 
-1. Every new thing before it goes live, in the director's order. Expected: layout fixes 18 (findings 127 to 129: `watch-backin`, `watch-playagain`), and 126 after that.
+1. Every new thing before it goes live, in the director's order. Waiting for shift 10: layout fixes 18 (findings 127 to 129: `watch-backin`, `watch-playagain`), 17b (findings 131 and 132: `watch-endalone`, `watch-raidend`, `watch-champbox` with `CB_CHAT=1`), the two languages Fit branches, and sign-up on its final sha. After that 126, and 130 (`watch-partyfit`).
 2. Findings to see again on main: 106 to 125 once layout fixes 14, 16 and 17 are in (15 is), and 24 once #1679 is in (`watch-columns`).
 3. **Measure letters in the headless shell,** as GitHub does: `PW_CHROME=/opt/pw-browsers/chromium_headless_shell`. It draws words 2 to 4% wider than full Chromium. Say which one you used.
-4. **To see what's covered in a frame, read after the paint** (`watch-saychat`'s way: a message posted from the animation frame). Read in the animation frame itself, a box can seem to be in its old place when it isn't.
+4. **To see what a frame really showed, read after its paint.** A browser runs every `requestAnimationFrame` step first, then paints. A tool's own step often runs before the game's, so it reads boxes the game is about to move, and reports a jump or a cover nobody saw. `cover` in `watch-saychat.ts` does it right: its frame step only posts a message (`MessageChannel`), and the message's handler, which runs after the paint, does the measuring. `watch` in `watch-champbox`, `watch-drawoffer` and `watch-partycard` still read in the step itself: check anything they show for a single frame with the other way before calling it a finding.
 5. A small one to look at, on main too: on the small phone and the upright tablet, the narrator's box lies on the champion's speech bubble for 1 to 4 seconds at about ten steps of the Boss Battle and four of the tower.
 6. Known-good pictures of Squads and the tower, the two still missing (section 3). `watch-tower` takes good pictures of a floor, but `good.py` can't compare them yet, because they're saved without their measurements.
 7. Five random spots, different ones than last time (section 3 lists the ones already seen).
