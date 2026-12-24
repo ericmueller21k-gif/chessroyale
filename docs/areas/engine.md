@@ -304,11 +304,13 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     weighed with them down too: `landingAhead`); the cast searches the position before and after the pass at
     `passGuardNodes` (30,000) each (`castAnswer`). `packages/chess/test/pass-guard.test.ts`.
   - **Never waited on, move by move:** not ready, failed, or no answer in 1.5 s (`timeoutMs`): today's move. A slow
-    or old device falls back to Stockfish this way, and a boss meant for Maia `BOSS_STAND_IN.upTo` (2050: Very easy to Hard, every
-    tower floor on Maia, a raid's boss in that range) or under to the **easy stand-in** (Dec 23, 24): `easyDraw` over 30 scored moves, blunders too, never past `maxLoss` nor a queen or rook given away,
-    a capture `captures` (2) times as likely as its score makes it, about Maia's rate at 600. `draw` sets how loosely by the
-    rating, and a draw under 3 no longer makes him harder, so Very hard stays Stockfish's. `own` is a boss's own
-    lower limit: never the Hidden Boss, Santa or the Abominable Snowman, and the Stranger only to 1400 (not from floor 30). By level: `tower-sim.ts levels`, `reports/easy-stand-in.md`. The runner's
+    or old device falls back to Stockfish this way, and a boss meant for Maia to the **easy stand-in** (`BOSS_STAND_IN`, Dec 23, 24: every
+    level, every tower floor on Maia, a raid's boss under the bridge band): `easyDraw` over 30 scored moves, blunders too, never past
+    `maxLoss` nor a queen or rook given away, a capture `captures` (2) times as likely as its score makes it, about Maia's rate at 600.
+    `draw` sets how loosely by the rating. **`won`:** once his best move is worth 99% or more he draws from the engine's first three only
+    (the scores tie there and he wandered), so the list must be in the engine's order; not at Maia 1000 or under (Very easy, floors to 13).
+    `own` is a boss's own lower limit: never the Hidden Boss, Santa or the Abominable Snowman, and the Stranger only to 1400 (not from
+    floor 30). By level: `tower-sim.ts levels`, `reports/easy-stand-in.md`. The runner's
     `standInRating` names the rating; online the request carries it (`easy`), so host and checker draw alike. Only a solo battle's start waits for it (the loading step, below).
   - **Where:** every boss battle, solo (`startBrain` in `solo.ts`, the runner's `humanBrain`) and online (the lobby
     decides the battle's plan once, `bossBrainNow`; the host is told as the intro starts, `bossBrain`, and each boss

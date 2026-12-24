@@ -2086,7 +2086,7 @@ export class MatchRunner {
   }
 
   /**
-   * The Maia rating his move now is meant for, when it's low enough that Stockfish at its weakest is no stand-in (BOSS_STAND_IN.upTo): if
+   * The Maia rating his move now is meant for, up to BOSS_STAND_IN.upTo (a boss's own limit: `own`; never in a raid's bridge band): if
    * Maia isn't there, the easy stand-in plays (easyDraw). Null: Stockfish at the boss's strength, as ever.
    */
   standInRating(): number | null {
