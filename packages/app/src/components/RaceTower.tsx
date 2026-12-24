@@ -1,6 +1,6 @@
 import { useRef } from "preact/hooks";
 import { ChatText } from "../chat-emoji.tsx";
-import type { Standing } from "../game.ts";
+import { medalOf, type Standing } from "../game.ts";
 import type { ChatFloat } from "../chat.ts";
 import { PlayerName } from "./PlayerName.tsx";
 import { LiveNumber } from "./LiveNumber.tsx";
@@ -150,7 +150,10 @@ export function RaceTower({
   const cells = (r: Standing & { rank: number }) => (
     <>
       <span class={`t-pos${!r.out && r.streak !== undefined ? " streak" : ""}`}>
-        <span class="t-rank">{r.out ? `${r.placement ?? "✕"}` : r.rank}</span>
+        {/* (A shared place is "T3"; of two digits beside a fire, the number alone: no room for the T.) */}
+        <span class={`t-rank${!r.out && r.tie && (r.tie > 9 ? r.streak === undefined : r.streak !== undefined) ? " t-tie" : ""}`}>
+          {r.out ? `${r.placement ?? "✕"}` : r.tie ? (r.tie > 9 && r.streak !== undefined ? r.tie : `T${r.tie}`) : r.rank}
+        </span>
         {/* (A streak's fire: a badge on the rank square's corner, so the name keeps its room.) */}
         {!r.out && r.streak !== undefined && <StreakFire count={r.streak} />}
       </span>
@@ -222,7 +225,8 @@ export function RaceTower({
             const i = r.rank - 1;
             const zone = !r.out && knockouts && i >= cutoff;
             const bubble = !r.out && knockouts && i >= cutoff - 2 && i <= cutoff + 1;
-            const podium = !r.out && i < 3 ? ` p${i + 1}` : "";
+            const medal = medalOf(r, standings);
+            const podium = medal ? ` p${medal}` : "";
             return (
               <div
                 key={keys.get(r.id)}

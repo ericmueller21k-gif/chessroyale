@@ -31,7 +31,7 @@ type Area = (typeof AREAS)[number][0];
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
+function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; /** The Crates tab opened at this crate's page. */ crate?: string; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
   const { profile, config, failed } = useAccount();
   // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
   const loadingAccount = !profile && !failed && (!config || config.accounts);
@@ -108,7 +108,7 @@ function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; i
       ) : area === "champions" ? (
         <ChampionsTab />
       ) : config?.accounts && profile && area === "crates" ? (
-        <CratesPanel />
+        <CratesPanel at={crate} />
       ) : area === "locker" && ((config?.accounts && profile) || loadingAccount || demo) ? (
         <LockerPanel onShop={() => setArea("shop")} onChampions={() => setArea("champions")} loading={!profile} demo={demo} />
       ) : (
