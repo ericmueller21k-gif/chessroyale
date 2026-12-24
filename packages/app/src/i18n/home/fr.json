@@ -153,7 +153,7 @@
   "home.rp": " RP",
   "home.ofRp": " / {n} RP",
   "home.leavesLocked": "Trop de départs : {mode} rouvre dans {time}",
-  "home.leftEarly": "Départ en cours de partie : 1 v 1 rouvre dans {time}",
+  "home.leftEarly": "Départ anticipé : 1 v 1 rouvre dans {time}",
   "home.leavesDelay": "{n} départs sur vos {of} dernières parties : +{min} min de file",
   "home.leftBefore": "Vous êtes parti avant le début de la partie",
   "home.leftBeforeCost": "Vous êtes parti avant le début de la partie : −{n} RP",

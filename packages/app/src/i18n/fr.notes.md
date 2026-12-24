@@ -61,7 +61,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | sign in / sign out | se connecter / se déconnecter | |
 | report (a player) | signaler | |
 | tap | touchez | |
-| On / Off | Activé / Désactivé | |
+| On / Off | Activé / Désactivé | Oui / Non on the match menu's small switches |
 | Light / Dark (theme) | Clair / Sombre | the usual French labels for a theme |
 
 ## Glossary, Dec 24: every other screen
@@ -83,6 +83,7 @@ in the fonts.
 | inventory | inventaire | |
 | ride | monture | a rider with no boss = monture sans boss |
 | etching | gravure | |
+| not tradeable | lié à vous | "Non échangeable" ran wider than "Not tradeable" |
 | forge | forge | |
 | trade | échange | |
 | purity | pureté | |
@@ -105,11 +106,11 @@ in the fonts.
 | power-up | joker | |
 | spectate | regarder | |
 | leave (counted against you) | départ | |
-| resign | abandonner | |
+| resign | abandonner | "Abandon" heads the end page |
 | a draw | nulle | |
 | White, Black | les Blancs, les Noirs | |
 | blunder, brilliant | gaffe, brillant | |
-| loss per move | perte par coup | |
+| loss per move | perte par coup | "Points perdus par coup" heads the end page's table, whose columns share one width |
 | bank (of time) | réserve | |
 | extra time | temps bonus | |
 | streak | série | |

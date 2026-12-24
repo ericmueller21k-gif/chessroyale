@@ -24,7 +24,7 @@
   "coins.opens": "ouvre {shown} {n|caisse avec sa clé|caisses avec clés}",
   "coins.canceled": "Vous avez quitté le paiement : rien n'a été débité.",
   "coins.noPurchases": "Vous n'avez pas acheté d'écus.",
-  "coins.tapPrice": "Touchez un prix pour acheter.",
+  "coins.tapPrice": "Touchez un prix.",
   "coins.refundAsk": "Rembourser cet achat ?",
   "coins.refundMessage": "Désolé que cela ne vous ait pas plu. Gardez vos objets, en remerciement d'avoir essayé HunChess. Si nous pouvons faire mieux, dites-le-nous ci-dessous (facultatif).",
   "coins.refundThanks": "Merci ! Nous les lisons tous.",
