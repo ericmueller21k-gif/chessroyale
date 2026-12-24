@@ -5,7 +5,7 @@ import { named, pickMode, test } from "./helpers.ts";
  * Coming back into an online game (packages/app/src/match-wait.tsx; docs/decisions/2026-12-24-back-into-a-match.md): from the app's first
  * frame its own page shows, the board in its place, never the queue or a page with parts missing, however late the code and the answers are.
  */
-type Frame = { board: number[] | null; queue: boolean; list: number[] | null; game: boolean };
+type Frame = { board: number[] | null; queue: boolean; list: number[] | null; game: boolean; /** The way-out card. */ out: boolean; wait: boolean };
 
 /** Installed for every load: what each frame drew once the shell (index.html's logo, before the app's script) has gone. */
 const record = () => {
@@ -16,8 +16,8 @@ const record = () => {
   };
   const frame = () => {
     if (document.getElementById("app")?.firstElementChild && !document.getElementById("shell")) {
-      const game = box(".screen.game .board-row > .board-wrap .hb-container");
-      frames.push({ board: game ?? box(".mw-board"), queue: !!document.querySelector(".fd-seats, .sq-queue, .fd-home"), list: box(".arena > .tower-side > *"), game: !!game });
+      const game = box(".screen.game .board-row > .board-wrap .hb-container, .duel-screen .hb-container");
+      frames.push({ board: game ?? box(".mw-board"), queue: !!document.querySelector(".fd-seats, .sq-queue, .fd-home"), list: box(".arena > .tower-side > .tower"), game: !!game, out: !!document.querySelector(".mw-out"), wait: !!document.querySelector(".match-wait, .fd-splash") });
     }
     requestAnimationFrame(frame);
   };
@@ -112,6 +112,82 @@ test("back into a 50 v 50, by a reload and from home: its own page from the firs
   expect((await page.evaluate(() => (window as unknown as { __back: Frame[] }).__back)).filter((f) => f.board).length, "frames with the board after resigning").toBe(0);
 });
 
+test("a 1 v 1 being played, the app opened at its front page: back into the game; over or resigned, plain home", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(5 * 60_000);
+  const board = ".duel-screen .hb-container";
+  const [a, b] = await Promise.all(["Ann Back", "Bo Back"].map(async (name) => {
+    const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await named(page, name);
+    return page;
+  }));
+  const meet = async (page: Page, n: number) => {
+    for (const p of [page, b!]) await p.goto(`/1v1?nolanding&debug&pool=front-${n}-${test.info().repeatEachIndex}`);
+    await expect(page.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
+    return page.evaluate(() => location.pathname);
+  };
+  const isHome = async (page: Page) => {
+    await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".match-wait")).toHaveCount(0);
+    await expect(page.getByText("That game has ended.")).toHaveCount(0);
+    expect(await page.evaluate(() => location.pathname)).toBe("/");
+  };
+  let page = a!;
+  const context = page.context();
+  const code = await meet(page, 1);
+  // (Both have moved: a game nobody begins ends by itself.)
+  const [white, black] = (await page.evaluate(() => (window as any).duel.snapshot().you)) === "w" ? [page, b!] : [b!, page];
+  for (const [p, uci, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+    await p.evaluate((m) => (window as any).duel.move(m), uci);
+    for (const q of [page, b!]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+  }
+  const late = await slowly(page);
+  // Home from the page nothing answers, then the app opened again. (A 50 v 50's older seat on this device: the newest game wins.)
+  late.ms = Infinity;
+  await page.reload();
+  await page.getByRole("alert").getByRole("button", { name: "Home", exact: true }).click({ timeout: 15_000 });
+  await isHome(page);
+  await page.evaluate(() => {
+    localStorage.setItem("brc.current", "ZZZZZ");
+    localStorage.setItem("brc.lobby.ZZZZZ", "a-seat");
+  });
+  // (A slow server that answers bit by bit, 5 s in all: never the card, which counts from its last word.)
+  late.ms = 2500;
+  await page.route(/\/api\/1v1\/game\/[A-Z2-9]{5}$/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    await r.continue();
+  });
+  await page.goto("/?nolanding&debug");
+  await expect(page.locator(board)).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => location.pathname)).toBe(code);
+  const seen = await page.evaluate(() => (window as unknown as { __back: Frame[] }).__back);
+  expect(seen.filter((f) => f.out).length, "frames with the way-out card").toBe(0);
+  expect(seen.filter((f) => f.queue).length, "frames with home").toBe(0);
+  // The app closed, and opened at its front page.
+  await page.close();
+  page = await context.newPage();
+  await page.goto("/?nolanding&debug");
+  await expect(page.locator(board)).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => location.pathname)).toBe(code);
+  // Closed again, and the other player resigns meanwhile: home, with no note.
+  await page.close();
+  const resign = async (p: Page) => {
+    await p.getByRole("button", { name: "Match options" }).click();
+    await p.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign|Leave/ }).click();
+    await p.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
+    await expect.poll(() => p.evaluate(() => !!(window as any).duel?.snapshot().end)).toBe(true);
+  };
+  await resign(b!);
+  page = await context.newPage();
+  await page.goto("/?nolanding&debug");
+  await isHome(page);
+  // You resign yourself: home too.
+  await meet(page, 2);
+  await resign(page);
+  await page.goto("/?nolanding&debug");
+  await isHome(page);
+  for (const p of [page, b!]) await p.context().close();
+});
+
 test("back into a 1 v 1 on a computer: the side menu waits where it was too", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's side menu");
   test.setTimeout(3 * 60_000);
@@ -138,7 +214,7 @@ test("back into a 1 v 1 on a computer: the side menu waits where it was too", as
 });
 
 test("back into Squads by a reload: its own page from the first frame, the board in its place", async ({ page }) => {
-  test.setTimeout(3 * 60_000);
+  test.setTimeout(5 * 60_000);
   const late = await slowly(page);
   await named(page, "Backer");
   await page.goto("/squads/test/relay?debug");
@@ -149,6 +225,13 @@ test("back into Squads by a reload: its own page from the first frame, the board
     late.ms = ms;
     await comesBack(page, late, "reload");
   }
+  // On into the next round, its matches coming one by one: the waiting page never comes back.
+  const frames = () => page.evaluate(() => (window as unknown as { __back: Frame[] }).__back);
+  const before = (await frames()).length;
+  await page.getByRole("button", { name: "Next round" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).squads.lobby.bracket.some((b: { round: number; state: string }) => b.round === 1 && b.state === "playing")), { timeout: 90_000 }).toBe(true);
+  await page.waitForTimeout(500);
+  expect((await frames()).slice(before).filter((f) => f.wait).length, "frames waiting, a round later").toBe(0);
 });
 
 test("back to a game that ended meanwhile: it says so, with the way home, and the waiting page goes", { tag: "@phone-only" }, async ({ page }) => {

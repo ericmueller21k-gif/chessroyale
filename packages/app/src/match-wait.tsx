@@ -4,6 +4,7 @@ import { LEAVING } from "@chessroyale/core";
 import { Logo } from "./components/FrontDoor.tsx";
 import { GameFrame, type FrontNav } from "./components/FrontMenu.tsx";
 import { t } from "./i18n/index.ts";
+import { lastHeard } from "./link.ts";
 import { ACROSS_CLASS } from "./tablet-across.ts";
 
 /**
@@ -127,12 +128,22 @@ function useFits(page: KeptPage | null): boolean {
   return page?.win === win();
 }
 
-/** No answer for LEAVING.wayOutMs: so it says, with the way home, on a card over the page. The page stays, and an answer still takes you in. */
+/**
+ * No answer for LEAVING.wayOutMs, from here or from the last word heard: so it says, with the way home, on a card over the page. The page
+ * stays, and an answer still takes you in.
+ */
 export function WayOut({ onHome }: { onHome: () => void }) {
   const [late, setLate] = useState(false);
   useEffect(() => {
-    const at = setTimeout(() => setLate(true), LEAVING.wayOutMs);
-    return () => clearTimeout(at);
+    const since = Date.now();
+    let next: ReturnType<typeof setTimeout>;
+    const look = () => {
+      const left = Math.max(since, lastHeard()) + LEAVING.wayOutMs - Date.now();
+      if (left <= 0) setLate(true);
+      else next = setTimeout(look, left);
+    };
+    look();
+    return () => clearTimeout(next);
   }, []);
   return late ? (
     <div class="mw-out" role="alert">

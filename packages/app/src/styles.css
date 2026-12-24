@@ -643,7 +643,7 @@ p {
 }
 .fd-splash .mw-out {
   position: fixed;
-  top: calc(50% + 48px);
+  top: calc(50% + 72px);
 }
 /* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
    going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
