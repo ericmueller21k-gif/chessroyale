@@ -238,6 +238,7 @@ export function TownScreen({
   onAway,
   onSignIn,
   tower = null,
+  floorWait = null,
   fromWatch,
   pages,
 }: {
@@ -248,6 +249,8 @@ export function TownScreen({
   pages?: TownPages;
   /** Back from a Battle Tower floor's match (PR 11b): the town opens straight in the tower, in the floor room or (a free leave) the lobby. */
   tower?: TowerBack | null;
+  /** Your party's floor is on its way in, this room still up (App.tsx `floorWaits`): who it waits for, and the way out of its match. */
+  floorWait?: { names: () => readonly string[]; leave: () => void } | null;
   /**
    * Whether this town opens back from a table's Spectate (read once, as it opens; App.tsx's `backFromWatch`): the same visit, as a tower
    * floor's return is, so no second "has entered the town" line (the director's call on #1027's review, N9).
@@ -505,8 +508,9 @@ export function TownScreen({
         void goThrough("landing");
       },
     ));
-  /** In his room with your request in, leaving asks first ("Cancel your game request?"); anywhere else it goes at once. */
+  /** Any way out leaves a party's floor that still waits (`floorLeave`). In his room with your request in, leaving asks first ("Cancel your game request?"); anywhere else it goes at once. */
   const askIfWaiting = (go: () => void) => {
+    if (floorWait) return floorLeave();
     if (summoning.current) return;
     if (!hidden.current?.waiting) return go();
     cancelGo.current = go;
@@ -911,13 +915,14 @@ export function TownScreen({
       cv.style.transition = `transform ${F.zoomMs}ms ease-in`;
       cv.style.transform = `scale(${F.zoom})`;
     }
+    // (A party's floor: into its match room, with your pass and seat, as the zoom starts. Its battle begins once everyone is in, and this
+    // room stays in sight until then (App.tsx `floorWaits`), never black; zoomed out again, everyone whole, while someone's slow. Dec 24.)
+    if (s.party) {
+      if (cv) towerTimers.current.push(window.setTimeout(() => (cv.style.transform = ""), F.zoomMs + F.zoomHoldMs));
+      return enterPartyFloor(s.party);
+    }
     fadeTo(1, SHOP_FEEL.fadeMs, still ? 0 : F.zoomMs - SHOP_FEEL.fadeMs);
     await later(still ? SHOP_FEEL.fadeMs : F.zoomMs);
-    // (A party floor: its match room, joined with your pass and seat.)
-    if (s.party) {
-      if (!gone.current) enterPartyFloor(s.party);
-      return;
-    }
     let a = await ask!;
     if (a.kind === "entry" && !gone.current) {
       if ((await enterTowerFloor(a.entry)) || gone.current) return;
@@ -930,6 +935,14 @@ export function TownScreen({
     await goThrough("front");
     if (a.kind === "error") setNote(a.message);
     else if (a.kind !== "entry") setTowerAsk(a);
+  };
+  /** Out of your party's floor while it still waits for the others (Back, the way down): out of its match, down to the lobby, in your party. */
+  const floorLeave = () => {
+    clearTowerTimers();
+    floorWait!.leave();
+    void rejoinTowerParty();
+    doorBusy.current = false;
+    void goThrough("front");
   };
   /**
    * Back from a floor's match: its result sent (once), then into the floor room on your mark (won, or a life spent: the elevator open), or
@@ -1227,8 +1240,8 @@ export function TownScreen({
    */
   const host: RoomHost = {
     youAt: () => shopCtl.current?.youAt?.() ?? null,
-    pass: (to) => atDoor(() => void goThrough(to))(),
-    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn, clerk: () => clerkS.current },
+    pass: (to) => atDoor(() => (floorWait ? floorLeave() : void goThrough(to)))(),
+    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn, waiting: () => floorWait?.names() ?? null, clerk: () => clerkS.current },
     hidden: { client: hiddenClient, people: () => livePeople.current, keep: (sc) => void (recluse.current = sc) },
   };
   // (Tests) The tower's floor room now: its floor, mode and bosses, and how far into its walk-in (ms). Gone as the town goes (Nov 27: set
