@@ -2091,7 +2091,10 @@ export class MatchRunner {
    */
   standInRating(): number | null {
     if (this.opts.scripted) return null;
-    const rating = this.brainNow(this.humanBrain?.rating ?? this.bossBrainPlan("", true)?.rating ?? null).rating;
+    const brain = this.humanBrain ?? this.bossBrainPlan("", true);
+    // (A raid's bridge band: some of his moves are Stockfish's by design, so all of them are without Maia.)
+    if (brain?.stockfishShare) return null;
+    const rating = this.brainNow(brain?.rating ?? null).rating;
     const upTo = Math.min(BOSS_STAND_IN.upTo, BOSS_STAND_IN.own[this.state.boss?.id ?? ""] ?? Infinity);
     return rating !== null && (rating <= upTo || this.easyFull(this.state.boss!) !== null) ? rating : null;
   }
