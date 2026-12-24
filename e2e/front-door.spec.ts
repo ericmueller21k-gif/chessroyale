@@ -299,3 +299,36 @@ test("a window over a page is the first thing Escape and Back close: the page un
   await expect(ask).toHaveCount(0);
   await expect(page).toHaveURL(/\/events/);
 });
+
+test("Back in a lobby or on Auto chess's page moves nothing, its address included: a reload comes back to it (Dec 24, the tapper)", async ({ page, isMobile }) => {
+  const path = () => page.evaluate(() => location.pathname);
+  // (Not `goBack`, which waits for an address the app has already put back.)
+  const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "address");
+  await page.goto("/?nolanding");
+  const settings = page.getByRole("button", { name: "Settings", exact: true }).first();
+  // (A computer's side menu opens both with Settings the step under them. A phone's lobby opens from Friends, over home.)
+  if (!isMobile) {
+    const menu = page.getByRole("navigation", { name: "Menu" });
+    await settings.click();
+    await menu.getByRole("button", { name: "Main menu", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
+    await expect(page).toHaveURL(/\/autochess\?.*start/);
+    await back();
+    await expect(page).toHaveURL(/\/autochess\?.*start/);
+    await page.goto("/?nolanding");
+    await settings.click();
+    await expect(page).toHaveURL(/\/settings/);
+  }
+  await openPlayWithFriends(page);
+  await page.getByRole("button", { name: "Get friend code" }).click();
+  await expect.poll(path).toMatch(/^\/lobby\/[A-Z2-9]{5}$/);
+  const lobby = await path();
+  await expect(page.locator(".screen.lobby")).toBeVisible();
+  await back();
+  expect(await path()).toBe(lobby);
+  await page.reload();
+  await expect(page.locator(".screen.lobby")).toBeVisible();
+  expect(await path()).toBe(lobby);
+});
