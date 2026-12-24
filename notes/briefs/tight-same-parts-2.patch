@@ -1,0 +1,230 @@
+From be9e99a7e7b36ab262ae5141dcfbab69eccaac7c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 21:14:59 +0000
+Subject: [PATCH 1/3] The end page's Item scoresheets window is over the board,
+ the gear and Download PGN
+
+Claude-Session: https://claude.ai/code/session_01JuCWRugVYLwajbCi37cV6K
+---
+ e2e/scoresheets.spec.ts                       | 25 +++++++++++++++++++
+ .../app/src/scoresheets/EndScoresheets.tsx    |  4 ++-
+ 2 files changed, 28 insertions(+), 1 deletion(-)
+
+diff --git a/e2e/scoresheets.spec.ts b/e2e/scoresheets.spec.ts
+index f9a6dfc7f..d64ae4ee7 100644
+--- a/e2e/scoresheets.spec.ts
++++ b/e2e/scoresheets.spec.ts
+@@ -283,3 +283,28 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
+     expect(contrast, `its contrast in ${theme}`).toBeGreaterThan(4.5);
+   }
+ });
++
++// (Dec 24: the window opened inside the quest box's own layer, so the end page's board, its gear and Download PGN drew over it.)
++test("the end page's Item scoresheets window is over everything on the page, on a phone and an upright tablet", async ({ page }) => {
++  for (const [width, height] of [[390, 844], [768, 1024]] as const) {
++    await page.setViewportSize({ width, height });
++    await page.goto("/?scene=scoresheet-end");
++    await page.getByTestId("scoresheets-line").click({ timeout: 20_000 });
++    const pop = page.getByTestId("scoresheets-popup");
++    await expect(pop).toBeVisible();
++    // What's on top at the window's own points, and at the board's and the gear's middles: the window or its dim, never the page.
++    const under = await pop.evaluate((d) => {
++      const back = d.parentElement!;
++      const r = d.getBoundingClientRect();
++      const points = [0.1, 0.5, 0.9].flatMap((x) => [0.05, 0.5, 0.95].map((y) => [r.x + r.width * x, r.y + r.height * y] as const));
++      for (const e of document.querySelectorAll(".board-area, .es-gear, .mm-btn")) {
++        const b = e.getBoundingClientRect();
++        if (b.width && b.y < innerHeight) points.push([b.x + b.width / 2, Math.min(b.y + b.height / 2, innerHeight - 2)]);
++      }
++      return points.filter(([x, y]) => !back.contains(document.elementFromPoint(x, y))).map(([x, y]) => `${Math.round(x)},${Math.round(y)}: ${document.elementFromPoint(x, y)?.className}`);
++    });
++    expect(under, `${width} x ${height}`).toEqual([]);
++    await pop.getByRole("button", { name: "Close" }).click();
++    await expect(pop).toHaveCount(0);
++  }
++});
+diff --git a/packages/app/src/scoresheets/EndScoresheets.tsx b/packages/app/src/scoresheets/EndScoresheets.tsx
+index 2afb65295..9fe0efa4a 100644
+--- a/packages/app/src/scoresheets/EndScoresheets.tsx
++++ b/packages/app/src/scoresheets/EndScoresheets.tsx
+@@ -9,6 +9,7 @@
+  */
+ import { t } from "../i18n/index.ts";
+ import { Fit } from "../components/Fit.tsx";
++import { createPortal } from "preact/compat";
+ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+ import { itemDef, itemName, tierInfo, type EtchCounts, type ItemInstance } from "@chessroyale/core";
+ import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
+@@ -137,7 +138,8 @@ function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
+       <button type="button" class="ss-end-line" data-testid="scoresheets-line" onClick={() => setOpen(true)}>
+         <Fit k="results.scoresheets" /> <span aria-hidden="true">›</span>
+       </button>
+-      {open && <ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />}
++      {/* (On the body: the quest box is a layer of its own, and the page's board and gear drew over a window inside it. Dec 24.) */}
++      {open && createPortal(<ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />, document.body)}
+     </>
+   );
+ }
+-- 
+2.43.0
+
+
+From ef3208a7eef3e59712e900171908f00caa8daed5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 21:14:59 +0000
+Subject: [PATCH 2/3] Tabs, blue windows' titles and rows that open a page: one
+ look each
+
+Claude-Session: https://claude.ai/code/session_01JuCWRugVYLwajbCi37cV6K
+---
+ docs/decisions/2026-12-24-same-parts-2.md   |  9 +++++++++
+ packages/app/src/public-profile.css         |  5 ++---
+ packages/app/src/styles.css                 | 11 ++++++++---
+ packages/app/src/tutorial/TutorialsLink.tsx |  2 +-
+ 4 files changed, 20 insertions(+), 7 deletions(-)
+ create mode 100644 docs/decisions/2026-12-24-same-parts-2.md
+
+diff --git a/docs/decisions/2026-12-24-same-parts-2.md b/docs/decisions/2026-12-24-same-parts-2.md
+new file mode 100644
+index 000000000..34daf9f2e
+--- /dev/null
++++ b/docs/decisions/2026-12-24-same-parts-2.md
+@@ -0,0 +1,9 @@
++# The same part looks the same, part two (Dec 24)
++
++- **Tabs:** the profile's Crowd / Boss Battle strip is Settings' and Friends' size (48 px, 14 px words). The Ladder's keeps its two-line
++  tabs (Eric's mockup).
++- **Blue windows' titles** are the shop's yellow in Quest complete!, Item scoresheets and Your day streak. COINS stays white, as the
++  number under it; so do the forge and the crate openings, which are screens of their own.
++- **A row that opens a page** has its › right after its words: View public profile (it was at the far edge) and Tutorials (it had none).
++- **The crate picture's "‹ Crates" stays:** it is in the crate room Eric approved (2026-12-02-crate-page-v2.md).
++- **Item scoresheets** opens on the body: the quest box is a layer of its own, so the end page's board drew over a window inside it.
+diff --git a/packages/app/src/public-profile.css b/packages/app/src/public-profile.css
+index da965bd41..95cfe99d8 100644
+--- a/packages/app/src/public-profile.css
++++ b/packages/app/src/public-profile.css
+@@ -1087,12 +1087,11 @@
+ .fd-view-public {
+   display: flex;
+   align-items: center;
+-  justify-content: space-between;
+   width: 100%;
+ }
++/* (Its › right after its words, as every row that opens a page; Dec 24.) */
+ .fd-view-public::after {
+-  content: "›";
+-  font-size: 20px;
++  content: "\00a0›";
+ }
+ @media (min-width: 1280px) {
+   .fd-root.framed .fd-profile > .fd-view-public {
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index 33cda21a8..65342c797 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -7801,6 +7801,11 @@ body:has(.gk-command) > .dk-plus {
+   font-weight: 700;
+   line-height: 1.35;
+ }
++/* (The blue windows' titles are one yellow: the shop's, Quest complete!, Item scoresheets and the streak's; Dec 24.) */
++.ff-window:is(.fg-first-done, .ss-pop, .streak-note-card) > .ff-title {
++  color: #fde047;
++  text-shadow: 2px 2px 0 #0b0b1a;
++}
+ .shop-pop-title {
+   margin: 0;
+   font-size: 13px;
+@@ -16200,11 +16205,11 @@ a.fd-row-link {
+ .fd-tabs button {
+   border: 0;
+   border-radius: 9px;
+-  min-height: 44px;
+-  padding: 0 12px;
++  min-height: 48px;
++  padding: 4px 10px;
+   background: transparent;
+   color: var(--fd-off);
+-  font: 600 13px Archivo, system-ui, sans-serif;
++  font: 600 14px Archivo, system-ui, sans-serif;
+   cursor: pointer;
+ }
+ .fd-tabs button.on {
+diff --git a/packages/app/src/tutorial/TutorialsLink.tsx b/packages/app/src/tutorial/TutorialsLink.tsx
+index 218a00a93..acdad24e7 100644
+--- a/packages/app/src/tutorial/TutorialsLink.tsx
++++ b/packages/app/src/tutorial/TutorialsLink.tsx
+@@ -30,7 +30,7 @@ export function TutorialsSection() {
+     <section class="fd-section">
+       <h2 class="fd-label">{t("tutorials.title").toUpperCase()}</h2>
+       <button type="button" class="fd-row-link tl-settings" data-testid="settings-tutorials" onClick={() => showTutorials(true)}>
+-        <Glyph id="book" /> {t("tutorials.title")}
++        <Glyph id="book" /> {t("tutorials.title")} ›
+         <span class="tl-count">{t("tutorials.count", { n: finishedTutorials().length, all: TUTORIAL.parts.length })}</span>
+       </button>
+     </section>
+-- 
+2.43.0
+
+
+From f2d3de0fe0cd5120d747240de595089bd3cf075a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 21:34:54 +0000
+Subject: [PATCH 3/3] Back keeps its place on the Ladder, Events and Past
+ winners
+
+Claude-Session: https://claude.ai/code/session_01JuCWRugVYLwajbCi37cV6K
+---
+ docs/decisions/2026-12-24-same-parts-2.md | 3 +++
+ packages/app/src/ladder.css               | 9 +++++++--
+ 2 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/docs/decisions/2026-12-24-same-parts-2.md b/docs/decisions/2026-12-24-same-parts-2.md
+index 34daf9f2e..14218a9bb 100644
+--- a/docs/decisions/2026-12-24-same-parts-2.md
++++ b/docs/decisions/2026-12-24-same-parts-2.md
+@@ -7,3 +7,6 @@
+ - **A row that opens a page** has its › right after its words: View public profile (it was at the far edge) and Tutorials (it had none).
+ - **The crate picture's "‹ Crates" stays:** it is in the crate room Eric approved (2026-12-02-crate-page-v2.md).
+ - **Item scoresheets** opens on the body: the quest box is a layer of its own, so the end page's board drew over a window inside it.
++- **Back keeps its place** on the Ladder, Events and Past winners: 20 px from the top on a phone (it was 10), 28 on a computer (24), as
++  Friends, Settings, Boss Battle, Handbook and Profile. The Ladder's list keeps its width and loses 10 px of its height on a phone.
++  The shop's pages and Trade stay at 10: they are fitted to the window and share a head with the coins.
+diff --git a/packages/app/src/ladder.css b/packages/app/src/ladder.css
+index d48dd6999..9a0f9c030 100644
+--- a/packages/app/src/ladder.css
++++ b/packages/app/src/ladder.css
+@@ -12,7 +12,8 @@
+   height: var(--app-h);
+   min-height: 0;
+   gap: 10px;
+-  padding-top: calc(env(safe-area-inset-top) + 10px);
++  /* (Back sits where every page's does, .fd-page's 20 and 18 px, and doesn't jump from page to page; the list keeps its width. Dec 24.) */
++  padding-top: calc(env(safe-area-inset-top) + 20px);
+   padding-bottom: calc(env(safe-area-inset-bottom) + 10px);
+   padding-inline: calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right));
+   overflow: hidden;
+@@ -20,6 +21,7 @@
+ .ld-head {
+   height: 44px;
+   flex: none;
++  margin-inline: 6px;
+ }
+ .fd-page.ld .ld-head h1 {
+   flex: 1;
+@@ -412,9 +414,12 @@
+ /* A computer: the page in the frame's center column, games and streak as columns of their own. */
+ @media (min-width: 1024px) {
+   .fd-root.framed .fd-page.ld {
+-    padding: 24px 28px 20px;
++    padding: 28px 28px 20px;
+     gap: 12px;
+   }
++  .ld-head {
++    margin-inline: 0;
++  }
+   .fd-page.ld {
+     --ld-row: 62px;
+   }
+-- 
+2.43.0
+
