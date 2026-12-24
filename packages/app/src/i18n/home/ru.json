@@ -55,7 +55,7 @@
   "home.joinBoss": "Вступить в Босс-битву",
   "home.joinBossSub": "Любой босс · до {n} игроков · боты через {s} с",
   "home.peopleOnly": "Только люди",
-  "home.peopleOnlySub": "Любой босс · без ботов · старт при {n} или при {min} через {s} с",
+  "home.peopleOnlySub": "Любой босс · без ботов · от {n}, через {s} с от {min}",
   "home.playBots": "Играть с ботами",
   "home.playBotsSub": "Ты и боты ({n}) · старт сразу",
   "home.aloneRandom": "Ты один на один со случайным боссом",

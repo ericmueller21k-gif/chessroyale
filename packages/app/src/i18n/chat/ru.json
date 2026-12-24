@@ -109,7 +109,7 @@
   "chat.unmute": "Вернуть",
   "chat.muteMatch": "Заглушить на этот матч",
   "chat.unmuteName": "Вернуть {name}",
-  "chat.send": "Отправить",
+  "chat.send": "Ввод",
   "chat.sendMessage": "Написать сообщение",
   "chat.sendThing": "Отправить: {what}",
   "chat.nextIn": "Следующее сообщение через {n} с",
