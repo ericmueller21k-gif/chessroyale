@@ -1653,6 +1653,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   **Shop side's follow-up** (after #1788): trade's two-color names over two rows, 6 px more in the color chips; Красный, Vermelho, Перламутр stay at about 8.4 px (my OK). Other labels under 9 px get a shorter word.
   **Speed:** #1784 made boss battles no slower. Four @perf tests fail on old and new alike (Sawyer's cut, Chandy's beam, Full Moon, the ninja's effects): session_01JuCWRsYpNBKRkUssxUL881 is finding out why, on claude/perf-four.
   **137:** on a phone the town's chat lies over the Shopkeeper in 13 of 14 boss shops; the watch reads what Eric asked for before proposing.
+- **Dec 24, 16:36Z: main = 410350a6d** (#1789, layout fixes 19, the watch's MERGE; deploying). 79f9637c8's full run clean (2,073, 0/0); 3a049fb04's going.
+  **#1785 (fixes 18) at 6bf7480a1**: Black, the resign and the 20 s fixed, read, right; run going; watch looks again (then 17b, then the shops and 137).
+  **#1790 (17b) at 77169d200**: read, right; run going; watch next. **#1786 (match side) at 42e1cd536** green, but #1788 changed Fit: its author merges main and measures again.
+  Follow-up with 19's author: a late account (over 4 s) must not read "Chat is off" (claude/chat-while-loading).
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).

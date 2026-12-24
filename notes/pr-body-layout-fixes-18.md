@@ -13,21 +13,21 @@ Back into a match: its own page from the first frame (layout findings 127 to 129
 
 **How**
 - `match-wait.tsx`: as the page goes away, the device notes where the board and panels stood; on the way back it draws those boxes.
-- Squads waits for every match there is so far: its strip of small boards grew as they came and pushed the board 47 px. Once a game has
-  been on screen, its waiting page never shows again.
+- Squads waits for every match so far (its strip of small boards pushed the board 47 px). A game once on screen never waits again.
 - A 1 v 1's code is kept on the device while it's on (`duel.ts` `keptDuel`). No server change. Of several games kept, the newest.
 
 **Calls made** (`docs/decisions/2026-12-24-back-into-a-match.md`)
-- The board waits empty. Another window size or theme: the logo, with the way home. Resigned, or away 2 minutes: home, as before.
+- The board waits empty. Another window size or theme: the logo, with the way home. Resigned (from the tap on), or away 2 minutes: home.
 
 **Proof**
 - New `e2e/back-into-match.spec.ts`: every painted frame in 50 v 50 and Squads with late answers, and the bare 500 (these fail on main's
-  build); no answer and the way home; resigned or ended; the 1 v 1's menu and way back; Squads into its next round.
-- Every key size, light and dark: sheets on `stills/layout-fixes-18`. Typecheck, 5,595 app and core unit tests, and
+  build); no answer and the way home; resigned and reloaded before the answer (50 v 50, raid, Squads, 1 v 1); ended; Black's way back.
+- Every key size, light and dark: sheets on `stills/layout-fixes-18`. Typecheck and the app and core unit tests pass, and
   every Squads, 1 v 1, lobby, matchmaking and online Auto Chess spec pass locally, with the raid's main ones.
 
 **Changed checks (old → new):** `ranked-1v1-browse.spec.ts`, the app opened at `/` in the middle of a 1 v 1: home with PLAY → back in the game
-(finding 136), still with no search bar. Added: the new spec, and a miss's words on one line on a computer (`crowd.spec.ts`).
+(finding 136), still with no search bar. `boss-result.spec.ts`: the first look at each page waits 5 s → 20 s (its own
+commit). Added: the new spec, a miss's words on one line on a computer (`crowd.spec.ts`), the seat kept by White and Black (`duel.test.ts`).
 
 **Lane:** targeted (the director's call). `account.ts` only gains `postFor`.
 

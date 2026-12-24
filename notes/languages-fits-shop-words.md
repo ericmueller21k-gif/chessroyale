@@ -16,12 +16,16 @@ under 9. Each keeps the short word it has or gets a shorter one. Where neither e
 | | pt Chave, pt Caixa | 7.1, 7.9 / 8.3 |
 | | ru Ключ | 7.9 / 8.3 |
 | Quest card's reward tag | de Belohnung | 7.5 / 10 |
-| Color chip on a crate's page (the color's name, so it changes everywhere) | pt Vermelho | 7.5 / 12 |
-| | ru Перламутр (Жемчуг is shorter), ru Красный, ru Шалфей | 7.5, 7.6, 8.8 / 12 |
 | shop.key, on a tablet across | de Kistenschlüssel | 8.7 / 14 |
 | locker.notTradeable, on a tile | de Nicht tauschbar | 8.9 / 10 |
 
+**Accepted under 9 px (the director, Dec 24):** Красный, Vermelho and Перламутр keep the everyday word. With the follow-up (`claude/languages-fits-shop`
+, #1791) they're drawn at 8.6, 8.4 and 8.3 px on a crate's color chips, and at 8 px or more on a trade's card. Шалфей is 9.8 px there now.
+
 **Also to fix in the languages' files**
+- **pt, ru** once trades.ready is Pronto / Готово, the lines that name that button must say the same word: trades.how still says "Certo" and «ОК».
+- **fr** locker.twoColors: `{a}/{b}` needs a zero-width space after the slash, as the Spanish has, so "Émeraude/Cobalt" can go on two lines. Without it
+  the longest pairs don't fit a trade's card on a phone.
 - **de** the bundle's question: a capital, "Das Paket aus Kisten …".
 - **quests.streakDays** needs both forms: de `{n} {n|Tag|Tage} in Serie`, es `Racha de {n} {n|día|días}`.
 - **fr** the Forge's example lines ("19 types, ex. …") are now too short: a wording that takes two lines, as English does (part 4).
@@ -49,7 +53,7 @@ under 9. Each keeps the short word it has or gets a shorter one. Where neither e
 
 Not measured, please look once they're in: de crates.off, locker.tier.legendary, locker.tier.mythic, quests.weekly, scoresheets.replaceForge;
 fr crates.oddsEtchings, crates.oddsPair, crates.signInGet, quests.weekly, shop.after, shop.coinsNow, trades.givesHead, trades.youGiveHead;
-pt crates.coinBoost, quests.weekly, shop.yourCoins; ru champions.odds, champions.random, crates.signInGet, locker.color.pearl,
+pt crates.coinBoost, quests.weekly, shop.yourCoins; ru champions.odds, champions.random, crates.signInGet,
 profile.stat.best, profile.stat.brilliant, quests.weekly, scoresheets.questDone.
 
 ## 2. Between 9 and 11 px somewhere: the director's call (I'd take them)
@@ -72,9 +76,7 @@ profile.stat.best, profile.stat.brilliant, quests.weekly, scoresheets.questDone.
 
 ## 4. Words in the files now that need a shorter one
 
-- **On a crate's page, the color chips** (`crates.colorChance`, "Red 30%"): pt Vermelho 7.5, ru Красный 7.6, ru Перламутр 7.5, ru Шалфей 8.8, fr Rouge 9.3, es Medianoche 9.5 of 12.
-  The chip is as wide as the English, so a short word gets the least room.
-- **ru** Перламутр in the odds too: Жемчуг is shorter. **de** quests.forge (Schmiede 5.0), and Belohnung on a quest card (7.5 of 10).
+- **de** quests.forge (Schmiede 5.0), and Belohnung on a quest card (7.5 of 10).
 - **The boss pick page's paragraph** ("Every 20th level gives you a Boss Crate…") takes one line more than English in de, fr, pt and ru, so the page is 9 to 14 px longer.
 - **fr** the Forge's examples ("19 types, ex. Cavaliers pris avec un fou") are now shorter than they need to be: English takes two lines, French one,
   so the window is 26 px shorter. A longer wording, like "19 gravures, par exemple : …", uses the second line again.
@@ -88,8 +90,10 @@ Where nothing shorter is found, the small size stays as it is today.
 
 - **Quest rewards' names and the reward tag** (English is under 11 px itself): de Schlüssel 5.0, Schmiede 5.0, fr Caisse 6.6, pt Chave 7.1, Caixa 7.9, ru Ключ 7.9 / 8.3; de Belohnung 7.5 / 10.
 - **"Not tradeable" on a tile:** de 8.9, ru 9.4 / 10. (These two keep their short word: part 3.)
-- **Color chips on a crate's page** / 12: pt Vermelho 7.5, Esmeralda 10.0, Amarelo 10.1, Opala 10.4, Meia-noite 10.5, Cobalto 10.6, Pérola 10.7; ru Перламутр 7.5, Красный 7.6, Шалфей 8.8,
-  Кобальт 9.9, Жёлтый 10.2; fr Rouge 9.3, Émeraude 10.3, Opale 10.4, Sauge 10.6; es Medianoche 9.5, Esmeralda 10.0, Amarillo 10.3, Ópalo 10.3, Cobalto 10.6; de Ozeanblau 9.9, Mitternacht 10.1.
+- **Color chips on a crate's page** / 12, with the follow-up: ru Перламутр 8.3, Красный 8.6, Шалфей 9.8; pt Vermelho 8.4; es Medianoche 10.2; fr Rouge 10.5; de Mitternacht and
+  Ozeanblau 10.8. The rest are 10.9 or more.
+- **A trade card's two colors** / 11, with the follow-up: ru pairs with Перламутр 8.0 to 8.25 on phones and in a small window; pt Vermelho e Esmeralda 8.5 (all accepted, the director, Dec 24); fr Rouge/Émeraude, es Medianoche's
+  pairs and Salvia/Medianoche 8.75. The rest are 9 or more.
 - **Odds names, only on a 360 px phone** / 11: the Boss Crate's six: de Gewöhnlich and Ungewöhnlich 9.5, Selten 10.0, Episch 10.2; pt Cavaleiro and Transcendente 9.4; fr Monture and Transcendant 10.4;
   ru Необычный and Редкий 10.2, Эпик 10.5. A champion's twelve colors: ru Инферно and Перламутр 9.1, Царский 9.9, Витраж 10.9; es Cobalto and Medianoche 10.5.
 - **Scoresheet counts** / 11: es jugadas 9.9, de Schach 10.6, pt xeques 10.7, fr échecs 10.8.
