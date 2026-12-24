@@ -137,6 +137,13 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
     await page.mouse.wheel(0, -2000);
     await expect(page.locator(".lp-credit"), `${w}x${h}`).toBeInViewport({ ratio: 1 });
   }
+  // The logo at its font's one weight, on the landing (in an h1, whose 700 the browser drew as a fake bold) and at home (Dec 24).
+  const logo = page.locator(".fd-logo").filter({ visible: true });
+  await expect(logo).toHaveCSS("font-weight", "400");
+  await page.unroute("**/api/auth/config");
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect(logo).toHaveCSS("font-weight", "400");
 });
 
 test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a tap, a swipe, nothing shifting), the promises from their sources, sign-in, guests, legal pages, invite links", async ({ page }) => {

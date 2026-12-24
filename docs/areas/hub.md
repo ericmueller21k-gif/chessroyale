@@ -546,7 +546,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   - **A new boss needs nothing here:** the boss list is every playable boss with its `POWER_WORDS`. A rule change edits the
     Handbook only where a player would play differently (a time control, a cost).
 - **The look:** dark ground `#14161b`, panels `#1b1e25` / `#232731`, gold `#f2c14e`, green `#4ade80` for online;
-  Archivo and Archivo Black (self-hosted); the "Hun**Chess**" logo with "Chess" in gold.
+  Archivo and Archivo Black (self-hosted); the "Hun**Chess**" logo with "Chess" in gold. (Archivo Black has one weight, so its text asks for 400: in a heading
+  or a `strong` it would take 700, a fake bold: [2026-12-24-logo-weight.md](../decisions/2026-12-24-logo-weight.md).)
 
 ## Where the code is
 
