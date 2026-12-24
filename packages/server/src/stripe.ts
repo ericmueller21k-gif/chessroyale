@@ -182,6 +182,10 @@ export async function createCheckout(stripe: Stripe, pack: CoinPack, origin: str
 export const readSession = (stripe: Stripe, id: string) =>
   stripe.call<CheckoutSession>("GET", `/v1/checkout/sessions/${encodeURIComponent(id)}`, { expand: ["payment_intent.latest_charge"] });
 
+/** The Checkout Session a payment intent was paid through (its id), or null. */
+export const sessionOf = async (stripe: Stripe, paymentIntent: string): Promise<string | null> =>
+  (await stripe.call<{ data?: { id: string }[] }>("GET", "/v1/checkout/sessions", { payment_intent: paymentIntent, limit: 1 })).data?.[0]?.id ?? null;
+
 /**
  * An open Checkout Session closed at Stripe (POST …/expire), so it can't be paid any more. Refused (it isn't open: paid meanwhile, or
  * expired already): the session as it is now, read again, so the caller credits one paid and marks one expired.

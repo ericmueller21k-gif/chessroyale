@@ -14,6 +14,7 @@ import {
   refundUnclaimed,
   salesOpen,
   stalePending,
+  voidReturned,
   type Credit,
 } from "./purchases.ts";
 import {
@@ -25,6 +26,7 @@ import {
   listRefunds,
   paidSession,
   readSession,
+  sessionOf,
   stripeOf,
   stripeRefunds,
   verifySignature,
@@ -203,6 +205,17 @@ export async function sweepCheckouts(sql: Sql, stripe: Stripe, now: number, fail
   return n;
 }
 
+/**
+ * A refund or a dispute of a payment we haven't heard was paid (Dec 24: Stripe sends its events in any order, and one can be lost): its
+ * checkout is found at Stripe by the payment intent and applied first (applySession), so the refund or the dispute lands on it. It used to
+ * be dropped as a payment not ours, and the coins still came. A payment that isn't ours: nothing.
+ */
+async function knowPayment(sql: Sql, stripe: Stripe, pi: string, now: number): Promise<void> {
+  if (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ?", pi)) return;
+  const id = await sessionOf(stripe, pi);
+  if (id && (await sql.first("SELECT 1 AS ok FROM purchases WHERE session_id = ?", id))) await applySession(sql, stripe, await readSession(stripe, id), now);
+}
+
 /** What the webhook's handler needs besides the request: the database, Stripe's calls, the live hub's forget and ops' alert. */
 export interface WebhookDeps {
   sql: Sql | null;
@@ -234,9 +247,11 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  *   - `checkout.session.completed` / `async_payment_succeeded`: the session read from Stripe and settled (applySession).
  *   - `checkout.session.expired`: the row marked expired (a paid one is never undone).
  *   - `charge.refunded`: each refund of the payment intent that isn't ours (no metadata `key`) recorded as a Dashboard refund, or, when it
- *     sends one of our own refunds' money by hand (pending, or failed at Stripe), that refund of ours settled with it (dashboardRefund).
+ *     sends one of our own refunds' money by hand (pending, or failed at Stripe), that refund of ours settled with it (dashboardRefund). Once the
+ *     whole payment is back, one of ours still pending is void (voidReturned).
  *   - `charge.dispute.created`: a chargeback (purchases.ts chargeback, `opened` = the dispute's `created` in milliseconds); one that
  *     closes the account has the live hub forget it and closes its open checkouts.
+ *   - Either of those two before we've heard the payment went through: the payment first (knowPayment).
  *   - `charge.dispute.closed` won, `refund.failed`: ops is alerted (support gives the coins back by hand: not built).
  */
 export async function handleStripeWebhook(request: Request, env: StripeEnv, deps: WebhookDeps): Promise<Response> {
@@ -271,6 +286,7 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
     }
     case "charge.refunded": {
       const pi = str(o.payment_intent);
+      if (pi) await knowPayment(sql, stripe, pi, now);
       if (!pi || !(await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ?", pi))) break;
       const all = await listRefunds(stripe, pi);
       const live = (r: { status: string | null }) => r.status !== "failed" && r.status !== "canceled";
@@ -284,12 +300,14 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
         if (done.ok && "settled" in done && done.money !== r.amount)
           deps.alert?.(`stripe: refund ${r.id} made by hand sent ${r.amount} cents for one of ours that was to send ${done.money}: settle the difference by hand`);
       }
+      await voidReturned(sql, pi, all.filter(live).reduce((n, r) => n + r.amount, 0), ours);
       break;
     }
     case "charge.dispute.created": {
       const pi = str(o.payment_intent);
       const created = typeof o.created === "number" ? o.created * 1000 : now;
       if (!pi) break;
+      await knowPayment(sql, stripe, pi, now);
       const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), created);
       if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
       if (done.ok && "closed" in done && done.closed) {

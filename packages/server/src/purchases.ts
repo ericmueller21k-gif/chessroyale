@@ -1308,7 +1308,7 @@ export async function dashboardRefund(
     const rest = amount >= owed + taxBack(p.tax_cents, owed, p.cents);
     const cents = rest ? owed : Math.min(owed, Math.round((amount * p.cents) / (p.cents + Math.max(0, p.tax_cents))));
     const full = p.refunded_cents + cents >= p.cents;
-    const credited = !!p.ref && (p.status === "paid" || p.status === "part_refunded" || p.status === "refunded");
+    const credited = !!p.ref && (p.status === "paid" || p.status === "part_refunded" || p.status === "refunded") && !(await sql.first(NEVER_CREDITED, p.session_id));
     const me = credited ? await ledgerAccount(sql, p.user_id) : null;
     const takenBefore = (await sql.first<{ n: number }>("SELECT COALESCE(SUM(coins), 0) AS n FROM refunds WHERE session_id = ? AND kind != 'chargeback'", p.session_id))?.n ?? 0;
     const left = Math.max(0, p.coins - takenBefore);
@@ -1358,6 +1358,22 @@ export async function dashboardRefund(
     // (Not written: recorded meanwhile by another delivery of the event, or the purchase changed since the read: read again once.)
   }
   return { ok: false, why: "retry" };
+}
+
+/**
+ * Refunds of ours that can't be sent any more, because the whole payment has gone back already by hand (`returned`: what Stripe has given
+ * back of it, tax included): `void`, as when the bank gives the money back (chargeback). It happens when a refund made by hand reaches us
+ * after ours was pressed (Dec 24: ours stayed pending, Stripe refused it on every retry, and the stuck alert came every 15 minutes with
+ * nothing left for support to send). One that holds at Stripe under its own key went, and is left for the retry to mark sent.
+ */
+export async function voidReturned(sql: Sql, paymentIntent: string, returned: number, ours: OursAtStripe): Promise<void> {
+  await sql.run(
+    `UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE kind != 'chargeback' AND status = 'pending'
+     AND session_id = (SELECT session_id FROM purchases WHERE payment_intent = ? AND cents + tax_cents <= ?) AND session_id || ':' || kind NOT IN (SELECT value FROM json_each(?))`,
+    paymentIntent,
+    returned,
+    JSON.stringify(ours.flatMap((x) => (x.live ? [x.key] : []))),
+  );
 }
 
 /**
@@ -1547,6 +1563,13 @@ export async function returnItem(sql: Sql, userId: string, itemId: unknown, now:
 /** A charged-back purchase marked so (its unspent coins are taken to 0 by the ledger's legs, never here), if `guard` holds. */
 const disputed = (session: string, guard: Cond): Stmt => stmt(`UPDATE purchases SET status = 'disputed' WHERE session_id = ? AND ${guard.sql}`, session, ...guard.params);
 
+/**
+ * SQL true when purchase ? (its session) was paid but never credited and went back whole (refundUnclaimed's row, kind `unclaimed`). Its
+ * status then is `refunded`, as a credited purchase's refunded in full is, so a dispute or a refund by hand that comes later asks this
+ * before it takes any coins: there are none of it to take (Dec 24).
+ */
+const NEVER_CREDITED = "SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = 'unclaimed'";
+
 /** What a chargeback did: the coins taken back now (`taken`), closing the account if it was its PAYMENTS…2nd; before; or nothing found. */
 export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: true; before: true } | { ok: false; why: "unknown" | "retry" };
 
@@ -1619,7 +1642,7 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
     // (The money the bank took back: the price less the refunds that went; one still pending is voided below (the delta review's Nit 3).)
     const went = (await sql.first<{ n: number }>("SELECT COALESCE(SUM(cents), 0) AS n FROM refunds WHERE session_id = ? AND kind != 'chargeback' AND status NOT IN ('pending', 'void')", p.session_id))?.n ?? 0;
     const money = Math.max(0, p.cents - went);
-    const credited = p.status !== "unclaimed" && !!p.ref;
+    const credited = p.status !== "unclaimed" && !!p.ref && !(await sql.first(NEVER_CREDITED, p.session_id));
     const me = credited ? await ledgerAccount(sql, p.user_id) : null;
     if (!me || !p.ref) {
       // (No account to take from: only the record, once. The refunds row goes in while the purchase isn't disputed yet, then it is.)
