@@ -243,14 +243,14 @@ every connection mid-test.
 Then (any session with the token, once Eric has said yes to the run):
 
 ```sh
-scripts/load/staging.sh check                 # says what the whole run costs (1,000 players: about 2 cents) and starts nothing
+scripts/load/staging.sh check                 # says what the whole run costs (1,000 players: about 5 cents) and starts nothing
 scripts/load/staging.sh check --yes           # the whole run: up, 1,000 players, the report, down. Deleted however it ends
 ```
 
 Or a step at a time:
 
 ```sh
-scripts/load/staging.sh up                    # creates D1 "hunchess-staging", deploys chessroyale-staging, a stats key
+scripts/load/staging.sh up                    # creates D1 "hunchess-staging", deploys chessroyale-staging, a stats key; waits for a steady address
 scripts/load/staging.sh run 1000 60 300       # players, ramp seconds, seconds each stays
 scripts/load/staging.sh run 5000 120 300
 scripts/load/staging.sh run 10000 180 300     # spreads over Node processes, ~1,500 players each

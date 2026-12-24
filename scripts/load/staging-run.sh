@@ -26,9 +26,6 @@ check() {
     console.log(ok?"names checked: chessroyale-staging, hunchess-staging":"The staging database is not what it should be");process.exit(ok?0:1)'
 }
 say up; scripts/load/staging.sh up; check
-url=$(sed -n 's/^STAGING_URL=//p' .wrangler/staging.env); up=""
-for _ in $(seq 1 24); do st=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$url/api/status" || true); if [ "$st" = 200 ]; then up=1; break; fi; sleep 5; done
-if [ -z "$up" ]; then echo "The staging address doesn't answer from here (last: $st)"; exit 1; fi; echo "staging answers 200"
 say "1,000 players"; scripts/load/staging.sh run "${PLAYERS:-1000}" 60 300
 say "the last matches settle"; sleep 60
 T=$(date -u +%Y-%m-%dT%H:%M:%SZ); say "T = $T"; sleep 15

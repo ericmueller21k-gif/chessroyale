@@ -796,7 +796,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   (needs a server with the test switches on). An admin sees the same live at `/sizes`. A screen with no scene yet gets one line in
   `scenes.ts` (and its drawing in `scene-views.tsx`). Unit: `packages/app/test/scenes.test.ts`; e2e: `e2e/sizes.spec.ts`.
 - Load: see `DEPLOY.md`, "Load testing". Run wrangler from a copy you aren't editing (it reloads on every change).
-  **Last staging run: Dec 17, 1,000 players** ([report](../../reports/load/staging-1000-dec.md)): 677 failed on arrival with D1
+  **Last staging run: Dec 24, 1,000 players** ([report](../../reports/load/staging-1000-dec24.md)): 863 got into a match, and D1 still
+  overloads in the arriving minute, answered "busy" with nobody's account or PLAY lost. 48 met an address not ready and 89 a refused socket
+  the generator never retried; both are fixed in the test.
+  **Dec 17, 1,000 players** ([report](../../reports/load/staging-1000-dec.md)): 677 failed on arrival with D1
   overloaded ("too many resources consumed within a 10 second window"). An arriving player costs about 62 D1 statements (a new guest's
   `/api/me` alone 37; October's whole arrival was about 11), and steady play about 7 reads per player per minute. D1 on the arrival path
   is the first choke point, already at 1,000; the lobbies, matchmaker and live hub held (moves 42 ms p50). The proposed fixes are listed
