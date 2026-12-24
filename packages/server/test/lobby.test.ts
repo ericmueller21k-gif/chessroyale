@@ -1004,6 +1004,29 @@ describe("lobby: Crowd mode", () => {
     const v = L.last("p1", "reveal")!;
     expect(v.picks.every((p) => p.move)).toBe(true);
   });
+  // (The crash hunt online, Dec 23: the strike's message was kept as the last thing shown, so a reloaded page got it and no board.)
+  it("back in a turn the God King struck on (a reload): the turn first, its board on it, then his strike with the clock as it moved", () => {
+    const L = setup({ ...RAID_SETTINGS });
+    L.core.connect(undefined, "Ann", "computer", false, 1500);
+    L.core.connect(undefined, "Bo", "phone", false, 1900);
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    L.advance(bossIntroTimeline(0).total);
+    const r = L.last("p1", "round")!;
+    for (const id of ["p1", "p2"]) L.core.message(id, { t: "king", key: r.key, strike: true });
+    const struck = L.last("p2", "strike")!;
+    L.advance(3000);
+    const token = L.core.record.humans.find((h) => h.id === "p2")!.token;
+    L.core.disconnect("p2");
+    L.take("p2");
+    expect(L.core.connect(token, "Bo", "phone").ok).toBe(true);
+    const got = L.take("p2");
+    const kinds = got.map((m) => m.t).filter((t) => t === "round" || t === "strike");
+    expect(kinds).toEqual(["round", "strike"]);
+    expect(got.find((m) => m.t === "round")).toMatchObject({ key: r.key, board: { fen: r.board!.fen } });
+    expect(got.find((m) => m.t === "strike")).toMatchObject({ key: r.key, calls: 2, needed: 2, at: struck.at, until: struck.until, deadline: struck.deadline });
+  });
+
   it("the champion's save on a Battle Tower party's floor (Eric, Dec 23): everyone sees it, he gets up again with his charges, and the strike still works", () => {
     const L = setup({ ...RAID_SETTINGS, lastStandFromMove: 0, towerFloor: 3 });
     L.core.connect(undefined, "Ann", "computer", false, 1500);

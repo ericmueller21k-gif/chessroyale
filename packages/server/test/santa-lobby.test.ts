@@ -115,9 +115,11 @@ describe("Santa online: the Sleigh Ride's step", () => {
     expect(L.last("p1", "bossRequest")).toBeUndefined();
     expect(L.step()?.kind).toBe("sleigh");
     expect(L.fen()).toBe(before);
-    // (Its time over: the lobby moves on from it, as it does for any step two silent devices leave unanswered.)
+    // (Its time over: each device had its one window, so the ride lands by its fallback, never asked of the first again: Dec 23.)
     L.advance(BOSS_POWERS.santa.rideTimeMs);
-    expect(L.last("p1", "bossRequest")?.step?.kind).toBe("sleigh");
+    expect(L.last("p1", "bossRequest")?.step?.kind).not.toBe("sleigh");
+    expect(L.step()?.kind).not.toBe("sleigh");
+    expect(L.runner().boss!.powers!.events.some((e) => e.kind === "sleigh")).toBe(true);
   });
 
   it("a host's answer in that time lands as its pick", () => {

@@ -13,6 +13,7 @@ import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/antiche
 import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
+  helpedOn,
   BOT_NAMES,
   bossGuardFrom,
   bossMoveFromScores,
@@ -452,8 +453,8 @@ export interface LobbyRecord {
     /** Boss battle: players who called the King this move, and who called for his strike. */
     kingCalls?: Record<string, true>;
     kingStrikes?: Record<string, true>;
-    /** Boss battle: the King's strike on screen (the move clock stands still from `at` to `until`). */
-    strike?: { at: number; until: number };
+    /** Boss battle: the King's strike on screen (the move clock stands still from `at` to `until`), and the calls it was shown with. */
+    strike?: { at: number; until: number; calls?: number; needed?: number };
     /**
      * Dash's beats on this move (bosses/dash.ts on this server; his rules' stallPlan): its plan, the beat still to come (`next`; none:
      * no more on this move), and each beat once it came (his clock tap: no pause; the skit's: the move clock stands still from `at`
@@ -741,6 +742,12 @@ export interface LobbyRecord {
    * slow, asleep or without an engine. Docs: docs/decisions/2026-12-17-host-faults.md, "Neon round 1".
    */
   hostMissed?: string[];
+  /**
+   * The devices whose window for the boss's turn asked now is over with no answer (bossTimeout): each is asked once, then the battle goes on
+   * without them. `bossLate`: the first answer one of them gave after its window, played then rather than a random move.
+   */
+  bossTried?: string[];
+  bossLate?: { move: string; extras: BossExtras };
   /** How many devices the open score request has been asked of, each with a window of its own (scoreTimeout; JUDGES.hostAsks at most). */
   scoreAsks?: number;
   /**
@@ -1481,8 +1488,8 @@ export class LobbyCore {
    * resident (residents.ts) only while no real person's trusted device is connected: a real person's device hosts whenever one is here
    * (residents still judge).
    */
-  private pickHost(exclude?: string): string | null {
-    const here = this.r.humans.filter((h) => h.connected && h.id !== exclude && this.canAnswer(h.id));
+  private pickHost(...exclude: readonly (string | null)[]): string | null {
+    const here = this.r.humans.filter((h) => h.connected && !exclude.includes(h.id) && this.canAnswer(h.id));
     const trusted = (h: Human) => !this.benched(h.id) && !this.hostOut(h.id);
     // (Trusted people first, then trusted residents, then anyone whose scores held together, then anyone: with no resident here, as
     // ever, the trusted, else anyone. A host passed over (hostOut: its scores, or a score request it didn't answer) hosts only when
@@ -1707,6 +1714,10 @@ export class LobbyCore {
       ...(this.called(id) ? { king: true as const } : {}),
     };
     this.send(id, { ...last, back }, false);
+    // (What came during the turn, after it: his strike, which moved the clock, and your Crystal Ball. Never in the turn's place, which left
+    // a reloaded page with no board: the crash hunt, Dec 23.)
+    if (round.strike) this.send(id, this.strikeMessage(round, id), false);
+    if (helpedOn(this.runner?.state.towerItems, id, this.runner?.boss?.crowdMoves ?? -1)) this.send(id, { t: "crystal", key: round.key }, false);
     if (this.r.phase === "scoring") this.send(id, { t: "locked", key: round.key }, false);
     this.sendTally(id);
   }
@@ -2351,6 +2362,7 @@ export class LobbyCore {
         if (this.r.phase !== "boss" || this.r.bossKey !== msg.key || typeof msg.move !== "string" || msg.move.length > 128) return;
         const extras: BossExtras = { ...(typeof msg.drag === "string" ? { drag: msg.drag } : {}), ...(typeof msg.showdown === "string" ? { showdown: msg.showdown } : {}), ...(msg.outside === true ? { outside: true } : {}), ...(Array.isArray(msg.beam) ? { beam: msg.beam.filter((x): x is string => typeof x === "string").slice(0, 32) } : {}), ...(typeof msg.balloon === "string" ? { balloon: msg.balloon.slice(0, 2) } : {}), ...(typeof msg.hoops === "string" ? { hoops: msg.hoops.slice(0, 32) } : {}), ...(typeof msg.crease === "string" ? { crease: msg.crease.slice(0, 8) } : {}), ...(typeof msg.storm === "string" ? { storm: msg.storm.slice(0, 48) } : {}) };
         // (The Hidden Boss's move out to the engine server, no device having answered in time: the server's alone now.)
+        if (playerId !== this.r.hostId && this.r.bossTried?.includes(playerId) && ((this.r.step && !this.r.step.crowdMove) || this.bossMoveOk(msg.move))) this.r.bossLate ??= { move: msg.move, extras };
         if (this.r.recluse1?.key === msg.key) return;
         // (A refereed match's Sleigh Ride out to the engine server: the server's alone, so a device's answer for it isn't heard.)
         if (this.r.refRide?.key === msg.key) return;
@@ -2796,6 +2808,7 @@ export class LobbyCore {
     this.sealPremoves();
     this.r.phase = "boss";
     this.r.bossKey = `b-${++this.r.counter}`;
+    this.r.bossTried = this.r.bossLate = undefined;
     this.r.bossKind = this.runner!.bossMoveKind();
     this.r.bossMinAt = this.thinkMinAt();
     this.broadcast(this.bossMessage(0, { thinking: true }));
@@ -3261,6 +3274,7 @@ export class LobbyCore {
     this.r.phase = "boss";
     // (`x-`: a step's key, as his extra move's was: e2e/hollow.spec.ts, a guard of Eric's rules, reads the host's answer by it.)
     this.r.bossKey = `x-${++this.r.counter}`;
+    this.r.bossTried = this.r.bossLate = undefined;
     this.r.bossKind = undefined;
     this.r.bossMinAt = due.when === "hisTurn" ? this.thinkMinAt() : undefined;
     this.r.step = this.stepRequest(due);
@@ -3361,7 +3375,10 @@ export class LobbyCore {
     // (Nobody answered a checked move: each device asked missed it.)
     if (c) this.bossMissedAll(c);
     // (A step: only a device that answers steps, as every host is chosen: canAnswer.)
-    const next = this.pickHost(this.r.hostId ?? undefined);
+    // (Each device once: two slow or silent ones were asked in turn forever, and a third never. The crash hunt, Dec 23.)
+    const tried = (this.r.bossTried ??= []);
+    if (this.r.hostId && !tried.includes(this.r.hostId)) tried.push(this.r.hostId);
+    const next = this.pickHost(...tried);
     // The Hidden Boss's own move (his room's fight, the Crowd's final), no device having answered it: never a random move, nor
     // another device's window on top (another 15 s for everyone, and two silent devices took turns forever): the engine server's, at
     // his strength, while his turn waits for it (Eric, Nov 13, option 1). Another device hosts his moves to come, as below.
@@ -3388,6 +3405,20 @@ export class LobbyCore {
     // (The Hidden Boss with no engine server set up (local runs, the e2e suite, staging): the server's quick move, never a random one,
     // and the match unvouched, as his phase 2's quick move is.)
     if (this.hisOwnMove()) return this.hisQuick();
+    // (Nobody in time, a late answer neither: the engine server plays his move, at his strength. A step has its own fallback.)
+    if (!this.r.bossLate && !this.r.step && this.phase2Search) return this.askHis(true);
+    this.serverMissed();
+  }
+
+  /** No device in time, nor the engine server: the first late answer plays, else as with no engine; the match unvouched either way. */
+  private serverMissed() {
+    this.r.recluse1 = undefined;
+    const late = this.r.bossLate;
+    if (late) {
+      if (!this.r.step || this.r.step.crowdMove) this.unvouch("the boss's move came late, with no second device to check it");
+      return this.playBoss(late.move, late.extras);
+    }
+    this.unvouch("no device answered the boss's turn in time");
     this.noEngine();
   }
 
@@ -3672,15 +3703,15 @@ export class LobbyCore {
    * bossEloNow: the child's Maia rating's Stockfish stand-in, or the man's fixed level), as the turn drew it (`kind`). From now the turn
    * is the server's alone: a device's late answer isn't heard, nor is the host asked again (his next move goes to the devices again).
    */
-  private askHis() {
+  private askHis(once = false) {
     const runner = this.runner!;
     const now = this.io.now();
     const kind = this.r.bossKind as Recluse1Ask["kind"];
     const referee = !!this.r.party?.referee;
     // (A refereed match's boss at the Stockfish stand-in of his Maia rating, core's levelForMaia: the engine server has no Maia.)
     const elo = referee && this.settings.bossAloneMaia ? levelForMaia(this.settings.bossAloneMaia) : runner.bossEloNow();
-    this.r.recluse1 = { key: this.r.bossKey!, fen: this.bossFen(), kind, elo, since: now, at: now, tries: 0, ask: "" };
-    if (!referee) console.log(`lobby ${this.r.code}: no device answered the Hidden Boss's move: the engine server's, his turn held`);
+    this.r.recluse1 = { key: this.r.bossKey!, fen: this.bossFen(), kind, elo, since: now, at: now, tries: 0, ask: "", ...(once ? { once: true as const } : {}) };
+    if (!referee) console.log(`lobby ${this.r.code}: no device answered ${once ? "the boss's" : "the Hidden Boss's"} move: the engine server's, his turn held`);
     this.searchHis();
   }
 
@@ -3688,13 +3719,13 @@ export class LobbyCore {
   private searchHis() {
     const a = this.r.recluse1!;
     const search = this.phase2Search;
-    if (!search) return this.hisQuick();
+    if (!search) return a.once ? this.serverMissed() : this.hisQuick();
     a.tries++;
     a.at = this.io.now();
     a.retryAt = undefined;
     a.ask = `p1-${a.key}.${a.tries}`;
-    // (Whose search: his own row of the day, or a refereed match's: engine.ts EnginePool.)
-    search({ id: a.ask, fen: a.fen, ...(this.r.party?.referee ? { referee: true as const } : { boss: true as const }), ...(a.tries > 1 ? { again: true as const } : {}) });
+    // (Whose search: his own row of the day, a refereed match's, or (another boss's, `once`) the matches' budget: engine.ts EnginePool.)
+    search({ id: a.ask, fen: a.fen, ...(a.once ? {} : this.r.party?.referee ? { referee: true as const } : { boss: true as const }), ...(a.tries > 1 ? { again: true as const } : {}) });
     this.armHis();
   }
 
@@ -3711,8 +3742,8 @@ export class LobbyCore {
   private hisStep() {
     const a = this.r.recluse1!;
     const now = this.io.now();
-    if (now >= a.since + RECLUSE_ONLINE.serverWaitMs) return this.hisNoResult();
-    if (a.retryAt !== undefined ? now >= a.retryAt : lost({ now: () => now, searching: this.io.phase2Searching }, a.ask, a.at)) return this.searchHis();
+    if (!a.once && now >= a.since + RECLUSE_ONLINE.serverWaitMs) return this.hisNoResult();
+    if (a.retryAt !== undefined ? now >= a.retryAt : lost({ now: () => now, searching: this.io.phase2Searching }, a.ask, a.at)) return a.once ? this.serverMissed() : this.searchHis();
     this.armHis();
   }
 
@@ -3737,13 +3768,14 @@ export class LobbyCore {
     // (Santa's hats steer his ordinary move here as they do on a device (runner-tools.ts bossMoveFrom): hatSteer, from the same scores.)
     if (move && !mate && a.kind === "elo") move = hatSteer(a.fen, move, ok, runner.bossHats(), allowed);
     if (!move) {
+      if (a.once) return this.serverMissed();
       if (id === a.ask) {
         a.retryAt = this.io.now() + retryDelay(a.tries);
         this.armHis();
       }
       return;
     }
-    if (!this.r.party?.referee) console.log(`lobby ${this.r.code}: the Hidden Boss's move from the engine server after ${this.io.now() - a.since} ms (${a.tries} ${a.tries === 1 ? "try" : "tries"})`);
+    if (!this.r.party?.referee) console.log(`lobby ${this.r.code}: ${a.once ? "the boss's" : "the Hidden Boss's"} move from the engine server after ${this.io.now() - a.since} ms (${a.tries} ${a.tries === 1 ? "try" : "tries"})`);
     this.playBoss(move);
   }
 
@@ -4082,12 +4114,18 @@ export class LobbyCore {
     this.struckNow(calls, needed);
   }
 
+  /** The strike on this turn as `id` sees it: also sent again after the turn to someone back in it (resendPhase). */
+  private strikeMessage(round: NonNullable<LobbyRecord["round"]>, id: string): Outgoing {
+    const { at, until, calls = 1, needed = 1 } = round.strike!;
+    return { t: "strike", key: round.key, calls, needed, at, until, deadline: round.deadlines[id] ?? round.deadline };
+  }
+
   /** The God King strikes now (a Strike called by enough of the crowd, or an Extra Strike used): the move's clocks wait for it, and everyone sees it. */
   private struckNow(calls: number, needed: number) {
     const round = this.r.round!;
     const now = this.io.now();
     const ms = kingStrikeMs(this.settings);
-    round.strike = { at: now, until: now + ms };
+    round.strike = { at: now, until: now + ms, calls, needed };
     // (Dash's stall beats still to come wait for a later move: never after the King's strike on the same move.)
     if (round.stall) round.stall.next = undefined;
     // (The battle's one clock never stops, not even for his strike (Eric, Dec 21: "a timer that never stops running").)
@@ -4099,7 +4137,7 @@ export class LobbyCore {
     // the round; a cut player watches only in the 50 v 50 rework, which meets no boss). Should that change, they need the moved
     // deadline too: docs/decisions/2026-11-17-dash-pause-watchers.md.)
     for (const h of this.roundHumans()) {
-      this.send(h.id, { t: "strike", key: round.key, calls, needed, at: now, until: now + ms, deadline: round.deadlines[h.id] ?? round.deadline });
+      this.send(h.id, this.strikeMessage(round, h.id), false);
     }
     this.sendTally();
     this.setTimer("lock", round.deadline + this.settings.lateGraceMs);
@@ -4152,8 +4190,8 @@ export class LobbyCore {
       // shows the lines. Not once their pick is in. The turn goes on as it is, its clock too.)
       // (Refused, they alone are told (`used: false`, Dec 7): their device then says it can't be used now, as solo does, so a tap never
       // does nothing; e.g. after a reconnect in the same turn their menu shows the ball live though their pick is in.)
-      if (this.doneThisRound(playerId) || !runner.useTowerItem(uid, item, playerId)) return this.send(playerId, { t: "crystal", key: round.key, used: false });
-      this.send(playerId, { t: "crystal", key: round.key });
+      if (this.doneThisRound(playerId) || !runner.useTowerItem(uid, item, playerId)) return this.send(playerId, { t: "crystal", key: round.key, used: false }, false);
+      this.send(playerId, { t: "crystal", key: round.key }, false);
       return;
     }
     if (!runner.useTowerItem(uid, item, playerId)) return;
@@ -4431,7 +4469,7 @@ export class LobbyCore {
     // (A device gone isn't noted: its going moved hosting already, where anyone else could host.)
     if (silent && this.human(silent)?.connected && !this.r.hostMissed?.includes(silent)) (this.r.hostMissed ??= []).push(silent);
     const asks = this.r.scoreAsks ?? 1;
-    const next = asks < this.jcfg.hostAsks ? this.pickHost(silent ?? undefined) : null;
+    const next = asks < this.jcfg.hostAsks ? this.pickHost(silent) : null;
     if (silent) console.log(`lobby ${this.r.code}: host ${silent} (${this.nameOf(silent)}) didn't answer round ${this.r.scoreRequest.key}'s score request in its window (ask ${asks} of ${this.jcfg.hostAsks})`);
     if (next && next !== silent) {
       this.r.scoreAsks = asks + 1;

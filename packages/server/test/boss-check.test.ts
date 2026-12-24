@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { BOSS_CHECK, BOSS_POWERS, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, floorDraw, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type JudgeConfig, type Settings } from "@chessroyale/core";
 import { bossGuardFrom, bossMoveFrom, legalMoves, pieceAt, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
 import { serveAll } from "./engine-fake.ts";
@@ -72,7 +73,7 @@ const fixed: EngineLike = {
   scoreMovesAt: async (fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: worth(fen, move) })),
 };
 
-function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?: Partial<Settings> } = {}) {
+function raid(opts: { server?: boolean; searches?: Phase2SearchRequest[]; judges?: Partial<JudgeConfig>; settings?: Partial<Settings> } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const asks: ServerScoreRequest[] = [];
@@ -85,6 +86,7 @@ function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?
       judgeRng: mulberry32(3),
       serverEngine: !!opts.server,
       serverScore: (req) => void asks.push(req),
+      ...(opts.searches ? { phase2Search: (req: Phase2SearchRequest) => void opts.searches!.push(req) } : {}),
     },
     library,
     mulberry32(7),
@@ -371,6 +373,84 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     L.advance(1000);
     expect(L.core.record.bossKey).toBeUndefined();
     expect(L.core.record.unvouched).toMatch(/no second device/);
+  });
+
+  // (The crash hunt online, Dec 23: two devices slower than their window were asked in turn forever, each late answer dropped.)
+  it("no device answers in its window: each is asked once, the third too, then the battle goes on; never the first two in turn forever", () => {
+    const L = raid();
+    join(L, "Third", "phone");
+    twoPeople(L);
+    L.core.message(L.core.record.hostId!, { t: "start" });
+    L.advance(1000);
+    ready(L, ["p3"]);
+    untilBoss(L, ["p1", "p2", "p3"]);
+    const key = L.core.record.bossKey!;
+    const hosts = new Set<string | null>();
+    for (let i = 0; i < 90 && L.core.record.bossKey === key; i++) {
+      hosts.add(L.core.record.hostId);
+      L.advance(1000);
+    }
+    expect([...hosts].sort()).toEqual(["p1", "p2", "p3"]);
+    expect(L.core.record.bossKey).not.toBe(key);
+  });
+
+  it("no device answers in its window, but one's answer came late: it's the move that plays, never a random one; the match is unvouched", () => {
+    const L = raid();
+    twoPeople(L);
+    untilBoss(L);
+    const key = L.core.record.bossKey!;
+    const r = L.last("p1", "bossRequest")!;
+    const move = honestMove(r.fen, r.allowed ?? legalMoves(r.fen));
+    L.core.record.unvouched = undefined;
+    const first = L.core.record.hostId!;
+    for (let i = 0; i < 40 && L.core.record.hostId === first; i++) L.advance(1000);
+    expect(L.core.record.bossKey).toBe(key);
+    // (The first host's, its window over, the second's running.)
+    const second = L.core.record.hostId!;
+    L.core.record.bossCheck!.asked = [second];
+    L.core.message(first, { t: "bossMove", key, move });
+    for (let i = 0; i < 40 && L.core.record.bossKey === key; i++) L.advance(1000);
+    expect(L.last("p1", "boss")!.boss.lastMove!.move).toBe(move);
+    expect(L.core.record.unvouched).toMatch(/late/);
+  });
+
+  /** A raid of two at the boss's turn, both devices' windows over with no answer; the engine server's searches in `searches`. */
+  function unanswered(searches?: Phase2SearchRequest[]) {
+    const L = raid({ searches });
+    twoPeople(L);
+    untilBoss(L);
+    const key = L.core.record.bossKey!;
+    const r = L.last("p1", "bossRequest")!;
+    const best = honestMove(r.fen, r.allowed ?? legalMoves(r.fen));
+    L.core.record.unvouched = undefined;
+    for (let i = 0; i < 60 && L.core.record.bossKey === key && !searches?.length; i++) L.advance(1000);
+    return { L, key, r, best };
+  }
+
+  it("when no device answers in time, the engine server plays the boss's move: one search on the matches' own budget, the match still vouched", () => {
+    const searches: Phase2SearchRequest[] = [];
+    const { L, key, r, best } = unanswered(searches);
+    expect(L.core.record.bossKey).toBe(key);
+    expect(searches).toHaveLength(1);
+    expect(searches[0]).toMatchObject({ fen: r.fen });
+    expect([searches[0]!.boss, searches[0]!.referee]).toEqual([undefined, undefined]);
+    // (Its best move scored 1 and every other 0: the one it plays, whatever the strength's draw.)
+    L.core.phase2Searched(searches[0]!.id, legalMoves(r.fen).map((move) => ({ move, expected: move === best ? 1 : 0 })));
+    expect(L.last("p1", "boss")!.boss.lastMove!.move).toBe(best);
+    expect(L.core.record.unvouched).toBeUndefined();
+  });
+
+  it("the engine server can't either (refused, never back, none set up): the battle goes on after its one search, unvouched, and never ends as no result", () => {
+    for (const how of ["refused", "lost", "none"] as const) {
+      const searches: Phase2SearchRequest[] = [];
+      const { L, key } = unanswered(how === "none" ? undefined : searches);
+      if (how === "refused") L.core.phase2Searched(searches[0]!.id, null);
+      for (let i = 0; i < 40 && L.core.record.bossKey === key; i++) L.advance(1000);
+      expect(searches, how).toHaveLength(how === "none" ? 0 : 1);
+      expect(L.last("p1", "boss")!.boss.lastMove, how).toBeTruthy();
+      expect(L.core.record.unvouched, how).toMatch(/no device/);
+      expect(L.last("p1", "boss")!.boss.result, how).toBeFalsy();
+    }
   });
 
   it("one person alone: their device's move plays at once; the match is unvouched, unranked, and its XP game is capped as a solo game's", () => {

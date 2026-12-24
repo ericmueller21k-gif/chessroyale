@@ -255,7 +255,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   in after `RECLUSE_ONLINE.serverWaitMs`: **no result** for those fighting him (`LobbyRecord.recluse1.none`; the battle a draw),
   everyone else's result standing, counted for the health view. No engine server set up: the quick move, the match unvouched.
   Why the server after the host's window and not another device's: asking another device cost everyone 15 s more, and two silent
-  devices took turns forever (`pickHost` skips only the current host). Once asked, that move is the server's alone, so a device's
+  devices took turns forever. Once asked, that move is the server's alone, so a device's
   late answer isn't heard and the host isn't asked again for it. A mate in one is played first (`mateFirst`, by the rules: the engine
   server never says `mate`, and in a won position every move scores 1, so the sort alone missed it); the pick skips pickBossMove's
   head-to-head second look (every move here was scored at one budget). A player who left before the no result keeps their loss as
@@ -1554,7 +1554,8 @@ body is named in his kit (`barProps`), so it doesn't size his phone bar. Three t
   a new kind of input adds one screen to `timedTurn`; [2026-11-29-boss-steps-solo.md](../decisions/2026-11-29-boss-steps-solo.md)). One play a turn per kind; a step
   with rounds is `timed`. Its `due` turns false once it has played, `apply(null)` too (the kit fails one that never clears); `wholeTurn` and
   `passGuard` go by the kind due, `passGuard` being the request's `pass` (informational). A step goes only to an app whose hello says `steps`:
-  one rule, `canAnswer`, picks every host and checker while a step is asked (an old tab never; none left: its fallback);
+  one rule, `canAnswer`, picks every host and checker while a step is asked (an old tab never; none left: its fallback). A boss's turn or step is
+  asked of each device once (`bossTried`), then a late answer plays (`bossLate`), else the engine server's move (`askHis(true)`), else as with no engine: docs/decisions/2026-12-23-late-boss-answers.md;
 - his passive's event in `PASSIVE_EVENTS` (`e2e/boss-smoke.spec.ts`): the smoke test fails with what to add.
 
 **His art is made on first use** (Nov 10; [2026-11-10-lazy-boss-art.md](../decisions/2026-11-10-lazy-boss-art.md)): wrap each animation in
@@ -1691,6 +1692,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   thousands by hand: `HUNT=0:2000 HUNT_OUT=<file> npx vitest run packages/app/test/crash-hunt.test.ts`.
   `match-hunt.test.ts` does the same through the app's own matches (`SoloMatch`, two boards): reloads, items and the God King at any moment
   (`MATCH_HUNT=0:2000`). A kept game that can't be played on makes `resume` fail, and its caller drops it or starts the floor or pair again.
+  Online, `packages/server/test/online-hunt.test.ts` (`ONLINE_HUNT=0:2000`): raids and party floors with people dropping, leaving and lagging.
+  In the browser, `e2e/crash-hunt.spec.ts`, by hand (`SCREEN_HUNT=0:24`): your move's screen before a reload against the one after.
+  (A party member's item used after the dark ended their turn gives them a second try, by design: an item resets everyone's picks.)
 - Unit, Alfil: `packages/chess/test/alfil.test.ts` (live: playable, met at random and by name; the cast's pair, the
   guards (his king never left attacked, no check given, nothing left hanging, a position the engine plays), his turns, the schedule and the
   cap of two; the counter (en passant too); the marks and elephants following their pieces; the fusion's engine pick
