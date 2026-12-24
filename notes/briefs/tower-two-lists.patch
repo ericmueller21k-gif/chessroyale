@@ -1,0 +1,106 @@
+From a3cab41cf3cd0adb5b4651433cd244c608d405d3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 23:07:18 +0000
+Subject: [PATCH] A phone draws one scoreboard: the computer's list beside the
+ board is drawn only in a window with its column
+
+It was drawn on phones too, out of sight (in a 50 v 50: 51 rows beside the 3 shown), and tower-party.spec.ts:174 found two flames
+whenever it looked after both lists had redrawn.
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtgF8BGFqqJdbofuHh
+---
+ docs/areas/crowd.md                       |  2 +-
+ e2e/tower-party.spec.ts                   | 10 ++++++++--
+ packages/app/src/App.tsx                  |  9 +++++++--
+ packages/app/src/components/QuickChat.tsx |  2 +-
+ 4 files changed, 17 insertions(+), 6 deletions(-)
+
+diff --git a/docs/areas/crowd.md b/docs/areas/crowd.md
+index fc0a8e951..1b9986531 100644
+--- a/docs/areas/crowd.md
++++ b/docs/areas/crowd.md
+@@ -45,7 +45,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
+   [2026-12-24-layout-fixes-12.md](../decisions/2026-12-24-layout-fixes-12.md)). The
+   column: the power-ups row (the phone's `powerInBox`, in every phase: Play, `WatchScreen`, the reveal's `LockedPowerRow`) with the gear at
+   its right end, the vote box's skeleton, the status box (always: `SlotIdle`'s "Your move." on your own pick), one 250 px slot; then the
+-  chat to the board's foot. The scoreboard's table and the chat end on the board's lines (`board-foot.ts`: measured only in the computer's frame, every read before its writes; Dec 11). The scoreboard's rows scroll inside its table, never the column, and only when the player scrolls them; your row is pinned under its header, over row 1, with your real place, and stays in its place in the list too (Dec 3, [2026-12-03-crowd-standings-scroll.md](../decisions/2026-12-03-crowd-standings-scroll.md): RaceTower `pin`). The opening vote is the same
++  chat to the board's foot. The scoreboard beside the board is drawn only in a window with its column (1100 px; `SideTower`, Dec 24): a phone draws its own list alone. The scoreboard's table and the chat end on the board's lines (`board-foot.ts`: measured only in the computer's frame, every read before its writes; Dec 11). The scoreboard's rows scroll inside its table, never the column, and only when the player scrolls them; your row is pinned under its header, over row 1, with your real place, and stays in its place in the list too (Dec 3, [2026-12-03-crowd-standings-scroll.md](../decisions/2026-12-03-crowd-standings-scroll.md): RaceTower `pin`). The opening vote is the same
+   frame (`cf-vote`: Vote.tsx `frame`, the match): its title the top row; its line that says what to do on the column's first line beside
+   the gear (one line, from the column's left edge: every line it can say fits 236 px, the 280 column's); the cards filling the slot; then
+   the game's chat (`UnderBoard`, the same component and place; chat is open from the lobby on), so the board, the scoreboard and the chat
+diff --git a/e2e/tower-party.spec.ts b/e2e/tower-party.spec.ts
+index a48e57e67..eee848155 100644
+--- a/e2e/tower-party.spec.ts
++++ b/e2e/tower-party.spec.ts
+@@ -170,7 +170,7 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
+     const real = m.standings.bind(m);
+     m.standings = () => real().map((s: any, i: number) => ({ ...s, rating: [1942, 1888][i], powerUps: [0, 10][i] }));
+   });
+-  // (Drawn with these first: until then the two real ratings can be the same, a flame on each.)
++  // (Drawn with these first. One list on a phone: the computer's, beside the board, was drawn too, out of sight, its own flame in it.)
+   await expect(ann.page.locator(".tower-row .t-elo.top")).toHaveText(["1942"]);
+   await expect(ann.page.locator(".tower-row .t-elo.top .glyph-fire")).toBeVisible();
+   const list = await ann.page.evaluate(() => {
+@@ -179,11 +179,17 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
+       r.selectNodeContents(e);
+       return r.getBoundingClientRect();
+     };
+-    return [...document.querySelectorAll(".tower-rows .tower-row")].filter((row) => row.getClientRects().length).map((row) => ({ rating: box(row.querySelector(".t-elo")!).right, pu: box(row.querySelector(".t-pu")!).left }));
++    return [...document.querySelectorAll(".tower-rows .tower-row")].map((row) => ({ rating: box(row.querySelector(".t-elo")!).right, pu: box(row.querySelector(".t-pu")!).left }));
+   });
+   expect(list).toHaveLength(2);
+   for (const r of list) expect(r.pu - r.rating, "between the rating and the power-ups").toBeGreaterThanOrEqual(4);
+   expect(Math.abs(list[0]!.rating - list[1]!.rating), "the ratings' right edges in one line").toBeLessThanOrEqual(0.5);
++  // (A tablet turned on its side has the computer's list beside the board, and upright again it's gone.)
++  await ann.page.setViewportSize({ width: 1180, height: 820 });
++  await expect(ann.page.locator(".tower-side .tower-row")).toHaveCount(2);
++  await expect(ann.page.locator(".tower-side .tower-row").first()).toBeVisible();
++  await ann.page.setViewportSize({ width: 390, height: 844 });
++  await expect(ann.page.locator(".tower-side .tower-row")).toHaveCount(0);
+   await ann.page.evaluate(() => delete (window as any).match.standings);
+   await ann.page.setViewportSize(size);
+ 
+diff --git a/packages/app/src/App.tsx b/packages/app/src/App.tsx
+index 23dac6fa7..cf83d843d 100644
+--- a/packages/app/src/App.tsx
++++ b/packages/app/src/App.tsx
+@@ -68,7 +68,7 @@ import { showAwayNote } from "./components/AwayNote.tsx";
+ import { useAccount } from "./screens/Profile.tsx";
+ import { LandingScreen } from "./screens/Landing.tsx";
+ import { handbookPathOf, leaveLink } from "./handbook/route.ts";
+-import { useMedia } from "./components/QuickChat.tsx";
++import { useMedia, WIDE } from "./components/QuickChat.tsx";
+ import { LobbyChat } from "./components/LobbyChat.tsx";
+ import { queuedSquads } from "./move-replay.ts";
+ import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
+@@ -130,8 +130,13 @@ const SquadsScreen = game.screen("SquadsScreen");
+ const DashTap = game.screen("DashTap", null);
+ const DuelFront = game.screen("DuelFront");
+ const DuelWatch = game.screen("DuelWatch");
+-/** A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). */
++/**
++ * A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). Drawn only in a window
++ * with its column (styles.css, .tower-side): a phone has its own list under the board, and drew this one too, out of sight (Dec 24).
++ */
+ const SideTower = worded(({ match }: { match: GameView }) => {
++  const wide = useMedia(WIDE);
++  if (!wide) return null;
+   const v = towerView(match);
+   return (
+     <>
+diff --git a/packages/app/src/components/QuickChat.tsx b/packages/app/src/components/QuickChat.tsx
+index 6fa8024f8..5f2d5bb7e 100644
+--- a/packages/app/src/components/QuickChat.tsx
++++ b/packages/app/src/components/QuickChat.tsx
+@@ -27,7 +27,7 @@ import { media } from "../media";
+  */
+ 
+ /** The computer's frame: the leaderboard moves to the side, and chat gets the column beside the board. */
+-const WIDE = "(min-width: 1100px) and (min-height: 600px)";
++export const WIDE = "(min-width: 1100px) and (min-height: 600px)";
+ /** Big screens (900 px+): phrases wrap in their groups instead of scrolling in a row. */
+ const ROOMY = "(min-width: 900px) and (min-height: 600px)";
+ /** The phone's locked screen (styles.css: one screen, the middle box and the scoreboard under it). */
+-- 
+2.43.0
+
