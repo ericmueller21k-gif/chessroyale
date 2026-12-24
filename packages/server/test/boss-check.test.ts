@@ -253,7 +253,8 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     };
     // (Two people pick, so his rating comes from his strength, not `bossAloneMaia`: BOSS_BRAIN.maiaRating.)
     expect(asked({ bossDifficulty: -800 })).toEqual([600, 600]);
-    expect(asked({ bossDifficulty: 500 })).toEqual([undefined, undefined]);
+    expect(asked({ bossDifficulty: 500 })).toEqual([2000, 2000]);
+    expect(asked({ bossDifficulty: 750 })).toEqual([undefined, undefined]);
   });
 
   it("two different moves and no engine server: the host's plays, and the match is unvouched (it pays as a solo game)", () => {
