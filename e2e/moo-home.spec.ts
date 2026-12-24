@@ -16,6 +16,7 @@ type Hooks = {
   __shopIntro?: () => Intro | null;
   __mooSeen?: string[];
   __shopKeeperSay?: () => string | null;
+  __shopKeeperTag?: () => boolean | null;
   __covered?: boolean;
   __shopStill?: () => { ghosts: string[] } | null;
 };
@@ -51,6 +52,9 @@ test("Moo & Moon's barn: in from their home's card, its banner, Twinkle's Talk s
   // (His line in a bubble over him; his card closes so it shows.)
   await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopKeeperSay?.() ?? null)).not.toBeNull();
   expect(SAYS).toContain(await page.evaluate(() => (window as unknown as Hooks).__shopKeeperSay!()));
+  // (His name tag waits while he talks, so his bubble never covers it, and is back once he's done: Dec 24.)
+  await expect.poll(() => page.evaluate(() => { const w = window as unknown as Hooks; return w.__shopKeeperSay!() === null ? "done" : w.__shopKeeperTag!(); })).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopKeeperTag!()), { timeout: 15_000 }).toBe(true);
   await expect(keeper).toBeHidden();
 });
 

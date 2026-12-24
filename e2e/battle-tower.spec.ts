@@ -430,10 +430,12 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   expect(await room(page).getAttribute("data-you"), "on the square facing the clerk's counter").toMatch(/^[123],4$/);
   await expect(page.getByRole("dialog", { name: "Clerk", exact: true })).toBeHidden();
   const said: string[] = [];
+  const tags = new Set<boolean>();
   await expect
     .poll(
       async () => {
-        const line = await page.evaluate(() => (window as any).__towerClerkSay?.() ?? null);
+        const [line, tag] = await page.evaluate(() => [(window as any).__towerClerkSay?.() ?? null, (window as any).__shopKeeperTag?.()]);
+        if (line) tags.add(tag);
         if (line && said.at(-1) !== line) said.push(line);
         return said.length;
       },
@@ -442,6 +444,9 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
     .toBe(2);
   expect(said[0], "his first line names the floor reached").toMatch(/floor 4\b/i);
   expect(CLERK_COME_AGAIN, "then come again").toContain(said[1]);
+  // (His name tag waits while he talks, so his bubble never covers it, and is back once he's done: Dec 24.)
+  expect([...tags], "his tag while he talks").toEqual([false]);
+  await expect.poll(() => page.evaluate(() => (window as any).__shopKeeperTag()), { timeout: 15_000 }).toBe(true);
   await still(page, "clerk-climb-over");
   const again = await tapRoom(page, "keeper", "Clerk");
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });

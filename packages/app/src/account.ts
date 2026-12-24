@@ -955,7 +955,7 @@ export async function buyBoard(item: string): Promise<void> {
 let boardWanted: { by: string | null; item: string | null } | null = null;
 let boardSaving: Promise<void> | null = null;
 /** Your account on its way: no profile yet, and none failed (Shop.tsx's `loadingAccount`). */
-const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
+export const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
 export function putOnBoard(item: string | null): Promise<void> {
   if (!state.profile && !accountLoading()) return Promise.resolve();
   // (`by`: whose pick it is; null while the account loads, and that account's once it has: sendBoard.)

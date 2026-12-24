@@ -166,7 +166,7 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
  * team, or everyone with All. Since Dec 3 it's everyone's chat but a device answered too young: a guest, or a player with chat's opt-in
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
-function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null; post?: boolean }) {
+function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; onSent?: () => void; lock?: "wait" | "off" | "young" | "guest" | null; post?: boolean }) {
   const turnOn = useTurnChatOn();
   // (What's open and typed is the chat's, not this bar's: each phase's screen draws a bar of its own, Dec 19. `MatchChat.typeBar`.)
   const [, redraw] = useState(0);
@@ -192,7 +192,8 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
   const note = lock ? null : (chat.note ?? wait);
   const banned = lock ? null : chat.banned();
   const shut = !!banned || !!lock;
-  const why = lock === "guest" || lock === "young" ? TYPE_LOCK_TEXT[lock] : lock === "off" ? (account().profile?.user.signedIn && !tooYoung() ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
+  // (Your account on its way, "wait": the field in its place with no words until they're known.)
+  const why = lock === "wait" ? "" : lock === "guest" || lock === "young" ? TYPE_LOCK_TEXT[lock] : lock === "off" ? (account().profile?.user.signedIn && !tooYoung() ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
   // (The field's hint, and its width in ems: the styles size it to be whole in a narrow phone's field, in any language.)
   const hint = why ?? t(!chat.hasTeams() ? "chat.sendMessage" : chat.to === "team" ? "chat.messageTeam" : "chat.messageAll");
   const send = () => {
@@ -259,7 +260,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
             autoComplete="off"
             aria-label={t("chat.sendMessage")}
             placeholder={hint}
-            style={{ "--hint": ems(hint, "400", 0, "Archivo, system-ui, sans-serif").toFixed(2) }}
+            style={{ "--hint": (ems(hint, "400", 0, "Archivo, system-ui, sans-serif") || 1).toFixed(2) }}
             disabled={shut}
             value={shut ? "" : draft}
             onInput={(e) => {
@@ -560,8 +561,9 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
     };
   }, [chat, chat.off, options]);
   const layout = variant === "side" || ((variant === "page" || lobby) && roomy) ? "groups" : "rows";
-  // (A phone's split, and the queue's chat on a phone, show the newest whole lines that fit; the rest scroll.)
-  const scroll = variant !== "split" && !(lobby && !roomy);
+  // (A phone's split shows the newest whole lines that fit; the rest scroll, the lobby's on a phone too since Dec 24: a long message is
+  // read whole there, and nothing else opens it.)
+  const scroll = variant !== "split";
   const ready = chat.readyAt();
   const waitS = Math.ceil((ready - now) / 1000);
   const hint =
@@ -734,7 +736,7 @@ function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: Match
       {/* Typed chat's opt-in (Nov 7): players' typed messages here too; the notice once, as in the global chat and Settings. */}
       {CHAT_TYPED && (
         <label class="qopt">
-          <input type="checkbox" checked={chatOn()} onChange={(e) => ((e.target as HTMLInputElement).checked ? turnOn.ask() : void setChatOn(false))} />
+          <input type="checkbox" checked={!!chatOn()} disabled={chatOn() === null} onChange={(e) => ((e.target as HTMLInputElement).checked ? turnOn.ask() : void setChatOn(false))} />
           <span>{t("chat.typed")}</span>
         </label>
       )}
