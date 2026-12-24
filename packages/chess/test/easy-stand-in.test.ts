@@ -56,6 +56,15 @@ describe("the easy stand-in's draw (easyDraw)", () => {
     expect(taken((rng) => looseDraw(fen, even, 60, rng))).toBeCloseTo(2 / 5, 1);
   });
 
+  it("won, above `won.above`: only the engine's first moves, though every score ties; at Very easy and floor 13 any of them, as before", () => {
+    const { above, from, first } = BOSS_STAND_IN.won;
+    const tied = ["e2e4", "d2d4", "g1f3", "a2a3", "h2h4", "f2f3"].map((move) => ({ move, expected: 1 })) as MoveScore[];
+    const drawn = (rating: number, top = tied) => new Set(Array.from({ length: 400 }, (_, seed) => easyDraw(START, top, rating, mulberry32(seed))));
+    expect(drawn(BOSS_DIFFICULTY[1]!.maia)).toEqual(new Set(tied.slice(0, first).map((m) => m.move)));
+    for (const rating of [very.maia, floorStrength(13, 1).rating, above]) expect(drawn(rating).size).toBe(tied.length);
+    expect(drawn(BOSS_DIFFICULTY[1]!.maia, tied.map((m) => ({ ...m, expected: from - 0.01 }))).size).toBe(tied.length);
+  });
+
   it("never the queen for nothing, however likely the draw", () => {
     const fen = "4k3/8/4p3/8/8/8/3Q4/4K3 w - - 0 1";
     expect(isGift(fen, "d2d5")).toBe(true);

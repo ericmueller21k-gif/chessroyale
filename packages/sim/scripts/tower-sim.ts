@@ -30,7 +30,7 @@
  *   `SIM_NODES`: the boss's own search (250,000), which picks no move of a boss on Maia, so a small one is only quicker.
  *   npx tsx packages/sim/scripts/tower-sim.ts levels <ratings> <cases> <brains> <games> <seed>   every boss at each level, or a floor as
  *   dealt, with and without Maia (Dec 23, reports/easy-stand-in.md): lists with commas, `<games>` a boss (a floor, or one boss, `easy:stranger`: 14 times that). A brain:
- *   `maia`; `none` (no Maia, the settings' stand-in); `sf` (no Maia, Stockfish and no stand-in); `t<n>` (no Maia, a draw of `<n>`: a try); `hard=t2`, for that case alone. SHARD=i/N plays every N-th.
+ *   `maia`; `none` (no Maia, the settings' stand-in); `sf` (no Maia, Stockfish and no stand-in); `free` (no Maia, the settings' stand-in with no upper limit, a boss's own neither); `t<n>` (no Maia, a draw of `<n>`: a try); `hard=t2`, for that case alone. SHARD=i/N plays every N-th.
  *   npx tsx packages/sim/scripts/tower-sim.ts scores <dir>                   the score tables from those runs' logs, all under <dir>
  *   npx tsx packages/sim/scripts/tower-sim.ts summary                        prints the tables for reports/tower-sim.md
  */
@@ -284,7 +284,7 @@ async function levels(ratings: number[], ats: string[], brains: string[], games:
   const wanted = jobs.flatMap((j) => (j.brain.includes("=") ? (j.brain.split("=")[0] === j.at ? [{ ...j, brain: j.brain.split("=")[1]! }] : []) : [j]));
   const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
   // (A step further each time round, so a shard gets a mix of the cases, not one long one.)
-  const own = { upTo: BOSS_STAND_IN.upTo as number, draw: BOSS_STAND_IN.draw };
+  const own = { upTo: BOSS_STAND_IN.upTo as number, draw: BOSS_STAND_IN.draw, own: BOSS_STAND_IN.own };
   for (const j of wanted.filter((_, n) => (n + Math.floor(n / shards)) % shards === shard)) {
     // (`easy:stranger`: that boss alone at it.)
     const [at, who] = j.at.split(":") as [string, string?];
@@ -292,7 +292,7 @@ async function levels(ratings: number[], ats: string[], brains: string[], games:
     const settings = caseSettings(at, who ?? (level && j.boss), j.rating, j.s, pool);
     withMaia = j.brain === "maia";
     const t = j.brain.startsWith("t") ? Number(j.brain.slice(1)) : null;
-    Object.assign(BOSS_STAND_IN, j.brain === "sf" ? { ...own, upTo: 0 } : t === null ? own : { upTo: level!.maia, draw: [[0, t], [1, t]] });
+    Object.assign(BOSS_STAND_IN, j.brain === "sf" ? { ...own, upTo: 0 } : j.brain === "free" ? { ...own, upTo: 2500, own: {} } : t === null ? own : { upTo: level!.maia, draw: [[0, t], [1, t]] });
     const t0 = Date.now();
     const row = await battle(settings, j.s * 100 + 7, j.rating, engine, maia);
     const line: LevelRow = { rating: j.rating, at: j.at, brain: j.brain, bosses: settings.bossIds?.length ? [...settings.bossIds] : [settings.bossId], result: row.result, how: row.how, moves: row.moves, sec: Math.round((Date.now() - t0) / 1000) };
