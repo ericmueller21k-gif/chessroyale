@@ -11,6 +11,17 @@
   inherits: false;
   initial-value: 0px;
 }
+/* The window's size in px, worked out on the page itself: inside a zoom, Safari leaves `100dvh` unzoomed and other browsers multiply it. */
+@property --win-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --win-h {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 :root {
   /*
    * The window's height for the page: all of it, less the bands at the top while they show (the maintenance banner,
@@ -473,27 +484,29 @@ p {
        edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
        phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
        1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
+    --win-w: 100vw;
+    --win-h: 100dvh;
     --len-a: 78vw;
     --len-b: calc(100dvh - var(--banner-h));
     --tz: clamp(1, min(tan(atan2(var(--len-a), 560px)), tan(atan2(var(--len-b), 1000px))), 2);
   }
   /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
      legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
-     zoom the browser multiplies vw and dvh by it too, so the column's width and the app's height are given back divided by it: the column
+     zoom the browser multiplies px by it, so the column's width and the app's height are given back divided by it: the column
      keeps its phone width (560 px, zoomed), the page the window's height. */
   .fd-center,
   .screen.landing,
   .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
     zoom: var(--tz);
-    --app-h: calc((100dvh - var(--banner-h)) / var(--tz));
+    --app-h: calc((var(--win-h) - var(--banner-h)) / var(--tz));
   }
   /* (Sign-in, out of the front door's column: the phone's widest column too, centered.) */
   .screen.landing {
-    --col: min(calc(100vw / var(--tz)), 560px);
+    --col: min(calc(var(--win-w) / var(--tz)), 560px);
     margin-inline: auto;
   }
   .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
-    --col: calc(100vw / var(--tz));
+    --col: calc(var(--win-w) / var(--tz));
     /* (The end screen's stack 520 px, not the phone's 340, so zoomed it is about 70% of the window, as Eric asked for its card.) */
     --es-col: 520px;
   }

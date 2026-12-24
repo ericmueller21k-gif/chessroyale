@@ -22,3 +22,10 @@ test("a length divided with tan(atan2()) comes through --len-a or --len-b", () =
   expect(uses.length).toBeGreaterThan(8);
   expect(uses.filter((u) => !/: var\(--len-[ab]\)/.test(u))).toEqual([]);
 });
+
+/** Inside a CSS zoom Safari leaves `100dvh` as it is and other browsers multiply it (Dec 24): the window's size comes in px (`--win-h`). */
+test("a zoomed page's height and column are measured from --win-h and --win-w", () => {
+  const all = sheets.map((s) => s.css).join("");
+  expect(all).toMatch(/var\(--win-h\)[^;]*\/ var\(--tz\)/);
+  expect(all.match(/100(dvh|vw)[^;]*\/ var\(--(tz|dv-k)[^;]*/g) ?? []).toEqual([]);
+});
