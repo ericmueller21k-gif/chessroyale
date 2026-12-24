@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, test, lookDrag, townTap } from "./helpers.ts";
+import { figureArt } from "../packages/app/src/town/pictures.ts";
 import { rampOf } from "../packages/app/src/town/kit/bake.ts";
 
 /**
@@ -23,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 const STILLS = process.env.STILLS;
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
-type Fig = { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number };
+type Fig = { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number; fx: number; flip: boolean };
 type Box = { id: string; kind: string; facing: string; front: boolean; facesYou: boolean; x: number; y: number; foot: number[] | null };
 type Cam = { heading: number; headingTo: number; headingBase: number; look: number; snapped: number | null; strip: string | null; figures: Fig[]; boxes: Box[] };
 type Me = { c: number; r: number; facing: number; view: number; moving: boolean; way: [number, number] };
@@ -347,6 +348,26 @@ test("a boss between the camera and you is drawn see-through, and whole again on
   expect((await grex())?.alpha, "his card and his words don't read the see-through").toBeGreaterThan(0.4);
   await page.evaluate(() => (window as unknown as W).__townHeading(0));
   await expect.poll(async () => (await grex())?.see, { message: "clear of him: whole", timeout: 8000 }).toBe(1);
+});
+
+test("a boss stands on his own shadow whichever way he faces: mirrored about his feet, not about his picture's middle (Wrangler's feet are well left of it)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__townBossBack("pig")), { timeout: 30_000 }).toBe(true);
+  await walkTo(page, [10, 6]);
+  const art = figureArt("pig");
+  const ways = new Set<boolean>();
+  // (From each side in turn: whichever way he last walked, he shows mirrored from one of them and as drawn from its opposite.)
+  for (const heading of [0, 90, 180, 270]) {
+    await page.evaluate((h) => (window as unknown as W).__townHeading(h), heading);
+    await expect.poll(async () => (((await cam(page)).heading % 360) + 360) % 360, { timeout: 8000 }).toBeCloseTo(heading, 0);
+    const f = (await cam(page)).figures.find((x) => x.name === "Wrangler");
+    if (!f) continue;
+    ways.add(f.flip);
+    const foot = art.foot[0] / art.w;
+    expect((f.fx - f.x0) / (f.x1 - f.x0), `his feet in his picture, ${f.flip ? "mirrored" : "as drawn"}`).toBeCloseTo(f.flip ? 1 - foot : foot, 3);
+  }
+  expect(ways.size, "seen both ways round").toBe(2);
 });
 
 /** The stills (brief: a street looking north, a home's strip, the plaza up close and from the park, the statues, the wall's corner; a look round). */

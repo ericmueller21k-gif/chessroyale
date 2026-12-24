@@ -169,8 +169,10 @@ interface Drawn {
   k: number;
   /** How strongly it showed (an edge's fade, a bot's coming or going). */
   alpha: number;
+  /** Drawn mirrored. */
+  flip: boolean;
 }
-const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0, wx: 0, wy: 0, hz: 0, k: 0, alpha: 0 });
+const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0, wx: 0, wy: 0, hz: 0, k: 0, alpha: 0, flip: false });
 
 // ---- The labels: name tags, the homes' names, a boss's speech bubble. Each a picture made once (the old renderer's looks: render.ts
 // `paintTag`, `paintName`, `paintBubble`), drawn by the engine at its own size on the screen, over the world.
@@ -1130,6 +1132,9 @@ export class Town3D {
     const fig = this.fig;
     const e = this.engine;
     d.on = false;
+    // (Mirrored about its foot: the engine mirrors a picture where it stands, so the foot's place in it turns round too. Dec 24: a boss
+    // whose feet aren't in his picture's middle stood beside his own shadow.)
+    if (fig.flip) fig.ax = 1 - fig.ax;
     if (fig.alpha <= 0.004) return;
     e.figure(fig);
     if (!e.project(fig.x, fig.y, fig.z, this.pt)) return;
@@ -1137,6 +1142,7 @@ export class Town3D {
     const k = this.pt.k;
     d.on = true;
     d.alpha = fig.alpha;
+    d.flip = fig.flip;
     d.fx = this.pt.x;
     d.fy = this.pt.y;
     d.depth = this.pt.depth;
@@ -1886,10 +1892,10 @@ export class Town3D {
   }
 
   /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed;
-   * `see`: how opaque a boss is drawn for standing over you (1: whole). */
-  figureBoxes(): { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number }[] {
-    const out: { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number }[] = [];
-    const add = (d: Drawn, name: string, see = 1) => d.on && out.push({ name, x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, fy: d.fy, alpha: d.alpha, see });
+   * `see`: how opaque a boss is drawn for standing over you (1: whole); `fx`: its foot; `flip`: mirrored. */
+  figureBoxes(): { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number; fx: number; flip: boolean }[] {
+    const out: { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number; fx: number; flip: boolean }[] = [];
+    const add = (d: Drawn, name: string, see = 1) => d.on && out.push({ name, x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, fy: d.fy, alpha: d.alpha, see, fx: d.fx, flip: d.flip });
     this.bossDrawn.forEach((d, i) => add(d, figureName(this.town.bosses[i]!.home), this.bossSee[i]));
     this.personDrawn.forEach((d, i) => add(d, this.town.people[i]?.name ?? ""));
     return out;
