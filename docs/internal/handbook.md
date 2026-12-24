@@ -254,6 +254,8 @@ Your rating
 
 Your rating comes from your moves, not from wins: from the average number of points your moves give away, matched against how many Stockfish gives away at each of its own strength settings (so it's on Stockfish's rating scale). It shows after 3 moves, starts near 1500 and firms up as your moves come in. A match counts toward your ranking only when at least 30% of its seats are real players; solo games and practice mode never count. Your ranking changes only in a match with at least 30 real players (15 in a group Boss Battle). Solo games never change it.
 
+"Est. rating" on a boss battle's result page is worked out the same way, but only from the moves you made while the game was open: the best move left you a 10% to 90% chance. It shows "—" with fewer than 3 moves of those.
+
 
 3. BOSSES: HOW A BOSS DECIDES ITS MOVES
 ========================================

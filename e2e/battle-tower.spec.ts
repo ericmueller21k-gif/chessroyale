@@ -232,7 +232,11 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await expect(clerk.getByRole("button", { name: "End run" })).toBeDisabled();
   // (The climb's lives on the card, Nov 20: both, and the clerk's line.)
   await heartsAre(clerk.locator(".tw-desk-lives .tw-hearts"), 2);
-  await expect(clerk).toContainText("Two lives: the third loss ends it.");
+  await expect(clerk).toContainText("You can lose twice and go on. The third loss ends the climb.");
+  // (Dec 24: one gold Start with no party; the party's own button says what it does, greyed, with no fill.)
+  const together = clerk.getByRole("button", { name: "Start together", exact: true });
+  await expect(together).toBeDisabled();
+  await expect(together).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   // (Eric, Nov 20: "the whole box itself should be centered", and every label and line in it: the card in the middle of the room within
   // 2 px, its labels' text centered, and what each line shows (the lives row's hearts and words, the open parties' one line) in its
   // middle within 2 px. docs/decisions/2026-11-20-ui-centered.md.)
@@ -777,7 +781,7 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/tower/floor/finish" && finishes.push(r.postDataJSON())));
   await intoTower(page);
   const clerk = await tapRoom(page, "keeper", "Clerk");
-  await clerk.getByRole("button", { name: /^(Start|Continue)/ }).first().click();
+  await clerk.getByRole("button", { name: /^(Start$|Continue)/ }).first().click();
   await floorThenMatch(page, 1, 1);
   const win = page.getByRole("button", { name: "Win this match (testing)" });
   await expect(win).toBeEnabled();
@@ -1055,7 +1059,7 @@ test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloade
   // (The Stranger first, his storm's big sheets, then Big Boy: Eric's two floors.)
   await localSql(page, "UPDATE tower_runs SET floor = 1, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["stranger"]], deck: [], decks: 1 }), run);
   const clerk = await tapRoom(page, "keeper", "Clerk");
-  await clerk.getByRole("button", { name: /^(Start|Continue)/ }).first().click();
+  await clerk.getByRole("button", { name: /^(Start$|Continue)/ }).first().click();
   for (const n of [1, 2]) {
     await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
     const fight = await measure(`floor ${n}'s battle`);

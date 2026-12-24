@@ -51,6 +51,7 @@ import {
   toSan,
   loggedMoves,
   noteMoves,
+  roundDecided,
   type MovesLog,
   type RoundBack,
   type BoardRound,
@@ -4697,6 +4698,7 @@ export class LobbyCore {
       // (The 50 v 50 rework: those cut too, watching to the podium: spectatorsWatch.)
       const mine = report.boards.find((b) => b.playerIds.includes(h.id)) ?? (this.settings.mode === "crowd" && (runner.player(h.id).alive || this.spectatorsWatch()) ? report.boards[0] : undefined);
       const score = mine ? byBoard.get(mine.boardId) : undefined;
+      const decided = mine ? roundDecided(mine) : undefined;
       this.send(h.id, {
         t: "reveal",
         key: round.key,
@@ -4705,6 +4707,7 @@ export class LobbyCore {
         board: mine ? netBoard(runner.boards.get(mine.boardId)!) : null,
         fenBefore: mine?.fenBefore ?? null,
         bestMove: mine?.bestMove ?? null,
+        ...(decided !== undefined ? { decided } : {}),
         playedMove: mine?.result.playedMove ?? null,
         picks: mine?.result.players.map((p) => ({ playerId: p.playerId, move: p.move, loss: p.loss, ...(p.counted !== undefined ? { counted: p.counted } : {}), ...(p.material ? { material: p.material } : {}), roundScore: p.roundScore, ...(p.usedPowerUp ? { usedPowerUp: true } : {}), ...(p.uncapped ? { uncapped: p.uncapped } : {}), ...(p.streakBonus ? { streak: p.streak, streakBonus: p.streakBonus } : {}), ...(p.brilliantBonus ? { brilliantBonus: p.brilliantBonus } : {}), ...(p.defaultMove ? { defaultMove: p.defaultMove, missNo: p.missNo } : {}) })) ?? [],
         drawRule: mine?.result.drawRule ?? "random",

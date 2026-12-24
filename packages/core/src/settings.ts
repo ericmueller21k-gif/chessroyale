@@ -4639,6 +4639,16 @@ export const RANKING = {
   rankedMinHumanShare: 0.3,
 } as const;
 
+/**
+ * "Est. rating" on a boss battle's result page counts only your moves made while the game was open: the best move's expected score for
+ * you from `openFrom` to `openTo`. Past either, almost any move keeps the result, so a won game's easy moves read as a master's
+ * (docs/decisions/2026-12-24-est-rating-open-positions.md).
+ */
+export const EST_RATING = {
+  openFrom: 0.1,
+  openTo: 0.9,
+} as const;
+
 /** The real players a match needs to count for ranking, in a mode with this many seats (30 of 100; 15 of a raid's 50). */
 export function rankedMinHumans(seats: number, share: number = RANKING.rankedMinHumanShare): number {
   return Math.ceil(seats * share - 1e-9);

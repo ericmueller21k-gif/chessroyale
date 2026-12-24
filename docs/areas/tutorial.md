@@ -14,9 +14,12 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   it can be. The page itself is read for what he should keep off (`thingsIn`, its prices in `COST`): buttons and clocks first, then counts, figures and
   words, then pieces and squares. So a step lists nothing: a new small thing worth keeping clear is a button, `role="timer"`, or has a `data-tut`. A
   step's `clear` is for what none of those fit. With nothing near free he goes to the board's top right, the screen's, or the board's top.
-- **He stands still.** His place is chosen as he starts to talk and held until he does again: on his way out he fades where he stood. He moves at most once
-  in a step, only when what he goes by has come to rest somewhere he's in its way, or something slid in under him. A scene that moves the camera waits for it
-  to rest before he talks (`town/steps.ts` `walk`).
+- **He stands still.** He talks at once. When a sheet, a menu or a card is just opening, his place and the light go by where it comes to rest (`atRest`),
+  so a scene that opens one doesn't wait for it: a wait longer than `LINGER_MS` lets the dimming go and the page flashes bright. The light goes
+  straight to a thing that's opening (`opensWith`) and glides to any other; what he's told to tap is shown fully open at once, so the light never
+  frames a menu that can't be seen yet. His place is held until he talks again: on his way out he fades where
+  he stood, with his words. If what he goes by still changes and he's in its way, he
+  moves once, and the walks below fail on it. A scene that moves the camera waits for it to rest before he talks (`town/steps.ts` `walk`).
 - **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
   fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
@@ -63,5 +66,6 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 `packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
 his box covers what it explains, or that is off the screen; a part in `TUTORIAL.parts` is in it by itself.
 `e2e/tutorial-still.spec.ts` and `tutorial-still-boss.spec.ts` walk each part at 1366 x 768, 1886 x 959 and 900 x 700, and fail where he covers a button or a
-clock in view, moves twice in a step, or moves on his way out.
+clock in view, moves while a step is up or on his way out, or is seen with an empty box, where the page is bright before a step in `HANDOVERS`, and where the light
+is on the champion's menu before it shows.
 The walk plays on at the project's smallest size between steps (a town on the biggest canvas takes 2 s a call on CI); a part near 3 minutes is split (`from`, `until`).

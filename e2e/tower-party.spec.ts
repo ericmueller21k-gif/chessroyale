@@ -122,7 +122,7 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   // Ann's START: both into the elevator, the floor room (each the other's pawn walking in), then the match. (Her solo climb's Start shows
   // greyed under the party's half: the review of #835, finding 11.)
   await expect(clerk.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
-  const start = clerk.getByRole("button", { name: "START", exact: true });
+  const start = clerk.getByRole("button", { name: "Start together", exact: true });
   await expect(start).toBeEnabled({ timeout: 20_000 });
   await start.click();
   for (const p of [ann.page, bo.page]) await expect.poll(async () => (await floorNow(p))?.floor ?? null, { timeout: 60_000 }).toBe(1);
@@ -255,7 +255,7 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   await expect(clerk.locator(".tw-seat:not(.free) [aria-label='ready']")).toHaveCount(2);
   await expect(clerk.locator(".tw-plan")).toContainText("A new climb from floor 1", { timeout: 20_000 });
   await still(eric.page, "admin-two-bots");
-  const start = clerk.getByRole("button", { name: "START", exact: true });
+  const start = clerk.getByRole("button", { name: "Start together", exact: true });
   await expect(start).toBeEnabled({ timeout: 20_000 });
   await start.click();
   // (The bots walk in after him to their marks: two mates in the floor room.)
@@ -285,7 +285,7 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
     await clerk.getByRole("button", { name: "Add a bot" }).click();
     await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
   }
-  await clerk.getByRole("button", { name: "START", exact: true }).click({ timeout: 20_000 });
+  await clerk.getByRole("button", { name: "Start together", exact: true }).click({ timeout: 20_000 });
   await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
   // (The board's size with any other boss in his place, measured Dec 22 and 23.)
   for (const [width, height, size] of [[900, 700, 400], [1024, 768, 464], [1098, 800, 496]] as const) {
@@ -354,7 +354,7 @@ test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo
   await expect(boClerk.locator(".tw-plan")).toContainText("You're joining Ann Climber's climb: floor 3.", { timeout: 20_000 });
   await boClerk.getByRole("button", { name: "READY", exact: true }).click();
   await expect(clerk.locator(".tw-plan")).toContainText("Your climb goes on: floor 3.", { timeout: 20_000 });
-  await clerk.getByRole("button", { name: "START", exact: true }).click();
+  await clerk.getByRole("button", { name: "Start together", exact: true }).click();
   await winFloor([ann.page, bo.page], ann.page, 3);
   // (The room wrote Ann's solo climb alone: floor 4, still solo; nobody holds a party copy.)
   await expect.poll(async () => (await climbs(ann.page, ann.id)).map((c) => `${c.kind}:${c.floor}:${c.squad}`), { timeout: 30_000 }).toEqual(["solo:4:0"]);
@@ -395,7 +395,7 @@ test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo
   await boClerk.getByRole("button", { name: "READY", exact: true }).click();
   await expect(clerk.locator(".tw-plan")).toContainText("Your climb goes on: floor 11. Playing it together makes it a squad climb.", { timeout: 20_000 });
   // (Ann's START: no second heads-up for this climb; the server marks it squad as the floor begins.)
-  await clerk.getByRole("button", { name: "START", exact: true }).click();
+  await clerk.getByRole("button", { name: "Start together", exact: true }).click();
   await expect(headsUp).toHaveCount(0);
   await expect.poll(async () => (await climbs(ann.page, ann.id)).map((c) => `${c.kind}:${c.floor}:${c.squad}`), { timeout: 60_000 }).toEqual(["solo:11:1"]);
   expect(((await (await ann.page.request.get("/api/tower")).json()) as { runs: { solo: { squad: boolean } } }).runs.solo.squad).toBe(true);
@@ -515,7 +515,7 @@ async function atClerk(browser: Browser, name: string, party: boolean) {
       await clerk.getByRole("button", { name: "Add a bot" }).click();
       await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
     }
-  const start = async (name: "Start" | "START") => {
+  const start = async (name: "Start" | "Start together") => {
     const b = clerk.getByRole("button", { name, exact: true });
     await expect(b).toBeEnabled({ timeout: 20_000 });
     await b.click();
@@ -532,10 +532,10 @@ async function newToTutorials(page: Page) {
   return () => page.evaluate(() => (window as any).__tutSeen ?? false);
 }
 
-for (const way of ["Start", "START"] as const)
-  test(`a new account's tutorial of the tower doesn't open over the walk up to a floor (Dec 23): ${way === "Start" ? "your own climb's Start" : "a party's START"} @phone-only`, async ({ browser }) => {
+for (const way of ["Start", "Start together"] as const)
+  test(`a new account's tutorial of the tower doesn't open over the walk up to a floor (Dec 23): ${way === "Start" ? "your own climb's Start" : "a party's Start together"} @phone-only`, async ({ browser }) => {
     test.setTimeout(180_000);
-    const { page, start } = await atClerk(browser, "Ann Walks", way === "START");
+    const { page, start } = await atClerk(browser, "Ann Walks", way === "Start together");
     const opened = await newToTutorials(page);
     await start(way);
     await expect.poll(() => phase(page), { timeout: 90_000 }).not.toBeNull();
@@ -564,13 +564,13 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
     if (lost === "the server doesn't answer") {
       // (From START on, the tower isn't read until the way up has failed.)
       await page.route("**/api/tower", (r) => r.abort());
-      await start("START");
+      await start("Start together");
       const note = page.getByRole("alertdialog", { name: /Couldn't reach the tower/ });
       await expect(note).toBeVisible({ timeout: 30_000 });
       await page.unroute("**/api/tower");
       await note.getByRole("button", { name: "OK" }).click();
     } else {
-      await start("START");
+      await start("Start together");
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await expect(room(page)).toHaveCount(0, { timeout: 20_000 });
       const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));

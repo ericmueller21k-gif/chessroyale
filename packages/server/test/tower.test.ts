@@ -631,7 +631,7 @@ describe("the API", () => {
     await call(d1, cookie, "/api/tower/run", {});
     expect(await call(d1, cookie, "/api/tower/floor/start", {}, resting)).toMatchObject({ status: 503, body: { paused: "solo" } });
     // (Nov 20: a party's climb begins at its party's START, never here: tower-party.test.ts.)
-    expect(await call(d1, cookie, "/api/tower/run", { kind: "party" })).toEqual({ status: 400, body: { message: "A party's climb starts from its START at the clerk." } });
+    expect(await call(d1, cookie, "/api/tower/run", { kind: "party" })).toEqual({ status: 400, body: { message: "Start a party's climb with Start together at the clerk." } });
     expect((await call(d1, null, "/api/tower")).status).toBe(401);
     expect((await call(d1, cookie, "/api/tower/nope", {})).status).toBe(404);
   });

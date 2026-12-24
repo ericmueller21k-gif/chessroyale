@@ -100,6 +100,7 @@ import {
   GLOBAL_CHAT,
   TOWN_CHAT,
   TOWN_AFK,
+  EST_RATING,
   RATING_MIN_MOVES,
   SQUADS,
   SQUADS_LOBBY,
@@ -696,6 +697,8 @@ A move is **brilliant** when it separated the field: among at least ${B.minPicke
 ### Your rating {#rating}
 
 Your rating comes from your moves, not from wins: from the average number of points your moves give away, matched against how many Stockfish gives away at each of its own strength settings (so it's on Stockfish's rating scale). It shows after ${n(src.ratingMinMoves, "move")}, starts near ${src.priorRating} and firms up as your moves come in. A match counts toward your ranking only when at least ${pct(src.rankedShare, 0)} of its seats are real players; solo games and practice mode never count${CROWD_PARTY.ranked ? "" : ", nor does a 50 v 50 you play in a party of friends"}. Your ranking changes only in a match with at least ${rankedMinHumans(src.crowd.lobbySize, src.rankedShare)} real players (${rankedMinHumans(src.raid.lobbySize, src.rankedShare)} in a group Boss Battle). Solo games never change it.
+
+"Est. rating" on a boss battle's result page is worked out the same way, but only from the moves you made while the game was open: the best move left you a ${pct(EST_RATING.openFrom, 0)} to ${pct(EST_RATING.openTo, 0)} chance. It shows "—" with fewer than ${n(src.ratingMinMoves, "move")} of those.
 `,
   };
 }

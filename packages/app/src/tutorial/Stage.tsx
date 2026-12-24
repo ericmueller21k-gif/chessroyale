@@ -12,7 +12,7 @@ import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { aboutOf, boardsIn, boxesOf, bringUp, covers, farFrom, inside, onKey, openBoards, placeFor, placesFor, sameBoxes, standBy, wayOf, whole, type Area, thingsIn } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -106,8 +106,6 @@ function closeOn(error: unknown): void {
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** What his place goes by is at rest once it has stood still this long (ms). */
 const REST_MS = 100;
-/** How long after he begins he looks once more at what he covers: a menu takes this long to come in (ms). */
-const LOOK_MS = 350;
 /** The scene's box and light wait this long before they go, so a step that says its next line at once keeps them on the screen. */
 const LINGER_MS = 90;
 /** The longest the fifth part's end card waits for the server to say the Welcome Chest is there (ms). */
@@ -322,7 +320,11 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
 
   const View = part.View;
   const line = cur?.line ?? null;
-  const text = line?.line ? lineText(line.line) : "";
+  // (His words stay in the box while it fades, so it's never seen empty.)
+  const said = useRef(cur);
+  if (line?.line) said.current = cur;
+  const says = said.current;
+  const text = says?.line.line ? lineText(says.line.line) : "";
   // (A place chosen just as he was tapped on is never drawn: he goes from where he is.)
   const stands = useRef(place);
   if (state.kind === "line" || !stands.current) stands.current = place;
@@ -377,7 +379,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
             />
           )}
           <div class={`tut-box${line?.line && !done ? " on" : ""}`} data-testid="tut-box" style={boxStyle ?? undefined}>
-            <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
+            <Narrator text={text} at={says?.line.at ?? 0} whole={!!says?.line.whole || !line?.line} hint={tt(says?.line.last && says.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
           </div>
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
@@ -400,24 +402,33 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
   const glideUntil = useRef(0);
   const screen = useRef("");
   const brought = useRef<{ names: string[]; until: number }>({ names: [], until: 0 });
-  /** What his place goes by: as last measured and since when, as it was when his place was chosen, until when it follows a new size, whether he has moved in this step, and when he looks once more at what he covers (0: he has). */
-  const laid = useRef<{ now: SpotBox[]; since: number; then: SpotBox[]; until: number; spent: boolean; lookAt: number }>({ now: [], since: 0, then: [], until: 0, spent: false, lookAt: 0 });
+  /** What his place goes by: as last measured and since when, as it was when his place was chosen, until when it follows a new size, and whether he has moved in this step. */
+  const laid = useRef<{ now: SpotBox[]; since: number; then: SpotBox[]; until: number; spent: boolean }>({ now: [], since: 0, then: [], until: 0, spent: false });
   const frame = useRef(onFrame);
   frame.current = onFrame;
   const says = useRef(saying);
   says.current = saying;
+  /** What was on its way in as the step began, and until when the light and his box stand by where it comes to rest. */
+  const opens = useRef<{ now: Animation[]; until: number }>({ now: [], until: 0 });
   const measure = () => {
-    const root = over.current;
-    if (!root) return;
     const fresh = step !== lastStep.current;
     lastStep.current = step;
-    if (fresh) {
-      glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
-    }
+    const o = opens.current;
+    if (fresh) opens.current = { now: step ? coming() : [], until: performance.now() + TUTORIAL.glideMs + 50 };
+    else if (performance.now() < o.until && o.now.some((a) => a.playState === "running")) return;
+    atRest(fresh ? opens.current.now : [], () => read(fresh));
+    // (What he's told to tap is there with its light: his champion's menu is unseen for the first third of its way in.)
+    if (fresh && step?.only) for (const a of opens.current.now) if (opensWith([a], [step.only])) a.finish();
+  };
+  const read = (fresh: boolean) => {
+    const root = over.current;
+    if (!root) return;
     const [W, H] = [root.clientWidth, root.clientHeight];
     const wide = W >= 900;
     const moved = screen.current !== (screen.current = `${W} ${H}`);
     const names = step ? litNames(step as Step<never>) : [];
+    // (The light glides to the next thing, and goes straight to one that's just opening, in the same frame as his box.)
+    if (fresh) glideUntil.current = last.current.lit.length && !reducedMotion() && !opensWith(opens.current.now, names) ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     // (A phone turned: what the part had scrolled to comes back on the screen, once the page is drawn at its new size. What it never scrolled to
     // stays where the game puts it, so a thing the game draws off the screen is still found by the test, e2e/tutorial-box.ts.)
     const b = brought.current;
@@ -451,18 +462,8 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     let place = last.current.place;
     const talks = !!step && says.current;
     const again = !!place && performance.now() - l.since >= REST_MS && !sameBoxes(by, l.then) && (performance.now() < l.until || (!l.spent && (covers(place, [...all, ...clear]) || farFrom(place, about))));
-    if (wide && place && talks && l.lookAt && performance.now() > l.lookAt && !fresh && !moved && !again) {
-      l.lookAt = 0;
-      // (A menu or a pawn still on its way in as he began: he makes way for it.)
-      const things = l.spent || black ? [] : thingsIn(root);
-      if (onKey(place, things)) {
-        const to = standBy(W, H, { lit: all, about, boards, things, was: null });
-        if (!onKey(to, things)) [place, l.spent] = [to, true];
-      }
-    }
     if (!place || (talks && (fresh || moved || again))) {
       l.then = by;
-      l.lookAt = performance.now() + LOOK_MS;
       // (While a new size is still settling he may follow it as often as it takes.)
       if (again && !fresh && !moved && performance.now() >= l.until) l.spent = true;
       const css = getComputedStyle(root);
