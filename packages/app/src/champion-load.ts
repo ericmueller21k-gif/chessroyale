@@ -10,6 +10,7 @@ import { FRONT_DOOR } from "@chessroyale/core";
 import { championPicked, holdChampion, isChampionIn, isHeld, letChampionGo } from "./champion-on.ts";
 import type { ChampionId } from "./characters/champion-voices.ts";
 import { lazyGroup } from "./lazy.tsx";
+import { afresh } from "./stale.ts";
 
 /** Each says it's in as it loads (`addChampion`). */
 const FILES: Readonly<Record<Exclude<ChampionId, "god-king">, { preload(): Promise<unknown> }>> = {
@@ -27,12 +28,20 @@ const loading = new Map<ChampionId, Promise<void>>();
 /** The one no battle waits for any more: his file failed twice, or took too long. */
 let gaveUp: ChampionId | null = null;
 
+/** Those whose file has failed: asked for by another address from then on, as an older browser never asks for the same one again (stale.ts `afresh`). */
+const failed = new Set<ChampionId>();
+const bring = async (id: Exclude<ChampionId, "god-king">): Promise<unknown> => {
+  const file = await (failed.has(id) ? afresh((names) => names.champions?.[id]) : FILES[id].preload());
+  if (!file) failed.add(id);
+  return file;
+};
+
 function load(id: ChampionId): Promise<void> {
   if (id === "god-king" || isChampionIn(id) || isHeld()) return Promise.resolve();
   if (gaveUp === id) gaveUp = null;
   let p = loading.get(id);
   if (!p) {
-    const come = FILES[id].preload().then((m) => m ?? wait(FRONT_DOOR.loadAgainMs).then(FILES[id].preload));
+    const come = bring(id).then((m) => m ?? wait(FRONT_DOOR.loadAgainMs).then(() => bring(id)));
     p = Promise.race([come, wait(FRONT_DOOR.championWaitMs)]).then(() => {
       loading.delete(id);
       // (Not if another was picked meanwhile: he's the one waited for now.)

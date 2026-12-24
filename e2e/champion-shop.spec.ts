@@ -725,22 +725,27 @@ test("the champion you wear on a slow connection (Dec 24): the first figure a ba
   expect(await seen()).toEqual(["ninja"]);
   expect(asked).toBe(1);
 
-  // It fails, and once more by itself: the battle opens with the God King.
+  // It fails, and once more by itself: the battle opens with the God King. (Its own address stays failed, as in an older browser, CI's and
+  // Safari, which never asks the server for a failed file again: he never came back there.)
+  let failing = true;
   await page.evaluate(() => localStorage.removeItem("brc.soloKept"));
   await page.unroute(files);
-  await page.route(files, (r) => r.abort());
+  await page.route(files, (r) => (failing || r.request().url().endsWith(".js") ? r.abort() : r.continue()));
   await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
   await start();
   await inBattle();
   // (It would come now. He's in this battle, so he stays.)
-  await page.unroute(files);
+  failing = false;
   await page.waitForTimeout(1000);
   expect(await seen()).toEqual(["god-king"]);
+  const back = page.waitForResponse((r) => files.test(r.url()) && r.ok(), { timeout: 30_000 });
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
   await expect(page.getByTestId("es-title")).toBeVisible({ timeout: 20_000 });
   expect(await seen()).toEqual(["god-king"]);
+  // (Asked for again at the result, which the next battle waits for.)
+  await back;
   await page.mouse.click(4, 4);
   await page.getByRole("button", { name: "Play again" }).click();
   await expect.poll(seen).toEqual(["god-king", "ninja"]);

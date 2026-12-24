@@ -13,16 +13,25 @@ async function open(files: Record<string, readonly Answer[]>, kept: Record<strin
   vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
   const tries: Record<string, number> = {};
   const later: Record<string, () => void> = {};
+  // (By which address each try came: its own, or another, as an older browser needs once it has failed.)
+  const by: string[] = [];
+  const answer = (id: string) => {
+    const n = (tries[id] = (tries[id] ?? 0) + 1);
+    const all = files[id]!;
+    const come = () => (champion.championIn(id as never), {});
+    const how = all[Math.min(n, all.length) - 1]!;
+    return how === "in" ? Promise.resolve(come()) : how === "fails" ? Promise.resolve(null) : new Promise((ok) => (later[id] = () => ok(come())));
+  };
+  vi.doMock("../src/stale.ts", async (real) => ({
+    ...(await real<typeof import("../src/stale.ts")>()),
+    afresh: (file: (names: object) => string) => (by.push("another"), answer(file({ champions: Object.fromEntries(Object.keys(files).map((id) => [id, id])) }))),
+  }));
   vi.doMock("../src/lazy.tsx", async (real) => ({
     ...(await real<typeof import("../src/lazy.tsx")>()),
     lazyGroup: (load: () => Promise<unknown>) => ({
       preload: () => {
-        const id = /champion-([a-z-]+)\.ts/.exec(String(load))![1]!;
-        const n = (tries[id] = (tries[id] ?? 0) + 1);
-        const all = files[id]!;
-        const come = () => (champion.championIn(id as never), {});
-        const how = all[Math.min(n, all.length) - 1]!;
-        return how === "in" ? Promise.resolve(come()) : how === "fails" ? Promise.resolve(null) : new Promise((ok) => (later[id] = () => ok(come())));
+        by.push("its own");
+        return answer(/champion-([a-z-]+)\.ts/.exec(String(load))![1]!);
       },
     }),
   }));
@@ -38,6 +47,7 @@ async function open(files: Record<string, readonly Answer[]>, kept: Record<strin
     champion,
     store,
     tries,
+    by,
     come: (id: string) => later[id]!(),
     /** A battle on screen (true), or its result (false). `running`: online, its clock running. */
     battle: async (on: boolean, running = false) => (render(h(Battle, { on, running }), root as never), await vi.advanceTimersByTimeAsync(50), shown.at(-1)),
@@ -51,7 +61,7 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  for (const m of ["../src/lazy.tsx", "../src/match-load.ts", "../src/characters/champion-ninja.ts"]) vi.doUnmock(m);
+  for (const m of ["../src/lazy.tsx", "../src/stale.ts", "../src/match-load.ts", "../src/characters/champion-ninja.ts"]) vi.doUnmock(m);
 });
 
 it("is asked for as he's put on, once; a battle waits for it and opens with him; the God King's needs none", async () => {
@@ -78,6 +88,8 @@ it("that fails is tried once more, then the God King stands in for the whole bat
   expect([a.tries.ninja, a.champion.championId()]).toEqual([2, "god-king"]);
   await a.battle(false);
   expect([a.tries.ninja, await a.battle(true), a.champion.championChroma()]).toEqual([3, "ninja", "opal"]);
+  // (Dec 24: an older browser never asks the server for a failed file again, so by its own address he never came back.)
+  expect(a.by).toEqual(["its own", "another", "another"]);
 });
 
 it("that comes after the limit changes nothing in the battle under way", async () => {
