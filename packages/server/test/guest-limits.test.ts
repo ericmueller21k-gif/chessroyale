@@ -40,8 +40,7 @@ describe("a guest's bosses and trial (core guest.ts)", () => {
     expect(trialLeft(start, start + 6_000, 0.1)).toBe(0);
     // The screen's words keep Eric's points (Dec 14).
     expect(TRIAL_ENDED.title).toBe("Your guest trial has ended.");
-    expect(TRIAL_ENDED.body.join(" ")).toMatch(/sign up with an email address/);
-    expect(TRIAL_ENDED.body.join(" ")).toMatch(/throwaway/);
+    expect(TRIAL_ENDED.body.join(" ")).toMatch(/make an account with a username and a password, or with Google\. An email is optional/);
     expect(TRIAL_ENDED.body.join(" ")).toMatch(/cheaters out of HunChess, which is why guests can only try the bosses/);
   });
 

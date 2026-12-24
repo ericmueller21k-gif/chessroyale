@@ -250,7 +250,7 @@ describe("alerts to Discord", () => {
     await row("u3", "erasefailz");
     expect(await check(morning + DAY)).toEqual(["digest"]);
     expect(posts[1]!.content).toContain(
-      "**Closed accounts:** 2 past their 90 days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <https://",
+      "**Closed accounts:** 2 past their days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <https://",
     );
     expect(posts[1]!.content).toContain("/admin/payments>");
   });

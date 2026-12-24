@@ -441,6 +441,19 @@ describe("a username's account is an account", () => {
     expect((await a.call("/api/me")).body.user).toMatchObject({ id, name: "Ann", google: true, email: "gia@gmail.com" });
   });
 
+  it("an admin's account is still marked one in every answer the app takes for its account: a sign-in, a name, an email, a password", async () => {
+    const w = await setUp({ ADMIN_EMAILS: "ada@example.com" });
+    const a = browser(w);
+    await a.post("/api/auth/email/start", { email: "ada@example.com" });
+    const answers = [await a.post("/api/auth/email/verify", { email: "ada@example.com", code: w.codeTo("ada@example.com") })];
+    answers.push(await a.post("/api/me/name", { name: "Ada" }));
+    answers.push(await a.patch("/api/me", { name: "Ada L" }));
+    answers.push(await a.post("/api/me/password", { password: PASS }));
+    expect(answers.map((r) => [r.status, r.body.admin])).toEqual(answers.map(() => [200, true]));
+    const b = browser(w);
+    expect((await b.signUp("Bo")).body.admin).toBeUndefined();
+  });
+
   it("a replayed Google callback signs nobody in on another device", async () => {
     const w = await setUp();
     const p = browser(w);
