@@ -409,10 +409,12 @@ async function paintPickups(): Promise<HTMLCanvasElement> {
   imgs.forEach((img, k) => {
     if (!img.naturalWidth) return;
     g.drawImage(img, k * PICK_PX, 0, PICK_PX, PICK_PX);
-    g.filter = "brightness(0.55)";
     g.drawImage(img, k * PICK_PX, PICK_PX, PICK_PX, PICK_PX);
-    g.filter = "none";
   });
+  // (Darkened by a wash over what's drawn: Safari ignores a canvas's `filter`.)
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "rgba(0, 0, 0, 0.45)";
+  g.fillRect(0, PICK_PX, cv.width, PICK_PX);
   return cv;
 }
 /** A piece to pick up: its size (tiles) and how long a whole turn takes (ms). */

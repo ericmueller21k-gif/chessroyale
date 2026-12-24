@@ -228,6 +228,7 @@ p {
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  -webkit-user-select: text; /* (Safari knows only this name) */
   user-select: text;
 }
 
@@ -1484,6 +1485,7 @@ p {
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -1500,6 +1502,7 @@ p {
   font-size: 40px;
   font-weight: 900;
   letter-spacing: 8px;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -2480,6 +2483,8 @@ p {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
+  color: var(--text);
+  padding: 0;
   font-size: 18px;
   cursor: pointer;
 }
@@ -2906,6 +2911,7 @@ p {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 22px;
   letter-spacing: 2px;
+  -webkit-user-select: all;
   user-select: all;
 }
 .rp-error {
@@ -3950,6 +3956,7 @@ button.history-label {
 .history-nav > .nav-btn {
   height: 32px;
   border: none;
+  padding: 0;
   border-radius: 12px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--text);
@@ -12399,6 +12406,7 @@ button.fd-logo {
   flex: none;
   border-radius: 12px;
   border: 0;
+  padding: 0; /* (left to the browser, an iPhone's own sides could squeeze the icon) */
   background: var(--fd-panel-2);
   color: var(--fd-text);
   display: flex;
@@ -35947,6 +35955,7 @@ html:has(.coins-scrim) {
 .purchase-order code {
   font-size: 12px;
   color: var(--fd-text);
+  -webkit-user-select: all;
   user-select: all;
   word-break: break-all;
 }
