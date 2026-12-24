@@ -243,8 +243,7 @@ test("the day turns with home left open: the new day's quests come by themselves
     await route.fulfill({ response: res, json: { ...a, quests, dailyResetAt: a.now + (turned ? 24 * 3_600_000 : 90_000) } });
   });
   const d = dialog(page);
-  await page.goto("/?quests=squad-up:1,fifty-fifty,regular:3");
-  await expect.poll(async () => (await answer(page)).quests.map((q) => q.name), { timeout: 20_000 }).toEqual(["Squad Up", "Fifty-Fifty", "Regular"]);
+  await homeWith(page, "squad-up:1,fifty-fifty,regular:3", ["Squad Up", "Fifty-Fifty", "Regular"]);
   await page.goto("/");
   await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
   await entry(page).click();
