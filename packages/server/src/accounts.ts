@@ -1639,6 +1639,8 @@ export interface Profile {
    * picked. A mode's null while its rank isn't recorded or PAUSE_LEAVE_PENALTIES rests the rules. No delayed queue in these modes.
    */
   modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
+  /** The server's time as it answered, sent with a lockout only: the app counts it down on its own clock, right or wrong. */
+  now?: number;
   /** The tutorials finished, of the five, in their order (Dec 23; tutorial.ts). */
   tutorials: TutorialPartId[];
   /** A new account's: the tutorials it's still to be taken into by itself (tutorial.ts partsWaiting). Missing: none. */
@@ -1756,6 +1758,7 @@ export async function profile(
     crowdRank,
     squadsRank,
     modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
+    ...([leaves, crowdLeaves, squadsLeaves].some((l) => l?.lockedUntil) ? { now } : {}),
     beatSanta,
     tutorials: finishedParts(account.tutorials),
     ...(waiting.length ? { tutorialsWaiting: waiting } : {}),

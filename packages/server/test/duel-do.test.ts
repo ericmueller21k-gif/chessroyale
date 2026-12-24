@@ -758,9 +758,9 @@ describe("the same two players' win bonus (Dec 23): from their 4th game in 24 ho
     const [ann, bo, cy] = [await signed("Ann"), await signed("Bo"), await signed("Cy")];
     let n = 0;
     /** One game of `ms`, recorded and paid as the game's room does it (duel-do.ts), twice, as a retry would: White's and Black's answers. */
-    const play = async (w: string, b: string, ms: number, endedAt: number, over: Partial<FinishedDuel> = {}) => {
+    const play = async (w: string, b: string, ms: number, endedAt: number, over: Partial<FinishedDuel> = {}, savedAt = endedAt) => {
       const f: FinishedDuel = { id: `g${++n}`, players: { w, b }, control: "blitz", result: "1-0", reason: "resign", moves: Array.from({ length: 24 }, () => "e2e4"), times: Array.from({ length: 24 }, () => 1000), startedAt: endedAt - ms, endedAt, ...over };
-      vi.setSystemTime(endedAt);
+      vi.setSystemTime(savedAt);
       const ranks = (await recordDuel(sql, f, endedAt))!;
       const paid = await withXp(sql, f, ranks, true);
       const again = await withXp(sql, f, (await recordDuel(sql, f, endedAt))!, true);
@@ -768,7 +768,7 @@ describe("the same two players' win bonus (Dec 23): from their 4th game in 24 ho
       return paid;
     };
     const win = (o: Awaited<ReturnType<typeof play>>) => [o.w.xp!.parts.find((p) => p.label === "Win")?.xp ?? 0, o.w.xp!.coins!.parts.find((p) => p.label === "Win")?.coins ?? 0];
-    return { ann, bo, cy, play, win };
+    return { ann, bo, cy, play, win, sql };
   }
   beforeEach(() => void vi.useFakeTimers({ now: T0, toFake: ["Date"] }));
   afterEach(() => void vi.useRealTimers());
@@ -788,6 +788,15 @@ describe("the same two players' win bonus (Dec 23): from their 4th game in 24 ho
     expect(win(await play(ann.id, bo.id, 9 * MIN, T0 + 45 * MIN))[0]).toBe(50);
     expect(win(await play(ann.id, cy.id, 2 * MIN, T0 + 50 * MIN))[0]).toBe(50);
     expect(win(await play(ann.id, bo.id, 2 * MIN, T0 + 26 * 60 * MIN))).toEqual([50, 15]);
+  });
+
+  it("a game that ended a second before the day turned, saved after it, pays its own day's reward (Dec 24)", async () => {
+    const { ann, bo, play, sql } = await rig();
+    // (New Year's Eve's XP day ends on January 1 at 08:00 UTC; the room's save lands 5 minutes later.)
+    const turn = Date.UTC(2027, 0, 1, 8);
+    await play(ann.id, bo.id, 9 * MIN, turn - 1000, { moves: Array.from({ length: 40 }, () => "e2e4"), times: Array.from({ length: 40 }, () => 1000) }, turn + 5 * MIN);
+    const days = (await sql.all<{ op_id: string }>("SELECT DISTINCT op_id FROM ledger WHERE reason = 'daily'")).map((r) => Number(r.op_id.split(":")[1]));
+    expect(days).toEqual([turn - 24 * 60 * MIN, turn - 24 * 60 * MIN]);
   });
 
   it("a draw's coins follow the same rule", async () => {

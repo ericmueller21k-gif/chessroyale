@@ -264,7 +264,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Quests** (Nov 9, phase 3; `server/quests.ts`, the rules in core's `quests.ts`, the numbers and pool `QUESTS` in settings.ts; decisions
   `2026-11-09-quests-*.md`): 2 dailies a day and a weekly a week, dealt lazily on the day's first read (GET /api/quests or a game's XP grant)
   from a seed of the account and the day, once (`quest_days`' nonce claim). Unfinished dailies carry over, topped up to 3 at most; the weekly
-  resets on Mondays (08:00 UTC). One free reroll a day per daily (POST /api/quests/reroll; Nov 10): the replacement keeps the slot and is marked `quests.rerolled_day`, so it can't be rerolled again that day; two tabs reroll a quest once. Progress (`quest_progress`, one row per quest per game, only from the attempt that first counted the game:
+  resets on Mondays (08:00 UTC). A game paid after the day turned never deals the old day again, and home left open reads the new day's quests by itself ([Dec 24](../decisions/2026-12-24-days-turn.md)). One free reroll a day per daily (POST /api/quests/reroll; Nov 10): the replacement keeps the slot and is marked `quests.rerolled_day`, so it can't be rerolled again that day; two tabs reroll a quest once. Progress (`quest_progress`, one row per quest per game, only from the attempt that first counted the game:
   `quest_games`) and
   completion (op `quest:<kind>:<quest id>:<ledger id>`: 300 XP a daily, some a Winter Crate; the weekly 1,500 XP, a crate and a key) go in the
   game's own XP batch, only for a counted game (online by the room's facts; solo only "finish games" quests and, for a solo Boss Battle (the result's `mode: "boss"`, quest mode `soloBoss`, Nov 10), the boss quests (with solo's party's bots, `party`, quest mode `soloParty`, Dec 17: never "bossWin"), with 3 of the server's minutes and only while its time XP is paid (not past the day's solo minutes); a
@@ -383,7 +383,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Friends and invites** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md)): signed-in accounts only where signing in is
   set up. Add a friend from their profile (any name opens it); they accept or decline. Invite anyone to your private
   lobby or Squads party (and a friend, by a member, to your 50 v 50 party: [hub.md](hub.md)), as their setting allows (everyone, the default; friends only; no one); an invite lasts
-  `FRIENDS.inviteMinutes`. Block ends a friendship and keeps the other's requests (kept unseen), invites (refused with
+  `FRIENDS.inviteMinutes` (by the server's clock: `now` in the answer, Dec 24). Block ends a friendship and keeps the other's requests (kept unseen), invites (refused with
   the same words as a setting) and chat lines (hidden in the app) away. "Show when I'm online" off hides online and
   last seen on your profile and in friends' lists, for everyone, and others get only the day of your recent matches. Not while banned (requests and invites). Switched off
   for everyone by the Worker variable `PAUSE_FRIENDS` ("1"). The screens are on [hub.md](hub.md).
