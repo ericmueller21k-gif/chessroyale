@@ -29,7 +29,7 @@
  *   Stockfish level behind the blunder guard, as he played before Dec 23. `SIM_LOOSE=<n>`: another draw to try.
  *   `SIM_NODES`: the boss's own search (250,000), which picks no move of a boss on Maia, so a small one is only quicker.
  *   npx tsx packages/sim/scripts/tower-sim.ts levels <ratings> <cases> <brains> <games> <seed>   every boss at each level, or a floor as
- *   dealt, with and without Maia (Dec 23, reports/easy-stand-in.md): lists with commas, `<games>` a boss (a floor: 14 times that). A brain:
+ *   dealt, with and without Maia (Dec 23, reports/easy-stand-in.md): lists with commas, `<games>` a boss (a floor, or one boss, `easy:stranger`: 14 times that). A brain:
  *   `maia`; `none` (no Maia, the settings' stand-in); `t<n>` (no Maia, a draw of `<n>`: a try); `hard=t2`, for that case alone. SHARD=i/N plays every N-th.
  *   npx tsx packages/sim/scripts/tower-sim.ts scores <dir>                   the score tables from those runs' logs, all under <dir>
  *   npx tsx packages/sim/scripts/tower-sim.ts summary                        prints the tables for reports/tower-sim.md
@@ -286,8 +286,10 @@ async function levels(ratings: number[], ats: string[], brains: string[], games:
   // (A step further each time round, so a shard gets a mix of the cases, not one long one.)
   const own = { upTo: BOSS_STAND_IN.upTo as number, draw: BOSS_STAND_IN.draw };
   for (const j of wanted.filter((_, n) => (n + Math.floor(n / shards)) % shards === shard)) {
-    const level = BOSS_DIFFICULTY.find((d) => d.id === j.at);
-    const settings = caseSettings(j.at, level && j.boss, j.rating, j.s, pool);
+    // (`easy:stranger`: that boss alone at it.)
+    const [at, who] = j.at.split(":") as [string, string?];
+    const level = BOSS_DIFFICULTY.find((d) => d.id === at);
+    const settings = caseSettings(at, who ?? (level && j.boss), j.rating, j.s, pool);
     withMaia = j.brain === "maia";
     const t = j.brain.startsWith("t") ? Number(j.brain.slice(1)) : null;
     Object.assign(BOSS_STAND_IN, t === null ? own : { upTo: level!.maia, draw: [[0, t], [1, t]] });
@@ -322,8 +324,8 @@ function scores(dir: string) {
   console.log(`\n${rows.length} games, ${rows.filter((r) => r.result === "stuck").length} stuck, ${mean(rows.map((r) => r.sec)).toFixed(0)} s a game`);
 }
 const order = (at: string) => {
-  const level = BOSS_DIFFICULTY.findIndex((d) => d.id === at);
-  return level < 0 ? 10 + Number(at) : level;
+  const level = BOSS_DIFFICULTY.findIndex((d) => d.id === at.split(":")[0]);
+  return level < 0 ? 10 + Number(at.split(":")[0]) : level;
 };
 
 /** One case's games: each its own deal (a floor) or battle, a line a game. */
