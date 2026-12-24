@@ -19,7 +19,7 @@ Eric, at 50 v 50's second vote: "its a little hard to see the chat down here it 
 
 **Changed checks.** None of them guards a rule in `docs/rules/eric.md`.
 - The box rule (`e2e/tutorial-box.ts`): all it checked is still checked. On windows 900 px and wider it now also fails when he's over a button or a clock in view, and 1886 x 959 is added to the computer's sizes.
-- `tutorial-kit.test.ts`, "on a computer the box stands off what's lit and, where there's room, off the board" → six checks of the new rule: beside what's lit, the top right, a narrower box before the top left, staying put, what he keeps off, and the glow's way.
+- `tutorial-kit.test.ts`, "on a computer the box stands off what's lit and, where there's room, off the board" → seven checks of the new rule: beside what's lit, the top right, a narrower box before the top left, staying put, buttons and clocks, what a step names, and the glow's way.
 - `tutorial-kit.test.ts`, "his box keeps clear of what a step says it must, over a board if need be…": the board is gone from it, since `placeFor` is only for phones now. What it checks of `clear` and the lit things is the same.
 - `tutorial-squads.test.ts`, "fill every value a line names": it read one line a step → it reads all of a step's lines.
 
@@ -30,7 +30,7 @@ Added:
 **Checked:**
 - Both new specs in full, and the box rule on phone and computer, all five parts, passed on the final code before the last merge of main. After that merge: typecheck, the tutorials' 92 unit tests, and 87 checks in the kit, 50 v 50, 1 v 1, Squads, tower, Boss Battle and town specs. The walks of 50 v 50, 1 v 1 and Squads passed again too; my time limit stopped that run before the tower's, so CI runs that one on the merged code.
 - Phones: at 390 x 844 his box is in the same place as on main at all 183 steps compared. The Boss Battle's last 15 steps weren't compared, as main's run was stopped by its time limit.
-- Pictures looked at: every step of the five parts at 1366 x 768 and 1886 x 959 (light), all but 50 v 50 and Squads at 1366 on the last version. The Boss Battle and the tower at 1366 (dark), and every step at 900 x 700 (light), from just before the last small change.
+- Pictures looked at: every step of the five parts at 1366 x 768 and 1886 x 959 (light), all but 50 v 50 and Squads at 1366 on the last version. The Boss Battle and the tower at 1366 (dark), and every step at 900 x 700 (light), from before the last small changes.
 - Not run: the full unit suite after this change, and reduced motion by eye.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
