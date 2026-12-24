@@ -21,8 +21,10 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
   (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and
-  once more after a window resize settles, never per frame. Used by the side menu's items, Settings' theme buttons and Sign out, and the
-  queue's Leave, Cancel and Exit.
+  once more after a window resize settles, never per frame. `hold` keeps the label at its own English width, shorter words too
+  (`"least"`: only shorter ones); in a table, wrap it in `.fit-own`. `<FitWords words en>` takes words a function makes, with
+  `asEnglish(() => nth(7))` for their English. An end page's title takes `en` (`EndHeadline`). A sentence whose lines set the height of
+  what's under it carries its English unseen (`data-en`: the boss pick's line, a Squads round's title).
 - **Loading:** the English of the areas home and the side menu are made of (`FIRST` in `index.ts`) is in the main bundle; every other file
   is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
   - a lazy screen: `lazyGroup(() => import("./X.tsx"), ["x"])`;
