@@ -28,6 +28,7 @@ import {
   packTap,
   pileSize,
   playLine,
+  cratesLine,
   profileLine,
   refundAskLine,
   refundButton,
@@ -193,6 +194,7 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
         {msg ?? ""}
       </p>
       <div class="refund-card-actions">
+        <LicenseLine />
         <button type="button" class="fd-btn primary" disabled={!on || busy} onClick={pay}>
           {t("coins.pay", { price: usd(pack.cents) })}
         </button>
@@ -203,6 +205,16 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
     </CoinDialog>
   );
 }
+
+/** Over Pay (Dec 23): what you buy is a license, with the terms a tap away (in a new tab, so the checkout stays). */
+const LicenseLine = () => (
+  <p class="coin-checkout-license">
+    {t("coins.license")}{" "}
+    <a href="/terms" target="_blank" rel="noopener">
+      {t("coins.terms")}
+    </a>
+  </p>
+);
 
 /**
  * Stripe's checkout (PR 8, Dec 13; the server's answer says `checkout: "stripe"`): the pack, its coins and the server's price, and Pay,
@@ -247,6 +259,7 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
         {msg ?? ""}
       </p>
       <div class="refund-card-actions">
+        <LicenseLine />
         <button type="button" class="fd-btn primary" disabled={busy} onClick={pay}>
           {t("coins.pay", { price: usd(pack.cents) })}
         </button>
@@ -396,7 +409,10 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
                     <span class="coins-pack-n">
                       <strong>{num(p.coins)}</strong> {t("coins.coins")}
                     </span>
-                    <span class="coins-pack-play">{playLine(p.coins)}</span>
+                    <span class="coins-pack-facts">
+                      <span class="coins-pack-play">{playLine(p.coins)}</span>
+                      <span class="coins-pack-play">{cratesLine(p.coins)}</span>
+                    </span>
                   </div>
                   <button type="button" class="coins-buy" aria-disabled={greyed} onClick={() => tap(p.id)}>
                     {usd(p.cents)}

@@ -37,6 +37,10 @@
   list-style: none;
   font-size: 13px;
 }
+/* (Its rarest etching and dollars, BuyOdds.tsx: in line with the list above.) */
+.fg-card .bo-rows {
+  padding: 0 10px;
+}
 .fg-odds li {
   display: flex;
   align-items: center;

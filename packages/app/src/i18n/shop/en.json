@@ -46,6 +46,7 @@
   "shop.oddsBoss": "It's one of {n} bosses' crates, each equally likely, and opens without a key.",
   "shop.oddsCrate": "It opens with a crate key.",
   "shop.oddsBundle": "You get {keys} crate keys and {crates} crates. Each crate has a {chance} chance of being a Mythic Crate. Otherwise it's {others}.",
+  "shop.crateList": "{names} Crate",
   "shop.eachAsLikely": "{crates}, each equally likely",
   "shop.goToCrates": "Go to Crates",
   "shop.buy": "Buy",

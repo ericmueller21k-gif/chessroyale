@@ -41,12 +41,15 @@ const CHAMPION_COLORS: ReadonlySet<string> = new Set(CHROMAS.map((c) => c.id));
 /** A crate with its article: "a Winter Crate", or a boss's crate as it's named ("Babur's Boss Crate"). */
 export const aCrate = (id: string): string => (id.startsWith("boss-") ? crateName(id) : t("shop.aCrate", { crate: crateName(id) }));
 
+/** One of some crates, "Crate" said once (core's crateList): "a Winter, Beta or Spring Crate". */
+export const oneOfCrates = (ids: readonly string[]): string => t("shop.aCrate", { crate: t("shop.crateList", { names: listed(ids.map((id) => crateName(id).replace(/ Crate$/, "")), "or") }) });
+
 /** What a crate offer gives and its odds: core's offerLine in the language shown. */
 export function offerWords(offer: CrateOffer, admin = false): string {
   if (offer === "boss") return t("shop.oddsBoss", { n: shopBossCrates(admin).length });
   if (offer !== "bundle") return t("shop.oddsCrate");
-  const rest = bundleCrates().map(aCrate);
-  const others = rest.length > 1 ? t("shop.eachAsLikely", { crates: listed(rest, "or") }) : (rest[0] ?? "");
+  const rest = bundleCrates();
+  const others = rest.length > 1 ? t("shop.eachAsLikely", { crates: oneOfCrates(rest) }) : rest.length ? oneOfCrates(rest) : "";
   return t("shop.oddsBundle", { keys: SHOP.bundle.keys, crates: SHOP.bundle.crates, chance: percent(Math.round(SHOP.bundleMythicChance * 1000) / 10), others });
 }
 

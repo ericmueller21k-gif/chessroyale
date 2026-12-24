@@ -5,18 +5,21 @@
  * A price that changed since the page was opened: nothing charged, and the window has the new one (account.ts priceNow).
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ChampionCopy } from "@chessroyale/core";
-import { priceNow } from "../account.ts";
+import { PAYMENTS, type ChampionCopy } from "@chessroyale/core";
+import { championsOwned, priceNow } from "../account.ts";
 import { BackStep } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { wordsOf } from "../i18n/shop-parts.tsx";
 import { CoinRows, Go, ShopPop, moreCoins } from "../screens/Shop.tsx";
+import { BuyOdds } from "../components/BuyOdds.tsx";
+import { championFacts } from "../components/buy-odds.ts";
+import { coinSalesAsked } from "../test-switches.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
 import { loadOpening } from "./ChampionGot.tsx";
-import { buyChampion, reloadLine } from "./wear.ts";
+import { buyChampion, championRoll, reloadLine } from "./wear.ts";
 
 export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot: (got: ChampionCopy) => void }) {
   const coins = useAccount().profile?.shop?.coins ?? 0;
@@ -74,6 +77,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
         {reload ?? (short && !moved ? moreCoins(price - coins) : (refused ?? t("champions.buyAsk", { n: price })))}
       </p>
       <CoinRows had={coins} price={price} after={!reload && coins >= price ? coins - price : null} />
+      <BuyOdds {...championFacts(championsOwned(), championRoll(), price, PAYMENTS.live || coinSalesAsked())} />
       <span class="shop-pop-note">{t("champions.noReturns")}</span>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus={!short && !reload} disabled={!!busy || short || !!reload} onClick={() => void buy()}>

@@ -17,6 +17,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   ETCH_TIERS,
+  PAYMENTS,
   TRACKERS,
   etchingDef,
   frameClass,
@@ -34,6 +35,9 @@ import {
   type ItemInstance,
 } from "@chessroyale/core";
 import { account, buyForge, forgeItem, limitedGuest, onAccountChange, priceNow, type EtchingView, type ForgeView } from "../account.ts";
+import { BuyOddsRows } from "../components/BuyOdds.tsx";
+import { forgeRows } from "../components/buy-odds.ts";
+import { coinSalesAsked } from "../test-switches.ts";
 import { Coin } from "../components/Coin.tsx";
 import { ItemArt } from "../components/Items.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
@@ -174,6 +178,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
         </ul>
       )}
       <Odds />
+      <BuyOddsRows rows={forgeRows(priceNow("forge"), PAYMENTS.live || coinSalesAsked())} />
       <button type="button" class="town-btn primary fg-buy" disabled={!!why || busy} aria-describedby="fg-buy-why" data-testid="forge-buy" onClick={() => void buy()}>
         {t("scoresheets.forgeButton")} <Coin size={18} /> {num(priceNow("forge"))}
       </button>
