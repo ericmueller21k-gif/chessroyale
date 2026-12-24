@@ -1910,3 +1910,9 @@ and dropping found it, along with a second bug in one match of eleven: after the
 Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new key, which makes a new, empty canvas, and he was drawn only on
 the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
 visible too. The browser hunt found it by comparing the screen before a reload with the one after.
+
+## The bosses who never left (Dec 24, 2026)
+
+Each boss's frames are drawn once and kept, so nothing is drawn twice. Nothing ever dropped them, though, and each check of memory looked at one
+battle or two floors. Nineteen different bosses met on one page held 274 MB of pictures, and the sound worker held a second copy of every sound it
+had already handed over. The stores were `WeakMap`s, which looks safe, but their keys were the bosses' own frames, and those live as long as the page.

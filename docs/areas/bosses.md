@@ -1570,6 +1570,9 @@ rounded-pose cache or a counter: `lazyAnimsTogether()`. The battle warms his mov
 `BossEffect.tsx`: each animation made, then one step per part it draws, so no step paints more than a part), then what else his battle
 draws (`BossUi.warm`: Tick's still, the foreman's) and the God King, before his own prewarm; the Boss raid screen warms the picked boss
 the same way. Home warms the tiles' portraits, never while a game starts (the Bot level box, the queue).
+His drawings are only kept while he's recent (Dec 24; [2026-12-24-long-evening.md](../decisions/2026-12-24-long-evening.md)): they go once
+four other bosses have come up (`characters/drawn.ts`). A new store of drawings is a `drawings()`, never a module's own `WeakMap`, and what a
+battle draws ahead asks `drawAhead(key)` first, never a flag of its own (`test/drawn.test.ts`).
 
 **His portrait for the first load** (Nov 16; [2026-11-16-bundle-split.md](../decisions/2026-11-16-bundle-split.md)): home, the boss select's
 tiles, the menus, quests and profiles draw his portrait from `characters/portraits.gen.ts`, not his kit. After adding a kit or changing his
