@@ -7,9 +7,9 @@ Layout audit findings 119 to 123. Sheets on `stills/layout-fixes-16`: `layout-fi
 - **120, phones:** a draw offer keeps one 40 px row with both buttons whole (it was 68 to 88 px high and pushed the chat down).
 - **121, phones:** a clock has room for "10:00" from the start, in any font, so names keep one size, and at 360 and 390 px a 16-letter name is whole.
 - **122, home with your party in line:** a true sentence over PLAY.
-- **123, 320 px phones:** the greetings fit their tiles (9.1 px) and "…'s first move: 19 s" stays on one line (14 px).
+- **123, 320 px phones:** the greetings fit their tiles (8.5 px) and "…'s first move: 19 s" stays on one line (14 px).
 - **Long phrases in the 1 v 1's start, phones:** "Defend the king!" and others take two lines in the same tile (up to 10 of the 28 phrases ran out). Stills: `long-phrases.png`.
-- **The chat field's hint at 320 px:** "Send a message" and "Message your team" are whole, in smaller words (9.5 px in a battle, 11.1 in a 1 v 1). Stills: `chat-hints.png`.
+- **The chat field's hint at 320 px:** "Send a message" and "Message your team" are whole, in smaller words (9 px in a battle, 10.7 in a 1 v 1; 13.5 instead of 14 in a battle at 360 px). Stills: `chat-hints.png`.
 - "Invite friends" shows greyed while your friends list loads, also in a private lobby. It used to appear late and move what's under it.
 
 **New text**
@@ -20,6 +20,8 @@ Layout audit findings 119 to 123. Sheets on `stills/layout-fixes-16`: `layout-fi
 - New: `squads-play.spec.ts`, "your party's own card from its first frame, at one size" (phone and computer, normal and slowed).
 - New: `ranked-1v1.spec.ts`, "on a phone at Rapid the names keep one size…; a draw offer…; every phrase fits its tile in the start".
 - `panel.spec.ts`, "the panel under the board is never empty": now also checks the chat field's hints at 320, 360 and 390 px. Nothing was removed.
+
+**Fonts:** the tiles, the 320 px status line and a draw offer use the device's own font and keep 10% to spare; the tiles and the offer are checked in 10% wider letters. The clock and the chat hint use Archivo, which ships with the game.
 
 **Lane:** targeted (Squads, 1 v 1, home). No server, protocol or stored-data change on the server; the device keeps the last-known party in local storage and drops it when you leave.
 
