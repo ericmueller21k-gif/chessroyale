@@ -213,6 +213,9 @@ html.tut-on clipPath * {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.tut-card .tut-prize {
+  margin-bottom: 8px;
+}
 .tut-pips {
   display: flex;
   gap: 5px;
@@ -254,6 +257,8 @@ html.tut-on clipPath * {
   --you: clamp(120px, min(38vw, 26vh), 240px);
   position: absolute;
   inset: 0;
+  /* (Your pawn's own layers stay in here: under his box and the question.) */
+  isolation: isolate;
   pointer-events: none;
 }
 @property --tut-open {
