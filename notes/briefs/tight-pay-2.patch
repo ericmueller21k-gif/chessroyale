@@ -1,3 +1,16 @@
+diff --git a/docs/areas/accounts.md b/docs/areas/accounts.md
+index ed749c15c..2eac832fd 100644
+--- a/docs/areas/accounts.md
++++ b/docs/areas/accounts.md
+@@ -219,7 +219,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
+   such a game can't be checked, so it pays a little (core `SOLO_COIN_LINES`, `soloCoinInfo`; `CoinStrip.tsx` `SoloCoinInfo`). 0 turns it
+   off: the coins answer `none` with the kind and the strip's Dec 3 lines ("Games on your device don't earn coins.", …), with the (i)
+   in its "don't earn coins" form (so does a row saved Dec 3 to 5). A game that paid none with the day not full (under a counted
+-  minute) says "This game was too short to earn coins.", with no (i).
++  minute) says "This game was too short to earn coins.", with no (i), and Santa's and the Snowman's matches have none (`refereed`).
+   XP, the daily reward and quests as before. `tokensPerDay` is 0 and only 0 is built (`satisfies 0` in boss-tokens.ts fails the typecheck
+   on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
+   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so
 diff --git a/docs/areas/match-challenges.md b/docs/areas/match-challenges.md
 index c368b94c1..083776f41 100644
 --- a/docs/areas/match-challenges.md
@@ -12,17 +25,18 @@ index c368b94c1..083776f41 100644
    en passant, win without moving your queen, win in 30 moves or fewer, lose your queen. Two of them ("win without…", "win in…")
    are met only by the win and can fail on the way; queen-stays and lose-queen are never dealt together.
 diff --git a/docs/areas/santa-match.md b/docs/areas/santa-match.md
-index 47ca72bdb..84a6ecfd0 100644
+index 47ca72bdb..813b07c65 100644
 --- a/docs/areas/santa-match.md
 +++ b/docs/areas/santa-match.md
-@@ -141,8 +141,8 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
+@@ -141,8 +141,9 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
  - **The grant also unlocks the board keeper's three winter boards** (Dec 19; [shop.md](shop.md), "The winter boards"): `clausCrateWon` (one read of
    the grant's ledger op) answers the profile's `beatSanta` and `buyItem`'s check. A held win unlocks them once a person releases it; an admin's
    test win never does, as it never grants the crate.
 -- **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token (`soloPayRoom`: a party
 -  lobby), since its prize is the crate.
 +- **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token, since its prize is the crate,
-+  and its coins come from the day's 30 (`soloPayRoom` "room": "This boss fight earns up to 30 coins a day."; the Snowman's match too).
++  and its coins come from the day's 30 (`soloPayRoom` "room": "This boss fight earns up to 30 coins a day.", with no (i), as our server plays
++  the boss: `PlayCoins.refereed`; the Snowman's match too).
  - **The account's data**: a hold and the last day's started matches are in the download (`account-data.ts`, the store
    `santaPrize`) and go with the account. A win saved after the account is gone settles nothing.
  
@@ -39,12 +53,25 @@ index bd9d63906..bf5996266 100644
      device's word, with another account in it.
    - Squads: each person's own moves (a relay's, a pair's pick that played, a vote's voters for the move played; never a seat a bot played
      that half, `squadsEtchPeople`) and a win (1st), with their reward's row (squads-do.ts `squadsEtch`), on the same rules.
+diff --git a/docs/areas/squads.md b/docs/areas/squads.md
+index cf4e1f1b5..e6d82e5de 100644
+--- a/docs/areas/squads.md
++++ b/docs/areas/squads.md
+@@ -418,7 +418,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
+ - **Placements and rewards**. When the bracket decides a squad's placement, each person on it gets a results
+   row (mode "squads", placement 1, 2, 3 or 5 of 8 squads) if signed in, and `SQUADS_LOBBY.rewards` (crates of the newest series
+   since Nov 9, each opened with a crate key) if still playing their seat and they played at least half of its turns (`turns`:
+-  theirs, a bot's and missed ones; else "No crates: you played fewer than half of your moves."; `underHalf`). The placement's coins follow the
++  theirs, a bot's and missed ones; else "No placement rewards: you played fewer than half of your moves.", at every place; `underHalf`). The placement's coins follow the
+   same rule. XP, coins, quests and streak count only their own moves (Dec 24: [2026-12-24-squads-own-moves.md](../decisions/2026-12-24-squads-own-moves.md)). **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):
+   the lobby's play coins and its placement's bonus (`PLAY_COINS.bonus.squads`: 40, 25, 15, 5; never the win's 15 too), paid with its
+   XP in `writeReward` (keys `coins:squads:<code>:<made>:<ledger id>`, `coinsbonus:…`); the end screens show them in the coin strip under
 diff --git a/docs/decisions/2026-12-24-a-draw-is-no-win.md b/docs/decisions/2026-12-24-a-draw-is-no-win.md
 new file mode 100644
-index 000000000..73e604a87
+index 000000000..2e3cd46bf
 --- /dev/null
 +++ b/docs/decisions/2026-12-24-a-draw-is-no-win.md
-@@ -0,0 +1,10 @@
+@@ -0,0 +1,13 @@
 +# A drawn 50 v 50 or raid is no win on a scoresheet
 +
 +Dec 24, the director's call on the pay job's finding.
@@ -55,11 +82,178 @@ index 000000000..73e604a87
 +  win is still its first place.
 +- **Santa's and the Snowman's matches** pay as they did, from the day's 30 coins. Their end page now says "This boss fight earns up to 30
 +  coins a day." It had the line for boss battles with friends.
++  The (i) beside it is gone for these two: its reason, a boss moved by a player's device, isn't true when our server plays him.
++- **A Squads reward** can be held 18 s for fair play and is then written with the others, one after another. The page stopped asking after
++  21 s; it now asks once more, at 31 s.
+diff --git a/docs/decisions/2026-12-24-squads-own-moves.md b/docs/decisions/2026-12-24-squads-own-moves.md
+index 47e4c979b..7dc1ee590 100644
+--- a/docs/decisions/2026-12-24-squads-own-moves.md
++++ b/docs/decisions/2026-12-24-squads-own-moves.md
+@@ -6,7 +6,7 @@
+ - **A placement's crate and coins** (`PLAY_COINS.bonus.squads`) go to someone still in their seat who played at least half of its turns. A turn is
+   one of their moves, a bot's or a missed one, each once. Exactly half is theirs; no moves of their own means none. The director's call: a share
+   rather than a flat 10 moves, so a short match played whole keeps its crate. Without the placement's coins there is no win's bonus in their place.
+-- **What they're told**, where the place pays a crate: "No crates: you played fewer than half of your moves." It travels as its own field
++- **What they're told**, at every place, as each pays a crate or coins: "No placement rewards: you played fewer than half of your moves." It travels as its own field
+   (`underHalf` on `placed`), so an app from before the change shows no line.
+ 
+ Tests: `packages/server/test/squads-own-moves.test.ts`.
+diff --git a/packages/app/src/i18n/squads/en.json b/packages/app/src/i18n/squads/en.json
+index 89bb2950b..3c9649083 100644
+--- a/packages/app/src/i18n/squads/en.json
++++ b/packages/app/src/i18n/squads/en.json
+@@ -192,7 +192,7 @@
+   "squads.bracketDrawn": "The bracket is drawn",
+   "squads.theVotes": "The votes",
+   "squads.noCratesToday": "No crates: today's {n} paying lobbies are used. More tomorrow.",
+-  "squads.noCratesHalf": "No crates: you played fewer than half of your moves.",
++  "squads.noCratesHalf": "No placement rewards: you played fewer than half of your moves.",
+   "squads.gotCrates": "You got {n} {n|crate|crates}.",
+   "squads.knockedOut": "Knocked out",
+   "squads.watchBracket": "Watch the bracket",
+diff --git a/packages/app/src/screens/Squads.tsx b/packages/app/src/screens/Squads.tsx
+index 5d760b6a1..f43f4793c 100644
+--- a/packages/app/src/screens/Squads.tsx
++++ b/packages/app/src/screens/Squads.tsx
+@@ -268,7 +268,7 @@ const NO_REWARD: Record<"daily", Key> = { daily: "squads.noCratesToday" };
+ export const noReward = (why: "daily"): string => t(NO_REWARD[why], { n: SQUADS_LOBBY.rewardsPerDay });
+ 
+ /**
+- * Your placement's reward words: its crates, or why there were none. Its coins are the coin strip's, under the XP box (Nov 25: coins
++ * Your placement's reward words: its crates, or why there were none (`underHalf`: its crates and its coins alike). Its coins are the coin strip's, under the XP box (Nov 25: coins
+  * show in one place; PR 2's "+65 coins" here is gone).
+  */
+ export function squadsRewardLine(p: { crates: number; why?: "daily"; underHalf?: true }, test: boolean): string {
+diff --git a/packages/app/test/mode-rank-wait.test.ts b/packages/app/test/mode-rank-wait.test.ts
+index c3df652f7..4733fbd2e 100644
+--- a/packages/app/test/mode-rank-wait.test.ts
++++ b/packages/app/test/mode-rank-wait.test.ts
+@@ -1,5 +1,5 @@
+ import { afterEach, describe, expect, it, vi } from "vitest";
+-import { MODE_RANK_WAIT, RANKED_1V1, XP, rankView, type ModeRankResult } from "@chessroyale/core";
++import { MODE_RANK_WAIT, RANKED_1V1, SQUADS_LOBBY, XP, rankView, type ModeRankResult } from "@chessroyale/core";
+ 
+ /**
+  * A Squads rank that waits on the other squads' places (xp.ts waitForRank; the review of #1258, M2 and M3): it asks while something shows
+@@ -11,8 +11,10 @@ const gold = rankView({ games: 10, ladder: (2 * RANKED_1V1.divisions + 3) * RANK
+ const waiting: ModeRankResult = { mode: "squads", counted: false, rp: null, rank: gold, waiting: true };
+ let answer: ModeRankResult | undefined = waiting;
+ let asks = 0;
++/** When the server has the game written (ms): its XP is null before. */
++let writtenAt = 0;
+ vi.mock("../src/account.ts", () => ({
+-  onlineGameXp: async () => (asks++, { xp: { none: true }, rank: answer }),
++  onlineGameXp: async () => (asks++, Date.now() < writtenAt ? { xp: null } : { xp: { none: true }, rank: answer }),
+   refreshProfile: async () => undefined,
+ }));
+ vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
+@@ -27,6 +29,19 @@ afterEach(() => {
+   vi.useRealTimers();
+   answer = waiting;
+   asks = 0;
++  writtenAt = 0;
++});
++
++describe("a Squads reward's wait", () => {
++  it("one held the whole SQUADS_LOBBY.fairHoldMs, and written 10 s after it, still reaches the page", async () => {
++    // (Everyone's held rewards go at the hold's end, one after another, so the last can take some seconds more.)
++    vi.useFakeTimers();
++    writtenAt = Date.now() + SQUADS_LOBBY.fairHoldMs + 10_000;
++    let xp: unknown;
++    void gameXp({}, { code: "HELD2" }).then((x) => (xp = x));
++    await run(60_000);
++    expect(xp).toEqual({ none: true });
++  });
+ });
+ 
+ describe("a Squads rank's wait", () => {
+diff --git a/packages/app/test/squads-reward-line.test.ts b/packages/app/test/squads-reward-line.test.ts
+index ce4d8aa9e..122af7b77 100644
+--- a/packages/app/test/squads-reward-line.test.ts
++++ b/packages/app/test/squads-reward-line.test.ts
+@@ -22,7 +22,7 @@ describe("Squads: the placement's reward line", () => {
+     expect(squadsRewardLine({ crates: 1 }, true)).toBe("Test lobby: no rewards.");
+   });
+ 
+-  it("fewer than half of your moves played: no crates, and why", () => {
+-    expect(squadsRewardLine({ crates: 0, underHalf: true }, false)).toBe("No crates: you played fewer than half of your moves.");
++  it("fewer than half of your moves played: one line for the crates and the coins", () => {
++    expect(squadsRewardLine({ crates: 0, underHalf: true }, false)).toBe("No placement rewards: you played fewer than half of your moves.");
+   });
+ });
+diff --git a/packages/core/src/play-coins.ts b/packages/core/src/play-coins.ts
+index bf41fb7a2..affc695c4 100644
+--- a/packages/core/src/play-coins.ts
++++ b/packages/core/src/play-coins.ts
+@@ -91,6 +91,11 @@ export interface PlayCoins {
+    * (`play`, maybe 0 once the day's are used; `today.solo` where the day stands). The strip's line and its (i) say so.
+    */
+   soloPay?: SoloPay;
++  /**
++   * With `soloPay`: our server played its boss (Santa's and the Abominable Snowman's matches, Dec 24), so the strip has no (i), whose
++   * reason is a boss a player's device moves. A field of its own: an app from before knows only the kinds above.
++   */
++  refereed?: true;
+   /**
+    * The coin boost's part of this game (Nov 26; COIN_BOOST, coin-boost.ts): the extra coins paid beside `play` and `bonus` (which stay
+    * the base: the day's caps count them), the boost minutes it used and those left after it. Absent: not boosted.
+@@ -228,6 +233,7 @@ export function readPlayCoins(x: unknown): PlayCoins | undefined {
+     today: { play: whole(t.play), bonus: whole(t.bonus), ...(t.solo !== undefined ? { solo: whole(t.solo) } : {}) },
+   };
+   if (isSoloPay(o.soloPay)) out.soloPay = o.soloPay;
++  if (out.soloPay && o.refereed === true) out.refereed = true;
+   if (isXpNone(o.none) || isSoloPay(o.none) || o.none === "held") out.none = o.none;
+   // (The boost's part, Nov 26: kept only when it paid.)
+   const b = (o.boost ?? null) as Record<string, unknown> | null;
+@@ -338,9 +344,9 @@ export function coinStripView(xp: XpGrant | null, none?: string, s = PLAY_COINS)
+   if (c.soloPay) {
+     const lines = SOLO_COIN_LINES[c.soloPay];
+     const full = (c.today.solo ?? 0) >= SOLO_PAY.coinsPerDay;
+-    const info = { kind: c.soloPay, pays: true };
+-    if (c.play > 0) return { total: c.play, parts: [], today: "", why: null, line: full ? lines.full : lines.earn, info };
+-    if (full) return { total: 0, parts: [], today: "", why: lines.full, info };
++    const info = c.refereed ? {} : { info: { kind: c.soloPay, pays: true } };
++    if (c.play > 0) return { total: c.play, parts: [], today: "", why: null, line: full ? lines.full : lines.earn, ...info };
++    if (full) return { total: 0, parts: [], today: "", why: lines.full, ...info };
+     return { total: 0, parts: [], today: "", why: "This game was too short to earn coins." };
+   }
+   // (A coin boost's extra, Nov 26: in the total, the parts' last, and the badge.)
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index 402c09b07..00d6da2ef 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -7102,7 +7102,8 @@ export const BOSS_TOKENS = {
+  *     ("Daily limit"; Dec 23, docs/decisions/2026-12-23-pvp-pay.md). Its win keeps the friends' rule above.
+  *   - The result screen's XP box: the bar fills from the old XP to the new over `fillMs` (by how much it gains, between the two),
+  *     each part appearing in turn; a level-up fills to the end, pops "Level N!" for `levelUpMs`, and carries on from empty. Online,
+- *     the screen asks the server for its game's XP at `asksMs` after the results (the room may still be writing them).
++ *     the screen asks the server for its game's XP after each of `asksMs`, one after another (the room may still be writing it). Together
++ *     they outlast a Squads reward's hold (SQUADS_LOBBY.fairHoldMs) and 10 s for the held ones to be written one by one (Dec 24).
+  *   - `testMax`: the most XP the test switch `?xp=` sets (test servers and admins only).
+  *
+  * Phase 2 (Eric, Nov 9: "go with phase two"; the design's sections 2 and 4; docs/decisions/2026-11-09-xp-phase2-*.md):
+@@ -7134,7 +7135,7 @@ export const XP = {
+   dayStartUtcHour: 8,
+   fillMs: { min: 1500, max: 2500 },
+   levelUpMs: 700,
+-  asksMs: [700, 1500, 3000, 6000, 10_000],
++  asksMs: [700, 1500, 3000, 6000, 10_000, 10_000],
+   testMax: 100_000,
+   dailyBonus: 200,
+   dailyMinMoves: 15,
 diff --git a/packages/server/src/lobby-do.ts b/packages/server/src/lobby-do.ts
-index be24e7153..18dde1fef 100644
+index be24e7153..4c3318a04 100644
 --- a/packages/server/src/lobby-do.ts
 +++ b/packages/server/src/lobby-do.ts
-@@ -1129,7 +1129,8 @@ export function lobbyXpGame(
+@@ -1118,6 +1118,7 @@ export function lobbyXpGame(
+     // person in it. SOLO_PAY, the director's call 1 on Eric's option 2, Dec 3, and the outside audit of Dec 4: the same farm as a device's
+     // result with a second account.)
+     ...(soloPayRoom(rec) ? { soloPay: soloPayRoom(rec)! } : {}),
++    ...(rec.party?.referee ? { refereed: true } : {}),
+     signedInOnly,
+     now,
+     // (Quests, phase 3: a raid is "boss", Crowd "crowd" (50 v 50), the rest "classic". A Battle Tower party's floor "tower": never the
+@@ -1129,7 +1130,8 @@ export function lobbyXpGame(
  /**
   * A room whose pay rests on one device's word with nobody who could ever check the boss (SOLO_PAY; the director's call 1 on Eric's option
   * 2, Dec 3): a Boss Battle party (`party`: only its friends, and no checker is drawn from a party), a Battle Tower party's floor
@@ -69,7 +263,7 @@ index be24e7153..18dde1fef 100644
   * account, or one device for a guest; bots beside them). The tower's floors and his room were left out on Dec 3 because our server was to
   * play their bosses (the design's PR 3); until it does, their bosses' moves are the host's alone, the same farm as a Boss Battle party's
   * (the outside audit of Dec 4, finding 1). Its results pay coins only from the day's SOLO_PAY.coinsPerDay and drop no boss token, and the levels they reach wait (xp.ts
-@@ -1139,7 +1140,7 @@ export function lobbyXpGame(
+@@ -1139,7 +1141,7 @@ export function lobbyXpGame(
   * same as an honest checker who dropped. Null: neither.
   */
  export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tower" | null {
@@ -78,7 +272,7 @@ index be24e7153..18dde1fef 100644
    if (!rec.overrides?.raid) return null;
    const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
    const owners = new Set(sat.map((id) => rec.accounts?.[id] ?? id));
-@@ -1150,14 +1151,15 @@ export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tow
+@@ -1150,14 +1152,15 @@ export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tow
   * Scoresheets (Dec 17; docs/areas/scoresheets.md): one person's counts for a lobby's match, or undefined when it doesn't count: a lobby
   * that may count (lobby.ts etchLobby: matchmade, no party, no test switch), not resting on one device's word (`unvouched`), with another
   * account in it (a person alone with bots, a raid on your own: soloPayRoom's rule), and no result for nobody (the Hidden Boss's phase 2).
@@ -97,6 +291,51 @@ index be24e7153..18dde1fef 100644
    const counts = gameEtchings(withResult(rec.etch?.[p.playerId] ?? emptyStats(), { won, bossBeaten: won && !!rec.overrides?.raid }));
    return Object.keys(counts).length ? { game: `${rec.code}:${rec.createdAt}`, counts } : undefined;
  }
+diff --git a/packages/server/src/squads-lobby.ts b/packages/server/src/squads-lobby.ts
+index 81e03283e..863cb2437 100644
+--- a/packages/server/src/squads-lobby.ts
++++ b/packages/server/src/squads-lobby.ts
+@@ -2372,7 +2372,7 @@ export class SquadsCore {
+ 
+   /**
+    * A person's reward for their squad's placement: crates if they're still playing their seat (not left, not handed to a bot) and played
+-   * at least half of its turns (`underHalf`, sent where the place pays a crate, for the line that says so), and recorded on their profile if signed in; nothing in a lobby a test control touched.
++   * at least half of its turns (`underHalf`, sent for the line that says so: every place pays coins, so 3rd to 8th too), and recorded on their profile if signed in; nothing in a lobby a test control touched.
+    * Coins: none here since Nov 25 (`coins` stays 0 in the message for apps from before): the lobby's play coins and its placement's bonus
+    * are paid with its XP (PLAY_COINS; squads-do.ts writeReward), and the screen shows them from there.
+    */
+@@ -2390,7 +2390,7 @@ export class SquadsCore {
+     // given, as a cheat's app learns nothing from it.)
+     const lied = !!this.r.loneLie?.[this.squadOf(id)?.id ?? -1];
+     const pays = playing && !testing && !why && !under && !lied;
+-    return { coins: 0, crates: pays ? r.crates : 0, recorded: !testing && !!this.r.accounts[id], ...(playing && !testing && why && r.crates ? { why } : {}), ...(playing && !testing && under && r.crates ? { underHalf: true as const } : {}) };
++    return { coins: 0, crates: pays ? r.crates : 0, recorded: !testing && !!this.r.accounts[id], ...(playing && !testing && why && r.crates ? { why } : {}), ...(playing && !testing && under ? { underHalf: true as const } : {}) };
+   }
+ 
+   /**
+diff --git a/packages/server/src/xp.ts b/packages/server/src/xp.ts
+index 0002b54e4..f575fa086 100644
+--- a/packages/server/src/xp.ts
++++ b/packages/server/src/xp.ts
+@@ -308,6 +308,8 @@ export interface XpGame {
+    * earn coins (payLevels: SOLO_PAY.waitingPerGame a game beyond their own), and its rewards say which wait (`wait`) for the card.
+    */
+   soloPay?: SoloPay;
++  /** With `soloPay`: our server played its boss (a refereed match), so its coins say so (PlayCoins.refereed: no (i)). */
++  refereed?: boolean;
+ }
+ 
+ const newId = (bytes = 9) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+@@ -512,7 +514,8 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
+   // (The coins as the ledger has them: a refused op worked out again. A D1 failure here throws, as the batch's would (the review's M1):
+   // an op refused by a race must be tried again, and the callers try the whole grant again, which pays once: every op is keyed, and
+   // the XP and coins already in answer as they are.)
+-  const settled: PlayCoins = coins0.none ? coins0 : await settleCoins(sql, me, plan, coinsTried);
++  const paid = coins0.none ? coins0 : await settleCoins(sql, me, plan, coinsTried);
++  const settled: PlayCoins = paid.soloPay && game.refereed ? { ...paid, refereed: true } : paid;
+   // (The coin boost, Nov 26: on the coins as paid, by the game's counted minutes (solo: those XP paid). Only read when there's a boost
+   // running or this game's boost is in already (a replay: it answers it), both from the first read: no read for an unboosted game.)
+   // (A game on one device's word (SOLO_PAY, Dec 5) is never boosted: its small allowance is all it pays, and it spends no boost minutes.)
 diff --git a/packages/server/test/scoresheets-count.test.ts b/packages/server/test/scoresheets-count.test.ts
 index f1e97365a..b2be63217 100644
 --- a/packages/server/test/scoresheets-count.test.ts
@@ -119,17 +358,72 @@ index f1e97365a..b2be63217 100644
    it("never a private lobby, a party's, a test's, one on one device's word, one person alone, or no result", () => {
      expect(lobbyEtch(rec({ auto: undefined }), res())).toBeUndefined();
      expect(lobbyEtch(rec({ party: {} } as Partial<LobbyRecord>), res())).toBeUndefined();
+diff --git a/packages/server/test/squads-own-moves.test.ts b/packages/server/test/squads-own-moves.test.ts
+index bc778679a..34859b4ee 100644
+--- a/packages/server/test/squads-own-moves.test.ts
++++ b/packages/server/test/squads-own-moves.test.ts
+@@ -7,6 +7,7 @@ import { squadsLobby } from "./squads-fixture.ts";
+ // (The engine server is a Container, which needs the Workers runtime: not here.)
+ vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
+ import { writeReward } from "../src/squads-do.ts";
++import type { SquadsPlacement } from "@chessroyale/chess/squads";
+ import type { SquadsReward } from "../src/squads-lobby.ts";
+ 
+ /**
+@@ -108,10 +109,10 @@ describe("Squads: a person's own moves", () => {
+     const L = squadsLobby({ fillInMs: 5_000 });
+     const id = L.join("Ann", { userId: ann });
+     L.runUntil(() => L.core.record.phase === "bracket", 600_000);
+-    const crate = (own: number, turns: number) => {
++    const crate = (own: number, turns: number, place: SquadsPlacement = 1) => {
+       L.core.record.played = own ? { [id]: { moves: own, at: L.now } } : {};
+       L.core.record.turns = turns ? { [id]: turns } : {};
+-      const r = (L.core as unknown as { rewardFor(id: string, placement: 1): { crates: number; underHalf?: true } }).rewardFor(id, 1);
++      const r = (L.core as unknown as { rewardFor(id: string, placement: SquadsPlacement): { crates: number; underHalf?: true } }).rewardFor(id, place);
+       return [r.crates, r.underHalf];
+     };
+     const pays = SQUADS_LOBBY.rewards[1].crates;
+@@ -121,6 +122,11 @@ describe("Squads: a person's own moves", () => {
+     expect(crate(10, 21)).toEqual([0, true]);
+     expect(crate(0, 6)).toEqual([0, true]);
+     expect(crate(0, 0)).toEqual([0, true]);
++    // (3rd to 8th place pays coins and no crate: told too, and only under half.)
++    for (const place of [3, 5] as const) {
++      expect(crate(10, 21, place)).toEqual([0, true]);
++      expect(crate(10, 20, place)).toEqual([0, undefined]);
++    }
+   });
+ 
+   it("the placement's coins follow the crate: under half, a champion with 10 moves or more has their time's coins, no bonus of any kind, and their XP", async () => {
 diff --git a/packages/server/test/xp.test.ts b/packages/server/test/xp.test.ts
-index 2142d6309..87d613955 100644
+index 2142d6309..58c946095 100644
 --- a/packages/server/test/xp.test.ts
 +++ b/packages/server/test/xp.test.ts
-@@ -414,6 +414,9 @@ describe("each match room's XP", () => {
+@@ -1,5 +1,5 @@
+ import { describe, expect, it, vi } from "vitest";
+-import { XP, xpDayStart } from "@chessroyale/core";
++import { XP, coinStripView, readPlayCoins, xpDayStart } from "@chessroyale/core";
+ import { createGuest, ensureSchema, profile, publicProfile, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
+ import { accountDownload, deleteAccount } from "../src/account-data.ts";
+ import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
+@@ -414,6 +414,20 @@ describe("each match room's XP", () => {
      expect(gameOf(party({ tower: { fight: "f1" } })).soloPay).toBe("tower");
      expect(soloPayRoom(party({ room: true, partyCode: "" }))).toBe("room");
      expect(gameOf(party({ room: true, partyCode: "" })).soloPay).toBe("room");
 +    // A refereed match (Santa's, the Abominable Snowman's) is played alone: the same pay, and never "with friends".
 +    expect(soloPayRoom(party({ referee: true, size: 1, partyCode: "" }))).toBe("room");
 +    expect(gameOf(party({ referee: true, size: 1, partyCode: "" })).soloPay).toBe("room");
++    // (Our server plays its boss, so its coins never say a player's device did: no (i), its row read back too. The Hidden Boss's room keeps it.)
++    const { sql } = await world();
++    const ann = await signedIn(sql, "ann@example.com");
++    const paid = async (rec: ReturnType<typeof raid>, code: string) => (await grantXp(sql, ann.id, { ...gameOf(rec), key: `lobby:${code}:1` }))!;
++    const santa = await paid(party({ referee: true, size: 1, partyCode: "" }), "SANTA");
++    expect(coinStripView(santa)).toMatchObject({ total: 16, line: "This boss fight earns up to 30 coins a day." });
++    expect(coinStripView(santa).info).toBeUndefined();
++    expect(readPlayCoins(JSON.stringify(santa.coins))).toEqual(santa.coins);
++    expect(coinStripView(await paid(party({ room: true, partyCode: "" }), "HIDDE")).info).toEqual({ kind: "room", pays: true });
++    const later = await paid(party({ referee: true, size: 1, partyCode: "" }), "LATER");
++    expect(coinStripView(later)).toEqual({ total: 0, parts: [], today: "", why: "You've earned today's 30 coins, shared with solo games." });
      // A raid of one person, one who left included, or one account on two devices: alone.
      expect(soloPayRoom(raid("p1"))).toBe("alone");
      expect(gameOf(raid("p1")).soloPay).toBe("alone");
