@@ -708,3 +708,25 @@ test("the friends page (Dec 24): requests already waiting as it opens are on top
   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
   await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Ann Top ${tag}`)], NEWS);
 });
+
+test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the friends sheet", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const [ann, bo] = await Promise.all([player(browser, "Gwendolyn Mammow"), player(browser, "Maximilian Wommo")]);
+  await befriend(ann, bo);
+  const q = `names-${test.info().project.name[0]}${Date.now().toString(36).slice(-5)}`;
+  for (const p of [ann.page, bo.page]) await p.goto(`/?nolanding&pool=${q}`);
+  await pickMode(ann.page, "50 v 50");
+  await ann.page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+  await ann.page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await ann.page.locator(".fd-seat.party-open").first().click();
+  const sheet = ann.page.getByRole("dialog", { name: "Invite friends" });
+  const row = sheet.locator(".fr-row", { hasText: "Maximilian Wommo" });
+  await expect(row).toBeVisible();
+  // (Its slide up over.)
+  await sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
+  const boxes = async () => [await sheet.boundingBox(), await row.boundingBox()];
+  const before = await boxes();
+  await row.getByRole("button", { name: "Invite" }).click();
+  await expect(sheet.getByText("Invited. The invite lasts 10 minutes.")).toBeVisible();
+  expect(await boxes(), "the sheet and its rows, as they were").toEqual(before);
+});
