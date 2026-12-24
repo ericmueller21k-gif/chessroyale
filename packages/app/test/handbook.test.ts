@@ -140,7 +140,7 @@ describe("the Handbook's numbers come from the settings", () => {
   it("50 v 50's two votes during the game, with Extra time's numbers from the settings (CROWD_MIDGAME, Eric, Dec 3)", () => {
     const t = text("crowd");
     expect(t).toContain("Two more votes come during the game, and only the players still in vote.");
-    expect(t).toContain("Starting over makes the game longer, and everyone keeps their score.");
+    expect(t).toContain("Everyone keeps their score.");
     expect(t).toContain(`When 4 are left on each side, you vote on the time: keep it the same, double it, or give each player ${CROWD_MIDGAME.extraTimes} extra ${CROWD_MIDGAME.extraSeconds}-second periods`);
   });
 
