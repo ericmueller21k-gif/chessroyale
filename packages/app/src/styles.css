@@ -14842,6 +14842,10 @@ button.fd-logo {
     border-radius: 22px;
   }
 }
+/* "Turn on chat?" (ChatOptIn.tsx) opens from the phone's chat too, a sheet over the page: over it (Dec 24: it opened behind). */
+.fd-sheet-scrim.chat-optin-scrim {
+  z-index: 71;
+}
 /* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
    words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. The refund flow's moments are the same
    card (payments PR 9, Coins.tsx RefundCard; Eric, Dec 2: "keep our normal color scheme"). */

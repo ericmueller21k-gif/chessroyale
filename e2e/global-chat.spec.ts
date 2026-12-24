@@ -225,6 +225,19 @@ test("a phone has no right column: no global chat is drawn or polled there", asy
   expect(asked.filter((u) => /[?&]chat=/.test(u))).toEqual([]);
 });
 
+test("a phone's chat turns on from the chat itself (Dec 24: its notice opened under the chat's sheet, so the tap did nothing)", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, `Phon${run}`);
+  await page.goto(`/?chatroom=phone${run}`);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(page);
+  await page.reload();
+  await page.locator(".fd-top").getByRole("button", { name: /chat/i }).click();
+  const chat = page.getByRole("region", { name: "Global chat" });
+  await chat.getByRole("button", { name: "Turn on chat" }).click();
+  await page.getByRole("dialog", { name: "Turn on chat?" }).getByRole("button", { name: "Turn on chat" }).click({ timeout: 10_000 });
+  await expect(chat.getByRole("textbox", { name: "Send a message" })).toBeEnabled();
+});
+
 // ---------------- The column: the same place on every screen ----------------
 
 type Spots = { colX: number; colW: number; friends: number; chat: number; band: number; bandH: number; slotH: number };
