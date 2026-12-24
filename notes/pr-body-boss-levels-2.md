@@ -27,6 +27,9 @@ The player's score (a win 1, a draw a half), 14 bosses, 98 games a cell, good to
   in the band gets none, one just under it does. Each level draws tighter than the last: Easy to Hard → to Very hard. New: the winning
   rule, and Armored Birdie on Very hard gets none.
 - `boss-check.test.ts`: a boss at +750 is asked with no stand-in rating → with 2500; new, +1150 (the bridge band): none.
+- `timber.spec.ts`, the workshop strip (flaky on main too: his reply gave check about 1 time in 10, and a drop waits while you're in check):
+  your first move is knight to a3 → to e2, after which none of his replies gives check. The drop's checks are the same.
+- `timber.test.ts`, new: his move gives check, so nothing drops; it drops at the end of his next turn, once you're out of check.
 
 Tests: typecheck, and 96 unit test files that touch the boss's moves. No e2e was run; CI runs every spec on this one. Lane: targeted.
 
