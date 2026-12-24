@@ -322,12 +322,12 @@ function squads(src: HandbookSources): HandbookSection {
     body: `
 **${num(Q.squadCount)} squads of ${num(Q.squadSize)} play a knockout.** Come alone or with up to ${n(Q.partyMax - 1, "friend")}, and bots fill any empty seats.
 
-- **Round 1 is Relay, on ${n(Q.boards.relay, "board")}.** Your squad takes turns in a fixed order, and you need to win ${num(Math.ceil((Q.boards.relay + 1) / 2))} of the ${num(Q.boards.relay)} boards.
+- **Round 1 is Relay, on ${n(Q.boards.relay, "board")}.** Your squad takes turns in a fixed order, and you need to win ${num(Math.ceil((Q.boards.relay + 1) / 2))}.
 - **Round 2 is Pairs, on ${n(Q.boards.pairs, "board")}.** You and a partner both pick, and a coin decides whose move is played. To play a move for sure, both pick it and spend one of your squad's ${n(Q.tokens.perMatch, "same-move token")}.
 - **The final is a team vote on one board.** Your whole squad picks, and the most-picked move is played.
 - **Each squad has one clock for the whole tournament,** voted before round 1: ${clocks}.
-- **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move, so it always pays to play your own.
-- **Squads has a rank of its own,** on the same tiers as 1 v 1. Only your squad's place counts, compared with the other squads that have people in them, so your rank moves once the squads around you are placed. Your first ${n(src.modeRanks.squads.placements, "match", "matches")} place you.
+- **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move.
+- **Squads has a rank of its own,** on the same tiers as 1 v 1. Only your squad's place counts, compared with the other squads that have people in them. Your first ${n(src.modeRanks.squads.placements, "match", "matches")} place you.
 - **Leaving after the bracket starts** counts as the lowest place your squad could still finish and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and Squads is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };
