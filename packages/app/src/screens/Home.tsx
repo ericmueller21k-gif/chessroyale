@@ -503,16 +503,16 @@ function FriendsSheet({
 }
 
 /**
- * 50 v 50's options (Eric, Nov 9: "solo queue, party, and then … bots"), left to right, each a title and a short sub line as Squads'
- * (what each does in full is the line above PLAY). Solo queue is the public queue (it was Default), Bots a game in your browser at
+ * 50 v 50's options (Eric, Nov 9: "solo queue, party, and then … bots"), left to right, each its title only (Eric, Oct 28; the sub lines
+ * Nov 9 brought said the line above PLAY again: Dec 24). Solo queue is the public queue (it was Default), Bots a game in your browser at
  * the level you pick (it was Solo). Party (Eric, Nov 9 and 16: you and up to CROWD_PARTY_MAX - 1 friends queue together into the
  * public matchmaking, on one team; PLAY opens your party's queue screen). Bots off is gone from home. docs/decisions/2026-11-09-home-modes-options.md,
  * 2026-11-16-crowd-party.md.
  */
-const types: { id: "default" | "party" | "solo"; label: Key; sub: () => string }[] = [
-  { id: "default", label: "home.soloQueue", sub: () => t("home.joinALobby") },
-  { id: "party", label: "home.party", sub: () => t("home.upToFriends", { n: CROWD_PARTY_MAX - 1 }) },
-  { id: "solo", label: "home.bots", sub: () => t("home.botsNow", { n: CROWD_SIZE - 1 }) },
+const types: { id: "default" | "party" | "solo"; label: Key }[] = [
+  { id: "default", label: "home.soloQueue" },
+  { id: "party", label: "home.party" },
+  { id: "solo", label: "home.bots" },
 ];
 
 /**
@@ -1249,8 +1249,8 @@ export function HomeScreen({
         <div class="fd-modes fd-types fd-squad-pick fd-three" role="radiogroup" aria-label={t("common.squads")}>
           {(
             [
-              { id: false, label: "home.soloQueue", sub: t("home.joinASquad") },
-              { id: true, label: "home.party", sub: t("home.upToFriends", { n: SQUADS.partyMax - 1 }) },
+              { id: false, label: "home.soloQueue" },
+              { id: true, label: "home.party" },
             ] as const
           ).map((c) => (
             <button
@@ -1266,8 +1266,6 @@ export function HomeScreen({
               }}
             >
               {t(c.label)}
-              <br />
-              <span>{c.sub}</span>
             </button>
           ))}
           {/* (Squads with bots (Eric, Nov 9: "play a squad game with 31 bots"): shown greyed until its server part lands: nothing hidden.) */}
@@ -1301,8 +1299,6 @@ export function HomeScreen({
                 onClick={() => pickType(type.id)}
               >
                 {t(type.label)}
-                <br />
-                <span>{type.sub()}</span>
               </button>
             );
           })}

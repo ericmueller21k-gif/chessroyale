@@ -525,9 +525,9 @@ test("home, said once (Eric, Oct 28): no ⓘ; the three options are titles only 
     await expect(page.locator(".fd-hint"), `${at}: nothing picked`).toHaveText("Tap a game mode to get started");
     await pickMode(page, "50 v 50");
     const group = page.getByRole("radiogroup", { name: "Matchmaking" });
-    // Since Nov 9 a title and a short sub line each (Solo queue, Party, Bots), side by side, equal, whole, tappable, and filling the
+    // Solo queue, Party and Bots, each its title only (Oct 28; the sub lines of Nov 9 went on Dec 24), side by side, equal, whole, tappable, and filling the
     // row: the group is as wide as the RANKED row, with the buttons' margins even on both sides.
-    await expect(group.getByRole("radio"), `${at}: the three options`).toHaveText(["Solo queuejoin a lobby", "Partyup to 7 friends", "Bots99 bots, now"]);
+    await expect(group.getByRole("radio"), `${at}: the three options`).toHaveText(["Solo queue", "Party", "Bots"]);
     for (const r of await group.getByRole("radio").all()) expect(await r.evaluate((e) => e.scrollWidth - e.clientWidth), `${at}: each option whole`).toBeLessThanOrEqual(0);
     const g = (await group.boundingBox())!;
     const ranked = await rect(".fd-ranked");
@@ -572,9 +572,9 @@ test("home, said once (Eric, Oct 28): no ⓘ; the three options are titles only 
     await page.getByRole("radiogroup", { name: "Squads" }).getByRole("radio", { name: /^Solo queue/ }).click();
     // Squads: Solo queue, Party, and Bots shown greyed ("Soon": its server part is a follow-up).
     const squads = page.getByRole("radiogroup", { name: "Squads" });
-    await expect(squads.getByRole("radio"), `${at}: Squads' options`).toHaveText(["Solo queuejoin a squad", "Partyup to 3 friends", "BotsSoon"]);
+    await expect(squads.getByRole("radio"), `${at}: Squads' options`).toHaveText(["Solo queue", "Party", "BotsSoon"]);
     await expect(squads.getByRole("radio", { name: /^Bots/ }), `${at}: Squads' Bots greyed`).toBeDisabled();
-    await expect(page.locator(".fd-hint"), `${at}: Squads`).toHaveText(/^Solo queue: bots fill any empty seat after \d+ s$/);
+    await expect(page.locator(".fd-hint"), `${at}: Squads`).toHaveText(/^Bots fill any empty seat after \d+ s$/);
     await oneLine("Squads");
     await page.getByRole("radio", { name: /^1 v 1/ }).click();
     await expect(page.locator(".fd-hint"), `${at}: 1 v 1`).toHaveText("Ranked chess vs one player near your level");

@@ -21,13 +21,13 @@ const path = (p: Page) => new URL(p.url()).pathname;
 const run = Date.now().toString(36).slice(-5);
 const pool = (name: string) => `${name}-${test.info().project.name[0]}${run}`;
 
-test("home (Nov 9): Solo queue, Party and Bots, each a title and a sub line; the line above PLAY says what each does; Party is its own pick, never kept; Bots asks the bot level and starts", async ({ page }) => {
+test("home (Nov 9): Solo queue, Party and Bots, each its title only; the line above PLAY says what each does; Party is its own pick, never kept; Bots asks the bot level and starts", async ({ page }) => {
   await named(page, "Typer");
   await page.goto("/?debug");
   await pickMode(page, "50 v 50");
   const types = page.getByRole("radiogroup", { name: "Matchmaking" });
   await expect(types.getByRole("radio")).toHaveCount(3);
-  await expect(types.getByRole("radio")).toHaveText(["Solo queuejoin a lobby", "Partyup to 7 friends", "Bots99 bots, now"]);
+  await expect(types.getByRole("radio")).toHaveText(["Solo queue", "Party", "Bots"]);
   await expect(types.getByRole("radio", { name: /^Solo queue/ })).toHaveAttribute("aria-checked", "true");
   // Solo queue: bots after the server's fill time (8 s on the test server), said by the line above PLAY.
   await expect(page.locator(".fd-hint")).toHaveText(/^(Starts within 8 s; bots fill any empty seats|Usually about \d+ s to find a match)$/);
