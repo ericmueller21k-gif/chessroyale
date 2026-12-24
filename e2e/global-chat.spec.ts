@@ -1,4 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
+import { FRONT_DOOR } from "@chessroyale/core";
 import { asAdmin, asSignedIn, named, pickMode, tapInTown, test, expectSameBoxes } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
 
@@ -58,10 +59,14 @@ test("your account still on its way: the chat says nothing of its switch, at its
   const chat = ann.getByRole("region", { name: "Global chat" });
   await expect(chat).toBeVisible({ timeout: 30_000 });
   const boxes = () => ann.evaluate(() => [".gchat", ".gchat-feed", ".gchat-band", ".gchat-field"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
-  await expect(chat).not.toContainText("Chat is off");
-  await expect(chat.getByRole("button", { name: "Turn on chat" })).toHaveCount(0);
-  await expect(field(ann)).toBeDisabled();
-  await expect(field(ann)).toHaveAttribute("placeholder", "");
+  // (And past the splash's give-up, with the load still out: it read "Chat is off. Turn on chat" from there until the account came.)
+  for (const wait of [0, FRONT_DOOR.splashWaitMs + 1_000]) {
+    await ann.waitForTimeout(wait);
+    await expect(chat).not.toContainText("Chat is off");
+    await expect(chat.getByRole("button", { name: "Turn on chat" })).toHaveCount(0);
+    await expect(field(ann)).toBeDisabled();
+    await expect(field(ann)).toHaveAttribute("placeholder", "");
+  }
   const waiting = await boxes();
   go();
   await expect(field(ann)).toBeEnabled({ timeout: 15_000 });
