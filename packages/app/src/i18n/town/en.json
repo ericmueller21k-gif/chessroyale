@@ -227,5 +227,7 @@
   "town.buyWith": "Buy with {price}",
   "town.itsInInventory": "It's in your inventory.",
   "town.openNow": "Open now",
-  "town.later": "Later"
+  "town.later": "Later",
+  "town.botTag": "(bot)",
+  "town.mythicRide": "Mythic ride"
 }

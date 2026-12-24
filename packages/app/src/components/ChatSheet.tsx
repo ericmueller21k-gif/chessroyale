@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { GlobalChat } from "./GlobalChat.tsx";
+import { t } from "../i18n/index.ts";
 
 /**
  * The phone's chat (Eric, Nov 11: "We don't have a chat function on mobile"): the global chat (GlobalChat, the same component the
@@ -18,9 +19,9 @@ export function ChatSheet({ onSignIn, onClose }: { onSignIn: () => void; onClose
     return () => window.removeEventListener("keydown", key);
   }, []);
   return (
-    <div class="chat-sheet" role="dialog" aria-modal="true" aria-label="Chat">
+    <div class="chat-sheet" role="dialog" aria-modal="true" aria-label={t("chat.chat")}>
       <div class="chat-sheet-top">
-        <button ref={close} type="button" class="chat-sheet-close" aria-label="Close chat" onClick={onClose}>
+        <button ref={close} type="button" class="chat-sheet-close" aria-label={t("chat.closeChat")} onClick={onClose}>
           ×
         </button>
       </div>

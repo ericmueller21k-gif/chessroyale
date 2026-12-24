@@ -8,7 +8,7 @@ import { seenKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { Glyph } from "../components/Glyph.tsx";
-import { t as tx } from "../i18n/index.ts";
+import { dec, t as tx } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 
 /** A finalist's name ("You" for you): a tap opens their profile. */
@@ -28,7 +28,7 @@ export function teamSides(f: FinalView): ["w" | "b", "w" | "b"] {
   return [first, first === "w" ? "b" : "w"];
 }
 
-const avgText = (avg: number | null) => (avg === null ? "—" : avg.toFixed(1));
+const avgText = (avg: number | null) => (avg === null ? "—" : dec(avg));
 
 /**
  * The 2v2 final, watching: the two teams (teammates alternate their side's
@@ -98,7 +98,7 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
                 {rich(match.isYou(final.last.playerId) ? "match.youPlayed" : "match.theyPlayed", { who: <strong>{called(final.last.playerId)}</strong>, move: <strong>{final.last.san}</strong> })}{" "}
                 <span class={final.last.loss === null ? "bad" : final.last.loss < 0.5 ? "good" : final.last.loss > 5 ? "bad" : ""}>
                   {/* (50 v 50: how many of the misses the game allows, CrowdMisses.) */}
-                  {final.last.loss === null ? (final.last.missNo && match.settings.crowdMisses ? tx("match.missedOf", { n: final.last.missNo, of: match.settings.crowdMisses.allowed }) : tx("match.missed")) : final.last.loss < 0.05 ? tx("crowd.bestMove") : `−${final.last.loss.toFixed(1)}`}
+                  {final.last.loss === null ? (final.last.missNo && match.settings.crowdMisses ? tx("match.missedOf", { n: final.last.missNo, of: match.settings.crowdMisses.allowed }) : tx("match.missed")) : final.last.loss < 0.05 ? tx("crowd.bestMove") : `−${dec(final.last.loss)}`}
                 </span>
                 <div class="muted small">
                   {tx("match.nextUp")} {match.isYou(final.mover) ? tx("match.yourMoveNext") : tx("match.thinking", { name: match.nameOf(final.mover) })}

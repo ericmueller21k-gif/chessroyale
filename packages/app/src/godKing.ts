@@ -21,6 +21,7 @@
 
 import { KING_SPEECH, type PowerEventKind } from "@chessroyale/core";
 import { championVoice } from "./champion-on.ts";
+import { t, type Key } from "./i18n/index.ts";
 import { onlyNoise, type ChampionLines } from "./characters/champion-voices.ts";
 import { KING_POWER_LINES } from "./characters/king-power-lines.ts";
 import { applyMove, blunderCost, inCheck, legalMoves, pieceAt, queenInDanger, toSan, type BlunderCost } from "@chessroyale/chess";
@@ -615,8 +616,12 @@ export interface StandFacts {
   after?: number;
 }
 
-const PIECE_WORD = { n: "knight", b: "bishop", r: "rook", q: "queen" } as const;
-const pctOf = (x: number) => `${Math.round(x * 100)}%`;
+type Taken = Extract<BlunderCost, { kind: "piece" }>["piece"];
+const LOSES: Record<Taken, Key> = { n: "boss.blunderLoses.n", b: "boss.blunderLoses.b", r: "boss.blunderLoses.r", q: "boss.blunderLoses.q" };
+const WINS: Record<Taken, Key> = { n: "boss.replyWins.n", b: "boss.replyWins.b", r: "boss.replyWins.r", q: "boss.replyWins.q" };
+const pct = (x: number) => Math.round(x * 100);
+/** The crowd's chances before and after the blunder, in percent, if known. */
+export const chancesOf = (s: StandFacts): { from: number; to: number } | null => (s.before !== undefined && s.after !== undefined ? { from: pct(s.before), to: pct(s.after) } : null);
 
 /** What the blunder cost (from the boss's best reply and any mate it allows), for the words below. */
 export function standCost(fen: string, s: StandFacts): BlunderCost {
@@ -629,15 +634,16 @@ export function standCost(fen: string, s: StandFacts): BlunderCost {
  */
 export function blunderWords(fen: string, s: StandFacts): string {
   const c = standCost(fen, s);
-  if (c.kind === "piece") return `loses your ${PIECE_WORD[c.piece]}`;
-  if (c.kind === "mate") return "allows mate";
-  if (s.before !== undefined && s.after !== undefined) return `your chances ${pctOf(s.before)} → ${pctOf(s.after)}`;
-  return "throws the game away";
+  if (c.kind === "piece") return t(LOSES[c.piece]);
+  if (c.kind === "mate") return t("boss.blunderMate");
+  const chances = chancesOf(s);
+  return chances ? t("boss.blunderChances", chances) : t("boss.blunderAway");
 }
 
 /** The crowd's chances before and after the blunder ("52% → 9%"), if known. */
 export function chancesWords(s: StandFacts): string | null {
-  return s.before !== undefined && s.after !== undefined ? `${pctOf(s.before)} → ${pctOf(s.after)}` : null;
+  const chances = chancesOf(s);
+  return chances && t("boss.chancesChange", chances);
 }
 
 /** The boss's best reply to the blunder (SAN) and what it wins: "wins your knight", "checkmate", "mate in 3" or nothing. */
@@ -651,14 +657,14 @@ export function replyWords(fen: string, s: StandFacts): { san: string; note: str
     return null;
   }
   const c = standCost(fen, s);
-  const note = c.kind === "piece" ? `wins your ${PIECE_WORD[c.piece]}` : c.kind === "mate" ? (c.in === 1 ? "checkmate" : `mate in ${c.in}`) : "";
+  const note = c.kind === "piece" ? t(WINS[c.piece]) : c.kind === "mate" ? (c.in === 1 ? t("boss.replyCheckmate") : t("boss.replyMateIn", { n: c.in })) : "";
   return { san, note };
 }
 
 /** "Move 7: Nb5??" (or "Move 7: …Nb5??" for Black): the blunder as the results card names it. */
 export function blunderLabel(fen: string, move: string): string {
   const [, side, , , , full] = fen.split(" ");
-  return `Move ${full ?? "1"}: ${side === "b" ? "…" : ""}${toSan(fen, move)}??`;
+  return t("boss.blunderMove", { n: full ?? "1", move: `${side === "b" ? "…" : ""}${toSan(fen, move)}` });
 }
 
 export const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

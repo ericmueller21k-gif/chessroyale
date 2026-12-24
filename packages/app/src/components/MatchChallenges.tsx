@@ -1,5 +1,5 @@
 import { Fit } from "./Fit.tsx";
-import { t as say } from "../i18n/index.ts";
+import { t as say, told } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { MATCH_CHALLENGES, type Challenge, type ChallengeProgress, type ChallengeResult, type ChallengeReward } from "@chessroyale/core";
 import type { ChallengeTracker } from "../match-challenges.ts";
@@ -96,7 +96,7 @@ function ChallengeText({ c }: { c: Challenge }) {
   return (
     <>
       <span class="mc-tag"><Fit k={c.mandatory ? "boss.required" : "boss.bonus"} /></span>
-      <strong class="mc-words">{c.words}</strong>
+      <strong class="mc-words">{told("boss", c.words)}</strong>
       <ChallengeRewardChip reward={c.reward} />
     </>
   );
@@ -110,7 +110,7 @@ function ChallengeRow({ c, p, fresh, final = false, since }: { c: Challenge; p: 
       <span class="mc-mark" style={fresh && since !== undefined ? { animationDelay: `${since - born}ms` } : undefined} role="img" aria-label={say(p.done ? "boss.chDone" : p.failed ? "boss.chMissed" : "boss.chOpen")} />
       <span class="mc-row-text">
         <span class="mc-tag"><Fit k={c.mandatory ? "boss.required" : "boss.bonus"} /></span>
-        <span class="mc-words">{c.words}</span>
+        <span class="mc-words">{told("boss", c.words)}</span>
       </span>
       <span class="mc-side">
         {c.counted && !p.done && !final && (

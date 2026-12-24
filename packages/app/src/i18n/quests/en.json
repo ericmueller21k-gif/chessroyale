@@ -48,7 +48,7 @@
   "quests.progress": "{name} progress",
   "quests.streak": "Your day streak",
   "quests.streakShort": "Day streak",
-  "quests.streakDays": "{n}-day streak",
+  "quests.streakDays": "{n}-{n|day|day} streak",
   "quests.streakStart": "Start a streak today",
   "quests.streakHow": "How your day streak works",
   "quests.daysPlayed": "{n} of {max} days played",

@@ -1,3 +1,4 @@
+import type { Key } from "./i18n/index.ts";
 import { TWO_BOARDS, matchChallengeList, type ChallengeId, type ChallengeResult, type MatchChallengesOption } from "@chessroyale/core";
 import type { GameView, Phase } from "./game.ts";
 import type { ChallengeTracker } from "./match-challenges.ts";
@@ -70,7 +71,7 @@ export interface TwoBoardOptions {
    */
   again?: boolean;
   /** The result's Back button's words (default "Back"; the dungeon's "Back to the dungeon"). */
-  backText?: string;
+  backText?: Key;
   /**
    * Match challenges, as startSolo's (docs/areas/match-challenges.md): three by a seed or by ids (the first required), counted over both
    * boards. The seed's pick is made once, so Try again keeps the same three.

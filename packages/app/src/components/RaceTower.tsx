@@ -8,10 +8,10 @@ import { clockShown } from "../clock-text.ts";
 import { StreakFire } from "./StreakFire.tsx";
 import { Glyph } from "./Glyph.tsx";
 import { nameEms } from "./Fit.tsx";
-import { t } from "../i18n/index.ts";
+import { dec, t } from "../i18n/index.ts";
 
 /** Points with their sign, to `dp` decimals (Crowd 50 v 50's are kept to 2: scoreDp). */
-const signed = (x: number, dp: number) => (x >= 0 ? "+" : "") + x.toFixed(dp);
+const signed = (x: number, dp: number) => (x >= 0 ? "+" : "") + dec(x, dp);
 /**
  * A phase 2 board decided, on its player's row (Standing.board): the word, or on the small rows (a phone's panel, its names
  * already short) a mark with the word as its title. While the board is on, nothing: the row is in, as any player still playing.
@@ -175,7 +175,7 @@ export function RaceTower({
           </span>
         )}
       </span>
-      <span class="t-pts">{r.out ? "out" : <LiveNumber value={r.points} format={pts} />}</span>
+      <span class="t-pts">{r.out ? t("match.outShort") : <LiveNumber value={r.points} format={pts} />}</span>
       <span class="t-avg">{r.out ? "" : pts(r.avg)}</span>
       <span class={`t-elo${r.rating !== null && r.rating === topRating ? " top" : ""}`}>
         {r.rating !== null && r.rating === topRating && <Glyph id="fire" />}

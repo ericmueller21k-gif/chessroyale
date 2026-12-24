@@ -43,7 +43,7 @@ function ForgerDone({ onGo }: { onGo: () => void }) {
         <ul class="fg-first-list">
           <li>
             <span class="fg-first-pic fg-first-xp" aria-hidden="true">
-              XP
+              {t("scoresheets.xpMark")}
             </span>
             <span>+{t("scoresheets.xp", { n: num(F.xp) })}</span>
           </li>

@@ -368,7 +368,7 @@ export function countParts(ms: number): string[] {
 
 /** A place: "2nd" in English, "#2" in the other languages. */
 export const ordinal = (n: number) =>
-  lang() !== "en" ? t("common.nth", { n }) : `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
+  lang() !== "en" ? (n === 1 ? t("common.first") : t("common.nth", { n })) : `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
 /** Points as chess writes them: 4.5 → "4½". */
 export const scoreText = (x: number) =>
   `${Math.floor(x) || (x % 1 ? "" : "0")}${x % 1 ? "½" : ""}`;
