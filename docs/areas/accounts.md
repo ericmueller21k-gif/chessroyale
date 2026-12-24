@@ -512,7 +512,7 @@ offered, how long each answer lasts).
   a new place to type, checks the age answer in the same PR. No account is made, and none that never answered signs in,
   without this device's answer (Nov 12).
 - An insert that names an account asks that it's still there (`ACCOUNT_THERE`, ledger.ts): a request or a room can cross its deletion.
-  The account hunt (`account-hunt.test.ts`: random play with a tally beside it; `ACCOUNT_HUNT=0:1000` for more) fails on a row left behind.
+  The account hunt (`account-hunt.test.ts`: random play with a tally beside it; `ACCOUNT_HUNT=0:300` for more) fails on a row left behind.
   A query over everyone's rows is kept or names its index (`account-scale.test.ts`).
   [2026-12-24-account-hunt.md](../decisions/2026-12-24-account-hunt.md).
 - A new table goes in `ACCOUNT_STORES` (`account-data.ts`: its part of the download, and what deleting does to it)

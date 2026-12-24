@@ -13,7 +13,7 @@ async function hunt(seed: number, faults: boolean) {
   return accountHunt(seed, worker as never, { faults });
 }
 
-/** The account hunt: `ACCOUNT_HUNT=0:1000 HUNT_OUT=<file> npx vitest run packages/server/test/account-hunt.test.ts` for more. */
+/** The account hunt: `ACCOUNT_HUNT=0:300 HUNT_OUT=<file> npx vitest run packages/server/test/account-hunt.test.ts` for more (a few hundred at a time: each run's worker stays in memory). */
 const [from, to] = (process.env.ACCOUNT_HUNT ?? "0:6").split(":").map(Number) as [number, number];
 
 describe("the account hunt: random play against the account server, with a separate tally of what each account holds", () => {
