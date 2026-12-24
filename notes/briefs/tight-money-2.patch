@@ -1,4 +1,4 @@
-From ed2dd92ca87057892a1ee305786bab4427cd8403 Mon Sep 17 00:00:00 2001
+From 17611a02ceb40c05c8bb15226c995035955c6335 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 22:27:03 +0000
 Subject: [PATCH] Payments: support is told what's really missing after a
@@ -7,17 +7,20 @@ Subject: [PATCH] Payments: support is told what's really missing after a
 - After a refund made by hand, what's back at Stripe is compared with what the purchase says went back (all of it for a payment never
   credited), less what ours still sends by itself. Our rows were added up before, so a refund that failed at Stripe, or one taken for
   another of ours, left the buyer short with no alert.
-- The "refund failed" alert says how much to send, or to send nothing when nothing is missing or ours still goes by itself.
+- The "refund failed" alert says how much to send, or to send nothing when nothing is missing or ours still goes by itself; on a disputed
+  payment, to look at the dispute first.
+- A payment never credited whose refund wasn't written yet is applied again before one made by hand is booked, so all of it goes back.
 - Our refund of a payment never credited is void only while all Stripe took is back there now, not by the event's older word.
 
 Claude-Session: https://claude.ai/code/session_01JuCWRumbsVqbP2NjJMFj8M
 ---
  docs/areas/payments.md                     |   4 +-
- packages/server/src/checkout.ts            |  21 ++-
- packages/server/src/purchases.ts           |  63 +++++++--
- packages/server/test/money-stories.test.ts |  45 +++++--
- packages/server/test/stripe.test.ts        | 149 +++++++++++++++++++--
- 5 files changed, 243 insertions(+), 39 deletions(-)
+ packages/server/src/checkout.ts            |  24 ++-
+ packages/server/src/purchases.ts           |  68 ++++++--
+ packages/server/test/money-stories.test.ts |  49 ++++--
+ packages/server/test/story.ts              |   7 +-
+ packages/server/test/stripe.test.ts        | 178 +++++++++++++++++++--
+ 6 files changed, 284 insertions(+), 46 deletions(-)
 
 diff --git a/docs/areas/payments.md b/docs/areas/payments.md
 index cfe145688..7dac0c787 100644
@@ -42,7 +45,7 @@ index cfe145688..7dac0c787 100644
    refunds row's `cents` is before tax. Closing an account or starting a hold doesn't expire its open checkout (one paid then is still
    credited, as the design has it: the hold stops new checkouts). Before players: the webhook endpoint (Eric ticks its events: the audit's list in `reports/payments-audit-2026-12-23.md`, step 5, **and `charge.dispute.updated` and `charge.dispute.funds_withdrawn`**, which say an inquiry became a dispute), its secret and the Access bypass
 diff --git a/packages/server/src/checkout.ts b/packages/server/src/checkout.ts
-index 82828e13d..708e21d78 100644
+index 82828e13d..abd14782b 100644
 --- a/packages/server/src/checkout.ts
 +++ b/packages/server/src/checkout.ts
 @@ -10,6 +10,7 @@ import {
@@ -53,7 +56,17 @@ index 82828e13d..708e21d78 100644
    handLine,
    orderNumber,
    pendingCheckouts,
-@@ -327,8 +328,8 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
+@@ -215,7 +216,8 @@ export async function sweepCheckouts(sql: Sql, stripe: Stripe, now: number, fail
+  * be dropped as a payment not ours, and the coins still came. A payment that isn't ours: nothing.
+  */
+ async function knowPayment(sql: Sql, stripe: Stripe, pi: string, now: number): Promise<void> {
+-  if (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ?", pi)) return;
++  // (One `unclaimed` was cut off before its refund was written: applied again, so ours comes before one made by hand is booked.)
++  if (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ? AND status != 'unclaimed'", pi)) return;
+   const id = await sessionOf(stripe, pi);
+   if (id && (await sql.first("SELECT 1 AS ok FROM purchases WHERE session_id = ?", id))) await applySession(sql, stripe, await readSession(stripe, id), now);
+ }
+@@ -327,8 +329,8 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
   *   - `charge.dispute.created` / `updated` / `funds_withdrawn` / `closed`: a real dispute is a chargeback (one that closes the account has
   *     the live hub forget it and closes its open checkouts); an inquiry only tells support (heardDispute). Closed won: ops is alerted
   *     (support gives the coins back by hand: not built).
@@ -64,7 +77,7 @@ index 82828e13d..708e21d78 100644
   */
  export async function handleStripeWebhook(request: Request, env: StripeEnv, deps: WebhookDeps): Promise<Response> {
    const stripe = stripeOf(env, deps.fetcher);
-@@ -374,9 +375,11 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
+@@ -374,9 +376,11 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
          if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a Dashboard refund changed twice while it was recorded");
          hand = r.id;
        }
@@ -78,7 +91,7 @@ index 82828e13d..708e21d78 100644
        if (line) deps.alert?.(line);
        break;
      }
-@@ -389,8 +392,14 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
+@@ -389,8 +393,14 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
      case "refund.failed":
      case "refund.updated":
      case "charge.refund.updated":
@@ -96,10 +109,10 @@ index 82828e13d..708e21d78 100644
      default:
        break;
 diff --git a/packages/server/src/purchases.ts b/packages/server/src/purchases.ts
-index 84f1785cc..f4c872615 100644
+index 84f1785cc..6a6567de4 100644
 --- a/packages/server/src/purchases.ts
 +++ b/packages/server/src/purchases.ts
-@@ -1279,19 +1279,56 @@ async function shortOf(sql: Sql, paymentIntent: string, atStripe: OursAtStripe):
+@@ -1279,19 +1279,61 @@ async function shortOf(sql: Sql, paymentIntent: string, atStripe: OursAtStripe):
    return Math.abs(short) <= rows.filter((r) => r.kind === "dashboard").length ? 0 : short;
  }
  /**
@@ -138,7 +151,7 @@ index 84f1785cc..f4c872615 100644
 +  const says = never ? charged : p.refunded_cents + taxBack(p.tax_cents, p.refunded_cents, p.cents);
 +  // (Ours of a payment never credited sends all that's left.)
 +  const short = never && coming.length ? 0 : says - sum - coming.reduce((n, r) => n + r.cents + taxBack(p.tax_cents, r.cents, p.cents), 0);
-+  return { p, never, coming: coming.length > 0, short, slack: never ? 0 : Math.max(0, rows.length - 1), over: never ? 0 : sum - says, back: back.length };
++  return { p, rows, never, coming: coming.length > 0, short, slack: never ? 0 : Math.max(0, rows.length - 1), over: never ? 0 : sum - says, back: back.length };
 +}
 +
 +/**
@@ -150,23 +163,28 @@ index 84f1785cc..f4c872615 100644
 +  const m = await missing(sql, paymentIntent, atStripe, charged, now);
 +  if (!m) return null;
 +  const line = `stripe: refund ${id} made by hand sent`;
-+  if (m.short > m.slack) return `${line} too little. Still to send by hand, taking no more coins: ${m.short} cents`;
++  if (m.short > m.slack) return `${line} too little. Still to send by hand, taking no more coins: ${m.short} cents in all`;
 +  if (m.p.status === "refunded" || m.over <= m.back) return null;
 +  return `${line} too much, by ${m.over} cents. The coins of the rest of order ${await orderNumber(m.p.session_id)} weren't taken: Refund in full takes them`;
 +}
 +
 +/**
 + * Support's line when a refund failed at Stripe (`cents`, its amount): how much of it to send by hand, or that nothing is to be sent,
-+ * because nothing is missing, or one of ours still goes by itself (sent by hand too, the buyer would have it twice; Dec 24).
++ * because nothing is missing, or one of ours still goes by itself (sent by hand too, the buyer would have it twice; Dec 24). Support's own
++ * that no row of ours holds, as it failed before we counted it or was sent again since: only support knows which.
 + */
 +export async function failedLine(sql: Sql, paymentIntent: string, id: string, cents: number, atStripe: OursAtStripe, charged: number, now: number): Promise<string> {
 +  const m = await missing(sql, paymentIntent, atStripe, charged, now);
++  if (!m && (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ? AND status = 'disputed'", paymentIntent)))
++    return `stripe: refund ${id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe`;
++  if (m && !m.coming && !m.never && atStripe.some((x) => x.id === id && !x.key) && !m.rows.some((r) => r.stripe_ref === id) && m.short <= m.slack)
++    return `stripe: refund ${id} failed, so its money didn't go back, and our records don't count it. Send its ${cents} cents by hand in Stripe's Dashboard, unless that's been done since`;
 +  if (m && m.short <= m.slack) return `stripe: refund ${id} failed. Send nothing by hand: ${m.coming ? "a refund of ours still goes by itself" : "the buyer has back all we owe"}`;
 +  return `stripe: refund ${id} failed, so its money didn't go back (any coins it took stay taken): send its ${m ? Math.min(cents, m.short) : cents} cents by hand in Stripe's Dashboard`;
  }
  
  /**
-@@ -1412,17 +1449,17 @@ export async function dashboardRefund(
+@@ -1412,17 +1454,17 @@ export async function dashboardRefund(
  
  /**
   * Refunds of ours that can't be sent any more, because the whole payment has gone back already by hand (`returned`: what Stripe has given
@@ -188,7 +206,7 @@ index 84f1785cc..f4c872615 100644
      JSON.stringify(ours.flatMap((x) => (x.live && x.key ? [x.key] : []))),
    );
 diff --git a/packages/server/test/money-stories.test.ts b/packages/server/test/money-stories.test.ts
-index f7a3f6e09..9a4cf7e83 100644
+index f7a3f6e09..d5a8cb21c 100644
 --- a/packages/server/test/money-stories.test.ts
 +++ b/packages/server/test/money-stories.test.ts
 @@ -102,7 +102,7 @@ class FakeStripe {
@@ -200,13 +218,21 @@ index f7a3f6e09..9a4cf7e83 100644
      return r;
    }
    /** The bank disputes a payment; or it only asks first (an inquiry), which later ends or becomes the dispute, under the same id. */
-@@ -249,22 +249,23 @@ class World {
+@@ -242,29 +242,30 @@ class World {
+   toSend = new Map<string, number>();
+   alert = (line: string) => {
+     this.alerts.push(line);
+-    const m = line.match(/^stripe: refund (\S+) made by hand .* no more coins: (\d+) cents$/);
++    const m = line.match(/^stripe: refund (\S+) made by hand .* no more coins: (\d+) cents in all$/);
+     if (m) {
+       const { pi } = this.stripe.refunds.find((r) => r.id === m[1])!;
+       this.toSend.set(pi, Number(m[2]));
        // (What failed there by now is in that amount.)
        for (const r of this.stripe.refunds) if (r.pi === pi && !r.live) this.failed.set(r.id, "seen to");
      }
 -    const failed = line.match(/^stripe: refund (\S+) failed/)?.[1];
 -    if (failed && !this.failed.has(failed)) this.failed.set(failed, "to send");
-+    const failed = line.match(/^stripe: refund (\S+) failed(?:\. Send nothing|.* send its (\d+) cents by hand)/);
++    const failed = line.match(/^stripe: refund (\S+) failed(?:\. Send nothing|.* [Ss]end its (\d+) cents by hand)/);
 +    if (failed && !this.failed.has(failed[1]!)) this.failed.set(failed[1]!, Number(failed[2] ?? 0) || "seen to");
      const over = line.match(/^stripe: refund (\S+) made by hand .* too much, .* Refund in full takes them$/);
      if (over) this.toClaim.add(this.stripe.refunds.find((r) => r.id === over[1])!.pi);
@@ -253,7 +279,7 @@ index f7a3f6e09..9a4cf7e83 100644
    }
  }
  
-+/** What support was told to send since `from` is really missing, to the cent, or the buyer would have it twice. */
++/** What support was told to send since `from` (but for its own refund that we don't count: it knows if it's sent) is really missing, to the cent, or the buyer would have it twice. */
 +async function asksRight(w: World, from: number) {
 +  for (const line of w.alerts.slice(from)) {
 +    const m = line.match(/^stripe: refund (\S+) .*(?:no more coins: | send its )(\d+) cents/);
@@ -297,6 +323,15 @@ index f7a3f6e09..9a4cf7e83 100644
          }
          await settled(w);
        });
+@@ -1046,7 +1069,7 @@ describe("buying coins, as random stories", () => {
+   }, STORY_MS);
+ 
+   it("at once, with calls that fail: no coin made or lost at any moment, and in the end the money at Stripe and the coins tell one story", async () => {
+-    for (const seed of seeds(30)) {
++    for (const seed of seeds(30, 920016)) {
+       const w = await world(seed);
+       await told(seed, w, async () => {
+         const users = new Map<string, User>();
 @@ -1063,8 +1086,10 @@ describe("buying coins, as random stories", () => {
            const line = await meanwhile(w);
            if (line) w.say(line);
@@ -308,37 +343,62 @@ index f7a3f6e09..9a4cf7e83 100644
          }
          await settled(w);
        });
+diff --git a/packages/server/test/story.ts b/packages/server/test/story.ts
+index 5bc6bc630..896656095 100644
+--- a/packages/server/test/story.ts
++++ b/packages/server/test/story.ts
+@@ -25,8 +25,11 @@ export function seeded(seed: number): Rng {
+   });
+ }
+ 
+-/** The seeds to play: `n` in CI, or STORY_SEEDS of them, from STORY_FROM. */
+-export const seeds = (n: number): number[] => Array.from({ length: Number(process.env.STORY_SEEDS ?? n) }, (_, i) => Number(process.env.STORY_FROM ?? 1) + i);
++/** The seeds to play: `n` in CI, and `also` ones that once found a bug; or STORY_SEEDS of them, from STORY_FROM. */
++export const seeds = (n: number, ...also: number[]): number[] => [
++  ...Array.from({ length: Number(process.env.STORY_SEEDS ?? n) }, (_, i) => Number(process.env.STORY_FROM ?? 1) + i),
++  ...(process.env.STORY_SEEDS ? [] : also),
++];
+ 
+ /** How long a run of them may take: about 0.1 s a story, and four times that on a slow machine. */
+ export const STORY_MS = Math.max(120_000, Number(process.env.STORY_SEEDS ?? 0) * 400);
 diff --git a/packages/server/test/stripe.test.ts b/packages/server/test/stripe.test.ts
-index 918b6cc32..ee355c1fd 100644
+index 918b6cc32..9291438d7 100644
 --- a/packages/server/test/stripe.test.ts
 +++ b/packages/server/test/stripe.test.ts
-@@ -3,7 +3,7 @@ import { BUY_LINES, PAYMENTS, REFUND_LINES, keyPrice, taxBack } from "@chessroya
+@@ -3,8 +3,8 @@ import { BUY_LINES, PAYMENTS, REFUND_LINES, keyPrice, taxBack } from "@chessroya
  import { buyKey, createGuest, createSession, ensureSchema, sessionsEndedSoFar, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
  import { forgetSecrets, handleAccountApi } from "../src/api.ts";
  import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
 -import { answerBand, chargeback, claimRefund, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
+-import { checkoutKey, formBody, forgetTax, isTestKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
 +import { answerBand, chargeback, claimRefund, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds, type SendRefund } from "../src/purchases.ts";
- import { checkoutKey, formBody, forgetTax, isTestKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
++import { checkoutKey, formBody, forgetTax, isTestKey, paidSession, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
  import { deleteAccount } from "../src/account-data.ts";
  import { memoryDb } from "./memory-db.ts";
+ 
 @@ -640,7 +640,7 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
      const alerts: string[] = [];
      expect((await handleStripeWebhook(await refundedHook(o.pi, T0 + 2 * DAY), env, { sql: o.sql, fetcher: o.stripe.fetcher, now: T0 + 2 * DAY, alert: (m: string) => alerts.push(m) })).status).toBe(200);
      expect(await o.state()).toEqual({ ...was, refunds: [{ kind: "coins", status: "sent", stripe_ref: hand.id }] });
 -    expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand for one of ours sent too little. Still to send by hand, taking no more coins: 1 cents`)]);
-+    expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand sent too little. Still to send by hand, taking no more coins: 1 cents`)]);
++    expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand sent too little. Still to send by hand, taking no more coins: 1 cents in all`)]);
    });
  
    it("less sent by hand than ours was to: support is told what's left, and sending it takes no coins and doesn't count again (Dec 24)", async () => {
-@@ -653,7 +653,7 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
+@@ -653,11 +653,11 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
        const one = stripe.dashboardRefund(pi, money - 100, T0 + 10 * MIN);
        if (retryFirst) expect(await retryRefunds(sql, T0 + 15 * MIN, refundSender(env, stripe.fetcher))).toBe(1);
        expect(await hears(T0 + 16 * MIN)).toBe(200);
 -      expect(alerts).toEqual([expect.stringContaining(`refund ${one.id} made by hand for one of ours sent too little. Still to send by hand, taking no more coins: 100 cents`)]);
-+      expect(alerts).toEqual([expect.stringContaining(`refund ${one.id} made by hand sent too little. Still to send by hand, taking no more coins: 100 cents`)]);
++      expect(alerts).toEqual([expect.stringContaining(`refund ${one.id} made by hand sent too little. Still to send by hand, taking no more coins: 100 cents in all`)]);
        // As the alert asks, in two parts: the first says what's left, and nothing is taken or counted.
        stripe.dashboardRefund(pi, 40, T0 + 20 * MIN);
        expect(await hears(T0 + 21 * MIN)).toBe(200);
+-      expect(alerts[1]).toContain("no more coins: 60 cents");
++      expect(alerts[1]).toContain("no more coins: 60 cents in all");
+       stripe.dashboardRefund(pi, 60, T0 + 22 * MIN);
+       expect([await hears(T0 + 23 * MIN), await hears(T0 + 24 * MIN)]).toEqual([200, 200]);
+       expect(alerts.length).toBe(2);
 @@ -675,7 +675,7 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
      expect(await refundCoins(d.sql, d.who.id, order, T0 + 2 * MIN, async () => ({ ok: false }))).toMatchObject({ ok: true, coins: 100, cents: 90, sent: false });
      const hand = d.stripe.dashboardRefund(d.pi, amount, T0 + 5 * MIN);
@@ -357,7 +417,7 @@ index 918b6cc32..ee355c1fd 100644
        if (how === "stuck") {
 -        // (Still owed, so the stuck alert goes on until support has sent the rest.)
 +        // (Still owed, so the stuck alert goes on until support has sent the rest; the schedule no longer does, so support is told how much.)
-+        expect(d.alerts.splice(0)).toEqual([expect.stringMatching(/too little\. Still to send by hand, taking no more coins: 3800 cents$/)]);
++        expect(d.alerts.splice(0)).toEqual([expect.stringMatching(/too little\. Still to send by hand, taking no more coins: 3800 cents in all$/)]);
          expect(await stuckRefunds(d.sql, late + MIN)).toBe(1);
          d.stripe.dashboardRefund(d.pi, 3800, late + 2 * MIN);
 -        expect(await d.hears("charge.refunded", { id: "ch_test_1", refunded: true }, late + 3 * MIN)).toBe(200);
@@ -365,7 +425,7 @@ index 918b6cc32..ee355c1fd 100644
        } else await retryRefunds(d.sql, late + 15 * MIN, refundSender(env, d.stripe.fetcher));
        expect(d.stripe.refunds.map((r) => r.amount), how).toEqual([1200, 3800]);
        expect([d.alerts, await stuckRefunds(d.sql, T0 + 30 * DAY), (await rowOf(d.sql, d.id))!.status, await coinsOf(d.sql, d.who.id)], how).toEqual([[], 0, "refunded", 0]);
-@@ -723,10 +724,142 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
+@@ -723,10 +724,167 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
    it("the same with less taken than our price: only what Stripe took goes back, and nobody is asked to send more (Dec 24)", async () => {
      const d = await paidUnheard("ann@example.com", { subtotal: 500 });
      d.stripe.dashboardRefund(d.pi, 100, T0 + 2 * MIN);
@@ -392,7 +452,7 @@ index 918b6cc32..ee355c1fd 100644
 +      const one = await hand(100, T0 + DAY + MIN);
 +      const two = await hand(gone - 101, T0 + DAY + 3 * MIN);
 +      await hand(1, T0 + DAY + 5 * MIN);
-+      const left = (r: { id: string }, n: number) => `stripe: refund ${r.id} made by hand sent too little. Still to send by hand, taking no more coins: ${n} cents`;
++      const left = (r: { id: string }, n: number) => `stripe: refund ${r.id} made by hand sent too little. Still to send by hand, taking no more coins: ${n} cents in all`;
 +      expect(d.alerts, how).toEqual([`stripe: refund ${sent.id} failed, so its money didn't go back (any coins it took stay taken): send its ${gone} cents by hand in Stripe's Dashboard`, left(one, gone - 100), left(two, 1)]);
 +      expect([await coinsOf(d.sql, d.who.id), await d.counts()], how).toEqual([0, { counted: 0, chargebacks: 0 }]);
 +    }
@@ -487,6 +547,31 @@ index 918b6cc32..ee355c1fd 100644
 +    expect(await n.fails(n.stripe.dashboardRefund(n.pi, 500, T0 + 2 * MIN), T0 + 3 * MIN)).toContain(nothing);
 +  });
 +
++  it("support's own refund failed before we counted it: nothing was taken, and it's told to send it again if it's still meant (Dec 24)", async () => {
++    const d = await paidUnheard("ann@example.com", { tax: 80 });
++    await applySession(d.sql, d.s, await readSession(d.s, d.id), T0 + MIN);
++    const r = d.stripe.dashboardRefund(d.pi, 1079, T0 + 2 * MIN);
++    Object.assign(r, { status: "failed" });
++    await d.hears("refund.failed", { id: r.id, status: "failed", amount: 1079 }, T0 + 3 * MIN);
++    await d.hears("charge.refunded", { id: "ch_test_1", amount: 1079 }, T0 + 4 * MIN);
++    expect(d.alerts).toEqual([`stripe: refund ${r.id} failed, so its money didn't go back, and our records don't count it. Send its 1079 cents by hand in Stripe's Dashboard, unless that's been done since`]);
++    expect([(await rowOf(d.sql, d.id))!.status, await coinsOf(d.sql, d.who.id)]).toEqual(["paid", 1100]);
++    // (On a payment the bank disputes, the money is the bank's.)
++    await d.hears("charge.dispute.created", { id: "dp_test_9", created: opened, status: "needs_response" }, T0 + 5 * MIN);
++    await d.hears("refund.failed", { id: r.id, status: "failed", amount: 1079 }, T0 + 6 * MIN);
++    expect(d.alerts.slice(1)).toEqual([`stripe: refund ${r.id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe`]);
++  });
++
++  it("a payment above our price, cut off before its refund was written, then partly sent back by hand: the rest still goes (Dec 24)", async () => {
++    const d = await paidUnheard("ann@example.com", { subtotal: 5000 });
++    // (Known and never credited, with no refund of it written.)
++    await creditPurchase(d.sql, paidSession(await readSession(d.s, d.id)), T0 + MIN);
++    expect((await rowOf(d.sql, d.id))!.status).toBe("unclaimed");
++    d.stripe.dashboardRefund(d.pi, 1200, T0 + 2 * MIN);
++    await d.hears("charge.refunded", { id: "ch_test_1", amount: 5000 }, T0 + 3 * MIN);
++    expect([d.stripe.refunds.map((r) => r.amount), (await rowOf(d.sql, d.id))!.status, d.alerts]).toEqual([[1200, 3800], "refunded", []]);
++  });
++
 +  it("a refund by hand failed at Stripe: whatever is short is told, also when the one sent again went for another of ours (Dec 24)", async () => {
 +    // (A part sent by hand fails while the rest is on its way from us, and our retry hears of the one sent again first.)
 +    const { sql, stripe, s, id, pi, hears, alerts } = await paidUnheard("ann@example.com", { tax: 80 });
@@ -500,7 +585,7 @@ index 918b6cc32..ee355c1fd 100644
 +    await retryRefunds(sql, T0 + DAY + 20 * MIN, refundSender(env, stripe.fetcher));
 +    await hears("charge.refunded", { id: "ch_test_1", amount: 1079 }, T0 + DAY + 21 * MIN);
 +    expect(alerts.slice(1)).toEqual([expect.stringContaining(`refund ${two.id} made by hand`)]);
-+    expect(alerts[1]).toMatch(/Still to send by hand.*: 539 cents$/);
++    expect(alerts[1]).toMatch(/Still to send by hand.*: 539 cents in all$/);
 +    stripe.dashboardRefund(pi, 539, T0 + DAY + 30 * MIN);
 +    await hears("charge.refunded", { id: "ch_test_1", amount: 1079 }, T0 + DAY + 31 * MIN);
 +    expect([alerts.length, (await rowOf(sql, id))!.status, await stuckRefunds(sql, T0 + 30 * DAY)]).toEqual([2, "refunded", 0]);
