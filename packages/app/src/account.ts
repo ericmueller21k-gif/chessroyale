@@ -305,6 +305,21 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /**
+ * A POST whose answer the caller reads whole, refusals too (PLAY, a new lobby). No answer, or one that isn't ours (a bare 500's page), says
+ * the app couldn't be reached, never the browser's own words for it (Dec 24).
+ */
+export async function postFor<T extends object>(path: string): Promise<{ res: Response; body: T }> {
+  try {
+    const res = await fetch(path, { method: "POST" });
+    const body: unknown = await res.json();
+    if (body && typeof body === "object") return { res, body: body as T };
+  } catch {
+    // Said below.
+  }
+  throw new Error(t("notices.offline"));
+}
+
+/**
  * A guest where sign-in is set up asks our server only what core's guestMayCall names (Eric, Dec 14: "I don't want anything wasting our
  * server resources for them"). Installed once as the app starts (main.tsx), around `fetch` itself, so every caller is covered, the ones
  * that fetch on their own too (the tower, friends, Squads, 1 v 1): a request to any other `/api/` route is answered here, unsent, as the

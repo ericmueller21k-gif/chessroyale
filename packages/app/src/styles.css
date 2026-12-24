@@ -595,6 +595,28 @@ p {
   -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
 }
+/* Coming back into an online game: its page before it's in (match-wait.tsx), the empty board and the panels where they stood. */
+.match-wait > * {
+  position: fixed;
+}
+.mw-board {
+  background-color: var(--sq-dark);
+}
+.mw-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--sq-light);
+  -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+}
+.mw-status {
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
 /* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
    going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
    of the board's two colors going around it (--sq-edge, core boards.ts boardVars), just outside the squares, so the board keeps its

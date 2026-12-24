@@ -287,6 +287,9 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
     const fit = () => {
       // (A two-board match sizes its boards itself, so it says: TwoBoards.tsx useSizes.)
       if (el.querySelector(".tb-screen")) return;
+      // (Coming back into a game, its page before it's in: as its menu was. match-wait.tsx.)
+      const wait = el.querySelector<HTMLElement>(".match-wait");
+      if (wait) return void el.classList.toggle("gm-labels", wait.dataset.labels === "1");
       const wrap = el.querySelector(".board-area .board-row > .board-wrap");
       const area = wrap?.closest(".board-area");
       if (!wrap || !area) {

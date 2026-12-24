@@ -35,7 +35,7 @@ import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./s
 import { useTrialOver } from "./trial.ts";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -73,6 +73,7 @@ import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor,
 import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
 import { lazyGroup, worded } from "./lazy.tsx";
 import { dropShell, markHome } from "./shell.ts";
+import { keepPage, keptPage, MatchWait, pageFits } from "./match-wait.tsx";
 import { PartySheet } from "./screens/SquadsParty.tsx";
 import { CrowdPartyScreen } from "./screens/CrowdParty.tsx";
 import { BotDuel, DuelQueue, NetDuel, savedDuelQueue, setRanked1v1Starter, startRanked1v1, type DuelSession } from "./duel.ts";
@@ -1601,6 +1602,8 @@ export function App() {
    * with the bar on whatever page you were on.
    */
   const duelLinkUsed = useRef(false);
+  const linksFollowed = useRef(false);
+  useEffect(() => void (linksFollowed.current = true), []);
   useEffect(() => {
     if (duelLinkUsed.current) return;
     if (duelLinkCode) {
@@ -1612,6 +1615,22 @@ export function App() {
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
   }, [!!profile]);
+  // The page of the online game on screen, noted for coming back into it: as this page goes away, and a second into each phase (a page
+  // that goes during a cut has no board to note). match-wait.tsx.
+  const gameOn = match instanceof NetMatch ? match.code : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
+  useEffect(() => {
+    if (!gameOn) return;
+    const keep = () => keepPage(gameOn);
+    const hidden = () => document.hidden && keep();
+    const soon = setTimeout(keep, 1000);
+    addEventListener("pagehide", keep);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      clearTimeout(soon);
+      removeEventListener("pagehide", keep);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [gameOn, match?.phase.kind, squads?.lobby?.phase]);
   // (After the one above: a search it starts is known by then. The tower's party and an invite's toast change without the app being drawn.)
   useEffect(busyChanged);
   useEffect(() => {
@@ -2485,7 +2504,7 @@ export function App() {
     // A code typed into Join that leads nowhere is "Can't join", not the note.
     m.typed = !!opts.typed;
     // Back into a match already being played: no queue screen on the way.
-    if (opts.resume) {
+    if (opts.resume || keptPage(m.code)) {
       m.resuming = true;
       m.auto = false;
     }
@@ -2521,8 +2540,7 @@ export function App() {
         if (chosenBoss()) params.set("boss", chosenBoss());
         else if (bossTierFromUrl()) params.set("boss", String(bossTierFromUrl()));
       }
-      const res = await fetch(`/api/lobby?${params}`, { method: "POST" });
-      const body = (await res.json()) as { code?: string; message?: string; banned?: boolean };
+      const { body } = await postFor<{ code?: string; message?: string; banned?: boolean }>(`/api/lobby?${params}`);
       if (body.banned) return showBanNotice();
       if (!body.code) throw new Error(body.message ?? t("notices.noLobby"));
       await screens;
@@ -2562,8 +2580,7 @@ export function App() {
       // (Already in line: from "let bots fill" when the servers were busy.)
       if (ticket) q.set("ticket", ticket);
       for (;;) {
-        const res = await fetch(`/api/play${q.size ? `?${q}` : ""}`, { method: "POST" });
-        const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean; signUp?: boolean };
+        const { res, body } = await postFor<{ code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean; signUp?: boolean }>(`/api/play${q.size ? `?${q}` : ""}`);
         if (run !== lineRun.current) return; // Canceled while asking.
         // (A guest where sign-in is set up, refused by the server's guest gate: the sign-up prompt in place of an error line.)
         if (body.signUp) {
@@ -2608,11 +2625,13 @@ export function App() {
   /** Whether PLAY run `run` is already waiting in line (a 429 then means "ask later", not an error). */
   // Once play is near (a match, the queue, the Boss raid screen, Squads, 1 v 1): the whole engine pool, the match's screens,
   // solo's code and its opening library (Nov 10, phone load: none of it on home), so entering a match doesn't wait for them.
+  /** The match's screens are in (or wouldn't load, which they say themselves). */
+  const [screensIn, setScreensIn] = useState(!!game.loaded());
   const playNear = !!match || !!inLine || raidOpen || !!squads || !!duelQueue || !!duel || !!awayMatch || !!awaySquads;
   useEffect(() => {
     if (!playNear) return;
     void enginePool().catch(() => {});
-    void game.preload();
+    void game.preload().then(() => setScreensIn(true));
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);
   const lineState = useRef(inLine);
@@ -3178,6 +3197,31 @@ export function App() {
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
   // A guest's trial is over (Dec 14, trial.ts): this screen alone, its Sign up and Sign in opening the landing's box at their views.
   if (trialOver) return <TrialEnded young={youngGuest()} onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
+  /** The code of the online game you're coming back into and that isn't in yet: its screens still loading, or the server not heard from. */
+  function comingBack(): string | null {
+    if (match instanceof NetMatch) {
+      const heard = match.phase.kind !== "loading" && (match.phase.kind !== "lobby" || (match.players.length > 0 && !match.started));
+      return match.resuming && !match.error && !match.gone && !(screensIn && heard) ? match.code : null;
+    }
+    if (match) return null;
+    if (duel) return duel instanceof NetDuel && !(screensIn && duel.snapshot().phase !== "waiting") ? duel.code : null;
+    if (squads) return !squads.error && !squads.gone && !(screensIn && squads.lobby) ? squads.code : null;
+    if (rejoining) return rejoinCode ?? squadsRejoin;
+    // (The first drawing of all, before the game's link is followed.)
+    return linksFollowed.current ? null : (linkCode ?? duelLinkCode ?? null);
+  }
+  // Coming back into a game this device was in: its own page while it's on its way, never its queue or a page with parts missing (match-wait.tsx).
+  const back = keptPage(comingBack());
+  if (back)
+    return pageFits(back) ? (
+      <GameFrame nav={matchNav}>
+        <MatchWait page={back} />
+      </GameFrame>
+    ) : (
+      <div class="fd-splash">
+        <Logo />
+      </div>
+    );
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (
