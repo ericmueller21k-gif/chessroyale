@@ -6,6 +6,7 @@ import type { MoveRecord, SimulBoardView } from "../game.ts";
 import { nth } from "../screens/StageBreak.tsx";
 import { t } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
+import { Fit } from "./Fit.tsx";
 import { boardSteps } from "../recluse-phase2.ts";
 import { Glyph } from "./Glyph.tsx";
 
@@ -271,7 +272,7 @@ export function StepNav({ s, class: cls = "" }: { s: ReturnType<typeof useSteps>
         <Chevrons back />
       </button>
       <span class="dv-steps-text">
-        {t("results.moveOf", { n: s.at + 1, of: s.last + 1 })} · {s.words}
+        <Fit k="results.moveOf" vars={{ n: s.at + 1, of: s.last + 1 }} hold /> · {s.words}
       </span>
       <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={s.at === s.last} onClick={() => s.step(1)}>
         <Chevrons />

@@ -177,7 +177,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                 {team && <span class={`team-chip ${team}`} title={view.teamLabel ?? ""} aria-label={view.teamLabel ?? ""} />}
                 {/* (Two short lines on a phone, so the numbers beside it fit.) */}
                 <span class="hud-stage-text">
-                  <span>{moveNo ? t("match.moveN", { n: moveNo }) : t("match.crowd")}</span>
+                  <span>{moveNo ? <Fit k="match.moveN" vars={{ n: moveNo }} /> : t("match.crowd")}</span>
                   <span class="muted">
                     <span class="hud-dot"> · </span>
                     {countdown ? (

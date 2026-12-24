@@ -20,7 +20,7 @@ import { watchLive } from "../live.ts";
 import { DuelQueue } from "../duel.ts";
 import { searchFoundAlert } from "../search.ts";
 import { AutoChessStart, type AcStartStep } from "./AutoChessStart.tsx";
-import { useFitLines } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
 import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
@@ -1950,7 +1950,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             <div class={`ac-shop${shopShut ? " shut" : ""}${dragPiece ? " selling" : ""}`} data-ac-drop="shop">
               <div class="ac-btns">
                 <button type="button" class={`ac-btn ac-xp${xpOff || shopShut ? " off" : ""}`} aria-disabled={xpOff || shopShut} aria-label={t("autochess.buyXpFor", { n: cfg.levels.buyXp, gold: cfg.levels.buyXpCost })} onClick={buyXpNow}>
-                  <span>{t("autochess.buyXp")}</span>
+                  <span><Fit k="autochess.buyXp" /></span>
                   <span class="ac-cost">
                     <i class="ac-coin" />
                     <b>{cfg.levels.buyXpCost}</b>
@@ -1966,7 +1966,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   aria-label={t("autochess.rerollFor", { gold: rerollNow })}
                   onClick={reroll}
                 >
-                  <span>{t("autochess.reroll")}</span>
+                  <span><Fit k="autochess.reroll" /></span>
                   <span class="ac-cost">
                     <i class="ac-coin" />
                     <b>{rerollNow}</b>

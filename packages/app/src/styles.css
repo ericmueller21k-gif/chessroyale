@@ -4297,6 +4297,12 @@ button.history-label {
     transform: translateY(16px) scale(0.92);
   }
 }
+/* (These two lines are as wide as the page, whatever their words.) */
+.results-top > .team-result,
+.results-top > .sq-rank-line {
+  align-self: stretch;
+  text-align: center;
+}
 .team-result {
   font-weight: 800;
 }
@@ -25581,7 +25587,7 @@ button.sq-tiny {
   min-width: 0;
   min-height: 52px;
   /* (Up to three lines keep the row's height.) */
-  padding: 1px 6px;
+  padding: 0 6px;
   font-size: 15px;
   line-height: 1.15;
 }
