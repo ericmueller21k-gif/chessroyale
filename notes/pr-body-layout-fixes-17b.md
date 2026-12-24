@@ -16,8 +16,7 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
   (the field was 4 px wide), five in a party at 320 px.
 - **The 50 v 50's chat** ends above the field, which used to cover half the newest message.
 - **The reward card** holds three prizes (smaller text on a window up to 600 px tall), and "10/10 ✓" stays on one line. Computers too.
-- **A Squads leader's card at 320x568:** PLAY is 56 px high (24 before) and Leave the party is on the screen.
-- **Admins:** ⚡ and 🏆 stand under the champion or right of him, off the tabs.
+- **A Squads leader's card at 320x568:** PLAY is 56 px high (24 before) and Leave the party is on the screen. **Admins:** ⚡ and 🏆 are off the tabs.
 
 **Checked**
 - All of these at 440x786, 390x664, 360x640 and 320x568 (end pages not at 320), in a real raid and a tower party of two.
