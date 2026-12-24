@@ -712,7 +712,13 @@ export async function raiseCase(sql: Sql, userId: string, status: "watch" | "rev
     await logCase(sql, userId, "note", by, reason, now);
     return false;
   }
-  await setCase(sql, userId, status, by, reason, now);
+  try {
+    await setCase(sql, userId, status, by, reason, now);
+  } catch (e) {
+    // (A case opened since the look above, two reports at once say: raised from what it is now. Dec 24.)
+    if (c || !/unique|constraint/i.test(String(e))) throw e;
+    return raiseCase(sql, userId, status, by, reason, now);
+  }
   return true;
 }
 

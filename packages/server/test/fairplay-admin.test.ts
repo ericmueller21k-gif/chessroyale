@@ -160,6 +160,16 @@ describe("bans", () => {
     expect(await banCheck(sql, alias, null, 2000 + (FAIRPLAY.evidenceDays + 2) * DAY)).toEqual({ banned: true });
   });
 
+  it("two reports of one player at the same moment: both kept, one case, the second a note on it (Dec 24)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const [a, b, x] = [await player(sql, "A", "a@example.com"), await player(sql, "B", "b@example.com"), await player(sql, "X", "x@example.com")];
+    expect(await Promise.all([a, b].map((who) => reportPlayer(sql, who, x.id, "Cheating", null, 5000)))).toEqual([{ ok: true }, { ok: true }]);
+    expect(await sql.all("SELECT reporter FROM reports WHERE target = ?", x.id)).toHaveLength(2);
+    expect(await caseOf(sql, x.id)).toMatchObject({ status: "watch" });
+    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", x.id)).map((l) => l.action).sort()).toEqual(["note", "watch"]);
+  });
+
   it("a cleared account isn't put back in review by the identity of an account deleted in review", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
