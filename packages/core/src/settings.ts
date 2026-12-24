@@ -4307,12 +4307,13 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  *   - `looks`: how many of his moves the one search scores (at the usual nodes), so the bad ones are there to draw.
  *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
  *     score worse a move is when it's a third as likely as the best (as eloDraw's).
- *   - `won`: meant for a rating over `above`, and his best move worth `from` (0 to 1) or more: he draws from the engine's `first` moves only.
- *     There the scores tie (often 26 of 29 moves at exactly 1) and only the engine's order tells them apart, so he wandered: after a power
- *     that lifts your pieces or lends him some (Alfil's Slam, the Stranger's Soul Blade), and in any won game. Very easy and the tower's
- *     floors to 13 are left as they were (Eric: "stupid easy").
- *   - `lost`: the same for a boss who is losing (his best move worth `to` or less; over `won.above` too): every move scores about 0, so he
- *     gave away the rest of his pieces and never came back, as he does with Maia (docs/decisions/2026-12-24-boss-by-boss.md).
+ *   - `ahead`, `decided`: only for a boss meant for a rating over `above`: Very easy and the tower's floors to 13 are left as they were
+ *     (Eric: "stupid easy"). Both keep a decided game from staying decided, as it doesn't with Maia (docs/decisions/2026-12-24-boss-by-boss.md):
+ *     - `ahead`: his best move worth `from` (0 to 1) or more, he draws `times` as loosely. Maia gives a lead back that much more often; without
+ *       it a boss whose power puts him ahead (Wrangler's showdown) never let go.
+ *     - `decided`: his best move worth `won` or more, or `lost` or less: of the moves within `tie` points of it, only the engine's `first`. There
+ *       most moves score the same and only the engine's order tells them apart, so he wandered: winning, after a power that lifts your pieces
+ *       or lends him some (Alfil's Slam, the Stranger's Soul Blade), and losing, when he handed over the rest and never came back.
  *   - `maxLoss`: never a move giving away more points than this. Under BOSS_CHECK.throwLoss, so an honest device never looks like it threw.
  *   - `captures`: how many times likelier a capture is than its score alone makes it. A person at these ratings takes a piece about
  *     twice as often as the plain draw did, and Dash's Clock Slap and Chandy's lock-on come only after a capture
@@ -4332,8 +4333,9 @@ export const BOSS_STAND_IN = {
     [2050, 5.5],
     [2500, 3],
   ] as readonly (readonly [number, number])[],
-  won: { above: 1000, from: 0.99, first: 3 },
-  lost: { to: 0.01, first: 3 },
+  above: 1000,
+  ahead: { from: 0.8, times: 2 },
+  decided: { won: 0.99, lost: 0.01, tie: 1, first: 3 },
   maxLoss: 75,
   captures: 2,
 } as const;
