@@ -3,8 +3,8 @@ import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup, worded } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
-import { account, buyCrateKey, buyShopCrate, buyShopItem, itemPrice, priceNow, type CratesBought } from "../account.ts";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { account, buyCrateKey, buyShopCrate, buyShopItem, discounted, itemPrice, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -278,12 +278,14 @@ const POP = {
  */
 function ShopPage({ onCrates }: { onCrates: () => void }) {
   const [pop, setPop] = useState<keyof typeof POP | Offer | null>(null);
-  const ribbon = discountLabel();
+  // (Only over a price that's struck through: a sale that ended with the page open takes its ribbons and line with it.)
+  const ribbon = (id: Offer) => discounted(id) && <span class="shop-ribbon">{discountLabel()}</span>;
+  const sale = (Object.keys(SHOP.prices) as Offer[]).some(discounted) && discountLabel();
   const tap = (id: Offer) => (offerOnSale(id) ? () => (play("menuSelect"), setPop(id)) : () => setPop("soon"));
   return (
     <>
       <p class="muted shop-line">
-        {ribbon ? `Everything in the shop is ${ribbon.replace(" OFF", " off")} during beta.` : "You can buy crates and crate keys with coins."}
+        {sale ? `Everything in the shop is ${sale.replace(" OFF", " off")} during beta.` : "You can buy crates and crate keys with coins."}
       </p>
       <section class="shop-offer" data-offer="bundle" aria-label="Special offer: Crate + Key Bundle">
         <span class="shop-offer-tab">
@@ -292,7 +294,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
           </svg>
           SPECIAL OFFER
         </span>
-        {ribbon && <span class="shop-ribbon">{ribbon}</span>}
+        {ribbon("bundle")}
         <span class="shop-offer-art">
           <BundleArt />
         </span>
@@ -322,7 +324,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
                 </svg>
               </button>
             )}
-            {ribbon && <span class="shop-ribbon">{ribbon}</span>}
+            {ribbon(id)}
             <span class="shop-card-art">
               <Art />
             </span>
@@ -342,8 +344,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
 function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
   const full = SHOP.prices[id];
   const now = priceNow(id);
-  // (Struck through only while our own discount is on, never for a price that changed since this page was opened.)
-  const was = now < full && now === shopPrice(full);
+  const was = discounted(id);
   return (
     <button type="button" class="shop-price" aria-label={was ? `${now} coins, was ${full}` : `${now} coins`} onClick={onTap}>
       <Coin />

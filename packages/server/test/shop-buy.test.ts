@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PAGE_TOO_OLD, TRACKERS, boardItemId, boardPrice, boardOfItem, championPrice, keyPrice, offerPrice, priceMoved, shopItem } from "@chessroyale/core";
+import { PAGE_TOO_OLD, TRACKERS, boardItemId, boardPrice, boardOfItem, championPrice, keyPrice, offerPrice, priceMoved, shopItem, shopPrices } from "@chessroyale/core";
 import { SPEND_RETRY, buyItem, buyKey, createGuest, ensureSchema, grantReward, setChatPicks, shopState, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches, newId } from "../src/ledger.ts";
@@ -261,11 +261,11 @@ describe("the price a coin buy says", () => {
   });
 
   for (const [name, path, body, now] of BUYS)
-    it(`${name}: another price is refused with the price now, none with "Reload it"; at the price shown it's bought, once`, async () => {
+    it(`${name}: another price is refused with the prices now, none with "Reload it"; at the price shown it's bought, once`, async () => {
       const p = await shopper(now * 2);
       for (const shown of [now - 1, now + 1, 0, String(now), null])
-        expect(await p.post(path, { ...body, request, price: shown }), String(shown)).toEqual({ status: 409, body: { message: priceMoved(now), price: now } });
-      expect(await p.post(path, { ...body, request })).toEqual({ status: 409, body: { message: PAGE_TOO_OLD, price: now } });
+        expect(await p.post(path, { ...body, request, price: shown }), String(shown)).toEqual({ status: 409, body: { message: priceMoved(now), price: now, prices: shopPrices() } });
+      expect(await p.post(path, { ...body, request })).toEqual({ status: 409, body: { message: PAGE_TOO_OLD, price: now, prices: shopPrices() } });
       expect([await p.coins(), p.spends()]).toEqual([now * 2, 0]);
       expect((await p.post(path, { ...body, request, price: now })).status).toBe(200);
       // (Asked again, whatever price it says or none: the same buy.)

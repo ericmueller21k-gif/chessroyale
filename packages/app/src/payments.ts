@@ -1,5 +1,5 @@
 import { BUY_LINES, PAYMENTS, buyBandOf, cratesFor, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { api, newRequestId, refreshProfile } from "./account.ts";
+import { api, newRequestId, priceNow, refreshProfile } from "./account.ts";
 
 /**
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
@@ -84,9 +84,9 @@ export const playLine = (coins: number): string => {
   return `or about ${n} ${n === 1 ? "game" : "games"} of play`;
 };
 
-/** How many crates a pack opens, each bought with its key (Dec 23): "opens 2 crates with keys". */
+/** How many crates a pack opens at the prices the Shop shows, each bought with its key (Dec 23): "opens 2 crates with keys". */
 export const cratesLine = (coins: number): string => {
-  const n = cratesFor(coins);
+  const n = cratesFor(coins, priceNow);
   return n === 1 ? "opens 1 crate with its key" : `opens ${count(n)} crates with keys`;
 };
 
