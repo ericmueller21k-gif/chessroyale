@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { AUTOCHESS } from "@chessroyale/core";
 import { beginRound, goldBreakdown, newMatch, piecesOn, refundFor, settleRound } from "@chessroyale/chess/autochess";
 import { clockWords, damageWords, endedWords, endWords, fightRulesWords, goldWords, incomeLines, headline, matchWords, moveCount, moveWords } from "../src/autochess/words.ts";
+import { loadAllWords } from "../src/i18n/index.ts";
+
+beforeAll(() => loadAllWords());
 
 describe("auto chess: what the result says", () => {
   it("the fight's rules, in the box while it plays, from the settings (short enough for a 320 px phone)", () => {

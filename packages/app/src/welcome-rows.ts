@@ -1,4 +1,5 @@
-import { WELCOME_GIFT, WELCOME_TEXT, welcomeGamesNeeded } from "@chessroyale/core";
+import { WELCOME_GIFT, welcomeGamesNeeded } from "@chessroyale/core";
+import { t } from "./i18n/index.ts";
 
 /**
  * The two Welcome Crate rows in the Crates tab (Eric, Nov 6: "you get both crates, but then they just have meters … 1 out of 5 …
@@ -74,24 +75,24 @@ export function welcomeRows(w: WelcomeIn, signedIn: boolean, rides: readonly Wel
     const ride = state !== "opened" ? undefined : i === opened - 1 ? latest : earlier;
     const line =
       state === "opened"
-        ? "Opened"
+        ? t("crates.welcomeOpened")
         : state === "ready"
           ? canOpen
-            ? "Ready"
-            : WELCOME_TEXT.locked
+            ? t("crates.welcomeReady")
+            : t("crates.welcomeLocked", { level: open })
           : !signedIn
             ? byLevel
-              ? "Sign in to get it"
-              : "Sign in to earn"
+              ? t("crates.signInGet")
+              : t("crates.signInEarn")
             : byLevel
-              ? "Given on your first visit"
-              : `Finish ${milestone} games to unlock`;
+              ? t("crates.firstVisit")
+              : t("crates.finish", { n: milestone });
     return {
       n: i + 1,
       milestone: goal,
       done,
       fill: done / goal,
-      meter: byLevel ? `Level ${done}/${goal}` : `${done}/${goal}`,
+      meter: byLevel ? t("crates.levelMeter", { done, goal }) : `${done}/${goal}`,
       state,
       canOpen,
       line,

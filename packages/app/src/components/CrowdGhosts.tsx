@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { pieceAt } from "@chessroyale/chess";
 import { BoardTurn, viewSquare, type QuarterTurn } from "../board-view.ts";
+import { t } from "../i18n/index.ts";
 
 const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
@@ -202,7 +203,7 @@ export function CrowdGhosts({
         return (
           <div key={`tag${square}`} style={row ? undefined : { left: `${to.left}%` }} class={`crowd-mark${row ? "" : " top"}${tight ? " tight" : ""}${you ? " you" : ""}${chosen ? (wins ? " chosen" : " not-chosen") : ""}`}>
             <div class="shade-tag crowd-tag" style={{ left: `${to.left + 6.25}%`, top: `${to.top}%` }}>
-              <span>{top.you ? "You" : top.name}</span>
+              <span>{top.you ? t("match.you") : top.name}</span>
             </div>
             {more > 0 && (
               <span key={`n${ps.length}`} class="crowd-count" style={{ left: `${to.left + 12.5}%`, top: `${to.top}%` }}>

@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { pieceWord, ultimate } from "../boss-words.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { BOSS_POWERS, type DoughLump, type DoughPiece } from "@chessroyale/core";
 import { ZEBRA_ANIM, bannerLeadMs, powerFxMs, withoutPiece, zebraStop } from "@chessroyale/chess";
@@ -44,13 +47,6 @@ export const ZEBRA_BEATS = {
 const B = ZEBRA_BEATS;
 
 const PIECE_NAME: Record<DoughPiece, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
-/** The words in the dock and under his banner: what each means for you. */
-export const ZEBRA_WORDS = {
-  drop: "Land on his dough to squash it.",
-  rise: "His dough rose.",
-  gold: "Your pawns can't take his gold piece.",
-  goldNone: "Nothing of his to gild.",
-} as const;
 
 // ---------------- The board under his moments ----------------
 
@@ -233,14 +229,14 @@ export function OvenTimers({ boss, moments, crowdMoved = false }: { boss: BossVi
   const rising = ms.filter((m) => m.kind === "doughRise" && now < m.at + m.ms);
   const landing = ms.find((m) => m.kind === "doughDrop" && now < m.at + B.drop.landAt)?.square;
   return (
-    <span class="dd-timers" role="group" aria-label="Don Dough's oven timers" data-lumps={z.lumps.length}>
+    <span class="dd-timers" role="group" aria-label={say("boss.ovenTimers")} data-lumps={z.lumps.length}>
       {Array.from({ length: BOSS_POWERS.doughLive }, (_, i) => {
         const l = z.lumps.find((x) => x.slot === i && x.square !== landing) ?? null;
         const ring = !l ? rising.find((m) => m.square && slotOfRise(key, z, m.square) === i) : null;
         if (ring && ring.shape) return <span key={`r${i}`} class="dd-slot" data-slot={i} data-ring="1"><TimerCanvas kind={ring.shape as DoughPiece} left={0} ding /></span>;
         if (!l) return <span key={`e${i}`} class="dd-slot empty" data-slot={i} />;
         return (
-          <span key={`l${l.n}`} class="dd-slot" data-slot={i} data-square={l.square} aria-label={`${PIECE_NAME[l.piece]} dough on ${l.square}: ${left(l)} ${left(l) === 1 ? "move" : "moves"} left`}>
+          <span key={`l${l.n}`} class="dd-slot" data-slot={i} data-square={l.square} aria-label={say("boss.doughOn", { piece: pieceWord(l.piece), square: l.square, n: left(l) })}>
             <TimerCanvas kind={l.piece} left={left(l)} seen={`${key}:${l.n}`} />
           </span>
         );
@@ -304,7 +300,7 @@ function squashMoment({ moment }: MomentProps) {
 function goldMoment({ moment, banner, cast }: MomentProps) {
   return (
     <div class="power-moment pm-gold" data-square={moment.square ?? ""}>
-      {banner("GOLD PLATE!", moment.square ? ZEBRA_WORDS.gold : ZEBRA_WORDS.goldNone, "zebra")}
+      {banner(say("boss.goldPlate"), say(moment.square ? "boss.goldWhat" : "boss.goldNone"), "zebra")}
       {cast("gild", B.gold.gildAt)}
     </div>
   );
@@ -325,11 +321,11 @@ const MOMENTS: Record<"doughDrop" | "doughRise" | "doughSquash" | "goldPlate" | 
     order: 4,
     kit: "cheer",
     lineAt: B.rise.popAt,
-    dock: () => ZEBRA_WORDS.rise,
+    dock: () => dockSay("boss.doughRose"),
     line: (kit, m) => (kit ? pickLine(kit, (m as Moment).shape === "q" ? "bigCheer" : "cheer", m.key) : null),
     view: riseMoment,
   },
-  doughDrop: { order: 5, kit: "power", lineAt: B.drop.landAt, dock: () => ZEBRA_WORDS.drop, view: dropMoment },
+  doughDrop: { order: 5, kit: "power", lineAt: B.drop.landAt, dock: () => dockSay("boss.doughDrop"), view: dropMoment },
   // (His comment on your opening: a line in his voice, no moment of its own.)
   openingTalk: { order: 6, kit: "power", line: (_, m) => openingLine((m as Moment).opening, m.pick ?? 0), view: () => null },
 };
@@ -369,7 +365,7 @@ export function zebraTurnMoments(boss: BossView, now = Date.now()): Moment[] {
 export const ZEBRA_UI = {
   id: "zebra",
   // (Gold Plate comes at the start of his turn after the warning: after your move.)
-  ultimate: { name: "Gold Plate", when: "After your move" },
+  ultimate: ultimate("boss.ultGold", "boss.afterYourMove"),
   moments: MOMENTS,
   // His oven timers, in the boss bar's free room right of his bars; on a computer from 1100 px, at his feet by the board's bottom-left
   // corner (Eric, Nov 27).

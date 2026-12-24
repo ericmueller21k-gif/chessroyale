@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
 import { chess960Fen, legalMoves, type ClientMessage, type NetPhase2 } from "@chessroyale/chess";
 import { PHASE_CHANGE } from "../src/recluse-phase2.ts";
@@ -9,6 +9,9 @@ import type { Phase } from "../src/game.ts";
 import { bannerOn, resetBattleBanners } from "../src/battle-banners.ts";
 import { seatKey, setQueue, yours } from "../src/board/yours.ts";
 import { bossVoice } from "../src/speech.tsx";
+import { loadAllWords } from "../src/i18n/index.ts";
+
+beforeAll(() => loadAllWords());
 
 /** Whether this device's profile says admin (as /api/me does for an email in ADMIN_EMAILS): his room's "Win this form". */
 const who = vi.hoisted(() => ({ admin: false }));

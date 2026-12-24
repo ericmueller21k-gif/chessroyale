@@ -1,3 +1,4 @@
+import { t as say } from "../i18n/index.ts";
 import { memo } from "preact/compat";
 import { RECLUSE_PHASE2 } from "@chessroyale/core";
 import { heartDrain, slashLook, type SlashLook } from "../recluse-phase2.ts";
@@ -96,7 +97,7 @@ export function Hearts({ b, now, clock = now }: { b: Pick<SimulBoardView, "heart
   // (Your heart at stake, the top one left: draining while it's your move, empty as it's cut.)
   const drain = heartDrain(b, clock);
   return (
-    <span class="rc-hearts" role="img" aria-label={`Hearts: ${b.hearts} of ${n}`} data-hearts={b.hearts} style={{ "--rc-hearts": n }}>
+    <span class="rc-hearts" role="img" aria-label={say("boss.hearts", { n: b.hearts, max: n })} data-hearts={b.hearts} style={{ "--rc-hearts": n }}>
       {Array.from({ length: n }, (_, i) => {
         const draining = drain !== null && i === lost;
         return (
@@ -114,4 +115,4 @@ export function Hearts({ b, now, clock = now }: { b: Pick<SimulBoardView, "heart
 export const lostToHearts = (b: Pick<SimulBoardView, "result" | "slashAt">): boolean => b.result?.how === "slow" && b.slashAt !== null;
 
 /** The word over a board lost to its last heart (Eric, Nov 16: a "wasted" style fade to grey, a clean word over it). */
-export const TOO_SLOW_WORD = "TOO SLOW";
+export const tooSlowWord = (): string => say("boss.tooSlow");

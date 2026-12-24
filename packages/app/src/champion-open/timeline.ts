@@ -61,7 +61,6 @@ export function chromaLight(id: ChromaId): readonly [string, string, ...string[]
   const c = CHROMAS.find((x) => x.id === id)!;
   return SHINES[id] ?? [c.hex, c.hex2 ?? c.hex];
 }
-export const chanceText = (id: ChromaId): string => `${CHROMAS.find((c) => c.id === id)!.weight}% chance`;
 
 /** The opening's made sounds (the champion's own are played apart: SHOW). */
 export const openCues = (id: ChromaId): CrateCue[] => [

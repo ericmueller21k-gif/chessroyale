@@ -45,6 +45,8 @@ You may put more of the sentence inside when the rest changes with the number to
 - **Never translated:** HunChess, Classic Gold (a board's name), and the names of bosses, the God King and other characters stay as
   they are in English. Chess Town, Boss Battle, Ladder, Squads, Relay and Daily Quests are modes and places: translate them, and use
   the same word everywhere (put it in your glossary).
+- **`crates.whyBoss`:** `{boss}` is "Babur's" in English and the bare name ("Babur") in yours: say whose in the sentence.
+- **Names of items, crates, boards and champions** aren't in these files. They stay in English for now.
 - Language names in the picker are each in their own language (`Español`, `Português`), so they aren't in these files.
 
 ## Not in these files yet

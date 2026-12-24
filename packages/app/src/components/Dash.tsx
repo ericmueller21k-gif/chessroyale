@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { DASH_ANIM, POWER_FX, fenAtPly, hangOnTimeline, pieceAt, popOffPending, scrambleLeft, scrambleSecondsOf, type DashView } from "@chessroyale/chess";
@@ -60,17 +63,19 @@ const B = DASH_BEATS;
 
 /** The words under his banner and in the dock: what each means for you. */
 export const DASH_WORDS = {
-  scramble: (moves: number, seconds: number) => `Your next ${moves} moves: ${seconds} seconds each`,
-  slap: "He stole time off your clock",
+  scramble: (moves: number, seconds: number) => say("boss.scrambleWhat", { n: moves, seconds }),
+  get slap() {
+    return dockSay("boss.slapped");
+  },
   /**
    * Your time ran out (his flag). On a time bank, the kind of move played (safe, or past TIMEOUT_MOVE.safeAllowed a random one)
    * and the count toward being removed (CROWD_MISSES.allowed: one more loses the battle); a raid's move timer, the move alone.
    */
-  flag: (no?: number) => (no ? `Out of time: a ${timeoutRandom(no) ? "random" : "safe"} move was played (${no} of ${CROWD_MISSES.allowed})` : "Out of time: a safe move was played for you"),
+  flag: (no?: number) => (no ? dockSay(timeoutRandom(no) ? "boss.outRandom" : "boss.outSafe", { n: no, max: CROWD_MISSES.allowed }) : dockSay("boss.outOfTime")),
 } as const;
 
 /** What a slap took, as the flying chip says it ("−30s"). */
-export const slapText = (ms: number): string => `−${Math.round(ms / 1000)}s`;
+export const slapText = (ms: number): string => say("boss.slapTook", { n: Math.round(ms / 1000) });
 
 // ---------------- His moments ----------------
 
@@ -143,7 +148,7 @@ function scrambleMoment({ boss, moment, banner }: MomentProps & { moment: Moment
   const sc = boss.powers?.dash?.scramble;
   return (
     <div class="power-moment pm-scramble pm-stay" data-turn={moment.key} data-seconds={sc?.seconds ?? scrambleSecondsOf(0)}>
-      {banner("TIME SCRAMBLE!", DASH_WORDS.scramble(sc?.moves ?? BOSS_POWERS.scrambleMoves, sc?.seconds ?? scrambleSecondsOf(0)), "dash")}
+      {banner(say("boss.timeScramble"), DASH_WORDS.scramble(sc?.moves ?? BOSS_POWERS.scrambleMoves, sc?.seconds ?? scrambleSecondsOf(0)), "dash")}
       <InPlace runKey={moment.key} anims={["timeScramble"]} since={moment.at + B.scramble.castAt} />
     </div>
   );
@@ -329,7 +334,7 @@ export function hangOnFen(boss: BossView, moments: readonly Moment[], now: numbe
 
 /** His extra move after a failed Scramble Rush: its own moment as it lands (Hollow's "TWICE!" in his colors; his line came as time was up). */
 function rushExtraMoment({ boss, banner }: MomentProps) {
-  return <div class="power-moment pm-extra pm-stay">{banner("TWICE!", `${boss.name} moves again`, "dash")}</div>;
+  return <div class="power-moment pm-extra pm-stay">{banner(say("boss.twice"), say("boss.movesAgain", { boss: boss.name }), "dash")}</div>;
 }
 
 /** One of his lines for a moment, the same on every screen (by the moment's key). */
@@ -354,7 +359,7 @@ const MOMENTS: Record<"slap" | "scramble" | "flag" | "clockFit" | "popOff" | "po
   hangOnAlmost: { order: 3, view: hangOnMoment, line: (_kit, m) => lineOf(DASH_HANG_ON_LINES.almost, m.key), priority: () => INTERRUPT },
   hangOnSorry: { order: 4, view: hangOnMoment, lineAt: hangOnTimeline().sorryAt - hangOnTimeline().windAt, line: (_kit, m) => lineOf(DASH_HANG_ON_LINES.sorry, m.key), priority: () => INTERRUPT },
   // (His Scramble Rush a turn ahead, as any ultimate's warning: RAGE!, "Next turn: Scramble Rush", his clock held up, his line.)
-  rushWarn: { order: 1, kit: "ultimateWarn", view: (p) => rageWarn(p, "Scramble Rush", undefined, true), line: (_kit, m) => lineOf(DASH_RUSH_LINES.warn, m.key) },
+  rushWarn: { order: 1, kit: "ultimateWarn", view: (p) => rageWarn(p, say("boss.ultRush"), undefined, true), line: (_kit, m) => lineOf(DASH_RUSH_LINES.warn, m.key) },
   rushExtra: { order: 3, kit: "ultimateHit", own: (boss) => ownPowers(boss, "dash")?.dash?.rush?.extra === "played" && !!boss.powers?.events.some((e) => e.kind === "rushExtra"), view: rushExtraMoment, line: () => null },
 };
 
@@ -382,7 +387,7 @@ export function ScrambleCount({ boss, startsAt, deadline }: { boss: BossView | n
   if (!left || !d?.scramble) return null;
   return (
     // (The app's own big 3-2-1, .center-count's .cc-num, in his orange: the round start's count, reused.)
-    <div class="center-count dash-count" role="timer" aria-label={`${secs} seconds left. Time Scramble: ${left} of ${d.scramble.moves} moves left`} data-secs={secs} data-left={left}>
+    <div class="center-count dash-count" role="timer" aria-label={say("boss.scrambleLeftSaid", { secs, n: left, max: d.scramble.moves })} data-secs={secs} data-left={left}>
       {secs > 0 && (
         <div key={secs} class={`cc-num dc-n${secs <= 1 ? " last" : ""}`} aria-hidden="true">
           {secs}
@@ -423,13 +428,13 @@ export function TickTally({ boss, moments }: { boss: BossView; moments: () => Mo
   const left = d.scramble ? scrambleLeft({ ultAt: d.scramble.at }, boss.crowdMoves + 1, { scrambleMoves: d.scramble.moves }) : 0;
   const mood = playing?.kind === "slap" ? `ding:${playing.key}` : left ? "rattle" : "";
   return (
-    <span class={`tk-tally${left ? " scrambling" : ""}${d.stolen ? "" : " none"}`} role="group" aria-label={left ? `Time Scramble: ${left} moves left` : `Dash has stolen ${clockShown(d.stolen)}`} data-stolen={d.stolen} data-slaps={d.slaps}>
+    <span class={`tk-tally${left ? " scrambling" : ""}${d.stolen ? "" : " none"}`} role="group" aria-label={left ? say("boss.scrambleMoves", { n: left }) : say("boss.dashStole", { time: clockShown(d.stolen) })} data-stolen={d.stolen} data-slaps={d.slaps}>
       <span class="tk-tick" aria-hidden="true">
         {/* (A new mood starts its CSS animation again on a new key, his still drawn again: a slap's bob is keyed by the slap.) */}
         <TickStill key={mood} mood={mood} />
       </span>
       <b class="tk-text" aria-hidden="true">
-        {left ? `${d.scramble!.seconds}s × ${left}` : `−${clockShown(d.stolen)}`}
+        {left ? say("boss.scrambleTally", { secs: d.scramble!.seconds, n: left }) : `−${clockShown(d.stolen)}`}
       </b>
     </span>
   );
@@ -440,7 +445,7 @@ export const DASH_UI = {
   // (Time Scramble's warning: RAGE!, "Next turn: Time Scramble". His Scramble Rush's: "Next turn: Scramble Rush", `rushWarn`.)
   // (Every moment where he stands, the warning's too: never over the board.)
   inPlace: true,
-  ultimate: { name: "Time Scramble" },
+  ultimate: ultimate("boss.ultScramble"),
   moments: MOMENTS,
   // Tick and the time Dash has stolen, in the boss bar's free room right of his bars.
   barProp: ({ boss, moments }) => <TickTally boss={boss} moments={moments} />,

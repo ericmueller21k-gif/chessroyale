@@ -12,9 +12,10 @@ let answers: (object | number | "lost")[] = [];
 let sent: { path: string; body: Record<string, unknown> }[] = [];
 let page: EventTarget & { visibilityState: string };
 let tab: EventTarget;
+let t: (typeof import("../src/i18n/index.ts"))["t"];
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   [answers, sent] = [[], []];
   page = Object.assign(new EventTarget(), { visibilityState: "visible" });
@@ -31,6 +32,10 @@ beforeEach(() => {
     return typeof a === "number" ? Response.json({ message: `status ${a}` }, { status: a }) : Response.json(a);
   });
   vi.resetModules();
+  // (The coin screen's words, as its chunk loads them.)
+  const words = await import("../src/i18n/index.ts");
+  await words.loadAllWords();
+  t = words.t;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -68,14 +73,14 @@ describe("back from Stripe's page", () => {
   });
 
   it("no answer: says the coins will still arrive and asks again, at once as the connection comes back; a refusal ends it with its line; the pop-up closed, it still asks", async () => {
-    const { COIN_WORDS, watchPaid } = await import("../src/payments.ts");
+    const { watchPaid } = await import("../src/payments.ts");
     const heard: PaidAnswer[] = [];
     answers = ["lost", 500];
     const watch = watchPaid("cs_1", (r) => heard.push(r));
     await flush();
     tab.dispatchEvent(new Event("online"));
     await flush();
-    expect(heard).toEqual([1, 2].map(() => ({ status: "pending", message: COIN_WORDS.paidNoAnswer })));
+    expect(heard).toEqual([1, 2].map(() => ({ status: "pending", message: t("coins.paidNoAnswer") })));
     watch.stop();
     answers = [409];
     await vi.advanceTimersByTimeAsync(W.soonMs);
@@ -101,7 +106,7 @@ it("a Refund with no answer, pressed again: it says so, and gets the refund made
   const { refundPurchase } = await import("../src/payments.ts");
   const { NO_ANSWER } = await import("../src/account.ts");
   answers = ["lost", { coins: 200, cents: 199 }, 409];
-  expect(await refundPurchase("A").catch((e: Error) => e.message)).toBe(NO_ANSWER);
+  expect(await refundPurchase("A").catch((e: Error) => e.message)).toBe(t(NO_ANSWER));
   expect(await refundPurchase("A")).toEqual({ coins: 200, cents: 199 });
   await refundPurchase("A").catch(() => undefined);
   expect(sent.map((s) => s.body)).toEqual([{ order: "A" }, { order: "A", again: true }, { order: "A" }]);

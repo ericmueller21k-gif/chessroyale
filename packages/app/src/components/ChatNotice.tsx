@@ -1,3 +1,4 @@
+import { t, clockLocale } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { account, chatNoticeSeen, onAccountChange, pointsBackLine, pointsBackSeen } from "../account.ts";
 import { FdButton } from "./FrontDoor.tsx";
@@ -13,25 +14,27 @@ export function ChatNotice() {
   const notice = account().profile?.chatMod?.notice;
   if (!notice) return null;
   const close = () => void chatNoticeSeen();
-  const until = notice.until ? new Date(notice.until).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  const until = notice.until ? new Date(notice.until).toLocaleString(clockLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   const ban = notice.kind === "ban";
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="chat-notice-title">
         <div class="fd-sheet-head">
-          <h2 id="chat-notice-title">{ban ? "Your chat is off" : "A note about your chat"}</h2>
-          <button type="button" class="fd-icon-btn" aria-label="Close" onClick={close}>
+          <h2 id="chat-notice-title">{t(ban ? "notices.chatOff" : "notices.chatNote")}</h2>
+          <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={close}>
             ✕
           </button>
         </div>
         <p class="fd-sub">
           {ban
-            ? `A moderator turned your chat off ${until ? `until ${until}` : "for good"}. You can still read chat and play.`
-            : "A moderator looked at your chat. Please keep it friendly: next time it may be turned off."}
+            ? until
+              ? t("notices.chatOffUntil", { date: until })
+              : t("notices.chatOffForGood")
+            : t("notices.chatWarned")}
         </p>
         {notice.note && <p class="fd-sub chat-notice-note">“{notice.note}”</p>}
         <FdButton primary onClick={close}>
-          Got it
+          {t("common.gotIt")}
         </FdButton>
       </div>
     </div>
@@ -54,14 +57,14 @@ export function PointsBackNotice() {
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="fd-sheet points-back-notice" role="dialog" aria-modal="true" aria-labelledby="points-back-title">
         <div class="fd-sheet-head">
-          <h2 id="points-back-title">Rank Protection</h2>
-          <button type="button" class="fd-icon-btn" aria-label="Close" onClick={close}>
+          <h2 id="points-back-title">{t("notices.rankProtection")}</h2>
+          <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={close}>
             ✕
           </button>
         </div>
         <p class="fd-sub">{pointsBackLine(back)}</p>
         <FdButton primary onClick={close}>
-          OK
+          {t("common.ok")}
         </FdButton>
       </div>
     </div>

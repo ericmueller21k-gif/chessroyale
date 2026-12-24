@@ -19,6 +19,8 @@ import { account } from "../account.ts";
 import type { BossView, GameView } from "../game.ts";
 import { sideOf } from "../boss-side.ts";
 import { useTowerBanter } from "../tower-banter.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
 import "../tower.css";
 
 /**
@@ -73,7 +75,8 @@ export function TowerStrip({ match, item = false }: { match: GameView; item?: bo
   return (
     <span class={`tw-strip${chip ? " tw-strip-item" : ""}`} data-tower-floor={play.floor}>
       <span class="tw-strip-top">
-        Battle Tower<span> · Floor {play.floor}</span>
+        {t("tower.title")}
+        <span>{t("tower.stripFloor", { floor: play.floor })}</span>
       </span>
       {chip}
     </span>
@@ -106,8 +109,12 @@ export function TowerColTitle({ match }: { match: GameView }) {
   if (!play) return null;
   return (
     <div class="tw-col-title" data-tower-floor={play.floor}>
-      <span class="tw-col-name">Battle Tower</span>
-      <span class="tw-col-floor">Floor {play.floor}</span>
+      <span class="tw-col-name">
+        <Fit k="tower.title" />
+      </span>
+      <span class="tw-col-floor">
+        <Fit k="tower.floor" vars={{ floor: play.floor }} />
+      </span>
       <TowerHearts lives={livesOf(play.lives)} class="tw-match-lives tw-col-lives" />
     </div>
   );
@@ -226,7 +233,7 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
   // (A folded part's flex-grow 1, the open one's 3(n - 1): it takes OPEN_SHARE of the room the gaps and outlines leave.)
   const grow = (OPEN_SHARE / (1 - OPEN_SHARE)) * (n - 1);
   return (
-    <div data-tut="floor-bosses" class={`boss-bar tw-bar tw-bar-${n}`} style={{ "--tw-n": n, "--tw-open": OPEN_SHARE }} role="status" aria-label={`${side.bosses.map((b) => b.name).join(", ")}; ${side.bosses[side.toMove]?.name ?? ""} to move`}>
+    <div data-tut="floor-bosses" class={`boss-bar tw-bar tw-bar-${n}`} style={{ "--tw-n": n, "--tw-open": OPEN_SHARE }} role="status" aria-label={t("tower.barLabel", { bosses: side.bosses.map((b) => b.name).join(", "), boss: side.bosses[side.toMove]?.name ?? "" })}>
       {side.bosses.map((b, i) => {
         const on = i === side.toMove;
         const isOpen = i === open;
@@ -240,7 +247,7 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
             role="button"
             tabIndex={0}
             aria-expanded={isOpen}
-            aria-label={`${b.name}${on ? ", to move" : ""}`}
+            aria-label={on ? t("tower.bossToMove", { boss: b.name }) : b.name}
             onClick={() => tap(i, isOpen || on)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" && e.key !== " ") return;
@@ -248,7 +255,7 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
               tap(i, isOpen || on);
             }}
           >
-            {on && <span class="tw-tag">TO MOVE</span>}
+            {on && <span class="tw-tag">{t("tower.toMove")}</span>}
             {/* (A folded boss's words, a phone's (Eric, Nov 21): over the bar beside his window, never inside it (the window would cut
                 them), toward the open part; his part doesn't open for the line. The room is a card wide, so the bubble fits as a lone bar's.) */}
             {!computer && !isOpen && (

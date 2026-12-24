@@ -1,3 +1,4 @@
+import { t as say } from "../i18n/index.ts";
 import { BoardTurn, viewSquare, type QuarterTurn } from "../board-view.ts";
 import { boardSquares } from "../board/dom.ts";
 import { Fragment, type ComponentChildren } from "preact";
@@ -287,7 +288,7 @@ export function KingSummon({
   const pct = (v: number) => `${v / 8}%`;
   const hideClass = present ? ` hide-king-${side}` : "";
   return (
-    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
+    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={say(mode === "move" ? "boss.kingPlays" : "boss.kingStrikes", { name: TheChampion() })}>
       <svg class="ks-fx" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="ks-glow">
@@ -469,7 +470,7 @@ export function KingCommand({
     </div>
   );
   return (
-    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
+    <div ref={ref} class={`king-command ${mode}`} aria-label={say(mode === "move" ? "boss.kingPlays" : "boss.kingStrikes", { name: TheChampion() })}>
       {t >= C.cutAt && t < C.cutAt + C.cutMs && <KingCutIn mode={mode} side={side} san={san} piece={piece} bossIcon={bossIcon} ms={C.cutMs} />}
       {createPortal(fx, document.body)}
     </div>
@@ -567,7 +568,7 @@ export function KingCutIn({
   ms?: number;
 }) {
   return (
-    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `${TheChampion()} plays ${san}` : `${TheChampion()} strikes`}>
+    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? say("boss.kingPlaysSan", { name: TheChampion(), move: san ?? "" }) : say("boss.kingStrikesShort", { name: TheChampion() })}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />
@@ -576,7 +577,7 @@ export function KingCutIn({
         </span>
         <span class="fb-words kc-words">
           <span class="kc-label">{championName()}</span>
-          <span class="fb-text kc-text">{mode === "move" ? san : "STRIKE!"}</span>
+          <span class="fb-text kc-text">{mode === "move" ? san : say("boss.strikeCaps")}</span>
         </span>
         {mode === "move" && piece ? (
           <span class="kc-target hb-pieces">

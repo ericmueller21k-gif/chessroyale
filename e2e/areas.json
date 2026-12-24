@@ -245,7 +245,7 @@
       "specs": ["e2e/account-delete.spec.ts", "e2e/dungeon-tokens.spec.ts", "e2e/dungeon-save.spec.ts"]
     },
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings, the Fit label; Eric's rule that a translation may run longer but never grows a box": {
-      "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx"],
+      "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx", "e2e/languages-match.ts", "e2e/languages-shop.ts"],
       "specs": ["e2e/languages.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
@@ -253,7 +253,7 @@
       "specs": ["e2e/sizes.spec.ts"]
     },
     "XP and levels (Nov 9): the XP box on every result screen, the level on home and the profiles; the server's grant": {
-      "paths": ["packages/app/src/pixel-type.ts", "packages/server/src/xp.ts", "packages/chess/src/solo-check.ts", "packages/server/src/play-coins.ts", "packages/server/src/coin-boost.ts", "packages/server/src/rewards.ts", "packages/app/src/xp.ts", "packages/app/src/components/XpResult.tsx", "packages/app/src/components/RewardBox.tsx", "packages/app/src/components/PageLayer.tsx"],
+      "paths": ["packages/app/src/pixel-type.ts", "packages/server/src/xp.ts", "packages/chess/src/solo-check.ts", "packages/server/src/play-coins.ts", "packages/server/src/coin-boost.ts", "packages/server/src/rewards.ts", "packages/app/src/xp.ts", "packages/app/src/components/XpResult.tsx", "packages/app/src/components/RewardBox.tsx", "packages/app/src/reward-words.ts", "packages/app/src/components/PageLayer.tsx"],
       "specs": ["e2e/xp.spec.ts", "e2e/xp-rewards.spec.ts", "e2e/quests.spec.ts", "e2e/tower-party.spec.ts", "e2e/home-ranked.spec.ts", "e2e/public-profile.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/squads-play.spec.ts"]
     },
     "A solo boss battle kept on the device (Nov 22, step 2): the reload's card, Resume or Forfeit, and another start asking first": {
@@ -265,7 +265,7 @@
       "specs": ["e2e/account-delete.spec.ts", "e2e/battle-tower.spec.ts", "e2e/battle-tower-shared.spec.ts", "e2e/tower-party.spec.ts", "e2e/boss-select.spec.ts"]
     },
     "The Battle Tower's solo play (Nov 19, PR 10; PR 11b: no screen in the flow, Tower.tsx kept unused): a floor's battle (the split bar, the run's strip, the stacked figures), its result, the floor kept on the device and rejoined; the town's tower (its clerk's card, the elevator, the floor room's walk-in)": {
-      "paths": ["packages/app/src/pixel-type.ts", "packages/app/src/tower.ts", "packages/app/src/tower-banter.ts", "packages/app/src/characters/tower-banter.ts", "packages/app/src/tower.css", "packages/app/src/screens/Tower.tsx", "packages/app/src/screens/TowerBar.tsx", "packages/app/src/screens/TowerResult.tsx", "packages/app/src/town/TowerDesk.tsx", "packages/app/src/town/TowerShop.tsx", "packages/app/src/components/TowerHearts.tsx", "packages/app/src/components/Ticket.tsx", "packages/app/src/tickets.css", "packages/app/src/town/shops/tower-*.ts", "packages/app/src/town/houses/tower.ts", "packages/app/src/characters/tower-shopkeeper.ts", "packages/app/src/characters/tower-clerk-climb.ts", "packages/app/src/components/TowerItem.tsx", "packages/app/src/components/TowerItemChip.tsx", "packages/app/src/components/TowerItemIcon.tsx", "packages/app/src/components/tower-item-icon.css", "packages/app/src/tickets-sounds.ts", "packages/chess/src/tower-items.ts", "packages/app/src/components/DiceBlock.tsx", "packages/app/src/components/DiceCast.tsx", "packages/app/src/components/dice-lines.ts", "packages/app/src/components/dice.css", "packages/chess/src/tower-dice.ts", "packages/chess/src/tower-uses.ts", "packages/chess/src/tower-best.ts"],
+      "paths": ["packages/app/src/pixel-type.ts", "packages/app/src/tower.ts", "packages/app/src/tower-words.ts", "packages/app/src/tower-banter.ts", "packages/app/src/characters/tower-banter.ts", "packages/app/src/tower.css", "packages/app/src/screens/Tower.tsx", "packages/app/src/screens/TowerBar.tsx", "packages/app/src/screens/TowerResult.tsx", "packages/app/src/town/TowerDesk.tsx", "packages/app/src/town/TowerShop.tsx", "packages/app/src/components/TowerHearts.tsx", "packages/app/src/components/Ticket.tsx", "packages/app/src/tickets.css", "packages/app/src/town/shops/tower-*.ts", "packages/app/src/town/houses/tower.ts", "packages/app/src/characters/tower-shopkeeper.ts", "packages/app/src/characters/tower-clerk-climb.ts", "packages/app/src/components/TowerItem.tsx", "packages/app/src/components/TowerItemChip.tsx", "packages/app/src/components/TowerItemIcon.tsx", "packages/app/src/components/tower-item-icon.css", "packages/app/src/tickets-sounds.ts", "packages/chess/src/tower-items.ts", "packages/app/src/components/DiceBlock.tsx", "packages/app/src/components/DiceCast.tsx", "packages/app/src/components/dice-lines.ts", "packages/app/src/components/dice.css", "packages/chess/src/tower-dice.ts", "packages/chess/src/tower-uses.ts", "packages/chess/src/tower-best.ts"],
       "specs": ["e2e/battle-tower.spec.ts", "e2e/battle-tower-shared.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/tower-party.spec.ts"]
     },
     "The two-board match (Dec 17; docs/areas/two-boards.md): two solo boss battles at once under one coordinator, your one clock, the God King's pool and board pick, the joint result, its screen and its test address /?twoboards=1": {
@@ -277,7 +277,7 @@
       "specs": ["e2e/tower-party.spec.ts", "e2e/battle-tower.spec.ts", "e2e/battle-tower-shared.spec.ts"]
     },
     "Quests (Nov 9, XP phase 3): dealt, counted and paid by the server, the overlay on home and its entry in the top bar, a quest's line in the result's toast": {
-      "paths": ["packages/server/src/quests.ts", "packages/app/src/quests.ts", "packages/app/src/components/QuestsOverlay.tsx", "packages/app/src/components/StreakTrack.tsx"],
+      "paths": ["packages/server/src/quests.ts", "packages/app/src/quests.ts", "packages/app/src/components/QuestsOverlay.tsx", "packages/app/src/components/StreakTrack.tsx", "packages/app/src/quest-words.ts"],
       "specs": ["e2e/quests.spec.ts", "e2e/home-layout.spec.ts", "e2e/xp.spec.ts", "e2e/xp-rewards.spec.ts"]
     },
     "CI's e2e plan, shards and summary (the smoke set proves a shard still plans, runs and reports; ci-select's unit tests run in check; main runs everything)": {
@@ -346,7 +346,7 @@
         "packages/app/src/characters/portraits.ts",
         "packages/app/src/characters/portraits.gen.ts",
         "packages/app/src/components/BossEffect.tsx",
-        "packages/app/src/components/PowerParts.tsx",
+        "packages/app/src/components/PowerParts.tsx", "packages/app/src/boss-words.ts",
         "packages/app/src/components/KingAttack.tsx",
         "packages/app/src/components/WipPreview.tsx",
         "packages/app/src/speech.tsx",
@@ -378,7 +378,7 @@
       "paths": [
         "packages/app/src/screens/Boss.tsx",
         "packages/app/src/components/BossDock.tsx",
-        "packages/app/src/components/DockWords.tsx",
+        "packages/app/src/components/DockWords.tsx", "packages/app/src/dock-lines.ts",
         "packages/app/src/components/DiceBlock.tsx",
         "packages/app/src/components/DiceCast.tsx",
         "packages/app/src/components/dice.css",
@@ -1006,7 +1006,7 @@
       "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
-      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],
+      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/src/rest-words.ts", "packages/app/public/media/**"],
       "specs": ["e2e/account.spec.ts", "e2e/age-gate.spec.ts", "e2e/landing.spec.ts"]
     },
     "guests' limits and the sign-up prompt (Dec 2; bosses only and the trial, Dec 14)": {
@@ -1036,7 +1036,7 @@
       "specs": ["e2e/chat.spec.ts", "e2e/chat-mod.spec.ts", "e2e/fairplay.spec.ts", "e2e/friends.spec.ts", "e2e/profile.spec.ts", "e2e/public-profile.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "trades": {
-      "paths": ["packages/server/src/trades.ts", "packages/server/src/trades-api.ts", "packages/server/src/trade-reversal.ts", "packages/app/src/trades.ts", "packages/app/src/components/Trade.tsx", "packages/app/src/trade.css"],
+      "paths": ["packages/server/src/trades.ts", "packages/server/src/trades-api.ts", "packages/server/src/trade-reversal.ts", "packages/app/src/trades.ts", "packages/app/src/components/Trade.tsx", "packages/app/src/trade.css", "packages/app/src/rest-words.ts"],
       "specs": ["e2e/trades.spec.ts"]
     },
     "scoresheets (Dec 17: etchings, the Forge's buy and use, a crate's etching, counting at a match's end; part 2's screens: the walrus's Forge, the item card's plate, the end page's line)": {
@@ -1130,7 +1130,7 @@
         "packages/app/src/components/QuickChat.tsx",
         "packages/app/src/components/MiniTower.tsx",
         "packages/app/src/components/ChatNotice.tsx",
-        "packages/app/src/components/GlobalChat.tsx", "packages/app/src/components/ChatSheet.tsx", "packages/app/src/components/ChatOptIn.tsx", "packages/app/src/chat-emoji.tsx", "packages/app/src/chat-on.ts",
+        "packages/app/src/components/GlobalChat.tsx", "packages/app/src/components/ChatSheet.tsx", "packages/app/src/components/ChatOptIn.tsx", "packages/app/src/chat-emoji.tsx", "packages/app/src/chat-on.ts", "packages/app/src/say-words.ts",
         "packages/server/src/chat-mod.ts",
         "packages/server/src/chat-report.ts",
         "packages/server/src/global-chat.ts",
@@ -1182,6 +1182,7 @@
         "packages/app/src/components/SearchBar.tsx",
         "packages/app/src/search.ts",
         "packages/app/src/components/DuelRankPill.tsx",
+        "packages/app/src/rank-words.ts",
         "packages/app/src/components/CountryFlag.tsx",
         "packages/app/src/components/DuelStage.tsx",
         "packages/app/src/components/SearchPuzzle.tsx",

@@ -3,6 +3,7 @@ import { QUICK_CHAT } from "@chessroyale/core";
 import type { MatchChat } from "../chat.ts";
 import type { QueueView } from "../screens/Queue.tsx";
 import { ChatPanel, type ChatPeople } from "./QuickChat.tsx";
+import { t } from "../i18n/index.ts";
 
 /**
  * Quick chat in the lobby, while the match fills (the queue, a private lobby, Solo's queue with its bots): one
@@ -21,7 +22,7 @@ export function LobbyChat({ match }: { match: QueueView & { readonly chat?: Matc
   // (Shown as soon as the queue is, before the server has opened chat: its buttons wait, so nothing jumps.)
   if (!chat || (!chat.enabled && match.settings.mode !== "crowd")) return null;
   const people: ChatPeople = {
-    nameOf: (id) => names.current.get(id) ?? "Someone",
+    nameOf: (id) => names.current.get(id) ?? t("chat.someone"),
     isYou: (id) => id === match.myId,
     who: (id) => {
       const p = match.players.find((x) => x.id === id);

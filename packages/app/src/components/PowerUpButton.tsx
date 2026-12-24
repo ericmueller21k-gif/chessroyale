@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../i18n/index.ts";
 
 /** The count last shown, kept across rounds so newly earned power-ups light up with a flash. */
 let lastShown: number | null = null;
@@ -49,7 +50,7 @@ export function PowerUps({
   // The one in use this move is the last lit slot, shown as an outlined ring.
   const lit = used ? shown + 1 : shown;
   return (
-    <div class="pu-row" data-tut="power" role="group" aria-label={`Power-ups: ${unlimited ? "unlimited" : shown} of ${max}`}>
+    <div class="pu-row" data-tut="power" role="group" aria-label={t("match.powerUpsOf", { n: unlimited ? t("match.unlimited") : shown, max })}>
       {Array.from({ length: slots }, (_, i) => {
         const on = i < lit;
         const active = used && i === lit - 1;
@@ -60,7 +61,7 @@ export function PowerUps({
             key={i}
             class={`pu-dot${on ? " on" : ""}${active ? " active" : ""}${fresh.includes(i) ? " fresh" : ""}${shake?.i === i ? " shake" : ""}`}
             style={fresh.includes(i) ? { animationDelay: `${fresh.indexOf(i) * 0.25}s` } : undefined}
-            aria-label={active ? "Power-up in use: the engine's top 3 moves" : usable ? "Use a power-up: show the engine's top 3 moves" : on ? "Power-up" : "Empty power-up slot"}
+            aria-label={active ? t("match.powerInUse") : usable ? t("match.powerUse") : on ? t("match.powerOne") : t("match.powerEmpty")}
             onClick={() => {
               if (usable) return onUse();
               setShake((s) => ({ i, n: (s?.n ?? 0) + 1 }));

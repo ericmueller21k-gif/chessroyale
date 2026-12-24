@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { account, onAccountChange, updateChatOn } from "./account.ts";
 
 /**
@@ -9,12 +10,20 @@ import { account, onAccountChange, updateChatOn } from "./account.ts";
 
 /** What the field says when this player can't type (MatchChat.typeLock): a guest reads, and chat's opt-in off is a tap away. */
 export const TYPE_LOCK_TEXT = {
-  guest: "Sign in to chat.",
+  get guest() {
+    return t("chat.signIn");
+  },
   // (A device answered too young: never an invitation to sign in or to change the age, Dec 3.)
-  young: "Chat is read-only.",
-  off: "Turn on chat to type.",
-  guestOff: "Turn on chat to read.",
-} as const;
+  get young() {
+    return t("chat.readOnly");
+  },
+  get off() {
+    return t("chat.turnOnType");
+  },
+  get guestOff() {
+    return t("chat.turnOnRead");
+  },
+};
 
 const GUEST_KEY = "brc.chatOn";
 /** This device has seen the notice and turned chat on once: later it turns on without asking again. */

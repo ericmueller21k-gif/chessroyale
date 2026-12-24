@@ -1,3 +1,5 @@
+import { Fit } from "./Fit.tsx";
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { HunchessCrateArt } from "./Items.tsx";
 import { Dim, boxOf, holeOf, type SpotBox } from "./SpotLight.tsx";
@@ -241,7 +243,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
     slide.kind === "spot" ? slide.spot.title
     : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.title
     : slide.kind === "anywhere" ? TUTORIAL_ANYWHERE_SLIDE.title
-    : "Your welcome crates";
+    : t("tutorials.tour.crates");
   const body =
     slide.kind === "spot" ? slide.spot.body
     : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.body
@@ -253,7 +255,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
   const spotClass = (s: SpotBox) => ["wt-spot", s.scale !== 1 ? "wt-spot-lit" : "", gliding ? "wt-glide" : ""].join(" ").trim();
 
   return (
-    <div ref={root} class="wt-root" role="dialog" aria-modal="true" aria-label="Welcome walkthrough" onClick={isLast ? undefined : next}>
+    <div ref={root} class="wt-root" role="dialog" aria-modal="true" aria-label={t("tutorials.tour.label")} onClick={isLast ? undefined : next}>
       {/* The dim, with a hole for each lit element (a mask: the holes never dim, whatever overlaps them). */}
       <Dim id="wt-holes" holes={holes} glide={gliding} />
       {spots.map((s, i) => (
@@ -273,22 +275,22 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
         />
       ))}
       <div class={`wt-dock wt-dock-${dock}${moving ? " wt-moving" : ""}`}>
-        {!isLast && <p class="wt-tap">Tap anywhere to continue</p>}
+        {!isLast && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
         <div class="wt-bubble" onClick={(e) => e.stopPropagation()}>
           <div class="wt-text" key={step}>
             <div class={`wt-row${slide.kind === "handbook" || slide.kind === "anywhere" ? " wt-prose" : ""}`}>
               <div class="wt-lead">
                 <h2 class="wt-title">{title}</h2>
-                <p class="wt-count">{step + 1} of {slides.length}</p>
+                <p class="wt-count">{t("tutorials.tour.of", { n: step + 1, max: slides.length })}</p>
               </div>
               {body && <p class="wt-body">{body}</p>}
               {isCrates && (
                 <button type="button" class="wt-inventory" onClick={(e) => { e.stopPropagation(); close(dontShow); goToCrates(onShop); }}>
-                  Go to your inventory
+                  <Fit k="tutorials.tour.inventory" />
                 </button>
               )}
               {!isLast && (
-                <button type="button" class="wt-skip" onClick={(e) => { e.stopPropagation(); close(true); }}>Skip</button>
+                <button type="button" class="wt-skip" onClick={(e) => { e.stopPropagation(); close(true); }}><Fit k="tutorials.tour.skip" /></button>
               )}
             </div>
             {bars && (
@@ -310,9 +312,9 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
             <div class="wt-finish">
               <label class="wt-check" onClick={(e) => e.stopPropagation()}>
                 <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow((e.target as HTMLInputElement).checked)} />
-                Don't show me this again
+                {t("tutorials.tour.dontShow")}
               </label>
-              <button type="button" class="wt-ok" onClick={(e) => { e.stopPropagation(); close(dontShow); }}>OK</button>
+              <button type="button" class="wt-ok" onClick={(e) => { e.stopPropagation(); close(dontShow); }}>{t("common.ok")}</button>
             </div>
           )}
         </div>

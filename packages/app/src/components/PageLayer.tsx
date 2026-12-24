@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -91,7 +92,7 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
  *  one crate's page, `crate`, whose Back is the screen under the layer). */
 export function InventoryLayer({ onClose, initial = "crates", crate }: { onClose: () => void; initial?: "crates" | "locker"; crate?: string }) {
   return (
-    <PageLayer label="Inventory" testid="inventory-layer" onClose={onClose}>
+    <PageLayer label={t("home.inventory")} testid="inventory-layer" onClose={onClose}>
       {/* (The shop page's own frame (App.tsx's FrontFrame page="shop"), so it looks the same as from the main menu (Eric, Nov 22: "I
           don't want it to look like it's just some pop-up"): its font, colors and column. No side menu: its links would leave.) */}
       <div class="fd-root framed fd-on-shop">

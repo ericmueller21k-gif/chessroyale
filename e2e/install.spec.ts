@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { APP_CACHE } from "@chessroyale/core";
-import { pickMode, soloFromHome, test } from "./helpers.ts";
+import { asSignedIn, pickMode, soloFromHome, test } from "./helpers.ts";
 
 test.describe(() => {
   test.use({ serviceWorkers: "allow" }); // (the test is about the service worker: it registers and precaches the engine)
@@ -101,6 +101,51 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     await soloFromHome(page);
     await expect(page.locator(".board-area .board-wrap").first()).toBeVisible({ timeout: 40_000 });
     expect(loads, "loaded again by the tap, once").toBe(2);
+  });
+
+  // (Dec 24, a review: the tap did nothing, nor did any tap after it. The words are a file of their own since the languages.)
+  // (An older browser, CI's and Safari, keeps a failed file and never asks for it again: Try again did nothing there. The second case is
+  // that browser in any browser: the file's own address stays failed.)
+  for (const kept of [false, true]) test(`a sheet whose words won't load (Dec 24) says so over the screen, closes, says so at the next tap too, and Try again opens it, never loading the page again except as stale.ts does${kept ? " (a browser that keeps a failed file)" : ""}`, { tag: "@phone-only" }, async ({ page }) => {
+    await asSignedIn(page, "words");
+    let failing = true;
+    await page.route(/\/assets\/english-coins-[^/]*\.js/, (r) => (failing || (kept && r.request().url().endsWith(".js")) ? r.abort("connectionreset") : r.continue()));
+    let loads = 0;
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    await page.goto("/settings");
+    const notice = page.getByRole("dialog", { name: "This screen didn't load" });
+    await page.locator(".settings-purchases").click();
+    await expect(notice).toContainText("Check your connection and try again.", { timeout: 30_000 });
+    await expect(page.locator(".fd-settings h1"), "the screen under it stays").toBeVisible();
+    await notice.getByRole("button", { name: "Close" }).click();
+    await expect(notice).toHaveCount(0);
+    await page.locator(".settings-purchases").click();
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    // (Still not loading, by a tap or as the connection comes back: it says so again. The page loaded again, under a live 1 v 1 too.)
+    const again = notice.getByRole("button", { name: "Try again" });
+    for (const retry of [() => again.click(), () => page.evaluate(() => void dispatchEvent(new Event("online")))]) {
+      await Promise.all([page.waitForResponse("**/version.json"), retry()]);
+      await expect(again).toBeEnabled();
+      expect(loads, "no reload").toBe(1);
+    }
+    failing = false;
+    await again.click();
+    await expect(page.locator(".purchases-sheet")).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toHaveCount(0);
+    expect(loads, "no reload").toBe(1);
+  });
+
+  test("Chess Town's words won't load (Dec 24): it says so, and the back gesture still asks and leaves", { tag: "@phone-only" }, async ({ page }) => {
+    await page.route(/\/assets\/english-town-[^/]*\.js/, (r) => r.abort("connectionreset"));
+    await page.goto("/");
+    await page.locator(".fd-town").click();
+    await expect(page.getByRole("alert").filter({ hasText: "This screen didn't load" })).toBeVisible({ timeout: 30_000 });
+    await page.goBack();
+    const ask = page.getByRole("alertdialog", { name: "Leave Chess Town?" });
+    await expect(ask).toContainText("You'll head back to the main menu.");
+    await ask.getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(page.locator(".fd-home")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/");
   });
 
   test("a screen whose styles alone won't load (Dec 22) says so as one whose code won't, and Try again opens it with them", { tag: "@phone-only" }, async ({ page }) => {

@@ -30,7 +30,7 @@ import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
-import { BATTLE_TOWER, CHROMAS, type ChromaId, COUNTRY_CODES, GUEST_LINES, cleanCountry, flagEmoji } from "@chessroyale/core";
+import { BATTLE_TOWER, CHROMAS, type ChromaId, COUNTRY_CODES, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { Glyph } from "../components/Glyph.tsx";
@@ -146,7 +146,7 @@ function ThemeChoice() {
   );
 }
 
-const ChampionOpen = lazyGroup(() => import("../champion-open/ChampionOpen.tsx")).screen("ChampionOpen", null);
+const ChampionOpen = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"), ["champions", "locker"]).screen("ChampionOpen", null);
 /** Opening a champion (admins; Eric, Dec 21; champion-open/): the one picked above in his chroma, whatever isn't picked at random. */
 function ChampionOpening() {
   const [one, setOne] = useState<{ champion: ChampionId; chroma: ChromaId } | null>(null);
@@ -703,7 +703,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
             </div>
           ) : config.google || config.email ? (
             <div class="fd-panel">
-              <p class="fd-sub">{tooYoung() ? t("settings.guestDevice") : limitedGuest() ? GUEST_LINES.profile : t("settings.guestSignIn")}</p>
+              <p class="fd-sub">{tooYoung() ? t("settings.guestDevice") : limitedGuest() ? t("signin.guestProfile") : t("settings.guestSignIn")}</p>
               <SignIn google={config.google} email={config.email} next="/settings" />
             </div>
           ) : (

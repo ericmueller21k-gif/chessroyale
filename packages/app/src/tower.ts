@@ -3,7 +3,9 @@ import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { busyWait, isBusy } from "./account.ts";
 import { accountReady } from "./boss-tokens.ts";
-import { SQUAD_HEADS_UP } from "./tower-plan.ts";
+import { squadWords } from "./tower-plan.ts";
+import { loadWords, t } from "./i18n/index.ts";
+import { listed } from "./i18n/list.ts";
 
 /**
  * The Battle Tower's solo climb on this device (PR 10; docs/areas/battle-tower.md): the server's routes (`/api/tower`, PR 9: the run
@@ -97,47 +99,38 @@ export type FloorOutcome = "won" | "lost" | "drawn";
 /** An answer: the body, or the refusal's status and body (a 409 carries `run` and `best` to read again, or `confirm`). */
 export type Answer<T> = { ok: true; body: T } | { ok: false; status: number; body: { message?: string; confirm?: boolean; run?: TowerRun | null; best?: number; squad?: boolean; fight?: Fight } };
 
-/** A run's lives in words, from the setting (the review of #839, finding 5: never a number written into the words): "two lives", "one life", "no lives"; 11 and up in digits. */
-export function livesWords(n: number): string {
-  const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-  return `${words[n] ?? String(n)} ${n === 1 ? "life" : "lives"}`;
-}
-/** "first", "second", "third", …; 11 and up in digits ("11th", "22nd"). */
-export function ordinal(n: number): string {
-  const words = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
-  if (words[n - 1]) return words[n - 1]!;
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
-}
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** What a climb's lives mean, in plain words, from the setting: "You can lose twice and go on. The third loss ends the climb." */
-export function livesMean(n: number): string {
-  if (n < 1) return "One loss ends the climb.";
-  return `You can lose ${["once", "twice"][n - 1] ?? `${livesWords(n).split(" ")[0]} times`} and go on. The ${ordinal(n + 1)} loss ends the climb.`;
-}
-
 /** What the screens say when the server can't be reached. */
 export const TOWER_WORDS = {
-  offline: "Couldn't reach the tower. Check your connection and try again.",
+  get offline() {
+    return t("tower.offline");
+  },
   /** (A counted leave: a life spent, or with none left (`lives`, the run's going in) the run's end: Nov 20.) */
-  elsewhere: (lives: number) => `This floor is under way on another device. Leaving it here counts as a loss${lives > 0 ? ": it costs a life." : " and ends your run."}`,
-  resting: "This floor's bosses are resting for a bit. Leaving it now is free: the same floor waits for you.",
-  broken: "This run can't be played. Start a new one.",
+  elsewhere: (lives: number) => t(lives > 0 ? "tower.elsewhereLife" : "tower.elsewhereEnds"),
+  get resting() {
+    return t("tower.resting");
+  },
+  get broken() {
+    return t("tower.broken");
+  },
   replace: (floor: number, extra = false) => `Your run on floor ${floor} ends, and a new one starts on floor 1.${extra ? " The Extra Life you bought for it ends with it." : ""}`,
   /**
    * The clerk's End run confirm (Eric, Dec 11: "We just want it to end your current run ... if you want to start another one, you click back
    * on the clerk's menu to start"): what goes with it (Dec 8: the run's tickets and items).
    */
-  endAsk: (floor: number) => `End your run on floor ${floor}?`,
-  end: (extra = false) => `You'll lose the tickets and items you have for this run${extra ? ", and the Extra Life you bought for it" : ""}. You can start a new run here anytime.`,
-  /** The clerk's line with no climb under way (Nov 20, Eric: no floor count shown): "How high can you climb?" and what the lives mean (Dec 24). */
-  climb: `How high can you climb? ${livesMean(BATTLE_TOWER.lives)}`,
+  endAsk: (floor: number) => t("tower.endAsk", { floor }),
+  end: (extra = false) => t(extra ? "tower.endExtra" : "tower.end"),
+  /** The clerk's line with no climb under way (Nov 20, Eric: no floor count shown): "How high can you climb?" and what the lives mean (Dec 24), a whole text each so a language can say "once". */
+  climb: (n: number = BATTLE_TOWER.lives) => (n < 1 ? t("tower.climbNone") : n === 1 ? t("tower.climbOne") : n === 2 ? t("tower.climbTwo") : t("tower.climb", { n, last: n + 1 })),
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */
-  livesAClimb: `${capital(livesWords(BATTLE_TOWER.lives))} a climb`,
+  livesAClimb: (n: number = BATTLE_TOWER.lives) => (n === 2 ? t("tower.twoLivesAClimb") : t("tower.livesAClimb", { n })),
   /** The squad heads-up (Eric, Dec 4): before others first join a solo climb past floor 10 (squadHeadsUp). */
-  squadHeading: SQUAD_HEADS_UP.heading,
-  squadNote: SQUAD_HEADS_UP.note,
-} as const;
+  get squadHeading() {
+    return squadWords().heading;
+  },
+  get squadNote() {
+    return squadWords().note;
+  },
+};
 
 /**
  * The squad heads-up (Eric, Dec 4: a one-time heads-up, "Invite anyway" and "Cancel", and a "Don't show this again" box kept on the
@@ -179,7 +172,7 @@ export const livesOf = (n: number | undefined): number => (n === undefined || !N
 export const MOST_LIVES = BATTLE_TOWER.lives + (TOWER_SHOP.items["extra-life"].perClimb ?? 0);
 
 /** "1 life left", "2 lives left", "no lives left". */
-export const livesLeftWords = (n: number): string => (n <= 0 ? "no lives left" : `${n} ${n === 1 ? "life" : "lives"} left`);
+export const livesLeftWords = (n: number): string => (n <= 0 ? t("tower.noLives") : t("tower.livesLeft", { n }));
 
 /** The run's recap of its floors lost (Eric, Nov 20: "in your recap, it would show like that you lost ... floor 8"): "Lost floor 8", "Lost floors 8 and 11", "Lost floors 3, 8 and 11"; none, "". */
 export function lostWords(lost: readonly number[]): string {
@@ -187,11 +180,9 @@ export function lostWords(lost: readonly number[]): string {
   // spent, and can lose the floor again (the review of #839, finding 1).)
   const floors = [...new Set(lost)].map((f) => {
     const n = lost.filter((x) => x === f).length;
-    return n === 1 ? `${f}` : `${f} ${n === 2 ? "twice" : `${n} times`}`;
+    return n === 1 ? `${f}` : t(n === 2 ? "tower.floorTwice" : "tower.floorTimes", { floor: f, n });
   });
-  if (!floors.length) return "";
-  if (floors.length === 1) return `Lost floor ${floors[0]}`;
-  return `Lost floors ${floors.slice(0, -1).join(", ")} and ${floors[floors.length - 1]}`;
+  return floors.length ? t("tower.lostFloors", { n: floors.length, floors: listed(floors) }) : "";
 }
 
 /** A floor not won, in words: "You lost floor 8." (`who`: "Your party lost floor 8."), "Floor 8 was a draw.", "You left floor 8.". */
@@ -231,7 +222,9 @@ async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
       await (busy ? busyWait(0) : sleep(900));
       continue;
     }
-    return { ok: false, status, body: { message: status === 0 ? TOWER_WORDS.offline : undefined, ...(plain ?? {}) } };
+    // (Asked from outside the tower's screens too: its words first.)
+    const words = status === 0 && (await loadWords(["tower"]).then(() => true, () => false));
+    return { ok: false, status, body: { message: words ? TOWER_WORDS.offline : undefined, ...(plain ?? {}) } };
   }
 }
 
@@ -323,13 +316,13 @@ export interface TowerShop {
 /** A boss as the screens draw it: his own, or a safe stand-in for an id this app doesn't know (a boss renamed or removed since). */
 export function towerBoss(id: string): { id: string; name: string; icon: string; known: boolean } {
   const d = bossDef(id);
-  return d ? { id: d.id, name: d.name, icon: d.icon, known: true } : { id, name: "A boss", icon: "?", known: false };
+  return d ? { id: d.id, name: d.name, icon: d.icon, known: true } : { id, name: t("tower.aBoss"), icon: "?", known: false };
 }
 
 /** A floor's rating as shown: Maia's or Stockfish's number, or "Full strength" from the floor Stockfish plays its best. */
 export function floorRating(floor: number, bosses = floorBossCount(floor)): string {
   const s = floorStrength(floor, bosses);
-  return s.full ? "Full strength" : String(s.rating);
+  return s.full ? t("tower.fullStrength") : String(s.rating);
 }
 
 // ---------------- The floor kept on this device ----------------

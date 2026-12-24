@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_POWERS, BOSS_ROSTER, isPlayable, menuBosses, playableBosses, type PowerEvent } from "@chessroyale/core";
 import { KING_ATTACKERS, POWER_FX, SMUDGY_BEATS, START_FEN, pieceAt, smudgyTurnMs } from "@chessroyale/chess";
 import { momentsOf, noMoveLine, powerLine } from "../src/components/BossPowers.tsx";
-import { REPAINT_LINE, SMUDGY_UI, TAKEN_LINE, UNMASK_LINE, pawnSquares, rookTakenMoment, smudgyFen, splashItems, splashRow } from "../src/components/Smudgy.tsx";
+import { SMUDGY_UI, pawnSquares, repaintLine, rookTakenMoment, smudgyFen, splashItems, splashRow, takenLine, unmaskLine } from "../src/components/Smudgy.tsx";
 import { SMUDGY, SMUDGY_ATTACK, SMUDGY_CHANCE, SMUDGY_LINES, SMUDGY_SPRITE } from "../src/characters/smudgy.ts";
 import { BOARD_FACING, facingAs } from "../src/characters/sprite-kit.ts";
 import { SMUDGY_SOUNDS, smudgySound } from "../src/characters/smudgy-sounds.ts";
@@ -181,16 +181,16 @@ describe("his moments, timed by his animations' cues", () => {
     expect(SMUDGY_LINES.rookTaken).toContain(powerLine(kit, m("rookTaken"))!);
     expect(SMUDGY_LINES.ultimate).toContain(powerLine(kit, m("repaint"))!);
     expect(SMUDGY_LINES.ultimateWarn).toContain(powerLine(kit, m("warn"))!);
-    expect(SMUDGY_UI.moments.unmask.dock!({ kind: "unmask" })).toBe(UNMASK_LINE);
-    expect(SMUDGY_UI.moments.rookTaken.dock!({ kind: "rookTaken" })).toBe(TAKEN_LINE);
-    expect(TAKEN_LINE).toBe("That was his rook!");
+    expect(SMUDGY_UI.moments.unmask.dock!({ kind: "unmask" })).toBe(unmaskLine());
+    expect(SMUDGY_UI.moments.rookTaken.dock!({ kind: "rookTaken" })).toBe(takenLine());
+    expect(takenLine()).toBe("That was his rook!");
     expect(SMUDGY_UI.ultimate).toEqual({ name: "Repaint", when: "After your move" });
   });
 
   it("a Repaint is his whole turn: the dock says so where there's no move to show", () => {
     const boss = view([{ kind: "repaint", turn: 5, squares: ["e5", "c4"] }], { repaint: { at: 4, pawn: "e5", piece: "c4", type: "b", gain: 2 } });
-    expect(noMoveLine(boss)).toBe(REPAINT_LINE);
-    expect(REPAINT_LINE).toBe("Smudgy spent his turn repainting.");
+    expect(noMoveLine(boss)).toBe(repaintLine());
+    expect(repaintLine()).toBe("Smudgy spent his turn repainting.");
     expect(noMoveLine({ ...boss, lastMove: { move: "e7e6", san: "e6" } } as BossView)).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { baseAt, fenAtPly, type Base } from "@chessroyale/chess";
+import { t } from "../i18n/index.ts";
 
 /**
  * Stepping back and forth through a board's game. `ply` is null while showing
@@ -60,20 +61,20 @@ export function HistoryNav({
   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 === 1 ? "" : "…"}`;
   return (
     <div class={`history-nav ${view.browsing ? "browsing" : ""}`}>
-      <button type="button" class="nav-btn" aria-label="Previous move" disabled={view.ply === 0} onClick={() => view.go(view.ply - 1)}>
+      <button type="button" class="nav-btn" aria-label={t("match.previousMove")} disabled={view.ply === 0} onClick={() => view.go(view.ply - 1)}>
         <Chevrons back />
       </button>
       <div class="nav-middle">
         {view.browsing ? (
-          <button type="button" class="history-label" onClick={() => view.live()} aria-label="Back to the live position">
-            Move {moveNo(view.ply)} · {view.ply}/{total} · back to live
+          <button type="button" class="history-label" onClick={() => view.live()} aria-label={t("match.backToLiveLabel")}>
+            {t("match.backToLive", { n: moveNo(view.ply), ply: view.ply, total })}
           </button>
         ) : (
           clock && <span class="history-label">{clock}</span>
         )}
         {extra}
       </div>
-      <button type="button" class="nav-btn" aria-label="Next move" disabled={!view.browsing} onClick={() => view.go(view.ply + 1)}>
+      <button type="button" class="nav-btn" aria-label={t("match.nextMove")} disabled={!view.browsing} onClick={() => view.go(view.ply + 1)}>
         <Chevrons />
       </button>
     </div>

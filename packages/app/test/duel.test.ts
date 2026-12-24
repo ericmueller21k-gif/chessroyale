@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DUEL_LINK, RANKED_1V1, rankView, votedControl } from "@chessroyale/core";
 import { DUEL_PING, DUEL_PONG, type DuelEnd } from "@chessroyale/chess/duel";
 
@@ -21,6 +21,8 @@ const loadHint = async () => {
   return import("../src/components/VoteHint.tsx");
 };
 
+// (The screens' words, as their chunk loads them: lazy.tsx.)
+beforeEach(async () => (await import("../src/i18n/index.ts")).loadAllWords());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the first-time vote hint (VoteHint)", () => {

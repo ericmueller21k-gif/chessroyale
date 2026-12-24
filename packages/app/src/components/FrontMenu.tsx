@@ -3,7 +3,6 @@ import { t, type Key } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { account, limitedGuest } from "../account.ts";
-import { GUEST_LINES } from "@chessroyale/core";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { liveLineParts, useLive } from "../live.ts";
 import { ChessFirst, DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.tsx";
@@ -97,7 +96,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           onClick={() => nav.handbook()}
           icon={<Icon d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />}
         />
-        <Item tip={tip} tour="chess-town" k="menu.chessTown" on={page === "town"} locked={guest} title={guest ? GUEST_LINES.town : undefined} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
+        <Item tip={tip} tour="chess-town" k="menu.chessTown" on={page === "town"} locked={guest} title={guest ? t("signin.guestTown") : undefined} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
         <Item tip={tip} tour="boss-battle" k="menu.bossBattle" on={page === "raid"} onClick={nav.soloBoss} icon={crown()} />
         <Item
           tip={tip}
@@ -105,7 +104,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           k="menu.friends"
           on={page === "lobby"}
           locked={guest}
-          title={guest ? GUEST_LINES.mode : undefined}
+          title={guest ? t("signin.guestMode") : undefined}
           onClick={nav.friends}
           icon={
             <Icon>
@@ -175,7 +174,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           k="menu.shop"
           on={page === "shop"}
           locked={guest}
-          title={guest ? GUEST_LINES.shop : undefined}
+          title={guest ? t("signin.guestShop") : undefined}
           onClick={nav.shop}
           icon={
             <Icon>
@@ -206,7 +205,7 @@ export const RIGHT_SLOT_TOOLS = "rc-slot-tools";
 export function RightPanel({ onFriends, onSignIn, slot }: { onFriends: () => void; onSignIn?: () => void; slot?: string }) {
   // (A computer's: under 1024 px the column isn't shown, so nothing in it is drawn, fetched or polled.)
   const computer = useMedia("(min-width: 1024px)");
-  return computer ? <RightColumn onFriends={onFriends} onSignIn={onSignIn} slot={slot} /> : <aside class="fd-right" aria-label="Live" />;
+  return computer ? <RightColumn onFriends={onFriends} onSignIn={onSignIn} slot={slot} /> : <aside class="fd-right" aria-label={t("home.live")} />;
 }
 
 function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onSignIn?: () => void; slot?: string }) {
@@ -216,7 +215,7 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
   const words = live ? liveLineParts(live) : [];
   const label = words.length ? words.join(", ") : undefined;
   return (
-    <aside class="fd-right" aria-label="Live">
+    <aside class="fd-right" aria-label={t("home.live")}>
       <div class="rc-slot">
         {slot && (
           <>
@@ -227,7 +226,7 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
       </div>
       <div class="rc-sep" />
       <button type="button" class={`rc-h rc-friends${limitedGuest() ? " guest-locked" : ""}`} onClick={onFriends}>
-        FRIENDS ›<FriendsBadge n={friendsBadge()} />
+        {t("home.friendsLink")}<FriendsBadge n={friendsBadge()} />
       </button>
       <p class="rc-online" role="status" aria-label={label}>
         <span class={`fd-dot${words.length ? "" : " off"}`} />
@@ -345,7 +344,7 @@ export function FrontFrame({ children, page, nav, layer, slot, bare = false }: {
         {layer?.node}
       </main>
       {/* (The global chat on every page with the column: it was home's and the town's only, so the queue, 1 v 1's search among them, had none. Nov 7.) */}
-      {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={slot ?? (page === "town" ? "TOWN" : page === "autochess" ? "AUTO CHESS" : undefined)} />}
+      {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={slot ?? (page === "town" ? "TOWN" : page === "autochess" ? t("home.autoChessHead") : undefined)} />}
       {/* A new invite or friend request: front-door pages only (never over a match, nor in the queue; nor on the friends page, whose
           list shows them). */}
       {(nav || bare) && page !== "queue" && page !== "friends" && <FriendToast />}

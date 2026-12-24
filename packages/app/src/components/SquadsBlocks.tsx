@@ -1,5 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
 import { blockCost, blockTargets, piecesOf, type BlockPiece, type Colour, type SquadsBlock, type TokenUse } from "@chessroyale/chess/squads";
+import { t } from "../i18n/index.ts";
 import { NameTags, type NameTag } from "./NameTags.tsx";
 import { blockName, coinText, tokenWords, squadName } from "../squads-view.ts";
 
@@ -123,14 +124,14 @@ export function BlockPicker({ fen, them, bank, taken, orientation, onBlock }: { 
     return { "--sq-x": String(p.x), "--sq-y": String(p.y) };
   };
   return (
-    <div class="sq-block-picker" role="group" aria-label="Block a move: tap their piece, then where it would go">
+    <div class="sq-block-picker" role="group" aria-label={t("squads.blockAbout")}>
       {list.map((b) => (
         <button
           type="button"
           key={b.square}
           class={`sq-bp-piece${sel === b.square ? " on" : ""}`}
           style={at(b.square)}
-          aria-label={`Block a move of the ${b.piece === "k" ? "king (castling)" : b.square} piece, ${b.cost} ${b.cost === 1 ? "point" : "points"}`}
+          aria-label={t("squads.blockPiece", { piece: b.piece === "k" ? t("squads.kingCastling") : b.square, n: b.cost })}
           aria-pressed={sel === b.square}
           data-square={b.square}
           onClick={() => setSel(sel === b.square ? null : b.square)}
@@ -145,7 +146,7 @@ export function BlockPicker({ fen, them, bank, taken, orientation, onBlock }: { 
           class="sq-bp-target"
           style={at(to)}
           data-square={to}
-          aria-label={`Block ${blockName({ move: chosen.square + to, piece: chosen.piece })}`}
+          aria-label={t("squads.blockMove", { move: blockName({ move: chosen.square + to, piece: chosen.piece }) })}
           onClick={() => {
             setSel(null);
             onBlock(chosen.square + to);
@@ -202,18 +203,18 @@ export function SquadResources({ bank, tokens, chips = null, you }: { bank: numb
   return (
     <span class={`sq-res${you ? " you" : ""}`}>
       {bank !== null && (
-        <span class="sq-res-bank" title={`Block points left: ${bank}`} aria-label={`${bank} block points`}>
+        <span class="sq-res-bank" title={t("squads.blockPointsLeft", { n: bank })} aria-label={t("squads.nBlockPoints", { n: bank })}>
           <LockIcon />
           {bank}
         </span>
       )}
       {tokens !== null && (
-        <span class={`sq-res-tokens${tokens ? "" : " none"}`} data-tut={you ? "sq-tokens" : undefined} data-tut-room="1 6 4" title={`Same-move tokens left: ${tokens}`} aria-label={`${tokens} same-move tokens`}>
+        <span class={`sq-res-tokens${tokens ? "" : " none"}`} data-tut={you ? "sq-tokens" : undefined} data-tut-room="1 6 4" title={t("squads.tokensLeft", { n: tokens })} aria-label={t("squads.nTokens", { n: tokens })}>
           <TokenIcon />×{tokens}
         </span>
       )}
       {chips !== null && (
-        <span class={`sq-res-chips${chips ? "" : " none"}`} title={`Time chips: ${chips}`} aria-label={`${chips} Time chips`}>
+        <span class={`sq-res-chips${chips ? "" : " none"}`} title={t("squads.chipsAre", { n: chips })} aria-label={t("squads.nChips", { n: chips })}>
           <ChipIcon size={12} />×{chips}
         </span>
       )}
@@ -229,7 +230,7 @@ export function TokenBreakdown({ log, sides, mine }: { log: readonly TokenUse[];
   if (!log.length) return null;
   return (
     <div class="sq-card sq-tokens">
-      <div class="sq-card-title">Same-move tokens</div>
+      <div class="sq-card-title">{t("squads.sameMoveTokens")}</div>
       <ul class="sq-token-list">
         {log.map((u, i) => (
           <li key={i} class={`${u.verdict?.refunded ? "refunded" : u.verdict ? "kept" : "pending"}${u.side === mine ? " ours" : ""}`}>

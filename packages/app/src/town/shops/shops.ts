@@ -11,6 +11,7 @@
 import { BOSS_CRATE_PRICE, BOSS_CRATE_POOL, BOSS_ROSTER, ROOM_BOSS_MUSIC, ROOM_OWN_MUSIC, adminPlayable, bossCrateOf, itemDef, tierInfo, type BossCrateDef } from "@chessroyale/core";
 import { account, buyBossCrateOnServer, tokenCount } from "../../account.ts";
 import { chunk } from "../../stale.ts";
+import { t, type Key } from "../../i18n/index.ts";
 import type { HomeId } from "../world.ts";
 import type { SkyTone } from "../sky.ts";
 import type { RoomPart, Sq } from "./room.ts";
@@ -49,7 +50,7 @@ export interface ShopDef {
    * A talk card with lines and no button but OK (the walk-up's hall, Nov 13: the flats' doors you can't open): one line a time, in turn.
    * Its pieces are `talk`'s, each spoken to from its own square of `talkAt` (`talkNear`).
    */
-  locked?: readonly string[];
+  locked?: readonly Key[];
   /**
    * The keepers' cards open only from a tap on a keeper or his counter (walked there first if you're away), never as you walk up to them
    * (the Battle Tower's lobby, Dec 9, Eric: "You should only be able to open the menu by tapping on the counter or tapping on one of the
@@ -84,8 +85,10 @@ export interface ShopDef {
    * lobby). None: out, as every other.
    */
   back?: RoomPart;
-  /** The talk card's name ("Don Dough"), and the name tag over a drawn keeper (the Battle Tower's "Clerk"); none: "Shopkeeper". */
+  /** The talk card's name, a character's ("Don Dough"), and the name tag over a drawn keeper; none: `called`, or "Shopkeeper" (`keeperName`). */
   name?: string;
+  /** The same for one called by what he does (the Battle Tower's "Clerk"). */
+  called?: Key;
   /** No Shopkeeper sidekick drawn (the back room: Don Dough is one of its people, shops/zebra-scene.ts). */
   hideKid?: true;
   /**
@@ -114,11 +117,11 @@ export interface ShopDef {
   keeper: readonly Sq[];
   /**
    * A second keeper with a shop of his own in the room (the Battle Tower's seal, Dec 5: "another shopkeeper ... on the other side",
-   * across the lobby from the clerk), drawn from the room art's `aside` character at its own size, standing at `at`: his tag (`name`),
+   * across the lobby from the clerk), drawn from the room art's `aside` character at its own size, standing at `at`: his tag (`called`),
    * his squares (`keeper`), the pieces whose squares mean him when tapped (`talk`), where you talk to him (`talkAt`), and what he says
    * to Talk, one at random each time, in a bubble over him (his shop's own card comes later).
    */
-  aside?: { readonly name: string; readonly at: readonly [number, number]; readonly keeper: readonly Sq[]; readonly talk: readonly string[]; readonly talkAt: readonly Sq[]; readonly says: readonly string[] };
+  aside?: { readonly called: Key; readonly at: readonly [number, number]; readonly keeper: readonly Sq[]; readonly talk: readonly string[]; readonly talkAt: readonly Sq[]; readonly says: readonly string[] };
   /** What the crate can give (its items' ids in core's ITEM_DEFS): the boss's ride first, always. */
   prizes: readonly string[];
   /**
@@ -235,7 +238,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   tower: {
     home: "tower",
     boss: "Battle Tower",
-    name: "Clerk",
+    called: "town.clerk",
     crate: null,
     kid: "towerclerk",
     at: [2.5, 2.4],
@@ -245,7 +248,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     tapOnly: true,
     returnPoint: true,
     aside: {
-      name: "Shop",
+      called: "town.shop",
       at: [6.5, 2.7],
       keeper: [{ c: 6, r: 2 }, { c: 7, r: 2 }],
       talk: ["shop-counter", "shop-shelf"],
@@ -303,7 +306,7 @@ const RECLUSE_NAME: string = BOSS_ROSTER.find((b) => b.id === "recluse")!.name;
 const RECLUSE_HALL: ShopDef = {
   home: "recluse",
   boss: RECLUSE_NAME,
-  name: "Apartment door",
+  called: "town.flatDoor",
   crate: null,
   kid: "zebrakeeper",
   hideKid: true,
@@ -313,7 +316,7 @@ const RECLUSE_HALL: ShopDef = {
   // (In front of each flat's door, 1A's and 1B's in the back wall: shops/recluse-stairs-art.ts RECLUSE_HALL_TALK.)
   talkAt: [{ c: 1, r: 1 }, { c: 3, r: 1 }],
   talkNear: true,
-  locked: ["No answer.", "A radio's playing in there. Nobody comes.", "Locked.", "Somebody shuffles to the door, then away again."],
+  locked: ["town.noAnswer", "town.radio", "town.locked", "town.shuffles"],
   prizes: [],
   roof: "lodge",
   chatTone: "night",
@@ -323,7 +326,7 @@ const RECLUSE_HALL: ShopDef = {
 };
 export const RECLUSE_ROOMS: Readonly<Record<"front" | "landing" | "top", ShopDef>> = {
   front: RECLUSE_HALL,
-  landing: { ...RECLUSE_HALL, part: "landing", talkAt: [{ c: 1, r: 1 }], name: "Apartment door" },
+  landing: { ...RECLUSE_HALL, part: "landing", talkAt: [{ c: 1, r: 1 }] },
   top: {
     home: "recluse",
     part: "top",
@@ -406,7 +409,7 @@ export const TOWN_SHOP: ShopDef = {
   home: "shop",
   title: "Shop",
   boss: "the town",
-  name: "Boards",
+  called: "town.boards",
   crate: null,
   music: null,
   kid: "pawnkeeper",
@@ -417,7 +420,7 @@ export const TOWN_SHOP: ShopDef = {
   // (Dec 17: the blacksmith walrus at his forge in the back right corner; his card is the Forge's window, scoresheets/Forge.tsx. His
   // lines are in character.)
   aside: {
-    name: "Forge",
+    called: "town.forge",
     at: [7.35, 2.55],
     keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }],
     talk: ["forge"],
@@ -451,18 +454,21 @@ export const shopOf = (id: HomeId): ShopDef | null => roomDef(id);
 /** Whether a building is the town's return point (`ShopDef.returnPoint`): the only kind the town opens straight into (town/spot.ts). */
 export const isReturnPoint = (home: string): boolean => !!SHOPS[home as HomeId]?.returnPoint;
 
+/** What a room's keeper is called, on his card and his tag. */
+export const keeperName = (s: ShopDef): string => (s.called ? t(s.called) : (s.name ?? t("town.shopkeeper")));
+
 /** "3 Babur tokens" / "1 crate key". */
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const token = (s: ShopDef) => `${s.boss} token`;
+const tokens = (s: ShopDef, n: number) => t("town.bossTokens", { n, boss: s.boss });
+const keys = (n: number) => t("town.crateKeys", { n });
 
 /** The crate's two prices, as its buttons say them: all tokens, or a token and a crate key. */
 export type CrateWay = "tokens" | "key";
 export const wayText = (s: ShopDef, way: CrateWay): string => {
   const p = BOSS_CRATE_PRICE;
-  return way === "tokens" ? count(p.tokens, token(s)) : `${count(p.withKey.tokens, token(s))} + ${count(p.withKey.keys, "crate key")}`;
+  return way === "tokens" ? tokens(s, p.tokens) : t("town.tokensAndKeys", { tokens: tokens(s, p.withKey.tokens), keys: keys(p.withKey.keys) });
 };
 /** The price line: "3 Babur tokens, or 1 Babur token + 1 crate key". */
-export const priceLine = (s: ShopDef): string => `${wayText(s, "tokens")}, or ${wayText(s, "key")}`;
+export const priceLine = (s: ShopDef): string => t("town.priceEither", { tokens: wayText(s, "tokens"), both: wayText(s, "key") });
 
 /** What you hold of what the crate costs. */
 export interface Holdings {
@@ -470,17 +476,17 @@ export interface Holdings {
   keys: number;
 }
 /** "You have 0 Babur tokens and 0 crate keys." */
-export const holdLine = (s: ShopDef, h: Holdings): string => `You have ${count(h.tokens, token(s))} and ${count(h.keys, "crate key")}.`;
+export const holdLine = (s: ShopDef, h: Holdings): string => t("town.youHold", { tokens: tokens(s, h.tokens), keys: keys(h.keys) });
 
 /** A prize's row: its name, and its tier and slot ("Mythic ride"). */
 export const prizeRows = (s: ShopDef): { id: string; name: string; kind: string; color: string }[] =>
   s.prizes.map((id) => {
     const d = itemDef(id)!;
-    const t = tierInfo(d.tier);
-    return { id, name: d.name, kind: `${t.name} ${d.slot}`, color: t.color };
+    const tier = tierInfo(d.tier);
+    return { id, name: d.name, kind: `${tier.name} ${d.slot}`, color: tier.color };
   });
 /** The rest of a boss crate's prizes, in a line under its ride: "+ 24 Beta Crate items, Common to Epic". */
-export const POOL_LINE = `+ ${BOSS_CRATE_POOL.length} Beta Crate items, Common to Epic`;
+export const poolLine = (): string => t("town.poolLine", { n: BOSS_CRATE_POOL.length });
 
 /** What you hold of a boss's tokens and of crate keys: your locker's, as the server last said. */
 export const bossHoldings = (boss: RoomId): Holdings => tokenCount(boss);
@@ -498,20 +504,20 @@ export interface BuyResult {
   crate?: BossCrateDef;
 }
 /** A buy's answer (Eric, Nov 2: "it says when you buy it it's in your inventory"): "Babur's Boss Crate is in your inventory." */
-export const inInventoryLine = (crate: string) => `${crate} is in your inventory.`;
+export const inInventoryLine = (crate: string) => t("town.inInventory", { crate });
 /** The pop-up after a buy (Eric, Nov 12: "another pop-up that says that you bought it"): "You got Boingo's Boss Crate!" */
-export const gotLine = (crate: string) => `You got ${crate}!`;
+export const gotLine = (crate: string) => t("town.gotCrate", { crate });
 /**
  * Buys a boss's crate one of its two ways. Every buy button goes through here, and only here: the server takes the price (the
  * tokens, and the key) and puts the crate in your inventory, unopened, in one transaction (server/boss-tokens.ts), or says why not.
  */
 export async function buyBossCrate(boss: RoomId, way: CrateWay): Promise<BuyResult> {
   const crate = boss === "shop" ? null : bossCrateOf(boss);
-  if (!crate) return { ok: false, message: "This crate isn't sold yet." };
+  if (!crate) return { ok: false, message: t("town.notSold") };
   try {
     await buyBossCrateOnServer(crate.id, way);
     return { ok: true, message: inInventoryLine(crate.name), crate };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "Something went wrong." };
+    return { ok: false, message: e instanceof Error ? e.message : t("town.wentWrong") };
   }
 }

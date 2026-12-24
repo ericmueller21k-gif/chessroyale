@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorTickets } from "@chessroyale/core";
 import { pixelCentered } from "../pixel-type.ts";
 import { play, warmSounds } from "../sound.ts";
+import { t } from "../i18n/index.ts";
 import "../tickets.css";
 
 /**
@@ -135,9 +136,9 @@ export function TicketsEarned({ earned, total, note }: { earned: number; total: 
       </div>
     );
   return (
-    <div class="tk-over" data-tut="tickets" data-testid="ticket-stack" data-tix={phase} data-earned={earned} data-piles={piles} data-total={to} aria-label={`${earned} ${earned === 1 ? "ticket" : "tickets"} earned`}>
-      <span class="es-earned-label tk-label" style={pixelCentered("TICKETS EARNED", 1)}>
-        TICKETS EARNED
+    <div class="tk-over" data-tut="tickets" data-testid="ticket-stack" data-tix={phase} data-earned={earned} data-piles={piles} data-total={to} aria-label={t("tower.ticketsEarned", { n: earned })}>
+      <span class="es-earned-label tk-label" style={pixelCentered(t("tower.ticketsLabel"), 1)}>
+        {t("tower.ticketsLabel")}
       </span>
       <div class="tk-row" aria-hidden="true">
         <div class="tk-pile" ref={pile} style={{ width: `${pilesW}px` }} onAnimationEnd={landIn}>
