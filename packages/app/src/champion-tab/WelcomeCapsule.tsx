@@ -52,6 +52,8 @@ export function WelcomeCapsule({ xp, onOdds, onGave }: { xp: number; onOdds: () 
     }
     setBusy(false);
   };
+  // (Newer than this page, or than the server that answered: Open is Reload.)
+  const reload = error === t("champions.reload") || error === t("champions.capsuleReload");
   const art = (
     <span class="capsule-pic">
       <CapsuleArt />
@@ -87,8 +89,8 @@ export function WelcomeCapsule({ xp, onOdds, onGave }: { xp: number; onOdds: () 
           <p>{t("champions.capsuleNever")}</p>
           <div class="capsule-state">{locked ? <Level xp={xp} /> : <p role="alert">{error}</p>}</div>
           <div class="locker-dialog-actions">
-            <button type="button" class="ff-button small" disabled={locked || busy} onClick={() => void open()}>
-              <Fit k={busy ? "champions.opening" : "champions.open"} />
+            <button type="button" class="ff-button small" disabled={locked || busy} onClick={() => (reload ? location.reload() : void open())}>
+              <Fit k={busy ? "champions.opening" : reload ? "notices.reload" : "champions.open"} />
             </button>
             <button type="button" class="ff-button small" autoFocus onClick={close}>
               <Fit k="common.close" />

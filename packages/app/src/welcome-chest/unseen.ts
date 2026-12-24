@@ -6,9 +6,9 @@ import { account } from "../account.ts";
  */
 const key = () => `hunchess-chest-unseen.${account().profile?.user.id}`;
 
-export function setChestUnseen(on: boolean): void {
+export function setChestUnseen(on: boolean | "reload"): void {
   try {
-    if (on) localStorage.setItem(key(), "1");
+    if (on) localStorage.setItem(key(), on === true ? "1" : on);
     else localStorage.removeItem(key());
   } catch {
     // (No storage: the items are in the locker all the same.)
@@ -30,3 +30,12 @@ export const chestOpened = (): boolean => !chestWaits() && account().profile?.lo
 
 /** The server's word that you have no chest to open, so none was opened on the way: not a lost answer, a busy server or a limit. */
 export const chestRefused = (e: unknown): boolean => [400, 404].includes((e as { status?: number } | null)?.status ?? 0);
+
+/** Whether its cards wait for the page to be loaded again, holding an item newer than the page that opened it: they then show by themselves. */
+export function chestReloads(): boolean {
+  try {
+    return localStorage.getItem(key()) === "reload";
+  } catch {
+    return false;
+  }
+}

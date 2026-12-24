@@ -1916,10 +1916,3 @@ visible too. The browser hunt found it by comparing the screen before a reload w
 A 1 v 1 left open is gone back into from the front page, once the account has loaded. Nothing said what happens if it never does: with no
 connection, or our server silent, the app stayed on its logo, with no way home and no games against bots. It went live. Its
 tests held the match's messages back, and never the account's. The way home on the waiting page hid it too: that page is kept for 2 minutes only.
-
-## The search that every update ended (Dec 24, 2026)
-
-A 1 v 1 search is an ask the server holds for a couple of seconds, over and over, so there's nearly always one out. A deploy restarts the
-server under it, the ask fails, and the app took that for "Couldn't find a match". A dropped connection was asked again; a server error
-wasn't. No test restarted the server under a search. Playing yesterday's page against today's server found it, along with a crate whose new
-item the older page couldn't draw.

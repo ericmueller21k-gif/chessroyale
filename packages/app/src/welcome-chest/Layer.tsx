@@ -1,8 +1,9 @@
 import { useEffect } from "preact/hooks";
-import { onAccountChange } from "../account.ts";
+import { account, onAccountChange } from "../account.ts";
 import { lazyGroup } from "../lazy.tsx";
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
+import { chestReloads } from "./unseen.ts";
 
 const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker", "scoresheets"]).screen("ChestPageLayer", "over home");
 
@@ -22,6 +23,17 @@ export function WelcomeChestLayer() {
     };
     const off = onAccountChange(look);
     look();
+    return off;
+  }, []);
+  // Loaded again at the crates by its Reload button (an item newer than the page that opened it): its cards show. Once, as the account comes.
+  useEffect(() => {
+    const back = () => {
+      if (!account().profile) return;
+      off();
+      if (location.pathname === "/shop" && chestReloads()) showChest(true);
+    };
+    const off = onAccountChange(back);
+    back();
     return off;
   }, []);
   return shown && <ChestPage onClose={() => showChest(false)} />;

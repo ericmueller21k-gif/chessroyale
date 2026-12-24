@@ -151,8 +151,18 @@ test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest com
   // The Forge Crate under Ready to open: no spin, its one item straight on the reveal card, not tradeable.
   await page.goto("/shop?nolanding");
   await page.getByRole("tab", { name: "Crates", exact: true }).click();
+  // (An item newer than the open page first, an update while it's open: it says so, and Reload brings its card back by itself.)
+  await page.route("**/api/locker/open", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await page.evaluate((def) => sessionStorage.setItem("real", def), body.item.def as string);
+    await route.fulfill({ response, json: { ...body, item: { ...body.item, def: "newer-than-this-page" } } });
+  }, { times: 1 });
   await page.locator(`.forge-crate-row[data-crate="${FORGE_CRATE_ID}"]`).click();
   const open = page.getByTestId("forge-crate-open");
+  await expect(open.locator("xpath=..").locator(".cox-status.error")).toHaveText("Reload to see your new item.", { timeout: 15_000 });
+  await page.evaluate(() => localStorage.setItem("hunchess-crate-unseen", localStorage.getItem("hunchess-crate-unseen")!.replace("newer-than-this-page", sessionStorage.getItem("real")!)));
+  await open.getByRole("button", { name: "▶ Reload", exact: true }).click();
   await expect(open.locator(".reveal-card")).toBeVisible({ timeout: 20_000 });
   await expect(open.locator(".not-tradeable")).toBeVisible();
   await expect(open.locator(".reveal-desc")).toHaveText("From your Forge Crate. You can forge it at the blacksmith.");

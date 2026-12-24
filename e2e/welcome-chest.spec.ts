@@ -197,11 +197,10 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
     await route.fulfill({ response, json: { ...body, items: body.items.map((i, n) => (n === 1 ? { ...i, def: "newer-than-this-page" } : i)) } });
   }, { times: 1 });
   await open();
-  await expect(page.locator(".cox-status.error")).toHaveText("Reload the page to see your new item.");
-  await crates();
-  await expect(row).toBeVisible();
+  await expect(page.locator(".cox-status.error")).toHaveText("Reload to see your new item.");
+  // (Reload, where OK would be: the page loads again and the cards show by themselves.)
   const again = page.waitForResponse("**/api/locker/open");
-  await open();
+  await page.getByRole("button", { name: "▶ Reload", exact: true }).click();
   await expect(page.locator(".cox-status")).toHaveText(/^1 of /);
   expect(((await (await again).json()) as { items: unknown[] }).items).toEqual(lost);
   await crates();

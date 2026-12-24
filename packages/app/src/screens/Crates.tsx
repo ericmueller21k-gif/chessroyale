@@ -180,9 +180,11 @@ export const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p:
  * device (and in memory, if storage is off) until its reveal shows; coming back to the crates opens straight to it.
  */
 type Unseen = { crate: string } & Opened;
+/** The Forge Crate's, kept only for an item newer than the page: its row is gone once it's opened. */
+type ForgeUnseen = { crate: typeof FORGE_CRATE_ID; roll?: undefined } & ForgeCrateOpened;
 const UNSEEN_KEY = "hunchess-crate-unseen";
-let unseenHere: Unseen | null = null;
-function setUnseen(u: Unseen | null) {
+let unseenHere: Unseen | ForgeUnseen | null = null;
+function setUnseen(u: Unseen | ForgeUnseen | null) {
   unseenHere = u;
   try {
     if (u) localStorage.setItem(UNSEEN_KEY, JSON.stringify(u));
@@ -191,15 +193,21 @@ function setUnseen(u: Unseen | null) {
     // No storage (private mode): memory alone keeps it while the app is open.
   }
 }
-function getUnseen(): Unseen | null {
+function getUnseen(): Unseen | ForgeUnseen | null {
   try {
     const v = localStorage.getItem(UNSEEN_KEY);
-    if (v) return JSON.parse(v) as Unseen;
+    if (v) return JSON.parse(v) as Unseen | ForgeUnseen;
   } catch {
     // Fall back to memory.
   }
   return unseenHere;
 }
+/** In Done's place when the item is newer than this page (an installed app has no reload of its own): loads the page again at the crates, where its reveal shows. */
+export const ReloadGo = ({ cls }: { cls: string }) => (
+  <button type="button" class={`ff-button ${cls}`} onClick={() => location.assign("/shop?crates")}>
+    ▶ {t("notices.reload")}
+  </button>
+);
 
 /** A crate by its id: the Crates tab's own (a series crate: one you hold opens with a crate key, Nov 9), or a boss's (bought in its shop, picked at a level or won, held until you open it). */
 const anyCrate = (id: string): CrateDef | undefined => crateDef(id) ?? bossCrateDef(id) ?? (isWelcomeCrate(id) ? WELCOME_CRATE : undefined);
@@ -257,7 +265,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted, or newer than this page).
   const [resume] = useState(() => {
     const u = getUnseen();
-    if (!u || !anyCrate(u.crate) || !itemDef(u.item.def) || (locker && !locker.items.some((i) => i.id === u.item.id))) return null;
+    if (!u?.roll || !anyCrate(u.crate) || !itemDef(u.item.def) || (locker && !locker.items.some((i) => i.id === u.item.id))) return null;
     return u;
   });
   const [open, setOpen] = useState<CrateDef | null>(() => (resume && !isWelcomeCrate(resume.crate) ? anyCrate(resume.crate)! : ((!resume && at && anyCrate(at)) || null)));
@@ -275,7 +283,10 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   // (The coin boost, Nov 26: its crate's dialog over the page.)
   const [boostOpen, setBoostOpen] = useState(false);
   // (The Forge Crate, Dec 17: its straight reveal over the page, once opened.)
-  const [forgeOpen, setForgeOpen] = useState(false);
+  const [forgeOpen, setForgeOpen] = useState(() => {
+    const u = getUnseen();
+    return u?.crate === FORGE_CRATE_ID && !!itemDef(u.item.def) && !(locker && !locker.items.some((i) => i.id === u.item.id));
+  });
   // (The Welcome Chest, Dec 23: drawn again as its page opens and closes, as its cards may have shown there.)
   useChestShown();
   const chest = chestWaits();
@@ -1243,7 +1254,13 @@ export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /**
     let live = true;
     // (`?etch` asks for its etching roll where the server's test switches are on, as a crate's opening does.)
     void openForgeCrate(crateSwitchesHere() && testParams().has("etch"))
-      .then((r) => live && (itemDef(r.item.def) ? setGot(r) : setError(t("crates.reload"))))
+      .then((r) => {
+        const known = !!itemDef(r.item.def);
+        // (Newer than this page: kept, so the crates open it again once the page is loaded again; the server answers the same copy.)
+        if (!known) setUnseen({ crate: FORGE_CRATE_ID, ...r });
+        else if (getUnseen()?.crate === FORGE_CRATE_ID) setUnseen(null);
+        if (live) known ? setGot(r) : setError(t("crates.reload"));
+      })
       .catch((e: unknown) => live && setError(wordsOf(e, "crates.cantOpenIt")));
     return () => {
       live = false;
@@ -1263,9 +1280,13 @@ export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /**
           {got && <Reveal item={got.item} etching={got.etching} again={false} forge onAgain={onClose} onClose={onClose} />}
           {error && (
             <div class="reveal-actions">
-              <button type="button" class="ff-button small" onClick={onClose}>
-                {t("crates.okGo")}
-              </button>
+              {error === t("crates.reload") ? (
+                <ReloadGo cls="small" />
+              ) : (
+                <button type="button" class="ff-button small" onClick={onClose}>
+                  {t("crates.okGo")}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1731,7 +1752,8 @@ export function CrateOpening({
               <FightBanner tone="hero" face={<TranscendentArt />} text={t("crates.transcendentBanner")} sub={isWelcomeCrate(crate.id) ? t("crates.hunchessRide") : t("crates.legendaryOrMythic")} ms={fischerBannerMs()} />
             </div>
           )}
-          {error && (
+          {error === t("crates.reload") && <ReloadGo cls="cox-done" />}
+          {error && error !== t("crates.reload") && (
             <button type="button" class="ff-button cox-done" onClick={onClose}>
               {t("crates.doneGo")}
             </button>
