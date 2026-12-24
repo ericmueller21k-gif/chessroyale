@@ -3823,7 +3823,7 @@ export function App() {
   if (!match && crowdParty && !crowdParty.done) return <>{home(<CrowdPartyScreen client={crowdParty} onLeave={leaveCrowdParty} />)}</>;
   // Play now: the lobby filled or started a moment before we got in, so ask for the next one (twice at most). The queue stays up meanwhile;
   // "Can't join" shows once that's given up, or the ask itself failed. (Not a party's member: the next lobby would be away from the party.)
-  if (match instanceof NetMatch && match.error && /already started|full/.test(match.error) && playNowTries.current > 0 && playNowTries.current < 3 && !match.partyPass && retriedFor.current !== match) {
+  if (match instanceof NetMatch && match.error && match.tooLate && playNowTries.current > 0 && playNowTries.current < 3 && !match.partyPass && retriedFor.current !== match) {
     retriedFor.current = match;
     queueMicrotask(() => void playNow(playNowMode.current.mode, playNowMode.current.type, true));
   }
