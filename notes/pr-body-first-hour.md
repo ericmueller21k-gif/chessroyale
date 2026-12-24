@@ -22,6 +22,7 @@
 - `votes.test.ts`: the clock vote in the first games, no steady option → Rapid.
 - `crowd-midgame.test.ts` (server): Rapid added to the first games' votes; anyone else still gets no steady clock vote.
 - `xp-rewards.spec.ts`, the daily reward: "Go to inventory" enabled, then OK → "Open it now" opens the Winter Crate's page, and Back is the end screen.
+- `tower-party.spec.ts`, a party of two: the level-up card (a crate and its key) "Go to inventory", the Crates tab → "Open it now", that crate's own page. One Back still returns to the end screen.
 - `desktop-board.spec.ts`, "a computer's 50 v 50 (Eric, Nov 26)": the pinned place is `\d+` → `T?\d+`. Eric's column-rule guard in the same file is untouched.
 - Added: leaving after a cut and resigning (`solo-cut-out.test.ts`), ties and their colors (`results-rows.test.ts`), the cut to the result with real taps (`crowd.spec.ts`). The leaving, ties and Rapid checks were seen failing on the old code; the browser one wasn't run there.
 
