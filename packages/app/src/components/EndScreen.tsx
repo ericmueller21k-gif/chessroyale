@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { t, told } from "../i18n/index.ts";
+import { Fit } from "./Fit.tsx";
 import { rpStretches, shownAt, startShown, stillStretches, xpStretches, type Stretch } from "../end-bars.ts";
 import { bossKit, placeFacing } from "../characters/kits.ts";
 import { overShots, resultFigures } from "./BossCharacter.tsx";
@@ -61,14 +62,18 @@ const signed = (n: number) => `${n < 0 ? "−" : "+"}${fmt(Math.abs(n))}`;
 
 export type EndTone = "win" | "loss" | "draw";
 
-/** `plain`: the line in body type, still. A long line (over 22 characters) a size smaller, so it stays on one line on a phone. */
-export function EndHeadline({ title, line, tone, plain = false }: { title: ComponentChildren; line: string; tone: EndTone; plain?: boolean }) {
+/** A headline title's largest size (px): over 12 characters, end-screen.css `.es-title-long`. */
+const titleCap = (title: string) => (title.length > 12 ? "15px" : "22px");
+
+/** `plain`: the line in body type, still. A long line (over 22 characters) a size smaller, so it stays on one line on a phone.
+ * `en`: the title in English: the row keeps the height its size gives, whatever size another language's title takes. */
+export function EndHeadline({ title, en, line, lineEn = line, tone, plain = false }: { title: ComponentChildren; en?: string; line: string; lineEn?: string; tone: EndTone; plain?: boolean }) {
   return (
     <div class={`es-head es-${tone}${plain ? " es-plain" : ""}`} data-tut="end-head">
       {/* (Its letter count, so a title fits clear of the match's gear: end-screen.css, `.results-top > .es-head > .es-title`.) */}
       <h1
         class={`boss-title es-title${typeof title === "string" && title.length > 12 ? " es-title-long" : ""}`}
-        style={typeof title === "string" ? { "--es-n": String(title.length), ...pixelCentered(title) } : undefined}
+        style={typeof title === "string" ? { "--es-n": String(title.length), ...(en && en !== title ? { "--es-en": String(en.length), "--es-en-cap": titleCap(en) } : {}), ...pixelCentered(title) } : undefined}
         data-testid="es-title"
       >
         {title}
@@ -76,7 +81,7 @@ export function EndHeadline({ title, line, tone, plain = false }: { title: Compo
       {/* (The match's line when it has one. A screen whose headline has none (you resigned, out in the crowd) never gets one later, so
           no blank line is kept: it was a gap three times the one under the title, Nov 25.) */}
       {line && (
-        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line" style={plain ? undefined : { "--es-n": String(line.length), ...pixelCentered(line) }}>
+        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line" style={plain ? undefined : { "--es-n": String(line.length), ...(lineEn !== line ? { "--es-en": String(lineEn.length), "--es-en-px": lineEn.length > 22 ? "5px" : "6px" } : {}), ...pixelCentered(line) }}>
           {line}
         </p>
       )}
@@ -856,6 +861,10 @@ export function EndRewards({ xp, none = t("results.noXp"), rp, middle, day = fal
  * Dec 11: "The quests here is not centered in that little box").
  */
 function QuestsWord({ day }: { day: boolean }) {
-  const word = t(day ? "results.yourQuests" : "results.quests");
-  return <span style={pixelCentered(word.toUpperCase())}>{word}</span>;
+  const k = day ? "results.yourQuests" : "results.quests";
+  return (
+    <span style={pixelCentered(t(k).toUpperCase())}>
+      <Fit k={k} />
+    </span>
+  );
 }

@@ -6,7 +6,8 @@ import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { nth } from "./StageBreak.tsx";
-import { dec, t, type Key } from "../i18n/index.ts";
+import { asEnglish, dec, enRows, t, type Key } from "../i18n/index.ts";
+import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { bossIn } from "../boss-words.ts";
 import { fromServer } from "../i18n/server-line.ts";
@@ -126,8 +127,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
           ? gameWinner === team ? "win" : gameWinner ? "loss" : "draw"
           : placement === 1 ? "win" : "draw";
   // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20.)
-  const title = tower?.title
-    ? tower.title
+  const titled = () => tower?.title
+    ? t("tower.climbOver")
     : outAt !== null
     ? t("results.outAtMove", { n: outAt })
     : afk
@@ -137,8 +138,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
       : bossResult || (team && !left)
         ? t(tone === "win" ? "results.victory" : tone === "loss" ? "results.defeat" : "results.draw")
         : t("results.placeOf", { place: nth(placement), of: match.totalPlayers });
+  const title = titled();
   const name = boss ? bossIn(boss.name, true) : "";
-  const headLine = tower
+  const lined = () => tower
     ? tower.line
     : pair
     ? pair.line
@@ -161,6 +163,19 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
           : placement === 1
             ? t("results.youWon")
             : "";
+  /** The line under the headline as plain words (its row in English: `enRows`). */
+  const subWords = () => {
+    const of = match.totalPlayers;
+    const inCrowd = p2Head || bossResult;
+    if (placement === 1) return inCrowd ? t("results.bestInCrowd", { of }) : t("results.youWon");
+    return inCrowd ? t("results.placeInCrowd", { name: winner, place: nth(placement), of }) : t("results.nameWon", { name: winner });
+  };
+  const leftWords = () =>
+    !left
+      ? ""
+      : resigned
+        ? [afk && t("results.missedMoves", { n: left.misses ?? 0 }), t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }), match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn")].filter(Boolean).join(" ")
+        : t("results.leftEarly");
   // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
   // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
   const bossWords = !boss || pair
@@ -204,6 +219,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
   // (The 50 v 50's stage table: its rows, or one line when nothing was judged, never an empty table.)
   // (After a resign the server's word never comes: the table is read from your own judged moves then, lossRows.)
   const rows = bossResult ? [] : lossRows(match);
+  const rowsEn = asEnglish(() => (bossResult ? [] : lossRows(match)));
   // (Either moves were judged or they weren't: no best move, no "move by move" under "No moves judged this game.", Dec 17.)
   const judged = rows.length > 0;
   // A guest where sign-in is set up (Eric, Dec 14: "the end game screen should just be completely wiped and just be like nothing here,
@@ -297,37 +313,31 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
             <MatchMenu exit={exitFor(match)} />
           </div>
         )}
-        <EndHeadline title={title} line={headLine} tone={tone} />
+        <EndHeadline title={title} en={asEnglish(titled)} line={lined()} lineEn={tower ? tower.lineEn : asEnglish(lined)} tone={tone} />
         {left ? (
           // (Your place when you left; the match went on without you, or, solo, stopped there.)
           !alone && (
-            <p class="muted left-line">
-              {resigned
-                ? [
-                    afk && t("results.missedMoves", { n: left.misses ?? 0 }),
-                    t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }),
-                    match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn"),
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
-                : t("results.leftEarly")}
+            <p class="muted left-line" data-en-rows={enRows(leftWords)}>
+              <span>{leftWords()}</span>
             </p>
           )
         ) : (
           !alone &&
           !podium && (
-            <p class="muted es-sub">
-              {p2Head || bossResult ? (
-                placement === 1 ? (
-                  t("results.bestInCrowd", { of: match.totalPlayers })
+            <p class="muted es-sub" data-en-rows={enRows(subWords)}>
+              <span>
+                {p2Head || bossResult ? (
+                  placement === 1 ? (
+                    t("results.bestInCrowd", { of: match.totalPlayers })
+                  ) : (
+                    <>{rich("results.placeInCrowd", { name: topName }, { place: nth(placement), of: match.totalPlayers })}</>
+                  )
+                ) : placement === 1 ? (
+                  t("results.youWon")
                 ) : (
-                  <>{rich("results.placeInCrowd", { name: topName }, { place: nth(placement), of: match.totalPlayers })}</>
-                )
-              ) : placement === 1 ? (
-                t("results.youWon")
-              ) : (
-                <>{rich("results.nameWon", { name: topName })}</>
-              )}
+                  <>{rich("results.nameWon", { name: topName })}</>
+                )}
+              </span>
             </p>
           )
         )}
@@ -363,7 +373,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
             review's Est. rating.) */}
         {scariest.length > 0 && !alone && (
           <div class="scariest">
-            <h2 class="small muted">{t("results.dangerous")}</h2>
+            <h2 class="small muted"><Fit k="results.dangerous" /></h2>
             <ol>
               {scariest.map((s) => (
                 <li key={s.id} class={s.isYou ? "you" : ""}>
@@ -382,15 +392,15 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
                 <table class="stage-table">
                   <thead>
                     <tr>
-                      <th>{t("results.stage")}</th>
-                      <th>{t("results.averageLoss")}</th>
+                      <th><span class="fit-own"><Fit k="results.stage" hold /></span></th>
+                      <th><span class="fit-own"><Fit k="results.averageLoss" hold /></span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {rows.map((r, i) => (
                       <tr key={r.label}>
-                        <td>{r.label}</td>
-                        <td>{t("results.pts", { n: dec(r.avg) })}</td>
+                        <td><span class="fit-own"><FitWords words={r.label} en={rowsEn[i]!.label} hold /></span></td>
+                        <td><span class="fit-own"><Fit k="results.pts" vars={{ n: dec(r.avg) }} hold /></span></td>
                       </tr>
                     ))}
                   </tbody>

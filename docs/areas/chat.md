@@ -56,8 +56,9 @@ Lane: `social`.
   options' "Show new messages as a bubble while chat is hidden") and its pref (`brc.chatBubbles`) are gone, in every
   mode: a line shows only in the chat box or tab (and an emoji's float on the scoreboard); while chat is hidden the
   Chat tab counts what's new. e2e `chat.spec.ts` watches that nothing of a new line shows outside the box.
-- **A message is read whole** (Dec 24): wherever a match's, a lobby's or an end page's feed scrolls it wraps, the feed keeping its size; a phone's split feed (`.qfeed.fit`) keeps one row a line. The match's
+- **A message is read whole** (Dec 24): wherever a match's, a lobby's (a phone's too, and the queue's) or an end page's feed scrolls it wraps, the feed keeping its size; a phone's split feed (`.qfeed.fit`) keeps one row a line. The match's
   and the global chat's fields stop at the server's limit (`GLOBAL_CHAT.maxChars`, counted as the server does: `cutTownText`), an emoji code that won't fit left out.
+- **Until the account is known** (`accountUnknown`: past the 4 s the splash waits too, until the load answers or fails) `chatOn()` (chat-on.ts) is null, neither on nor off: the global chat keeps its box with no words, its field and switches greyed (Dec 24; it said "Chat is off").
 - **The town square's chat log** is its own thing (a fading log in the top left of `/town`: the bosses' and kids' chatter,
   and signed-in players' typed messages, below): its look in [town-square.md](town-square.md), "The chat log". Since Nov 12 the
   server also says "Ann has entered the town." when a player comes in (once per visit, a quick reconnect skipped, a burst as one

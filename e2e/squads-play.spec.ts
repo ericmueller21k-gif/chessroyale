@@ -537,11 +537,17 @@ test("the party: one makes it, a friend joins by link, the leader presses PLAY, 
   await expect(page.locator(".fd-queue-rank")).toHaveText("Your party sits together in one squad", { timeout: 10_000 });
   const waiting = await room();
   expect(waiting.formed).toBe(false);
+  // The friend steps out to home, still in line: they picked no mode there, and the line over PLAY says what the leader's does (Dec 24:
+  // "Tap a game mode to get started").
+  await friend.getByRole("button", { name: "Exit", exact: true }).click();
+  await expect(friend.locator(".fd-search-title")).toHaveText("Searching · Squads");
+  expect(await friend.locator(".fd-hint").innerText()).toMatch(/^Bots fill the empty seats in your lobby after \d+ s$/);
   await expect.poll(() => page.evaluate(() => (window as any).squads.lobby.squads.length), { timeout: 30_000 }).toBe(8);
   expect(await room()).toEqual({ ...waiting, formed: true });
   const squadOf = (p: Page) => p.evaluate(() => (window as any).squads.mySquad?.id ?? null);
   expect(await squadOf(page)).not.toBeNull();
-  expect(await squadOf(page)).toBe(await squadOf(friend));
+  // (The friend is taken back in as the lobby fills.)
+  await expect.poll(() => squadOf(friend), { timeout: 20_000 }).toBe(await squadOf(page));
   await fits(page);
 });
 

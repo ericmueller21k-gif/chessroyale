@@ -20,7 +20,7 @@ import { watchLive } from "../live.ts";
 import { DuelQueue } from "../duel.ts";
 import { searchFoundAlert } from "../search.ts";
 import { AutoChessStart, type AcStartStep } from "./AutoChessStart.tsx";
-import { useFitLines } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
 import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
@@ -140,6 +140,7 @@ import {
 import { botEvaluator, enginePick, newFight, stallEngine, warmEngine } from "../autochess/engine.ts";
 import { firstHopMs, hopWaitMs } from "../autochess/hop.ts";
 import { t, told, type Key } from "../i18n/index.ts";
+import { autoChessCode, GameWait, keepingPage } from "../match-wait.tsx";
 import { rich } from "../i18n/rich.ts";
 import { clockWords, damageWords, endedWords, endWords, fightRulesWords, goldWords, headline, incomeLines, matchWords, moveCount, moveWords, type EndDetail, type EndKind } from "../autochess/words.ts";
 
@@ -489,12 +490,17 @@ function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number
 export function AutoChessScreen({ onBack, exit, leavingSearch, accept }: { onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void; accept?: AcAccept }) {
   const { config, profile, failed } = useAccount();
   const people = useRef<boolean | null>(null);
-  const code = new URLSearchParams(location.search).get("game")?.toUpperCase();
+  const code = autoChessCode();
   if (location.search && (!config || (config.accounts && !profile && !failed)))
     return (
-      <div class="screen">
-        <PageLoading />
-      </div>
+      <GameWait
+        code={code}
+        else={
+          <div class="screen">
+            <PageLoading />
+          </div>
+        }
+      />
     );
   // (Settled once: an account that loads again never swaps the game being played for the choice.)
   if (people.current === null) {
@@ -624,6 +630,8 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
     };
   }, []);
   const playing = !!online.current?.view?.you;
+  const playingCode = playing ? online.current!.code : null;
+  useEffect(() => (playingCode ? keepingPage(playingCode) : undefined), [playingCode]);
   // (Before a game and once it's over, news comes as fast as at home: a friend's invite, for another game too.)
   const quiet = !bot && (!playing || !!online.current?.view?.end);
   useEffect(() => (quiet ? watchLive() : undefined), [quiet]);
@@ -643,7 +651,8 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
   if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={again} />;
   const s = queue.current?.state;
   const w = withWhom.current;
-  const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), ...(w ? { with: { words: t("friend" in w ? "autochess.waitingFor" : "autochess.joining"), name: w.name } } : {}) } : { kind: "choose", note };
+  const slow = Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000;
+  const step: AcStartStep = online.current ? { kind: "found", slow } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), ...(w ? { with: { words: t("friend" in w ? "autochess.waitingFor" : "autochess.joining"), name: w.name } } : {}) } : { kind: "choose", note };
   const start = (
     <AutoChessStart
       step={step}
@@ -662,6 +671,9 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
       }}
     />
   );
+  // (Back into a game: its own page, until it has taken so long that the start's Back is the way out.)
+  // (`joinedAt` 0: the first drawing, before it's joined.)
+  if (online.current ? begun.current && !slow : code && !joinedAt.current) return <GameWait code={online.current?.code ?? code} else={start} />;
   return (
     <>
       {start}
@@ -1950,7 +1962,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             <div class={`ac-shop${shopShut ? " shut" : ""}${dragPiece ? " selling" : ""}`} data-ac-drop="shop">
               <div class="ac-btns">
                 <button type="button" class={`ac-btn ac-xp${xpOff || shopShut ? " off" : ""}`} aria-disabled={xpOff || shopShut} aria-label={t("autochess.buyXpFor", { n: cfg.levels.buyXp, gold: cfg.levels.buyXpCost })} onClick={buyXpNow}>
-                  <span>{t("autochess.buyXp")}</span>
+                  <span><Fit k="autochess.buyXp" /></span>
                   <span class="ac-cost">
                     <i class="ac-coin" />
                     <b>{cfg.levels.buyXpCost}</b>
@@ -1966,7 +1978,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   aria-label={t("autochess.rerollFor", { gold: rerollNow })}
                   onClick={reroll}
                 >
-                  <span>{t("autochess.reroll")}</span>
+                  <span><Fit k="autochess.reroll" /></span>
                   <span class="ac-cost">
                     <i class="ac-coin" />
                     <b>{rerollNow}</b>

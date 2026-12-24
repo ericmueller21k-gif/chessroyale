@@ -1,6 +1,6 @@
 import { restLine } from "../rest-words.ts";
 import { Fit } from "../components/Fit.tsx";
-import { t, type Key } from "../i18n/index.ts";
+import { asEnglish, lang, t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
@@ -888,7 +888,9 @@ export function HomeScreen({
   const bots = (mode === "classic" ? S.lobbySize : CROWD_SIZE) - 1;
   // The line above PLAY: what PLAY does, for this pick and way of being matched. Always one line, never empty (Eric, Nov 9: "let's make
   // that line always say something"; each fits 320 px: e2e/home-ranked.spec.ts).
-  const hint = !mode ? (
+  // (Searching while you browse: the search's own mode, whatever is picked here. A friend whose party's leader pressed PLAY has picked none.)
+  const lineMode = search?.mode ?? mode;
+  const hint = !lineMode ? (
     // (Nothing picked yet.)
     t("home.tapMode")
   ) : resting ? (
@@ -898,12 +900,12 @@ export function HomeScreen({
     <button type="button" class="fd-link" onClick={onSignIn}>
       {t("signin.guestMode")}
     </button>
-  ) : mode === "squads" ? (
+  ) : lineMode === "squads" ? (
     <LeavesLine mode="squads" otherwise={search?.party ? t("home.squadsPartyHint", { s: fill }) : party ? t("home.queueWith", { n: SQUADS.partyMax - 1 }) : t("home.squadsHint", { s: fill })} />
-  ) : mode === "1v1" ? (
+  ) : lineMode === "1v1" ? (
     // (Your rank: in the panel. A lockout or the delayed queue says so here instead, L1.)
     <LeavesLine otherwise={t("home.duelHint")} />
-  ) : mode === "classic" && type !== "solo" ? (
+  ) : lineMode === "classic" && type !== "solo" ? (
     t("home.classicHint")
   ) : type === "solo" && !partyPicked ? (
     t("home.botsHint", { n: bots })
@@ -1131,7 +1133,7 @@ export function HomeScreen({
       </div>
     );
   // (Where the invite used to be: friends play together in the Battle Tower now, so solo stays on this device. Eric, Dec 17.)
-  const partyLine = t("home.towerFriends");
+  const pickLine = () => (unlockPicked ? (guestBossLocked(pick) ? t("signin.guestBoss") : unlockLine(pick)) : t("home.towerFriends"));
   if (raid) {
     // The Boss raid screen (?mode=raid, the test link): every way to play a raid, each through its flow from before (Eric,
     // Oct 16: "from there you can pick if you want to solo against bosses or play with bots or queue with other players").
@@ -1183,8 +1185,8 @@ export function HomeScreen({
                 <SwordsIcon />
                 {t("home.start")}
               </button>
-              <p class="bs-line" role="status">
-                {unlockPicked ? (guestBossLocked(pick) ? t("signin.guestBoss") : unlockLine(pick)) : partyLine}
+              <p class="bs-line" role="status" data-en={lang() === "en" ? undefined : asEnglish(pickLine)}>
+                <span>{pickLine()}</span>
               </p>
             </>
           )}

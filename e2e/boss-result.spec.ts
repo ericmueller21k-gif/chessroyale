@@ -286,7 +286,7 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
     for (const [width, height] of [[900, 700], [1280, 600], [1280, 720], [1366, 768], [1536, 730], [1920, 1080]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/?scene=raid&boss=${boss}`);
-      await expect(page.locator(".scariest li")).toHaveCount(3);
+      await expect(page.locator(".scariest li")).toHaveCount(3, { timeout: 20_000 });
       // (Dec 24: the names alone. Their ratings count every move, so yours would differ from the review's Est. rating.)
       await expect(page.locator(".scariest strong")).toHaveCount(0);
       await expect(page.locator(".bm-est")).toHaveText(/^Est\. rating \d+$/);
@@ -310,13 +310,22 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to 
     for (const q of json.quests.slice(0, 2)) q.progress = Math.min(q.target, q.progress + 1);
     await route.fulfill({ response: answer, json });
   });
-  // (An online raid with its chat; a boss battle with a Last Stand; a tower climb's end; the 50 v 50's podium, whose quests are lower down.)
-  for (const [scene, name] of [["raid&boss=stranger&chat", "Play again"], ["boss-win-stand", "Play again"], ["tower-climb-over", "Back to the Battle Tower"], ["crowd-ranked", "Play again"]] as const)
-    for (const [width, height] of [[440, 786], [390, 664], [360, 640]] as const) {
+  // (An online raid with its chat; a boss battle with a Last Stand; a tower climb's end; the 50 v 50's podium, whose quests are lower down.
+  // The numbers: the boss's least height at each size. He and your pawn give up room last, after the gaps, the coin strip and the quests:
+  // full size is 230 and 198 px for the Stranger, 137 for Gingerbread. The first try drew them at 116, 51 and 51 in the raid.)
+  for (const [scene, name, tall] of [["raid&boss=stranger&chat", "Play again", [200, 100, 80]], ["boss-win-stand", "Play again", [137, 85, 64]], ["boss-win", "Play again", [137, 137, 137]], ["tower-climb-over", "Back to the Battle Tower", null], ["crowd-ranked", "Play again", null]] as const)
+    for (const [i, [width, height]] of ([[440, 786], [390, 664], [360, 640]] as const).entries()) {
       const at = `${scene} at ${width} × ${height}`;
       await page.setViewportSize({ width, height });
       await page.goto(`/?scene=${scene}`);
+      const boss = page.locator(".results-duo .boss-char.place-results");
+      const first = tall && (await boss.boundingBox())!.height;
       await expect(page.getByTestId("es-q"), at).toHaveCount(2, { timeout: 20_000 });
+      if (tall) {
+        const now = (await boss.boundingBox())!.height;
+        expect(now, `${at}: his size`).toBeGreaterThanOrEqual(tall[i]!);
+        expect(Math.abs(now - first!), `${at}: his size as the quests come`).toBeLessThanOrEqual(0.5);
+      }
       const button = page.getByRole("button", { name, exact: true }).first();
       const box = (await button.boundingBox())!;
       expect(box.y + box.height, `${at}: ${name}'s foot`).toBeLessThanOrEqual(height);

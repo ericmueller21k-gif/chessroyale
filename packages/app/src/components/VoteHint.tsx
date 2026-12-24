@@ -1,4 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
+import type { Key } from "../i18n/index.ts";
+import { Fit } from "./Fit.tsx";
 
 /**
  * The first-time hint for a pawn vote, in any mode (Eric, Oct 16: "drag your pawn to the… spot"): a short text box
@@ -7,7 +9,7 @@ import { useEffect, useState } from "preact/hooks";
  *   - `useVoteHint(active, done)`: whether to show it now. It shows only if this device hasn't seen one before, from
  *     when the vote is `active` until the player has done it (`done`: their pawn dropped) or the vote ends; it's
  *     counted as seen as soon as it shows.
- *   - `<VoteHint text show />`: the box itself (with a small arrow pointing down at the board's middle).
+ *   - `<VoteHint k show />`: the box itself (with a small arrow pointing down at the board's middle).
  * Kept on the device (`brc.voteHintSeen`); with no storage (a private window), it shows once per page load.
  */
 
@@ -46,11 +48,11 @@ export function useVoteHint(active: boolean, done: boolean): boolean {
 }
 
 /** The hint's box. `class`: where the caller places it (over the board, under a title). */
-export function VoteHint({ text, show, class: cls = "" }: { text: string; show: boolean; class?: string }) {
+export function VoteHint({ k, show, class: cls = "" }: { k: Key; show: boolean; class?: string }) {
   if (!show) return null;
   return (
     <div class={`first-vote-hint ${cls}`} role="note">
-      {text}
+      <Fit k={k} />
     </div>
   );
 }

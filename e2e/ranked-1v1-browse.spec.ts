@@ -208,10 +208,10 @@ test("a reload while queued carries on with the search: on the stage from /1v1, 
   await b.goto(`/1v1?nolanding&pool=${pool}`);
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-name")).toHaveText("Bo Reload", { timeout: 20_000 });
   expect(await a.evaluate(() => (window as unknown as { __buzz: unknown[] }).__buzz)).toEqual([]);
-  // Done with that game: a reload after it shows no bar (nothing saved once found).
+  // Found, nothing of the search is saved: the app opened at its front page goes back into the game (Dec 24; home before), with no bar.
   await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
   await a.goto("/?nolanding");
-  await expect(a.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect(a.locator(".duel-screen")).toBeVisible();
   await a.waitForTimeout(1_000);
   await expect(bar).toHaveCount(0);
   await expect(rows).toHaveCount(0);

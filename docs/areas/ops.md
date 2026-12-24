@@ -45,7 +45,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
-  still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online), never a reload to home with no word
+  still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online, and since Dec 24 once after `FRONT_DOOR.loadAgainMs`, 5 s: a server half way through a deploy
+  can answer a file's name with the app's page; a browser that keeps the failed file then loads the page again, once a minute at most and never at `/`; the splash's "Couldn't load the game" in index.html does so too), never a reload to home with no word
   ([decision](../decisions/2026-12-03-never-wait-forever.md)). A screen whose CSS file alone fails is the same (Dec 22): the file is asked
   for once more at once, then the notice (`styled` in `stale.ts`; install.spec's "a screen whose styles alone"). Chess Town's and the Colosseum's pages do both too (Dec 22; install.spec's "won't load"). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
@@ -152,7 +153,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     "flaky": the summary lists it first, and **on main it turns the run red** (the `result` job's "No flaky test on
     main", Nov 10, audit F1): fix it at its cause from its trace, never with a longer wait or a retry. A PR isn't held
     up by one. The summary's title says which red it is (Nov 12, audit Q3): "red: flaky only (N)" (fix the flakes) or
-    "red: N failed" (a real failure: find its cause or revert). A red run with no failed test (GitHub dropped shards): "Re-run failed jobs" once.
+    "red: N failed" (a real failure: find its cause or revert). A red run with no failed test (GitHub dropped shards): "Re-run failed jobs" once. A shard cut at its 60 minutes
+    keeps its record too since Dec 24 ("interrupted", with the tests that had failed): read those before the one re-run. The shard's build step is cut at 2 minutes, so a machine
+    far too slow is let go before its tests start ([decision](../decisions/2026-12-24-slow-machine.md)).
   - **A page that stops answering names its code** (Nov 24, `docs/decisions/2026-11-24-renderer-watchdog.md`): Playwright's `expect`
     makes its first check with no timeout, so a hung page holds a 5 s expect until the test's 5-minute timeout, with no trace (moo.spec
     Nov 20, boss-bar.spec Nov 24). `watchRenderer` in `e2e/helpers.ts` watches every test's `page`: a ping every 10 s, and one unanswered

@@ -162,6 +162,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **A game** (`duel-room.ts`, pure, around the rules in `@chessroyale/chess/duel`; `duel-do.ts`, the `DuelGame` object):
   - **waiting** for both players' sockets (seats by account: a reload or another device of theirs goes straight back
     in), at most `joinSeconds` (10), or it's called off ("no_show", nothing recorded);
+  - **the way back** (Dec 24): this device keeps the game's code (`brc.1v1.current`, duel.ts `keptDuel`) from its first word to its end, a
+    resign or a leave, so the app opened at `/` goes back into it (`duelRejoin`, App.tsx; its status asked first). Newest game wins;
   - **versus** (`versusMs`, 2.5 s): the "found" moment on the stage (above): both players' pawns, names and ranks;
   - **the vote** (`voteSeconds`, 10; Eric, Nov 25, was 5): three zones on the game's own board (ranks 4 and 5; Bullet, Blitz, Rapid left to
     right from either side), each player's dressed pawn off the grid on their own side's line between their second and

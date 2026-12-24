@@ -336,6 +336,7 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
     // (From his Challenge on: his beat, the walk-out.)
     noCards: () => !!backScene?.talking(),
     atTable: drawSetup,
+    keeperTalks: () => !ci && say?.who === "keeper",
     // (A guard's or the counter zebra's line, the back table's chatter, the talk beat's lines. In Don Dough's challenge, Beanie's line
     // after his pop, over him where he watches: intros/zebra.ts's `crewLine` beat.)
     labels: () => {
