@@ -252,7 +252,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   some quests (a win quest's crate; the weekly's crate and key: [accounts.md](accounts.md), "Quests") and Squads' placements, all of the newest series (`XP.rewardCrate`); a crate held before (the wallet's old `crates`) became a Winter
   Crate as the locker was read. A new account's first daily crate comes with a key (Dec 3, `XP.firstDailyKeys`, op `dailykey:<ledger id>`). The Crates tab shows each series crate's count and a padlock while it can't open; its Open is greyed
   without both. `?fischer=1` / `?shiny=1` only where `TEST_SWITCHES` is "1". Every 20th level's boss crate (every 10th until Nov 20) is picked in the Crates tab's
-  "Boss crate choice" (`POST /api/locker/pick`; [2026-11-09-xp-phase2-boss-pick.md](../decisions/2026-11-09-xp-phase2-boss-pick.md)).
+  "Boss crate choice" (`POST /api/locker/pick`; [2026-11-09-xp-phase2-boss-pick.md](../decisions/2026-11-09-xp-phase2-boss-pick.md)). It opens at its top, as
+  every crate's page does (Dec 24).
 - **The bonus crate opens itself** (Eric, Dec 23: "it automatically opens it right there. So there's never an opportunity for you to actually
   sell it"; [2026-12-23-bonus-crate-opens.md](../decisions/2026-12-23-bonus-crate-opens.md), over
   [2026-11-24-bonus-crate.md](../decisions/2026-11-24-bonus-crate.md); `CRATE_BONUS`, core's `bonus-crate.ts`): every series or boss crate

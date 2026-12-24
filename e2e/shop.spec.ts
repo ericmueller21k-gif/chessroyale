@@ -1672,6 +1672,14 @@ test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold;
   expect(box!.height).toBeGreaterThanOrEqual(40);
   await expect(more.locator(".ff-title")).toHaveCount(0);
   expect(await page.locator(".crates-tab .token-grid").evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("0px");
+  // The boss crate choice opens at its top on the smallest phone, from a list scrolled down to its row (Dec 24).
+  await page.setViewportSize({ width: 360, height: 640 });
+  await rows.pick.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  expect(await page.evaluate(() => window.scrollY), "the list is scrolled down").toBeGreaterThan(100);
+  await rows.pick.click();
+  await expect(page.locator(".boss-pick-page")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY), "the choice opens at its top").toBe(0);
+  await expect(page.getByRole("button", { name: "‹ Crates" })).toBeInViewport();
 });
 
 /**

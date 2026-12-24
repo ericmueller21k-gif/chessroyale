@@ -266,11 +266,11 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   const [resumeRow] = useState<number | null>(() => (resume && isWelcomeCrate(resume.crate) ? welcomeResumeRow(welcomeRowsNow(profile)) : null));
   const [welcomeOpen, setWelcomeOpen] = useState<number | null>(resumeRow);
   const welcome = welcomeRowsNow(profile);
-  // A crate's page opens at its top (you may have scrolled the list down to its row: its hero and the gambling ring show first).
-  useEffect(() => {
-    if (open || welcomeOpen !== null) window.scrollTo(0, 0);
-  }, [open, welcomeOpen]);
   const [picking, setPicking] = useState(false);
+  // A crate's page, and the boss crate choice, open at their top (you may have scrolled the list down to its row).
+  useEffect(() => {
+    if (open || welcomeOpen !== null || picking) window.scrollTo(0, 0);
+  }, [open, welcomeOpen, picking]);
   const [showUnowned, setShowUnowned] = useState(readShowUnowned);
   // (The coin boost, Nov 26: its crate's dialog over the page.)
   const [boostOpen, setBoostOpen] = useState(false);
