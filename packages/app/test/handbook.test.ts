@@ -33,7 +33,9 @@ describe("the Handbook's contents", () => {
     expect(words(t)).toBeLessThanOrEqual(410);
     expect(anchorsOf(page.sections.find((s) => s.id === "chess-first")!.blocks)).toEqual(["anticheat", "rank-protection"]);
     for (const claim of ["HunChess AntiCheat", "getting help only now and then still adds up", "an engine's second and third choices"]) expect(t).toContain(claim);
-    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "A ban covers the player's email or Google account too", "Neither mode is ranked yet"]) expect(t).toContain(claim);
+    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "A ban covers the player's email or Google account too"]) expect(t).toContain(claim);
+    // (50 v 50 and Squads have had ranks since Dec 5: MODE_RANKS_LIVE.)
+    expect(t).not.toContain("ranked yet");
     // (Eric, Dec 1: never which signals, nor where the checks run.)
     expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
     // (Eric, Dec 1: "world class" can't be claimed.)
@@ -140,7 +142,7 @@ describe("the Handbook's numbers come from the settings", () => {
   it("50 v 50's two votes during the game, with Extra time's numbers from the settings (CROWD_MIDGAME, Eric, Dec 3)", () => {
     const t = text("crowd");
     expect(t).toContain("Two more votes come during the game, and only the players still in vote.");
-    expect(t).toContain("Starting over makes the game longer, and everyone keeps their score.");
+    expect(t).toContain("Everyone keeps their score.");
     expect(t).toContain(`When 4 are left on each side, you vote on the time: keep it the same, double it, or give each player ${CROWD_MIDGAME.extraTimes} extra ${CROWD_MIDGAME.extraSeconds}-second periods`);
   });
 
@@ -153,7 +155,7 @@ describe("the Handbook's numbers come from the settings", () => {
     }
     const other = handbookPage({ ...HANDBOOK_DEFAULTS, leaves: { ...LEAVES, leaveRp: 12, lockAt: 6, lockHours: 12 }, modeRanks: { ...MODE_RANKS, crowd: { ...MODE_RANKS.crowd, placements: 5 } } });
     const o = plainText(other.sections.find((s) => s.id === "crowd")!.blocks);
-    expect(o).toContain("your first 5 matches place you.");
+    expect(o).toContain("Your first 5 matches place you.");
     expect(o).toContain("costs 12 RP more. Leave 6 of your last 20 ranked matches and 50 v 50 is locked for 12 hours.");
   });
 
@@ -202,7 +204,9 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("xp");
     expect(t).not.toMatch(/(^|\n|- )Games that earn XP also earn coins/);
     expect(t).toContain(`Most games that earn XP also earn coins, up to ${PLAY_COINS.perDay} a day, with a bonus for wins.`);
-    expect(t).toContain(`Each of those games gives the rewards of up to ${SOLO_PAY.waitingPerGame} of these levels.`);
+    expect(t).toContain("A level you reach in one of these games gives its rewards in a later game that earns full coins");
+    // (Beside "10 moves or more" earning XP: the streak asks for more of your own.)
+    expect(t).toContain(`A game counts once you've made ${XP.dailyMinMoves} moves of your own.`);
     // (Solo games' small allowance, Dec 5.)
     expect(t).toContain(`earn XP, your daily crate and up to ${SOLO_PAY.coinsPerDay} coins a day, but no boss tokens.`);
   });
@@ -264,7 +268,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("crates");
     expect(t).toContain("Each crate opens with one key, except a boss's crate, which needs none.");
     expect(t).toContain(
-      `The Shop sells crates for coins. A Winter Crate, a Beta Crate or a Spring Crate costs ${offerPrice("gift")} coins, and each opens with a key. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
+      `The Shop sells crates for coins. A Winter Crate, a Beta Crate or a Spring Crate costs ${offerPrice("gift")} coins. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
     );
     expect(t).toContain(`The Crate + Key Bundle costs ${offerPrice("bundle")} coins. ${offerLine("bundle")}`);
     expect(offerLine("boss")).toBe(`It's one of ${shopBossCrates().length} bosses' crates, each equally likely, and opens without a key.`);
@@ -294,7 +298,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(text("crates")).toContain(`Boingo's claw machine takes one boss token a play and wins that boss's crate ${Math.round(CLAW.winChance * 100)}% of the time.`);
     // (A crate key sells for coins since Dec 3, and crates and the bundle since Dec 13, at the prices the Shop's cards show and the server
     // charges: core's keyPrice and offerPrice.)
-    expect(t).toContain(`A crate key costs ${keyPrice()} coins in the Shop, about ${dollars(keyPrice())}. Crates cost ${offerPrice("gift")} to ${offerPrice("boss")} coins, and the Crate + Key Bundle ${offerPrice("bundle")} coins (see Crates and items).`);
+    expect(t).toContain(`A crate key costs ${keyPrice()} coins in the Shop, about ${dollars(keyPrice())}. Crate prices are in Crates and items.`);
     expect(t).not.toContain("Crates aren't sold for coins yet");
     expect(t).not.toContain("go on sale for coins soon");
     expect(t).not.toContain("Everything in the shop is priced in coins");
