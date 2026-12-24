@@ -1871,7 +1871,7 @@ function startRoom(
   const bgLast = new Float64Array(8).fill(NaN);
   const bgStill = new Float64Array(8).fill(NaN);
   const sameBg = (a: Float64Array, b: Float64Array) => {
-    for (let i = 0; i < 7; i++) if (a[i] !== b[i]) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
   };
   let still: HTMLCanvasElement | null = null;

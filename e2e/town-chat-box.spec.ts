@@ -876,3 +876,34 @@ test("a shop's view on a computer or a tablet is never lowered for the chat, a 1
     expect(await p.evaluate(() => (window as any).__shopCam().low), `${width} x ${height}`).toBe(0);
   }
 });
+
+test("a shop drawn without the world engine keeps its back while the view rests, and draws it again when only the lowering for the chat changes", { tag: "@phone-only" }, async ({ page: p }) => {
+  // (The one thing that moves the view with the camera still: this browser's answer on whether the chat is laid out as a computer's.)
+  await p.addInitScript((query) => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q) => {
+      const m = real(q);
+      if (q.replace(/\s/g, "").includes(query.replace(/\s/g, ""))) Object.defineProperty(m, "matches", { get: () => (window as any).__computerChat ?? false });
+      return m;
+    };
+  }, CHAT.computerQuery);
+  await p.setViewportSize({ width: 390, height: 664 });
+  await enterTown(p, `/town?engine=old&sky=day&debug&townroom=${room}`);
+  const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
+  await tapInTown(p, "home", "tiger", door);
+  await door.getByRole("button", { name: "Go in" }).click();
+  await expect(p.locator("canvas.town-shop-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const now = () => p.evaluate(() => ({ ...((window as any).__shopStill() as { drawn: number; made: number }), low: (window as any).__shopCam().low as number, focus: String((window as any).__shopCam().focus) }));
+  const rests = async (made: number) => {
+    await expect.poll(async () => (await now()).made, { message: "the back is kept" }).toBeGreaterThan(made);
+    const { drawn } = await now();
+    await expect.poll(async () => (await now()).drawn, { message: "and drawn from" }).toBeGreaterThan(drawn + 3);
+    return now();
+  };
+  const lowered = await rests(0);
+  expect(lowered.low).toBeGreaterThan(50);
+  await p.evaluate(() => ((window as any).__computerChat = true));
+  await expect.poll(async () => (await now()).low).toBe(0);
+  const plain = await rests(lowered.made);
+  expect(plain.focus, "the camera stood still").toBe(lowered.focus);
+});

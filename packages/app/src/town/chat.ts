@@ -60,7 +60,7 @@ export const CHAT = {
   margin: 8,
   /**
    * A phone's box in its corner (town-chat.css `.town-chat`: `top`, and `height`, a share of the map's height between two sizes), for the
-   * rooms' view, which keeps the Shopkeeper under it (shops/ShopRoom.tsx). e2e/shop.spec.ts checks the two agree.
+   * rooms' view, which keeps the Shopkeeper under it (shops/ShopRoom.tsx). e2e/town-chat-box.spec.ts checks the two agree.
    */
   phoneBox: { top: 8, share: 0.23, min: 150, max: 230 },
   /** Where the box's place, and its mode, are remembered on this device. */
