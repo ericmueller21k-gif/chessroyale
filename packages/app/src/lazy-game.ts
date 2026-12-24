@@ -1,4 +1,5 @@
 import type { Area } from "./i18n/index.ts";
+import { championFile } from "./champion-load.ts";
 import { lazyGroup } from "./lazy.tsx";
 
 /** The areas a match's screens' texts are in (i18n/). Anything else that draws those screens (a tutorial) loads the same. */
@@ -23,4 +24,6 @@ export const game = lazyGroup(
         return m;
       }),
   GAME_WORDS,
+  // (The champion you wear, from the battle's first picture: Dec 24.)
+  championFile,
 );

@@ -53,8 +53,8 @@ import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting, type LeaveTo } from "./
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
 import { loadKeptPair, keptPairGame } from "./two-boards-kept.ts";
-import { notePair } from "./two-boards-xp.ts";
-import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
+import type { TwoBoardMatch, TwoBoardOptions } from "./two-boards.ts";
+import { onTwoBoards, startTwoBoardMatch, testOpponents } from "./two-boards-start.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry, type RunKind } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, onTowerParty, partyMates, towerParty, type PartyFloorEntry } from "./tower-party.ts";
@@ -2353,15 +2353,15 @@ export function App() {
     unlockAudio();
     setLoading(true);
     // (Kept, and its game ended on the server meanwhile (another device's start): dropped there, and the match starts again.)
-    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload(), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
+    const [engines, soloCode, pair] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload(), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
     setLoading(false);
-    if (!soloCode || !engines) {
+    if (!soloCode || !engines || !pair) {
       if (!o.fight) setError(t(KEPT_NOT_LOADED));
       return "load";
     }
     dungeonReturn.current = !!o.fight;
     const maia = soloCode.sharedMaia();
-    const tb = new TwoBoardMatch(
+    const tb = new pair.TwoBoardMatch(
       o,
       (opp, _i, kept) => {
         const m = new soloCode.SoloMatch(engines, playerName(), {
@@ -2385,13 +2385,13 @@ export function App() {
           ...kept?.settings,
         }, false, false);
         m.shareMaia(maia);
-        return soloBoard(m);
+        return pair.soloBoard(m);
       },
       () => maia.close(),
       // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
       { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
     );
-    notePair(tb, { test: soloTestGame(practiceOn()), result: soloResult, facts: (m) => soloWatch(m).facts() });
+    pair.notePair(tb, { test: soloTestGame(practiceOn()), result: soloResult, facts: (m) => soloWatch(m).facts() });
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
     tb.start();

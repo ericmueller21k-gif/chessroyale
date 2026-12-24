@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { CHAMPION_LINES, CHROMAS, SHOP, WELCOME_OPEN_XP, championOdds, championPrice, keyPrice, priceMoved, type ChampionCopy } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.ts";
-import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
+import { CHAMPIONS } from "../packages/app/src/characters/champions-all.ts";
 import { renderFrame } from "../packages/app/src/characters/sprite.ts";
 import { beatAt, clipOf, MOVES } from "../packages/app/src/champion-tab/moves.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };

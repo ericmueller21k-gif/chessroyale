@@ -32,6 +32,7 @@ async function open(o: { tester?: boolean; kept?: Record<string, string>; addres
   vi.resetModules();
   const account = await import("../src/account.ts");
   const champion = await import("../src/champion-on.ts");
+  await import("../src/characters/champions-all.ts");
   const { wear } = await import("../src/champion-shop/wear.ts");
   account.onAccountChange(() => champion.setAccountChampion(account.championWorn()));
   await account.loadAccount();
@@ -128,6 +129,7 @@ it("with no tester's pick, the test switches aren't asked: the words are read in
     },
   }));
   const champion = await import("../src/champion-on.ts");
+  await import("../src/characters/champions-all.ts");
   expect([champion.championName(), champion.championChroma(), champion.championColors()]).toEqual(["God King", null, "primary"]);
   champion.setAccountChampion(WORN);
   expect([champion.championName(), champion.championChroma(), champion.championColors()]).toEqual(["Ninja", "opal", "secondary"]);

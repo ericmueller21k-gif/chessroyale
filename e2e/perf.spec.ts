@@ -7,7 +7,7 @@ import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
 import { P } from "../packages/app/src/town/frame-report.ts";
-import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
+import { CHAMPIONS } from "../packages/app/src/characters/champions-all.ts";
 import { OPEN } from "../packages/app/src/champion-open/timeline.ts";
 
 /**

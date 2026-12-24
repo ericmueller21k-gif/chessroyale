@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { bossDef, towerItem } from "@chessroyale/core";
 import { TheChampion, championText, championWords, setChampion, theChampion } from "../src/champion-on.ts";
+import "../src/characters/champions-all.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionVoice } from "../src/characters/champion-voices.ts";
 import { powersLine } from "../src/power-words.ts";
 import { SEAL_BUY_ITEM, sealHint } from "../src/town/seal-lines.ts";

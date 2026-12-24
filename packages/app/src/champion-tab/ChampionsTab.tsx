@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
-import { CHAMPIONS } from "../characters/champions.ts";
+import { CHAMPIONS } from "../characters/champions-all.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import type { Character } from "../characters/sprite.ts";
 import { Coin } from "../components/Coin.tsx";

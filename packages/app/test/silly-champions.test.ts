@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POWER_TIPS, SPEECH } from "@chessroyale/core";
 import { setChampion } from "../src/champion-on.ts";
+import "../src/characters/champions-all.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, onlyNoise, type ChampionId, type ChampionVoice } from "../src/characters/champion-voices.ts";
 import { FREEZE_LINES } from "../src/components/dice-lines.ts";
 import { KING_LINES, NOISE_CHARS, TEACHES, kingLine, kingLines, kingSay, kingVoice, resetKingSpeech, sillyNoises, type KingCue } from "../src/godKing.ts";

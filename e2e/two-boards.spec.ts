@@ -7,6 +7,7 @@ import { Chess } from "chess.js";
 import { asAdmin, keepMazeRun, pickMove, test } from "./helpers.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
+import "../packages/app/src/characters/champions-all.ts";
 import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
 import { TEACHING_LINES } from "../packages/app/src/power-tips.ts";

@@ -19,6 +19,14 @@ const meanwhile = (fallback: Meanwhile, failed: boolean, props: object, load: ()
   return isOver(fallback) ? null : (fallback as preact.JSX.Element | null);
 };
 
+/** What a group's screens wait for besides their chunk. */
+export interface Also {
+  /** It's in, or no longer waited for. */
+  here(): boolean;
+  /** Settles once `here`, and never fails. */
+  load(): Promise<void>;
+}
+
 /**
  * A group of screens that are their own chunk, off the first load (Nov 10, phone load: home starts fast), as the town
  * square's is. `preload()` fetches it (play is near: the queue, the boss menu, a match starting); `screen(name)` is that
@@ -28,37 +36,44 @@ const meanwhile = (fallback: Meanwhile, failed: boolean, props: object, load: ()
  * While the page loads again for it, `preload()` never settles (stale.ts `chunk`), so nothing goes on as from a failure: a Resume's tap
  * then goes on in the page it loads, not lost to its own "Couldn't load" (Dec 11, xp.spec's Resume: it held only while the match's
  * screens took longer to load than the server took to answer). Its styles count as part of it (Dec 22, stale.ts `styled`): a screen never
- * opens without its look. `words`: the areas its texts are in (i18n/), part of it too.
+ * opens without its look. `words`: the areas its texts are in (i18n/), part of it too. `also`: what else its screens wait for, asked at
+ * each opening (the champion you wear: champion-load.ts).
  */
-export function lazyGroup<M>(load: () => Promise<M | undefined>, words: readonly Area[] = []) {
+export function lazyGroup<M>(load: () => Promise<M | undefined>, words: readonly Area[] = [], also?: Also) {
   let mod: M | null = null;
   let loading: Promise<M | null> | null = null;
-  const preload = (): Promise<M | null> =>
+  const own = (): Promise<M | null> =>
     (loading ??= Promise.all([chunk(load()).then(styled), loadWords(words)]).then(
       ([m]) => (mod = m),
       () => ((loading = null), null),
     ));
+  // (Looked at again once both are done: what it waits for may have changed meanwhile, as the account loaded.)
+  const preload = !also ? own : () => Promise.all([own(), also.load()]).then(([m]) => (also.here() ? m : also.load().then(() => m)));
+  const ready = (): M | null => (!also || also.here() ? mod : null);
   /** `fallback`: what shows until the chunk is here (the plain screen background; null for a piece inside a screen, its box kept by its own). */
   const screen = <K extends keyof M>(name: K, fallback: Meanwhile<M[K] extends (props: infer P) => unknown ? P : never> = <div class="screen" />): M[K] => {
     function Lazy(props: object) {
       const [, loaded] = useReducer((n: number) => n + 1, 0);
       const [failed, setFailed] = useState(false);
-      const Screen = mod?.[name] as ComponentType<object> | undefined;
+      // (`also` is waited for before the first drawing only: a screen up never gives way to its fallback.)
+      const up = useRef(false);
+      const Screen = (up.current ? mod : ready())?.[name] as ComponentType<object> | undefined;
+      up.current ||= !!Screen;
       // (Drawn without it: drawn again once it's here, even if it came between that drawing and this effect, which runs after the paint.
       // Asking whether it's here yet only now left the fallback up for good: the ranked game found from a town table while the chunk was
       // still loading, an empty screen, #1027, Nov 27.)
       const drawnWithout = !Screen;
       useEffect(() => {
         let live = true;
-        if (drawnWithout) void preload().then((m) => live && (m ? loaded(0) : setFailed(true)));
+        if (drawnWithout) void preload().then((m) => live && (m ? ((up.current = true), loaded(0)) : setFailed(true)));
         return () => void (live = false);
       }, []);
       if (Screen) return <Screen {...props} />;
-      return meanwhile(fallback, failed, props, preload, () => loaded(0));
+      return meanwhile(fallback, failed, props, preload, () => ((up.current = true), loaded(0)));
     }
     return Lazy as M[K];
   };
-  return { preload, screen, loaded: () => mod };
+  return { preload, screen, loaded: ready };
 }
 
 /** The areas of the screens below, loaded once home is up (`warmWords`), so opening one draws it at once. */

@@ -12,6 +12,9 @@ export { CrowdCut, CrowdReveal, WatchScreen } from "./Crowd.tsx";
 export { VoteScreen } from "./Vote.tsx";
 export { BossScreen } from "./Boss.tsx";
 export { TwoBoardsScreen } from "./TwoBoards.tsx";
+// (And the two-board match itself, which App.tsx starts: Dec 24.)
+export { TwoBoardMatch, soloBoard } from "../two-boards.ts";
+export { notePair } from "../two-boards-xp.ts";
 export { SpectateScreen } from "./Spectate.tsx";
 export { StageBreakScreen } from "./StageBreak.tsx";
 export { SquadsQueue, SquadsScreen } from "./Squads.tsx";

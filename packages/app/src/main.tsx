@@ -32,6 +32,7 @@ import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
 import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
+import { askChampion } from "./champion-load.ts";
 import { setAccountChampion } from "./champion-on.ts";
 import { account, accountBoardColors, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
 import { isAdmin } from "./boss-brain.ts";
@@ -97,8 +98,11 @@ applyBoardColors();
   onAccountChange(followBoard);
   followBoard();
 }
-// The champion on your account (the Shop's, Dec 21), in the God King's place in your battles.
-onAccountChange(() => setAccountChampion(championWorn()));
+// The champion on your account (the Shop's, Dec 21), in the God King's place in your battles: his file is asked for at once.
+onAccountChange(() => {
+  setAccountChampion(championWorn());
+  askChampion();
+});
 // A tester's ?bannerplus= (test-switches.ts): the banners' extra for the games on this device.
 setBannerPlusSource(bannerPlusAsked);
 // Browsers allow sound only after a tap. iPhones don't count every event as one (a pointerdown alone isn't

@@ -6,7 +6,7 @@ import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/c
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { BossArt } from "../components/BossPortrait.tsx";
 import { FriendsBadge, InviteButton, useProfileActions } from "../components/Friends.tsx";
-import { TradeLayer } from "../components/Trade.tsx";
+import { lazyGroup } from "../lazy.tsx";
 import { onTradesChange, openTradeWith, tradesWaiting, tradingOn } from "../trades.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { ItemArt } from "../components/Items.tsx";
@@ -42,6 +42,10 @@ import { Flame } from "../components/StreakFire.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { legacyIconGlyph } from "../glyph-art.ts";
 import "../public-profile.css";
+
+/** The trade page: its own chunk, asked for with the trade itself (Dec 24). */
+const trades = lazyGroup(() => import("../components/Trade.tsx"), ["trades", "crates", "locker", "scoresheets"]);
+const TradeLayer = trades.screen("TradeLayer", "over");
 
 /**
  * The public profile (docs/decisions/2026-10-28-public-profile.md; Eric's mockup, Oct 28): the one page everyone has, the same
@@ -564,6 +568,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
     const framed = !!button.closest(".fd-root.framed") && matchMedia("(min-width: 1024px)").matches;
     setTrading(true);
     try {
+      void trades.preload();
       const r = await openTradeWith(uid);
       setTrade({ id: r.trade.id, framed });
     } catch (e) {

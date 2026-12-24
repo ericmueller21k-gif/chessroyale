@@ -104,8 +104,7 @@ import { warmsAhead } from "../components/item-art-cache.ts";
 import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
-import { KingEffectPreview } from "../components/Cosmetics.tsx";
-import { LockerChampion, LockerChampions } from "../champion-shop/ChampionWear.tsx";
+import { lazyGroup } from "../lazy.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { BONUS, STRIPS } from "../crate-open/timeline.ts";
@@ -119,6 +118,15 @@ import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
 import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings.tsx";
+
+/** The champions' drawings, off the first load (Dec 24): the locker's Champions tab, its list and its window, loaded as the tab opens. */
+const wearing = lazyGroup(() => import("../champion-shop/ChampionWear.tsx"));
+const LockerChampion = wearing.screen("LockerChampion", null);
+/** (A component, so its words are read as it's drawn.) */
+export const ChampionsLoading = () => <PageLoading line={t("champions.loading")} />;
+const LockerChampions = wearing.screen("LockerChampions", <ChampionsLoading />);
+/** The God King in an effect's colors (shown with GOD_KING_SHOP), the same way. */
+export const KingEffectPreview = lazyGroup(() => import("../components/Cosmetics.tsx")).screen("KingEffectPreview", null);
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
 // (An exclusive color, Dec 5, after every ordinary one: the rarest.)

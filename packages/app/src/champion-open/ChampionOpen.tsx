@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHROMAS, type ChromaId } from "@chessroyale/core";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
-import { CHAMPIONS } from "../characters/champions.ts";
+import { CHAMPIONS } from "../characters/champions-all.ts";
 import { GOD_KING, kingFrameAt } from "../characters/god-king.ts";
 import { renderFrame, type Frame } from "../characters/sprite.ts";
 import { OpenLayer, animator, reducedMotion } from "../crate-open/CrateOpenStage.tsx";

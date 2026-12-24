@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { named, openSoloBoss, test } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 import { eachSize, SIZES } from "./silly-fit.ts";
+import "../packages/app/src/characters/champions-all.ts";
 import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
 import { KING_VS_RECLUSE, RECLUSE_CHILD_LINES, RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";

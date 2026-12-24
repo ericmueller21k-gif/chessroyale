@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import "../packages/app/src/characters/champions-all.ts";
 import { CHAMPION_VOICES, onlyNoise, type ChampionId } from "../packages/app/src/characters/champion-voices.ts";
 import { TEACHES, shortestNoise, sillyNoises } from "../packages/app/src/godKing.ts";
 import { LONGEST_LINE, TEACHING_LINES } from "../packages/app/src/power-tips.ts";
