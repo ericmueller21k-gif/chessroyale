@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { BOARD_SEL, expectCoordsInSquares, named, soundOff, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, expectCoordsInSquares, named, pagesSeen, soundOff, test, watchFor } from "./helpers.ts";
 
 /**
  * Squads played through its screens, on the real server (wrangler dev, SQUADS_TEST on) with its bots: test lobbies
@@ -290,6 +290,17 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
   const rank = page.getByTestId("sq-rank");
   await expect(rank).toHaveText("Unranked match");
   expect((await rank.boundingBox())!.height).toBeLessThan(26);
+  // Play again: the results stay, the button greyed, until the queue's first picture (Dec 24, finding 124: home flashed up between).
+  if (mode === "mercenary") return;
+  await page.route("**/api/squads/queue*", async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1200));
+    await r.continue();
+  });
+  const between = await pagesSeen(page, { result: ".sq-places", queue: ".fd-queue-mode", home: ".fd-play" });
+  await page.getByRole("button", { name: "Play again" }).click();
+  await expect(page.getByRole("button", { name: "Play again" })).toBeDisabled();
+  await expect(page.locator(".fd-queue-mode")).toBeVisible({ timeout: 20_000 });
+  expect(await between(), "from the results to the queue").toEqual(["result", "queue"]);
 });
 
 /** The final's name tags at every key size, Eric's laptop and a 320 px phone (Dec 23, finding 93). */

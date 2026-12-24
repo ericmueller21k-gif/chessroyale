@@ -397,8 +397,12 @@ export class NetMatch implements GameView {
     this.send({ t: "premove", move });
   }
 
+  /**
+   * How many the places are out of: everyone the match began with, who keep their row and place after leaving. The lobby's list loses them:
+   * "1st of 99" over a table of all 100 (Dec 24, finding 125). Before the match, that list.
+   */
   get totalPlayers() {
-    return this.leftPlayers ?? (this.players.length || this.settings.lobbySize);
+    return this.leftPlayers ?? (this.standingsList.length || this.players.length || this.settings.lobbySize);
   }
 
   // ---------------- Resigning (LEAVING in settings.ts) ----------------

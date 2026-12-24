@@ -170,3 +170,16 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
     expect(openRating(play(false).moves, 3000)).toBe(3000);
   });
 });
+
+it("the places are out of everyone the match began with, after somebody left its lobby (Dec 24, finding 125: \"1st of 99\" over \"All 100\")", () => {
+  const { m, tell } = app([]);
+  const seats = ["me", "p2", "p3"];
+  const lobby = (ids: string[]) => tell({ t: "lobby", players: ids.map((id) => ({ id, name: id, isBot: false, connected: true })), hostId: "me", started: true, lobbySize: 100, auto: true });
+  lobby(seats);
+  expect(m.totalPlayers, "before the match: the lobby").toBe(3);
+  tell(midVote(seats.map((id, i) => standing(id, id, i % 2 ? "b" : "w", id === "p3"))));
+  // p3, already cut, leaves: out of the lobby's list, their row and place kept.
+  lobby(["me", "p2"]);
+  expect(m.totalPlayers).toBe(3);
+  expect(m.totalPlayers).toBe(m.standings().length);
+});

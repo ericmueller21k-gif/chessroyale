@@ -1,7 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { MATCHMAKING, MODE_RANKS } from "@chessroyale/core";
-import { named, test, watchFor, openBossRaid, pickMode, leaveQueue, localSql, soloFromHome } from "./helpers.ts";
+import { named, test, watchFor, openBossRaid, pickMode, leaveQueue, localSql, pagesSeen, soloFromHome } from "./helpers.ts";
 
 /**
  * Matchmaking types (DECISIONS.md, "Matchmaking types"): Default (bots after the fill time; 8 s locally), Bots off
@@ -357,7 +357,15 @@ test("a public 50 v 50 records its rank (mode ranks PR 3; a test server records 
   const answer = (await (await ann.request.get(`/api/xp?game=${lobby}`)).json()) as { rank?: unknown };
   expect(answer.rank).toMatchObject({ mode: "50v50", counted: true, rp: null, rank: { label: `Placement 1/${MODE_RANKS.crowd.placements}` } });
   // Play again: into the 50 v 50's queue again, for another match (Dec 21: it went home).
+  // The result stays, its button greyed, until the queue's first picture, however slow the answer (Dec 24, finding 124: home flashed up).
+  await ann.route("**/api/play*", async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1200));
+    await r.continue();
+  });
+  const between = await pagesSeen(ann, { result: ".screen.results", queue: ".fd-queue-mode", home: ".fd-play" });
   await ann.getByRole("button", { name: "Play again" }).click();
+  await expect(ann.getByRole("button", { name: "Play again" })).toBeDisabled();
   await expect(ann.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50", { timeout: 20_000 });
+  expect(await between(), "from the result to the queue").toEqual(["result", "queue"]);
   await expect.poll(async () => ((await code(ann)) ?? lobby) !== lobby, { timeout: 20_000 }).toBe(true);
 });
