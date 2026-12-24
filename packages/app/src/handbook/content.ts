@@ -240,8 +240,6 @@ ${A.points.map((p) => `- ${p}`).join("\n")}
 ${R.lead}
 
 ${R.points.map((p) => `- ${p}`).join("\n")}
-
-See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,
   };
 }
