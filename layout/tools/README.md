@@ -108,6 +108,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The chat of a 1 v 1, a town table, the 50 v 50 or a raid, resting, typing, with the emoji and at full width; what a finger on each button touches | `watch-chatrow` (`CR_PART`, `CR_CHAT=on,off`), then `chatrow-report.py <folder> [main's]`; a tower party of two to four: `watch-towerpeople` (`TP_PART=chatrow`, `TP_N`) |
 | The figures' sizes on every boss's phone end pages against main, and what moves as the quests come late | `watch-endfig` (`EF_PAGES`, `EF_BOSSES`, `EF_LATE`), then `endfig-report.py <folder> <main's folder>` |
 | Boingo's claw played through, every stage | `watch-clawplay` (`CL_ONLY=clown`: one boss's tokens only, scrollbars drawn, a wheel tried) |
+| Two real players with 16-letter names: profile, request, report, challenge, party, block, global chat | `watch-people` (`PE_PARTS`, `PE_NAMES`), then `shots-report.py <folder>` |
 | What moves on a real win's end page, the server's answers held | `watch-realmoves` (`RV_LATE=0,3000`) |
 | Pages whose code or stylesheet loads late: every box and style against main, in two orders, and with the files held | `watch-lazy` (`LZ_PART=walk,order,trade,slow`), then `lazy-report.py <folder> <main's folder>` |
 | Your champion in a battle's first pictures, frame by frame, his file held or not | `watch-firstchamp` (`FC_MODES=solo,reload,raid,tower,tutboss,tuttower,boards`, `FC_HOLD=2500`) |
