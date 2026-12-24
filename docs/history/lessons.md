@@ -1911,6 +1911,12 @@ Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new k
 the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
 visible too. The browser hunt found it by comparing the screen before a reload with the one after.
 
+## The logo that waited for an account (Dec 24, 2026)
+
+A 1 v 1 left open is gone back into from the front page, once the account has loaded. Nothing said what happens if it never does: with no
+connection, or our server silent, the app stayed on its logo, with no way home and no games against bots. It went live. Its
+tests held the match's messages back, and never the account's. The way home on the waiting page hid it too: that page is kept for 2 minutes only.
+
 ## The bosses who never left (Dec 24, 2026)
 
 Each boss's frames are drawn once and kept, so nothing is drawn twice. Nothing ever dropped them, though, and each check of memory looked at one
