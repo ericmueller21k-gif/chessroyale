@@ -34,8 +34,6 @@ const TEXTS: Readonly<Record<string, readonly string[]>> = {
   // The name and its two halves.
   "components/FrontDoor.tsx": ["Hun", "Chess"],
   "components/Trade.tsx": ["HunChess"],
-  // A made-up address, and Google's name.
-  "components/SignIn.tsx": ["you@example.com"],
   // Lines that only hold a width: never seen.
   "components/Ticket.tsx": ["XP EARNED"],
   "screens/PublicProfile.tsx": ["Platinum III", "Pirate Hat", "Head · Opal", "Legendary"],
