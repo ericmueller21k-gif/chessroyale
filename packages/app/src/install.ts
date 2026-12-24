@@ -10,12 +10,24 @@ interface BeforeInstallPromptEvent extends Event {
 let deferred: BeforeInstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 
-let noWorker: () => void = () => {};
+let none = false;
+const waiting = new Set<() => void>();
+const noWorker = () => {
+  none = true;
+  for (const fn of [...waiting]) fn();
+  waiting.clear();
+};
 /**
- * Resolves if this page will have no service worker: the dev server's build, a browser without one, or a registration that failed.
- * (Home's fetch ahead of the town's files waits until the worker answers the page, unless there'll be none: town/baked-files.ts.)
+ * Calls `fn` if this page will have no service worker: the dev server's build, a browser without one, or a registration that failed.
+ * (Home's fetch ahead of the town's files waits until the worker answers the page, unless there'll be none: town/baked-files.ts.) What it
+ * returns takes `fn` off again. (Dec 24: it was a promise, which can't let go of who waits on it: on a page whose worker never answers,
+ * every home and queue you had left stayed in memory, up to 3,500 elements each.)
  */
-export const workerNever = new Promise<void>((ok) => (noWorker = ok));
+export function whenNoWorker(fn: () => void): () => void {
+  if (none) fn();
+  else waiting.add(fn);
+  return () => void waiting.delete(fn);
+}
 
 /** Call before rendering: Chrome fires beforeinstallprompt early. */
 export function setUpInstall() {
