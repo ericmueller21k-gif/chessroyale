@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ACTIVITY_LINES, FRIEND_BOTS, type Activity } from "@chessroyale/core";
-import { matchScreens, named, pickMode, test, expectSameBoxes } from "./helpers.ts";
+import { matchScreens, named, pagesSeen, pickMode, test, expectSameBoxes } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
 
 /**
@@ -672,8 +672,11 @@ test("50 v 50 Party: Play again on the results goes back to the party you came w
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
   await expect.poll(() => phaseOf(page), { timeout: 10_000 }).toBe("results");
+  // (The result stays until the party's screen is there: home flashed up between them. Dec 24, finding 124.)
+  const between = await pagesSeen(page, { result: ".screen.results", party: ".fd-queue-mode", home: ".fd-play-col" });
   await page.getByRole("button", { name: "Play again" }).click();
   await expect(page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50 · Party", { timeout: 15_000 });
+  expect(await between(), "from the result to the party").toEqual(["result", "party"]);
   await expect(find).toBeEnabled({ timeout: 15_000 });
   expect(await party(), "the same party").toBe(before);
   // And it finds another match.

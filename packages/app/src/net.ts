@@ -400,8 +400,12 @@ export class NetMatch implements GameView {
     this.send({ t: "premove", move });
   }
 
+  /**
+   * How many the places are out of: everyone the match began with, who keep their row and place after leaving. The lobby's list loses them:
+   * "1st of 99" over a table of all 100 (Dec 24, finding 125). Before the match, that list.
+   */
   get totalPlayers() {
-    return this.leftPlayers ?? (this.players.length || this.settings.lobbySize);
+    return this.leftPlayers ?? (this.standingsList.length || this.players.length || this.settings.lobbySize);
   }
 
   // ---------------- Resigning (LEAVING in settings.ts) ----------------
@@ -1121,6 +1125,8 @@ export class NetMatch implements GameView {
       // (The 50 v 50 rework: the podium's titles; the standings' rows carry each player's out at move and points a move.)
       ...(m.podium ? { podium: m.podium } : {}),
       ...(m.bossResult ? { bossResult: m.bossResult } : {}),
+      // (Kept as it was at the end: a friend who goes home from the end page doesn't change yours.)
+      ...(this.players.length === 1 ? { lastOne: true as const } : {}),
       // (The Hidden Boss's bullet clock ran out: he won on time.)
       ...(m.timeout ? { timeout: true } : {}),
       ...(m.carrots ? { carrots: true } : {}),

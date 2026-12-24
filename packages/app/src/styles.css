@@ -15964,6 +15964,24 @@ a.fd-row-link {
 .fd-card-actions {
   margin-top: 8px;
 }
+/* (Your profile's three in one row where the card holds them with less room at their sides: a computer's card, 360 px, and a phone from
+   390 px. Dec 24: Friends stood alone under the other two.) */
+.fd-profile .fd-card-actions {
+  width: 100%;
+  container-type: inline-size;
+}
+@container (min-width: 314px) and (max-width: 355px) {
+  .fd-profile .fd-card-actions > .fd-btn.small {
+    position: relative;
+    padding: 0 9px;
+  }
+  /* (Its "2 new" on its corner, taking no room in the row.) */
+  .fd-profile .fd-card-actions .fr-badge {
+    position: absolute;
+    top: -9px;
+    right: -4px;
+  }
+}
 .fd-pill {
   background: var(--fd-panel-2);
   color: var(--fd-off);
@@ -23458,12 +23476,19 @@ button.sq-tiny {
   letter-spacing: 0.06em;
   color: var(--fd-gold-text);
 }
+/* (PLAY's height, .sq-party-play: the card keeps its size whoever leads and while the party is in line.) */
 .sq-party-state {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
   text-align: center;
   margin: 0;
+}
+.sq-party-finding {
+  display: grid;
+  gap: 2px;
 }
 .sq-party-play {
   height: 56px;
@@ -25688,8 +25713,8 @@ button.sq-tiny {
     display: none;
   }
   .dv-strip .dv-clock {
-    min-width: 60px;
-    padding: 0 6px;
+    min-width: 0;
+    padding: 0 3px;
   }
 }
 /* (Any phone's strip, only while its name is too long: the points go first, then the name gets smaller words, and a name still cut at
@@ -25914,16 +25939,25 @@ button.sq-tiny {
   font-weight: 700;
 }
 /* The clock: always here, in chess's own style (m:ss, the last ten seconds in tenths). */
+/* (It holds an unseen "10:00", so it's one width whatever it shows, in any font. The name beside it is fitted once, in the vote; at Rapid
+   the clock then took 9 px of it. Dec 24.) */
 .dv-clock {
   flex: none;
   min-width: 72px;
   text-align: center;
   font: 800 20px/30px "Archivo", sans-serif;
   font-variant-numeric: tabular-nums;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
+}
+.dv-clock::before {
+  content: "10:00";
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 .dv-clock.on {
   background: var(--text);
@@ -25964,21 +25998,60 @@ button.sq-tiny {
 }
 .dv-draw {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
   font-weight: 700;
 }
+.dv-draw-slot .dv-draw > .btn {
+  flex: none;
+}
 .dv-draw-sent {
   margin: 0;
 }
-/* The phone's draw row (Offer a draw, Draw offered, or Accept and Decline): one button's height whatever it holds (Dec 11). */
+/* The phone's draw row (Offer a draw, Draw offered, or Accept and Decline): one button's height whatever it holds (Dec 11). Its words take
+   what the two buttons leave, on two lines at most, dots at the very end (Dec 24: "Decline" dropped to a second row beside a long name). */
 .dv-draw-slot {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  height: 40px;
+}
+.dv-draw-slot :is(.dv-draw-words, .dv-draw-sent) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* (Smaller words where a 16-letter name needs a line of its own beside the two buttons, with 10% to spare: the device's own font is wider
+   on some.) */
+@media (max-width: 400px) {
+  .dv-draw-slot :is(.dv-draw-words, .dv-draw-sent) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 380px) {
+  .dv-draw-slot .dv-draw-words {
+    font-size: 13px;
+  }
+}
+/* (The narrowest phones, 320 px. "Bartholomew King's first move: 19 s" stays on one line, and the line keeps its height.) */
+@media (max-width: 340px) {
+  .screen.game.duel-screen .dv-status {
+    font-size: 14px;
+    line-height: 19.2px;
+  }
+  .dv-draw-slot .dv-draw-words {
+    font-size: 11px;
+  }
+  .dv-draw-slot .dv-draw > .btn {
+    padding: 0 8px;
+  }
 }
 .dv-result {
   display: flex;
@@ -26410,14 +26483,17 @@ button.sq-tiny {
   scale: 0.92;
 }
 /* A phone's board (under 420 px, Dec 17): a square was 33 px with 8 px words and "Thanks!" broke in two, so the eight lines are two rows of
-   four, each two squares wide, on your third and second ranks (your pawns are under them only until play starts): one line each, 12 px. */
+   four, each two squares wide, on your third and second ranks (your pawns are under them only until play starts), 12 px. The defaults are
+   one line each; a longer pick ("Defend the king!") takes two, broken between words (Dec 24: on one it ran out of its tile). */
 @container (max-width: 419px) {
   .dv-sx-line {
     top: calc(62.5% + var(--r) * 12.5%);
     left: calc(var(--c) * 25%);
     width: 25%;
-    font-size: 12px;
-    white-space: nowrap;
+    /* (12 px from a 310 px board, a 390 px phone's; 11.2 on a 360 px phone's, 8.5 on a 320 px phone's. The longest word, "Calculated.",
+       keeps 10% to spare: this is the device's own font, wider on some.) */
+    font-size: clamp(8px, calc(var(--board-size) * 0.0388), 12px);
+    text-wrap: balance;
     overflow-wrap: normal;
     scale: 0.94;
   }
@@ -30088,12 +30164,15 @@ body.mo-on .mm-scrim {
      82 of his 128 lines did, five rows at most). The box may run past the strip's left edge into the screen's margin, to 4 px from the
      screen's edge, up to 248 px: 28 of the pixel font's 8 px letters a row, so every line he has is two rows. Its rows as tight as a
      computer's party: two rows end 3 px above the team's marks, so from 360 px wide no line touches a teammate or their mark; at 320 px his
-     longest lines take three rows, over the marks, still above the pawns. Measured with all 128 lines at 320 to 430 px wide.) */
-  .screen.game > .boss-dock.dk-strip.dk-party > .gk-unit > .gk-bubble {
+     longest lines take three rows, over the marks, still above the pawns. Measured with all 128 lines at 320 to 430 px wide. The same box
+     in every battle with others since Dec 24: fewer of the list's rows under it.) */
+  .screen.game > .boss-dock.dk-strip:is(.dk-party, :has(.bp-tabs)) > .gk-unit > .gk-bubble {
     top: 31px;
-    max-width: max(calc(var(--dk-w, 100vw) - 58px - 30px), min(248px, calc(var(--dk-left, 0px) + var(--dk-w, 100vw) - 58px - 18px + var(--gutter, 14px) - 4px)));
     padding: 5px 9px 4px;
     line-height: 1.4;
+  }
+  .screen.game > .boss-dock.dk-strip:is(.dk-party, :has(.bp-tabs):not(.dk-pawn)) > .gk-unit > .gk-bubble {
+    max-width: max(calc(var(--dk-w, 100vw) - 58px - 30px), min(248px, calc(var(--dk-left, 0px) + var(--dk-w, 100vw) - 58px - 18px + var(--gutter, 14px) - 4px)));
   }
 }
 /* A computer: by the board's corner, in the column under the moves and the chat (Eric, Nov 14: the chat under the Moves panel,
@@ -31727,6 +31806,10 @@ body.mo-on .mm-scrim {
 .qtype-field::placeholder {
   color: var(--qc-muted);
 }
+/* (A hint too long for any size, a chat ban's reason, ends in dots.) */
+.qtype-field:placeholder-shown {
+  text-overflow: ellipsis;
+}
 /* Chat's opt-in off (Dec 3): the field's place is a tap that turns chat on, in the placeholder's look. */
 .qtype-field.qtype-lock {
   overflow: hidden;
@@ -32446,9 +32529,10 @@ body.mo-on .mm-scrim {
   color: var(--fd-gold-text);
   white-space: nowrap;
 }
-/* (The weekly's "+1,500 XP": smaller, so it keeps 6 px and more to the divider and the card's edge.) */
+/* (The weekly's "+1,500 XP" keeps 6 px and more to the divider and the card's edge: a pixel to the right, in the middle of them; smaller
+   where the column is narrower, below.) */
 .qo-row.weekly .qo-xp {
-  font-size: 13px;
+  translate: 1px;
 }
 .qo-things {
   display: flex;
@@ -32594,6 +32678,10 @@ body.mo-on .mm-scrim {
     grid-template-columns: 44px minmax(0, 1fr) 72px;
     gap: 8px;
     padding: 8px;
+  }
+  .qo-row.weekly .qo-xp {
+    font-size: 12px;
+    translate: none;
   }
   .qo-pic {
     width: 44px;
@@ -32879,6 +32967,10 @@ body.mo-on .mm-scrim {
     gap: 8px;
     min-height: 0;
     padding: 7px 8px;
+  }
+  .qo-row.weekly .qo-xp {
+    font-size: 13px;
+    translate: none;
   }
   .qo-card.qo-quests .qo-pic {
     width: 42px;
@@ -35827,6 +35919,18 @@ html:has(.coins-scrim) {
   border-right: 3px solid #1a1406 !important;
   border-top: 3px solid #1a1406 !important;
 }
+/* (Under him, by your row in a phone's players' list, and no room at all: offYourRow, Dec 24.) */
+.gk-bubble[data-tail="up"]::after {
+  left: calc(var(--tail-at, 50%) - 10px) !important;
+  top: -11px !important;
+  border-left: 3px solid #1a1406 !important;
+  border-top: 3px solid #1a1406 !important;
+  /* (No more of it inside than the frame it opens: the first row stands close under it.) */
+  clip-path: polygon(0 0, 100% 0, 100% 5px, 5px 100%, 0 100%);
+}
+.gk-bubble[data-tail="none"] {
+  visibility: hidden;
+}
 /* The coin screen's moments in the same card (Eric, Dec 2: no blue boxes for coins or purchases): centered like its words; the
    birth-date selects in the card's own colors, light and dark. */
 .refund-card .coin-never,
@@ -36477,6 +36581,14 @@ body:has(.lp) {
 @media (hover: none) {
   .qtype-field {
     height: 40px;
+  }
+  /* (The field's hint, whole in a narrow phone's field too, Dec 24: smaller words where they wouldn't fit beside the three buttons, 159 px
+     with the gaps and padding. `--hint`: the hint's own width in ems, QuickChat.tsx, with 6% to spare. What a player types keeps its 14 px.) */
+  .qtype-row {
+    container-type: inline-size;
+  }
+  .qtype-field::placeholder {
+    font-size: clamp(8px, calc((100cqi - 159px) / (var(--hint) * 1.06)), 14px);
   }
   .qtype-emo,
   .qtype-quick {

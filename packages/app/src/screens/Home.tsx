@@ -899,7 +899,7 @@ export function HomeScreen({
       {t("signin.guestMode")}
     </button>
   ) : mode === "squads" ? (
-    <LeavesLine mode="squads" otherwise={party ? t("home.queueWith", { n: SQUADS.partyMax - 1 }) : t("home.squadsHint", { s: fill })} />
+    <LeavesLine mode="squads" otherwise={search?.party ? t("home.squadsPartyHint", { s: fill }) : party ? t("home.queueWith", { n: SQUADS.partyMax - 1 }) : t("home.squadsHint", { s: fill })} />
   ) : mode === "1v1" ? (
     // (Your rank: in the panel. A lockout or the delayed queue says so here instead, L1.)
     <LeavesLine otherwise={t("home.duelHint")} />
@@ -1090,7 +1090,7 @@ export function HomeScreen({
         </>
       )}
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
-      <WelcomeNotice held={tourUp} />
+      <WelcomeNotice held={tourUp} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
       {forgerUp && <ItemForgerDone onGo={onChessTown} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}

@@ -1241,7 +1241,7 @@ export function TownScreen({
   const host: RoomHost = {
     youAt: () => shopCtl.current?.youAt?.() ?? null,
     pass: (to) => atDoor(() => (floorWait ? floorLeave() : void goThrough(to)))(),
-    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn, waiting: () => floorWait?.names() ?? null, clerk: () => clerkS.current },
+    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn, waiting: () => floorWait?.names() ?? null, clerk: () => clerkS.current, clerkDone: () => void (clerkS.current = null) },
     hidden: { client: hiddenClient, people: () => livePeople.current, keep: (sc) => void (recluse.current = sc) },
   };
   // (Tests) The tower's floor room now: its floor, mode and bosses, and how far into its walk-in (ms). Gone as the town goes (Nov 27: set

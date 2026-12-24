@@ -275,7 +275,7 @@ export type Phase =
    * left once you were already out (your place as it stood; the winner isn't known). `simulBoard`: the Hidden Boss's phase 2, the
    * board you played as it ended (this device's view, never sent or stored), for the result's review (QA #12, Nov 14).
    */
-  | { kind: "results"; placement: number; winner: string; youWon: boolean; gameWinner?: "w" | "b" | null; /** The 50 v 50 rework's podium titles (C3): each standing then has `outAtMove` and `perMove`. */ podium?: { winner?: string; best: string | null }; bossResult?: "crowd" | "boss" | "draw"; left?: LeftResult; timeout?: boolean; carrots?: boolean; blackout?: boolean; simul?: { won: number; of: number }; noResult?: "board" | "watched"; simulBoard?: SimulBoardView };
+  | { kind: "results"; placement: number; winner: string; youWon: boolean; /** Everyone else had left the match by its end (online). */ lastOne?: true; gameWinner?: "w" | "b" | null; /** The 50 v 50 rework's podium titles (C3): each standing then has `outAtMove` and `perMove`. */ podium?: { winner?: string; best: string | null }; bossResult?: "crowd" | "boss" | "draw"; left?: LeftResult; timeout?: boolean; carrots?: boolean; blackout?: boolean; simul?: { won: number; of: number }; noResult?: "board" | "watched"; simulBoard?: SimulBoardView };
 
 /** One of the Hidden Boss's phase 2 boards as the screens see it (board 0 is yours). */
 export interface SimulBoardView {
@@ -541,6 +541,13 @@ export interface GameView {
  * count, no place in a crowd of one, no crowd table.
  */
 export const bossAlone = (m: Pick<GameView, "settings" | "totalPlayers">) => !!m.settings.raid && m.totalPlayers === 1;
+
+/**
+ * A boss battle's end page speaks to you alone, never to a crowd: a battle of one, or everyone else had left by its end (Dec 24: the
+ * crowd's lines pushed Play again off the bottom for somebody left on their own). Not once you left yourself: your place says how many.
+ */
+export const bossEndAlone = (m: Pick<GameView, "phase" | "totalPlayers">) =>
+  m.phase.kind === "results" && !!m.phase.bossResult && (m.totalPlayers === 1 || (!!m.phase.lastOne && !m.phase.left));
 
 /**
  * A match of one seat (Santa's refereed match, a lobby of one: packages/server/src/santa-match.ts): nobody else is in it, nor ever can be,
