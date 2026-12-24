@@ -250,6 +250,42 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   expect((await copies(ann.page, [ann.id]))[0]).toMatchObject({ floor: 2, fight: null });
 });
 
+/** (The layout watch, Dec 24: with one player gone the room stood for 26 s with no words, and Back did nothing.) */
+test("a party floor waiting for someone who's gone: the room says who after a moment, and Back leaves for the clerk at once", async ({ browser }) => {
+  test.setTimeout(5 * 60_000);
+  const ann = await player(browser, "Ann Tower");
+  const bo = await player(browser, "Bartholomew Kin");
+  await befriend(ann, bo);
+  await intoTower(ann.page);
+  const clerk = await tapRoom(ann.page, "keeper", "Clerk");
+  await clerk.getByRole("group", { name: "How to climb" }).getByRole("button", { name: "Invite friends" }).click({ timeout: 20_000 });
+  const sheet = ann.page.getByRole("dialog", { name: "Invite friends" });
+  await sheet.locator(".fr-row", { hasText: "Bartholomew Kin" }).getByRole("button", { name: "Invite" }).click();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await bo.page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click(NEWS);
+  await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await (await tapRoom(bo.page, "keeper", "Clerk")).getByRole("button", { name: "READY", exact: true }).click({ timeout: 20_000 });
+  await clerk.getByRole("button", { name: "Start together", exact: true }).click({ timeout: 20_000 });
+  await expect.poll(async () => (await floorNow(ann.page))?.floor ?? null, { timeout: 60_000 }).toBe(1);
+  await bo.page.context().close();
+  await expect.poll(() => phase(ann.page), { timeout: 30_000 }).toBe("lobby");
+  const line = ann.page.locator(".tw-room-wait");
+  const lives = ann.page.locator(".tw-room-lives");
+  const before = await lives.boundingBox();
+  await expect(line).toHaveText("Waiting for Bartholomew Kin.", { timeout: 6000 });
+  expect(await lives.boundingBox(), "nothing moves for the line").toEqual(before);
+  await still(ann.page, "party-waits");
+  // (A phone's Back; a computer's town has none: the way down's card.)
+  if (test.info().project.name === "phone") await ann.page.locator(".town-back").click();
+  else await (await tapRoom(ann.page, "pass", "Way down", "front")).getByRole("button", { name: "Down to the lobby" }).click();
+  await expect(room(ann.page)).not.toHaveAttribute("data-part", "top", { timeout: 8000 });
+  await expect(room(ann.page)).toHaveAttribute("data-ready", "1");
+  expect(new URL(ann.page.url()).pathname, "out of the floor's match").toBe("/town");
+  // (Still in her party, at the clerk.)
+  await expect((await tapRoom(ann.page, "keeper", "Clerk")).locator(".tw-seat:not(.free)").first()).toContainText("Ann Tower", { timeout: 20_000 });
+  await still(ann.page, "party-waits-left");
+});
+
 /** This page's account an admin (the server's list) and the page loaded again on home, so the app knows it. */
 async function admin(p: { page: Page }) {
   await asServerAdmin(p.page);

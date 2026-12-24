@@ -54,7 +54,7 @@ import { notePair } from "./two-boards-xp.ts";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry, type RunKind } from "./tower.ts";
-import { joinTowerParty, onEnterPartyFloor, onTowerParty, towerParty, type PartyFloorEntry } from "./tower-party.ts";
+import { joinTowerParty, onEnterPartyFloor, onTowerParty, partyMates, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
@@ -562,6 +562,14 @@ function newCrowdClient(code: string, placed: { readonly current: (p: PartyClien
   const p: PartyClient = new PartyClient(code.toUpperCase(), (lobby, pass) => placed.current(p, lobby, pass), "crowd");
   return p;
 }
+
+/** Who a party's floor still waits for, by name: its people whose seats nobody has taken. None while this device isn't in itself. */
+const floorMissing = (m: NetMatch): string[] => {
+  const seats = m.party?.seats;
+  if (!seats || m.phase.kind !== "lobby") return [];
+  const here = m.players.map((p) => seats[p.id]);
+  return partyMates().filter((f) => !f.bot && !here.includes(f.seat)).map((f) => f.name);
+};
 
 /** A lobby match that never reached its battle: still joining, in its lobby or loading (Santa's refereed match: the review of #1560, S4). */
 const unmet = (m: AnyMatch | null): boolean => m instanceof NetMatch && (m.phase.kind === "lobby" || m.phase.kind === "loading");
@@ -2395,6 +2403,8 @@ export function App() {
   };
   /** The battle's screens are here for the party's floor on its way in (`floorWaits`; a reload's splash), or didn't come, which its own screen says. */
   const [floorCode, setFloorCode] = useState(true);
+  /** A party's floor on its way in (Dec 24): the room you stood in stays up until its battle's first picture is here, never its lobby's page. */
+  const floorWaits = match instanceof NetMatch && !!match.towerParty && !match.error && showTown && (unmet(match) || !floorCode);
   /**
    * Into a Battle Tower party's floor (Nov 20; tower-party.ts enterPartyFloor, the floor room's walk-in done): its match room, joined
    * with your pass and seat as a Boss Battle party's battle, the floor's settings (towerPartySettings: its bosses, its strength, the
@@ -2713,7 +2723,9 @@ export function App() {
     // On purpose: opening the app again doesn't bring you back to this match.
     setCurrentMatch(null);
     // Leaving a lobby before it starts (Cancel in the queue) frees the seat.
-    if (match instanceof NetMatch && (match.phase.kind === "lobby" || match.phase.kind === "loading")) match.leave();
+    // (A party's floor too while its room waits, though the battle may have just begun: free before its first move.)
+    const early = unmet(match) || floorWaits;
+    if (early && match instanceof NetMatch) match.leave();
     else match?.dispose();
     // Done with a match that's over: this device forgets its seat (its old link then says it has ended).
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
@@ -2727,6 +2739,8 @@ export function App() {
     if (towerReturn.current) {
       towerReturn.current = false;
       if (play) setTowerBack({ play });
+      // (Left before its battle showed: the tower's lobby, with no result to wait for.)
+      else if (partyFloor && early) setTowerBack({ lobby: true });
       // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
       else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won" } });
       setTownSeat(null);
@@ -2928,7 +2942,7 @@ export function App() {
   };
   // (Out of the maze by its Back or the back gesture, which ask the same question: the town, or home if it was opened by its address.)
   townLive.current = { show: showTown && !match && !duel, home: nav.home, maze: showingMaze ? { to: dungeonFromTown.current ? "town" : TOWN_BACK_TO, go: () => leaveDungeon() } : null };
-  const matchNav = sideNav("match", () => (match ? exitFor(match) : null), () => { if (match) leave(); });
+  const matchNav = sideNav("match", () => (match && !floorWaits ? exitFor(match) : null), () => { if (match) leave(); });
   const duelNav = sideNav("duel", () => (duel ? duelExit(duel) : null), leaveDuel);
   const squadsNav = sideNav("squads", () => (squads ? squadsExit(squads, { onHome: leaveSquads, onResign: () => squads.resign(), onAgain: squadsAgain, party: !!squads.party }) : null), leaveSquads);
   // (Auto chess's own leave: its gear's row and question.)
@@ -3485,8 +3499,6 @@ export function App() {
       wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: () => wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: () => presentLine(snowQuest), refresh: askSnowQuest }}
     />
   );
-  // A party's floor on its way in (Dec 24): the room you stood in stays up until its battle's first picture is here, never its lobby's page.
-  const floorWaits = match instanceof NetMatch && !!match.towerParty && !match.error && showTown && (unmet(match) || !floorCode);
   // Chess Town, and the Holiday Dungeon in the town's own frame (Eric, Dec 22): one frame at one place, so its columns stay put between them.
   if ((!match || floorWaits) && inWorld) {
     // A player's profile from the town chat's menu: over the town, which stays as it was underneath (Back closes it). With a page layer
@@ -3512,6 +3524,7 @@ export function App() {
               seat={townSeat}
               stand={townStand}
               tower={towerBack}
+              floorWait={floorWaits ? { names: () => floorMissing(match), leave } : null}
               fromWatch={fromWatchOnce}
               onBossChallenge={challengeFromTown}
               onHiddenFight={hiddenFight}

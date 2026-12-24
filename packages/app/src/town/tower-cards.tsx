@@ -1,14 +1,16 @@
 /**
  * The Battle Tower's rooms' own cards (shops.ts names them, `ShopDef.cards`; loaded with the room: shops/extras.ts). The lobby: the
  * clerk's desk (TowerDesk.tsx), the seal's shop (TowerShop.tsx) and the elevator's Go up. The floor room: the elevator up to the next
- * floor once this one's won (shut otherwise: greyed, why under it), the way down to the lobby, and the run's lives in its corner.
+ * floor once this one's won (shut otherwise: greyed, why under it), the way down to the lobby, and the run's lives in its corner,
+ * with who a party's floor waits for over them.
  */
+import { useEffect, useState } from "preact/hooks";
 import { livesOf } from "../tower.ts";
 import { towerParty } from "../tower-party.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
 import { TowerDesk, TowerPartyUp } from "./TowerDesk.tsx";
 import { TowerShop } from "./TowerShop.tsx";
-import { BYE_WAIT, upWords } from "./shops/tower-floor.ts";
+import { BYE_WAIT, TOWER_FLOOR_FEEL, upWords } from "./shops/tower-floor.ts";
 import type { RoomCards } from "./shops/extras.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
@@ -55,11 +57,29 @@ export const TOWER_FLOOR_CARDS: RoomCards = {
   // (The run's lives in the room's corner, always: Nov 20, two hearts, a spent one greyed.)
   over: (h) => {
     const s = h.tower.floor();
+    const waiting = h.tower.waiting();
     return s ? (
-      <p class="tw-room-lives" data-tower-lives={livesOf(s.lives)}>
-        <span class="hb-count-label">{t("tower.lives")}</span>
-        <TowerHearts lives={livesOf(s.lives)} />
-      </p>
+      <>
+        <p class="tw-room-lives" data-tower-lives={livesOf(s.lives)}>
+          <span class="hb-count-label">{t("tower.lives")}</span>
+          <TowerHearts lives={livesOf(s.lives)} />
+        </p>
+        {waiting && <RoomWait names={waiting} />}
+      </>
     ) : null;
   },
 };
+
+/** Who your party's floor waits for (Dec 24), over the lives, once the wait has lasted a moment. Over the room: nothing moves for it. */
+function RoomWait({ names }: { names: readonly string[] }) {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDue(true), TOWER_FLOOR_FEEL.waitWordsMs);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p class="tw-room-wait" role="status">
+      {due && names.length > 0 && <span>{t("tower.waitingFor", { names: names.join(", ") })}</span>}
+    </p>
+  );
+}

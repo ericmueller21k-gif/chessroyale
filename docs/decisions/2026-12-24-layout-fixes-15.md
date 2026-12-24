@@ -2,6 +2,8 @@
 
 - **A party's floor never shows the invite page.** Everyone joins as the floor room's zoom starts, and the room stays up until the
   battle's first picture; if someone is slow, it zooms back out. A reload there shows the loading picture. The server is unchanged.
+- **While the floor waits,** any way out of the room (Back, the way down) leaves its match for the clerk, still in the party. After 2 s a line
+  over the lives says who it waits for. No "Start with 2 players" button: the wait ends by itself, 30 s after START at the latest (the director).
 - **Names over the board** break only between words. A long word is drawn smaller, 8 px at the least (9 px until now), then ends in dots.
   Whole at 8 px beats cut at 9. The clerk's seats give up their gaps, then shrink to 11 px, then take two rows.
 - **The small players' lists** draw ratings at 11 px with a smaller flame.

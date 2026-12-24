@@ -37,6 +37,8 @@ export interface RoomHost {
     go: (kind: RunKind) => void;
     /** His farewell is under way in the floor room: its ways out wait, greyed. */
     byeOn: () => boolean;
+    /** Your party's floor waits for its others (their names; none known yet: empty); null: it isn't waiting. */
+    waiting: () => readonly string[] | null;
     /** The clerk's lines as a climb ends (Dec 20), as you land in the lobby; null: none. */
     clerk: () => ClerkSay | null;
   };
