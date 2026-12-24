@@ -683,3 +683,28 @@ test("50 v 50 Party: Play again on the results goes back to the party you came w
   await find.click();
   await expect.poll(async () => (await lobbyOf(page)) ?? first, { timeout: 20_000 }).not.toBe(first);
 });
+
+test("the friends page (Dec 24): requests already waiting as it opens are on top of your friends; one that comes in while it's open goes under them, moving nothing", async ({ browser }) => {
+  const tag = Date.now().toString(36).slice(-4);
+  const [bo, ann, cy] = await Promise.all([player(browser, `Bo Top ${tag}`), player(browser, `Ann Top ${tag}`), player(browser, `Cy Top ${tag}`)]);
+  const ask = async (from: { page: Page }) => {
+    await from.page.goto(`/profile/${bo.id}?nolanding`);
+    await from.page.getByRole("button", { name: "Add Friend" }).click();
+    await expect(from.page.locator(".fr-note")).toHaveText("Request sent.");
+  };
+  await ask(ann);
+  await bo.page.goto("/friends?nolanding");
+  const waiting = bo.page.locator("#fr-requests ~ .fr-list .fr-row");
+  await expect(waiting).toHaveText([new RegExp(`Ann Top ${tag}`)]);
+  const y = async (sel: string) => (await bo.page.locator(sel).boundingBox())!.y;
+  const before = [await y("#fr-requests"), await y("#fp-online"), await y("#fp-offline")];
+  expect(before, "requests, then online, then offline").toEqual([...before].sort((a, b) => a - b));
+  await ask(cy);
+  await expect(bo.page.locator("#fr-requests-new ~ .fr-list .fr-row")).toHaveText([new RegExp(`Cy Top ${tag}`)], NEWS);
+  await expect(waiting).toHaveCount(1);
+  expect([await y("#fr-requests"), await y("#fp-online"), await y("#fp-offline")], "nothing above it moved").toEqual(before);
+  expect(await y("#fr-requests-new")).toBeGreaterThan(before[2]!);
+  await waiting.getByRole("button", { name: "Accept" }).click();
+  await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
+  await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Ann Top ${tag}`)], NEWS);
+});
