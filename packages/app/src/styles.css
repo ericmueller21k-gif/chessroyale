@@ -4731,7 +4731,7 @@ button.history-label {
 }
 .signin-age {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 17px;
   text-align: center;
   color: var(--signin-gray, var(--muted));
@@ -14771,6 +14771,10 @@ button.fd-logo {
 .confirm-email .signin-field {
   background: var(--fd-bg);
 }
+/* (Whole on the narrowest phone; what's typed stays 16 px, as a phone zooms in on less.) */
+.confirm-email .signin-field::placeholder {
+  font-size: min(16px, 5.9vw - 7.2px);
+}
 /* (Clear of the X on both sides, so it stays centered on one line on the smallest phone.) */
 .confirm-email .su-title {
   margin: 0 40px;
@@ -14942,19 +14946,14 @@ button.fd-logo {
   font-size: 13px;
   color: var(--fd-sub);
 }
-/* (Your email, on one line: a long one smaller, then cut off, the whole of it in its title.) */
 /* (One width for these rows' buttons, wide enough for each language's word: a longer one gets a smaller font, Fit.tsx.) */
 .settings-row > .fd-btn.small {
-  width: 84px;
-  padding-inline: 6px;
+  width: 94px;
+  padding-inline: 4px;
 }
+/* (Your email: a long one wraps, whole.) */
 .fd-toggle-text .settings-address {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fd-toggle-text .settings-address.long {
-  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 .fd-toggle input[type="checkbox"] {
   appearance: none;

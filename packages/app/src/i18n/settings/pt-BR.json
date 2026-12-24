@@ -78,6 +78,6 @@
   "settings.yourEmail": "Seu email",
   "settings.yourEmailNone": "Adicione para jogar 1 v 1 ranqueado e entrar se esquecer a senha.",
   "settings.yourEmailAdd": "Adicionar",
-  "settings.yourEmailTyped": "{email}. Não confirmado.",
+  "settings.yourEmailTyped": "Não confirmado.",
   "settings.yourEmailConfirm": "Confirmar"
 }

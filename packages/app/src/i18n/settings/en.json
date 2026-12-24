@@ -78,7 +78,7 @@
   "settings.yourEmail": "Your email",
   "settings.yourEmailNone": "Add one to play ranked 1 v 1 and to get back in if you forget your password.",
   "settings.yourEmailAdd": "Add",
-  "settings.yourEmailTyped": "{email}. Not confirmed.",
+  "settings.yourEmailTyped": "Not confirmed.",
   "settings.yourEmailConfirm": "Confirm",
   "settings.install": "Install HunChess",
   "settings.theApp": "THE APP",

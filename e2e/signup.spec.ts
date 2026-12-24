@@ -236,7 +236,7 @@ test("a forgotten password with an email never confirmed: the code, then the acc
   // Settings shows the address as not confirmed, with the way to confirm it.
   await page.getByRole("dialog", { name: "Confirm your email" }).getByRole("button", { name: "Close" }).click();
   await page.goto("/settings");
-  await expect(page.getByText(`${email}. Not confirmed.`)).toBeVisible();
+  await expect(page.locator(".settings-row", { hasText: "Your email" })).toContainText(`${email}Not confirmed.`);
   // Another browser, where the password is forgotten.
   const other = await browser.newContext(test.info().project.use);
   const p = await other.newPage();
@@ -393,9 +393,85 @@ test("one card at a time after a sign-up with an email: Confirm your email, then
     await page.setViewportSize({ width, height });
     await page.goto("/settings");
     const row = page.locator(".settings-row", { hasText: "Your email" });
-    await expect(row.locator(".settings-address")).toHaveAttribute("title", email);
+    await expect(row.locator(".settings-address")).toHaveText(email);
+    await expect(row.getByText("Not confirmed.", { exact: true })).toBeVisible();
+    expect(await row.locator(".settings-address").evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}x${height}: whole`).toBe(true);
     const gap = await row.evaluate((el) => el.querySelector("button")!.getBoundingClientRect().left - el.querySelector(".settings-address")!.getBoundingClientRect().right);
     expect(gap, `${width}x${height}`).toBeGreaterThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}x${height}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test("the phone's keyboard never covers the field being filled or its button: every form and card with a text box, at each phone's size @phone-only", async ({ page }) => {
+  test.setTimeout(120_000);
+  // (No real keyboard here: the part of the screen it leaves, visualViewport, gets shorter, as a phone's does.)
+  await page.addInitScript(() => {
+    const left = new EventTarget();
+    let keys = 0;
+    Object.defineProperties(left, { height: { get: () => innerHeight - keys }, width: { get: () => innerWidth }, offsetTop: { get: () => 0 } });
+    Object.defineProperty(window, "visualViewport", { value: left });
+    (window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => ((keys = px), left.dispatchEvent(new Event("resize")));
+  });
+  await signInOn(page);
+  let user: object = {};
+  await page.route(/\/api\/me(\?.*)?$/, async (r) => {
+    const real = (await (await r.fetch()).json()) as { user: object };
+    await r.fulfill({ json: { ...real, user: { ...real.user, ...user } } });
+  });
+  const landing = (then: () => Promise<void>) => async () => ((user = {}), await page.goto("/"), await then());
+  const settings = (button: number, has: boolean) => async () => {
+    user = { signedIn: true, name: "Knight", password: has, typedEmail: "knight@example.com" };
+    await page.goto("/settings");
+    await page.locator(".settings-row > button").nth(button).click();
+  };
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  /** Each form: how it opens, its box, and the fields whose button must stay in view with them. */
+  const forms: [string, () => Promise<unknown>, string, string[]][] = [
+    ["Create your account", landing(async () => undefined), ".signin-box", ["username", "new-password", "email"]],
+    ["Sign in", landing(() => press(SIGN_UP_LINES.have)), ".signin-box", ["username", "current-password"]],
+    ["Set a password", settings(0, false), ".password-card", ["new-password"]],
+    ["Change your password", settings(0, true), ".password-card", ["current-password", "new-password"]],
+    ["Confirm your email", settings(1, true), ".confirm-email", ["current-password"]],
+    ["Pick your username", () => page.goto("/?scene=pick-name"), ".pick-name", ["username"]],
+    ["Edit name & icon", () => page.goto("/?scene=edit-name"), ".fd-sheet", [""]],
+  ];
+  for (const [width, height, keys] of [[440, 786, 336], [390, 664, 284], [360, 640, 260], [320, 568, 253]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [name, open, box, fields] of forms) {
+      await open();
+      const form = page.locator(box);
+      await expect(form, name).toBeVisible();
+      await form.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const before = await form.boundingBox();
+      // (Each empty field's words are whole in it.)
+      const tight = await form.locator("input:not([hidden])").evaluateAll((els) =>
+        (els as HTMLInputElement[]).flatMap((el) => {
+          const pen = document.createElement("canvas").getContext("2d")!;
+          const css = getComputedStyle(el);
+          const words = getComputedStyle(el, "::placeholder");
+          pen.font = `${words.fontWeight} ${words.fontSize} ${words.fontFamily}`;
+          return pen.measureText(el.placeholder).width > 0.97 * (el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) ? [el.placeholder] : [];
+        }),
+      );
+      expect(tight, `${name}, ${width}x${height}: cut off`).toEqual([]);
+      for (const [i, field] of fields.entries()) {
+        await form.locator(field ? `input[autocomplete="${field}"]:not([hidden])` : "input").first().focus();
+        if (!i) await page.evaluate((px) => (window as unknown as { keyboard: (px: number) => void }).keyboard(px), keys);
+        await expect
+          .poll(
+            () =>
+              form.evaluate((el, px) => {
+                const at = (e: Element) => e.getBoundingClientRect();
+                const button = el.querySelector("button[type=submit], .fd-btn.primary")!;
+                return at(document.activeElement!).top >= 0 && at(button).bottom <= innerHeight - px;
+              }, keys),
+            { message: `${name}, ${field || "name"}, ${width}x${height}` },
+          )
+          .toBe(true);
+      }
+      // (The keyboard gone, a card is back in its place.)
+      await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(0));
+      if (box !== ".signin-box" && box !== ".pick-name") expect(await form.boundingBox(), `${name}, ${width}x${height}: back in its place`).toEqual(before);
+    }
   }
 });

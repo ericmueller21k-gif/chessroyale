@@ -1,5 +1,6 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { t, told } from "../i18n/index.ts";
+import { useKeyboardRoom } from "../keyboard-room.ts";
 import { account, pickName, signOut } from "../account.ts";
 import { Logo } from "../components/FrontDoor.tsx";
 
@@ -11,6 +12,8 @@ export function PickName() {
   const [name, setName] = useState("");
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLFormElement>(null);
+  useKeyboardRoom(box);
   const save = async () => {
     if (busy) return;
     if (!name.trim()) return setBad(t("signin.up.noName"));
@@ -32,6 +35,7 @@ export function PickName() {
   return (
     <main class="trial-ended">
       <form
+        ref={box}
         class="trial-card pick-name"
         noValidate
         onSubmit={(e) => {

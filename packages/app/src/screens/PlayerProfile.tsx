@@ -1,5 +1,6 @@
 import { t, locale, type Key } from "../i18n/index.ts";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { useKeyboardRoom } from "../keyboard-room.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
@@ -184,6 +185,8 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
   const [msg, setMsg] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useKeyboardRoom(box);
   if (!u) return null;
   const save = async () => {
     setBusy(true);
@@ -204,7 +207,7 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
   };
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+      <div ref={box} class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
         <div class="fd-sheet-head">
           <h2 id="edit-title">{t("profile.edit")}</h2>
           <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={onClose}>

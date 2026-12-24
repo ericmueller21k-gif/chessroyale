@@ -753,7 +753,8 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
           <div class={`fd-toggle settings-row${u.signedIn ? "" : " disabled"}`}>
             <span class="fd-toggle-text">
               <strong>{t("settings.yourEmail")}</strong>
-              <span class={address ? `settings-address${address.length > 30 ? " long" : ""}` : undefined} title={address ?? undefined}>{u.email ?? (u.typedEmail ? t("settings.yourEmailTyped", { email: u.typedEmail }) : t("settings.yourEmailNone"))}</span>
+              <span class={address ? "settings-address" : undefined}>{address ?? t("settings.yourEmailNone")}</span>
+              {!u.email && u.typedEmail && <span>{t("settings.yourEmailTyped")}</span>}
             </span>
             <button type="button" class="fd-btn small" disabled={!u.signedIn || !!u.email || !config.email} onClick={() => askForEmailCode(u.typedEmail ?? "", false)}>
               <Fit k={u.typedEmail && !u.email ? "settings.yourEmailConfirm" : "settings.yourEmailAdd"} />

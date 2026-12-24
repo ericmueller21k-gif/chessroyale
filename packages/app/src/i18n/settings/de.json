@@ -78,6 +78,6 @@
   "settings.yourEmail": "Deine E-Mail",
   "settings.yourEmailNone": "Nötig für Ranglisten-1-v-1 und falls du dein Passwort vergisst.",
   "settings.yourEmailAdd": "Angeben",
-  "settings.yourEmailTyped": "{email}. Nicht bestätigt.",
+  "settings.yourEmailTyped": "Nicht bestätigt.",
   "settings.yourEmailConfirm": "Bestätigen"
 }

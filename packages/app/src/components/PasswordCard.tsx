@@ -1,6 +1,7 @@
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { PASSWORD, passwordLengthProblem } from "@chessroyale/core";
 import { t, told } from "../i18n/index.ts";
+import { useKeyboardRoom } from "../keyboard-room.ts";
 import { askForPassword, savePassword, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 
@@ -23,6 +24,8 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
   /** This browser signed in too long ago for an account with no password: the button signs out instead. */
   const [again, setAgain] = useState(false);
   const close = () => askForPassword(null);
+  const box = useRef<HTMLFormElement>(null);
+  useKeyboardRoom(box);
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
     addEventListener("keydown", key);
@@ -54,6 +57,7 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
   return (
     <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <form
+        ref={box}
         class="fd-sheet su-card confirm-email password-card"
         role="dialog"
         aria-modal="true"

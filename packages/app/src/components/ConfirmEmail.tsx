@@ -1,6 +1,7 @@
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SIGN_IN } from "@chessroyale/core";
 import { t, told } from "../i18n/index.ts";
+import { useKeyboardRoom } from "../keyboard-room.ts";
 import { account, askForEmailCode, confirmEmail, sendEmailCode, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { FdButton } from "./FrontDoor.tsx";
@@ -31,6 +32,8 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
   const siteKey = account().config?.turnstile ?? null;
   const code = useCodeField(was);
   const close = () => askForEmailCode(null);
+  const box = useRef<HTMLFormElement>(null);
+  useKeyboardRoom(box);
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
     addEventListener("keydown", key);
@@ -65,6 +68,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
   return (
     <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <form
+        ref={box}
         class="fd-sheet su-card confirm-email"
         role="dialog"
         aria-modal="true"

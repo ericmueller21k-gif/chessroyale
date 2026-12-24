@@ -78,6 +78,6 @@
   "settings.yourEmail": "Твоя почта",
   "settings.yourEmailNone": "Нужна для рейтинговых 1 v 1 и на случай, если забудешь пароль.",
   "settings.yourEmailAdd": "Добавить",
-  "settings.yourEmailTyped": "{email}. Не подтверждена.",
+  "settings.yourEmailTyped": "Не подтверждена.",
   "settings.yourEmailConfirm": "Подтвердить"
 }
