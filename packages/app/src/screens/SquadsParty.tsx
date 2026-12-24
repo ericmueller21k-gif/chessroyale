@@ -8,6 +8,7 @@ import { useRedrawOn } from "../hooks.ts";
 import { InviteFriends } from "../components/Friends.tsx";
 import { JoinCode } from "../components/JoinCode.tsx";
 import { rich } from "../i18n/rich.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -125,7 +126,7 @@ export function PartySheet({
               <div class="sq-party-state" role="status">
                 <span class="sq-party-finding">
                   <strong>{t("party.finding")}</strong>
-                  {p.busy && <span class="muted small">{p.busy.message}</span>}
+                  {p.busy && <span class="muted small">{fromServer(p.busy.message)}</span>}
                 </span>
                 {youLead && (
                   <FdButton class="small" onClick={() => party.cancel()}>

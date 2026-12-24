@@ -1,4 +1,4 @@
-import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook, SERVER_LINES } from "@chessroyale/core";
 import { BOT_NAMES, type LobbyCloseReason } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
 import { SQUADS_PROTOCOL, type NetParty, type NetTowerFloorAt, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
@@ -320,7 +320,7 @@ export class PartyCore {
   connect(token: string | undefined, opts: { name?: string; device?: "phone" | "computer"; v?: number; look?: ItemLook; userId?: string }): { ok: true; memberId: string } | { ok: false; message: string } {
     const now = this.io.now();
     this.r.activeAt = now;
-    if (opts.v !== SQUADS_PROTOCOL) return { ok: false, message: "Update the app to play Squads (reload the page)." };
+    if (opts.v !== SQUADS_PROTOCOL) return { ok: false, message: SERVER_LINES.updateSquads };
     // (Kicked: neither that seat's token nor that account ever comes back in, with a token or without.)
     if ((token && this.r.kicked?.includes(token)) || (opts.userId && this.r.kickedUsers?.includes(opts.userId))) return { ok: false, message: KICKED };
     const crowd = this.r.kind === "crowd";
@@ -374,7 +374,7 @@ export class PartyCore {
     if (this.r.kind !== "crowd") return { ok: false, message: CROWD_PARTY_LINES.notMember };
     if (!this.r.members.some((m) => m.userId === from)) return { ok: false, message: CROWD_PARTY_LINES.notMember };
     if (this.r.members.some((m) => m.userId === to)) return { ok: false, message: CROWD_PARTY_LINES.inParty };
-    if (this.r.state === "queueing") return { ok: false, message: "Cancel the search first, then invite them." };
+    if (this.r.state === "queueing") return { ok: false, message: SERVER_LINES.cancelFirst };
     const open = this.openInvites();
     if (!open.some((i) => i.uid === to) && this.r.members.length + open.length >= this.max) return { ok: false, message: CROWD_PARTY_LINES.noRoom };
     return { ok: true };
@@ -782,7 +782,7 @@ export class PartyCore {
    * START `id`'s battle is made (`lobby`), or couldn't be (null): everyone's told where to go (each their own pass), and
    * un-readied for the next. An answer for any other START (a late one) changes nothing.
    */
-  placedIn(lobby: string | null, id?: number, message = "Couldn't start the battle. Try again.") {
+  placedIn(lobby: string | null, id?: number, message: string = SERVER_LINES.battleFailed) {
     const s = this.r.starting;
     if (!s || (id !== undefined && id !== s.id)) return;
     delete this.r.starting;

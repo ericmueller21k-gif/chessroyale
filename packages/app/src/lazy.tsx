@@ -8,12 +8,14 @@ import { chunk, reloadOnTap, styled } from "./stale.ts";
  * What shows in a screen's place until it's here: its own loading view; null, for a piece inside a screen or a notice nobody asked for
  * (nothing, and it's asked for again the next time it's up); or `"over"`, for a sheet or a page that a tap opens over the screen: nothing
  * for the moment it takes, and if it won't load, a sheet that says so, with Try again. The piece's own `onClose` closes it (the type asks for
- * one). (Dec 24: the tap did nothing, nor did any tap after it.)
+ * one). (Dec 24: the tap did nothing, nor did any tap after it.) `"over home"`: the same, for one no match goes on under: a Try again that
+ * fails too loads the page again, as a screen's does (an older browser keeps a failed file until then).
  */
-type Meanwhile<P = { onClose: () => void }> = preact.JSX.Element | null | (P extends { onClose: () => void } ? "over" : never);
+type Meanwhile<P = { onClose: () => void }> = preact.JSX.Element | null | (P extends { onClose: () => void } ? "over" | "over home" : never);
+const isOver = (fallback: Meanwhile) => fallback === "over" || fallback === "over home";
 const meanwhile = (fallback: Meanwhile, failed: boolean, props: object, load: () => Promise<unknown>, onLoad: () => void) => {
-  if (failed && fallback !== null) return <LoadFailed load={load} onLoad={onLoad} onClose={fallback === "over" ? (props as { onClose: () => void }).onClose : undefined} />;
-  return fallback === "over" ? null : fallback;
+  if (failed && fallback !== null) return <LoadFailed load={load} onLoad={onLoad} onClose={isOver(fallback) ? (props as { onClose: () => void }).onClose : undefined} reloads={fallback !== "over"} />;
+  return isOver(fallback) ? null : (fallback as preact.JSX.Element | null);
 };
 
 /**
@@ -87,7 +89,7 @@ export function worded<P extends object>(Screen: ComponentType<P>, areas: readon
  * its group's `preload`; `onLoad`: it's here. With `onClose` it's a sheet over the screen, which never loads the page again, except as stale.ts does: a match may be
  * going on under it. (TownPage.tsx shows it too: the town's load is its own.)
  */
-export function LoadFailed({ load, onLoad, onClose }: { load: () => Promise<unknown>; onLoad: () => void; onClose?: () => void }) {
+export function LoadFailed({ load, onLoad, onClose, reloads = !onClose }: { load: () => Promise<unknown>; onLoad: () => void; onClose?: () => void; reloads?: boolean }) {
   const [trying, setTrying] = useState(false);
   const gone = useRef(false);
   useEffect(() => () => void (gone.current = true), []);
@@ -99,7 +101,7 @@ export function LoadFailed({ load, onLoad, onClose }: { load: () => Promise<unkn
       // (Left meanwhile, by the town's side menu say: the page isn't loaded again under another screen.)
       if (gone.current) return;
       if (m) return onLoad();
-      if (onClose || (typeof navigator !== "undefined" && navigator.onLine === false)) return setTrying(false);
+      if (!reloads || (typeof navigator !== "undefined" && navigator.onLine === false)) return setTrying(false);
       reloadOnTap();
     });
   };

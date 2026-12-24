@@ -9,6 +9,11 @@
   (https://github.com/TypeNetwork/Roboto-Flex), version 3.200 (from `@fontsource-variable/roboto-flex` 5.3.2). Modified: Cyrillic only
   (U+0400-045F, U+0490-0491), cut to Archivo's widths and letter heights. They draw Russian in the Archivo and Archivo Black families
   (`styles.css`), so the browser fetches them only for Cyrillic. How they're built: `docs/decisions/2026-12-18-cyrillic-font.md`.
+- `press-start-2p-cyrillic.woff2`: Press Start 2P's own Cyrillic, SIL Open Font License 1.1, version 3.000 (Google Fonts' file, unmodified,
+  from `@fontsource/press-start-2p` 5.3.1).
+- `inter-black-italic-cyrillic.woff2`: Inter Black Italic's own Cyrillic, SIL Open Font License 1.1, version 4.001 (Google Fonts' file,
+  unmodified, from `@fontsource/inter` 5.3.2). `inter-black-italic-extra.woff2`: œ, Œ and „ from the same package's Latin file
+  (`pyftsubset --unicodes=U+0152-0153,U+201E --flavor=woff2 --layout-features='*' --name-IDs='*' --notdef-outline`).
 
 Each font's copyright notice and the license's full text ship with the app in `/licenses/third-party.txt`
 (`public/licenses/`), linked from Settings and the FAQ's credits, as the license asks.

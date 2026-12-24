@@ -63,7 +63,7 @@
   "events.topThree": "The top three",
   "events.finished": "You finished {place} with {points} of {of}.",
   "events.paidOnce": "Prizes are paid once we've checked the results for fair play.",
-  "events.stillOn": "{n} games still on",
+  "events.stillOn": "{n} {n|game|games} still on",
   "events.roundStarts": "Round {n} starts at {time}.",
   "events.board": "Board {n} · You play {side} against {name}",
   "events.white": "White",

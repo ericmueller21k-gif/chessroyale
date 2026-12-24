@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { CROWD_PARTY_MAX, DEFAULT_SETTINGS, modeSettings } from "@chessroyale/core";
 import type { MatchChat } from "../chat.ts";
@@ -78,7 +79,7 @@ export function CrowdPartyScreen({
     leaderName: client.isLeader ? t("common.you") : (leader?.name ?? t("party.theLeader")),
     leading: client.isLeader,
     idle: !searching && !asking,
-    ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: p.busy.message } : { busy: null } } : {}),
+    ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: fromServer(p.busy.message) } : { busy: null } } : {}),
     onInvite: () => setSheet(true),
     onFind: () => client.queue(),
     onCancel: () => client.cancel(),

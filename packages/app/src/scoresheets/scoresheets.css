@@ -79,6 +79,10 @@
   font: 800 13px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
   white-space: nowrap;
 }
+.ss-row-count > span {
+  display: inline-block;
+  text-align: right;
+}
 .ss-own {
   padding: 2px 5px;
   border-radius: 999px;

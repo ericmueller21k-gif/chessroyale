@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { pieceAt } from "@chessroyale/chess";
+import { nameEms } from "./Fit.tsx";
 import { BoardTurn, viewSquare, type QuarterTurn } from "../board-view.ts";
 import { t } from "../i18n/index.ts";
 
@@ -191,6 +192,7 @@ export function CrowdGhosts({
         const wins = chosen !== null && chosen.slice(2, 4) === square;
         const ps = wins ? all.filter((p) => p.move === chosen) : all;
         const top = [...ps].sort((a, b) => Number(b.you) - Number(a.you) || a.rank - b.rank)[0]!;
+        const name = top.you ? t("match.you") : top.name;
         const more = ps.length - 1;
         const you = ps.some((p) => p.you);
         // On the board's top row the name stands inside its square, not above the board over the clock, and "+N" right under it (Dec 23).
@@ -203,7 +205,8 @@ export function CrowdGhosts({
         return (
           <div key={`tag${square}`} style={row ? undefined : { left: `${to.left}%` }} class={`crowd-mark${row ? "" : " top"}${tight ? " tight" : ""}${you ? " you" : ""}${chosen ? (wins ? " chosen" : " not-chosen") : ""}`}>
             <div class="shade-tag crowd-tag" style={{ left: `${to.left + 6.25}%`, top: `${to.top}%` }}>
-              <span>{top.you ? t("match.you") : top.name}</span>
+              {/* (`--ems`: its longest word's width, a little over for the tag's heavier letters, so a long word is drawn smaller: styles.css.) */}
+              <span style={{ "--ems": (1.03 * Math.max(...name.split(" ").map(nameEms))).toFixed(3) }}>{name}</span>
             </div>
             {more > 0 && (
               <span key={`n${ps.length}`} class="crowd-count" style={{ left: `${to.left + 12.5}%`, top: `${to.top}%` }}>

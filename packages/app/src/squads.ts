@@ -28,6 +28,7 @@ import { MatchLink } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { listed } from "./i18n/list.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { enginePool, engineSpeed } from "./engine.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { play } from "./sound.ts";
@@ -112,7 +113,7 @@ export async function squadsQueue(onBusy: (waitSeconds: number) => void, cancell
       if (cancelled()) return null;
       continue;
     }
-    return { error: body.message ?? t("notices.noMatch") };
+    return { error: fromServer(body.message) ?? t("notices.noMatch") };
   }
 }
 
@@ -846,14 +847,14 @@ export class SquadsClient {
           showBanNotice();
           this.goneNow("Banned");
         } else if (msg.left) this.goneNow(t(msg.left.how === "resigned" ? "notices.leftResigned" : "common.leftMatch"));
-        else if (msg.ended) this.goneNow(msg.message);
+        else if (msg.ended) this.goneNow(fromServer(msg.message));
         else if (!this.myId) {
           // Can't join (full, already started, an old app): no more reconnecting.
-          this.error = msg.message;
+          this.error = fromServer(msg.message);
           this.dispose();
         } else {
           // (Refused as it came back: no more tries here, the seat kept, so a reload can still return to it.)
-          this.gone = msg.message;
+          this.gone = fromServer(msg.message);
           this.dispose();
         }
         break;
@@ -1139,7 +1140,7 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
     const res = await fetch(`/api/${kind}/party${query ? `?${query}` : ""}`, { method: "POST" });
     const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string; banned?: boolean };
     if (body.banned) return { banned: true };
-    return body.code ? { code: body.code } : { error: body.message ?? t("common.partyFailed") };
+    return body.code ? { code: body.code } : { error: fromServer(body.message) ?? t("common.partyFailed") };
   } catch {
     return { error: t("common.offline") };
   }
@@ -1262,7 +1263,7 @@ export class PartyClient {
       }
       case "error":
         if (msg.banned) showBanNotice();
-        this.error = msg.message;
+        this.error = fromServer(msg.message);
         if (msg.ended || msg.banned || !this.memberId) this.close();
         // (Kicked: this device forgets the party. So does one turned away from a 50 v 50 party: its next Party makes a new one.)
         if (msg.ended || (this.kind === "crowd" && !this.memberId)) this.forget();

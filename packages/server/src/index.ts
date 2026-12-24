@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
+import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -148,7 +148,7 @@ export default {
     } catch (e) {
       const url = new URL(request.url);
       serverError(rawEnv, { kind: "fetch", route: routeOf(request.method, url.pathname), code: codeInPath(url.pathname) }, e, (p) => ctx.waitUntil(p));
-      res = overloaded(e) ? overloadAnswer(request.method, url) : json({ message: "Something went wrong. Try again." }, 500);
+      res = overloaded(e) ? overloadAnswer(request.method, url) : json({ message: SERVER_LINES.wentWrong }, 500);
     }
     return res.status === 101 || res.webSocket ? res : secured(res);
   },
@@ -415,7 +415,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         });
       } catch (e) {
         serverError(rawEnv, { kind: "stripe", route: "/api/stripe/webhook" }, e, waitUntil);
-        return json({ message: "That didn't go through." }, 500);
+        return json({ message: SERVER_LINES.didntGo }, 500);
       }
     }
     // Test accounts (admins, a script through Access, the e2e's key: test-accounts.ts): made, listed and deleted.
@@ -518,7 +518,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       if (from && type === "default") {
         const body = (await request.json().catch(() => null)) as { seat?: unknown } | null;
         const released = /^[A-Z2-9]{5}$/.test(from) && typeof body?.seat === "string" ? await env.LOBBIES.get(env.LOBBIES.idFromName(from)).release(body.seat) : null;
-        if (!released) return json({ message: "That lobby has started." }, 409);
+        if (!released) return json({ message: SERVER_LINES.lobbyStarted }, 409);
         since = released.joinedAt;
       }
       try {
@@ -529,7 +529,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         // enqueue, lobby-do.ts reserveSeats. ROADMAP, "Launch readiness" 7.)
         return json(await mm.next(JSON.parse(JSON.stringify(overrides)), fill * 1000, opts, ticket && /^[\w-]{8,64}$/.test(ticket) ? ticket : null, may.uid ? { uid: may.uid } : undefined));
       } catch {
-        return json({ message: "Couldn't find a match. Try again." }, 500);
+        return json({ message: SERVER_LINES.noMatch }, 500);
       }
     }
     // Santa's match, refereed here (Dec 18; santa-match.ts): POST { run } → { lobby, pass, seat } (a one-seat lobby only this account can sit
@@ -587,7 +587,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const unlocked = picked && bossDef(picked)?.unlock && env.DB && refused.uid ? await towerUnlocks(d1Sql(env.DB), refused.uid).catch(() => []) : [];
       const { overrides, keepMs } = lobbyOptions(url.searchParams, test, env.TEST_SWITCHES === "1", unlocked);
       const code = await openLobbyCode(async (c) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, keepMs)) !== false);
-      return code ? json({ code }) : json({ message: "Couldn't create a lobby. Try again." }, 500);
+      return code ? json({ code }) : json({ message: SERVER_LINES.noLobby }, 500);
     }
     // Boss Battle's party (boss-party.ts; docs/decisions/2026-10-30-boss-party.md): POST /api/boss/party → { code } (the
     // invite link is /boss/party/CODE); GET /api/boss/party/CODE → { open, members, state } | 404; …/ws: its WebSocket.
@@ -597,7 +597,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const refused = await mayPlay(request, env, waitUntil);
       if (refused instanceof Response) return refused;
       const code = await openLobbyCode(async (c) => env.PARTIES.get(env.PARTIES.idFromName(c)).create(c, "", 0, "boss"));
-      return code ? json({ code }) : json({ message: "Couldn't make a party. Try again." }, 500);
+      return code ? json({ code }) : json({ message: SERVER_LINES.noParty }, 500);
     }
     // 50 v 50's party (Nov 16; docs/decisions/2026-11-16-crowd-party.md): POST /api/crowd/party[?pool=] → { code }: a new party,
     // its maker the first member. No link: friends get in only by a member's invite (friends-api.ts). GET /api/crowd/party/CODE →
@@ -616,7 +616,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const pool = await testPool(request, env, url, waitUntil);
       const [name, pooled] = [queueName("crowd", "default", pool, region), queueName("crowd", "default", pool, region, true)];
       const code = await openLobbyCode(async (c) => env.PARTIES.get(env.PARTIES.idFromName(c)).create(c, name, fill * 1000, "crowd", pooled, may.uid));
-      return code ? json({ code }) : json({ message: "Couldn't make a party. Try again." }, 500);
+      return code ? json({ code }) : json({ message: SERVER_LINES.noParty }, 500);
     }
     // The Battle Tower's party (Nov 20; docs/decisions/2026-11-20-tower-party.md): POST /api/tower/party → { code }: a new party, its
     // maker the first member (the clerk's Invite friends or Open party); in by its code (a friend's invite, the town's Join);
@@ -631,7 +631,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       // TEST_SWITCHES is on, never an admin's on the live site: a party floor pays everyone in it (the review of #835, finding 9).)
       const win = url.searchParams.get("win") === "1" && env.TEST_SWITCHES === "1";
       const code = await openLobbyCode(async (c) => env.PARTIES.get(env.PARTIES.idFromName(c)).create(c, "", 0, "tower", undefined, undefined, win));
-      return code ? json({ code }) : json({ message: "Couldn't make a party. Try again." }, 500);
+      return code ? json({ code }) : json({ message: SERVER_LINES.noParty }, 500);
     }
     // GET /api/tower/parties[?townroom=] → { parties: [{ code, leader, members, max }], message? }: the Battle Tower parties a newcomer can
     // join now (the clerk's list, Eric, Nov 20): those whose Open party line stands in the town's chat, each able to take someone new (room
@@ -658,8 +658,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       // (Only a party of the path's own kind: a Boss Battle party's code never opens as a 50 v 50 party's, or the other way.)
       const status = await stub.status();
       const mine = status?.kind === bp[1]!.toLowerCase() ? status : null;
-      if (bp[3]) return mine ? stub.fetch(request) : json({ message: "We couldn't find that party." }, 404);
-      return mine && request.method === "GET" ? json({ open: true, ...mine }) : json({ open: false, message: "That party has closed." }, 404);
+      if (bp[3]) return mine ? stub.fetch(request) : json({ message: SERVER_LINES.findParty }, 404);
+      return mine && request.method === "GET" ? json({ open: true, ...mine }) : json({ open: false, message: SERVER_LINES.partyClosed }, 404);
     }
     // The Weekly Cup (docs/areas/events.md): its list, pages, sign-up, the live window's board, the chest, and the admins' /admin/events.
     const events = await handleEventsApi(request, env, url, waitUntil);
@@ -692,7 +692,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     const m = url.pathname.match(/^\/api\/lobby\/([A-Z2-9]{5})\/ws$/i);
     if (m) {
       const stub = env.LOBBIES.get(env.LOBBIES.idFromName(m[1]!.toUpperCase()));
-      if (!(await stub.exists())) return json({ message: "We couldn't find that lobby." }, 404);
+      if (!(await stub.exists())) return json({ message: SERVER_LINES.findLobby }, 404);
       return stub.fetch(request);
     }
     return json({ message: "Not found" }, 404);
@@ -730,7 +730,7 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
     try {
       return json(await mm.next({}, fill * 1000, { squads: true, ...(may.pooled ? { engine: true } : {}) }, ticket && /^[\w-]{8,64}$/.test(ticket) ? ticket : null, { size: 1, pass: "", ...(may.uid ? { uid: may.uid } : {}) }));
     } catch {
-      return json({ message: "Couldn't find a match. Try again." }, 500);
+      return json({ message: SERVER_LINES.noMatch }, 500);
     }
   }
   if (url.pathname === "/api/squads/party" && request.method === "POST") {
@@ -739,26 +739,26 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
     // (The party queues in the engine pool's own queue when any member is pooled, read from their accounts as it queues: squads-do.ts.)
     const [name, pooled] = [await queue(), await queue(true)];
     const code = await openLobbyCode(async (c) => env.PARTIES.get(env.PARTIES.idFromName(c)).create(c, name, fill * 1000, undefined, pooled));
-    return code ? json({ code }) : json({ message: "Couldn't make a party. Try again." }, 500);
+    return code ? json({ code }) : json({ message: SERVER_LINES.noParty }, 500);
   }
   if (url.pathname === "/api/squads/lobby" && request.method === "POST") {
     const me = await accountOf(request, env, waitUntil).catch(() => null);
     if (!squadsTestAllowed(env.SQUADS_TEST, isAdmin(env, me))) return json({ message: "Not found" }, 404);
     const opts = testLobbyOptions(url.searchParams, Date.now());
     const code = await openLobbyCode(async (c) => (await env.SQUADS.get(env.SQUADS.idFromName(c)).create(c, opts)) !== false);
-    return code ? json({ code }) : json({ message: "Couldn't create a lobby. Try again." }, 500);
+    return code ? json({ code }) : json({ message: SERVER_LINES.noLobby }, 500);
   }
   const m = url.pathname.match(/^\/api\/squads\/(party|lobby)\/([A-Z2-9]{5})(\/ws)?$/i);
   if (!m) return json({ message: "Not found" }, 404);
   const code = m[2]!.toUpperCase();
   if (m[1] === "party") {
     const stub = env.PARTIES.get(env.PARTIES.idFromName(code));
-    if (m[3]) return (await stub.status()) ? stub.fetch(request) : json({ message: "We couldn't find that party." }, 404);
+    if (m[3]) return (await stub.status()) ? stub.fetch(request) : json({ message: SERVER_LINES.findParty }, 404);
     const status = request.method === "GET" ? await stub.status() : null;
-    return status ? json({ open: true, ...status }) : json({ open: false, message: "That party has closed." }, 404);
+    return status ? json({ open: true, ...status }) : json({ open: false, message: SERVER_LINES.partyClosed }, 404);
   }
   const stub = env.SQUADS.get(env.SQUADS.idFromName(code));
-  if (m[3]) return (await stub.exists()) ? stub.fetch(request) : json({ message: "We couldn't find that lobby." }, 404);
+  if (m[3]) return (await stub.exists()) ? stub.fetch(request) : json({ message: SERVER_LINES.findLobby }, 404);
   const status = request.method === "GET" ? await stub.status() : null;
   return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: MATCH_ENDED }, 404);
 }
@@ -796,7 +796,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
     if (isPaused(env, "ranked1v1")) return pausedResponse("ranked1v1");
     const may = await mayPlay(request, env, waitUntil);
     if (may instanceof Response) return may;
-    if (!env.DB) return json({ message: "Ranked 1 v 1 isn't available here." }, 503);
+    if (!env.DB) return json({ message: SERVER_LINES.rankedOff }, 503);
     try {
       if (ticket) {
         // Ranked's leave rules read again on each ask (L1): a ticket made before a dodge elsewhere (a second tab or device) is
@@ -844,7 +844,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
           seated: (code) => mm.duelSeated(me.id, code),
         });
         if (seat && "playing" in seat) return json({ message: ALREADY_PLAYING }, 409);
-        return seat ? json({ code: seat.code, ticket: testLadderTicket(seat.code), botRating: Math.round(rating) }) : json({ message: "Couldn't find a match. Try again." }, 500);
+        return seat ? json({ code: seat.code, ticket: testLadderTicket(seat.code), botRating: Math.round(rating) }) : json({ message: SERVER_LINES.noMatch }, 500);
       }
       const clock = Number(url.searchParams.get("clock"));
       const testSeconds = url.searchParams.has("clock") && Number.isFinite(clock) && clock > 0 && (await testSwitches(request, env, waitUntil)) ? Math.min(3600, Math.round(clock)) : null;
@@ -864,24 +864,24 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       return json({ ...first, botRating: Math.round(rating) });
     } catch (e) {
       if (overloaded(e)) throw e; // ("Busy": the search goes on, reads.ts overloadAnswer.)
-      return json({ message: "Couldn't find a match. Try again." }, 500);
+      return json({ message: SERVER_LINES.noMatch }, 500);
     }
   }
   // One of your games as PGN (the match history's Download PGN, Dec 13): yours only, while its moves are kept (ranked.ts duelPgnOf).
   const pgnOf = /^\/api\/1v1\/games\/([\w-]{4,64})\.pgn$/.exec(url.pathname);
   if (pgnOf && request.method === "GET") {
-    if (!env.DB) return json({ message: "Not available here." }, 503);
+    if (!env.DB) return json({ message: SERVER_LINES.notHere }, 503);
     const me = await accountOf(request, env, waitUntil);
-    if (!me) return json({ message: "Sign in to download your games." }, 401);
+    if (!me) return json({ message: SERVER_LINES.gamesSignIn }, 401);
     const sql = d1Sql(env.DB);
     await ensureSchema(sql, env.DB);
     const pgn = await duelPgnOf(sql, me.id, pgnOf[1]!);
-    if (!pgn) return json({ message: "This game's moves aren't kept anymore." }, 404);
+    if (!pgn) return json({ message: SERVER_LINES.movesGone }, 404);
     return new Response(pgn.text, { headers: { "content-type": "application/x-chess-pgn; charset=utf-8", "content-disposition": `attachment; filename="${pgn.name}"`, "cache-control": "no-store" } });
   }
   // Fair play's check of a finished game (fairplay-duel.ts): a player's device posts its numbers for the plies its outcome named.
   if (url.pathname === "/api/1v1/judge" && request.method === "POST") {
-    if (!env.DB) return json({ message: "Not available here." }, 503);
+    if (!env.DB) return json({ message: SERVER_LINES.notHere }, 503);
     const me = await accountOf(request, env, waitUntil);
     if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
     // (Read within the cap, never held whole first: the outside audit of Dec 4, pass 2a, finding 6.)
@@ -930,9 +930,9 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
     if (!isSignedIn(me)) return refusedSocket(WATCH_REFUSED.notAllowed, WATCH_GUEST);
   }
   const stub = env.DUELS.get(env.DUELS.idFromName(m[1]!.toUpperCase()));
-  if (m[2]) return (await stub.exists()) ? stub.fetch(request) : json({ message: "That game has ended." }, 404);
+  if (m[2]) return (await stub.exists()) ? stub.fetch(request) : json({ message: SERVER_LINES.gameEnded }, 404);
   const status = request.method === "GET" ? await stub.status() : null;
-  return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game has ended." }, 404);
+  return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: SERVER_LINES.gameEnded }, 404);
 }
 
 /** Which of the app's searches this is (`?search=<tab>-<n>`: queue.ts SearchId). */
@@ -942,9 +942,9 @@ const searchOf = (url: URL): SearchId | undefined => {
 };
 
 /** Auto Chess against people isn't open to this account (AUTOCHESS_PVP.live). */
-const AUTOCHESS_CLOSED = "Auto chess against people isn't open yet.";
+const AUTOCHESS_CLOSED = SERVER_LINES.autochessClosed;
 /** Every refusal of a friend's invite to it, in the same words: which one it was would say who is a beta tester, or who has blocked you. */
-const AUTOCHESS_NO_INVITE = "They can't take this invite right now.";
+const AUTOCHESS_NO_INVITE = SERVER_LINES.noInvite;
 
 /**
  * Casual Auto Chess between two people (autochess-room.ts, autochess-do.ts):
@@ -967,7 +967,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   };
   if (url.pathname === "/api/autochess/open" && request.method === "GET") return json({ open: !!env.AUTOCHESS && !!env.DB && (await mayOpen()) });
   const games = env.AUTOCHESS;
-  if (!games || !env.DB) return json({ message: "Auto chess against people isn't available here." }, 503);
+  if (!games || !env.DB) return json({ message: SERVER_LINES.autochessOff }, 503);
   const ticket = ((t) => (t && /^[\w-]{8,64}$/.test(t) ? t : null))(url.searchParams.get("ticket"));
   // (One queue for the whole world, never one a region: friends may be anywhere, and it's what keeps an account to one game.)
   const queue = async () => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("autochess", "default", await testPool(request, env, url, waitUntil))));
@@ -1028,7 +1028,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       return json(first);
     } catch (e) {
       if (overloaded(e)) throw e; // ("Busy": the search goes on, reads.ts overloadAnswer.)
-      return json({ message: "Couldn't find a match. Try again." }, 500);
+      return json({ message: SERVER_LINES.noMatch }, 500);
     }
   }
   if (url.pathname === "/api/autochess/cancel" && request.method === "POST") {
@@ -1043,8 +1043,8 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   const game = games.get(games.idFromName(m[1]!.toUpperCase()));
   if (m[2]) return game.fetch(request);
   const status = request.method === "GET" ? await game.status((await accountOf(request, env, waitUntil))?.id) : null;
-  if (!status) return json({ open: false, message: "That game has ended." }, 404);
-  return status.yours ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game is between two other players." }, 403);
+  if (!status) return json({ open: false, message: SERVER_LINES.gameEnded }, 404);
+  return status.yours ? json({ open: true, phase: status.phase }) : json({ open: false, message: SERVER_LINES.othersGame }, 403);
 }
 
 /** A queue's refusal while ranked's leave rules lock a mode (403 { message, lockedUntil, lock }, as 1 v 1's; the app shows the message). Counted per mode (1 v 1's keeps its name). */

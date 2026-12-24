@@ -1,4 +1,4 @@
-import { bossCrateOf, clawWins, isTokenBoss, mulberry32, tokenBossName } from "@chessroyale/core";
+import { bossCrateOf, clawWins, isTokenBoss, mulberry32, tokenBossName, SERVER_LINES } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { serverRandom } from "./boss-tokens.ts";
 import { applyOp, clawOp, ledgerAccount, requestId } from "./ledger.ts";
@@ -99,7 +99,7 @@ export async function playClaw(
   );
   if (first) return answer(first, true);
   const crate = isTokenBoss(boss) ? bossCrateOf(boss) : undefined;
-  if (!crate) return { ok: false, message: "No such crate." };
+  if (!crate) return { ok: false, message: SERVER_LINES.noCrate };
   const me = await ledgerAccount(sql, userId);
   if (!me) return { ok: false, message: clawNeedsToken(crate.boss) };
   const roll = opts.seed !== undefined ? mulberry32(opts.seed >>> 0)() : (opts.rng ?? serverRandom)();

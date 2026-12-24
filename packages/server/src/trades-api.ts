@@ -1,4 +1,4 @@
-import { TRADE_LINES } from "@chessroyale/core";
+import { TRADE_LINES, SERVER_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, sha256 } from "./accounts.ts";
 import { SESSION_COOKIE, accountOf, isSignedIn, readCookie, type AccountEnv, type WaitUntil } from "./api.ts";
 import { isAdmin, type AdminEnv } from "./admin.ts";
@@ -25,11 +25,11 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   const url = new URL(request.url);
   const path = url.pathname;
   if (path !== "/api/trades" && !path.startsWith("/api/trades/")) return null;
-  if (!env.DB) return json({ message: "Accounts aren't set up yet." }, 503);
+  if (!env.DB) return json({ message: SERVER_LINES.accountsOff }, 503);
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const me = await accountOf(request, env, waitUntil);
-  if (!me) return json({ message: "No account on this device yet." }, 401);
+  if (!me) return json({ message: SERVER_LINES.noAccount }, 401);
   if (!isSignedIn(me)) return json({ message: TRADE_LINES.signIn }, 401);
   const now = Date.now();
   const parts = path.split("/").slice(3);

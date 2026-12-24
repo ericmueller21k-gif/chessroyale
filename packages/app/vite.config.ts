@@ -148,8 +148,11 @@ function securityHeaders(): Plugin {
 }
 const HEADERS_FILE = "_headers";
 
-/** Pictures: not precached, kept by the service worker when first shown (its LAZY, the same test). */
-const LAZY_FILES = /\.(png|jpe?g|webp|gif|avif)$/;
+/**
+ * Pictures, and the fonts for letters English doesn't use (their `unicode-range` in styles.css fetches one only for a page that shows them):
+ * not precached, kept by the service worker when first shown (its LAZY, the same test).
+ */
+const LAZY_FILES = /\.(png|jpe?g|webp|gif|avif)$|-(cyrillic|extra)\.woff2$/;
 
 /**
  * A translation's file (src/i18n/<area>/<code>.json), named by its language so the precache can leave it out: a phone reads one language of
