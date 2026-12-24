@@ -133,7 +133,8 @@ const colorIndex = (c: string) => {
 };
 /** FISCHER RANDOM!'s banner (ms): 2.5 s since Oct 15, and the banners' extra since Oct 24 (bannerPlusMs). */
 const fischerBannerMs = () => 2500 + bannerPlusMs();
-export const pct = (x: number) => percent((x * 100).toFixed(x >= 0.1 ? 0 : x >= 0.01 ? 1 : 2));
+/** A chance as a crate's page shows it: "32.5%", "40%", "2.0%", "0.80%" (from 10% up, its tenth unless it's whole: Dec 24). */
+export const pct = (x: number) => percent(x >= 0.1 ? String(Number((x * 100).toFixed(1))) : (x * 100).toFixed(x >= 0.01 ? 1 : 2));
 /** A copy's purity: "91.5%". */
 const purityWord = (blemish: number) => percent(purity(blemish).toFixed(1));
 
@@ -1065,7 +1066,7 @@ export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: bool
       {(TRACKERS.enabled || admin) && !FORGE_EXCLUDED_CRATES.includes(crate.id) && (
         <div class="odds-etchings" data-testid="crate-etching-odds">
           <h4 class="odds-sub">{t("crates.etchings", { chance: percent(Number((TRACKERS.crateChance * 100).toFixed(2))) })}</h4>
-          <p class="small">{etchingOdds()}</p>
+          <p class="small">{etchingOdds(crate)}</p>
         </div>
       )}
     </details>

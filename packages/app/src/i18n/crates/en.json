@@ -10,6 +10,7 @@
   "crates.bonusOddsOne": "Opening a series or boss crate also gives a bonus item {chance} of the time. It comes from one crate, at that crate's own odds. A bonus item never gives another.",
   "crates.bonusOddsNone": "Opening a crate gives no bonus item for now.",
   "crates.etchingOdds": "Legendary and Mythic items, riders and top-spin items have a {chance} chance of coming with an etching: {tiers}.",
+  "crates.etchingNoBoards": "Boards never come with one.",
   "crates.blurb.beta-001": "Secret agents, pirates, ninjas, classic hats and a smile",
   "crates.blurb.winter-1": "Santa, snowmen and a crown of fire and ice",
   "crates.blurb.spring-1": "Easter eggs, a magician's tricks and a garden hose",

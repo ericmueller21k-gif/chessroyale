@@ -125,6 +125,8 @@ describe("the shop's English is core's, word for word", () => {
     for (const b of [...PURITY_BANDS.map((x) => x.weight), PURITY_EXACT]) expect(purityOdds(b)).toBe(purityOddsText(b));
     for (const n of [0, 1, 2, 17]) for (const chance of [0, 0.05]) expect(bonusOddsWords(n, chance)).toBe(bonusOddsLine(chance, n));
     expect(etchingOdds()).toBe(crateEtchingOddsLine());
+    // (A crate with a board in it, the Claus Crate's, says a board never has one: core forgeBlock, Dec 24.)
+    for (const c of [...CRATES, MYTHIC_CRATE, CLAUS_CRATE, ...BOSS_CRATES]) expect(etchingOdds(c), c.id).toBe(crateEtchingOddsLine() + (c === CLAUS_CRATE ? " Boards never come with one." : ""));
   });
 
   it("every etching's name and what it counts", () => {
