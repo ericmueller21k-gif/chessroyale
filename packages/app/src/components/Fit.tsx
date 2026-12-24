@@ -11,15 +11,16 @@ import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
  * Measured once when the words change and once more after a window resize settles (never per frame), against an English twin put in
  * the label's place for a moment: the box's size with the English words is the size it keeps. Use it for a label in a box sized by its
  * words (a button) or a tight one (the side menu); a sentence in a paragraph needs none, as the guard (e2e/languages.spec.ts) measures it.
- * `en`: the English words, where `vars` holds words of ours that are translated too (a color's name).
+ * `en`: the English words, where `vars` holds words of ours that are translated too (a color's name). `hold`: words shorter than the
+ * English keep the English's width, where what's beside them would take the room they leave (a bar beside "Niv. 1/5").
  */
-export function Fit({ k, vars, en = inEnglish(k, vars) }: { k: Key; vars?: Vars; en?: string }) {
+export function Fit({ k, vars, en = inEnglish(k, vars), hold = false }: { k: Key; vars?: Vars; en?: string; hold?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = t(k, vars);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || lang() === "en" || shown === en) return;
-    const go = () => fit(el, en);
+    const go = () => fit(el, en, hold);
     go();
     fitting.set(el, go);
     // (A font that arrives after the first paint changes the words' width: once more when the fonts are in.)
@@ -27,7 +28,7 @@ export function Fit({ k, vars, en = inEnglish(k, vars) }: { k: Key; vars?: Vars;
     return () => {
       fitting.delete(el);
     };
-  }, [shown, en]);
+  }, [shown, en, hold]);
   return (
     <span class="fit" ref={ref}>
       {shown}
@@ -160,30 +161,38 @@ function spill(box: HTMLElement): number {
   return pastLeft + pastRight;
 }
 
-/** How much bigger the label's box is with these words than with the English: wider, or spilling out further. */
-function growth(el: HTMLElement, box: HTMLElement, en: string): number {
-  const now = box.getBoundingClientRect().width;
-  const spills = spill(box);
+/** The label's width and its box's with the English words, and how far they spill out of it. */
+function english(el: HTMLElement, box: HTMLElement, en: string): { label: number; box: number; spills: number } {
   // (The English twin: a copy of the label with the English words at the label's own font, in its place for a moment. The label
   // itself is only hidden, never changed, as Preact keeps its words.)
   const twin = el.cloneNode(false) as HTMLElement;
   twin.style.fontSize = "";
   twin.style.lineHeight = "";
+  twin.style.minWidth = "";
   twin.textContent = en;
   el.style.display = "none";
   box.insertBefore(twin, el);
-  const was = box.getBoundingClientRect().width;
-  const spilled = spill(box);
+  const was = { label: twin.getBoundingClientRect().width, box: box.getBoundingClientRect().width, spills: spill(box) };
   twin.remove();
   el.style.display = "";
-  return Math.max(now - was, spills - spilled, 0);
+  return was;
 }
 
-function fit(el: HTMLElement, en: string): void {
+/** How much bigger the label's box is with these words than with the English: wider, or spilling out further. */
+function growth(el: HTMLElement, box: HTMLElement, en: string): number {
+  const now = box.getBoundingClientRect().width;
+  const spills = spill(box);
+  const was = english(el, box, en);
+  return Math.max(now - was.box, spills - was.spills, 0);
+}
+
+function fit(el: HTMLElement, en: string, hold: boolean): void {
   const box = el.parentElement;
   if (!box) return;
   el.style.fontSize = "";
   el.style.lineHeight = "";
+  el.style.minWidth = "";
+  if (hold) el.style.minWidth = `${english(el, box, en).label}px`;
   const style = getComputedStyle(el);
   const size = parseFloat(style.fontSize);
   // (The line keeps its height when the font gets smaller, so nothing under it moves up.)
