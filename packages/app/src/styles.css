@@ -7685,7 +7685,9 @@ body:has(.gk-command) > .dk-plus {
   width: 96px;
   height: 88px;
 }
+/* (As wide as the card, so a longer name in another language has all of it before it gets smaller: Fit.) */
 .shop-card strong {
+  min-width: 100%;
   font-size: 17px;
   font-weight: 900;
   line-height: 1.15;
@@ -9660,6 +9662,10 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 900;
   line-height: 1.1;
 }
+.score-cell > :is(b, small) {
+  min-width: 100%;
+  text-align: center;
+}
 .score-cell small {
   font-size: 11px;
   font-weight: 700;
@@ -9857,6 +9863,8 @@ body:has(.gk-command) > .dk-plus {
 }
 .crate-row-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 4px;
 }
 /* (A crate's series, "Series 001", on its own line under its name.) */
@@ -10334,12 +10342,20 @@ body:has(.gk-command) > .dk-plus {
 }
 .odds-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 2px;
 }
 .odds-tier {
   font-size: 12px;
   font-weight: 800;
   color: color-mix(in srgb, var(--tier) 75%, var(--text));
+}
+/* (On the narrowest phones the English takes two rows too: a Welcome Crate's "Ride · HunChess gold & black".) */
+@media (max-width: 375px) {
+  .odds-tier > .fit {
+    white-space: normal;
+  }
 }
 .odds-pct {
   font-weight: 900;
@@ -10976,6 +10992,10 @@ body:has(.gk-command) > .dk-plus {
 }
 .locker-dialog p {
   margin: 2px 0;
+}
+/* (Its words are as wide as the box, centered in it, so none is wider or narrower than another language's.) */
+.locker-dialog > :is(.ff-title, p, strong, .small, .shop-pop-note) {
+  min-width: 100%;
 }
 .locker-dialog-art {
   width: 84px;
@@ -31675,6 +31695,7 @@ body.mo-on .mm-scrim {
   font-size: 11px;
   font-weight: 800;
   line-height: 1.4;
+  text-align: center;
   white-space: nowrap;
 }
 .locker-item .not-tradeable,
@@ -32370,9 +32391,10 @@ body.mo-on .mm-scrim {
   gap: 10px;
 }
 .qo-label {
-  display: flex;
+  display: grid;
+  /* (Half the row each, so the time's words have all of theirs in any language.) */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   margin: 2px 4px -2px;
   font: 800 12px Archivo, system-ui, sans-serif;
@@ -32381,6 +32403,7 @@ body.mo-on .mm-scrim {
   color: var(--fd-gold-text);
 }
 .qo-label-when {
+  justify-content: flex-end;
   letter-spacing: 0;
   text-transform: none;
   color: var(--fd-sub);
@@ -32595,6 +32618,11 @@ body.mo-on .mm-scrim {
   align-items: center;
   font: 700 10px Archivo, system-ui, sans-serif;
   color: var(--fd-sub);
+}
+/* (As wide as its picture, so a longer word than "Key" has that room: Fit.) */
+.qo-thing small {
+  min-width: 100%;
+  text-align: center;
 }
 .qo-thing .item-art {
   width: 36px;

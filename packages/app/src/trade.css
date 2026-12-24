@@ -81,6 +81,7 @@
   background: var(--fd-panel-2);
   color: var(--fd-sub);
   font: 800 12px Archivo, system-ui, sans-serif;
+  text-align: center;
   white-space: nowrap;
 }
 .trade-ready.on {
