@@ -828,6 +828,17 @@ for (const homes of [["tiger", "gardener", "alfil"], ["bigboy", "hollow", "pig"]
         expect(at.foot[1] < at.keys.y || at.foot[0] + 24 < at.keys.x, `your pawn is off the keys (${where}: ${JSON.stringify(at)})`).toBe(true);
         expect(at.door, `the way out is on the screen (${where})`).not.toBeNull();
       }
+      // (Two apps on one screen, a very short window: he may not fit under the box, but your pawn never leaves the bottom, Dec 24.)
+      for (const [width, height] of [[360, 400], [412, 420]] as const) {
+        const where = `${home}, ${width} x ${height}`;
+        await p.setViewportSize({ width, height });
+        await expect.poll(() => shop.evaluate((cv) => cv.getBoundingClientRect().width), { message: where }).toBeCloseTo(width, 0);
+        await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const at = await p.evaluate(() => ({ foot: (window as any).__shopRide().foot[1] as number, h: document.querySelector("canvas.town-shop-canvas")!.getBoundingClientRect().height }));
+        expect(at.foot, `your feet are above the bottom edge (${where})`).toBeLessThanOrEqual(at.h - 5);
+      }
+      await p.setViewportSize({ width: 390, height: 664 });
+      await expect.poll(() => shop.evaluate((cv) => cv.getBoundingClientRect().width)).toBeCloseTo(390, 0);
       // His tap, as a finger makes it: what's on top there is the room, not the chat.
       const map = (await shop.boundingBox())!;
       const tapHim = async () => {

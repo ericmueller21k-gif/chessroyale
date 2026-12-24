@@ -3100,7 +3100,9 @@ function startRoom(
   const lowerView = (e: number) => {
     low = 0;
     if (!clearFigs.length || computerChat.matches || W >= S.keeperClear.belowW) return;
-    const at = Math.min(lowAt(startX, startY), lowAt(camX, camY));
+    // (In a very short window, never so far that your feet go under its bottom edge: the camera starts on your square, the view's own middle.)
+    const most = proj(v, 0, 0, 0, pt) ? Math.max(0, H - S.keeperClear.gapPx - pt.y) : 0;
+    const at = Math.min(most, lowAt(startX, startY), lowAt(camX, camY));
     // (Looking around: the floor follows the finger, so what the view was moved by stays.)
     if (!follow) lowGap = lowWas - at;
     lowWas = at + lowGap;
