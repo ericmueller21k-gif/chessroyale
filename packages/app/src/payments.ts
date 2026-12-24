@@ -1,5 +1,5 @@
 import { PAYMENTS, buyBandOf, cratesFor, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { api, newRequestId, refreshProfile } from "./account.ts";
+import { api, newRequestId, priceNow, refreshProfile } from "./account.ts";
 import { locale, num, t } from "./i18n/index.ts";
 import { usd } from "./i18n/shop-parts.tsx";
 
@@ -42,8 +42,11 @@ export const returnAskLine = (coins: number, left: number): string =>
 export const gamesOfPlay = (coins: number): number => Math.max(1, Math.round(coins / PAYMENTS.screen.coinsPerGame));
 export const playLine = (coins: number): string => t("coins.play", { n: gamesOfPlay(coins) });
 
-/** How many crates a pack opens, each bought with its key (Dec 23): "opens 2 crates with keys". */
-export const cratesLine = (coins: number): string => t("coins.opens", { n: cratesFor(coins), shown: num(cratesFor(coins)) });
+/** How many crates a pack opens at the prices the Shop shows, each bought with its key (Dec 23): "opens 2 crates with keys". */
+export const cratesLine = (coins: number): string => {
+  const n = cratesFor(coins, priceNow);
+  return t("coins.opens", { n, shown: num(n) });
+};
 
 /** Play to earn's one line (Eric, Dec 2, of the coin pop-up: "keep it clean"): about 140 coins an hour. */
 export const earnLine = (): string => t("coins.earn", { coins: num(PAYMENTS.screen.coinsPerGame * PAYMENTS.screen.gamesPerHour) });
