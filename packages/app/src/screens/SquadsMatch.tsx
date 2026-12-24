@@ -1345,7 +1345,7 @@ function DutyPanel({
           {t(locked ? "squads.lockedIn" : "squads.lockVote")}
         </button>
         {blockBar}
-        <span class="muted small">{t("squads.mostPicked")}</span>
+        <span class="muted small">{t("squads.canChange")}</span>
       </div>
     );
   }
@@ -1373,7 +1373,7 @@ function DutyPanel({
       {same && <span class="sq-same">{t("squads.sameSure")}</span>}
       {noTokens && <span class="sq-same none">{t("squads.noNoTokens")}</span>}
       {blockBar}
-      <span class="muted small">{t(noTokens ? "squads.canChange" : "squads.pickSame")}</span>
+      <span class="muted small">{t("squads.canChange")}</span>
     </div>
   );
 }
