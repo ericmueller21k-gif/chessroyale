@@ -1,6 +1,7 @@
 import { locale, t } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { STREAK, XP, dayStreak, readStreak, streakPrize, streakToday, xpDayStart, type StreakView } from "@chessroyale/core";
+import { Fit } from "./Fit.tsx";
 import { BossCrateArt, KeyArt, WinterCrateArt } from "./Items.tsx";
 import { Flame } from "./StreakFire.tsx";
 import { testParams } from "../test-switches.ts";
@@ -32,7 +33,7 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
       <div class="qo-streak-top">
         <span class="qo-streak-count streak-fire">
           <Flame width={13} height={17} />
-          {off ? t("quests.streakShort") : s.days ? t("quests.streakDays", { n: s.days }) : t("quests.streakStart")}
+          {off ? t("quests.streakShort") : s.days ? <Fit k="quests.streakDays" vars={{ n: s.days }} /> : t("quests.streakStart")}
         </span>
         {/* (The button is the ⓘ; its tap area is the whole panel: styles.css.) */}
         <button

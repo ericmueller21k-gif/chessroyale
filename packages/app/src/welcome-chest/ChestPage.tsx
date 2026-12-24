@@ -71,7 +71,7 @@ export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => voi
     <div class="crate-page crate-room" style={{ "--room": ROOM_TINT.hunchess }} data-testid="chest-page">
       {peek}
       <div class="welcome-crate-hero">
-        <RoomStage art={<WelcomeChestArt />} onBack={onBack} back={t("crates.backGo")} onArt={ready ? onOpen : undefined} />
+        <RoomStage art={<WelcomeChestArt />} onBack={onBack} back="crates.backGo" onArt={ready ? onOpen : undefined} />
         <h2 class="crate-title">{t("tutorials.chest")}</h2>
         <span class="small">{t("crates.chestBlurb")}</span>
         <NotTradeable />

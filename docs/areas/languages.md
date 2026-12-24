@@ -22,9 +22,13 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Him or her** (the champion in play): `{champion|He|She}`, his first, hers last, with `championWho()` as its value.
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
-  (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and
+  (and keeps the line's height). Where the label is all its box holds, the words first take up to half of its padding. Measured against an English twin put in the label's place for a moment, once when the words change and
   once more after a window resize settles, never per frame. Used by the side menu's items, Settings' theme buttons and Sign out, and the
   queue's Leave, Cancel and Exit.
+  `hold`: the label keeps its own English words' width both ways, whatever its box does (a tag, a column several labels size);
+  `hold="least"`: only shorter words keep it (a tab with room to spare). Words made by a function: `<FitWords words={nth(7)}
+  en={asEnglish(() => nth(7))} />`. A title centered in a grid has `min-width: 100%`, so longer words use the free room first.
+  It stops at 0.6 of the font, so check the size drawn: under about 11 px (8 in the pixel font) a shorter word is better.
 - **Loading:** the English of the areas home and the side menu are made of (`FIRST` in `index.ts`) is in the main bundle; every other file
   is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
   - a lazy screen: `lazyGroup(() => import("./X.tsx"), ["x"])`;
