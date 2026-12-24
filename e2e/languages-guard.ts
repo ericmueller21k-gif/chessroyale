@@ -255,13 +255,13 @@ function siblings(all: Box[], i: number): number[] {
 
 /**
  * It's not where it was in English, or not the same size. A plain box of words is as wide as its own words, which differ in every language:
- * it hasn't moved when it's on the same line, as tall, and starts at the same place or is centered on it (a title's line under it). Nor
+ * it hasn't moved when it's on the same line, as tall, and starts, is centered or ends at the same place (a value at a row's end). Nor
  * when it's higher up beside a text that got wider only (`taller`: it's taller too): that can't push it up, a smaller title let it.
  */
 function moved(b: Box, en: Box, taller: boolean): boolean {
   const off = (...by: number[]) => Math.max(...by.map(Math.abs)) > SLACK;
   const left = b.x - en.x;
-  if (b.plain && en.plain) return off(b.h - en.h) || (taller ? off(b.y - en.y) : b.y > en.y + SLACK) || (off(left) && off(left + (b.w - en.w) / 2));
+  if (b.plain && en.plain) return off(b.h - en.h) || (taller ? off(b.y - en.y) : b.y > en.y + SLACK) || (off(left) && off(left + (b.w - en.w) / 2) && off(left + b.w - en.w));
   return off(left, b.w - en.w, b.y - en.y, b.h - en.h);
 }
 
