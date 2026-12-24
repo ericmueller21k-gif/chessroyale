@@ -170,6 +170,8 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
     const real = m.standings.bind(m);
     m.standings = () => real().map((s: any, i: number) => ({ ...s, rating: [1942, 1888][i], powerUps: [0, 10][i] }));
   });
+  // (Drawn with these first: until then the two real ratings can be the same, a flame on each.)
+  await expect(ann.page.locator(".tower-row .t-elo.top")).toHaveText(["1942"]);
   await expect(ann.page.locator(".tower-row .t-elo.top .glyph-fire")).toBeVisible();
   const list = await ann.page.evaluate(() => {
     const box = (e: Element) => {
