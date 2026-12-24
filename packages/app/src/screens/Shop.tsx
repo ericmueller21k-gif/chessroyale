@@ -290,9 +290,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
   const tap = (id: Offer) => (offerOnSale(id) ? () => (play("menuSelect"), setPop(id)) : () => setPop("soon"));
   return (
     <>
-      <p class="muted shop-line">
-        {sale ? t("shop.introDiscount", { percent: sale }) : t("shop.intro")}
-      </p>
+      {sale && <p class="muted shop-line">{t("shop.introDiscount", { percent: sale })}</p>}
       <section class="shop-offer" data-offer="bundle" aria-label={t("shop.offerLabel")}>
         <span class="shop-offer-tab">
           <svg viewBox="0 0 20 14" aria-hidden="true">

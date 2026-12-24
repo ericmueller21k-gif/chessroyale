@@ -6,7 +6,6 @@
   "shop.coinsButton": "{coins} {n|coins|coins}. Get coins",
   "shop.resting": "The shop is resting for a bit. Back soon.",
   "shop.noAccount": "The shop needs your account, which isn't available here.",
-  "shop.intro": "You can buy crates and crate keys with coins.",
   "shop.introDiscount": "Everything in the shop is {percent} off during beta.",
   "shop.percentOff": "{percent} OFF",
   "shop.offerLabel": "Special offer: Crate + Key Bundle",

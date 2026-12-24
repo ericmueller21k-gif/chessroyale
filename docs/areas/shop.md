@@ -211,7 +211,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `championTradeable`. Tests: server `champion-capsule.test.ts`, `e2e/champion-capsule.spec.ts`.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on
-  the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crates and crate keys with coins." Then the **special
+  the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs (a sale's line first, while one is on): the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
   Then the **cards** (2 a row on a phone, the page scrolls; on a computer 6 a row where their room is 540 px or more, a step smaller, 4 from 470, 3 from 370, else 2; each card's picture, name and price in its middle: Dec 2 and 22, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,

@@ -2131,7 +2131,7 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   // showed the Winter pack and no God King pack.
   await expect(page.getByRole("tab", { name: "Chat packs", exact: true })).toHaveCount(0);
   await expect(page.locator(".shop-item", { hasText: "Winter pack" })).toHaveCount(0);
-  await expect(page.getByText("You can buy crates and crate keys with coins.")).toBeVisible();
+  await expect(page.locator(".shop-offer")).toBeVisible();
 });
 
 /**
@@ -2247,7 +2247,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, six cards a
   await expect(coin).toBeVisible();
   await expect.poll(() => coin.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0))).toBe(40);
   await expect(page.locator(".shop-coins")).not.toContainText("🪙");
-  await expect(page.getByText("You can buy crates and crate keys with coins.")).toBeVisible();
+  await expect(page.locator(".shop-offer")).toBeVisible();
   const offer = page.locator(".shop-offer");
   for (const words of ["SPECIAL OFFER", "Crate + Key Bundle", "3 Keys + 3 Random Crates", "Includes a chance at a", "Mythic Crate."]) await expect(offer).toContainText(words);
   await expect(offer.locator(".bundle-art svg")).toHaveCount(1);
