@@ -103,6 +103,34 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
+  it("an ask that never gets its answer (a phone changing networks) is given up in time to still make the game, and asked again with its ticket", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.resetModules();
+    const { DUEL_LINK, RANKED_1V1, CAPACITY } = await import("@chessroyale/core");
+    // (Paired the moment the ask went out, both players are due within joinSeconds: given up, asked again and connected by then.)
+    expect(DUEL_LINK.askMs).toBeGreaterThan(CAPACITY.queue.holdMs + 2_000);
+    expect(DUEL_LINK.askMs).toBeLessThanOrEqual(RANKED_1V1.joinSeconds * 1000 - 3_000);
+    DUEL_LINK.askMs = 40;
+    const asked: string[] = [];
+    let hung = 0;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      asked.push(url);
+      if (asked.length === 1) return Promise.resolve(new Response(JSON.stringify({ searching: true, ticket: "t-1" })));
+      if (asked.length === 4) return Promise.resolve(new Response(JSON.stringify({ code: "ABCDE" })));
+      hung++;
+      return new Promise<Response>((_, no) => init?.signal?.addEventListener("abort", () => no(init.signal!.reason)));
+    });
+    const { DuelQueue } = await import("../src/duel.ts");
+    const q = new DuelQueue();
+    const from = Date.now();
+    void q.start();
+    await vi.waitFor(() => expect(q.state).toEqual({ kind: "found", code: "ABCDE" }), { timeout: 1500 });
+    expect(hung).toBe(2);
+    expect(plain(asked).slice(1)).toEqual(Array(3).fill("/api/1v1/play?ticket=t-1"));
+    // (Each one given up is waited on twice as long the next time: a slow server's answer gets through in the end.)
+    expect(Date.now() - from).toBeGreaterThanOrEqual(110);
+  });
+
   it("a search is saved for a reload after every ask, carried on with its ticket and wait, and forgotten once found", async () => {
     const saved = new Map<string, string>();
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) });

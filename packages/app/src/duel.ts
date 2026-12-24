@@ -1161,15 +1161,10 @@ export class DuelQueue {
 
   async start() {
     this.save();
+    let limit = DUEL_LINK.askMs;
     while (!this.stopped) {
       let res: Response;
-      try {
-        res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST" });
-      } catch {
-        await new Promise((r) => setTimeout(r, 2000));
-        continue;
-      }
-      const body = (await res.json().catch(() => ({}))) as {
+      let body: {
         code?: string;
         ticket?: string;
         searching?: boolean;
@@ -1183,6 +1178,25 @@ export class DuelQueue {
         back?: boolean;
         ended?: InviteEnd;
       };
+      // (An ask lost on a change of network can hang for minutes, its opponent found and waiting: given up at `limit` and asked again at
+      // once, each time with twice as long, so a slow server's answer still gets through. A canceled search's ask is waited for: its
+      // ticket is canceled too, below.)
+      const ask = new AbortController();
+      const timer = setTimeout(() => this.stopped || ask.abort(), limit);
+      try {
+        res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST", signal: ask.signal });
+        body = await res.json().catch((e: unknown) => {
+          if (ask.signal.aborted) throw e;
+          return {};
+        });
+        limit = DUEL_LINK.askMs;
+      } catch {
+        if (ask.signal.aborted) limit *= 2;
+        else await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      } finally {
+        clearTimeout(timer);
+      }
       if (this.stopped) {
         // Cancelled while this ask was out, before any ticket was known (the first ask): the server made one, so it's
         // told now; otherwise that ticket would wait in the queue to be paired with someone who has gone.
