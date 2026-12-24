@@ -3,6 +3,7 @@ import type { TowerState, TowerStripInfo } from "./tower.ts";
 import type { NetTowerFloorAt } from "@chessroyale/chess/squads";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 
 /**
  * The Battle Tower's party on this device (Nov 20; docs/decisions/2026-11-20-tower-party.md): the clerk's Invite friends and Open party
@@ -176,7 +177,7 @@ export async function openTowerParties(room?: string): Promise<{ parties: OpenPa
       parties: body.parties.filter(
         (p): p is OpenParty => !!p && typeof p.code === "string" && /^[A-Z2-9]{5}$/.test(p.code) && typeof p.leader === "string" && typeof p.members === "number" && typeof p.max === "number",
       ),
-      message: typeof body.message === "string" ? body.message : null,
+      message: typeof body.message === "string" ? fromServer(body.message) : null,
     };
   } catch {
     return null;

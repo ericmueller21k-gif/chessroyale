@@ -1,5 +1,6 @@
 import { restLine } from "./rest-words.ts";
 import { t } from "./i18n/index.ts";
+import { fromServer, loadServerWords } from "./i18n/server-line.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
@@ -883,7 +884,7 @@ export function App() {
     // (Google's account had no account yet, or one from before the question: the box asks, then goes to Google again. Nov 12.)
     if (signinParam === "age-google") askAgeForGoogle(location.pathname);
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
-    if (signinParam === "closed") setSquadsNote(BUY_LINES.closed);
+    if (signinParam === "closed") void loadServerWords().then(() => setSquadsNote(fromServer(BUY_LINES.closed)));
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
     if (signinParam === "paused") setSquadsNote(restLine("signin"));
     const q = new URLSearchParams(location.search);
@@ -2545,7 +2546,7 @@ export function App() {
       const res = await fetch(`/api/lobby?${params}`, { method: "POST" });
       const body = (await res.json()) as { code?: string; message?: string; banned?: boolean };
       if (body.banned) return showBanNotice();
-      if (!body.code) throw new Error(body.message ?? t("notices.noLobby"));
+      if (!body.code) throw new Error(fromServer(body.message) ?? t("notices.noLobby"));
       await screens;
       joinLobby(body.code, { mode });
       return body.code;
@@ -2592,7 +2593,7 @@ export function App() {
           // (Asking again after a lobby that filled: home first, the queue screen having nothing left to wait for. A session that has ended
           // opens no prompt, the app still taking you for signed in, so the server's words say why.)
           if (retry) leave();
-          if (!openSignUp() && retry) setError(body.message ?? "Couldn't find a match.");
+          if (!openSignUp() && retry) setError(fromServer(body.message) ?? "Couldn't find a match.");
           return true;
         }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
@@ -2617,7 +2618,7 @@ export function App() {
           if (run !== lineRun.current) return false;
           continue;
         }
-        throw new Error(body.message ?? t("notices.noMatch"));
+        throw new Error(fromServer(body.message) ?? t("notices.noMatch"));
       }
     } catch (e) {
       if (run !== lineRun.current) return false;
@@ -3858,7 +3859,7 @@ export function App() {
   if (!match && crowdParty && !crowdParty.done) return <>{home(<CrowdPartyScreen client={crowdParty} onLeave={leaveCrowdParty} />)}</>;
   // Play now: the lobby filled or started a moment before we got in, so ask for the next one (twice at most). The queue stays up meanwhile;
   // "Can't join" shows once that's given up, or the ask itself failed. (Not a party's member: the next lobby would be away from the party.)
-  if (match instanceof NetMatch && match.error && /already started|full/.test(match.error) && playNowTries.current > 0 && playNowTries.current < 3 && !match.partyPass && retriedFor.current !== match) {
+  if (match instanceof NetMatch && match.error && match.tooLate && playNowTries.current > 0 && playNowTries.current < 3 && !match.partyPass && retriedFor.current !== match) {
     retriedFor.current = match;
     queueMicrotask(() => void playNow(playNowMode.current.mode, playNowMode.current.type, true));
   }

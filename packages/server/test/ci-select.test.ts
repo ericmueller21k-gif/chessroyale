@@ -6,6 +6,7 @@ import {
   assign,
   globToRegExp,
   isTraced,
+  langsOf,
   makespan,
   MAX_SHARDS,
   plan,
@@ -413,5 +414,18 @@ describe("a new file e2e/areas.json doesn't place fails `check` (node e2e/ci-sel
     expect(unmapped(["e2e/brand-new.spec.ts", smoke[0]!, "e2e/sawyer.spec.ts", "e2e/perf.spec.ts"], areas)).toEqual([
       { path: "e2e/brand-new.spec.ts", fix: "add it to its area's `specs` in e2e/areas.json (or to `smoke`)" },
     ]);
+  });
+});
+
+describe("a translator's pull request (langsOf): the languages guard measures only what it changes", () => {
+  const de = "packages/app/src/i18n/queue/de.json";
+  it("nothing but languages' own files: those languages", () => {
+    expect(langsOf([de, "packages/app/src/i18n/shop/de.json", "packages/app/src/i18n/de.notes.md"])).toEqual(["de"]);
+    expect(langsOf(["packages/app/src/i18n/home/pt-BR.json", de])).toEqual(["de", "pt-BR"]);
+  });
+  it("English, code, styles or any other file beside them: every language", () => {
+    for (const other of ["packages/app/src/i18n/queue/en.json", "packages/app/src/styles.css", "packages/app/src/i18n/index.ts", "packages/app/src/tutorial/words/de.json", "docs/areas/languages.md"])
+      expect(langsOf([de, other]), other).toEqual([]);
+    expect(langsOf([])).toEqual([]);
   });
 });

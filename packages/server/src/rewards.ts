@@ -1,4 +1,4 @@
-import { SOLO_PAY, STREAK, XP, bestStreak, bossCrateDef, dayStreak, isPickableBossCrate, levelOf, levelReward, streakDays, streakPrize, xpDayStart, type LevelsWaiting, type QuestPaid, type StreakPrizes, type StreakView, type XpRewards } from "@chessroyale/core";
+import { SOLO_PAY, STREAK, XP, bestStreak, bossCrateDef, dayStreak, isPickableBossCrate, levelOf, levelReward, streakDays, streakPrize, xpDayStart, type LevelsWaiting, type QuestPaid, type StreakPrizes, type StreakView, type XpRewards, SERVER_LINES } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { accountRow, profileOps, stockRows } from "./reads.ts";
 import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStatements, type LedgerAccount, type Op } from "./ledger.ts";
@@ -510,7 +510,7 @@ export async function pickBossCrate(
   request: string | null,
   now: number,
 ): Promise<{ ok: true; crate: string } | { ok: false; message: string }> {
-  if (!isPickableBossCrate(crateId)) return { ok: false, message: "No such crate." };
+  if (!isPickableBossCrate(crateId)) return { ok: false, message: SERVER_LINES.noCrate };
   const crate = bossCrateDef(crateId as string)!;
   const me = await ledgerAccount(sql, userId);
   if (!me) return { ok: false, message: NO_PICK };
@@ -530,5 +530,5 @@ export async function pickBossCrate(
 }
 
 /** The refusal of a pick with none to make. */
-export const NO_PICK = "You have no boss crate to choose.";
+export const NO_PICK = SERVER_LINES.noBossCrate;
 

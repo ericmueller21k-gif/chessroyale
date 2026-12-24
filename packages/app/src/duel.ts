@@ -42,6 +42,7 @@ import { MaiaGate } from "./maia-gate.ts";
 import { MatchLink } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { queuePool, testParams, testSwitchesAllowed } from "./test-switches.ts";
 
 /**
@@ -257,13 +258,13 @@ export class NetDuel implements DuelSession {
       if (e.code === 4000) return this.goneNow(() => t("duel.gameEnded")), true;
       // (A refused watch, #1027's review, S5: a guest, a full game, or one not from the town. Its reason on the watch screen, and no more
       // tries: before, the refusal said nothing and it tried again for as long as the game lasted.)
-      if (this.watch && (e.code === WATCH_REFUSED.full || e.code === WATCH_REFUSED.notAllowed)) return this.goneNow(e.reason || (() => watchRefusedLine(e.code))), true;
+      if (this.watch && (e.code === WATCH_REFUSED.full || e.code === WATCH_REFUSED.notAllowed)) return this.goneNow(fromServer(e.reason) || (() => watchRefusedLine(e.code))), true;
       return false;
     },
     refused: async () => {
       const s = await duelStatus(this.code);
       if (!s || s.open || this.link.closed) return false;
-      this.goneNow(s.message ?? (() => t("duel.gameEnded")));
+      this.goneNow(fromServer(s.message) ?? (() => t("duel.gameEnded")));
       return true;
     },
     changed: () => this.emit(),
@@ -454,7 +455,7 @@ export class NetDuel implements DuelSession {
         break;
       case "chat":
         this.chat.onLine(msg.line);
-        if (msg.note) this.chat.notice(msg.note);
+        if (msg.note) this.chat.notice(fromServer(msg.note));
         break;
       case "chatLog":
         this.chat.onLog(msg.lines, msg.packs);
@@ -465,7 +466,7 @@ export class NetDuel implements DuelSession {
       case "error":
         // An app on an older protocol: reload once for the new one (twice in a minute: say so instead).
         if (msg.reload && reloadOnce()) return;
-        this.gone = msg.message;
+        this.gone = fromServer(msg.message);
         this.link.end();
         break;
       case "closed":
@@ -1143,7 +1144,7 @@ export class DuelQueue {
       }
       if (!res.ok) {
         const why = { ...(body.banned ? { banned: true } : {}), ...(res.status === 401 ? { signIn: true } : {}) };
-        return this.set(body.message ? { kind: "refused", message: body.message, ...why } : refusedAs("duel.noMatch", why));
+        return this.set(body.message ? { kind: "refused", message: fromServer(body.message), ...why } : refusedAs("duel.noMatch", why));
       }
       if (body.code) {
         this.stopped = true;

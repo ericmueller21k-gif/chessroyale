@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
-import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, emptyStats, gameEtchings, withResult, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant } from "@chessroyale/core";
+import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, emptyStats, gameEtchings, withResult, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant, SERVER_LINES } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
@@ -704,7 +704,7 @@ export class SquadsParty extends DurableObject<Env> {
    * it went out (their seat shows "…"), and that they declined it. CROWD_PARTY_LINES are the refusals.
    */
   async crowdMayInvite(from: string, to: string): Promise<{ ok: true } | { ok: false; message: string }> {
-    if (!this.record || (await this.closeIfDue())) return { ok: false, message: "That party has closed." };
+    if (!this.record || (await this.closeIfDue())) return { ok: false, message: SERVER_LINES.partyClosed };
     return this.core().mayInvite(from, to);
   }
   async crowdInvited(from: string, to: string, name: string, expiresAt: number): Promise<void> {
@@ -998,7 +998,7 @@ export class SquadsParty extends DurableObject<Env> {
       return preparePartyFloor(sql, uids, Date.now(), { pool: this.towerPoolNow(), lobbyGone: this.lobbyGone, host });
     })().catch(() => null);
     if (!this.record) return;
-    if (!read) return fail("Couldn't reach the tower. Try again.");
+    if (!read) return fail(SERVER_LINES.towerReach);
     if (!read.ok) return fail(this.refusalLine(read), true);
     const prep: PartyFloorPrep = read.prep;
     const shown = this.record.tower?.plan;
@@ -1009,7 +1009,7 @@ export class SquadsParty extends DurableObject<Env> {
     const overrides = JSON.parse(JSON.stringify({ ...prep.settings, ...(this.record.tower?.win ? { bossWinTest: true } : {}) })) as NonNullable<Parameters<ReturnType<Env["LOBBIES"]["get"]>["create"]>[1]>;
     const lobby = await openLobbyCode(async (c) => (await this.env.LOBBIES.get(this.env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, partyLobby(want, code, Date.now(), { fight }))) !== false).catch(() => null);
     if (!this.record) return;
-    if (!lobby) return fail("Couldn't start the floor. Try again.");
+    if (!lobby) return fail(SERVER_LINES.floorFailed);
     const ends = new Set(prep.plan.kind === "new" ? prep.plan.ends.map((e) => e.uid) : []);
     const started = Date.now();
     const ok = await commitPartyFloor(sql, prep, { id: fight, startedAt: started, lobby }, started, ends).catch((e: unknown) => {
