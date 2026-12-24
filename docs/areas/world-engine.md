@@ -71,6 +71,8 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   half round, so the camera eases round to face the row (`streetTurnMs`) and stays that way as you step away. A row behind it on
   the other side of the street turns it again. Not during a drag's look round, not while you walk, not on a home's strip, not in a
   lane one square wide.
+- **A figure turned round is mirrored about its foot** (`engine3d.ts putFig`), so it stays on its shadow; **a boss over your own pawn is
+  see-through** (`boss-body.ts`, Dec 24, [decision](../decisions/2026-12-24-boss-see-through.md)).
 - **Every figure whole on screen** (Eric, Nov 4): a boss, a bot or a sidekick fades out before the box's foot or side would cut it
   (`engine3d.ts edgeFade`, the old renderer's rule).
 - **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's
