@@ -652,8 +652,9 @@ test("the card's View profile sits right under your rank, lined up with it, 44 p
 });
 
 test("the card's Tutorial button fills its bottom right corner and covers none of your name, rank or View profile, whatever mode is picked (Eric, Dec 24)", async ({ page }) => {
-  await named(page, "Columned");
-  for (const [w, h] of desktop() ? [[1440, 900], [900, 700]] as const : [[390, 844], [440, 786], [390, 740], [390, 664], [360, 640]] as const) {
+  // (A 16-letter name: the layout watch's phones 720 to 780 px tall, where it took three lines and "View profile" went under the button.)
+  await named(page, "Maximilian Wolfe");
+  for (const [w, h] of desktop() ? [[1440, 900], [900, 700]] as const : [[390, 844], [440, 786], [390, 760], [390, 740], [360, 760], [360, 720], [390, 664], [360, 640]] as const) {
     await page.setViewportSize({ width: w, height: h });
     for (const at of ["/?nolanding", "/?nolanding&mode=crowd"]) {
       await page.goto(at);
@@ -927,7 +928,7 @@ test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a cra
   await expect(play).toBeVisible();
 });
 
-test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card from 360 px", async ({ page }) => {
+test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card", async ({ page }) => {
   test.skip(desktop(), "a phone's widths");
   await named(page, LONG_NAME);
   for (const scheme of ["light", "dark"] as const) {
@@ -953,8 +954,8 @@ test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-charact
           linkClear: !hit(link, box) && !hit(link, T(document.querySelector(".fd-hero-sub")!)),
         };
       });
-      // (Whole at the known phone widths, 360 and 390; at 320, under them, this widest of names ends in "…" on its third line.)
-      expect(cut, `${width} px, ${scheme}`).toEqual({ cut: width === 320, inCard: true, linkClear: true });
+      // (Whole at every width, 320 too since Dec 24: a long name is in smaller letters beside the pawn.)
+      expect(cut, `${width} px, ${scheme}`).toEqual({ cut: false, inCard: true, linkClear: true });
     }
   }
 });

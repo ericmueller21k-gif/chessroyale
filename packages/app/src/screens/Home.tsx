@@ -1014,7 +1014,7 @@ export function HomeScreen({
         </span>
         <div class="fd-hero-text">
           <button type="button" class="fd-hero-namebtn" aria-label="View your profile" onClick={onName}>
-            <span class="fd-hero-name">{name}</span>
+            <span class={name.length > 10 ? "fd-hero-name long" : "fd-hero-name"}>{name}</span>
             <span class="fd-hero-sub">
               {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
               {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">

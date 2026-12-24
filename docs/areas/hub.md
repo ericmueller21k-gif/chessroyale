@@ -295,7 +295,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     the tag stands beside the pawn instead, as it did when the room was short (Oct 18), so home fits with no scrolling
     from 360×640 up in every mode. At 320×568 home fits too, with a small pawn (about 51 px).
     ([docs/decisions/2026-10-18-phone-home-fits.md](../decisions/2026-10-18-phone-home-fits.md)). Big tap targets, no
-    sideways scroll at 320–430 px; on a short card (beside the pawn) your name wraps, up to three lines, and shows whole from 360 px, the tag
+    sideways scroll at 320–430 px; on a short card (beside the pawn) your name wraps, up to three lines, over 10 letters smaller, and shows whole, the tag
     centered (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); on a tall card it's one line and ellipsizes.
   - **Your profile:** "View profile" is a line of your tag, under your rank and lined up with it (Eric, Dec 24, [2026-12-24-home-card-tutorial-button.md](../decisions/2026-12-24-home-card-tutorial-button.md)); `e2e/home-layout.spec.ts`. Beside the pawn (cards under 190 px) the rank line leaves out the mode's name.
   - **The gold Tutorial button** fills the card's bottom right corner, smaller on cards under 150 px, and isn't on a search's small card (tutorial.md). It must stay clear of the widest rides: the Howdah and the train on a 430 px phone.
