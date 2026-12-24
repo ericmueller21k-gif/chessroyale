@@ -158,7 +158,7 @@ describe("the 15-minute scheduled run's D1 queries", { timeout: 60_000 }, () => 
     n.fail = (job, q, p) =>
       (job === "deepCheckRun" && ((q.startsWith("SELECT perf") && p[0] === people[3]) || (q.startsWith("SELECT id, perf") && p[0] === people[2]))) ||
       (job === "duelRun" && q.startsWith("SELECT") && games.slice(0, 21).includes(p[0] as string)) ||
-      (job === "retryRefunds" && p.includes("op0"));
+      (job === "retryRefunds" && p.includes("fake_0"));
     await run(db);
     errors.mockRestore();
     expect(await w.sql.all("SELECT user_id, deep_fails FROM fairplay_matches WHERE deep_queued = 1")).toEqual([{ user_id: people[3], deep_fails: 1 }]);

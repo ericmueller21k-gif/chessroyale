@@ -41,7 +41,7 @@ export function rollBonus(rng: Rng, opts: { admin?: boolean; force?: true | stri
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
 
 /** On a crate's page in place of the line below, while every one you hold is a bonus crate from before Dec 23: opening it rolls none. */
-export const HELD_BONUS_LINE = "A bonus crate gives no bonus item.";
+export const HELD_BONUS_LINE = "This crate gives no bonus item.";
 
 /**
  * The bonus in plain, exact words, as every crate's odds panel and the Handbook show it (an odds disclosure must be exact; the review, Nov

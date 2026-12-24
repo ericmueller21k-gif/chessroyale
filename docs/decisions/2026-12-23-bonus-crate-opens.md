@@ -9,3 +9,5 @@ Eric: "you still get the crate, but it automatically opens it right there. So th
 - Bonus crates and keys already held stay as they are and roll no bonus. No schema change.
 - The game's words say "bonus item", because an item is what you receive.
 - On a phone 780 px tall or less, the end card starts higher with a smaller picture, or its buttons ran off the screen.
+- Dec 24: with both tiles, the card's gaps and padding are smaller, because a shiny item with an etching ran past the foot of an upright
+  tablet. A held bonus crate's page says "This crate gives no bonus item.", which fits one row on a 320 px phone.

@@ -221,6 +221,7 @@ describe("the price shown", () => {
     ["gift", () => m.buyShopCrate("gift")],
     ["bundle", () => m.buyShopCrate("bundle")],
     ["champion", () => m.buyRandomChampion()],
+    ["forge", () => m.buyForge()],
   ] as const;
   const core = () => import("@chessroyale/core");
 
@@ -246,7 +247,7 @@ describe("the price shown", () => {
         const body = JSON.parse(String(init?.body)) as { request: string; price: number };
         sent.push(body);
         if (body.price !== 123) return Response.json({ message: priceMoved(123), price: 123 }, { status: 409 });
-        return Response.json({ shop: { coins: 177 }, locker: PROFILE.locker, bought: { crates: [], keys: 0 } });
+        return Response.json({ shop: { coins: 177 }, coins: 177, forge: { id: "f", tier: "silver", gotAt: 0 }, forges: [], locker: PROFILE.locker, bought: { crates: [], keys: 0 } });
       });
       await m.loadAccount();
       const shown = m.priceNow(what);
@@ -260,6 +261,31 @@ describe("the price shown", () => {
       await buy();
       expect(sent.map((x) => x.price)).toEqual([shown, 123]);
       expect(sent[1]!.request).toBe(sent[0]!.request);
+      expect(m.account().profile!.shop!.coins).toBe(177);
+    });
+
+  for (const [what, item, price, buy] of [
+    ["a God King effect (free while the shop is)", "king-storm", () => 0, () => m.buyShopItem("king-storm")],
+    ["a board", "board-walnut", (b: number) => b, () => m.buyBoard("board-walnut")],
+  ] as const)
+    it(`goes with ${what}; the server's is another: refused, then shown and sent with the next buy`, async () => {
+      const { priceMoved, boardOfItem, boardPrice } = await core();
+      const own = price(boardPrice(boardOfItem("board-walnut")!));
+      const sent: { item: string; price: number }[] = [];
+      vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+        if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
+        if (path.startsWith("/api/me")) return Response.json(PROFILE);
+        const body = JSON.parse(String(init?.body)) as { item: string; price: number };
+        sent.push(body);
+        if (body.price !== 123) return Response.json({ message: priceMoved(123), price: 123 }, { status: 409 });
+        return Response.json({ coins: 177, owned: [item], equipped: {}, chat: {} });
+      });
+      await m.loadAccount();
+      expect(m.itemPrice(item)).toBe(own);
+      expect((await buy().then(() => null, (e: Thrown) => e))?.message).toBe("The price is 123 coins now. You weren't charged.");
+      expect([m.itemPrice(item), m.itemPrice("board-slate")]).toEqual([123, boardPrice(boardOfItem("board-slate")!)]);
+      await buy();
+      expect(sent).toEqual([{ item, price: own }, { item, price: 123 }]);
       expect(m.account().profile!.shop!.coins).toBe(177);
     });
 });

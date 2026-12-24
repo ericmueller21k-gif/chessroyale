@@ -10170,8 +10170,9 @@ body:has(.gk-command) > .dk-plus {
 .crate-room .odds-more > :not(summary) {
   margin: 8px 2px 0;
 }
-/* (Only bonus crates from before held: one line in the row's own box, with nothing to open. Dec 23.) */
+/* (Only bonus crates from before held: one line in the row's own box, with nothing to open, so no arrow's column. Dec 23.) */
 .crate-room .odds-bonus.none {
+  grid-template-columns: 1fr;
   margin: 0;
 }
 /* A short phone (360 × 740): the stage, the Open and the rows a little smaller, so the closed page still fits without scrolling. */
@@ -35031,6 +35032,7 @@ html:has(.coins-scrim) {
 .coins-lead {
   display: grid;
   place-items: center;
+  flex: none;
   min-height: 34px;
   margin: 0;
   padding: 0 8px;
@@ -35039,6 +35041,12 @@ html:has(.coins-scrim) {
   font-weight: 700;
   text-align: center;
   line-height: 1.3;
+}
+/* (A phone: three lines, the longest it says, so the packs under it never move as it changes. Dec 23.) */
+@media (max-width: 480px) {
+  .coins-lead {
+    min-height: 51px;
+  }
 }
 .coins-packs {
   display: grid;
@@ -35549,6 +35557,11 @@ html:has(.coins-scrim) {
   font-size: 13px;
   line-height: 1.45;
 }
+@media (max-width: 480px) {
+  .purchases-returns-line {
+    min-height: 4.35em;
+  }
+}
 .return-row {
   display: grid;
   grid-template-columns: 1fr auto auto;
@@ -35590,6 +35603,15 @@ html:has(.coins-scrim) {
 /* (Its message's line is kept, empty or not, so the buttons never move; in the card's own colors, light and dark.) */
 .refund-card .coin-dialog-msg {
   color: var(--fd-sub);
+}
+/* (The checkout's: as many lines as the longest it says, so Pay never moves under a finger. Dec 23.) */
+.coin-checkout .coin-dialog-msg {
+  min-height: 2.9em;
+}
+@media (max-width: 380px) {
+  .coin-checkout .coin-dialog-msg {
+    min-height: 4.35em;
+  }
 }
 .refund-card-actions {
   display: grid;
