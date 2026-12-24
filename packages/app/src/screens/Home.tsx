@@ -468,7 +468,7 @@ function FriendsSheet({
           <>
             {!initialCode && (
               <>
-                <p class="fd-sub">{resting ?? (t(mode === "raid" ? "home.lobbyInfoBoss" : "home.lobbyInfo"))}</p>
+                <p class="fd-sub">{resting ?? t("home.lobbyInfo")}</p>
                 <FdButton primary disabled={loading || !!resting} onClick={onCreate}>
                   {label}
                 </FdButton>
