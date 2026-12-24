@@ -1688,6 +1688,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 19:37Z: sign-up's delta review says MERGE at 069b09168** once its full run is green; then only PASSWORD_KEY.
   **LIVE BUG in main (from #1785), being fixed by session_01JuCWRvUncX2MrXkdj2Ninx:** a 1 v 1 left more than 2 minutes ago plus an account that doesn't load (offline, server down) keeps the app on the logo.
   They push to claude/layout-fixes-18 once #1796 (29ab71cfd, the null box) is merged: TELL THEM. Small PR, first in line.
+- **Dec 24, 19:42Z: MAIN IS RED (03717a98f):** tutorial-still.spec's tower passes only on the retry, its "stop" step moves from 288,456 to 822,508 at 1366x768; #1795's run has the same, so it's real, since #1786 (or #1785).
+  Fix in the game with session_01JuCWRu8BqtMnSwXdqXnCRy on claude/languages-fits-match, first in line. Until then only main's fixes merge: #1796 (null box), #1797 (mine, the party list's test, 0a5b7db23).
+  **#1795 (Shopkeeper)**: 2,095, 0 failed, 2 flaky, both those faults: merge main into it once they're fixed, new run.
+  **Load on demand** at 9d4d1b2c4: only boss battles wait now; 3 s limit online under way asked -> next sha -> PR + watch (locker, Champions tab, trade page).
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
