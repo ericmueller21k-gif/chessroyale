@@ -3,6 +3,7 @@ import { asAdmin, localSql, named, openBossRaid, openSoloBoss, pickMove, submitM
 import { phase } from "./boss-battle.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
 import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
+import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
 import { SILLY, sillyFits, sillyStays } from "./silly-fit.ts";
 
 /**
@@ -40,6 +41,31 @@ async function intoTower(page: Page, query: string) {
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 20_000 });
 }
 
+/**
+ * With Chat open, a champion's longest tip never covers its newest line (Dec 24), on phones whose feed has room for just that one or two.
+ * docs/decisions/2026-12-24-words-off-your-row.md.
+ */
+async function offTheNewestLine(page: Page) {
+  await page.locator(".dk-panel .bp-tab", { hasText: "Chat" }).click({ timeout: 10_000 });
+  const newest = page.locator(".dk-panel .qfeed > .qline").last();
+  for (const [width, height] of [[390, 710], [390, 720], [360, 690], [320, 660]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(newest).toBeVisible({ timeout: 30_000 });
+    await expect(async () => {
+      // (At its end, as a phone of this size has it.)
+      const seen = await page.evaluate(async (line) => {
+        const feed = document.querySelector(".dk-panel .qfeed")!;
+        feed.scrollTop = feed.scrollHeight;
+        (window as any).sayKing(line);
+        await new Promise((r) => setTimeout(r, 500));
+        const [w, n] = [document.querySelector(".gk-unit .gk-bubble")!, [...feed.querySelectorAll(".qline")].at(-1)!].map((e) => e.getBoundingClientRect());
+        return { shown: getComputedStyle(document.querySelector(".gk-unit .gk-bubble")!).visibility, over: w!.bottom > n!.top + 3 && w!.top < n!.bottom && w!.right > n!.left && w!.left < n!.right, words: [w!.top, w!.bottom], newest: [n!.top, n!.bottom] };
+      }, LONGEST_LINE);
+      expect(seen, `chat, ${width}x${height}: ${JSON.stringify(seen)}`).toMatchObject({ shown: "visible", over: false });
+    }).toPass({ timeout: 8000 });
+  }
+}
+
 for (const silly of SILLY) {
   const { id } = silly;
   const on = `champion=${id}`;
@@ -70,6 +96,7 @@ for (const silly of SILLY) {
     await page.getByRole("button", { name: /^Join a Boss Battle/ }).click();
     await inPlay(page);
     await sillyFits(page, silly, "online");
+    if (silly === SILLY[0] && test.info().project.name === "phone") await offTheNewestLine(page);
   });
 
   // (Fallen, he says one cue that teaches: Dash's Scramble Rush.)

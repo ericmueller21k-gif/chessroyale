@@ -16,7 +16,8 @@
  * - **Clear of the other bosses' heads** on a tower floor of several beside the board (`liftOver`): a box above its speaker that would
  *   cover another boss is lifted straight up past his top, its tail still pointing down at its speaker.
  * - Neither fits: null, and the box keeps its own place (SpeechBox then only keeps it on the screen).
- * - **Never over your own row** of the players' list in a phone's strip (Dec 24, `offYourRow`): under it, else over it; no room, he's quiet.
+ * - **Never over your own row** of the players' list in a phone's strip, nor Chat's newest line (Dec 24, `offYourRow`): under it, else over it; no
+ *   room, he's quiet.
  *
  * `choosePlace` is pure (unit-tested); `placeBubble` reads the page and calls it.
  */
@@ -385,16 +386,25 @@ function otherBosses(e: Element): Box[] {
 const overList = (e: Element, p: Place, w: number, h: number) => visibleBoxes(".mv-side", e).some((o) => hits({ left: p.left, top: p.top, right: p.left + w, bottom: p.top + h }, o));
 
 /**
- * Your own row in the players' list left of the champion (a phone's strip), where it comes to rest: a row slides to a new place, and a box
- * moves off it once, not after it. Null with no such row on the screen.
+ * What his words keep off in the panel left of the champion (a phone's strip): your own row in the players' list, where it comes to rest (a
+ * row slides to a new place, and a box moves off it once, not after it); with Chat open, the newest line (`chat`), where its feed has room
+ * to show it; else the panel's foot, so on every tab his words are off your pawn alike. Null outside a battle with others (no tabs).
  */
-function yourRow(e: Element): Box | null {
+function yourRow(e: Element): (Box & { chat?: boolean }) | null {
   if (!e.closest(".boss-dock.dk-strip")) return null;
   const row = document.querySelector<HTMLElement>(".dk-panel .tower-row.you");
   const r = row?.getBoundingClientRect();
-  if (!r?.height) return null;
-  const top = row!.parentElement!.getBoundingClientRect().top + new DOMMatrixReadOnly(row!.style.transform).m42;
-  return { left: r.left, right: r.right, top, bottom: top + r.height };
+  if (r?.height) {
+    const top = row!.parentElement!.getBoundingClientRect().top + new DOMMatrixReadOnly(row!.style.transform).m42;
+    return { left: r.left, right: r.right, top, bottom: top + r.height };
+  }
+  const panel = document.querySelector(".dk-panel:has(.bp-tabs)")?.getBoundingClientRect();
+  if (!panel) return null;
+  const line = [...document.querySelectorAll(".dk-panel .qfeed.scroll > .qline")].at(-1)?.getBoundingClientRect();
+  const feed = document.querySelector(".dk-panel .qfeed")?.getBoundingClientRect();
+  // (Its letters whole: 3 px of its row are clear above and below them.)
+  const seen = line?.height && feed && line.top >= feed.top - 3 && line.bottom <= feed.bottom + 3;
+  return { left: panel.left, right: panel.right, top: seen ? line.top : panel.bottom, bottom: seen ? line.bottom : panel.bottom, chat: true };
 }
 
 /** The room between your row and a box by it, and the least between a box and the page's bottom edge (px). */
@@ -404,9 +414,10 @@ const ROW_GAP = 2;
  * row (Dec 24: his opening line hid your name and points for 6 s) or your pawn. Null: his own place is clear, or as good as there is.
  * Else under your row: beside him while he still stands level with the box, else under him, as wide as the strip, so the line takes the
  * fewest rows. Else over your row, then snug under him or beside him, then over the panel's switch too. No room: `none`, he's quiet. The
- * words' size is measured, so a longer language finds its own place. docs/decisions/2026-12-24-words-off-your-row.md.
+ * words' size is measured, so a longer language finds its own place. (`you.chat`: the same over the chat's newest line.)
+ * docs/decisions/2026-12-24-words-off-your-row.md.
  */
-function offYourRow(e: HTMLElement, you: Box): Place | null {
+function offYourRow(e: HTMLElement, you: Box & { chat?: boolean }): Place | null {
   const unit = e.closest(".gk-unit")?.getBoundingClientRect();
   const panel = document.querySelector(".dk-panel")?.getBoundingClientRect();
   if (!unit || !panel) return null;
@@ -444,14 +455,15 @@ function offYourRow(e: HTMLElement, you: Box): Place | null {
   const switched = document.querySelector(".dk-panel .bp-tabs")?.getBoundingClientRect().bottom ?? panel.top;
   // (A noise's subtitle keeps its own rows.)
   const plain = !e.querySelector(".speech-sub");
+  // (Under a chat's newest line are its buttons: over it only. No room there: his own place, unless that covers the line.)
+  const low = !you.chat;
   const place =
-    (under + TAIL_INSET <= unit.bottom ? beside(under, foot) : null) ??
-    box(panel.left, unit.right, feet, foot, true) ??
-    box(page.left, page.right, feet, foot, true) ??
-    beside(under, foot) ??
+    (low && under + TAIL_INSET <= unit.bottom ? beside(under, foot) : null) ??
+    (low ? (box(panel.left, unit.right, feet, foot, true) ?? box(page.left, page.right, feet, foot, true) ?? beside(under, foot)) : null) ??
     beside(switched + ROW_GAP, you.top - BUBBLE_DIP) ??
     // (The longest tips on a short phone: snug, under him or beside him; else over the switch too, whose tabs still take a tap through it.)
-    (plain ? (box(page.left, page.right, feet, foot, true, true) ?? beside(under, foot, true)) : null) ??
+    (plain && low ? (box(page.left, page.right, feet, foot, true, true) ?? beside(under, foot, true)) : null) ??
+    (plain && !low ? beside(switched + ROW_GAP, you.top - BUBBLE_DIP, true) : null) ??
     beside(panel.top, you.top - BUBBLE_DIP) ??
     (plain ? beside(panel.top, you.top - BUBBLE_DIP, true) : null);
   e.style.cssText = was;
