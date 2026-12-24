@@ -296,7 +296,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(text("crates")).toContain(`Boingo's claw machine takes one boss token a play and wins that boss's crate ${Math.round(CLAW.winChance * 100)}% of the time.`);
     // (A crate key sells for coins since Dec 3, and crates and the bundle since Dec 13, at the prices the Shop's cards show and the server
     // charges: core's keyPrice and offerPrice.)
-    expect(t).toContain(`A crate key costs ${keyPrice()} coins in the Shop, about ${dollars(keyPrice())}. Crates cost ${offerPrice("gift")} to ${offerPrice("boss")} coins, and the Crate + Key Bundle ${offerPrice("bundle")} coins (see Crates and items).`);
+    expect(t).toContain(`A crate key costs ${keyPrice()} coins in the Shop, about ${dollars(keyPrice())}. Crate prices are in Crates and items.`);
     expect(t).not.toContain("Crates aren't sold for coins yet");
     expect(t).not.toContain("go on sale for coins soon");
     expect(t).not.toContain("Everything in the shop is priced in coins");

@@ -583,7 +583,7 @@ ${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when 
 ${rows}
 
 - **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
-- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crates cost ${count(Math.min(src.shopCrates.winter, src.shopCrates.beta, src.shopCrates.boss))} to ${n(Math.max(src.shopCrates.winter, src.shopCrates.beta, src.shopCrates.boss), "coin")}, and the Crate + Key Bundle ${n(src.shopCrates.bundle, "coin")} (see [Crates and items](#crates)). Coin packs are the only thing sold for real money.
+- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crate prices are in [Crates and items](#crates). Coin packs are the only thing sold for real money.
 - **${COIN_WORDS.headsUp}** Please don't spend money you can't afford to lose.
 - **Who can buy coins** is in the [terms](#buying).
 `,
@@ -608,7 +608,6 @@ function refunds(src: HandbookSources): HandbookSection {
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
 - **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crates, crate keys and random champions" : "Crates and crate keys"} can't be returned.
-- **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.
 - **After a ${nth(H.after)} refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${n(H.days, "day")},** and each one after that starts the ${n(H.days, "day")} again. The game gives no reason, and Buy just says "${BUY_LINES.held}" You can still earn and spend coins, and we still refund by email.
@@ -689,7 +688,7 @@ export const LEGAL_SECTIONS = [
 ] as const;
 
 /** The line under the title. */
-export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules. Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
+export const HANDBOOK_INTRO = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
 
 export interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];
