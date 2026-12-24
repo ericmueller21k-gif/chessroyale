@@ -23,13 +23,19 @@ export default class CiSummary implements Reporter {
     const out = process.env.E2E_SUMMARY_FILE;
     if (!out || !this.suite) return;
     const file = (t: TestCase) => relative(process.cwd(), t.location.file);
+    // (The spec that ran it, whose shard it was: a test made in a file they share, languages-guard.ts, is at that file's line.)
+    const spec = (t: TestCase) => {
+      let s: Suite | undefined = t.parent;
+      while (s && s.type !== "file") s = s.parent;
+      return s?.location ? relative(process.cwd(), s.location.file) : file(t);
+    };
     const tests = this.suite.allTests();
     const ran = tests.filter((t) => t.results.length > 0);
     const of = (outcome: ReturnType<TestCase["outcome"]>) => ran.filter((t) => t.outcome() === outcome);
     const entry = (t: TestCase) => {
       const error = t.results.find((r) => r.error)?.error;
       return {
-        where: `${file(t)}:${t.location.line}`,
+        where: `${spec(t) === file(t) ? "" : `${spec(t)}, at `}${file(t)}:${t.location.line}`,
         project: t.parent.project()?.name ?? "",
         title: t.title,
         error: gist(error?.message ?? ""),
@@ -38,11 +44,11 @@ export default class CiSummary implements Reporter {
     };
     // Test time per file, summed over both projects and every attempt.
     const timings: Record<string, number> = {};
-    for (const t of ran) timings[file(t)] = (timings[file(t)] ?? 0) + t.results.reduce((ms, r) => ms + r.duration, 0) / 1000;
+    for (const t of ran) timings[spec(t)] = (timings[spec(t)] ?? 0) + t.results.reduce((ms, r) => ms + r.duration, 0) / 1000;
     for (const f in timings) timings[f] = Math.round(timings[f]!);
     const projects: Record<string, Record<string, number>> = {};
     for (const t of ran) {
-      const p = (projects[file(t)] ??= {});
+      const p = (projects[spec(t)] ??= {});
       const project = t.parent.project()?.name ?? "";
       p[project] = (p[project] ?? 0) + t.results[t.results.length - 1]!.duration / 1000;
     }

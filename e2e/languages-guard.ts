@@ -154,10 +154,10 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     await expect
       .poll(
         async () => {
-          // (And nothing short still coming in, as the queue's seats pop in one by one: Dec 24.)
+          // (And no loading view, and nothing short still coming in, as the queue's seats pop in one by one: Dec 24.)
           const [n, moving] = await page.evaluate(() => [
             document.getElementsByTagName("*").length,
-            document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 5000),
+            !!document.querySelector(".page-loading") || document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 5000),
           ] as const);
           same = n === last && !moving ? same + 1 : 0;
           last = n;
