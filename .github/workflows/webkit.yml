@@ -47,6 +47,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # (WebKit keeps no Secure cookie on http://localhost, as Chromium does: the test server's go without.)
+      - run: sed -i 's/ Secure;//' packages/server/src/api.ts packages/server/src/ban-gate.ts
       - run: npm run build -w maia-worker && (cd packages/app && npx vite build)
       - run: |
           files=$(grep . e2e/webkit-shards.txt | sed -n "${SHARD}p")
