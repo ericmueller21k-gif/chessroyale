@@ -25,8 +25,8 @@ Job 9 of the tight wave. **Full lane** (stored data, sign-in, coins): a second r
 
 **Checks**
 - New: `account-hunt.test.ts`, `account-scale.test.ts`, `account-gone.test.ts` (the account deleted before each of a write's database calls in turn), and checks in `refunds`, `accounts`, `paid-watch`, `fairplay-admin`, `fairplay-bosses` and `fairplay-duel-detection`. Each fix's check failed on the old code first, but for the first round's inserts, which the hunt found.
-- Changed: `fairplay-admin.test.ts`, "a cleared account isn't put back in review…": the other account was a made-up id with a case → a real account, deleted while in review. Its expectations are the same. Removed: none.
-- Ran: typecheck, all of `packages/server` (3,324) and `packages/core` (701). No e2e run locally: `settings.ts` changes, so CI runs every spec.
+- Changed: `fairplay-admin.test.ts`, "a cleared account isn't put back in review…": the other account was a made-up id with a case → a real account, deleted while in review. Its expectations are the same. `packages/app/test/dungeon-save.test.ts`, setup only: its hand-made database had no accounts → it has the ones the tests play. Every expectation is unchanged. Removed: none.
+- Ran: typecheck and every package's unit tests. No e2e run locally: `settings.ts` changes, so CI runs every spec.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
