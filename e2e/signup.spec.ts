@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
-import { localSql, pickMode, test } from "./helpers.ts";
+import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
 
 /**
  * Making an account and signing in (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md), on a phone, against the real server: a username
@@ -474,4 +474,51 @@ test("the phone's keyboard never covers the field being filled or its button: ev
       if (box !== ".signin-box" && box !== ".pick-name") expect(await form.boundingBox(), `${name}, ${width}x${height}: back in its place`).toEqual(before);
     }
   }
+});
+
+test("a 1 v 1 under way, on an account with no username yet: a reload and the front page both go back into the game, and the username is asked for after it", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const [a, b] = await Promise.all(["Ann Name", "Bo Name"].map(async (name) => {
+    const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await named(page, name);
+    await page.goto(`/1v1?nolanding&debug&pool=name-${test.info().project.name}-${test.info().repeatEachIndex}`);
+    return page;
+  }));
+  await expect(a!.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
+  // (Both have moved: a game nobody begins ends by itself.)
+  const [white, black] = (await a!.evaluate(() => (window as any).duel.snapshot().you)) === "w" ? [a!, b!] : [b!, a!];
+  for (const [p, uci, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+    await p.evaluate((m) => (window as any).duel.move(m), uci);
+    for (const q of [white, black]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+  }
+  await localSql(a!, "UPDATE users SET pick_name = 1 WHERE id = ?", await pageAccountId(a!));
+  // The game's server 2 s late, the account in long before it: every frame until the game, whether the username was asked for.
+  await a!.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer();
+    const open = Date.now() + 2000;
+    server.onMessage((m) => void setTimeout(() => ws.send(m), Math.max(0, open - Date.now())));
+  });
+  await a!.addInitScript(() => {
+    const seen = ((window as any).__asked = { frames: 0, asked: 0 });
+    const frame = () => {
+      seen.frames++;
+      if (document.querySelector(".pick-name")) seen.asked++;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  for (const how of ["a reload", "the front page"]) {
+    if (how === "a reload") await a!.reload();
+    else await a!.goto("/?nolanding&debug");
+    await expect(a!.locator(".duel-screen .hb-container"), how).toBeVisible({ timeout: 30_000 });
+    expect(await a!.evaluate(() => (window as any).__asked.asked), `${how}: frames asking for the username`).toBe(0);
+  }
+  // The game over and left: now it's asked.
+  await b!.getByRole("button", { name: "Match options" }).click();
+  await b!.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign|Leave/ }).click();
+  await b!.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
+  await expect.poll(() => a!.evaluate(() => !!(window as any).duel?.snapshot().end)).toBe(true);
+  await a!.goto("/?nolanding&debug");
+  await expect(a!.locator(".pick-name")).toBeVisible({ timeout: 20_000 });
+  for (const p of [a!, b!]) await p.context().close();
 });
