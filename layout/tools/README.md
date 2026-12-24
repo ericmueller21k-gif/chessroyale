@@ -106,6 +106,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | What a tap on the Shopkeeper does as you walk in | `watch-keepertap` (`KT_HOMES`, `KT_FRESH=1`) |
 | Every boss on a battle's end page, what of him, his attack and his longest line is past the screen or on the words, and your pawn's height beside his | `watch-endbosses` (`EB_SCENE`, `EB_BOSSES`) |
 | The chat of a 1 v 1, a town table, the 50 v 50 or a raid, resting, typing, with the emoji and at full width; what a finger on each button touches | `watch-chatrow` (`CR_PART`, `CR_CHAT=on,off`), then `chatrow-report.py <folder> [main's]`; a tower party of two to four: `watch-towerpeople` (`TP_PART=chatrow`, `TP_N`) |
+| Pages whose code or stylesheet loads late: every box and style against main, in two orders, and with the files held | `watch-lazy` (`LZ_PART=walk,order,trade,slow`), then `lazy-report.py <folder> <main's folder>` |
+| Your champion in a battle's first pictures, frame by frame, his file held or not | `watch-firstchamp` (`FC_MODES=solo,reload,raid,tower,tutboss,tuttower,boards`, `FC_HOLD=2500`) |
 | A shop's lowered view on a phone, with real fingers: the walk, a drag, the zooms, the chat off or moved, the claw, short windows; frames after their paint | `watch-shoplow` (`SL_HOMES`, `SL_ADMIN=1` for the admins' homes, `SL_QUICK=1` with `SL_WINDOWS=360x400`) |
 | What the town's chat covers in a shop, as you walk in, at the counter and outside | `watch-shopcover` (`SC_HOMES`, `SC_OUT=1`) |
 | Resigned, then loaded again before the server answers: does the board you left show | `watch-resignback` (`RB_MODE`, `RB_WAY`, `RB_HOLD`) |
