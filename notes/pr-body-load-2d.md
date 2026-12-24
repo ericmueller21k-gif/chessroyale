@@ -1,0 +1,32 @@
+# A held seat whose player never connects goes to the next in line
+
+**For players:** when someone's phone drops after they press PLAY, their seat goes to the next player about 20 seconds later. Before, everyone else in that lobby waited out the minute for bots. This is for 50 v 50 and raids.
+
+**What was wrong:** a seat is held 20 s for a player on their way. Once a lobby's seats were all taken or held, the matchmaker opened the next one and never went back.
+
+**What changes** (`matchmaker.ts`): it remembers the lobbies it filled and offers their lapsed seats to the next players first. A full lobby is asked again after another hold's time while it still waits, and forgotten once it starts. The list is in memory only. Parties, Squads, 1 v 1 and Auto Chess seat as before.
+
+**Measured locally** (the real matchmaker and lobbies on a fake clock, each player connecting after 1 s; PLAY to a full lobby, p50 / p90)
+
+| Players a second | Never connect | Before | Now |
+| ---: | ---: | ---: | ---: |
+| 15 | 0% | 4 / 7 s | 4 / 7 s |
+| 15 | 1% | 55 / 59 s | 24 / 53 s |
+| 15 | 5% | 57 / 59 s | 28 / 57 s |
+| 15 | 9% | 57 / 59 s | 47 / 58 s |
+| 3 | 5% | 43 / 57 s | 42 / 56 s |
+
+**For the reviewer**
+- A player who connects after their 20 s can now more often find the lobby full ("This lobby is full.").
+- A seat offered in a lobby's last seconds can miss its start. It takes no players in its last 2 s, as before.
+- Each lobby left costs about two more calls, about 20 s later.
+
+**Checks changed:** none. Added: five cases in `held-seats.test.ts` and one in `matchmaker.test.ts`; four of the six fail without the fix, and the other two guard against offering a seat too soon or in a started lobby. `crowd-party-do.test.ts`: its stand-in lobby gained `joinable`.
+
+**Results:** all of the server's unit tests pass (3,227). Not tried against a real Cloudflare matchmaker.
+
+**Lane:** targeted, plus an independent review.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRuix7qdEpYKVnDp31v

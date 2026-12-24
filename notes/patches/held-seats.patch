@@ -1,0 +1,396 @@
+From e2f5a56eb5fee9c8d453183f9fd7aa9ce63f3b40 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 00:46:23 +0000
+Subject: [PATCH 1/2] Matchmaking: a held seat whose player never connects goes
+ to the next in line, so its lobby starts instead of waiting out the minute
+
+Claude-Session: https://claude.ai/code/session_01JuCWRuix7qdEpYKVnDp31v
+---
+ docs/areas/matchmaking.md               |   4 +
+ docs/decisions/2026-12-24-held-seats.md |   9 ++
+ packages/server/src/matchmaker.ts       |  63 ++++++---
+ packages/server/test/held-seats.test.ts | 173 ++++++++++++++++++++++++
+ packages/server/test/matchmaker.test.ts |  21 +++
+ 5 files changed, 252 insertions(+), 18 deletions(-)
+ create mode 100644 docs/decisions/2026-12-24-held-seats.md
+ create mode 100644 packages/server/test/held-seats.test.ts
+
+diff --git a/docs/areas/matchmaking.md b/docs/areas/matchmaking.md
+index 0a7d4eb80..19ff004c7 100644
+--- a/docs/areas/matchmaking.md
++++ b/docs/areas/matchmaking.md
+@@ -31,6 +31,10 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
+   [decision](../decisions/2026-12-17-holds-per-account.md)); admission is limited per second and by `maxPlayers` on the servers
+   (`CAPACITY.queue`, `CAPACITY.overload`). `MatchRules.group` splits a batch into groups that must not share a lobby
+   (where ranked's skill bands will go); the default keeps everyone together in the order they pressed.
++- **A held seat whose player never connects** (Dec 24, [decision](../decisions/2026-12-24-held-seats.md)): a seat is held 20 s
++  (`reservationMs`). The matchmaker keeps the lobbies it filled earlier (`earlier`, in memory) and a second after their holds lapse offers
++  their free seats to the next players first, again after each further hold while a lobby still waits. 50 v 50 and raids; parties and
++  Squads still go to the filling lobby or a new one. Tests: `held-seats.test.ts` (the real matchmaker and lobbies on a fake clock).
+ - **A seating that fails** (a lobby or game that couldn't be opened, or any call in it that threw: `create`, `reserve`,
+   storage; docs/decisions/2026-10-17-seating-throw-puts-back.md): `form()` catches it in one place, logs it
+   (`Matchmaker.form`, counted as `mm.seatThrew` when it threw, `mm.createFailed` when a create answered no), and stops
+diff --git a/docs/decisions/2026-12-24-held-seats.md b/docs/decisions/2026-12-24-held-seats.md
+new file mode 100644
+index 000000000..181c0732e
+--- /dev/null
++++ b/docs/decisions/2026-12-24-held-seats.md
+@@ -0,0 +1,9 @@
++# A held seat that lapses goes to the next player in line (December 24, 2026)
++
++The staging run of December 24 showed it: once a lobby's 100 seats were taken or held, the matchmaker opened the next one and never went back. One player whose phone dropped on the way left the other 99 waiting out the minute for bots.
++
++**Now** the matchmaker remembers the lobbies it filled, and once a hold has lapsed (20 s, and a second to spare) it offers the free seat to the next player first. A lobby that has started is forgotten.
++
++**Measured locally** (the real matchmaker and lobbies on a fake clock, no network; 15 players a second, 1% never connecting): the typical wait falls from 55 s to 24 s. With 5% it falls from 57 s to 28 s. With everyone connecting it stays 4 s. At 3 players a second it saves only 1 to 3 s.
++
++**Calls made:** the list is in memory only, so if the matchmaker restarts, those lobbies start at their minute, as before. Parties and Squads are left as they were. The hold stays 20 s: at 10 s the 24 s would be 14 s, but a player on a slow connection could lose their seat.
+diff --git a/packages/server/src/matchmaker.ts b/packages/server/src/matchmaker.ts
+index 9417e2ecd..15cb9176c 100644
+--- a/packages/server/src/matchmaker.ts
++++ b/packages/server/src/matchmaker.ts
+@@ -68,6 +68,9 @@ export interface PlayOptions {
+   engine?: boolean;
+ }
+ 
++/** By then every seat held in a lobby as it was left has lapsed or been taken: a hold's time, and a second for clocks apart. */
++const LAPSED_MS = CAPACITY.queue.reservationMs + 1_000;
++
+ /**
+  * PLAY: one Durable Object per queue (mode and matchmaking type, and region when CAPACITY.queue.byRegion is on).
+  * Default: players join the lobby that's filling until it's full or a minute has passed since it opened, then it
+@@ -86,6 +89,12 @@ export class Matchmaker extends DurableObject<Env> {
+   private waiters = new Map<string, (code: string) => void>();
+   /** The lobby filling up, per group of the rules ("all" for unranked). */
+   private current = new Map<string, string>();
++  /**
++   * The lobbies filled before it that may still be waiting, oldest first, each with when to ask it for a seat again: every seat was taken or
++   * held as it was left, and a hold lapses when its player never connects (a phone that drops on the way). In memory only: if it's lost, they
++   * start at their fill time.
++   */
++  private earlier = new Map<string, { code: string; askAt: number }[]>();
+   private forming: Promise<void> | null = null;
+   private again: ReturnType<typeof setTimeout> | null = null;
+   private lobbyOptions: { overrides: LobbyRecord["overrides"]; fillMs: number; botsOff: boolean; crowdWaitsForFull: boolean; squads: boolean; duel: boolean; autochess: boolean; engine: boolean } = {
+@@ -444,35 +453,54 @@ export class Matchmaker extends DurableObject<Env> {
+       countCall("mm.createFailed");
+       return false;
+     }
+-    this.current.set(key, fresh);
+-    await this.ctx.storage.put("current", Object.fromEntries(this.current));
++    await this.fill(key, fresh);
+     this.placeAll([t], fresh);
+     return true;
+   }
+ 
++  /** `fresh` is the group's filling lobby now; the one before it is kept in `earlier`. */
++  private async fill(key: string, fresh: string): Promise<void> {
++    const before = this.current.get(key);
++    if (before) this.earlier.set(key, [...(this.earlier.get(key) ?? []), { code: before, askAt: Date.now() + LAPSED_MS }]);
++    this.current.set(key, fresh);
++    await this.ctx.storage.put("current", Object.fromEntries(this.current));
++  }
++
+   /**
+-   * Single players (a 50 v 50's or a raid's): the seats left in the group's filling lobby first, then new lobbies. A lobby answers how
+-   * many of the tickets it took, from the first (lobby-do.ts reserveSeats); one whose account already holds a seat there is taken holding
+-   * nothing more, so that number can be more than the seats it held. No seats are counted here: the lobby alone knows its room, and a new
+-   * one opens only when it stops at a ticket it has no room for (or no longer takes players).
++   * Single players (a 50 v 50's or a raid's): seats that lapsed in the lobbies before first, then the group's filling lobby, then new ones.
++   * A lobby answers how many of the tickets it took, from the first (lobby-do.ts reserveSeats); one whose account already holds a seat there
++   * is taken holding nothing more, so that number can be more than the seats it held. No seats are counted here: the lobby alone knows its
++   * room, and a new one opens only when it stops at a ticket it has no room for (or no longer takes players).
+    */
+   private async seatSingles(key: string, tickets: Ticket[]): Promise<boolean> {
+     let rest = tickets;
+-    const code = this.current.get(key);
+-    if (code) {
++    /** As many of them as this lobby takes, from the first. */
++    const into = async (code: string) => {
+       countCall("mm.reserve");
+       const got = await this.lobby(code)
+         .reserve(rest.length, CAPACITY.queue.reservationMs, accountsOf(rest))
+         .catch(() => 0);
+-      if (got > 0) {
+-        const placed = rest.slice(0, got);
+-        // Someone switching from Bots off: bots fill a minute after they first joined, at the latest.
+-        const since = earliestSince(placed);
+-        if (since !== undefined) await this.lobby(code).hurry(since + this.lobbyOptions.fillMs).catch(() => undefined);
+-        this.placeAll(placed, code);
+-        rest = rest.slice(got);
+-      }
++      if (got <= 0) return;
++      const placed = rest.slice(0, got);
++      // Someone switching from Bots off: bots fill a minute after they first joined, at the latest.
++      const since = earliestSince(placed);
++      if (since !== undefined) await this.lobby(code).hurry(since + this.lobbyOptions.fillMs).catch(() => undefined);
++      this.placeAll(placed, code);
++      rest = rest.slice(got);
++    };
++    // The lobbies left earlier first, once the holds they were left with have lapsed. A full one is asked again after another hold's time
++    // while it's still waiting for someone, and forgotten once it has started.
++    const now = Date.now();
++    for (const l of [...(this.earlier.get(key) ?? [])]) {
++      if (!rest.length) break;
++      if (l.askAt > now) continue;
++      await into(l.code);
++      if (!rest.length) break;
++      if (await this.lobby(l.code).joinable().catch(() => false)) l.askAt = Date.now() + LAPSED_MS;
++      else this.earlier.set(key, this.earlier.get(key)!.filter((x) => x !== l));
+     }
++    const code = this.current.get(key);
++    if (code && rest.length) await into(code);
+     while (rest.length) {
+       const { overrides, fillMs, botsOff, crowdWaitsForFull, engine } = this.lobbyOptions;
+       let granted: number | boolean = false;
+@@ -499,8 +527,7 @@ export class Matchmaker extends DurableObject<Env> {
+         countCall("mm.createFailed");
+         return false;
+       }
+-      this.current.set(key, fresh);
+-      await this.ctx.storage.put("current", Object.fromEntries(this.current));
++      await this.fill(key, fresh);
+       const n = granted === true ? want : granted;
+       this.placeAll(rest.slice(0, n), fresh);
+       rest = rest.slice(n);
+diff --git a/packages/server/test/held-seats.test.ts b/packages/server/test/held-seats.test.ts
+new file mode 100644
+index 000000000..0aec27cf0
+--- /dev/null
++++ b/packages/server/test/held-seats.test.ts
+@@ -0,0 +1,173 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++import { CAPACITY, modeSettings } from "@chessroyale/core";
++
++vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
++import { Lobby } from "../src/lobby-do.ts";
++import { Matchmaker } from "../src/matchmaker.ts";
++
++/**
++ * PLAY through the real matchmaker and the real lobbies on a fake clock: a player who presses PLAY and never connects (their phone drops on
++ * the way) has their seat offered to the next in line once its hold lapses, so the lobby starts instead of waiting out the minute for them.
++ */
++
++class Socket {
++  private attachment: unknown = null;
++  sent: { t: string; filledAt?: number; message?: string }[] = [];
++  serializeAttachment(v: unknown) {
++    this.attachment = v;
++  }
++  deserializeAttachment() {
++    return this.attachment;
++  }
++  send(text: string) {
++    this.sent.push(JSON.parse(text));
++  }
++  close() {}
++}
++
++const storage = () => {
++  const store = new Map<string, unknown>();
++  let alarmAt: number | null = null;
++  return {
++    due: () => alarmAt !== null && alarmAt <= Date.now(),
++    clear: () => void (alarmAt = null),
++    api: {
++      get: async (k: string) => store.get(k),
++      list: async () => new Map(),
++      put: async (k: string | Record<string, unknown>, v?: unknown) => {
++        for (const [key, val] of Object.entries(typeof k === "string" ? { [k]: v } : k)) store.set(key, val);
++      },
++      delete: async () => true,
++      setAlarm: async (t: number) => void (alarmAt = t),
++      deleteAlarm: async () => void (alarmAt = null),
++      deleteAll: async () => store.clear(),
++    },
++  };
++};
++
++/** `keeps`: false for the matchmaker as it was before Dec 24, which never went back to a lobby it had left. */
++function queue(keeps = true, size = 100) {
++  vi.useFakeTimers({ now: 1_700_000_000_000 });
++  const lobbies = new Map<string, { do: InstanceType<typeof Lobby>; s: ReturnType<typeof storage>; sockets: Socket[] }>();
++  let ready: Promise<unknown> = Promise.resolve();
++  const ctxOf = (s: ReturnType<typeof storage>, sockets: Socket[]) =>
++    ({ storage: s.api, getWebSockets: () => sockets, waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), blockConcurrencyWhile: (fn: () => Promise<unknown>) => (ready = fn()) }) as unknown as DurableObjectState;
++  const get = (code: string) => {
++    if (!lobbies.has(code)) {
++      const [s, sockets] = [storage(), [] as Socket[]];
++      lobbies.set(code, { do: new Lobby(ctxOf(s, sockets), {} as never), s, sockets });
++    }
++    // (Its constructor's read of its storage first, as the runtime does it.)
++    const [lobby, loaded] = [lobbies.get(code)!.do, ready];
++    return new Proxy({}, { get: (_, k: string) => async (...a: unknown[]) => (await loaded, (lobby as unknown as Record<string, (...a: unknown[]) => unknown>)[k]!(...a)) });
++  };
++  const mm = new Matchmaker(ctxOf(storage(), []), { LOBBIES: { idFromName: (n: string) => n, get } } as never);
++  if (!keeps) (mm as unknown as { earlier: unknown }).earlier = { get: () => undefined, set: () => undefined };
++  const settings = { ...modeSettings("crowd", { augments: false }), lobbySize: size };
++  const waits: number[] = [];
++  const sockets: { at: number; ws: Socket; code: string; done?: boolean }[] = [];
++  /** PLAY; a second later they're in their lobby, unless they never connect. */
++  const play = async (connects: boolean, name = "Ann") => {
++    const at = Date.now();
++    const a = (await mm.next(JSON.parse(JSON.stringify(settings)), 60_000)) as { code: string };
++    if (connects)
++      setTimeout(() => {
++        const l = lobbies.get(a.code)!;
++        const ws = new Socket();
++        l.sockets.push(ws);
++        sockets.push({ at, ws, code: a.code });
++        void l.do.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name, device: "computer" }));
++      }, 1_000);
++    return a.code;
++  };
++  /** Time passes, every lobby's alarm rung as it's due; each player's wait is from PLAY to the seats being full. */
++  const pass = async (ms: number) => {
++    for (const end = Date.now() + ms; Date.now() < end; ) {
++      await vi.advanceTimersByTimeAsync(100);
++      for (const l of lobbies.values())
++        if (l.s.due() && !l.sockets.some((w) => w.sent.some((m) => m.filledAt))) {
++          l.s.clear();
++          await l.do.alarm();
++        }
++      for (const p of sockets) {
++        const filled = p.done ? undefined : p.ws.sent.find((m) => m.t === "lobby" && m.filledAt);
++        if (filled) (p.done = true), waits.push(filled.filledAt! - p.at);
++      }
++    }
++  };
++  return { play, pass, waits, sockets, lobbies };
++}
++
++describe("a held seat whose player never connects", () => {
++  afterEach(() => vi.useRealTimers());
++
++  /** A lobby of `SIZE` filled but for one who never connects, and the next player in a lobby of their own. */
++  const SIZE = 10;
++  const oneLost = async (keeps = true) => {
++    const q = queue(keeps, SIZE);
++    const first = await Promise.all(Array.from({ length: SIZE }, (_, i) => q.play(i !== 4)));
++    expect(new Set(first).size).toBe(1);
++    const second = await q.play(true);
++    expect(second).not.toBe(first[0]);
++    await q.pass(5_000);
++    return { ...q, first: first[0]!, second };
++  };
++
++  it("the next to press PLAY once it lapses gets the seat, and the lobby starts at once (before: everyone in it waited out the minute)", async () => {
++    const q = await oneLost();
++    await q.pass(CAPACITY.queue.reservationMs - 3_000);
++    expect(q.waits).toEqual([]);
++    expect(await q.play(true)).toBe(q.first);
++    await q.pass(2_000);
++    expect(q.waits).toHaveLength(SIZE);
++    expect(Math.max(...q.waits)).toBeLessThan(CAPACITY.queue.reservationMs + 5_000);
++    // (The one after goes on filling the newer lobby.)
++    expect(await q.play(true)).toBe(q.second);
++    vi.useRealTimers();
++    const old = await oneLost(false);
++    await old.pass(CAPACITY.queue.reservationMs - 3_000);
++    expect(await old.play(true)).toBe(old.second);
++    await old.pass(45_000);
++    // (Its nine, and the newer lobby's first.)
++    expect(old.waits.filter((w) => w >= 59_000)).toHaveLength(SIZE);
++  });
++
++  it("not while it's held: someone slow to connect still has their seat, and the next player goes to the newer lobby", async () => {
++    const q = await oneLost();
++    await q.pass(CAPACITY.queue.reservationMs - 7_000);
++    expect(await q.play(true)).toBe(q.second);
++  });
++
++  it("the next one never connects either: the seat is offered again once that hold lapses too", async () => {
++    const q = await oneLost();
++    await q.pass(CAPACITY.queue.reservationMs - 3_000);
++    expect(await q.play(false)).toBe(q.first);
++    expect(await q.play(true)).toBe(q.second);
++    await q.pass(CAPACITY.queue.reservationMs + 2_000);
++    expect(await q.play(true)).toBe(q.first);
++    await q.pass(2_000);
++    expect(q.waits).toHaveLength(SIZE);
++  });
++
++  it("someone in it cancels later: that seat is offered too, while the lobby still waits", async () => {
++    const q = await oneLost();
++    await q.pass(CAPACITY.queue.reservationMs - 3_000);
++    expect(await q.play(false)).toBe(q.first);
++    expect(await q.play(true)).toBe(q.second);
++    const { ws } = q.sockets[0]!;
++    await q.lobbies.get(q.first)!.do.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "leave" }));
++    await q.pass(CAPACITY.queue.reservationMs + 2_000);
++    expect([await q.play(true), await q.play(true)]).toEqual([q.first, q.first]);
++    await q.pass(2_000);
++    expect(q.waits.length).toBeGreaterThanOrEqual(SIZE - 1);
++  });
++
++  it("never a lobby that has started: after the minute its bots are in, and nobody is sent there", async () => {
++    const q = await oneLost();
++    await q.pass(58_000);
++    expect(q.waits.length).toBeGreaterThanOrEqual(SIZE - 1);
++    expect(await q.play(true)).not.toBe(q.first);
++    await q.pass(2_000);
++    expect(q.sockets.flatMap((p) => p.ws.sent).filter((m) => m.t === "error")).toEqual([]);
++  });
++});
+diff --git a/packages/server/test/matchmaker.test.ts b/packages/server/test/matchmaker.test.ts
+index 2e53b03ef..fce1c0013 100644
+--- a/packages/server/test/matchmaker.test.ts
++++ b/packages/server/test/matchmaker.test.ts
+@@ -113,6 +113,27 @@ describe("matchmaker", () => {
+     expect(codeOf(await mm.next({}, 60_000))).not.toBe(code);
+   });
+ 
++  it("the lobbies filled before are each asked once more, when their holds have lapsed, and full ones never again: a surge stays cheap", async () => {
++    vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });
++    try {
++      const L = lobbies(0);
++      const mm = matchmaker(L.ns);
++      await Promise.all(Array.from({ length: 550 }, () => mm.next({}, 60_000)));
++      const calls = async () => {
++        const before = L.calls();
++        await mm.next({}, 60_000);
++        return L.calls() - before;
++      };
++      expect(await calls()).toBe(1);
++      vi.setSystemTime(Date.now() + CAPACITY.queue.reservationMs + 1_000);
++      // (The five full ones, and the one filling.)
++      expect(await calls()).toBe(6);
++      expect(await calls()).toBe(1);
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++
+   it("past the admission rate: busy, in line with a ticket, about N s; asking again keeps the place, then a seat", async () => {
+     const L = lobbies(0);
+     const q = new QueueCore(cfg({ admitPerSecond: 0.001, admitBurst: 2 }), Date.now());
+-- 
+2.43.0
+
+
+From a10816c0cfc576967ef854156452ab2bec7b6a78 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 00:50:10 +0000
+Subject: [PATCH 2/2] The stand-in lobby answers whether it still takes
+ players, as the real one does
+
+Claude-Session: https://claude.ai/code/session_01JuCWRuix7qdEpYKVnDp31v
+---
+ packages/server/test/crowd-party-do.test.ts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/packages/server/test/crowd-party-do.test.ts b/packages/server/test/crowd-party-do.test.ts
+index 595cd8764..760f43e6b 100644
+--- a/packages/server/test/crowd-party-do.test.ts
++++ b/packages/server/test/crowd-party-do.test.ts
+@@ -209,6 +209,7 @@ describe("the matchmaker's holds: one per account (ROADMAP, Launch readiness 7;
+         get: (code: string) => ({
+           create: async (...a: Parameters<InstanceType<typeof Lobby>["create"]>) => (await at(code).loaded(), at(code).lobby.create(...a)),
+           reserve: async (...a: Parameters<InstanceType<typeof Lobby>["reserve"]>) => (await at(code).loaded(), at(code).lobby.reserve(...a)),
++          joinable: async () => (await at(code).loaded(), at(code).lobby.joinable()),
+           hurry: async () => undefined,
+         }),
+       };
+-- 
+2.43.0
+
