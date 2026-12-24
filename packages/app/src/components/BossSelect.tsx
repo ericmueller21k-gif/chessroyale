@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.ts";
+import { Fit } from "./Fit.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { newVisit } from "../characters/said.ts";
 import { BOSS_DIFFICULTY, SOLO_PARTY, botLook, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
@@ -376,7 +377,7 @@ export function BossSelect({
                 <Arrow left />
               </button>
               <span class="bs-level" data-level={difficulty} aria-live="polite">
-                {t(`common.difficulty.${BOSS_DIFFICULTY[at]!.id}`)}
+                <Fit k={`common.difficulty.${BOSS_DIFFICULTY[at]!.id}`} />
               </span>
               <button type="button" class="bs-arrow" aria-label={t("home.harder")} aria-disabled={at === BOSS_DIFFICULTY.length - 1 || undefined} onClick={() => step(1)}>
                 <Arrow />

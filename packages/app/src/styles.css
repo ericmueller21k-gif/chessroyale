@@ -14329,6 +14329,18 @@ button.fd-logo {
   font-size: 14px;
   color: var(--fd-muted);
 }
+/* (The pick page's: as high as its English words make it, unseen under its own, so the stage over it is one size in every language.) */
+.bs-line[data-en] {
+  display: grid;
+}
+.bs-line[data-en]::before {
+  content: attr(data-en);
+  visibility: hidden;
+}
+.bs-line[data-en]::before,
+.bs-line[data-en] > span {
+  grid-area: 1 / 1;
+}
 /* Its words: a room over the stage (three lines of the bubble), the bubble at its foot, over the boss's side. */
 .bs-say {
   position: relative;

@@ -9,7 +9,8 @@ import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } from "../components/MatchMenu.tsx";
 import { SlotIdle } from "../components/SlotIdle.tsx";
 import { reconnecting } from "../game.ts";
-import { t, told } from "../i18n/index.ts";
+import { lang, t, told } from "../i18n/index.ts";
+import { useFitLines } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { useMedia } from "../components/QuickChat.tsx";
 import { NAME_LETTERS } from "../components/NameTags.tsx";
@@ -318,9 +319,14 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
 function Banner({ title, sub, until, children }: { title: string; sub?: ComponentChildren; until?: number | null; children?: ComponentChildren }) {
   const now = useNow(200);
   const secs = until ? Math.max(0, Math.ceil((until - now) / 1000)) : null;
+  // (Another language's title keeps to one line in the card, smaller where it must; the English wraps as it always has.)
+  const box = useRef<HTMLDivElement>(null);
+  useFitLines(box, title, 14);
   return (
-    <div class="sq-banner" role="status" data-tut="sq-card">
-      <div class="sq-banner-title">{title}</div>
+    <div class="sq-banner" role="status" data-tut="sq-card" ref={box}>
+      <div class="sq-banner-title" data-fit={lang() === "en" ? undefined : ""}>
+        {title}
+      </div>
       {sub && <div class="sq-banner-sub">{sub}</div>}
       {children}
       {secs !== null && secs > 0 && <div class="sq-banner-count">{secs}</div>}

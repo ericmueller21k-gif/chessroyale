@@ -15,6 +15,7 @@ import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
 import { TowerBar, TowerColTitle, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
 import { t, told } from "../i18n/index.ts";
+import { Fit } from "../components/Fit.tsx";
 
 /**
  * Your total time left (the bank), ticking down while you think. Each move
@@ -188,7 +189,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                     ) : movesLeft <= 1 ? (
                       t("match.cutNow")
                     ) : (
-                      t("match.cutIn", { n: movesLeft })
+                      <Fit k="match.cutIn" vars={{ n: movesLeft }} />
                     )}
                   </span>
                 </span>
