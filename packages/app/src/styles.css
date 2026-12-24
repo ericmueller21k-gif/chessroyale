@@ -1431,6 +1431,11 @@ p {
   gap: 6px;
   width: 100%;
 }
+/* (Not stretched to the row's height: the board is square by itself, and Safari kept the old stretched height when the window got
+   smaller, its toolbar coming back, so the squares stood taller than wide. Dec 24.) */
+.board-row > .board-wrap {
+  align-self: flex-start;
+}
 .board-row .eval-bar ~ .board-wrap {
   width: min(calc(100% - 48px), calc(var(--app-h) - 330px));
 }

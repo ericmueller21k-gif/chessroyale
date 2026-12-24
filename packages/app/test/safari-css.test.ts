@@ -34,3 +34,8 @@ test("a zoomed page's height and column are measured from --win-h and --win-w", 
 test("no font's line height comes from the styles", () => {
   expect(sheets.filter(({ css }) => /(ascent|descent|line-gap)-override|[^-]size-adjust:/.test(css)).map(({ f }) => f)).toEqual([]);
 });
+
+/** Safari kept the height a flex row had stretched the board to: a window made smaller left the board tall and narrow (Dec 24). */
+test("the board isn't stretched by its row, so it gets smaller with the window", () => {
+  expect(sheets.map((s) => s.css).join("")).toMatch(/\.board-row > \.board-wrap \{\s*align-self: flex-start;\s*\}/);
+});
