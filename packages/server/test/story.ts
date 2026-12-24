@@ -25,8 +25,11 @@ export function seeded(seed: number): Rng {
   });
 }
 
-/** The seeds to play: `n` in CI, or STORY_SEEDS of them, from STORY_FROM. */
-export const seeds = (n: number): number[] => Array.from({ length: Number(process.env.STORY_SEEDS ?? n) }, (_, i) => Number(process.env.STORY_FROM ?? 1) + i);
+/** The seeds to play: `n` in CI, and `also` ones that once found a bug; or STORY_SEEDS of them, from STORY_FROM. */
+export const seeds = (n: number, ...also: number[]): number[] => [
+  ...Array.from({ length: Number(process.env.STORY_SEEDS ?? n) }, (_, i) => Number(process.env.STORY_FROM ?? 1) + i),
+  ...(process.env.STORY_SEEDS ? [] : also),
+];
 
 /** How long a run of them may take: about 0.1 s a story, and four times that on a slow machine. */
 export const STORY_MS = Math.max(120_000, Number(process.env.STORY_SEEDS ?? 0) * 400);

@@ -102,7 +102,7 @@ class FakeStripe {
     if (take > left || take <= 0) return "amount_too_large";
     const r: Back = { id: `re_test_${++this.n}`, pi, amount: take, created: Math.floor(this.now / 1000), key, live: true };
     this.refunds.push(r);
-    this.emit("charge.refunded", { payment_intent: pi, refunded: this.returned(pi) >= s.cents + s.tax });
+    this.emit("charge.refunded", { payment_intent: pi, amount: s.cents + s.tax, refunded: this.returned(pi) >= s.cents + s.tax });
     return r;
   }
   /** The bank disputes a payment; or it only asks first (an inquiry), which later ends or becomes the dispute, under the same id. */
@@ -242,29 +242,30 @@ class World {
   toSend = new Map<string, number>();
   alert = (line: string) => {
     this.alerts.push(line);
-    const m = line.match(/^stripe: refund (\S+) made by hand .* no more coins: (\d+) cents$/);
+    const m = line.match(/^stripe: refund (\S+) made by hand .* no more coins: (\d+) cents in all$/);
     if (m) {
       const { pi } = this.stripe.refunds.find((r) => r.id === m[1])!;
       this.toSend.set(pi, Number(m[2]));
       // (What failed there by now is in that amount.)
       for (const r of this.stripe.refunds) if (r.pi === pi && !r.live) this.failed.set(r.id, "seen to");
     }
-    const failed = line.match(/^stripe: refund (\S+) failed/)?.[1];
-    if (failed && !this.failed.has(failed)) this.failed.set(failed, "to send");
+    const failed = line.match(/^stripe: refund (\S+) failed(?:\. Send nothing|.* [Ss]end its (\d+) cents by hand)/);
+    if (failed && !this.failed.has(failed[1]!)) this.failed.set(failed[1]!, Number(failed[2] ?? 0) || "seen to");
     const over = line.match(/^stripe: refund (\S+) made by hand .* too much, .* Refund in full takes them$/);
     if (over) this.toClaim.add(this.stripe.refunds.find((r) => r.id === over[1])!.pi);
   };
   /** Payments support sent too much of: their purchases' other coins are taken with Refund in full. */
   toClaim = new Set<string>();
-  /** Refunds support was told failed: it sends the same amount again by hand. */
-  failed = new Map<string, "to send" | "seen to">();
-  failedOf = (pi: string) => this.stripe.refunds.find((r) => r.pi === pi && this.failed.get(r.id) === "to send");
+  /** Refunds support was told failed: it sends what the alert says by hand (or too little, now and then: then an alert says what's left). */
+  failed = new Map<string, number | "seen to">();
+  failedOf = (pi: string) => this.stripe.refunds.find((r) => r.pi === pi && typeof this.failed.get(r.id) === "number");
   asks = (pi: string) => this.toSend.has(pi) || !!this.failedOf(pi);
   /** Support sends what it was last asked to (once each time it's asked). */
   sends(pi: string): Back | null {
     const s = this.stripe.byPi(pi)!;
     const again = this.failedOf(pi);
-    const n = Math.min(again?.amount ?? this.toSend.get(pi) ?? 0, s.cents + s.tax - this.stripe.returned(pi));
+    const asked = again && (this.failed.get(again.id) as number);
+    const n = Math.min((asked && this.rng.chance(0.3) ? 1 + this.rng.int(asked) : asked) ?? this.toSend.get(pi) ?? 0, s.cents + s.tax - this.stripe.returned(pi));
     if (again) this.failed.set(again.id, "seen to");
     this.toSend.delete(pi);
     const r = n > 0 ? this.stripe.refund(pi, n, null) : null;
@@ -699,7 +700,7 @@ const STEPS: [number, Step][] = [
       const r = w.rng.pick(w.stripe.refunds.filter((x) => x.live));
       if (!r) return null;
       r.live = false;
-      w.stripe.emit("refund.failed", { id: r.id, status: "failed" });
+      w.stripe.emit("refund.failed", { id: r.id, status: "failed", amount: r.amount, payment_intent: r.pi });
       return `${r.id} fails at Stripe after all`;
     },
   ],
@@ -799,7 +800,8 @@ function hear(w: World, e: Event) {
   } else if (s.status === "pending") s.status = "expired";
   if (e.type === "charge.refunded") {
     for (const r of w.stripe.refunds.filter((x) => x.pi === s.pi && !x.key && x.live)) if (!s.handled.has(r.id)) byHand(w, s, r);
-    for (const o of unsettled(s)) if ((o.kind === "unclaimed" ? e.object.refunded : allBack(w, s, o)) && !w.stripe.refunds.some((x) => x.key === `${s.session}:${o.kind}` && x.live)) o.state = "void";
+    const took = w.stripe.byPi(s.pi)!;
+    for (const o of unsettled(s)) if ((o.kind === "unclaimed" ? w.stripe.returned(s.pi) >= took.cents + took.tax : allBack(w, s, o)) && !w.stripe.refunds.some((x) => x.key === `${s.session}:${o.kind}` && x.live)) o.state = "void";
   }
   // (Opened when the money was taken: an inquiry before it takes nothing.)
   if (e.object.status === "needs_response") disputed(w, s, (e.object.balance_transactions as { created: number }[])[0]!.created * 1000);
@@ -870,6 +872,25 @@ async function sound(w: World) {
     expect(back, `${r.session_id}: coins taken back of ${credited} given`).toBeLessThanOrEqual(credited);
     if (r.status === "disputed" || r.status === "refunded") expect(back, `${r.session_id} is ${r.status}`).toBe(credited);
     if (r.status === "paid") expect(back).toBe(0);
+  }
+}
+
+/** What support was told to send since `from` (but for its own refund that we don't count: it knows if it's sent) is really missing, to the cent, or the buyer would have it twice. */
+async function asksRight(w: World, from: number) {
+  for (const line of w.alerts.slice(from)) {
+    const m = line.match(/^stripe: refund (\S+) .*(?:no more coins: | send its )(\d+) cents/);
+    if (!m) continue;
+    const { pi } = w.stripe.refunds.find((r) => r.id === m[1])!;
+    const s = w.stripe.byPi(pi)!;
+    const p = (await rowsOf(w.raw)).find((r) => r.session_id === s.id)!;
+    if (p.status === "disputed") continue;
+    const mine = await w.raw.all<{ kind: string; cents: number; status: string; created_at: number }>("SELECT kind, cents, status, created_at FROM refunds WHERE session_id = ?", s.id);
+    const never = mine.some((r) => r.kind === "unclaimed");
+    const coming = mine.filter((r) => r.status === "pending" && r.created_at > w.now - PAYMENTS.refundRetryHours * 60 * MIN && !w.stripe.refunds.some((x) => x.key === `${s.id}:${r.kind}`));
+    const says = never ? s.cents + s.tax : p.refunded_cents + taxBack(p.tax_cents, p.refunded_cents, p.cents);
+    const lacks = never && coming.length ? 0 : says - w.stripe.returned(pi) - coming.reduce((n, r) => n + r.cents + taxBack(p.tax_cents, r.cents, p.cents), 0);
+    expect(lacks, `${s.id} lacks ${lacks}, and support was told: ${line}`).toBeGreaterThanOrEqual(Number(m[2]));
+    expect(lacks, `${s.id} lacks only what rounding takes, and support was told: ${line}`).toBeGreaterThan(never ? 0 : mine.length - 1);
   }
 }
 
@@ -1008,7 +1029,7 @@ async function meanwhile(w: World): Promise<string | null> {
   if (paid && !paid.asked && rng.chance(0.08)) return w.stripe.asks(paid), `the bank asks about ${paid.id}`;
   if (paid?.asked && !paid.asked.over && rng.chance(0.2)) return w.stripe.askedNoMore(paid), `the bank's inquiry about ${paid.id} is over`;
   const went = rng.pick(w.stripe.refunds.filter((r) => r.live));
-  if (went && rng.chance(0.05)) return (went.live = false), w.stripe.emit("refund.failed", { id: went.id, status: "failed" }), `${went.id} fails at Stripe after all`;
+  if (went && rng.chance(0.05)) return (went.live = false), w.stripe.emit("refund.failed", { id: went.id, status: "failed", amount: went.amount, payment_intent: went.pi }), `${went.id} fails at Stripe after all`;
   // (Support sends what's owed, as its alert asks: one of ours not sent yet, or one that failed.)
   const ours = paid ? await w.raw.all<{ cents: number; kind: string; status: string; stripe_ref: string | null }>("SELECT cents, kind, status, stripe_ref FROM refunds WHERE session_id = ? AND status IN ('pending', 'sent') AND kind != 'chargeback' ORDER BY created_at, op_id", paid.id) : [];
   const owed = ours.find((o) => o.status === "pending");
@@ -1035,10 +1056,12 @@ describe("buying coins, as random stories", () => {
         await STEPS[0]![1](w);
         for (let i = 0; i < 70; i++) {
           w.pass(1 + w.rng.int(2000));
+          const from = w.alerts.length;
           const line = await w.rng.pick(weighted)(w);
           if (!line) continue;
           w.say(line);
           await same(w);
+          await asksRight(w, from);
         }
         await settled(w);
       });
@@ -1046,7 +1069,7 @@ describe("buying coins, as random stories", () => {
   }, STORY_MS);
 
   it("at once, with calls that fail: no coin made or lost at any moment, and in the end the money at Stripe and the coins tell one story", async () => {
-    for (const seed of seeds(30)) {
+    for (const seed of seeds(30, 920016)) {
       const w = await world(seed);
       await told(seed, w, async () => {
         const users = new Map<string, User>();
@@ -1063,8 +1086,10 @@ describe("buying coins, as random stories", () => {
           const line = await meanwhile(w);
           if (line) w.say(line);
           w.pass(1000 + w.rng.int(1000));
+          const from = w.alerts.length;
           w.say(await moment(w, users));
           await sound(w);
+          await asksRight(w, from);
         }
         await settled(w);
       });
