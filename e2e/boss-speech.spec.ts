@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { SPEECH } from "@chessroyale/core";
 import { test, bossAloneFromHome, named, openSoloBoss } from "./helpers.ts";
 import { phase, playBest } from "./boss-battle.ts";
+import { KING_POWER_LINES } from "../packages/app/src/characters/king-power-lines.ts";
+import { KING_LINES } from "../packages/app/src/godKing.ts";
 
 /**
  * Speech stays up long enough to read (Eric, Oct 10: Ginger froze his queen, and Ginger's text box came and went at once).
@@ -178,6 +180,29 @@ for (const boss of LEAPS) {
     const line = said[0]!.text;
     const up = held(seen.boss, line)!;
     expect(up.ms, `"${line}" was up for ${up.ms} ms of ${minOnScreen(line)}, ${up.next}`).toBeGreaterThanOrEqual(minOnScreen(line) - 120);
+  });
+}
+
+/** On your second turn: his answer to Ginger's Freeze, and (`?cheer=`: that cheer whatever the board says) his cheer. */
+const REACTS = [
+  { what: "answers Ginger's Freeze", query: "", lines: KING_POWER_LINES.freeze! },
+  { what: "cheers you on", query: "&cheer=ahead", lines: KING_LINES.ahead },
+] as const;
+for (const r of REACTS) {
+  test(`the God King ${r.what} on your turn (Dec 23): once the boss has said his line, whole, in view and off the board, for its full time`, async ({ page }) => {
+    test.setTimeout(3 * 60_000);
+    const speech = await watchSpeech(page);
+    await page.goto(`/?debug&clock=60&boss=gingerbread&laststand=0${r.query}`);
+    await bossAloneFromHome(page);
+    await playBest(page, BEST);
+    const said = async () => (await speech()).king.find((s) => s.ok && r.lines.includes(s.text));
+    await expect.poll(async () => !!(await said()), { message: `one of "${r.lines.join('", "')}"`, timeout: 60_000 }).toBe(true);
+    const line = (await said())!;
+    await page.waitForTimeout(Math.max(0, line.from + minOnScreen(line.text) + 400 - Date.now()));
+    const now = await speech();
+    const up = held(now.king, line.text)!;
+    expect(up.ms, `"${line.text}" was up for ${up.ms} ms of ${minOnScreen(line.text)}, ${up.next} (unpainted: ${gapsIn(now, up.from, up.from + up.ms + 500)})`).toBeGreaterThanOrEqual(minOnScreen(line.text) - 120);
+    expect(now.boss.filter((s) => s.ok && s.from < line.from && s.to > line.from), "the boss still talking as he speaks").toEqual([]);
   });
 }
 

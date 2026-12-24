@@ -4,6 +4,7 @@ import { partsOf } from "../boss-side.ts";
 import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
 import { championName, championWords, TheChampion } from "../champion-on.ts";
+import { noteMove } from "../champion-reacts.ts";
 import { blunderWords, capitalised, crowdMoveCues, type KingCue } from "../godKing.ts";
 import { CROWD_PICK, CUT_NAMES, brilliance, crowdPickOdds, crowdTopOdds, cutTimeline, majorityOf, type Augment } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
@@ -397,6 +398,9 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
     if (mine.king) return [{ cue: "kingPlays" as KingCue, key: `kingplays-${fen}` }];
     const played = mine.result.playedMove;
     return crowdMoveCues(fen, played, picks.find((p) => p.move === played)?.loss ?? null);
+  }, [mine]);
+  useEffect(() => {
+    if (match.boss && !stand && !mine.king) noteMove(fen, picks.find((p) => p.move === mine.result.playedMove)?.loss ?? null);
   }, [mine]);
   const team = myTeam(match);
   // (Boss battle: turned in Boingo's funhouse: upside down, or a quarter turn.)

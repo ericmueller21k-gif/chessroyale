@@ -10,12 +10,13 @@ import { account } from "../account.ts";
 import { aloneFrame, bossAlone, bossTeam, RECONNECTING, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
+import { useKingGesture } from "../king-gesture.ts";
 import { championName, championWords, TheChampion } from "../champion-on.ts";
 import { championCant, litBox } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { bigScale, stackScale } from "../characters/side-size.ts";
-import { GodKingFallen, GodKingSprite, kingCommandAct, kingRiseAct } from "./GodKing.tsx";
+import { GodKingFallen, GodKingSprite, kingCommandAct, kingGestureAct, kingRiseAct } from "./GodKing.tsx";
 import { clipEdges } from "./BossCharacter.tsx";
 import { Avatar } from "./Items.tsx";
 import { Chevrons, type useHistoryView } from "./HistoryNav.tsx";
@@ -825,9 +826,18 @@ const GodKingUnit = memo(function GodKingUnit({
   const nope = nopeAt > 0 && now - nopeAt < NOPE_MS;
   // (Another champion's own animation for it, in the shake's place and time.)
   const cant = nope && championCant();
-  useFrameNow(!!command || nope || risesAt !== undefined);
+  // (A wordless reaction, champion-reacts.ts: a wince is his "can't", with a grunt; the others his sword. Never over a command or his fall.)
+  const gesture = useKingGesture();
+  const gestures = gesture && !command && !leaping && !away && !fallen && risesAt === undefined && show !== "benched" ? gesture : null;
+  useEffect(() => {
+    if (!gestures) return;
+    if (gestures.kind === "wince") setNopeAt(gestures.at);
+    if (gestures.kind !== "point") playKing(gestures.kind === "wince" ? "gkLastGrunt1" : "gkHyuah");
+  }, [gestures?.at]);
+  const signs = gestures && gestures.kind !== "wince" ? kingGestureAct(gestures.kind, gestures.at, now) : undefined;
+  useFrameNow(!!command || nope || !!signs || risesAt !== undefined);
   // Commanding from his spot: his sword raised, then his bolt or his slashes (in step with KingCommand on the board).
-  const act = command ? kingCommandAct(command.mode, command.startAt, now) : risesAt !== undefined ? kingRiseAct(risesAt, now) : undefined;
+  const act = command ? kingCommandAct(command.mode, command.startAt, now) : risesAt !== undefined ? kingRiseAct(risesAt, now) : signs;
   // His leap (his Last Stand) plays from when it starts.
   const leapAt = useMemo(() => (leaping ? Date.now() : 0), [leaping]);
   if (fallen) {
@@ -878,7 +888,7 @@ const GodKingUnit = memo(function GodKingUnit({
       </div>
     );
   return (
-    <div data-tut="champion" class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope && !cant ? " nope" : ""}`}>
+    <div data-tut="champion" class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act && !signs ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope && !cant ? " nope" : ""}`}>
       {menu}
       <VoiceBubble voice={kingVoice} class="gk-bubble" speaker={speaker} longest={LONGEST_LINE} hidden={!!menu || away || leaping} />
       <button

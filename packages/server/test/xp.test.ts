@@ -142,6 +142,22 @@ describe("the win's caps", () => {
   });
 });
 
+describe("a win written late (Dec 23)", () => {
+  it("yesterday's win written after today's wins still pays: solo's count and a friends' lobby's opponents are the day's own", async () => {
+    const { sql } = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    const win = async (key: string, cap: XpGame["cap"], now: number) => (await grantXp(sql, ann.id, game(key, { cap, now }, { won: true })))?.parts.find((p) => p.label.startsWith("Win"));
+    const next = xpDayStart(T0) + 86_400_000;
+    for (let i = 0; i < XP.soloWinsPerDay; i++) await win(`solo:${i}`, "solo", next + i);
+    expect(await win("solo:late", "solo", next - 1)).toEqual({ label: "Win", xp: XP.win });
+    expect((await win("solo:more", "solo", next + 60_000))?.xp).toBe(0);
+    await win("lobby:NEW:1", { vs: [bo.id] }, next);
+    expect(await win("lobby:LATE:1", { vs: [bo.id] }, next - 1)).toEqual({ label: "Win", xp: XP.win });
+    expect((await win("lobby:MORE:1", { vs: [bo.id] }, next + 60_000))?.xp).toBe(0);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+});
+
 describe("the solo time cap (review M2): XP.soloMinutesPerDay minutes an XP day", () => {
   it("full games until the cap, then what's left (\"Daily solo limit\"), then none; the win still pays; the next day again; not online", async () => {
     const { sql } = await world();

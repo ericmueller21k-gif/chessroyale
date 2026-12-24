@@ -95,7 +95,7 @@ export function bonusOddsWords(crates: number, chance: number = CRATE_BONUS.chan
   const one = (x: number) => percent(Math.round(x * 1000) / 10);
   if (crates <= 0 || chance <= 0) return t("crates.bonusOddsNone");
   if (crates === 1) return t("crates.bonusOddsOne", { chance: one(chance) });
-  return t("crates.bonusOdds", { chance: one(chance), n: crates, each: one(1 / crates), all: one(chance / crates) });
+  return t("crates.bonusOdds", { chance: one(chance), n: crates });
 }
 /** "Babur's" in English ("Puddles'" after an s); elsewhere the name as it is, for the sentence to say whose. */
 export const whose = (name: string): string => (lang() !== "en" ? name : name.endsWith("s") ? `${name}'` : `${name}'s`);

@@ -827,7 +827,7 @@ export class ShowdownScout {
 
   constructor(
     private readonly engine: () => Promise<EngineLike | null>,
-    private readonly s: ShowdownSettings & Pick<BossPowerSettings, "showdownSearchMs"> = BOSS_POWERS,
+    private readonly s: ShowdownSettings & Pick<BossPowerSettings, "showdownSearchMs" | "showdownTurnMs"> = BOSS_POWERS,
     private readonly now: () => number = () => performance.now(),
   ) {}
 
@@ -891,10 +891,20 @@ export class ShowdownScout {
     return (this.kept.get(duels) ?? []).filter((x) => x.ok).length;
   }
 
-  /** Waits for the scouting under way to wind down (its current line-up's searches), after stop(). */
+  /**
+   * Waits for the scouting under way to wind down (its current line-up's searches), after stop(): showdownTurnMs at most, and not at all
+   * while the last wait's still hasn't, so an engine of its own that never starts (a phone short of memory) can't hold his turn forever.
+   */
   async idle(): Promise<void> {
-    await this.busy.catch(() => undefined);
+    if (this.late) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const busy = this.busy.catch(() => undefined).then(() => void (this.late = false));
+    const late = new Promise<void>((done) => (timer = setTimeout(() => ((this.late = true), done()), this.s.showdownTurnMs)));
+    await Promise.race([busy, late]);
+    clearTimeout(timer);
   }
+  /** idle() gave up on the scouting under way, and it hasn't wound down since. */
+  private late = false;
 }
 
 /**
