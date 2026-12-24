@@ -73,7 +73,7 @@ import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor,
 import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
 import { lazyGroup, worded } from "./lazy.tsx";
 import { dropShell, markHome } from "./shell.ts";
-import { keepPage, keptPage, MatchWait, pageFits } from "./match-wait.tsx";
+import { keepingPage, keptPage, GameWait, MatchWait, autoChessCode } from "./match-wait.tsx";
 import { PartySheet } from "./screens/SquadsParty.tsx";
 import { CrowdPartyScreen } from "./screens/CrowdParty.tsx";
 import { BotDuel, DuelQueue, NetDuel, savedDuelQueue, setRanked1v1Starter, startRanked1v1, type DuelSession } from "./duel.ts";
@@ -170,7 +170,7 @@ const pageLoading = (
   </div>
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
-const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "duel", "match"]).screen("AutoChessScreen", pageLoading);
+const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "duel", "match"]).screen("AutoChessScreen", <GameWait code={autoChessCode()} else={pageLoading} />);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
 /** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
@@ -575,6 +575,9 @@ const floorMissing = (m: NetMatch): string[] => {
 
 /** A lobby match that never reached its battle: still joining, in its lobby or loading (Santa's refereed match: the review of #1560, S4). */
 const unmet = (m: AnyMatch | null): boolean => m instanceof NetMatch && (m.phase.kind === "lobby" || m.phase.kind === "loading");
+
+/** A Battle Tower floor's page in match-wait.tsx: it has no code. */
+const TOWER_PAGE = "TOWER";
 
 export function App() {
   const [match, setMatch] = useState<AnyMatch | null>(null);
@@ -1617,19 +1620,11 @@ export function App() {
   }, [!!profile]);
   // The page of the online game on screen, noted for coming back into it: as this page goes away, and a second into each phase (a page
   // that goes during a cut has no board to note). match-wait.tsx.
-  const gameOn = match instanceof NetMatch ? match.code : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
+  /** Opened at /tower: the floor kept on this device is on its way back (below). */
+  const [floorBack, setFloorBack] = useState(() => location.pathname === "/tower");
+  const gameOn = match instanceof NetMatch ? match.code : match ? (isSolo(match) && match.tower ? TOWER_PAGE : null) : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
   useEffect(() => {
-    if (!gameOn) return;
-    const keep = () => keepPage(gameOn);
-    const hidden = () => document.hidden && keep();
-    const soon = setTimeout(keep, 1000);
-    addEventListener("pagehide", keep);
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      clearTimeout(soon);
-      removeEventListener("pagehide", keep);
-      document.removeEventListener("visibilitychange", hidden);
-    };
+    if (gameOn) return keepingPage(gameOn);
   }, [gameOn, match?.phase.kind, squads?.lobby?.phase]);
   // (After the one above: a search it starts is known by then. The tower's party and an invite's toast change without the app being drawn.)
   useEffect(busyChanged);
@@ -2435,8 +2430,10 @@ export function App() {
     if (location.pathname !== "/tower") return;
     history.replaceState(null, "", `/town${location.search}`);
     const kept = loadKept();
-    if (!kept || kept.done || !kept.game) return;
-    void askFloor(0, kept.kind ?? "solo").then((a) => a.kind === "entry" && a.entry.game && void startTowerFloor(a.entry));
+    if (!kept || kept.done || !kept.game) return setFloorBack(false);
+    void askFloor(0, kept.kind ?? "solo")
+      .then((a) => a.kind === "entry" && a.entry.game && startTowerFloor(a.entry))
+      .finally(() => setFloorBack(false));
   }, []);
   // (A floor the page before this one was on its way into, Dec 23: an older browser's second Start loads the page again. The same floor, no
   // second tap; not in after all, the town, whose tower's clerk has it.)
@@ -3197,15 +3194,20 @@ export function App() {
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
   // A guest's trial is over (Dec 14, trial.ts): this screen alone, its Sign up and Sign in opening the landing's box at their views.
   if (trialOver) return <TrialEnded young={youngGuest()} onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
-  /** The code of the online game you're coming back into and that isn't in yet: its screens still loading, or the server not heard from. */
+  /** The code of the game you're coming back into and that isn't in yet: its screens still loading, or the server not heard from. */
   function comingBack(): string | null {
     if (match instanceof NetMatch) {
       const heard = match.phase.kind !== "loading" && (match.phase.kind !== "lobby" || (match.players.length > 0 && !match.started));
       return match.resuming && !match.error && !match.gone && !(screensIn && heard) ? match.code : null;
     }
     if (match) return null;
+    if (floorBack) return TOWER_PAGE;
     if (duel) return duel instanceof NetDuel && !(screensIn && duel.snapshot().phase !== "waiting") ? duel.code : null;
-    if (squads) return !squads.error && !squads.gone && !(screensIn && squads.lobby) ? squads.code : null;
+    if (squads) {
+      // (Every match that has begun: they come one by one, and the strip of small boards grows with them.)
+      const heard = squads.lobby?.bracket.every((b) => b.state === "waiting" || b.state === "break" || squads.matches.has(b.key));
+      return !squads.error && !squads.gone && !(screensIn && heard) ? squads.code : null;
+    }
     if (rejoining) return rejoinCode ?? squadsRejoin;
     // (The first drawing of all, before the game's link is followed.)
     return linksFollowed.current ? null : (linkCode ?? duelLinkCode ?? null);
@@ -3213,7 +3215,7 @@ export function App() {
   // Coming back into a game this device was in: its own page while it's on its way, never its queue or a page with parts missing (match-wait.tsx).
   const back = keptPage(comingBack());
   if (back)
-    return pageFits(back) ? (
+    return back.fits ? (
       <GameFrame nav={matchNav}>
         <MatchWait page={back} />
       </GameFrame>

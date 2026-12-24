@@ -599,6 +599,10 @@ p {
 .match-wait > * {
   position: fixed;
 }
+/* (Its boxes are the window's own pixels: an upright tablet's column is zoomed.) */
+.fd-center .match-wait {
+  zoom: calc(1 / var(--tz, 1));
+}
 .mw-board {
   background-color: var(--sq-dark);
 }
