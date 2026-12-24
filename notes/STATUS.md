@@ -1386,6 +1386,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 02:54Z: MERGED #1752 shop odds** (main 2c3feda49; 1,963 passed, 0/0). #1730 is live. New PRs: #1755 crash hunt 3 (562ad8ea4, full run, last small
   read by session_01JuCWRtQXLFnsU71cSXsHa2) and #1756 boss levels without Maia (c40d83021, targeted, runs every spec); both fit main and each
   other: run units on the two together before the second merges. #1740 is being updated by its helper. shop-odds-2 is being built.
+- **Dec 24, 02:59Z: MERGED #1753** 50 v 50 clock and tower items (main 5645d26ee; 1,967 passed, 0/0). #1752 is live; no new errors on the live site. #1755
+  crash hunt 3: last review MERGE, merge on green. NEW helpers: town bots without Maia session_01JuCWRvJLZhacTYm1t5MHbH
+  (claude/town-bots-no-maia; tunes after boss-levels-2), small clarity session_01JuCWRtv1MdFXphBqG55r5w (claude/small-clarity: clerk's card, Est.
+  rating, map names; sends a still first). Boss levels helper now on claude/boss-levels-2: a stand-in boss who is winning (99%+) draws from the
+  engine's first three only (Alfil 82% to 45%, 46% with Maia); own PR after #1756. Layout watch: the shop's new rows, then the sign-up.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
