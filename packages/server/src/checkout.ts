@@ -266,7 +266,7 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
   const prevented = status === "prevented";
   if (!pi || !(asks || prevented || first || REAL_DISPUTE.test(status))) return;
   await knowPayment(sql, stripe, pi, now);
-  const p = await sql.first<{ session_id: string; user_id: string }>("SELECT session_id, user_id FROM purchases WHERE payment_intent = ?", pi);
+  const p = await sql.first<{ session_id: string; user_id: string; status: string }>("SELECT session_id, user_id, status FROM purchases WHERE payment_intent = ?", pi);
   if (!p) return;
   const order = await orderNumber(p.session_id);
   /** A line in the account's log, once by `op` (and only `when`): is it new, so support is told? */
@@ -276,7 +276,7 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
   };
   if (prevented) {
     if (await fresh(`prevented:${id}`, "dispute prevented", `A dispute of order ${order} was prevented.`))
-      deps.alert?.(`stripe: dispute ${id} of order ${order} was prevented. No coins were taken and nothing was counted. Look in Stripe whether the buyer got the money back, and don't send it twice`);
+      deps.alert?.(`stripe: dispute ${id} of order ${order} was prevented. ${p.status === "disputed" ? "It took nothing more: the order's coins were taken by an earlier dispute" : "No coins were taken and nothing was counted"}. Look in Stripe whether the buyer got the money back, and don't send it twice`);
     return;
   }
   if (asks) {
@@ -374,7 +374,7 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
         if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a Dashboard refund changed twice while it was recorded");
         hand = r.id;
       }
-      await voidReturned(sql, pi, known.reduce((n, r) => n + (r.live ? r.amount : 0), 0), known);
+      await voidReturned(sql, pi, known.reduce((n, r) => n + (r.live ? r.amount : 0), 0), o.refunded === true, known);
       // (Sent by hand for one of ours, but not its amount, whether settled here or by the retry: support is told what's left.)
       const line = hand && (await handLine(sql, pi, hand, known));
       if (line) deps.alert?.(line);

@@ -243,7 +243,8 @@ export const atStripe = (all: readonly StripeRefund[]): OursAtStripe => all.map(
  * 3): first the payment intent's refunds are listed, and one already made with this `key` is the answer. So is one **sent by hand**
  * (PR 8's review, S1): a refund made in Stripe's Dashboard (no key) at or after this one was pressed (`since`), the oldest such, that
  * none of our rows holds yet (`known`): support sent this one's money, and nothing is posted (the webhook's dashboardRefund settles
- * it the same way). A purchase with no payment intent can't be refunded here (it stays pending for support).
+ * it the same way); never for a `whole` one, which sends whatever is left. A purchase with no payment intent can't be refunded here (it
+ * stays pending for support).
  */
 export const stripeRefunds =
   (stripe: Stripe): SendRefund =>
@@ -253,12 +254,17 @@ export const stripeRefunds =
     const had = all.find((x) => x.metadata?.key === r.key && live(x));
     if (had) return { ok: true, ref: had.id };
     const since = r.since === undefined ? null : Math.floor(r.since / 1000);
-    const byHand = since === null ? undefined : [...all].reverse().find((x) => !x.metadata?.key && live(x) && x.created >= since && !r.known?.includes(x.id));
+    const byHand = since === null || r.whole ? undefined : [...all].reverse().find((x) => !x.metadata?.key && live(x) && x.created >= since && !r.known?.includes(x.id));
     if (byHand) return { ok: true, ref: byHand.id };
-    // (Support may have sent more by hand than we knew of: only what's left of the payment, or nothing when it's all back.)
+    // (Support may have sent more by hand than we knew of: only what's left of the payment, or nothing when it's all back. A `whole` one's
+    // amount is Stripe's to know, not our price: it's asked for whatever is left, and Stripe says when nothing is.)
     const left = r.paid - all.reduce((n, x) => n + (live(x) ? x.amount : 0), 0);
-    if (left <= 0) return { ok: false, back: true };
-    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.whole ? undefined : Math.min(r.cents, left), metadata: { key: r.key } }, r.key);
+    if (!r.whole && left <= 0) return { ok: false, back: true };
+    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.whole ? undefined : Math.min(r.cents, left), metadata: { key: r.key } }, r.key).catch((e: unknown) => {
+      if (e instanceof StripeError && e.code === "charge_already_refunded") return null;
+      throw e;
+    });
+    if (!made) return { ok: false, back: true };
     return live(made) ? { ok: true, ref: made.id } : { ok: false };
   };
 

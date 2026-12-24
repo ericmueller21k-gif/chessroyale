@@ -700,6 +700,43 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     expect(part.stripe.calls("POST", "/v1/refunds").map((c) => c.params.get("amount"))).toEqual(["779"]);
   });
 
+  it("a payment whose amount isn't our price, partly sent back by hand: the rest goes back too, all of it, and nobody is told too much went (Dec 24)", async () => {
+    // (Heard of the payment with Stripe working; or our refund fails first, and support's comes before the retry or after it stops.)
+    for (const how of ["at once", "retried", "stuck"]) {
+      const d = await paidUnheard("ann@example.com", { subtotal: 5000 });
+      const down = (async (u: RequestInfo | URL, i?: RequestInit) => (i?.method === "POST" && String(u).endsWith("/v1/refunds") ? Promise.reject(new Error("down")) : d.stripe.fetcher(u, i))) as typeof fetch;
+      if (how !== "at once") await applySession(d.sql, stripeClient(KEY, down), await readSession(d.s, d.id), T0 + MIN);
+      const late = T0 + (how === "stuck" ? 5 * DAY : 5 * MIN);
+      d.stripe.dashboardRefund(d.pi, 1200, late);
+      expect(await d.hears("charge.refunded", { id: "ch_test_1", refunded: false }, late + MIN), how).toBe(200);
+      if (how === "stuck") {
+        // (Still owed, so the stuck alert goes on until support has sent the rest.)
+        expect(await stuckRefunds(d.sql, late + MIN)).toBe(1);
+        d.stripe.dashboardRefund(d.pi, 3800, late + 2 * MIN);
+        expect(await d.hears("charge.refunded", { id: "ch_test_1", refunded: true }, late + 3 * MIN)).toBe(200);
+      } else await retryRefunds(d.sql, late + 15 * MIN, refundSender(env, d.stripe.fetcher));
+      expect(d.stripe.refunds.map((r) => r.amount), how).toEqual([1200, 3800]);
+      expect([d.alerts, await stuckRefunds(d.sql, T0 + 30 * DAY), (await rowOf(d.sql, d.id))!.status, await coinsOf(d.sql, d.who.id)], how).toEqual([[], 0, "refunded", 0]);
+    }
+  });
+
+  it("the same with less taken than our price: only what Stripe took goes back, and nobody is asked to send more (Dec 24)", async () => {
+    const d = await paidUnheard("ann@example.com", { subtotal: 500 });
+    d.stripe.dashboardRefund(d.pi, 100, T0 + 2 * MIN);
+    for (const refunded of [false, true]) expect(await d.hears("charge.refunded", { id: "ch_test_1", refunded }, T0 + 3 * MIN)).toBe(200);
+    expect([d.stripe.refunds.map((r) => r.amount), d.alerts]).toEqual([[100, 400], []]);
+  });
+
+  it("a whole refund of ours that Stripe says has gone back already is void (Dec 24)", async () => {
+    const d = await paidUnheard("ann@example.com", { subtotal: 5000 });
+    const says = (code: string) => (async (u: RequestInfo | URL, i?: RequestInit) => (i?.method === "POST" && String(u).endsWith("/v1/refunds") ? new Response(JSON.stringify({ error: { code } }), { status: 400 }) : d.stripe.fetcher(u, i))) as typeof fetch;
+    const status = async () => (await d.sql.first<{ status: string }>("SELECT status FROM refunds"))!.status;
+    await applySession(d.sql, stripeClient(KEY, says("charge_disputed")), await readSession(d.s, d.id), T0 + MIN);
+    expect(await status()).toBe("pending");
+    await retryRefunds(d.sql, T0 + 15 * MIN, refundSender(env, says("charge_already_refunded")));
+    expect(await status()).toBe("void");
+  });
+
   it("a Dashboard refund that failed at Stripe and is sent again takes its coins and counts once (Dec 24)", async () => {
     const { sql, stripe, s, who, id, pi, hears, counts, alerts } = await paidUnheard("ann@example.com", { tax: 80 });
     await applySession(sql, s, await readSession(s, id), T0 + MIN);
@@ -718,7 +755,7 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
   });
 
   /** A checkout paid at Stripe that we've not heard of yet. */
-  async function paidUnheard(email: string, card: { country?: string; tax?: number } = {}) {
+  async function paidUnheard(email: string, card: { country?: string; tax?: number; subtotal?: number } = {}) {
     const { sql } = await world();
     const stripe = fakeStripe();
     const s = stripeClient(KEY, stripe.fetcher);
@@ -837,7 +874,12 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     const { sql, who, id, hears, counts, alerts } = await paidUnheard("ann@example.com");
     for (const type of ["created", "created", "updated", "closed"]) expect(await hears(`charge.dispute.${type}`, inquiry("prevented"), T0 + 3 * MIN)).toBe(200);
     expect([(await rowOf(sql, id))!.status, await coinsOf(sql, who.id), await counts()]).toEqual(["paid", 1100, { counted: 0, chargebacks: 0 }]);
-    expect(alerts).toEqual([expect.stringMatching(new RegExp(`dp_test_ask of order ${await orderNumber(id)} was prevented`))]);
+    expect(alerts).toEqual([expect.stringMatching(new RegExp(`dp_test_ask of order ${await orderNumber(id)} was prevented. No coins were taken`))]);
+    // (Charged back before: its coins were.)
+    await hears("charge.dispute.created", { id: "dp_test_a", created: opened, status: "needs_response" }, T0 + DAY);
+    await hears("charge.dispute.created", { id: "dp_test_b", created: opened, status: "prevented" }, T0 + 2 * DAY);
+    expect(alerts.slice(1)).toEqual([expect.stringContaining("was prevented. It took nothing more: the order's coins were taken by an earlier dispute")]);
+    expect(await counts()).toEqual({ counted: 1, chargebacks: 1 });
   });
 
   it("a purchase the bank disputes again, or appeals: nothing more is taken, and support is told once each (Dec 24)", async () => {

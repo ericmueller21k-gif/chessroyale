@@ -40,6 +40,7 @@ interface Session {
   id: string;
   pi: string;
   status: "open" | "complete" | "expired";
+  /** What Stripe took, before tax: our price, but for the odd payment that isn't. */
   cents: number;
   tax: number;
   country: string | null;
@@ -86,8 +87,8 @@ class FakeStripe {
         this.emit("checkout.session.expired", { id: s.id });
       }
   }
-  pay(s: Session, country: string | null, tax: number) {
-    Object.assign(s, { status: "complete", country, tax });
+  pay(s: Session, country: string | null, tax: number, cents = s.cents) {
+    Object.assign(s, { status: "complete", country, tax, cents });
     this.emit("checkout.session.completed", { id: s.id });
   }
   /** A refund, or why Stripe refuses it. */
@@ -101,7 +102,7 @@ class FakeStripe {
     if (take > left || take <= 0) return "amount_too_large";
     const r: Back = { id: `re_test_${++this.n}`, pi, amount: take, created: Math.floor(this.now / 1000), key, live: true };
     this.refunds.push(r);
-    this.emit("charge.refunded", { payment_intent: pi });
+    this.emit("charge.refunded", { payment_intent: pi, refunded: this.returned(pi) >= s.cents + s.tax });
     return r;
   }
   /** The bank disputes a payment; or it only asks first (an inquiry), which later ends or becomes the dispute, under the same id. */
@@ -334,9 +335,13 @@ function sent(w: World, s: Sale, o: Owed) {
   const at = w.stripe.refunds.find((r) => r.key === key && r.live);
   if (money <= 0) o.state = "sent";
   else if (at && w.stripe.refundFate !== "lost") gone(s, o, at.id);
-  else if (!at && allBack(w, s)) o.state = "void";
+  else if (!at && allBack(w, s, o)) o.state = "void";
 }
-const allBack = (w: World, s: Sale) => w.stripe.returned(s.pi) >= s.cents + s.tax;
+/** Is all of the payment back? (One never credited goes back whole, whatever Stripe took, unless Stripe can't be asked.) */
+const allBack = (w: World, s: Sale, o: Owed) => {
+  const took = o.kind === "unclaimed" ? w.stripe.byPi(s.pi)! : s;
+  return w.stripe.returned(s.pi) >= took.cents + took.tax && (o.kind !== "unclaimed" || (w.stripe.refundFate !== "down" && w.stripe.byPi(s.pi)!.disputed === null));
+};
 /** A refund's money went, with Stripe's id. (A deleted account's settled refund keeps only its day.) */
 const gone = (s: Sale, o: Owed, ref: string) => void Object.assign(o, { state: "sent", ref }, s.who ? {} : { pressed: o.pressed - (o.pressed % DAY) });
 /** A paid session's word reaches us (an event, the return, the sweep or a new Buy). */
@@ -347,7 +352,7 @@ function settle(w: World, s: Sale) {
   const a = s.who;
   s.tax = at.tax;
   s.paidAt = w.now;
-  if (s.status === "pending" && a && a.closed === null && at.country === "US") {
+  if (s.status === "pending" && a && a.closed === null && at.country === "US" && at.cents === s.cents) {
     Object.assign(s, { status: "paid", credited: true, left: s.coins });
     a.coins += s.coins;
     return;
@@ -359,7 +364,7 @@ const unsettled = (s: Sale) => s.owed.filter((o) => o.state === "pending");
 
 /** How much less than our refunds say was sent, to a cent for each one booked from the Dashboard. */
 function shortNow(w: World, s: Sale): number {
-  const said = new Map([...s.booked, ...s.owed].flatMap((o) => (o.state === "sent" && o.ref ? [[o.ref, o.cents] as const] : [])));
+  const said = new Map([...s.booked, ...s.owed.filter((o) => o.kind !== "unclaimed")].flatMap((o) => (o.state === "sent" && o.ref ? [[o.ref, o.cents] as const] : [])));
   const n = w.stripe.refunds.filter((r) => r.live && said.has(r.id)).reduce((sum, r) => sum + said.get(r.id)! + taxBack(s.tax, said.get(r.id)!, s.cents) - r.amount, 0);
   return Math.abs(n) <= s.booked.length ? 0 : n;
 }
@@ -368,7 +373,7 @@ function shortNow(w: World, s: Sale): number {
 function byHand(w: World, s: Sale, r: Back) {
   s.handled.add(r.id);
   const failed = (o: Owed) => o.state === "sent" && o.ref !== null && !w.stripe.refunds.find((x) => x.id === o.ref)!.live;
-  const all = [...s.owed, ...s.booked].sort((a, b) => a.pressed - b.pressed);
+  const all = [...s.owed.filter((o) => o.kind !== "unclaimed"), ...s.booked].sort((a, b) => a.pressed - b.pressed);
   const mine = all.find((o) => o.pressed < (r.created + 1) * 1000 && ((o.state === "pending" && !w.stripe.refunds.some((x) => x.key === `${s.session}:${o.kind}` && x.live)) || failed(o)));
   if (mine) return gone(s, mine, r.id);
   // (What support still owes of one of ours comes first: its coins and its count were taken when it was pressed.)
@@ -427,6 +432,9 @@ function deleted(w: World, a: Account) {
 
 // ---------------- The steps, one at a time: the server's and the model's ----------------
 
+/** What a buyer pays: our price, or now and then another amount (never one of ours: it's all sent back). */
+const odd = (rng: Rng, s: Session) => (rng.chance(0.08) ? rng.pick([Math.floor(s.cents / 2), s.cents * 5]) : s.cents);
+
 type Step = (w: World) => Promise<string | null>;
 const mustBe = (got: unknown, want: unknown, what: string) => {
   if (got !== want) throw new Error(`${what}: the server says ${String(got)}, the story ${String(want)}`);
@@ -475,8 +483,8 @@ const STEPS: [number, Step][] = [
       const open = [...w.stripe.sessions.values()].filter((s) => s.status === "open");
       if (!open.length) return null;
       const s = w.rng.pick(open);
-      w.stripe.pay(s, w.rng.chance(0.88) ? "US" : w.rng.pick(["IE", null]), w.rng.chance(0.5) ? 0 : w.rng.int(Math.floor(s.cents / 8)));
-      return `${s.id} is paid from ${s.country}, tax ${s.tax}`;
+      w.stripe.pay(s, w.rng.chance(0.88) ? "US" : w.rng.pick(["IE", null]), w.rng.chance(0.5) ? 0 : w.rng.int(Math.floor(s.cents / 8)), odd(w.rng, s));
+      return `${s.id} is paid ${s.cents} from ${s.country}, tax ${s.tax}`;
     },
   ],
   [
@@ -649,7 +657,7 @@ const STEPS: [number, Step][] = [
       const sale = w.sales.find((x) => x.session === s.id)!;
       const owed = sale.owed.find((o) => o.state === "pending");
       // (Or another amount, now and then, up to the whole payment: then an alert says what to do.)
-      const all = owed ? Math.min(left, owed.cents + taxBack(s.tax, owed.cents, s.cents)) : 0;
+      const all = owed ? (owed.kind === "unclaimed" ? left : Math.min(left, owed.cents + taxBack(s.tax, owed.cents, s.cents))) : 0;
       const r = w.asks(s.pi) ? (w.sends(s.pi) ?? "") : w.stripe.refund(s.pi, owed ? (w.rng.chance(0.4) ? w.rng.pick([null, 1 + w.rng.int(Math.max(1, all)), 1 + w.rng.int(Math.max(1, left))]) : all) : w.rng.chance(0.5) ? null : 1 + w.rng.int(Math.max(1, left)), null);
       return typeof r === "string" ? null : `by hand in Stripe: ${r.id}, ${r.amount} of ${s.id}`;
     },
@@ -769,12 +777,12 @@ function retried(w: World, s: Sale, o: Owed) {
   if (o.state !== "pending") return;
   const holds = new Set([...s.owed.map((x) => x.ref), ...s.handled]);
   const own = w.stripe.refunds.find((r) => r.key === `${s.session}:${o.kind}` && r.live);
-  const hand = own ?? w.stripe.refunds.find((r) => r.pi === s.pi && !r.key && r.live && r.created >= Math.floor(o.pressed / 1000) && !holds.has(r.id));
+  const hand = own ?? w.stripe.refunds.find((r) => o.kind !== "unclaimed" && r.pi === s.pi && !r.key && r.live && r.created >= Math.floor(o.pressed / 1000) && !holds.has(r.id));
   // (Ours failed at Stripe after its answer was lost: asked again with its key, Stripe answers as it did the first time. The failure's alert stands.)
   const dead = w.stripe.refundFate === "down" ? undefined : w.stripe.refunds.find((r) => r.key === `${s.session}:${o.kind}`);
-  if (!hand && allBack(w, s)) return void (o.state = "void");
   // (Its key asks for the same amount again, or Stripe refuses it.)
   const same = dead && (o.kind === "unclaimed" || dead.amount === Math.min(o.cents + taxBack(s.tax, o.cents, s.cents), s.cents + s.tax - w.stripe.returned(s.pi)));
+  if (!hand && !(o.kind === "unclaimed" && dead) && allBack(w, s, o)) return void (o.state = "void");
   if (!hand) return void (same && gone(s, o, dead.id));
   if (!hand.key) s.handled.add(hand.id);
   gone(s, o, hand.id);
@@ -791,7 +799,7 @@ function hear(w: World, e: Event) {
   } else if (s.status === "pending") s.status = "expired";
   if (e.type === "charge.refunded") {
     for (const r of w.stripe.refunds.filter((x) => x.pi === s.pi && !x.key && x.live)) if (!s.handled.has(r.id)) byHand(w, s, r);
-    if (w.stripe.returned(s.pi) >= s.cents + s.tax) for (const o of unsettled(s)) if (!w.stripe.refunds.some((x) => x.key === `${s.session}:${o.kind}` && x.live)) o.state = "void";
+    for (const o of unsettled(s)) if ((o.kind === "unclaimed" ? e.object.refunded : allBack(w, s, o)) && !w.stripe.refunds.some((x) => x.key === `${s.session}:${o.kind}` && x.live)) o.state = "void";
   }
   // (Opened when the money was taken: an inquiry before it takes nothing.)
   if (e.object.status === "needs_response") disputed(w, s, (e.object.balance_transactions as { created: number }[])[0]!.created * 1000);
@@ -874,12 +882,12 @@ async function settled(w: World) {
     await w.schedule();
     if (round < 2) continue;
     if (round === 2) w.pass(DAY);
-    const owed = await w.raw.all<{ session_id: string; cents: number; status: string; stripe_ref: string | null }>("SELECT session_id, cents, status, stripe_ref FROM refunds WHERE kind != 'chargeback' AND status IN ('pending', 'sent') ORDER BY created_at");
+    const owed = await w.raw.all<{ session_id: string; kind: string; cents: number; status: string }>("SELECT session_id, kind, cents, status FROM refunds WHERE kind != 'chargeback' AND status IN ('pending', 'sent') ORDER BY created_at");
     for (const pi of [...w.toClaim]) w.toClaim.delete(pi), await refundOrder(w.sql, "admin:a@example.com", await orderNumber(w.stripe.byPi(pi)!.id), w.now, w.send);
     for (const s of w.stripe.sessions.values()) if (w.asks(s.pi)) w.sends(s.pi);
     for (const o of owed) {
       const s = w.stripe.sessions.get(o.session_id)!;
-      if (o.status === "pending") w.stripe.refund(s.pi, Math.min(o.cents + taxBack(s.tax, o.cents, s.cents), s.cents + s.tax - w.stripe.returned(s.pi)), null);
+      if (o.status === "pending") w.stripe.refund(s.pi, Math.min(o.kind === "unclaimed" ? Infinity : o.cents + taxBack(s.tax, o.cents, s.cents), s.cents + s.tax - w.stripe.returned(s.pi)), null);
     }
   }
   await sound(w);
@@ -903,7 +911,8 @@ async function settled(w: World) {
     expect(mine.filter((x) => x.status !== "sent" && !(x.status === "void" && w.stripe.returned(s.pi) === s.cents + s.tax)).map((x) => `${x.kind} ${x.cents} ${x.status}`), `${s.id}: every refund went, at Stripe ${JSON.stringify(w.stripe.refunds.filter((x) => x.pi === s.pi))}`).toEqual([]);
     // (What the buyer has back is what we say we gave, its tax with it, to the cent a proportion rounds.)
     const back = w.stripe.returned(s.pi);
-    const said = r!.refunded_cents + taxBack(s.tax, r!.refunded_cents, s.cents);
+    // (Never one of ours to keep: whatever Stripe took goes back.)
+    const said = s.cents === r!.cents ? r!.refunded_cents + taxBack(s.tax, r!.refunded_cents, s.cents) : s.cents + s.tax;
     // (Another amount by hand than ours was to send is put right by now, as each alert asked.)
     expect(Math.abs(back - said), `${s.id}: ${back} went back and we say ${said}`).toBeLessThanOrEqual(mine.length);
     // (A deleted account's sale refunded in part by hand stays `paid`: only the record, and `refunded` in full.)
@@ -992,7 +1001,7 @@ async function meanwhile(w: World): Promise<string | null> {
   const all = [...w.stripe.sessions.values()];
   // (A checkout we keep no purchase of was never shown to the buyer.)
   const open = rng.pick(all.filter((s) => s.status === "open" && has.has(s.id)));
-  if (open && rng.chance(0.7)) return w.stripe.pay(open, rng.chance(0.9) ? "US" : null, rng.chance(0.5) ? 0 : rng.int(Math.floor(open.cents / 8))), `${open.id} is paid from ${open.country}`;
+  if (open && rng.chance(0.7)) return w.stripe.pay(open, rng.chance(0.9) ? "US" : null, rng.chance(0.5) ? 0 : rng.int(Math.floor(open.cents / 8)), odd(rng, open)), `${open.id} is paid ${open.cents} from ${open.country}`;
   const paid = rng.pick(all.filter((s) => s.status === "complete" && s.disputed === null));
   if (paid && rng.chance(0.08)) return w.stripe.dispute(paid), `the bank disputes ${paid.id}`;
   if (paid && rng.chance(0.3) && w.toClaim.delete(paid.pi)) return `support takes the rest of ${paid.id}: ${JSON.stringify(await refundOrder(w.sql, "admin:a@example.com", await orderNumber(paid.id), w.now, w.send))}`;
@@ -1001,13 +1010,13 @@ async function meanwhile(w: World): Promise<string | null> {
   const went = rng.pick(w.stripe.refunds.filter((r) => r.live));
   if (went && rng.chance(0.05)) return (went.live = false), w.stripe.emit("refund.failed", { id: went.id, status: "failed" }), `${went.id} fails at Stripe after all`;
   // (Support sends what's owed, as its alert asks: one of ours not sent yet, or one that failed.)
-  const ours = paid ? await w.raw.all<{ cents: number; status: string; stripe_ref: string | null }>("SELECT cents, status, stripe_ref FROM refunds WHERE session_id = ? AND status IN ('pending', 'sent') AND kind != 'chargeback' ORDER BY created_at, op_id", paid.id) : [];
+  const ours = paid ? await w.raw.all<{ cents: number; kind: string; status: string; stripe_ref: string | null }>("SELECT cents, kind, status, stripe_ref FROM refunds WHERE session_id = ? AND status IN ('pending', 'sent') AND kind != 'chargeback' ORDER BY created_at, op_id", paid.id) : [];
   const owed = ours.find((o) => o.status === "pending");
   // (One made there that we haven't heard of yet: support waits for it.)
   const known = new Set((await w.raw.all<{ stripe_ref: string }>("SELECT stripe_ref FROM refunds WHERE stripe_ref IS NOT NULL")).map((x) => x.stripe_ref));
   if (paid && !w.stripe.refunds.some((x) => x.pi === paid.pi && !x.key && !known.has(x.id)) && rng.chance(0.08)) {
     const left = paid.cents + paid.tax - w.stripe.returned(paid.pi);
-    const all = owed ? Math.min(left, owed.cents + taxBack(paid.tax, owed.cents, paid.cents)) : 0;
+    const all = owed ? (owed.kind === "unclaimed" ? left : Math.min(left, owed.cents + taxBack(paid.tax, owed.cents, paid.cents))) : 0;
     const r = w.asks(paid.pi) ? w.sends(paid.pi) : w.stripe.refund(paid.pi, owed ? (rng.chance(0.4) ? rng.pick([null, 1 + rng.int(Math.max(1, all)), 1 + rng.int(Math.max(1, left))]) : all) : rng.chance(0.5) ? null : 1 + rng.int(Math.max(1, left)), null);
     if (r && typeof r !== "string") return `by hand in Stripe: ${r.id}, ${r.amount} of ${paid.id}`;
   }
