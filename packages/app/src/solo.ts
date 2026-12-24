@@ -759,7 +759,7 @@ export class SoloMatch implements GameView {
       placement,
       winner: "",
       youWon: false,
-      left: { how: alive ? "resigned" : "out" },
+      left: alive ? { how: "resigned" } : { how: "out", outAt: this.runner.cutAt(HUMAN) ?? undefined },
       ...(boss && alive && alone ? { bossResult: "boss" as const } : {}),
     };
     this.emit();
@@ -903,7 +903,7 @@ export class SoloMatch implements GameView {
       count: votes.length,
       startsAt: now,
       until: now + ms,
-      // (A new player's first games: the bots all vote Strong and Normal, so the game is ordinary chess. first-games.ts, Dec 3.)
+      // (A new player's first games: the bots all vote Strong, Normal and Rapid, so the game is ordinary chess. first-games.ts, Dec 3.)
       votes: botVotes(this.rng, bots.map((b) => b.id), votes[index]!.options.length, ms, this.settings.voteBotSkip, steadyBots() ? steadyVoteOption(votes[index]!) : undefined).map((v) => ({ playerId: v.id, option: v.option, at: now + v.atMs, side: side.get(v.id)! })),
       result: null,
       ...(this.settings.voteChangeAllowed ? { changeAllowed: true } : {}),

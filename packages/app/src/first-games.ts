@@ -45,7 +45,7 @@ export function gamesFinished(): number {
 /** Whether this player has finished a game. */
 export const hasFinishedGame = (): boolean => gamesFinished() > 0;
 
-/** Whether the bots of a game with no other people vote Strong and Normal (votes.ts steadyVoteOption): the player's first games. */
+/** Whether the bots of a game with no other people vote Strong, Normal and Rapid (votes.ts steadyVoteOption): the player's first games. */
 export const steadyBots = (): boolean => gamesFinished() < FIRST_HOUR.steadyBotGames;
 
 let visit = 0;

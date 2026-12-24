@@ -489,7 +489,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
   now." in a dashed box), with "Show unowned" at its title row's right (since Dec 6); **Boss tokens**; then, with no heading since Dec 6, **More crates** (Welcome Crates still to earn, with their meters; with the box
   checked, every crate you don't hold: the series crates and the Mythic Crate greyed with a padlock, the Coin Boost Crate and "Boss crate
-  choice" greyed at none, the boss crates; unchecked, those are hidden. Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
+  choice" greyed at none, the boss crates; unchecked, those are hidden. Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it, those you can open now first (Dec 23). **A used
   Welcome Crate's row is gone** (Eric's own exception to "nothing hidden": `welcomeRowsShown` in `welcome-rows.ts`): once opened and its
   reveal seen; its page and its ride stay.
 - **The Crates tab's look** (Eric, Dec 6, the treasure shelf mockup with the arcade card's purple and scoreboard;

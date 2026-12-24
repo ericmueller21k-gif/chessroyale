@@ -574,8 +574,8 @@ test("a computer's 50 v 50 (Eric, Nov 26): the labeled top row on the board, cle
   });
   expect(seen.tops, "the rows stay where the player left them, every frame through two reveals").toEqual([400]);
   expect(seen.table.length, `the table never moves (${seen.table.join(", ")})`).toBe(1);
-  expect(seen.pinned, "the pinned row: your real place, as your row in the list").toBe(seen.listed);
-  expect(seen.pinned).toMatch(/^\d+$/);
+  expect(seen.pinned, "the pinned row: your real place, as your row in the list (a shared one with its T, Dec 23)").toBe(seen.listed);
+  expect(seen.pinned).toMatch(/^T?\d+$/);
   await ctx.close();
   // A phone: the line and the panel as before (16 px, the words from the left; the panel the locked screen's --mid-h, 151 px since Nov 25: the power-up row, six vote rows and the status line).
   const phone = await touchPage(browser);

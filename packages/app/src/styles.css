@@ -1625,6 +1625,10 @@ p {
 .t-pos.streak {
   padding-right: 10px;
 }
+/* (A shared place, "T34" or "T3" beside a fire, is a size smaller: the column keeps its width. Dec 23.) */
+.t-pos .t-tie {
+  font-size: 11px;
+}
 .t-pos .streak-fire {
   position: absolute;
   right: -4px;
