@@ -55,7 +55,7 @@ import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
 import { readCapped, readJson } from "./body.ts";
 import { REGION_HINT, queueName, regionOf, type AcInvite, type SearchId } from "./queue.ts";
-import { TOO_MANY, rateLimited } from "./limits.ts";
+import { TOO_MANY, callerNetwork, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
 import { friendsOn, handleFriendsApi } from "./friends-api.ts";
 import { hasConfirmedEmail } from "./signed-in.ts";
@@ -332,7 +332,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // Rate limits (limits.ts): a friendly 429 with when to try again.
   const wait = rateLimited(
     {
-      ip: request.headers.get("cf-connecting-ip"),
+      ip: callerNetwork(request),
       session: readCookie(request, SESSION_COOKIE),
       play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || url.pathname === "/api/autochess/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party" || url.pathname === "/api/dungeon/santa" || url.pathname === "/api/dungeon/snowman"),
       friends: request.method === "POST" && url.pathname.startsWith("/api/friends/"),

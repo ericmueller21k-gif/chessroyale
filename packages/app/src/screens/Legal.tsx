@@ -448,7 +448,8 @@ export function Privacy() {
         <li>
           <strong>If your account is closed or banned,</strong> you can't sign in to Settings, so email <Mail /> from the account's email
           address to get a copy of its data or to delete it, and a person answers. If your account has no email, sign in and send us your
-          username and the code you see. Never send us your password. We may ask you something else about the account before we send its data.
+          username and the code you see. If your account is banned, sign in from another browser or a private window to see the code. Never send us
+          your password. We may ask you something else about the account before we send its data.
         </li>
         <li>
           <strong>Object or restrict:</strong> ask us to stop or limit a use of your data, such as one based on our legitimate interest.

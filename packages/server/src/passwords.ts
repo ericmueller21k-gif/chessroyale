@@ -87,9 +87,9 @@ export async function passwordStatements(keys: PasswordKeys, userId: string, pas
 /**
  * Whether `password` is the account's. No account, or one without a password, costs the same work and is a no. "no-key": the row was sealed
  * with a key the Worker doesn't have (PASSWORD_KEY changed without PASSWORD_KEY_OLD), so nobody can tell. A right one sealed with the old
- * key, or hashed with less work than today's, is kept again as a new one would be.
+ * key, or hashed with less work than today's, is kept again as a new one would be (`renew`: as it signs in).
  */
-export async function passwordIs(sql: Sql, keys: PasswordKeys, userId: string | null, password: string): Promise<boolean | "no-key"> {
+export async function passwordIs(sql: Sql, keys: PasswordKeys, userId: string | null, password: string, renew: boolean): Promise<boolean | "no-key"> {
   const row = await sql.first<{ hash: string; key_id: string; set_at: number }>("SELECT hash, key_id, set_at FROM passwords WHERE user_id = ?", userId ?? "");
   const kept = row && parsed(row.hash);
   if (!row || !kept) {
@@ -103,6 +103,7 @@ export async function passwordIs(sql: Sql, keys: PasswordKeys, userId: string | 
     return "no-key";
   }
   if (!same(await seal(key, userId!, await slowHash(password, kept.salt, kept.work)), kept.sealed)) return false;
+  if (!renew) return true;
   if (key !== keys.now || kept.work.iterations * kept.work.rounds < PASSWORD.iterations * PASSWORD.rounds) {
     // (Only over the row just checked: a password changed meanwhile stays.)
     const [again] = await passwordStatements(keys, userId!, password, row.set_at);

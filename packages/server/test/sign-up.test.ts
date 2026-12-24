@@ -6,6 +6,7 @@ import { handleAccountApi } from "../src/api.ts";
 import { decideChat } from "../src/chat-mod.ts";
 import { setCase } from "../src/fairplay.ts";
 import { claimIfFree, fillNameKeys, forgetFilled, nameKeyOf, nameOwner } from "../src/names.ts";
+import { tryKeys } from "../src/passwords.ts";
 import { THROWAWAY_LINE } from "../src/throwaway-emails.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -161,7 +162,9 @@ describe("a username and a password", () => {
     w.env.SIGNIN_LIMIT = { limit: async ({ key }: { key: string }) => (asked.push(key), { success: false }) };
     expect(await browser(w, "1.2.3.4").signUp("Bo")).toMatchObject({ status: 429, body: { message: SIGN_UP_LINES.fromHere } });
     expect((await browser(w, "1.2.3.4").signIn("Bo")).status).toBe(429);
-    expect(asked).toEqual(["signup:1.2.3.4", "pass:1.2.3.4"]);
+    expect((await browser(w, "2001:db8:0:7::1").post("/api/auth/email/start", { email: "bo@example.com" })).status).toBe(429);
+    expect((await browser(w, "2001:db8:0:7:9::2").signIn("Bo")).status).toBe(429);
+    expect(asked).toEqual(["signup:1.2.3.4", "pass:1.2.3.4", "code:2001:db8:0:7::/64", "pass:2001:db8:0:7::/64"]);
     delete w.env.SIGNIN_LIMIT;
     Object.assign(w.env, { TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "sec" });
     const { forgetSecrets } = await import("../src/api.ts");
@@ -214,9 +217,15 @@ describe("guessing a password", () => {
     nearly(w, 1);
     expect((await browser(w).signIn("Bea", "wrong guess")).status).toBe(400);
     // (Nothing says the name and the address are one account's: a right password reads as a wrong one there, as for an address nobody has.)
+    // (After the same work: every round of the hash.)
+    const rounds = vi.spyOn(crypto.subtle, "deriveBits");
     const mine = await browser(w).signIn("ann@example.com");
     expect(mine).toMatchObject({ status: 400, body: { message: SIGN_UP_LINES.wrong } });
+    expect(rounds).toHaveBeenCalledTimes(PASSWORD.rounds);
+    rounds.mockClear();
     expect((await browser(w).signIn("nobody@example.com")).body).toEqual(mine.body);
+    expect(rounds).toHaveBeenCalledTimes(PASSWORD.rounds);
+    rounds.mockRestore();
     // The same number of counts are kept for either.
     const rows = () => (w.db.prepare("SELECT COUNT(*) AS n FROM password_tries").get() as { n: number }).n;
     const [before] = [rows()];
@@ -553,6 +562,12 @@ describe("the key passwords are sealed with", () => {
     w.env.PASSWORD_KEY_OLD = KEY;
     expect((await browser(w).signIn("Ann", "not the password")).status).toBe(400);
     expect(row()).toEqual(first);
+    // (Kept again only as it signs in.)
+    const { account } = await tryKeys({ now: NEW, old: KEY }, (w.db.prepare("SELECT id FROM users").get() as { id: string }).id, "ann", null);
+    w.db.prepare("INSERT OR REPLACE INTO password_tries (who, n, since) VALUES (?, ?, ?)").run(account, PASSWORD.wrongPerHour, Date.now());
+    expect((await browser(w).signIn("Ann")).status).toBe(400);
+    expect(row()).toEqual(first);
+    w.db.prepare("DELETE FROM password_tries").run();
     expect((await browser(w).signIn("Ann")).status).toBe(200);
     expect(row().key_id).not.toBe(first.key_id);
     delete w.env.PASSWORD_KEY_OLD;

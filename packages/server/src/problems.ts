@@ -17,7 +17,7 @@ import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
 import { SESSION_COOKIE, isSignedIn, readCookie, signInRequired, signUpFirst, type AccountEnv, type WaitUntil } from "./api.ts";
 import { readCapped } from "./body.ts";
 import { randomCode } from "./codes.ts";
-import { RateLimiter, TOO_MANY, isSessionToken, problemLimited } from "./limits.ts";
+import { RateLimiter, TOO_MANY, callerNetwork, isSessionToken, problemLimited } from "./limits.ts";
 import { cachedUserId } from "./presence.ts";
 
 const HOUR = 3_600_000;
@@ -473,7 +473,7 @@ export async function handleProblems(request: Request, env: ProblemsEnv, waitUnt
   const kind = problemKind(body);
   if (!kind) return json({ message: "Bad request" }, 400);
   const now = Date.now();
-  const ip = request.headers.get("cf-connecting-ip");
+  const ip = callerNetwork(request);
   const token = readCookie(request, SESSION_COOKIE);
   const wait = problemLimited(kind === "errors" ? "errors" : "report", { ip, session: token }, now);
   if (wait !== null) return json({ message: TOO_MANY, retryMs: wait }, 429, { "retry-after": String(Math.ceil(wait / 1000)) });

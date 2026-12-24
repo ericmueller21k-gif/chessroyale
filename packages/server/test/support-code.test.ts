@@ -136,6 +136,18 @@ describe("a support code is shown only after a proven sign-in", () => {
     expect(open.code()).toBeUndefined();
   });
 
+  it("a later refusal without a code of its own clears the last one", async () => {
+    const w = await world();
+    const mail = await signInWithIdentity(w.sql, null, "email", "pia@gmail.com", {}, T0);
+    await w.close(mail.id);
+    const b = w.browser();
+    await b.byCode("pia@gmail.com");
+    expect(b.code()).toMatch(CODE);
+    delete w.env.PASSWORD_KEY;
+    expect((await b.byCode("pia@gmail.com")).status).toBe(403);
+    expect(b.code()).toBeUndefined();
+  });
+
   it("by an emailed code, and by Google: its own account, or an address Google vouches for, never one it doesn't", async () => {
     const w = await world();
     const mail = await signInWithIdentity(w.sql, null, "email", "pia@gmail.com", {}, T0);

@@ -43,6 +43,7 @@ import { guestProfile } from "./guest-profile.ts";
 import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closeForAge, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { ageClosed } from "./closings.ts";
+import { callerNetwork } from "./limits.ts";
 import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
@@ -290,12 +291,12 @@ export function longCodeRefused(): number {
   return longWrongs;
 }
 /**
- * Codes, sign-ups, passwords, changes to a way in and usernames for a proven address (`what`, each its own count) asked for by one caller, by their address, counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
+ * Codes, sign-ups, passwords, changes to a way in and usernames for a proven address (`what`, each its own count) asked for by one caller, by their network (limits.ts), counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
  * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
  * a local server) or the address, nothing is counted; a binding that fails lets the request through (the per-address limits still hold).
  */
 async function callerMaySend(env: AccountEnv, request: Request, what: "code" | "signup" | "pass" | "change" | "claim" = "code"): Promise<boolean> {
-  const ip = request.headers.get("cf-connecting-ip");
+  const ip = callerNetwork(request);
   if (!env.SIGNIN_LIMIT || !ip) return true;
   return (await env.SIGNIN_LIMIT.limit({ key: `${what}:${ip}` }).catch(() => ({ success: true }))).success;
 }
@@ -557,7 +558,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!couldBePassword(given)) return json({ message: SIGN_UP_LINES.noNow, needsNow: true }, 400);
     const tries = await tryKeys(keys, user.id, null, readCookie(request, KNOWN_COOKIE));
     if ((await mayTry(sql, tries, now, PASSWORD.wrongPerHour)) !== "yes") return json({ message: SIGN_UP_LINES.tooMany }, 429);
-    const right = await passwordIs(sql, keys, user.id, given);
+    const right = await passwordIs(sql, keys, user.id, given, true);
     if (right === "no-key") return json({ message: SIGN_UP_LINES.off }, 503);
     if (!right) return json({ message: SIGN_UP_LINES.wrongNow, needsNow: true }, 400);
     await giveTryBack(sql, tries);
@@ -807,7 +808,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const tries = await tryKeys(keys, found?.id ?? null, typed, readCookie(request, KNOWN_COOKIE));
     const may = await mayTry(sql, tries, now, checked ? PASSWORD.wrongPerHourChecked : PASSWORD.wrongPerHour);
     if (may === "typed") return json({ message: SIGN_UP_LINES.tooMany }, 429);
-    const matched = await passwordIs(sql, keys, found?.id ?? null, b.password);
+    const matched = await passwordIs(sql, keys, found?.id ?? null, b.password, may === "yes");
     const right = may === "yes" ? matched : false;
     if (matched === "no-key") return json({ message: SIGN_UP_LINES.off }, 503);
     const user = right && found ? await getUser(sql, found.id) : null;
