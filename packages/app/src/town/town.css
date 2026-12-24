@@ -825,7 +825,7 @@ button.town-pic.player {
 /* (Its room above and below keeps the box as tall as the card's own answer line needs to stay covered under it, Dec 24.) */
 .shop-bought .shop-crate-pic {
   display: block;
-  margin: 12px auto 14px;
+  margin: 18px auto 20px;
 }
 .shop-bought .shop-crate-pic.shop-crate-drawn {
   display: flex;
