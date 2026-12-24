@@ -362,7 +362,7 @@ test("a public 50 v 50 records its rank (mode ranks PR 3; a test server records 
     await new Promise((ok) => setTimeout(ok, 1200));
     await r.continue();
   });
-  const between = await pagesSeen(ann, { result: ".screen.results", queue: ".fd-queue-mode", home: ".fd-play" });
+  const between = await pagesSeen(ann, { result: ".screen.results", queue: ".fd-queue-mode", home: ".fd-play-col" });
   await ann.getByRole("button", { name: "Play again" }).click();
   await expect(ann.getByRole("button", { name: "Play again" })).toBeDisabled();
   await expect(ann.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50", { timeout: 20_000 });

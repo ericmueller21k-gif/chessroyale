@@ -292,11 +292,11 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
   expect((await rank.boundingBox())!.height).toBeLessThan(26);
   // Play again: the results stay, the button greyed, until the queue's first picture (Dec 24, finding 124: home flashed up between).
   if (mode === "mercenary") return;
-  await page.route("**/api/squads/queue*", async (r) => {
+  await page.route("**/api/squads/play*", async (r) => {
     await new Promise((ok) => setTimeout(ok, 1200));
     await r.continue();
   });
-  const between = await pagesSeen(page, { result: ".sq-places", queue: ".fd-queue-mode", home: ".fd-play" });
+  const between = await pagesSeen(page, { result: ".sq-places", queue: ".fd-queue-mode", home: ".fd-play-col" });
   await page.getByRole("button", { name: "Play again" }).click();
   await expect(page.getByRole("button", { name: "Play again" })).toBeDisabled();
   await expect(page.locator(".fd-queue-mode")).toBeVisible({ timeout: 20_000 });
