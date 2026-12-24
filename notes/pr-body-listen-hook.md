@@ -25,7 +25,7 @@ first news came after the window was drawn and before the window listened for ch
 the tutorial's Hollow fight. The app's 4,830 unit tests passed before the last small edits (imports moved, three files put back); the two unit
 files above were run again after them. The full e2e suite hasn't run: it starts with this PR.
 
-**Merging:** clean with claude/layout-fixes-14. #1762 and #1764 will each conflict in 8 files, none of them App.tsx.
+**Merging:** main with #1764 is in. #1762 merges main after this one: 8 files, import lines, none of them App.tsx.
 
 **Lane:** targeted. `hooks.ts` is a shared foundation, so CI runs every spec.
 
