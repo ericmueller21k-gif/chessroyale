@@ -307,6 +307,20 @@ test(`looking round: a drag turns the camera about your pawn, which doesn't move
   await figuresOnScreen(page, "after the tap");
 });
 
+test("a card out of view takes no tap: the right arrow held against the Colosseum's side opens its card above the screen's edge, unseen; one tap on the street then walks you there", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await walkTo(page, [16, 43]);
+  const card = page.locator('.town-card[aria-label="The Colosseum"]');
+  await page.keyboard.down("ArrowRight");
+  await expect(card, "asked, as the arrows do").toBeAttached();
+  await page.keyboard.up("ArrowRight");
+  await expect(card, "its gate is out of view: no card to see").toBeHidden();
+  expect((await you(page)).join(","), "you stay put").toBe("16,43");
+  expect(await townTap(page, "tap-square", [15, 42]), "the street drawn").toBe(true);
+  await expect.poll(async () => (await you(page)).join(","), { message: "the first tap walks you", timeout: 8000 }).toBe("15,42");
+});
+
 /** The stills (brief: a street looking north, a home's strip, the plaza up close and from the park, the statues, the wall's corner; a look round). */
 test("stills: the fixed view (round 5)", async ({ page }) => {
   test.skip(!STILLS, "stills only (STILLS=docs/street-town-fixed)");

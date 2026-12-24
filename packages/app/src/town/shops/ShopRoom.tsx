@@ -37,7 +37,7 @@ import { mirrorFor } from "../../characters/sprite-kit.ts";
 import { artFacing } from "../../characters/sprites.ts";
 import { TOWN_ASKED, testSwitchesAllowed } from "../../test-switches.ts";
 import { setHooks } from "../../window-hooks.ts";
-import { newPt, newView, proj, setView, type CamPair } from "../camera.ts";
+import { keepSeen, newPt, newView, proj, setView, type CamPair } from "../camera.ts";
 import { SHOP_FEEL, TOWN_FEEL, type CamSet } from "../feel.ts";
 import { F as RF, FPS, P as RP, REC } from "../frame-report.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
@@ -166,7 +166,8 @@ export interface RoomArt {
   /**
    * Where the camera looks while it's at the town's zoomed-in camera (the default), in place of following you: a small room seen whole
    * (Rolling Dough's back room: the art's SHOP_ZEBRA_BACK_CAM from the table's middle, so Don Dough, his crew and you are all on a
-   * phone's screen and its edge isn't). At Close it follows you, no nearer the front than this.
+   * phone's screen and its edge isn't). It moves only as far as keeps you on screen (camera.ts `keepSeen`: the front row, a phone's side
+   * columns). At Close it follows you, no nearer the front than this.
    */
   fixCam?: { readonly x: number; readonly y: number };
   /** The sound each of its pieces' frame cues plays as that frame comes round (Rolling Dough's: the Big Mix's thump, the TV's click). */
@@ -1360,6 +1361,7 @@ function startRoom(
   let vx = 0;
   let vy = 0;
   let follow = true;
+  const gaze = { x: 0, y: 0 };
   const pt = newPt();
   const pq = [newPt(), newPt(), newPt(), newPt()];
   const P = (c: number, r: number, out = pt) => proj(v, c - camX, camY - r, 0, out);
@@ -3416,9 +3418,13 @@ function startRoom(
       you.pose(now, pose);
       let gx = marks ? marks.table.c - cam!.west : pose.x;
       let gy = marks ? marks.table.r + cam!.south : pose.y;
-      // (Rolling Dough's back room: seen whole from its own camera; at Close, following you, no nearer its front than that.)
+      // (Rolling Dough's back room: seen whole from its own camera, moved only as far as keeps you on screen; at Close, following you,
+      // no nearer its front than that.)
       const fc = art.fixCam;
-      if (fc && !marks) [gx, gy] = zoomTarget === 1 ? [fc.x, fc.y] : [gx, Math.min(gy, fc.y + 1)];
+      if (fc && !marks) {
+        if (zoomTarget === 1) ({ x: gx, y: gy } = keepSeen(v, fc.x, fc.y, pose.x, pose.y, gaze));
+        else gy = Math.min(gy, fc.y + 1);
+      }
       // (Closing in on something of the scene's: toward where its close-up looks.)
       const cu = roomFx?.closeUp;
       const cuE = cu ? cu.e() : 0;

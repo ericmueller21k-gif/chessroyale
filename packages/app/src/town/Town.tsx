@@ -3149,6 +3149,7 @@ function startTown(
    */
   const startRun = (now: number) => {
     if (closing) return;
+    if (card) setCard(null);
     releaseSquare(now, false);
     leaveClose();
     const b = lockIn(turn, look, now);
@@ -3349,7 +3350,8 @@ function startTown(
     // Pixels per square at the focus point, across and along (for the drag).
     const v = r.view;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: camX, cy: camY, kx: v.kf, ky: Math.max(8, rowSpan(r)) };
-    closing = !!card;
+    // (A card whose place is out of view shows nothing, placeCard: a tap means what it lands on, not "close it".)
+    closing = !!card && cardEl.style.visibility !== "hidden";
     const now = evAt(e);
     if (closing) return press.down(e.clientX, e.clientY, "", now);
     downHit = pickTap(at.x, at.y);
@@ -3453,7 +3455,7 @@ function startTown(
         else enterClose(p.statue); // (already standing there)
       }
     }
-    if (p.card) setCard(p.card);
+    if (p.card || card) setCard(p.card);
   };
   const onCancel = () => {
     chipPress = null;
