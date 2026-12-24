@@ -7,6 +7,7 @@ import { growingRun } from "./RecluseChild.ts";
 // (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
 import { ChandyLook, bossUi, everyBossUi, keepStranger, releaseStranger } from "./BossPowers.tsx";
 import { figure, figureWakes, onResetBeats, setFigureRun, suit, wakeFigure } from "./boss-figure.ts";
+import { bossUp } from "../characters/drawn.ts";
 import { stanceAt } from "../characters/stance.ts";
 import { type Anim, type Character, type Frame } from "../characters/sprite.ts";
 import type { Facing } from "../characters/sprite-kit.ts";
@@ -399,6 +400,7 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
   useEffect(() => {
     if (!kit) return;
     const fx = powerEffects(kit);
+    bossUp(kit.ch.name);
     warmSounds(bossSounds(kit));
     // His moves and his powers' effects are made when first read (sprite.ts lazyAnim), their parts painted when first drawn
     // (lazyParts): both done here first, in quiet slices, so what follows draws ahead from them without building a boss in one stall.

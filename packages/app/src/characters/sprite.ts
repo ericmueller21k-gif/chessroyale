@@ -11,6 +11,7 @@
  * palette swaps (a whole look, or one frame's flash).
  */
 
+import { drawings } from "./drawn.ts";
 import { LEAD, glassCloth, glazed } from "./stained-glass.ts";
 
 /** Rows of pixels; each character is a palette key. `.` and space are transparent. */
@@ -208,10 +209,11 @@ function ring(cells: Cells, key: string): Cells {
  * part drawn the same way in many frames is worked out once (frames are drawn as they first show, during play, and
  * redoing every part's outline for every frame made a big effect like the blizzard stutter on a phone). Read only.
  */
-const placings = new WeakMap<Part, Map<string, { cells: Cells; dx: number; dy: number }>>();
-function placed(part: Part, layer: Layer, glass: ReadonlySet<string> | null = null): { cells: Cells; dx: number; dy: number } {
-  let byWay = placings.get(part);
-  if (!byWay) placings.set(part, (byWay = new Map()));
+const placings = drawings<Part, Map<string, { cells: Cells; dx: number; dy: number }>>();
+function placed(id: string, part: Part, layer: Layer, glass: ReadonlySet<string> | null = null): { cells: Cells; dx: number; dy: number } {
+  const own = placings(id);
+  let byWay = own.get(part);
+  if (!byWay) own.set(part, (byWay = new Map()));
   const way = `${layer.flipX ? 1 : 0}|${layer.rot ?? 0}|${layer.wave ? JSON.stringify(layer.wave) : ""}${glass ? "|glass" : ""}`;
   let done = byWay.get(way);
   if (done) return done;
@@ -257,7 +259,7 @@ export function frameKeys(ch: Character, frame: Frame, glass: ReadonlySet<string
     // (A boss's own ground shadow: never drawn, here where every drawing of a frame is made. See `Character.boss`.)
     if (ch.boss && isGroundShadow(ch, layer.part)) continue;
     // (Writing drawn mirrored: its own pixels turned back where it stands, so the whole picture's mirror leaves it reading.)
-    const { cells, dx, dy } = placed(part, ch.mirror && ch.reads?.includes(layer.part) ? { ...layer, flipX: !layer.flipX } : layer, glass);
+    const { cells, dx, dy } = placed(ch.id, part, ch.mirror && ch.reads?.includes(layer.part) ? { ...layer, flipX: !layer.flipX } : layer, glass);
     const outlined = part.outline !== false;
     const ox = layer.x + dx + sx;
     const oy = layer.y + dy + sy;

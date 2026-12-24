@@ -4,6 +4,7 @@ import { dockSay } from "../dock-lines.ts";
 import { capital, pieceWord, ultimate } from "../boss-words.ts";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { FIRE_BURN_MS, pieceAt } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { bossKit, type BossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, cueAt, type EffectName } from "../characters/power-art.ts";
 import { CANDLE_SHOTS, candleMuzzle } from "../characters/grex.ts";
@@ -212,7 +213,6 @@ export function candleShotPath(i: number): { left: number; top: number; deg: num
   // (Its reach in its own box's size, two squares: five to seven squares.)
   return { left, top, deg: deg * 1.25 + jitter, reach: 260 + ((i * 53) % 4) * 30 };
 }
-let warmed = false;
 /**
  * His Roman candle's frames drawn ahead, a slice each animation frame, as his battle starts: his own, a shot's rocket,
  * the column of shots still up and the fireballs, so the launch doesn't stall a slow phone the first time it shows
@@ -221,8 +221,7 @@ let warmed = false;
  */
 export function prewarmGrex(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed) return;
-  warmed = true;
+  if (!kit || !drawAhead("grex")) return;
   const all = (fx: EffectName) => Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const));
   prewarmSprite(kit.ch, kit.ch.anims[kit.anims.ultimate ?? ""]?.frames ?? []);
   for (const fx of ["candleShot", "candleShots", "fireballFall"] as const) prewarm(fx, all(fx));

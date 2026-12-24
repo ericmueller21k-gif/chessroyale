@@ -28,6 +28,7 @@ import { CHANDY_FIRE_AT, CHANDY_FX, MATE_STEPS, dodgeTimeline, linesAfter, piece
 import { BOSS_POWERS, SPEECH, type ChandyMove, type DodgeLine } from "@chessroyale/core";
 import type { BossView, DodgeRun } from "../game.ts";
 import { BoardEffects, onEachFrame, prewarm, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
+import { drawAhead } from "../characters/drawn.ts";
 import { CHANDY, CHANDY_BAR, CHANDY_CLONE, CHANDY_RIFLE, type RifleStage } from "../characters/chandy.ts";
 import { CHANDY_MATE_LINES, CHANDY_SHOT_LINES } from "../characters/chandy-lines.ts";
 import { CHANDY_MATE } from "../characters/chandy-mate.ts";
@@ -501,7 +502,6 @@ export function dodgeDock(boss: BossView, run: DodgeRun, now: number): { line: s
 
 // ---------------- Made ahead ----------------
 
-let warmed = false;
 /** Draws `frames` of a sprite-kit character to its canvases (as the clones' layer and the upgrade window draw them), a slice a frame. */
 function warmCanvases(ch: typeof CHANDY_CLONE, done?: () => void): void {
   const frames = Object.entries(ch.anims).flatMap(([name, a]) => a.frames.map((_, i) => [name, i] as const));
@@ -527,8 +527,7 @@ function warmCanvases(ch: typeof CHANDY_CLONE, done?: () => void): void {
  * board art and his checkmate figure (CHANDY_MATE, on the board from your mate).
  */
 export function prewarmChandy(): void {
-  if (warmed) return;
-  warmed = true;
+  if (!drawAhead("chandy")) return;
   prewarmAnims([...Object.values(CHANDY_CLONE.anims), ...Object.values(CHANDY_RIFLE.anims)], () =>
     warmCanvases(CHANDY_CLONE, () =>
       warmCanvases(CHANDY_RIFLE, () => {

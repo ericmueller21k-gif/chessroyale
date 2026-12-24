@@ -16,6 +16,7 @@
  * Smudgy is the pilot (smudgy.ts `SMUDGY_SPRITE`); the other figures move onto it when they're next touched. `sprites.ts` lists
  * the sprites on the kit, and the facing data of figures not on it yet.
  */
+import { drawings } from "./drawn.ts";
 import { TOWN_FEEL } from "../town/feel.ts";
 import { SIDE_FEEL } from "./side-size.ts";
 import { renderFrame, type Character } from "./sprite.ts";
@@ -124,11 +125,12 @@ export function turned(ch: Character): Character {
 export const BOARD_FACING: Facing = "right";
 
 /** A frame drawn once to a canvas, by character (its look and mirror included), animation and frame. */
-const canvases = new WeakMap<Character, Map<string, HTMLCanvasElement>>();
+const canvases = drawings<Character, Map<string, HTMLCanvasElement>>();
 /** One frame of a character as a canvas, made the first time it's asked for. */
 export function spriteCanvas(ch: Character, anim: string, i: number, look?: string): HTMLCanvasElement {
-  let byFrame = canvases.get(ch);
-  if (!byFrame) canvases.set(ch, (byFrame = new Map()));
+  const own = canvases(ch.id);
+  let byFrame = own.get(ch);
+  if (!byFrame) own.set(ch, (byFrame = new Map()));
   const key = `${anim}:${i}:${look ?? ""}`;
   let c = byFrame.get(key);
   if (!c) {

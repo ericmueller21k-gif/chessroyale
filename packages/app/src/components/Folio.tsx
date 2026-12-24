@@ -3,6 +3,7 @@ import { dockSay } from "../dock-lines.ts";
 import { ultimate } from "../boss-words.ts";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { bannerLeadMs, fenAtPly, powerFxMs } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { EFFECTS, animLength } from "../characters/power-art.ts";
 import { BLOT_MS, CREASE_IN_MS, CREASE_OUT_MS, FOLD_MS, STRIKE_MS, type CreaseSide, type LineDir } from "../characters/effects/folio.ts";
 import type { BossView } from "../game.ts";
@@ -315,11 +316,9 @@ const MOMENTS: Record<"draft" | "fold" | "creaseWarn" | "crease" | "creaseEnd" |
 
 // ---------------- Drawn ahead ----------------
 
-let warmed = false;
 /** Its marks' frames drawn ahead as its battle starts, a slice a frame (a first showing never stalls a slow phone). */
 export function prewarmFolio(): void {
-  if (warmed) return;
-  warmed = true;
+  if (!drawAhead("folio")) return;
   for (const fx of ["inkMark", "inkLine", "foldPaper", "creaseEdge", "creasePencil", "inkStrike"] as const) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
 }
 

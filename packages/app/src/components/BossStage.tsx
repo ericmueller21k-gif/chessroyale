@@ -1,3 +1,4 @@
+import { bossUp } from "../characters/drawn.ts";
 import { artOf, bossKit, placeFacing } from "../characters/kits.ts";
 import { placeOnStage } from "../characters/stand.ts";
 import { SpriteAnim, prewarmAnims } from "./BossEffect.tsx";
@@ -30,6 +31,6 @@ export function BossStageFigure({ name, since, still, rise }: { name: string; si
  */
 export const prewarmBoss = (name: string | undefined): (() => void) => {
   const kit = bossKit(name);
-  if (kit) warmSounds(bossSounds(kit));
+  if (kit) (bossUp(kit.ch.name), warmSounds(bossSounds(kit)));
   return prewarmAnims(bossAnims(name));
 };

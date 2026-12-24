@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { longPlayProbe } from "./long-play-probe.js";
 import { memProbe } from "./mem-probe.js";
-import { asAdmin, asSignedIn, endBattle, matchScreens, named, pickMode, startBotLevel, test } from "./helpers.ts";
+import { anotherPlayer, asAdmin, asSignedIn, endBattle, matchScreens, named, pickMode, startBotLevel, tapInTown, test } from "./helpers.ts";
 
 /**
  * The long evening (Dec 24, notes/briefs/tight-jobs.md 19): one page, never loaded again, that goes from home to a place and back over and
@@ -84,7 +84,7 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
   async battle(page, n) {
     await page.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).click();
     await matchScreens(page);
-    const tiles = page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio");
+    const tiles = page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio", { name: /^(?!Locked)/ });
     await tiles.first().waitFor();
     const tile = BOSSES.length ? page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio", { name: BOSSES[n % BOSSES.length]!, exact: true }) : tiles.nth(n % (await tiles.count()));
     console.log(`battle ${n + 1}: ${await tile.getAttribute("aria-label")}`);
@@ -108,6 +108,68 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
     await page.waitForTimeout(2500);
     await page.getByRole("button", { name: "Home", exact: true }).last().click();
   },
+  async duel(page) {
+    // (The other player, on a page of their own that comes and goes.)
+    const other = await anotherPlayer(page.context().browser()!);
+    await named(other, "Bo");
+    const moves = (p: Page) => p.evaluate(() => (window as any).duel?.snapshot?.().moves?.length ?? -1).catch(() => -1);
+    try {
+      await pickMode(page, "1 v 1");
+      await play(page).click();
+      await other.goto(`/1v1?nolanding&debug&pool=${new URL(page.url()).searchParams.get("pool")}`);
+      await expect.poll(() => moves(page), { timeout: 90_000 }).toBeGreaterThanOrEqual(0);
+      await expect(page.locator(".dv-strip.dv-you")).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(12_000);
+      await resign(page, /^(Resign|Leave|Leave the match)$/);
+      await page.waitForTimeout(3000);
+    } finally {
+      await other.context().close();
+    }
+    if (!(await play(page).isVisible())) await page.getByRole("button", { name: /^(Home|Main menu)$/ }).last().click();
+  },
+  async squads(page) {
+    await pickMode(page, "Squads");
+    await page.getByRole("radio", { name: /^Solo queue/ }).click();
+    await play(page).click();
+    await expect.poll(() => page.evaluate(() => (window as any).squads?.lobby?.phase ?? null), { timeout: 180_000 }).toBe("bracket");
+    await expect(page.locator(".sq-game")).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(6000);
+    await resign(page, /^Resign$/);
+    await page.waitForTimeout(3000);
+    await page.getByRole("button", { name: "Home", exact: true }).last().click();
+  },
+  async tower(page) {
+    await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
+    // (Left in the tower's lobby, the town opens there the next time, its street not loaded.)
+    const room = page.locator("canvas.town-shop-canvas");
+    await expect(page.locator('canvas.town-canvas[data-ready="1"], canvas.town-shop-canvas[data-ready="1"]').first()).toBeAttached({ timeout: 60_000 });
+    if (!(await room.count())) {
+      const door = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+      await door.getByRole("button", { name: "Go in" }).click();
+    }
+    await expect(room).toHaveAttribute("data-room", "tower", { timeout: 20_000 });
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
+    await expect(async () => {
+      if (await clerk.isVisible()) return;
+      const xy = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
+      const box = await room.boundingBox();
+      await page.mouse.click(box!.x + xy.x, box!.y + xy.y);
+      await expect(clerk).toBeVisible({ timeout: 5000 });
+    }).toPass({ timeout: 40_000 });
+    await clerk.getByRole("button", { name: /^(Start$|Continue)/ }).first().click();
+    await expect.poll(() => page.evaluate(() => ((window as any).match?.phase?.kind === "play" && !document.querySelector("canvas.town-shop-canvas") ? "play" : null)), { timeout: 120_000 }).toBe("play");
+    await endBattle(page, "loss");
+    await page.getByRole("button", { name: "Back to the Battle Tower" }).first().click({ timeout: 60_000 });
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    await expect(async () => {
+      if (await play(page).isVisible()) return;
+      await page.goBack();
+      await page.getByRole("alertdialog", { name: "Leave Chess Town?" }).getByRole("button", { name: "Leave", exact: true }).click({ timeout: 3000 });
+      await expect(play(page)).toBeVisible({ timeout: 5000 });
+    }).toPass({ timeout: 40_000 });
+  },
   async autochess(page) {
     await page.getByRole("main").getByRole("button", { name: /^Auto chess/i }).click();
     const bot = page.getByRole("button", { name: "Play a bot" });
@@ -120,7 +182,7 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
   },
 };
 
-type Row = { round: number; heapMB: number; nodes: number; jsListeners: number; documents: number; workers: number; canvasMB: number; canvases: number; bitmapMB: number; imageMB: number; textureMB: number; glContexts: number } & Record<string, number>;
+type Row = { round: number; heapMB: number; buffersMB: number; embedderMB: number; nodes: number; jsListeners: number; documents: number; workers: number; canvasMB: number; canvases: number; bitmapMB: number; imageMB: number; textureMB: number; glContexts: number } & Record<string, number>;
 
 for (const place of PLACES)
   test(`${place}, there and back ${ROUNDS} times on one page: what each visit leaves`, async ({ page }) => {
@@ -136,7 +198,7 @@ for (const place of PLACES)
     await page.addInitScript(longPlayProbe);
     await asAdmin(page);
     await named(page, "Evening");
-    await page.goto("/?nolanding&debug&pace=quick&sky=day");
+    await page.goto(`/?nolanding&debug&pace=quick&sky=day&pool=long-${place}-${test.info().project.name}`);
     await asSignedIn(page, "evening");
     await page.reload();
     await play(page).waitFor();
@@ -148,11 +210,11 @@ for (const place of PLACES)
       await play(page).waitFor({ timeout: 60_000 });
       await page.waitForTimeout(2500);
       for (let i = 0; i < 3; i++) (await cdp.send("HeapProfiler.collectGarbage"), await page.waitForTimeout(250));
-      const heap = (await cdp.send("Runtime.getHeapUsage")) as { usedSize: number };
+      const heap = (await cdp.send("Runtime.getHeapUsage")) as { usedSize: number; embedderHeapUsedSize?: number; backingStorageSize?: number };
       const dom = (await cdp.send("Memory.getDOMCounters")) as { documents: number; nodes: number; jsEventListeners: number };
       const m = await page.evaluate(() => (window as any).__mem());
       const long = await page.evaluate(() => (window as any).__long(1000));
-      const row = { round, heapMB: Math.round(heap.usedSize / 1e4) / 100, nodes: dom.nodes, jsListeners: dom.jsEventListeners, documents: dom.documents, workers: page.workers().length, ...m, ...long.counts } as Row;
+      const row = { round, heapMB: Math.round(heap.usedSize / 1e4) / 100, buffersMB: Math.round((heap.backingStorageSize ?? 0) / 1e4) / 100, embedderMB: Math.round((heap.embedderHeapUsedSize ?? 0) / 1e4) / 100, nodes: dom.nodes, jsListeners: dom.jsEventListeners, documents: dom.documents, workers: page.workers().length, ...m, ...long.counts } as Row;
       rows.push(row);
       whole = { ...long, who: await page.evaluate(() => (window as any).__memWho()) };
       if (OUT) {
