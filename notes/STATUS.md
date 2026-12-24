@@ -1349,6 +1349,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 01:11Z: crash hunt 3 review: FIX FIRST** (the server's move too strong on easy levels, raids waiting 15 s a person, a late answer lost, hunt not fully
   seeded): back with its author, then a delta by session_01JuCWRtQXLFnsU71cSXsHa2. #1742 is live.
 - **Dec 24, 01:16Z: held seats** = #1751, claude/load-2 99610611c (code as b84afdc15); review asked of session_01JuCWRrttLfyQeFoX9WTAVY. Merges on its review and green.
+- **Dec 24, 01:35Z: #1748 home card** fixed after the layout watch's FIX FIRST: now 1976b8bae, back with the watch. Main's full run of e6758793d: 1,946
+  passed, 0 failed, 0 flaky.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
