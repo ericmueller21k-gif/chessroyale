@@ -22,13 +22,18 @@ const locker = async (page: Page) => {
   await tab(page, "locker");
   await page.locator(".locker-item").first().waitFor();
 };
-/** The coin pop-up as an account that can buy sees it (the page's own is a guest's), with a purchase and an item bought with coins. */
-const coins = async (page: Page) => {
+/** The coins' heads-up as an account that can buy sees it (the page's own is a guest's, who gets none). */
+const headsUp = async (page: Page) => {
   await page.route("**/api/buy", async (route) => {
     const res = await route.fetch();
     const buy = (await res.json()) as { packs: object[] };
     await route.fulfill({ response: res, json: { ...buy, line: null, askBand: true, headsUp: true, packs: buy.packs.map((p) => ({ ...p, line: null })) } });
   });
+  await page.locator(".shop-coins-buy").click();
+  await page.locator(".coin-heads-up").waitFor();
+};
+/** The coin pop-up after it, with a purchase and an item bought with coins. */
+const coins = async (page: Page) => {
   await page.route("**/api/buy/purchases", (route) =>
     route.fulfill({
       json: {
@@ -39,7 +44,7 @@ const coins = async (page: Page) => {
       },
     }),
   );
-  await page.locator(".shop-coins-buy").click();
+  await headsUp(page);
   await page.locator(".coin-heads-up .primary").click();
   await page.locator(".coins-pack:not(.greyed)").first().waitFor();
 };
@@ -89,10 +94,7 @@ export const SHOP_SCREENS: readonly Screen[] = [
     await locker(page);
     await page.locator(".locker-peek").first().click();
   }),
-  shop("the coins' heads-up", ["coins"], async (page) => {
-    await page.locator(".shop-coins-buy").click();
-    await page.locator(".coin-heads-up").waitFor();
-  }),
+  shop("the coins' heads-up", ["coins"], headsUp),
   shop("the coin pop-up", ["coins"], coins),
   shop("the birthday question", ["coins"], async (page) => {
     await coins(page);
