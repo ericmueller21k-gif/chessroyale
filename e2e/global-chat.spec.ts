@@ -40,7 +40,7 @@ async function turnOn(page: Page) {
   await chat.getByRole("button", { name: "Turn on chat" }).click();
   const notice = page.getByRole("dialog", { name: "Turn on chat?" });
   if (await notice.isVisible().catch(() => false)) await notice.getByRole("button", { name: "Turn on chat" }).click();
-  await expect(chat.getByText("Chat is off.")).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toHaveCount(0);
 }
 
 const field = (p: Page) => p.getByRole("region", { name: "Global chat" }).getByRole("textbox", { name: "Send a message" });
@@ -81,7 +81,7 @@ test("chat is off by default; turning it on shows the notice once (Not now keeps
   const ann = await player(browser, `Ann${run}`, room, { off: true });
   const chat = ann.getByRole("region", { name: "Global chat" });
   // Off by default: nothing to read, and the band says why in the field's place (the band keeps its place).
-  await expect(chat.getByText("Chat is off.")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toBeVisible();
   await expect(field(ann)).toBeDisabled();
   await expect(field(ann)).toHaveAttribute("placeholder", "Chat is off");
   await chat.getByRole("button", { name: "Chat settings" }).click();
@@ -95,7 +95,7 @@ test("chat is off by default; turning it on shows the notice once (Not now keeps
   );
   await notice.getByRole("button", { name: "Not now" }).click();
   await expect(notice).toBeHidden();
-  await expect(chat.getByText("Chat is off.")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toBeVisible();
   await chat.getByRole("button", { name: "Turn on chat" }).click();
   await notice.getByRole("button", { name: "Turn on chat" }).click();
   await expect(field(ann)).toBeEnabled();
@@ -108,7 +108,7 @@ test("chat is off by default; turning it on shows the notice once (Not now keeps
   // Off from the gear; on again with no notice (it showed once).
   await chat.getByRole("button", { name: "Chat settings" }).click();
   await chat.getByRole("switch", { name: /Chat/ }).click();
-  await expect(chat.getByText("Chat is off.")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toBeVisible();
   await chat.getByRole("button", { name: "Turn on chat" }).click();
   await expect(notice).toBeHidden();
   await expect(field(ann)).toBeEnabled();
@@ -223,6 +223,19 @@ test("a phone has no right column: no global chat is drawn or polled there", asy
   await expect(page.getByRole("region", { name: "Global chat" })).toHaveCount(0);
   await page.waitForTimeout(1500);
   expect(asked.filter((u) => /[?&]chat=/.test(u))).toEqual([]);
+});
+
+test("a phone's chat turns on from the chat itself (Dec 24: its notice opened under the chat's sheet, so the tap did nothing)", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, `Phon${run}`);
+  await page.goto(`/?chatroom=phone${run}`);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(page);
+  await page.reload();
+  await page.locator(".fd-top").getByRole("button", { name: /chat/i }).click();
+  const chat = page.getByRole("region", { name: "Global chat" });
+  await chat.getByRole("button", { name: "Turn on chat" }).click();
+  await page.getByRole("dialog", { name: "Turn on chat?" }).getByRole("button", { name: "Turn on chat" }).click({ timeout: 10_000 });
+  await expect(chat.getByRole("textbox", { name: "Send a message" })).toBeEnabled();
 });
 
 // ---------------- The column: the same place on every screen ----------------

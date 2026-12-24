@@ -14825,6 +14825,10 @@ button.fd-logo {
     border-radius: 22px;
   }
 }
+/* "Turn on chat?" (ChatOptIn.tsx) opens from the phone's chat too, a sheet over the page: over it (Dec 24: it opened behind). */
+.fd-sheet-scrim.chat-optin-scrim {
+  z-index: 71;
+}
 /* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
    words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. The refund flow's moments are the same
    card (payments PR 9, Coins.tsx RefundCard; Eric, Dec 2: "keep our normal color scheme"). */
@@ -17104,10 +17108,6 @@ button.fd-seat {
   :root:not(.tablet-across) .fd-wait-chat .qhead-title {
     font-size: 12px;
   }
-  :root:not(.tablet-across) .fd-wait-chat .qhead-sub {
-    margin-left: 6px;
-    text-wrap: balance;
-  }
   :root:not(.tablet-across) .fd-wait-chat .qtype {
     padding-inline: 6px;
   }
@@ -17846,16 +17846,6 @@ img.qicon {
 .qchat-lobby .qhead-title {
   flex: none;
   font-size: 13px;
-}
-/* (One line in a computer's 280 px queue column: shorter words, Dec 22.) */
-.qhead-sub {
-  min-width: 0;
-  margin-left: 8px;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--qc-muted);
-  font-size: 11px;
-  line-height: 12px;
 }
 .qchat-lobby .qhead-btn {
   color: var(--qc-muted);
@@ -20134,11 +20124,6 @@ img.qicon {
   align-items: center;
   gap: 8px;
   text-align: center;
-}
-.gchat-off p {
-  /* (As wide as the chat, so a longer line in another language moves nothing.) */
-  align-self: stretch;
-  margin: 0;
 }
 .gchat-turn-on {
   border: 0;

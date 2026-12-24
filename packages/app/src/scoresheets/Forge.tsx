@@ -504,7 +504,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
       }),
     );
   const say: Partial<Record<FlowStep, ComponentChildren>> = {
-    pick: <strong>{t("scoresheets.whichItem", { forge: forgeWord(tier) })}</strong>,
+    pick: <strong>{t("scoresheets.whichItem")}</strong>,
     replace:
       plan?.kind === "pick" ? (
         <>
