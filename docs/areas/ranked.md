@@ -182,7 +182,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
       (`duelTalkSpot`: White's a4, Black's h5, outside every zone; [2026-12-13-eight-lines.md](../decisions/2026-12-13-eight-lines.md)), and
       5, 4, 3, 2, 1 pop in the board's middle (Dash's count, `.cc-num`, smaller; black in the light theme, white in the dark);
     - **your lines** through both: your picked quick lines (`QUICK_CHAT.maxLines`, 8) as buttons along your third rank, one a square,
-      a to h from your side (a board under 420 px: two rows of four on your third and second ranks, two squares each, Dec 17), under your pawn and clear of the zones and the countdown. A tap says it from your pawn in the town's
+      a to h from your side (a board under 420 px: two rows of four on your third and second ranks, two squares each, Dec 17; a long phrase takes two lines there, Dec 24), under your pawn and clear of the zones and the countdown. A tap says it from your pawn in the town's
       bubble (`readMs` long, or until your next line); the other player's lines come from theirs. It's the game's chat (`DuelTalk`:
       the relay, the limits, mutes, a ban, reports; the line is in the chat box too, a typed one comes from the pawn as well). The
       buttons gray while a line can't go (a guest, a device too young, chat's opt-in off: a tap asks to turn it on; chat off on the

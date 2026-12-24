@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
+import { CHAT_PACKS, DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
 import { DUEL_PONG } from "@chessroyale/chess/duel";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
@@ -698,7 +698,7 @@ test("on a phone a 16-letter name beside a rank and a flag is whole in both stri
 });
 
 /** Dec 24 (the layout audit's 120 and 121): names whole in the vote were cut once "10:00" showed, and an offer moved the chat 28 to 48 px. */
-test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; a draw offer from a 16-letter name keeps the row's height and both buttons whole, and nothing under it moves", { tag: "@phone-only" }, async ({ browser }) => {
+test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; a draw offer from a 16-letter name keeps the row's height and both buttons whole, and nothing under it moves; every phrase fits its tile in the start", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Maximilian Wolfe");
   const b = await player(browser, "Bartholomew King");
@@ -720,6 +720,26 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
   const vote = [await strips(a), await strips(b)];
   for (const s of vote.flat()) expect(s.whole, `"${s.name}" in the vote`).toBe(true);
   for (const p of [a, b]) await p.evaluate(() => (window as unknown as { duel: { pick(zone: string): void } }).duel.pick("rapid"));
+  // Every phrase a player can pick, in a tile of the start: whole inside it on each phone.
+  const phrases = CHAT_PACKS.filter((p) => p.kind === "phrases" && !p.retired).flatMap((p) => p.lines.map((l) => l.text));
+  const tile = b.locator(".dv-sx-line").first();
+  await expect(tile).toBeVisible();
+  for (const [width, height] of [[320, 568], [390, 664], [440, 786], [360, 640]] as const) {
+    await b.setViewportSize({ width, height });
+    const out = await tile.evaluate((e, phrases) => {
+      const was = e.textContent;
+      const run = phrases.filter((phrase) => {
+        e.firstChild!.textContent = phrase;
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        const [w, t] = [words.getBoundingClientRect(), e.getBoundingClientRect()];
+        return w.left < t.left || w.right > t.right || w.top < t.top || w.bottom > t.bottom || parseFloat(getComputedStyle(e).fontSize) < 8;
+      });
+      e.firstChild!.textContent = was;
+      return run;
+    }, phrases);
+    expect(out, `${width} px: phrases that run out of their tile`).toEqual([]);
+  }
   await waitForPlay(a, b);
   for (const p of [a, b]) await expect(p.locator(".dv-strip .dv-clock").first()).toHaveText("10:00");
   expect([await strips(a), await strips(b)], "at 10:00, as in the vote").toEqual(vote);

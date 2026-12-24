@@ -26381,7 +26381,8 @@ button.sq-tiny {
   scale: 0.92;
 }
 /* A phone's board (under 420 px, Dec 17): a square was 33 px with 8 px words and "Thanks!" broke in two, so the eight lines are two rows of
-   four, each two squares wide, on your third and second ranks (your pawns are under them only until play starts): one line each, 12 px. */
+   four, each two squares wide, on your third and second ranks (your pawns are under them only until play starts), 12 px. The defaults are
+   one line each; a longer pick ("Defend the king!") takes two, broken between words (Dec 24: on one it ran out of its tile). */
 @container (max-width: 419px) {
   .dv-sx-line {
     top: calc(62.5% + var(--r) * 12.5%);
@@ -26389,7 +26390,7 @@ button.sq-tiny {
     width: 25%;
     /* (12 px from a 290 px board, a 360 px phone's; smaller only on a 320 px phone's, 220 px, where "Good luck!" ran out of its tile.) */
     font-size: clamp(8px, calc(var(--board-size) * 0.0417), 12px);
-    white-space: nowrap;
+    text-wrap: balance;
     overflow-wrap: normal;
     scale: 0.94;
   }
