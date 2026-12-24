@@ -47,11 +47,11 @@ async function play(ratings: number[], brains: string[], games: number, seed: nu
     const [kind, at] = brain.split("@") as [string, string?];
     const nodes = Number(at ?? RANKED_1V1.bot.standIn.nodes);
     const t = kind.startsWith("t") ? Number(kind.slice(1)) : null;
-    const settings = t === null ? BOSS_STAND_IN : { ...BOSS_STAND_IN, draw: [[0, t], [1, t]] as const };
+    const settings = { ...BOSS_STAND_IN, draw: t === null ? RANKED_1V1.bot.standIn.draw : ([[0, t], [1, t]] as const) };
     const theBot = async (fen: string) => {
       if (kind === "maia") return human(fen);
       if (kind === "sf") return engine.playAtElo(fen, Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, rating)));
-      return easyDraw(fen, await engine.topMovesAt(fen, settings.looks, nodes), rating, rng, settings as typeof BOSS_STAND_IN);
+      return easyDraw(fen, await engine.topMovesAt(fen, settings.looks, nodes), rating, rng, settings);
     };
     const bot = g % 2 ? "b" : "w";
     const chess = new Chess();

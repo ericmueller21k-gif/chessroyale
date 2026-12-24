@@ -805,7 +805,7 @@ export class BotDuel implements DuelSession {
 
   /**
    * Maia's own draw at the bot's rating when she's ready and answers in time (its think, or a boss's wait for her if that's longer), so she
-   * takes over from the next move once she's loaded. Else the bosses' easy stand-in (easyDraw) up to `standIn.upTo`, and Stockfish at
+   * takes over from the next move once she's loaded. Else the bosses' stand-in (easyDraw) with the bots' own `standIn.draw`, up to its `upTo`, and Stockfish at
    * that strength above it.
    */
   private async engineMove(fen: string, budgetMs: number): Promise<string> {
@@ -817,8 +817,8 @@ export class BotDuel implements DuelSession {
       if (a?.best) return a.best;
     }
     const engine = await ownEngine();
-    const { upTo, nodes } = RANKED_1V1.bot.standIn;
-    if (this.rating <= upTo) return easyDraw(fen, await engine.topMovesAt(fen, BOSS_STAND_IN.looks, nodes), this.rating, Math.random);
+    const { upTo, nodes, draw } = RANKED_1V1.bot.standIn;
+    if (this.rating <= upTo) return easyDraw(fen, await engine.topMovesAt(fen, BOSS_STAND_IN.looks, nodes), this.rating, Math.random, { ...BOSS_STAND_IN, draw });
     return engine.playAtElo(fen, Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, this.rating)), undefined, Math.max(150, budgetMs * 0.8));
   }
 

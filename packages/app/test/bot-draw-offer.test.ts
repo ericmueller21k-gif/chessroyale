@@ -153,7 +153,7 @@ describe("a bot's moves without Maia (docs/decisions/2026-12-24-town-bots-no-mai
     return { asked: [...asked], first: s.moves[at], own: own.from + own.to + (own.promotion ?? "") };
   }
 
-  it("rated standIn.upTo or under, the bosses' easy stand-in; above it, Stockfish at the bot's strength", async () => {
+  it("rated standIn.upTo or under, the stand-in; above it, Stockfish at the bot's strength", async () => {
     for (const rating of [600, upTo]) expect(new Set((await played(rating)).asked)).toEqual(new Set([standIn]));
     expect(new Set((await played(upTo + 100)).asked)).toEqual(new Set([upTo + 100]));
   });
@@ -162,9 +162,9 @@ describe("a bot's moves without Maia (docs/decisions/2026-12-24-town-bots-no-mai
     vi.stubGlobal("Worker", class {});
     try {
       maia = { candidates: () => new Promise(() => undefined) };
-      for (const [rating, by] of [[800, standIn], [2300, 2300]] as const) {
+      for (const rating of [800, 2000]) {
         const r = await played(rating);
-        expect(r.asked).toContain(by);
+        expect(new Set(r.asked)).toEqual(new Set([standIn]));
         expect(r.first).toBe(r.own);
       }
       expect(BOSS_BRAIN.timeoutMs).toBeLessThan(RANKED_1V1.bot.stallMs);

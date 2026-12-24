@@ -5199,8 +5199,9 @@ export const RANKED_1V1 = {
    * than `clockShare` of what its clock has left). An engine that hasn't answered `stallMs` past its think (an error, a paused or
    * hung worker) is given up on, and the bot plays a legal move at random, as a resident does while Maia is down.
    *
-   * `standIn`: without Maia, a bot rated `upTo` or under plays the bosses' easy stand-in (BOSS_STAND_IN's draw at its rating), from a
-   * search of `nodes`, small enough for a phone in a bullet game. Stockfish's own strength stops at 1320, with no blunders
+   * `standIn`: without Maia, a bot rated `upTo` or under plays the bosses' stand-in (easyDraw, BOSS_STAND_IN) with its own `draw`, from a
+   * search of `nodes`, small enough for a phone in a bullet game. Its own, because the bosses' is set against their powers, and in plain
+   * chess it lost nearly every game; and Stockfish at a bot's rating is much weaker than Maia there from about 1100 up
    * (docs/decisions/2026-12-24-town-bots-no-maia.md; reports/town-bots.md).
    *
    * `draw`: how the bot answers your draw offer (Eric, Dec 2: a bot that never answered locked the game;
@@ -5221,7 +5222,20 @@ export const RANKED_1V1 = {
     thinkMs: [600, 2600] as readonly [number, number],
     clockShare: 0.05,
     stallMs: 4000,
-    standIn: { upTo: 1500, nodes: 40_000 },
+    standIn: {
+      upTo: 2500,
+      nodes: 40_000,
+      draw: [
+        [700, 10],
+        [900, 10],
+        [1100, 9],
+        [1300, 8],
+        [1500, 6.5],
+        [1700, 6],
+        [2000, 4],
+        [2500, 2],
+      ] as readonly (readonly [number, number])[],
+    },
     draw: { answerMs: [600, 1100] as readonly [number, number], evalNodes: 40_000, behind: 0.2, level: 0.06, fromPly: 30, fewPieces: 4, fewLevel: 0.12, behindMaterial: 3 },
     greetMs: [500, 2500] as readonly [number, number],
   },
