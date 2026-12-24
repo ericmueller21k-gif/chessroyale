@@ -9,6 +9,7 @@ import { bossKit, placeFacing } from "../characters/kits.ts";
 import { overShots, resultFigures } from "./BossCharacter.tsx";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { pawnLook } from "../looks.ts";
+import { usePhoneRoom } from "./phone-room.ts";
 import { questRowsBy, questsForYou, questsMovedBy, type QuestMoved } from "../quests.ts";
 import { markXpFilled, xpFilled } from "../xp.ts";
 import { SpriteAnim } from "./BossEffect.tsx";
@@ -182,12 +183,18 @@ export function BossLineup({ names, result, room = lineupRoom(names, result) }: 
   );
 }
 
+/** The row is never drawn less tall than this for a climb's end (px). */
+const MIN_DUO_PX = 65;
+
 /** The bosses and your pawn in one row, the pawn facing them. `hopAt`: when a level was reached (its hop and ring). The row's height grows by
  *  the room the bosses' end beats take over and under the lineup. */
 export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly string[]; result: EndTone; hopAt: number; side?: "w" | "b" }) {
   const room = lineupRoom(names, result);
+  const tall = LINEUP.row + room.top + room.bottom;
+  // (A climb's end on a phone, Dec 24: smaller by what its row of beaten bosses needs to stand whole above the button.)
+  const row = usePhoneRoom(".tw-climb-bosses", (el, h) => (el.style.zoom = h === null ? "" : String(Math.min(1, Math.max(MIN_DUO_PX, h) / tall))), [tall]);
   return (
-    <div class={`es-duo es-is-${result}`} style={{ height: `${LINEUP.row + room.top + room.bottom}px`, paddingBottom: `${room.bottom}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
       <BossLineup names={names} result={result} room={room} />
       <EndPawn hopAt={hopAt} side={side} />
     </div>

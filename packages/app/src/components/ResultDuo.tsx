@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { KING_ATTACK } from "@chessroyale/chess";
 import type { GameView } from "../game.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
@@ -6,10 +6,10 @@ import { bodyHeight } from "../characters/body.ts";
 import { bossKitOf, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { pawnLook } from "../looks.ts";
-import { questsForYou } from "../quests.ts";
 import { BossCharacter, bossStage, resultFigures } from "./BossCharacter.tsx";
 import { YourPawn } from "./BossDock.tsx";
 import { SpriteAnim } from "./BossEffect.tsx";
+import { pxOf, usePhoneRoom } from "./phone-room.ts";
 
 /**
  * A boss battle's result (Eric, Nov 9: "get rid of the king in the victory and defeat screen entirely … it always shows our pawn
@@ -31,46 +31,6 @@ export const RESULT_ATTACK_MS = KING_ATTACK.leaveAt - KING_ATTACK.landAt;
 
 /** His body and the rows under his feet are never drawn less tall than this on a phone (px; Dec 6, a 640 px tall window's). */
 const MIN_BODY_PX = 54;
-/** Two quest rows' room is kept from the start, so nothing moves as the quests come (more are rare: Play again is then a scroll away). */
-const QUEST_ROWS = 2;
-
-/**
- * On a phone the pair gives up only the height still missing for Play again to be whole on the screen, after the gaps, the coin strip and
- * the quests card have (end-screen.css): his scale at most `--rd-kh`, from everything else's height down to that button (Dec 24).
- */
-function usePairFit(rows: number, below: number, body: number) {
-  const row = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = row.current!;
-    const screen = el.closest<HTMLElement>(".screen");
-    const head = screen?.querySelector(".es-head");
-    if (!screen || !head) return;
-    const px = (e: Element, name: string) => parseFloat(getComputedStyle(e).getPropertyValue(name)) || 0;
-    const fit = () => {
-      const play = screen.querySelector(".actions .btn-primary");
-      if (innerWidth >= 900 || !play) return el.style.removeProperty("--rd-kh");
-      const card = screen.querySelector(".es-quests");
-      const two = card && questsForYou() !== false ? px(card, "padding-top") + px(card, "padding-bottom") + QUEST_ROWS * px(card, "grid-auto-rows") + (QUEST_ROWS - 1) * px(card, "row-gap") : 0;
-      const wait = card ? Math.max(0, two - card.getBoundingClientRect().height) : 0;
-      const top = screen.getBoundingClientRect().top + scrollY + px(screen, "padding-top");
-      const rest = top + play.getBoundingClientRect().bottom - head.getBoundingClientRect().top - el.getBoundingClientRect().height + wait;
-      const room = innerHeight - 4 - rest - px(el.querySelector(".boss-char")!, "margin-top");
-      // (The row's foot keeps his frame's rows under his feet, less the gap under it: end-screen.css.)
-      const k = Math.min(room / rows, (room + px(el, "--es-gap")) / (rows + below));
-      el.style.setProperty("--rd-kh", String(Math.max(MIN_BODY_PX / (body + below), k)));
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    for (const e of [head, el.closest(".es-rewards")!]) ro.observe(e);
-    addEventListener("resize", fit);
-    return () => {
-      ro.disconnect();
-      removeEventListener("resize", fit);
-    };
-  }, [rows, below, body]);
-  return row;
-}
-
 export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; result: "crowd" | "boss" | "draw"; hopAt?: number }) {
   const boss = match.boss!;
   // (The kit of the form he's in: the Hidden Boss's child has no attack, so none on his loss screen.)
@@ -118,7 +78,19 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   const body = kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70;
   // (The Hidden Boss's box keeps his frame's empty rows over his head and is at least 172 px at 1.25: end-screen.css, `.ch-recluse`.)
   const feet = kit?.ch.foot[1] ?? 70;
-  const row = usePairFit(kit?.ch.id.startsWith("recluse") ? Math.max(172 / 1.25, feet) : feet - top, below, body);
+  const rows = kit?.ch.id.startsWith("recluse") ? Math.max(172 / 1.25, feet) : feet - top;
+  // (On a phone, his scale at most what the room for the row allows: `--rd-kh`, end-screen.css.)
+  const row = usePhoneRoom(
+    ".actions .btn-primary",
+    (el, room) => {
+      if (room === null) return void el.style.removeProperty("--rd-kh");
+      const his = room - pxOf(el.querySelector(".boss-char")!, "margin-top");
+      // (The row's foot keeps his frame's rows under his feet, less the gap under it: end-screen.css.)
+      const k = Math.min(his / rows, (his + pxOf(el, "--es-gap")) / (rows + below));
+      el.style.setProperty("--rd-kh", String(Math.max(MIN_BODY_PX / (body + below), k)));
+    },
+    [rows, below, body],
+  );
   // (`--rd-bh`: his body's height from his head to his feet, his frame's px: your pawn is drawn at 3/4 of it, Eric, Dec 5.)
   // (The row's room: the XP bar's width, a container its places are worked out in. Eric, Dec 5: docs/decisions/2026-12-05-boss-room-every-size.md.)
   return (

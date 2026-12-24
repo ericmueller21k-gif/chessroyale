@@ -269,13 +269,18 @@ test("the Hidden Boss's loss on a 360 × 640 phone: his row as short as another 
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
   const page = await ctx.newPage();
-  await page.goto("/?scene=boss-loss&boss=recluse");
-  await expect(page.locator(".results-duo .ch-recluse")).toHaveCount(1, { timeout: 30_000 });
-  const m = await page.evaluate(() => {
+  const measure = () => page.evaluate(() => {
     const home = [...document.querySelectorAll("button, a")].find((b) => /^\s*Home\s*$/.test(b.textContent ?? ""))!.getBoundingClientRect();
     return { row: document.querySelector(".results-duo")!.getBoundingClientRect().height, home: home.bottom, vh: innerHeight };
   });
-  expect(m.row, "his row's height").toBeLessThan(130);
+  await page.goto("/?scene=boss-loss&boss=gingerbread");
+  await expect(page.locator(".results-duo .ch-gingerbread")).toHaveCount(1, { timeout: 30_000 });
+  const ginger = (await measure()).row;
+  await page.goto("/?scene=boss-loss&boss=recluse");
+  await expect(page.locator(".results-duo .ch-recluse")).toHaveCount(1, { timeout: 30_000 });
+  const m = await measure();
+  // (Was under 130 px, while every boss was drawn at one small height there. Since Dec 24 they take all the room Home leaves them.)
+  expect(m.row, "his row's height, beside Gingerbread's").toBeLessThanOrEqual(ginger + 1);
   expect(m.home, "Home's bottom inside the screen").toBeLessThanOrEqual(m.vh);
   await ctx.close();
 });
@@ -313,7 +318,7 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to 
   // (An online raid with its chat; a boss battle with a Last Stand; a tower climb's end; the 50 v 50's podium, whose quests are lower down.
   // The numbers: the boss's least height at each size. He and your pawn give up room last, after the gaps, the coin strip and the quests:
   // full size is 230 and 198 px for the Stranger, 137 for Gingerbread. The first try drew them at 116, 51 and 51 in the raid.)
-  for (const [scene, name, tall] of [["raid&boss=stranger&chat", "Play again", [200, 100, 80]], ["boss-win-stand", "Play again", [137, 85, 64]], ["boss-win", "Play again", [137, 137, 137]], ["tower-climb-over", "Back to the Battle Tower", null], ["crowd-ranked", "Play again", null]] as const)
+  for (const [scene, name, tall] of [["raid&boss=stranger&chat", "Play again", [200, 100, 80]], ["boss-win-stand", "Play again", [137, 85, 64]], ["boss-win", "Play again", [137, 137, 88]], ["tower-climb-over", "Back to the Battle Tower", null], ["crowd-ranked", "Play again", null]] as const)
     for (const [i, [width, height]] of ([[440, 786], [390, 664], [360, 640]] as const).entries()) {
       const at = `${scene} at ${width} × ${height}`;
       await page.setViewportSize({ width, height });
@@ -329,7 +334,10 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to 
       const button = page.getByRole("button", { name, exact: true }).first();
       const box = (await button.boundingBox())!;
       expect(box.y + box.height, `${at}: ${name}'s foot`).toBeLessThanOrEqual(height);
-      if (scene !== "tower-climb-over") {
+      if (scene === "tower-climb-over") {
+        const faces = (await page.getByTestId("tw-climb-bosses").boundingBox())!;
+        expect(faces.y + faces.height, `${at}: the row of beaten bosses above the button`).toBeLessThanOrEqual(box.y);
+      } else {
         const over = await page.evaluate(() => {
           const boxes = [...document.querySelectorAll(".results-top .es-coin-strip, .results-top .es-quests, .results-top .ls-card, .results-top .actions")].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
           return boxes.slice(1).map((b, i) => Math.round(b.top - boxes[i]!.bottom)).filter((gap) => gap < 0);

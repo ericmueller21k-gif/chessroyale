@@ -794,6 +794,27 @@ test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lin
     expect({ under: seen.under, out: seen.out }, `${at}: under or past the edge`).toEqual({ under: [], out: 0 });
     await field.fill("");
   }
+  // (With the quick lines or the emoji open, the champion's one-row words lie over the older messages, off the tabs, as with both closed:
+  // the feed shrank to 6 px and sent them over the tabs.)
+  await page.setViewportSize({ width: 440, height: 786 });
+  await page.evaluate(() => { const m = (window as any).match, ids = m.standings().map((s: any) => s.id); ["Good luck", "gg"].forEach((text, i) => m.chat.onLine({ n: 9e5 + i, from: ids[i], say: "", text, to: "all", team: null, at: Date.now() })); m.emit(); });
+  const line = "My power... it won't take hold!";
+  for (const picker of [".qtype-quick", ".qtype-emo"]) {
+    await page.locator(`.dk-panel ${picker}`).click();
+    await expect(async () => {
+      await page.evaluate((l) => (window as any).sayKing(l), line);
+      await page.waitForTimeout(600);
+      const at = await page.evaluate((l) => {
+        const b = document.querySelector<HTMLElement>(`.dk-strip .gk-bubble[aria-label="${l}"]`)!;
+        const last = [...document.querySelectorAll(".dk-panel .qfeed > .qline")].at(-1)!.getBoundingClientRect();
+        return { shown: getComputedStyle(b).visibility, top: b.getBoundingClientRect().top, bottom: b.getBoundingClientRect().bottom, tabs: document.querySelector(".dk-panel .bp-tabs")!.getBoundingClientRect().bottom, last: last.top };
+      }, line);
+      expect(at.shown, `${picker}: his words shown`).toBe("visible");
+      expect(at.top, `${picker}: under the tabs`).toBeGreaterThanOrEqual(at.tabs);
+      expect(at.bottom, `${picker}: over the newest message`).toBeLessThanOrEqual(at.last);
+    }).toPass({ timeout: 20_000 });
+    await page.locator(`.dk-panel ${picker}`).click();
+  }
   // (A tower party's panel at 320 px is 120 px wide, your pawn beside it: the three buttons are still all there.)
   await page.addStyleTag({ content: ".dk-panel { width: 120px !important; flex: none !important; }" });
   expect(await page.locator(".dk-panel").evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(120);

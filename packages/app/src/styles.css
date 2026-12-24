@@ -9842,6 +9842,12 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 700;
   line-height: 1.35;
 }
+/* (320 x 568: the fullest card's second button ended 20 px under the screen, Dec 24.) */
+@media (max-height: 600px) {
+  .reward-text {
+    font-size: 13px;
+  }
+}
 .reward-kept {
   font-weight: 400;
   font-size: 13px;
@@ -29587,7 +29593,9 @@ body.mo-on .mm-scrim {
   width: 34px;
   height: 28px;
 }
+/* (Two lines' room with the quick lines or the emoji open too: it shrank to 6 px, and the champion's words went over the tabs.) */
 .bp-chat .qchat-full .qfeed {
+  min-height: 52px;
   padding: 3px 8px;
 }
 .bp-chat .qchat-full .qtype {
