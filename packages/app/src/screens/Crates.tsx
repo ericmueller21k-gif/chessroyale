@@ -1047,7 +1047,7 @@ export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: bool
         {ITEM_COLORS.map((c) => (
           <span key={c.id} class="color-chip">
             <i style={{ background: c.hex2 ? `linear-gradient(135deg, ${c.hex}, ${c.hex2}, ${c.hex})` : c.hex }} />
-            <Fit k="crates.colorChance" vars={{ color: colorWord(c.id), odds: percent(c.weight) }} en={`${c.name} ${c.weight}%`} room={[2, 4]} />
+            <Fit k="crates.colorChance" vars={{ color: colorWord(c.id), odds: percent(c.weight) }} en={`${c.name} ${c.weight}%`} hold="least" room={[2, 4]} />
           </span>
         ))}
       </div>
