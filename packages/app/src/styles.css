@@ -32210,9 +32210,10 @@ body.mo-on .mm-scrim {
   gap: 10px;
 }
 .qo-label {
-  display: flex;
+  display: grid;
+  /* (Half the row each, so the time's words have all of theirs in any language.) */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   margin: 2px 4px -2px;
   font: 800 12px Archivo, system-ui, sans-serif;
@@ -32221,6 +32222,7 @@ body.mo-on .mm-scrim {
   color: var(--fd-gold-text);
 }
 .qo-label-when {
+  justify-content: flex-end;
   letter-spacing: 0;
   text-transform: none;
   color: var(--fd-sub);

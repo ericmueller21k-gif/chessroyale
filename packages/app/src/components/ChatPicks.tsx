@@ -22,6 +22,7 @@ import { account, limitedGuest, onAccountChange, saveChatPicks } from "../accoun
 import { useRedrawOn } from "../hooks.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { play } from "../sound.ts";
+import { Fit } from "./Fit.tsx";
 import { Glyph } from "./Glyph.tsx";
 
 /**
@@ -209,7 +210,9 @@ function PickBlock({
         aria-controls={menuId}
         onClick={() => onOpen(!open)}
       >
-        <span>{t(open ? "common.done" : k.choose)}</span>
+        <span>
+          <Fit k={open ? "common.done" : k.choose} />
+        </span>
         <span class="qp-drop-count">
           {picked.length}/{cap}
         </span>

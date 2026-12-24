@@ -1871,7 +1871,7 @@ function LockerLoading({ tab, setTab }: { tab: LockerTab; setTab: (t: LockerTab)
       <div class="shop-tabs locker-tabs" role="tablist">
         {LOCKER_TABS.map((t) => (
           <button type="button" role="tab" key={t} aria-selected={tab === t} class={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-            <Fit k={tabKey(t)} hold />
+            <Fit k={tabKey(t)} hold="least" />
           </button>
         ))}
       </div>
@@ -1996,7 +1996,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
       <div class={`shop-tabs locker-tabs${outfits ? " with-outfit" : ""}`} role="tablist" data-tut="locker-tabs">
         {(outfits ? [...LOCKER_TABS, "outfit" as const] : LOCKER_TABS).map((x) => (
           <button type="button" role="tab" key={x} aria-selected={tab === x} class={tab === x ? "on" : ""} onClick={() => setTab(x)}>
-            <Fit k={tabKey(x)} hold />
+            <Fit k={tabKey(x)} hold="least" />
           </button>
         ))}
       </div>

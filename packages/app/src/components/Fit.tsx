@@ -11,16 +11,18 @@ import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
  * Measured once when the words change and once more after a window resize settles (never per frame), against an English twin put in
  * the label's place for a moment: the box's size with the English words is the size it keeps. Use it for a label in a box sized by its
  * words (a button) or a tight one (the side menu); a sentence in a paragraph needs none, as the guard (e2e/languages.spec.ts) measures it.
- * `en`: the English words, where `vars` holds words of ours that are translated too (a color's name). `hold`: words shorter than the
- * English keep the English's width, where what's beside them would take the room they leave (a bar beside "Niv. 1/5").
+ * `en`: the English words, where `vars` holds words of ours that are translated too (a color's name). `hold`: the label keeps its own
+ * English words' width both ways, whatever its box does (a column sized by several labels, a bar beside "Niv. 1/5"): longer words shrink to
+ * it, shorter ones leave its room empty. `hold="least"`: only the shorter ones, where the box has room for longer words (a tab).
  */
-export const Fit = ({ k, vars, en = inEnglish(k, vars), hold }: { k: Key; vars?: Vars; en?: string; hold?: boolean }) => <FitWords words={t(k, vars)} en={en} hold={hold} />;
+type Hold = boolean | "least";
+export const Fit = ({ k, vars, en = inEnglish(k, vars), hold }: { k: Key; vars?: Vars; en?: string; hold?: Hold }) => <FitWords words={t(k, vars)} en={en} hold={hold} />;
 
 /**
- * A Fit for words made of more than one key (a rank's "Gold III"): `words` as shown, `en` the same in English. `drawn`: the words with a
+ * A Fit for words made of more than one key or by a function: `words` as shown, `en` the same in English (`asEnglish`). `drawn`: the words with a
  * mark in them (a star), drawn in their place; `en` has "\0" where the mark is.
  */
-export function FitWords({ words: shown, en, hold = false, drawn }: { words: string; en: string; hold?: boolean; drawn?: ComponentChildren }) {
+export function FitWords({ words: shown, en, hold = false, drawn }: { words: string; en: string; hold?: Hold; drawn?: ComponentChildren }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -192,13 +194,13 @@ function growth(el: HTMLElement, box: HTMLElement, en: string): number {
   return Math.max(now - was.box, spills - was.spills, 0);
 }
 
-function fit(el: HTMLElement, en: string, hold: boolean): void {
+function fit(el: HTMLElement, en: string, hold: Hold): void {
   const box = el.parentElement;
   if (!box) return;
   el.style.fontSize = "";
   el.style.lineHeight = "";
   el.style.minWidth = "";
-  if (hold) el.style.minWidth = `${english(el, box, en).label}px`;
+  const own = hold ? english(el, box, en).label : 0;
   const style = getComputedStyle(el);
   const size = parseFloat(style.fontSize);
   // (The line keeps its height when the font gets smaller, so nothing under it moves up.)
@@ -206,13 +208,14 @@ function fit(el: HTMLElement, en: string, hold: boolean): void {
   let px = size;
   // (A few rounds, as a font's width doesn't scale exactly with its size.)
   for (let round = 0; round < 4; round++) {
-    const over = growth(el, box, en);
-    if (over < 0.5) return;
     const width = el.getBoundingClientRect().width;
-    if (width <= 0) return;
+    const over = hold === true ? width - own : growth(el, box, en);
+    if (over < 0.5) break;
+    if (width <= 0) break;
     px = Math.max(size * SMALLEST, (px * (width - over - 0.5)) / width);
     el.style.fontSize = `${px}px`;
     el.style.lineHeight = `${line}px`;
-    if (px <= size * SMALLEST) return;
+    if (px <= size * SMALLEST) break;
   }
+  if (hold) el.style.minWidth = `${own}px`;
 }
