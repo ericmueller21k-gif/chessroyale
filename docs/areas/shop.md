@@ -658,7 +658,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 ## Tests and tools
 
 - The Welcome Chest (Dec 23): unit core and server `welcome-chest.test.ts`; e2e `welcome-chest.spec.ts` (opened, the walk played by its glow, the filter).
-- Friend trades (Dec 16): unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
+- Friend trades (Dec 16): `packages/server/test/trade-stories.test.ts` (random stories beside a model, and requests at once: Dec 24); unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
   a changed offer after Ready, an old version refused, Back clearing confirmations; a retry with the same op id, both confirming at once; two
   trades racing on one copy, a copy gifted or deleted mid-trade; not friends, the switch off for a non-admin, no email, a new sign-in, a new
   way in, closed accounts; holds on copies after a purchase and after a trade, the starter and admin copies; expiry, pruning, one open trade a
