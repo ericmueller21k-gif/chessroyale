@@ -1916,9 +1916,3 @@ visible too. The browser hunt found it by comparing the screen before a reload w
 A 1 v 1 left open is gone back into from the front page, once the account has loaded. Nothing said what happens if it never does: with no
 connection, or our server silent, the app stayed on its logo, with no way home and no games against bots. It went live. Its
 tests held the match's messages back, and never the account's. The way home on the waiting page hid it too: that page is kept for 2 minutes only.
-
-## The bosses who never left (Dec 24, 2026)
-
-Each boss's frames are drawn once and kept, so nothing is drawn twice. Nothing ever dropped them, though, and each check of memory looked at one
-battle or two floors. Nineteen different bosses met on one page held 274 MB of pictures, and the sound worker held a second copy of every sound it
-had already handed over. The stores were `WeakMap`s, which looks safe, but their keys were the bosses' own frames, and those live as long as the page.

@@ -206,15 +206,13 @@ export function prewarmGinger(): void {
   prewarm("iceOverlay", Object.entries(EFFECTS.iceOverlay.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
 }
 
-let superWarmed = false;
 /**
  * His Super Freeze drawn ahead, a slice a frame, once his meter is half full: his cast's frames (the charge, the held charge, the
  * blast), then the ice block's (grow, hold, settle). Its first showing is then no stall on a phone (LESSONS: "A stall the first
  * time an effect shows").
  */
 export function prewarmSuperIce(): void {
-  if (superWarmed) return;
-  superWarmed = true;
+  if (!drawAhead("superIce")) return;
   prewarmSprite(GINGER_BATTLE, GINGER_BATTLE.anims.superFreeze!.frames, undefined, () =>
     prewarm("superIce", Object.entries(EFFECTS.superIce.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const))),
   );

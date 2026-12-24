@@ -31,6 +31,6 @@ export function BossStageFigure({ name, since, still, rise }: { name: string; si
  */
 export const prewarmBoss = (name: string | undefined): (() => void) => {
   const kit = bossKit(name);
-  if (kit) (bossUp(kit.ch.name), warmSounds(bossSounds(kit)));
+  if (kit) (bossUp(name!), warmSounds(bossSounds(kit)));
   return prewarmAnims(bossAnims(name));
 };

@@ -400,7 +400,8 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
   useEffect(() => {
     if (!kit) return;
     const fx = powerEffects(kit);
-    bossUp(kit.ch.name);
+    // (By the boss's own name: the Hidden Boss's bust and his child form have others, and he's one boss.)
+    bossUp(boss.name);
     warmSounds(bossSounds(kit));
     // His moves and his powers' effects are made when first read (sprite.ts lazyAnim), their parts painted when first drawn
     // (lazyParts): both done here first, in quiet slices, so what follows draws ahead from them without building a boss in one stall.
