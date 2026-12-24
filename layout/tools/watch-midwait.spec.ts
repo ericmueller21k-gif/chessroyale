@@ -7,7 +7,7 @@ import { account } from "./watch-account.ts";
 import { only } from "./shots.ts";
 /**
  * The page for coming back into a game (.match-wait) must never show in the middle of a running one. Every frame, after its paint, of a whole Squads lobby from its vote (the player's own moves made: short endgames, so rounds
- * end soon), and of a 50 v 50 and a raid for a few moves; the page is loaded again once early on, so it has a kept game. MW_MODE=squads,crowd,raid; MW_START=relay; MW_LONG (s, 240); MW_RELOAD=0: never loaded again; MW_LATE (ms): the server's messages come that late.
+ * end soon), and of a 50 v 50 and a raid for a few moves; the page is loaded again once early on, so it has a kept game. MW_MODE=squads,crowd,raid; MW_START=relay; MW_LONG (s, 240); MW_SEAT=black: the losing side, so you are knocked out; MW_RELOAD=0: never loaded again; MW_LATE (ms): the server's messages come that late.
  * MIDWAIT lines: how often it showed outside the load, for how long, and what the bracket said then. midwait--<mode>--<size>.json has every change of page. mw-<mode>-<n>: a picture each time. STILLS_OUT.
  */
 const OUT = process.env.STILLS_OUT!; mkdirSync(OUT, { recursive: true }); test.describe.configure({ mode: "parallel" });
@@ -25,7 +25,7 @@ for (const v of only(SIX)) for (const mode of (process.env.MW_MODE ?? "squads,cr
   const long = Number(process.env.MW_LONG ?? 240) * 1000; test.setTimeout(long + 4 * 60_000); const p = await account(browser, v, { name: "Maximilian Wolfe" }), late = Number(process.env.MW_LATE ?? 0), q = `mw-${mode}-${v.width}-${Date.now().toString(36).slice(-5)}`; await p.addInitScript(watch);
   await p.addLocatorHandler(p.getByRole("button", { name: /^(▶ )?OK$/ }), async (b) => { await b.click(); });
   if (late) await p.routeWebSocket(/\/ws(\?|$)/, (ws) => { const s = ws.connectToServer(); s.onMessage((m) => void setTimeout(() => ws.send(m), late)); });
-  if (mode === "squads") { await asAdmin(p); await p.goto(`/squads/test/${process.env.MW_START ?? "relay"}?${new URLSearchParams({ nolanding: "", debug: "", clock: "120,0,3,0", mode: "classic", fen: "4k3/8/8/8/8/8/8/Q3K2R w - - 0 1", seat: "white" })}`); }
+  if (mode === "squads") { await asAdmin(p); await p.goto(`/squads/test/${process.env.MW_START ?? "relay"}?${new URLSearchParams({ nolanding: "", debug: "", clock: "120,0,3,0", mode: "classic", fen: "4k3/8/8/8/8/8/8/Q3K2R w - - 0 1", seat: process.env.MW_SEAT ?? "white" })}`); }
   else if (mode === "crowd") { await p.goto(`/?nolanding&debug&pool=${q}`); await pickMode(p, "50 v 50"); await p.getByRole("button", { name: "PLAY", exact: true }).click(); }
   else { await p.goto(`/?nolanding&debug&mode=raid&clock=60&pool=${q}`); await openBossRaid(p); await p.getByRole("button", { name: /^Join a Boss Battle/ }).click(); }
   await expect(p.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 200_000 }); await p.waitForTimeout(3000);

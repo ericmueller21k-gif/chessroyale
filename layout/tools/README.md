@@ -102,7 +102,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Whether the page for coming back into a game shows in the middle of a running one | `watch-midwait` (`MW_MODE=squads,crowd,raid`, `MW_START=pairs` with `MW_RELOAD=0`, `MW_ROUNDS=1` to load again in round 2) |
 | Settings, your profile's buttons and the Crates tab, to see small findings again | `watch-again` |
 | Home while your Squads party is in line, for the leader and a friend | `watch-partyline` |
-| Whether a 1 v 1 left without resigning can be found again | `watch-duelhome` (`DH_WAY=card,front`) |
+| Every boss's shop in Chess Town: the room, the Shopkeeper's card, his crate, buying it | `watch-bossshops` (`BS_HOMES`, `BS_N`) |
+| What a tap on the Shopkeeper does as you walk in | `watch-keepertap` (`KT_HOMES`, `KT_FRESH=1`) |
+| Whether a 1 v 1 left without resigning can be found again | `watch-duelhome` (`DH_WAY=card,front,resign,leave,over,away,link`, `DH_N`; prints the server's first words and the account kept) (`DH_WAY=card,front`) |
 | A 50 v 50 miss's words under the reveal | `watch-missline` (`MI_N=3`) |
 | The end pages with their fullest rewards | `rich-scenes.py <checkout>` before the build (it changes the test pages there: never commit that), then `watch-richends` (`RE_ONLY`, `RE_PLAIN`), then `richends-report.py <folder>` |
 | The same in a real boss battle that finishes two quests | `watch-realend` (`RL_QUESTS`, `RL_BOSS`). It prints what sticks out of the reward card and where the buttons end |
