@@ -4,6 +4,7 @@
 - **PLAY with your 1 v 1 still going opens that game**, on any device or tab, as Auto Chess does.
 - **A Leave pressed with no connection** is taken back by coming in again, and said after all if you back out before you were let in.
 - **A Resign pressed with no connection stands**, even if you come back into that game first.
+- **A phone does less work in a match** (nothing on screen changes): the computer's scoreboard beside the board, drawn there out of sight, is now drawn only where its column shows. In a 50 v 50 and its tutorial that was 51 rows beside the 3 shown.
 
 **The rules now**
 - An account is in one ranked game at a time (Dec 3, unchanged).
@@ -21,9 +22,12 @@ Decision: `docs/decisions/2026-12-24-back-into-your-1v1.md`.
 - `parting-word.test.ts`, coming back in: takes back any last word → a Leave only. A Resign stands (a new check).
 - `server-lines.test.ts`: the removed line is off its list.
 - `engine-pool.test.ts`: its stand-in queue can answer that a game is still open.
-- New: two in `parting-word.test.ts`, one each in `duel-queue.test.ts`, `duel-room.test.ts` and `engine-pool.test.ts`, one step in `back-into-match.spec.ts` (a second device). None in `docs/rules/eric.md` touched.
+- New: two in `parting-word.test.ts`, one each in `duel-queue.test.ts`, `duel-room.test.ts` and `engine-pool.test.ts`, one step in `back-into-match.spec.ts` (a second device).
+- `tower-party.spec.ts`: the rows on screen are 2 → all rows in the page are 2 (the cause of its flake). New: the list beside the board comes and goes as a tablet turns.
+- `back-into-match.spec.ts`: new, on a computer the list is there in every frame the game's board is.
+- None in `docs/rules/eric.md` touched.
 
-**Tests:** the new unit checks failed on the old code first; all 865 unit tests in the 42 files that use this code passed. Typecheck passes in app, server and e2e. Two browser tests on a phone passed: a second device going back into the game, and Cancel then PLAY. CI runs the rest.
+**Tests:** the new unit checks failed on the old code first; all 865 unit tests in the 42 files that use this code passed. Typecheck passes in app, server and e2e. Browser tests passed on a phone (a second device going back into the game, Cancel then PLAY, the tower party) and on a computer (back into a 50 v 50 and Squads, the 50 v 50's layout, the column rule); the 50 v 50 tutorial on both. CI runs the rest.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
