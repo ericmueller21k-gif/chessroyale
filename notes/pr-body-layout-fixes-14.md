@@ -6,8 +6,8 @@ Findings 106 to 110 of the layout walk, "Go to inventory" and the weekly's XP.
 - **Boss battles with others, phones and the upright tablet:** nothing your champion says covers your row of the players' list, whatever your
   place, or the newest chat line where Chat has room to show one. His box is under your row, else over it. Nothing else moves. On short phones
   the longest tips may lie over Players / Moves / Chat: a tap goes through to the tab (his box is `pointer-events: none`). With Chat open,
-  nothing he says covers the field you type in, its buttons or Send, from the frame you tap Chat. He is quiet only at 320 px wide, with
-  teammates, for his longest tips.
+  nothing he says rests on the field you type in, its buttons or Send, from the frame you tap Chat. At 320 px wide with teammates, long
+  tips touch it by 3 px for 0.1 s as they pop in, and the longest ones are quiet (with Chat open, only the 98-letter one).
 - **Welcome window, Go to inventory:** opens the shop's own page, with the side menu on a computer. After a match it is still a layer.
 - **The tower's clerk:** his words end as his card opens.
 - **Settings:** a link's "›" stays with its last word, in every language.
