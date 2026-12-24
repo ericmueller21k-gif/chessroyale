@@ -9,7 +9,7 @@ import { anotherPlayer, asAdmin, asSignedIn, endBattle, matchScreens, named, pic
  * over, and what's left behind each time, once the browser has collected its garbage: the heap, elements, listeners, timers, sounds,
  * sockets, pictures, storage, and the frames at rest. Growth that repeats each round is something held for good.
  * `LONG_PLAY=shop,town,…` which places (none by default, so none in CI), `LONG_ROUNDS` how many times each (6), `LONG_OUT` a folder for
- * what each round left. `LONG_PLAY=evening` goes through all of them in turn. `LONG_BOSSES=moo,folio` the battles' bosses, in turn (every one, by default).
+ * what each round left. `LONG_PLAY=evening` goes through all of them in turn. `LONG_BOSSES=Folio,Grex` the battles' bosses by name, in turn (every one, by default).
  */
 const PLACES = (process.env.LONG_PLAY ?? "").split(",").filter(Boolean);
 const ROUNDS = Number(process.env.LONG_ROUNDS ?? 6);
@@ -19,6 +19,8 @@ const BOSSES = (process.env.LONG_BOSSES ?? "").split(",").filter(Boolean);
 // (The app's own service worker, as a player has it: blocked, home waits for one that never comes, and nothing here is like a phone's.)
 test.use({ serviceWorkers: "allow" });
 
+/** This run's own matchmaking pool. (Not read from the address: other pages drop it from there.) */
+const pool = (place: string) => `long-${place}-${test.info().project.name}`;
 const desktop = () => test.info().project.name === "desktop";
 const play = (page: Page) => page.getByRole("button", { name: "PLAY", exact: true });
 const phase = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null);
@@ -36,7 +38,10 @@ async function resign(page: Page, word: RegExp) {
   await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)/ }).click();
 }
 
-const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
+/** The town open: its street, or the tower's lobby when it was left from there (the street isn't loaded then). */
+const inTown = (page: Page) => expect(page.locator('canvas.town-canvas[data-ready="1"], canvas.town-shop-canvas[data-ready="1"]').first()).toBeAttached({ timeout: 60_000 });
+
+const PLACE: Record<string, (page: Page, round: number, place: string) => Promise<void>> = {
   async home(page) {
     await page.waitForTimeout(500);
   },
@@ -76,7 +81,7 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
   },
   async town(page) {
     await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
-    await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await inTown(page);
     for (const k of ["ArrowLeft", "ArrowUp", "ArrowRight"]) (await page.keyboard.down(k), await page.waitForTimeout(700), await page.keyboard.up(k));
     await page.goBack();
     await page.getByRole("alertdialog", { name: "Leave Chess Town?" }).getByRole("button", { name: "Leave", exact: true }).click();
@@ -108,7 +113,7 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
     await page.waitForTimeout(2500);
     await page.getByRole("button", { name: "Home", exact: true }).last().click();
   },
-  async duel(page) {
+  async duel(page, _, place) {
     // (The other player, on a page of their own that comes and goes.)
     const other = await anotherPlayer(page.context().browser()!);
     await named(other, "Bo");
@@ -116,7 +121,7 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
     try {
       await pickMode(page, "1 v 1");
       await play(page).click();
-      await other.goto(`/1v1?nolanding&debug&pool=${new URL(page.url()).searchParams.get("pool")}`);
+      await other.goto(`/1v1?nolanding&debug&pool=${pool(place)}`);
       await expect.poll(() => moves(page), { timeout: 90_000 }).toBeGreaterThanOrEqual(0);
       await expect(page.locator(".dv-strip.dv-you")).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(12_000);
@@ -141,9 +146,8 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
   },
   async tower(page) {
     await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
-    // (Left in the tower's lobby, the town opens there the next time, its street not loaded.)
     const room = page.locator("canvas.town-shop-canvas");
-    await expect(page.locator('canvas.town-canvas[data-ready="1"], canvas.town-shop-canvas[data-ready="1"]').first()).toBeAttached({ timeout: 60_000 });
+    await inTown(page);
     if (!(await room.count())) {
       const door = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
       await door.getByRole("button", { name: "Go in" }).click();
@@ -199,7 +203,7 @@ for (const place of PLACES)
     await page.addInitScript(longPlayProbe);
     await asAdmin(page);
     await named(page, "Evening");
-    await page.goto(`/?nolanding&debug&pace=quick&sky=day&pool=long-${place}-${test.info().project.name}`);
+    await page.goto(`/?nolanding&debug&pace=quick&sky=day&pool=${pool(place)}`);
     await asSignedIn(page, "evening");
     await page.reload();
     await play(page).waitFor();
@@ -226,7 +230,7 @@ for (const place of PLACES)
     await measure(0);
     const order = Object.keys(PLACE).filter((p) => p !== "home");
     for (let n = 1; n <= ROUNDS; n++) {
-      for (const p of place === "evening" ? order : [place]) await PLACE[p]!(page, n - 1), await play(page).waitFor({ timeout: 60_000 });
+      for (const p of place === "evening" ? order : [place]) await PLACE[p]!(page, n - 1, place), await play(page).waitFor({ timeout: 60_000 });
       await measure(n);
     }
     if (process.env.LONG_SNAP) {
