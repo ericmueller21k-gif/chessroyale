@@ -456,7 +456,10 @@ test("a miss's words on a computer: whole on one line, above the chat (Dec 24)",
   await soloFromHome(page);
   const line = page.locator(".poll-result", { hasText: "Missed" }).locator(".result-text");
   await expect(line).toBeVisible({ timeout: 60_000 });
-  expect(await line.evaluate((el) => ({ words: (el as HTMLElement).innerText.trim(), high: el.getBoundingClientRect().height }))).toEqual({ words: "Missed: a safe pick (1 of 3)", high: 20 });
+  // (One line is 18 to 20 px, by the machine's fonts; two are 36 or more.)
+  const seen = await line.evaluate((el) => ({ words: (el as HTMLElement).innerText.trim(), high: el.getBoundingClientRect().height }));
+  expect(seen.words).toBe("Missed: a safe pick (1 of 3)");
+  expect(seen.high).toBeLessThan(30);
 });
 
 test("50 v 50's AFK rule (Eric, Nov 4): each miss says the move picked for you (a safe one (1 of 3), from the 3rd a random one: the timeout limit, Dec 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {

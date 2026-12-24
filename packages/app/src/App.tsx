@@ -1624,6 +1624,8 @@ export function App() {
   const [floorBack, setFloorBack] = useState(() => location.pathname === "/tower");
   /** You went Home meanwhile (outOfWait): its late answer doesn't take you in. */
   const floorLeft = useRef(false);
+  /** The Squads game whose page is in: coming back into it is over. */
+  const squadsIn = useRef<SquadsClient | null>(null);
   // The page of the online game on screen, noted for coming back into it: as this page goes away, and a second into each phase (a page
   // that goes during a cut has no board to note). match-wait.tsx.
   const gameOn = match instanceof NetMatch ? match.code : match ? (isSolo(match) && match.tower ? TOWER_PAGE : null) : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
@@ -3243,9 +3245,12 @@ export function App() {
     if (floorBack) return TOWER_PAGE;
     if (duel) return duel instanceof NetDuel && !(screensIn && (duel.snapshot().phase !== "waiting" || duel.snapshot().gone)) ? duel.code : null;
     if (squads) {
-      // (Every match that has begun: they come one by one, and the strip of small boards grows with them.)
-      const heard = squads.lobby?.bracket.every((b) => b.state === "waiting" || b.state === "break" || squads.matches.has(b.key));
-      return !squads.error && !squads.gone && !(screensIn && heard) ? squads.code : null;
+      // (Every match there is so far: they come one by one, and the strip of small boards grows with them. A finished round none of whose
+      // matches has come was never played: a test lobby that starts later. Once they're in, this page is done, whatever begins next.)
+      const { lobby, matches } = squads;
+      const played = new Set([...matches.values()].map((m) => m.round));
+      if (lobby?.bracket.every((b) => b.state === "waiting" || matches.has(b.key) || (b.state === "over" && !played.has(b.round)))) squadsIn.current = squads;
+      return !squads.error && !squads.gone && !(screensIn && squadsIn.current === squads) ? squads.code : null;
     }
     if (rejoining) return rejoinCode ?? squadsRejoin;
     // (The first drawing of all, before the game's link is followed.)
