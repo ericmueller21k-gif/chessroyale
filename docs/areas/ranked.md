@@ -122,7 +122,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     the "Expanding the search" box (Keep waiting, or a bot). The search starts only once the stage can be drawn (the match's chunk
     loaded: App.tsx `searchOnceDrawn`, Dec 21, [2026-12-21-duel-search-after-stage.md](../decisions/2026-12-21-duel-search-after-stage.md)),
     so a player who meets a waiting opponent at once still sees the whole versus moment;
-  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"); as the
+  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"; loaded again at the
+    game's address, no words, their room kept, Dec 24: `snap.back`); as the
     versus moment starts the opponent's pawn drops onto it (0.42 s), their name and rank rise in under it, "VS" pops in
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board
     (the bot game: the same, with the bot's pawn);
