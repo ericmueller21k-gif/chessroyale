@@ -20,6 +20,14 @@ export async function account(browser: Browser, v: Viewport, { outfit = false, e
   await giveItems(page, outfit ? [...ITEMS, { def: "banana-suit", color: "yellow" }] : ITEMS);
   await giveCrates(page, "beta-001", 5);
   await setCoins(page, 123456);
+  // AC_LEVEL=20: that level (most of the way to the next one), a champion of their own chosen (AC_CHAMPION, storm-wizard), and ranked in the 1 v 1.
+  const lvl = Number(process.env.AC_LEVEL ?? 0), who = process.env.AC_CHAMPION ?? "storm-wizard";
+  if (lvl) {
+    await localSql(page, "UPDATE wallets SET xp = ? WHERE user_id = ?", (lvl - 1) * 500 + 380, id);
+    await localSql(page, `INSERT OR IGNORE INTO champions (user_id, champion, chroma, got_at) VALUES ('${id}', '${who}', 'stained-glass', 1)`);
+    const on = await page.request.post("/api/shop/champion-on", { data: { champion: who, chroma: "stained-glass", colors: "primary" } }); if (!on.ok()) throw new Error(`champion-on ${on.status()}`);
+    await localSql(page, `INSERT OR IGNORE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, streak) VALUES ('${id}', 1684, 60, 48, 27, 19, 2, 1684, ${Date.now()}, 3)`);
+  }
   await page.request.fetch("/api/admin/friend-bots", { method: "POST", headers: { "x-e2e-sql": process.env.E2E_SQL_KEY ?? "" } });
   for (const text of ["Anyone up for a boss raid after this one? I need two more for the tower", "gg"]) await page.request.post("/api/chat", { data: { text } }).catch(() => undefined);
   return page;

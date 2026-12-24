@@ -21,7 +21,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 - Always name a tool, as `watch-options` above. Without a name every file is read, and one made for newer code (`watch-lines` needs #1618) stops them all.
 - Three browsers at once is about what the container can take. Long runs go in the background, with the log in a file.
 - `STILLS_SIZES=phone-390x844,laptop-1366x768` picks sizes, and `STILLS_THEME=dark` is dark mode. The size names are in `nine.ts`.
-- `STILLS_720=1` and `STILLS_SHORT=1` add short windows. `STILLS_AT=1024x768,1200x768` uses those computer windows instead of the nine sizes.
+- `STILLS_720=1` and `STILLS_SHORT=1` add short windows. `STILLS_AT=1024x768,1200x768` uses those computer windows instead of the nine sizes. An `m` at the end makes it a phone: `STILLS_AT=440x786m,1886x959`.
 - The other settings are at the top of each file.
 
 ## Which one to use
@@ -146,6 +146,10 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Inviting a friend to Auto Chess, both sides, every step and answer | `watch-acinvite` |
 | Which words Hollow's box covers in Lights Out, the row with what to find (its size, cut or not), and the meter's gap at 100% | `watch-askline`, with `--repeat-each 3` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
+| Signing up, signing in, the emailed code, Get back in, picking a username, the password and email cards, the birthday, with the longest entries, every error line and the keyboard open | `watch-signup` (`SU_PARTS=forms,claim,pick,account,band`), then `signup-report.py <folder> [size]` (what moves between two stops, what is cut or off the window, the shortest address that pushes something) |
+| How far the front page scrolls at 12 sizes, on two builds | `watch-landfit` |
+| The side menu's place on home, in a 1 v 1 and on its result | `watch-menuplace` (`MP_WINDOWS=1886x959,1536x730`) |
+| Small letters, cut words, things past an edge or on other words, on every picture a tool takes | `PROBE=1` with any tool here, then `probe-report.py <folder> [size] [kinds]` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
 
