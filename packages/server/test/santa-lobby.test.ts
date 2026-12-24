@@ -115,8 +115,11 @@ describe("Santa online: the Sleigh Ride's step", () => {
     expect(L.last("p1", "bossRequest")).toBeUndefined();
     expect(L.step()?.kind).toBe("sleigh");
     expect(L.fen()).toBe(before);
-    // (Its time over: each device had its one window, so the ride lands by its fallback, never asked of the first again: Dec 23.)
+    // (Its time over: each device had its one window, so the ride lands by its fallback, never asked of the first again: Dec 23. No move
+    // of his was made up for it, so the match isn't unvouched by it: Dec 24.)
+    L.core.record.unvouched = undefined;
     L.advance(BOSS_POWERS.santa.rideTimeMs);
+    expect(L.core.record.unvouched).toBeUndefined();
     expect(L.last("p1", "bossRequest")?.step?.kind).not.toBe("sleigh");
     expect(L.step()?.kind).not.toBe("sleigh");
     expect(L.runner().boss!.powers!.events.some((e) => e.kind === "sleigh")).toBe(true);

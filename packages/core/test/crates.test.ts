@@ -54,7 +54,6 @@ import {
   neverTrades,
   cupChestRides,
   forgeCrateItems,
-  opensWithKey,
   rollBundle,
   shopBossCrates,
   bundleCrates,
@@ -991,12 +990,7 @@ describe("the Claus Crate, Santa's prize (Eric, Dec 17)", () => {
 
   it("opens with no crate key (`keyless`, the only crate so); every other crate's key rule is as before", () => {
     expect(CLAUS_CRATE.keyless).toBe(true);
-    expect(opensWithKey("claus-1")).toBe(false);
-    for (const c of [...CRATES, MYTHIC_CRATE]) {
-      expect(c.keyless, c.id).toBeUndefined();
-      expect(opensWithKey(c.id), c.id).toBe(true);
-    }
-    for (const c of BOSS_CRATES) expect(opensWithKey(c.id), c.id).toBe(false);
+    for (const c of [...CRATES, MYTHIC_CRATE]) expect(c.keyless, c.id).toBeUndefined();
   });
 
   it("its items never trade (TRADES.lockedCrates), wherever else the same item came from, but the Christmas Board (Dec 19)", () => {

@@ -121,7 +121,7 @@ export interface HandbookSources {
   bossCrate: CrateDef;
   bossRideColors: readonly string[];
   mythicCrate: CrateDef;
-  /** An opening's chance of a bonus crate (CRATE_BONUS). */
+  /** An opening's chance of a bonus item (CRATE_BONUS). */
   crateBonus: number;
   colors: readonly { name: string; weight: number }[];
   purity: readonly { low: number; high: number; weight: number }[];
@@ -501,7 +501,7 @@ function crates(src: HandbookSources): HandbookSection {
     const odds = championOdds([], roll);
     const names = odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id));
     return `
-- **${who} ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each as likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
+- **${who} ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each equally likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
 - **${whose} color is random:** ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}.`;
   };
   const fights = "Your champion fights in the God King's place in your boss battles, and only you see it.";
@@ -530,11 +530,11 @@ ${stripRows}
 
 **Transcendent** is a second spin: ${second}.
 
-**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each as likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each as likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
+**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each equally likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each equally likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
 ${only.map((line) => `\n${line}\n`).join("")}
-**Bonus crates:** ${bonusOddsLine(src.crateBonus)}
+**Bonus items:** ${bonusOddsLine(src.crateBonus)}
 
 | Color | Chance |
 |---|---|

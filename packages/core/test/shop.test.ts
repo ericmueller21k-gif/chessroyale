@@ -121,11 +121,11 @@ describe("crates and the bundle for coins", () => {
 
   it("the pop-ups' and the Handbook's words: what each offer gives and its odds", () => {
     const players = shopBossCrates().length;
-    expect(offerLine("boss")).toBe(`It's one of ${players} bosses' crates, each as likely, and opens without a key.`);
-    expect(offerLine("boss", true)).toBe(`It's one of ${BOSS_CRATES.length} bosses' crates, each as likely, and opens without a key.`);
+    expect(offerLine("boss")).toBe(`It's one of ${players} bosses' crates, each equally likely, and opens without a key.`);
+    expect(offerLine("boss", true)).toBe(`It's one of ${BOSS_CRATES.length} bosses' crates, each equally likely, and opens without a key.`);
     expect(offerLine("gift")).toBe("It opens with a crate key.");
     expect(offerLine("bundle")).toBe(
-      "You get 3 crate keys and 3 crates. Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each as likely.",
+      "You get 3 crate keys and 3 crates. Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each equally likely.",
     );
   });
 });
