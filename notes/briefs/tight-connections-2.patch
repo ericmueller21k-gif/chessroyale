@@ -1,30 +1,33 @@
-From d71e3690aa8ea07c4a0b63da5ad508c4b0fc2993 Mon Sep 17 00:00:00 2001
+From e4589f3f365d8b7720ccb37a3f3f8145e94a46b6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 21:40:41 +0000
-Subject: [PATCH] PLAY goes back into your own 1 v 1 from any device; a Leave
- taken back by coming in is said after all if you back out, and a Resign
- stands
+Subject: [PATCH] PLAY opens your own 1 v 1 from any device; the queue's Cancel
+ changes nothing for a player in the game; a Resign said offline stands, a
+ Leave is taken back by coming in
 
 Claude-Session: https://claude.ai/code/session_01JuCWRtgF8BGFqqJdbofuHh
 ---
  docs/areas/matchmaking.md                     |  5 +-
- docs/areas/ranked.md                          |  6 +--
- .../2026-12-24-back-into-your-1v1.md          |  7 +++
+ docs/areas/ranked.md                          |  8 +--
+ .../2026-12-24-back-into-your-1v1.md          |  9 ++++
  docs/decisions/2026-12-24-pressed-offline.md  |  2 +-
  e2e/back-into-match.spec.ts                   |  8 +++
  packages/app/src/i18n/server/en.json          |  1 -
  packages/app/src/link.ts                      | 27 +++++++---
  packages/app/test/parting-word.test.ts        | 52 ++++++++++++++++++-
  packages/app/test/server-lines.test.ts        |  3 +-
+ packages/server/src/duel-do.ts                |  2 +-
+ packages/server/src/duel-room.ts              |  3 +-
  packages/server/src/index.ts                  | 13 +++--
- packages/server/src/matchmaker.ts             |  5 +-
- packages/server/test/duel-queue.test.ts       |  9 ++++
+ packages/server/src/matchmaker.ts             | 24 +++++----
+ packages/server/test/duel-queue.test.ts       | 12 +++++
+ packages/server/test/duel-room.test.ts        | 18 ++++++-
  packages/server/test/engine-pool.test.ts      | 12 ++++-
- 13 files changed, 123 insertions(+), 27 deletions(-)
+ 16 files changed, 159 insertions(+), 40 deletions(-)
  create mode 100644 docs/decisions/2026-12-24-back-into-your-1v1.md
 
 diff --git a/docs/areas/matchmaking.md b/docs/areas/matchmaking.md
-index ed432d34a..9927eccfe 100644
+index ed432d34a..d4335a3f1 100644
 --- a/docs/areas/matchmaking.md
 +++ b/docs/areas/matchmaking.md
 @@ -96,8 +96,9 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
@@ -34,13 +37,13 @@ index ed432d34a..9927eccfe 100644
 -  old one was asked (two devices at once; #1195's delta review, nit 1). The Worker answers 409 with `ALREADY_PLAYING`, which the app
 -  shows as the search's refusal.
 +  old one was asked (two devices at once; #1195's delta review, nit 1). The Worker answers `{ code, back: true }`, as Auto Chess's,
-+  and the app goes back into that game (Dec 24, [decision](../decisions/2026-12-24-back-into-your-1v1.md); a 409 before). The game is then
++  and the app goes back into that game (Dec 24, [decision](../decisions/2026-12-24-back-into-your-1v1.md)). The game is told (`delivered`), and is then
 +  that search's (`joinPlaying`): an older search's Cancel still on its way ends nothing.
  - **Ranking today** (other modes) is the rating on your profile (its rank, chart and "Top N%"). A match
    counts for ranking only if at least `RANKING.rankedMinHumanShare` (30%) of its seats are real players
    (`isRankedMatch`; 30 of a 50 v 50's 100, 15 of a raid's 50). Solo and practice never count (only `online = 1`
 diff --git a/docs/areas/ranked.md b/docs/areas/ranked.md
-index 07f294c63..03d8d7378 100644
+index 07f294c63..c1e128868 100644
 --- a/docs/areas/ranked.md
 +++ b/docs/areas/ranked.md
 @@ -72,8 +72,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
@@ -63,19 +66,30 @@ index 07f294c63..03d8d7378 100644
    arrives. **Premoves** (chess.com's, the board's own: [board.md](board.md), "Arrows, highlights and premoves"): sent as
    an ordinary move the moment your turn shows, so the clock charges one the time from your opponent's move reaching the
    server to yours reaching it, about a round trip (chess.com charges 0.1 s); the bot game, on the device, about a frame.
+@@ -244,7 +244,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
+       gone (within the grace too): the one it's about; both gone: nobody (a server that dropped both looks the same). Before
+       the game began (still waiting for both), Abort is the presser's. The queue's Cancel (`DuelGame.abandon` → the room's
+       `cancelled`) is nobody's only from a player who never connected to the game (`seen`) and wasn't told of it (`delivered`: the code,
+-      or the town seating them; Dec 3, as a no-show); otherwise it's their Abort or Resign;
++      or the town seating them; Dec 3, as a no-show); from one who is in the game now it changes nothing (Dec 24); otherwise it's their Abort or Resign;
+     - a **leave** (after): resigning before your `quickResignMoves`th move (3), or a flag while you were gone and your
+       opponent wasn't (abandoning: in 1 v 1 your clock is the hold). A flag that's a draw isn't one;
+   - **What it costs** (`recordDuel`, `recordDodges` in `server/src/ranked.ts`): a dodge: no hidden-rating change, the game
 diff --git a/docs/decisions/2026-12-24-back-into-your-1v1.md b/docs/decisions/2026-12-24-back-into-your-1v1.md
 new file mode 100644
-index 000000000..c5efb3935
+index 000000000..452781f14
 --- /dev/null
 +++ b/docs/decisions/2026-12-24-back-into-your-1v1.md
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,9 @@
 +# PLAY goes back into your own 1 v 1 (Dec 24)
 +
-+- **With your 1 v 1 still going, PLAY on another device or tab opens that game**, as Auto Chess does. A phone that died mid-game left no way
-+  back: PLAY said "You're already in a 1 v 1 game. Finish it before you start another one." The line is gone.
-+- Dec 3's rule stands: an account is never in two ranked games at once.
-+- **A Resign said with no connection stands even if you come back in first**: you said yes to what it costs. A Leave is taken back, and is said after
-+  all if you back out before you were let in.
++- **With your 1 v 1 still going, PLAY on any device or tab opens that game**, as Auto Chess does. The line "You're already in a 1 v 1 game.
++  Finish it before you start another one." is gone.
++- Dec 3's rule stands: an account is in one ranked game at a time.
++- **The game hears that you know of it**, as when a search finds it.
++- **The queue's Cancel changes nothing for a player who is in the game now**: leaving is said in the game.
++- **A Resign said with no connection stands, even if you come back in first.** A Leave is taken back by coming in, and said after all if you back
++  out before you were let in.
 diff --git a/docs/decisions/2026-12-24-pressed-offline.md b/docs/decisions/2026-12-24-pressed-offline.md
 index e00395bfc..ab2b740b7 100644
 --- a/docs/decisions/2026-12-24-pressed-offline.md
@@ -90,14 +104,14 @@ index e00395bfc..ab2b740b7 100644
  - **The 50 v 50's and Squads' clocks keep the quickest message's sample**, as the 1 v 1's does.
  - **Not built:** Auto Chess taps lost in a drop. "Reconnecting…" shows, and the tap can be made again.
 diff --git a/e2e/back-into-match.spec.ts b/e2e/back-into-match.spec.ts
-index dcbe02c30..2394bd108 100644
+index dcbe02c30..53727c5f9 100644
 --- a/e2e/back-into-match.spec.ts
 +++ b/e2e/back-into-match.spec.ts
 @@ -157,6 +157,14 @@ test("a 1 v 1 being played, the app opened at its front page: back into the game
      await p.evaluate((m) => (window as any).duel.move(m), uci);
      for (const q of [page, other]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
    }
-+  // Your phone died: PLAY on another device, which knows nothing of the game, goes back into it (it was refused before Dec 24).
++  // Your phone died: PLAY on another device, which knows nothing of the game, goes back into it (Dec 24).
 +  const phone2 = await (await browser.newContext({ ...test.info().project.use, storageState: { cookies: await context.cookies(), origins: [] } })).newPage();
 +  await phone2.goto(`/?nolanding&debug&pool=front-1-${test.info().repeatEachIndex}`);
 +  await pickMode(phone2, "1 v 1");
@@ -290,6 +304,35 @@ index 15ea2c8dc..9bb06306a 100644
      snowmanWall: SNOWMAN_WALL_FIRST,
      throwaway: THROWAWAY_LINE,
      chatNotAllowed: names.CHAT_NOT_ALLOWED,
+diff --git a/packages/server/src/duel-do.ts b/packages/server/src/duel-do.ts
+index cecefaba4..19b48f60c 100644
+--- a/packages/server/src/duel-do.ts
++++ b/packages/server/src/duel-do.ts
+@@ -344,7 +344,7 @@ export class DuelGame extends DurableObject<Env> {
+   /**
+    * A player who pressed the queue's Cancel after they were paired (the queue's cancel answered this game): their own Abort or
+    * Resign (ranked's leave rules decide what it costs: DuelCore.cancelled), except for one who never connected to it, pressed
+-   * the moment it was found: called off, nobody's dodge. The other player hears it at once.
++   * the moment it was found: called off, nobody's dodge. One who is in the game now, on another device: nothing. The other player hears it at once.
+    */
+   async abandon(uid: string): Promise<void> {
+     if (!this.record || (await this.closeIfDue())) return;
+diff --git a/packages/server/src/duel-room.ts b/packages/server/src/duel-room.ts
+index dfeed71a1..64fbc2440 100644
+--- a/packages/server/src/duel-room.ts
++++ b/packages/server/src/duel-room.ts
+@@ -555,9 +555,10 @@ export class DuelCore {
+    * connected to it and weren't yet told of it (pressed before the code reached them): then called off, nobody's dodge. Told of it and
+    * never connected is a dodge, as a no-show is (Dec 3, the ranked audit's issue 2: a player who read the pairing elsewhere, a watcher's
+    * view or the town's table, and cancelled without connecting left for free, as often as they liked).
++   * For a player who is in the game now (another device of theirs) it says nothing: leaving is theirs to say there (Dec 24).
+    */
+   cancelled(c: Color) {
+-    if (this.end) return;
++    if (this.end || this.here(c)) return;
+     if (!this.r.game && !this.r.seen?.[c] && !this.r.delivered?.[c]) this.r.excused = true;
+     this.message(c, { t: "resign" });
+   }
 diff --git a/packages/server/src/index.ts b/packages/server/src/index.ts
 index 7f66f797c..ab47f6514 100644
 --- a/packages/server/src/index.ts
@@ -343,48 +386,129 @@ index 7f66f797c..ab47f6514 100644
        /** Whether Auto chess against people is open to this account too. */
        const open = async (uid: string) => AUTOCHESS_PVP.live || env.TEST_SWITCHES === "1" || (await Promise.all([isTester(sql, uid), getUser(sql, uid).then((u) => isAdmin(env, u))])).includes(true);
 diff --git a/packages/server/src/matchmaker.ts b/packages/server/src/matchmaker.ts
-index 3df44a6b3..60b55cfc0 100644
+index 3df44a6b3..2ebefcc03 100644
 --- a/packages/server/src/matchmaker.ts
 +++ b/packages/server/src/matchmaker.ts
-@@ -29,7 +29,6 @@ export type PlayAnswer =
+@@ -28,9 +28,6 @@ export type PlayAnswer =
+ /** `delayMs`: ranked's delayed queue (L1): how long until this ticket can be paired (missing: it can be now). */
  export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string } | { ended: InviteEnd };
  
- /** The Worker's answer to a search while the account's last ranked game is still open (Dec 3, the ranked audit's issue 4). */
+-/** The Worker's answer to a search while the account's last ranked game is still open (Dec 3, the ranked audit's issue 4). */
 -export const ALREADY_PLAYING = "You're already in a 1 v 1 game. Finish it before you start another one.";
- 
+-
  /** Ranked's leave rules read again as a ticket asks (L1; queue.ts restrict): the asking account, a lockout, the delayed queue's time. */
  export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
-@@ -154,7 +153,9 @@ export class Matchmaker extends DurableObject<Env> {
+ 
+@@ -154,7 +151,10 @@ export class Matchmaker extends DurableObject<Env> {
      if (open) {
        // (Unless it's the game this very search was paired into, its answer lost on the way: given again.)
        const mine = info!.search ? this.q.pairedBy(uid!, open, info!.search as SearchId) : undefined;
 -      return mine ? { code: await this.told(mine, open, { duel: true }), ticket: mine } : { playing: open };
 +      if (mine) return { code: await this.told(mine, open, { duel: true }), ticket: mine };
 +      this.q.joinPlaying(uid!, open, info!.search as SearchId | undefined);
++      await this.tellGame(uid!, open);
 +      return { playing: open };
      }
      return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
    }
+@@ -316,16 +316,18 @@ export class Matchmaker extends DurableObject<Env> {
+    */
+   private async told(ticketId: string, code: string, opts: PlayOptions): Promise<string> {
+     const d = opts.duel ? this.q.deliver(ticketId) : null;
+-    if (d?.uid) {
+-      try {
+-        await this.env.DUELS.get(this.env.DUELS.idFromName(d.code)).delivered(d.uid);
+-      } catch {
+-        countCall("mm.toldFailed");
+-      }
+-    }
++    if (d?.uid) await this.tellGame(d.uid, d.code);
+     return code;
+   }
+ 
++  private async tellGame(uid: string, code: string): Promise<void> {
++    try {
++      await this.env.DUELS.get(this.env.DUELS.idFromName(code)).delivered(uid);
++    } catch {
++      countCall("mm.toldFailed");
++    }
++  }
++
+   /**
+    * Ranked 1 v 1's Cancel: the ticket leaves the line. Answers its game if it was paired already (the app then leaves it). A ticket being
+    * seated this moment (its game being opened, the town seating it) waits for its batch first (#1027's review, S4): placed, its game is
 diff --git a/packages/server/test/duel-queue.test.ts b/packages/server/test/duel-queue.test.ts
-index d62962467..f49f43f5d 100644
+index d62962467..aa552108a 100644
 --- a/packages/server/test/duel-queue.test.ts
 +++ b/packages/server/test/duel-queue.test.ts
-@@ -523,6 +523,15 @@ describe("the Matchmaker's 1 v 1 queue", () => {
+@@ -523,6 +523,18 @@ describe("the Matchmaker's 1 v 1 queue", () => {
      expect(D.made.size).toBe(1);
    });
  
-+  it("answered with the account's open game, a new search has it for its own: the Cancel of the search it was found by, still on its way, ends nothing", async () => {
-+    const mm = matchmaker(duels().ns);
++  it("answered with the account's open game, a new search has it for its own: the Cancel of the search it was found by, still on its way, ends nothing; and the game hears she was told of it", async () => {
++    const D = duels();
++    const mm = matchmaker(D.ns);
 +    const ann = await mm.duelNext(null, nth("ann", 1));
 +    const bob = await mm.duelNext(null, nth("bob", 1, "tab-two"));
 +    const game = (bob as { code: string }).code;
++    expect(D.told).toEqual([`${game}:bob`]);
 +    expect(await mm.duelNext(null, nth("ann", 2))).toEqual({ playing: game });
++    expect(D.told).toEqual([`${game}:bob`, `${game}:ann`]);
 +    expect(await mm.cancel(ticketOf(ann), { tab: "tab-one", n: 1 })).toEqual({});
 +  });
 +
    it("one game at a time survives an eviction or a deploy (#1195's review, S1 and its probe A): the open game is in the object's storage", async () => {
      const D = duels();
      const store = new Map<string, unknown>();
+diff --git a/packages/server/test/duel-room.test.ts b/packages/server/test/duel-room.test.ts
+index 39c23fb0e..380336b56 100644
+--- a/packages/server/test/duel-room.test.ts
++++ b/packages/server/test/duel-room.test.ts
+@@ -260,7 +260,7 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
+     expect(r.record.conduct).toEqual({ b: "dodge" });
+     expect(r.core().takeFinished()).toMatchObject({ result: "aborted", reason: "abort", conduct: { b: "dodge" } });
+   });
+-  it("the queue's Cancel from a player who saw the game is their own Abort or Resign: waiting, the versus moment and vote, after moves", () => {
++  it("the queue's Cancel from a player who saw the game and has gone is their own Abort or Resign: waiting, the versus moment and vote, after moves", () => {
+     // Waiting: Black connected (and left again) before White came: Black's dodge.
+     const waiting = room();
+     waiting.come("b");
+@@ -272,6 +272,7 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
+     for (const t of [T0 + 100, T0 + VERSUS + 100]) {
+       const r = started();
+       r.set(t);
++      r.go("w");
+       r.core().cancelled("w");
+       expect(r.core().takeFinished()).toMatchObject({ result: "aborted", reason: "abort", conduct: { w: "dodge" } });
+     }
+@@ -279,12 +280,27 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
+     const moved = playing();
+     moved.send("w", { t: "move", uci: "e2e4", ply: 0 });
+     moved.send("b", { t: "move", uci: "e7e5", ply: 1 });
++    moved.go("w");
+     moved.core().cancelled("w");
+     expect(moved.core().takeFinished()).toMatchObject({ result: "0-1", reason: "resign", conduct: { w: "leave" } });
+     // A Cancel once it's over changes nothing.
+     moved.core().cancelled("b");
+     expect(moved.core().end).toMatchObject({ result: "0-1", by: "w" });
+   });
++  it("the queue's Cancel for a player who is in the game (on another device, Dec 24) changes nothing: waiting, the vote, after moves", () => {
++    const waiting = room();
++    waiting.come("b");
++    const vote = started();
++    vote.set(T0 + VERSUS + 100);
++    const moved = playing();
++    moved.send("w", { t: "move", uci: "e2e4", ply: 0 });
++    for (const [r, c] of [[waiting, "b"], [vote, "w"], [moved, "w"]] as const) {
++      r.core().cancelled(c);
++      expect(r.core().end).toBeNull();
++      expect(r.record.conduct ?? {}).toEqual({});
++      expect(r.record.excused).toBeUndefined();
++    }
++  });
+   it("resigning before your 3rd move: a leave, recorded with the loss; from it, a plain loss", () => {
+     const r = playing();
+     r.send("w", { t: "move", uci: "e2e4", ply: 0 });
 diff --git a/packages/server/test/engine-pool.test.ts b/packages/server/test/engine-pool.test.ts
 index f89261edc..4c379554a 100644
 --- a/packages/server/test/engine-pool.test.ts

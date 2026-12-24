@@ -1,25 +1,29 @@
-# PLAY goes back into your own 1 v 1 from any device
+# PLAY opens your own 1 v 1 from any device
 
 **What changes for players**
-- **Your phone dies in a 1 v 1:** PLAY on another device or tab opens the game you're in. It only said "You're already in a 1 v 1 game. Finish it before you start another one.", with no way in, while your clock ran. Auto Chess already did this.
-- **A Leave pressed with no connection**, taken back because you came in again, is said after all if you back out before you were let in. The others don't wait for you.
-- **A Resign pressed with no connection stands** even if you come back into that game first. #1808 took it back, and with PLAY now leading there, that would have undone a Resign you had confirmed.
+- **PLAY with your 1 v 1 still going opens that game**, on any device or tab, as Auto Chess does.
+- **A Leave pressed with no connection** is taken back by coming in again, and said after all if you back out before you were let in.
+- **A Resign pressed with no connection stands**, even if you come back into that game first.
 
-Dec 3's rule stands: an account is never in two ranked games at once. Decision: `docs/decisions/2026-12-24-back-into-your-1v1.md`.
+**The rules now**
+- An account is in one ranked game at a time (Dec 3, unchanged).
+- A game opened by PLAY hears that its player knows of it, as when a search finds it.
+- The queue's Cancel changes nothing for a player who is in the game. Leaving is said in the game.
 
-**Words:** none added. Removed: "You're already in a 1 v 1 game. Finish it before you start another one." (`server.alreadyPlaying`), as nothing sends it now.
+Decision: `docs/decisions/2026-12-24-back-into-your-1v1.md`.
 
-**Lane: full.** It changes ranked PLAY's answer (`index.ts` `backInto`, `matchmaker.ts` `duelNext`). The game becomes the new search's (`joinPlaying`, as Auto Chess's), so an older search's Cancel still on its way can't end it.
+**Words:** none added. Removed: "You're already in a 1 v 1 game. Finish it before you start another one." (`server.alreadyPlaying`).
+
+**Lane: full.** It touches ranked's PLAY and Cancel (`index.ts`, `matchmaker.ts`, `duel-room.ts`).
 
 **Changed checks (old → new)**
-- `parting-word.test.ts`, "is dropped by coming back…": every case → the Leaves only; the 1 v 1's Resign has a check of its own that says the opposite.
+- `duel-room.test.ts`, the queue's Cancel from a player who saw the game: in the vote and after moves the player was connected → has gone. In the game, it changes nothing (a new check).
+- `parting-word.test.ts`, coming back in: takes back any last word → a Leave only. A Resign stands (a new check).
 - `server-lines.test.ts`: the removed line is off its list.
-- `engine-pool.test.ts`: its stand-in queue can say a game is still open.
-- New: two in `parting-word.test.ts`, one each in `duel-queue.test.ts` and `engine-pool.test.ts`, one step in `back-into-match.spec.ts` (a second device, in a real browser). None in `docs/rules/eric.md` touched.
+- `engine-pool.test.ts`: its stand-in queue can answer that a game is still open.
+- New: two in `parting-word.test.ts`, one each in `duel-queue.test.ts`, `duel-room.test.ts` and `engine-pool.test.ts`, one step in `back-into-match.spec.ts` (a second device). None in `docs/rules/eric.md` touched.
 
-**Tests**
-- The four new unit checks failed on the old code first. The 32 unit test files that use this code: all 602 passed. Typecheck passes in app, server and e2e.
-- Browser tests on a phone, all passed: the 1 v 1 opened at its front page (with the new step), a reload mid-game, Cancel then PLAY. CI runs the rest.
+**Tests:** the new unit checks failed on the old code first; all 865 unit tests in the 42 files that use this code passed. Typecheck passes in app, server and e2e. Two browser tests on a phone passed: a second device going back into the game, and Cancel then PLAY. CI runs the rest.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
