@@ -13,7 +13,7 @@
   "party.play": "JOUER · {n} {n|joueur|joueurs}",
   "party.waitingPlay": "On attend que {name} touche JOUER",
   "party.theLeader": "le chef",
-  "party.squadsAbout": "Jouez avec {n} amis au plus, tous dans la même escouade : des bots complètent.",
+  "party.squadsAbout": "Avec {n} amis au plus, vous formez une escouade. Des bots complètent.",
   "party.create": "Créer un groupe",
   "party.orJoin": "ou rejoignez-en un",
   "party.join": "Rejoindre",

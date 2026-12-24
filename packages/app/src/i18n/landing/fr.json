@@ -26,13 +26,13 @@
   "landing.bossAlt": "Un Défi boss : le boss arrive sur le plateau",
   "landing.town": "Baladez-vous en ville, croisez des joueurs et trouvez les boss chez eux.",
   "landing.townAlt": "Échecville : des joueurs se baladent sur la place",
-  "landing.chess1": "Le 1 v 1, c'est les échecs purs, avec horloge et vrai Elo.",
+  "landing.chess1": "Le 1 v 1 : de vrais échecs, à l'horloge, classés Elo.",
   "landing.chess2": "Chaque coup en 50 v 50 et Escouades est un vrai coup.",
   "landing.chess3": "Tous les achats sont cosmétiques.",
   "landing.cheat1": "Une aide utilisée de temps en temps finit par se voir.",
   "landing.cheat2": "En 1 v 1, on vérifie aussi les 2e et 3e choix du moteur.",
   "landing.cheat3": "Une vraie personne examine le dossier avant tout ban.",
-  "landing.rank1": "En 1 v 1, les points pris par un tricheur reviennent.",
+  "landing.rank1": "1 v 1 : les points pris par un tricheur sont rendus.",
   "landing.rank2": "En 1 v 1, les nouveaux comptes jouent d'abord entre eux.",
   "landing.rank3": "En 1 v 1, perdre face à un nouveau compte coûte moins."
 }

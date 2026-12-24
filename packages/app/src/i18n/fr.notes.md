@@ -64,6 +64,67 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | On / Off | Activé / Désactivé | |
 | Light / Dark (theme) | Clair / Sombre | the usual French labels for a theme |
 
+## Glossary, Dec 24: every other screen
+
+Typography: a no-break space (U+00A0) before `: ; ? ! »` and after `«`; the straight apostrophe `'`. The narrow no-break space (U+202F) isn't
+in the fonts.
+
+**Money and things**
+
+| English | French | Note |
+| --- | --- | --- |
+| coins | écus | "pièces" are the chess pieces, and "jetons" are tokens |
+| gold (Auto chess) | or | |
+| token | jeton | boss token = jeton de boss |
+| key, crate key | clé, clé de caisse | |
+| boss crate | caisse de boss | the crates' own names stay English |
+| odds | chances | |
+| Locker | Casier | |
+| inventory | inventaire | |
+| ride | monture | a rider with no boss = monture sans boss |
+| etching | gravure | |
+| forge | forge | |
+| trade | échange | |
+| purity | pureté | |
+| board (a skin), slots | Plateau, Tête, Visage, Skin, Arme, Monture, Tenue | |
+| Common to Transcendent | Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Transcendant | rarities |
+| Forge tiers | Argent, Or, Platine, Transcendant | |
+
+**Ranks:** Placement, Bois, Argent, Or, Parangon, Illustre, Sublime, Radieux, Nacré, Transcendant. RP and Elo stay.
+**Difficulty:** Très facile, Facile, Moyen, Difficile, Très difficile.
+
+**A match**
+
+| English | French | Note |
+| --- | --- | --- |
+| match, game | partie | |
+| round | manche | the Weekly Cup's: ronde, the tournament word |
+| stage | étape | |
+| out | éliminé | |
+| a cut, the cut line | élimination, seuil | |
+| power-up | joker | |
+| spectate | regarder | |
+| leave (counted against you) | départ | |
+| resign | abandonner | |
+| a draw | nulle | |
+| White, Black | les Blancs, les Noirs | |
+| blunder, brilliant | gaffe, brillant | |
+| loss per move | perte par coup | |
+| bank (of time) | réserve | |
+| extra time | temps bonus | |
+| streak | série | |
+| check in, register | confirmer, s'inscrire | |
+| bye | exempt | |
+| standings, leaderboard | classement | |
+| mute | rendre muet | undone: réactiver |
+| coin toss | tirage au sort | |
+
+**Squads:** Relais, Duos, Vote d'équipe, Mercenaires. Same-move token = jeton Même coup; Time chip = jeton Temps; jeton Stockfish; shield =
+bouclier; block = blocage; sudden death = mort subite; bracket = tableau. The squads: Tours, Preux, Fous, Dames, Rois, Pions, Forts, Trônes
+(Cavaliers, Remparts and Couronnes ran wider than Knights, Towers and Crowns).
+
+**Auto chess:** HP = PV; bench = banc; reroll = relancer; lock in = valider; planning = préparation.
+
 ## Once left out, now in (Dec 18)
 
 Until Dec 18 the core's unit check failed any text with more characters than its English, so these showed the English. Eric's Dec 18 rule
@@ -98,7 +159,6 @@ screen-reader label, and `queue.leaveParty` the party's back arrow's.
 - `queue.tapToInvite`: "invite friends" became "inviter"; `queue.goldRinged` drops "in the grid".
 - `queue.classic`: "Classique ({size})" in place of "{size} players".
 - `queue.exitKeep`, `queue.exitLeave`: "Garder ma place" and "Quitter la file", without "Exit," in front.
-- `queue.invited`: "Invités: {names}" without the space French puts before a colon, to fit.
 
 ## How it was checked
 
