@@ -1377,6 +1377,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   reviewer's A and B, then its PR), languages base (merge main and shop odds now, one more small merge after #1730). #1754 = the engine
   audit's report (docs); then archive the auditor session_01JuCWRtGJizxSgyPvsyjz2j. #1753 needs main merged in (its helper is on it).
   #1730 waits only for the layout watch.
+- **Dec 24, 02:47Z: MERGED #1730 narrator's box and #1754 the engine audit's report** (main 1ce7ccb7b). Main fc100cf87's full run: 1,961 passed, 0/0. The
+  auditor is archived. Follow-up: claude/tutorial-box-settle (tutorial kit helper: the box jumps 0.2 to 0.35 s after a sheet or menu opens).
+  #1752 shop odds: reviewed MERGE at 4c8b05dae, merge on green; then claude/shop-odds-2 (all prices with a refusal, Forge test).
+  #1753 at 3b751dff7: waits for the layout watch and its run. Languages base: reviewed MERGE at 234dde1c1; adds "over" sheets never reload,
+  merges main 1ce7ccb7b + #1752, then one full-lane PR after a last read. Crash hunt: reviewed MERGE, adds A and B, merges main, then its PR.
+  Boss levels: Easy 11 to 60, Medium 10 to 33, Hard 4 to 22 (1400 player); the Stranger gets his own limit, then the hand-off.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
