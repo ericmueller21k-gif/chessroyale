@@ -264,13 +264,14 @@ export function heardKey(areas: Among | readonly Among[], text: string): Heard |
 export function inEnglish(key: Key, vars?: Vars): string {
   return fill(english[key] ?? key, vars);
 }
-/** What `words` says in English, whatever the language shown: for words a function makes ("7th", "Gold III"), as FitWords' `en`. */
-export function asEnglish<T>(words: () => T): T {
+
+/** What a function of ours says in English, whatever the language shown: `asEnglish(() => nth(7))` is "7th" (the `en` of a FitWords). */
+export function asEnglish<T>(say: () => T): T {
   const was = { shown, theirs };
   shown = "en";
   theirs = {};
   try {
-    return words();
+    return say();
   } finally {
     ({ shown, theirs } = was);
   }
