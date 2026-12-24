@@ -9,24 +9,24 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
   390x664 and 61% at 360x640, so its row of beaten bosses is above the button. A plain boss battle at 360x640 keeps Home on the screen;
   elsewhere Home can still need a scroll. A boss's words are in a wider box, so his longest lines cover the XP lines less often.
 - **A raid's end page:** "Unranked: …" is under the buttons on a phone (it was above them).
-- **A battle's Chat tab:** two messages show (8 px before), with the quick lines or emoji open too. The second "Chat" title is gone
-  and its "⋯" is at the end of the tabs' row.
+- **A battle's Chat tab:** two messages show (8 px before). The second "Chat" title is gone and its "⋯" is at the end of the tabs' row.
+  The open quick lines scroll, the emoji are one row, and the typing row stays under them (it was past the panel). Messages give way on small phones.
 - **Typing in a narrow chat:** the quick lines, the emoji and Send stay in place, typing or not, and are narrower. At 320 px, and in a tower
   party on a small phone, Send is an arrow (still "Send" to a screen reader). Letters in view: ten from 360 px up, six or more at 320 px
   (the field was 4 px wide), five in a party at 320 px.
 - **The 50 v 50's chat** ends above the field, which used to cover half the newest message.
 - **The reward card** holds three prizes (smaller text on a window up to 600 px tall), and "10/10 ✓" stays on one line. Computers too.
-- **A Squads leader's card at 320x568:** PLAY is 56 px high (24 before) and Leave the party is on the screen. **Admins:** ⚡ and 🏆 are off the tabs.
+- **A Squads leader's card at 320x568:** PLAY is 56 px high (24 before), Leave the party on the screen. **Squads' end page:** the place is clear of the gear. **Admins:** ⚡ and 🏆 are off the tabs.
 
 **Checked**
 - All of these at 440x786, 390x664, 360x640 and 320x568 (end pages not at 320), in a real raid and a tower party of two.
 - End pages at 430x932, both tablet sizes and five computer windows, light and dark, against main: nothing moved, apart from the
   "Unranked" line, which the raid test page now shows as a real raid does. A raid's Home is still past the bottom at 1024x768.
 - The app's 4,896 unit tests, and the specs of the areas touched. Main (#1786 and later) is merged in.
-- CI found three faults, fixed here: a 1 v 1's "⋯" over Match options, two-line coin words cut, a 1 v 1's end page with tighter gaps.
+- CI and the layout watch found four faults, fixed here: a 1 v 1's "⋯" over Match options and its end page's gaps, coin words cut, messages over the quick lines.
 - Sheets: `end-light.png`, `end-dark.png`, `end-key-sizes.png`, `chat-light.png`, `chat-dark.png` on `stills/layout-fixes-17b`.
 
-**Checks added** (each fails on main): `boss-result.spec.ts` (end pages), `boss-dock.spec.ts` (chat, field and its buttons, admins' icons),
+**Checks added** (each fails on main): `boss-result.spec.ts` (end pages), `sizes.spec.ts` (Squads' place), `boss-dock.spec.ts` (chat, a tap on a quick line, field, admins' icons),
 `panel.spec.ts` (50 v 50 chat), `quests.spec.ts` (prizes, one line), `squads-play.spec.ts` (the leader's card), `ranked-1v1.spec.ts` (the chat's header).
 
 **Checks changed:** `silly-fit.spec.ts`, his longest tip over the newest message: at most 0.5 px → 40 px at 320x568 only (it passed
