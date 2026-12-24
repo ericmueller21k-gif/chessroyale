@@ -126,6 +126,7 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
   const who = (id: string) => ps.find((p) => p.id === id);
   const io = {
     now: () => now,
+    judgeRng: mulberry32(n * 17 + 3),
     // (The engine server, in two matches of three: it answers, refuses, or is never back.)
     ...(server
       ? {
@@ -267,7 +268,7 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
     if (!r) return;
     const wait = chance(slow) ? of([4_000, 15_000, 45_000]) : int(50, 1_200);
     if (chance(slow / 4)) return did(`never answered ${m.t}`);
-    const answer: Sent = m.t === "scoreRequest" ? { t: "scores", key: m.key, boards: await Promise.all(m.jobs.map((j) => hostScore(engine, r.settings, j))) } : await hostBoss(engine, r.settings, m);
+    const answer: Sent = m.t === "scoreRequest" ? { t: "scores", key: m.key, boards: await Promise.all(m.jobs.map((j) => hostScore(engine, r.settings, j))) } : await hostBoss(engine, r.settings, m, g);
     if (answer.t === "bossMove" && chance(junk)) did("junk answer"), (answer.move = of(["", "e2e4", "zz", "a1a1", "h8h1 h8h2"]));
     say(p, answer, wait);
     if (chance(0.05)) did("answered twice"), say(p, answer, wait + 300);

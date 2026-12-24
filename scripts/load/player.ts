@@ -112,7 +112,7 @@ export class FakePlayer {
       if (serverMs !== null) this.m.time(`server ${name}`, serverMs);
       if (body?.busy && res.status === 503) this.m.count(`busy ${name}`);
       else if (res.status === 429) this.m.count(`429 ${name}`);
-      else if (res.status >= 400) this.m.error(`${name} ${res.status} ${body?.message ?? ""}`);
+      else if (res.status >= 400) this.m.error(`${name} ${res.status} ${body?.message ?? "(not the game's own answer)"}`);
       return { status: res.status, body, serverMs };
     } catch (e) {
       this.m.error(`${name} ${(e as Error).name}: ${(e as Error).message}`);
@@ -225,10 +225,21 @@ export class FakePlayer {
       this.m.count("msgsIn");
       this.onMessage(msg);
     });
+    // (Refused: what it said is counted, then it's closed, so "close" below tries again as the app's link does. With this listener, ws closes
+    // nothing by itself: on Dec 24, 89 refused players never tried again, and their lobbies waited the whole minute for them.)
+    let refused = false;
     ws.on("unexpected-response", (_req, res) => {
-      this.m.error(`ws refused ${res.statusCode}`);
+      refused = true;
+      let text = "";
+      res.on("data", (d) => (text += d));
+      res.on("close", () => {
+        this.m.error(`ws refused ${res.statusCode}${text.includes('"busy":true') ? " busy" : ""}`);
+        ws.terminate();
+      });
     });
-    ws.on("error", (e) => this.m.error(`ws error ${e.message}`));
+    ws.on("error", (e) => {
+      if (!refused) this.m.error(`ws error ${e.message}`);
+    });
     ws.on("close", () => {
       if (this.finished) return;
       this.m.count(opened ? "wsDropped" : "wsRefused");
@@ -248,6 +259,7 @@ export class FakePlayer {
     if (this.finished) return;
     this.finished = true;
     this.m.count(`end ${how}`);
+    if (!this.welcomedAt) this.m.count("neverGotIn");
     if (this.state === "queue" && how === "timeUp") this.send({ t: "leave" });
     this.ws?.close();
     this.set("done");

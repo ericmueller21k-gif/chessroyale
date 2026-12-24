@@ -14,7 +14,8 @@ import { hintsFrom, whiteExpected } from "./hints.ts";
 import { RoundProgress } from "./progress.ts";
 import { ownEngine, pauseEngines, warmEngineServer, withServerRecheck } from "./engine.ts";
 import { moveRecordFrom, type GroupReveal } from "./game.ts";
-import { crowdMoveCues, kingSay, resetKingSpeech } from "./godKing.ts";
+import { kingSay, resetKingSpeech } from "./godKing.ts";
+import { sayMove } from "./champion-reacts.ts";
 import { CRITICAL, LOW, NORMAL, bossVoice } from "./speech.tsx";
 import { SoloLobbyChat } from "./chat.ts";
 import { account } from "./account.ts";
@@ -2541,7 +2542,7 @@ export class SoloMatch implements GameView {
       // the game (and the clock): it plays out, then you pick again. (Out of time, the reveal shows the move made.)
       if (!mine.lastStand) {
         const played = mine.result.playedMove;
-        for (const c of crowdMoveCues(mine.fenBefore, played, mine.result.players.find((p) => p.move === played)?.loss ?? null)) if (kingSay(c.cue, c.key)) break;
+        sayMove(mine.fenBefore, played, mine.result.players.find((p) => p.move === played)?.loss ?? null);
         return this.afterReveal();
       }
       const standMs = lastStandMs() + 400;

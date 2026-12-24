@@ -94,7 +94,8 @@ import { moveRecordFrom, oneSeat, type GroupReveal } from "./game.ts";
 import { MatchChat } from "./chat.ts";
 import { isAdmin, maiaAllowed } from "./boss-brain.ts";
 import { fastTablet, thisTablet } from "./device-class.ts";
-import { crowdMoveCues, kingSay, resetKingSpeech } from "./godKing.ts";
+import { kingSay, resetKingSpeech } from "./godKing.ts";
+import { sayMove } from "./champion-reacts.ts";
 import { resetBeats } from "./components/boss-figure.ts";
 import { noteRejoin } from "./characters/moo-state.ts";
 import { resetBattleBanners } from "./battle-banners.ts";
@@ -1151,7 +1152,7 @@ export class NetMatch implements GameView {
       // (A battle that flows as solo's alone, the Abominable Snowman's one seat on his one clock: your move is already on your board, so
       // no reveal screen; the God King's word on it, as solo's alone says it, and his reply comes next.)
       const played = mine.result.playedMove;
-      for (const c of crowdMoveCues(mine.fenBefore, played, mine.result.players.find((p) => p.move === played)?.loss ?? null)) if (kingSay(c.cue, c.key)) break;
+      sayMove(mine.fenBefore, played, mine.result.players.find((p) => p.move === played)?.loss ?? null);
       this.emit();
       return void this.crossCheck(m);
     }

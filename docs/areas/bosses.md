@@ -1555,7 +1555,7 @@ body is named in his kit (`barProps`), so it doesn't size his phone bar. Three t
   with rounds is `timed`. Its `due` turns false once it has played, `apply(null)` too (the kit fails one that never clears); `wholeTurn` and
   `passGuard` go by the kind due, `passGuard` being the request's `pass` (informational). A step goes only to an app whose hello says `steps`:
   one rule, `canAnswer`, picks every host and checker while a step is asked (an old tab never; none left: its fallback). A boss's turn or step is
-  asked of each device once (`bossTried`), then a late answer plays (`bossLate`), else the engine server's move (`askHis(true)`), else as with no engine: docs/decisions/2026-12-23-late-boss-answers.md;
+  asked of each device once, 3 at most (`bossTried`), a late answer playing as the window then running ends (`bossLate`), else the engine server's move at the devices' strength (`askHis(true)`, `standInNow`), else as with no engine: docs/decisions/2026-12-23-late-boss-answers.md;
 - his passive's event in `PASSIVE_EVENTS` (`e2e/boss-smoke.spec.ts`): the smoke test fails with what to add.
 
 **His art is made on first use** (Nov 10; [2026-11-10-lazy-boss-art.md](../decisions/2026-11-10-lazy-boss-art.md)): wrap each animation in

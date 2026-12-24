@@ -1178,7 +1178,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
 
   // The locker. GET /api/locker; POST /api/locker/open {crate, request, fischer?, shiny?, bonus?} (`request`: the app's id for the open, so a
-  // retry opens it once; answers {roll, item, bonus?, locker}, `bonus` a bonus crate it gave, Nov 24; a series crate takes one you hold and
+  // retry opens it once; answers {roll, item, opened?, locker}, `opened` its bonus crate opened on the spot, {crate, roll, item}, Dec 23; a series crate takes one you hold and
   // a crate key, for everyone (Nov 9); the test switches ?fischer and ?shiny
   // only where TEST_SWITCHES is "1", never an admin's elsewhere (Eric, Nov 9: no admin special ability); a boss crate is one you hold,
   // opened once, never with a test switch: openBossCrate); POST /api/locker/pick {crate, request} (a level's boss crate picked:

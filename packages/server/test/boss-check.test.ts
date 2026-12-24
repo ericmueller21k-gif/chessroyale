@@ -5,8 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { BOSS_CHECK, BOSS_POWERS, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, floorDraw, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type JudgeConfig, type Settings } from "@chessroyale/core";
-import { bossGuardFrom, bossMoveFrom, legalMoves, pieceAt, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { BOSS_CHECK, BOSS_POWERS, BOSS_STAND_IN, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, floorDraw, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type JudgeConfig, type Settings } from "@chessroyale/core";
+import { bossGuardFrom, bossMoveFrom, bossMoveFromScores, easyDraw, legalMoves, pieceAt, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
@@ -73,7 +73,7 @@ const fixed: EngineLike = {
   scoreMovesAt: async (fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: worth(fen, move) })),
 };
 
-function raid(opts: { server?: boolean; searches?: Phase2SearchRequest[]; judges?: Partial<JudgeConfig>; settings?: Partial<Settings> } = {}) {
+function raid(opts: { server?: boolean; searches?: Phase2SearchRequest[]; judges?: Partial<JudgeConfig>; settings?: Partial<Settings>; seed?: number } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const asks: ServerScoreRequest[] = [];
@@ -89,7 +89,7 @@ function raid(opts: { server?: boolean; searches?: Phase2SearchRequest[]; judges
       ...(opts.searches ? { phase2Search: (req: Phase2SearchRequest) => void opts.searches!.push(req) } : {}),
     },
     library,
-    mulberry32(7),
+    mulberry32(opts.seed ?? 7),
     { ...DEFAULT_SETTINGS, boardIntroSeconds: 0, ...RAID_SETTINGS, raidOpening: true, ...opts.settings },
   );
   const all = <T extends Msg["t"]>(id: string, t: T) => (inbox.get(id) ?? []).filter((m) => m.t === t) as Extract<Msg, { t: T }>[];
@@ -415,10 +415,11 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
   });
 
   /** A raid of two at the boss's turn, both devices' windows over with no answer; the engine server's searches in `searches`. */
-  function unanswered(searches?: Phase2SearchRequest[]) {
-    const L = raid({ searches });
+  function unanswered(searches?: Phase2SearchRequest[], opts: Parameters<typeof raid>[0] = {}, atTurn?: (L: ReturnType<typeof raid>) => void) {
+    const L = raid({ ...opts, searches });
     twoPeople(L);
     untilBoss(L);
+    atTurn?.(L);
     const key = L.core.record.bossKey!;
     const r = L.last("p1", "bossRequest")!;
     const best = honestMove(r.fen, r.allowed ?? legalMoves(r.fen));
@@ -438,6 +439,114 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     L.core.phase2Searched(searches[0]!.id, legalMoves(r.fen).map((move) => ({ move, expected: move === best ? 1 : 0 })));
     expect(L.last("p1", "boss")!.boss.lastMove!.move).toBe(best);
     expect(L.core.record.unvouched).toBeUndefined();
+  });
+
+  // (The review of the crash hunt's third PR, Dec 24: a floor 1 boss gave away 13.5 points a move on a device and 1.0 on the server.)
+  it("the engine server's move is as weak as a device's: a low floor's boss draws as the easy stand-in does, for a slip too", () => {
+    const at = (kind: "elo" | "stumble") => {
+      const lost = { server: 0, device: 0, strong: 0 };
+      const searches: Phase2SearchRequest[] = [];
+      const { L, r } = unanswered(searches, { settings: { ...towerPartySettings(floorSettings(newRun(5, towerPool()))), towerFloor: 1 } }, (L) => (L.core.record.bossKind = kind));
+      const scores = (r.allowed ?? legalMoves(r.fen)).map((move, i) => ({ move, expected: 0.6 - i * 0.02 }));
+      const loss = (move: string) => (0.6 - scores.find((x) => x.move === move)!.expected) * 100;
+      expect(r.easy).toBeLessThan(BOSS_STAND_IN.upTo);
+      // (One turn's answer drawn many times over: the move it would play, noted instead of played.)
+      (L.core as unknown as { playBoss(move: string): void }).playBoss = (move) => void (lost.server += loss(move));
+      const rng = mulberry32(11);
+      for (let i = 0; i < 400; i++) {
+        L.core.phase2Searched(searches[0]!.id, scores);
+        lost.device += loss(easyDraw(r.fen, scores, r.easy!, rng));
+        lost.strong += loss(bossMoveFromScores(scores, kind, r.elo, rng)!);
+      }
+      return lost;
+    };
+    for (const kind of ["elo", "stumble"] as const) {
+      const { server, device, strong } = at(kind);
+      expect(device, kind).toBeGreaterThan(strong * 2);
+      expect(server / device, kind).toBeGreaterThan(0.75);
+      expect(server / device, kind).toBeLessThan(1.33);
+    }
+  });
+
+  it("the engine server is asked at the strength the devices were: his own rules' for this move (Armored Birdie's), not his level's", () => {
+    const searches: Phase2SearchRequest[] = [];
+    // (After his fall: BossRules.brainNow, armoredBrain.)
+    const { L } = unanswered(searches, { settings: { bossId: "birdie", bossUnfinished: true } }, (L) => {
+      const runner = (L.core as unknown as { runner: MatchRunner }).runner;
+      (runner.state.boss!.powers!.birdie as { fell?: unknown }).fell = true;
+    });
+    const runner = (L.core as unknown as { runner: MatchRunner }).runner;
+    const asked = runner.brainNow(L.core.record.bossBrain?.rating ?? null).elo;
+    expect(asked).toBeGreaterThan(runner.bossEloNow());
+    expect(L.core.record.recluse1!.elo).toBe(asked);
+  });
+
+  it("a raid where nobody answers asks 3 devices, not everyone; a late answer plays as soon as the window running then is over", () => {
+    const eight = (late: boolean) => {
+      const L = raid();
+      for (let i = 3; i <= 8; i++) join(L, `Seat ${i}`, "phone");
+      twoPeople(L);
+      const ids = L.core.record.humans.map((h) => h.id);
+      untilBoss(L, ids);
+      const key = L.core.record.bossKey!;
+      const first = L.core.record.hostId!;
+      const r = L.last(first, "bossRequest")!;
+      const from = L.now();
+      const hosts = new Set<string | null>();
+      for (let i = 0; i < 200 && L.core.record.bossKey === key; i++) {
+        hosts.add(L.core.record.hostId);
+        if (late && hosts.size === 2 && !L.core.record.bossLate) L.core.message(first, { t: "bossMove", key, move: (r.allowed ?? legalMoves(r.fen))[0]! });
+        L.advance(1000);
+      }
+      return { asked: hosts.size, seconds: (L.now() - from) / 1000 };
+    };
+    expect(eight(false).asked).toBe(JUDGES.hostAsks);
+    expect(eight(true).asked).toBe(2);
+  });
+
+  it("the last device asked answers late, while the server searches: kept, and it plays if the server can't (a party of 1 and of 2)", () => {
+    for (const people of [1, 2]) {
+      const searches: Phase2SearchRequest[] = [];
+      const L = raid({ searches });
+      if (people === 2) twoPeople(L);
+      else {
+        join(L, "Alone", "computer");
+        ready(L, ["p1"]);
+        L.core.message("p1", { t: "start" });
+        L.advance(1000);
+      }
+      untilBoss(L, people === 2 ? undefined : ["p1"]);
+      const key = L.core.record.bossKey!;
+      for (let i = 0; i < 60 && !searches.length; i++) L.advance(1000);
+      const last = L.core.record.hostId!;
+      const r = L.last(last, "bossRequest")!;
+      const move = honestMove(r.fen, r.allowed ?? legalMoves(r.fen));
+      L.core.record.unvouched = undefined;
+      L.core.message(last, { t: "bossMove", key, move });
+      expect(L.core.record.bossKey, "the server's search still runs").toBe(key);
+      L.core.phase2Searched(searches[0]!.id, null);
+      expect(L.last("p1", "boss")!.boss.lastMove!.move, `${people}`).toBe(move);
+      expect(L.core.record.unvouched).toMatch(/late/);
+    }
+  });
+
+  it("a late answer the turn doesn't allow is never kept: the next device's window runs on, and the server's move plays", () => {
+    const searches: Phase2SearchRequest[] = [];
+    const L = raid({ searches });
+    twoPeople(L);
+    untilBoss(L);
+    const key = L.core.record.bossKey!;
+    const first = L.core.record.hostId!;
+    const r = L.last(first, "bossRequest")!;
+    for (let i = 0; i < 40 && L.core.record.hostId === first; i++) L.advance(1000);
+    L.core.record.bossCheck!.asked = [L.core.record.hostId!];
+    for (const move of ["e4e4", "zz", "a1h8q", ""]) L.core.message(first, { t: "bossMove", key, move });
+    expect(L.core.record.bossLate).toBeUndefined();
+    for (let i = 0; i < 40 && !searches.length; i++) L.advance(1000);
+    expect(searches).toHaveLength(1);
+    const best = honestMove(r.fen, r.allowed ?? legalMoves(r.fen));
+    L.core.phase2Searched(searches[0]!.id, legalMoves(r.fen).map((move) => ({ move, expected: move === best ? 1 : 0 })));
+    expect(L.last("p1", "boss")!.boss.lastMove!.move).toBe(best);
   });
 
   it("the engine server can't either (refused, never back, none set up): the battle goes on after its one search, unvouched, and never ends as no result", () => {

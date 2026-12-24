@@ -209,7 +209,7 @@ Eric sets each of these in the dashboard, as in "A mode or a boss is broken." Do
 
 A restore puts the whole database back to how it was at one minute in the last 30 days (Cloudflare calls this Time Travel). It takes seconds, and it can be undone. Everything every player did after that minute is gone, so use it only when many accounts are damaged. For one account or a few rows, stop here and have a session fix those rows by hand.
 
-**Not practiced yet.** The script has run against a stand-in for Cloudflare, never against a real database. The first practice run, on staging, waits for Eric's yes (the steps are at the end of this section).
+**Practiced once, on staging, on December 24, 2026.** With 979 accounts, the restore took 17 seconds and the undo 12. The live database is bigger, so allow more time. It has never been run on the live game.
 
 **What you need.** A terminal in this repository with `npm install` done, and `CLOUDFLARE_API_TOKEN` set to a token with Account, D1, Edit. Eric makes the token and sets the switches. Never paste the token into a chat or a file.
 
@@ -289,13 +289,15 @@ The file under `.wrangler/restore/` has the lists. Do these before you bring the
 
 #### The practice run on staging
 
-This waits for Eric's yes, because it changes the staging database. It takes about 15 minutes and touches nothing on hunchess.com.
+Each run needs Eric's yes, because it makes and changes a staging copy on Cloudflare. It touches nothing on hunchess.com. `scripts/load/staging-run.sh` does all of it, after a load test (`scripts/load/staging-run.md`).
 
 1. Note the time. Then make a guest on the staging site and play one game.
 2. Dry run: `npx tsx scripts/restore-db.ts --db hunchess-staging --at <that time>`. It should count the new account and the new game.
 3. Run it again with `--go`, and check that both are gone.
 4. Run the "To undo" line, and check that both are back.
 5. Write down here how long it took and anything that surprised you.
+
+**December 24, 2026.** Dry run about 5 seconds, restore 17, undo 12. Accounts went from 979 to 978 and back to 979, as they should. Nothing surprising.
 
 ## 3. Who does what
 
@@ -318,7 +320,7 @@ This waits for Eric's yes, because it changes the staging database. It takes abo
 
 These are needed by the playbooks above and aren't on `main`. Each one is a real gap, so don't skip it.
 
-1. **A practiced D1 restore.** The script and the steps are written (Dec 21): see "The database (D1) needs a restore". The practice run on staging waits for Eric's yes.
+1. **A practiced D1 restore.** Done on staging (Dec 24): see "The database (D1) needs a restore". The steps for the live game, with its pause switches, haven't been practiced.
 2. **Gradual and canary deploys.** Not built. A deploy replaces the live version at once, with no split between versions. `wrangler.jsonc` has no gradual rollout setting. `ROADMAP.md`, item 6.
 3. **Trade reversal.** Built (Dec 17, #1448): see "A scam trade" above.
 4. **Trade lookup.** Built with it: an account's page on `/admin/payments` lists its trades.
@@ -329,4 +331,4 @@ These are needed by the playbooks above and aren't on `main`. Each one is a real
 9. **A switch that stops every write.** None exists. A restore uses 15 switches instead. Matches already running, the 15-minute jobs, profile edits, and tower or dungeon pages already open still write while they're on.
 10. **The live-site bot and an on-call agent.** Not started (`ROADMAP.md`, "Live ops").
 11. **`ROADMAP.md` still says Eric signs off the legal pages.** Its lines under "The known blockers" and "Only Eric can do" are older than the standing rule of Nov 30 (`docs/decisions/2026-11-30-legal-calls.md`), which this runbook and the launch checklist follow: a session decides legal questions and writes down its reasons, and Eric supplies facts, sign-ups, filings and money. The ROADMAP's lines haven't been updated.
-12. **A fix for D1 overload.** The load test's report (PR #1450) proposes the fixes, and none is on `main`. Until they are, "The database (D1) is overloaded" can only shed load.
+12. **A full fix for D1 overload.** 1,000 people arriving in a minute still overload it, but they're told "busy" and get in on a later try (`reports/load/staging-1000-dec24.md`). Past that, "The database (D1) is overloaded" can only shed load.
