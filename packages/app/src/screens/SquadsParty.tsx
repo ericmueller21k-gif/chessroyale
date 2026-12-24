@@ -95,7 +95,6 @@ export function PartySheet({
           </>
         ) : party ? (
           <>
-            <p class="fd-sub">{t("party.squadsShare", { n: SQUADS.partyMax })}</p>
             <div class="sq-invite">
               <span class="sq-invite-code" aria-label={t("party.code")}>
                 <JoinCode code={party.code} />
