@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32 } from "@chessroyale/core";
 import { stockfishRefuses, legalMoves, applyMove } from "@chessroyale/chess";
 import {
@@ -50,6 +50,9 @@ import {
 } from "@chessroyale/chess/autochess";
 import { HunchessEngine, replay, WIN } from "@chessroyale/chess/hunchess";
 import { endWords, moveWords } from "../src/autochess/words.ts";
+import { loadAllWords } from "../src/i18n/index.ts";
+
+beforeAll(() => loadAllWords());
 
 describe("auto chess: the economy", () => {
   it("income is 10 in round 1, 2 more each round, up to 20", () => {

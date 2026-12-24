@@ -4,6 +4,7 @@ import { DressedPawn } from "./FrontDoor.tsx";
 import { DuelRankPill } from "./DuelRankPill.tsx";
 import { RankEmblem } from "./RankEmblem.tsx";
 import { useMedia } from "./QuickChat.tsx";
+import { t } from "../i18n/index.ts";
 
 /** A computer's stage (styles.css, the stage's own 1024 px): the emblems at 2×. */
 const BIG_STAGE = "(min-width: 1024px)";
@@ -93,7 +94,7 @@ export function DuelStage({ you, them, waiting, head, children, label, puzzle = 
           <Spot who={you} side="you" big={big && !puzzle} />
           {them && (
             <span class="dv-st-vs" aria-hidden="true">
-              VS
+              {t("duel.vs")}
             </span>
           )}
           <Spot who={them} side="them" waiting={waiting} big={big && !puzzle} tap={them ? undefined : tap} />

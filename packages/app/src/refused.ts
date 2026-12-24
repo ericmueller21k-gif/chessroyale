@@ -12,7 +12,12 @@
 import type { StopReason } from "@chessroyale/core";
 import { stopReason, heldIn, type StopFields } from "@chessroyale/chess";
 import { championText } from "./champion-on.ts";
+import { dockSay, dockTold } from "./dock-lines.ts";
+import { pieceWord } from "./boss-words.ts";
 import { birdieClearLine } from "./characters/birdie-lines.ts";
+
+// (The tables below are in English, their words in another language in i18n/boss, found by the English: `dockTold`. The internal handbook and
+// the browser tests read them without the app's words.)
 
 /** How long a refused move's reason stays in the dock (unless the position changes first). */
 export const REFUSED_MS = 3000;
@@ -81,9 +86,10 @@ type BossLike = { id?: string; barred?: string | null; powers?: (StopFields & { 
  * Why `move` (legal in chess, not allowed now) was refused, in the dock's words. On a floor of several, every boss on the side is asked
  * (each his own marks), the first with a reason answering: the move may be stopped by a boss not in focus (audit 2, finding 1).
  */
-export function refusedLine(boss: BossLike, fen: string, move: string): string {
+export const refusedLine = (boss: BossLike, fen: string, move: string): string => dockTold(whyRefused(boss, fen, move));
+function whyRefused(boss: BossLike, fen: string, move: string): string {
   for (const b of boss.side && boss.side.bosses.length > 1 ? [boss, ...boss.side.bosses] : []) {
-    const line = refusedLine({ ...b, side: undefined }, fen, move);
+    const line = whyRefused({ ...b, side: undefined }, fen, move);
     if (line !== REFUSED_OTHER) return line;
   }
   if (boss.barred && boss.barred === move) return championText(REFUSED.barred);
@@ -108,7 +114,7 @@ export const SAW_SWAP_LINE = "Swapped out of check.";
 
 /** The dock's words for Sawyer's Saw Swap through your turn after it (it came as your check landed, before his move), or null. */
 export const swapLine = (boss: { crowdMoves?: number; powers?: { sawSwap?: { at: number } | null } | null } | null | undefined): string | null =>
-  boss?.powers?.sawSwap && boss.powers.sawSwap.at === boss.crowdMoves ? SAW_SWAP_LINE : null;
+  boss?.powers?.sawSwap && boss.powers.sawSwap.at === boss.crowdMoves ? dockTold(SAW_SWAP_LINE) : null;
 
 /**
  * Birdie's train warned a line this turn (Nov 23): the dock's words through your turn, in place of "Your move." (its crossing on the line
@@ -118,9 +124,8 @@ export const swapLine = (boss: { crowdMoves?: number; powers?: { sawSwap?: { at:
 export const trainLine = (boss: { id?: string; powers?: { turn?: number; birdie?: { warn: { turn: number; piece: string; empty?: true; pick?: number } | null } | null } | null } | null | undefined): string | null => {
   const w = boss?.powers?.birdie?.warn;
   if (!w || w.turn !== boss?.powers?.turn) return null;
-  return w.empty ? birdieClearLine(w.pick) : `Move your ${PIECE_NAMES[w.piece] ?? "piece"}!`;
+  return w.empty ? birdieClearLine(w.pick) : dockSay("boss.moveYour", { piece: pieceWord(w.piece) });
 };
-const PIECE_NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
 /**
  * The Stranger's storm, a turn of it now (Nov 27): the dock's words through your turn, in place of "Your move." (`STORM_LINES`), and as the
@@ -132,8 +137,8 @@ export const STORM_LINES = { ice: "Ice: few pieces + king move.", fire: "Fire: m
 export const STORM_SHORT = { ice: "Ice: a few + king.", fire: "Fire: marks burn!" } as const;
 export const stormLine = (boss: { id?: string; powers?: { turn?: number; stranger?: { pick?: { turn: number; kind: "fire" | "ice"; squares: readonly string[] } | null } | null } | null } | null | undefined): string | null => {
   const pick = boss?.powers?.stranger?.pick;
-  return pick && pick.turn === boss?.powers?.turn && pick.squares.length ? STORM_LINES[pick.kind] : null;
+  return pick && pick.turn === boss?.powers?.turn && pick.squares.length ? dockTold(STORM_LINES[pick.kind]) : null;
 };
 
 /** The boss's last move went through a power (his only move): the dock's words, or null. */
-export const throughLine = (boss: BossLike | null | undefined): string | null => (boss?.lastMove?.through ? THROUGH[boss.lastMove.through] : null);
+export const throughLine = (boss: BossLike | null | undefined): string | null => (boss?.lastMove?.through ? dockTold(THROUGH[boss.lastMove.through]) : null);

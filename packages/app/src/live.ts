@@ -1,3 +1,4 @@
+import { num, t, type Key } from "./i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { FRONT_DOOR, LIVE_LINE, type Activity } from "@chessroyale/core";
 import { limitedGuest } from "./account.ts";
@@ -61,7 +62,7 @@ const riders = new Set<LiveRider>();
 /** This app is in a match (App says): the request says so, and friends lists show "In a match". */
 let busy = false;
 /** The live line below LIVE_LINE.minGames games today (Dec 3): something true, in the count's place. */
-export const LIVE_FEW_GAMES = "You can start a game any time";
+export const LIVE_FEW_GAMES: Key = "home.anyTime";
 
 /**
  * Home's live line in words: "34 online · 1,234 games played today" (just the online count until the server has counted). Below
@@ -72,8 +73,8 @@ export function liveLineParts(live: LiveCounts): string[] {
   const n = live.gamesToday;
   // (The online count hidden while LIVE_LINE.showOnline is off: Eric, Nov 28. The server still sends it.)
   return [
-    LIVE_LINE.showOnline ? `${live.online.toLocaleString("en-US")} online` : null,
-    typeof n !== "number" ? null : n < LIVE_LINE.minGames ? LIVE_FEW_GAMES : `${n.toLocaleString("en-US")} games played today`,
+    LIVE_LINE.showOnline ? t("home.online", { n: num(live.online) }) : null,
+    typeof n !== "number" ? null : n < LIVE_LINE.minGames ? t(LIVE_FEW_GAMES) : t("home.gamesToday", { n: num(n) }),
   ].filter((x): x is string => x !== null);
 }
 

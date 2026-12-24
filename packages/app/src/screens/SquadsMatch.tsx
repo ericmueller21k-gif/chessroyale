@@ -8,7 +8,9 @@ import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } from "../components/MatchMenu.tsx";
 import { SlotIdle } from "../components/SlotIdle.tsx";
-import { RECONNECTING } from "../game.ts";
+import { reconnecting } from "../game.ts";
+import { t, told } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 import { useMedia } from "../components/QuickChat.tsx";
 import { NAME_LETTERS } from "../components/NameTags.tsx";
 import { ShadeMoves, type ShadeMove } from "../components/ShadeMoves.tsx";
@@ -24,10 +26,10 @@ import { onPrefsChange, setSquadsJumpNext, squadsJumpNext } from "../prefs.ts";
 import type { SquadsClient } from "../squads.ts";
 import {
   CHEAT_BRUSHES,
-  FORMAT_NAME,
+  formatName,
   JUMP_NEXT_INFO,
   JUMP_NEXT_LABEL,
-  ROUND_NAME,
+  roundName,
   bankText,
   squadColour,
   boardQueue,
@@ -94,7 +96,7 @@ export interface BoardRef {
   at?: number;
 }
 
-const sideWord = (c: Colour) => (c === "w" ? "White" : "Black");
+const sideWord = (c: Colour) => t(c === "w" ? "squads.white" : "squads.black");
 
 /** The match to watch when you have none of your own: the final, else the latest round's first live match. */
 export function spectateDefault(client: SquadsClient): BoardRef | null {
@@ -135,12 +137,12 @@ export function revealTimes(e: RevealEvent, total: number) {
  */
 function Reveal({ client, e, fen, orientation, at, until }: { client: SquadsClient; e: RevealEvent; fen: string; orientation: "white" | "black"; at: number; until: number }) {
   const now = useFrameNow();
-  const t = now - at;
+  const ms = now - at;
   const total = Math.max(1500, until - at);
   const times = revealTimes(e, total);
   const name = (id: string | undefined, missed = false) => {
-    const n = !id ? "?" : id === client.myId ? "You" : short(client.nameOf(id), NAME_LETTERS);
-    return { name: missed ? `${n} (missed)` : n, you: !!id && id === client.myId };
+    const n = !id ? "?" : id === client.myId ? t("squads.you") : short(client.nameOf(id), NAME_LETTERS);
+    return { name: missed ? t("squads.missedName", { name: n }) : n, you: !!id && id === client.myId };
   };
   const shades: ShadeMove[] =
     e.kind === "pair"
@@ -152,7 +154,7 @@ function Reveal({ client, e, fen, orientation, at, until }: { client: SquadsClie
           return { move: x.move, names: who.map((p) => name(p)), you: who.includes(client.myId ?? "") };
         });
   const chosen = e.move;
-  const landed = t >= times.land;
+  const landed = ms >= times.land;
   const reel = reelOf(e);
   // The reel: steps between the moves the coin chooses from, slowing, ending on the one that plays.
   const steps = useMemo(() => {
@@ -168,8 +170,8 @@ function Reveal({ client, e, fen, orientation, at, until }: { client: SquadsClie
       return step;
     });
   }, [e, total]);
-  const reeling = reel.length > 0 && t >= times.reelFrom && !landed;
-  const step = reeling ? steps.filter((x) => x.at <= t).pop() : undefined;
+  const reeling = reel.length > 0 && ms >= times.reelFrom && !landed;
+  const step = reeling ? steps.filter((x) => x.at <= ms).pop() : undefined;
   const highlight = step ? reel[step.index]! : null;
   // The picks as ghost arrows under the ghost pieces (yours green, the others blue).
   const arrows: Arrow[] = landed ? [] : shades.map((x) => ({ move: x.move, brush: x.you ? "green" : "blue" }));
@@ -181,21 +183,22 @@ function Reveal({ client, e, fen, orientation, at, until }: { client: SquadsClie
   );
 }
 
-/** What the reveal is saying now, in the line above the board (`t`: ms since it began). */
-export function revealCaption(client: SquadsClient, e: RevealEvent, fen: string, t: number, total: number): string {
-  const landed = t >= revealTimes(e, total).land;
+/** What the reveal is saying now, in the line above the board (`ms` since it began). */
+export function revealCaption(client: SquadsClient, e: RevealEvent, fen: string, ms: number, total: number): string {
+  const landed = ms >= revealTimes(e, total).land;
   const san = (mv: string) => toSan(fen, mv);
-  const whose = (id: string | undefined) => (id === client.myId ? "your" : `${id ? short(client.nameOf(id)) : "?"}'s`);
   if (e.kind === "pair") {
-    if (e.same) return landed ? `Same move: ${san(e.move)} plays · a token used` : "Same move: no coin";
-    return landed ? `The coin plays ${whose(e.players[e.coin ?? 0])} ${san(e.move)}` : "Flipping the coin…";
+    if (e.same) return landed ? t("squads.sameMovePlays", { move: san(e.move) }) : t("squads.sameMove");
+    if (!landed) return t("squads.flipping");
+    const id = e.players[e.coin ?? 0];
+    return id === client.myId ? t("squads.coinYours", { move: san(e.move) }) : t("squads.coinTheirs", { name: id ? short(client.nameOf(id)) : "?", move: san(e.move) });
   }
   // (Past TIMEOUT_MOVE.safeAllowed of the squad's this match, a random one: the timeout limit.)
-  if (e.random) return `Nobody picked: a ${e.anyMove ? "random" : "safe"} move, ${san(e.move)}`;
+  if (e.random) return t(e.anyMove ? "squads.nobodyRandom" : "squads.nobodySafe", { move: san(e.move) });
   const most = e.tally[0]?.votes ?? 0;
   const counted = e.picks.filter(Boolean).length;
-  if (e.tied.length > 1) return landed ? `A tie: the coin plays ${san(e.move)}` : `A tie, ${e.tied.length} moves on ${most} ${most === 1 ? "vote" : "votes"}: the coin…`;
-  return `${san(e.move)} plays · ${most} of ${counted} ${counted === 1 ? "vote" : "votes"}`;
+  if (e.tied.length > 1) return landed ? t("squads.tiePlays", { move: san(e.move) }) : t("squads.tie", { moves: e.tied.length, n: most });
+  return t("squads.votedPlays", { move: san(e.move), most, n: counted });
 }
 
 /** A name short enough for a tag on the board: its last word ("Gambit Gwen" → "Gwen"), cut past `most` letters. */
@@ -279,10 +282,10 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
       {order.map((side, i) => (
         <>
           {i === 1 && (
-            <span key="free" class={`sq-free${free > 0 ? " on" : live ? " running" : ""}${replayLeft > 0 ? " replay" : ""}`} title="Free seconds: the team clock runs after them (coming back to a board, 0.5 s more for each move you missed)">
+            <span key="free" class={`sq-free${free > 0 ? " on" : live ? " running" : ""}${replayLeft > 0 ? " replay" : ""}`} title={t("squads.freeAbout")}>
               {/* (While the replay's extra lasts, its icon in place of the word: the pill keeps its size.) */}
               {replayLeft > 0 && <ReplayIcon size={11} />}
-              {free > 0 ? `${replayLeft > 0 ? "" : "free "}${(free / 1000).toFixed(1)}` : ""}
+              {free > 0 ? replayLeft > 0 ? (free / 1000).toFixed(1) : t("squads.free", { n: (free / 1000).toFixed(1) }) : ""}
             </span>
           )}
           <span key={side} class={`sq-clockline-side${side === mine ? " you" : ""}`}>
@@ -292,14 +295,14 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
                 <ClockText clock={clockOf(side)} delayMs={m.delayMs} short />
                 {flash && flash.side === side && (
                   <span class="mc-chip-plus" key={flash.at} aria-hidden="true">
-                    +{SQUADS.mercenary.chipSeconds} s
+                    {t("squads.plusSeconds", { n: SQUADS.mercenary.chipSeconds })}
                   </span>
                 )}
               </span>
               {side === mine && canChip && (
-                <button type="button" class="mc-chip-btn" onClick={() => client.tapChip(m.key)} aria-label={`Tap a Time chip: ${SQUADS.mercenary.chipSeconds} more seconds for this move (${chipsLeft(m, side)} left)`}>
+                <button type="button" class="mc-chip-btn" onClick={() => client.tapChip(m.key)} aria-label={t("squads.tapChip", { n: SQUADS.mercenary.chipSeconds, left: chipsLeft(m, side) })}>
                   <ChipIcon size={14} />
-                  <span class="mc-chip-btn-text">+{SQUADS.mercenary.chipSeconds}s</span>
+                  <span class="mc-chip-btn-text">{t("squads.plusShort", { n: SQUADS.mercenary.chipSeconds })}</span>
                 </button>
               )}
             </span>
@@ -366,7 +369,7 @@ function useMoveReplay(m: LocalMatch, b: LocalBoard, me: string | null, browsing
 function ReplayLayer({ client, m, frame, orientation }: { client: SquadsClient; m: LocalMatch; frame: ReplayFrame; orientation: "white" | "black" }) {
   const me = client.myId;
   const mySide = sideIn(m, me);
-  const names = frame.by.map((id) => (id === me ? "You" : client.nameOf(id)));
+  const names = frame.by.map((id) => (id === me ? t("squads.you") : client.nameOf(id)));
   const tone = frame.by.includes(me ?? "") ? "you" : mySide !== null && frame.by.some((id) => m.sides[mySide].seats.includes(id)) ? "mate" : "them";
   return (
     <div class="rp-over" aria-hidden="true">
@@ -388,16 +391,16 @@ export function freeLine(m: LocalMatch, me: string | null): string {
   const free = d ? freeMs(m, d.board) : m.delayMs;
   const n = replayCount(d, me);
   const extra = free - m.delayMs;
-  return extra > 0 && n > 0 ? `${secs(free)} s free (+${secs(extra)} s for ${n} ${n === 1 ? "move" : "moves"} missed), then your squad's clock runs.` : `${secs(free)} s free, then your squad's clock runs.`;
+  return extra > 0 && n > 0 ? t("squads.freeLineMissed", { s: secs(free), extra: secs(extra), n }) : t("squads.freeLine", { s: secs(free) });
 }
 
 /** One line of plain-language rules for each format. */
 function rulesLine(m: LocalMatch): string {
   // (Relay: no blocks, Mercenary too; they come from the shop, after round 1: Eric, Oct 19.)
   // (3 boards and 4 a squad since Nov 5: the ring. A match stored on 4 boards keeps its line.)
-  if (m.format === "relay") return m.boards.length < 4 ? "Your squad takes turns, each move one board along, and one of you waits to slot in. Win 2 of the 3 boards." : "Each turn you make one move, one board along.";
-  if (m.format === "pairs") return "You and your partner each pick, and a coin decides which move plays. If you both pick the same move, it plays for sure and uses a token.";
-  return "Your whole squad votes, and the most-picked move plays (a coin breaks a tie). Tap a teammate's pick to copy it.";
+  if (m.format === "relay") return m.boards.length < 4 ? t("squads.rulesRelay") : t("squads.rulesRelayFour");
+  if (m.format === "pairs") return t("squads.rulesPairs");
+  return t("squads.rulesFinal");
 }
 
 /**
@@ -466,7 +469,7 @@ export function SquadsMatchScreen({
   const shown = vm && vb ? `${vm.key}/${vb.id}` : null;
   useEffect(() => client.view(vm && vb ? vm.key : null, vb?.id), [shown]);
   useEffect(() => () => client.view(null), []);
-  if (!vm || !viewing || !vb) return <div class="screen center sq-wait">{panel ?? <p class="muted">Waiting for the bracket…</p>}</div>;
+  if (!vm || !viewing || !vb) return <div class="screen center sq-wait">{panel ?? <p class="muted">{t("squads.waitingBracket")}</p>}</div>;
   const onMine = !!mine && vm.key === mine.key && viewing.board === myBoard;
   const mySide = sideIn(vm, me);
   const myColour: Colour = mySide === null ? "w" : colourOf(vb, mySide);
@@ -619,7 +622,7 @@ function MatchView({
         if (m.format !== "final") continue;
         const square = mv.slice(2, 4);
         const tag = tags.find((x) => x.square === square) ?? (tags.push({ square, names: [] }), tags[tags.length - 1]!);
-        tag.names.push(p === me ? { name: "You", you: true } : { name: short(client.nameOf(p), NAME_LETTERS), you: false });
+        tag.names.push(p === me ? { name: t("squads.you"), you: true } : { name: short(client.nameOf(p), NAME_LETTERS), you: false });
       }
     }
   }
@@ -629,13 +632,13 @@ function MatchView({
   const status = revealing && reveal
     ? revealCaption(client, reveal, before, now - m.last!.at, Math.max(1500, m.last!.until - m.last!.at))
     : replay.frame
-      ? `Your move · Board ${boardId + 1} · replay ${replay.step} of ${replay.count}`
+      ? t("squads.replayStatus", { board: boardId + 1, n: replay.step, of: replay.count })
       : statusLine(client, m, boardId, onMine, watching, studying, d, scout, revealing, blocking);
   // Who else is watching this board (their pawns over it): never you or its own players this turn; each pawn in its
   // player's color here. (Strings, so the pawns are drawn again only when these change or someone comes or goes.)
   const notWatching = notWatchers({ ...m, turn: shownTurn(m) }, boardId, me).join(",");
   const colours = m.sides.flatMap((s, side) => s.seats.map((id) => `${id}:${colourOf(b, side as Side)}`)).join(",");
-  const round = `${ROUND_NAME[m.round]} · ${m.armageddon ? "Armageddon" : FORMAT_NAME[m.format]}`;
+  const round = `${roundName(m.round)} · ${m.armageddon ? t("squads.armageddon") : formatName(m.format)}`;
   const intro = m.state === "break" && m.startsAt !== null && m.startsAt > now;
   const armChoice = m.state === "armageddon" ? m.armageddonChoice : undefined;
   // Cheat lines (test controls only): the engine's top moves wherever you choose, worked out on this device. While
@@ -716,11 +719,11 @@ function MatchView({
           <div class={`opening-name sq-status${client.reconnecting ? " link-down" : ""}`} aria-live="polite">
             {/* (A block placed or lifted: said here for a few seconds, both squads; the reveal's words come first.) */}
             {client.reconnecting ? (
-              RECONNECTING
+              reconnecting()
             ) : banner && !revealing ? (
               <span class={`sq-status-block${banner.kind ? ` mc-${banner.kind}` : ""}`} key={banner.at}>
                 {banner.kind === "shield" ? <ItemIcon item="shield" size={13} /> : banner.kind === "brilliant" ? <span class="mc-bang" aria-hidden="true">!!</span> : <LockIcon size={13} />}
-                {banner.text}
+                {banner.text()}
               </span>
             ) : (
               status
@@ -750,7 +753,7 @@ function MatchView({
 
             {intro && (
               <Banner
-                title={m.round === 2 ? "SQUAD FINAL" : `${ROUND_NAME[m.round]} · ${FORMAT_NAME[m.format]}`}
+                title={m.round === 2 ? t("squads.finalCaps") : `${roundName(m.round)} · ${formatName(m.format)}`}
                 sub={
                   <>
                     {sideTag(0)} v {sideTag(1)}
@@ -770,24 +773,24 @@ function MatchView({
                   </div>
                 )}
                 <div class="sq-banner-rules">{rulesLine(m)}</div>
-                {client.lobby?.rules && <div class="sq-banner-rules sq-banner-clock">{matchClockLine(client.lobby.rules.clock)}</div>}
+                {client.lobby?.rules && <div class="sq-banner-rules sq-banner-clock">{told("squads", matchClockLine(client.lobby.rules.clock))}</div>}
               </Banner>
             )}
             {armChoice && (
-              <Banner title="ARMAGEDDON" sub={m.drawnFinal ? `The final was drawn ${points(m.drawnFinal.points[0])}–${points(m.drawnFinal.points[1])}` : "The final was drawn"} until={armChoice.until}>
+              <Banner title={t("squads.armageddonCaps")} sub={m.drawnFinal ? t("squads.finalDrawnAt", { a: points(m.drawnFinal.points[0]), b: points(m.drawnFinal.points[1]) }) : t("squads.finalDrawn")} until={armChoice.until}>
                 <div class="sq-banner-rules">
-                  {sideTag(armChoice.chooser)} had more time left, so it picks: White has more time, Black wins a draw.
+                  {rich("squads.armPicks", { squad: sideTag(armChoice.chooser) })}
                 </div>
                 {mySide === armChoice.chooser && !client.me?.botPlays && (
                   <div class="sq-arm-pick">
                     {(["w", "b"] as const).map((c) => (
                       <button type="button" key={c} class={`fd-btn${armChoice.colour === c ? " primary" : ""}`} onClick={() => client.armageddon(m.key, c)}>
-                        {c === "w" ? `White · ${minutesName(SQUADS.armageddon.whiteSeconds)}` : `Black · ${minutesName(SQUADS.armageddon.blackSeconds)}, a draw wins`}
+                        {c === "w" ? t("squads.armWhite", { time: minutesName(SQUADS.armageddon.whiteSeconds) }) : t("squads.armBlack", { time: minutesName(SQUADS.armageddon.blackSeconds) })}
                       </button>
                     ))}
                   </div>
                 )}
-                {armChoice.colour && <div class="sq-banner-rules">Picked: {sideWord(armChoice.colour)}</div>}
+                {armChoice.colour && <div class="sq-banner-rules">{t("squads.armPicked", { side: sideWord(armChoice.colour) })}</div>}
               </Banner>
             )}
           </Board>
@@ -839,16 +842,16 @@ function MatchView({
         {!d && m.format !== "relay" && <p class="sq-explain">{rulesLine(m)}</p>}
         {client.me?.botPlays && !client.me.isBot && !client.me.left && mySide !== null && (
           <div class="sq-card">
-            <div class="sq-card-title">A bot is playing your seat</div>
-            <p class="muted small">After {SQUADS.noShowsBeforeBot} missed moves in a row a bot took over, so your squad isn't left short.</p>
+            <div class="sq-card-title">{t("squads.botPlaying")}</div>
+            <p class="muted small">{t("squads.botPlayingWhy", { n: SQUADS.noShowsBeforeBot })}</p>
             <button type="button" class="fd-btn primary" onClick={() => client.reclaim()}>
-              Take my seat back
+              {t("squads.takeSeatBack")}
             </button>
           </div>
         )}
         {client.note && Date.now() - client.note.at < 4000 && (
           <p class={`sq-note${client.note.kind === "news" ? " news" : ""}`} role="alert">
-            {client.note.text}
+            {client.note.text()}
           </p>
         )}
         {panel}
@@ -870,7 +873,7 @@ function useJumpNext(): boolean {
  */
 function QuickJumpRow() {
   const on = useJumpNext();
-  return <SwitchRow label={JUMP_NEXT_LABEL} on={on} onClick={() => setSquadsJumpNext(!on)} />;
+  return <SwitchRow label={t(JUMP_NEXT_LABEL)} on={on} onClick={() => setSquadsJumpNext(!on)} />;
 }
 
 /** A test switch for the stills: `?coachat=N` starts the coach marks at the Nth (from 1). */
@@ -948,7 +951,7 @@ function TurnOrderBox({ client, m, board, computer, onRow, shownPly }: { client:
   const queue = boardQueue(m, board, client.myId);
   const line = queueLine(queue);
   const place = queuePlace(queue);
-  const waiting = place ? `Waiting for ${place} ${place === 1 ? "player" : "players"}` : null;
+  const waiting = place ? t("squads.waitingFor", { n: place }) : null;
   const finished = !!m.boards[board]?.result;
   const key = m.boards.map((b) => b.moves.length).join();
   const sans = useMemo(() => {
@@ -963,10 +966,10 @@ function TurnOrderBox({ client, m, board, computer, onRow, shownPly }: { client:
   const listRef = useRef<HTMLDivElement>(null);
   useGlide(listRef, queue.map((r) => r.id).join());
   // (Whole names, cut with an ellipsis by the row's width, never wrapped: the badge and the move's column keep their places.)
-  const nameOf = (r: TurnRow) => (r.you ? "You" : client.nameOf(r.id));
+  const nameOf = (r: TurnRow) => (r.you ? t("squads.you") : client.nameOf(r.id));
   return (
-    <div class={`sq-to${computer ? " computer" : ""}`} data-tut="sq-turns" role="group" aria-label="Turn order">
-      <div class="sq-to-list" ref={listRef} role="list" aria-label={`Turn order on board ${board + 1}`}>
+    <div class={`sq-to${computer ? " computer" : ""}`} data-tut="sq-turns" role="group" aria-label={t("squads.turnOrder")}>
+      <div class="sq-to-list" ref={listRef} role="list" aria-label={t("squads.turnOrderOn", { n: board + 1 })}>
         {queue.map((r, i) => {
           const shown = !!r.last && shownPly !== null && r.last.board === board && r.last.ply + 1 === shownPly;
           const when = whenText(r, finished);
@@ -984,7 +987,7 @@ function TurnOrderBox({ client, m, board, computer, onRow, shownPly }: { client:
               style={{ "--sq": squadColour(m.sides[r.side].squadId) }}
               disabled={!r.last || !onRow}
               onClick={() => r.last && onRow?.(r.last.board, r.last.ply + 1)}
-              aria-label={`${nameOf(r)}${bot ? " (bot)" : badge?.rating ? `, rated ${badge.rating}` : ""}${r.you && (line ?? waiting) ? `, ${line ?? waiting}` : when && !r.you ? `, ${when}` : ""}${r.last ? `, last played ${sans.get(r.id)} on board ${r.last.board + 1}` : ""}`}
+              aria-label={[bot ? t("squads.nameBot", { name: nameOf(r) }) : nameOf(r), !bot && badge?.rating && t("squads.rated", { n: badge.rating }), r.you ? (line ?? waiting) : when, r.last && t("squads.lastPlayed", { move: `${sans.get(r.id)}`, n: r.last.board + 1 })].filter(Boolean).join(", ")}
             >
               <span class="sq-to-mark" aria-hidden="true" />
               <span class="sq-to-who">
@@ -1023,21 +1026,21 @@ function BlockBar({ client, m, block }: { client: SquadsClient; m: LocalMatch; b
   const blockButton = block && (
     <button type="button" class={`fd-btn sq-block-btn${block.on ? " on" : ""}`} aria-pressed={block.on} disabled={block.bank <= 0 && !block.on} onClick={block.toggle}>
       <LockIcon size={16} />
-      {block.on ? "Done blocking" : block.bank > 0 ? `Block · ${block.bank} ${block.bank === 1 ? "point" : "points"}` : "No block points left"}
+      {block.on ? t("squads.doneBlocking") : block.bank > 0 ? t("squads.blockButton", { n: block.bank }) : t("squads.noBlockPoints")}
     </button>
   );
   // (Mercenary: their shield cancels your next block that would take effect; you still pay for it.)
   const shieldLine = block && block.shields > 0 && (
     <span class="mc-shield-note">
       <ItemIcon item="shield" size={12} />
-      They have {block.shields === 1 ? "a shield" : `${block.shields} shields`}: your next block {block.shields === 1 ? "is" : "blocks are"} canceled, still paid
+      {block.shields === 1 ? t("squads.theirShield") : t("squads.theirShields", { n: block.shields })}
     </span>
   );
   const placed = m.placed.filter((b) => b.board === m.current?.duties.find((d) => d.players.includes(client.myId ?? ""))?.board);
   const placedLine = placed.length > 0 && (
     <span class="sq-placed">
       <LockIcon size={12} />
-      Blocked: {placed.map((b) => blockName(b)).join(", ")}
+      {t("squads.blockedList", { moves: placed.map((b) => blockName(b)).join(", ") })}
     </span>
   );
   return (
@@ -1110,17 +1113,17 @@ function StockfishToken({
       {!shown ? (
         <button type="button" class="fd-btn mc-stockfish-btn" disabled={!can} onClick={onUse}>
           <ItemIcon item="stockfish" size={16} />
-          Stockfish token · {left} left
+          {t("squads.stockfishLeft", { n: left })}
         </button>
       ) : (
         <span class="mc-stockfish-on">
           <ItemIcon item="stockfish" size={14} />
-          {byMe ? "Your Stockfish lines" : `${byName}'s Stockfish token: your squad's lines`}
+          {byMe ? t("squads.yourLines") : t("squads.theirLines", { name: byName })}
         </span>
       )}
       {shown &&
         (lines === null ? (
-          <span class="muted small">Asking the engine…</span>
+          <span class="muted small">{t("squads.askingEngine")}</span>
         ) : lines.length ? (
           <ol class="hints sq-cheat-lines">
             {lines.slice(0, CHEAT_BRUSHES.length).map((t, i) => (
@@ -1133,7 +1136,7 @@ function StockfishToken({
             ))}
           </ol>
         ) : (
-          <span class="muted small">No moves here.</span>
+          <span class="muted small">{t("squads.noMovesHere")}</span>
         ))}
     </div>
   );
@@ -1146,7 +1149,7 @@ function StockfishToken({
 function KitLine({ client, m, mine }: { client: SquadsClient; m: LocalMatch; mine: Side | null }) {
   const order: Side[] = mine === 1 ? [1, 0] : [0, 1];
   return (
-    <div class="mc-kitline" aria-label="Coins and items">
+    <div class="mc-kitline" aria-label={t("squads.coinsAndItems")}>
       {order.map((side) => {
         const w = walletOf(client.wallets, m.sides[side].squadId);
         const left = { stockfish: Math.max(0, stockfishLeft(m, side)), blocks: 0, shield: m.shields?.[side] ?? 0, chip: chipsLeft(m, side) };
@@ -1171,7 +1174,7 @@ function CheatLines({ on, top, fen, onToggle }: { on: boolean; top: MoveScore[] 
       </button>
       {on &&
         (top === null ? (
-          <span class="muted small">Asking the engine…</span>
+          <span class="muted small">{t("squads.askingEngine")}</span>
         ) : top.length ? (
           <ol class="hints sq-cheat-lines">
             {top.slice(0, CHEAT_BRUSHES.length).map((t, i) => (
@@ -1184,7 +1187,7 @@ function CheatLines({ on, top, fen, onToggle }: { on: boolean; top: MoveScore[] 
             ))}
           </ol>
         ) : (
-          <span class="muted small">No moves here.</span>
+          <span class="muted small">{t("squads.noMovesHere")}</span>
         ))}
     </div>
   );
@@ -1230,38 +1233,39 @@ function statusLine(
   blocking: boolean,
 ): ComponentChildren {
   const b = m.boards[boardId]!;
-  const where = m.boards.length > 1 ? `Board ${boardId + 1}` : "The board";
-  if (b.result) return `${where} is over: ${b.result.winner === null ? "a draw" : `${sideWord(b.result.winner)} won`}`;
-  if (watching) return studying ? `Watching ${where} · your next board` : `Watching ${where} · ${squadName(m.sides[0].squadId)} v ${squadName(m.sides[1].squadId)}`;
-  if (m.state === "break") return m.boards.length > 1 ? `${where} · starting soon` : "Starting soon";
-  if (m.state === "armageddon") return "Armageddon: choosing colors";
-  if (m.state === "over") return "The match is over";
-  if (revealing) return m.format === "pairs" ? "The coin decides which pick plays" : "The votes are in";
-  if (m.state === "show") return "Moves landing…";
-  if (blocking) return "Block: tap one of their pieces, then where it would go";
+  const where = m.boards.length > 1 ? t("squads.boardN", { n: boardId + 1 }) : t("squads.theBoard");
+  const teams = { a: squadName(m.sides[0].squadId), b: squadName(m.sides[1].squadId) };
+  if (b.result) return t(b.result.winner === null ? "squads.overDraw" : b.result.winner === "w" ? "squads.overWhite" : "squads.overBlack", { board: where });
+  if (watching) return studying ? t("squads.watchingNext", { board: where }) : t("squads.watchingTeams", { board: where, ...teams });
+  if (m.state === "break") return m.boards.length > 1 ? t("squads.boardSoon", { board: where }) : t("squads.soon");
+  if (m.state === "armageddon") return t("squads.armChoosing");
+  if (m.state === "over") return t("squads.matchOver");
+  if (revealing) return t(m.format === "pairs" ? "squads.coinDecides" : "squads.votesIn");
+  if (m.state === "show") return t("squads.landing");
+  if (blocking) return t("squads.blockHow");
   const side = sideIn(m, client.myId);
   if (d) {
-    const colour = sideWord(colourOf(b, d.duty.side));
-    if (d.duty.role === "move") return m.visible[client.myId!] ? `Moved · ${where} · waiting for the half to end` : `Your move · ${where} · you're ${colour}`;
-    if (m.format === "final") return `Vote with your squad · you're ${colour}`;
+    const white = colourOf(b, d.duty.side) === "w";
+    if (d.duty.role === "move") return m.visible[client.myId!] ? t("squads.movedWaiting", { board: where }) : t(white ? "squads.yourMoveWhite" : "squads.yourMoveBlack", { board: where });
+    if (m.format === "final") return t(white ? "squads.voteWhite" : "squads.voteBlack");
     // (One line: a long name gives way, so the board never moves.)
     return (
       <span class="sq-status-pick">
-        <span>Pick with </span>
+        <span>{t("squads.pickWith")} </span>
         <span class="sq-status-name">{client.nameOf(d.partner!)}</span>
         <span>
-          {client.isBot(d.partner!) ? " (bot)" : ""} · you're {colour}
+          {client.isBot(d.partner!) ? ` (${t("squads.bot")})` : ""} · {t(white ? "squads.youreWhite" : "squads.youreBlack")}
         </span>
       </span>
     );
   }
-  if (scout) return `${where} has finished · you're scouting this turn`;
+  if (scout) return t("squads.scouting", { board: where });
   if (onMine && side !== null) {
     const toMove = m.current ? (m.current.duties.find((x) => x.board === boardId)?.side ?? null) : null;
-    if (m.format === "final") return toMove === side ? "Your squad is voting" : "They're voting";
-    return toMove === side ? "Your squad's move here" : "Their move here";
+    if (m.format === "final") return t(toMove === side ? "squads.squadVoting" : "squads.theyVote");
+    return t(toMove === side ? "squads.squadMove" : "squads.theirMove");
   }
-  return `${where} · ${squadName(m.sides[0].squadId)} v ${squadName(m.sides[1].squadId)}`;
+  return t("squads.boardTeams", { board: where, ...teams });
 }
 
 /**
@@ -1299,8 +1303,8 @@ function DutyPanel({
   if (role === "move") {
     return (
       <div class="sq-duty move">
-        <strong>{mine ? `You played ${san(mine)}` : "Your move"}</strong>
-        <span class="muted small">{mine ? "Tap a tiny board to watch it." : freeLine(m, client.myId)}</span>
+        <strong>{mine ? t("squads.youPlayed", { move: san(mine) }) : t("squads.yourMove")}</strong>
+        <span class="muted small">{mine ? t("squads.tapTiny") : freeLine(m, client.myId)}</span>
         {blockBar}
       </div>
     );
@@ -1312,19 +1316,19 @@ function DutyPanel({
         <div class="sq-choices">
           <span class={`sq-choice you${mine ? "" : " none"}`}>
             <i aria-hidden="true" />
-            You: <strong>{mine ? san(mine) : "tap a move"}</strong>
-            {locked && <em title="Locked in"> ✓</em>}
+            {t("squads.youColon")} <strong>{mine ? san(mine) : t("squads.tapMove")}</strong>
+            {locked && <em title={t("squads.lockedIn")}> ✓</em>}
           </span>
           {team.map((id) => {
             const pick = m.visible[id] ?? null;
             return (
               <span key={id} class={`sq-choice partner${pick ? "" : " none"}`}>
                 <i aria-hidden="true" />
-                {name(id)}: <strong>{pick ? san(pick) : "thinking…"}</strong>
-                {m.locked.includes(id) && <em title="Locked in"> ✓</em>}
+                {name(id)}: <strong>{pick ? san(pick) : t("squads.thinking")}</strong>
+                {m.locked.includes(id) && <em title={t("squads.lockedIn")}> ✓</em>}
                 {pick && pick !== mine && !locked && (
-                  <button type="button" class="sq-copy" onClick={() => client.choose(m.key, pick)} aria-label={`Copy ${name(id)}'s ${san(pick)}`}>
-                    Copy
+                  <button type="button" class="sq-copy" onClick={() => client.choose(m.key, pick)} aria-label={t("squads.copyPick", { name: name(id), move: san(pick) })}>
+                    {t("squads.copy")}
                   </button>
                 )}
               </span>
@@ -1332,10 +1336,10 @@ function DutyPanel({
           })}
         </div>
         <button type="button" class="fd-btn primary sq-lockin" data-tut="sq-lock" disabled={!mine || locked} onClick={() => client.lock(m.key)}>
-          {locked ? "Locked in" : "Lock in my vote"}
+          {t(locked ? "squads.lockedIn" : "squads.lockVote")}
         </button>
         {blockBar}
-        <span class="muted small">The most picked move plays; a tie, a coin. You can change until you lock in.</span>
+        <span class="muted small">{t("squads.mostPicked")}</span>
       </div>
     );
   }
@@ -1346,24 +1350,24 @@ function DutyPanel({
       <div class="sq-choices">
         <span class={`sq-choice you${mine ? "" : " none"}`}>
           <i aria-hidden="true" />
-          You: <strong>{mine ? san(mine) : "tap a pick"}</strong>
-          {locked && <em title="Locked in"> ✓</em>}
+          {t("squads.youColon")} <strong>{mine ? san(mine) : t("squads.tapPick")}</strong>
+          {locked && <em title={t("squads.lockedIn")}> ✓</em>}
         </span>
         {partner && (
           <span class={`sq-choice partner${partnerChoice ? "" : " none"}`}>
             <i aria-hidden="true" />
-            {name(partner)}: <strong>{partnerChoice ? san(partnerChoice) : "thinking…"}</strong>
-            {partnerLocked && <em title="Locked in"> ✓</em>}
+            {name(partner)}: <strong>{partnerChoice ? san(partnerChoice) : t("squads.thinking")}</strong>
+            {partnerLocked && <em title={t("squads.lockedIn")}> ✓</em>}
           </span>
         )}
       </div>
       <button type="button" class="fd-btn primary sq-lockin" data-tut="sq-lock" disabled={!mine || locked} onClick={() => client.lock(m.key)}>
-        {locked ? "Locked in" : "Lock in my pick"}
+        {t(locked ? "squads.lockedIn" : "squads.lockPick")}
       </button>
-      {same && <span class="sq-same">Same move: it plays for sure, and uses a token.</span>}
-      {noTokens && <span class="sq-same none">No same-move tokens left: pick a different move.</span>}
+      {same && <span class="sq-same">{t("squads.sameSure")}</span>}
+      {noTokens && <span class="sq-same none">{t("squads.noNoTokens")}</span>}
       {blockBar}
-      <span class="muted small">{noTokens ? "You can change until you lock in." : "Pick your partner's move too and it plays for sure, using a token. You can change until you lock in."}</span>
+      <span class="muted small">{t(noTokens ? "squads.canChange" : "squads.pickSame")}</span>
     </div>
   );
 }

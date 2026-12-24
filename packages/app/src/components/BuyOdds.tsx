@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { Coin } from "./Coin.tsx";
 import { chance, type OddsGem, type OddsRow } from "./buy-odds.ts";
 import "./buy-odds.css";
@@ -6,7 +7,7 @@ import "./buy-odds.css";
 export const BuyOdds = ({ label, gems, rows }: { label?: string; gems: readonly OddsGem[]; rows: readonly OddsRow[] }) => (
   <div class="buy-odds">
     {label && <span class="bo-label">{label}</span>}
-    <ul class={`bo-gems${gems.length > 6 ? " many" : ""}`} aria-label={label ?? "Odds"}>
+    <ul class={`bo-gems${gems.length > 6 ? " many" : ""}`} aria-label={label ?? t("crates.oddsLabel")}>
       {gems.map((g) => (
         <li key={g.name}>
           <i aria-hidden="true" style={{ background: g.color2 ? `linear-gradient(135deg, ${g.color} 50%, ${g.color2} 50%)` : g.color }} />

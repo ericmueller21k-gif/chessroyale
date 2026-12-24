@@ -1,6 +1,8 @@
+import { divisionShown, rankShown, rankTail } from "../rank-words.ts";
+import { t } from "../i18n/index.ts";
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
+import { FRONT_DOOR, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
 import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
@@ -23,7 +25,7 @@ export function Logo({ onClick }: { onClick?: () => void }) {
     </>
   );
   return onClick ? (
-    <button type="button" class="fd-logo" onClick={onClick} aria-label="HunChess home">
+    <button type="button" class="fd-logo" onClick={onClick} aria-label={t("home.logo")}>
       {inner}
     </button>
   ) : (
@@ -38,8 +40,8 @@ export function Logo({ onClick }: { onClick?: () => void }) {
  */
 export function ChessFirst({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" class="fd-chess-first" onClick={onClick} aria-label="Chess first: our commitment">
-      Chess first
+    <button type="button" class="fd-chess-first" onClick={onClick} aria-label={t("home.chessFirstLabel")}>
+      {t("home.chessFirst")}
       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
         <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6" />
         <circle cx="8" cy="4.9" r="1" fill="currentColor" />
@@ -203,7 +205,7 @@ export function FdButton({
  */
 /** One part of the live line, its number in HunChess gold and bold ("1,234" of "1,234 games played today": Eric, Nov 28). */
 export function LivePart({ text }: { text: string }) {
-  const m = /^([\d,]+)(.*)$/.exec(text);
+  const m = /^([\d.,\u00a0\u202f]+)(.*)$/.exec(text);
   return m ? (
     <>
       <strong class="live-num">{m[1]}</strong>
@@ -257,7 +259,7 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
 
 /** A profile's rating pill: the crowd rating's number ("Rating 1612"), or "No rating yet". (No rank name: since Oct 28 the rank shown is 1 v 1's.) */
 export function RatingPill({ rating }: { rating: number | null }) {
-  return <span class="fd-pill">{rating === null ? "No rating yet" : `Rating ${Math.round(rating)}`}</span>;
+  return <span class="fd-pill">{rating === null ? t("home.noRating") : t("home.rating", { n: Math.round(rating) })}</span>;
 }
 
 
@@ -268,16 +270,14 @@ export function RatingPill({ rating }: { rating: number | null }) {
  */
 export function RankLine({ line }: { line: HomeRankLine }) {
   if (!line) return <>{"\u00a0"}</>;
-  if (line === "unranked") return <>Unranked</>;
-  if (line.placement) return <>{line.label}</>;
-  // (The tier and division in its color, then " – 45": the label starts with them, core's divisionTitle.)
-  const title = divisionTitle(line);
+  if (line === "unranked") return <>{t("home.unranked")}</>;
+  if (line.placement) return <>{rankShown(line)}</>;
   return (
     <>
       <span class="fd-rank" style={{ "--tier": line.color }}>
-        {title}
+        {divisionShown(line)}
       </span>
-      {line.label.slice(title.length)}
+      {rankTail(line)}
     </>
   );
 }
@@ -299,7 +299,7 @@ export function LevelRing({ xp }: { xp: number }) {
   const progress = levelProgress(xp);
   return (
     <>
-      <span class="fd-level">{`LVL ${level}`}</span>
+      <span class="fd-level">{t("home.level", { n: level })}</span>
       <svg class="fd-level-ring" viewBox={`0 0 ${RING} ${RING}`} aria-hidden="true" focusable="false">
         <path class="track" d={RING_PATH} />
         <path class="fill" d={RING_PATH} stroke-dasharray={`${(progress * RING_LEN).toFixed(2)} ${RING_LEN.toFixed(2)}`} />
@@ -315,7 +315,7 @@ export const WORN_ORDER: readonly WornSlot[] = ["outfit", "skin", "head", "face"
  * The 44 px back button at the top left of a front-door page. One screen back (Eric, Dec 21): an inner view open on top (a crate's page)
  * closes first; else its own `onClick` (a page's `pageBack`: the step before, else its parent).
  */
-export function BackButton({ onClick, label = "Back" }: { onClick: () => void; label?: string }) {
+export function BackButton({ onClick, label = t("common.back") }: { onClick: () => void; label?: string }) {
   return (
     <button type="button" class="fd-back" aria-label={label} onClick={() => closeInner() || onClick()}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

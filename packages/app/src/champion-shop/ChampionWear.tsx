@@ -3,7 +3,7 @@
  * locker, and the locker's Champions tab. What's worn is on your account (wear.ts) and only you see it.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CHAMPION_LINES, CHROMAS, championTradeable, ownsChampion, type ChampionColors, type ChampionCopy, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, championTradeable, ownsChampion, type ChampionColors, type ChampionCopy, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { championWorn, championsOwned } from "../account.ts";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId } from "../characters/champion-voices.ts";
@@ -15,6 +15,9 @@ import { play } from "../sound.ts";
 import { NotTradeable } from "../screens/Crates.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { championsOnSale, wear } from "./wear.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
+import { colorWord } from "../i18n/shop-parts.tsx";
 import "./champion-wear.css";
 
 /** A champion you own and can wear: null for one this app doesn't know yet (it loaded before he was added). */
@@ -32,14 +35,14 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: 
     <div class="champ-colors">
       <div class="champ-colors-head">
         <span class="champ-colors-name">
-          <strong>Colors</strong>
-          <span>{!champion ? "" : chroma ? CHROMAS.find((c) => c.id === chroma)?.name : "Original"}</span>
+          <strong>{t("champions.colors")}</strong>
+          <span>{!champion ? "" : chroma ? colorWord(chroma) : t("champions.original")}</span>
         </span>
         <button type="button" class="ff-button small" disabled={!champion} onClick={() => tap(chroma, swapped(colors))}>
-          Swap colors
+          <Fit k="champions.swap" />
         </button>
       </div>
-      <div class="champ-colors-list" role="radiogroup" aria-label="Colors">
+      <div class="champ-colors-list" role="radiogroup" aria-label={t("champions.colors")}>
         {[null, ...CHROMAS].map((c) => {
           const on = !!champion && chroma === (c?.id ?? null);
           return (
@@ -48,8 +51,8 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: 
               role="radio"
               key={c?.id ?? "original"}
               data-chroma={c?.id ?? "original"}
-              aria-label={c?.name ?? "Original"}
-              title={c?.name ?? "Original"}
+              aria-label={c ? colorWord(c.id) : t("champions.original")}
+              title={c ? colorWord(c.id) : t("champions.original")}
               aria-checked={on}
               class={`champ-color${on ? " on" : ""}`}
               disabled={!champion || (!!c && !ownsChampion(owned, champion, c.id))}
@@ -105,15 +108,15 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
   return (
     <div class="locker-champions">
       <p class="muted small">
-        Pick your champion for boss battles. Only you see it. {championsOnSale() ? "" : `${CHAMPION_LINES.soon} `}
+        {t("champions.pick")} {championsOnSale() ? "" : `${t("champions.notOnSale")} `}
         {onShop && (
           <button type="button" class="link-button" disabled={!championsOnSale()} onClick={onShop}>
-            Get champions
+            {t("champions.get")}
           </button>
         )}
       </p>
       <ChampionColorsPick champion={on?.champion ?? null} owned={owned} chroma={on?.chroma ?? null} colors={on?.colors ?? "primary"} onPick={(chroma, colors) => on && pick({ champion: on.champion, chroma, colors })} />
-      <div class="champ-list" role="radiogroup" aria-label="Champions" style={`--letters:${Math.max(...mine.map((id) => CHAMPION_VOICES[id].title.length))}`}>
+      <div class="champ-list" role="radiogroup" aria-label={t("champions.title")} style={`--letters:${Math.max(...mine.map((id) => CHAMPION_VOICES[id].title.length))}`}>
         {mine.map((id) => {
           const here = (on?.champion ?? DEFAULT_CHAMPION) === id;
           return (

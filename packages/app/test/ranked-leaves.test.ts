@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadAllWords } from "../src/i18n/index.ts";
 import { LEAVES, RANKED_1V1, leaveStanding, rankView, type ModeRankResult, type RankedLeaves } from "@chessroyale/core";
 import { abortNote, squadsOthersReal, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankChange, modeRankLine, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
+
+beforeAll(() => loadAllWords());
 
 /** Ranked's leave rules on screen (L1): home's line and note, and the match menu's confirms, from the server's standing. */
 

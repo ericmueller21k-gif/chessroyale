@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { PAYMENTS } from "@chessroyale/core";
 import { Coin } from "./Coin.tsx";
 import { spinFrames } from "./CoinStrip.tsx";
-import { count } from "../payments.ts";
+import { num, t } from "../i18n/index.ts";
+import { percent as percentWord } from "../i18n/shop-parts.tsx";
 import { play, warmSounds } from "../sound.ts";
 
 /**
@@ -108,9 +109,9 @@ export function CoinReveal({ base, bonus, percent, img, onClose }: { base: numbe
   const counts = (t: number) => {
     const a = countAt(base, n1, t);
     const b = countAt(bonus, n2, t - start2);
-    if (baseN.current) baseN.current.textContent = count(a);
-    if (bonusN.current) bonusN.current.textContent = `+${count(b)}`;
-    if (totalN.current) totalN.current.textContent = count(a + b);
+    if (baseN.current) baseN.current.textContent = num(a);
+    if (bonusN.current) bonusN.current.textContent = `+${num(b)}`;
+    if (totalN.current) totalN.current.textContent = num(a + b);
   };
 
   useLayoutEffect(() => {
@@ -176,7 +177,7 @@ export function CoinReveal({ base, bonus, percent, img, onClose }: { base: numbe
         ref={box}
         role="dialog"
         aria-modal="true"
-        aria-label={`${count(total)} coins added`}
+        aria-label={t("coins.addedLabel", { n: num(total) })}
         data-testid="coin-reveal"
         data-cr="run"
         data-base={base}
@@ -184,34 +185,34 @@ export function CoinReveal({ base, bonus, percent, img, onClose }: { base: numbe
         data-total={total}
         onPointerDown={(e) => !(e.target as Element).closest("button") && finish.current(null)}
       >
-        <h2 class="cr-title">COINS ADDED</h2>
+        <h2 class="cr-title">{t("coins.addedHead")}</h2>
         <div class="cr-stage" ref={stage} aria-hidden="true">
           <canvas class="cr-canvas" ref={cv} />
         </div>
         <div class="cr-labels" aria-hidden="true">
           <span class="cr-label" style={{ left: `${spots[0] * 100}%` }}>
-            <b class="cr-n" data-testid="coin-reveal-base" ref={baseN} style={wide(count(base))}>
-              {count(base)}
+            <b class="cr-n" data-testid="coin-reveal-base" ref={baseN} style={wide(num(base))}>
+              {num(base)}
             </b>
-            <small>COINS</small>
+            <small>{t("coins.pileCoins")}</small>
           </span>
           {n2 > 0 && (
             <span class="cr-label cr-bonus" style={{ left: `${spots[1]! * 100}%` }}>
-              <b class="cr-n" data-testid="coin-reveal-bonus" ref={bonusN} style={wide(`+${count(bonus)}`)}>
-                +{count(bonus)}
+              <b class="cr-n" data-testid="coin-reveal-bonus" ref={bonusN} style={wide(`+${num(bonus)}`)}>
+                +{num(bonus)}
               </b>
-              <small>{percent ? `+${percent}% BONUS` : "BONUS"}</small>
+              <small>{percent ? t("coins.pileBonusOf", { percent: percentWord(percent) }) : t("coins.pileBonus")}</small>
             </span>
           )}
         </div>
         <p class="cr-total">
           <Coin size={28} />
-          <span class="cr-total-n" data-testid="coin-reveal-total" ref={totalN} style={wide(count(total))}>
-            {count(total)}
+          <span class="cr-total-n" data-testid="coin-reveal-total" ref={totalN} style={wide(num(total))}>
+            {num(total)}
           </span>
         </p>
         <button type="button" class="ff-button cr-ok" autoFocus onClick={onClose}>
-          OK
+          {t("common.ok")}
         </button>
       </div>
     </div>

@@ -1,3 +1,6 @@
+import { t as say, type Key } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { capital, countWord, pieceWord } from "../boss-words.ts";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { DICE_BEATS, diceHeldSquares, inCheck, pieceAt, withoutPiece } from "@chessroyale/chess";
 import { BOSS_ROSTER, DICE_FACES, DICE_ITEM, DICE_MOVES, DICE_PIECE, TOWER_SHOP, bossDef, diceFaceBoss, diceMove, isDiceFace, isDiceMove, type DiceFace, type DiceMoveId, type DiceRoll } from "@chessroyale/core";
@@ -39,26 +42,23 @@ const COLOR = { w: "white", b: "black" } as const;
 type Orientation = "white" | "black";
 
 /** What the ribbon says as a face lands. */
-export const FACE_WORD: Record<DiceFace, string> = { pawn: "Pawn!", knight: "Knight!", bishop: "Bishop!", rook: "Rook!", queen: "Queen!", boss: "Boss move!" };
-
-/** A count of his pieces in words, as a sentence begins ("Two", "Three", …); 1 or none: null (the piece's own name is said instead). */
-const COUNT_WORD = ["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"] as const;
-const countWord = (n: number): string | null => (n >= 2 ? (COUNT_WORD[n] ?? String(n)) : null);
+const FACE: Record<DiceFace, Key> = { pawn: "boss.facePawn", knight: "boss.faceKnight", bishop: "boss.faceBishop", rook: "boss.faceRook", queen: "boss.faceQueen", boss: "boss.faceBoss" };
+const faceWord = (face: DiceFace): string => say(FACE[face]);
 
 /**
  * What a boss move does for you, said under the reel as it stops: `piece`, the piece it caught or moved (the first); `n`, how many it
  * caught (a hold's: the review of #1305, m3, so the Flurry holding three never says five).
  */
 export const MOVE_LINE: Record<DiceMoveId, (piece: string, n: number) => string> = {
-  freeze: (p) => `His ${p} is frozen for his next two moves.`,
-  moonbeam: (p) => `Moonlight holds his ${p} for his next move.`,
-  rapidFire: (p, n) => (countWord(n) ? `${countWord(n)} of his pieces are dizzy for his next move.` : `His ${p} is dizzy for his next move.`),
-  superFreeze: (p, n) => (countWord(n) ? "The ice holds his pieces for his next move." : `The ice holds his ${p} for his next move.`),
-  flurry: (p, n) => (countWord(n) ? `${countWord(n)} of his pieces can't move on his next move.` : `His ${p} can't move on his next move.`),
-  drag: (p) => `His ${p} is dragged one square.`,
-  leapfrog: () => "Your pawn hops over his.",
-  tusks: () => "Two of your pawns fuse into a bishop.",
-  gnaw: () => "One of his pawns gets eaten.",
+  freeze: (p) => say("boss.rFreeze", { piece: p }),
+  moonbeam: (p) => say("boss.rMoon", { piece: p }),
+  rapidFire: (p, n) => (n >= 2 ? say("boss.rDizzyN", { count: capital(countWord(n)), n }) : say("boss.rDizzy", { piece: p })),
+  superFreeze: (p, n) => (n >= 2 ? say("boss.rIceN") : say("boss.rIce", { piece: p })),
+  flurry: (p, n) => (n >= 2 ? say("boss.rStunN", { count: capital(countWord(n)), n }) : say("boss.rStun", { piece: p })),
+  drag: (p) => say("boss.rDrag", { piece: p }),
+  leapfrog: () => say("boss.rHop"),
+  tusks: () => say("boss.rFuse"),
+  gnaw: () => say("boss.rGnaw"),
 };
 
 /**
@@ -66,34 +66,34 @@ export const MOVE_LINE: Record<DiceMoveId, (piece: string, n: number) => string>
  * longer line says the rest). `n`: how many pieces it caught, as MOVE_LINE's.
  */
 export const MOVE_DOCK: Record<DiceMoveId, (piece: string, n: number) => string> = {
-  freeze: (p) => `His ${p} is frozen.`,
-  moonbeam: (p) => `His ${p} is moonlit.`,
-  rapidFire: (p, n) => (countWord(n) ? `${countWord(n)} pieces are dizzy.` : `His ${p} is dizzy.`),
-  superFreeze: (p, n) => (countWord(n) ? "His pieces are frozen." : `His ${p} is frozen.`),
-  flurry: (p, n) => (countWord(n) ? `${countWord(n)} pieces are stunned.` : `His ${p} is stunned.`),
-  drag: (p) => `His ${p} is dragged.`,
-  leapfrog: () => "Your pawn hops over his.",
-  tusks: () => "A bishop for two pawns.",
-  gnaw: () => "His pawn is eaten.",
+  freeze: (p) => dockSay("boss.dFreeze", { piece: p }),
+  moonbeam: (p) => dockSay("boss.dMoon", { piece: p }),
+  rapidFire: (p, n) => (n >= 2 ? dockSay("boss.dDizzyN", { count: capital(countWord(n)), n }) : dockSay("boss.dDizzy", { piece: p })),
+  superFreeze: (p, n) => (n >= 2 ? dockSay("boss.dIceN") : dockSay("boss.dFreeze", { piece: p })),
+  flurry: (p, n) => (n >= 2 ? dockSay("boss.dStunN", { count: capital(countWord(n)), n }) : dockSay("boss.dStun", { piece: p })),
+  drag: (p) => dockSay("boss.dDrag", { piece: p }),
+  leapfrog: () => say("boss.rHop"),
+  tusks: () => dockSay("boss.dFuse"),
+  gnaw: () => dockSay("boss.dGnaw"),
 };
 
 /** The piece word a roll's result names: the piece dropped, the bishop fused, or his first piece caught or dragged (`fen`: the board). */
 export function rollPiece(roll: Pick<DiceRoll, "face" | "move" | "done">, fen: string): string {
   const piece = isDiceFace(roll.face) ? DICE_PIECE[roll.face] : null;
-  if (piece) return PIECE_WORD[piece]!;
-  if (roll.move === "tusks") return "bishop";
+  if (piece) return pieceWord(piece);
+  if (roll.move === "tusks") return pieceWord("b");
   const code = roll.done?.pieces?.[0];
-  if (code) return PIECE_WORD[code[1]!] ?? "piece";
+  if (code) return pieceWord(code[1]);
   const sq = roll.done?.square;
   const type = sq && fen ? pieceAt(fen, sq)?.type : undefined;
-  return (type && PIECE_WORD[type]) ?? "piece";
+  return pieceWord(type);
 }
 
 /** What a landed roll means for you, in words: the reel's line under it, or (`short`) the dock's. */
 export function rollWords(roll: DiceRoll, fen: string, short = false): string {
   if (isDiceMove(roll.move)) return (short ? MOVE_DOCK : MOVE_LINE)[roll.move](rollPiece(roll, fen), roll.done?.squares?.length ?? 0);
   const piece = isDiceFace(roll.face) ? DICE_PIECE[roll.face] : null;
-  return piece ? `A ${PIECE_WORD[piece]} joins your side.` : "";
+  return piece ? say("boss.joins", { piece: pieceWord(piece) }) : "";
 }
 
 // ---------------- The cube ----------------
@@ -257,7 +257,7 @@ function CubeMoment({ boss, moment, t, roll, goneAt }: { boss: BossView; moment:
       <Cube side={boss.crowdSide} can={roll.can.faces} faceBoss={faceBossOf(boss, holder)} lit={landed ? face : null} rot={c.rot} scale={c.scale * (t < goneAt ? 1 : 0.6 + 0.4 * fade)} squash={c.squash} tilt={c.tilt} bob={false} fade={fade} />
       {landed && (
         <span class="db-ribbon" data-dice-face={face} aria-hidden="true">
-          {FACE_WORD[face]}
+          {faceWord(face)}
         </span>
       )}
       <SoundAt id={`${moment.key}:${boss.startMove}:land`} at={moment.at + B.landAt} now={moment.at + t} sound="diceLand" />
@@ -325,7 +325,7 @@ function DiceReel({ moment, t, move, words }: { moment: Moment; t: number; move:
   const fade = t < B.castAt - 250 ? 1 : Math.max(0, (B.castAt - t) / 250);
   return (
     <div class={`hp-reel db-reel${done ? " stopped" : ""}`} aria-hidden="true" data-reel={done ? move : "spin"} style={{ opacity: String(r2(fade)) }}>
-      <div class="hp-reel-label db-reel-label">Boss move</div>
+      <div class="hp-reel-label db-reel-label">{say("boss.bossMove")}</div>
       <div class="hp-reel-window">
         <div class="hp-reel-row" style={{ transform: `translateX(calc(${r2(-pos)} * var(--hp-step)))` }}>
           {cards}
@@ -400,11 +400,11 @@ export const DICE_CAST_MOMENT: MomentUi = {
 
 /** What the dock says during a Dice Block's moment: rolling, then what came of it; null: none playing. */
 export function diceDockLine(boss: BossView, moment: Moment | null): string | null {
-  if (!moment || (moment.kind !== "dice" && moment.kind !== "diceCast")) return pendingRoll(boss) ? "Rolling the Dice Block…" : null;
+  if (!moment || (moment.kind !== "dice" && moment.kind !== "diceCast")) return pendingRoll(boss) ? dockSay("boss.rolling") : null;
   const roll = rollOf(boss, moment);
   const t = Date.now() - moment.at;
-  if (!roll || t < B.landAt) return "Rolling the Dice Block…";
-  if (moment.kind === "diceCast" && t < B.stopAt) return FACE_WORD.boss;
+  if (!roll || t < B.landAt) return dockSay("boss.rolling");
+  if (moment.kind === "diceCast" && t < B.stopAt) return faceWord("boss");
   return rollWords(roll, boss.board.fen, true);
 }
 
@@ -496,10 +496,10 @@ export function diceRow(match: GameView, holder: string | null): DiceRow | null 
   if (!mine || mine.gone) return null;
   // (The refilling test switch, Eric's preview: live again once the last roll has landed, on your next turn (chess diceRefusal).)
   if (mine.roll && match.settings?.towerUnlimitedTest) {
-    if (!mine.roll.done || mine.roll.at >= (match.boss?.crowdMoves ?? 0)) return { state: "used", note: "Dice Block. Roll again next turn." };
-  } else if (mine.roll) return { state: "used", note: "Dice Block. Used on this floor." };
-  if (match.phase.kind !== "play") return { state: "turn", note: "Dice Block. Wait for your turn." };
-  if (inCheck(match.phase.board.fen)) return { state: "check", note: "Dice Block. Not while you're in check." };
-  if (mine.nothing) return { state: "nothing", note: "Dice Block. Nothing can land now." };
-  return { state: "roll", note: "Dice Block. Doesn't use your turn." };
+    if (!mine.roll.done || mine.roll.at >= (match.boss?.crowdMoves ?? 0)) return { state: "used", note: say("boss.diceNext") };
+  } else if (mine.roll) return { state: "used", note: say("boss.diceUsed") };
+  if (match.phase.kind !== "play") return { state: "turn", note: say("boss.diceTurn") };
+  if (inCheck(match.phase.board.fen)) return { state: "check", note: say("boss.diceCheck") };
+  if (mine.nothing) return { state: "nothing", note: say("boss.diceNothing") };
+  return { state: "roll", note: say("boss.diceLive") };
 }

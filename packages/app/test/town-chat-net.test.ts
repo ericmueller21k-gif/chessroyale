@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { TOWN_CHAT } from "@chessroyale/core";
 
 /**
@@ -52,6 +53,8 @@ import type { TownLine } from "../src/town/chat-net.ts";
 const { openTownFeed, takeTownSlice, sendTownChat, townColor, townSendWaitMs, townChatOff, chatReportOff, reportTownLine, removeTownLine, townChars, cutTownText } = await import("../src/town/chat-net.ts");
 const { NAME_COLORS } = await import("../src/town/names.ts");
 const { mutes, setChatBlock } = await import("../src/chat-mod.ts");
+
+beforeAll(() => loadWords(["town"]));
 
 const T0 = 1_800_000_000_000;
 const line = (n: number, from = `p${n}`, text = `hello ${n}`): TownLine => ({ n, at: T0 + n, from, name: from.toUpperCase(), text });

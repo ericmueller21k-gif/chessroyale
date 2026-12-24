@@ -6,6 +6,7 @@
  * (tower-scene.ts) draws it and the town (Town.tsx) walks you. Tested in packages/app/test/tower-floor.test.ts.
  */
 import { CHALLENGE_FEEL } from "./challenge.ts";
+import { t } from "../../i18n/index.ts";
 
 /** Squares (a square's middle on its whole number): the room is 10 x 10, its battle circle's middle between columns and rows 4 and 5. */
 export interface At {
@@ -329,9 +330,9 @@ export function arrowBlink(t: number, still: boolean, out: { a: number; nudge: n
 }
 
 /** Under the floor room's ways out while his farewell plays (greyed until he's gone: Nov 30). */
-export const BYE_WAIT = "The Stranger has something to say first.";
+export const BYE_WAIT = "tower.byeWait";
 /** The elevator's card in the floor room: up to the next floor once a floor's won; shut otherwise (greyed, nothing hidden). */
 export function upWords(mode: FloorMode, floor: number): { word: string; on: boolean; note: string | null } {
-  if (mode === "won") return { word: `Up to floor ${floor + 1}`, on: true, note: null };
-  return { word: "Up", on: false, note: mode === "out" ? "Your run is over. Talk to the clerk downstairs to start a new one." : "Win this floor first." };
+  if (mode === "won") return { word: t("tower.upTo", { floor: floor + 1 }), on: true, note: null };
+  return { word: t("tower.up"), on: false, note: t(mode === "out" ? "tower.runOver" : "tower.winFirst") };
 }

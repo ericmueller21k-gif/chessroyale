@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
@@ -328,7 +329,7 @@ async function act(action: string, body: object): Promise<void> {
     body: JSON.stringify(body),
   });
   const answer = (await res.json().catch(() => ({}))) as FriendsAnswer & { message?: string };
-  if (!res.ok) throw new Error(answer.message ?? `Something went wrong (${res.status}).`);
+  if (!res.ok) throw new Error(answer.message ?? t("common.failedCode", { code: res.status }));
   takeAnswer(answer);
 }
 
@@ -360,7 +361,7 @@ export async function findPlayers(q: string, signal?: AbortSignal): Promise<Play
   const res = await fetch(`/api/friends/search?q=${encodeURIComponent(q)}`, { credentials: "same-origin", signal });
   const body = (await res.json().catch(() => ({}))) as { players?: PlayerSearchEntry[]; message?: string; off?: true; signIn?: true };
   if (body.players) return body.players;
-  throw new Error(body.message ?? (body.signIn ? "Sign in to find players." : "Search isn't available right now."));
+  throw new Error(body.message ?? t(body.signIn ? "friends.findSignIn" : "friends.searchOff"));
 }
 
 // ---------------- Inviting, and joining an invite ----------------
@@ -396,18 +397,18 @@ export function inviteMode(): "game" | "new" | null {
 
 /** Invites a player to your game, making one first at the front door. Null: you stayed in Chess Town, and nothing was sent. */
 export async function invitePlayer(uid: string): Promise<InviteTarget | null> {
-  if (!host) throw new Error("Invites aren't available here.");
-  let t = host.target();
-  if (!t && host.canCreate()) {
+  if (!host) throw new Error(t("friends.invitesOff"));
+  let game = host.target();
+  if (!game && host.canCreate()) {
     // (Whether they'd take it, before making a lobby or party for them.)
     await act("invite", { id: uid, check: true });
     const made = await host.create();
     if (made === "stayed") return null;
-    t = made;
+    game = made;
   }
-  if (!t) throw new Error("Finish your match first, then invite them.");
-  await act("invite", { id: uid, kind: t.kind, code: t.code });
-  return t;
+  if (!game) throw new Error(t("friends.inMatch"));
+  await act("invite", { id: uid, kind: game.kind, code: game.code });
+  return game;
 }
 
 /** Joins an invite (its lobby or party), and takes it off your list. */

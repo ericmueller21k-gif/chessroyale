@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { HIDDEN_ROOM } from "@chessroyale/core";
 import { OnTop } from "../back-steps.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
 import { countText, type HiddenRoomClient } from "./hidden-net.ts";
 
 /**
@@ -25,23 +27,23 @@ export function HiddenCard({ client }: { client: HiddenRoomClient }) {
   // (A refusal's words while they're news: a rest's kill switch, "The room is full." Gone with the next answer.)
   // (The admin's bots only join a challenge someone has made: filled with no challenge yet, the line says so. Eric, Nov 14: he tapped
   // Fill alone and waited 10 minutes for nothing.)
-  const idle = info?.bots && !waiting ? "The bots are ready. Tap Challenge to start." : `Up to ${HIDDEN_ROOM.players} fight him together.`;
-  const line = client.refused ?? info?.message ?? (count ? `${countText(count)}${info?.names.length ? `: ${info.names.join(", ")}` : ""}` : idle);
+  const idle = info?.bots && !waiting ? t("town.botsReady") : t("town.fightTogether", { n: HIDDEN_ROOM.players });
+  const line = client.refused ?? info?.message ?? (count ? (info?.names.length ? t("town.countNames", { count: countText(count), names: info.names.join(", ") }) : countText(count)) : idle);
   return (
     <>
       <p class="town-card-text hb-card-line" aria-live="polite">
         {line}
       </p>
       <button type="button" class="town-btn primary" disabled={!!client.refused || waiting || client.busy} onClick={client.challenge}>
-        Challenge
+        <Fit k="town.challenge" />
       </button>
       <button type="button" class="town-btn" disabled={!waiting || client.busy} onClick={client.cancel}>
-        Cancel
+        <Fit k="town.cancel" />
       </button>
       {/* (Eric's test kit, Nov 13: admins only, as the server says, and the server checks again. Greyed once the bots are in.) */}
       {info?.admin && (
         <button type="button" class="town-btn hb-bots" disabled={info.bots || client.busy || info.people + HIDDEN_ROOM.bots > info.max} onClick={client.fill}>
-          Fill with 3 bots
+          <Fit k="town.fillBots" vars={{ n: HIDDEN_ROOM.bots }} />
         </button>
       )}
     </>
@@ -56,8 +58,8 @@ export function HiddenCount({ client }: { client: HiddenRoomClient }) {
   useClient(client);
   const n = client.info?.count ?? 0;
   return (
-    <div class={`hb-count${client.refused ? " off" : ""}`} role="status" aria-label={`Challengers: ${countText(n)}`}>
-      <span class="hb-count-label">Challengers</span> {countText(n)}
+    <div class={`hb-count${client.refused ? " off" : ""}`} role="status" aria-label={t("town.challengersName", { count: countText(n) })}>
+      <span class="hb-count-label">{t("town.challengers")}</span> {countText(n)}
     </div>
   );
 }
@@ -83,7 +85,7 @@ export function RoomNote({ text, onOk }: { text: string; onOk: () => void }) {
       <div class="fd-sheet hb-note" role="alertdialog" aria-modal="true" aria-label={text}>
         <p class="fd-sub hb-note-text">{text}</p>
         <button type="button" class="fd-btn primary" ref={ok} onClick={onOk}>
-          OK
+          {t("town.ok")}
         </button>
       </div>
     </div>

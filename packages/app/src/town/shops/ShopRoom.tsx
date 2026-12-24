@@ -49,7 +49,9 @@ import { Walker, type HomeId } from "../world.ts";
 import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
 import { STORE_PANELS, goesThru, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inAsideRange, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
-import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, homeTheme, priceLine, prizeRows, roomDef, wayText, type CrateWay, type RoomId, type ShopDef } from "./shops.ts";
+import { t, type Key } from "../../i18n/index.ts";
+import { Fit } from "../../components/Fit.tsx";
+import { bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, homeTheme, keeperName, poolLine, priceLine, prizeRows, roomDef, wayText, type CrateWay, type RoomId, type ShopDef } from "./shops.ts";
 import { roomMusicLoad } from "../../music.ts";
 import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
@@ -720,7 +722,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
     return () => removeEventListener("keydown", key, true);
   }, [gotOpen, opening]);
   const held = bossHoldings(def.home);
-  const label = card === "talk" ? (def.name ?? "Shopkeeper") : card === "aside" ? def.aside?.name : card === "crate" ? (def.crate ?? undefined) : card === "door" ? "Door" : card === "pass" ? (def.home === "recluse" ? "Stairs" : def.home === "tower" ? (passTo === "top" ? "Elevator" : "Way down") : "Door") : undefined;
+  const label = card === "talk" ? keeperName(def) : card === "aside" ? def.aside && t(def.aside.called) : card === "crate" ? (def.crate ?? undefined) : card === "door" ? t("town.door") : card === "pass" ? t(def.home === "recluse" ? "town.stairs" : def.home === "tower" ? (passTo === "top" ? "town.elevator" : "town.wayDown") : "town.door") : undefined;
   // (Don Dough's card, Nov 11: his Challenge alone. It plays his beat, the walk-out, then the challenge: Eric, "when you hit challenge,
   // it just goes through the talk animation no matter what". The Hidden Boss's on his top floor, Nov 13: the room's own challenge, from
   // the town (`challengeCard`: HiddenRoom.tsx), the count, Challenge and Cancel.)
@@ -732,21 +734,21 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
     cardWas.current = card;
   }
   // (The door's card at the stairs (the walk-up's): up or down, by the floors; Rolling Dough's: in to the back room, or out front.)
-  const passWord = passTo === null ? "" : def.home === "recluse" ? (FLOOR_OF[passTo] > FLOOR_OF[def.part ?? "front"] ? "Go up" : "Go down") : back ? "Go out front" : "Go in";
+  const passWord: Key | null = passTo === null ? null : def.home === "recluse" ? (FLOOR_OF[passTo] > FLOOR_OF[def.part ?? "front"] ? "town.goUp" : "town.goDown") : back ? "town.goOutFront" : "town.goIn";
   return (
     <div class="town-shop" ref={box}>
-      <canvas class="town-shop-canvas" ref={canvas} aria-label={back ? `Inside ${def.boss}'s back room` : `Inside ${def.boss}'s shop`} />
+      <canvas class="town-shop-canvas" ref={canvas} aria-label={t(back ? "town.insideBack" : "town.insideShop", { boss: def.boss })} />
       <div class={card === "crate" ? "town-card shop-crate" : bossCard && card === "talk" ? "town-card shop-don" : (card === "talk" && talkCard && !def.locked) || (card === "aside" && asideCard) ? "town-card town-mid" : "town-card"} ref={cardEl} role="dialog" aria-label={label} style={{ display: card ? "" : "none" }}>
         {card === "talk" && (
           <>
-            <h2>{def.name ?? "Shopkeeper"}</h2>
+            <h2>{keeperName(def)}</h2>
             {/* (A shop with a crate: Talk opens it. Rolling Dough's counter zebra has none yet: Talk has him say a line. Don Dough: his
                 Challenge alone.) */}
             {def.locked ? (
               <>
-                <p class="town-card-text">{def.locked[(lockedN.current - 1 + def.locked.length) % def.locked.length]}</p>
+                <p class="town-card-text">{t(def.locked[(lockedN.current - 1 + def.locked.length) % def.locked.length]!)}</p>
                 <button type="button" class="town-btn" onClick={() => eng.current?.close()}>
-                  OK
+                  {t("town.ok")}
                 </button>
               </>
             ) : bossCard && challengeCard ? (
@@ -756,16 +758,16 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
                 {/* (His theme starts downloading the moment you tap Challenge, as by a boss's door (Eric, Nov 29): his beat and the
                     walk-out play meanwhile, so it's ready by his splash. Until Dec 2 only the splash fetched it, too late on a slow device.) */}
                 <button type="button" class="town-btn primary" disabled={!canChallenge} onClick={() => (roomMusicLoad(homeTheme(def.home)), eng.current?.challenge())}>
-                  Challenge
+                  <Fit k="town.challenge" />
                 </button>
-                {!canChallenge && <div class="town-soon">Coming soon</div>}
+                {!canChallenge && <div class="town-soon">{t("town.comingSoon")}</div>}
               </>
             ) : talkCard ? (
               // (The Battle Tower's clerk, Nov 19: the climb's own buttons: town/TowerDesk.tsx.)
               talkCard
             ) : (
               <button type="button" class="town-btn primary" onClick={() => (def.crate ? eng.current?.show("crate") : eng.current?.talk())}>
-                Talk
+                <Fit k="town.talk" />
               </button>
             )}
           </>
@@ -775,21 +777,21 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
         {card === "aside" && def.aside && asideCard && asideCard(() => eng.current?.close())}
         {card === "aside" && def.aside && !asideCard && (
           <>
-            <h2>{def.aside.name}</h2>
+            <h2>{t(def.aside.called)}</h2>
             <button type="button" class="town-btn primary" onClick={() => eng.current?.asideTalk()}>
-              Talk
+              <Fit k="town.talk" />
             </button>
           </>
         )}
         {card === "door" && (
           <button type="button" class="town-btn primary" onClick={() => (eng.current ? eng.current.go(onOut) : onOut())}>
-            Go out
+            <Fit k="town.goOut" />
           </button>
         )}
         {card === "pass" &&
           ((passTo && passCard?.(passTo)) ?? (
             <button type="button" class="town-btn primary" onClick={() => passTo && eng.current?.go(() => onPass?.(passTo))}>
-              {passWord}
+              {passWord && <Fit k={passWord} />}
             </button>
           ))}
         {card === "crate" && def.crate && (
@@ -798,7 +800,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
             <div class="shop-crate-top">
               <CardCrate frames={room.frames["crate"]} crate={bossCrateOf(def.home)} />
               <div class="shop-prizes">
-                <p class="shop-label">Prizes</p>
+                <p class="shop-label">{t("town.prizes")}</p>
                 <ul>
                   {prizeRows(def).map((p) => (
                     <li key={p.id}>
@@ -809,7 +811,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
                       </span>
                     </li>
                   ))}
-                  <li class="shop-pool">{POOL_LINE}</li>
+                  <li class="shop-pool">{poolLine()}</li>
                 </ul>
               </div>
             </div>
@@ -818,10 +820,10 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
             <p class="shop-hold">{holdLine(def, held)}</p>
             {/* (A way you can't pay is greyed, not hidden; the server checks again.) */}
             <button type="button" class="town-btn primary" disabled={busy || !canAfford(held, "tokens")} onClick={() => buy("tokens")}>
-              Buy with {wayText(def, "tokens")}
+              {t("town.buyWith", { price: wayText(def, "tokens") })}
             </button>
             <button type="button" class="town-btn" disabled={busy || !canAfford(held, "key")} onClick={() => buy("key")}>
-              Buy with {wayText(def, "key")}
+              {t("town.buyWith", { price: wayText(def, "key") })}
             </button>
             {/* (Its row is always there, its height kept, empty until a buy answers: nothing moves. A crate bought goes into your
                 inventory, unopened: "Babur's Boss Crate is in your inventory." (Eric, Nov 2), and its pop-up asks Open now or Later
@@ -837,7 +839,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
           <div class="town-card shop-bought" role="dialog" aria-label={gotLine(got.name)}>
             <h2>{gotLine(got.name)}</h2>
             <CardCrate frames={room.frames["crate"]} crate={got} />
-            <p class="shop-bought-line">It's in your inventory.</p>
+            <p class="shop-bought-line">{t("town.itsInInventory")}</p>
             <button
               type="button"
               class="town-btn primary"
@@ -848,10 +850,10 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
                 setOpening(true);
               }}
             >
-              Open now
+              <Fit k="town.openNow" />
             </button>
             <button type="button" class="town-btn" onClick={later}>
-              Later
+              <Fit k="town.later" />
             </button>
           </div>
         </div>
@@ -2268,7 +2270,7 @@ function startRoom(
     Object.assign(kidBox, { x0, y0, x1: x0 + sheet.w * s, y1: y0 + sheet.h * s, on: true, hx: pt.x, hy: fy - (sheet.foot[1] - sheet.top.idle) * s - 2, px: (sheet.foot[1] - sheet.top.idle) * s });
     // (A cave: the counter is round the bend, out of sight from the mouth, so the tag goes with him behind the rock nearer the camera,
     // drawn now, not over everything.)
-    if (cave && !challenge) drawTag(def.name ?? "Shopkeeper", "sidekick", kidBox.hx, kidBox.hy);
+    if (cave && !challenge) drawTag(keeperName(def), "sidekick", kidBox.hx, kidBox.hy);
   };
   // ---- The room's second keeper (ShopDef `aside`: the Battle Tower's seal, Dec 5), drawn at his art's own size (a room pixel each, as
   // the clerk is): his idle on and on, his wave once as his card opens, his talk while his line shows; his tag over his idle's top.
@@ -3181,9 +3183,9 @@ function startRoom(
     roomFx?.over?.(fxd, now);
     rc?.mark(RP.lights);
     // (The keeper's tag: "Shopkeeper", or its own name: the Battle Tower's "Clerk".)
-    if (kidBox.on && !ci && !cave) drawTag(def.name ?? "Shopkeeper", "sidekick", kidBox.hx, kidBox.hy);
+    if (kidBox.on && !ci && !cave) drawTag(keeperName(def), "sidekick", kidBox.hx, kidBox.hy);
     // (The second keeper's: the Battle Tower seal's "Shop", its pill (20.7 px tall over its foot) 2 px under his sign's frame.)
-    if (asideBox.on && !ci) drawTag(def.aside!.name, "sidekick", asideBox.hx, Math.max(asideBox.hy, signLow + 23));
+    if (asideBox.on && !ci) drawTag(t(def.aside!.called), "sidekick", asideBox.hx, Math.max(asideBox.hy, signLow + 23));
     // (Hollow's intro: your tag fades as the drain starts, so the dark isn't broken by a bright label.)
     const tagA = introFx?.youTag?.() ?? 1;
     if (youHead.on && tagA > 0) {

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { SHOP_BABUR_LAYOUT } from "../src/town/shops/babur-art.ts";
 import { SHOP_PUDDLES_LAYOUT } from "../src/town/shops/puddles-art.ts";
 import { SHOP_ALFIL_LAYOUT } from "../src/town/shops/alfil-art.ts";
@@ -6,12 +7,14 @@ import { SHOP_BIGBOY_LAYOUT } from "../src/town/shops/bigboy-art.ts";
 import { SHOP_TIMBER_LAYOUT, SHOP_TIMBER_MARKS } from "../src/town/shops/timber-art.ts";
 import { SHOP_BLITZ_CRATE_AT, SHOP_BLITZ_LAYOUT, SHOP_BLITZ_MARKS, SHOP_BLITZ_PIECES } from "../src/town/shops/blitz-art.ts";
 import { STORE_PANELS, ceilingPanel, findPath, goesThru, inTalkRange, makeRoom, onDoor, stepsFrom, tapTarget, walkable, type Room, type Sq } from "../src/town/shops/room.ts";
-import { POOL_LINE, buyBossCrate, canAfford, gotLine, inInventoryLine, holdLine, priceLine, prizeRows, shopOf, wayText, SHOPS } from "../src/town/shops/shops.ts";
+import { buyBossCrate, canAfford, gotLine, inInventoryLine, holdLine, poolLine, priceLine, prizeRows, shopOf, wayText, SHOPS } from "../src/town/shops/shops.ts";
 import { BOSS_CRATES, bossCrateOf } from "@chessroyale/core";
 import { readFileSync } from "node:fs";
 import { BOSS_CRATE_ART, BOSS_CRATE_PNGS, crateFrame } from "../../../scripts/bake-boss-crates.ts";
 import { unpng } from "../../../scripts/png.ts";
 import { ALL_HOMES } from "../src/town/world.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * Inside a shop (Nov 2, round 1; shops/room.ts): which squares you can stand on, the way out, the Shopkeeper's talking range and
@@ -293,7 +296,7 @@ describe("the shops", () => {
       expect(crate.name).toBe(s.crate);
       expect(crate.items).toContain(s.prizes[0]);
     }
-    expect(POOL_LINE).toBe("+ 24 Beta Crate items, Common to Epic");
+    expect(poolLine()).toBe("+ 24 Beta Crate items, Common to Epic");
     expect(canAfford({ tokens: 3, keys: 0 }, "tokens")).toBe(true);
     expect(canAfford({ tokens: 2, keys: 5 }, "tokens")).toBe(false);
     expect(canAfford({ tokens: 1, keys: 1 }, "key")).toBe(true);

@@ -1,3 +1,7 @@
+import { t as say } from "../i18n/index.ts";
+import { listed } from "../i18n/list.ts";
+import { dockSay } from "../dock-lines.ts";
+import { capital, pieceWord, ultimate } from "../boss-words.ts";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { FIRE_BURN_MS, pieceAt } from "@chessroyale/chess";
 import { bossKit, type BossKit } from "../characters/kits.ts";
@@ -7,7 +11,7 @@ import type { BossView } from "../game.ts";
 import { BossFace } from "./BossCharacter.tsx";
 import { BoardEffects, BossEffect, BossMoment, prewarm, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { squareXY } from "./GodKing.tsx";
-import { Cast, Flight, PIECE_WORD, onSquare, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { Cast, Flight, onSquare, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { CRITICAL } from "../speech.tsx";
 import type { PieceDecor } from "../board/types.ts";
 import { Timed, useStartDelay } from "./Timed.tsx";
@@ -159,19 +163,18 @@ export function fireBurnItems(burnt: readonly Burnt[], since: number, quiet = fa
  * that just burnt out).
  */
 export function fireLine(burnt: readonly Burnt[], fen?: string, toBurn: number = BOSS_POWERS.candleHitsToBurn): string | null {
-  const names = (kinds: string[]) => (kinds.length > 2 ? `${kinds.length} pieces` : kinds.map((k) => PIECE_WORD[k] ?? "piece").join(" and "));
+  const names = (kinds: string[]) => (kinds.length > 2 ? say("boss.nPieces", { n: kinds.length }) : listed(kinds.map(pieceWord)));
   const burning = burnt.filter((b) => b.piece).map((b) => b.piece!);
   const chars = burnt.filter((b) => b.charred);
   const charring = chars.map((b) => b.charred!);
-  const cap = (x: string) => `${x.charAt(0).toUpperCase()}${x.slice(1)}`;
-  if (burning.length && charring.length) return `${cap(names(burning))} burnt, ${charring.length > 1 ? `${charring.length}` : (PIECE_WORD[charring[0]!] ?? "piece")} charred`;
-  if (burning.length) return `${cap(names(burning))} burnt!`;
-  if (charring.length) return chars.every((b) => (b.hits ?? 1) + 1 >= toBurn) ? `Charred! One more burns ${charring.length > 1 ? "them" : "it"}` : `${cap(names(charring))} charred!`;
+  if (burning.length && charring.length) return dockSay("boss.burntCharred", { burnt: capital(names(burning)), charred: charring.length > 1 ? charring.length : pieceWord(charring[0]) });
+  if (burning.length) return dockSay("boss.burnt", { names: capital(names(burning)) });
+  if (charring.length) return chars.every((b) => (b.hits ?? 1) + 1 >= toBurn) ? dockSay("boss.oneMoreBurns", { n: charring.length }) : dockSay("boss.charred", { names: capital(names(charring)) });
   const fizzled = burnt.filter((b) => b.fizzled);
   if (!fizzled.length) return null;
   // (No board to look at: the king's line, as before.)
   const shields = fen ? fizzled.filter((b) => pieceAt(fen, b.square)?.type !== "k") : [];
-  return shields.length < fizzled.length ? "Your king is fireproof." : `Fizzled: ${shields.length > 1 ? "they shield" : "it shields"} a king`;
+  return shields.length < fizzled.length ? dockSay("boss.kingFireproof") : dockSay("boss.fizzled", { n: shields.length });
 }
 
 /**
@@ -274,7 +277,7 @@ const FIZZLE_MS = () => animLength(EFFECTS.fireTile.ch.anims.fizzle!);
 export function CandlePips({ left }: { left: number }) {
   const n = Math.max(0, Math.min(CANDLE_SHOTS, left));
   return (
-    <div class="pw-pips" role="img" aria-label={`${n} fireballs to fall`} data-left={n}>
+    <div class="pw-pips" role="img" aria-label={say("boss.fireballsLeft", { n })} data-left={n}>
       <BossEffect name="candleShots" anim={`left${n}`} since={0} id="pips" />
     </div>
   );
@@ -283,7 +286,7 @@ export function CandlePips({ left }: { left: number }) {
 function sparkMoment({ moment, t, orientation, banner, cast }: MomentProps) {
   return (
     <div class="power-moment pm-spark">
-      {banner("SPARKLER!", moment.square ? `Fire on ${moment.square}` : undefined, "fire", SPARK.flyAt)}
+      {banner(say("boss.sparkler"), moment.square ? say("boss.fireOn", { square: moment.square }) : undefined, "fire", SPARK.flyAt)}
       {cast("throw", SPARK.flyAt)}
       {moment.square && t >= SPARK.flyAt && t < SPARK.landAt && <Flight name="sparkFly" square={moment.square} orientation={orientation} since={moment.at + SPARK.flyAt} ms={SPARK.landAt - SPARK.flyAt} />}
     </div>
@@ -295,7 +298,7 @@ function candleMoment({ boss, moment, now, t, kit, banner, anim: kitAnim }: Mome
   const times = candleShotTimes(kit).map((x) => moment.at + CANDLE.rexAt + x);
   return (
     <div class="power-moment pm-candle">
-      {banner("ROMAN CANDLE!", `${CANDLE_SHOTS} shots up…`, "fire")}
+      {banner(say("boss.romanCandle"), say("boss.shotsUp", { n: CANDLE_SHOTS }), "fire")}
       {t >= CANDLE.rexAt && (
         <span class={`pm-pogo pm-rex${t >= CANDLE.exitAt ? " out" : ""}`}>
           {/* (His last frame, the candle in hand, holds as he jumps off.) */}
@@ -371,7 +374,7 @@ function candleRow({ boss, moments }: { boss: BossView; moments: () => Moment[] 
 export const GREX_UI = {
   id: "grex",
   barProp: candleRow,
-  ultimate: { name: "the Roman Candle" },
+  ultimate: ultimate("boss.ultCandle"),
   moments: {
     spark: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + SPARK.landAt : undefined), view: sparkMoment },
     // (A fireball's landing ends on the tile's first stage: the tile carries on from there.)
@@ -382,14 +385,14 @@ export const GREX_UI = {
       // on your king's square fizzles out.)
       dock: (m) => {
         const lit = (m.squares ?? []).filter((sq) => !m.fizzled?.includes(sq));
-        return lit.length > 2 ? `Fire on ${lit.length} squares` : lit.length ? `Fire on ${lit.join(" and ")}` : "Your king is fireproof.";
+        return lit.length > 2 ? dockSay("boss.fireSquares", { n: lit.length }) : lit.length ? dockSay("boss.fireOnList", { squares: listed(lit) }) : dockSay("boss.kingFireproof");
       },
       appearAt: (m, square) => (m.squares?.includes(square) ? m.at + fireballLandAt(m.squares.indexOf(square)) + LAND_MS() : undefined),
       view: fireballMoment,
     },
     candle: { order: 2, kit: "ultimate", view: candleMoment },
     // (Once a match, so it isn't lost in a queue: it cuts in like an ultimate's line.)
-    fireproof: { order: 4, kit: "ultimateHit", dock: () => "Fire burns only your pieces.", line: (_kit, m) => fireproofLine(m.pick), lineAt: 150, priority: () => CRITICAL, view: fireproofMoment },
+    fireproof: { order: 4, kit: "ultimateHit", dock: () => dockSay("boss.fireOnlyYours"), line: (_kit, m) => fireproofLine(m.pick), lineAt: 150, priority: () => CRITICAL, view: fireproofMoment },
   },
   board: ({ boss, p, orientation, moments, now, appearAt }) => {
     // His fire tiles, each in its stage (a singe, more burn, ablaze), drawn as it lands: all on one canvas.

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { squareAt } from "./SquadsBlocks.tsx";
 import { COACH_MARKS, coachDone, coachDue, nextCoachMark, nextReplayMode, onReplayChange, replayMode, setReplayMode, tagText, type ReplayMode } from "../move-replay.ts";
+import { t, told, type Key } from "../i18n/index.ts";
 
 /**
  * Move replay on screen (Eric, Nov 5; move-replay.ts): the replay button by the gear, its icon, the name tag over a
@@ -27,7 +28,7 @@ export function useReplayMode(): ReplayMode {
   return mode;
 }
 
-const MODE_NAME: Record<ReplayMode, string> = { off: "off", two: "the last 2 moves", all: "all moves since you last played" };
+const MODE_NAME: Record<ReplayMode, Key> = { off: "match.replayOff", two: "match.replayTwo", all: "match.replayAll" };
 
 /** The dots of the button's trail, first to last (a longer trail for "all"): where on the ring, how big, how faint. */
 const TRAIL: Record<Exclude<ReplayMode, "off">, readonly (readonly [number, number, number])[]> = {
@@ -59,8 +60,8 @@ export function ReplayButton() {
       type="button"
       class={`rp-btn is-${mode}`}
       data-mode={mode}
-      aria-label={`Move replay: ${MODE_NAME[mode]}. Tap for ${MODE_NAME[next]}.`}
-      title={`Move replay: ${MODE_NAME[mode]}`}
+      aria-label={t("match.replayLabel", { mode: t(MODE_NAME[mode]), next: t(MODE_NAME[next]) })}
+      title={t("match.replayTitle", { mode: t(MODE_NAME[mode]) })}
       onClick={() => setReplayMode(next)}
     >
       <ReplayIcon />
@@ -166,18 +167,18 @@ export function CoachMarks({ code, at = 0, paused = false }: { code: string | nu
       </svg>
       <div class="cm-box" style={{ left: `${left}px`, width: `${boxW}px`, ...(top !== undefined ? { top: `${top}px` } : { bottom: `${bottom}px` }) }}>
         <p class="cm-text" id="cm-text">
-          {mark.text}
+          {told("match", mark.text)}
         </p>
         <div class="cm-foot">
           {nextCoachMark(i!) === null ? (
             // (The last: "Don't show these again", Eric, Nov 5. A tap on it ticks it, and goes no further.)
             <label class="cm-never" onClick={(e) => e.stopPropagation()}>
               <input type="checkbox" checked={never} onChange={(e) => setNever(e.currentTarget.checked)} />
-              Don't show these again
+              {t("match.dontShowThese")}
             </label>
           ) : (
             <span class="cm-step muted">
-              {i! + 1} of {COACH_MARKS.length}
+              {t("match.stepOf", { n: i! + 1, of: COACH_MARKS.length })}
             </span>
           )}
           <button
@@ -188,7 +189,7 @@ export function CoachMarks({ code, at = 0, paused = false }: { code: string | nu
               go();
             }}
           >
-            OK
+            {t("match.ok")}
           </button>
         </div>
       </div>

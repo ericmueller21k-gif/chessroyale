@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, adminFirst, bossCrateOf, bossDef, itemDef } from "@chessroyale/core";
 import {
   SHOP_GINGER_CARD,
@@ -29,6 +30,8 @@ import { BOTS } from "../src/town/world.ts";
 import { SHOP_FEEL } from "../src/town/feel.ts";
 import { sidekickGingerElf } from "../src/characters/sidekicks/elf.ts";
 import { renderFrame } from "../src/characters/sprite.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * Ginger's igloo candy shop and his challenge intro (Nov 5; docs/decisions/2026-11-05-ginger-home.md). This part: the room's two

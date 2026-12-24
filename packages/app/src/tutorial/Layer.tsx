@@ -1,10 +1,11 @@
 import { useEffect } from "preact/hooks";
 import { onAccountChange } from "../account.ts";
 import { lazyGroup } from "../lazy.tsx";
+import { GAME_WORDS } from "../lazy-game.ts";
 import { sendFinished } from "./progress.ts";
 import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen, useTutorialsListed } from "./open.ts";
 
-const kit = lazyGroup(() => import("./Stage.tsx"));
+const kit = lazyGroup(() => import("./Stage.tsx"), GAME_WORDS);
 const Stage = kit.screen("TutorialStage", <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
 
 const list = lazyGroup(() => import("./Checklist.tsx"));

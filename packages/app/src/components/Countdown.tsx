@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { play } from "../sound.ts";
+import { t } from "../i18n/index.ts";
 
 export { unlockAudio } from "../sound.ts";
 
@@ -183,7 +184,7 @@ export function TimerBar({
   const fill = (ref: typeof above) => <div ref={ref} class="timer-fill" style={{ background: color }} />;
   return (
     <>
-      <div class="timer-bar" role="timer" aria-label={`${secs} seconds left`}>
+      <div class="timer-bar" role="timer" aria-label={t("match.secondsLeft", { n: secs })}>
         {fill(above)}
       </div>
       {/* The same bar mirrored under the board (Eric, Oct 9); its thickness is --timer-bar-h in styles.css. */}

@@ -8,6 +8,7 @@ import { clockShown } from "../clock-text.ts";
 import { StreakFire } from "./StreakFire.tsx";
 import { Glyph } from "./Glyph.tsx";
 import { nameEms } from "./Fit.tsx";
+import { t } from "../i18n/index.ts";
 
 /** Points with their sign, to `dp` decimals (Crowd 50 v 50's are kept to 2: scoreDp). */
 const signed = (x: number, dp: number) => (x >= 0 ? "+" : "") + x.toFixed(dp);
@@ -15,7 +16,7 @@ const signed = (x: number, dp: number) => (x >= 0 ? "+" : "") + x.toFixed(dp);
  * A phase 2 board decided, on its player's row (Standing.board): the word, or on the small rows (a phone's panel, its names
  * already short) a mark with the word as its title. While the board is on, nothing: the row is in, as any player still playing.
  */
-const BOARD_WORD = { won: "Won", lost: "Lost", drawn: "Drawn" } as const;
+const BOARD_WORD = { won: "match.boardWon", lost: "match.boardLost", drawn: "match.boardDrawn" } as const;
 const BOARD_MARK = { won: "✓", lost: "✕", drawn: "½" } as const;
 /** A row moving more places than this fades in at its new place rather than sliding there. */
 const JUMP_ROWS = 4;
@@ -35,7 +36,7 @@ export function RaceTower({
   mini = false,
   keep: keepOnly,
   done,
-  cutLabel = "Cut line",
+  cutLabel = t("match.cutLine"),
   floats,
   bank = true,
   avg = true,
@@ -160,17 +161,17 @@ export function RaceTower({
       {/* (`--ems`: the name's width, so a long one is drawn smaller to fit beside its ✓, there or not yet: styles.css, .t-name-text.) */}
       <span class="t-name" style={{ "--ems": nameEms(r.name).toFixed(3) }}>
         {done?.has(r.id) && <span class="t-check">✓</span>}
-        {teams && r.team && <span class={`team-chip ${r.team}`} title={r.team === "w" ? "White team" : "Black team"} />}
+        {teams && r.team && <span class={`team-chip ${r.team}`} title={r.team === "w" ? t("match.whiteTeam") : t("match.blackTeam")} />}
         {mini ? <span class="t-name-text">{r.name}</span> : <PlayerName class="t-name-text" name={r.name} uid={r.uid} you={r.isYou} bot={r.isBot} />}
         {r.practice && (
-          <span class="t-practice" title="Practice mode (unlimited power-ups)">
+          <span class="t-practice" title={t("match.practiceTitle")}>
             <Glyph id="bulb" />
           </span>
         )}
         {/* (The Hidden Boss's phase 2: their board's result once it ends, after the name; the name gives way, never this.) */}
         {r.board && r.board !== "playing" && (
-          <span class={`t-board ${r.board}`} title={BOARD_WORD[r.board]}>
-            {mini || marks ? BOARD_MARK[r.board] : BOARD_WORD[r.board]}
+          <span class={`t-board ${r.board}`} title={t(BOARD_WORD[r.board])}>
+            {mini || marks ? BOARD_MARK[r.board] : t(BOARD_WORD[r.board])}
           </span>
         )}
       </span>
@@ -194,14 +195,14 @@ export function RaceTower({
       style={{ "--row": `${ROW}px` }}
     >
       <div class="tower-head">
-        <span>Pos</span>
-        <span>Player</span>
-        <span title="Stage points (move quality only)">Pts</span>
-        <span title="Average score per move this stage">Avg</span>
-        <span title="Engine rating estimate from every move so far">Elo</span>
-        <span title="Time bank">Bank</span>
-        <span title="Unused power-ups">
-          <Glyph id="bolt" label="Unused power-ups" />
+        <span>{t("match.pos")}</span>
+        <span>{t("match.player")}</span>
+        <span title={t("match.ptsTitle")}>{t("match.pts")}</span>
+        <span title={t("match.avgTitle")}>{t("match.avg")}</span>
+        <span title={t("match.eloTitle")}>{t("match.elo")}</span>
+        <span title={t("match.bankTitleShort")}>{t("match.bank")}</span>
+        <span title={t("match.unusedPowerUps")}>
+          <Glyph id="bolt" label={t("match.unusedPowerUps")} />
         </span>
       </div>
       {pin && (

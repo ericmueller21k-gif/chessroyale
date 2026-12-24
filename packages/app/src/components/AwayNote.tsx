@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { FdButton } from "./FrontDoor.tsx";
 
@@ -16,9 +17,6 @@ export function showAwayNote() {
   subs.forEach((f) => f());
 }
 
-export const DROPPED_TITLE = "You've been dropped from the town";
-export const DROPPED_TEXT = "You were away for a while. Come back any time.";
-
 export function AwayNote() {
   const [on, setOn] = useState(pending);
   useEffect(() => {
@@ -36,13 +34,13 @@ export function AwayNote() {
     <div class="fd-sheet-scrim away-scrim" onClick={(e) => e.target === e.currentTarget && ok()}>
       <div class="fd-sheet away-note" role="alertdialog" aria-modal="true" aria-labelledby="away-title" aria-describedby="away-text">
         <div class="fd-sheet-head">
-          <h2 id="away-title">{DROPPED_TITLE}</h2>
+          <h2 id="away-title">{t("notices.dropped")}</h2>
         </div>
         <p class="fd-sub" id="away-text">
-          {DROPPED_TEXT}
+          {t("notices.droppedAbout")}
         </p>
         <FdButton primary onClick={ok}>
-          OK
+          {t("common.ok")}
         </FdButton>
       </div>
     </div>

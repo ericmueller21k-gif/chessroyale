@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadAllWords } from "../src/i18n/index.ts";
 import { RANKED_1V1, XP, divisionTitle, rankView, type RankChange, type RankView } from "@chessroyale/core";
 import { endShown, rpStretches, shownAt, startShown, stillStretches, xpStretches, type Stretch } from "../src/end-bars.ts";
+
+beforeAll(() => loadAllWords());
 
 /**
  * The end page's bars (end-bars.ts; the Dec 17 ranked playtest's F03, F07 and F13): a gain landing exactly on a level's, a division's or a

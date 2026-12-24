@@ -1,5 +1,7 @@
+import { divisionShown, rankShown } from "./rank-words.ts";
+import { t, lang, locale } from "./i18n/index.ts";
 import { DEFAULT_ICON } from "./glyph-art.ts";
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type WornSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
+import { HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type WornSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
 import type { PublicProfile } from "./account.ts";
 
 /**
@@ -16,43 +18,41 @@ const HOUR = 60 * MIN;
 const DAY = 86_400_000;
 /** The local calendar day of a time (the profile's "yesterday" is the viewer's). */
 const dayOf = (t: number) => Math.floor((t - new Date(t).getTimezoneOffset() * MIN) / DAY);
-const shortDate = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const shortDate = (t: number) => new Date(t).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 
 /** "Oct 2026". */
-export const joinedText = (joinedAt: number) => new Date(joinedAt).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+export const joinedText = (joinedAt: number) => new Date(joinedAt).toLocaleDateString(locale(), { month: "short", year: "numeric" });
 
 /**
  * How long ago: "just now", "5m ago", "2h ago" (inside a day), then "Yesterday", then the date ("Oct 25"). The same words
- * in the Recent Matches rows ("Ranked · 2h ago") and in "Last seen 2h ago".
+ * in the Recent Matches rows ("Ranked · 2h ago") and in "Last seen 2h ago" (`inLine`: inside a sentence, "yesterday").
  */
-export function ago(at: number, now: number): string {
+export function ago(at: number, now: number, inLine = false): string {
   const elapsed = now - at;
   if (elapsed < DAY) {
-    if (elapsed < MIN) return "just now";
-    return elapsed < HOUR ? `${Math.floor(elapsed / MIN)}m ago` : `${Math.floor(elapsed / HOUR)}h ago`;
+    if (elapsed < MIN) return t("common.justNow");
+    return elapsed < HOUR ? t("common.minutesAgo", { n: Math.floor(elapsed / MIN) }) : t("common.hoursAgo", { n: Math.floor(elapsed / HOUR) });
   }
-  return dayOf(now) - dayOf(at) === 1 ? "Yesterday" : shortDate(at);
+  return dayOf(now) - dayOf(at) === 1 ? t(inLine ? "common.yesterdayInLine" : "common.yesterday") : shortDate(at);
 }
 
 /** The line under the name: a green dot and "Online now · Joined Oct 2026", "Last seen 2h ago · Joined Oct 2026", or just "Joined Oct 2026" for one who hides when they're online. */
 export function seenLine(p: Pick<PublicProfile, "online" | "hidden" | "lastSeen" | "joinedAt">, now: number): { dot: boolean; text: string } {
-  const joined = `Joined ${joinedText(p.joinedAt)}`;
+  const joined = t("profile.joined", { date: joinedText(p.joinedAt) });
   if (p.hidden) return { dot: false, text: joined };
-  if (p.online) return { dot: true, text: `Online now · ${joined}` };
-  if (!p.lastSeen) return { dot: false, text: `Offline · ${joined}` };
-  const when = ago(p.lastSeen, now);
-  // ("Last seen yesterday", but "Last seen Oct 25": only the word is lowered.)
-  return { dot: false, text: `Last seen ${when === "Yesterday" ? "yesterday" : when} · ${joined}` };
+  if (p.online) return { dot: true, text: t("profile.onlineJoined", { joined }) };
+  if (!p.lastSeen) return { dot: false, text: t("profile.offlineJoined", { joined }) };
+  return { dot: false, text: t("profile.lastSeenJoined", { when: ago(p.lastSeen, now, true), joined }) };
 }
 
 /**
  * Their longest day streak (Dec 3), or nothing for none: "Longest streak: 9 days". The level line shows it as a flame and the number
  * (PublicProfile.tsx), with these words read aloud and on hover.
  */
-export const streakLine = (best: number | null | undefined): string => (typeof best === "number" && best >= 1 ? `Longest streak: ${best} ${best === 1 ? "day" : "days"}` : "");
+export const streakLine = (best: number | null | undefined): string => (typeof best === "number" && best >= 1 ? t("profile.streak", { n: best }) : "");
 
 /** The level line (Nov 9: real, from their XP): "Level 7"; empty from an older server (the line keeps its height either way). */
-export const levelLine = (level: number | undefined): string => (typeof level !== "number" || level < 1 ? "" : `Level ${level}`);
+export const levelLine = (level: number | undefined): string => (typeof level !== "number" || level < 1 ? "" : t("common.level", { n: level }));
 
 /**
  * Their best Battle Tower floors (Eric, Nov 28: "on your actual profile we want to add your best climb in solo and your best climb in
@@ -65,8 +65,8 @@ export const towerBestsLine = (bests: TowerBests | null | undefined): string => 
 };
 /** Its two halves ("Battle Tower: best solo floor 12", "best squad floor —"): a phone shows them on two lines, the second capitalized. */
 export const towerBestsParts = (bests: TowerBests | null | undefined): { solo: string; squad: string } => {
-  const floor = (n: number | null | undefined) => (typeof n === "number" && n >= 1 ? `floor ${n}` : "floor —");
-  return { solo: `Battle Tower: best solo ${floor(bests?.solo)}`, squad: `best squad ${floor(bests?.squad)}` };
+  const floor = (n: number | null | undefined) => (typeof n === "number" && n >= 1 ? n : "—");
+  return { solo: t("profile.bestSolo", { n: floor(bests?.solo) }), squad: t("profile.bestSquad", { n: floor(bests?.squad) }) };
 };
 type TowerBests = { solo: number | null; squad: number | null };
 
@@ -77,23 +77,22 @@ export const hasOwnIcon = (icon: string | undefined): icon is string => !!icon &
 
 /** What the card's menu offers, in its order: 1 v 1 first (the default), then 50 v 50's and Squads' own ranks (R2, Dec 5). */
 export const RANKED_MODES = [
-  { id: "1v1", label: "1v1" },
-  { id: "50v50", label: `${(CROWD_SETTINGS.lobbySize ?? DEFAULT_SETTINGS.lobbySize) / 2} v ${(CROWD_SETTINGS.lobbySize ?? DEFAULT_SETTINGS.lobbySize) / 2}` },
-  { id: "squads", label: "Squads" },
+  { id: "1v1", label: () => "1v1" },
+  { id: "50v50", label: () => t("common.crowd") },
+  { id: "squads", label: () => t("common.squads") },
 ] as const;
 export type RankedModeId = (typeof RANKED_MODES)[number]["id"];
 
 /** The tier as the card names it: "Gold III" (the division in Roman numerals, as the pill, Nov 25), "Pearlescent" (no division up there), "Placement 2/5". */
 export function tierTitle(rank: RankView): string {
-  if (rank.placement) return `Placement ${rank.placement.played}/${rank.placement.of}`;
-  return divisionTitle(rank);
+  return rank.placement ? rankShown(rank) : divisionShown(rank);
 }
 
 /** A worn item's tile's share of the row: the mockup's tiles are 115 : 110 : 121 across, not equal, the longer color line with more room ("Weapon · Cobalt & Sage" fits whole). */
 export const tileWeight = (line: string): number => line.length + 110;
 
 /** "Peak rank: Gold III", or "Peak rank: —" when there's none yet (a player who hasn't finished their placements). */
-export const peakLine = (peak: RankView | null | undefined): string => `Peak rank: ${peak && !peak.placement ? tierTitle(peak) : "—"}`;
+export const peakLine = (peak: RankView | null | undefined): string => t("profile.peak", { rank: peak && !peak.placement ? tierTitle(peak) : "—" });
 
 /** Wins over games, whole percent ("58%"); "—" before a first game. */
 export const winRate = (wins: number, games: number): string => (games > 0 ? `${Math.round((100 * wins) / games)}%` : "—");
@@ -103,9 +102,9 @@ export const winRate = (wins: number, games: number): string => (games > 0 ? `${
  * "1st %" as the ladder's column (in 50 v 50 a "win" can also be your team's: the review of #1258, N4).
  */
 export const modeStats = (m: Pick<ModeSummary, "games" | "wins">): readonly (readonly [string, string])[] => [
-  [String(m.games), "Matches"],
-  [String(m.wins), "1st places"],
-  [winRate(m.wins, m.games), "1st %"],
+  [String(m.games), t("profile.matches")],
+  [String(m.wins), t("profile.firsts")],
+  [winRate(m.wins, m.games), t("profile.firstShare")],
 ];
 
 /** "34 – 25". */
@@ -147,8 +146,9 @@ export interface RecentRow {
   pgn?: { game: string; kept: boolean };
 }
 
-/** "1st", "2nd", "3rd", "11th". */
+/** "1st", "2nd", "3rd", "11th"; in another language, as its words write a place. */
 export function nth(n: number): string {
+  if (lang() !== "en") return t("common.nth", { n });
   const v = n % 100;
   return `${n}${["th", "st", "nd", "rd"][(v - 20) % 10] || ["th", "st", "nd", "rd"][v] || "th"}`;
 }
@@ -161,11 +161,7 @@ export function rpChange(rp: number | null | undefined): { text: string; tone: R
   return { text: "0", tone: "none" };
 }
 
-const RESULT_PILL: Record<RankedRecentGame["result"], { text: string; tone: PillTone }> = {
-  win: { text: "WIN", tone: "win" },
-  loss: { text: "LOSS", tone: "loss" },
-  draw: { text: "DRAW", tone: "draw" },
-};
+const resultPill = (tone: RankedRecentGame["result"]): RecentRow["pill"] => ({ text: t(`profile.${tone}`), tone });
 
 /**
  * A fight against the Hidden Boss (a boss battle against him): how many of his forms (RECLUSE_FORMS) to gray in its row (Eric, Nov 13:
@@ -192,7 +188,7 @@ export const soloFormsBeaten = (mode: string, boss: Parameters<typeof recluseFor
  * else "Casual". A ranked 1 v 1, 50 v 50 or Squads match has its RP.
  */
 function resultRow(r: PublicProfile["recent"][number], i: number, now: number): RecentRow {
-  const sub = `${r.ranked === true ? "Ranked" : "Casual"} · ${ago(r.playedAt, now)}`;
+  const sub = t(r.ranked === true ? "profile.rankedAgo" : "profile.casualAgo", { when: ago(r.playedAt, now) });
   // (A 50 v 50's or Squads' rank points since R2, Dec 5: "—" where none moved.)
   const base = { key: `r${r.playedAt}-${i}`, at: r.playedAt, sub, rp: rpChange(r.mode === "crowd" || r.mode === "squads" ? r.rp : null) };
   if (r.mode === "boss") {
@@ -204,27 +200,25 @@ function resultRow(r: PublicProfile["recent"][number], i: number, now: number): 
     return {
       ...base,
       ...(forms !== null ? { forms } : {}),
-      face: { kind: "boss", id: def?.id ?? null, name: info?.name ?? "Boss", icon: info?.icon ?? "" },
-      pill: r.won === true ? RESULT_PILL.win : RESULT_PILL.loss,
+      face: { kind: "boss", id: def?.id ?? null, name: info?.name ?? t("profile.boss"), icon: info?.icon ?? "" },
+      pill: resultPill(r.won === true ? "win" : "loss"),
       // (His row: his name alone, so his three forms fit whole beside it at every width, a 1280 laptop's narrow card too.)
-      title: info ? (forms !== null ? info.name : `vs. ${info.name}`) : "Boss Battle",
+      title: info ? (forms !== null ? info.name : t("profile.vs", { name: info.name })) : t("profile.bossBattle"),
     };
   }
   if (r.mode === "crowd") {
     // (A match with no team recorded: older ones, "everyone moves": the winner took 1st.)
     const won = r.won ?? r.placement === 1;
-    return { ...base, face: { kind: "mode", mode: "crowd" }, pill: won ? RESULT_PILL.win : RESULT_PILL.loss, title: CROWD_TITLE };
+    return { ...base, face: { kind: "mode", mode: "crowd" }, pill: resultPill(won ? "win" : "loss"), title: t("common.crowd") };
   }
   const squads = r.mode === "squads";
   return {
     ...base,
     face: { kind: "mode", mode: squads ? "squads" : "classic" },
     pill: { text: nth(r.placement), tone: r.placement === 1 ? "win" : "place" },
-    title: squads ? "Squads" : "Classic",
+    title: t(squads ? "common.squads" : "profile.classic"),
   };
 }
-
-const CROWD_TITLE = RANKED_MODES[1].label;
 
 /** A ranked 1 v 1 game as a row. */
 function duelRow(g: RankedRecentGame, i: number, now: number): RecentRow {
@@ -233,9 +227,9 @@ function duelRow(g: RankedRecentGame, i: number, now: number): RecentRow {
     at: g.at,
     // (An account since deleted has no look: the default pawn.)
     face: { kind: "pawn", look: g.opponent.look ?? undefined },
-    pill: RESULT_PILL[g.result],
-    title: `vs. ${g.opponent.name || "Player"}`,
-    sub: `Ranked · ${ago(g.at, now)}`,
+    pill: resultPill(g.result),
+    title: t("profile.vs", { name: g.opponent.name || t("common.player") }),
+    sub: t("profile.rankedAgo", { when: ago(g.at, now) }),
     // (Points: null in placements, for a game fair play held, and for games from before Oct 28, 2026: "—".)
     rp: rpChange(g.points),
     ...(g.game ? { pgn: { game: g.game, kept: g.pgn !== false } } : {}),
@@ -282,7 +276,7 @@ export function wornTiles(look: ItemLook): WornTile[] {
     if (!it || !d) return [];
     const first = itemColor(it.color).name;
     const second = secondColor(it);
-    const t = tierInfo(d.tier);
-    return [{ slot, def: it.def, finish: it, name: itemName(it), line: `${SLOT_NAMES[slot]} · ${second ? `${first} & ${itemColor(second).name}` : first}`, tier: { name: t.name, color: t.color } }];
+    const tier = tierInfo(d.tier);
+    return [{ slot, def: it.def, finish: it, name: itemName(it), line: `${SLOT_NAMES[slot]} · ${second ? `${first} & ${itemColor(second).name}` : first}`, tier: { name: tier.name, color: tier.color } }];
   });
 }

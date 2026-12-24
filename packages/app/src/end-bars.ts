@@ -1,4 +1,6 @@
-import { RANKED_1V1, XP, divisionTitle, rankView, type RankChange, type RankView } from "@chessroyale/core";
+import { divisionShown, tierShown } from "./rank-words.ts";
+import { t } from "./i18n/index.ts";
+import { RANKED_1V1, XP, rankView, type RankChange, type RankView } from "@chessroyale/core";
 
 /**
  * The end page's bars, worked out before anything moves (EndScreen.tsx draws them): where a count runs, stretch by stretch, and what
@@ -84,7 +86,7 @@ export function stretchesOf(before: number, after: number, frameAt: (n: number) 
 /** XP's level `i` (0 is Level 1, as levelOf counts): its bar runs over `per` (XP.perLevel). */
 function levelFrame(i: number, per: number): Frame {
   const base = i * per;
-  return { key: `lvl${i}`, order: i, label: `Level ${i + 1}`, emblem: null, tier: null, view: null, at: (n) => ({ now: n - base, share: (n - base) / per, of: per }) };
+  return { key: `lvl${i}`, order: i, label: t("common.level", { n: i + 1 }), emblem: null, tier: null, view: null, at: (n) => ({ now: n - base, share: (n - base) / per, of: per }) };
 }
 
 /** A game's XP, from your total before to after. */
@@ -117,14 +119,14 @@ export function rankFrame(v: RankView): Frame {
   const ladder = v.ladder ?? 0;
   if (v.division === null) {
     const floor = ladder - v.points;
-    return { key: `top:${v.tier}`, order: 10_000 + TOP_NAMES.indexOf(v.tier), label: v.tier, emblem: v.emblem, tier: v.tier, view: v, at: (n) => ({ now: n - floor, share: 1, of: null }) };
+    return { key: `top:${v.tier}`, order: 10_000 + TOP_NAMES.indexOf(v.tier), label: tierShown(v.tier), emblem: v.emblem, tier: v.tier, view: v, at: (n) => ({ now: n - floor, share: 1, of: null }) };
   }
   const base = ladder - v.points;
   const open = v.tier === TIER_NAMES.at(-1) && v.division === 1;
   return {
     key: `div:${v.tier}:${v.division}`,
     order: TIER_NAMES.indexOf(v.tier) * RANKED_1V1.divisions + (RANKED_1V1.divisions - v.division),
-    label: divisionTitle(v),
+    label: divisionShown(v),
     emblem: v.emblem,
     tier: v.tier,
     view: v,

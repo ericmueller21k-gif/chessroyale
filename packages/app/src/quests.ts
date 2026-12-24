@@ -1,6 +1,7 @@
+import { timeLeft } from "./quest-words.ts";
 import { deviceNow } from "./device-time.ts";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { QUESTS, questCountdown, type QuestsAnswer } from "@chessroyale/core";
+import { QUESTS, type QuestsAnswer } from "@chessroyale/core";
 import { account, fetchQuests, mustSignInToPlayOnline, rerollQuestNow, setTestQuests } from "./account.ts";
 import { testParams } from "./test-switches.ts";
 import { popupFree, takePopup } from "./first-games.ts";
@@ -151,7 +152,7 @@ function testQuests(): { kind: string; progress: number; drop?: string }[] | nul
 /** The countdowns as the overlay says them ("12h", "4d"), against the server's clock as it answered. */
 export function questCountdowns(a: QuestsAnswer, receivedAt: number, now = Date.now()): { daily: string; weekly: string } {
   const gone = Math.max(0, now - receivedAt);
-  return { daily: questCountdown(a.dailyResetAt - a.now - gone), weekly: questCountdown(a.weeklyResetAt - a.now - gone) };
+  return { daily: timeLeft(a.dailyResetAt - a.now - gone), weekly: timeLeft(a.weeklyResetAt - a.now - gone) };
 }
 
 /** Another of home's notices is up (the chat notice, the Welcome Crate's): the overlay doesn't open by itself over it. */

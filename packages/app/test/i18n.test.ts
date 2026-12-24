@@ -1,7 +1,15 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Lang } from "../src/i18n/index.ts";
+import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Key, type Lang } from "../src/i18n/index.ts";
+import { cupLine } from "../src/events.ts";
+import { CHAT_EMOJI, sayLabel } from "../src/chat-emoji.tsx";
+import { emojiTitle, groupWords, packWords, sayWords } from "../src/say-words.ts";
+import { questGoal, questName, timeLeft } from "../src/quest-words.ts";
+import { RESTING, restLine } from "../src/rest-words.ts";
+import { CHESS_FIRST } from "../src/handbook/chess-first.ts";
+import { ACTIVITIES, ACTIVITY_LINES, AGE_GATE, ASK_AGE_LINE, CAPSULE_TEXT, CHAT_GROUPS, CHAT_PACKS, HOME_CHAT_PACK, QUESTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, WELCOME_GIFT, WELCOME_TEXT, chatSays, pausedLine, questCountdown, AGE_STEP_LINE, GUEST, GUEST_LINES, RANKED_1V1, RANK_PROTECTION_LINE, SIGN_UP_PROMPT, TOO_YOUNG_LINE, TRIAL_ENDED, rankSteps, rankView } from "@chessroyale/core";
+import { rankShown, divisionShown } from "../src/rank-words.ts";
 import { LONGER_BY, longerKeys } from "../src/i18n/longer.ts";
 
 /**
@@ -49,6 +57,53 @@ describe("i18n", () => {
     expect([0, 1, 2, 1_000_000].map(fr)).toEqual(["joueur", "joueur", "joueurs", "joueurs"]);
   });
 
+  it("a rank's English is core's own label, for every rank", () => {
+    const views = [rankView(null), rankView({ games: 2, ladder: null }), ...rankSteps().map((r) => rankView({ games: 9, ladder: r.from + 45, place: r.top }))];
+    expect(views.map(rankShown)).toEqual(views.map((v) => v.label));
+    expect(rankSteps().map((r) => { const [tier, d] = r.emblem.split("-d"); return divisionShown({ tier: tier!, division: d ? Number(d) : null }); })).toEqual(rankSteps().map((r) => r.title));
+    expect(views.length).toBe(RANKED_1V1.tiers.length * RANKED_1V1.divisions + RANKED_1V1.topTiers.length + 2);
+  });
+
+  it("a bot game's or a town game's side shows its own word, never a rank", () => {
+    const side = (tier: string, label: string) => rankShown({ ...rankView(null), placement: null, tier, label });
+    expect([side("Bot", "Unranked"), side("Bot", "1200"), side("Casual", "Casual")]).toEqual(["Unranked", "1200", "Casual"]);
+  });
+
+  it("a text core keeps too (for the server, or a test) says the same here", () => {
+    expect([t("signin.ageStep"), t("signin.tooYoung", { age: AGE_GATE.minAge }), t("signin.promptTitle"), t("signin.promptBody")]).toEqual([AGE_STEP_LINE, TOO_YOUNG_LINE, SIGN_UP_PROMPT.title, SIGN_UP_PROMPT.body]);
+    expect([t("signin.trialTitle"), t("signin.trialBody1"), t("signin.trialBody2"), t("signin.trialYoung")]).toEqual([TRIAL_ENDED.title, ...TRIAL_ENDED.body, TRIAL_ENDED.young]);
+    const g = GUEST_LINES;
+    expect([t("signin.guestMode"), t("signin.guestBoss"), t("signin.guestShop"), t("signin.guestTown"), t("signin.guestProfile")]).toEqual([g.mode, g.boss, g.shop, g.town, g.profile]);
+    expect([t("landing.guestNote", { bosses: "three", n: GUEST.trialMinutes }), t("landing.guestTitle"), t("landing.guestBody", { bosses: GUEST.bosses, n: GUEST.trialMinutes }), t("landing.guestOk")]).toEqual([g.landing, g.popup.title, g.popup.body, g.popup.ok]);
+    expect(t("common.rankProtectionAbout")).toBe(RANK_PROTECTION_LINE);
+    expect(ACTIVITIES.map((a) => t(`friends.doing.${a}`))).toEqual(ACTIVITIES.map((a) => ACTIVITY_LINES[a]));
+  });
+
+  it("quick chat's lines, quests, the Weekly Cup's lines and what else core says too are core's own words in English", () => {
+    for (const pack of [...CHAT_PACKS, HOME_CHAT_PACK].filter((p) => !p.retired)) {
+      expect(packWords(pack)).toBe(pack.name);
+      for (const l of chatSays(pack.lines.map((x) => x.id))) expect([sayWords(l), sayLabel(l), groupWords(l)]).toEqual([l.text, l.name ?? l.text, CHAT_GROUPS.find((g) => g.id === l.group)?.name ?? ""]);
+    }
+    for (const e of CHAT_EMOJI) expect(emojiTitle(e.name)).toBe(e.label);
+    for (const q of [...QUESTS.daily, ...QUESTS.weekly, QUESTS.forger]) expect([questName(q), questGoal(q), t(`quests.name.${q.id}` as Key)]).toEqual([q.name, q.goal, q.name]);
+    for (const ms of [0, 59 * 60_000, 60 * 60_000, 47 * 3_600_000, 49 * 3_600_000]) expect(timeLeft(ms)).toBe(questCountdown(ms));
+    for (const what of RESTING) expect(restLine(what)).toBe(pausedLine(what));
+    const { young, games, ...cup } = WEEKLY_CUP_TEXT;
+    for (const [k, text] of Object.entries(cup)) expect([t(`events.why.${k}` as Key), cupLine(text)]).toEqual([text, text]);
+    expect([t("events.why.young", { n: 7 }), t("events.why.games", { need: 5, have: 2 }), t("events.name")]).toEqual([young(7), games(2, 5), WEEKLY_CUP.name]);
+    expect([t("notices.crateWaiting"), t("notices.crateEarned"), t("notices.crateThanks"), t("notices.notTradeable")]).toEqual([WELCOME_TEXT.waiting, WELCOME_TEXT.earned, WELCOME_TEXT.thanks, WELCOME_TEXT.notTradeable]);
+    expect([t("notices.bothWaiting"), t("notices.bothLocked", { n: WELCOME_GIFT.openLevel }), t("notices.bothWhere")]).toEqual([CAPSULE_TEXT.waiting, CAPSULE_TEXT.whereLocked, CAPSULE_TEXT.where]);
+    const C = CHESS_FIRST;
+    expect((["chess", "cheat", "rank"] as const).map((k) => [1, 2, 3].map((n) => t(`landing.${k}${n}` as Key)))).toEqual([C.bullets, C.antiCheat.bullets, C.rankProtection.bullets]);
+    expect([t("signin.askAge"), t("notices.rankProtection")]).toEqual([ASK_AGE_LINE, C.rankProtection.title]);
+  });
+
+  it("a Weekly Cup line from the server is known by its English, its numbers too; any other shows as it was sent", () => {
+    expect(cupLine("A note Eric typed.")).toBe("A note Eric typed.");
+    expect(cupLine(WEEKLY_CUP_TEXT.games(2, 5))).toBe(t("events.why.games", { need: 5, have: 2 }));
+    expect(cupLine(WEEKLY_CUP_TEXT.young(7))).toBe(t("events.why.young", { n: 7 }));
+  });
+
   it("loads an area's words with its screens, in English and in the language shown, each once", async () => {
     // (Home's are on the first load; Settings' aren't.)
     expect(t("menu.settings")).toBe("Settings");
@@ -76,6 +131,10 @@ describe("i18n", () => {
         const code = f.replace(/\.json$/, "");
         expect(LANGUAGES.map((l) => l.code as string), `${at}${f} is a language's file`).toContain(code);
         const theirs = read(at + f);
+        // (Two texts under one key: the file is still good JSON, and the first one is lost without a word.)
+        const keys = [...readFileSync(SRC + at + f, "utf8").matchAll(/^\s*"([^"]+)":/gm)].map((m) => m[1]!);
+        expect(keys.filter((k, i) => keys.indexOf(k) !== i), `${f}: a key written twice`).toEqual([]);
+        expect(keys.length, `${f}: a key a line`).toBe(Object.keys(theirs).length);
         expect(Object.keys(theirs).filter((k) => !(k in en)), `${f}: keys English doesn't have`).toEqual([]);
         for (const [k, v] of Object.entries(theirs)) {
           expect(v.replace(/\{\w+(\|[^{}|]+)*\}/g, ""), `${f} ${k}: a brace that isn't a placeholder's`).not.toMatch(/[{}]/);

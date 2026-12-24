@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { ITEM_COLORS, TOWN_AFK, cleanLook } from "@chessroyale/core";
 import { AWAY_LIMITS, AwayClock, GuestTime, readAwaySwitch, readGuestSwitch } from "../src/town/afk.ts";
 import { applyHere, applyTables } from "../src/town/here-net.ts";
 import { START, TABLES, Walker, createTown, matchAt, seated, tableStates, taken, tick, walkable, type Town } from "../src/town/world.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 const S = 1000;
 

@@ -41,9 +41,6 @@ export function tokenGotLine(id: string): string {
 /** The claw machine's rule (CLAW): a roll (0 to 1, the server's) under CLAW.winChance wins that boss's crate. */
 export const clawWins = (roll: number): boolean => roll < CLAW.winChance;
 
-/** The claw machine's win line: "You won Folio's Boss Crate!". */
-export const clawWonLine = (crateName: string): string => `You won ${crateName}!`;
-
 /**
  * The boss crates a level's pick may choose (Nov 9, XP phase 2: every XP.bossCrateEvery-th level): those of the live bosses
  * (playable for players: not the Hidden Boss, not one in the game for admins first). One a pick, chosen by the player.

@@ -189,8 +189,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   result screen takes the server's word once it answers: a win sent after the floor was counted lost on another device reads as the
   loss, and a leave the server made free (bosses rested since the floor began) reads "You left floor 8. It waits for you."
   (`data-tower-result="free"`), the lobby next; a free leave whose stop answer was lost (sent again: "between", the run still on the
-  floor) is free too. The clerk's words follow the setting ("You can lose twice and go on. The third loss ends the climb.", "Two lives a climb": `livesMean`,
-  `livesWords`). The party's START reads "Start together" on his card, flat with no party, so it isn't taken for your own Start (Dec 24). The clerk's plan line keeps its own 12 px / 1.3 by its selector (`.tw-desk .tw-plan`), never by which stylesheet loads
+  floor) is free too. The clerk's words follow the setting ("You can lose twice and go on. The third loss ends the climb.", "Two lives a climb": `TOWER_WORDS`,
+  a whole text for none, one and two). The party's START reads "Start together" on his card, flat with no party, so it isn't taken for your own Start (Dec 24). The clerk's plan line keeps its own 12 px / 1.3 by its selector (`.tw-desk .tw-plan`), never by which stylesheet loads
   last (the review of #839: the town's hearts made tower.css load first, and the town card's 13 px / 1.35 overflowed its three lines).
 - **Extra Life** (v2, Dec 7): bought from the seal, it adds a life to your open solo climb in the buy's own batch (`TowerRun.extra`, kept in
   the run's `met`; core `runLives`, `livesLeft`, `finishFloor`), one a climb, never while a floor of it is under way, and holds no slot.

@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect } from "preact/hooks";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { RECLUSE_FX, bulletIncrementAt, kingHelpBlocked } from "@chessroyale/chess";
@@ -67,7 +69,7 @@ function bulletMoment({ moment, banner }: MomentProps) {
   return (
     <div class="power-moment pm-bullet pm-stay">
       <InPlace runKey={moment.key} anims={BULLET_ANIMS} since={moment.at} />
-      {banner("BULLET!", "No added time.", "rage", Infinity, BULLET.bannerAt)}
+      {banner(say("boss.bullet"), say("boss.noAddedTime"), "rage", Infinity, BULLET.bannerAt)}
     </div>
   );
 }
@@ -76,7 +78,7 @@ function bulletMoment({ moment, banner }: MomentProps) {
  * He adds time per move (`bulletPlus`): as its moment begins he consults the book and says so (his line, BULLET_PLUS
  * lines); from `textAt` to its end, the increment across the board's middle, gone as your clock starts.
  */
-export const BULLET_PLUS = { anims: ["consult"] as const, textAt: 500, text: () => `+${BOSS_POWERS.bulletIncrementSeconds} s a move from now on` };
+export const BULLET_PLUS = { anims: ["consult"] as const, textAt: 500, text: () => say("boss.plusFromNow", { n: BOSS_POWERS.bulletIncrementSeconds }) };
 
 function bulletPlusMoment({ moment, t }: MomentProps) {
   return (
@@ -142,7 +144,7 @@ export function prewarmRecluse(side: "w" | "b"): void {
 
 export const RECLUSE_UI = {
   id: "recluse",
-  ultimate: { name: "Bullet" },
+  ultimate: ultimate("boss.ultBullet"),
   moments: {
     bullet: { order: 2, kit: "ultimate" as KitMoment, view: bulletMoment },
     // (His line, one of RECLUSE_LINES.bulletPlus by the battle, said as it begins; it cuts in, as his ultimate's does.)
