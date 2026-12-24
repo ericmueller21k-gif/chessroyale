@@ -40,6 +40,7 @@ jobs:
       E2E_SUMMARY_FILE: e2e-summary/shard-${{ matrix.shard }}.json
       SHARD: ${{ matrix.shard }}
       SHOTS: webkit-shots
+      DIST_MAIN: /tmp/dist-main
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -50,6 +51,11 @@ jobs:
       # (WebKit keeps no Secure cookie on http://localhost, as Chromium does: the test server's go without.)
       - run: sed -i 's/ Secure;//' packages/server/src/api.ts packages/server/src/ban-gate.ts
       - run: npm run build -w maia-worker && (cd packages/app && npx vite build)
+      - if: ${{ matrix.shard == 1 }}
+        run: |
+          git config --global --add safe.directory '*'
+          git fetch -q --depth 1 origin main && git worktree add -q /tmp/main FETCH_HEAD
+          cd /tmp/main && npm ci >/dev/null && npm run build -w maia-worker >/dev/null && cd packages/app && npx vite build --outDir /tmp/dist-main --emptyOutDir | tail -1
       - run: |
           files=$(grep . e2e/webkit-shards.txt | sed -n "${SHARD}p")
           echo "Files: $files"

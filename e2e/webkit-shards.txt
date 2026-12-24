@@ -1,3 +1,3 @@
-e2e/webkit-reload.spec.ts e2e/webkit-cases.spec.ts --grep @reload|@cut|@resized|@css
+e2e/webkit-eric.spec.ts e2e/webkit-reload.spec.ts e2e/webkit-cases.spec.ts --grep @eric|@reload|@cut|@resized|@css
 e2e/webkit-probe.spec.ts --grep (home|duel-search|loading|crowd-resigned|shop).ipad.@s|de.@lang
 e2e/ranked-1v1.spec.ts:636 e2e/ranked-1v1.spec.ts:701 e2e/ranked-1v1.spec.ts:408 e2e/squads-play.spec.ts:202 e2e/town-chat-box.spec.ts:449 e2e/home-layout.spec.ts:835 e2e/home-layout.spec.ts:988 e2e/profile.spec.ts:581 e2e/autochess-board.spec.ts:1286 e2e/friends.spec.ts:166 e2e/shop.spec.ts:152
