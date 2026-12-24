@@ -22,19 +22,20 @@
  *     accounts with the admin and why; greyed with why when nothing can go back). Each side's count is shown and asked first, with a
  *     warning when the reversal is one-sided. Why is the admins' alone: the log's `reason`, shown here, never in a data download.
  */
-import { PAYMENTS, TRADES, heldAt, itemColorName, itemDef } from "@chessroyale/core";
+import { PAYMENTS, PLAYER_AGE, TRADES, heldAt, itemColorName, itemDef } from "@chessroyale/core";
 import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
 import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, identityHashes, type Sql, type Stmt, type User } from "./accounts.ts";
 import { liveHub } from "./live-hub.ts";
 import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
+import { PAST_KEEP, keptDays } from "./closings.ts";
 import { cond, newId } from "./ledger.ts";
+import { nameOwner } from "./names.ts";
 import { PAY_ADMIN_LINES, adminLogRow, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
 import { REVERSAL_LINES, REVERSE_ACTION, copyLabel, etchingLabel, oneSided, reversalPlan, reverseTrade, sideTallies, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
 import { isSignedIn } from "./signed-in.ts";
 
 const DAY = 86_400_000;
 const ROWS = PAYMENTS.admin.pageRows;
-const KEEP_DAYS = PAYMENTS.closed.keepDays;
 const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 const notFound = () => new Response("Not found", { status: 404, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -51,7 +52,7 @@ export const PAY_LINES = {
   notThis: "That order isn't this account's.",
   notHeld: "This account isn't held.",
   notClosed: "This account isn't closed.",
-  pastKeep: (closedAt: number) => `Closed on ${day(closedAt)}: ${KEEP_DAYS} days have passed, so it can't be reopened.`,
+  pastKeep: (closedAt: number, days: number) => `Closed on ${day(closedAt)}: ${days} days have passed, so it can't be reopened.`,
   deleted: "A deleted account's kept sales are refunded one at a time with Refund in full. It has no hold and can't be reopened.",
   countedBefore: "It doesn't count toward the hold: an earlier Refund everything of the same purchases counted.",
   deletedMeanwhile: "The account was deleted while the refunds went through, so nothing counts toward a hold.",
@@ -118,18 +119,18 @@ export async function liftHold(sql: Sql, by: string, userId: string, now: number
     : PAY_LINES.notHeld;
 }
 
-/** Why a closed account can't be reopened now (not closed; or closed PAYMENTS.closed.keepDays days or more ago), or null: it can. */
-export function reopenRefusal(closedAt: number | null, now: number): string | null {
+/** Why a closed account can't be reopened now (not closed; or closed its days ago: closings.ts), or null: it can. */
+export function reopenRefusal(closedAt: number | null, reason: string | null, now: number): string | null {
   if (closedAt === null) return PAY_LINES.notClosed;
-  return now >= closedAt + KEEP_DAYS * DAY ? PAY_LINES.pastKeep(closedAt) : null;
+  return now >= closedAt + keptDays(reason) * DAY ? PAY_LINES.pastKeep(closedAt, keptDays(reason)) : null;
 }
 
 /**
- * Reopen a closed account (the design's section 4 and call 5: within its 90 days): `closed_at` and `closed_reason` cleared, so it signs in
+ * Reopen a closed account (the design's section 4 and call 5: within its days, closings.ts): `closed_at` and `closed_reason` cleared, so it signs in
  * again (closedSignIn and userFromToken read only an open account). Its chargebacks stay counted, so another one closes it again, and a
  * hold stays until lifted. The write alone decides, with its log row in the same batch: the closing as read, and less than
- * PAYMENTS.closed.keepDays days ago (no check of the window before it, so the tests of day 90 test the write's own guard; PR 10's review,
- * nit 6). Refused: reopenRefusal says why.
+ * its days ago (no check of the window before it, so the tests of day 90 test the write's own guard; PR 10's review,
+ * nit 6). One closed for its player's age (Dec 24) kept no answer (closeForAge), so the next Buy asks again. Refused: reopenRefusal says why.
  */
 export async function reopen(sql: Sql, by: string, userId: string, now: number): Promise<string> {
   const u = await sql.first<{ closed_at: number | null; closed_reason: string | null; email: string | null; google_sub: string | null }>(
@@ -137,7 +138,7 @@ export async function reopen(sql: Sql, by: string, userId: string, now: number):
     userId,
   );
   if (!u || u.closed_at === null) return PAY_LINES.notClosed;
-  const guard = ["id = ? AND closed_at = ? AND closed_at > ?", userId, u.closed_at, now - KEEP_DAYS * DAY] as const;
+  const guard = [`id = ? AND closed_at = ? AND NOT (${PAST_KEEP})`, userId, u.closed_at, now] as const;
   const reopening = cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1));
   await sql.batch([
     adminLogRow(by, userId, "reopen", `closed ${day(u.closed_at)} (${u.closed_reason ?? "no reason recorded"})`, now, reopening),
@@ -147,7 +148,8 @@ export async function reopen(sql: Sql, by: string, userId: string, now: number):
     stmt(`UPDATE users SET closed_at = NULL, closed_reason = NULL WHERE ${guard[0]}`, ...guard.slice(1)),
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'reopen' AND at = ? AND by = ?", userId, now, by);
-  return done ? "Reopened: the account can sign in again. Its chargebacks stay counted, so another one closes it again." : (reopenRefusal(u.closed_at, now) ?? PAY_LINES.notClosed);
+  const then = keptDays(u.closed_reason) === PLAYER_AGE.closedDays ? "Its player is asked their birth month and year again at the next Buy." : "Its chargebacks stay counted, so another one closes it again.";
+  return done ? `Reopened: the account can sign in again. ${then}` : (reopenRefusal(u.closed_at, u.closed_reason, now) ?? PAY_LINES.notClosed);
 }
 
 // ---------------- A closed or banned account's data ----------------
@@ -296,9 +298,14 @@ export async function findAccount(sql: Sql, typed: string): Promise<{ id: string
     return u ? { id: u.id, order: null } : null;
   }
   const id = q.split(/[/?#]/).filter(Boolean).at(-1) ?? "";
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || id === DELETED_ID) return null;
+  // (A username, Dec 24: an account may have no email to be found by.)
+  const named = async () => {
+    const owner = await nameOwner(sql, q);
+    return owner ? { id: owner, order: null } : null;
+  };
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || id === DELETED_ID) return named();
   const known = await sql.first("SELECT 1 AS ok FROM users WHERE id = ?1 UNION ALL SELECT 1 FROM purchases WHERE user_id = ?1 LIMIT 1", id);
-  return known ? { id, order: null } : null;
+  return known ? { id, order: null } : named();
 }
 
 // ---------------- The lists ----------------
@@ -425,8 +432,8 @@ async function listPage(sql: Sql, url: URL, by: string, now: number): Promise<st
       `<tr><td>${accountLink(h.id, h.name)}</td><td>${num(h.refund_count)}</td><td>${heldAt(h.hold_until, now) ? `<b class="review">${when(h.hold_until)}</b>` : `<span class="muted">ended ${when(h.hold_until)}</span>`}</td><td>${num(h.held_taps)}</td></tr>`,
   );
   const closureRows = shown(closures).map((c) => {
-    const refusal = reopenRefusal(c.closed_at, now);
-    return `<tr><td>${accountLink(c.id, c.name)}</td><td>${when(c.closed_at)}</td><td>${esc(c.closed_reason ?? "")}</td><td>${refusal ? `<span class="muted">past (${when(c.closed_at + KEEP_DAYS * DAY)})</span>` : when(c.closed_at + KEEP_DAYS * DAY)}</td></tr>`;
+    const refusal = reopenRefusal(c.closed_at, c.closed_reason, now);
+    return `<tr><td>${accountLink(c.id, c.name)}</td><td>${when(c.closed_at)}</td><td>${esc(c.closed_reason ?? "")}</td><td>${refusal ? `<span class="muted">past (${when(c.closed_at + keptDays(c.closed_reason) * DAY)})</span>` : when(c.closed_at + keptDays(c.closed_reason) * DAY)}</td></tr>`;
   });
   const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${accountLink(l.user_id, l.name)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${whatItDid(l)}</td></tr>`);
   return `<h1>Payments</h1>
@@ -525,7 +532,7 @@ async function accountPage(sql: Sql, id: string, order: string | null, note: str
   const state = u
     ? `<div class="card">Coins <b>${num(coins!.coins)}</b> (bought ${num(coins!.bought)}, earned ${num(coins!.earned)}) · refunds and chargebacks counted <b>${num(u.refund_count)}</b> · chargebacks <b>${num(u.chargebacks)}</b><br>Hold: ${hold} · Buy taps while held <b>${num(u.held_taps)}</b><br>Account: ${closed}</div>`
     : `<div class="card">${esc(PAY_LINES.deleted)}${order ? "" : " Find a kept sale by its order number or a Stripe id."}</div>`;
-  const reopenWhy = u ? reopenRefusal(u.closed_at, now) : PAY_LINES.deleted;
+  const reopenWhy = u ? reopenRefusal(u.closed_at, u.closed_reason, now) : PAY_LINES.deleted;
   const actions = `<h2>Actions</h2><div class="card">
 ${action(
   id,
@@ -537,7 +544,7 @@ ${action(
   `${plural(left.length, "purchase")} to refund, ${usd(leftCents)} before tax, at any age. Spent coins are taken back too, and it counts as one refund toward the hold.`,
 )}
 ${action(id, "lift-hold", "Lift hold", "clear", !u ? PAY_LINES.deleted : held ? null : PAY_LINES.notHeld, `Lift ${name}'s hold now? The count stays at ${num(u?.refund_count ?? 0)}, so their next refund or chargeback starts a new hold.`, "The hold ends now. The count stays, so their next refund or chargeback starts a new one.")}
-${action(id, "reopen", "Reopen", "clear", reopenWhy, `Reopen ${name}'s account? They can sign in again.`, u?.closed_at ? `They can sign in again. It can be reopened before ${when(u.closed_at + KEEP_DAYS * DAY)} UTC.` : "")}
+${action(id, "reopen", "Reopen", "clear", reopenWhy, `Reopen ${name}'s account? They can sign in again.`, u?.closed_at ? `They can sign in again. It can be reopened before ${when(u.closed_at + keptDays(u.closed_reason) * DAY)} UTC.` : "")}
 ${await dataActions(sql, id, "payments")}
 </div>`;
 

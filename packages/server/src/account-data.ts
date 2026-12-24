@@ -38,6 +38,7 @@ import { rankedDownload, rankedErase } from "./ranked.ts";
 import { scoresheetsDownload, scoresheetsErase } from "./scoresheets-store.ts";
 import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
 import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
+import { PAST_KEEP, keptDays } from "./closings.ts";
 import { barCutoff, closedBefore, closedIdentityRows, countRows, purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
@@ -571,8 +572,8 @@ export async function accountDownload(sql: Sql, user: User, now: number, extra: 
 
 /**
  * An erase that isn't the player's own Delete account (Dec 2, docs/decisions/2026-12-02-closed-accounts.md): an admin's Erase of a
- * closed or banned account (payments-admin.ts eraseAccount), or the schedule's of an account closed PAYMENTS.closed.keepDays days ago
- * (eraseClosed). The same delete path, with its own first statement: the payments_log row (`action`, `detail`: days only, never a time
+ * closed or banned account (payments-admin.ts eraseAccount), or the schedule's of an account closed its days ago (closings.ts;
+ * eraseClosed). The same delete path, with its own first statement: the payments_log row (`action`, `detail`: days only, never a time
  * of day), written only while the account still meets `guard` (SQL on its users row) and its fair-play case is as read; otherwise the
  * row's `by` is NULL, which the table refuses, so the whole batch is refused and nothing changes (a Reopen, a ban lifted or the account
  * erased meanwhile). The row then becomes the shared deleted account's with only its day, as every payments_log row of the account does
@@ -680,9 +681,6 @@ export async function purgeIdleGuests(db: Sql, now: number, failed?: (e: unknown
   return { erased, kept };
 }
 
-const KEEP_DAYS = PAYMENTS.closed.keepDays;
-/** SQL on a users row: closed PAYMENTS.closed.keepDays days or more before ?, the moment Reopen stops (payments-admin.ts reopen's guard). */
-const PAST_KEEP = "closed_at IS NOT NULL AND closed_at <= ?";
 /**
  * A failed scheduled erase's mark (the review of #1154, S2): one payments_log row per account, its `op_id` this and the account's id,
  * its `at` the last failure. The schedule tries accounts without one first, then the ones whose last failure is oldest, so a few that
@@ -693,23 +691,23 @@ const PAST_KEEP = "closed_at IS NOT NULL AND closed_at <= ?";
 export const ERASE_FAILED_OP = "erasefail:";
 
 /** A failed scheduled erase's mark (ERASE_FAILED_OP), written or moved to `now`, while the account is still there and due. */
-const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
+const markFailed = (sql: Sql, id: string, now: number, days: number) =>
   sql.run(
     `INSERT INTO payments_log (at, by, user_id, action, detail, op_id)
      SELECT ?, 'schedule', ?, 'erase failed', ?, ? || ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND ${PAST_KEEP})
      ON CONFLICT (op_id) DO UPDATE SET at = excluded.at`,
     now,
     id,
-    `${KEEP_DAYS} days after its closing, the scheduled erase failed: nothing was erased, and it's tried again after the others due (the error is on /admin/ops)`,
+    `${days} days after its closing, the scheduled erase failed: nothing was erased, and it's tried again after the others due (the error is on /admin/ops)`,
     ERASE_FAILED_OP,
     id,
     id,
-    cutoff,
+    now,
   );
 
 /**
- * Closed accounts whose PAYMENTS.closed.keepDays days have passed (the payments design's call 5: "data kept 90 days for a Reopen, then
- * erased"), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), at most PAYMENTS.closed.erasePerRun a
+ * Closed accounts whose days have passed (closings.ts: 90 after a 2nd chargeback, the payments design's call 5: "data kept 90 days for a
+ * Reopen, then erased"; 7 for a player under the age, Dec 24), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), at most PAYMENTS.closed.erasePerRun a
  * run, each in its own batch (one transaction), so a run stays well inside D1's limits. The oldest closing first, but an account whose
  * erase failed before goes after every other one due (ERASE_FAILED_OP), so one that keeps failing never holds up the rest, in a run or
  * across runs. Each is an EraseBy "schedule": refused when the account was reopened or erased meanwhile (two runs at once erase it
@@ -718,26 +716,26 @@ const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
  * failure is passed to `failed` (logged and counted on /admin/ops) and leaves its mark; the account is tried again on a later run.
  */
 export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) => Promise<unknown>, failed?: (e: unknown) => void): Promise<{ erased: number; failed: number }> {
-  const cutoff = now - KEEP_DAYS * DAY;
-  const due = await sql.all<{ id: string }>(
-    `SELECT u.id FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id
+  const due = await sql.all<{ id: string; closed_reason: string | null }>(
+    `SELECT u.id, u.closed_reason FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id
      WHERE ${PAST_KEEP} ORDER BY COALESCE(f.at, 0), u.closed_at, u.id LIMIT ?`,
     ERASE_FAILED_OP,
-    cutoff,
+    now,
     PAYMENTS.closed.erasePerRun,
   );
   let erased = 0;
   let fails = 0;
   const forgetIt = (id: string) => forget?.(id)?.catch((e: unknown) => console.error(`closed account erased, but the live hub kept its chat lines and presence (${String(e)})`));
-  for (const { id } of due) {
+  for (const { id, closed_reason } of due) {
     const user = await getUser(sql, id);
     if (!user) continue;
+    const days = keptDays(closed_reason);
     const erasedBy: EraseBy = {
       by: "schedule",
-      why: `erased ${KEEP_DAYS} days after it was closed`,
-      guard: cond(PAST_KEEP, cutoff),
+      why: `erased ${days} days after it was closed`,
+      guard: cond(PAST_KEEP, now),
       action: "erase",
-      detail: `${KEEP_DAYS} days after its closing: erased as Delete account erases it`,
+      detail: `${days} days after its closing: erased as Delete account erases it`,
     };
     // (Refused by its guard, or its answer lost: reopened meanwhile (skipped); erased meanwhile (gone: by this batch whose answer was
     // lost, another run or an admin, so the live hub forgets it anyway, and the run whose answer came back counts it); or its fair-play
@@ -748,14 +746,14 @@ export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) =
         await deleteAccount(sql, user, now, { erasedBy });
         outcome = "erased";
       } catch (e) {
-        const row = await sql.first<{ due: number }>(`SELECT (${PAST_KEEP}) AS due FROM users WHERE id = ?`, cutoff, id);
+        const row = await sql.first<{ due: number }>(`SELECT (${PAST_KEEP}) AS due FROM users WHERE id = ?`, now, id);
         if (!row) outcome = "gone";
         else if (!row.due) outcome = "reopened";
         else if (attempt) {
           outcome = "failed";
           fails++;
           failed?.(e);
-          await markFailed(sql, id, now, cutoff).catch((m: unknown) => console.error(`a closed account's erase failed, and so did its mark (${String(m)})`));
+          await markFailed(sql, id, now, days).catch((m: unknown) => console.error(`a closed account's erase failed, and so did its mark (${String(m)})`));
         }
       }
     }

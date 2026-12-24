@@ -631,9 +631,9 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(await countsOf(sql, pia.id)).toMatchObject({ chargebacks: 2, refund_count: 2, closed_at: T0 + 2, closed_reason: "chargebacks" });
     expect(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(pia.id)).toEqual({ n: 0 });
     expect((await buyStatus(sql, pia.id, "US", T0 + 3)).line).toBe(BUY_LINES.closed);
-    expect(await closedSignIn(sql, "email", "pia@example.com")).toBe(true);
-    expect(await closedSignIn(sql, "email", "qu@example.com")).toBe(false);
-    expect(await closedSignIn(sql, "google", "g-sub-unknown", "pia@example.com")).toBe(true);
+    expect(await closedSignIn(sql, "email", "pia@example.com")).not.toBeNull();
+    expect(await closedSignIn(sql, "email", "qu@example.com")).toBeNull();
+    expect(await closedSignIn(sql, "google", "g-sub-unknown", "pia@example.com")).not.toBeNull();
     // A session made after the closing batch (a sign-in that passed closedSignIn just before it, an admin's test account, a resident)
     // counts for nothing: a closed account's session never signs a request in (the review's finding 6).
     const late = await createSession(sql, pia.id, T0 + 3);
@@ -661,7 +661,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(await countsOf(sql, vera.id)).toEqual(before);
     expect(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(vera.id)).toEqual({ n: 1 });
     expect((await profile(sql, vera)).chargebackNotice).toBeUndefined();
-    expect(await closedSignIn(sql, "email", "vera@example.com")).toBe(false);
+    expect(await closedSignIn(sql, "email", "vera@example.com")).toBeNull();
     // Recorded: each purchase disputed, a chargeback row with the price the bank takes back again (lost: never fought), no coins.
     for (const session of ["cs_test_vera_1", "cs_test_vera_2", "cs_test_vera_3"]) expect((await rowOf(sql, session))?.status).toBe("disputed");
     expect(db.prepare("SELECT session_id, cents, coins, stripe_ref, status FROM refunds WHERE kind = 'chargeback' ORDER BY session_id").all()).toEqual([

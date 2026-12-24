@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
+import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -58,6 +58,7 @@ import { REGION_HINT, queueName, regionOf, type AcInvite, type SearchId } from "
 import { TOO_MANY, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
 import { friendsOn, handleFriendsApi } from "./friends-api.ts";
+import { hasConfirmedEmail } from "./signed-in.ts";
 import { handleTradesApi } from "./trades-api.ts";
 import { pruneTrades } from "./trades.ts";
 import { foldEtchings } from "./scoresheets-store.ts";
@@ -225,12 +226,12 @@ export default {
       await step("conduct", (sql) => purgeConduct(sql, Date.now()));
       // Boss token drops past keeping (boss-tokens.ts: DROPS_KEEP_DAYS; the window needs one day).
       await step("tokens", (sql) => purgeTokenDrops(sql, Date.now()));
-      // Closed accounts past their PAYMENTS.closed.keepDays days, erased as Delete account erases them (account-data.ts eraseClosed), the
+      // Closed accounts past their days (closings.ts), erased as Delete account erases them (account-data.ts eraseClosed), the
       // live hub forgetting each as Delete account's route has it do.
       await step("closed", async (sql) => {
         const forget = rawEnv.LIVE ? (id: string) => liveHub(rawEnv).forgetAccount(id) : undefined;
         const { erased } = await eraseClosed(sql, Date.now(), forget, failed("closed"));
-        if (erased) console.log(`closed accounts: ${erased} erased after ${PAYMENTS.closed.keepDays} days`);
+        if (erased) console.log(`closed accounts: ${erased} erased after their days`);
       });
       // (Without the secrets nothing is sent: refunds, checkouts and fair play's mail wait for the next run.)
       const secrets = await step("secrets", () => withSecrets(rawEnv));
@@ -820,6 +821,8 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       }
       const me = may.me;
       if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
+      // (Ranked needs a confirmed email, Dec 24: the app greys it with the same line. Nothing else asks for one.)
+      if (signInRequired(env) && !hasConfirmedEmail(me)) return json({ message: RANKED_EMAIL_LINE, confirmEmail: true }, 403);
       const sql = d1Sql(env.DB);
       // (What's asked in the same moment is one trip to the database.)
       const reads = readTogether(sql);

@@ -1,4 +1,4 @@
-import { AGE_GATE, PASSWORD } from "./settings.ts";
+import { PASSWORD } from "./settings.ts";
 
 /**
  * Making an account (Eric, Dec 24: "I want it as easy as possible for players to sign up"): Google, or a username and a password with an
@@ -31,7 +31,7 @@ export const SIGN_UP_LINES = {
   codeHow: "We'll email you a code to sign in with.",
   usePassword: "Use my password",
   /** Under the ways in, before the Terms and the Privacy Policy's links. */
-  age: `By playing, you're ${AGE_GATE.minAge} or older and agree to our`,
+  age: (min: number) => `By playing, you're ${min} or older and agree to our`,
   short: `Your password needs ${PASSWORD.min} or more characters.`,
   long: `Your password can have at most ${PASSWORD.max} characters.`,
   common: "Too many people use that password. Pick another.",

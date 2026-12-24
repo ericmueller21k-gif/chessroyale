@@ -22,7 +22,9 @@ import {
   dollars,
   heldAt,
   inRefundWindow,
+  TOO_YOUNG,
   isBuyBand,
+  minAgeIn,
   packOf,
   pausedLine,
   refundableCoins,
@@ -165,24 +167,32 @@ describe("who may buy: the age band", () => {
   const nov26 = new Date(2026, 10, 26, 12);
   it("counts the birth month as not yet complete: 16 from the 1st of the month after the one you turn 16 in, 18 likewise", () => {
     expect([PAYMENTS.buyers.minAge, PAYMENTS.buyers.adultAge]).toEqual([16, 18]);
-    expect(buyBandOf(12, 2010, nov26)).toBe("under-16"); // 15 years 11 months
+    expect(buyBandOf(12, 2010, nov26, 13)).toBe("under-16"); // 15 years 11 months
     // (Born in November 2010: 16 sometime this month, maybe not yet (born the 30th, 15 until then). Not 16 until December 1.)
-    expect(buyBandOf(11, 2010, nov26)).toBe("under-16"); // 16 exactly, by month
-    expect(buyBandOf(11, 2010, new Date(2026, 11, 1, 12))).toBe("16-17");
-    expect(buyBandOf(10, 2010, nov26)).toBe("16-17"); // 16 years 1 month
-    expect(buyBandOf(12, 2008, nov26)).toBe("16-17"); // 17 years 11 months
-    expect(buyBandOf(11, 2008, nov26)).toBe("16-17"); // 18 exactly, by month
-    expect(buyBandOf(10, 2008, nov26)).toBe("18+"); // 18 years 1 month
-    expect(buyBandOf(1, 1970, nov26)).toBe("18+");
-    expect(buyBandOf(5, 2020, nov26)).toBe("under-16");
+    expect(buyBandOf(11, 2010, nov26, 13)).toBe("under-16"); // 16 exactly, by month
+    expect(buyBandOf(11, 2010, new Date(2026, 11, 1, 12), 13)).toBe("16-17");
+    expect(buyBandOf(10, 2010, nov26, 13)).toBe("16-17"); // 16 years 1 month
+    expect(buyBandOf(12, 2008, nov26, 13)).toBe("16-17"); // 17 years 11 months
+    expect(buyBandOf(11, 2008, nov26, 13)).toBe("16-17"); // 18 exactly, by month
+    expect(buyBandOf(10, 2008, nov26, 13)).toBe("18+"); // 18 years 1 month
+    expect(buyBandOf(1, 1970, nov26, 13)).toBe("18+");
+    expect(buyBandOf(5, 2012, nov26, 13)).toBe("under-16");
     // (Across the turn of the year: born December 2010, 16 from January 1, 2027; born January 2011, from February 1.)
-    expect(buyBandOf(12, 2010, new Date(2026, 11, 31, 12))).toBe("under-16");
-    expect(buyBandOf(12, 2010, new Date(2027, 0, 1, 12))).toBe("16-17");
-    expect(buyBandOf(1, 2011, new Date(2027, 0, 1, 12))).toBe("under-16");
-    expect(buyBandOf(1, 2011, new Date(2027, 0, 31, 12))).toBe("under-16");
-    expect(buyBandOf(1, 2011, new Date(2027, 1, 1, 12))).toBe("16-17");
+    expect(buyBandOf(12, 2010, new Date(2026, 11, 31, 12), 13)).toBe("under-16");
+    expect(buyBandOf(12, 2010, new Date(2027, 0, 1, 12), 13)).toBe("16-17");
+    expect(buyBandOf(1, 2011, new Date(2027, 0, 1, 12), 13)).toBe("under-16");
+    expect(buyBandOf(1, 2011, new Date(2027, 0, 31, 12), 13)).toBe("under-16");
+    expect(buyBandOf(1, 2011, new Date(2027, 1, 1, 12), 13)).toBe("16-17");
     expect(BUY_BANDS).toEqual(["under-16", "16-17", "18+"]);
     expect([isBuyBand("18+"), isBuyBand("18"), isBuyBand(null)]).toEqual([true, false, false]);
+  });
+
+  it("under the age for an account where they are is no band: in whole months, 13 from the 1st of the month you turn 13 in; Quebec's is 14", () => {
+    expect(buyBandOf(12, 2013, nov26, 13)).toBe(TOO_YOUNG); // 12 years 11 months
+    expect(buyBandOf(11, 2013, nov26, 13)).toBe("under-16");
+    expect(buyBandOf(11, 2013, nov26, minAgeIn("CA", "QC"))).toBe(TOO_YOUNG);
+    expect(buyBandOf(11, 2012, nov26, minAgeIn("CA", "QC"))).toBe("under-16");
+    expect(isBuyBand(TOO_YOUNG)).toBe(false);
   });
 
   it("is asked once: again only for an under-18 band, 6 months after its answer; never for 18+", () => {
@@ -241,7 +251,7 @@ describe("who may buy: the month, the lines, the rule", () => {
   });
 
   const now = Date.UTC(2026, 10, 26, 12);
-  const adult: BuyFacts = { onSale: true, signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, coins: 0, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
+  const adult: BuyFacts = { onSale: true, signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, coins: 0, country: "US", minAge: 13, band: "18+", bandAt: now - DAY, spentCents: 0 };
   const lines = (s: BuyStatus) => s.packs.map((p) => p.line);
   const all = (line: string | null) => PAYMENTS.packs.map(() => line);
 
@@ -295,7 +305,9 @@ describe("who may buy: the month, the lines, the rule", () => {
       expect(lines(s)).toEqual(all(line));
     }
     // Nothing refuses: the band question comes first, every pack tappable.
-    expect(buyAnswer(none, now)).toMatchObject({ line: null, askBand: true, leftCents: null });
+    expect(buyAnswer(none, now)).toMatchObject({ line: null, askBand: true, leftCents: null, minAge: 13 });
+    expect(buyAnswer({ ...none, minAge: 14 }, now).minAge).toBe(14);
+    expect(buyAnswer(adult, now).minAge).toBeUndefined();
     expect(lines(buyAnswer(none, now))).toEqual(all(null));
     expect(checkoutLine(buyAnswer(none, now), "coins-200")).toBe(BUY_LINES.band);
     // Under 16: every Buy greyed with its line, until the band's time to ask again (then the question comes first again).

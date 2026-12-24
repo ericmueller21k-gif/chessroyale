@@ -41,10 +41,11 @@ import { SIGN_IN_TO_TOWN_CHAT, chatRoomOf, mayTownChat, reportedLine, townChalle
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestProfile } from "./guest-profile.ts";
 import { countCall } from "./ops.ts";
-import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
+import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closeForAge, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
+import { ageClosed } from "./closings.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, SIGN_UP_LINES, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -225,6 +226,13 @@ const dropOldCookies = (request: Request, headers: Headers) => {
 /** The mark a browser gets as it signs in, so wrong passwords from elsewhere never lock it out (passwords.ts knownMark). HttpOnly. */
 const KNOWN_COOKIE = "hc_known";
 
+/**
+ * The mark a browser gets when its account is closed for the player's age (Dec 24): the age, for PLAYER_AGE.browserHours, in which it makes
+ * no new account. Accounts there already sign in as ever. HttpOnly.
+ */
+const YOUNG_COOKIE = "hc_young";
+const youngMark = (request: Request): number | null => Number(/^\d{2}$/.exec(readCookie(request, YOUNG_COOKIE) ?? "")?.[0] ?? 0) || null;
+
 /** The key sign-in codes are hashed with (AccountEnv.SIGNIN_KEY, else RESEND_API_KEY), or null where neither is set. */
 const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
 /** Turnstile's site key where the check is on (both of its keys set), else null. */
@@ -323,6 +331,12 @@ export const countryOf = (request: Request): string | null => {
   return typeof c === "string" && /^[A-Z0-9]{2}$/.test(c) ? c : null;
 };
 
+/** The request's region as Cloudflare gives it ("QC"; ISO 3166-2's second part), or null: not known. */
+export const regionOf = (request: Request): string | null => {
+  const r = (request as { cf?: { regionCode?: unknown } }).cf?.regionCode;
+  return typeof r === "string" && /^[A-Z0-9]{1,3}$/.test(r) ? r : null;
+};
+
 /** A time as its day only (noon UTC that day), for a profile that hides when its player is online. */
 export const dayOf = (at: number) => Math.floor(at / 86_400_000) * 86_400_000 + 43_200_000;
 
@@ -381,6 +395,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       onlineNeedsSignIn: !!env.DB && signInRequired(env),
       ...((env as AdminEnv).TEST_SWITCHES === "1" ? { testSwitches: true } : {}),
       ...(passwordKeys(env) ? { passwords: true } : {}),
+      // (The age the sign-up's line says: the rule where they are. player-age.ts.)
+      minAge: minAgeIn(countryOf(request), regionOf(request)),
       // (Turnstile's site key, public: the emailed code's start shows its check while it's on.)
       ...(turnstileSiteKey(env) ? { turnstile: turnstileSiteKey(env) } : {}),
     });
@@ -598,8 +614,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
 
   // A sign-in refused for a ban (Eric, Nov 13: signInBan) ends whatever session this browser carried (the whole device is banned).
   // A closed account (`users.closed_at`, the 2nd chargeback; payments PR 9, the design's section 4) is refused sign-in too, by email and
-  // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"). Its
+  // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"), or, closed for the player's age, ageClosedLine. Its
   // sessions ended when it closed; nothing is made for it, and this browser keeps whatever it had (a guest), as the device isn't banned.
+
+  const closedLine = (closed: { closed_at: number; closed_reason: string | null }) => {
+    const age = ageClosed(closed, now);
+    return age ? ageClosedLine(age) : BUY_LINES.closed;
+  };
 
   /**
    * Emails a sign-in code to an address, by its limits (accounts.ts startEmailCode): what the page is told, the same whether or not an
@@ -651,6 +672,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const keys = passwordKeys(env);
     if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
     if (isPaused(env, "signin", now)) return pausedResponse("signin");
+    const young = youngMark(request);
+    if (young) return json({ message: noAccountLine(young) }, 403);
     const b = (await jsonBody(request)) as { name?: unknown; password?: unknown; email?: unknown; turnstile?: unknown };
     const checked = checkName(typeof b.name === "string" ? b.name.slice(0, 64) : "");
     if ("message" in checked) return json({ message: checked.message, field: "name" }, 400);
@@ -715,7 +738,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     await giveTryBack(sql, tries);
     // (Whose account it is counts as shown by its password, as by a code: only now is a ban or a closed account told.)
     if (await accountBanned(sql, user, now)) return banAnswer(sql, token, user.id);
-    if (await sql.first("SELECT 1 AS x FROM users WHERE id = ? AND closed_at IS NOT NULL", user.id)) return json({ message: BUY_LINES.closed }, 403);
+    const closed = await closedSignIn(sql, "id", user.id);
+    if (closed) return json({ message: closedLine(closed) }, 403);
     return signInAs(user);
   }
 
@@ -764,9 +788,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return banAnswer(sql, token, id);
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
-    if (await closedSignIn(sql, "email", address)) {
+    const closed = await closedSignIn(sql, "email", address);
+    if (closed) {
       await spendEmailCode(sql, address);
-      return json({ message: BUY_LINES.closed }, 403);
+      return json({ message: closedLine(closed) }, 403);
+    }
+    const young = youngMark(request);
+    if (young && !isSignedIn(joining) && !(await sql.first("SELECT 1 AS x FROM users WHERE email = ?", address))) {
+      await spendEmailCode(sql, address);
+      return json({ message: noAccountLine(young) }, 403);
     }
     // (A throwaway address no account has, with a code sent before the start refused them (Dec 17): nothing is made, and the code is spent.)
     if (await newThrowaway(sql, address)) {
@@ -833,12 +863,19 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return refused;
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
-    if (await closedSignIn(sql, "google", claims.sub, extra.email)) {
-      const headers = new Headers({ location: `${back}?signin=closed`, "cache-control": "no-store" });
+    const sentBack = (why: string) => {
+      const headers = new Headers({ location: `${back}?${why}`, "cache-control": "no-store" });
       headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return new Response(null, { status: 302, headers });
+    };
+    const closed = await closedSignIn(sql, "google", claims.sub, extra.email);
+    if (closed) {
+      const age = ageClosed(closed, now);
+      return sentBack(age ? `signin=closed&age=${age.min}&days=${age.days}` : "signin=closed");
     }
+    const young = youngMark(request);
+    if (young && !isSignedIn(joining) && !linking && !(await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", claims.sub))) return sentBack(`signin=young&age=${young}`);
     if (ban) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, now));
     const marked = { ...extra, afterGuest: guestMarked(request) };
     const user = await signInWithIdentity(sql, joining, "google", claims.sub, marked, now);
@@ -1023,6 +1060,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/me/delete {confirm: "delete"}: "Delete account" (Settings, after a confirmation). Everything personal goes
   // (account-data.ts), every session with it (signed out on every device), and the live hub forgets the account
   // (online now, its global chat lines). The app then starts afresh as a new guest.
+  /** The live hub forgets an account that's gone: its chat lines and presence. */
+  const forgetLive = async (id: string, what: "deleted" | "closed") => {
+    if (!env.LIVE) return;
+    await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
+      .forgetAccount(id)
+      .catch((e: unknown) => console.error(`account ${what}, but the live hub kept its chat lines and presence (${String(e)})`));
+  };
   if (path === "/api/me/delete" && request.method === "POST") {
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
@@ -1033,11 +1077,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (stripe) for (const id of await openCheckouts(sql, current.id, now)) await expireSession(stripe, id).catch(() => undefined);
     await deleteAccount(sql, current, now);
     forgetUser(current.id);
-    if (env.LIVE) {
-      await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
-        .forgetAccount(current.id)
-        .catch((e: unknown) => console.error(`account deleted, but the live hub kept its chat lines and presence (${String(e)})`));
-    }
+    await forgetLive(current.id, "deleted");
     return json({ ok: true }, 200, { "set-cookie": cookie(SESSION_COOKIE, "", 0) });
   }
 
@@ -1168,7 +1208,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // PAYMENTS.live is off, a test key sells to admins only.
   const onSale = salesFor(env as AdminEnv, admin);
   if (path === "/api/buy" && request.method === "GET") {
-    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), onSale), buyHeadsUp(sql, current.id)]);
+    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), onSale, regionOf(request)), buyHeadsUp(sql, current.id)]);
     return json({ ...status, headsUp, checkout: checkoutKind(env as AdminEnv), testMode: testMode(env as AdminEnv, onSale) });
   }
   // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
@@ -1189,13 +1229,29 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
   }
   // POST /api/buy/band {band}: the band question's answer ("under-16", "16-17" or "18+": the device works it out from a birth month and
-  // year, which never leave it), taken only when it's due. Answers the new BuyStatus. From this site's own page, as JSON. Not a band:
+  // year, which never leave it), taken only when it's due. Answers the new BuyStatus. "too-young" (under BuyStatus's `minAge`, Dec 24) closes the
+  // account (purchases.ts closeForAge): signed out everywhere, this browser marked, gone from the live hub, and {closed} says the age and the days. From this site's own page, as JSON. Not a band:
   // 400; refused (not due, or the account can't buy): 409 with why.
   if (path === "/api/buy/band" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await jsonBody(request)) as { band?: unknown };
+    if (b?.band === TOO_YOUNG) {
+      const stripe = stripeOf(env, fetcher);
+      const open = stripe ? await openCheckouts(sql, current.id, now) : [];
+      const c = await closeForAge(sql, current.id, { country: countryOf(request), region: regionOf(request) }, now, isPaused(env, "payments", now), onSale);
+      if (!c.ok) return json({ message: c.message }, 409);
+      sessionEnded();
+      forgetUser(current.id);
+      if (stripe) for (const id of open) await expireSession(stripe, id).catch(() => undefined);
+      await forgetLive(current.id, "closed");
+      const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
+      headers.append("set-cookie", cookie(SESSION_COOKIE, "", 0));
+      headers.append("set-cookie", cookie(KNOWN_COOKIE, "", 0));
+      headers.append("set-cookie", cookie(YOUNG_COOKIE, String(c.closed.min), PLAYER_AGE.browserHours * 3600));
+      return new Response(JSON.stringify({ closed: c.closed }), { headers });
+    }
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
-    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), onSale);
+    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), onSale, regionOf(request));
     return r.ok ? json(r.status) : json({ message: r.message }, 409);
   }
   // ---- Stripe (payments PR 8, Dec 13; checkout.ts, stripe.ts). From this site's own page, as JSON. ----

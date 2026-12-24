@@ -1,5 +1,5 @@
 import { PAYMENTS, SHOP, XP } from "./settings.ts";
-import { ageInMonths } from "./age-gate.ts";
+import { ageInMonths, youngerThan } from "./player-age.ts";
 import { pausedLine } from "./pauses.ts";
 
 /**
@@ -91,15 +91,19 @@ export function refundableCoins(coins: number, unspent: readonly Unspent[], now:
  */
 export const BUY_BANDS = ["under-16", "16-17", "18+"] as const;
 export type BuyBand = (typeof BUY_BANDS)[number];
+/** The question's other answer: under the age for an account (player-age.ts). Never a band and never stored as one. */
+export const TOO_YOUNG = "too-young";
 export const isBuyBand = (v: unknown): v is BuyBand => (BUY_BANDS as readonly unknown[]).includes(v);
 
 /**
  * The band of a birth month (1-12) and year on `today` (the device works it out). Only the month and year are asked, so the birth
  * month itself counts as not yet complete (the review's M1): 16 starts on the 1st of the month after the 16th-birthday month, 18
  * likewise. A truthful answer then never lets a 15-year-old buy (nor a 17-year-old skip the cap); someone born on the 1st waits one
- * month more. (The age gate rounds the other way for 13, a few weeks early at most: core's ageInMonths, as it counts.)
+ * month more. (The age for an account rounds the other way, a few weeks early at most: youngerThan.)
+ * Under `min`, the age for an account where they are (BuyStatus's `minAge`): TOO_YOUNG, which closes it.
  */
-export function buyBandOf(month: number, year: number, today: Date): BuyBand {
+export function buyBandOf(month: number, year: number, today: Date, min: number): BuyBand | typeof TOO_YOUNG {
+  if (youngerThan(min, month, year, today)) return TOO_YOUNG;
   const months = ageInMonths(month, year, today) - 1;
   return months < PAYMENTS.buyers.minAge * 12 ? "under-16" : months < PAYMENTS.buyers.adultAge * 12 ? "16-17" : "18+";
 }
@@ -172,6 +176,8 @@ export const BUY_LINES = {
   closed: "This account is closed. Questions: support@hunchess.com",
   /** Not a greyed line: a Buy with the band question due asks it first (`askBand`). A checkout without the answer is refused with it. */
   band: "Before you buy coins: when were you born?",
+  /** The question asked back before it counts (everyone's, whatever they picked): "You picked March 2016. Is that right?" */
+  picked: (month: string, year: string) => `You picked ${month} ${year}. Is that right?`,
   /** Not a greyed line: a new Buy closes the open checkout first (PR 8). Two Buys at once: the second is refused with it. */
   open: "Another checkout is open. Finish it, or try again in a moment.",
   /** The band question's answers refused (POST /api/buy/band): not a band (400); one when it isn't due (409). */
@@ -226,6 +232,8 @@ export interface BuyFacts {
   coins: number;
   /** The request's country (`request.cf.country`, two capital letters), or null: unknown, so not sold. */
   country: string | null;
+  /** The youngest age that may have an account where the request is from (player-age.ts minAgeIn). */
+  minAge: number;
   /** The band answered (`users.buy_band`; null: never, or not a band) and when (`buy_band_at`). */
   band: BuyBand | null;
   bandAt: number | null;
@@ -259,6 +267,8 @@ export interface BuyStatus {
   held: boolean;
   leftCents: number | null;
   packs: BuyPack[];
+  /** Only while `askBand`: the youngest age that may have an account where they are (player-age.ts minAgeIn). An answer under it closes it. */
+  minAge?: number;
 }
 
 /** Held at `now`: a hold that hasn't ended (it ends at `hold_until` itself). */
@@ -291,6 +301,7 @@ export function buyAnswer(f: BuyFacts, now: number): BuyStatus {
   return {
     line,
     askBand,
+    ...(askBand ? { minAge: f.minAge } : {}),
     held: line === BUY_LINES.held,
     leftCents,
     packs: PAYMENTS.packs.map((p) => ({ id: p.id, coins: p.coins, cents: p.cents, line: line ?? (leftCents !== null && p.cents > leftCents ? capLine(leftCents) : null) })),

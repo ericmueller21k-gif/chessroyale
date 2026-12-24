@@ -120,7 +120,7 @@ describe("a closed account is erased once its 90 days pass (the Worker's schedul
     expect(await eraseClosed(sql, T0 + KEEP - 1, forget)).toEqual({ erased: 0, failed: 0 });
     expect(await exists(sql, wes.id)).toBe(true);
     // Day 90 exactly: Reopen is refused (its write's own guard), and the schedule erases it.
-    expect(await reopen(sql, ERIC, wes.id, T0 + KEEP)).toBe(PAY_LINES.pastKeep(T0));
+    expect(await reopen(sql, ERIC, wes.id, T0 + KEEP)).toBe(PAY_LINES.pastKeep(T0, 90));
     expect(await eraseClosed(sql, T0 + KEEP, forget)).toEqual({ erased: 1, failed: 0 });
     // Nothing anywhere names the account: as Delete account leaves it.
     expect(await rowsNaming(sql, wes.id)).toEqual([]);

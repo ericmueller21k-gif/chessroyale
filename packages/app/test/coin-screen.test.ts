@@ -12,6 +12,7 @@ const facts = (f: Partial<BuyFacts>): BuyFacts => ({
   closed: false,
   barred: false,
   holdUntil: null,
+  minAge: 13,
   coins: 0,
   country: "US",
   band: "18+",

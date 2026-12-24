@@ -13,7 +13,10 @@ export interface WaysIn {
 
 export const isSignedIn = (u: WaysIn | null | undefined): boolean => !!u && (!!u.email || !!u.google_sub || !!u.pass_at);
 
-/** The same in SQL, on a `users` row (`alias`: "u." where the query names the table so). */
+/** Whether an account has an email shown to be its holder's, which ranked 1 v 1 needs (Eric, Dec 24): confirmed by its code, or Google's. */
+export const hasConfirmedEmail = (u: WaysIn | null | undefined): boolean => !!u && (!!u.email || !!u.google_sub);
+
+/** isSignedIn in SQL, on a `users` row (`alias`: "u." where the query names the table so). */
 export const signedInSql = (alias: "" | "u." = ""): string => `(${alias}email IS NOT NULL OR ${alias}google_sub IS NOT NULL OR ${alias}pass_at IS NOT NULL)`;
 /** Whether `?` is a signed-in account's id, as a condition. */
 export const ACCOUNT_SIGNED_IN = `EXISTS (SELECT 1 FROM users WHERE id = ? AND ${signedInSql()})`;

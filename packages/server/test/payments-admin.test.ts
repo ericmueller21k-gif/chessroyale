@@ -322,11 +322,11 @@ describe("Lift hold and Reopen", () => {
     };
     const wes = await closeOne("wes@example.com");
     const xia = await closeOne("xia@example.com");
-    expect(await closedSignIn(sql, "email", "wes@example.com")).toBe(true);
+    expect(await closedSignIn(sql, "email", "wes@example.com")).not.toBeNull();
     // Day 89: reopened. Its chargebacks stay counted.
     expect(await reopen(sql, ERIC, wes.id, T0 + 3 + 89 * DAY)).toBe("Reopened: the account can sign in again. Its chargebacks stay counted, so another one closes it again.");
     expect(await countsOf(sql, wes.id)).toMatchObject({ closed_at: null, chargebacks: 2 });
-    expect(await closedSignIn(sql, "email", "wes@example.com")).toBe(false);
+    expect(await closedSignIn(sql, "email", "wes@example.com")).toBeNull();
     const s = await createSession(sql, wes.id, T0 + 3 + 89 * DAY);
     expect((await userFromToken(sql, s, T0 + 3 + 89 * DAY))?.id).toBe(wes.id);
     expect(await logOf(sql, wes.id)).toEqual([{ at: T0 + 3 + 89 * DAY, by: ERIC, action: "reopen", detail: `closed ${dayOf(T0 + 3)} (chargebacks)` }]);
@@ -335,10 +335,10 @@ describe("Lift hold and Reopen", () => {
     expect(await logOf(sql, wes.id)).toHaveLength(1);
     // Day 91 (and day 90 exactly): past the keep. Refused with why; still closed; nothing logged. (Reopen checks no window before its
     // write: day 90 is refused by the write's own guard, its keep-days clause.)
-    expect(await reopen(sql, ERIC, xia.id, T0 + 3 + 90 * DAY)).toBe(PAY_LINES.pastKeep(T0 + 3));
-    expect(await reopen(sql, ERIC, xia.id, T0 + 3 + 91 * DAY)).toBe(PAY_LINES.pastKeep(T0 + 3));
+    expect(await reopen(sql, ERIC, xia.id, T0 + 3 + 90 * DAY)).toBe(PAY_LINES.pastKeep(T0 + 3, 90));
+    expect(await reopen(sql, ERIC, xia.id, T0 + 3 + 91 * DAY)).toBe(PAY_LINES.pastKeep(T0 + 3, 90));
     expect((await countsOf(sql, xia.id))?.closed_at).toBe(T0 + 3);
-    expect(await closedSignIn(sql, "email", "xia@example.com")).toBe(true);
+    expect(await closedSignIn(sql, "email", "xia@example.com")).not.toBeNull();
     expect(await logOf(sql, xia.id)).toEqual([]);
   });
 });

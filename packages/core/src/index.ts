@@ -34,7 +34,7 @@ export * from "./bot-looks.ts";
 export * from "./support.ts";
 export * from "./friends.ts";
 export * from "./pauses.ts";
-export * from "./age-gate.ts";
+export * from "./player-age.ts";
 export * from "./sign-in-code.ts";
 export * from "./sign-up.ts";
 export * from "./guest.ts";
