@@ -41,6 +41,8 @@ async function open(files: Record<string, readonly Answer[]>, kept: Record<strin
     come: (id: string) => later[id]!(),
     /** A battle on screen (true), or its result (false). `running`: online, its clock running. */
     battle: async (on: boolean, running = false) => (render(h(Battle, { on, running }), root as never), await vi.advanceTimersByTimeAsync(50), shown.at(-1)),
+    /** A second battle's page beside the first, as it's first drawn. */
+    another: () => (render(h(Battle, { on: true, running: false }), new El("div") as never), shown.at(-1)),
     shown,
     pick: (w: ReturnType<typeof wears>) => (champion.setAccountChampion(w), file.askChampion()),
   };
@@ -120,6 +122,17 @@ it("another champion on the account, changed on another device, waits for the ba
     if (goose === "nothing") a.come("goose");
     expect([await a.battle(true), a.champion.championChroma()]).toEqual(["goose", "cobalt"]);
   }
+});
+
+it("a second battle's page beside one that holds its figure is ready at once with him, the one picked since not in", async () => {
+  const a = await open({ ninja: ["in"], goose: ["nothing"] });
+  a.pick(wears("ninja"));
+  await a.battle(true);
+  a.pick(wears("goose"));
+  // (Read before anything is awaited: waiting here once meant asking again without end, which would hang the test too.)
+  expect([a.championFile.here(), a.another()]).toEqual([false, "ninja"]);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(a.shown.at(-1)).toBe("ninja");
 });
 
 it("another picked while the first one's file never answers: the first's limit says nothing about him", async () => {

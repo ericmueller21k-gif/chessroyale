@@ -50,6 +50,9 @@ export const championFile = {
   load: (): Promise<void> => load(championPicked()),
 };
 
+/** A battle can be drawn: with him, or with the one another battle on screen holds (`load` asks for nobody then, so waiting on it would never end). */
+const canBegin = (): boolean => championFile.here() || isHeld();
+
 /** Asks for the file of the champion picked now, if he's another than last time: as the page opens, as the account loads, as he's put on. */
 let asked: ChampionId | null = null;
 export function askChampion(): void {
@@ -67,12 +70,12 @@ export function askChampion(): void {
 export function useBattleChampion(on: boolean, running = false): boolean {
   const [, look] = useReducer((n: number) => n + 1, 0);
   const begun = useRef(false);
-  begun.current = on && (begun.current || championFile.here());
+  begun.current = on && (begun.current || canBegin());
   const ready = !on || begun.current;
   useEffect(() => {
     if (ready) return;
     let live = true;
-    const again = () => void (live && (championFile.here() ? look(0) : championFile.load().then(again)));
+    const again = () => void (live && (canBegin() ? look(0) : championFile.load().then(again)));
     again();
     return () => void (live = false);
   }, [ready]);
