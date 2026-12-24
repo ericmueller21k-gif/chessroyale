@@ -32,7 +32,8 @@ export interface BoardRow {
   price: number;
   /** "buy", "on" (Put on), "worn" (✓ On), or greyed: "rank" (a rank not reached), "dungeon" (a winter board, Santa not beaten), "short", "guest". */
   state: "buy" | "on" | "worn" | "rank" | "dungeon" | "short" | "guest";
-  line: string;
+  /** Why it's greyed; none otherwise: its name and its button say the rest (Dec 24). */
+  line: string | null;
 }
 /**
  * Each board's row, from what the account holds (`coins`, `owned`, the board `worn`, the best rank ever `peak`, whether it has beaten Santa
@@ -44,13 +45,13 @@ export function boardRows(a: { coins: number; owned: readonly string[]; worn: st
     // (The price the server last said, where it refused this page's own: account.ts itemPrice.)
     const price = itemPrice(item);
     const base = { board, item, price };
-    if (a.owned.includes(item)) return a.worn === item ? { ...base, state: "worn", line: t("town.onYourBoard") } : { ...base, state: "on", line: t("town.yours") };
+    if (a.owned.includes(item)) return a.worn === item ? { ...base, state: "worn", line: null } : { ...base, state: "on", line: null };
     // (A winter board says how to unlock it to a guest too: the dungeon comes before the account's buy.)
     if (board.unlock === "santa" && !a.santa) return { ...base, state: "dungeon", line: reach(board) };
     if (a.guest) return { ...base, state: "guest", line: t("town.guestBuy") };
     if (!canBuyBoard(board, a)) return { ...base, state: "rank", line: reach(board) };
     if (a.coins < price) return { ...base, state: "short", line: t("town.needCoins", { n: price - a.coins }) };
-    return { ...base, state: "buy", line: board.rank ? t("town.rankColors", { rank: board.rank }) : board.unlock ? t("town.winterBoard") : t("town.basicBoard") };
+    return { ...base, state: "buy", line: null };
   });
 }
 
@@ -141,7 +142,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
                 <Swatch board={r.board} />
                 <span class="bk-text">
                   <strong>{r.board.name}</strong>
-                  <span class="bk-line">{r.line}</span>
+                  {r.line && <span class="bk-line">{r.line}</span>}
                 </span>
               </button>
               {act(r)}
@@ -155,7 +156,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
             {P ? <P.BoardPreview board={shown.board} /> : <div class="bk-loading">{t("town.loadingPreview")}</div>}
             <p class="bk-name">
               <strong>{shown.board.name}</strong>
-              <span class={`bk-line bk-${shown.state}`}>{shown.line}</span>
+              {shown.line && <span class={`bk-line bk-${shown.state}`}>{shown.line}</span>}
             </p>
             <div class="bk-buttons">
               {act(shown, true)}
@@ -190,7 +191,6 @@ export function BoardKeeper({ close }: { close: () => void }) {
             <OnTop close={() => !busy && setGot(null)} />
             <Swatch board={bought.board} />
             <p class="bk-pop-text">{t(bought.board.rank ? "town.isYoursRank" : "town.isYours", { board: bought.board.name })}</p>
-            <p class="bk-pop-sub">{t("town.coinsLeft", { n: coins })}</p>
             {msg && <p class="bk-msg">{msg}</p>}
             <div class="bk-buttons">
               <button type="button" class="bk-act bk-yes" disabled={busy || bought.state !== "on"} onClick={() => void putOn(bought)}>

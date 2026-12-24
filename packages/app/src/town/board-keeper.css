@@ -108,10 +108,6 @@
 .bk-dungeon .bk-text .bk-line {
   line-height: 1.1;
 }
-.bk-worn .bk-line,
-.bk-line.bk-worn {
-  color: #8fd19e;
-}
 .bk-act {
   flex: none;
   min-width: 76px;
@@ -228,7 +224,6 @@
   font: 700 15px/1.3 Archivo, sans-serif;
   color: #fff;
 }
-.bk-pop-sub,
 .bk-msg {
   margin: 0;
   padding: 0 12px;

@@ -250,7 +250,6 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   const bought = keeper.getByRole("alertdialog", { name: "Bought" });
   await expect(bought).toContainText("The Walnut board is yours.");
   expect(sent).toEqual([SHOP.boards.basic, now, SHOP.boards.basic]);
-  await expect(bought).toContainText(`You have ${500 - SHOP.boards.basic} coins left.`);
   await expect(keeper.locator(".bk-coins")).toHaveText(String(500 - SHOP.boards.basic));
   expect(await size()).toEqual(was);
   await bought.getByRole("button", { name: "Put on" }).click();
@@ -292,7 +291,7 @@ test("the keeper's winter boards (Dec 19): an account that has beaten Santa buys
   test.setTimeout(3 * 60_000);
   const { keeper, row } = await atKeeper(page, "winter", 500, true);
   for (const id of ["peppermint", "snow", "cranberry"]) await expect(row(id)).toHaveAttribute("data-state", "buy");
-  await expect(row("snow").locator(".bk-line")).toHaveText("A winter board");
+  await expect(row("snow").locator(".bk-line")).toHaveCount(0);
   await row("snow").locator(".bk-act").click();
   const ask = keeper.getByRole("alertdialog", { name: "Buy" });
   await expect(ask).toContainText(`Buy the Snow board for ${SHOP.boards.basic} coins?`);
