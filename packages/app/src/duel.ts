@@ -245,6 +245,10 @@ export class NetDuel implements DuelSession {
    * your running clock stay the server's until its answer. Sent again after a reconnect while the game still waits for that ply.
    */
   private pendingMove: { uci: string; ply: number; fen: string; at: number } | null = null;
+  /** Your vote's pick until the server shows it back: shown over the server's word, and sent again after a reconnect. */
+  private myPick: DuelZone | null = null;
+  /** Resign, or a draw's offer or answer (at this ply), until the server's game shows it: sent again after a reconnect, if it still applies. */
+  private asked: { t: "resign" } | { t: "draw" | "drawNo"; ply: number; answer: boolean } | null = null;
   /** The socket to the server: reconnected when it drops ("Reconnecting…"), pinged while linked (link.ts). */
   private readonly link = new MatchLink({
     label: "1v1",
@@ -425,6 +429,7 @@ export class NetDuel implements DuelSession {
         this.keepSeat();
         this.link.welcomed();
         this.chat.onWelcome();
+        this.askAgain();
         // Back after a dropped socket with your move unanswered: sent again if the game is still waiting for it (the
         // server never plays a ply twice); dropped (below) if it was played meanwhile, or the game moved on.
         if (this.pendingMove && this.due(this.pendingMove)) this.sendMove();
@@ -496,7 +501,33 @@ export class NetDuel implements DuelSession {
     }
     // (Your waiting move's ply answered, or the game moved on without it (a refusal, its end, a sync): no longer waiting.)
     if (this.pendingMove && !this.due(this.pendingMove)) this.pendingMove = null;
+    this.keepPick();
+    if (this.asked && !this.stands(this.asked)) this.asked = null;
     this.emit();
+  }
+
+  /** Your pick over a word of the server's from before it had it; forgotten once the server shows it, or the vote is over. */
+  private keepPick() {
+    const v = this.view;
+    if (!v || !this.myPick) return;
+    if (v.end || v.control || v.picks[this.you] === this.myPick) this.myPick = null;
+    else this.view = { ...v, picks: { ...v.picks, [this.you]: this.myPick } };
+  }
+
+  /** Whether what you asked for still applies to the server's game: not yet done, and nothing has moved on from it. */
+  private stands(a: NonNullable<NetDuel["asked"]>): boolean {
+    const v = this.view;
+    if (!v || v.end) return false;
+    if (a.t === "resign") return true;
+    if (v.moves.length !== a.ply) return false;
+    return a.answer ? v.drawOffer === other(this.you) : v.drawOffer === null && v.canOffer[this.you];
+  }
+
+  /** Welcomed back: what you pressed as the connection dropped, again (your move goes after it: the welcome). */
+  private askAgain() {
+    const v = this.view!;
+    if (this.myPick && v.phase === "vote" && v.picks[this.you] !== this.myPick) this.send({ t: "pick", zone: this.myPick });
+    if (this.asked && this.stands(this.asked)) this.send({ t: this.asked.t });
   }
 
   /** Whether the server's game still waits for your move at this ply. */
@@ -559,6 +590,7 @@ export class NetDuel implements DuelSession {
     const v = this.view;
     if (!v || this.snapshot().phase !== "vote") return;
     // (Shown at once; the server's "picks" confirms it.)
+    this.myPick = zone;
     this.view = { ...v, picks: { ...v.picks, [this.you]: zone } };
     this.send({ t: "pick", zone });
     this.emit();
@@ -593,15 +625,24 @@ export class NetDuel implements DuelSession {
 
   resign() {
     forgetDuel(this.code);
-    this.send({ t: "resign" });
+    this.asked = { t: "resign" };
+    this.send(this.asked);
+    this.link.ping();
   }
 
   draw() {
-    this.send({ t: "draw" });
+    this.askDraw("draw");
   }
 
   drawNo() {
-    this.send({ t: "drawNo" });
+    this.askDraw("drawNo");
+  }
+
+  private askDraw(t: "draw" | "drawNo") {
+    const v = this.view;
+    if (this.asked?.t !== "resign") this.asked = v && { t, ply: v.moves.length, answer: v.drawOffer === other(this.you) };
+    this.send({ t });
+    this.link.ping();
   }
 
   testEnd(win: boolean) {
