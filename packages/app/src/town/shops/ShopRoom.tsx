@@ -38,7 +38,8 @@ import { artFacing } from "../../characters/sprites.ts";
 import { TOWN_ASKED, testSwitchesAllowed } from "../../test-switches.ts";
 import { setHooks } from "../../window-hooks.ts";
 import { newPt, newView, proj, setView, type CamPair } from "../camera.ts";
-import { phoneChatFoot } from "../chat.ts";
+import { CHAT, phoneChatFoot } from "../chat.ts";
+import { media } from "../../media.ts";
 import { SHOP_FEEL, TOWN_FEEL, type CamSet } from "../feel.ts";
 import { F as RF, FPS, P as RP, REC } from "../frame-report.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
@@ -3078,6 +3079,8 @@ function startRoom(
   const clearFigs: { c: number; r: number; head: number }[] = [];
   if (!ci && !def.hideKid) clearFigs.push({ c: def.at[0], r: def.at[1], head: (def.lift ?? 0) / SQ + (kidSquares * (sheet.foot[1] - sheet.top.idle)) / sheet.h });
   if (!ci && def.aside && asideFr?.idle && asideCh) clearFigs.push({ c: def.aside.at[0], r: def.aside.at[1], head: (asideCh.foot[1] - asideFr.idle.top[0]!) / SQ });
+  /** The chat is laid out as a computer's (its own test): a 1024 px window's room is as narrow as a phone's, and stays as it was. */
+  const computerChat = matchMedia(media(CHAT.computerQuery));
   const startX = camX;
   const startY = camY;
   /** `low`: how far down the view is moved this frame; `lowWas`: the same before the zoom's share; `lowGap`: what a drag has it off its place by (it glides back). */
@@ -3096,7 +3099,7 @@ function startRoom(
   /** Moves the plain view just set; `e`: how much of it (1 the zoom you walk in at, 0 at Close or closed in on something). */
   const lowerView = (e: number) => {
     low = 0;
-    if (!clearFigs.length || W >= S.keeperClear.belowW) return;
+    if (!clearFigs.length || computerChat.matches || W >= S.keeperClear.belowW) return;
     const at = Math.min(lowAt(startX, startY), lowAt(camX, camY));
     // (Looking around: the floor follows the finger, so what the view was moved by stays.)
     if (!follow) lowGap = lowWas - at;
