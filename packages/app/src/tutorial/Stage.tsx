@@ -417,6 +417,8 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     if (fresh) opens.current = { now: step ? coming() : [], until: performance.now() + TUTORIAL.glideMs + 50 };
     else if (performance.now() < o.until && o.now.some((a) => a.playState === "running")) return;
     atRest(fresh ? opens.current.now : [], () => read(fresh));
+    // (What he's told to tap is there with its light: his champion's menu is unseen for the first third of its way in.)
+    if (fresh && step?.only) for (const a of opens.current.now) if (opensWith([a], [step.only])) a.finish();
   };
   const read = (fresh: boolean) => {
     const root = over.current;
