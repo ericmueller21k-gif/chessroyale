@@ -416,8 +416,8 @@
   min-width: 140px;
   border: 0;
   border-radius: 12px;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--main);
+  color: var(--main-ink);
   font-weight: 800;
   font-size: 16px;
 }
