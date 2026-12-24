@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, PAGE_TOO_OLD } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, shopPrices, PAGE_TOO_OLD } from "@chessroyale/core";
 import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sql } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -248,13 +248,13 @@ describe("the routes", () => {
       const coins = async () => (await shopState(sql, id)).coins;
       const ops = () => (db.prepare("SELECT COUNT(DISTINCT op_id) AS n FROM ledger WHERE op_id LIKE '%:tap-%'").get() as { n: number }).n;
       // (Higher, lower or not a price: never charged, whichever way it changed.)
-      for (const shown of [now - 1, now + 1, 0, String(now), null]) expect(await call(1, shown), `${path} ${shown}`).toEqual({ status: 409, body: { message: priceMoved(now), price: now } });
+      for (const shown of [now - 1, now + 1, 0, String(now), null]) expect(await call(1, shown), `${path} ${shown}`).toEqual({ status: 409, body: { message: priceMoved(now), price: now, prices: shopPrices() } });
       expect([await coins(), ops()]).toEqual([now * 3, 0]);
       expect((await call(1, now)).status, path).toBe(200);
       expect((await call(1, now - 1)).status, path).toBe(200);
       expect([await coins(), ops()]).toEqual([now * 2, 1]);
       // (A page from before prices were sent: asked to reload. Every route: shop-buy.test.ts.)
-      expect(await call(2), path).toEqual({ status: 409, body: { message: PAGE_TOO_OLD, price: now } });
+      expect(await call(2), path).toEqual({ status: 409, body: { message: PAGE_TOO_OLD, price: now, prices: shopPrices() } });
       expect(await coins()).toBe(now * 2);
       expect(await ledgerMismatches(sql, id)).toEqual([]);
     }

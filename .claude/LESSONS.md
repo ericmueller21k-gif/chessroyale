@@ -792,3 +792,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   wrong" before blaming the reading, and when load doesn't bring a failure back, vary the position.
 - **While a move is taken for the player, nothing else plays that turn** (Dec 23, [story](../docs/history/lessons.md#the-darks-move-played-a-turn-late-dec-23-2026)):
   a locked board isn't a locked turn. The rule sits in the match, checked by every command (your move, the God King, items), not only on the button.
+- **A retry has an end, and a rejoin sends the whole screen** (Dec 23, [story](../docs/history/lessons.md#the-turn-two-devices-passed-back-and-forth-dec-23-2026)):
+  whatever is asked of another device counts who was asked, and a loop fixed in one place is looked for in every other. A message about
+  something during a turn is sent with `remember` false and sent again after the turn, never kept in its place.
+- **A new key is a new canvas, so it's drawn again** (Dec 24, [story](../docs/history/lessons.md#the-woodpecker-that-left-after-his-first-peck-dec-24-2026)):
+  the effect that draws a canvas depends on whatever its `key` does. A test of a drawn figure reads its pixels, after the moment that changes it.

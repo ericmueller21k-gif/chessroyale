@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP_FREE, SOLO_ABANDON, TRACKERS, boardOfItem, boardPrice, championPrice, crateBoardOf, guestMayCall, offerPrice, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -286,8 +286,9 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
       // (`ended`: the checkout before this Buy was paid, so the next press is a new Buy: payments.ts startStripeCheckout, Dec 23.)
       ...((body as { ended?: boolean }).ended === true ? { ended: true } : {}),
-      // (`price`: what the thing costs now, where this page showed another: priceNow below.)
+      // (`price`: what the thing costs now, where this page showed another; `prices`: everything else's (core shopPrices). priceNow below.)
       ...(typeof (body as { price?: unknown }).price === "number" ? { price: (body as { price: number }).price } : {}),
+      ...((body as { prices?: unknown }).prices ? { prices: (body as { prices: object }).prices } : {}),
       // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
       ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
       // (`limit`: which of an account's limits refused it, where a route has more than one behind a status: Santa's match, whose 429
@@ -1300,19 +1301,22 @@ export async function playClawOnServer(boss: string, request: string, seed?: num
  */
 const asked = new Map<string, string>();
 
-/** What the server charges now, by what's bought (as `asked`), where it told this page its own price is out of date. */
+/** What the server charges now, by what's bought, where it told this page its own prices are out of date. */
 const told = new Map<string, number>();
 /** The price the Shop shows and sends with a buy: this page's own, or the newer one the server refused a buy with (Dec 22). */
-export const priceNow = (what: ShopOffer | "champion" | "forge"): number => told.get(what) ?? (what === "champion" ? championPrice() : what === "forge" ? TRACKERS.forgePrice : offerPrice(what));
+export const priceNow = (what: PriceId): number => told.get(what) ?? shopPrices()[what] ?? 0;
 /** The same for a shop item: a God King effect or a chat pack (free while SHOP_FREE is on), or a board, always at its price (Dec 23). */
-export const itemPrice = (id: string): number => {
-  const [board, item] = [boardOfItem(id), shopItem(id)];
-  return told.get(`item:${id}`) ?? (board ? boardPrice(board) : SHOP_FREE ? 0 : (item?.price ?? 0));
-};
-/** Keeps the price a refused buy says is charged now, so the page shows and sends it from then on. Was there one? */
-function notePrice(what: string, e: unknown): boolean {
-  const { price } = e as { price?: number };
+export const itemPrice = (id: string): number => priceNow(`item:${id}`);
+/** Whether an offer's price is this page's own discount, so it's struck through under a ribbon: never a price that changed since the page opened. */
+export const discounted = (offer: ShopOffer): boolean => priceNow(offer) < SHOP.prices[offer] && priceNow(offer) === shopPrice(SHOP.prices[offer]);
+/**
+ * Keeps the price a refused buy says is charged now, and every other price that came with it (Dec 24: the crate's own moved, and its window
+ * still added up the key's old one), so the page shows and sends them from then on. Was there one?
+ */
+function notePrice(what: PriceId, e: unknown): boolean {
+  const { price, prices = {} } = e as { price?: number; prices?: Record<string, unknown> };
   if (price === undefined) return false;
+  for (const [id, now] of Object.entries(prices)) if (typeof now === "number") told.set(id, now);
   told.set(what, price);
   set({});
   return true;
@@ -1326,13 +1330,13 @@ function notePrice(what: string, e: unknown): boolean {
  * Try again.". An answer that never came (no answer, the site's gate, the server's own error, or an answer cut off on the way; it may
  * have bought it) throws with `lost` and reads your coins again; its line is KEY_LOST_LINE, in place of the browser's or a bare error's
  * words, except the gate's and the resting shop's own (the review's N1). It sends the price shown (priceNow); where the server's is another,
- * nothing is charged, the error has that `price`, and priceNow gives it from then on.
+ * nothing is charged, the error has the prices now, and priceNow gives them from then on.
  */
 const buyInShop = <T extends { shop: ShopState; locker?: Locker }>(what: ShopOffer | "champion", path: string, body: object): Promise<T> => {
   const price = priceNow(what);
   return inTurn((by) => sendBuy<T>(by, what, path, { ...body, price }));
 };
-async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: string | undefined, what: string, path: string, body: object): Promise<T> {
+async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: string | undefined, what: ShopOffer | "champion", path: string, body: object): Promise<T> {
   const request = asked.get(what) ?? newRequestId();
   asked.set(what, request);
   try {

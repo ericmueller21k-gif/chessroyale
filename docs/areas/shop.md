@@ -148,8 +148,12 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The tabs' backgrounds** (Dec 13, [2026-12-13-shop-locker-backgrounds.md](../decisions/2026-12-13-shop-locker-backgrounds.md)): the Crates tab's soft fade and checks in each tab's own colors: Shop mint to peach (`.crates-bg-mint`), Locker sunrise gold (`.crates-bg-gold`), Crates its own; each darker in dark mode. Shop.tsx's empty `.area-backdrop` paints them. **Off since Dec 22** ([2026-12-22-shop-tabs-plain.md](../decisions/2026-12-22-shop-tabs-plain.md)): `SHOP_TAB_COLORS` in settings.ts; the four tabs show the page's own color (`.crates-bg-plain`).
   On a computer the backgrounds fill the frame's whole middle, from the side menu to the right column, and no further (Dec 13, [2026-12-13-shop-bg-sides.md](../decisions/2026-12-13-shop-bg-sides.md); Dec 14, [2026-12-14-shop-bg-full-middle.md](../decisions/2026-12-14-shop-bg-full-middle.md)): the side menu and the chat keep their color. Their fixed layer's left and right are `--fd-menu` and `--fd-rail`; the e2e check is the last test in `e2e/town-desktop.spec.ts`.
 - **The price you saw is the price you pay** (Dec 22; [2026-12-22-price-shown.md](../decisions/2026-12-22-price-shown.md)): every coin buy (since Dec 23 the Forge's, the boards' and the effects' too) sends the
-  price shown (account.ts `priceNow`). Another than the server's own: a 409 with the price now (accounts.ts `otherPrice`), nothing charged, and the page shows that one from then on. No price sent (a page from before): 409, `PAGE_TOO_OLD`. A new
+  price shown (account.ts `priceNow`). Another than the server's own: a 409 with the price now (accounts.ts `otherPrice`), nothing charged, and the page shows that one from then on. The refusal carries every
+  price (core `shopPrices`, Dec 24), so a crate with its key and the coin packs' crates are right after a sale starts or ends too, and the ribbons and the "50% off" line show only over a
+  price struck through (account.ts `discounted`). No price sent (a page from before): 409, `PAGE_TOO_OLD`. A new
   coin buy goes through `buyInShop` and `otherPrice`. Tests: `champion-shop.test.ts`, app `key-buy.test.ts`, `e2e/champion-shop.spec.ts`.
+  Known, for when a sale is planned: a buy whose answer was lost, asked about again after the price changed, shows the new price in its "bought" window, not the one it was charged.
+  Known, too: Buy stays grayed for a player short of the page's old price when a sale starts, until a reload (no buy is sent, so none is refused).
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
   the first card that sold. Its price opens `BuyPop` (Shop.tsx; `KeyPop` until Dec 13): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need N more
   coins.", Buy grayed); bought, the coins drop and it says "Added to your keys." and how many you have, with Go to Crates / Done. Server: `buyKey`
@@ -373,8 +377,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     color, and any other item's color or any second color goes to an ordinary one); their paint is banded (`stops`) in `item-paint.tsx`,
     Galaxy's stars fixed. The locker sorts them after every ordinary color. Hollow's Smog's glow (its second color) rolls as ever. The
     boss's ride shows only in them on the Transcendent strip's decoys and in What's inside (Rainbow).
-  - **On the strip** (`CrateOpening` in Crates.tsx; `crate-open/tease.ts`): rider tiles show among the decoys three times as often as they
-    land (as Transcendent's), each a ride in shadow with the pawn on it (`TileView` `kind: "rider"`, `pawn: true`: the mockup's row B, since the
+  - **On the strip** (`CrateOpening` in Crates.tsx; `crate-open/tease.ts`): Intentional (Eric, Dec 5 and Dec 23): leave it, and don't propose changing it.
+    Rider tiles show among the decoys three times as often as they land (as Transcendent's), each a ride in shadow with the pawn on it (`TileView` `kind: "rider"`, `pawn: true`: the mockup's row B, since the
     review, Dec 5; alone, the flat rides read as bars). Landing on one: no box; its shadow fills in with the ride, its name shows, then the beam (`RIDER_FILL` in
     timeline.ts; the pool rises after the fill, and the fill's flash stays in its tile). **The tease** (`rollTease`): 10% of all
     boss-crate opens (only ones landing on a box, so the chance given a box is 10% over the boxes' 96%), the device's own dice: a rider
