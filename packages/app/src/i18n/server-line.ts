@@ -5,9 +5,14 @@ import { heardKey, lang, loadWords, num, say, wordsHere } from "./index.ts";
 const WORDS = ["server", "notices"] as const;
 export const AMONG = ["server", "notices.rest"] as const;
 
-/** Loads the words for the server's lines, where the language shown needs them (main.tsx, as the app starts). */
-export function loadServerWords(): void {
-  if (lang() !== "en" && !wordsHere(WORDS)) void loadWords(WORDS).catch(() => undefined);
+let asked: Promise<void> | null = null;
+/**
+ * Loads the words for the server's lines, where the language shown needs them (main.tsx, as the app starts). Asked for once: after a failure
+ * again only when the device is back online, as every line looks for them and a second failure can load the page again (stale.ts).
+ */
+export function loadServerWords(): Promise<void> {
+  if (lang() === "en" || wordsHere(WORDS)) return Promise.resolve();
+  return (asked ??= loadWords(WORDS).catch(() => globalThis.addEventListener?.("online", () => ((asked = null), void loadServerWords()), { once: true })));
 }
 
 /**
@@ -16,10 +21,12 @@ export function loadServerWords(): void {
  */
 export function fromServer<T extends string | null | undefined>(line: T): T {
   if (!line || lang() === "en") return line;
-  loadServerWords();
+  void loadServerWords();
   const it = heardKey(AMONG, line);
   if (!it) return line;
-  // (A price comes written the English way, "1,200": as the language shown writes it. A player's name stays as they wrote it.)
-  const vars = Object.entries(it.vars).map(([k, v]) => [k, k !== "name" && /^\d{1,3}(,\d{3})+$/.test(v) ? num(Number(v.replaceAll(",", ""))) : v]);
-  return say(it.key, Object.fromEntries(vars)) as T;
+  // (A price comes written the English way, "1,200": shown as the language shown writes it, and counted as the number it is. A player's name
+  // stays as they wrote it.)
+  const counts: Record<string, string | number> = { ...it.vars };
+  for (const [k, v] of Object.entries(it.vars)) if (k !== "name" && /^\d{1,3}(,\d{3})+$/.test(v)) counts[k] = Number(v.replaceAll(",", ""));
+  return say(it.key, Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, typeof v === "number" ? num(v) : v])), counts) as T;
 }

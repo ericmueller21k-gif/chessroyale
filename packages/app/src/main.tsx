@@ -164,7 +164,7 @@ async function openApp() {
   const asked = new URLSearchParams(location.search);
   // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
   await loadLang(matchLang(asked.get("lang")) ?? chosenLang());
-  loadServerWords();
+  void loadServerWords();
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
   if (sizesFrame()) held();

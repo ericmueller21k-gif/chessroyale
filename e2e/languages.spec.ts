@@ -129,6 +129,14 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
     // (One moment for every measurement, so home's live window shows the same position and words in each language.)
     if (!live) await page.clock.setFixedTime(NOW);
+    // (The Weekly Cup's countdown runs on the server's clock, so its answer says the same moment: else the card read "3d 0h" until the next
+    // second and "2d 12h" after it, and a page measured between the two failed. Dec 24.)
+    if (!live)
+      await page.route("**/api/events", async (route) => {
+        const res = await route.fetch().catch(() => null);
+        if (res?.ok()) await route.fulfill({ response: res, json: { ...((await res.json()) as object), now: NOW.getTime() } }).catch(() => undefined);
+        else await route.abort().catch(() => undefined);
+      });
     // (The guest account is made before the page opens: a page making it as it asks for the ladder showed another row of your own.)
     await ctx.request.get("/api/me");
     await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);

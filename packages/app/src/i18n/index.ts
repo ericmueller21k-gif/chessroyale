@@ -182,25 +182,26 @@ function counted(n: number, forms: string[], code: Lang): string {
   return forms[at] ?? forms[0]!;
 }
 
-/** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. */
-export function fill(text: string, vars?: Vars, code: Lang = "en"): string {
+/** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. `counts`: the plain numbers,
+ * where `vars` has them written out ("12.500"). */
+export function fill(text: string, vars?: Vars, code: Lang = "en", counts = vars): string {
   if (!vars) return text;
   return text.replace(/\{(\w+)(\|[^{}]*)?\}/g, (all, name: string, forms?: string) =>
-    !(name in vars) ? all : forms ? counted(Number(vars[name]), forms.slice(1).split("|"), code) : String(vars[name]),
+    !(name in vars) ? all : forms ? counted(Number(counts![name]), forms.slice(1).split("|"), code) : String(vars[name]),
   );
 }
 
 const missed = new Set<string>();
 /** A text by a key that isn't typed (the tutorials' lines): the shown language's, else the English. */
-export function say(key: string, vars?: Vars): string {
-  if (theirs[key]) return fill(theirs[key], vars, shown);
+export function say(key: string, vars?: Vars, counts?: Vars): string {
+  if (theirs[key]) return fill(theirs[key], vars, shown, counts);
   const text = english[key];
   if (text === undefined && !missed.has(key)) {
     // (Drawn before its area's words were loaded: the screen's `words` in lazy.tsx leave it out. The languages guard fails on this line.)
     missed.add(key);
     console.error(`i18n: no words for ${key}`);
   }
-  return fill(text ?? key, vars);
+  return fill(text ?? key, vars, "en", counts);
 }
 
 /** The shown language's text for `key`, else the English. */
