@@ -26,7 +26,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
   - a lazy screen: `lazyGroup(() => import("./X.tsx"), ["x"])`;
   - a screen that's in the main bundle: `export const XScreen = worded(X, ["x"], <its loading view>)` (`lazy.tsx`). Its words load once home is
-    up (`warmWords`), so it opens at once.
+    up (`warmWords`), so it opens at once. A sheet or page a tap opens passes `"over"`: words that won't load say so, with Try again.
   `main.tsx` awaits `loadLang()` (FIRST's words in the language shown) before the first render. A translation that fails to load leaves
   English. A text drawn without its words shows its key and logs `i18n: no words for …`, which fails the languages guard. The service
   worker keeps a translation once it's used; it precaches English only.
@@ -56,7 +56,9 @@ A translation may take more letters and more room than its English, but no box g
 neighbor for it; shorter is fine (docs/rules/eric.md; it replaced Dec 17's "every language fits the English box"). A label that
 wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded. Decision:
 [2026-12-18-language-length.md](../decisions/2026-12-18-language-length.md). Guards:
-- `e2e/languages.spec.ts`: each translated screen in each language and in English at every key size, measured element by element. No
+- `e2e/languages.spec.ts`: each translated screen in German (the longest) and in English at every key size, and in the other
+  languages at the small phone and the laptop (Dec 24: all of them at every size would take about 50 minutes a run), measured element by
+  element. A `?scene=` page loads every area's words, so it can't notice a screen that leaves one out of its list. No
   box (a block, a flex or grid item, a button) may be bigger than its English twin; nothing may reach further out of its box than in
   English or hold more than fits in it. Words (inline text, a `Fit` label) may be wider. It also lists the texts that run long (below),
   each with whether a screen it measures showed it.
@@ -65,6 +67,7 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   comes back as a failing check for every language, so a new English text can't go out with a language missing it.) A text more than
   `LONGER_BY` (a fifth)
   longer than its English in letters is listed for the layout check, never failed (`packages/app/src/i18n/longer.ts`, the one threshold).
+- `packages/app/test/i18n-vars.test.ts`: where the code writes a key out, it gives every `{name}` its English has.
 
 ## Cyrillic in the Archivo font (Dec 18)
 

@@ -1,5 +1,5 @@
 import { Fit } from "./Fit.tsx";
-import { locale, t, type Key } from "../i18n/index.ts";
+import { clockLocale, t, type Key } from "../i18n/index.ts";
 import { sayWords } from "../say-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
@@ -27,7 +27,7 @@ const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.g
 /** "2:41 PM" today; "Oct 8" before. */
 function stamp(at: number): string {
   const d = new Date(at);
-  return sameDay(d, new Date()) ? d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(locale(), { month: "short", day: "numeric" });
+  return sameDay(d, new Date()) ? d.toLocaleTimeString(clockLocale(), { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(clockLocale(), { month: "short", day: "numeric" });
 }
 
 /** A name's color (one of six), the same for a player everywhere: from their id. */

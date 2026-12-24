@@ -1,7 +1,20 @@
 import type { ComponentType } from "preact";
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
+import { Sheet } from "./components/Sheet.tsx";
 import { loadWords, wordsHere, type Area, t } from "./i18n/index.ts";
 import { chunk, reloadOnTap, styled } from "./stale.ts";
+
+/**
+ * What shows in a screen's place until it's here: its own loading view; null, for a piece inside a screen or a notice nobody asked for
+ * (nothing, and it's asked for again the next time it's up); or `"over"`, for a sheet or a page that a tap opens over the screen: nothing
+ * for the moment it takes, and if it won't load, a sheet that says so, with Try again. The piece's own `onClose`, which it must have, closes
+ * it. (Dec 24: the tap did nothing, nor did any tap after it.)
+ */
+type Meanwhile = preact.JSX.Element | null | "over";
+const meanwhile = (fallback: Meanwhile, failed: boolean, props: object, load: () => Promise<unknown>, onLoad: () => void) => {
+  if (failed && fallback !== null) return <LoadFailed load={load} onLoad={onLoad} onClose={fallback === "over" ? (props as { onClose: () => void }).onClose : undefined} />;
+  return fallback === "over" ? null : fallback;
+};
 
 /**
  * A group of screens that are their own chunk, off the first load (Nov 10, phone load: home starts fast), as the town
@@ -23,7 +36,7 @@ export function lazyGroup<M>(load: () => Promise<M | undefined>, words: readonly
       () => ((loading = null), null),
     ));
   /** `fallback`: what shows until the chunk is here (the plain screen background; null for a piece inside a screen, its box kept by its own). */
-  const screen = <K extends keyof M>(name: K, fallback: preact.JSX.Element | null = <div class="screen" />): M[K] => {
+  const screen = <K extends keyof M>(name: K, fallback: Meanwhile = <div class="screen" />): M[K] => {
     function Lazy(props: object) {
       const [, loaded] = useReducer((n: number) => n + 1, 0);
       const [failed, setFailed] = useState(false);
@@ -38,9 +51,7 @@ export function lazyGroup<M>(load: () => Promise<M | undefined>, words: readonly
         return () => void (live = false);
       }, []);
       if (Screen) return <Screen {...props} />;
-      // (A piece inside a screen (no fallback) stays out of the way: its screen is up, and it's asked for again next time.)
-      if (!failed || fallback === null) return fallback;
-      return <LoadFailed load={preload} onLoad={() => loaded(0)} />;
+      return meanwhile(fallback, failed, props, preload, () => loaded(0));
     }
     return Lazy as M[K];
   };
@@ -55,7 +66,7 @@ export const warmWords = (): void => void loadWords([...later]).catch(() => unde
  * A screen on the first load whose words aren't (i18n/): drawn at once when they're here, else `fallback` until they are.
  * `export const LadderScreen = worded(Ladder, ["ladder"], …)`.
  */
-export function worded<P extends object>(Screen: ComponentType<P>, areas: readonly Area[], fallback: preact.JSX.Element | null = <div class="screen" />) {
+export function worded<P extends object>(Screen: ComponentType<P>, areas: readonly Area[], fallback: Meanwhile = <div class="screen" />) {
   for (const a of areas) later.add(a);
   return function Worded(props: P) {
     const [, look] = useReducer((n: number) => n + 1, 0);
@@ -67,16 +78,16 @@ export function worded<P extends object>(Screen: ComponentType<P>, areas: readon
       return () => void (live = false);
     }, []);
     if (wordsHere(areas)) return <Screen {...props} />;
-    if (!failed || fallback === null) return fallback;
-    return <LoadFailed load={() => loadWords(areas).then(() => true, () => null)} onLoad={() => look(0)} />;
+    return meanwhile(fallback, failed, props, () => loadWords(areas).then(() => true, () => null), () => look(0));
   };
 }
 
 /**
  * A screen whose part of the game didn't load: says so, with Try again (greyed while it tries). Drawn as the app's error screen is. `load`:
- * its group's `preload`; `onLoad`: it's here. (TownPage.tsx shows it too: the town's load is its own.)
+ * its group's `preload`; `onLoad`: it's here. With `onClose` it's a sheet over the screen. (TownPage.tsx
+ * shows it too: the town's load is its own.)
  */
-export function LoadFailed({ load, onLoad }: { load: () => Promise<unknown>; onLoad: () => void }) {
+export function LoadFailed({ load, onLoad, onClose }: { load: () => Promise<unknown>; onLoad: () => void; onClose?: () => void }) {
   const [trying, setTrying] = useState(false);
   const gone = useRef(false);
   useEffect(() => () => void (gone.current = true), []);
@@ -98,13 +109,24 @@ export function LoadFailed({ load, onLoad }: { load: () => Promise<unknown>; onL
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
   }, [trying]);
-  return (
-    <div class="screen center crash load-failed" role="alert">
-      <h1>{t("common.screenFailed")}</h1>
+  const again = (
+    <>
       <p class="muted">{t("common.screenFailedAbout")}</p>
       <button type="button" class="btn btn-primary" disabled={trying} onClick={retry}>
         {t("common.tryAgainButton")}
       </button>
+    </>
+  );
+  if (onClose)
+    return (
+      <Sheet id="load-failed-title" title={t("common.screenFailed")} onClose={onClose} class="crash load-failed">
+        {again}
+      </Sheet>
+    );
+  return (
+    <div class="screen center crash load-failed" role="alert">
+      <h1>{t("common.screenFailed")}</h1>
+      {again}
     </div>
   );
 }

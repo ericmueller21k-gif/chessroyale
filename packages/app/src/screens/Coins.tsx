@@ -510,7 +510,7 @@ type PurchaseMoment =
  * order number, date, price, coins and status, newest first, each with its Refund (PR 9): with what it gives back, or greyed with the
  * server's line under it (every row keeps that line, so nothing moves); then the item returns. Every rule is the server's.
  */
-export const PurchasesSheet = worded(Purchases, ["coins"], null);
+export const PurchasesSheet = worded(Purchases, ["coins"], "over");
 function Purchases({ onClose }: { onClose: () => void }) {
   const [data, setData] = useState<PurchasesRead | null>(null);
   const [failed, setFailed] = useState<string | null>(null);

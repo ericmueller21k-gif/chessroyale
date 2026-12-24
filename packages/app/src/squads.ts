@@ -27,6 +27,7 @@ import { account, playerName } from "./account.ts";
 import { MatchLink } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
+import { listed } from "./i18n/list.ts";
 import { enginePool, engineSpeed } from "./engine.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { play } from "./sound.ts";
@@ -754,7 +755,7 @@ export class SquadsClient {
           const text = () => {
             const pay = msg.capped ? t("squads.brilliantCapped", { n: SQUADS.mercenary.brilliant.capPerMatch }) : t("squads.brilliantPays", { n: coinText(msg.coins), squad: squadName(msg.squadId) });
             const who = names.map((n) => n ?? t("squads.youInLine"));
-            const both = who.length > 1 ? t("squads.and", { a: who[0]!, b: who.slice(1).join(", ") }) : who[0];
+            const both = listed(who);
             return both ? t("squads.brilliantBy", { move: san, who: both, pay }) : t("squads.brilliant", { move: san, pay });
           };
           this.setBanner({ key: msg.key, board: msg.board, at: Date.now(), kind: "brilliant", text });

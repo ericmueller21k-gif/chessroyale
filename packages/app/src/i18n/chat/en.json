@@ -165,5 +165,6 @@
   "chat.offHere": "Chat off (no messages, on this device)",
   "chat.typed": "Typed chat (players' messages)",
   "chat.muteAbout": "Tap a name in the chat to mute that player. Mutes stay on this device.",
-  "chat.newShow": "{n} new in chat: show chat"
+  "chat.newShow": "{n} new in chat: show chat",
+  "chat.someone": "Someone"
 }

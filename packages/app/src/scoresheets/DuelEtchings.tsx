@@ -156,7 +156,7 @@ function PopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void }) {
  * A player's pawn's card: each worn item that has a crate etching (its art and name) with the etching and its count now. Placed by their
  * strip (`from`: the strip's box), under it at the top of the board, over it at the foot. A tap anywhere closes it (and does nothing else).
  */
-export const EtchTapCard = worded(TapCard, ["scoresheets"], null);
+export const EtchTapCard = worded(TapCard, ["scoresheets"], "over");
 function TapCard({ name, look, list, from, onClose }: { name: string; look: ItemLook | null; list: ReturnType<DuelEtchings["now"]>; from: DOMRect; onClose: () => void }) {
   // (Its listeners in a layout effect, there as soon as it is: .claude/LESSONS.md, "Escapes lost as a pop-up opened".)
   useLayoutEffect(() => {

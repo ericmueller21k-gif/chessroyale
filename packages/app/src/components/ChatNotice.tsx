@@ -1,4 +1,4 @@
-import { t, locale } from "../i18n/index.ts";
+import { t, clockLocale } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { account, chatNoticeSeen, onAccountChange, pointsBackLine, pointsBackSeen } from "../account.ts";
 import { FdButton } from "./FrontDoor.tsx";
@@ -14,7 +14,7 @@ export function ChatNotice() {
   const notice = account().profile?.chatMod?.notice;
   if (!notice) return null;
   const close = () => void chatNoticeSeen();
-  const until = notice.until ? new Date(notice.until).toLocaleString(locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  const until = notice.until ? new Date(notice.until).toLocaleString(clockLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   const ban = notice.kind === "ban";
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && close()}>

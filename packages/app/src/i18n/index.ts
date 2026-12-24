@@ -85,6 +85,11 @@ export function locale(): string {
   return shown === "en" ? "en-US" : shown;
 }
 
+/** For a time of day in the chats: in English the device's own format (24-hour where the player set it so), else the language shown's. */
+export function clockLocale(): string | undefined {
+  return shown === "en" ? undefined : shown;
+}
+
 /** A number as the language on screen writes it (1,234 or 1.234). A count in a text: `t(key, { n, shown: num(n) })`. */
 export function num(n: number, options?: Intl.NumberFormatOptions): string {
   return n.toLocaleString(locale(), options);

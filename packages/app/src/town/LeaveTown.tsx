@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t, type Key } from "../i18n/index.ts";
-import { worded } from "../lazy.tsx";
 
 /**
  * "Leave Chess Town?" (Eric: "a little pop-up that just says you are about to leave Chess Town, click yes and no … you should
@@ -16,17 +15,17 @@ import { worded } from "../lazy.tsx";
 
 /** Where you're leaving for, each its own whole sentence ("You'll head back to the main menu."), as another language needs. */
 const TO = {
-  menu: "town.toMenu",
-  town: "town.toTown",
-  boss: "town.toBoss",
-  events: "town.toEvents",
-  settings: "town.toSettings",
-  handbook: "town.toHandbook",
-  friendsList: "town.toFriendsList",
-  signIn: "town.toSignIn",
-  yourGame: "town.toYourGame",
-  theirGame: "town.toTheirGame",
-  friends: "town.toFriends",
+  menu: "menu.toMenu",
+  town: "menu.toTown",
+  boss: "menu.toBoss",
+  events: "menu.toEvents",
+  settings: "menu.toSettings",
+  handbook: "menu.toHandbook",
+  friendsList: "menu.toFriendsList",
+  signIn: "menu.toSignIn",
+  yourGame: "menu.toYourGame",
+  theirGame: "menu.toTheirGame",
+  friends: "menu.toFriends",
 } as const satisfies Record<string, Key>;
 export type LeaveTo = keyof typeof TO;
 
@@ -44,9 +43,10 @@ export const TOWN_BACK_TO: LeaveTo = "menu";
 
 /**
  * `dungeon`: the same question in the Holiday Dungeon, asked by a computer's side menu and the back gesture (Dec 22): nothing is lost by
- * leaving. `to`: none for the request's question, which doesn't say where.
+ * leaving. `to`: none for the request's question, which doesn't say where. (Its words are the side menu's, on the first load: it's the way
+ * out of a town whose own words won't load. The review of Dec 24.)
  */
-function LeaveSheet({ to, onStay, onLeave, request = false, dungeon = false }: { to: LeaveTo | null; dungeon?: boolean; onStay: () => void; onLeave: () => void; /** Your Hidden Boss's request is in: "Cancel your game request?" */ request?: boolean }) {
+export function LeaveTownConfirm({ to, onStay, onLeave, request = false, dungeon = false }: { to: LeaveTo | null; dungeon?: boolean; onStay: () => void; onLeave: () => void; /** Your Hidden Boss's request is in: "Cancel your game request?" */ request?: boolean }) {
   const stay = useRef<HTMLButtonElement>(null);
   const stayRef = useRef(onStay);
   stayRef.current = onStay;
@@ -67,20 +67,18 @@ function LeaveSheet({ to, onStay, onLeave, request = false, dungeon = false }: {
       <OnTop close={onStay} />
       <div class="fd-sheet town-leave" role="alertdialog" aria-modal="true" aria-labelledby="town-leave-title" aria-describedby="town-leave-text">
         <div class="fd-sheet-head">
-          <h2 id="town-leave-title">{t(request ? "town.cancelRequest" : dungeon ? "town.leaveDungeon" : "town.leaveTown")}</h2>
+          <h2 id="town-leave-title">{t(request ? "menu.cancelRequest" : dungeon ? "menu.leaveDungeon" : "menu.leaveTown")}</h2>
         </div>
         <p class="fd-sub" id="town-leave-text">
-          {request ? t("town.cancelRequestText") : to && `${dungeon ? `${t("town.runSaved")} ` : ""}${t(TO[to])}`}
+          {request ? t("menu.cancelRequestText") : to && `${dungeon ? `${t("menu.runSaved")} ` : ""}${t(TO[to])}`}
         </p>
         <button type="button" class="fd-btn primary" ref={stay} onClick={onStay}>
-          <Fit k="town.stay" />
+          <Fit k="menu.stay" />
         </button>
         <button type="button" class="fd-btn" onClick={onLeave}>
-          <Fit k={request ? "town.cancelRequestLeave" : "town.leave"} />
+          <Fit k={request ? "menu.cancelRequestLeave" : "menu.leave"} />
         </button>
       </div>
     </div>
   );
 }
-
-export const LeaveTownConfirm = worded(LeaveSheet, ["town"], null);

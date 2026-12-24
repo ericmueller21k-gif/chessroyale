@@ -22,17 +22,17 @@ import { chestOpened, chestRefused, chestWaits, setChestUnseen } from "./unseen.
  * room, a row for each slot with every item's chance, then the Forge Crate's straight reveal, a card for each item. The locker walk
  * (tutorial/chest) starts after the last card.
  */
-export function ChestPageLayer() {
+export function ChestPageLayer({ onClose }: { onClose: () => void }) {
   const [opening, setOpening] = useState(false);
   const walk = () => {
     openTutorial("chest");
     showChest(false);
   };
-  const close = useRef(() => showChest(false));
+  const close = useRef(onClose);
   return (
     <PageLayer label={t("tutorials.chest")} testid="chest-layer" onClose={() => close.current()}>
       <ChestFrame>
-        <ChestPage onBack={() => showChest(false)} onOpen={() => (openTap(), setOpening(true))} />
+        <ChestPage onBack={onClose} onOpen={() => (openTap(), setOpening(true))} />
         {opening && (
           <ChestOpening
             onGot={(items) => {
