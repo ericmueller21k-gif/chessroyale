@@ -65,7 +65,7 @@
   "events.paidOnce": "Os prêmios saem depois que conferimos o fair play dos resultados.",
   "events.stillOn": "{n} {n|partida|partidas} em jogo",
   "events.roundStarts": "A rodada {n} começa às {time}.",
-  "events.board": "Tabuleiro {n} · Você joga de {side} contra {name}",
+  "events.board": "Mesa {n} · Você joga de {side} contra {name}",
   "events.white": "brancas",
   "events.black": "pretas",
   "events.playGame": "Jogar sua partida",

@@ -67,7 +67,7 @@
   "queue.partyCountOf": "Grupo · {n} de {of}",
   "queue.inLobby": " na sala",
   "queue.findingOpponent": "Buscando adversário",
-  "queue.difficulty": "Dificuldade",
+  "queue.difficulty": "Nível",
   "queue.stars": "Dificuldade: {n} de 5 estrelas",
-  "queue.hidePuzzles": "Ocultar problemas"
+  "queue.hidePuzzles": "Esconder"
 }

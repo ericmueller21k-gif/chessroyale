@@ -93,6 +93,28 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Last Stand / Strike | Última Defesa / Golpe | |
 | last seen | visto | |
 | sponsors | patrocinadores | "patrocínios" where the line is tight |
+| stage (50 v 50) | fase | |
+| cut / knockouts | corte / cortes | |
+| pick (a move, a vote) | escolha, voto | "escolha" for the move you chose, "voto" for the count |
+| the moves' judge | juiz | |
+| Relay / Pairs / Team vote | Revezamento / Duplas / Votação | "Rodízio" is Relay's short label |
+| Round 1, Round 2 (Squads) | 1ª fase, 2ª fase | "rodada" in sentences and everywhere else |
+| Rooks, Knights, Towers (squads' names) | Torre, Corcéis, Fortes | "Torres" and "Cavalos" didn't fit |
+| same-move token / Stockfish token | ficha de lance igual / ficha Stockfish | |
+| Time chip / shield / block points | chip de tempo / escudo / pontos de bloqueio | |
+| the coin that breaks a tie | a moeda | "a moeda deu {move}" |
+| Mercenary / its shop | Mercenário / Loja Mercenária | |
+| sudden death / Armageddon | morte súbita / Armageddon | |
+| Auto chess / bench / gold | Auto chess / banco / ouro | |
+| income / interest | renda / juros | |
+| lock in | confirmar | |
+| time bank / extra time | reserva / tempo extra | |
+| opening allowance | desconto da abertura | |
+| boss crate / crate key | caixa de chefe / chave de caixa | |
+| full coins | moedas completas | |
+| Defeat (a game's big title) | Revés | "Derrota" didn't fit; it stays "derrota" in sentences |
+| Quests (the end page's tag) | Metas | "Missões" didn't fit; it's "Missões" everywhere else |
+| Rapid (a label beside the clock) | Rapid | "Rápida" didn't fit; it's "Rápida" everywhere else |
 
 ## Measured, not only counted
 
