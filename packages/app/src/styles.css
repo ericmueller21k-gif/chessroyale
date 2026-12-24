@@ -35275,6 +35275,12 @@ html:has(.coins-scrim) {
     font-size: 11px;
   }
 }
+/* (And a phone keeps three lines over the packs for what it may say, `.coins-lead`: closer sections make up for them.) */
+@media (max-width: 480px) {
+  .coins-pop {
+    gap: 7px;
+  }
+}
 /* A wide, short window (900 × 700): a pack's two facts on one line, so the pop-up scrolls no further than it did. */
 @media (min-width: 820px) and (max-width: 1023px) and (orientation: landscape) {
   .coins-pack-facts {
