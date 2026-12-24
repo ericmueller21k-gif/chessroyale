@@ -539,7 +539,8 @@ function WelcomeRow({ row, onOpen }: { row: WelcomeRowView; onOpen: () => void }
 
 /**
  * How many boss tokens stand in a row: the fewest rows that hold `n` of them in `width` px, each as full as the others, so none is left
- * alone on the last (Dec 24: 13, then the 14th by itself). A coin is 42 px and the gap 4 (styles.css `.crates-tab .token-grid`).
+ * alone on the last (Dec 24: 13, then the 14th by itself). A coin is 42 px and the gap 4 (styles.css `.crates-tab .token-grid`); a column is
+ * 52 px at most, so a count stays on its coin and two rows stand in the middle.
  */
 export function tokenColumns(n: number, width: number): number {
   const most = Math.max(1, Math.floor((width + 4) / 46));
@@ -569,7 +570,7 @@ function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: 
   return (
     <section class="token-stock" aria-label="Boss tokens">
       <h3 class="ff-title">Boss tokens</h3>
-      <div class="token-grid" ref={grid} style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}>
+      <div class="token-grid" ref={grid} style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 52px))`, justifyContent: "center" } : undefined}>
         {bosses.map((b) => {
           const n = tokens[b.id] ?? 0;
           return (
