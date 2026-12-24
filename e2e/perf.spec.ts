@@ -444,7 +444,7 @@ test("Sawyer on a slow phone: the split, the board saw and his first saw cut sta
 
 test("Chandy on a slow phone: his beam's cover, Dodge's scope-in (the blur under a moving mask) and warning volley, its beams with a hit's crack, and the kill stay within budget, the first time they show", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
-  test.setTimeout(5 * 60_000);
+  test.setTimeout(8 * 60_000);
   await page.addInitScript(instrument);
   await asAdmin(page);
   const cdp = await page.context().newCDPSession(page);
@@ -492,8 +492,22 @@ test("Chandy on a slow phone: his beam's cover, Dodge's scope-in (the blur under
   const beams = await through(() => page.evaluate(() => (window as any).match.phase.dodge?.round === 1 && !!document.querySelector(".cd-root.cd-p-vote")));
   await wrongVote();
   const kill = await through(() => phase(page).then((p) => p === "results"));
-  console.log(`Chandy (slowed phone): beam ${f(beam)}; Dodge's scope-in ${f(scope)}; its beams and crack ${f(beams)}; the kill ${f(kill)}`);
-  for (const [what, s] of [["beam", beam], ["Dodge's scope-in", scope], ["Dodge's beams", beams], ["Dodge's kill", kill]] as const) {
+  // Your mate (?win=1: Qxf7 from the first move, before anything else of his is drawn ahead: the least time there can be): his opening from
+  // the mate to the scope-in, his checkmate figure's first frames in it; then, three rounds dodged, the win beat's.
+  await battle("dodge&win=1");
+  await page.evaluate(() => (window as any).match.submit("h5f7"));
+  const opened = () => page.evaluate(() => document.querySelector(".cd-root")?.className ?? "");
+  await expect.poll(opened, { timeout: 60_000 }).toContain("cd-p-mate");
+  const mate = await through(() => opened().then((c) => c.includes("cd-p-scope")));
+  for (let k = 0; k < BOSS_POWERS.chandy.dodgeRounds; k++) {
+    await expect(page.locator(".cd-root.cd-p-vote")).toBeVisible({ timeout: 30_000 });
+    await page.evaluate((k) => (window as any).match.dodgeVote((window as any).match.boss.powers.chandy.dodge.rounds[k].safe), k);
+    await expect(page.locator(".cd-root.cd-p-vote")).toHaveCount(0, { timeout: 10_000 });
+  }
+  await expect.poll(opened, { timeout: 30_000 }).toContain("cd-p-win");
+  const win = await through(() => opened().then((c) => !c.includes("cd-p-win")));
+  console.log(`Chandy (slowed phone): beam ${f(beam)}; Dodge's scope-in ${f(scope)}; its beams and crack ${f(beams)}; the kill ${f(kill)}; your mate's opening ${f(mate)}; the win beat ${f(win)}`);
+  for (const [what, s] of [["beam", beam], ["Dodge's scope-in", scope], ["Dodge's beams", beams], ["Dodge's kill", kill], ["his opening on your mate", mate], ["the win beat", win]] as const) {
     expect(s.p95, `${what}: 95th percentile frame (ms)`).toBeLessThan(50);
     expect(s.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
   }

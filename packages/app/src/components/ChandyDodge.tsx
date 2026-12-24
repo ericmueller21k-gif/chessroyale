@@ -34,7 +34,7 @@ import { CHANDY, CHANDY_CLONE, CHANDY_FOOT, CHANDY_SOUNDS, chandyAnim, cloneMuzz
 import { CHANDY_MATE, JUMP_MS, MATE_PX, ZAP_FIRE_MS, mateAim, reachSuffix, type ReachDir } from "../characters/chandy-mate.ts";
 import { shatterAnim } from "../characters/effects/chandy.ts";
 import { spriteCanvas } from "../characters/sprite-kit.ts";
-import { BoardEffects, SpriteAnim, onEachFrame, spriteFrameAt, type BoardItem } from "./BossEffect.tsx";
+import { BoardEffects, SpriteAnim, onEachFrame, prewarmAnims, prewarmSprite, spriteFrameAt, type BoardItem } from "./BossEffect.tsx";
 import { figurePoint } from "./BossCharacter.tsx";
 import type { MateStep } from "@chessroyale/chess";
 
@@ -181,6 +181,19 @@ function mateAnims(v: DodgeView, dir: ReachDir): { anim: string; then?: string }
   return null;
 }
 /**
+ * The poses of his checkmate figure drawn as they come due, for his rifle's stage now and your king's square: his opening's 20 in the pause
+ * before he moves, the leap's first, and the win beat's 7 while he says his line. All 636 (six stages, eight reaches) were drawn ahead
+ * during the battle until Dec 24, and slowed his beam and his Dodge. Returns a cancel.
+ */
+function warmPoses(due: "opening" | "win", stage: RifleStage, dir: ReachDir): () => void {
+  const d = reachSuffix(dir);
+  const names = due === "win" ? ["out", "ko"] : ["leap", "slumped", `reach${d}`, `reaching${d}`, `zap${d}`];
+  const anims = names.map((n) => CHANDY_MATE.anims[chandyAnim(n, stage)]!);
+  let stop = prewarmAnims(anims, () => (stop = prewarmSprite(CHANDY_MATE, anims.flatMap((a) => a.frames))));
+  return () => stop();
+}
+
+/**
  * A mate's opening and the win beat over the board (the board as it is under them): his checkmate figure on the board's center
  * (characters/chandy-mate.ts), the crosshair and the zap on your king. `jump`: he leaves his spot (his figure there hides: styles.css)
  * and leaps along an arc onto the center (the CSS leap, from where his spot's figure stands, at its size), collapses and lies still;
@@ -192,6 +205,8 @@ function MateOver({ view: v }: { view: DodgeView }) {
   const fig = useRef<HTMLDivElement>(null);
   const aim = mateAim(v.king, v.side);
   const run = mateAnims(v, aim.dir);
+  const due = v.phase !== "mate" ? null : v.step === "line" ? "win" : "opening";
+  useEffect(() => (due ? warmPoses(due, v.stage ?? 0, aim.dir) : undefined), [due]);
   // (How long ago the step began, measured once per step: a redraw mustn't move its animations' delay again.)
   const ago = useMemo(() => Date.now() - v.since, [v.phase, v.step, v.since]);
   // The leap's start: his spot's figure (the phone's bar or the computer's side), its feet and size, from the board's center.
