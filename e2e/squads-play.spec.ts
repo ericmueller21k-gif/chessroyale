@@ -551,7 +551,7 @@ test("the party's first news landing just as its window is drawn, before the pai
           const list = document.querySelector(".sq-party-members");
           if (!list) return;
           seen.disconnect();
-          (window as any).__membersAsDrawn = list.children.length;
+          (window as any).__membersAsDrawn = list.querySelectorAll("li:not(.empty)").length;
           for (const msg of [{ t: "welcome", memberId: you.id, token: "t" }, { t: "party", party }]) ws.onmessage!({ data: JSON.stringify(msg) });
         }).observe(document, { childList: true, subtree: true });
         return ws;

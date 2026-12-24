@@ -50,7 +50,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   offer's words, Accept and Decline take the row); "Your move" a chip by your clock, never narrower than its longest line and never with their name in it ("Their first move: 28 s", Dec 22); a long name beside a long rank shrinks, to 11 px at the least (`useFitLines`). The end page is the same frame. On a phone the
   rank gives up its points first, then the name shrinks, and only a name still cut at 11 px leaves the rank's emblem alone (`data-tight`, Dec 23). A phone and a touch
   tablet keep their layouts (the title line, the panel under the board). There the panel keeps its room from the vote to the end (Dec 11,
-  nothing shifts): the status line (blank under the Timer) and the draw row (Offer a draw greyed until play), so the chat never moves.
+  nothing shifts): the status line (blank under the Timer) and the draw row (Offer a draw greyed until play), so the chat never moves. The draw row is one 40 px
+  row for every name (an offer's words on two lines, dots at the very end), and a clock always has "10:00"'s room, so names are fitted once (Dec 24).
 - **The mode** (Eric, Oct 16): "1 v 1 · Classic chess". Normal chess between two signed-in players: checkmate wins, real
   clocks, no power-ups, no engine scoring. One tap queues (`/1v1`, or `startRanked1v1()` from any screen); no
   settings. Online needs an account wherever sign-in is set up (`mayPlay`, as every mode), so guests and under-13
