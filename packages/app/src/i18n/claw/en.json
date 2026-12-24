@@ -1,7 +1,7 @@
 {
   "claw.title": "Claw machine",
   "claw.close": "Close",
-  "claw.insert": "Insert one boss coin",
+  "claw.insert": "Insert one boss token",
   "claw.tapStop": "Tap STOP to drop the claw",
   "claw.won": "You won {crate}!",
   "claw.lost": "So close! Try again?",
@@ -11,5 +11,5 @@
   "claw.open": "Open now",
   "claw.playAgain": "Play again",
   "claw.tryAgain": "Try again",
-  "claw.refused": "The claw machine couldn't take your coin."
+  "claw.refused": "The claw machine couldn't take your boss token."
 }

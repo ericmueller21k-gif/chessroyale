@@ -26,6 +26,26 @@ language's own forms after it, always all of them, in this order:
 You may put more of the sentence inside when the rest changes with the number too: `{n|juega un amigo|juegan {n} amigos}` doesn't work
 (no braces inside braces), so repeat the bars instead: `{n|juega|juegan} {n} {n|amigo|amigos}`.
 
+You may count a word where the English doesn't. Places in French: `"{n}{n|er|e}"` is 1er, 2e, 3e.
+
+## Him and her
+
+The champion beside the player is a man or a woman. `{champion|He|She} strikes!` has his form first, hers second, in every language
+(Russian too), and no number. Put in it whatever changes with the person: `{champion|Он ударил|Она ударила}`. Leave it out when your
+sentence is the same for both.
+
+## Words that may go: `[…]`
+
+The box under the board in a boss battle has one line. A text there marks which of its words it can do without, and the game leaves them out
+only on a screen too narrow for the whole line. Mark your own words, in your own order, or none. A bracket never holds another one.
+
+- `He strikes[ the boss]!`: left out first ("He strikes!").
+- `He takes [the blow|it]!`: the words after the bar are said in place of those before it.
+- `3/8[+ picked]`: left out last, when the shorter words don't fit either.
+- `[+|Chances ]`: said only once the line is in its shorter words.
+
+Keep the shortest reading short: at most about 21 letters. The 50 v 50's top row marks its words the same way: `[Your ]place`.
+
 ## Rules for translators
 
 - **Longer is allowed; growing a box isn't** (Eric's rule, `docs/rules/eric.md`, Dec 18). Write each text the natural way, as a player in
