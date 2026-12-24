@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import * as core from "@chessroyale/core";
 import { AC_UPDATE } from "@chessroyale/chess/autochess";
 import { DUEL_UPDATE } from "@chessroyale/chess/duel";
@@ -31,9 +31,10 @@ import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT } from "../../server/src/town-cha
 import { TOWN_REPEAT, townWait } from "../../server/src/town-chat.ts";
 import * as typed from "../../server/src/typed-chat.ts";
 import { NO_WELCOME_CRATE } from "../../server/src/welcome.ts";
-import { heardAs, loadLang, loadWords } from "../src/i18n/index.ts";
-import { fromServer } from "../src/i18n/server-line.ts";
+import { heardAs, heardKey, inEnglish, loadLang, loadWords, tryWords, type Key } from "../src/i18n/index.ts";
+import { AMONG, fromServer } from "../src/i18n/server-line.ts";
 import words from "../src/i18n/server/en.json";
+import { NetMatch } from "../src/net.ts";
 
 /**
  * The lines the server sends a player, found by their English in i18n/server (fromServer): the real ones, from core's tables and the
@@ -132,47 +133,59 @@ const TABLES: Record<string, Table> = {
     itemShort: core.itemNote({ state: "short", unlockAfter: 0 }),
   },
 };
-/** Lines with a number or a name in them, as the server makes them. */
-const MADE = [
-  bossTokens.notEnough("babur", "key"),
-  bossTokens.notEnough("babur", "tokens"),
-  clawNeedsToken("babur"),
-  clawNeedsToken("alfil"),
-  bossTokens.noneToOpen("Babur's Boss Crate"),
-  needToOpen("Claus Crate", true),
-  needToOpen("Winter Crate · Series 1"),
-  core.shortOfCoins(12_500, 40),
-  core.priceMoved(1500),
-  `${core.reachLine({ rank: "Gold" } as Parameters<typeof core.reachLine>[0])}.`,
-  core.capLine(1250),
-  core.lockedLine("leaves"),
-  core.lockedLine("leaves", core.LEAVES, "crowd"),
-  core.lockedLine("leaves", core.LEAVES, "squads"),
-  core.partyLockedLine("Ann"),
-  core.pausedLine("boss:wrangler"),
-  core.pausedLine("boss:hidden-boss"),
-  ...[1, 5].map(core.HIDDEN_ROOM_LINES.putOut),
-  busyMessage(30),
-  typed.typedTooLong(200),
-  townWait(15_000),
-  typed.typedUnseen("Ann", "off"),
-  typed.typedUnseen("Ann", "typed"),
-  core.TRADE_LINES.cantTrade("Ann"),
-  core.TRADE_LINES.notTheirs("Ann"),
-  core.TRADE_LINES.theyTooManyOpen("Ann"),
-  TOWER_LINES.replace(8),
-  TOWER_LINES.busy("Ann"),
-  TOWER_LINES.gone("Ann"),
-  TOWER_LINES.saving("Ann"),
-  TOWER_PARTY_LINES.openWait(9000),
-  TOWER_SHOP_LINES.bought("Extra Time"),
-  TOWER_SHOP_LINES.holdOne("Dice Block"),
-  TOWER_SHOP_LINES.sold("Extra Time", 1),
-  TOWER_SHOP_LINES.sold("Extra Time", 4),
-  core.itemNote({ state: "locked", unlockAfter: 10 })!,
-  SANTA.dayFull,
-  SNOWMAN.dayFull,
+/** Lines with a number or a name in them, as the server makes them, each with the words it must be found as. */
+const MADE: (readonly [string, string])[] = [
+  ["needTokensKeys", bossTokens.notEnough("babur", "key")],
+  ["needTokens", bossTokens.notEnough("babur", "tokens")],
+  ["needToken", clawNeedsToken("babur")],
+  ["needAnToken", clawNeedsToken("alfil")],
+  ["noneToOpen", bossTokens.noneToOpen("Babur's Boss Crate")],
+  ["noneToOpen", needToOpen("Claus Crate", true)],
+  ["needKey", needToOpen("Winter Crate · Series 1")],
+  ["shortOfCoins", core.shortOfCoins(12_500, 40)],
+  ["priceMoved", core.priceMoved(1500)],
+  ["reachRank", `${core.reachLine({ rank: "Gold" } as Parameters<typeof core.reachLine>[0])}.`],
+  ["capLine", core.capLine(1250)],
+  ["locked", core.lockedLine("leaves")],
+  ["lockedMode", core.lockedLine("leaves", core.LEAVES, "crowd")],
+  ["lockedMode", core.lockedLine("leaves", core.LEAVES, "squads")],
+  ["partyLocked", core.partyLockedLine("Ann")],
+  ["resting", core.pausedLine(`boss:${core.BOSS_ROSTER[0]!.id}`)],
+  ["resting", core.pausedLine("boss:hidden-boss")],
+  ...[1, 5].map((n) => ["putOut", core.HIDDEN_ROOM_LINES.putOut(n)] as const),
+  ["inLine", busyMessage(30)],
+  ["tooLong", typed.typedTooLong(200)],
+  ["wait", townWait(15_000)],
+  ["unseenOff", typed.typedUnseen("Ann", "off")],
+  ["unseenTyped", typed.typedUnseen("Ann", "typed")],
+  ["cantTrade", core.TRADE_LINES.cantTrade("Ann")],
+  ["notTheirs", core.TRADE_LINES.notTheirs("Ann")],
+  ["theirTrades", core.TRADE_LINES.theyTooManyOpen("Ann")],
+  ["towerReplace", TOWER_LINES.replace(8)],
+  ["towerBusy", TOWER_LINES.busy("Ann")],
+  ["towerGone", TOWER_LINES.gone("Ann")],
+  ["towerSaving", TOWER_LINES.saving("Ann")],
+  ["openWait", TOWER_PARTY_LINES.openWait(9000)],
+  ["shopBought", TOWER_SHOP_LINES.bought("Extra Time")],
+  ["shopOne", TOWER_SHOP_LINES.holdOne("Dice Block")],
+  ["shopSold", TOWER_SHOP_LINES.sold("Extra Time", 1)],
+  ["shopSold", TOWER_SHOP_LINES.sold("Extra Time", 4)],
+  ["itemLocked", core.itemNote({ state: "locked", unlockAfter: 10 })!],
+  ["santaDay", SANTA.dayFull],
+  ["snowmanDay", SNOWMAN.dayFull],
 ];
+/** Lines whose words are under another name than their table's: the same line said in two places. */
+const SAME: Record<string, string> = {
+  "refund.retry": "server.buy.retry",
+  "friend.self": "server.trade.self",
+  "friend.noPlayer": "server.noPlayer",
+  retry: "server.buy.retry",
+  updatedToo: "server.updated",
+  "paused.town-chat": "server.pausedTownChat",
+  "paused.rewards": "server.pausedRewards",
+  "paused.payments": "server.buy.paused",
+  "paused.signin": "notices.rest.signin",
+};
 /** Left in English: for an admin or a program, never sent, or with a day in it (the app shows the day itself: Trade.tsx holdWords). */
 const LEFT = new Set<unknown>([
   TOWER_LINES.bad,
@@ -185,21 +198,34 @@ const LEFT = new Set<unknown>([
   core.FORGE_LINES.block.admin,
   core.FORGE_LINES.block.resident,
 ]);
-const WHOLE = Object.values(TABLES).flatMap((table) => Object.values(table)).filter((v): v is string => typeof v === "string" && !LEFT.has(v));
+/** Every line, with the key it must be found by: a line found as another's words would show the wrong sentence. */
+const SENT: (readonly [string, string])[] = [
+  ...Object.entries(TABLES).flatMap(([table, lines]) =>
+    Object.entries(lines).flatMap(([k, line]) => {
+      const name = table === "said" || table === "ONE" ? k : `${table}.${k}`;
+      return typeof line === "string" && !LEFT.has(line) ? [[SAME[name] ?? `server.${name}`, line] as const] : [];
+    }),
+  ),
+  ...MADE.map(([k, line]) => [`server.${k}`, line] as const),
+];
 
-beforeAll(() => loadWords(["server", "notices"]));
+beforeEach(async () => {
+  await loadLang("en");
+  await loadWords(["server", "notices"]);
+});
 
-it("every line the server sends a player has its words", () => {
-  for (const line of [...WHOLE, ...MADE]) expect(heardAs(["server", "notices"], line), `no words for "${line}" in i18n/server`).toBe(line);
+it("every line the server sends a player is found as its own words", () => {
+  for (const [key, line] of SENT) {
+    const it = heardKey(AMONG, line);
+    // (Two keys may say the same: either is right.)
+    expect(it && inEnglish(it.key as Key), `"${line}" isn't found as ${key} in i18n/server`).toBe(inEnglish(key as Key));
+    expect(heardAs(AMONG, line)).toBe(line);
+  }
 });
 
 it("no words are left for a line the server doesn't send", () => {
-  const sent = [...WHOLE, ...MADE];
-  const says = (text: string) => {
-    const pattern = text.split(/(\{[^}]*\})/).map((part) => (part.startsWith("{") ? ".+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    return new RegExp(`^${pattern.join("")}$`);
-  };
-  expect(Object.values(words).filter((text) => !sent.some((line) => says(text).test(line)))).toEqual([]);
+  const found = new Set(SENT.map(([key]) => key));
+  expect(Object.keys(words).filter((k) => !found.has(k))).toEqual([]);
 });
 
 it("a line this app doesn't know, and any line in English, shows as it came", async () => {
@@ -209,5 +235,34 @@ it("a line this app doesn't know, and any line in English, shows as it came", as
   await loadLang("de");
   await loadWords(["server", "notices"]);
   expect(fromServer("A newer server's line: 1,500.")).toBe("A newer server's line: 1,500.");
-  await loadLang("en");
+  // (Never as a loose notice's words: "{list} and {last}", "{points} in {mode}".)
+  tryWords({ "notices.and": "{list} und {last}", "notices.pointsIn": "{points} im {mode}" });
+  for (const line of ["Reload the page and try again.", "Something new in the shop.", "A longer search"]) expect(fromServer(line)).toBe(line);
+});
+
+it("in another language: a price is written its way, a player's name stays as they wrote it", async () => {
+  await loadLang("de");
+  await loadWords(["server", "notices"]);
+  tryWords({ "server.priceMoved": "Preis: {price}.", "server.cantTrade": "{name} tauscht nicht.", "server.theirTrades": "{name}: {n} offen.", "notices.rest.shop": "Laden zu." });
+  expect(fromServer(core.priceMoved(1500))).toBe("Preis: 1.500.");
+  expect(fromServer(core.TRADE_LINES.cantTrade("Max 1,000"))).toBe("Max 1,000 tauscht nicht.");
+  expect(fromServer(core.TRADE_LINES.cantTrade("1,000"))).toBe("1,000 tauscht nicht.");
+  expect(fromServer(core.TRADE_LINES.theyTooManyOpen("Max 1,000"))).toMatch(/^Max 1,000: \d+ offen\.$/);
+  expect(fromServer(core.pausedLine("shop"))).toBe("Laden zu.");
+});
+
+it("a full or started lobby is known by the server's own line, whatever the language (Play now asks for the next one)", async () => {
+  await loadLang("de");
+  await loadWords(["server", "notices"]);
+  tryWords({ "server.lobbyFull": "Kein Platz mehr.", "server.matchStarted": "Läuft schon.", "server.findLobby": "Diese Lobby ist full." });
+  vi.stubGlobal("document", new EventTarget());
+  const refused = (message: string) => {
+    const m = new NetMatch("TEST", "Ann", async () => []);
+    (m as unknown as { onMessage(x: object): void }).onMessage({ t: "error", message, now: Date.now() });
+    return [m.error, m.tooLate];
+  };
+  expect(refused(core.SERVER_LINES.lobbyFull)).toEqual(["Kein Platz mehr.", true]);
+  expect(refused(core.SERVER_LINES.matchStarted)).toEqual(["Läuft schon.", true]);
+  expect(refused(core.SERVER_LINES.findLobby)).toEqual(["Diese Lobby ist full.", false]);
+  vi.unstubAllGlobals();
 });

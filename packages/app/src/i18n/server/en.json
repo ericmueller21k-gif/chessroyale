@@ -259,7 +259,6 @@
   "server.dodged": "You left a ranked game before it started: 1 v 1 is locked for a few minutes.",
   "server.pausedTownChat": "Chat is paused.",
   "server.pausedRewards": "Rewards are paused for a moment.",
-  "server.pausedSignin": "Signing in is paused for a moment. You can keep playing as a guest.",
   "server.santaSignIn": "Sign in to face Santa.",
   "server.santaOn": "Your match against Santa is still going.",
   "server.santaNotStarted": "Santa's match couldn't start. Try again.",

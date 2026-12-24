@@ -18,7 +18,7 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
 beforeEach(async () => {
   vi.useFakeTimers();
   [answers, sent] = [[], []];
-  page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  page = Object.assign(new EventTarget(), { visibilityState: "visible", documentElement: {} });
   tab = new EventTarget();
   vi.stubGlobal("document", page);
   vi.stubGlobal("addEventListener", tab.addEventListener.bind(tab));
@@ -70,6 +70,19 @@ describe("back from Stripe's page", () => {
     tab.dispatchEvent(new Event("online"));
     await vi.advanceTimersByTimeAsync(W.laterMs * 3);
     expect(sent).toHaveLength(n);
+  });
+
+  it("says the server's line in the language shown: still confirming, and ended before it was paid", async () => {
+    const words = await import("../src/i18n/index.ts");
+    await words.loadLang("de");
+    await words.loadAllWords();
+    words.tryWords({ "server.buy.paidPending": "Kommt gleich.", "server.buy.paidEnded": "Nicht bezahlt." });
+    const { watchPaid } = await import("../src/payments.ts");
+    const heard: PaidAnswer[] = [];
+    answers = [{ status: "pending", message: BUY_LINES.paidPending }, { status: "ended", message: BUY_LINES.paidEnded }];
+    watchPaid("cs_1", (r) => heard.push(r));
+    await vi.advanceTimersByTimeAsync(W.soonMs);
+    expect(heard).toEqual([{ status: "pending", message: "Kommt gleich." }, { status: "ended", message: "Nicht bezahlt." }]);
   });
 
   it("no answer: says the coins will still arrive and asks again, at once as the connection comes back; a refusal ends it with its line; the pop-up closed, it still asks", async () => {

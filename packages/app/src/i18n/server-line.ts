@@ -1,7 +1,9 @@
-import { lang, loadWords, num, told, wordsHere } from "./index.ts";
+import { heardKey, lang, loadWords, num, say, wordsHere } from "./index.ts";
 
-/** What a server's line is looked up in: its own words, and the notices' for a part that's resting (`notices.rest.*`). */
+/** The words a server's line needs, and what it's looked for among: its own, and the notices' for a part that's resting. No other notice: a
+ * loose one ("{points} in {mode}") would take a line for its own. */
 const WORDS = ["server", "notices"] as const;
+export const AMONG = ["server", "notices.rest"] as const;
 
 /** Loads the words for the server's lines, where the language shown needs them (main.tsx, as the app starts). */
 export function loadServerWords(): void {
@@ -15,7 +17,9 @@ export function loadServerWords(): void {
 export function fromServer<T extends string | null | undefined>(line: T): T {
   if (!line || lang() === "en") return line;
   loadServerWords();
-  const said = told(WORDS, line);
-  // (A price comes written the English way, "1,200": as the language shown writes it.)
-  return (said === line ? line : said.replace(/\b\d{1,3}(,\d{3})+\b/g, (n) => num(Number(n.replaceAll(",", ""))))) as T;
+  const it = heardKey(AMONG, line);
+  if (!it) return line;
+  // (A price comes written the English way, "1,200": as the language shown writes it. A player's name stays as they wrote it.)
+  const vars = Object.entries(it.vars).map(([k, v]) => [k, k !== "name" && /^\d{1,3}(,\d{3})+$/.test(v) ? num(Number(v.replaceAll(",", ""))) : v]);
+  return say(it.key, Object.fromEntries(vars)) as T;
 }

@@ -44,6 +44,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   the answer enters the app, finds it in `i18n/server`, names and numbers read back out; a line it doesn't know stays as it came. Never
   a player's own words. A new line goes in core's `SERVER_LINES` (or its feature's table) and `i18n/server/en.json`;
   `test/server-lines.test.ts` holds the two equal and lists what stays English (admins' lines, three trade lines with a day in them).
+  Code that decides by a line reads the server's own, before `fromServer` (`NetMatch.tooLate`), never the one shown.
 - **Words for core's things, found by id or by their English:** quick chat's lines (`say-words.ts`: a pick travels as its id, so each reader
   sees their own language), quests (`quest-words.ts`), the Weekly Cup's lines from the server (`cupLine`), what's resting (`rest-words.ts`).
 - **Ranks:** `rankShown(rank)` ("Gold II – 45") and its parts, in `rank-words.ts`, never core's `rank.label`.

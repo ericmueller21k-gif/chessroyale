@@ -275,13 +275,14 @@ export async function startStripeCheckout(pack: { id: string; cents: number }, r
   return r.url;
 }
 
-/** What the way back from Stripe answers: the coins added, still confirming, or why not (the server's line). */
+/** What the way back from Stripe answers: the coins added, still confirming, or why not (the server's line, in the language shown). */
 export type PaidAnswer = { status: "paid"; coins: number; first: boolean } | { status: "pending"; message: string } | { status: "ended"; message: string };
 
 /** Back from Stripe's page: the server credits the account's own checkout from Stripe's word (never from this address's). */
 export async function confirmPaid(session: string): Promise<PaidAnswer> {
   const r = await api<PaidAnswer>("/api/buy/paid", { method: "POST", body: JSON.stringify({ session }) });
-  if (r.status === "paid") await refreshProfile().catch(() => undefined);
+  if (r.status !== "paid") return { ...r, message: fromServer(r.message) };
+  await refreshProfile().catch(() => undefined);
   return r;
 }
 
