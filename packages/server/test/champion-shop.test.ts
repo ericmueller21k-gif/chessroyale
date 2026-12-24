@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, PAGE_TOO_OLD } from "@chessroyale/core";
 import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sql } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -253,9 +253,9 @@ describe("the routes", () => {
       expect((await call(1, now)).status, path).toBe(200);
       expect((await call(1, now - 1)).status, path).toBe(200);
       expect([await coins(), ops()]).toEqual([now * 2, 1]);
-      // (A page from before prices were sent.)
-      expect((await call(2)).status, path).toBe(200);
-      expect(await coins()).toBe(now);
+      // (A page from before prices were sent: asked to reload. Every route: shop-buy.test.ts.)
+      expect(await call(2), path).toEqual({ status: 409, body: { message: PAGE_TOO_OLD, price: now } });
+      expect(await coins()).toBe(now * 2);
       expect(await ledgerMismatches(sql, id)).toEqual([]);
     }
   });
@@ -269,7 +269,7 @@ describe("the routes", () => {
       const res = (await handleAccountApi(req, { DB: d1, ...env } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
       return { status: res.status, body: (await res.json()) as Record<string, unknown> };
     };
-    const buy = { request: tap(1), roll: ["ninja"] };
+    const buy = { request: tap(1), roll: ["ninja"], price };
     expect(await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" }, "BE")).toEqual({ status: 403, body: { message: CHAMPION_LINES.noBuying } });
     expect((await call("/api/shop/champion", buy, { TEST_SWITCHES: "1", PAUSE_SHOP: "1" })).status).toBe(503);
     const got = await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" });
@@ -284,7 +284,7 @@ describe("the routes", () => {
   it("outside a test server the app's own roll is ignored: the buy draws from the champions on sale", async () => {
     const { d1, token } = await player(price);
     const origin = "http://localhost";
-    const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), roll: ["not-on-sale"] }) });
+    const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), price, roll: ["not-on-sale"] }) });
     const res = (await handleAccountApi(req, { DB: d1 } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
     expect(res.status).toBe(200);
     expect(SHOP.champions.roll).toContain(((await res.json()) as { bought: { champion: string } }).bought.champion);

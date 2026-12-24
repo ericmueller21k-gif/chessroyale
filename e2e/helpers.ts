@@ -70,7 +70,7 @@ let questsSeenDefault = true;
 
 /**
  * A new player's first games (packages/app/src/first-games.ts, GAMES_KEY; Dec 3): home's pop-ups wait for a first finished game, and the
- * bots of a bots-only 50 v 50 vote Strong and Normal in the first few. Every context starts with this device's count past them, so tests
+ * bots of a bots-only 50 v 50 vote Strong, Normal and Rapid in the first few. Every context starts with this device's count past them, so tests
  * see home and the votes as before. A test of a new player sets `test.use({ newPlayer: true })`.
  */
 async function markPastFirstGames(context: import("@playwright/test").BrowserContext) {

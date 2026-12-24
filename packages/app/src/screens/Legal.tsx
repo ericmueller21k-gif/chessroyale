@@ -215,11 +215,12 @@ export function Privacy() {
           <>
             with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years from each sale, under
             one shared "deleted" account, with only the day and without your note, and with Stripe's reference so a late refund or
-            chargeback can still be handled. If your account is closed after a second chargeback, everything is kept for{" "}
+            chargeback can still be handled. A refund that's still on its way to you keeps its exact time until it's sent. If your account is closed after a second chargeback, everything is kept for{" "}
             {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it. From the closing
             until {PAYMENTS.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id. A hash can't be turned back into the
             address, and we use it only to stop a new account made with either from buying coins after those chargebacks. If you delete
-            an account that has had refunds or chargebacks, or where buying is paused, we keep those counts and when the pause ends for{" "}
+            an account that has had refunds or chargebacks, where buying is paused, or whose coin balance is below zero, we keep those counts,
+            when the pause ends and that balance for{" "}
             {PAYMENTS.closed.barYears} years under the same kind of hash, so a new account made with that email address or Google account
             carries them on.
           </>
@@ -615,7 +616,7 @@ export function Terms() {
           If you charged back because we didn't deliver your coins or didn't refund what we owed you, it doesn't count against you.
           Email <Mail /> and we'll reopen the account or lift the pause.
         </li>
-        <li>Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over.</li>
+        <li>Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over. A coin balance below zero carries over to the new account too.</li>
         <li>
           A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
           {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. From the

@@ -167,9 +167,10 @@ export const BUY_LINES = {
   country: "Coin packs aren't sold in your country yet. You can still earn coins by playing.",
   /**
    * The wallet below zero (Dec 3, the money review's issue 3: a chargeback took back coins already spent): a pack bought now would
-   * first pay that back, so Buy is greyed until coins earned by playing have.
+   * first pay that back, so Buy is greyed until coins earned by playing have. It says why the count is below zero, on whichever account of
+   * the player's that is (a debt follows them past a deleted account, Dec 23).
    */
-  belowZero: "Your coin balance is below zero. The coins you earn pay that back, and then you can buy again.",
+  belowZero: "You spent coins that were refunded or charged back, so your balance is below zero. Earn it back to buy again.",
   /** A hold's: no reason, no date (the design's section 3). */
   held: "Purchasing isn't available on this account.",
   /** The design's line for a closed account's sign-in (section 4); until PR 9 refuses that sign-in, its Buy says it too. */
@@ -187,6 +188,8 @@ export const BUY_LINES = {
   noPack: "That coin pack isn't sold.",
   /** A checkout recorded before that's no longer pending (paid or expired): PR 8 makes a new one, never sends the player to it. */
   ended: "That checkout has ended. Try again.",
+  /** A Buy that finds the last checkout paid (Dec 23: the browser's back from Stripe's page after paying): no other page opens; Pay again does. */
+  wentThrough: "Your last payment went through and your coins were added. To buy another pack, press Pay again.",
   /** A checkout its statement refused with nothing else to say why (the account changed between the reads). */
   retry: "That didn't go through. Try again.",
   // ---- Stripe's checkout and the way back (PR 8, Dec 13; the server's checkout.ts) ----
@@ -367,11 +370,11 @@ export const REFUND_LINES = {
   retry: "That didn't go through. Try again.",
 } as const;
 
-/** How many item returns are left, as the Purchases page says it; and, once champions are on sale, that they aren't among them. */
+/** How many item returns are left, as the Purchases page says it, and what can't be returned (random champions once they're on sale). */
 export const returnsLeftLine = (left: number, champions: boolean = SHOP.champions.roll.length > 0): string =>
   left <= 0
     ? REFUND_LINES.returnsUsed
-    : `You can return ${left} more ${left === 1 ? "item" : "items"} that you bought with coins, and get those coins back.${champions ? " Random champions can't be returned." : ""}`;
+    : `You can return ${left} more ${left === 1 ? "item" : "items"} that you bought with coins, and get those coins back. ${champions ? "Crates, crate keys and random champions" : "Crates and crate keys"} can't be returned.`;
 
 /**
  * A refund of this purchase now, with `coins` in the wallet: its unspent coins (never more than the wallet holds: after a chargeback

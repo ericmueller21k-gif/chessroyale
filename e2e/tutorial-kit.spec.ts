@@ -221,6 +221,26 @@ test("the tutorials' list opens from your card on home and from the bottom of Se
   await expect(page.locator('.tut-root[data-tutorial="duel"]')).toBeVisible({ timeout: 30_000 });
 });
 
+test("\"Don't show this on my home page\", ticked on the list, takes the button off home for good; Settings keeps the list, and unticking brings it back (Eric, Dec 24)", async ({ page }) => {
+  const link = page.getByTestId("home-tutorials");
+  const tick = page.getByTestId("tutorials").getByRole("checkbox", { name: "Don't show this on my home page" });
+  await page.goto("/?nolanding");
+  await link.click({ timeout: 30_000 });
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  await page.keyboard.press("Escape");
+  await expect(link).toHaveCount(0);
+  await page.goto("/?nolanding");
+  await expect(page.getByRole("button", { name: "View profile", exact: true })).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await page.goto("/settings");
+  await page.getByTestId("settings-tutorials").click();
+  await expect(tick).toBeChecked();
+  await tick.uncheck();
+  await page.goto("/?nolanding");
+  await expect(link).toBeVisible({ timeout: 30_000 });
+});
+
 test("asked for from the list while a match is on: the list stays and its row says why, and nothing in it moves", async ({ page }) => {
   // (The lobby you're queued in goes quiet once you've stepped out of it: it never fills and takes you in while the list is looked at.)
   let quiet = false;

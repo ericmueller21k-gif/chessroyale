@@ -5759,6 +5759,11 @@ export const PAYMENTS = {
    */
   itemReturns: 2,
   /**
+   * Back from Stripe's page while the payment is still being confirmed (Dec 23): the app asks again every `soonMs`, `soon` times, then every
+   * `laterMs`, `later` times, and whenever the page is looked at again.
+   */
+  paidAsk: { soonMs: 2000, soon: 5, laterMs: 15_000, later: 20 },
+  /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.
    *   - `minAge`: under it, never (FTC v. HoYoverse, Jan 2025). `adultAge`: under it, the monthly cap. Both whole years, counted from

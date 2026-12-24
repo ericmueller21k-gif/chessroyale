@@ -38,8 +38,8 @@ import { type WaysIn } from "./signed-in.ts";
  * Buying coins through Stripe (payments PR 8, Dec 13; the design's section 1; docs/areas/payments.md; the calls: stripe.ts). Every
  * write goes through purchases.ts (its rule, its statements); this file only decides when.
  *   - **The checkout** (POST /api/buy/checkout, startCheckout): who may buy is checked before anything is made at Stripe, then the
- *     session (idempotent on the app's request id), then the account's other pending checkouts are closed at Stripe (one paid meanwhile
- *     is credited), then recordCheckout (its statement holds the rule); refused there, the new session is expired. Only then does its URL
+ *     account's pending checkouts are closed at Stripe (one paid meanwhile is credited, and the Buy says so and stops there), then the
+ *     session is made, then recordCheckout (its statement holds the rule); refused there, the new session is expired. Only then does its URL
  *     reach the browser.
  *   - **Credit once, from Stripe's word** (settle): the webhook, the return trip (`/shop?paid=<session>`) and the sweep all read the
  *     session from Stripe and hand it to creditPurchase (op `pay:<ref>`), so whichever comes first credits and the rest change nothing.
@@ -104,25 +104,35 @@ async function closeCheckout(sql: Sql, stripe: Stripe, id: string, now: number):
   await applySession(sql, stripe, await expireSession(stripe, id), now);
 }
 
-/** What the checkout answers: Stripe's page, or why not (its HTTP status; `reload`: the price shown is no longer the price). */
-export type CheckoutStart = { ok: true; url: string } | { ok: false; status: number; message: string; reload?: true };
+/** What a Buy says when an earlier checkout turns out paid (Dec 23): credited, or refunded at once. Null: it wasn't paid (or isn't the account's). */
+async function paidWord(sql: Sql, stripe: Stripe, userId: string, id: unknown, now: number): Promise<string | null> {
+  const r = await returnCheck(sql, stripe, userId, id, now);
+  return r.status === "paid" ? BUY_LINES.wentThrough : r.message === BUY_LINES.paidRefunded ? r.message : null;
+}
+
+/**
+ * What the checkout answers: Stripe's page and its session, or why not (its HTTP status; `reload`: the price shown is no longer the price;
+ * `ended`: this Buy is over, as when an earlier checkout was paid, so the next press is a new one).
+ */
+export type CheckoutStart = { ok: true; url: string; session: string } | { ok: false; status: number; message: string; reload?: true; ended?: true };
 
 /**
  * A Buy (POST /api/buy/checkout {pack, cents, request}): Stripe's page for the pack, for this account. In order:
  *   1. **Paused** (PAUSE_PAYMENTS): nothing is made at Stripe at all.
  *   2. The pack, and **the price shown is the price charged** (PR 7's delta review D2): `cents` must be the server's price now, else
  *      refused with `reload` and nothing made (the screen reads the packs again).
- *   3. **Who may buy** (core's rule as buyStatus answers it, with the band question first): refused with its line, nothing made.
- *   4. The session at Stripe, its Idempotency-Key from the account and the app's request id (a retried request answers the same
- *      session). Still pending here (a retry), it's sent again.
- *   5. Every other pending checkout of the account's closed at Stripe (one paid meanwhile is credited), then recordCheckout (the rule
- *      again, in its statement). Refused: the new session expired at Stripe, and the line.
+ *   3. **The last page this player was sent to** (`after`, its session, from the app; Dec 23): paid, the answer says so and no other page
+ *      opens (`ended`). It comes before the rule, which that payment can change (the 16-17 month's cap).
+ *   4. **Who may buy** (core's rule as buyStatus answers it, with the band question first): refused with its line, nothing made.
+ *   5. Every pending checkout of the account's closed at Stripe; one paid meanwhile is credited, and the answer says so, as in 3.
+ *   6. The session at Stripe, then recordCheckout (the rule again, in its statement). Refused: the new session expired at Stripe, and
+ *      the line.
  */
 export async function startCheckout(
   sql: Sql,
   stripe: Stripe,
   user: Pick<User, "id"> & WaysIn,
-  body: { pack?: unknown; cents?: unknown; request?: unknown },
+  body: { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown },
   c: { country: string | null; paused: boolean; onSale: boolean; origin: string; now: number },
 ): Promise<CheckoutStart> {
   if (c.paused) return { ok: false, status: 409, message: BUY_LINES.paused };
@@ -131,17 +141,27 @@ export async function startCheckout(
   if (body.cents !== pack.cents) return { ok: false, status: 409, message: BUY_LINES.priceChanged, reload: true };
   const request = requestId(body.request);
   if (!request) return { ok: false, status: 400, message: BUY_LINES.retry };
+  const before = body.after === undefined ? null : await paidWord(sql, stripe, user.id, body.after, c.now);
+  if (before) return { ok: false, status: 409, message: before, ended: true };
   const line = checkoutLine(await buyStatus(sql, user.id, c.country, c.now, c.paused, c.onSale), pack.id);
   if (line) return { ok: false, status: 409, message: line };
-  const made = await createCheckout(stripe, pack, c.origin, c.now, await checkoutKey(user.id, request));
-  for (const id of await pendingCheckouts(sql, user.id)) if (id !== made.id) await closeCheckout(sql, stripe, id, c.now);
+  let word: string | null = null;
+  for (const id of await pendingCheckouts(sql, user.id)) {
+    await closeCheckout(sql, stripe, id, c.now);
+    word = (await paidWord(sql, stripe, user.id, id, c.now)) ?? word;
+  }
+  // (Credited by the webhook since `after` was looked at, so no longer pending.)
+  if (!word && body.after !== undefined) word = await paidWord(sql, stripe, user.id, body.after, c.now);
+  if (word) return { ok: false, status: 409, message: word, ended: true };
+  const made = await createCheckout(stripe, pack, c.origin, c.now, await checkoutKey(user.id, request, c.now));
   const rec = await recordCheckout(sql, user, pack.id, made.id, c.now, c.country, c.paused, c.onSale);
   if (!rec.ok || !made.url) {
     // (Refused (or Stripe gave no page): this session is closed, so it can never be paid.)
     await expireSession(stripe, made.id).catch(() => undefined);
-    return { ok: false, status: 409, message: rec.ok ? BUY_LINES.retry : rec.message };
+    // (`ended`: pressed twice within a second, this page is the first press's, closed above, so the next press starts again.)
+    return { ok: false, status: 409, message: rec.ok ? BUY_LINES.retry : rec.message, ...(!rec.ok && rec.message === BUY_LINES.ended ? { ended: true as const } : {}) };
   }
-  return { ok: true, url: made.url };
+  return { ok: true, url: made.url, session: made.id };
 }
 
 /** What the return trip answers the coin screen: the coins added (and whether it was the first purchase), still confirming, or why not. */

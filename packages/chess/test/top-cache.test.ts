@@ -28,4 +28,26 @@ describe("TopMovesCache", () => {
     await cache.get(a.engine, "f1"); // forgotten: searched again on the engine asked
     expect(a.calls).toEqual(["f1", "f3", "f1"]);
   });
+
+  it("keeps a search it starts itself: asked again, or prefetched after, it isn't searched twice; the next prefetch without it forgets it", async () => {
+    const a = fakeEngine();
+    const b = fakeEngine();
+    const cache = new TopMovesCache(8);
+    const first = cache.get(a.engine, "f1");
+    expect(cache.get(b.engine, "f1")).toBe(first);
+    cache.prefetch([b.engine], ["f1"]);
+    expect(await cache.get(b.engine, "f1")).toEqual([{ move: "e2e4", expected: 0.5 }]);
+    expect([a.calls, b.calls]).toEqual([["f1"], []]);
+    cache.prefetch([b.engine], ["f2"]);
+    await cache.get(a.engine, "f1");
+    expect(a.calls).toEqual(["f1", "f1"]);
+  });
+
+  it("a search that failed isn't kept", async () => {
+    const a = fakeEngine();
+    const broken: EngineLike = { ...a.engine, topMoves: async () => Promise.reject(new Error("no engine")) };
+    const cache = new TopMovesCache(8);
+    await expect(cache.get(broken, "f1")).rejects.toThrow("no engine");
+    expect(await cache.get(a.engine, "f1")).toHaveLength(1);
+  });
 });

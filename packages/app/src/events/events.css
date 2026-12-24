@@ -68,6 +68,22 @@
   min-width: 0;
   font-size: 11px;
 }
+/* (Home's Events button: the words alone, no box in its box: Eric, Dec 24. LIVE and Check in keep their color.) */
+.fd-events-card .ev-chip {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+}
+.fd-events-card .ev-chip.live {
+  color: var(--fd-danger);
+}
+.fd-events-card .ev-chip.go {
+  color: var(--fd-gold-text);
+}
+.fd-events-card .ev-chip .ev-dot {
+  background: currentColor;
+}
 .ev-dot {
   width: 7px;
   height: 7px;

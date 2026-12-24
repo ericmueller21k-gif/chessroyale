@@ -161,7 +161,7 @@ export function WatchScreen({
           <strong>{sideName(side)}{choosing.length === 1 ? "" : " team"}</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
         </div>
         <div class="board-row" data-tut="board">
-          <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} />
+          <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} read={!!match.boss} />
           {/* (Cut, watching to the podium (the 50 v 50 rework's Spectate): no premoves, nothing of yours to play.) */}
           <Board fen={shown.fen} orientation={team === "w" ? "white" : "black"} lastMove={shown.lastMove} premove={spectating ? undefined : { key: seatKey(match, board.id, team), side: team }}>
             {!counting && deadline > 0 && <TimerBar startsAt={startsAt} deadline={deadline} total={Math.max(1, deadline - startsAt)} />}
@@ -745,6 +745,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           fen={stand ? fen : fenAfter}
           orientation={orientation === "white" ? "w" : "b"}
           evaluate={(f) => match.evaluate(f)}
+          read={!!match.boss}
           override={plunge}
         />
         <Board fen={onBoard.fen} orientation={orientation} turn={view.turn} lastMove={onBoard.lastMove} decor={/* (The marks before the fire, and before the move until it's played; a Last Stand's undone move: as the state has them.) */ battleDecor(match.boss, { reveal: stand ? null : { move: mine.result.playedMove, fenBefore: fen, played } })} marks={stand && played && ts < LAST_STAND.crashAt ? { [mine.result.playedMove.slice(2, 4)]: "ls-blunder" } : undefined} premove={{ key: seatKey(match, board.id, team ?? sideToMove(fen)), side: team ?? sideToMove(fen), watch: true }}>
@@ -1003,8 +1004,8 @@ export function CrowdCut({
       onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
     >
       <div class="cut-head">
-        <span class="cut-badge">CUT</span>
-        <span>
+        <span class="cut-badge" data-tut="cut">CUT</span>
+        <span data-tut="cut">
           {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}
           {knockedOut.length ? `${knockedOut.length} out` : "Nobody out"} ·{" "}
           {keep !== null ? `${final ? "1 v 1" : stillIn} next` : `${aliveAfter} left${final ? ` · the ${next.toLowerCase()} is next` : ""}`}
@@ -1013,7 +1014,7 @@ export function CrowdCut({
       <div class="judge-stage">
         <GavelPiece slam={slammed} />
       </div>
-      <div class="pawn-grid" role="img" aria-label={`${aliveAfter} players through, ${knockedOut.length} cut`}>
+      <div class="pawn-grid" data-tut="cut" role="img" aria-label={`${aliveAfter} players through, ${knockedOut.length} cut`}>
         {seats.map((p) => {
           const side = p.team === "b" ? "b" : "w";
           const { look } = pawnLook(p);

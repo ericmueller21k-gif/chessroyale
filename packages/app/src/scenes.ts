@@ -73,6 +73,7 @@ export const SCENES: readonly Scene[] = [
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "crowd-unscored", name: "50 v 50: end page, some moves couldn't be checked (pays as a solo game)", view: "crowdUnscored" },
   { id: "crowd-resigned", name: "50 v 50: end page, you resigned", view: "crowdResigned" },
+  { id: "crowd-cut-left", name: "50 v 50: end page, you were cut and skipped to your result", view: "crowdCutLeft" },
   { id: "crowd-away", name: "50 v 50: end page, removed for being away", view: "crowdAway" },
   { id: "squads", name: "Squads: end page", view: "squads" },
   { id: "squads-out", name: "Squads: the knocked-out card", view: "squadsOut" },

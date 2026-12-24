@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CROWD_CUTS, CROWD_SETTINGS, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
-import { cutCountdown, lossRows, nextCutValue, shortCountdown, stagesAhead, sidesLeft, stagesLine, yourMoveLine } from "../src/game.ts";
+import { cutCountdown, lossRows, medalOf, nextCutValue, shortCountdown, stagesAhead, sidesLeft, stagesLine, towerView, yourMoveLine, type Standing } from "../src/game.ts";
 import { endWords } from "../src/components/Podium.tsx";
 
 /** The results table names what was played (the audit, Oct 15: a boss battle's row read "Duel"). */
@@ -66,6 +66,32 @@ describe("the 50 v 50 rework's words", () => {
     expect(sidesLeft(left)).toBe("21 v 15");
     expect(stagesLine(stagesAhead(s, 7, 40), sidesLeft(left))).toBe("The 21 v 15 plays moves 40-42, then the 1 v 1 from move 43.");
     expect(stagesAhead(s, 1, 15)[0]).toEqual({ size: 34, from: 15, to: 18 });
+  });
+  it("ties show as ties while you play: equal points share the best place; the order, the cut line and the places of those out stay (Dec 23)", () => {
+    // (Two sums of the same scores can differ in the last bits: still a tie.)
+    const points = [1.26, 1.26, 0.1 + 0.2, 0.3, 0.3, -2, -2];
+    const rows = points.map((p, i) => ({ id: `p${i}`, team: i === 1 ? "b" : "w", points: p, out: i === 6, placement: i === 6 ? 7 : null, cut: i === 5, isYou: i === 3 })) as unknown as Standing[];
+    const m = { settings: s, stage: 0, totalPlayers: 7, cutoff: 5, standings: () => rows };
+    const ties = (v: { standings: Standing[] }) => v.standings.map((r) => [r.id, r.tie]);
+    expect(ties(towerView(m, "all"))).toEqual([["p0", 1], ["p1", 1], ["p2", 3], ["p3", 3], ["p4", 3], ["p5", undefined], ["p6", undefined]]);
+    // (Your team's own list: its places are its own.)
+    expect(ties(towerView(m))).toEqual([["p0", undefined], ["p2", 2], ["p3", 2], ["p4", 2], ["p5", undefined], ["p6", undefined]]);
+    expect(towerView(m).cutoff).toBe(4);
+    // A boss battle's and Classic's places stay as they were.
+    expect(ties(towerView({ ...m, settings: { ...DEFAULT_SETTINGS, ...RAID_SETTINGS } }, "all")).every(([, t]) => t === undefined)).toBe(true);
+  });
+  it("a shared place is gold, silver or bronze only while 3 players or fewer share it, everyone on it the same (Dec 23)", () => {
+    const medals = (points: number[], out = 0) => {
+      const rows = points.map((p, i) => ({ id: `p${i}`, team: "w", points: p, out: i >= points.length - out, isYou: i === 0 })) as unknown as Standing[];
+      const { standings } = towerView({ settings: s, stage: 0, totalPlayers: rows.length, cutoff: rows.length, standings: () => rows }, "all");
+      return standings.map((r, i) => medalOf({ ...r, rank: i + 1 }, standings));
+    };
+    expect(medals([4, 3, 2, 1])).toEqual([1, 2, 3, null]);
+    expect(medals([4, 4, 4, 1])).toEqual([1, 1, 1, null]);
+    expect(medals([4, 4, 4, 4, 1])).toEqual([null, null, null, null, null]);
+    expect(medals([4, 3, 3, 3, 1])).toEqual([1, 2, 2, 2, null]);
+    expect(medals([4, 3, 2, 2, 2, 2])).toEqual([1, 2, null, null, null, null]);
+    expect(medals([4, 4, 1, 4], 1)).toEqual([1, 1, 3, null]);
   });
   it("your own turn's line: \"Your move.\", and after the third miss that the next one removes you (Dec 21)", () => {
     const allowed = s.crowdMisses!.allowed;

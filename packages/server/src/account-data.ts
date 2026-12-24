@@ -350,30 +350,20 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => forgetTester(cond("user_id = ? OR email = ?", u.id, u.email)),
   },
   {
-    // The ledger (ledger.ts, Nov 6): every change to the player's coins, crates, crate keys, tokens, shop items, crate items, boss
-    // crates and Welcome Crates (what, how many, why, from which game, battle or crate, and when). Deleting: every balance above is
-    // closed in it and goes (wallets, inventory, items, boss_tokens, boss_crates, welcome_crates), then the account's ledger id; the
-    // ledger's rows stay, naming nobody (it's append-only).
-    name: "ledger",
-    tables: ["ledger", "ledger_accounts"],
-    export: (sql, u) => ledgerDownload(sql, u.id),
-    // (Purchases, Nov 26: kept as DELETED_ID's, their unspent coins closed with the rest: eraseMoves.)
-    erase: (u, { now }) => eraseMoves(u.id, now, DELETED_ID),
-  },
-  {
     // Purchases (purchases.ts, Nov 26, payments PR 5): each coin pack the player began to buy or bought (the pack, its coins and how
     // many are unspent, the price and tax, Stripe's payment reference, the card's country, paid, refunded or disputed, when), and each
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
     // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. And what an admin did to its payments
     // (PR 10's log: what and when, never who, and never the admin's own words for why, the log's `reason` (Dec 17, a trade's reversal): a
     // person answers a request for those, as the privacy policy says of the reasons behind moderators' decisions). Deleting: both are
-    // sales records, kept for tax as DELETED_ID's, naming nobody: the purchases by the ledger's part (above), the refunds here, without
+    // sales records, kept for tax as DELETED_ID's, naming nobody: the purchases by the ledger's part (below), the refunds here, without
     // the comment; the admins' log with them, with only the day and without its `reason`. A closed account
     // (the 2nd chargeback) also leaves its email and Google id hashed in closed_identities, with no account (Dec 2), so a new account made
     // with either can't buy; the download says whether this account's are there (`closedAccountBefore`), never another account's.
     name: "purchases",
     // (Dec 3, the money review's issue 4: its refunds and chargebacks counted and its hold, kept by its hashed email and Google id in
-    // payment_counts, so the next account made with either takes them back: deleting doesn't start them over. purchases.ts countRows.)
+    // payment_counts, so the next account made with either takes them back: deleting doesn't start them over. purchases.ts countRows. A
+    // balance below zero too (Dec 23), read from the wallet: so this store's erase comes before the ledger's, which takes the wallet.)
     tables: ["purchases", "refunds", "payments_log", "closed_identities", "payment_counts"],
     export: async (sql, u) => ({ ...(await purchasesDownload(sql, u.id)), closedAccountBefore: await closedBefore(sql, u, Date.now()) }),
     erase: (u, { now, signIn }) => [
@@ -383,6 +373,17 @@ export const ACCOUNT_STORES: AccountStore[] = [
       // them already; this refreshes `at` to the erase's time, which the barYears count from.)
       ...closedIdentityRows(signIn, u.id, now),
     ],
+  },
+  {
+    // The ledger (ledger.ts, Nov 6): every change to the player's coins, crates, crate keys, tokens, shop items, crate items, boss
+    // crates and Welcome Crates (what, how many, why, from which game, battle or crate, and when). Deleting: every balance above is
+    // closed in it and goes (wallets, inventory, items, boss_tokens, boss_crates, welcome_crates), then the account's ledger id; the
+    // ledger's rows stay, naming nobody (it's append-only).
+    name: "ledger",
+    tables: ["ledger", "ledger_accounts"],
+    export: (sql, u) => ledgerDownload(sql, u.id),
+    // (Purchases, Nov 26: kept as DELETED_ID's, their unspent coins closed with the rest: eraseMoves.)
+    erase: (u, { now }) => eraseMoves(u.id, now, DELETED_ID),
   },
   {
     // Boingo's claw machine (claw.ts, Nov 6): every play the player made (which boss's token, won or not, the crate it won, when).

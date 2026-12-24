@@ -28,7 +28,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `checkout.ts`, `stripe.ts`; the app's `StripeCheckout`; right under Pay, live and test mode alike, "You'll be redirected to Stripe for
   payment.", Eric, Dec 13): Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id} and goes
   to Stripe; back at `/shop?paid=<session>` the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
-  address's: "N coins added."; `?paid=canceled`: no money taken). Then **the coin reveal** (Dec 13,
+  address's: "N coins added."; `?paid=canceled`: no money taken; no answer, or not paid yet: it keeps asking as `PAYMENTS.paidAsk` says, `watchPaid`, Dec 23). Then **the coin reveal** (Dec 13,
   [2026-12-13-coin-reveal-and-best-value.md](../decisions/2026-12-13-coin-reveal-and-best-value.md); `components/CoinReveal.tsx`,
   `PAYMENTS.reveal`): coins drop onto the pack's pile and a bonus pile beside it (`revealSplit`: the base at the 200 pack's rate, so the
   bonus is the chip's "+N%"), with the end screen's coin sounds; once per checkout on a device (`revealShown`), before the first purchase's pop-up. A test key sells to admins only ("Test mode: no real money."), even
@@ -159,7 +159,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   item returns, chargebacks, closing and the email path (PR 9, above). The admins' Payments tab (PR 10, above). Stripe (PR 8, Dec 13: below).
 - **Stripe** (PR 8; `stripe.ts`: form-encoded `fetch` with `STRIPE_SECRET_KEY`, no SDK, `Stripe-Version` pinned; `checkout.ts`). The
   session: `mode=payment`, the pack's price inline before tax, cards (and wallets) only, Stripe Tax only while the account's tax settings
-  are active, `expires_at` 31 minutes, its Idempotency-Key a hash of the account and the request id, no `client_reference_id`, email or
+  are active, `expires_at` 31 minutes, its Idempotency-Key a hash of the account, the request id and the second, no `client_reference_id`, email or
   metadata. **`POST /api/stripe/webhook`** (`STRIPE_WEBHOOK_SECRET`; missing: 503): the signature checked first (HMAC-SHA256, every
   `v1`, constant time, 300 s), then `checkout.session.completed` (the session read from Stripe and credited), `.expired`, `charge.refunded`
   (a **Dashboard refund**, ours carrying metadata `key` skipped: `dashboardRefund`, once by Stripe's id, the coins back in proportion, all
@@ -204,7 +204,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   5. outside the US and Canada (`request.cf.country`; unknown: not sold): "Coin packs aren't sold in your country yet. You can still
      earn coins by playing.";
   5b. the wallet below zero (Dec 3, the money review's issue 3; [2026-12-03-below-zero.md](../decisions/2026-12-03-below-zero.md)):
-     "Your coin balance is below zero. The coins you earn pay that back, and then you can buy again." (`BUY_LINES.belowZero`; the
+     "You spent coins that were refunded or charged back, so your balance is below zero. Earn it back to buy again." (`BUY_LINES.belowZero`; the
      checkout's statement holds it too). A pack bought there would first pay the debt, so its card's 520 coins wouldn't be what it gave;
   6. the band question due (never answered, or an under-18 band 6 months after its answer): no line, `askBand`;
   7. under 16: "Buying coins is for players 16 and older.";
@@ -227,7 +227,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   replaces it).
 - **One open checkout at a time** (every account): open = pending and made less than `checkoutMinutes` (30) ago. A new Buy replaces
   it: a Buy closes each pending one at Stripe first (`pendingCheckouts`; one paid meanwhile is credited), then here (`expireCheckout`: pending → `expired`), then makes the new
-  one. Two Buys at once: the second is refused ("Another checkout is open. Finish it, or try again in a moment.").
+  one. One that was paid (closing finds it, or the app's `after` names it): "Your last payment went through…", no other page, and the next Pay is a new Buy (Dec 23). `after` is kept in the page's memory, so a page loaded afresh doesn't send it: a payment credited by then shows in the coin count alone. Two Buys at once: the second is refused ("Another checkout is open. Finish it, or try again in a moment.").
 - **A checkout** (`recordCheckout(sql, user, pack, session, now, country)`, PR 8 calls it once Stripe has made the session, with the
   request's country): a pending row with the pack's coins and price as they are then, and its ledger reference; only by the rule
   (`checkoutLine`: the pack's line, or "Before you buy coins: when were you born?" while the band question is due) and with no other
@@ -252,7 +252,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 - **A hold** (the quiet flag, the design's section 3): `holdCount` (a statement in a refund's, a support refund's and a chargeback's
   batch, guarded by their op; item returns don't count) adds 1 to `refund_count`; the 3rd (`PAYMENTS.hold.after`) sets `hold_until` 90 days on (`days`), each after
   starts them again, never shortening a later end. Held until the moment before `hold_until`. While held, buying stops and the player's
-  Refund is greyed (PR 9; support's email path still refunds); earning and spending work. **`POST /api/buy/tap`** (`heldTap`; this site's page only): a greyed Buy tapped while held adds 1 to
+  Refund is greyed (PR 9; support's email path still refunds), and the account can't trade (Dec 23: checked at the offer, at each confirmation
+  and as the trade settles; `heldTradesOff` ends its open trades with the hold: [shop.md](shop.md)); earning and spending work. **`POST /api/buy/tap`** (`heldTap`; this site's page only): a greyed Buy tapped while held adds 1 to
   `held_taps`, at most one a minute an account (`tapGapMs`, in each Worker instance's memory as the API's limits), never when not held
   (nor closed, nor a guest's row: its statement checks all three); answers {counted}.
 - **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` and, since Dec 3, the Crate Key's `buyKey`; since Dec 17 the Forge's `buyForge`, behind `TRACKERS.enabled`: [scoresheets.md](scoresheets.md)), then the oldest purchase's
@@ -268,15 +269,16 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   read. For the profile's "Refundable N" (PR 7); each Refund button's own amount is core's `refundOffer` (PR 9). While the account is
   held, `purchaseList` answers 0 (every Refund is then greyed, so the profile's line, Purchases' line and Delete account's offer never
   point to a greyed button; the hold as its rows read it).
-- **The counts follow the person** (Dec 3, the money review's issue 4): Delete account keeps the account's refunds and chargebacks
-  counted and its hold's end by its hashed email and Google id (`payment_counts`), and the next sign-in with either takes them back, so
-  deleting and signing in again is still held, and the next chargeback is still the 2nd. The terms say so; the privacy policy's
+- **The counts and a balance below zero follow the person** (Dec 3, the money review's issue 4; the balance Dec 23,
+  [2026-12-23-money-fixes.md](../decisions/2026-12-23-money-fixes.md)): Delete account keeps the account's refunds and chargebacks
+  counted, its hold's end and what it owes by its hashed email and Google id (`payment_counts`), and the next sign-in with either takes them back, so
+  deleting and signing in again is still held, still below zero (once: the op `debt:<debt_id>`), and the next chargeback is still the 2nd. The terms say so; the privacy policy's
   Purchases item says what's kept and for how long.
 - **Deleting an account:** purchase and refund rows stay as the shared `deleted` account's (sales records, for tax; a later dispute
   still finds its row by its session or payment intent): their unspent coins closed in the ledger with every balance (`remaining` 0),
   then each purchase's `ref` set to NULL and its `paid_at` and `created_at` cut to their day (its credit legs follow its checkout's
   exact time within minutes, and support finds a kept row by its order number: PR 7's delta review D1), and each refund given a new
-  random op id (`deleted:<hex>`), its comment erased and its `created_at` cut to its day (an exact time is its ledger op's: delta
+  random op id (`deleted:<hex>`), its comment erased and its `created_at` cut to its day (a refund still `pending` keeps its exact time, which its retry needs, until it's sent: Dec 23, `SETTLED_DAY`; an exact time is its ledger op's: delta
   review D1; as deleting does to results). So a kept row has no id and only the day: none can be joined to the ledger by id or time (tested: `purchases.test.ts`,
   "lead to no ledger row"). What's left: the day and the pack can still single out a buyer on a day with one sale of that pack, as a
   kept result's day can (the director and Eric may want more: see Open items). The users columns go with the account. The delete
@@ -292,7 +294,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard`: made in Stripe's Dashboard, once by `stripe_ref` (a UNIQUE index for that kind); `unclaimed`: a payment we never credited, refunded at once; both PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent, or `void` when its purchase was disputed first (Dec 3; a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | With the account; once it goes, without the comment and under a random op id, until `PAYMENTS.salesKeepYears` (7) years after it (`eraseOldSales`) |
 | `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE, reason) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`, or `schedule` for a closed account's erase after 90 days), when, the account, what (refund everything, refund in full, lift hold, reopen, download, erase, reverse trade) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `reason` (Dec 17, a column added by `PURCHASES_COLUMNS`): the admin's own words for why (a trade's reversal), for admins alone, never in a download; NULL for the rest. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day, no `op_id` and no `reason`, once the account goes, or when it went before the row's batch) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"; index `users_closed` on (closed_at, id) where closed, Dec 2); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account (a closed one's: `PAYMENTS.closed.keepDays` days, then erased) |
-| `payment_counts` (kind, hash, refund_count, chargebacks, hold_until, at; PK (kind, hash)) | A deleted account's refunds and chargebacks counted and its hold's end, by its hashed email and Google id (Dec 3, `countRows` in Delete account's batch, only when there's something to keep); the next sign-in with either takes them back onto its account (the larger of each, the later hold; its chargeback message counted as seen) and deletes them (`restoreCounts`, accounts.ts `signIn`) | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `restoreCounts` ignores them) |
+| `payment_counts` (kind, hash, refund_count, chargebacks, hold_until, at, debt, debt_id; PK (kind, hash)) | A deleted account's refunds and chargebacks counted, its hold's end and its coins below zero (`debt`, with `debt_id` shared by its two rows; Dec 23, columns added by `PURCHASES_COLUMNS`), by its hashed email and Google id (Dec 3, `countRows` in Delete account's batch, only when there's something to keep); the next sign-in with either takes them back onto its account (the larger of each, the later hold; its chargeback message counted as seen) and deletes them (`restoreCounts`, accounts.ts `signIn`) | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `restoreCounts` ignores them) |
 | `closed_identities` (kind, hash, at; PK (kind, hash)) | A closed account's email and Google id, hashed as fair play's (`identityHashes`), written by the closing chargeback and again by its erase, deleted by a Reopen (Dec 2): no account, no address; `at` the latest write | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `closedBefore` ignores them) |
 
 ## Code

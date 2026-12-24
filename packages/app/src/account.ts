@@ -1,4 +1,4 @@
-import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP_FREE, SOLO_ABANDON, TRACKERS, boardOfItem, boardPrice, championPrice, crateBoardOf, guestMayCall, offerPrice, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -270,6 +270,8 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { closed?: boolean }).closed === true ? { closed: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
+      // (`ended`: the checkout before this Buy was paid, so the next press is a new Buy: payments.ts startStripeCheckout, Dec 23.)
+      ...((body as { ended?: boolean }).ended === true ? { ended: true } : {}),
       // (`price`: what the thing costs now, where this page showed another: priceNow below.)
       ...(typeof (body as { price?: unknown }).price === "number" ? { price: (body as { price: number }).price } : {}),
       // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
@@ -309,11 +311,14 @@ export function guardGuestRequests(): void {
   };
 }
 
-/** The line a request given up for time shows (no status: read as "offline", failureOf). */
+/** The line a request with no answer shows, given up for time or the connection gone (no status: read as "offline", failureOf). */
 export const NO_ANSWER = "HunChess didn't answer. Check your connection and try again.";
-/** A request that failed on the way: its own error, or, given up for time, NO_ANSWER's (never the browser's "signal timed out"). */
+/**
+ * A request that failed on the way: NO_ANSWER's error, never the browser's own words ("Failed to fetch", "signal timed out"; Dec 23, the
+ * payments audit). One its caller called off (its own `signal`, not a time limit) keeps its error.
+ */
 function gaveUp(e: unknown, signal: AbortSignal | undefined): unknown {
-  return signal?.aborted && (e as { name?: string })?.name === "TimeoutError" ? new Error(NO_ANSWER) : e;
+  return signal?.aborted && (e as { name?: string })?.name !== "TimeoutError" ? e : new Error(NO_ANSWER, { cause: e });
 }
 
 /** One action's id (a boss crate's buy, an open, an admin's grant): the server applies an action once per id (server/ledger.ts). */
@@ -778,7 +783,19 @@ async function readAfterBuy(): Promise<void> {
 export async function buyShopItem(item: string): Promise<void> {
   if (!state.profile) return;
   const part = shopItem(item)?.slot === "chat" ? (a: ShopState, now: ShopState) => ({ ...BOUGHT(a, now), chat: a.chat }) : BOUGHT;
-  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), part));
+  await buyItemNow(item, part);
+}
+/** An item's or a board's buy: once per account (its op is the item's), at the price shown (itemPrice), as buyInShop's are. */
+function buyItemNow(item: string, part: typeof BOUGHT): Promise<void> {
+  const price = itemPrice(item);
+  return inTurn(async (by) => {
+    try {
+      takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item, price }) }), part);
+    } catch (e) {
+      notePrice(`item:${item}`, e);
+      throw e;
+    }
+  });
 }
 
 /**
@@ -800,7 +817,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
  */
 export async function buyBoard(item: string): Promise<void> {
   if (!state.profile) throw new Error("Make a free account to buy.");
-  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
+  await buyItemNow(item, BOUGHT);
 }
 /**
  * Your latest board pick until its own save is answered (else null): boardOn shows it, so a pick always wins over a profile that lands
@@ -1004,12 +1021,15 @@ function setScoresheets(change: (s: NonNullable<Locker["scoresheets"]>) => NonNu
  * Buys a Forge from the walrus (Dec 17; server scoresheets.ts buyForge): once per request id, kept for a buy whose answer never came, as the
  * Shop's buys are (buyInShop). Answers the forge (its tier); your coins and forges are yours at once. Throws the server's line.
  */
-export const buyForge = (): Promise<ForgeView> => inTurn(sendForgeBuy);
-async function sendForgeBuy(): Promise<ForgeView> {
+export const buyForge = (): Promise<ForgeView> => {
+  const price = priceNow("forge");
+  return inTurn(() => sendForgeBuy(price));
+};
+async function sendForgeBuy(price: number): Promise<ForgeView> {
   const request = asked.get("forge") ?? newRequestId();
   asked.set("forge", request);
   try {
-    const r = await postOnce<{ forge: ForgeView; forges: ForgeView[]; coins: number }>("/api/shop/forge", {}, request);
+    const r = await postOnce<{ forge: ForgeView; forges: ForgeView[]; coins: number }>("/api/shop/forge", { price }, request);
     asked.delete("forge");
     const p = state.profile;
     if (p?.shop) set({ profile: { ...p, shop: { ...p.shop, coins: r.coins } } });
@@ -1018,7 +1038,8 @@ async function sendForgeBuy(): Promise<ForgeView> {
   } catch (e) {
     const status = (e as { status?: number }).status;
     const lost = status === undefined || status < 400 || status >= 500;
-    if (!lost) asked.delete("forge");
+    // (Another price keeps its id, as sendBuy's does.)
+    if (!lost && !notePrice("forge", e)) asked.delete("forge");
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     throw lost && status !== 0 && status !== 503 ? Object.assign(new Error(KEY_LOST_LINE), { lost: true }) : e;
   }
@@ -1158,7 +1179,20 @@ const asked = new Map<string, string>();
 /** What the server charges now, by what's bought (as `asked`), where it told this page its own price is out of date. */
 const told = new Map<string, number>();
 /** The price the Shop shows and sends with a buy: this page's own, or the newer one the server refused a buy with (Dec 22). */
-export const priceNow = (what: ShopOffer | "champion"): number => told.get(what) ?? (what === "champion" ? championPrice() : offerPrice(what));
+export const priceNow = (what: ShopOffer | "champion" | "forge"): number => told.get(what) ?? (what === "champion" ? championPrice() : what === "forge" ? TRACKERS.forgePrice : offerPrice(what));
+/** The same for a shop item: a God King effect or a chat pack (free while SHOP_FREE is on), or a board, always at its price (Dec 23). */
+export const itemPrice = (id: string): number => {
+  const [board, item] = [boardOfItem(id), shopItem(id)];
+  return told.get(`item:${id}`) ?? (board ? boardPrice(board) : SHOP_FREE ? 0 : (item?.price ?? 0));
+};
+/** Keeps the price a refused buy says is charged now, so the page shows and sends it from then on. Was there one? */
+function notePrice(what: string, e: unknown): boolean {
+  const { price } = e as { price?: number };
+  if (price === undefined) return false;
+  told.set(what, price);
+  set({});
+  return true;
+}
 
 /**
  * One coin buy in the Shop, once per request id (postOnce: a retry after a failure on the way sends the same id, and the server buys it
@@ -1190,9 +1224,7 @@ async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: strin
     // once. Keep it that way: a new id there gains nothing. So does another price: this buy's first try may still be running on the version
     // before, at the price shown, and the next Buy is then answered as that one, never charged again.)
     const lost = status === undefined || status < 400 || status >= 500;
-    const { price } = e as { price?: number };
-    if (!lost && price === undefined) asked.delete(what);
-    if (price !== undefined) (told.set(what, price), set({}));
+    if (!notePrice(what, e) && !lost) asked.delete(what);
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     if (!lost) throw e;
     const own = status === 0 || status === 503;

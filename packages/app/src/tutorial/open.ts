@@ -84,6 +84,30 @@ export function showTutorials(on: boolean): void {
 }
 export const useTutorialsListed = (): boolean => useStore(() => listed);
 
+/** "Don't show this on my home page" (Eric, Dec 24), ticked on the list: home's button goes, and Settings keeps the list. Kept on the device. */
+const HIDDEN_KEY = "hunchess.tutorials.hidden";
+let hidden: boolean | null = null;
+function homeLinkHidden(): boolean {
+  if (hidden === null)
+    try {
+      hidden = localStorage.getItem(HIDDEN_KEY) === "1";
+    } catch {
+      hidden = false;
+    }
+  return hidden;
+}
+export function hideHomeLink(on: boolean): void {
+  hidden = on;
+  try {
+    if (on) localStorage.setItem(HIDDEN_KEY, "1");
+    else localStorage.removeItem(HIDDEN_KEY);
+  } catch {
+    // (It lasts until a reload.)
+  }
+  for (const f of [...subs]) f();
+}
+export const useHomeLinkHidden = (): boolean => useStore(homeLinkHidden);
+
 /** The address's `?tutorial=<part>&at=<step>`, once the account says it may. */
 export function tutorialAsked(): Opened | null {
   const q = testParams();

@@ -464,8 +464,9 @@ function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false 
 
 /** A 50 v 50's end (the podium): your team won, you 7th of 100; ranked (your rank's change) or not. */
 /** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
-/** `left`: you resigned, or were removed for being away, before the end: last of 100, a bot in your seat, no podium. */
-function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: boolean; left?: "resigned" | "afk" }) {
+/** `left`: you resigned, or were removed for being away, before the end: last of 100, a bot in your seat, no podium. `out`: you were cut
+ *  at move 26, 23rd, and skipped to your result (a game on your device). */
+function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: boolean; left?: "resigned" | "afk" | "out" }) {
   const [match] = useState(() => {
     const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
     const total = 100;
@@ -489,12 +490,14 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
         settings,
         totalPlayers: total,
         placement: 7,
-        serverPaced: true,
+        serverPaced: left !== "out",
         ranked,
         ...(unscored ? { unvouched: true, unscored: true } : {}),
         moves: sampleMoves(),
         slots: () => [{ fen: fenAfter(UCI) } as never],
-        phase: left
+        phase: left === "out"
+          ? { kind: "results", placement: 23, winner: "", youWon: false, left: { how: left, outAt: 26 } }
+          : left
           ? { kind: "results", placement: 100, winner: "", youWon: false, left: { how: left, bot: true, ...(left === "afk" ? { misses: 4 } : {}) } }
           : { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
       },
@@ -504,7 +507,7 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
     sceneGame(m, sampleXp(true), rank);
     return m;
   });
-  return <ResultsScreen match={match} placement={left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
+  return <ResultsScreen match={match} placement={left === "out" ? 23 : left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
 }
 
 // ---------------- Squads ----------------
@@ -644,6 +647,11 @@ export const VIEWS: Record<string, () => VNode> = {
   crowdResigned: () => (
     <GameFrame nav={NO_NAV}>
       <CrowdScene ranked left="resigned" />
+    </GameFrame>
+  ),
+  crowdCutLeft: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked={false} left="out" />
     </GameFrame>
   ),
   crowdAway: () => (
