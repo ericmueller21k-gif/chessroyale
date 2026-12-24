@@ -1940,6 +1940,21 @@
     height: 18px;
   }
 }
+/* (From 1100 px, Dec 24: the hearts are in the middle of the column there, and one line of icons and words reached over them. The words go
+   under the icons.) */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many {
+    position: relative;
+    align-items: flex-start;
+    height: 34px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many > .ti-words {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    overflow: visible;
+  }
+}
 /* The Dice Block's and every other item's that isn't a piece (Dec 7): its own icon, the shop's, in the piece's place. */
 .ti-piece.ti-dice,
 .ti-piece.ti-token {

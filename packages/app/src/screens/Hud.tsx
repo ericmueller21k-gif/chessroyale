@@ -128,21 +128,21 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                 {picks.done}/{picks.of}
               </Stat>
             )}
-            {!match.final && <Stat label={t("match.statNextCut")} tut="next-cut">{told("match", nextCutValue(countdown, movesLeft))}</Stat>}
+            {!match.final && <Stat label={t("match.statNextCut")} cls="cf-next" tut="next-cut"><span>{short(told("match", nextCutValue(countdown, movesLeft)).replace(/ moves|move (?=\d)/, "[$&]"))}</span></Stat>}
             {rank > 0 && !duel && (
-              <Stat label={t("match.statPlace")} cls={`hud-rank${inZone ? " danger" : ""}`}>
+              <Stat label={short(t("match.statPlace"))} cls={`hud-rank${inZone ? " danger" : ""}`}>
                 {tie && "T"}
                 <LiveNumber value={tie ?? rank} format={(x) => String(Math.round(x))} goodWhenDown />
                 <span class="muted">/{match.final ? match.final.order.length : alive.length}</span>
               </Stat>
             )}
             {me && !match.final && (
-              <Stat label={t("match.statPoints")} cls={`hud-score ${inZone ? "danger" : "safe"}`}>
+              <Stat label={short(t("match.statPoints"))} cls={`hud-score ${inZone ? "danger" : "safe"}`}>
                 <LiveNumber value={me.points} format={pts} />
               </Stat>
             )}
             {cutScore !== null && me && !match.final && (
-              <Stat label={t("match.statCutLine")} cls="hud-cut" tut="cut-score">
+              <Stat label={short(t("match.statCutLine"))} cls="hud-cut" tut="cut-score">
                 <LiveNumber value={cutScore} format={pts} />
               </Stat>
             )}
@@ -251,8 +251,14 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   );
 }
 
+/**
+ * The 50 v 50's top row leaves some words out over a narrow board (board-size.css `.cf-long`, Dec 24): "Place", "Points", "Cut", "in 11",
+ * "1 v 1 at 43". A text marks its own in brackets ("[Your ]place"), so each language says which.
+ */
+const short = (words: string): ComponentChildren => words.split(/\[(.*?)\]/).map((w, i) => (i % 2 ? <span key={i} class="cf-long">{w}</span> : w));
+
 /** One number of the 50 v 50's top row on a computer, under its small gray label (Nov 26). */
-function Stat({ label, cls, tut, children }: { label: string; cls?: string; /** Its name for the tutorials' light. */ tut?: string; children: ComponentChildren }) {
+function Stat({ label, cls, tut, children }: { label: ComponentChildren; cls?: string; /** Its name for the tutorials' light. */ tut?: string; children: ComponentChildren }) {
   return (
     <span class="cf-stat" data-tut={tut}>
       <i>{label}</i>

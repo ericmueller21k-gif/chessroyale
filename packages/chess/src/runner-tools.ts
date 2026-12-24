@@ -716,10 +716,14 @@ export function eloDraw(top: readonly MoveScore[], elo: number, rng: Rng): strin
  * score alone makes it, as people play. The same seed draws the same move (BOSS_CHECK).
  */
 export function easyDraw(fen: string, top: readonly MoveScore[], rating: number, rng: Rng, s: typeof BOSS_STAND_IN = BOSS_STAND_IN): string {
+  return looseDraw(fen, top, easyDrawT(rating, s), rng, s.maxLoss, s.captures);
+}
+
+/** How loosely the easy stand-in draws at a Maia rating (BOSS_STAND_IN.draw): straight between its points, held past the ends. */
+export function easyDrawT(rating: number, s: Pick<typeof BOSS_STAND_IN, "draw"> = BOSS_STAND_IN): number {
   const i1 = Math.max(1, s.draw.findIndex(([x], i) => rating <= x || i === s.draw.length - 1));
   const [[xa, ta], [xb, tb]] = [s.draw[i1 - 1]!, s.draw[i1]!];
-  const t = ta + ((Math.min(xb, Math.max(xa, rating)) - xa) * (tb - ta)) / (xb - xa);
-  return looseDraw(fen, top, t, rng, s.maxLoss, s.captures);
+  return ta + ((Math.min(xb, Math.max(xa, rating)) - xa) * (tb - ta)) / (xb - xa);
 }
 
 /**

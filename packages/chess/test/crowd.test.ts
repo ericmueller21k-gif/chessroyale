@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_TIERS, CROWD_CUTS, CROWD_MISSES, TIMEOUT_MOVE, pregameVotes, crowdPickOdds, bossDef, isPlayable, DEFAULT_SETTINGS, RAID_SETTINGS, raidBossElo, bossElo, bossStartPly, bossInfo, botVotes, clockAfterVote, modeSettings, mulberry32, tallyVotes, voteZoneAt, PREGAME_VOTES, type Settings } from "@chessroyale/core";
 import { legalMoves, MatchRunner, moveNumber, sanLineToUci, timeoutChoices, type EngineLike, type Opening } from "../src/index.ts";
+import { recordedGame } from "./boss-kit-lib.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -104,7 +105,7 @@ describe("Crowd mode", () => {
     }
   });
 
-  it("boss raid: humans only, the boss from the first move (here on the old named opening: raidOpening), strikes down to half, the King's strike staggers the boss", async () => {
+  it("boss raid: humans only, the boss from the first move (here on the old named opening: raidOpening), strikes down to half, the King's strike staggers the boss", recordedGame(async () => {
     // (The fake engine's numbers are random, so its "blunders" would call for the God King's Last Stand, which has its own tests.)
     // (Grex: the boss this seed met before Sawyer joined the draw; a boss who plays from the named opening.)
     const settings: Settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossMaxMoves: 12, lastStandFrom: 999, bossId: "grex" } as Settings;
@@ -174,7 +175,7 @@ describe("Crowd mode", () => {
     expect(raidBossElo([null])).toBe(1600);
     expect(raidBossElo([3100])).toBe(3190);
     expect(raidBossElo([3300])).toBe(3190);
-  });
+  }));
 
   it("the boss battle's start: even (0.50-0.60 for White) nearest move 8, else nearest even still for White, else the start", () => {
     const evals = Array.from({ length: 41 }, () => 0.5);

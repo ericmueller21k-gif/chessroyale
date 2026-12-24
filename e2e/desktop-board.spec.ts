@@ -589,6 +589,83 @@ test("a computer's 50 v 50 (Eric, Nov 26): the labeled top row on the board, cle
 });
 
 /**
+ * The 50 v 50's numbers with the widest a game can show ("T34/50", "+112.5", "1 v 1 at move 48") beside the widest clock (two digits, the
+ * bank over ten minutes, the two Extra time dots), put in as the screen draws them (Dec 24: in windows from 1100 to 1290 px wide the clock
+ * lay over your points and the cut line). At 900 px it's the older line, the gear at its end.
+ */
+test("a computer's 50 v 50: the widest numbers and the clock each whole and clear of each other, 11 px or more, one row, and no number moves another, at 900, 1100, 1200, 1280 and 1366 px wide", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's windows");
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  await into(page, "crowd");
+  for (const [w, h, board] of [[900, 700, 528], [1100, 700, 320], [1200, 768, 424], [1280, 720, 504], [1366, 768, 584]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(400);
+    const g = await page.evaluate(() => {
+      const box = (e: Element) => e.getBoundingClientRect();
+      const ink = (e: Element) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return r.getBoundingClientRect();
+      };
+      // (Copies in the row and the clock, so the game's own redraws don't put its numbers back.)
+      const copy = (s: string) => {
+        const real = document.querySelector<HTMLElement>(s)!;
+        const c = real.cloneNode(true) as HTMLElement;
+        real.style.display = "none";
+        real.after(c);
+        return { c, undo: () => (c.remove(), real.style.removeProperty("display")) };
+      };
+      const row = document.querySelector<HTMLElement>(".screen.game > .hud-row")!;
+      const hud = copy(".screen.game > .hud-row > .hud");
+      const clock = copy(".board-area .board-clock");
+      clock.c.innerHTML = '<span class="bc-turn">28<small>s</small></span><span class="bc-bank">10:05</span><span class="bc-extra">●●</span>';
+      const stats = [...hud.c.querySelectorAll<HTMLElement>(".cf-stat")];
+      const framed = stats.length > 0;
+      const parts = framed ? stats.map((e) => e.querySelector<HTMLElement>(".cf-val")!) : [".hud-stage-text", ".hud-rank", ".hud-score", ".hud-cut"].map((s) => hud.c.querySelector<HTMLElement>(s)!);
+      // (The words a narrow board leaves out, as Hud.tsx's NextCut marks them.)
+      const put = (v: string[]) => parts.forEach((e, i) => (e.innerHTML = `<span>${v[i]!.replace(/ moves|move (?=\d+$)/, (w) => (framed ? `<span class="cf-long">${w}</span>` : w))}</span>`));
+      const lefts = (v: string[]) => (put(v), stats.map((e) => Math.round(box(e).left)).join(" "));
+      const seen = framed ? [["1", "0/50", "in 14 moves", "T1/50", "0.0", "0.0"], ["40", "4/4", "1 v 1 at move 48", "3/4", "−12.5", "+2.0"], ["14", "50/50", "34 v 34", "T34/50", "+112.5", "+112.5"]].map(lefts) : [];
+      put(framed ? ["40", "50/50", "1 v 1 at move 48", "T34/50", "+112.5", "+112.5"] : ["Move 40 · 1 v 1 from move 48", "T34/50", "+112.5", "cut +112.5"]);
+      // (Each number with its label, left to right, then what ends the row: the board's clock, or the older line's gear.)
+      const spans = (framed ? stats.map((e) => ({ l: Math.min(ink(e.querySelector("i")!).left, box(e.querySelector(".cf-val")!).left), r: Math.max(ink(e.querySelector("i")!).right, box(e.querySelector(".cf-val")!).right) })) : parts.map((e) => ({ l: ink(e).left, r: ink(e).right }))).concat([framed ? { l: box(clock.c).left, r: box(clock.c).right } : { l: box(row.querySelector(".mm-more")!).left, r: box(row.querySelector(".mm-more")!).right }]);
+      const title = framed ? ink([...document.querySelectorAll(".tower-side *")].find((e) => !e.children.length && /^(black|white) team$/i.test(e.textContent!.trim()))!).right : 0;
+      const out = {
+        framed,
+        gaps: spans.slice(1).map((x, i) => Math.round((x.l - spans[i]!.r) * 10) / 10),
+        start: spans[0]!.l - title,
+        end: innerWidth - spans.at(-1)!.r,
+        type: Math.min(...parts.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+        lines: framed ? Math.max(...stats.map((e) => box(e).bottom)) - Math.min(...stats.map((e) => box(e).top)) : 0,
+        row: box(row).height,
+        steady: new Set(seen).size,
+        words: stats.map((e) => e.querySelector("i")!.innerText.toLowerCase()).join(", "),
+        over: framed ? box(document.querySelector(".board-area .board-row > .board-wrap .hb-container")!).left - spans[0]!.l : 0,
+        board: Math.round(box(document.querySelector(".board-area .board-row > .board-wrap .hb-container")!).width),
+      };
+      hud.undo();
+      clock.undo();
+      return out;
+    });
+    const at = `${w} × ${h}`;
+    expect(g.framed, `${at}: the labeled row from 1100 px`).toBe(w >= 1100);
+    expect(Math.min(...g.gaps), `${at}: each number, its label and the clock clear of the next (${g.gaps.join(", ")})`).toBeGreaterThanOrEqual(4);
+    expect(g.start, `${at}: clear of the scoreboard's title`).toBeGreaterThanOrEqual(8);
+    expect(g.end, `${at}: inside the window`).toBeGreaterThanOrEqual(0);
+    expect(g.type, `${at}: the numbers' type`).toBeGreaterThanOrEqual(11);
+    expect(g.lines, `${at}: one row`).toBeLessThanOrEqual(31);
+    expect(g.row, `${at}: the row's height`).toBeLessThanOrEqual(w >= 1100 ? 40.5 : 42.5);
+    if (g.framed) expect(g.words, `${at}: all six labels, the short ones over a narrow board`).toBe(w >= 1280 ? "move, picked, next cut, your place, your points, cut line" : "move, picked, next cut, place, points, cut");
+    // (Over the narrowest board alone the row starts left of it, over the empty strip above the scoreboard.)
+    if (g.framed) expect(g.over, `${at}: the row's start, left of the board`).toBeLessThanOrEqual(w >= 1200 ? 0 : 90);
+    if (g.framed) expect(g.steady, `${at}: the numbers' places, whatever they say`).toBe(1);
+    expect(Math.abs(g.board - board), `${at}: the board's size (${g.board})`).toBeLessThanOrEqual(1);
+  }
+  await ctx.close();
+});
+
+/**
  * Eric's column rule (Nov 25; docs/rules/eric.md, "Every computer game screen: one top line, one bottom line, equal gaps"): every column
  * shares the board's top and bottom line, its content inside that height (the chat shrinks to fit, never past the board), and the gap from
  * the left column (or, with none, the side menu) to the board equals the gap from the board to the right column, each ±1 px, at Eric's laptop

@@ -17,6 +17,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Counts:** `{n} {n|player|players}`: after the count's name, its forms as the language counts, one and other (Russian: one, few, many).
 - **Numbers and dates:** the browser's own formatting in the language shown: `num(1234)`, or `locale()` for a date's
   `toLocaleDateString`. A count that needs both: `t("x.players", { n, shown: num(n) })` with `"{shown} {n|player|players}"`.
+- **A label a narrow board cuts short** (the 50 v 50's top row) marks what may go in brackets: `"[Your ]place"`. Each language marks its own.
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
   (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and

@@ -391,9 +391,11 @@
 
   /* The top row: each number under a small gray label, bottom-aligned 9 px over the board's top (its clock's bar under them), centered on
      the board. The board's clock pill keeps the row's right end (`--cf-pill`): the row starts that much in from the left too, so it stays
-     centered, and when the numbers need more than that leaves (a narrow board) the room on the left goes first, then the size. */
+     centered. Each number has its widest one's room, always ("T34/50", "+112.5", "1 v 1 at move 43"), so none moves another. The type goes
+     by the board's width, 11 px at the least; where that's still too wide the room on the left goes first, then words (`.cf-long`: "Place",
+     "in 11"; a board under 496 px), and over the narrowest boards (under 400 px) the row reaches left over the empty strip above the scoreboard, never under the clock (its widest, 102 px, has the Extra time dots). Dec 24. */
   .screen.game.crowd-50 > .cf-row {
-    --cf-pill: 96px;
+    --cf-pill: 104px;
     grid-column: 1;
     grid-row: 1;
     position: relative;
@@ -405,7 +407,7 @@
     flex: 1 1 auto;
     display: flex;
     align-items: flex-end;
-    justify-content: flex-start;
+    justify-content: flex-end;
     gap: 0;
     min-height: 0;
     height: 40px;
@@ -414,7 +416,7 @@
     border: 0;
     border-radius: 0;
     background: none;
-    font-size: clamp(14px, calc((100cqi - var(--cf-pill)) / 24), 20px);
+    font-size: clamp(11px, 2.5cqi, 20px);
     line-height: 1;
     white-space: nowrap;
   }
@@ -434,8 +436,28 @@
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    margin: 0 clamp(4px, calc((100cqi - var(--cf-pill)) / 60), 10px);
+    margin: 0 clamp(3px, calc(100cqi / 40 - 14px), 10px);
     font-weight: 800;
+  }
+  .cf-stat:has(> .cf-picked) {
+    min-width: 3em;
+  }
+  .cf-stat:has(> .cf-next) {
+    min-width: 8.3em;
+  }
+  .cf-stat:has(> .hud-rank) {
+    min-width: 3.7em;
+  }
+  .cf-stat:has(> :is(.hud-score, .hud-cut)) {
+    min-width: 4.1em;
+  }
+  @container (max-width: 495px) {
+    .cf-long {
+      display: none;
+    }
+    .cf-stat:has(> .cf-next) {
+      min-width: 5.6em;
+    }
   }
   .cf-stat > i {
     font: 700 9px/1 Archivo, system-ui, sans-serif;

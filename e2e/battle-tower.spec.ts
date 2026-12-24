@@ -443,7 +443,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
-test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card; Start, then the window made wider, and the climb goes on; on the floor, small again, the title and the item you carry are clear of each other", async ({ page }) => {
+test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card; Start, then the window made wider, and the climb goes on; on the floor, small again and at 1100 to 1366 px, the title and the items you carry are clear of each other", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's small window");
   await page.setViewportSize({ width: 900, height: 700 });
   await intoTower(page);
@@ -464,16 +464,36 @@ test("a small computer window (900 × 700, Dec 22): the town's chat box ends abo
   await page.setViewportSize({ width: 900, height: 700 });
   const title = () =>
     page.evaluate(() => {
-      const boxes = [".tw-col-name", ".tw-col-floor", ".tw-col-lives", ".ti-chip", ".mm"].flatMap((s) => {
-        const e = document.querySelector(`.gm-tools ${s}`);
-        if (!e) return [];
-        const r = document.createRange();
-        r.selectNodeContents(e);
-        return [{ s, b: r.getBoundingClientRect() }];
-      });
+      // (The item's icon and its words apart: from 1100 px three items' words are under their icons, wider than them.)
+      const boxes = [".tw-col-name", ".tw-col-floor", ".tw-col-lives", ".ti-chip > .ti-piece", ".ti-chip > .ti-words", ".mm"].flatMap((s) =>
+        [...document.querySelectorAll(`.gm-tools ${s}`)].map((e) => {
+          const r = document.createRange();
+          r.selectNodeContents(e);
+          return { s, b: r.getBoundingClientRect() };
+        }),
+      );
       return { parts: boxes.length, over: boxes.flatMap((x, i) => boxes.slice(i + 1).filter((y) => x.b.left < y.b.right - 1 && x.b.right > y.b.left + 1 && x.b.top < y.b.bottom - 2 && x.b.bottom > y.b.top + 2).map((y) => `${x.s} ${y.s}`)) };
     });
-  await expect.poll(title, { timeout: 10_000, message: "the column's title at 900 x 700" }).toEqual({ parts: 5, over: [] });
+  await expect.poll(title, { timeout: 10_000, message: "the column's title at 900 x 700" }).toEqual({ parts: 6, over: [] });
+  // (Dec 24: at every width of a computer's, on a floor of three digits, with one item and with three (their icons and one line of words, the
+  // chip's own classes: drawn from the one carried here), the longest champion's name in the words. Three lay over the hearts from 1100 px.)
+  const chip = page.locator(".gm-tools > .ti-chip");
+  await page.locator(".gm-tools .tw-col-floor").evaluate((e) => (e.textContent = "Floor 100"));
+  await chip.locator(".ti-wait").evaluate((e) => (e.textContent = "Use from the Storm Wizard"));
+  for (const items of [1, 3]) {
+    if (items === 3)
+      await chip.evaluate((e) => {
+        const icon = e.querySelector(".ti-piece")!;
+        icon.after(icon.cloneNode(true), icon.cloneNode(true));
+        e.querySelector(".ti-name")!.remove();
+        e.classList.add("ti-many");
+      });
+    for (const [width, height] of [[900, 700], [1100, 700], [1200, 768], [1280, 720], [1366, 768]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      expect(await title(), `${items} carried, ${width} x ${height}`).toEqual({ parts: items === 1 ? 6 : 8, over: [] });
+    }
+  }
 });
 
 test("your pawn and its ride drawn from their shapes at the size they show in the tower (Eric, Dec 9: \"the pawn should always be sharp\"; Dec 22): in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
