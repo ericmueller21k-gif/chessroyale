@@ -67,7 +67,7 @@
   "queue.partyCountOf": "Пати · {n} из {of}",
   "queue.inLobby": " в лобби",
   "queue.findingOpponent": "Ищем соперника",
-  "queue.difficulty": "Сложность",
+  "queue.difficulty": "Уровень",
   "queue.stars": "Сложность: {n} из 5 звёзд",
-  "queue.hidePuzzles": "Убрать задачи"
+  "queue.hidePuzzles": "Без задач"
 }

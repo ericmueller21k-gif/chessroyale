@@ -93,6 +93,48 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | resting (a mode turned off for a while) | на паузе | |
 | power (a boss's) | сила | |
 | run (dungeon, tower) | забег | |
+| power-up | усиление | |
+| round (match) / stage | раунд / этап | a Weekly Cup round is a "тур" |
+| cut line, knocked out | порог, вылет | |
+| bank (time) | запас (времени) | |
+| judge | судья | |
+| opening | дебют | |
+| Bullet / Blitz / Rapid | Пуля / Блиц / Рапид | |
+| Pairs / Team vote (Squads) | Пары / Голоса | "Голосование" doesn't fit beside the round's name |
+| Majority / Strong / Chaos | Большинство / Сила / Хаос | |
+| same-move token, Stockfish token | жетон совпадения, жетон Stockfish | |
+| block / shield | блок / щит | |
+| half (of a move) | полуход | |
+| bracket | сетка | |
+| Mercenary | Наёмник | |
+| bench, reroll, lock in (Auto chess) | скамейка, обновить, готово | swapping a quest is "замена" |
+| Boost | Буст | |
+| spectate | смотреть | |
+| Common … Mythic (items) | Обычный, Необычный, Редкий, Эпик, Легенда, Мифик | how players name rarities; in a sentence, предмет «Легенда» |
+| Transcendent (crates, forges) | Абсолют | the same word as the rank |
+| ride / rider | маунт / всадник | the Locker's tab says "Езда" to fit |
+| top-spin item | предмет из высшего спина | |
+| purity, shiny | чистота, с блеском | "блестящий" is a brilliant move |
+| etching | гравировка | |
+| forge (the shop) | кузница | the item is a "горн" |
+| Crate + Key Bundle | «Кейсы + ключи» | in a sentence, набор «Кейсы + ключи» |
+| refund / return (an item) | возврат денег / вернуть предмет | |
+| chargeback | чарджбэк | |
+| trade | обмен | |
+| Ready (a trade) | ОК | "Готово" grows the chip; elsewhere Ready is "Готово" |
+| ultimate | ульта | |
+| rage | ярость | |
+| Lights Out, Funhouse, Blizzard and the bosses' other powers | translated (Без света, Зал смеха, Вьюга, …) | they say what happens on the board |
+| move meter, move (Chandy's) | шкала приёма, приём | |
+| dizzy / frozen | оглушена / во льду | |
+| climb (the tower) | подъём | one run up; "забег" is the saved run |
+| ticket | билет | |
+| Dice Block | Кубик | |
+| minion / sidekick | миньон / помощник | |
+| Holiday Dungeon | Праздничное подземелье | |
+| the Colosseum | Колизей | |
+| boss token | жетон босса | |
+| places in Chess Town | the kind of place in Russian, the boss's name in English | "Цирк Babur", "Болото Chandy" |
 
 ## Once left out or reworded, now as Russian says it (Dec 18)
 
