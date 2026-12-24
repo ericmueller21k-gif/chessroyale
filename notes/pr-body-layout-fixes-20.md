@@ -1,0 +1,25 @@
+Two fixes found by the layout watch (its finding 137, and a leftover from layout fixes 18). Targeted lane.
+
+**What players see**
+- **A boss's shop on a phone:** the view starts lower as you walk in, so the Shopkeeper and his name tag stand below the chat box. A tap on him walks you to him; before, it opened the chat's typing line. The view eases back to its usual place by the counter. The chat box, its size and tap to type are unchanged. Tablets and computers are unchanged.
+- **A 1 v 1 loaded again at its address** no longer says "Opponent found…" while it waits for the server. The line's room stays, so nothing moves.
+
+No new text. (A screen reader hears the existing "Connecting…" on that waiting page.)
+
+**Calls made**
+- One rule for all 14 shops, from the chat box's bottom edge as the stylesheet sets it. Changing the chat's mode or moving the box doesn't move the view.
+- In Hollow's and Chub & Chirp's caves the Shopkeeper still stands partly behind the rock from the mouth, as drawn. A tap on what shows of him works. Showing all of him would mean moving the rock or his counter.
+- The Battle Tower's clerk and the town shop's figures already stood clear at all four phone sizes.
+
+**Checks**
+- New in `town-chat-box.spec.ts`: all 14 shops at 440x786, 390x664, 360x640 and 320x568. He and his tag are under the chat box, your pawn is off the keys, the way out is on screen, a tap walks you to him, and the view never jumps.
+- Added to `back-into-match.spec.ts` (the 1 v 1 resigned and loaded again): no words, the line's room kept, then the end page.
+- No existing check changed or removed.
+
+**Tests run on my machine:** both specs' new and changed tests pass, and the typecheck is clean. CI hasn't run: it starts with the pull request, and this one runs every spec. A room's draw costs the same as main (0.38 ms at rest, 0.35 walking).
+
+Stills, before and after: branch `stills/layout-fixes-20`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
