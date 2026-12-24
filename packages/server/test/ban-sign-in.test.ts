@@ -124,6 +124,7 @@ const ROUTES: [string, RequestInit & { json?: unknown }][] = [
   ["/api/auth/config", {}],
   ["/api/auth/signup", { json: { name: "Ann Lee", password: "a long enough one" } }],
   ["/api/auth/password", { json: { who: "Ann Lee", password: "a long enough one" } }],
+  ["/api/auth/claim", { json: { name: "Ann Lee" } }],
   ["/api/auth/email/start", { json: { email: "someone@example.com" } }],
   ["/api/auth/email/verify", { json: { email: "someone@example.com", code: "123456" } }],
   ["/api/auth/google/start?next=/", {}],

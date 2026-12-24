@@ -51,7 +51,7 @@ export const SIGN_UP_LINES = {
   fromHere: "Too many tries from here. Wait a minute and try again.",
   /** An email typed at sign-up and never confirmed, now proven: the account's username is asked for, never shown (server typed-emails.ts). */
   claimTitle: "Get back in",
-  claimHow: "An account was made with this email. Type its username to get back in, or make a new account.",
+  claimHow: "An account was made with this email. Type its username to get back in. If you make a new account, this email moves to it.",
   claimNew: "Make a new account",
   claimEmpty: "Type the username.",
   claimWrong: "That isn't the username on an account made with this email.",

@@ -18,5 +18,7 @@ export const hasConfirmedEmail = (u: WaysIn | null | undefined): boolean => !!u 
 
 /** isSignedIn in SQL, on a `users` row (`alias`: "u." where the query names the table so). */
 export const signedInSql = (alias: "" | "u." = ""): string => `(${alias}email IS NOT NULL OR ${alias}google_sub IS NOT NULL OR ${alias}pass_at IS NOT NULL)`;
+/** Whether a username's password is an account's only way in: no confirmed email and no Google (typed-emails.ts). */
+export const passwordOnlySql = (alias: "" | "u." = ""): string => `(${alias}email IS NULL AND ${alias}google_sub IS NULL AND ${alias}pass_at IS NOT NULL)`;
 /** Whether `?` is a signed-in account's id, as a condition. */
 export const ACCOUNT_SIGNED_IN = `EXISTS (SELECT 1 FROM users WHERE id = ? AND ${signedInSql()})`;

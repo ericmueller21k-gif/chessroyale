@@ -4760,6 +4760,8 @@ button.history-label {
 }
 .signin-how.short {
   height: var(--field-h);
+  font-size: 13px;
+  line-height: 16px;
 }
 /* (And Turnstile's, where it's on: this view has no check.) */
 .signin-how.checked {

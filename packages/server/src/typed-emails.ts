@@ -2,6 +2,7 @@ import { SIGN_IN } from "@chessroyale/core";
 import { getUser, keptIdentities, randomToken, sessionEnded, sha256, stillSo, stmt, typedGone, type SignInExtra, type Sql, type User } from "./accounts.ts";
 import { fillNameKeys } from "./names.ts";
 import { restoreCounts } from "./purchases.ts";
+import { passwordOnlySql } from "./signed-in.ts";
 import { foldName } from "./text-filter.ts";
 
 /**
@@ -17,7 +18,7 @@ const DAY = 86_400_000;
 const LIVE = SIGN_IN.claimMinutes * 60_000;
 
 /** An account a typed address can open: a username and a password alone, neither closed nor banned. */
-const CAN = `u.email IS NULL AND u.google_sub IS NULL AND u.pass_at IS NOT NULL AND u.closed_at IS NULL
+const CAN = `${passwordOnlySql("u.")} AND u.closed_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned')`;
 
 export interface EmailClaim {
@@ -81,7 +82,7 @@ export async function claimByName(sql: Sql, claim: EmailClaim, name: string, now
   try {
     await sql.batch([
       // (Only while the step is unspent and the account is as it was read: another browser's step, or a way in added meanwhile, fails it all.)
-      stillSo(`id = ? AND email IS NULL AND google_sub IS NULL AND closed_at IS NULL AND ${mine}`, found.id, claim.token_hash),
+      stillSo(`id = ? AND ${passwordOnlySql()} AND closed_at IS NULL AND ${mine}`, found.id, claim.token_hash),
       stmt("UPDATE users SET email = ?, google_sub = ?, pass_at = NULL, way_in_at = ? WHERE id = ?", claim.email, claim.google_sub, now, found.id),
       stmt("DELETE FROM passwords WHERE user_id = ?", found.id),
       stmt("DELETE FROM sessions WHERE user_id = ?", found.id),

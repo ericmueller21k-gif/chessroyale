@@ -476,6 +476,7 @@ describe("one Origin check for every request that changes something (Dec 3)", ()
   const ROUTES: [string, string][] = [
     ["POST", "/api/auth/signup"],
     ["POST", "/api/auth/password"],
+    ["POST", "/api/auth/claim"],
     ["POST", "/api/auth/email/start"],
     ["POST", "/api/auth/email/verify"],
     ["POST", "/api/auth/logout"],

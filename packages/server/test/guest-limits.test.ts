@@ -49,6 +49,7 @@ describe("a guest's bosses and trial (core guest.ts)", () => {
       ["GET", "/api/auth/config"],
       ["POST", "/api/auth/signup"],
       ["POST", "/api/auth/password"],
+      ["POST", "/api/auth/claim"],
       ["POST", "/api/auth/email/start"],
       ["POST", "/api/auth/email/verify"],
       ["GET", "/api/auth/google/start"],

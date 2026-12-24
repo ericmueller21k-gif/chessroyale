@@ -1043,7 +1043,7 @@ async function signInTo(
     console.log(`sign-in: tried once more after: ${String(e)}`);
     const fresh = current ? await getUser(sql, current.id) : null;
     // (Its password was changed or ended meanwhile, which ends this browser's session too: nothing is added to it.)
-    if (current && fresh?.pass_at !== current.pass_at) throw e;
+    if (current && (fresh?.pass_at ?? null) !== (current.pass_at ?? null)) throw e;
     return signInTo(sql, fresh, kind, value, extra, now, true);
   }
 }
@@ -1124,7 +1124,7 @@ async function signInOnce(
     await sql.batch([
       // (`way_in_at`: a new way in pauses trading for TRADES.wayInDays: trades.ts.)
       stmt(`UPDATE users SET ${col} = ?, way_in_at = ? WHERE id = ? AND ${col} IS NULL`, value, now, current.id),
-      stillSo(`id = ? AND ${col} = ? AND pass_at IS ?`, current.id, value, current.pass_at),
+      stillSo(`id = ? AND ${col} = ? AND pass_at IS ?`, current.id, value, current.pass_at ?? null),
       ...(kind === "email" ? typedGone(value, current.id) : []),
     ]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email, now);
