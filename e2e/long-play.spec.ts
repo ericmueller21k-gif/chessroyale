@@ -120,8 +120,9 @@ const PLACE: Record<string, (page: Page, round: number) => Promise<void>> = {
       await expect.poll(() => moves(page), { timeout: 90_000 }).toBeGreaterThanOrEqual(0);
       await expect(page.locator(".dv-strip.dv-you")).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(12_000);
-      await resign(page, /^(Resign|Leave|Leave the match)$/);
-      await page.waitForTimeout(3000);
+      // (They resign: leaving a ranked match holds you out of the next one for minutes.)
+      await resign(other, /^(Resign|Leave|Leave the match)$/);
+      await page.waitForTimeout(4000);
     } finally {
       await other.context().close();
     }
