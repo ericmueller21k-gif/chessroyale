@@ -32,7 +32,15 @@ def solve(target, wght, src=SRC_LAT):
         if width(inst(src, wght, mid), S) < target: lo = mid
         else: hi = mid
     return round((lo + hi) / 2, 1)
+def archivo_lines(font):
+    """Archivo's line height in the file itself: Safari doesn't know ascent-override, so its Russian lines were 8% taller (Dec 24)."""
+    lat = TTFont(ARCH); k = font['head'].unitsPerEm / lat['head'].unitsPerEm
+    up, down = round(lat['hhea'].ascent * k), round(lat['hhea'].descent * k)
+    h, o = font['hhea'], font['OS/2']
+    h.ascent, h.descent, h.lineGap = up, down, 0
+    o.sTypoAscender, o.sTypoDescender, o.sTypoLineGap = up, down, 0
 def sub(font, out):
+    archivo_lines(font)
     opts = subset.Options(); opts.flavor = 'woff2'; opts.layout_features = ['*']; opts.name_IDs = ['*']; opts.notdef_outline = True
     s = subset.Subsetter(opts); s.populate(unicodes=RANGE); s.subset(font); font.flavor = 'woff2'; font.save(out)
 WEIGHTS = [100, 400, 700, 800, 900]

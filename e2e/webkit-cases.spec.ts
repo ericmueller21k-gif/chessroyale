@@ -80,3 +80,14 @@ test("every style rule this WebKit doesn't know, that Chromium does @css", async
   writeFileSync(`${OUT}/css.json`, JSON.stringify(only, null, 1));
   console.log(decls.size, sels.size, JSON.stringify(only, null, 1).slice(0, 9000));
 });
+
+for (const [name, launch] of both) test(`Russian lines as tall as English ones ${name} @css`, async ({ baseURL }) => {
+  const b = await launch(); const p = await b.newPage({ baseURL }); await p.goto("/?scene=handbook&lang=ru"); await p.waitForTimeout(2500);
+  const r = await p.evaluate(async () => {
+    const f = new FontFace("Over", "url(/fonts/inter-black-italic-cyrillic.woff2)", { ascentOverride: "200%", descentOverride: "0%", lineGapOverride: "0%" }); await f.load(); document.fonts.add(f);
+    const tall = (font: string, text: string) => { const e = document.createElement("div"); e.style.cssText = `position:absolute;font:${font};line-height:normal;white-space:nowrap`; e.textContent = text; document.body.append(e); const h = e.getBoundingClientRect().height; return [h, e] as const; };
+    for (const x of ["400 100px Archivo", "800 100px Archivo", "400 100px 'Archivo Black'"]) await document.fonts.load(x, "Жы");
+    return { archivo: tall("400 100px Archivo", "Hello")[0], cyr: tall("400 100px Archivo", "Жыл")[0], black: tall("400 100px 'Archivo Black'", "Hello")[0], blackCyr: tall("400 100px 'Archivo Black'", "Жыл")[0], override200: tall("400 100px Over", "Жыл")[0] };
+  });
+  console.log(name, JSON.stringify(r)); await b.close();
+});

@@ -29,3 +29,8 @@ test("a zoomed page's height and column are measured from --win-h and --win-w", 
   expect(all).toMatch(/var\(--win-h\)[^;]*\/ var\(--tz\)/);
   expect(all.match(/100(dvh|vw)[^;]*\/ var\(--(tz|dv-k)[^;]*/g) ?? []).toEqual([]);
 });
+
+/** Safari has no `ascent-override`: Russian lines were 8% taller there (Dec 24). A font's height goes in its file (build-cyrillic-font.py). */
+test("no font's line height comes from the styles", () => {
+  expect(sheets.filter(({ css }) => /(ascent|descent|line-gap)-override|[^-]size-adjust:/.test(css)).map(({ f }) => f)).toEqual([]);
+});
