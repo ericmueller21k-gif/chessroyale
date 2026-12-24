@@ -1,5 +1,5 @@
 import { t } from "./i18n/index.ts";
-import { account, onAccountChange, updateChatOn } from "./account.ts";
+import { account, accountUnknown, onAccountChange, updateChatOn } from "./account.ts";
 
 /**
  * Chat's opt-in (Eric, Nov 7: "Chat is OFF by default… Stored per account"): players' typed chat (the global chat in the computer's
@@ -44,8 +44,12 @@ function write(key: string, value: string | null) {
   }
 }
 
-/** Whether chat is on: the account's (signed in), or this device's (a guest). Off by default. */
-export function chatOn(): boolean {
+/**
+ * Whether chat is on: the account's (signed in), or this device's (a guest). Off by default. Null while your account is on its way, past
+ * the splash's give-up too: not known yet, so nothing says "Chat is off" to a player who has it on (Dec 24).
+ */
+export function chatOn(): boolean | null {
+  if (accountUnknown()) return null;
   const p = account().profile;
   if (p?.user.signedIn) return !!p.chatOn;
   return read(GUEST_KEY) === "1";

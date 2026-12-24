@@ -75,11 +75,11 @@ function ModeCarousel() {
   };
   const slide = LANDING_SLIDES[at]!;
   return (
-    <section class="lp-carousel" aria-roledescription="carousel" aria-label={t("landing.modes")}>
+    <section class="lp-carousel" aria-roledescription={t("landing.carousel")} aria-label={t("landing.modes")}>
       <div class="lp-slides" onPointerDown={down} onPointerUp={up} onPointerCancel={() => (from.current = null)}>
         <div class="lp-track" style={{ transform: `translateX(${-100 * at}%)` }}>
           {LANDING_SLIDES.map((s, i) => (
-            <div key={s.id} class="lp-slide" role="group" aria-roledescription="slide" aria-label={t("landing.slideOf", { n: i + 1, of: n, title: s.title })} aria-hidden={i !== at}>
+            <div key={s.id} class="lp-slide" role="group" aria-roledescription={t("landing.slide")} aria-label={t("landing.slideOf", { n: i + 1, of: n, title: s.title })} aria-hidden={i !== at}>
               {i === at && !slow && (!still || started === s.id) ? (
                 <SlideClip slide={s} name={media(s.id)} state={clip} />
               ) : (

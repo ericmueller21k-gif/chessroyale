@@ -37,5 +37,5 @@ export const ultimate = (name: Key, when?: Key): { readonly name: string; readon
       };
 
 const ENDINGS: Readonly<Record<string, Key>> = { st: "boss.nth.st", nd: "boss.nth.nd", rd: "boss.nth.rd", th: "boss.nth.th" };
-/** A place as the language shown writes it ("3rd"). Four keys for English's `ending`s: another language gives all four the same. */
-export const placeWord = (n: number | null | undefined, ending: string): string => t(ENDINGS[ending]!, { n: n ?? "" });
+/** A place as the language shown writes it ("3rd"). Four keys for English's `ending`s: another language gives all four the same. 1st has its own (French "1er", but "21e"). */
+export const placeWord = (n: number, ending: string): string => (n === 1 ? t("boss.nth.first") : t(ENDINGS[ending]!, { n }));

@@ -165,5 +165,19 @@
   "profile.chatOptLockedShop": "{what}: locked, in the {pack}. Open the shop",
   "profile.chatToAll": "{group} · all",
   "profile.chatNoLineMatch": "No lines match “{q}”.",
-  "profile.chatNoEmojiMatch": "No emoji match “{q}”."
+  "profile.chatNoEmojiMatch": "No emoji match “{q}”.",
+  "profile.icon.pencil": "Pencil",
+  "profile.icon.eraser": "Eraser",
+  "profile.icon.fill": "Fill",
+  "profile.icon.picker": "Pick a color from the drawing",
+  "profile.icon.canvas": "Your icon, {n} by {n} pixels",
+  "profile.icon.tools": "Drawing tools",
+  "profile.icon.brush": "Brush {n} {n|pixel|pixels}",
+  "profile.icon.undo": "Undo",
+  "profile.icon.clear": "Clear",
+  "profile.icon.color": "Color",
+  "profile.icon.anyColor": "Any color",
+  "profile.icon.customColor": "Custom color",
+  "profile.icon.saving": "Saving…",
+  "profile.icon.save": "Save icon"
 }

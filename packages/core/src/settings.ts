@@ -4537,6 +4537,12 @@ export const FRONT_DOOR = {
   /** No step done for this long: the bar's line says so, with "Try again" (a reload), never an endless bar. */
   loadBarStallMs: 20_000,
   /**
+   * A file of the game's that didn't load is asked for once more by itself after this long (Dec 24: for some seconds after a deploy the
+   * server can answer a new file's name with the app's page). The splash loads the page again (index.html, the number written in as above);
+   * a screen asks for its file alone first, and loads the page again only where stale.ts's once a minute allows it (lazy.tsx).
+   */
+  loadAgainMs: 5_000,
+  /**
    * The loading view (Eric, Dec 17: "the HunChess logo, and underneath it 'Loading…', on any page as it's loading"): a menu page whose
    * content isn't here yet shows it in its content area, on its own background, once it has waited this long (a fast load never flashes it).
    */
@@ -4958,6 +4964,8 @@ export const LEAVING = {
   botSkill: 4,
   /** The app waits this long for the server to confirm a resign, then goes on anyway (the away rule covers the rest). */
   confirmWaitMs: 4_000,
+  /** Coming back into a game with no answer this long: the waiting page (app's match-wait.tsx) says so, with Home. */
+  wayOutMs: 4_000,
 } as const;
 
 /**

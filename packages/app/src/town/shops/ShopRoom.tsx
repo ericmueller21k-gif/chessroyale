@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKeeperSay()` the crate-less Shopkeeper's line showing; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopKeeperSay()` the crate-less Shopkeeper's line showing; `__shopKeeperTag()` whether his name tag is drawn; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -596,6 +596,8 @@ export interface RoomFx {
   labels?: (now: number) => void;
   /** The Shopkeeper's Talk in a shop with no crate: what he says to it. */
   talk?: () => void;
+  /** The Shopkeeper is saying a line of the scene's (its bubble, `labels`): his name tag waits meanwhile. */
+  keeperTalks?: (now: number) => boolean;
   /** The boss's card's Challenge: its own beat first; true once that has begun (the card closes). */
   challenge?: () => boolean;
   /** Before you step this frame: something of its own in your way (you stop where you are, wait, or go round). */
@@ -2270,7 +2272,7 @@ function startRoom(
     Object.assign(kidBox, { x0, y0, x1: x0 + sheet.w * s, y1: y0 + sheet.h * s, on: true, hx: pt.x, hy: fy - (sheet.foot[1] - sheet.top.idle) * s - 2, px: (sheet.foot[1] - sheet.top.idle) * s });
     // (A cave: the counter is round the bend, out of sight from the mouth, so the tag goes with him behind the rock nearer the camera,
     // drawn now, not over everything.)
-    if (cave && !challenge) drawTag(keeperName(def), "sidekick", kidBox.hx, kidBox.hy);
+    if (cave && !challenge) drawKeeperTag(now);
   };
   // ---- The room's second keeper (ShopDef `aside`: the Battle Tower's seal, Dec 5), drawn at his art's own size (a room pixel each, as
   // the clerk is): his idle on and on, his wave once as his card opens, his talk while his line shows; his tag over his idle's top.
@@ -2295,6 +2297,16 @@ function startRoom(
    */
   let keeperSay: { text: string; until: number } | null = null;
   let keeperSaid: string | null = null;
+  /**
+   * The keeper's name tag over his head. It waits while he talks: his bubble's tail points at the same place, and the bubble covered the
+   * tag's top half (Dec 24, the Battle Tower's clerk). (`keeperTagOn`, `asideTagOn`: drawn this frame, for the tests.)
+   */
+  let keeperTagOn = false;
+  let asideTagOn = false;
+  const drawKeeperTag = (now: number) => {
+    keeperTagOn = !(keeperSay && now < keeperSay.until) && !roomFx?.keeperTalks?.(now);
+    if (keeperTagOn) drawTag(keeperName(def), "sidekick", kidBox.hx, kidBox.hy);
+  };
   const asidePlays = (anim: (typeof ASIDE_ANIMS)[number], now: number) => {
     if (asideFr?.[anim]) asidePlay = { anim, t0: now };
   };
@@ -3183,9 +3195,11 @@ function startRoom(
     roomFx?.over?.(fxd, now);
     rc?.mark(RP.lights);
     // (The keeper's tag: "Shopkeeper", or its own name: the Battle Tower's "Clerk".)
-    if (kidBox.on && !ci && !cave) drawTag(keeperName(def), "sidekick", kidBox.hx, kidBox.hy);
+    if (kidBox.on && !ci && !cave) drawKeeperTag(now);
     // (The second keeper's: the Battle Tower seal's "Shop", its pill (20.7 px tall over its foot) 2 px under his sign's frame.)
-    if (asideBox.on && !ci) drawTag(t(def.aside!.called), "sidekick", asideBox.hx, Math.max(asideBox.hy, signLow + 23));
+    // (While he talks it waits, as the keeper's does.)
+    asideTagOn = asideBox.on && !ci && !asideSay;
+    if (asideTagOn) drawTag(t(def.aside!.called), "sidekick", asideBox.hx, Math.max(asideBox.hy, signLow + 23));
     // (Hollow's intro: your tag fades as the drain starts, so the dark isn't broken by a bright label.)
     const tagA = introFx?.youTag?.() ?? 1;
     if (youHead.on && tagA > 0) {
@@ -3697,7 +3711,7 @@ function startRoom(
   const hookAside = () => {
     if (!testSwitchesAllowed() || !def.aside) return null;
     const h = you.here();
-    return { anim: asidePlay.anim, saying: !!asideSay, line: asideSay?.text ?? null, near: inAsideRange(room, h.c, h.r) };
+    return { anim: asidePlay.anim, saying: !!asideSay, line: asideSay?.text ?? null, tag: asideTagOn, near: inAsideRange(room, h.c, h.r) };
   };
   const hookCam = () =>
     testSwitchesAllowed()
@@ -3817,7 +3831,7 @@ function startRoom(
     camY = focus.y;
     return true;
   };
-  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKeeperSay: () => (testSwitchesAllowed() ? (keeperSay?.text ?? null) : null), ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, __shopKeeperSay: () => (testSwitchesAllowed() ? (keeperSay?.text ?? null) : null), __shopKeeperTag: () => (testSwitchesAllowed() ? keeperTagOn : null), ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts

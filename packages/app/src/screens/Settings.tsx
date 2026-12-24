@@ -20,7 +20,7 @@ import { championChroma, championColors, championId, setChampion, setChampionChr
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
 import { TutorialsSection } from "../tutorial/TutorialsLink.tsx";
-import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
+import { LANGUAGES, lang, pickLang, t, told, type Key, type Lang } from "../i18n/index.ts";
 import { Fit } from "../components/Fit.tsx";
 import { clearAllPremoves } from "../board/yours.ts";
 import { hapticWay, vibrationGreyed } from "../haptics.ts";
@@ -74,7 +74,7 @@ function SoundPicker(props: { title: string; options: readonly SoundOption[]; ch
     <div class="ps-picker">
       <button type="button" class="ps-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <strong>{title}</strong>
-        <span class="ps-now">{options.find((o) => o.id === chosen)?.label}</span>
+        <span class="ps-now">{told("settings", options.find((o) => o.id === chosen)?.label ?? "")}</span>
         <span class="ps-chev" aria-hidden="true">{"▾"}</span>
       </button>
       <div class="ps-note">{children}</div>
@@ -92,8 +92,8 @@ function SoundPicker(props: { title: string; options: readonly SoundOption[]; ch
                   hear(o.id);
                 }}
               >
-                <strong>{o.label}</strong>
-                <span>{o.note}</span>
+                <strong>{told("settings", o.label)}</strong>
+                <span>{told("settings", o.note)}</span>
               </button>
               <button type="button" class="ps-play" aria-label={t("settings.playSound", { name: o.label })} onClick={() => hear(o.id)}>
                 {"\u25B6\uFE0E"}
@@ -444,17 +444,17 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
   return (
     <>
       <Toggle title={t("settings.showFlag")} checked={!!flag?.show} disabled={!flag} onChange={(on) => void saveFlag({ show: on })}>
-        Your country's flag shows after your name in 1 v 1 games.
+        {t("settings.showFlagInfo")}
       </Toggle>
       <label class={`fd-toggle fd-country${off ? " disabled" : ""}`}>
         <span class="fd-toggle-text">
           <strong>{t("settings.country")}</strong>
           <span>{country ? t("settings.countryGuessed") : t("settings.countryPick")}</span>
         </span>
-        <select aria-label="Country" value={country ?? ""} disabled={off} onChange={(e) => void saveFlag({ country: e.currentTarget.value })}>
+        <select aria-label={t("settings.country")} value={country ?? ""} disabled={off} onChange={(e) => void saveFlag({ country: e.currentTarget.value })}>
           {!country && (
             <option value="" disabled>
-              Pick a country
+              {t("settings.pickCountry")}
             </option>
           )}
           {countryOptions().map((c) => (
@@ -544,7 +544,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
           {isMuted() ? t("settings.musicOff") : t("settings.musicInfo")}
         </Toggle>
         <Toggle title={t("settings.vibration")} checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
-          {greyed ?? t("settings.vibrationInfo")}
+          {greyed ? told("settings", greyed) : t("settings.vibrationInfo")}
         </Toggle>
         <SoundPicker title={t("settings.moveSound")} options={PIECE_SOUNDS.move} chosen={pieceSound("move").id} pick={(id) => setPieceSound("move", id).id} hear={(id) => previewPieceSound("move", id)}>
           {t("settings.moveSoundInfo", { play: "\u25B6\uFE0E" })}
@@ -630,7 +630,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
 
       <section class="fd-section">
         <h2 class="fd-label">{t("settings.chat")}</h2>
-        <Toggle title={t("settings.chatTitle")} checked={typedOn} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
+        <Toggle title={t("settings.chatTitle")} checked={!!typedOn} disabled={typedOn === null} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
           {t("settings.chatInfo")}
         </Toggle>
         {turnOn.notice}

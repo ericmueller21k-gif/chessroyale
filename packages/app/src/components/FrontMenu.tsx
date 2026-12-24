@@ -255,7 +255,7 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
  * A match's screen on a computer with a mouse (Nov 1; from 1024 px since Dec 17, GAME_MENU): the side menu beside it, the match in the rest (game-frame.css). A
  * phone or a tablet has no frame: the screen is as it was.
  */
-export function GameFrame({ children, nav }: { children: ComponentChildren; nav: FrontNav }) {
+export function GameFrame({ children, nav, width }: { children: ComponentChildren; nav: FrontNav; /** Coming back into a game: as wide as its frame was, px (the 1 v 1's is its screen's width, centered: match-wait.tsx). */ width?: number }) {
   // (Not on a touch screen: the front door's side menu is shown at 1024 px and wider whatever the pointer, which would move a
   // tablet's screen, so it isn't drawn there. The frame is the same element either way (no box of its own on a phone or a
   // tablet: game-frame.css), so a window that crosses the line keeps its screen mounted.)
@@ -263,7 +263,7 @@ export function GameFrame({ children, nav }: { children: ComponentChildren; nav:
   const frame = useRef<HTMLDivElement>(null);
   useMenuLabels(frame, mouse);
   return (
-    <div class="gm-frame" ref={frame}>
+    <div class="gm-frame" ref={frame} style={width ? { width: `${width}px` } : undefined}>
       {mouse && <SideMenu nav={nav} game />}
       <div class="gm-main">{children}</div>
     </div>
@@ -289,6 +289,9 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
     const fit = () => {
       // (A two-board match sizes its boards itself, so it says: TwoBoards.tsx useSizes.)
       if (el.querySelector(".tb-screen")) return;
+      // (Coming back into a game, its page before it's in: as its menu was. match-wait.tsx.)
+      const wait = el.querySelector<HTMLElement>(".match-wait");
+      if (wait) return void el.classList.toggle("gm-labels", wait.dataset.labels === "1");
       const wrap = el.querySelector(".board-area .board-row > .board-wrap");
       const area = wrap?.closest(".board-area");
       if (!wrap || !area) {
@@ -346,7 +349,7 @@ export function FrontFrame({ children, page, nav, layer, slot, bare = false }: {
         {layer?.node}
       </main>
       {/* (The global chat on every page with the column: it was home's and the town's only, so the queue, 1 v 1's search among them, had none. Nov 7.) */}
-      {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={slot ?? (page === "town" ? "TOWN" : page === "autochess" ? t("home.autoChessHead") : undefined)} />}
+      {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={slot ?? (page === "town" ? t("home.townHead") : page === "autochess" ? t("home.autoChessHead") : undefined)} />}
       {/* A new invite or friend request: front-door pages only (never over a match, nor in the queue; nor on the friends page, whose
           list shows them). */}
       {(nav || bare) && page !== "queue" && page !== "friends" && <FriendToast />}

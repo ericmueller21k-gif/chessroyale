@@ -478,12 +478,12 @@ export interface Holdings {
 /** "You have 0 Babur tokens and 0 crate keys." */
 export const holdLine = (s: ShopDef, h: Holdings): string => t("town.youHold", { tokens: tokens(s, h.tokens), keys: keys(h.keys) });
 
-/** A prize's row: its name, and its tier and slot ("Mythic ride"). */
+/** A prize's row: its name, and its tier and slot: every boss crate's own prize is a Mythic ride (shop-words.test.ts). */
 export const prizeRows = (s: ShopDef): { id: string; name: string; kind: string; color: string }[] =>
   s.prizes.map((id) => {
     const d = itemDef(id)!;
     const tier = tierInfo(d.tier);
-    return { id, name: d.name, kind: `${tier.name} ${d.slot}`, color: tier.color };
+    return { id, name: d.name, kind: t("town.mythicRide"), color: tier.color };
   });
 /** The rest of a boss crate's prizes, in a line under its ride: "+ 24 Beta Crate items, Common to Epic". */
 export const poolLine = (): string => t("town.poolLine", { n: BOSS_CRATE_POOL.length });

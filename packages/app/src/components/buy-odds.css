@@ -35,6 +35,26 @@
   align-content: start;
   gap: 1px;
 }
+/* (A gem is as wide as its English name in every language, so its neighbors stay in place: that name, not drawn, lies under the one
+   shown. A longer one, "Ungewöhnlich", takes the free space beside it, and gets smaller where two would touch: useFitRow.) */
+.bo-gems li::before {
+  content: attr(data-en);
+  grid-area: 3 / 1;
+  visibility: hidden;
+}
+.bo-gems li > span {
+  --room: 10px;
+  grid-area: 3 / 1;
+  box-sizing: border-box;
+  width: 0;
+  min-width: calc(100% + 2 * var(--room));
+  margin-inline: calc(-1 * var(--room));
+  display: grid;
+  justify-content: center;
+}
+.bo-gems li > span > span {
+  white-space: nowrap;
+}
 .bo-gems i {
   width: 11px;
   height: 11px;
@@ -54,8 +74,13 @@
   grid-template-columns: repeat(6, auto);
   row-gap: 5px;
 }
-.bo-gems.many span {
+.bo-gems.many li::before {
   width: min-content;
+}
+.bo-gems.many .two {
+  width: min-content;
+  white-space: normal;
+  text-align: center;
 }
 .bo-rows {
   display: grid;
@@ -114,6 +139,9 @@
   }
   .bo-gems {
     letter-spacing: -0.2px;
+  }
+  .bo-gems li > span {
+    --room: 6px;
   }
   .bo-gems b {
     font-size: 11px;

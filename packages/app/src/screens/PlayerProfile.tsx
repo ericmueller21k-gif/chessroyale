@@ -1,3 +1,4 @@
+import { Fit } from "../components/Fit.tsx";
 import { t, locale, type Key } from "../i18n/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useKeyboardRoom } from "../keyboard-room.ts";
@@ -432,7 +433,7 @@ function OwnProfileScreen({
         <div class="fd-pills">
           {/* (The rank shown is 1 v 1's since Oct 28, once they've played one; the crowd rating's number beside it, no rank name.) */}
           {/* (Their level, Nov 9: from their XP; missing from an older server.) */}
-          {typeof p.level === "number" && <span class="fd-pill fp-level">{t("common.level", { n: p.level })}</span>}
+          {typeof p.level === "number" && <span class="fd-pill fp-level"><Fit k="common.level" vars={{ n: p.level }} /></span>}
           {p.banned ? <span class="fd-pill fp-banned">{t("profile.banned")}</span> : <HeaderRank p={p} own={own} />}
           {!p.banned && <RatingPill rating={p.rating} />}
           {p.topPercent !== null && <span class="fd-pill">{t("profile.top", { n: p.topPercent })}</span>}
@@ -446,17 +447,17 @@ function OwnProfileScreen({
           <div class="fd-card-actions">
             {/* (A guest where sign-in is set up, Dec 14: greyed, its tap the sign-up prompt. A guest's name and icon are the defaults.) */}
             <FdButton primary class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setSheet("edit")}>
-              {t("profile.edit")}
+              <Fit k="profile.edit" />
             </FdButton>
             {/* (A guest where sign-in is set up: greyed like the shop's other ways in, and its tap opens the sign-up prompt. Dec 2.) */}
             {onLocker && (
               <FdButton class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={onLocker}>
-                {t("profile.openLocker")}
+                <Fit k="profile.openLocker" />
               </FdButton>
             )}
             {onFriends && friends.status !== "off" && friends.status !== "signIn" && (
               <FdButton class="small" onClick={onFriends}>
-                {t("profile.friends")} <FriendsBadge n={friendsBadge()} />
+                <Fit k="profile.friends" /> <FriendsBadge n={friendsBadge()} />
               </FdButton>
             )}
           </div>

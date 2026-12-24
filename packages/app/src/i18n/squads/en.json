@@ -332,5 +332,6 @@
   "squads.clockMoreMinutes": "One clock per squad for the tournament (+{top} min a round). A move's first {free} s are free; each move made in time adds {n} s. At zero, sudden death: every move within {sd} s.",
   "squads.matchClockBullet": "Bullet {time} · +{n} s a move · max {max} s",
   "squads.matchClockBlitz": "Blitz {time} · +{n} s a move · max {max} s",
-  "squads.matchClockRapid": "Rapid {time} · +{n} s a move · max {max} s"
+  "squads.matchClockRapid": "Rapid {time} · +{n} s a move · max {max} s",
+  "squads.coins": "{n} coins"
 }

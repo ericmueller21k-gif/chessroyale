@@ -190,7 +190,7 @@ export interface DuelTalk {
    * Why your lines can't go at all, as for any chat line (MatchChat.typeLock): "off" is chat's opt-in, a tap away ("Turn on chat"); a
    * guest reads only. Null: they can.
    */
-  lock(): "off" | "young" | "guest" | null;
+  lock(): "wait" | "off" | "guest" | null;
   /** Chat off on this device (the chat's own switch): no bubbles, and the buttons show grayed. */
   off(): boolean;
   /** The lines said from `since` (this device's time) to `now`, oldest first; a muted or blocked player's never. */
@@ -223,7 +223,7 @@ const sideOf = (moves: readonly string[]): Color => (moves.length % 2 === 0 ? "w
 function yourSide(): DuelSide {
   const p = account().profile;
   const flag = p?.flag?.show ? cleanCountry(p.flag.country) : null;
-  return { uid: p?.user.id ?? null, name: p?.user.name ?? "You", look: p?.locker?.look ?? null, rank: p?.ranked1v1?.rank ?? rankView(null), ...(flag ? { flag } : {}) };
+  return { uid: p?.user.id ?? null, name: p?.user.name ?? t("common.you"), look: p?.locker?.look ?? null, rank: p?.ranked1v1?.rank ?? rankView(null), ...(flag ? { flag } : {}) };
 }
 
 // ---------------- A game against a person ----------------
@@ -352,7 +352,25 @@ export class NetDuel implements DuelSession {
     }
   }
 
+  /** Kept on this device from its first word to its end (keptDuel). Once: a resign on its way isn't undone by the next word. */
+  private kept = false;
+  /** The welcome has said which side is yours. (The second to connect hears the game first: until then `you` is only a guess.) */
+  private seated = false;
+  private keepSeat() {
+    const v = this.view;
+    if (this.watch || !v || !this.seated) return;
+    if (v.end || v.phase === "over") return forgetDuel(this.code);
+    if (this.kept) return;
+    this.kept = true;
+    try {
+      localStorage.setItem(CURRENT_KEY, JSON.stringify({ code: this.code, uid: v.players[this.you].uid }));
+    } catch {
+      // No storage: no way back from the front page.
+    }
+  }
+
   private goneNow(why: string | (() => string)) {
+    if (!this.watch) forgetDuel(this.code);
     // (A finished game keeps its result on screen; only a game that never showed says it's gone.)
     if (!this.view?.end) this.gone = why;
     this.dispose();
@@ -403,6 +421,8 @@ export class NetDuel implements DuelSession {
       case "welcome":
         this.you = msg.you;
         this.view = this.localView(msg.game);
+        this.seated = true;
+        this.keepSeat();
         this.link.welcomed();
         this.chat.onWelcome();
         // Back after a dropped socket with your move unanswered: sent again if the game is still waiting for it (the
@@ -411,6 +431,7 @@ export class NetDuel implements DuelSession {
         break;
       case "game":
         this.view = this.localView(msg.game);
+        this.keepSeat();
         break;
       case "picks":
         if (this.view) this.view = { ...this.view, picks: msg.picks };
@@ -571,6 +592,7 @@ export class NetDuel implements DuelSession {
   }
 
   resign() {
+    forgetDuel(this.code);
     this.send({ t: "resign" });
   }
 
@@ -584,6 +606,28 @@ export class NetDuel implements DuelSession {
 
   testEnd(win: boolean) {
     this.send({ t: win ? "testWin" : "testLose" });
+  }
+}
+
+/**
+ * The 1 v 1 this device is playing (its code, and whose account it is), so opening the app at its front page goes back into it, as a
+ * 50 v 50 and Squads do: kept from the moment both players are in, forgotten once it's over, resigned or gone, or as you join another game.
+ */
+const CURRENT_KEY = "brc.1v1.current";
+export function keptDuel(): { code: string; uid: string | null } | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(CURRENT_KEY) ?? "null") as { code: string; uid: string | null } | null;
+    return kept && /^[A-Z2-9]{5}$/.test(kept.code) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+/** `code`: only that game (another one may have begun since). */
+export function forgetDuel(code?: string): void {
+  try {
+    if (!code || keptDuel()?.code === code) localStorage.removeItem(CURRENT_KEY);
+  } catch {
+    // No storage: nothing was kept.
   }
 }
 

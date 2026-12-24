@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Key, type Lang } from "../src/i18n/index.ts";
+import { FORMS, LANGUAGES, asEnglish, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Key, type Lang } from "../src/i18n/index.ts";
 import { cupLine } from "../src/events.ts";
 import { CHAT_EMOJI, sayLabel } from "../src/chat-emoji.tsx";
 import { emojiTitle, groupWords, packWords, sayWords } from "../src/say-words.ts";
@@ -125,6 +125,11 @@ describe("i18n", () => {
     // (The tutorials' lines are the same words.)
     await loadFolders(["../tutorial/duel/words"]);
     expect(say("tutorial.duel.stop")).toBe(read("tutorial/duel/words/en.json")["tutorial.duel.stop"]);
+    // (What a function says in English, and the language shown as it was after it, also when it fails.)
+    expect(asEnglish(() => [t("menu.settings"), num(1234)])).toEqual(["Settings", "1,234"]);
+    expect(() => asEnglish(() => { throw new Error("no"); })).toThrow("no");
+    expect(num(1234)).toBe("1.234");
+    expect(t("menu.settings")).toBe(read("i18n/menu/de.json")["menu.settings"]);
     await loadLang("en");
     await loadWords(["settings"]);
     expect(t("settings.theme")).toBe("THEME");

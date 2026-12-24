@@ -40,6 +40,7 @@ import { BuyOddsRows } from "../components/BuyOdds.tsx";
 import { forgeRows } from "../components/buy-odds.ts";
 import { coinSalesAsked } from "../test-switches.ts";
 import { Coin } from "../components/Coin.tsx";
+import { Fit } from "../components/Fit.tsx";
 import { ItemArt } from "../components/Items.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
@@ -171,7 +172,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
               </span>
               <span class={`fg-mine-name${f.tier === "transcendent" ? " ss-prism-light" : ""}`}>{forgeWord(f.tier)}</span>
               <button type="button" class="town-btn fg-use" data-testid="forge-use" onClick={() => (play("menuSelect"), setFlow({ forge: f, fresh: false }))}>
-                {t("scoresheets.use")}
+                <Fit k="scoresheets.use" />
               </button>
             </li>
           ))}
@@ -183,7 +184,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
         {t("scoresheets.forgeButton")} <Coin size={18} /> {num(priceNow("forge"))}
       </button>
       <p id="fg-buy-why" class={`fg-card-note${why || msg ? " fg-why" : ""}`} role="status">
-        {msg || why || t("scoresheets.yourCoins", { coins: num(coins) })}
+        {msg || why || <Fit k="scoresheets.yourCoins" vars={{ coins: num(coins) }} />}
       </p>
       {flow && <ForgeFlow forge={flow.forge} fresh={flow.fresh} onClose={() => setFlow(null)} />}
     </div>
@@ -542,7 +543,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
     ) : step === "replace" ? (
       <>
         <button type="button" class="ff-button small" disabled={busy || (plan?.kind === "pick" && !pick)} data-testid="forge-replace-go" onClick={() => void forgeNow()}>
-          ▶ {t("scoresheets.replaceForge")}
+          ▶ <Fit k="scoresheets.replaceForge" />
         </button>
         <button type="button" class="ff-button small" onClick={() => (setStep("pick"), setMsg(""))}>
           ▶ {t("common.back")}

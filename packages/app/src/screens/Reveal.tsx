@@ -9,10 +9,10 @@ import { allowanceNote, bossFramed, type BoardView, type GameView, type GroupRev
 import { seenKey, useStillKey } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { Hud } from "./Hud.tsx";
-import { t } from "../i18n/index.ts";
+import { dec, t } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 
-const fmt = (x: number) => (x >= 0 ? "+" : "") + x.toFixed(1);
+const fmt = (x: number) => (x >= 0 ? "+" : "") + dec(x);
 
 /** Why this move continues the board, in a few words. */
 function reason(rule: DrawRule, tied: boolean): string {
@@ -135,7 +135,7 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
             <li key={p.playerId} class={`${match.isYou(p.playerId) ? "you" : ""}${landed && p.move === mine.result.playedMove ? " chosen" : ""}`}>
               <span class="pick-name">{match.nameOf(p.playerId)}</span>
               <span class="pick-move">{p.move ? toSan(fen, p.move) : t("match.noMove")}</span>
-              <span class="pick-loss">{p.loss === null ? t("match.missPts") : p.loss < 0.05 ? t("match.bestPick") : `−${p.loss.toFixed(1)}`}</span>
+              <span class="pick-loss">{p.loss === null ? t("match.missPts") : p.loss < 0.05 ? t("match.bestPick") : `−${dec(p.loss)}`}</span>
             </li>
           ))}
       </ul>

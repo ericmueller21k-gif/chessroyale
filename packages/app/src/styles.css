@@ -595,6 +595,56 @@ p {
   -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
 }
+/* Coming back into an online game: its page before it's in (match-wait.tsx), the empty board and the panels where they stood. */
+.match-wait > * {
+  position: fixed;
+}
+/* (Its boxes are the window's own pixels: an upright tablet's column is zoomed.) */
+.fd-center .match-wait {
+  zoom: calc(1 / var(--tz, 1));
+}
+.mw-board {
+  background-color: var(--sq-dark);
+}
+.mw-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--sq-light);
+  -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+}
+.mw-status {
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* (No line of its own in this game, or none just then: on the board, on a card.) */
+.mw-on-board {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+/* (No answer: the way home, on the board; under the logo where there's no board.) */
+.mw-out {
+  max-width: 260px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  text-align: center;
+  white-space: normal;
+}
+.mw-out p {
+  margin: 0 0 12px;
+}
+.fd-splash .mw-out {
+  position: fixed;
+  top: calc(50% + 72px);
+}
 /* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
    going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
    of the board's two colors going around it (--sq-edge, core boards.ts boardVars), just outside the squares, so the board keeps its
@@ -1015,11 +1065,12 @@ p {
   color: var(--bad);
 }
 
-/* A 50 v 50 miss's words on the reveal's line (CrowdMisses): shorter under 380 px, so the one line keeps them whole. */
+/* A 50 v 50 miss's words on the reveal's line (CrowdMisses): shorter under 380 px and in a computer's column
+   (CROWD_FRAME, 280 px or so: Dec 24, the second line went under the chat), so the one line keeps them whole. */
 .result-text .miss-narrow {
   display: none;
 }
-@media (max-width: 379px) {
+@media (max-width: 379px), (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .result-text .miss-wide {
     display: none;
   }
@@ -7612,7 +7663,9 @@ body:has(.gk-command) > .dk-plus {
   width: 96px;
   height: 88px;
 }
+/* (As wide as the card, so a longer name in another language has all of it before it gets smaller: Fit.) */
 .shop-card strong {
+  min-width: 100%;
   font-size: 17px;
   font-weight: 900;
   line-height: 1.15;
@@ -9587,6 +9640,10 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 900;
   line-height: 1.1;
 }
+.score-cell > :is(b, small) {
+  min-width: 100%;
+  text-align: center;
+}
 .score-cell small {
   font-size: 11px;
   font-weight: 700;
@@ -9784,6 +9841,8 @@ body:has(.gk-command) > .dk-plus {
 }
 .crate-row-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 4px;
 }
 /* (A crate's series, "Series 001", on its own line under its name.) */
@@ -10261,12 +10320,20 @@ body:has(.gk-command) > .dk-plus {
 }
 .odds-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 2px;
 }
 .odds-tier {
   font-size: 12px;
   font-weight: 800;
   color: color-mix(in srgb, var(--tier) 75%, var(--text));
+}
+/* (On the narrowest phones the English takes two rows too: a Welcome Crate's "Ride · HunChess gold & black".) */
+@media (max-width: 375px) {
+  .odds-tier > .fit {
+    white-space: normal;
+  }
 }
 .odds-pct {
   font-weight: 900;
@@ -10903,6 +10970,10 @@ body:has(.gk-command) > .dk-plus {
 }
 .locker-dialog p {
   margin: 2px 0;
+}
+/* (Its words are as wide as the box, centered in it, so none is wider or narrower than another language's.) */
+.locker-dialog > :is(.ff-title, p, strong, .small, .shop-pop-note) {
+  min-width: 100%;
 }
 .locker-dialog-art {
   width: 84px;
@@ -15958,6 +16029,19 @@ a.fd-row-link {
   }
   .fd-queue-chat .qchat-lobby .qfeed-wrap {
     min-height: 28px;
+  }
+  /* (Its feed is 33 px: a message's two lines fit in it whole, Dec 24.) */
+  .fd-queue-chat .qfeed.scroll {
+    padding-block: 1px;
+  }
+  .fd-queue-chat .qfeed.scroll :is(.qline, .qline-name) {
+    min-height: 16px;
+    line-height: 15px;
+  }
+  .fd-queue-chat .qfeed.scroll .qicon {
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
   }
 }
 /* An empty seat's dot stays until its pawn pops in, then fades. */
@@ -31703,6 +31787,7 @@ body.mo-on .mm-scrim {
   font-size: 11px;
   font-weight: 800;
   line-height: 1.4;
+  text-align: center;
   white-space: nowrap;
 }
 .locker-item .not-tradeable,
@@ -32398,9 +32483,10 @@ body.mo-on .mm-scrim {
   gap: 10px;
 }
 .qo-label {
-  display: flex;
+  display: grid;
+  /* (Half the row each, so the time's words have all of theirs in any language.) */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   margin: 2px 4px -2px;
   font: 800 12px Archivo, system-ui, sans-serif;
@@ -32409,6 +32495,7 @@ body.mo-on .mm-scrim {
   color: var(--fd-gold-text);
 }
 .qo-label-when {
+  justify-content: flex-end;
   letter-spacing: 0;
   text-transform: none;
   color: var(--fd-sub);
@@ -32623,6 +32710,11 @@ body.mo-on .mm-scrim {
   align-items: center;
   font: 700 10px Archivo, system-ui, sans-serif;
   color: var(--fd-sub);
+}
+/* (As wide as its picture, so a longer word than "Key" has that room: Fit.) */
+.qo-thing small {
+  min-width: 100%;
+  text-align: center;
 }
 .qo-thing .item-art {
   width: 36px;
@@ -34639,6 +34731,14 @@ body.cs-on .mm-scrim {
 .pod-you-place {
   font-size: 24px;
   font-weight: 900;
+}
+/* (Never narrower than the English place, StageBreak's nthRoom: drawn unseen, no height of its own.) */
+.pod-you-place[data-room]::after {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 .pod-you-mid {
   display: flex;

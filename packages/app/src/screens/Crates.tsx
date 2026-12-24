@@ -94,8 +94,8 @@ import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
-import { num, t } from "../i18n/index.ts";
-import { Fit } from "../components/Fit.tsx";
+import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
+import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { bonusOddsWords, colorWord, crateBlurb, etchingOdds, everyLevelWords, listed, ownColorsWords, percent, purityOdds, slotWord, tierWord, tradeWords, whose, wordsOf } from "../i18n/shop-parts.tsx";
 import { TokenArt } from "../components/TokenArt.tsx";
@@ -152,8 +152,8 @@ export const finishLine = (it: Colored & { blemish: number }) => // (A HunChess 
  * "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show; on the Forge Crate's copy; and on any crate whose
  * items never trade (core neverTrades: the Claus Crate's, Dec 18), on its row, its page and its reveal.
  */
-export function NotTradeable({ line = t("locker.notTradeable") }: { line?: string }) {
-  return <span class="not-tradeable">{line}</span>;
+export function NotTradeable({ says = () => t("locker.notTradeable") }: { says?: () => string }) {
+  return <span class="not-tradeable"><FitWords words={says()} en={asEnglish(says)} hold /></span>;
 }
 
 // ---------------- Crates ----------------
@@ -433,7 +433,7 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
         {/* (Its line says which items trade all the same, if any: the Claus Crate's Santa's Board, Dec 19. core crateTradeLine.) */}
         {neverTrades(c.id) && (
           <span>
-            <NotTradeable line={tradeWords(c)} />
+            <NotTradeable says={() => tradeWords(c)} />
           </span>
         )}
       </span>
@@ -480,7 +480,7 @@ function WelcomeMeter({ row }: { row: WelcomeRowView }) {
       <span class="welcome-bar">
         <span class="welcome-bar-fill" style={{ width: `${Math.round(row.fill * 100)}%` }} />
       </span>
-      <span class="welcome-meter-text">{row.meter}</span>
+      <span class="welcome-meter-text">{row.byLevel ? <Fit k="crates.levelMeter" vars={{ done: row.done, goal: row.milestone }} hold /> : row.meter}</span>
     </span>
   );
 }
@@ -581,7 +581,8 @@ function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: 
  * A level's boss crate to choose (Nov 9: every XP.bossCrateEvery-th level, 20th since Nov 20), always there (shown, not hidden): greyed with none to choose, "Choose your
  * boss crate" when one waits. Its page lists the live bosses' crates.
  */
-const pickTitle = (picks: number) => (!picks ? t("crates.pickNone") : picks === 1 ? t("crates.pickOne") : t("crates.pickMany", { n: picks }));
+const pickSays = (picks: number) => (!picks ? t("crates.pickNone") : picks === 1 ? t("crates.pickOne") : t("crates.pickMany", { n: picks }));
+const PickTitle = ({ picks }: { picks: number }) => <FitWords words={pickSays(picks)} en={asEnglish(() => pickSays(picks))} />;
 function BossPickRow({ picks, onOpen }: { picks: number; onOpen: () => void }) {
   const [first] = pickableBossCrates();
   return (
@@ -594,7 +595,7 @@ function BossPickRow({ picks, onOpen }: { picks: number; onOpen: () => void }) {
         </span>
       )}
       <span class="crate-row-text">
-        <strong>{pickTitle(picks)}</strong>
+        <strong><PickTitle picks={picks} /></strong>
         <span class="crate-row-blurb">{t("crates.pickBlurb", { n: XP.bossCrateEvery })}</span>
         <span class="crate-row-held">{picks ? t("crates.toChoose", { n: picks }) : t("crates.noneToChoose")}</span>
       </span>
@@ -625,9 +626,9 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
   return (
     <div class={`crate-page boss-pick-page crates-backdrop crates-bg-${CRATES_BG}`}>
       <button type="button" class="btn btn-secondary btn-small" onClick={onBack}>
-        {t("crates.back")}
+        <Fit k="crates.back" />
       </button>
-      <h3 class="ff-title">{pickTitle(picks)}</h3>
+      <h3 class="ff-title"><PickTitle picks={picks} /></h3>
       <p class="small muted">
         {t("crates.pickAbout", { n: XP.bossCrateEvery })}
       </p>
@@ -746,7 +747,7 @@ const roomTint = (c: CrateDef) => (isBossCrate(c) ? (BOSS_ROOM_TINT[c.boss] ?? R
  * The crate on its stage (Dec 2): a soft spotlight, faint rays, a glow and three twinkling sparkles behind the crate's real art, all
  * CSS (no frame loop: Eric, Oct 14, simple beats flashy). The back button sits in its top left corner, the gambling ring over its right.
  */
-export function RoomStage({ art, onBack, onArt, className = "", back = t("crates.back") }: { art: JSX.Element; onBack: () => void; onArt?: () => void; className?: string; back?: string }) {
+export function RoomStage({ art, onBack, onArt, className = "", back = "crates.back" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; className?: string; back?: "crates.back" | "crates.backGo" }) {
   return (
     <div class={`crate-hero crate-stage${className}`}>
       <span class="stage-rays" aria-hidden="true" />
@@ -768,7 +769,7 @@ export function RoomStage({ art, onBack, onArt, className = "", back = t("crates
         <span class="crate-hero-art">{art}</span>
       )}
       <button type="button" class="btn btn-secondary btn-small crate-back" onClick={onBack}>
-        {back}
+        <Fit k={back} />
       </button>
     </div>
   );
@@ -965,7 +966,7 @@ function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef;
         <CrateName name={crate.name} />
       </h2>
       {/* (A crate whose items never trade, under its name as on the Welcome Crate's page: the Claus Crate's, Dec 18.) */}
-      {neverTrades(crate.id) && <NotTradeable line={tradeWords(crate)} />}
+      {neverTrades(crate.id) && <NotTradeable says={() => tradeWords(crate)} />}
       {/* (Greyed with its reason when it can't open: shown, not hidden. Its name is its label; the reason describes it.) */}
       <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} aria-label={label} aria-describedby={why ? "crate-open-why" : undefined} onClick={startOpen}>
         <span class="crate-open-label">{label}</span>
@@ -1008,6 +1009,21 @@ function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef;
   );
 }
 
+/** "Purity 90-98.9% ✦: 0.376%": a band's words, kept as wide as the English ones. */
+function PurityBand({ low, high, weight }: (typeof PURITY_BANDS)[number]) {
+  const star = low >= 90;
+  const range = `${low === high ? "" : `${num(low)}-`}${percent(high)}`;
+  const vars = { range, odds: purityOdds(weight) };
+  const mark = { star: star ? "\0" : "" };
+  return (
+    <FitWords
+      words={t("crates.purityBand", { ...vars, ...mark })}
+      en={inEnglish("crates.purityBand", { range, odds: purityOdds(weight, 100, true), ...mark })}
+      drawn={star ? rich("crates.purityBand", { star: <Glyph id="sparkle" label={t("locker.shinyMark")} class="glyph-after" /> }, vars) : undefined}
+    />
+  );
+}
+
 /** "Colors and purity", every crate page's last closed row (and the Welcome Chest's). It starts closed, and its choice isn't stored (Eric, Dec 2: every section closes again when you leave the page). */
 export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: boolean }) {
   const [colorsOpen, setColorsOpen] = useState(false);
@@ -1031,18 +1047,14 @@ export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: bool
         {ITEM_COLORS.map((c) => (
           <span key={c.id} class="color-chip">
             <i style={{ background: c.hex2 ? `linear-gradient(135deg, ${c.hex}, ${c.hex2}, ${c.hex})` : c.hex }} />
-            <Fit k="crates.colorChance" vars={{ color: colorWord(c.id), odds: percent(c.weight) }} en={`${c.name} ${c.weight}%`} />
+            <Fit k="crates.colorChance" vars={{ color: colorWord(c.id), odds: percent(c.weight) }} en={`${c.name} ${c.weight}%`} hold="least" room={[2, 4]} />
           </span>
         ))}
       </div>
       <div class="color-odds">
         {PURITY_BANDS.map((b) => (
           <span key={b.low} class="color-chip">
-            {rich(
-              "crates.purityBand",
-              { star: b.low >= 90 ? <Glyph id="sparkle" label={t("locker.shinyMark")} class="glyph-after" /> : "" },
-              { range: `${b.low === b.high ? "" : `${num(b.low)}-`}${percent(b.high)}`, odds: purityOdds(b.weight) },
-            )}
+            <PurityBand {...b} />
           </span>
         ))}
       </div>
@@ -1166,7 +1178,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
               </span>
               <span class="odds-text">
                 <strong>{d.name}</strong>
-                <span class="odds-tier">{t("crates.rideLine")}</span>
+                <span class="odds-tier"><Fit k="crates.rideLine" /></span>
               </span>
               <span class="odds-pct">{pct(1 / WELCOME_CRATE.items.length)}</span>
             </button>
@@ -1883,7 +1895,7 @@ function LockerLoading({ tab, setTab }: { tab: LockerTab; setTab: (t: LockerTab)
       <div class="shop-tabs locker-tabs" role="tablist">
         {LOCKER_TABS.map((t) => (
           <button type="button" role="tab" key={t} aria-selected={tab === t} class={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-            {tabName(t)}
+            <Fit k={tabKey(t)} hold="least" />
           </button>
         ))}
       </div>
@@ -1894,7 +1906,7 @@ function LockerLoading({ tab, setTab }: { tab: LockerTab; setTab: (t: LockerTab)
 /** A locker tab: All, a worn slot's, Boards (Dec 19: the board picker, BoardsTab) or Champions (Dec 21: champion-shop/ChampionWear.tsx). */
 type LockerTab = WornSlot | "all" | "boards" | "champions";
 const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapon", "ride", "boards", "champions"];
-const tabName = (tab: LockerTab) => (tab === "all" || tab === "boards" || tab === "champions" ? t(`locker.tab.${tab}`) : slotWord(tab));
+const tabKey = (tab: LockerTab): Key => (tab === "all" || tab === "boards" || tab === "champions" ? `locker.tab.${tab}` : `locker.slot.${tab}`);
 const topOf = (s: ItemStack) => s.items[0]!;
 
 /** The locker's second row of buttons (Eric, Dec 23): everything, what you can trade, or what you can't (an admin's copies too: nothing's stored). */
@@ -2008,7 +2020,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
       <div class={`shop-tabs locker-tabs${outfits ? " with-outfit" : ""}`} role="tablist" data-tut="locker-tabs">
         {(outfits ? [...LOCKER_TABS, "outfit" as const] : LOCKER_TABS).map((x) => (
           <button type="button" role="tab" key={x} aria-selected={tab === x} class={tab === x ? "on" : ""} onClick={() => setTab(x)}>
-            {tabName(x)}
+            <Fit k={tabKey(x)} hold="least" />
           </button>
         ))}
       </div>
@@ -2017,7 +2029,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
         <div class="shop-tabs locker-trade" role="group" aria-label={t("locker.show")} data-testid="locker-trade">
           {TRADE_FILTERS.map((f) => (
             <button type="button" key={f} aria-pressed={trade === f} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
-              {t(`locker.trade.${f}`)}
+              <Fit k={`locker.trade.${f}`} />
             </button>
           ))}
         </div>
@@ -2106,7 +2118,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
       )}
       {shopTab && shop && !demo && (
         <>
-          <h3 class="ff-title locker-subhead">From the shop</h3>
+          <h3 class="ff-title locker-subhead">{t("crates.fromShop")}</h3>
           <div class="locker-grid">
             {fromShop.map((item) => {
               const worn = shop.equipped.king === item.id;
@@ -2125,8 +2137,8 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                     <KingEffectPreview look={item.look} />
                   </span>
                   <strong>{item.name}</strong>
-                  <span class="small muted">God King effect</span>
-                  {worn && <span class="locker-worn">On</span>}
+                  <span class="small muted">{t("crates.kingEffect")}</span>
+                  {worn && <span class="locker-worn">{t("crates.on")}</span>}
                   {shop.admin?.includes(item.id) && <span class="locker-admin">Admin</span>}
                 </button>
               );
@@ -2134,10 +2146,13 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
           </div>
           {onShop && (
             <p class="muted small">
-              More God King effects in the{" "}
-              <button type="button" class="link-button" onClick={onShop}>
-                Shop ›
-              </button>
+              {rich("crates.moreKingEffects", {
+                shop: (
+                  <button type="button" class="link-button" onClick={onShop}>
+                    {t("crates.shopLink")}
+                  </button>
+                ),
+              })}
             </p>
           )}
         </>

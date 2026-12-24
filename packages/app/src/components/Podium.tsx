@@ -5,8 +5,8 @@ import { useFitLines } from "./Fit.tsx";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { pawnLook } from "../looks.ts";
-import { nth } from "../screens/StageBreak.tsx";
-import { t, told } from "../i18n/index.ts";
+import { nth, nthRoom } from "../screens/StageBreak.tsx";
+import { dec, t, told } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { stagesAhead, type GameView, type Standing } from "../game.ts";
 
@@ -17,7 +17,7 @@ export interface PodiumTitles {
 }
 
 /** "0.94": points given away a move, as the chart shows them under "Lost". */
-const perMove = (x: number | null | undefined) => (x == null ? "—" : x.toFixed(2));
+const perMove = (x: number | null | undefined) => (x == null ? "—" : dec(x, 2));
 /** "lost 0.94 a move": the same where no heading says it's a loss (Dec 21: "1.04 a move" read as better than "0.10 a move"). */
 const lostPerMove = (x: number | null | undefined) => (x == null ? "—" : t("results.lostPerMove", { n: perMove(x) }));
 
@@ -129,7 +129,7 @@ export function CrowdPodium({
         )}
       </p>
       <div class="pod-you">
-        <span class="pod-you-place">{place(me?.placement)}</span>
+        <span class="pod-you-place" data-room={nthRoom(me?.placement)}>{place(me?.placement)}</span>
         <span class="pod-you-mid">
           <span>
             <strong>{t("results.you")}</strong>

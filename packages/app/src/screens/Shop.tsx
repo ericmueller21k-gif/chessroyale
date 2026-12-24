@@ -140,7 +140,7 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
           {shown && (
             <p class="muted small">
               {category.blurb}
-              {slot !== "chat" && " What you get goes to your Locker, where you wear it."}
+              {slot !== "chat" && ` ${t("shop.goesToLocker")}`}
             </p>
           )}
           {error && <p class="shop-error">{error}</p>}
@@ -157,9 +157,9 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
                   <div key={item.id} class="shop-item chat-pack retired" aria-disabled="true">
                     <div class="shop-preview" />
                     <strong>{item.name}</strong>
-                    <span class="muted small">{RETIRED_PACK}</span>
+                    <span class="muted small">{t("shop.packRedrawn")}</span>
                     <button type="button" class="btn btn-small" disabled>
-                      {owned ? "Yours" : "Not on sale"}
+                      {t(owned ? "shop.yours" : "shop.notOnSale")}
                     </button>
                   </div>
                 );
@@ -174,7 +174,7 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
                             <ChatText text={l.text} />
                           </span>
                         ))}
-                        {pack.kind !== "emoji" && pack.lines.length > 4 && <span class="more">+{pack.lines.length - 4} more</span>}
+                        {pack.kind !== "emoji" && pack.lines.length > 4 && <span class="more">{t("shop.moreLines", { n: pack.lines.length - 4 })}</span>}
                       </div>
                     ) : (
                       <KingEffectPreview look={item.look} />
@@ -183,19 +183,19 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
                   <strong>{item.name}</strong>
                   <span class="muted small">{item.description}</span>
                   {pack && owned ? (
-                    <span class="shop-tag">{item.starter ? "Free · yours" : "Yours"}</span>
+                    <span class="shop-tag">{t(item.starter ? "shop.freeYours" : "shop.yours")}</span>
                   ) : owned && wornFromLocker(item) ? (
                     // Yours: you wear it from the locker, with everything else.
                     <button type="button" class="btn btn-small" onClick={() => setArea("locker")}>
-                      {equipped ? "Wearing · Locker ›" : "In your Locker ›"}
+                      {t(equipped ? "shop.wearingLocker" : "shop.inLocker")}
                     </button>
                   ) : (
                     <button type="button" class="btn btn-small btn-primary" disabled={busy !== null} onClick={() => void act(item.id, buyShopItem)}>
                       {itemPrice(item.id) === 0 ? (
-                        "Get · Free"
+                        t("shop.getFree")
                       ) : (
                         <>
-                          Buy · <Coin /> {itemPrice(item.id)}
+                          {rich("shop.buyFor", { coins: <><Coin /> {itemPrice(item.id)}</> })}
                         </>
                       )}
                     </button>
@@ -206,13 +206,13 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
           </div>
           {slot === "chat" ? (
             <div class="shop-soon shop-chat-foot">
-              <p class="muted small">Your quick lines and emoji are one tap away in every match's chat.</p>
+              <p class="muted small">{t("shop.chatNote")}</p>
               <button type="button" class="btn btn-small" onClick={pickInProfile}>
-                Choose your lines and emoji in your profile ›
+                {t("shop.chatPick")}
               </button>
             </div>
           ) : (
-            GOD_KING_SHOP && <p class="muted small shop-soon">Coming later: King kill moves and more animations.</p>
+            GOD_KING_SHOP && <p class="muted small shop-soon">{t("shop.kingSoon")}</p>
           )}
         </>
       )}
@@ -223,9 +223,6 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
   );
 }
 
-/** A paid chat pack's card while it's off sale to be redrawn in our pixel art (Dec 3: no system emoji in chat). */
-const RETIRED_PACK = "This pack is being redrawn.";
-
 /** Your profile, at its Quick chat and emoji section (closing it comes back to the shop). */
 const pickInProfile = () => openProfile({ you: true, name: account().profile?.user.name ?? "", section: "chat" });
 
@@ -235,22 +232,21 @@ function GotPackNote({ got }: { got: { pack: string; added: string[]; left: numb
   if (!pack) return null;
   const kind = pack.kind === "emoji" ? "emoji" : "lines";
   const cap = chatPickCap(kind);
-  const words = kind === "emoji" ? "emoji" : "lines";
   return (
     <div class="shop-note shop-got" role="status">
       <p>
         {got.added.length > 0 ? (
           <>
-            Added to your quick chat: {chatSays(got.added).map((s) => (kind === "emoji" ? s.text : `“${s.text}”`)).join(kind === "emoji" ? " " : ", ")}.
-            {got.left > 0 && ` Your ${words} are full now (${cap}/${cap}).`}
+            {t("shop.packAdded", { lines: chatSays(got.added).map((s) => (kind === "emoji" ? s.text : `“${s.text}”`)).join(kind === "emoji" ? " " : ", ") })}
+            {got.left > 0 && ` ${t(kind === "emoji" ? "shop.emojiFullNow" : "shop.linesFullNow", { cap })}`}
           </>
         ) : (
-          `Your quick chat ${words} are full (${cap}/${cap}), so nothing changed in your games yet.`
+          t(kind === "emoji" ? "shop.emojiFull" : "shop.linesFull", { cap })
         )}
       </p>
       {(got.left > 0 || got.added.length === 0) && (
         <button type="button" class="btn btn-small btn-primary" onClick={pickInProfile}>
-          Pick these in your profile ›
+          {t("shop.packPick")}
         </button>
       )}
     </div>
@@ -302,7 +298,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
           <svg viewBox="0 0 20 14" aria-hidden="true">
             <path d="M2 12 L1 3 L6 7 L10 1 L14 7 L19 3 L18 12 Z" fill="currentColor" />
           </svg>
-          {t("shop.specialOffer")}
+          <Fit k="shop.specialOffer" />
         </span>
         {ribbon("bundle")}
         <span class="shop-offer-art">
@@ -340,7 +336,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
             <span class="shop-card-art">
               <Art />
             </span>
-            <strong>{name()}</strong>
+            <strong>{id === "key" ? <Fit k="shop.key" /> : name()}</strong>
             <span class="shop-card-line">{t(line)}</span>
             <Price id={id} onTap={tap(id)} />
           </div>

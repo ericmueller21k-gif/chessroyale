@@ -71,9 +71,12 @@ export interface ChatHost {
  * player without an account (a bot) is muted for this match only.
  */
 /** Why this device's player can't type or send a line (MatchChat.typeLock), or null: the same for any chat, a bot game's lines too. */
-export function typeLockNow(): "quick" | "off" | "guest" | null {
+export function typeLockNow(): "quick" | "wait" | "off" | "guest" | null {
   if (!CHAT_TYPED) return "quick";
-  if (!chatOn()) return "off";
+  const on = chatOn();
+  // (Your account on its way: greyed, with no word of why until it's known.)
+  if (on === null) return "wait";
+  if (!on) return "off";
   if (!account().profile?.user.signedIn) return "guest";
   return null;
 }
@@ -195,7 +198,7 @@ export class MatchChat {
 
   /** This device gets players' typed lines: chat on (its opt-in). */
   readsTyped(): boolean {
-    return CHAT_TYPED && chatOn();
+    return CHAT_TYPED && !!chatOn();
   }
 
   /** This player types: signed in, chat on (a guest reads). */
@@ -207,7 +210,7 @@ export class MatchChat {
    * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat"): null when they can. "off": chat's opt-in is off (a tap on the field turns it on); "guest": signed out, reads only. Each sees the same field, greyed with why. "quick": typed chat
    * off everywhere (CHAT_TYPED), the preset lines for everyone.
    */
-  typeLock(): "quick" | "off" | "guest" | null {
+  typeLock(): "quick" | "wait" | "off" | "guest" | null {
     return typeLockNow();
   }
 

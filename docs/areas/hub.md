@@ -128,7 +128,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     320 px. "Win to climb, lose to drop" is gone (what 1 v 1 is, "Ranked chess vs one player near your level", is the line above PLAY). Then **the line above PLAY** (Oct 28, Eric: "swap the line
     of text below Play and put it above play") and PLAY. The line is exactly one line whatever it says, phone and computer (Nov 9,
     [2026-11-09-home-modes-hint-line.md](../decisions/2026-11-09-home-modes-hint-line.md): ellipsized if ever too long, every line
-    written to fit 320 px), and never empty: "Tap a game mode to get started" with no mode picked. The room it freed on a phone (16.9 px)
+    written to fit 320 px), and never empty: "Tap a game mode to get started" with no mode picked; during a search it is that search's line, whatever is picked (Dec 24). The room it freed on a phone (16.9 px)
     went to the Other modes cards (72.9 px tall there, their foot where it was), PLAY and Chess Town rising by it. After the
     first pick no click on home moves or resizes anything (a mode, an option). The first pick wakes the greyed options (their default selected) and moves nothing: the
     panel was there from the first view (Oct 25; it used to come in with the first pick, Oct 24, which raised the RANKED

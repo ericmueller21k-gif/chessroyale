@@ -15,6 +15,7 @@ import { setSuitAt, setFigureRun } from "./components/boss-figure.ts";
 import { warmSounds } from "./sound.ts";
 import { CRITICAL, NORMAL, bossVoice } from "./speech.tsx";
 import { resetKingSpeech } from "./godKing.ts";
+import { t } from "./i18n/index.ts";
 
 /** What phase 2 uses of its match (NetMatch). */
 export interface OnlinePhase2Match {
@@ -273,7 +274,7 @@ export class OnlinePhase2 {
   note(): string | null {
     const v = this.view();
     if (!v) return null;
-    return v.playing ? `${v.won} of ${v.of} won` : "";
+    return v.playing ? t("boss.wonOf", { n: v.won, of: v.of }) : "";
   }
 }
 

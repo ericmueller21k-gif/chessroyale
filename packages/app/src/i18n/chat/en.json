@@ -164,5 +164,6 @@
   "chat.typed": "Typed chat (players' messages)",
   "chat.muteAbout": "Tap a name in the chat to mute that player. Mutes stay on this device.",
   "chat.newShow": "{n} new in chat: show chat",
-  "chat.someone": "Someone"
+  "chat.someone": "Someone",
+  "chat.closeChat": "Close chat"
 }
