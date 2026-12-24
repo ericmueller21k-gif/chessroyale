@@ -64,8 +64,23 @@ test("the Welcome Crates: the first given on the first visit (its notice, Go to 
   await shot(page, "notice");
   await notice.getByRole("button", { name: "▶ Go to inventory" }).click();
   await expect(notice).toHaveCount(0);
-  const layer = page.getByTestId("inventory-layer");
-  await expect(layer).toBeVisible();
+  // (The shop's own page in the front door's frame, its side menu and right column with it on a computer, as from the menu: Dec 24.)
+  await expect(page.locator(".fd-root.framed.fd-on-shop .crates")).toBeVisible();
+  await expect(page.getByTestId("inventory-layer")).toHaveCount(0);
+
+  // The boss tokens there: none left alone on a last row, at any width (Dec 24: 13, then the 14th by itself): it's at least half as full
+  // as the first.
+  const phone = page.viewportSize()!;
+  for (const width of [320, 360, 390, 440, 768, 1366, 1886]) {
+    await page.setViewportSize({ width, height: phone.height });
+    const rows = () =>
+      page.locator(".crates .token-cell").evaluateAll((cells) => {
+        const tops = cells.map((c) => Math.round(c.getBoundingClientRect().top));
+        return [...new Set(tops)].map((t) => tops.filter((x) => x === t).length);
+      });
+    await expect.poll(async () => (([first, last]) => last! * 2 >= first!)([(await rows())[0], (await rows()).at(-1)]), `the last row of tokens at ${width} px wide`).toBe(true);
+  }
+  await page.setViewportSize(phone);
 
   // In the Crates tab: held under Ready to open, greyed with a padlock and "Reach level 5 to open", its meter your level; crate 2's your
   // games toward 25.

@@ -3,6 +3,8 @@ import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { Chess } from "chess.js";
 import { BOARD_SEL, bossAloneFromHome, engineTop, openBossRaid, submitMove, test, expectSameBoxes } from "./helpers.ts";
 import { playBest, yourMove, type YourMoveOptions } from "./boss-battle.ts";
+import { KING_LINES } from "../packages/app/src/godKing.ts";
+import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
 
 /**
  * The boss battle's board screen (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md):
@@ -159,6 +161,41 @@ async function switchUnderHisWords(page: Page, at: string, shot: string) {
   expect((await look()).clear, `${at}: still clear`).toBe(true);
 }
 
+/**
+ * His words never cover your own row of the players' list, whatever your place (Dec 24: his opening line hid your name and points for 6 s):
+ * your row put at each of the first three places in turn, his longest line of the battle said, then the longest power tip, each box
+ * measured. Both show; only a tip may lie over the switch, whose tabs still take a tap. docs/decisions/2026-12-24-words-off-your-row.md.
+ */
+async function yourRowUnderHisWords(page: Page, at: string) {
+  const longest = Object.values(KING_LINES).flat().reduce((a, b) => (b.length > a.length ? b : a));
+  for (const [place, line] of [0, 1, 2].flatMap((n) => [[n, longest], [n, LONGEST_LINE]] as const)) {
+    const seen = await page.evaluate(
+      async ([line, place]) => {
+        const rows = [...document.querySelectorAll<HTMLElement>(".dk-panel .bp-tower .tower-row")];
+        const you = rows.find((r) => r.classList.contains("you"))!;
+        const y = (r: HTMLElement) => new DOMMatrixReadOnly(r.style.transform).m42;
+        const there = [...rows].sort((a, b) => y(a) - y(b))[place]!;
+        [there.style.transform, you.style.transform] = [you.style.transform, there.style.transform];
+        (window as any).sayKing(line);
+        await new Promise((r) => setTimeout(r, 600));
+        const words = document.querySelector<HTMLElement>(`.dk-strip .gk-bubble[aria-label="${line}"]`)!;
+        const taps = [...document.querySelectorAll(".dk-panel .bp-tab")].every((t) => {
+          const r = t.getBoundingClientRect();
+          return t.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        });
+        const box = (e: Element) => (({ left: x, top: y, right: r, bottom: b }) => ({ x, y, r, b }))(e.getBoundingClientRect());
+        return { shown: getComputedStyle(words).visibility, words: box(words), you: box(you), tabs: box(document.querySelector(".dk-panel .bp-tabs")!), taps, page: [innerWidth, innerHeight] };
+      },
+      [line, place] as const,
+    );
+    const say = `${at}, place ${place + 1}: ${JSON.stringify(seen)}`;
+    expect(seen.shown, `his words shown, ${say}`).toBe("visible");
+    expect(overlap(seen.words, seen.you), `his words clear of your row, ${say}`).toBe(false);
+    expect(line === longest ? !overlap(seen.words, seen.tabs) : seen.taps, `and of the switch, ${say}`).toBe(true);
+    expect(seen.words.x >= 0 && seen.words.r <= seen.page[0]! && seen.words.b <= seen.page[1]!, `on the screen, ${say}`).toBe(true);
+  }
+}
+
 test("a phone: the God King at the strip's right edge, the panel to his left, the board as big as before, no scrolling; Players / Moves in a raid, the moves alone in Boss alone; a tap opens it over the board, ✕ and Escape close it", async ({ browser }) => {
   test.skip(test.info().project.name !== "phone", "it opens its own phones");
   test.setTimeout(12 * 60_000);
@@ -169,6 +206,7 @@ test("a phone: the God King at the strip's right edge, the panel to his left, th
       const { ctx, page } = await open(browser, w, h);
       await into(page, raid);
       if (raid && size !== "360x640") await switchUnderHisWords(page, at, size === "390x844" ? "phone-raid-bubble" : "phone-raid-bubble-320");
+      if (raid) await yourRowUnderHisWords(page, at);
       const b = await boxes(page);
       expect(b.board && b.row && b.king && b.panel, at).toBeTruthy();
       const { board, row, king, panel } = { board: b.board!, row: b.row!, king: b.king!, panel: b.panel! };

@@ -15964,6 +15964,24 @@ a.fd-row-link {
 .fd-card-actions {
   margin-top: 8px;
 }
+/* (Your profile's three in one row where the card holds them with less room at their sides: a computer's card, 360 px, and a phone from
+   390 px. Dec 24: Friends stood alone under the other two.) */
+.fd-profile .fd-card-actions {
+  width: 100%;
+  container-type: inline-size;
+}
+@container (min-width: 314px) and (max-width: 355px) {
+  .fd-profile .fd-card-actions > .fd-btn.small {
+    position: relative;
+    padding: 0 9px;
+  }
+  /* (Its "2 new" on its corner, taking no room in the row.) */
+  .fd-profile .fd-card-actions .fr-badge {
+    position: absolute;
+    top: -9px;
+    right: -4px;
+  }
+}
 .fd-pill {
   background: var(--fd-panel-2);
   color: var(--fd-off);
@@ -30146,12 +30164,15 @@ body.mo-on .mm-scrim {
      82 of his 128 lines did, five rows at most). The box may run past the strip's left edge into the screen's margin, to 4 px from the
      screen's edge, up to 248 px: 28 of the pixel font's 8 px letters a row, so every line he has is two rows. Its rows as tight as a
      computer's party: two rows end 3 px above the team's marks, so from 360 px wide no line touches a teammate or their mark; at 320 px his
-     longest lines take three rows, over the marks, still above the pawns. Measured with all 128 lines at 320 to 430 px wide.) */
-  .screen.game > .boss-dock.dk-strip.dk-party > .gk-unit > .gk-bubble {
+     longest lines take three rows, over the marks, still above the pawns. Measured with all 128 lines at 320 to 430 px wide. The same box
+     in every battle with others since Dec 24: fewer of the list's rows under it.) */
+  .screen.game > .boss-dock.dk-strip:is(.dk-party, :has(.bp-tabs)) > .gk-unit > .gk-bubble {
     top: 31px;
-    max-width: max(calc(var(--dk-w, 100vw) - 58px - 30px), min(248px, calc(var(--dk-left, 0px) + var(--dk-w, 100vw) - 58px - 18px + var(--gutter, 14px) - 4px)));
     padding: 5px 9px 4px;
     line-height: 1.4;
+  }
+  .screen.game > .boss-dock.dk-strip:is(.dk-party, :has(.bp-tabs):not(.dk-pawn)) > .gk-unit > .gk-bubble {
+    max-width: max(calc(var(--dk-w, 100vw) - 58px - 30px), min(248px, calc(var(--dk-left, 0px) + var(--dk-w, 100vw) - 58px - 18px + var(--gutter, 14px) - 4px)));
   }
 }
 /* A computer: by the board's corner, in the column under the moves and the chat (Eric, Nov 14: the chat under the Moves panel,
@@ -32508,9 +32529,10 @@ body.mo-on .mm-scrim {
   color: var(--fd-gold-text);
   white-space: nowrap;
 }
-/* (The weekly's "+1,500 XP": smaller, so it keeps 6 px and more to the divider and the card's edge.) */
+/* (The weekly's "+1,500 XP" keeps 6 px and more to the divider and the card's edge: a pixel to the right, in the middle of them; smaller
+   where the column is narrower, below.) */
 .qo-row.weekly .qo-xp {
-  font-size: 13px;
+  translate: 1px;
 }
 .qo-things {
   display: flex;
@@ -32656,6 +32678,10 @@ body.mo-on .mm-scrim {
     grid-template-columns: 44px minmax(0, 1fr) 72px;
     gap: 8px;
     padding: 8px;
+  }
+  .qo-row.weekly .qo-xp {
+    font-size: 12px;
+    translate: none;
   }
   .qo-pic {
     width: 44px;
@@ -32941,6 +32967,10 @@ body.mo-on .mm-scrim {
     gap: 8px;
     min-height: 0;
     padding: 7px 8px;
+  }
+  .qo-row.weekly .qo-xp {
+    font-size: 13px;
+    translate: none;
   }
   .qo-card.qo-quests .qo-pic {
     width: 42px;
@@ -35880,6 +35910,18 @@ html:has(.coins-scrim) {
   top: calc(var(--tail-at, 50%) - 10px) !important;
   border-right: 3px solid #1a1406 !important;
   border-top: 3px solid #1a1406 !important;
+}
+/* (Under him, by your row in a phone's players' list, and no room at all: offYourRow, Dec 24.) */
+.gk-bubble[data-tail="up"]::after {
+  left: calc(var(--tail-at, 50%) - 10px) !important;
+  top: -11px !important;
+  border-left: 3px solid #1a1406 !important;
+  border-top: 3px solid #1a1406 !important;
+  /* (No more of it inside than the frame it opens: the first row stands close under it.) */
+  clip-path: polygon(0 0, 100% 0, 100% 5px, 5px 100%, 0 100%);
+}
+.gk-bubble[data-tail="none"] {
+  visibility: hidden;
 }
 /* The coin screen's moments in the same card (Eric, Dec 2: no blue boxes for coins or purchases): centered like its words; the
    birth-date selects in the card's own colors, light and dark. */
