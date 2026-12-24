@@ -133,7 +133,7 @@ removed (old → new) and says whether any of them guards a rule here.
   that it was before, we just have to run an extra check on it to see what the layout then looks like if it's like extra big, or we just
   have to shrink the size of the text, I guess, for the container. Either way." (His Dec 17 rule, now replaced: "it can't ever be
   longer than what it is now in different spots.")
-  - Guard: `e2e/languages.spec.ts`, "a translation may run longer, but no box grows and the words stay inside their box, …": each
+  - Guard: `e2e/languages-guard.ts` (its screens in `e2e/languages*.spec.ts`), "a translation may run longer, but no box grows and the words stay inside their box, …": each
     translated screen (Settings, the side menu and the Handbook so far) opened in each language with a file and in English at every key
     size (`KEY_SIZES`), measured element by element. It fails on any box (a block, a flex or grid item, a button) bigger than its
     English twin, on anything reaching further out of its box than in English, and on anything holding more than fits in it (cut off,

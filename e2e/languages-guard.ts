@@ -128,9 +128,13 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     // second and "2d 12h" after it, and a page measured between the two failed. Dec 24.)
     if (!live)
       await page.route("**/api/events", async (route) => {
-        const res = await route.fetch().catch(() => null);
-        if (res?.ok()) await route.fulfill({ response: res, json: { ...((await res.json()) as object), now: NOW.getTime() } }).catch(() => undefined);
-        else await route.abort().catch(() => undefined);
+        try {
+          const res = await route.fetch();
+          await route.fulfill({ response: res, json: { ...((await res.json()) as object), now: NOW.getTime() } });
+        } catch {
+          // (No answer, not JSON, or the page has closed.)
+          await route.abort().catch(() => undefined);
+        }
       });
     // (The guest account is made before the page opens: a page making it as it asks for the ladder showed another row of your own.)
     await ctx.request.get("/api/me");
