@@ -164,5 +164,6 @@
   "scoresheets.popCaptures": "{etching} CAPTURES",
   "scoresheets.popChecks": "{etching} CHECKS",
   "scoresheets.of": "{name}'s scoresheet",
-  "scoresheets.item": "Item"
+  "scoresheets.item": "Item",
+  "scoresheets.xpMark": "XP"
 }

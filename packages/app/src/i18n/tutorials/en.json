@@ -53,5 +53,6 @@
   "tutorials.tour.tap": "Tap anywhere to continue",
   "tutorials.tour.inventory": "Go to your inventory",
   "tutorials.tour.skip": "Skip",
-  "tutorials.tour.dontShow": "Don't show me this again"
+  "tutorials.tour.dontShow": "Don't show me this again",
+  "tutorials.goBack": "Go back"
 }

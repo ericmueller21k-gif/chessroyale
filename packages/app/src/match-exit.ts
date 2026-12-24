@@ -1,4 +1,4 @@
-import { bossInText } from "@chessroyale/core";
+import { bossIn } from "./boss-words.ts";
 import { oneSeat, type ExitKind, type GameView } from "./game.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
 import { livesLeftWords } from "./tower.ts";
@@ -56,7 +56,7 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
   if (kind === "leave") {
     if (out) return online ? t("match.exitOutHome") : t("match.exitOutSee");
     // (A token dungeon's fight, on the device or refereed with nobody else in it: left before your first move, it's a loss in the maze.)
-    if (m.fromMaze && m.boss) return leftMazeFight(bossInText(m.boss.name));
+    if (m.fromMaze && m.boss) return leftMazeFight(bossIn(m.boss.name));
     if (!online) return exitTo === "town" ? t("match.exitTown") : t("match.exitHome");
     if (oneSeat(m)) return t("match.exitHome");
     // (A party's tower floor goes back to the Battle Tower's floor room, never home: Eric, Nov 22.)

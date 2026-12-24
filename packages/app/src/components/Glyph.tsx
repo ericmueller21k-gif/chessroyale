@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { JSX } from "preact";
 import { chatEmoji, pixelPaths } from "../chat-emoji.tsx";
 import { GLYPH_ART, GLYPH_INK, type GlyphArtId } from "../glyph-art.ts";
@@ -58,7 +59,7 @@ export function Glyph({ id, label, title, class: cls = "" }: { id: GlyphId; labe
 /** A boss's threat: a skull each (bossThreat), side by side, read once as "Threat 3". */
 export function Skulls({ n }: { n: number }) {
   return (
-    <span class="glyph-row" role="img" aria-label={`Threat ${n}`}>
+    <span class="glyph-row" role="img" aria-label={t("common.threat", { n })}>
       {Array.from({ length: n }, (_, i) => (
         <Glyph key={i} id="skull" />
       ))}

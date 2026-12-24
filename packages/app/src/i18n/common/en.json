@@ -35,6 +35,7 @@
   "common.hoursAgo": "{n}h ago",
   "common.yesterday": "Yesterday",
   "common.yesterdayInLine": "yesterday",
+  "common.first": "#1",
   "common.nth": "#{n}",
   "common.tryAgainButton": "Try again",
   "common.difficulty.very-easy": "Very easy",
@@ -81,5 +82,13 @@
   "common.promoteKnight": "Knight",
   "common.daysShort": "{n}d",
   "common.hoursShort": "{n}h",
-  "common.minutesShort": "{n}m"
+  "common.minutesShort": "{n}m",
+  "common.turnSoundOn": "Turn sound on",
+  "common.turnSoundOff": "Turn sound off",
+  "common.soundOn": "Sound on",
+  "common.soundOff": "Sound off",
+  "common.threat": "Threat {n}",
+  "common.yourProfile": "Your profile",
+  "common.profileOf": "{name}'s profile",
+  "common.difficultyLabel": "Difficulty"
 }

@@ -96,6 +96,12 @@ export function num(n: number, options?: Intl.NumberFormatOptions): string {
   return n.toLocaleString(locale(), options);
 }
 
+/** `toFixed` with the language's own decimal mark: 1.6 or 1,6. (`num` rounds a half another way, so English would change with it.) */
+export function dec(n: number, places = 1): string {
+  const text = n.toFixed(places);
+  return shown === "en" ? text : text.replace(".", num(0.5).charAt(1));
+}
+
 const read = async (folder: string, code: Lang, into: Words): Promise<void> => {
   const load = files[`${folder}/${code}.json`];
   if (load) Object.assign(into, (await chunk(load()).catch((e: unknown) => (code === "en" ? afresh(folder, e) : Promise.reject(e)))).default);
@@ -184,15 +190,21 @@ function counted(n: number, forms: string[], code: Lang): string {
   return forms[at] ?? forms[0]!;
 }
 
+/** The one placeholder whose forms go by a person, not a number: `{champion|He|She}`, its value his or her pronoun, "he" or "she".
+ * The first is his, the last hers (Russian, with three forms everywhere, writes hers twice). */
+export const PERSON = "champion";
 /** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. `counts`: the plain numbers,
  * where `vars` has them written out ("12.500"). */
 export function fill(text: string, vars?: Vars, code: Lang = "en", counts = vars): string {
   // (A row link's "›" goes with its last word, never alone on a second row: Dec 24.)
   text = text.replace(/ ›$/, "\u00a0›");
   if (!vars) return text;
-  return text.replace(/\{(\w+)(\|[^{}]*)?\}/g, (all, name: string, forms?: string) =>
-    !(name in vars) ? all : forms ? counted(Number(counts![name]), forms.slice(1).split("|"), code) : String(vars[name]),
-  );
+  return text.replace(/\{(\w+)(\|[^{}]*)?\}/g, (all, name: string, forms?: string) => {
+    if (!(name in vars)) return all;
+    if (!forms) return String(vars[name]);
+    const each = forms.slice(1).split("|");
+    return name === PERSON ? (vars[name] === "she" ? each.at(-1)! : each[0]!) : counted(Number(counts![name]), each, code);
+  });
 }
 
 const missed = new Set<string>();

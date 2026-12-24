@@ -116,7 +116,7 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
   await page.mouse.click(slot.x, slot.y);
   const machine = page.locator(".claw-machine");
   await expect(machine).toBeVisible({ timeout: 15_000 });
-  await expect(machine.locator(".claw-screen")).toHaveText("Insert one boss coin");
+  await expect(machine.locator(".claw-screen")).toHaveText("Insert one boss token");
   const box = (await machine.boundingBox())!;
   const vh = page.viewportSize()!.height;
   expect(box.y + box.height).toBeLessThanOrEqual(vh + 1);
@@ -183,7 +183,7 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
     });
   expect((await locker(page)).bossCrates[folio.id] ?? 0).toBe(0);
   await page.getByRole("button", { name: /Done/ }).click();
-  await expect(machine.locator(".claw-screen")).toHaveText("Insert one boss coin");
+  await expect(machine.locator(".claw-screen")).toHaveText("Insert one boss token");
 
   // A forced loss: the same, and the crate never reaches the chute (watched every frame). One more token gone, no crate.
   await page.evaluate((s) => history.replaceState(history.state, "", location.pathname + `?sky=day&clawSeed=${s}`), seedFor(false));
