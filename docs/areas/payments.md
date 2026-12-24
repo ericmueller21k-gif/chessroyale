@@ -13,10 +13,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   [2026-12-02-coin-headsup-centered.md](../decisions/2026-12-02-coin-headsup-centered.md)). A heads-up comes first at every visit until its "Don't show this again" is ticked
   (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`; asked once your account is in, "Loading…" until then: Dec 4,
   [2026-12-04-flakes.md](../decisions/2026-12-04-flakes.md)). Then your coins, one Play to earn line, the line box, the
-  packs as cards (each "or about N games of play"; **Best value** on the pack with the most coins per dollar among those on sale and a
+  packs as cards (each "or about N games of play" and how many crates it opens with keys, `cratesLine`; **Best value** on the pack with the most coins per dollar among those on sale and a
   "+N%" chip against the pack giving the fewest, both computed: `bestValue`, `morePercent`; no "Most popular" until real sales give it a
   basis; greyed with the server's line, a tap shows it and, while held, posts `/api/buy/tap` at most once a minute), the band question
-  at the first Buy, the checkout, the first purchase's one-time pop-up (`first` from the checkout), the tax line, and one bottom line:
+  at the first Buy, the checkout (its license line and Terms link above Pay, `LicenseLine`), the first purchase's one-time pop-up (`first` from the checkout), the tax line, and one bottom line:
   "Refunds and chargebacks ›" (the Handbook at Refunds: `onHandbook`, else `/refunds` in a new tab) and "Your purchases ›". **The packs are the server's** (`packRows`, review M2): once `GET /api/buy` answers, its packs with its coins and prices, and the
   checkout gets the server's pack; the app's own only as greyed placeholders while loading; the rows keep the app's order, a pack the
   answer left out greyed in its place, then any pack only the server sells (the delta review's n1). Your profile shows "Total coins N · Refundable N", both from one read of `GET /api/buy/purchases` ("…" while loading or failed);
