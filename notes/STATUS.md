@@ -1358,6 +1358,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   typing, other than that looks good, we should not allow username swaps after an account is made, or if we do it's just one per account").
   Brief `notes/briefs/signup-password.md`, branch claude/signup-password, full lane with an independent review. My calls: 8+ characters, unique
   names, one change per account, Google picks a username first.
+- **Dec 24, 01:42Z:** sign-up helper = session_01JuCWRtKr3hkpj4iNUsJNDE (pictures and an under-13 proposal come to me first). Languages 2 base:
+  1119b7b88 answers the review; told to revert the lighter guard (every language stays at all 8 sizes), new sha → reviewer
+  session_01JuCWRtM8C2ubJhvR8mDddn. layout-fixes-12 c1bca8290 with the layout watch (after #1730 and #1748); its PR opens once #1745 is in
+  (`notes/pr-body-layout-fixes-12.md`, light lane).
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
