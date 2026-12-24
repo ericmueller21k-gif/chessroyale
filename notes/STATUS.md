@@ -1473,6 +1473,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   Safety net: trig_014YERGUj3oV9VnABt4mHxvk, 07:21Z.
 - **Dec 24, 05:29Z: clerk's card #1759 merged** (427 passed, 0/0; main 132a477aa); tell Eric when it's live. **Order now:** #1765 (new sha coming, main in) goes BEFORE #1764.
   #1764's run: 2,038 passed, 1 failed (install.spec.ts:107, its own new test), 0 flaky; its next push merges main, #1765 and #1760.
+- **Dec 24, 05:30Z: narrator fix #1758 merged** (158 passed, 0/0; layout watch MERGE; main ad5547ec5); tell Eric when it's live. claude/tutorial-menu-light comes next from
+  session_01JuCWRsMkcSDU1yceabb2Kz. **#1765 at 6de4e2305** (card hidden at every size): merge on green + the layout watch's word, then #1764 takes it in.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
