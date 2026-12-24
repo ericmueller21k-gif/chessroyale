@@ -24,18 +24,25 @@ export function useRedrawOn(source: Listen | { subscribe: Listen } | null | unde
   return changes;
 }
 
+/** The windows open now that close on Escape (`useEscape`), the one on top last. */
+const windows: object[] = [];
+
 /**
- * Escape closes a window: its own, heard before anything under it (a page layer, the town, a match), from the frame that draws it. `on`:
- * false while it's closed, for a window that draws nothing then.
+ * Escape closes a window: its own, heard before anything under it (a page layer, the town, a match), from the frame that draws it. With
+ * several open, the one opened last. `on`: false while it's closed, for a window that draws nothing then, or while a page covers it.
  */
 export function useEscape(onClose: () => void, on = true): void {
   const close = useRef(onClose);
   close.current = onClose;
   useLayoutEffect(() => {
     if (!on) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), close.current());
+    windows.push(close);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && windows.at(-1) === close && (e.stopImmediatePropagation(), close.current());
     addEventListener("keydown", key, true);
-    return () => removeEventListener("keydown", key, true);
+    return () => {
+      removeEventListener("keydown", key, true);
+      windows.splice(windows.indexOf(close), 1);
+    };
   }, [on]);
 }
 

@@ -1557,7 +1557,13 @@ export function App() {
     const onPop = () => {
       stepTaken();
       // (A page layer's own step (PageLayer.tsx: the inventory, the town's pages on a computer): back closes it, and nothing under it moves.)
-      if (layerTakesPop()) return;
+      // (In a game, only the address can have moved, a window's step taken too (one open as the game was found): the game's own goes back, or
+      // a reload would open that page and leave you out of the game. Dec 24.)
+      const keepAddress = () => {
+        const at = gameAddress.current;
+        if (at && location.pathname !== at) history.replaceState(null, "", `${at}${location.search}`);
+      };
+      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress();
       if (townSkip.current) return void (townSkip.current = false);
       // (Watching a game from the town: back is Back to town.)
       if (watchingRef.current) {
@@ -1587,8 +1593,7 @@ export function App() {
       // At the front door (Dec 3): the step's page (front-steps.ts), or the one its address opens. In a match, a queue or a game, nothing
       // moves (as before: no page shows over a game).
       if (frontDoor.current) showViewRef.current(leftover ? { page: "home" } : (viewOfStep() ?? viewOfAddress(location.pathname)));
-      // (Only the address moved: the game's own goes back, or a reload would open that page and leave you out of the game. Dec 24.)
-      else if (gameAddress.current) history.replaceState(null, "", `${gameAddress.current}${location.search}`);
+      else keepAddress();
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
@@ -1658,7 +1663,7 @@ export function App() {
   // that goes during a cut has no board to note). match-wait.tsx.
   const gameOn = match instanceof NetMatch ? match.code : match ? (isSolo(match) && match.tower ? TOWER_PAGE : null) : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
   // (The address a reload comes back to it by, put back when Back moves it off: onPop.)
-  gameAddress.current = match instanceof NetMatch ? `/lobby/${match.code}` : match ? (gameOn ? "/tower" : null) : squads ? `/squads/${squads.code}` : duel instanceof NetDuel ? `/1v1/${duel.code}` : duelQueue && !duel && !duelAway ? "/1v1" : showColosseum ? "/colosseum" : null;
+  gameAddress.current = match instanceof NetMatch ? `/lobby/${match.code}` : match ? (gameOn ? "/tower" : null) : squads ? `/squads/${squads.code}` : duel instanceof NetDuel ? `/1v1/${duel.code}` : duelQueue && !duel && !duelAway && !townSearch ? "/1v1" : showColosseum ? "/colosseum" : null;
   useEffect(() => {
     if (gameOn) return keepingPage(gameOn);
   }, [gameOn, match?.phase.kind, squads?.lobby?.phase]);

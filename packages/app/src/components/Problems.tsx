@@ -88,7 +88,8 @@ export function ReportSheet() {
     sheetSeen.add(setOpen);
     return () => void sheetSeen.delete(setOpen);
   }, []);
-  useEscape(close, !!open);
+  // (Never what you've typed: Escape does nothing until it's sent. The ✕ and a tap outside close it.)
+  useEscape(() => (!note.trim() || (answer && "id" in answer)) && close(), !!open);
   if (!open) return null;
   const kind = KINDS.find((k) => k.id === open)!;
   const young = youngGuest();

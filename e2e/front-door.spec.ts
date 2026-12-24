@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { asAdmin, asSignedIn, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
+import { asAdmin, asSignedIn, bossAloneFromHome, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 
@@ -273,8 +273,11 @@ test("a window over a page is the first thing Escape and Back close: the page un
   await page.goBack();
   await expect(feedback).toHaveCount(0);
   await expect(page).toHaveURL(/\/settings/);
-  // (Closed by its ✕, its step goes with it: the next Back is the page's.)
+  // (Closed by its ✕, its step goes with it: the next Back is the page's. What's typed is never lost to Escape.)
   await report.click();
+  await feedback.getByRole("textbox").fill("The board froze");
+  await page.keyboard.press("Escape");
+  await expect(feedback.getByRole("textbox")).toHaveValue("The board froze");
   await feedback.getByRole("button", { name: "Close" }).click();
   await expect(feedback).toHaveCount(0);
   await page.goBack();
@@ -284,6 +287,18 @@ test("a window over a page is the first thing Escape and Back close: the page un
   const edit = page.getByRole("dialog", { name: "Edit name & icon" });
   await page.getByRole("button", { name: "Edit name & icon" }).click();
   await expect(edit).toBeVisible();
+  // (An unsaved name or drawing is never lost to Escape.)
+  const name = edit.getByLabel("Your name");
+  const was = await name.inputValue();
+  await name.fill(`${was}x`);
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveValue(`${was}x`);
+  await name.fill(was);
+  await edit.getByRole("button", { name: "Edit your icon" }).click();
+  await edit.locator(".icon-canvas").click();
+  await page.keyboard.press("Escape");
+  await expect(edit.locator(".icon-canvas")).toBeVisible();
+  await edit.getByRole("button", { name: "Undo" }).click();
   await page.keyboard.press("Escape");
   await expect(edit).toHaveCount(0);
 
@@ -338,4 +353,23 @@ test("Back in a lobby, on Auto chess's page or in the Colosseum moves nothing, i
   await page.evaluate(() => (history.replaceState(null, "", "/settings"), history.pushState(null, "", "/colosseum")));
   await back();
   expect(await path()).toBe("/colosseum");
+});
+
+test("a profile opened from the match's leaderboard: Escape is the profile's, and the leaderboard is still open under it (Dec 24)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await page.goto("/?debug&clock=60&boss=gingerbread&nolanding");
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind), { timeout: 60_000 }).toBe("play");
+  const board = page.getByRole("dialog", { name: "Leaderboard" });
+  await page.getByRole("button", { name: "Show the leaderboard" }).first().click();
+  await expect(board).toBeVisible();
+  await board.locator(".player-name").first().click();
+  const profile = page.locator(".fd-overlay");
+  await expect(profile).toBeVisible();
+  await page.keyboard.press("Escape");
+  await profile.getByRole("button", { name: "Back", exact: true }).first().click();
+  await expect(profile).toHaveCount(0);
+  await expect(board).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(board).toHaveCount(0);
 });

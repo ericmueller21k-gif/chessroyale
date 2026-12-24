@@ -10,25 +10,17 @@ import { holdTutorials } from "./tutorial/open.ts";
 const STEP = "pageLayer";
 /** Pops of our own step to let pass (a close by Back or Escape, or the layer going with its screen, goes back itself). */
 let skip = 0;
-/** The open layer's close, for the back gesture. */
-let active: (() => void) | null = null;
-/** The closes of open inner views (`useInnerStep`), not page layers or pop-ups. */
-const inner = new WeakSet<() => void>();
-/** The top step's close when it's an inner view's (null: none, or a layer or pop-up is over it). */
-let innerTop: (() => void) | null = null;
-/** The top step changes: a screen's top Back closes it first when it's an inner view's (`closeInner`). */
-const setActive = (close: (() => void) | null) => {
-  active = close;
-  innerTop = close && inner.has(close) ? close : null;
-};
+/** What's open with a step of its own, the one on top last: its close, for the back gesture, and whether it's an inner view (`useInnerStep`). */
+const open: { close: () => void; inner: boolean }[] = [];
 
 /**
  * A screen's top Back (`BackButton`), first thing (Eric, Dec 21: "This back button should always go one screen back"): an inner view
  * open on top (a crate's page over the Crates list) closes, as the back gesture would close it, and nothing else moves. False: none.
  */
 export function closeInner(): boolean {
-  if (!innerTop) return false;
-  innerTop();
+  const top = open.at(-1);
+  if (!top?.inner) return false;
+  top.close();
   return true;
 }
 
@@ -49,11 +41,9 @@ export function layerTakesPop(): boolean {
     held();
     return true;
   }
-  if (!active) return false;
-  const close = active;
-  setActive(null);
-  close();
-  return true;
+  const top = open.pop();
+  top?.close();
+  return !!top;
 }
 
 const ours = () => !!(history.state as Record<string, unknown> | null)?.[STEP];
@@ -69,14 +59,15 @@ export function useBackStep(onClose: () => void, isInner = false) {
   // (A layout effect, as every pop-up's: its step is there in the commit that shows it. LESSONS.md, Nov 11.)
   useLayoutEffect(() => {
     history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
-    const mine = () => closeRef.current();
-    if (isInner) inner.add(mine);
-    // (A layer over a layer (the coin pop-up over the inventory): closing it gives the back gesture back to the one under it.)
-    const under = active;
-    setActive(mine);
+    const mine = { close: () => closeRef.current(), inner: isInner };
+    open.push(mine);
     return () => {
-      if (active === mine || active === null) setActive(under);
-      // (Closed by its Back, Escape or its screen moving on: its step goes too. Closed by the back gesture: that took it already.)
+      // (Closed by the back gesture: that took it off the list, and its step, already.)
+      const at = open.indexOf(mine);
+      if (at < 0) return;
+      // (Only its own: the ones over and under it, whichever closes first, keep theirs.)
+      open.splice(at, 1);
+      // (Closed by its Back, Escape or its screen moving on: its step goes too.)
       if (ours()) {
         skip++;
         history.back();

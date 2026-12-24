@@ -1,6 +1,6 @@
 import { Fit } from "../components/Fit.tsx";
 import { t, locale, type Key } from "../i18n/index.ts";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
@@ -181,7 +181,13 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
   const [name, setName] = useState(u?.name ?? "");
   // (Home's icon opens the sheet already drawing: straight to the picker.)
   const [drawing, setDrawing] = useState(drawFirst && !u?.nameHeld);
-  useEscape(onClose);
+  // (Escape does nothing over a name or a drawing you haven't saved. The ✕ and a tap outside close it.)
+  const strokes = useRef<Uint32Array[]>([]);
+  useEscape(() => name === (u?.name ?? "") && !strokes.current.length && onClose());
+  const endDrawing = () => {
+    setDrawing(false);
+    strokes.current = [];
+  };
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!u) return null;
@@ -230,10 +236,11 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
         {drawing && (
           <IconEditor
             initial={u.icon}
-            onCancel={() => setDrawing(false)}
+            strokes={strokes}
+            onCancel={endDrawing}
             onSave={async (png) => {
               await updateProfile({ icon: png });
-              setDrawing(false);
+              endDrawing();
               setMsg(t("profile.iconSaved"));
             }}
           />
