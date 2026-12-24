@@ -34,21 +34,28 @@ export const heardNow = (): void => void (heardAt = Date.now());
 
 /** A kept clock sample is replaced by a slower one after this long (the two clocks drift a little). */
 export const OFFSET_KEEP_MS = 5 * 60_000;
+/** This device's clock has been set (by hand, or its network's time) once it has moved this far from the page's own steady one. */
+const CLOCK_SET_MS = 1000;
 
 /**
  * The server's clock less this device's (ms). Each message gives a sample, short by however long it took to be heard (seconds, when the
- * page was frozen meanwhile), so the largest one (the quickest message) is kept; a fresh connection, or one kept OFFSET_KEEP_MS, starts over.
+ * page was frozen meanwhile), so the largest one (the quickest message) is kept; a fresh connection, one kept OFFSET_KEEP_MS, or this device's clock
+ * being set starts over. (A phone's sleep can look like that last one: the first message after it is then taken as it comes, and the next quicker one puts it right.)
  */
 export class ServerClock {
   offset = 0;
   private at: number | null = null;
+  /** This device's clock less the page's steady one, as the sample was taken. */
+  private set = 0;
 
   /** A message the server sent at `serverNow`, heard at `now` on this device. */
   heard(serverNow: number, now: number): void {
     const sample = serverNow - now;
-    if (this.at !== null && sample <= this.offset && now - this.at <= OFFSET_KEEP_MS) return;
+    const set = now - performance.now();
+    if (this.at !== null && sample <= this.offset && now - this.at <= OFFSET_KEEP_MS && Math.abs(set - this.set) <= CLOCK_SET_MS) return;
     this.offset = sample;
     this.at = now;
+    this.set = set;
   }
 
   /** A fresh connection: its first message is taken as it comes. */
@@ -121,6 +128,8 @@ export class MatchLink {
       });
     };
     if (this.beat) return;
+    // (The first try: you're coming in, so a Leave still on its way to this same place is taken back.)
+    partings.get(this.host.url())?.dispose(true);
     this.beat = setInterval(this.heartbeat, DUEL_LINK.pingEveryMs);
     document.addEventListener("visibilitychange", this.onVisibility);
     globalThis.addEventListener?.("online", this.onOnline);
@@ -247,8 +256,10 @@ export class MatchLink {
     globalThis.removeEventListener?.("offline", this.onOffline);
   }
 
-  dispose() {
+  /** `unheard`: put down with nothing more read from it, so nothing more is said either. */
+  dispose(unheard = false) {
     this.end();
+    if (unheard) return this.drop();
     try {
       this.ws?.close();
     } catch {
@@ -257,9 +268,13 @@ export class MatchLink {
   }
 }
 
+/** Last words still on their way (`partingWord`), by address. */
+const partings = new Map<string, MatchLink>();
+
 /**
  * Resign or Leave pressed with no connection, for a match or party the screen has left: said as soon as there's a way through (`hello`, as
  * the same seat, then `last`), so nobody waits for someone who has gone. After LEAVING.awayMs the server's away rule has done it.
+ * Back in the same match or party meanwhile (Cancel, then PLAY, can give the same seat again), it's dropped: `MatchLink.connect`.
  */
 export function partingWord(url: string, hello: object, last: object): void {
   const link: MatchLink = new MatchLink({
@@ -277,5 +292,9 @@ export function partingWord(url: string, hello: object, last: object): void {
     changed: () => undefined,
   });
   link.connect();
-  setTimeout(() => link.dispose(), LEAVING.awayMs);
+  partings.set(url, link);
+  setTimeout(() => {
+    link.dispose();
+    if (partings.get(url) === link) partings.delete(url);
+  }, LEAVING.awayMs);
 }

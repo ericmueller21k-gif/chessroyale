@@ -1191,7 +1191,7 @@ export class DuelQueue {
         });
         limit = DUEL_LINK.askMs;
       } catch {
-        if (ask.signal.aborted) limit *= 2;
+        if (ask.signal.aborted) limit = Math.min(limit * 2, DUEL_LINK.askMaxMs);
         else await new Promise((r) => setTimeout(r, 2000));
         continue;
       } finally {

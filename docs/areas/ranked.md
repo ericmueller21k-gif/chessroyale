@@ -224,7 +224,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online or the page comes back; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). **Pressed as it drops** (Dec 24,
   [decision](../decisions/2026-12-24-pressed-offline.md)): a vote pick, Resign, a draw offer or its answer goes again once it's back
   (`askAgain`; an offer only if one may still be made), Resign after the screen has gone too (`partingWord`), and a search's ask unanswered
-  for `askMs` is made again (tests: `duel-drops.test.ts`, `parting-word.test.ts`). No lag compensation: the server times each move as it
+  for `askMs` is made again (at most `askMaxMs`); coming back in first takes the Resign back (tests: `duel-drops.test.ts`, `parting-word.test.ts`). No lag compensation: the server times each move as it
   arrives. **Premoves** (chess.com's, the board's own: [board.md](board.md), "Arrows, highlights and premoves"): sent as
   an ordinary move the moment your turn shows, so the clock charges one the time from your opponent's move reaching the
   server to yours reaching it, about a round trip (chess.com charges 0.1 s); the bot game, on the device, about a frame.

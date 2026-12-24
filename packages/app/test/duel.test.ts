@@ -131,6 +131,26 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(Date.now() - from).toBeGreaterThanOrEqual(110);
   });
 
+  it("an ask is never waited on longer than DUEL_LINK.askMaxMs, however many went unanswered", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.resetModules();
+    const { DUEL_LINK } = await import("@chessroyale/core");
+    expect(DUEL_LINK.askMaxMs).toBe(24_000);
+    vi.useFakeTimers({ now: 1_000_000 });
+    const at: number[] = [];
+    vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
+      at.push(Date.now());
+      return new Promise<Response>((_, no) => init?.signal?.addEventListener("abort", () => no(init.signal!.reason)));
+    });
+    const { DuelQueue } = await import("../src/duel.ts");
+    const q = new DuelQueue();
+    void q.start();
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(at.slice(1).map((t, i) => t - at[i]!)).toEqual([6_000, 12_000, 24_000, 24_000, 24_000]);
+    q.stop?.();
+    vi.useRealTimers();
+  });
+
   it("a search is saved for a reload after every ask, carried on with its ticket and wait, and forgotten once found", async () => {
     const saved = new Map<string, string>();
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) });
@@ -253,10 +273,35 @@ describe("the 1 v 1 queue and game in the app", () => {
     vi.useRealTimers();
   });
 
+  it("the server's clock: this device's own clock set forward or back starts it over at once, not in 5 minutes", async () => {
+    const { ServerClock } = await import("../src/link.ts");
+    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    const c = new ServerClock();
+    // (The server is 5 s ahead, each message 20 ms on its way.)
+    let ahead = 5_000;
+    const say = () => c.heard(Date.now() + ahead - 20, Date.now());
+    say();
+    vi.advanceTimersByTime(10_000);
+    say();
+    expect(c.offset).toBe(4_980);
+    for (const by of [60_000, -90_000, 3_000]) {
+      vi.setSystemTime(Date.now() + by);
+      ahead -= by;
+      vi.advanceTimersByTime(1_000);
+      say();
+      expect(c.offset, `set ${by} ms`).toBe(ahead - 20);
+    }
+    // (A small correction, as phones make all day, isn't one: a late message still changes nothing.)
+    vi.setSystemTime(Date.now() + 200);
+    c.heard(Date.now() + ahead - 700, Date.now());
+    expect(c.offset).toBe(ahead - 20);
+    vi.useRealTimers();
+  });
+
   it("the 50 v 50's and Squads' clocks the same (Dec 24): a message heard 8 s late (the app was put away) shows the time that's really left", async () => {
     const { NetMatch } = await import("../src/net.ts");
     const { SquadsClient } = await import("../src/squads.ts");
-    vi.useFakeTimers({ now: 1_000_000 });
+    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     const inside = (m: unknown) => m as { onMessage(x: object): void; local(t: number): number };
     for (const [name, m, hello] of [
       ["50 v 50", inside(new NetMatch("ABCDE", "Ann", async () => [])), { t: "welcome", playerId: "me", token: "t", code: "ABCDE" }],
@@ -264,7 +309,7 @@ describe("the 1 v 1 queue and game in the app", () => {
     ] as const) {
       m.onMessage({ ...hello, now: Date.now() + 5_000 });
       const sent = Date.now() + 5_000;
-      vi.setSystemTime(Date.now() + 8_000);
+      vi.advanceTimersByTime(8_000);
       m.onMessage({ t: "extraTime", key: "k", playerId: "me", until: 0, left: 0, now: sent });
       // (A turn that ends 15 s after it was said has 7 s left, not 15.)
       expect(m.local(sent + 15_000) - Date.now(), name).toBe(7_000);

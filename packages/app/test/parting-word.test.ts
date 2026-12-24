@@ -107,6 +107,60 @@ describe("leaving with no connection", () => {
     }
   });
 
+  it("is dropped by coming back to the same match or party, before it's said or half way: the seat you're in again is kept", async () => {
+    for (const c of await cases()) for (const halfway of [false, true]) {
+      const name = `${c.name}${halfway ? ", its hello out" : ""}`;
+      made.length = 0;
+      const m = c.make();
+      m.connect();
+      open(made[0]!, c.welcome);
+      cut(made[0]!);
+      c.go(m);
+      await noWay(5_000);
+      for (let t = 0; made.at(-1)!.readyState !== 0 && t < 10_000; t += 100) await vi.advanceTimersByTimeAsync(100);
+      const word = made.at(-1)!;
+      if (halfway) {
+        word.readyState = 1;
+        word.onopen();
+        expect(word.sent.map((x) => x.t), name).toEqual(["hello"]);
+      }
+      const back = c.make() as { connect(): void; dispose?(): void; close?(): void };
+      back.connect();
+      const ws = made.at(-1)!;
+      expect(ws, name).not.toBe(word);
+      open(ws, c.welcome);
+      word.onmessage?.({ data: JSON.stringify({ ...c.welcome, now: Date.now() }) });
+      const n = made.length;
+      await vi.advanceTimersByTimeAsync(LEAVING.awayMs);
+      expect(made.slice(1).flatMap((x) => x.sent.map((y) => y.t)), name).not.toContain(c.last);
+      expect(word.readyState, name).toBe(3);
+      // (Any socket since is the returned one's own, its pings unanswered here: never a second way in.)
+      expect(made.slice(n - 1).filter((x) => x.readyState < 2).length, name).toBeLessThanOrEqual(1);
+      (back.dispose ?? back.close)!.call(back);
+    }
+  });
+
+  it("isn't dropped by the tries of the match being left, nor by a match or party somewhere else", async () => {
+    const { NetMatch } = await import("../src/net.ts");
+    const { PartyClient } = await import("../src/squads.ts");
+    const [c] = await cases();
+    const m = c!.make();
+    m.connect();
+    open(made[0]!, c!.welcome);
+    cut(made[0]!);
+    c!.go(m);
+    const other = new NetMatch("FGHJK", "Ann", async () => []);
+    const party = new PartyClient("ABCDE", () => undefined, "crowd");
+    other.connect();
+    party.connect();
+    for (let t = 0; t < 10_000 && !made.some((ws) => ws !== made[0] && ws.url.endsWith("/api/lobby/ABCDE/ws") && ws.readyState === 0); t += 100) await vi.advanceTimersByTimeAsync(100);
+    const ws = made.find((x) => x !== made[0] && x.url.endsWith("/api/lobby/ABCDE/ws") && x.readyState === 0)!;
+    open(ws, c!.welcome);
+    expect(ws.sent.map((x) => x.t)).toEqual(["hello", "leave"]);
+    other.dispose();
+    party.close();
+  });
+
   it("with a connection goes at once, on the same socket; with none for LEAVING.awayMs it stops trying", async () => {
     for (const c of await cases()) {
       made.length = 0;
