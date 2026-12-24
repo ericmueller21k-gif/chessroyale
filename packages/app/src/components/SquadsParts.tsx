@@ -61,7 +61,7 @@ export function SquadTag({ id, you, short }: { id: number | null; you?: boolean;
   return (
     <span class={`sq-tag${you ? " you" : ""}`} style={{ "--sq": squadColour(id) }}>
       <i aria-hidden="true" />
-      {short ? squadName(id).slice(0, 3) : <FitWords words={squadName(id)} en={asEnglish(() => squadName(id))} hold />}
+      {short ? squadName(id).slice(0, 3) : <FitWords words={squadName(id)} en={asEnglish(() => squadName(id))} hold="least" />}
     </span>
   );
 }
