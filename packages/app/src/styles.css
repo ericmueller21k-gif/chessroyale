@@ -22813,12 +22813,10 @@ button.sq-tiny {
   text-align: center;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
 }
-/* (Not on a computer while the shop or the knocked-out card is open over the board: they cut it, and the shop says its time itself. Hidden,
+/* (Not while the shop or the knocked-out card is open over the board, at any size: they cut it, and the shop says its time itself. Hidden,
    not gone, so it's back in its place with the right time.) */
-@media (min-width: 900px) and (min-height: 600px) {
-  .sq-arena:has(> .mc-shop, > .sq-out-scrim) .sq-banner {
-    visibility: hidden;
-  }
+.sq-arena:has(> .mc-shop, > .sq-out-scrim) .sq-banner {
+  visibility: hidden;
 }
 .sq-banner-title {
   font-family: "Archivo Black", Archivo, sans-serif;

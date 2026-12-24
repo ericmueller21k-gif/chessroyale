@@ -700,8 +700,8 @@ door's look; every class is `sq-`.
     the final's is "SQUAD FINAL" with both squads' members. Knocked-out squads watch the final on the same screen.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
-- **Knocked out:** on a computer on the board's middle, as the shop (`--sq-off`, `useBoardOff` in Squads.tsx; Dec 24), the round's card hidden behind
-  either and back in its place once the shop is hidden. A sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
+- **Knocked out:** on a computer on the board's middle, as the shop (`--sq-off`, `useBoardOff` in Squads.tsx; Dec 24), at every size the round's card
+  is hidden behind either, and back in its place once the shop is hidden. A sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
   party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **The panel's own
   room** (Dec 23, `2026-12-23-squads-under-the-board.md`): on a phone, an upright tablet or a window 900 to 1099 px wide the panel is the room the
   board and its clocks leave and scrolls inside itself; the board never gives way. After a round: the card with its buttons, the bracket, then the

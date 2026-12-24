@@ -318,10 +318,11 @@ test("the shop between rounds, a Stockfish token, a Time chip and a shield: boug
 
 /**
  * Dec 24: beside the side menu and the columns the shop and the knocked-out card stood on the window's middle, 135 px off the board's, with
- * the round's card cut in half behind them. Set in the page, on a real lobby's shop: no message from the server after that.
+ * the round's card cut in half behind them, as it was on tablets and phones too. Set in the page, on a real lobby's shop: no message from
+ * the server after that.
  */
-test("on a computer the shop and the knocked-out card stand on the board's middle, the round's card hidden behind them and back, counting, once the shop is", async ({ page }) => {
-  test.skip(test.info().project.name === "phone", "a computer's windows");
+test("the shop and the knocked-out card stand on the board's middle, the round's card hidden behind them and back, counting, once the shop is, on a computer, a tablet and a phone", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "it sets its own sizes");
   test.setTimeout(120_000);
   await named(page, "Tess");
   await page.goto(`/squads/test/pairs?${new URLSearchParams({ nolanding: "", debug: "", clock: "120,0,3,0", mode: "mercenary" })}`);
@@ -336,7 +337,7 @@ test("on a computer the shop and the knocked-out card stand on the board's middl
   });
   const card = page.locator(".sq-banner");
   const centered = async (sel: string) => {
-    for (const [width, height] of [[900, 700], [1366, 768], [1536, 730], [1886, 959]] as const) {
+    for (const [width, height] of [[900, 700], [1366, 768], [1536, 730], [1886, 959], [768, 1024], [440, 786]] as const) {
       await page.setViewportSize({ width, height });
       const off = () =>
         page.evaluate((sel) => {
@@ -348,19 +349,25 @@ test("on a computer the shop and the knocked-out card stand on the board's middl
     }
   };
   await centered(".mc-shop");
-  // (In the same frame: the first one drawn without the shop has the card.)
-  const back = await page.evaluate(async () => {
-    document.querySelector<HTMLElement>(".mc-shop-hide")!.click();
-    while (document.querySelector(".mc-shop")) await new Promise(requestAnimationFrame);
-    return getComputedStyle(document.querySelector(".sq-banner")!).visibility;
-  });
-  expect(back).toBe("visible");
-  await expect(card).toBeVisible();
-  const left = await page.evaluate(() => {
-    const until = [...(window as any).squads.matches.values()].find((m: any) => m.state === "break").startsAt;
-    return Math.abs(Number(document.querySelector(".sq-banner-count")!.textContent) - (until - Date.now()) / 1000);
-  });
-  expect(left, "the card's count, seconds off").toBeLessThanOrEqual(1.5);
+  for (const [width, height] of [[440, 786], [768, 1024], [1886, 959]] as const) {
+    await page.setViewportSize({ width, height });
+    // (In the same frame: the first one drawn without the shop has the card.)
+    const back = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>(".mc-shop-hide")!.click();
+      while (document.querySelector(".mc-shop")) await new Promise(requestAnimationFrame);
+      return getComputedStyle(document.querySelector(".sq-banner")!).visibility;
+    });
+    expect(back).toBe("visible");
+    await expect(card).toBeVisible();
+    const left = await page.evaluate(() => {
+      const until = [...(window as any).squads.matches.values()].find((m: any) => m.state === "break").startsAt;
+      return Math.abs(Number(document.querySelector(".sq-banner-count")!.textContent) - (until - Date.now()) / 1000);
+    });
+    expect(left, "the card's count, seconds off").toBeLessThanOrEqual(1.5);
+    // (Open again from its pill: hidden again.)
+    await page.locator(".mc-shop-pill").click();
+    await expect(card).toBeHidden();
+  }
   await page.evaluate(() => {
     const s = (window as any).squads;
     s.placed = { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
