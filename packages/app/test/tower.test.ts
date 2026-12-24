@@ -124,12 +124,16 @@ describe("the tower's rules on the device", () => {
     // (Today's setting, 2, in words; another number changes them with it.)
     expect(BATTLE_TOWER.lives).toBe(2);
     // (Nov 20, Eric: no floor count shown to players, so the clerk's line asks how high instead of naming the 99.)
-    expect([TOWER_WORDS.climb(), TOWER_WORDS.livesAClimb()]).toEqual(["How high can you climb? Two lives: the third loss ends it.", "Two lives a climb"]);
+    expect([TOWER_WORDS.climb(), TOWER_WORDS.livesAClimb()]).toEqual(["How high can you climb? You can lose twice and go on. The third loss ends the climb.", "Two lives a climb"]);
     expect(TOWER_WORDS.climb()).not.toContain(String(BATTLE_TOWER.floors));
-    expect([1, 3].map((n) => [TOWER_WORDS.climb(n), TOWER_WORDS.livesAClimb(n)])).toEqual([
-      ["How high can you climb? You have 1 life, and loss 2 ends it.", "1 life a climb"],
-      ["How high can you climb? You have 3 lives, and loss 4 ends it.", "3 lives a climb"],
+    // (What they mean, in plain words, whatever the setting: Dec 24.)
+    expect([0, 1, 3, 12].map((n) => TOWER_WORDS.climb(n))).toEqual([
+      "How high can you climb? One loss ends the climb.",
+      "How high can you climb? You can lose once and go on. The second loss ends the climb.",
+      "How high can you climb? You can lose 3 times and go on. Loss 4 ends the climb.",
+      "How high can you climb? You can lose 12 times and go on. Loss 13 ends the climb.",
     ]);
+    expect([1, 3].map((n) => TOWER_WORDS.livesAClimb(n))).toEqual(["1 life a climb", "3 lives a climb"]);
   });
 
   it("draws a boss id it doesn't know (renamed or removed) as a stand-in, never a crash", () => {

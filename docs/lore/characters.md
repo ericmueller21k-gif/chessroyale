@@ -302,7 +302,8 @@ banter; the test in `packages/app/test/tower-banter.test.ts` will fail until it 
 - **What he does:** his card starts or continues your climb (solo, or your party's climb played alone), shows the open parties to
   join, and holds the "Best floors" board. A climb has two lives; the third loss ends it.
 - **Relationships:** none written yet.
-- **Voice (existing line, from `TOWER_WORDS.climb`):** "How high can you climb? Two lives: the third loss ends it." The lines
+- **Voice (existing line, from `TOWER_WORDS.climb`):** "How high can you climb? You can lose twice and go on.
+  The third loss ends the climb." The lines
   for going up, coming back down (won or lost) and a first visit are in `CLERK_LINES`
   (`packages/app/src/characters/tower-banter.ts`); a climb's end has its own (`tower-clerk-climb.ts`).
 

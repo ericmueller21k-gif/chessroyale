@@ -119,8 +119,8 @@ export const TOWER_WORDS = {
    */
   endAsk: (floor: number) => t("tower.endAsk", { floor }),
   end: (extra = false) => t(extra ? "tower.endExtra" : "tower.end"),
-  /** The clerk's line with no climb under way (Nov 20: lives; Nov 20, Eric: no floor count shown): "How high can you climb? Two lives: the third loss ends it." */
-  climb: (n: number = BATTLE_TOWER.lives) => (n === 2 ? t("tower.climbTwo") : t("tower.climb", { n, last: n + 1 })),
+  /** The clerk's line with no climb under way (Nov 20, Eric: no floor count shown): "How high can you climb?" and what the lives mean (Dec 24), a whole text each so a language can say "once". */
+  climb: (n: number = BATTLE_TOWER.lives) => (n < 1 ? t("tower.climbNone") : n === 1 ? t("tower.climbOne") : n === 2 ? t("tower.climbTwo") : t("tower.climb", { n, last: n + 1 })),
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */
   livesAClimb: (n: number = BATTLE_TOWER.lives) => (n === 2 ? t("tower.twoLivesAClimb") : t("tower.livesAClimb", { n })),
   /** The squad heads-up (Eric, Dec 4): before others first join a solo climb past floor 10 (squadHeadsUp). */
