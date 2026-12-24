@@ -3398,8 +3398,9 @@ export class LobbyCore {
     // (Residents alone: no engine server, and their devices can't play his move, so another resident's window would only bounce
     // between them forever: his quick move now, the match unvouched, as with no engine server set up. The delta review's d-m1.)
     if (this.hisOwnMove() && residentsOnly(this.r)) return this.hisQuick();
-    // (An answer in already, a little late: it plays now, never after one more window.)
-    if (this.r.bossLate && !this.hisOwnMove()) return this.serverMissed();
+    // (An answer in already, a little late: never one more window. A move two devices were asked for goes to the engine server, so one late
+    // answer never costs the match its vouched turn; it plays if the server can't, and at once where nobody could have checked it.)
+    if (this.r.bossLate && !this.hisOwnMove()) return c?.draw && !this.r.step && this.phase2Search ? this.askHis(true) : this.serverMissed();
     if (next && next !== this.r.hostId) {
       this.setHost(next);
       if (c) {
