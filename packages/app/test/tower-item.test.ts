@@ -146,6 +146,24 @@ describe("the Crystal Ball's row and the result's best-move line (v2, Dec 7, pha
   });
 });
 
+describe("the God King's crowns online", () => {
+  it("drop as he strikes, not a turn later (Dec 24); a call short of enough, a free strike and an older server's message leave them", async () => {
+    const { NetMatch } = await import("../src/net.ts");
+    const m = new NetMatch("TEST", "Ann", async () => [], true);
+    const inner = m as unknown as { key: string; phase: unknown; boss: { kingCharges: number }; onMessage(msg: unknown): void };
+    const strike = (more: object) => {
+      inner.key = "k";
+      inner.phase = { kind: "play" };
+      inner.boss = { kingCharges: 3 };
+      inner.onMessage({ t: "strike", key: "k", calls: 1, needed: 2, now: Date.now(), ...more });
+      return inner.boss.kingCharges;
+    };
+    const on = { at: Date.now(), until: Date.now() + 5000, deadline: Date.now() + 60_000 };
+    expect(strike({ ...on, charges: 2 })).toBe(2);
+    expect([strike({}), strike({ ...on, charges: 3 }), strike(on)]).toEqual([3, 3, 3]);
+  });
+});
+
 describe("a party floor's Crystal Ball refused by the room", () => {
   it("`used: false` (e.g. after a reconnect in the same turn, the pick already in): the God King says it can't be used now, nothing shown", async () => {
     const { NetMatch } = await import("../src/net.ts");

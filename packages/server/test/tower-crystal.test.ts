@@ -167,6 +167,13 @@ describe("a party floor's Crystal Ball and best moves (the floor's room)", () =>
     for (let i = 0; i < 20; i++) core.message("p1", { t: "item", key, item: "crystal-ball" });
     expect(crystals()).toHaveLength(21);
     expect(crystals().slice(1).every((c) => c.id === "p1" && (c.m as { used?: false }).used === false)).toBe(true);
+    // (Back in the turn, a reload: the turn's board, then her ball's lines. Bo's refusal takes the turn from nobody either. Dec 23.)
+    for (const [i, id] of ["p1", "p2"].entries()) {
+      core.disconnect(id);
+      sent.length = 0;
+      expect(core.connect(core.record.humans.find((h) => h.id === id)!.token, `M${i}`, "phone", false, 1500, undefined, uids[i]).ok).toBe(true);
+      expect(sent.filter((s) => s.id === id && (s.m.t === "round" || s.m.t === "crystal")).map((s) => s.m.t)).toEqual(i ? ["round"] : ["round", "crystal"]);
+    }
     const uses = core.takeItemUses();
     expect(uses).toEqual([{ uid: uids[0], item: "crystal-ball" }]);
     expect(core.takeItemUses()).toEqual([]);
