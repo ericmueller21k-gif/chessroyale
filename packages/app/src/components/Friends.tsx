@@ -368,7 +368,6 @@ export function FriendSettings() {
       </label>
       <div class="fd-toggle-text fr-setting-head">
         <strong>{t("friends.invitesFrom")}</strong>
-        <span>{t("friends.invitesFromAbout")}</span>
       </div>
       <div class="fd-seg three" role="radiogroup" aria-label={t("friends.invitesFrom")}>
         {(

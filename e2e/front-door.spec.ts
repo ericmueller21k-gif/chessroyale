@@ -108,15 +108,15 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   await switchesOff(page);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  // (Friends and Account show once accounts are on, Friends right after Quick chat; the order is the same either way.)
+  // (Friends and Account show once accounts are on, Friends right after Chat; the order is the same either way.)
   const labels = async () => (await page.locator(".fd-settings .fd-label").allTextContents()).filter((l) => l !== "ACCOUNT" && l !== "FRIENDS");
   // (SQUADS, Nov 5: Quick board jump, always there, after the board's choices.)
-  // (CHAT, Nov 7: the chat's opt-in, before Quick chat.)
+  // (CHAT, Nov 7: the chat's opt-in, then Quick chat under the same heading since Dec 24.)
   // (THE APP, Nov 20, Eric: "in the settings ... somewhere near the top": installing the app, first.)
   // (EMAIL, Dec 2: shown to a guest too, greyed, once the page knows who's there; "nothing hidden". The first look could come before that.)
   // (1 V 1, Dec 6: Show my flag and Country, after the board's choices.)
   // (LANGUAGE, Dec 18: the game's language, right after the app; docs/areas/languages.md.)
-  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL"]);
+  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "HOW TO PLAY", "HELP", "EMAIL"]);
   // Gone (Eric, Oct 15): practice mode and the eval bar for players, the pre-game votes' and Classic's opening moves'
   // switches, the sound lab (its choice is the Reveal sound picker).
   await expect(page.getByRole("switch", { name: /Practice mode|Eval bar|Pre-game votes/ })).toHaveCount(0);
@@ -139,7 +139,7 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   await page.reload();
   // (EMAIL, Dec 2: the two email choices, before Testing.)
   // (TUTORIALS, Dec 23: at the bottom for good, an admin's alone until TUTORIAL.live; the player above has none.)
-  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TUTORIALS", "TESTING"]);
+  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TUTORIALS", "TESTING"]);
   const practice = page.getByRole("switch", { name: /Practice mode/ });
   await expect(practice).not.toBeChecked();
   await expect(page.getByRole("switch", { name: /Eval bar/ })).not.toBeChecked();

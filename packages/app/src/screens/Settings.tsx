@@ -66,7 +66,7 @@ const REVEAL_SOUNDS: readonly SoundOption[] = (Object.keys(REEL_VOICES) as ReelV
  * hear it without picking. Each picker opens on its own. The open state isn't stored, so Settings opens collapsed.
  * Kept on the device; the first option is the default.
  */
-function SoundPicker(props: { title: string; options: readonly SoundOption[]; chosen: string; pick: (id: string) => string; hear: (id: string) => void; children: ComponentChildren }) {
+function SoundPicker(props: { title: string; options: readonly SoundOption[]; chosen: string; pick: (id: string) => string; hear: (id: string) => void; children?: ComponentChildren }) {
   const { title, options, pick, hear, children } = props;
   const [chosen, setChosen] = useState(props.chosen);
   const [open, setOpen] = useState(false);
@@ -77,7 +77,7 @@ function SoundPicker(props: { title: string; options: readonly SoundOption[]; ch
         <span class="ps-now">{told("settings", options.find((o) => o.id === chosen)?.label ?? "")}</span>
         <span class="ps-chev" aria-hidden="true">{"▾"}</span>
       </button>
-      <div class="ps-note">{children}</div>
+      {children && <div class="ps-note">{children}</div>}
       {open && (
         <div class="ps-list" role="radiogroup" aria-label={title}>
           {options.map((o) => (
@@ -115,7 +115,6 @@ function LanguageChoice() {
     <label class="fd-toggle fd-country">
       <span class="fd-toggle-text">
         <strong>{t("settings.languageTitle")}</strong>
-        <span>{t("settings.languageInfo")}</span>
       </span>
       <select aria-label={t("settings.language")} value={lang()} onChange={(e) => pickLang(e.currentTarget.value as Lang)}>
         {LANGUAGES.map((l) => (
@@ -449,7 +448,6 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
       <label class={`fd-toggle fd-country${off ? " disabled" : ""}`}>
         <span class="fd-toggle-text">
           <strong>{t("settings.country")}</strong>
-          <span>{country ? t("settings.countryGuessed") : t("settings.countryPick")}</span>
         </span>
         <select aria-label={t("settings.country")} value={country ?? ""} disabled={off} onChange={(e) => void saveFlag({ country: e.currentTarget.value })}>
           {!country && (
@@ -534,21 +532,15 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
             unlockAudio();
             setMuted(!on);
           }}
-        >
-          {t("settings.soundInfo")}
-        </Toggle>
+        />
         <Toggle title={t("settings.music")} checked={!isMuted() && musicOn()} disabled={isMuted()} onChange={setMusicOn}>
           {isMuted() ? t("settings.musicOff") : t("settings.musicInfo")}
         </Toggle>
         <Toggle title={t("settings.vibration")} checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
           {greyed ? told("settings", greyed) : t("settings.vibrationInfo")}
         </Toggle>
-        <SoundPicker title={t("settings.moveSound")} options={PIECE_SOUNDS.move} chosen={pieceSound("move").id} pick={(id) => setPieceSound("move", id).id} hear={(id) => previewPieceSound("move", id)}>
-          {t("settings.moveSoundInfo", { play: "\u25B6\uFE0E" })}
-        </SoundPicker>
-        <SoundPicker title={t("settings.captureSound")} options={PIECE_SOUNDS.capture} chosen={pieceSound("capture").id} pick={(id) => setPieceSound("capture", id).id} hear={(id) => previewPieceSound("capture", id)}>
-          {t("settings.captureSoundInfo")}
-        </SoundPicker>
+        <SoundPicker title={t("settings.moveSound")} options={PIECE_SOUNDS.move} chosen={pieceSound("move").id} pick={(id) => setPieceSound("move", id).id} hear={(id) => previewPieceSound("move", id)} />
+        <SoundPicker title={t("settings.captureSound")} options={PIECE_SOUNDS.capture} chosen={pieceSound("capture").id} pick={(id) => setPieceSound("capture", id).id} hear={(id) => previewPieceSound("capture", id)} />
         <SoundPicker
           title={t("settings.revealSound")}
           options={REVEAL_SOUNDS}
@@ -631,10 +623,6 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
           {t("settings.chatInfo")}
         </Toggle>
         {turnOn.notice}
-      </section>
-
-      <section class="fd-section">
-        <h2 class="fd-label">{t("settings.quickChat")}</h2>
         <Toggle
           title={t("settings.quickChatTitle")}
           checked={chatOn}
