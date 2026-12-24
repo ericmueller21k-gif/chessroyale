@@ -1657,6 +1657,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   **#1785 (fixes 18) at 6bf7480a1**: Black, the resign and the 20 s fixed, read, right; run going; watch looks again (then 17b, then the shops and 137).
   **#1790 (17b) at 77169d200**: read, right; run going; watch next. **#1786 (match side) at 42e1cd536** green, but #1788 changed Fit: its author merges main and measures again.
   Follow-up with 19's author: a late account (over 4 s) must not read "Chat is off" (claude/chat-while-loading).
+- **Dec 24, 17:39Z: main = 9e3a9a53d** (#1792 late account's chat; before it #1791 trade names 00da03cce, live; #1789). 410350a6d's full run clean (2,080, 0/0).
+  **#1785 (fixes 18) at 6bf7480a1**: watch says MERGE; shard 12 was cut at 60 min on a machine 4x too slow, its ONE re-run is going; clean -> merge, then tell the sign-up
+  author (session_01JuCWRtKr3hkpj4iNUsJNDE) to do the one merge of main (in it chatOn() keeps asking accountUnknown(), not accountLoading()).
+  **#1790 (17b) at 119773810**: read, right; run going; watch looks (1 v 1 + town table on phones, the split chat). **#1786**: its author merges main (Fit's `room`, useFitRows).
+  **Layout fixes 20** (session_01JuCWRtB1ifpcbGdsrLA9EN, claude/layout-fixes-20): Shopkeeper under the phone's chat (137), "Opponent found" after a resign, raid's Home at 1024x768.
+  Shop side of the languages' fits done (session_01JuCWRuT9cLLS9aHGyt4Bof); layout fixes 19's author done after #1792.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
