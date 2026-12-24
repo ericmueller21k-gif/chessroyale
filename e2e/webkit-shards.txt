@@ -1,4 +1,4 @@
-e2e/boss-smoke.spec.ts e2e/front-door.spec.ts e2e/boss-character.spec.ts e2e/lobby-chat.spec.ts e2e/install.spec.ts e2e/age-gate.spec.ts
-e2e/solo.spec.ts e2e/castling.spec.ts e2e/board-tools.spec.ts e2e/board-layout.spec.ts e2e/sound.spec.ts e2e/piece-sounds.spec.ts e2e/home-layout.spec.ts e2e/home-polish.spec.ts e2e/account.spec.ts
-e2e/town.spec.ts e2e/town-controls.spec.ts
-e2e/town-chat-box.spec.ts e2e/town-street.spec.ts e2e/town-street-load.spec.ts e2e/dungeon-tokens.spec.ts
+e2e/webkit-probe.spec.ts --grep @s0|@facts
+e2e/webkit-probe.spec.ts --grep @s1
+e2e/webkit-probe.spec.ts --grep @s2
+e2e/webkit-probe.spec.ts --grep @s3
