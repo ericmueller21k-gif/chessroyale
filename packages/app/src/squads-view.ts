@@ -27,7 +27,7 @@ import {
 import { toSan, type MoveScore } from "@chessroyale/chess";
 import type { Arrow } from "./board/types.ts";
 import { clockShown } from "./clock-text.ts";
-import { t, type Key } from "./i18n/index.ts";
+import { dec, t, type Key } from "./i18n/index.ts";
 
 /**
  * What Squads' screens work out from the lobby as the server sends it (docs/areas/squads.md, "The screens"): pure, so
@@ -535,12 +535,12 @@ export function tokenWords(u: Pick<TokenUse, "fen" | "move" | "verdict">): strin
   const v = u.verdict;
   if (!v) return t("squads.tokenWaiting", { move });
   const rival = v.rival ? sanOf(u.fen, v.rival) : null;
-  const pawns = (x: number | undefined) => (x === 1 ? t("squads.onePawn", { n: "1.0" }) : t("squads.pawns", { n: (x ?? 0).toFixed(1) }));
+  const pawns = (x: number | undefined) => (x === 1 ? t("squads.onePawn", { n: dec(1) }) : t("squads.pawns", { n: dec(x ?? 0) }));
   switch (v.why) {
     case "only_move":
       return t("squads.tokenOnly", { move, pawns: pawns(v.pawns) });
     case "close":
-      return v.mate ? t("squads.tokenMates", { move, rival: `${rival}` }) : v.pawns ? t("squads.tokenWithin", { move, rival: `${rival}`, n: v.pawns.toFixed(1) }) : t("squads.tokenAsGood", { move, rival: `${rival}` });
+      return v.mate ? t("squads.tokenMates", { move, rival: `${rival}` }) : v.pawns ? t("squads.tokenWithin", { move, rival: `${rival}`, n: dec(v.pawns) }) : t("squads.tokenAsGood", { move, rival: `${rival}` });
     case "better":
       return t(v.atLeast ? "squads.tokenBetterLeast" : "squads.tokenBetter", { move, rival: `${rival}`, pawns: pawns(v.pawns) });
     case "unranked":
@@ -583,7 +583,7 @@ export function cheatEval(t: Pick<MoveScore, "expected" | "mate">): string {
   const e = Math.min(0.999, Math.max(0.001, t.expected));
   const pawns = Math.max(-9.9, Math.min(9.9, Math.log(e / (1 - e)) / Math.log(3)));
   const r = Math.round(pawns * 10) / 10;
-  return r === 0 ? "0.0" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`;
+  return r === 0 ? dec(0) : `${r > 0 ? "+" : "−"}${dec(Math.abs(r))}`;
 }
 
 /** The cheat lines as the board's arrows: best first, colored by rank, each labeled with its evaluation. */

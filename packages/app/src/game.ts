@@ -4,7 +4,7 @@ import { type BoardRound, type Base, type BoardSlot, type Capture, type LivePick
 import { timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, sameScore, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
-import { t } from "./i18n/index.ts";
+import { dec, t } from "./i18n/index.ts";
 
 // (Your own judged moves: the match room builds the same ones, so they live in the chess package.)
 export { moveRecordFrom, type MoveRecord } from "@chessroyale/chess";
@@ -98,7 +98,7 @@ export function allowanceNote(p: { loss: number | null; counted?: number; materi
   // (Crowd 50 v 50 after the allowance: a piece given up isn't capped. CrowdScoring.)
   if (p.uncapped) return t(short ? "match.countedFull" : p.uncapped === "missed" ? "match.fullMissedPiece" : "match.fullPiece");
   if (p.counted === undefined) return null;
-  const pts = (x: number) => x.toFixed(1).replace(/\.0$/, "");
+  const pts = (x: number) => dec(x).replace(/\D0$/, "");
   if (p.counted < 0.05) return t(short ? "match.notCounted" : "match.notCountedOpening", { n: pts(p.loss) });
   return t(short ? "match.partCounted" : "match.partCountedOpening", { n: pts(p.loss - p.counted), of: pts(p.loss) });
 }
@@ -110,7 +110,7 @@ export function allowanceNote(p: { loss: number | null; counted?: number; materi
 export function allowanceShort(p: { loss: number | null; counted?: number; material?: MaterialSlip; uncapped?: MaterialSlip }): string | null {
   if (p.loss === null || p.loss < 0.05) return null;
   if (p.material || p.uncapped || p.counted === undefined) return allowanceNote(p, true);
-  const pts = (x: number) => x.toFixed(1).replace(/\.0$/, "");
+  const pts = (x: number) => dec(x).replace(/\D0$/, "");
   return t("match.notCounted", { n: pts(p.counted < 0.05 ? p.loss : p.loss - p.counted) });
 }
 

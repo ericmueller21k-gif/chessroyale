@@ -1,4 +1,4 @@
-import { t as say } from "../i18n/index.ts";
+import { dec, t as say } from "../i18n/index.ts";
 import { dockSay } from "../dock-lines.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { boardPieces, rushFen, rushJudge, rushMovesLeft, rushRuns, rushSquares, rushTimeline, withPieces, type DashView, type RushRun } from "@chessroyale/chess";
@@ -231,7 +231,7 @@ export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: Bos
   }, [stage]);
   if (!rush) return null;
   const right = judged.marks.filter((m) => m.right).length;
-  const showCount = t < tl.countdownMs ? Math.max(0, 1 - t / tl.countdownMs).toFixed(2) : stage === "place" ? Math.max(0, (tl.placeUntil - t) / 1000).toFixed(2) : stage === "done" ? "0.00" : null;
+  const showCount = t < tl.countdownMs ? dec(Math.max(0, 1 - t / tl.countdownMs), 2) : stage === "place" ? dec(Math.max(0, (tl.placeUntil - t) / 1000), 2) : stage === "done" ? dec(0, 2) : null;
   const originAt = (square: string) => rush.moves.find((m) => at.get(m.from) === square)?.from ?? null;
   const put = (from: string, to: string | null) => {
     if (to && at.get(from) !== to) onPlace(from, to);

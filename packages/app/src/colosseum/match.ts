@@ -6,7 +6,7 @@
 import { moveKnock } from "../move-sound.ts";
 import { START_FEN, applyMove, gameEnd, pieceAt, sideToMove, toSan, type GameEnd } from "@chessroyale/chess";
 import { BOTS, type TownBot } from "../town/world.ts";
-import { t, type Key } from "../i18n/index.ts";
+import { dec, t, type Key } from "../i18n/index.ts";
 import type { FloorPiece } from "./arena-gl.ts";
 
 /** The time control and the pauses (ms). */
@@ -292,10 +292,10 @@ export function evalText(white: number | null, mate: number | null): string {
   // (Lichess's link between centipawns and winning chances, turned round.)
   const pawns = -Math.log(1 / e - 1) / 0.368208;
   const v = Math.round(pawns * 10) / 10;
-  return v === 0 ? "0.0" : v > 0 ? `+${v.toFixed(1)}` : `−${(-v).toFixed(1)}`;
+  return v === 0 ? dec(0) : v > 0 ? `+${dec(v)}` : `−${dec(-v)}`;
 }
 
 /** A viewer count as the middle shows it: "1.2K" from 1,000 up. */
 export function viewersText(n: number): string {
-  return n >= 1000 ? `${(Math.floor(n / 100) / 10).toFixed(1)}K` : String(n);
+  return n >= 1000 ? `${dec(Math.floor(n / 100) / 10)}K` : String(n);
 }

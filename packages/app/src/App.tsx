@@ -1,5 +1,6 @@
 import { restLine } from "./rest-words.ts";
 import { t } from "./i18n/index.ts";
+import { listed } from "./i18n/list.ts";
 import { fromServer, loadServerWords } from "./i18n/server-line.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
@@ -2935,8 +2936,8 @@ export function App() {
   const twoBoardsExit = (): MatchExit | null => {
     if (!twoBoards || twoBoards.result) return null;
     if (twoBoards.begun) return { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: twoBoardsLeave };
-    const names = twoBoards.options.opponents.map((_, i) => twoBoards.nameOf(i)).join(" and ");
-    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(names, true) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
+    const names = twoBoards.options.opponents.map((_, i) => twoBoards.nameOf(i));
+    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(listed(names), true) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
   };
   const twoBoardsNav = sideNav(
     "twoBoards",

@@ -1,6 +1,7 @@
 import { useLayoutEffect, type MutableRef } from "preact/hooks";
-import type { ComponentChildren } from "preact";
+import type { ComponentChild, ComponentChildren } from "preact";
 import { shorter } from "../dock-lines.ts";
+import { t, type Key, type Vars } from "../i18n/index.ts";
 
 /**
  * The words in the boss dock's status box, one line on every screen (Eric, Oct 25), whole at every width (Dec 22): what doesn't fit first
@@ -16,6 +17,29 @@ export const Long = ({ children }: { children: ComponentChildren }) => <span cla
 /** (Written by its attribute, so the line's own text stays the full sentence.) */
 export const Short = ({ children }: { children: string }) => <span class="dk-short" data-s={children} />;
 export const Extra = ({ children }: { children: ComponentChildren }) => <span class="dk-extra">{children}</span>;
+
+/**
+ * A text of the dock's that marks its own words (i18n/README.md, "Words that may go"), so each language says which of its words can:
+ * `[the boss]` is `Long`, `[the blow|it]` a `Long` with the `Short` said in its place, `[+ picked]` is `Extra`, and `[+|Chances ]` an `Extra`
+ * said only among the short words. `parts`: the elements drawn at their `{name}`, as `rich` has them.
+ */
+export function marked(key: Key, vars?: Vars, parts: Record<string, ComponentChild> = {}): ComponentChild[] {
+  const drawn = (words: string) =>
+    words
+      .split(/(\{\w+\})/)
+      .filter(Boolean)
+      .map((bit) => parts[bit.slice(1, -1)] ?? bit);
+  return t(key, vars)
+    .split(/(\[[^\]]*\])/)
+    .filter(Boolean)
+    .flatMap((bit) => {
+      if (!bit.startsWith("[")) return drawn(bit);
+      const extra = bit[1] === "+";
+      const [long, short] = bit.slice(extra ? 2 : 1, -1).split("|");
+      const words = [long && (extra ? drawn(long) : <Long>{drawn(long)}</Long>), short && <Short>{short}</Short>];
+      return extra ? <Extra>{words}</Extra> : words;
+    });
+}
 
 /** A power's line, with its shorter form where it has one. */
 export function Say({ children: line }: { children: string }) {

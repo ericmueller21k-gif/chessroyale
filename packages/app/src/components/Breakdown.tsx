@@ -4,12 +4,12 @@ import { Board } from "./Board.tsx";
 import { Chevrons } from "./HistoryNav.tsx";
 import type { MoveRecord, SimulBoardView } from "../game.ts";
 import { nth } from "../screens/StageBreak.tsx";
-import { t } from "../i18n/index.ts";
+import { dec, t } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { boardSteps } from "../recluse-phase2.ts";
 import { Glyph } from "./Glyph.tsx";
 
-const fmt = (x: number, dp = 1) => (x >= 0 ? "+" : "") + x.toFixed(dp);
+const fmt = (x: number, dp = 1) => (x >= 0 ? "+" : "") + dec(x, dp);
 const moveNo = (fen: string) => Number(fen.split(" ")[5] ?? 1);
 
 /**
@@ -69,7 +69,7 @@ export function Breakdown({
           <p>
             {placement ? `${t("results.placeLine", { place: nth(placement) })} ` : ""}
             {short >= 0.05 ? (
-              <>{rich("results.finishedBelow", { points: <strong>{t("results.points", { n: short.toFixed(dp) })}</strong> })}</>
+              <>{rich("results.finishedBelow", { points: <strong>{t("results.points", { n: dec(short, dp) })}</strong> })}</>
             ) : lastCut ? (
               // (A tie at any other cut goes through: only the last cut before the ending breaks one.)
               t("results.finishedLevel")
@@ -113,15 +113,15 @@ function playedWords(m: MoveRecord): string {
   if (!m.move) return t("results.noMoveInTime");
   const san = m.san ?? "";
   if (m.loss === null) return t("results.youPlayed", { san });
-  const v = { san, loss: m.loss.toFixed(1) };
+  const v = { san, loss: dec(m.loss) };
   if (m.material) return t(m.material === "missed" ? "results.youPlayedMissed" : "results.youPlayedGave", v);
   if (m.counted === undefined) return t("results.youPlayedLoss", v);
-  return m.counted < 0.05 ? t("results.youPlayedNone", v) : t("results.youPlayedCounted", { ...v, counted: m.counted.toFixed(1) });
+  return m.counted < 0.05 ? t("results.youPlayedNone", v) : t("results.youPlayedCounted", { ...v, counted: dec(m.counted) });
 }
 const bestWords = (same: boolean, best: string) => (same ? t("results.wasBest") : t("results.bestWas", { best }));
 const averageWords = (m: MoveRecord) => {
-  const avg = m.avgLoss?.toFixed(1) ?? "?";
-  return m.avgRaw !== undefined ? t("results.averageAfter", { raw: m.avgRaw.toFixed(1), avg }) : t("results.average", { avg });
+  const avg = m.avgLoss === undefined || m.avgLoss === null ? "?" : dec(m.avgLoss);
+  return m.avgRaw !== undefined ? t("results.averageAfter", { raw: dec(m.avgRaw), avg }) : t("results.average", { avg });
 };
 
 function MoveRow({ m, open, onOpen, dp }: { m: MoveRecord; open: boolean; onOpen: () => void; dp: number }) {

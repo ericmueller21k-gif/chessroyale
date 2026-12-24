@@ -1,7 +1,7 @@
 import { t as say } from "../i18n/index.ts";
+import { bossIn } from "../boss-words.ts";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { bossInText } from "@chessroyale/core";
 import { BossDock, BrainDebug, DockClock, EngineMove, UltimateTest, WinForm, type BossDockProps } from "../components/BossDock.tsx";
 import { sideReach } from "../components/BossCharacter.tsx";
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
@@ -191,7 +191,7 @@ function PairResults({ tb, games, onLeave }: { tb: TwoBoardMatch; games: GameVie
     return v;
   }, [tb, tb.round, game]);
   const lost = r.board !== null ? games[r.board]?.boss?.name : undefined;
-  const name = lost ? bossInText(lost, true) : "";
+  const name = lost ? bossIn(lost, true) : "";
   const line = r.won ? L.resultWon : r.end === "time" ? L.resultTime : r.end === "left" ? L.resultLeft : r.end === "draw" ? L.resultDraw : L.resultLost(name);
   return (
     <ResultsScreen
@@ -201,7 +201,7 @@ function PairResults({ tb, games, onLeave }: { tb: TwoBoardMatch; games: GameVie
       pair={{ line, names: games.map((g) => g.boss?.name ?? "") }}
       onAgain={tb.options.again === false ? undefined : () => tb.again()}
       onHome={onLeave}
-      homeText={tb.options.backText ?? L.back}
+      homeText={tb.options.backText ?? say("common.back")}
     />
   );
 }
