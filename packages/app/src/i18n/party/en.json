@@ -13,7 +13,7 @@
   "party.play": "PLAY · {n} {n|player|players}",
   "party.waitingPlay": "Waiting for {name} to press PLAY",
   "party.theLeader": "the leader",
-  "party.squadsAbout": "You all sit in one squad, and bots fill the rest.",
+  "party.squadsAbout": "Play Squads with up to {n} friends: you all sit in one squad, and bots fill the rest.",
   "party.create": "Create a party",
   "party.orJoin": "or join one",
   "party.join": "Join party",

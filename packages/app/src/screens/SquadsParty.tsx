@@ -151,7 +151,7 @@ export function PartySheet({
         ) : (
           <>
             {/* (Squads resting, a kill switch: no new party, as the server refuses one; joining one still works.) */}
-            <p class="fd-sub">{resting ?? t("party.squadsAbout")}</p>
+            <p class="fd-sub">{resting ?? t("party.squadsAbout", { n: SQUADS.partyMax - 1 })}</p>
             <FdButton primary disabled={loading || !!resting} onClick={onCreate}>
               {t("party.create")}
             </FdButton>
