@@ -36532,13 +36532,13 @@ body:has(.lp) {
   .qtype-field {
     height: 40px;
   }
-  /* (The field's hint, whole in a narrow phone's field too, Dec 24: smaller words where "Message your team", up to 9 times its letters' size,
-     wouldn't fit beside the three buttons, 159 px with the gaps and padding; 13.6 px on a 360 px phone. What a player types keeps its 14 px.) */
+  /* (The field's hint, whole in a narrow phone's field too, Dec 24: smaller words where they wouldn't fit beside the three buttons, 159 px
+     with the gaps and padding. `--hint`: the hint's own width in ems, QuickChat.tsx, with 6% to spare. What a player types keeps its 14 px.) */
   .qtype-row {
     container-type: inline-size;
   }
   .qtype-field::placeholder {
-    font-size: clamp(8px, calc((100cqi - 159px) / 9.1), 14px);
+    font-size: clamp(8px, calc((100cqi - 159px) / (var(--hint) * 1.06)), 14px);
   }
   .qtype-emo,
   .qtype-quick {

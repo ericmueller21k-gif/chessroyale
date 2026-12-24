@@ -68,6 +68,17 @@ test("50 v 50: Exit keeps you queued; home's rows show the search in their own b
   await expect(keep).toBeChecked();
   await expect.poll(() => lobbyCode(page)).toBeTruthy();
   const code = lobbyCode(page);
+  // (Its words are whole beside Exit on the narrowest phone too, never under 11 px: Dec 24.)
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 568 });
+  const label = () =>
+    page.locator(".fd-keep span").evaluate((e) => {
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      return { cut: words.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.02, small: parseFloat(getComputedStyle(e).fontSize) < 11 };
+    });
+  await expect.poll(label).toEqual({ cut: false, small: false });
+  await page.setViewportSize(size);
   await page.getByRole("button", { name: "Exit", exact: true }).click();
   // Home, still queued: the modes row is the search, the options row its three actions, in the same boxes.
   const row = page.locator(".fd-search");

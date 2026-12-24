@@ -1,4 +1,4 @@
-import { Fit } from "./Fit.tsx";
+import { Fit, ems } from "./Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { sayWords } from "../say-words.ts";
 import { render, type ComponentChildren } from "preact";
@@ -193,6 +193,8 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
   const banned = lock ? null : chat.banned();
   const shut = !!banned || !!lock;
   const why = lock === "guest" || lock === "young" ? TYPE_LOCK_TEXT[lock] : lock === "off" ? (account().profile?.user.signedIn && !tooYoung() ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
+  // (The field's hint, and its width in ems: the styles size it to be whole in a narrow phone's field, in any language.)
+  const hint = why ?? t(!chat.hasTeams() ? "chat.sendMessage" : chat.to === "team" ? "chat.messageTeam" : "chat.messageAll");
   const send = () => {
     if (!draft.trim()) return;
     if (chat.type(draft)) {
@@ -256,7 +258,8 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
             enterKeyHint="send"
             autoComplete="off"
             aria-label={t("chat.sendMessage")}
-            placeholder={why ?? t(!chat.hasTeams() ? "chat.sendMessage" : chat.to === "team" ? "chat.messageTeam" : "chat.messageAll")}
+            placeholder={hint}
+            style={{ "--hint": ems(hint, "400", 0, "Archivo, system-ui, sans-serif").toFixed(2) }}
             disabled={shut}
             value={shut ? "" : draft}
             onInput={(e) => {

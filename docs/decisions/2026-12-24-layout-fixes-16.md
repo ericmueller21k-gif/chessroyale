@@ -9,4 +9,5 @@ Findings 119 to 123 of the layout audit. Eric: "Never have random shit flashing 
 - **320 px phones:** smaller letters for the lines in the start (8.5 px) and the status line (14 px).
 - **Long phrases in the start on phones** ("Defend the king!") take two lines in the same tile: on one they needed 5 px letters.
 - **The chat field's hint** gets smaller words on a 320 px phone (9 px in a battle, was 14) so it's whole. A chat ban's reason ends in dots.
+- **"Keep me in the queue"** is whole at 320 px (13 px).
 - **Words in the device's own font** (the tiles, the draw offer) keep 10% to spare, as fonts differ in width.
