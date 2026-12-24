@@ -354,9 +354,11 @@ export class NetDuel implements DuelSession {
 
   /** Kept on this device from its first word to its end (keptDuel). Once: a resign on its way isn't undone by the next word. */
   private kept = false;
+  /** The welcome has said which side is yours. (The second to connect hears the game first: until then `you` is only a guess.) */
+  private seated = false;
   private keepSeat() {
     const v = this.view;
-    if (this.watch || !v) return;
+    if (this.watch || !v || !this.seated) return;
     if (v.end || v.phase === "over") return forgetDuel(this.code);
     if (this.kept) return;
     this.kept = true;
@@ -419,6 +421,7 @@ export class NetDuel implements DuelSession {
       case "welcome":
         this.you = msg.you;
         this.view = this.localView(msg.game);
+        this.seated = true;
         this.keepSeat();
         this.link.welcomed();
         this.chat.onWelcome();

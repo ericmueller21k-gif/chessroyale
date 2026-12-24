@@ -76,7 +76,7 @@ import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
 import { lazyGroup, worded } from "./lazy.tsx";
 import { dropShell, markHome } from "./shell.ts";
 import { heardNow } from "./link.ts";
-import { keepingPage, keptPage, BackPage, GameWait, autoChessCode } from "./match-wait.tsx";
+import { keepingPage, keptPage, BackPage, GameWait, TOWER_PAGE, autoChessCode } from "./match-wait.tsx";
 import { PartySheet } from "./screens/SquadsParty.tsx";
 import { CrowdPartyScreen } from "./screens/CrowdParty.tsx";
 import { BotDuel, DuelQueue, NetDuel, duelStatus, forgetDuel, keptDuel, savedDuelQueue, setRanked1v1Starter, startRanked1v1, type DuelSession } from "./duel.ts";
@@ -585,9 +585,6 @@ const floorMissing = (m: NetMatch): string[] => {
 
 /** A lobby match that never reached its battle: still joining, in its lobby or loading (Santa's refereed match: the review of #1560, S4). */
 const unmet = (m: AnyMatch | null): boolean => m instanceof NetMatch && (m.phase.kind === "lobby" || m.phase.kind === "loading");
-
-/** A Battle Tower floor's page in match-wait.tsx: it has no code. */
-const TOWER_PAGE = "TOWER";
 
 export function App() {
   const [match, setMatch] = useState<AnyMatch | null>(null);

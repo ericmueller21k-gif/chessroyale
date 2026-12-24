@@ -37,6 +37,8 @@ export interface KeptPage {
 }
 
 const KEY = "brc.matchPage";
+/** A tower floor's `code`: played on this device, it has none of its own. */
+export const TOWER_PAGE = "TOWER";
 const win = () => `${innerWidth}x${innerHeight} ${document.documentElement.dataset.theme}`;
 /** Where `el` is on the page. (A tablet on its side: the page's own frame starts under its black bar, tablet-across.ts, and what's fixed is placed from there.) */
 const boxOf = (el: Element): Box => {
@@ -64,9 +66,14 @@ function panelsIn(el: Element, room: Box, deep = 3): Box[] {
   return deep ? [...el.children].flatMap((c) => panelsIn(c, s.overflow === "visible" ? room : seen, deep - 1)) : [];
 }
 
+/** The game on screen, and the one left on purpose: still on screen until the server answers, but never noted again. */
+let onScreen: string | null = null;
+let left: string | null = null;
+
 /** Notes the page of the game on screen (`code`) for as long as it's called for: as the page goes away, and a second from now. */
 export function keepingPage(code: string): () => void {
-  const keep = () => keepPage(code);
+  onScreen = code;
+  const keep = () => code !== left && keepPage(code);
   const hidden = () => document.hidden && keep();
   const soon = setTimeout(keep, 1000);
   addEventListener("pagehide", keep);
@@ -96,8 +103,9 @@ function keepPage(code: string): void {
   }
 }
 
-/** Left on purpose (Resign, Leave): nothing to come back into. */
+/** Left on purpose (Resign, Leave): nothing to come back into, from the tap on. (The tower's floors share one code, and end at once.) */
 export function forgetPage(): void {
+  left = onScreen === TOWER_PAGE ? null : onScreen;
   try {
     localStorage.removeItem(KEY);
   } catch {

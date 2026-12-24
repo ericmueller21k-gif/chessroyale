@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { named, pickMode, test } from "./helpers.ts";
+import { named, openBossRaid, pickMode, test } from "./helpers.ts";
 
 /**
  * Coming back into an online game (packages/app/src/match-wait.tsx; docs/decisions/2026-12-24-back-into-a-match.md): from the app's first
@@ -46,7 +46,8 @@ async function comesBack(page: Page, late: { ms: number }, how: "reload" | "home
 }
 
 async function slowly(page: Page) {
-  const late = { ms: 0 };
+  // (`held`: from now on the server hears this page, and nothing it says gets back.)
+  const late = { ms: 0, held: false };
   await page.context().route(/\/game-screens[^/]*\.js/, async (r) => {
     await new Promise((ok) => setTimeout(ok, 700));
     await r.continue();
@@ -56,10 +57,24 @@ async function slowly(page: Page) {
     const open = Date.now() + late.ms;
     // (Infinity: no answer at all.)
     if (late.ms === Infinity) return server.onMessage(() => undefined);
-    server.onMessage((m) => void setTimeout(() => ws.send(m), Math.max(0, open - Date.now())));
+    server.onMessage((m) => late.held || void setTimeout(() => ws.send(m), Math.max(0, open - Date.now())));
   });
   await page.addInitScript(record);
   return late;
+}
+
+/** Resigns, and loads the page again before the server has answered: the empty board of the game it left never shows. */
+async function resignsAndReloads(page: Page, late: { ms: number; held: boolean }, at: string) {
+  late.held = true;
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign|Leave/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.reload();
+  late.held = false;
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __back: Frame[] }).__back.length)).toBeGreaterThan(60);
+  const frames = await page.evaluate(() => (window as unknown as { __back: Frame[] }).__back);
+  expect(frames.filter((f) => f.board && !f.game).length, `${at}: frames with the empty board after resigning`).toBe(0);
 }
 
 test("back into a 50 v 50, by a reload and from home: its own page from the first frame, the board in its place", async ({ page }) => {
@@ -100,16 +115,9 @@ test("back into a 50 v 50, by a reload and from home: its own page from the firs
   late.ms = 0;
   await page.reload();
   await expect(page.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 30_000 });
-  // Resigned: loaded again, the board it left never shows.
-  await page.getByRole("button", { name: "Match options" }).click();
-  await page.getByRole("button", { name: "Resign" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await page.waitForTimeout(1500);
   late.ms = 1000;
-  await page.reload();
+  await resignsAndReloads(page, late, "50 v 50");
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 30_000 });
-  expect((await page.evaluate(() => (window as unknown as { __back: Frame[] }).__back)).filter((f) => f.board).length, "frames with the board after resigning").toBe(0);
 });
 
 test("a 1 v 1 being played, the app opened at its front page: back into the game; over or resigned, plain home", { tag: "@phone-only" }, async ({ browser }) => {
@@ -121,7 +129,7 @@ test("a 1 v 1 being played, the app opened at its front page: back into the game
     return page;
   }));
   const meet = async (page: Page, n: number) => {
-    for (const p of [page, b!]) await p.goto(`/1v1?nolanding&debug&pool=front-${n}-${test.info().repeatEachIndex}`);
+    for (const p of [page, other]) await p.goto(`/1v1?nolanding&debug&pool=front-${n}-${test.info().repeatEachIndex}`);
     await expect(page.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
     return page.evaluate(() => location.pathname);
   };
@@ -131,14 +139,15 @@ test("a 1 v 1 being played, the app opened at its front page: back into the game
     await expect(page.getByText("That game has ended.")).toHaveCount(0);
     expect(await page.evaluate(() => location.pathname)).toBe("/");
   };
-  let page = a!;
-  const context = page.context();
+  let [page, other] = [a!, b!];
   const code = await meet(page, 1);
+  // (You're Black, never by chance: until the server's welcome this device takes itself for White.)
+  if ((await page.evaluate(() => (window as any).duel.snapshot().you)) === "w") [page, other] = [other, page];
+  const context = page.context();
   // (Both have moved: a game nobody begins ends by itself.)
-  const [white, black] = (await page.evaluate(() => (window as any).duel.snapshot().you)) === "w" ? [page, b!] : [b!, page];
-  for (const [p, uci, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+  for (const [p, uci, n] of [[other, "e2e4", 1], [page, "e7e5", 2]] as const) {
     await p.evaluate((m) => (window as any).duel.move(m), uci);
-    for (const q of [page, b!]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+    for (const q of [page, other]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
   }
   const late = await slowly(page);
   // Home from the page nothing answers, then the app opened again. (A 50 v 50's older seat on this device: the newest game wins.)
@@ -176,16 +185,36 @@ test("a 1 v 1 being played, the app opened at its front page: back into the game
     await p.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
     await expect.poll(() => p.evaluate(() => !!(window as any).duel?.snapshot().end)).toBe(true);
   };
-  await resign(b!);
+  await resign(other);
   page = await context.newPage();
   await page.goto("/?nolanding&debug");
   await isHome(page);
-  // You resign yourself: home too.
+  // You resign yourself (and load the game again before the server answers): home too.
   await meet(page, 2);
-  await resign(page);
+  const slow = await slowly(page);
+  await page.reload();
+  await expect(page.locator(".dv-status")).toContainText(/move/, { timeout: 30_000 });
+  await resignsAndReloads(page, slow, "1 v 1");
   await page.goto("/?nolanding&debug");
   await isHome(page);
-  for (const p of [page, b!]) await p.context().close();
+  for (const p of [page, other]) await p.context().close();
+});
+
+test("a raid with others and Squads, resigned and loaded again before the server answers: the board it left never shows", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const late = await slowly(page);
+  await named(page, "Leaver");
+  await page.goto(`/?debug&pool=leave-${test.info().repeatEachIndex}`);
+  await openBossRaid(page);
+  await page.getByRole("button", { name: /^Join a Boss Battle/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind), { timeout: 90_000 }).toBe("play");
+  late.ms = 1000;
+  await resignsAndReloads(page, late, "a raid");
+  late.ms = 0;
+  await page.goto("/squads/test/relay?debug");
+  await expect(page.locator(".sq-status").first()).toContainText(/move/i, { timeout: 90_000 });
+  late.ms = 1000;
+  await resignsAndReloads(page, late, "Squads");
 });
 
 test("back into a 1 v 1 on a computer: the side menu waits where it was too", async ({ browser }) => {
