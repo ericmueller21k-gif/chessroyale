@@ -498,6 +498,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
   const [greyed] = useState(() => vibrationGreyed(hapticWay()));
   const canVibrate = greyed === null;
   const u = profile?.user;
+  const address = u?.email ?? u?.typedEmail ?? null;
   // (An address its emails could go to: a confirmed one, or Google's.)
   const mails = !!u?.signedIn && (!!u.email || u.google);
   // (Tests: `data-settled` once the account's answers are in (its profile and then the friends list, or why either failed; none to wait
@@ -752,7 +753,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
           <div class={`fd-toggle settings-row${u.signedIn ? "" : " disabled"}`}>
             <span class="fd-toggle-text">
               <strong>{t("settings.yourEmail")}</strong>
-              <span>{u.email ?? (u.typedEmail ? t("settings.yourEmailTyped", { email: u.typedEmail }) : t("settings.yourEmailNone"))}</span>
+              <span class={address ? `settings-address${address.length > 30 ? " long" : ""}` : undefined} title={address ?? undefined}>{u.email ?? (u.typedEmail ? t("settings.yourEmailTyped", { email: u.typedEmail }) : t("settings.yourEmailNone"))}</span>
             </span>
             <button type="button" class="fd-btn small" disabled={!u.signedIn || !!u.email || !config.email} onClick={() => askForEmailCode(u.typedEmail ?? "", false)}>
               <Fit k={u.typedEmail && !u.email ? "settings.yourEmailConfirm" : "settings.yourEmailAdd"} />

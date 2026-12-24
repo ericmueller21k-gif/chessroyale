@@ -56,6 +56,7 @@ export const SIGN_UP_LINES = {
   /** An email typed at sign-up and never confirmed, now proven: the account's username is asked for, never shown (server typed-emails.ts). */
   claimTitle: "Get back in",
   claimHow: "An account was made with this email. Type its username to get back in. If you make a new account, this email moves to it.",
+  claimNot: "Not your account?",
   claimNew: "Make a new account",
   claimEmpty: "Type the username.",
   claimWrong: "That isn't the username on an account made with this email.",
@@ -93,3 +94,6 @@ export const PASSWORD_CARD_LINES = {
 
 /** Ranked 1 v 1 without a confirmed email (Eric, Dec 24): the greyed button's line and the server's refusal. */
 export const RANKED_EMAIL_LINE = "Confirm your email to play ranked 1 v 1.";
+
+/** Beside the code a closed or banned account's player sees after signing in (server support-code.ts). */
+export const SUPPORT_CODE_LINE = "If you email us about it, send your username and this code, and never your password:";

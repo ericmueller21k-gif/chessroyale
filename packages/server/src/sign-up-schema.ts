@@ -53,7 +53,8 @@ export const TYPED_EMAILS_SCHEMA = [
 
 export const SIGN_UP_COLUMNS = [
   // (When the account's password was set, NULL: it has none. The password itself is only in `passwords`.)
-  { table: "users", column: "pass_at", type: "INTEGER" },
+  // (Then, once: the old age question's answers go, as nothing reads them since Dec 24.)
+  { table: "users", column: "pass_at", type: "INTEGER", then: ["UPDATE users SET age_ok_at = NULL WHERE age_ok_at IS NOT NULL"] },
   // (When it used its one name change. NULL: not yet.)
   { table: "users", column: "name_changed_at", type: "INTEGER" },
   // (1: it has yet to pick its username, as an account Google or an emailed code made, or after a moderator's reset. NULL: it has one.)

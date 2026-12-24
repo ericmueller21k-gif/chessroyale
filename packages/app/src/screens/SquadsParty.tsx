@@ -83,7 +83,7 @@ export function PartySheet({
         </div>
         {onlineLocked ? (
           <>
-            <p class="fd-sub">Squads is online, so it needs an account. It takes a few seconds with Google or your email.</p>
+            <p class="fd-sub">Squads is online, so it needs an account. It takes a few seconds.</p>
             <FdButton primary onClick={onSignIn}>
               Sign in to play online
             </FdButton>

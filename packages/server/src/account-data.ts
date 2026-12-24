@@ -102,7 +102,11 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // An email typed at sign-up and not confirmed (Dec 24; typed-emails.ts). Deleting: it goes, with the day's count of wrong usernames for it.
     name: "unconfirmedEmail",
     tables: ["typed_emails", "claim_tries"],
-    export: (sql, u) => sql.first("SELECT email, at FROM typed_emails WHERE user_id = ?", u.id),
+    export: (sql, u) =>
+      sql.first(
+        "SELECT t.email, t.at, c.n AS wrong_usernames, c.since AS wrong_usernames_since FROM typed_emails t LEFT JOIN claim_tries c ON c.email = t.email WHERE t.user_id = ?",
+        u.id,
+      ),
     erase: (u) => [
       stmt("DELETE FROM claim_tries WHERE email = ? OR email = (SELECT email FROM typed_emails WHERE user_id = ?)", u.email, u.id),
       stmt("DELETE FROM typed_emails WHERE user_id = ?", u.id),
@@ -575,7 +579,8 @@ export async function accountDownload(sql: Sql, user: User, now: number, extra: 
   const out: Record<string, unknown> = {
     exportedAt: new Date(now).toISOString(),
     about: DOWNLOAD_ABOUT,
-    account: await sql.first("SELECT * FROM users WHERE id = ?", user.id),
+    // (Without the old age question's column, empty for everyone since Dec 24.)
+    account: await sql.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", user.id).then((u) => u && (({ age_ok_at: _, ...kept }) => kept)(u)),
     sessions: await all(sql, "SELECT created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at", user.id),
   };
   for (const s of ACCOUNT_STORES) out[s.name] = await s.export(sql, user);

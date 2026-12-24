@@ -43,6 +43,7 @@ import { guestProfile } from "./guest-profile.ts";
 import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closeForAge, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { ageClosed } from "./closings.ts";
+import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
 import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, type RankMode } from "@chessroyale/core";
@@ -240,6 +241,10 @@ const CLAIM_COOKIE = "hc_claim";
  */
 const YOUNG_COOKIE = "hc_young";
 const youngMark = (request: Request): number | null => Number(/^\d{2}$/.exec(readCookie(request, YOUNG_COOKIE) ?? "")?.[0] ?? 0) || null;
+
+/** The code a closed or banned account's player emails support (support-code.ts), for PASSWORD.supportCode.showMinutes: the closed card and the ban screen read it, so it's the one cookie that isn't HttpOnly. */
+const SUPPORT_COOKIE = "hc_support";
+const supportCookie = (code: string) => `${SUPPORT_COOKIE}=${code}; Path=/; Secure; SameSite=Lax; Max-Age=${code ? PASSWORD.supportCode.showMinutes * 60 : 0}`;
 
 /** The key sign-in codes are hashed with (AccountEnv.SIGNIN_KEY, else RESEND_API_KEY), or null where neither is set. */
 const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
@@ -668,11 +673,18 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"), or, closed for the player's age, ageClosedLine. Its
   // sessions ended when it closed; nothing is made for it, and this browser keeps whatever it had (a guest), as the device isn't banned.
 
-  const closedAnswer = (closed: { closed_at: number; closed_reason: string | null }) => {
+  // (`closed`: the app says it in a card of its own, with the code for support: supportFor.)
+  const closedAnswer = async (closed: NonNullable<Awaited<ReturnType<typeof closedSignIn>>>) => {
     const age = ageClosed(closed, now);
-    // (`closed`: the app says it in a card of its own.)
-    return json(age ? { message: ageClosedLine(age), closed: true } : { message: BUY_LINES.closed }, 403);
+    return supportFor(closed, json({ message: age ? ageClosedLine(age) : BUY_LINES.closed, closed: true }, 403));
   };
+  /** Adds an account's support code to its closed or banned answer. Only for who just proved it's theirs: a password, a code, or Google. */
+  const supportFor = async (who: { id: string; pass_at: number | null } | null, res: Response): Promise<Response> => {
+    const code = who && (await supportCode(env, who, now));
+    if (code || readCookie(request, SUPPORT_COOKIE) !== null) res.headers.append("set-cookie", supportCookie(code ?? ""));
+    return res;
+  };
+  const bannedAnswer = async (id: string) => supportFor(await getUser(sql, id), await banAnswer(sql, token, id));
 
   /**
    * Emails a sign-in code to an address, by its limits (accounts.ts startEmailCode): what the page is told, the same whether or not an
@@ -800,7 +812,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!user) return json({ message: SIGN_UP_LINES.wrong }, 400);
     await giveTryBack(sql, tries);
     // (Whose account it is counts as shown by its password, as by a code: only now is a ban or a closed account told.)
-    if (await accountBanned(sql, user, now)) return banAnswer(sql, token, user.id);
+    if (await accountBanned(sql, user, now)) return bannedAnswer(user.id);
     const closed = await closedSignIn(sql, "id", user.id);
     if (closed) return closedAnswer(closed);
     return signInAs(user, undefined, { passAt: found!.pass_at });
@@ -837,7 +849,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       forgetUser(got.id);
       user = got;
     }
-    if (await accountBanned(sql, user, now)) return banAnswer(sql, token, user.id);
+    if (await accountBanned(sql, user, now)) return bannedAnswer(user.id);
     return signInAs(user);
   }
 
@@ -883,7 +895,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const ban = await signInBan(sql, "email", address, {}, now);
     const refuse = async (id: string) => {
       await spendEmailCode(sql, address);
-      return banAnswer(sql, token, id);
+      return bannedAnswer(id);
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
     const closed = await closedSignIn(sql, "email", address);
@@ -964,7 +976,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const linking = await googleLink(sql, joining, claims.sub, extra);
     const ban = await signInBan(sql, "google", claims.sub, extra, now, joining);
     const refuse = async (id: string) => {
-      const refused = await banRedirect(sql, token, id, `${back}?signin=banned`);
+      const refused = await supportFor(await getUser(sql, id), await banRedirect(sql, token, id, `${back}?signin=banned`));
       refused.headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       refused.headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return refused;
@@ -979,7 +991,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const closed = await closedSignIn(sql, "google", claims.sub, extra.email);
     if (closed) {
       const age = ageClosed(closed, now);
-      return sentBack(age ? `signin=closed&age=${age.min}&days=${age.days}` : "signin=closed");
+      // (Its code only where Google proves the account is theirs: its own Google account, or an address Google vouches for.)
+      return supportFor(closed.google_sub === claims.sub || extra.link ? closed : null, sentBack(age ? `signin=closed&age=${age.min}&days=${age.days}` : "signin=closed"));
     }
     const young = youngMark(request);
     const ours = !!(await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", claims.sub));
@@ -1113,15 +1126,18 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { password?: unknown; now?: unknown };
     const weak = passwordProblem(b.password, current.name, current.email);
     if (weak) return json({ message: weak }, 400);
-    if (!(await callerMaySend(env, request, "change"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
-    const session = await sha256(token);
-    const refused = await notTheirs(current, b.now);
-    if (refused) return refused;
-    // (The first password: the account's name has to be one it signs in by.)
+    // (The first password: a browser that just signed in, and the account's name has to be one it signs in by. Told before the caller's
+    // limit counts, as neither costs a hash.)
     if (!current.pass_at) {
+      const refused = await notTheirs(current, null);
+      if (refused) return refused;
       await fillNameKeys(sql, now, env.DB);
       if (!(await opensByName(sql, current.name, current.id))) return current.name_held ? json({ message: NAME_HELD }, 403) : json({ message: SIGN_UP_LINES.pickFirst, pickName: true }, 409);
     }
+    if (!(await callerMaySend(env, request, "change"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
+    const session = await sha256(token);
+    const refused = current.pass_at ? await notTheirs(current, b.now) : null;
+    if (refused) return refused;
     const set = await passwordStatements(keys, current.id, b.password as string, now);
     // (Only while this browser is still signed in: its session can end between the check above and here, with the old password.)
     const still = "id = ? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)";

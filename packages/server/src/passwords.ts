@@ -47,6 +47,8 @@ const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function slowHash(password: string, salt: Uint8Array, work: Work): Promise<Uint8Array> {
   let block: Uint8Array = new TextEncoder().encode(password.normalize("NFKC"));
   for (let i = 0; i < work.rounds; i++) {
+    // (A round holds up everything else this instance does until it ends: the others' requests go between two.)
+    if (i) await new Promise((go) => setTimeout(go, 0));
     const key = await crypto.subtle.importKey("raw", block, "PBKDF2", false, ["deriveBits"]);
     block = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: work.iterations }, key, 256));
   }

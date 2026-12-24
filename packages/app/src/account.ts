@@ -1,4 +1,5 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { supportCode } from "./support-code.ts";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -151,7 +152,7 @@ export interface AccountState {
   /** The card that sets a password is open (components/PasswordCard.tsx). "fresh": just signed in with a code, so the old one isn't asked for. */
   passwording: "settings" | "fresh" | null;
   /** An account closed for its player's age (components/ClosedCard.tsx). `out`: it was the one signed in here, so the app starts afresh after. */
-  closedNote: { line: string; out: boolean } | null;
+  closedNote: { line: string; out: boolean; code: string | null } | null;
   /**
    * Why your account didn't load (null: it loaded, or it's loading): Profile and Settings say why, with Try again (Nov 20: Profile sat
    * on "Loading…" for good). The app plays on without an account meanwhile (`config.accounts` false).
@@ -1625,7 +1626,7 @@ export const askForEmailCode = (address: string | null, sent = address !== null 
 export const askForPassword = (from: AccountState["passwording"]): void => set({ passwording: from });
 
 /** Shows why an account is closed (components/ClosedCard.tsx), and its OK. */
-export const showClosed = (line: string, out = false): void => set({ closedNote: { line, out } });
+export const showClosed = (line: string, out = false): void => set({ closedNote: { line, out, code: out ? null : supportCode() } });
 export function closedNoteRead(): void {
   if (state.closedNote?.out) location.replace("/");
   else set({ closedNote: null });

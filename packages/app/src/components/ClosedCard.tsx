@@ -1,17 +1,18 @@
 import { useLayoutEffect } from "preact/hooks";
 import { closedNoteRead } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
+import { SupportCode } from "./SupportCode.tsx";
 
 /**
- * An account closed because its player is under the age for one (Eric, Dec 24; core player-age.ts ageClosedLine): shown when the coin shop's
- * birthday question closes it, and at every way in while it can still be reopened. Over any screen (main.tsx), so nothing moves.
+ * A closed account (Eric, Dec 24; core player-age.ts ageClosedLine, payments.ts BUY_LINES.closed): shown when the coin shop's birthday
+ * question closes it, and at every way in, with the code its player can send support. Over any screen (main.tsx), so nothing moves.
  */
 export function ClosedCard() {
   const { closedNote } = useAccount();
-  return closedNote ? <Card line={closedNote.line} /> : null;
+  return closedNote ? <Card line={closedNote.line} code={closedNote.code} /> : null;
 }
 
-function Card({ line }: { line: string }) {
+function Card({ line, code }: { line: string; code: string | null }) {
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), closedNoteRead());
     addEventListener("keydown", key, true);
@@ -29,6 +30,7 @@ function Card({ line }: { line: string }) {
           {mail && <a href={`mailto:${mail}`}>{mail}</a>}
           {after}
         </p>
+        <SupportCode code={code} />
         <button type="button" class="fd-btn primary" autoFocus onClick={closedNoteRead}>
           OK
         </button>

@@ -10,7 +10,13 @@ import { localSql, pickMode, test } from "./helpers.ts";
  * age-closing.test.ts.)
  */
 
-test.beforeEach(() => test.skip(test.info().project.name !== "phone", "one run is enough"));
+test.beforeEach(async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  // (Each test its own address, as each player has: the local server counts sign-ins by it, and every test comes from this one computer.
+  // On the real site Cloudflare writes this header itself.)
+  const part = () => 1 + Math.floor(Math.random() * 250);
+  await page.context().setExtraHTTPHeaders({ "cf-connecting-ip": `10.${part()}.${part()}.${part()}` });
+});
 
 /** The real config, as where Google and email sign-in are set up; "Email me a code" answers without an email service. */
 async function signInOn(page: Page) {

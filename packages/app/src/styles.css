@@ -4710,6 +4710,15 @@ button.history-label {
   text-align: center;
   color: var(--signin-gray, var(--muted));
 }
+/* (Where the code went: an address breaks anywhere, and one too long for two lines is cut off, the whole of it in its title.) */
+.signin-sent {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .signin-line.bad {
   color: var(--signin-bad, var(--bad));
   font-weight: 600;
@@ -4727,7 +4736,7 @@ button.history-label {
   text-align: center;
   color: var(--signin-gray, var(--muted));
 }
-/* Signing in: the forgotten password's question and its way in on one row, a field's height (the sign-up has its email's field there). */
+/* A question and its way in on one row, a field's height, where the sign-up has its email's field: a forgotten password, or a new account. */
 .signin-forgot {
   display: flex;
   align-items: center;
@@ -14763,6 +14772,11 @@ button.fd-logo {
 .confirm-email .su-title {
   margin: 0 40px;
   white-space: nowrap;
+  font-size: min(20px, 5.4vw);
+}
+/* (A short screen, or the phone's keyboard open: the card scrolls, and its rows keep their height.) */
+.confirm-email > * {
+  flex-shrink: 0;
 }
 /* The edit sheet's line under the name (Dec 24): two lines' room, so why a name can't change moves nothing. */
 .edit-name-line {
@@ -14924,6 +14938,15 @@ button.fd-logo {
 .fd-toggle-text span {
   font-size: 13px;
   color: var(--fd-sub);
+}
+/* (Your email, on one line: a long one smaller, then cut off, the whole of it in its title.) */
+.fd-toggle-text .settings-address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fd-toggle-text .settings-address.long {
+  font-size: 11px;
 }
 .fd-toggle input[type="checkbox"] {
   appearance: none;
@@ -18431,6 +18454,26 @@ img.qicon {
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
+}
+/* (The code to send support, on the ban screen and the closed card: components/SupportCode.tsx.) */
+.ban-screen {
+  flex-direction: column;
+  gap: 16px;
+}
+.support-code {
+  margin: 0;
+  max-width: 28em;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.support-code strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  letter-spacing: 1px;
 }
 .ban-line a {
   color: var(--accent);
@@ -36374,6 +36417,20 @@ body:has(.lp) {
   .lp-credit {
     max-width: none;
     margin-top: 2px;
+  }
+}
+/* (Under 760 px tall, as a laptop's 1536 x 730 or 1280 x 720: only the gaps around the form and the demo are closer, so it still fits.) */
+@media (min-width: 900px) and (max-height: 759.98px) {
+  .screen.landing.lp {
+    row-gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .lp .signin-box {
+    --field-gap: 5px;
+  }
+  .lp-promises {
+    padding-top: 10px;
   }
 }
 /* (Under 1024 px the wordmark fits its narrower column, its TM and a page scrollbar's width included, Dec 22.) */

@@ -22,6 +22,7 @@
  *     accounts with the admin and why; greyed with why when nothing can go back). Each side's count is shown and asked first, with a
  *     warning when the reversal is one-sided. Why is the admins' alone: the log's `reason`, shown here, never in a data download.
  */
+import { supportCodeDay } from "./support-code.ts";
 import { PAYMENTS, PLAYER_AGE, TRADES, heldAt, itemColorName, itemDef } from "@chessroyale/core";
 import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
 import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, identityHashes, type Sql, type Stmt, type User } from "./accounts.ts";
@@ -59,6 +60,9 @@ export const PAY_LINES = {
   unknown: "Choose an action on this page.",
   dataOpen: "Only for a closed or banned account, which can't sign in. An open account downloads and deletes its own data in Settings.",
   dataGone: "The account was deleted: nothing of it is left to download or erase.",
+  codeWrong: "That isn't this account's support code, or it's too old.",
+  codeRight: (at: number) => `That's this account's support code, shown on ${day(at)}.`,
+  codeMeans: "It only shows someone can sign in to it: ask something else only the player would know before sending data to a new address.",
   eraseChanged: "Nothing was erased: the account is no longer closed or banned.",
   eraseFailed: "Nothing was erased: the erase failed twice. Try again; the error is in the Worker's logs.",
 } as const;
@@ -125,6 +129,10 @@ export function reopenRefusal(closedAt: number | null, reason: string | null, no
   return now >= closedAt + keptDays(reason) * DAY ? PAY_LINES.pastKeep(closedAt, keptDays(reason)) : null;
 }
 
+const closedForAge = (reason: string | null) => keptDays(reason) === PLAYER_AGE.closedDays;
+/** A closing as the log keeps it: its day and why. One for its player's age says only the day, as the log outlasts the closing. */
+const closedNote = (at: number, reason: string | null) => `closed ${day(at)}${closedForAge(reason) ? "" : ` (${reason ?? "no reason recorded"})`}`;
+
 /**
  * Reopen a closed account (the design's section 4 and call 5: within its days, closings.ts): `closed_at` and `closed_reason` cleared, so it signs in
  * again (closedSignIn and userFromToken read only an open account). Its chargebacks stay counted, so another one closes it again, and a
@@ -140,10 +148,9 @@ export async function reopen(sql: Sql, by: string, userId: string, now: number):
   if (!u || u.closed_at === null) return PAY_LINES.notClosed;
   const guard = [`id = ? AND closed_at = ? AND NOT (${PAST_KEEP})`, userId, u.closed_at, now] as const;
   const reopening = cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1));
-  // (One closed for its player's age leaves no word of it once it's reopened: not in the log, nor in the player's download.)
-  const forAge = keptDays(u.closed_reason) === PLAYER_AGE.closedDays;
+  const forAge = closedForAge(u.closed_reason);
   await sql.batch([
-    adminLogRow(by, userId, "reopen", `closed ${day(u.closed_at)}${forAge ? "" : ` (${u.closed_reason ?? "no reason recorded"})`}`, now, reopening),
+    adminLogRow(by, userId, "reopen", closedNote(u.closed_at, u.closed_reason), now, reopening),
     // (Its email and Google id may buy again: the bar its closing wrote goes with it (purchases.ts closedIdentityRows). The same
     // mailbox's bar from another closed account goes too: Reopen says this person may buy.)
     ...(await identityHashes(u)).map(([kind, hash]) => stmt(`DELETE FROM closed_identities WHERE kind = ? AND hash = ? AND ${reopening.sql}`, kind, hash, ...reopening.params)),
@@ -216,7 +223,7 @@ export async function eraseAccount(sql: Sql, by: string, userId: string, now: nu
     // (Gone after a refused or lost batch: erased by it (its answer lost), another press or the schedule; the live hub forgets it anyway.)
     if (attempt && !s.user) await forgetIt();
     if (why) return { erased: false, keptFairPlay: false, message: attempt && s.user ? PAY_LINES.eraseChanged : why };
-    const was = [s.closedAt !== null ? `closed ${day(s.closedAt)} (${s.closedReason ?? "no reason recorded"})` : "", s.banned ? "banned" : ""].filter(Boolean).join(", ");
+    const was = [s.closedAt !== null ? closedNote(s.closedAt, s.closedReason) : "", s.banned ? "banned" : ""].filter(Boolean).join(", ");
     const erasedBy: EraseBy = {
       by,
       why: "an admin erased the account",
@@ -273,7 +280,17 @@ ${action(
   `Erase ${name}'s account now? Everything is erased as Delete account erases it${s.closedAt !== null ? ", and it can't be reopened" : ""}. Sales records stay, naming nobody.${keeps}`,
   `Erases it now, as Delete account does.${s.closedAt !== null ? " It can't be reopened after." : ""}${keeps}`,
   back,
-)}`;
+)}
+<form class="row" method="post" action="/admin/payments/account/${esc(userId)}" autocomplete="off"><input type="hidden" name="action" value="support-code">${back}<input type="text" name="code" placeholder="Support code" aria-label="Support code" required maxlength="20"${why ? " disabled" : ""}><button${why ? " disabled" : ""}>Check</button><span class="muted">${esc(why ?? PAY_LINES.codeMeans)}</span></form>`;
+}
+
+/** Checks a support code for the account open on the page (support-code.ts): whether it's right, and the day it was shown. Never logged. */
+export async function checkSupportCode(sql: Sql, env: Parameters<typeof supportCodeDay>[0], userId: string, typed: string, now: number): Promise<string> {
+  const s = await dataState(sql, userId);
+  const why = dataRefusal(s);
+  if (why) return why;
+  const shown = await supportCodeDay(env, s.user!, typed, now);
+  return shown === null ? PAY_LINES.codeWrong : `${PAY_LINES.codeRight(shown)} ${PAY_LINES.codeMeans}`;
 }
 
 // ---------------- Find ----------------
@@ -709,9 +726,10 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
     const fromFairPlay = form.get("from") === "fairplay";
     // Download and Erase (a closed or banned account): the file itself, or back to the page it came from with what happened; once the
     // account is gone, its Payments page is too, so the list (fair play's case page stays while its file is kept).
-    if (act === "download" || act === "erase") {
+    if (act === "download" || act === "erase" || act === "support-code") {
       let note: string;
-      if (act === "download") {
+      if (act === "support-code") note = await checkSupportCode(sql, env, id, String(form.get("code") ?? ""), now);
+      else if (act === "download") {
         const hub = env.LIVE ? async (uid: string) => ({ globalChat: (await liveHub(env as Required<Pick<AdminEnv, "LIVE">>).accountData(uid)).globalChat }) : undefined;
         const r = await adminDownload(sql, by, id, now, hub);
         if ("file" in r)

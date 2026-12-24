@@ -118,13 +118,22 @@ re-checked, and nobody is auto-banned (a ban needs the deep re-check).
 
 Sign-up by username and password stays off, and says so, until this is set (docs/decisions/2026-12-24-sign-up.md).
 
-1. Make a long random value on your own computer (`openssl rand -hex 32`) and save it in your password manager first.
+1. Make the value: 64 letters and numbers, with no space or line break. Use your password manager's generator, set to 64 characters with
+   letters and numbers only, and save it there. (Without one, run `openssl rand -hex 32` on your own computer and save what it prints.) A
+   value under 32 characters counts as no key.
 2. Workers & Pages → **chessroyale** → **Settings** → **Variables and Secrets** → **Add**: name `PASSWORD_KEY`, type **Secret**, that
-   value. **Deploy**. Never paste it in a chat or the repository.
+   value. **Deploy**. Use the box under Settings called Variables and Secrets. The one under **Build** is for builds only, and the game
+   can't read it. Never paste the value in a chat or the repository.
+3. Check: open the site signed out. The box takes a username and a password, and doesn't say that they aren't working.
 
 **Losing this key ends every password.** Nobody can sign in with one again; players get back in only with Google or an emailed code, and an
-account with neither is lost. Don't change or delete it on its own. To change it: first add the value it has now as `PASSWORD_KEY_OLD`, then
-set `PASSWORD_KEY` to the new one. Each account moves over the next time it signs in with its password; keep the old one until then.
+account with neither is lost. Don't delete it, and don't change it on its own.
+
+- **To change it:** first add the value it has now as `PASSWORD_KEY_OLD`, then set `PASSWORD_KEY` to the new one. Each account moves over
+  the next time it signs in with its password. Keep `PASSWORD_KEY_OLD` for good, as some players come back after months. Don't change the
+  key a second time while any account is still on the first one: the game knows only these two.
+- **To undo a wrong change:** set `PASSWORD_KEY` back to the first value, and `PASSWORD_KEY_OLD` to the wrong one, so passwords set in
+  between still work.
 
 ## Turnstile on sign-up and sign-in codes (free; Eric's to switch on, required before launch)
 

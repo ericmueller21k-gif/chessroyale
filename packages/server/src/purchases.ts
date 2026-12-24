@@ -1746,9 +1746,9 @@ export async function chargebackNoticeSeen(sql: Sql, userId: string): Promise<vo
  * account this email or Google account (or, for a password, this id) signs in to closed, and why? Null: it isn't. (For Google, the address
  * it brings too: the same person.)
  */
-export async function closedSignIn(sql: Sql, kind: "google" | "email" | "id", value: string, email: string | null = null): Promise<{ closed_at: number; closed_reason: string | null } | null> {
+export async function closedSignIn(sql: Sql, kind: "google" | "email" | "id", value: string, email: string | null = null): Promise<{ id: string; google_sub: string | null; pass_at: number | null; closed_at: number; closed_reason: string | null } | null> {
   const col = kind === "google" ? "google_sub" : kind;
-  return sql.first(`SELECT closed_at, closed_reason FROM users WHERE closed_at IS NOT NULL AND (${col} = ?1 OR (?2 IS NOT NULL AND email = ?2)) LIMIT 1`, value, kind === "google" ? email : null);
+  return sql.first(`SELECT id, google_sub, pass_at, closed_at, closed_reason FROM users WHERE closed_at IS NOT NULL AND (${col} = ?1 OR (?2 IS NOT NULL AND email = ?2)) LIMIT 1`, value, kind === "google" ? email : null);
 }
 
 /** A support refund's op (the email path): `claim:<ref>`, once per purchase. */

@@ -851,7 +851,7 @@ export function App() {
     const [age, days] = [num("age"), num("days")];
     if (signinParam === "closed") {
       if (age !== null && days !== null) showClosed(ageClosedLine({ min: age, days }));
-      else setSquadsNote(BUY_LINES.closed);
+      else showClosed(BUY_LINES.closed);
     }
     // (The address Google proved was given to an account at sign-up: the box asks for its username. SignIn.tsx.)
     if (signinParam === "claim" || signinParam === "claim-capped") {

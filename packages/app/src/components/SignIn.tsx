@@ -1,9 +1,10 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { PLAYER_AGE, SIGN_IN, SIGN_UP_LINES as L, cleanCode, passwordLengthProblem, pausedLine } from "@chessroyale/core";
 import { account, askWhose, claimAccount, onAccountChange, sendEmailCode, showClosed, signInWithGoogle, signInWithPassword, signUp, verifyEmailCode } from "../account.ts";
 import { BUSY_STEP } from "../loadbar.ts";
 import { useServerStatus } from "../status.ts";
+import { useKeyboardRoom } from "../keyboard-room.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
 const GoogleG = () => (
@@ -40,8 +41,8 @@ export const looksLikeEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e
  * username and a password with an optional email. "I already have an account" is the same box for signing in: a username or email and its
  * password, Google, or a code by email, which is also the way back in for a forgotten password.
  *
- * Nothing shifts (eric.md): the three views are the same height, and why something didn't work takes the place of the line above the
- * main button. The age and the terms are right under Play, so they're on screen with it (the director, Dec 24).
+ * Nothing shifts (eric.md): every view has the same rows, so the main button keeps its place (the director, Dec 24), and why something
+ * didn't work takes the place of the line above it. The age and the terms are right under it, so they're on screen with it.
  */
 export function SignIn({ google, email, next, failed, title, start, after }: SignInProps) {
   const [, rerender] = useState(0);
@@ -127,17 +128,15 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
   useEffect(() => {
     if (view === "claim" && looksLikeEmail(name)) setName("");
   }, [view]);
+  const box = useRef<HTMLFormElement>(null);
+  useKeyboardRoom(box);
   const Heading = title || after ? "h2" : "h3";
   const heading = view === "up" ? L.title : view === "in" ? L.signInTitle : view === "claim" ? L.claimTitle : L.codeTitle;
   const waitsForCheck = !!siteKey && !check;
   const line = (claiming?.capped ? L.claimCapped : msg?.text) ?? (view === "claim" ? "" : off ? L.off : view === "up" ? L.emailWhy : view === "in" ? "" : L.codeHow);
-  const agree = (
-    <p class="signin-age">
-      {L.age(config?.minAge ?? PLAYER_AGE.min)} <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
-    </p>
-  );
   return (
     <form
+      ref={box}
       class="signin-box"
       noValidate
       onSubmit={(e) => {
@@ -212,34 +211,38 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
           )}
         </>
       )}
+      {/* (The row sign-up has its email's field in: the way back for a forgotten password, or out of another's.) */}
+      {view === "in" && email && (
+        <div class="signin-forgot">
+          <span>{L.forgot}</span>
+          <button type="button" class="btn btn-secondary" disabled={paused} onClick={() => go("code")}>
+            Email me a code
+          </button>
+        </div>
+      )}
+      {view === "claim" && (
+        <div class="signin-forgot">
+          <span>{L.claimNot}</span>
+          <button type="button" class="btn btn-secondary" disabled={busy || paused} onClick={() => void run(() => claimAccount(null))}>
+            {L.claimNew}
+          </button>
+        </div>
+      )}
       {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
       <p class={`signin-line${claiming?.capped || (msg && !msg.good) ? " bad" : ""}`} role="status">
-        {paused ? pausedLine("signin") : inLine ? BUSY_STEP[1] : line}
+        <span class={!paused && !inLine && msg?.good ? "signin-sent" : undefined} title={msg?.good ? msg.text : undefined}>
+          {paused ? pausedLine("signin") : inLine ? BUSY_STEP[1] : line}
+        </span>
       </p>
       <button type="submit" class="btn btn-primary" disabled={busy || paused || off || (view === "up" && waitsForCheck) || (view === "code" && !code.ready) || (view === "claim" && !!claiming?.capped)}>
         {view === "up" ? "Play" : "Sign in"}
       </button>
-      {view === "claim" ? (
-        <button type="button" class="btn btn-secondary" disabled={busy || paused} onClick={() => void run(() => claimAccount(null))}>
-          {L.claimNew}
-        </button>
-      ) : view === "in" ? (
-        // (The emailed code is the quieter way in, and the way back for a forgotten password.)
-        email && (
-          <div class="signin-forgot">
-            <span>{L.forgot}</span>
-            <button type="button" class="btn btn-secondary" disabled={paused} onClick={() => go("code")}>
-              Email me a code
-            </button>
-          </div>
-        )
-      ) : (
-        agree
-      )}
+      <p class="signin-age">
+        {L.age(config?.minAge ?? PLAYER_AGE.min)} <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
+      </p>
       <button type="button" class="link-btn signin-other" onClick={() => go(view === "in" ? "up" : "in")}>
         {view === "up" ? L.have : view === "in" ? L.none : L.usePassword}
       </button>
-      {(view === "in" || view === "claim") && agree}
       {after?.()}
     </form>
   );

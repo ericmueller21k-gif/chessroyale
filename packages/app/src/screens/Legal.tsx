@@ -136,8 +136,8 @@ export function Privacy() {
         title="Your account"
         what={
           <p>
-            Your account id, username, icon and when you joined, and when you changed your username. Your email address, if you
-            gave one. We keep one you typed when you signed up even before you confirm it, so you can get back in with it if you forget
+            Your account id, username, icon and when you joined, and when you changed your username. If you change it, we keep the old one too, so
+            nobody else can take it. Your email address, if you gave one. We keep one you typed when you signed up even before you confirm it, so you can get back in with it if you forget
             your password. Until you confirm it, we send it nothing but codes. Your Google account id if you use Google, and which emails you agreed to. If you have a password, we keep only a scrambled
             form of it (a salted hash, sealed with a key that isn't in the database) and when you set it. We can't read your password. We
             don't ask your age or birthday to make an account, and we never take your name from Google or your email.
@@ -159,9 +159,9 @@ export function Privacy() {
       />
       <Item
         title="Signing in"
-        what={<p>A sign-in cookie for each device, the codes we email you, how many wrong passwords were tried in the last hour, and how many wrong usernames were typed for your email in a day.</p>}
+        what={<p>A sign-in cookie for each device, the codes we email you, how many wrong passwords were tried in the last hour, and how many wrong usernames were typed for your email in a day. While you sign in, the email or Google id you just proved is yours.</p>}
         why="to sign you in and to stop abuse."
-        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address; the count of wrong passwords for about an hour, and of wrong usernames for about a day."
+        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address; the count of wrong passwords for about an hour, and of wrong usernames for about a day; an email or Google id you just proved for up to 25 minutes."
       />
       <Item
         title="Online status"
@@ -380,6 +380,9 @@ export function Privacy() {
           username. It lasts {SIGN_IN.claimMinutes} minutes, or until you sign in.
         </li>
         <li>
+          <strong>hc_support</strong> holds the code we show you when you sign in to a closed or banned account, for {PASSWORD.supportCode.showMinutes} minutes.
+        </li>
+        <li>
           <strong>hc_young</strong> is set when an account is closed because its player is too young for one. No new account can be made on
           that browser for a day. It holds only the age for an account, never yours.
         </li>
@@ -444,7 +447,8 @@ export function Privacy() {
         </li>
         <li>
           <strong>If your account is closed or banned,</strong> you can't sign in to Settings, so email <Mail /> from the account's email
-          address to get a copy of its data or to delete it, and a person answers. We send the copy only to that address.
+          address to get a copy of its data or to delete it, and a person answers. If your account has no email, sign in and send us your
+          username and the code you see. Never send us your password. We may ask you something else about the account before we send its data.
         </li>
         <li>
           <strong>Object or restrict:</strong> ask us to stop or limit a use of your data, such as one based on our legitimate interest.
@@ -476,8 +480,9 @@ export function Privacy() {
           {FAIRPLAY.deletedKeepDays} days after you deleted your account if that comes first.
         </li>
         <li>
-          <strong>If we close your account,</strong> we keep its data for {PAYMENTS.closed.keepDays} days in case it's reopened, and
-          then delete it the same way. Until then, other players see it as a deleted account.
+          <strong>If we close your account after a second chargeback,</strong> we keep its data for {PAYMENTS.closed.keepDays} days in case it's
+          reopened, and then delete it the same way. Until then, other players see it as a deleted account. Children, above, says what we do
+          when a player is too young for an account.
         </li>
         <li>
           <strong>Backups</strong> of our database are kept for up to 30 days, and after that what you deleted is gone from them too.
@@ -623,10 +628,11 @@ export function Terms() {
         </li>
         <li>Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over. A coin balance below zero carries over to the new account too.</li>
         <li>
-          A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
+          An account closed after a second chargeback can't sign in, with a password, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
           {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. From the
           closing until {PAYMENTS.closed.barYears} years after that, a new account made with the same email address or Google account can play but
-          can't buy coins. Questions about a closed account go to <Mail />.
+          can't buy coins. Questions about a closed account go to <Mail />. If we close
+          an account because its player is too young, Children in the <a href="#hb-privacy">privacy policy</a> says what happens.
         </li>
       </ul>
 

@@ -457,7 +457,7 @@ function FriendsSheet({
         </div>
         {onlineLocked ? (
           <>
-            <p class="fd-sub">Lobbies are online, so they need an account. It takes a few seconds with Google or your email.</p>
+            <p class="fd-sub">Lobbies are online, so they need an account. It takes a few seconds.</p>
             <FdButton primary onClick={onSignIn}>
               Sign in to play online
             </FdButton>
@@ -961,7 +961,10 @@ export function HomeScreen({
   // (A new account goes on into its first tutorial as the walkthrough closes, and home's pop-ups wait for that too: docs/areas/tutorial.md. Not
   // over something you've opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
   const taking = useTakeIn(TUTORIAL.parts[0], !touring);
-  const tourUp = !!useTutorialOpen() || touring || taking;
+  // (Nor under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
+  const { confirming, passwording } = useAccount();
+  const carded = !!confirming || !!passwording;
+  const tourUp = !!useTutorialOpen() || touring || taking || carded;
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);
@@ -983,7 +986,7 @@ export function HomeScreen({
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
-  useHoldTutorials(queueing || !!raid || friends || party || !!bossMenu || chatSheet || quests.open || eventsOpen);
+  useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || chatSheet || quests.open || eventsOpen);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
   const finished = hasFinishedGame();
@@ -1083,7 +1086,7 @@ export function HomeScreen({
       {bossMenu && (
         <BossMenu only={bossMenu === "solo" ? pick : undefined} value={bossMenu === "solo" ? pick : chosenBoss(isAdmin())} rating={profile?.rating ?? null} difficulty={difficulty} onDifficulty={pickDifficulty} onPick={pickBoss} onClose={() => setBossMenu(null)} />
       )}
-      {/* (Your account's one-time notices, each until you close it; under the walkthrough they wait for it to close, as every pop-up here: Dec 9.) */}
+      {/* (Your account's one-time notices, each until you close it; under the walkthrough or a card they wait for it to close, as every pop-up here: Dec 9.) */}
       {!tourUp && (
         <>
           {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
