@@ -1,0 +1,66 @@
+import { AGE_GATE, PASSWORD } from "./settings.ts";
+
+/**
+ * Making an account (Eric, Dec 24: "I want it as easy as possible for players to sign up"): Google, or a username and a password with an
+ * optional email. The words and the rules the app and the server share. docs/decisions/2026-12-24-sign-up.md.
+ */
+
+/** A password's length as people count it (an emoji is one). */
+export const passwordLength = (p: string): number => [...p].length;
+
+/** Why a password can't be one by its length, or null. (The commonest ones and the username itself: the server's, passwords.ts.) */
+export function passwordLengthProblem(p: string): string | null {
+  const n = passwordLength(p);
+  if (n < PASSWORD.min) return SIGN_UP_LINES.short;
+  return n > PASSWORD.max ? SIGN_UP_LINES.long : null;
+}
+
+export const SIGN_UP_LINES = {
+  title: "Create your account",
+  signInTitle: "Sign in",
+  codeTitle: "Sign in with a code",
+  username: "Username",
+  /** The password's rule is the field's gray placeholder, gone at the first letter (Eric, Dec 24). */
+  password: `Password (${PASSWORD.min} or more characters)`,
+  email: "Email (optional)",
+  emailWhy: "An email gets you back in if you forget your password.",
+  have: "I already have an account",
+  none: "Create an account",
+  who: "Username or email",
+  forgot: "Forgot your password? Get a code by email.",
+  codeHow: "We'll email you a code to sign in with.",
+  usePassword: "Use my password",
+  /** Under the ways in, before the Terms and the Privacy Policy's links. */
+  age: `By playing, you're ${AGE_GATE.minAge} or older and agree to our`,
+  short: `Your password needs ${PASSWORD.min} or more characters.`,
+  long: `Your password can have at most ${PASSWORD.max} characters.`,
+  common: "Too many people use that password. Pick another.",
+  sameAsName: "Your password can't be your username.",
+  noName: "Pick a username.",
+  noPassword: "Enter your password.",
+  noWho: "Enter your username or email.",
+  taken: "That username is taken. Try another.",
+  badEmail: "That doesn't look like an email address.",
+  /** One answer for a wrong name and a wrong password: it never says whether an account exists. */
+  wrong: "That username and password don't match.",
+  tooMany: "Too many wrong passwords. Try again in an hour, or get a code by email.",
+  fromHere: "Too many tries from here. Wait a minute and try again.",
+  pickTitle: "Pick your username",
+  pickNote: "You can change it once later.",
+} as const;
+
+/** The edit sheet's lines about the one name change an account has (Eric, Dec 24). */
+export const NAME_CHANGE_LINES = {
+  before: "You can change your name once.",
+  used: "You've already changed your name once, so it can't be changed again.",
+} as const;
+
+/** The card that takes an email's code (components/ConfirmEmail.tsx). */
+export const CONFIRM_EMAIL_LINES = {
+  title: "Confirm your email",
+  why: "A confirmed email gets you back in if you forget your password, and lets you play ranked 1 v 1.",
+  sent: "We sent you a code. Enter it here.",
+} as const;
+
+/** Ranked 1 v 1 without a confirmed email (Eric, Dec 24): the greyed button's line and the server's refusal. */
+export const RANKED_EMAIL_LINE = "Confirm your email to play ranked 1 v 1.";

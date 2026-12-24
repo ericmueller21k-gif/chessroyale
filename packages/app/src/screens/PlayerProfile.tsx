@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
-import { BOSS_TIERS, GUEST_LINES, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
+import { BOSS_TIERS, GUEST_LINES, NAME_CHANGE_LINES, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
@@ -12,7 +12,7 @@ import { QuickChatPicks } from "../components/ChatPicks.tsx";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { Recent, TowerBests, Wearing } from "../components/ProfileParts.tsx";
 import { friendsBadge, useFriends } from "../friends.ts";
-import { account, failureOf, fetchProfile, limitedGuest, onAccountChange, tooYoung, updateProfile, youngGuest, type AccountFailure, type PublicProfile } from "../account.ts";
+import { account, failureOf, fetchProfile, limitedGuest, onAccountChange, updateProfile, type AccountFailure, type Profile, type PublicProfile } from "../account.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { openProfile, type ProfileTarget } from "../profile-nav.ts";
 import { nth } from "../public-profile.ts";
@@ -168,24 +168,27 @@ function Bosses({ beaten }: { beaten: number[] }) {
 }
 
 /** What the sheet says when a moderator reset your name and icon (the server's NAME_HELD, chat-mod.ts). */
-export const NAME_HELD_NOTE = "A moderator reset your name and icon, so you can't change them.";
+const NAME_HELD_NOTE = "A moderator reset your name and icon, so you can't change them.";
 
 /**
  * Your name and icon: the name you play under, and the pixel icon you draw. A name and icon a moderator reset are held (Dec 3): the
- * field and both buttons show greyed, with why.
+ * field and both buttons show greyed, with why. An account changes its name once (Eric, Dec 24): the line under the field says so before,
+ * and why the field is greyed after; the icon stays free to change.
  */
-function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFirst?: boolean }) {
-  const u = account().profile?.user;
+export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () => void; drawFirst?: boolean; /** The scenes': whose sheet. */ user?: Profile["user"] }) {
+  const u = user ?? account().profile?.user;
   const held = !!u?.nameHeld;
+  const used = !!u?.nameUsed;
   const [name, setName] = useState(u?.name ?? "");
   // (Home's icon opens the sheet already drawing: straight to the picker.)
   const [drawing, setDrawing] = useState(drawFirst && !u?.nameHeld);
   const [msg, setMsg] = useState<string | null>(null);
+  const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!u) return null;
   const save = async () => {
     setBusy(true);
-    setMsg(null);
+    setBad(null);
     try {
       await updateProfile({ name: name.trim() });
       try {
@@ -195,7 +198,7 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
       }
       onClose();
     } catch (e) {
-      setMsg((e as Error).message);
+      setBad((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -211,9 +214,13 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
         </div>
         <label class="fd-field">
           <span>Your name</span>
-          <input value={name} maxLength={16} disabled={held} onInput={(e) => setName(e.currentTarget.value)} />
+          <input value={name} maxLength={16} disabled={held || used} aria-describedby="edit-name-line" onInput={(e) => setName(e.currentTarget.value)} />
         </label>
-        <FdButton primary disabled={held || busy || !name.trim() || name.trim() === u.name} onClick={() => void save()}>
+        {/* (Its line is always there, two lines tall on a phone, so nothing under it moves: a refusal takes its place.) */}
+        <p id="edit-name-line" class={`edit-name-line${bad ? " bad" : ""}`} role="status">
+          {bad ?? (held ? NAME_HELD_NOTE : !u.signedIn ? "" : used ? NAME_CHANGE_LINES.used : NAME_CHANGE_LINES.before)}
+        </p>
+        <FdButton primary disabled={held || used || busy || !name.trim() || name.trim() === u.name} onClick={() => void save()}>
           Save name
         </FdButton>
         <div class="fd-icon-row">
@@ -236,7 +243,7 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
             }}
           />
         )}
-        {(msg ?? (held ? NAME_HELD_NOTE : null)) && <p class="fd-note">{msg ?? NAME_HELD_NOTE}</p>}
+        {msg && <p class="fd-note">{msg}</p>}
       </div>
     </div>
   );
@@ -435,13 +442,10 @@ function OwnProfileScreen({
         {own && <ProfileCoinLine />}
         {own && (
           <div class="fd-card-actions">
-            {/* (Not for a guest on a device that answered the age question "too young": the default name and icon stay.) */}
             {/* (A guest where sign-in is set up, Dec 14: greyed, its tap the sign-up prompt. A guest's name and icon are the defaults.) */}
-            {!youngGuest() && (
-              <FdButton primary class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setSheet("edit")}>
-                Edit name &amp; icon
-              </FdButton>
-            )}
+            <FdButton primary class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setSheet("edit")}>
+              Edit name &amp; icon
+            </FdButton>
             {/* (A guest where sign-in is set up: greyed like the shop's other ways in, and its tap opens the sign-up prompt. Dec 2.) */}
             {onLocker && (
               <FdButton class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={onLocker}>
@@ -467,7 +471,7 @@ function OwnProfileScreen({
       <Recent p={p} mark={own ? target.match : undefined} />
       {own ? (
         <>
-          {me && !me.user.signedIn && config && (config.google || config.email) && !tooYoung() && (
+          {me && !me.user.signedIn && config && (config.google || config.email) && (
             <section class="fd-section">
               <h2 class="fd-label">KEEP YOUR PROFILE</h2>
               <div class="fd-panel">

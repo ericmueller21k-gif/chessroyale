@@ -10,7 +10,7 @@ import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
 import { GUEST_LINES, bossInText, crowdFinalists, rankedMinHumans } from "@chessroyale/core";
-import { limitedGuest, youngGuest } from "../account.ts";
+import { limitedGuest } from "../account.ts";
 import { goSignUp } from "../signup-prompt.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
 import { ResultDuo } from "../components/ResultDuo.tsx";
@@ -214,27 +214,23 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           </div>
           <div class="results-guest">
             <p class="results-guest-line">{GUEST_LINES.results}</p>
-            {!youngGuest() && (
-              <>
-                <FdButton
-                  primary
-                  onClick={() => {
-                    onHome();
-                    goSignUp(true);
-                  }}
-                >
-                  Sign up
-                </FdButton>
-                <FdButton
-                  onClick={() => {
-                    onHome();
-                    goSignUp(false);
-                  }}
-                >
-                  Sign in
-                </FdButton>
-              </>
-            )}
+            <FdButton
+              primary
+              onClick={() => {
+                onHome();
+                goSignUp(true);
+              }}
+            >
+              Sign up
+            </FdButton>
+            <FdButton
+              onClick={() => {
+                onHome();
+                goSignUp(false);
+              }}
+            >
+              Sign in
+            </FdButton>
           </div>
           <div class="actions">
             <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>

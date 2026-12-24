@@ -1,0 +1,93 @@
+import { useLayoutEffect, useState } from "preact/hooks";
+import { CONFIRM_EMAIL_LINES as L, SIGN_IN, SIGN_UP_LINES } from "@chessroyale/core";
+import { account, askForEmailCode, confirmEmail, sendEmailCode } from "../account.ts";
+import { useAccount } from "../screens/Profile.tsx";
+import { FdButton } from "./FrontDoor.tsx";
+import { CodeInput, looksLikeEmail, useCodeField } from "./SignIn.tsx";
+import { TurnstileCheck } from "./TurnstileCheck.tsx";
+
+/**
+ * "Confirm your email" (Eric, Dec 24): a small card that takes the code sent to the address typed at sign-up, or adds an address from
+ * Settings or ranked 1 v 1's line. Over home and Settings only, never over a game, and "Not now" always closes it (Settings has the way
+ * back). The address joins the account only with its code.
+ */
+export function ConfirmEmail() {
+  const { confirming } = useAccount();
+  return confirming ? <Card key={confirming.address} first={confirming.address} was={confirming.sent} /> : null;
+}
+
+function Card({ first, was }: { first: string; was: boolean }) {
+  const [address, setAddress] = useState(first);
+  const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [check, setCheck] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  const siteKey = account().config?.turnstile ?? null;
+  const code = useCodeField(was);
+  const close = () => askForEmailCode(null);
+  useLayoutEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+    } catch (e) {
+      if ((e as { long?: boolean }).long) code.setLong(true);
+      setMsg({ text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const send = () => {
+    if (!looksLikeEmail(address)) return setMsg({ text: SIGN_UP_LINES.badEmail });
+    void run(async () => {
+      try {
+        const r = await sendEmailCode(address.trim(), check);
+        code.sent(r.long);
+        setMsg({ text: r.kept ?? L.sent, good: true });
+      } finally {
+        if (siteKey) setRound((n) => n + 1);
+      }
+    });
+  };
+  return (
+    <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
+      <form
+        class="fd-sheet su-card confirm-email"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ce-title"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (code.ready && !busy) void run(() => confirmEmail(address.trim(), code.value).then(close));
+        }}
+      >
+        <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={close}>
+          ✕
+        </button>
+        <h2 id="ce-title" class="su-title">
+          {L.title}
+        </h2>
+        <p class="fd-sub su-body">{L.why}</p>
+        <input class="signin-field" type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+        <FdButton disabled={busy || code.inGap || (!!siteKey && !check)} onClick={send}>
+          {code.wasSent ? "Send a new code" : "Email me a code"}
+        </FdButton>
+        <CodeInput code={code} class="signin-field" />
+        {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
+        <p class={`signin-line${msg && !msg.good ? " bad" : ""}`} role="status">
+          {msg?.text ?? (code.wasSent ? L.sent : `A code works for ${SIGN_IN.codeMinutes} minutes.`)}
+        </p>
+        <button type="submit" class="fd-btn primary" disabled={busy || !code.ready}>
+          Confirm
+        </button>
+        <FdButton onClick={close}>Not now</FdButton>
+      </form>
+    </div>
+  );
+}

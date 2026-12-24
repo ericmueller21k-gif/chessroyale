@@ -4019,13 +4019,6 @@ button.history-label {
   opacity: 0.45;
   cursor: default;
 }
-/* The code view's two links in one row: Send a new code (greyed during the resend gap) and Use a different email (Dec 3). */
-.signin-links {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-}
 /* ---- Mode picker (first screen) ---- */
 
 .mode-pick {
@@ -4667,80 +4660,74 @@ button.history-label {
   color: #4285f4;
   margin-right: 6px;
 }
-.signin-row {
-  display: flex;
+/* Making an account and signing in (Eric, Dec 24; components/SignIn.tsx): the three views have the same rows, each row the same height in
+   all of them, so changing view, or an error in the line's place, moves nothing. */
+.signin-box {
+  --field-h: 50px;
+  display: grid;
   gap: 8px;
 }
-.signin-row input {
-  flex: 1;
-  /* (Its size is the row's to give: a text box's own width, about 274 px, pushed the box 8 px past a 320 px phone's column.) */
-  width: 0;
+.signin-field {
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
-  font: inherit;
+  height: var(--field-h, 50px);
   padding: 0 12px;
-  min-height: 50px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
-}
-.signin-row .btn {
-  flex: none;
-}
-/* The age question: the month and the year in one row, Continue below them. The row wraps where the email's row does (the
-   shared rule under "Narrow phones"), so Sign up's question is as tall as Sign in's options and switching moves nothing (Nov 12). */
-.signin-born select {
-  min-width: 0;
   font: inherit;
-  padding: 0 10px;
-  min-height: 50px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+  -webkit-user-select: text;
+  user-select: text;
 }
-.signin-young {
+.signin-field::placeholder {
+  color: var(--signin-gray, var(--muted));
+  opacity: 1;
+}
+.signin-field:disabled {
+  opacity: 0.5;
+}
+.signin-box > .btn {
+  height: var(--field-h);
+  min-height: 0;
+}
+/* The one line above the main button: two lines' room, its words in the middle, so a longer one moves nothing. */
+.signin-line {
+  display: grid;
+  place-content: center;
+  min-height: 34px;
+  margin: -4px 0;
+  font-size: 13px;
+  line-height: 17px;
+  text-align: center;
+  color: var(--signin-gray, var(--muted));
+}
+.signin-line.bad {
+  color: var(--signin-bad, var(--bad));
+  font-weight: 600;
+}
+.signin-other {
+  justify-self: center;
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0 12px;
+}
+.signin-age {
   margin: 0;
+  font-size: 13px;
+  line-height: 17px;
+  text-align: center;
+  color: var(--signin-gray, var(--muted));
 }
-/* Sign in, then Sign up below it (Eric, Nov 12): one box, its heading, the step (options or the question), and the switch. The view
-   (heading and step) shares its place with the unseen room for the tallest view where the box is `steady` (the landing). */
-.signin-box,
-.signin-view {
-  display: grid;
-  gap: 8px;
-}
-.signin-view {
-  align-content: start;
-}
-.signin-stack {
-  display: grid;
-}
-.signin-stack > * {
-  grid-area: 1 / 1;
-}
-.signin-reserve {
-  visibility: hidden;
+.signin-age a {
+  color: inherit;
 }
 .signin-title {
   margin: 0;
   font-size: 16px;
-}
-/* (The busy servers' line in the question's place: a size down, so it fits the question's lines at every width.) */
-.signin-title [role="status"] {
-  align-self: center;
-  font-size: 0.85em;
-}
-.signin-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.signin-switch .btn {
-  flex: none;
-  min-width: 120px;
 }
 .profile-actions {
   display: flex;
@@ -4754,10 +4741,6 @@ button.history-label {
 .landing-signin h2 {
   font-size: 18px;
 }
-.signin-options {
-  display: grid;
-  gap: 8px;
-}
 .btn-google {
   display: flex;
   align-items: center;
@@ -4768,29 +4751,6 @@ button.history-label {
    first frame, so the check arriving moves nothing. */
 .signin-turnstile {
   min-height: 65px;
-}
-.signin-msg {
-  margin: 0;
-}
-/* The two email boxes (Dec 2), under whatever can make an account next: a box and its words, the words wrapping beside it. */
-.signin-emails {
-  display: grid;
-  gap: 6px;
-}
-.signin-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-  line-height: 1.35;
-  text-align: left;
-  cursor: pointer;
-}
-.signin-check input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 1px 0 0;
 }
 .landing-note {
   margin: -4px 0 0;
@@ -4902,33 +4862,6 @@ button.history-label {
   display: inline-block;
   white-space: pre;
 }
-/* Narrow phones: the email box gets its own line, and so does the birth month (each row's second part from 196 px, wider than
-   "Email me a code", so the email's row and the question's wrap at the same width: Sign in and Sign up stay the same height). */
-.signin-options .signin-row {
-  flex-wrap: wrap;
-}
-.signin-options .signin-row > :first-child {
-  flex: 1 1 210px;
-}
-.signin-options .signin-row > :last-child {
-  flex: 1 0 auto;
-}
-.signin-options .signin-row:is(.signin-email, .signin-born) > :last-child {
-  flex: 1 0 196px;
-}
-/* Sign in's age question (an account new to us signing in) has the email boxes under it: the month, the year and Continue share a row
-   (Continue on its own line where they don't fit), so the view fits Sign in's box (the #1130 delta review; eric.md, "nothing shifts"). */
-.signin-options .signin-row.signin-born-go > * {
-  flex: 1 1 auto;
-}
-.signin-options .signin-row.signin-born-go > select {
-  padding: 0 8px;
-}
-.signin-options .signin-row.signin-born-go > .btn {
-  flex: 1 0 auto;
-  padding: 0 12px;
-}
-
 /* ---- Pre-game votes ----
    The same frame as the game's screens (top line, the line above the board, the board beside its eval bar), so the
    board never moves when the game begins. On the board: the three zones, everyone's pawn, the counts. */
@@ -14722,6 +14655,37 @@ button.fd-logo {
 }
 .trial-card .fd-sub {
   margin: 0;
+}
+/* "Pick your username" (Dec 24, screens/PickName.tsx): the same column, its field and line the sign-in's. */
+.pick-name {
+  gap: 10px;
+}
+.pick-name .trial-title {
+  margin-top: 6px;
+}
+.pick-name,
+.confirm-email {
+  --signin-gray: var(--fd-sub);
+}
+:is(.pick-name, .confirm-email) .signin-field {
+  border-color: var(--fd-line);
+  background: var(--fd-panel);
+  color: var(--fd-text);
+}
+.confirm-email .signin-field {
+  background: var(--fd-bg);
+}
+/* The edit sheet's line under the name (Dec 24): two lines' room, so why a name can't change moves nothing. */
+.edit-name-line {
+  min-height: 34px;
+  margin: -4px 0 0;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--fd-sub);
+}
+.edit-name-line.bad {
+  color: var(--bad);
+  font-weight: 600;
 }
 /* A guest's end screen (Dec 14, screens/Results.tsx): the result's place with one line and the ways in where the results were; the
    screen's own buttons under it, where they always are. */
@@ -36011,18 +35975,14 @@ body:has(.lp) {
   padding-top: 18px;
   border-top: 1px solid var(--fd-line);
 }
-/* The sign-in on the ground (Eric, Dec 3: "The sign in looks ugly"): a clear heading, then Google, the email and "Email me a code" as one
-   group of the same width and corners, then the switch to Sign up and, under it all, the quiet guest link. */
-/* (Colors, borders, corners and the heading's face only: every size and gap stays the sign-in's own, so its kept room still holds the
-   tallest view and switching views moves nothing.) */
+/* The sign-in on the ground (Eric, Dec 3: "The sign in looks ugly"): a clear heading, the ways in as one group of the same width and
+   corners, then the link to the other view and, under it all, the quiet guest link. */
+/* (Colors, borders, corners and the heading's face only: every size and gap stays the sign-in's own.) */
 .lp .landing-signin .signin-title {
   font-family: "Archivo Black", Archivo, sans-serif;
   font-weight: 400;
 }
-.lp .landing-signin .btn,
-.lp .landing-signin input[type="email"],
-.lp .landing-signin input[type="text"],
-.lp .landing-signin select {
+.lp .landing-signin :is(.btn, .signin-field) {
   border-radius: 12px;
 }
 .lp .landing-signin .btn-google {
@@ -36031,30 +35991,66 @@ body:has(.lp) {
   color: #1d1f24;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.lp .landing-signin input[type="email"],
-.lp .landing-signin input[type="text"] {
+.lp .landing-signin {
+  --signin-gray: var(--fd-sub);
+}
+.lp .landing-signin .signin-field {
   border-color: var(--fd-line);
   background: var(--fd-panel);
   color: var(--fd-text);
 }
-.lp .landing-signin .signin-email .btn,
-.lp .landing-signin .btn-primary {
+.lp .landing-signin :is(.btn-primary, .btn-secondary) {
   border: 0;
   background: var(--fd-text);
   color: var(--fd-bg);
 }
-.lp .landing-signin .signin-email .btn:disabled,
-.lp .landing-signin .btn-primary:disabled {
-  opacity: 0.35;
-}
-.lp .landing-signin .signin-switch {
-  border-top-color: var(--fd-line);
-}
-.lp .landing-signin .signin-switch .btn {
-  /* (An inset ring, not a border: the button keeps its size.) */
+.lp .landing-signin .btn-secondary {
+  /* (An inset ring for the second way in, the button's size unchanged.) */
   box-shadow: inset 0 0 0 1.5px var(--fd-text);
   background: none;
   color: var(--fd-text);
+}
+.lp .landing-signin .btn:disabled {
+  opacity: 0.35;
+}
+.lp .landing-signin .signin-other {
+  color: var(--lp-gold-link, var(--lp-gold));
+}
+/* A phone or a small tablet (Eric, Dec 24): the slides as big as leaves Play in the window without scrolling (`--lp-rest`: everything else
+   down to Play's foot), never under 104 px. Short windows have closer rows too. */
+@media (max-width: 899.98px) {
+  .lp {
+    --lp-rest: 566px;
+  }
+  .lp-slides {
+    width: min(100%, max(104px, var(--app-h) - var(--lp-rest)));
+    justify-self: center;
+  }
+  .lp:has(.signin-turnstile) {
+    --lp-rest: 639px;
+  }
+}
+@media (max-width: 899.98px) and (max-height: 760px) {
+  .lp {
+    --lp-rest: 500px;
+    gap: 8px;
+  }
+  .lp:has(.signin-turnstile) {
+    --lp-rest: 573px;
+  }
+  .lp-logo {
+    margin-top: 0;
+  }
+  .lp-logo .fd-logo {
+    font-size: 36px;
+  }
+  .lp-dot {
+    height: 28px;
+  }
+  .lp .signin-box {
+    --field-h: 44px;
+    gap: 7px;
+  }
 }
 /* A computer, 1024 px and up (Eric's pick of the layouts, Dec 3): everything in the window, no page scroll, down to the height it all
    needs (about 720 px); a shorter window scrolls the page, laid out as at that height. The demo's 16:9 slides on the

@@ -1,6 +1,5 @@
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
-import { tooYoung } from "../account.ts";
 import { mayTownChat } from "./chat-net.ts";
 import { showBanNotice } from "../components/FairPlay.tsx";
 
@@ -91,10 +90,10 @@ export class HiddenRoomClient {
 
   /** One request to the server; its answer (null: none). `keepalive`: as the page closes. */
   async ask(action: RoomAction, keepalive = false): Promise<RoomInfo | null> {
-    // (A guest, or a device the age gate marked too young: never in the room's count, so nothing to ask. The server refuses them too.)
-    if (!mayTownChat() || tooYoung()) {
+    // (A guest: never in the room's count, so nothing to ask. The server refuses it too.)
+    if (!mayTownChat()) {
       if (!this.refused) {
-        this.refused = tooYoung() ? "Online games are for accounts 13 and older." : "Sign in to challenge him.";
+        this.refused = "Sign in to challenge him.";
         this.emit();
       }
       return null;

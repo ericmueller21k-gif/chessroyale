@@ -30,9 +30,11 @@ import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
+import { ConfirmEmail } from "./components/ConfirmEmail.tsx";
+import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -784,8 +786,8 @@ export function App() {
     setRaidOpen(false);
     setEnded({ code, why, result, how });
   };
-  // (The sign-up prompt's Sign up, Dec 2: the landing's box opens at Sign up.)
-  const [landingUp, setLandingUp] = useState(false);
+  // (Every way in's Sign in opens the landing's box at Sign in, Dec 24; anything else at Create your account.)
+  const [landingIn, setLandingIn] = useState(false);
   useEffect(
     () =>
       setSignUpRoute((up) => {
@@ -797,7 +799,7 @@ export function App() {
           m.dispose();
           setMatch(null);
         }
-        setLandingUp(up);
+        setLandingIn(!up);
         chooseGuest(false);
       }),
     [],
@@ -844,9 +846,6 @@ export function App() {
   }, [guestOut]);
   useEffect(() => {
     if (!signinParam) return;
-    if (signinParam === "age") askAgeAgain();
-    // (Google's account had no account yet, or one from before the question: the box asks, then goes to Google again. Nov 12.)
-    if (signinParam === "age-google") askAgeForGoogle(location.pathname);
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
     if (signinParam === "closed") setSquadsNote(BUY_LINES.closed);
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
@@ -3132,8 +3131,10 @@ export function App() {
   const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
   const leavesKey = `${leaves}|${profile?.leaves?.dodged?.at ?? ""}`;
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
+  // A new account made with Google or a code picks its username before it goes in (Eric, Dec 24); never over a game under way.
+  if (!match && !duel && !squads && profile?.user.pickName) return <PickName />;
   // A guest's trial is over (Dec 14, trial.ts): this screen alone, its Sign up and Sign in opening the landing's box at their views.
-  if (trialOver) return <TrialEnded young={youngGuest()} onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
+  if (trialOver) return <TrialEnded onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (
@@ -3698,9 +3699,9 @@ export function App() {
         joinCode={inviteCode}
         notice={notice}
         failed={signinParam === "failed"}
-        signUp={landingUp}
+        start={landingIn ? "in" : "up"}
         onGuest={() => {
-          setLandingUp(false);
+          setLandingIn(false);
           chooseGuest(true);
           setInviteSkipped(true);
           if (inviteCode) history.replaceState(null, "", "/");
@@ -3782,6 +3783,8 @@ export function App() {
         onEvent={(id: string) => openEvent(id)}
         onEventsPast={openEventsPast}
       />
+      {/* (The code of an email typed at sign-up, Dec 24: over home alone, never a queue or a game.) */}
+      {!queue && <ConfirmEmail />}
     </FrontFrame>
     );
   }

@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -29,7 +29,11 @@ export type { RankedSummary };
 
 export interface Profile {
   /** `nameHeld`: a moderator reset the name and icon and holds them (Dec 3): the edit sheet shows them greyed, with why. */
-  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor; nameHeld?: true };
+  /**
+   * `nameHeld` above. `email`: a confirmed one. `password`: the account has one. `pickName`: it hasn't picked its username yet (made with
+   * Google or a code, or its name was reset): PickName's step. `nameUsed`: its one name change is used (Dec 24).
+   */
+  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor; nameHeld?: true; password?: true; pickName?: true; nameUsed?: true };
   /** The shop: coins, items owned and what's equipped (missing from an older server). */
   shop?: ShopState;
   /** Crate items you own, what you wear, and your crates and keys. */
@@ -131,26 +135,13 @@ export interface AccountState {
   /**
    * Sign-in options the server has set up (null until known; accounts false = no accounts here). `testSwitches`: the
    * server has TEST_SWITCHES on (local, e2e, staging), so the address's test switches work for everyone (test-switches.ts).
-   * `updatesTicked`: the first email box starts ticked (the request is from the US; Dec 2, docs/decisions/2026-12-02-email-choices.md).
    */
-  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer; updatesTicked?: boolean; turnstile?: string } | null;
+  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; turnstile?: string } | null;
   profile: Profile | null;
-  /**
-   * This device's answer to the age question, asked before any sign-in (AGE_GATE; null: not asked yet, or its "ok" was
-   * used by a sign-in). "ok": sign-in may go ahead. "under": guest play only, here for good.
-   */
-  age: AgeAnswer | null;
-  /** Why the age question is back (a sign-in refused: the answer ran out), shown on it until it's answered. */
-  ageNote: string | null;
-  /**
-   * A sign-in the server can't finish until this device answers the age question (Nov 12: an email or Google account with no
-   * account yet, or one from before the question): the sign-in box asks, and the answer finishes it.
-   */
-  pending: PendingSignIn | null;
   /** A sign-in by email went through but the busy servers couldn't read its account yet: it's asked for by itself, and the box says so. */
   inLine?: boolean;
-  /** Why a sign-in that waited for the answer didn't finish (its code ran out, say): shown once on the sign-in options. */
-  signInNote: { message: string; email: string } | null;
+  /** An address waiting for its code (askForEmailCode): the card that takes it is open over the page. `sent`: the code is on its way. */
+  confirming: { address: string; sent: boolean } | null;
   /**
    * Why your account didn't load (null: it loaded, or it's loading): Profile and Settings say why, with Try again (Nov 20: Profile sat
    * on "Loading…" for good). The app plays on without an account meanwhile (`config.accounts` false).
@@ -181,17 +172,7 @@ export function failureOf(e: unknown): AccountFailure {
   return err?.status === undefined ? "offline" : "server";
 }
 
-/** The age question's answer: old enough to sign in, or too young (docs/decisions/2026-10-16-age-gate-and-real-money.md). */
-export type AgeAnswer = "ok" | "under";
-
-/**
- * A sign-in waiting for the age question's answer (docs/decisions/2026-11-12-signin-without-age.md). Email: its address and
- * code, sent again with the answer (in memory only; the server kept the code live for it). Google: one more trip there, back to
- * `next`, as the server keeps nothing about a Google account before the answer.
- */
-export type PendingSignIn = { kind: "email"; email: string; code: string } | { kind: "google"; next: string };
-
-let state: AccountState = { config: null, profile: null, age: null, ageNote: null, pending: null, signInNote: null, failed: null, soloKept: null };
+let state: AccountState = { config: null, profile: null, failed: null, soloKept: null, confirming: null };
 const listeners = new Set<() => void>();
 /**
  * The chat switch's value while its save is on its way (updateChatOn), else null. Any profile answer meanwhile (an earlier tap's save,
@@ -270,16 +251,12 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
     // (The answer's body stopped coming in time: no answer, as above.)
     if (signal?.aborted) throw gaveUp(e, signal);
     return null;
-  })) as (T & { message?: string; askAge?: boolean; tooYoung?: boolean }) | null;
+  })) as (T & { message?: string }) | null;
   if (!res.ok) {
-    const body: { message?: string; askAge?: boolean; tooYoung?: boolean } = read ?? {};
-    // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
-    if (body.askAge) askAgeAgain(body.message ?? ASK_AGE_LINE);
-    if (body.tooYoung) rememberTooYoung();
+    const body: { message?: string } = read ?? {};
     // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
     throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), {
       status: res.status,
-      ...(body.askAge ? { askAge: true } : {}),
       ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
@@ -357,7 +334,7 @@ const ACTION_RETRY_MS = 800;
 
 /**
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
- * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again. While the servers are busy
+ * error): one hiccup shouldn't cost the page its account. A refusal (a 4xx) isn't asked again. While the servers are busy
  * it's asked again and again, for CAPACITY.overload.retry.accountMs; `waiting` is told at each busy answer and as it's asked again, and
  * answers false to stop (a newer load is out). `request` is worked out for each ask: what the first one said may not be true any more.
  */
@@ -387,43 +364,6 @@ const inTime = (): RequestInit => (typeof AbortSignal.timeout === "function" ? {
 const PROFILE_RETRY_MS = 400;
 
 /**
- * "Too young" is kept twice: in this device's storage and in the server's cookie (hc_age, which the page can't clear).
- * Each puts the other back, so clearing one isn't enough to answer again. Never the birth date, only the answer.
- */
-export const TOO_YOUNG_KEY = "brc.tooYoung";
-function storedTooYoung(): boolean {
-  try {
-    return localStorage.getItem(TOO_YOUNG_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-/** This device is too young: remembered here, sign-in gone (a sign-in waiting for the answer too), and the name it may have chosen forgotten. */
-function rememberTooYoung() {
-  try {
-    localStorage.setItem(TOO_YOUNG_KEY, "1");
-    localStorage.removeItem("brc.name");
-  } catch {
-    // No storage: the server's cookie still holds it.
-  }
-  set({ age: "under", pending: null, signInNote: null });
-}
-/** This device answered the age question "too young": guest play only, under the default name and icon. */
-export const tooYoung = () => state.age === "under";
-/**
- * A guest on a device that answered "too young": no name or icon of their own, nothing typed to us. (Someone signed in
- * there, say in a tab opened before the answer, keeps their account as it is.)
- */
-export const youngGuest = () => tooYoung() && !state.profile?.user.signedIn;
-/**
- * A sign-in was refused for want of an "old enough" answer (it ran out, or a sign-in in another tab used it up): the
- * question comes back, with `why` on it. (Too young stays too young.)
- */
-export function askAgeAgain(why: string = ASK_AGE_LINE) {
-  if (!tooYoung()) set({ age: null, ageNote: why });
-}
-
-/**
  * Loads the sign-in options and your profile (making a guest account the first time). Answers write in load order: a success unless a
  * later load has already succeeded, a failure only from the latest load with nothing loaded since it began. A load that stops (Try
  * again, back online or the site's gate started a later one) returns a promise that waits on the latest one's.
@@ -441,7 +381,7 @@ function meRequest(name?: string) {
   // this device is still playing it or a finished one's result is still to be sent, whose game is named (`unsent`): server/xp.ts.)
   const unsent = unsentResult();
   const q = new URLSearchParams();
-  if (name && !storedTooYoung()) q.set("name", name);
+  if (name) q.set("name", name);
   if (!unsent && !soloLiveOnDevice()) q.set("settle", "1");
   // (A solo boss battle this device keeps (step 2): named, so the settle leaves it be unless stale, and the answer says if it's open.)
   const kept = loadKeptSolo();
@@ -451,13 +391,20 @@ function meRequest(name?: string) {
   // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
   return { path: meUrl(q), method: q.has("settle") ? ("POST" as const) : ("GET" as const), unsent, kept };
 }
+function dropOldAgeAnswer(): void {
+  try {
+    localStorage.removeItem("brc.tooYoung");
+  } catch {
+    // No storage: nothing kept.
+  }
+}
 async function runLoad(name?: string): Promise<void> {
   lastName = name;
   retryOnReturn();
   let config: NonNullable<AccountState["config"]> | null = null;
-  // Your profile is asked for beside the options, not after them (Nov 10: home waits on it, and each request is a round trip). The
-  // server plays a device it knows is too young under the default name, whatever name this one sends.
-  const storedYoung = storedTooYoung();
+  // (The age question's old answer, asked of nobody at sign-up since Dec 24: forgotten.)
+  dropOldAgeAnswer();
+  // Your profile is asked for beside the options, not after them (Nov 10: home waits on it, and each request is a round trip).
   // (The card of a solo boss battle this device keeps, once offered, follows what other tabs do.)
   followOtherTabs();
   let asked = meRequest(name);
@@ -486,26 +433,20 @@ async function runLoad(name?: string): Promise<void> {
     // nothing loaded since it began. Audit pass 3, item 29: a stale first load's failure once put "offline" over a sign-in that had
     // loaded since. A stale load's success still fills the account in while a Try again is out.)
     if (load < loadedBy) return latestLoad;
-    const young = storedYoung || config.age === "under";
-    // (A sign-in waiting in line has used the answer up: its box keeps the one it was drawn with, so nothing in it changes meanwhile.)
-    const age = young ? "under" : state.inLine ? state.age : (config.age ?? null);
     // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
     const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
-    if (!gaveUpOnIt) set({ config, age });
-    if (young) rememberTooYoung();
-    if (!config.accounts) return void ((loadedBy = load), set({ config, age, failed: null }), loadStep("last"));
+    if (!gaveUpOnIt) set({ config });
+    if (!config.accounts) return void ((loadedBy = load), set({ config, failed: null }), loadStep("last"));
     if (!busy) loadStep("account");
     const { soloOpen, ...profile } = await me;
     if (load < loadedBy) return latestLoad;
     loadedBy = load;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
-    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(asked.kept, profile.user.id, soloOpen) });
+    set({ config, profile, failed: null, soloKept: keptOnLoad(asked.kept, profile.user.id, soloOpen) });
     // (A board picked while it loaded: saved now. A failure shows the account's board again: saveBoard.)
     void sendBoard().catch(() => undefined);
     loadStep("last");
     if (asked.unsent) void sendUnsentResult(true);
-    // The server forgot (its cookie was cleared): tell it again, which also puts the guest back to the defaults.
-    if (young && config.age !== "under") await sendAgeAnswer(false).catch(() => undefined);
   } catch (e) {
     // No server (local dev) or offline: play on without an account, and say why where the account shows (`failed`). A server that did
     // answer keeps its test switch when only your profile failed (Oct 25: a CI run lost its ?boss= link that way, the switch going with
@@ -684,80 +625,6 @@ function retryOnReturn() {
   watching = true;
   if (typeof addEventListener === "function") addEventListener("online", () => void (state.failed === "offline" && retryAccount()));
   onSiteGate(() => void (!siteSignedOut() && state.failed === "gate" && retryAccount()));
-}
-
-/**
- * `waiting`: a sign-in by email that waits on the answer. Too young, its address and code go with the answer, so the server deletes
- * that code's record at once (the review of #1225, S5); an "old enough" answer is sent alone, as before.
- */
-async function sendAgeAnswer(ok: boolean, waiting?: PendingSignIn | null): Promise<AgeAnswer> {
-  const code = !ok && waiting?.kind === "email" ? { email: waiting.email, code: waiting.code } : {};
-  const { age } = await api<{ age: AgeAnswer }>("/api/auth/age", { method: "POST", body: JSON.stringify({ oldEnough: ok, ...code }) });
-  if (age === "under") set({ profile: await api<Profile>(meUrl()) });
-  return age;
-}
-
-/**
- * Answers the age question (before any sign-in): the birth month (1-12) and year are checked here, on the device, and
- * only the answer goes to the server. Too young is remembered at once, before the server hears, so a failed request
- * can't be retried with another answer. Throws the server's message if an "old enough" answer didn't reach it. `emails`: the email
- * boxes shown with the question a sign-in waits on (Dec 2): sent as it goes again, for the account it makes (the #1130 review's 2).
- */
-export async function answerAge(month: number, year: number, emails?: EmailChoices): Promise<AgeAnswer> {
-  const ok = oldEnough(month, year, new Date());
-  // (Read before "too young" drops it.)
-  const waiting = state.pending;
-  if (!ok) {
-    rememberTooYoung();
-    await sendAgeAnswer(false, waiting).catch(() => undefined);
-    return "under";
-  }
-  const age = await sendAgeAnswer(true);
-  if (age === "under") {
-    // (The server holds an earlier "too young" for this device: remembered here, and the waiting code's record goes too.)
-    rememberTooYoung();
-    if (waiting?.kind === "email") await sendAgeAnswer(false, waiting).catch(() => undefined);
-  }
-  else {
-    set({ age, ageNote: null });
-    await finishPendingSignIn(emails);
-  }
-  return age;
-}
-
-/**
- * The sign-in that waited for the answer goes on (Nov 12): the email's code again (no new code, nothing typed again), or Google
- * once more (one more pick of the account). A finish that fails leaves its message, and the address, on the sign-in options.
- */
-async function finishPendingSignIn(emails?: EmailChoices): Promise<void> {
-  const p = state.pending;
-  if (!p) return;
-  if (p.kind === "google") {
-    set({ pending: null });
-    return signInWithGoogle(p.next, emails);
-  }
-  // (The question stays up while the code goes again: success clears `pending`, the server asking again sets it again, and a
-  // failure clears it with its note in one render, so the sign-in options open with the note ready. Review of PR #656.)
-  try {
-    await verifyEmailCode(p.email, p.code, emails);
-  } catch (e) {
-    set({ pending: null, ...(tooYoung() ? {} : { signInNote: { message: (e as Error).message, email: p.email } }) });
-  }
-}
-
-/** Back from Google with the server asking the age question first (`?signin=age-google`): the box asks, then Google again. */
-export function askAgeForGoogle(next: string) {
-  if (!tooYoung()) set({ pending: { kind: "google", next }, ageNote: null });
-}
-
-/** A sign-in waiting for the age question is dropped (the box switched to Sign up or Sign in). */
-export const dropPendingSignIn = () => void (state.pending && set({ pending: null }));
-
-/** The note a sign-in that waited for the answer left, once: the sign-in options show it as they open. */
-export function takeSignInNote(): { message: string; email: string } | null {
-  const note = state.signInNote;
-  if (note) state = { ...state, signInNote: null };
-  return note;
 }
 
 /** You've read a moderator's notice (a warning, a chat ban): it goes from your profile here, and on the server. */
@@ -1558,10 +1425,9 @@ export async function deleteLockerItems(items: string[]): Promise<void> {
  * Off to Google; it sends you back to `next` (this page by default). (A finished game's result still to be sent goes first, outliving
  * the page: a guest's open game is recorded as left as it joins an account, SOLO_ABANDON.)
  */
-export const signInWithGoogle = (next = location.pathname, emails?: EmailChoices) => {
+export const signInWithGoogle = (next = location.pathname) => {
   void sendUnsentResult();
-  // (The email boxes, Dec 2: the account the callback makes keeps them.)
-  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}${emails ? `&emails=${emails.updates ? 1 : 0}${emails.offers ? 1 : 0}` : ""}`;
+  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
 };
 
 /** Online play needs signing in (once sign-in is set up). */
@@ -1626,36 +1492,66 @@ export async function sendEmailCode(email: string, turnstile?: string | null): P
 }
 
 /**
- * Signs in with an emailed code. The server may ask the age question first (Nov 12: an email with no account yet, or an account
- * from before the question): then the code is kept, here and on the server, and the answer sends it again (finishPendingSignIn).
- * `emails`: the email boxes (Dec 2), kept by an account this makes.
+ * A way in's request (`path`, `body`), answered with the account it signed in to. Busy: signed in, and only the account wasn't read
+ * (server api.ts meOrBusy), so it's asked for as at a load, in line.
  */
-export async function verifyEmailCode(email: string, code: string, emails?: EmailChoices): Promise<void> {
-  // (A finished game's result still to be sent goes first: a guest's open game is recorded as left as it joins an account.)
+async function enter(path: string, body: object): Promise<void> {
+  // (A finished game's result still to be sent goes first: the next account's device would drop it as another's.)
   await sendUnsentResult();
   try {
-    // (Signing in uses an age answer up: the next sign-in into an account that hasn't answered asks again.)
-    set({ profile: await api<Profile>("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code, ...(emails ? { emails } : {}) }) }), age: null, pending: null });
+    set({ profile: await api<Profile>(path, { method: "POST", body: JSON.stringify(body) }) });
   } catch (e) {
-    if ((e as { askAge?: boolean }).askAge && !tooYoung()) return set({ pending: { kind: "email", email, code }, ageNote: null });
-    // (Busy: signed in, the code used, and only the account wasn't read (server api.ts meOrBusy). It's asked for as at a load, in line.)
     if (!isBusy(e)) throw e;
     set({ inLine: true });
     await loadAccount();
     // (`failed`: the wait ran out, so a profile still here is the one from before. A signed-in one is another account's, and this browser
     // is no longer signed in to it: it goes, and the account shows as not loaded, with Try again.)
     const loaded = !state.failed && !!state.profile?.user.signedIn;
-    set({ inLine: false, age: tooYoung() ? "under" : null, ...(loaded ? { pending: null } : state.profile?.user.signedIn ? { profile: null } : {}) });
+    set({ inLine: false, ...(!loaded && state.profile?.user.signedIn ? { profile: null } : {}) });
     if (!loaded) throw e;
   }
 }
+
+/** Signs in with an emailed code, or makes the account of an address new to us (it picks its username next: PickName). */
+export const verifyEmailCode = (email: string, code: string): Promise<void> => enter("/api/auth/email/verify", { email, code });
+
+/** Signs in with a username or an email, and its password. */
+export const signInWithPassword = (who: string, password: string): Promise<void> => enter("/api/auth/password", { who, password });
+
+/**
+ * Makes an account with a username and a password (Eric, Dec 24). An `email` typed isn't the account's until a code confirms it: the
+ * server emails the code as it makes the account, and the app asks for it over home (components/ConfirmEmail.tsx), never in the way.
+ */
+export async function signUp(b: { name: string; password: string; email: string | null; turnstile?: string | null }): Promise<void> {
+  if (b.email) askForEmailCode(b.email);
+  try {
+    await enter("/api/auth/signup", b);
+  } catch (e) {
+    askForEmailCode(null);
+    throw e;
+  }
+}
+
+/** The address a sign-up or Settings wants confirmed: the card that takes its code is open (components/ConfirmEmail.tsx). "": none typed yet. */
+export const askForEmailCode = (address: string | null, sent = address !== null && address !== ""): void => set({ confirming: address === null ? null : { address, sent } });
+
+/** Ties an address to the account you're on, with the code sent to it. */
+export const confirmEmail = async (email: string, code: string): Promise<void> =>
+  set({ profile: await api<Profile>("/api/me/email", { method: "POST", body: JSON.stringify({ email, code }) }) });
+
+/** Sets or changes the account's password (`now`: the one it has, if any). Every other browser is signed out. */
+export const savePassword = async (password: string, now: string | null): Promise<void> =>
+  set({ profile: await api<Profile>("/api/me/password", { method: "POST", body: JSON.stringify({ password, ...(now === null ? {} : { now }) }) }) });
+
+/** A new account's username, picked before it goes in (screens/PickName.tsx). */
+export const pickName = async (name: string): Promise<void> => set({ profile: await api<Profile>("/api/me/name", { method: "POST", body: JSON.stringify({ name }) }) });
 
 export async function signOut(everywhere = false): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
   // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
-  set({ profile: await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" }), age: tooYoung() ? "under" : null });
+  set({ profile: await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" }) });
 }
 
 /** "Download my data" (Settings): everything the server keeps about your account, as a JSON file. */
@@ -1669,9 +1565,8 @@ export const ACCOUNT_DATA_URL = "/api/me/data";
 export async function deleteMyAccount(): Promise<void> {
   await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) });
   try {
-    // (Except a "too young" answer: it's this device's, not the account's.)
     // (`hunchess.` too, Dec 21: the maze's run and its record, the quests', events' and crates' notes and the rest were left behind.)
-    for (const k of Object.keys(localStorage)) if ((k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess.")) && k !== TOO_YOUNG_KEY) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith("brc.") || k.startsWith("hunchess-") || k.startsWith("hunchess.")) localStorage.removeItem(k);
   } catch {
     // No storage to clear.
   }

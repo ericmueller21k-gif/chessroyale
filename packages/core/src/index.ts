@@ -36,6 +36,7 @@ export * from "./friends.ts";
 export * from "./pauses.ts";
 export * from "./age-gate.ts";
 export * from "./sign-in-code.ts";
+export * from "./sign-up.ts";
 export * from "./guest.ts";
 export * from "./pawn-color.ts";
 export * from "./country-flag.ts";

@@ -9,7 +9,7 @@ import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
+import { limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, type Flag } from "../account.ts";
 import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
@@ -703,7 +703,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
             </div>
           ) : config.google || config.email ? (
             <div class="fd-panel">
-              <p class="fd-sub">{tooYoung() ? t("settings.guestDevice") : limitedGuest() ? GUEST_LINES.profile : t("settings.guestSignIn")}</p>
+              <p class="fd-sub">{limitedGuest() ? GUEST_LINES.profile : t("settings.guestSignIn")}</p>
               <SignIn google={config.google} email={config.email} next="/settings" />
             </div>
           ) : (
@@ -731,12 +731,11 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
         </section>
       )}
       {/* (The two email boxes, Dec 2 (docs/decisions/2026-12-02-email-choices.md): a signed-in account's choices, changed here (the privacy
-          policy says so: the #1130 review's 5). Nothing hidden: a guest sees them greyed, at sign-up's defaults (the first ticked only in
-          the US). Never made: both off.) */}
+          policy says so: the #1130 review's 5). Nothing hidden: a guest sees them greyed, both off, as every new account starts (Dec 24).) */}
       {config?.accounts && u && (
         <section class="fd-section">
           <h2 class="fd-label">{t("settings.email")}</h2>
-          <Toggle title={t("settings.emailUpdates")} checked={u.signedIn ? !!profile?.emails?.updates : !!config.updatesTicked} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ updates: on })}>
+          <Toggle title={t("settings.emailUpdates")} checked={u.signedIn && !!profile?.emails?.updates} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ updates: on })}>
             {t("settings.emailUpdatesInfo")}
           </Toggle>
           <Toggle title={t("settings.emailOffers")} checked={u.signedIn && !!profile?.emails?.offers} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ offers: on })} />

@@ -6368,6 +6368,23 @@ export const SIGN_IN = {
 } as const;
 
 /**
+ * Passwords (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md). `min` to `max` characters of any kind. Stored as a slow salted hash with
+ * its settings beside it (server passwords.ts), so the work can be raised later: `rounds` runs of PBKDF2-HMAC-SHA-256 at `iterations`
+ * each, one feeding the next, because a Worker refuses more than 100,000 in one call. 600,000 in all is OWASP's number.
+ */
+export const PASSWORD = {
+  min: 8,
+  max: 128,
+  iterations: 100_000,
+  rounds: 6,
+  /** Wrong passwords an account may be tried with in an hour from browsers it has never signed in on; one it has keeps its own count. */
+  wrongPerHour: 20,
+} as const;
+
+/** How many times an account may change its name (Eric, Dec 24: "if we do it's just one per account"). */
+export const NAME_CHANGES = 1;
+
+/**
  * Guests where sign-in is set up (Eric, Dec 14: "I would limit guests to honestly just playing against the bosses"; guest.ts;
  * docs/decisions/2026-12-14-guests-bosses-only.md, replacing Dec 2's). A guest plays the first few bosses on the device alone for a short
  * trial; everything else shows greyed with the sign-up prompt, and the server stores and answers nothing for a guest.

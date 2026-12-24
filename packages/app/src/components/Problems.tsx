@@ -1,7 +1,7 @@
 import { Component, type ComponentChildren } from "preact";
 import { dropShell } from "../shell.ts";
 import { useEffect, useState } from "preact/hooks";
-import { limitedGuest, youngGuest } from "../account.ts";
+import { limitedGuest } from "../account.ts";
 import { openSignUp } from "../signup-prompt.ts";
 import { captureError, reportProblem, type ReportKind } from "../problems.ts";
 import { FdButton } from "./FrontDoor.tsx";
@@ -52,15 +52,13 @@ let sheet: ReportKind | null = null;
 const sheetSeen = new Set<(kind: ReportKind | null) => void>();
 /**
  * A guest where sign-in is set up sends us no report, feedback or idea (Eric, Dec 14: nothing on our servers for a guest): its ways in
- * show greyed and open the sign-up prompt (the review of #1415, M1). A device the age gate marked too young keeps its bug report.
+ * show greyed and open the sign-up prompt (the review of #1415, M1).
  */
-export const reportLocked = (): boolean => limitedGuest() && !youngGuest();
+export const reportLocked = (): boolean => limitedGuest();
 
 export function openReport(kind: ReportKind | null) {
   if (kind && reportLocked()) return void openSignUp();
-  // (A guest on a device that answered the age question "too young" types nothing to us: a bug report, its diagnostics
-  // only. The sheet opens on that kind, whichever was asked for.)
-  sheet = kind && youngGuest() ? "bug" : kind;
+  sheet = kind;
   for (const f of sheetSeen) f(sheet);
 }
 
@@ -86,7 +84,6 @@ export function ReportSheet() {
   }, []);
   if (!open) return null;
   const kind = KINDS.find((k) => k.id === open)!;
-  const young = youngGuest();
   return (
     <div class="fd-sheet-scrim rp-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="rp-title">
@@ -111,32 +108,28 @@ export function ReportSheet() {
           </>
         ) : (
           <>
-            {!young && (
-              <>
-                <div class="fd-seg three rp-kinds" role="radiogroup" aria-label="What kind">
-                  {KINDS.map((k) => (
-                    <button
-                      type="button"
-                      role="radio"
-                      key={k.id}
-                      aria-checked={k.id === open}
-                      class={k.id === open ? "on" : ""}
-                      onClick={() => {
-                        setAnswer(null);
-                        setOpen(k.id);
-                      }}
-                    >
-                      <b aria-hidden="true">
-                        <Glyph id={k.glyph} />
-                      </b>
-                      {k.label}
-                    </button>
-                  ))}
-                </div>
-                <textarea class="fp-appeal" rows={3} maxLength={500} aria-label={kind.placeholder} placeholder={kind.placeholder} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
-              </>
-            )}
-            <p class="fd-sub">{young ? "Only details of this screen and device are sent, to help us fix bugs." : kind.hint}</p>
+            <div class="fd-seg three rp-kinds" role="radiogroup" aria-label="What kind">
+              {KINDS.map((k) => (
+                <button
+                  type="button"
+                  role="radio"
+                  key={k.id}
+                  aria-checked={k.id === open}
+                  class={k.id === open ? "on" : ""}
+                  onClick={() => {
+                    setAnswer(null);
+                    setOpen(k.id);
+                  }}
+                >
+                  <b aria-hidden="true">
+                    <Glyph id={k.glyph} />
+                  </b>
+                  {k.label}
+                </button>
+              ))}
+            </div>
+            <textarea class="fp-appeal" rows={3} maxLength={500} aria-label={kind.placeholder} placeholder={kind.placeholder} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
+            <p class="fd-sub">{kind.hint}</p>
             {answer && (
               <p class="fd-sub rp-error" role="alert">
                 {answer.error}

@@ -1,7 +1,7 @@
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, GLOBAL_CHAT, QUICK_CHAT, chatSay, chatSays, type ChatSay } from "@chessroyale/core";
-import { account, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
+import { account, onAccountChange, refreshChatStanding } from "../account.ts";
 import type { ChatLine, MatchChat } from "../chat.ts";
 import { chatBlockText } from "../chat-mod.ts";
 import { isCrowdFifty, oneSeat, type GameView } from "../game.ts";
@@ -160,10 +160,10 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
 /**
  * Typing (Nov 7, CHAT_TYPED): the field, our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it over
  * the feed's foot with "T" or the emoji button (`focus`: it takes the keyboard at once); elsewhere it sits where the buttons were. To your
- * team, or everyone with All. Since Dec 3 it's everyone's chat but a device answered too young: a guest, or a player with chat's opt-in
+ * team, or everyone with All. Since Dec 3 it's everyone's chat: a guest, or a player with chat's opt-in
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
-function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null; post?: boolean }) {
+function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; onSent?: () => void; lock?: "off" | "guest" | null; post?: boolean }) {
   const turnOn = useTurnChatOn();
   // (What's open and typed is the chat's, not this bar's: each phase's screen draws a bar of its own, Dec 19. `MatchChat.typeBar`.)
   const [, redraw] = useState(0);
@@ -189,7 +189,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
   const note = lock ? null : (chat.note ?? wait);
   const banned = lock ? null : chat.banned();
   const shut = !!banned || !!lock;
-  const why = lock === "guest" || lock === "young" ? TYPE_LOCK_TEXT[lock] : lock === "off" ? (account().profile?.user.signedIn && !tooYoung() ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
+  const why = lock === "guest" ? TYPE_LOCK_TEXT.guest : lock === "off" ? (account().profile?.user.signedIn ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
   const send = () => {
     if (!draft.trim()) return;
     if (chat.type(draft)) {
@@ -489,7 +489,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   };
   const teams = chat.hasTeams();
   const now = Date.now();
-  // The field for everyone (Dec 3): greyed with why for a guest, a device too young or chat's opt-in off (the quick lines only with CHAT_TYPED off).
+  // The field for everyone (Dec 3): greyed with why for a guest or chat's opt-in off (the quick lines only with CHAT_TYPED off).
   const lockRaw = chat.typeLock();
   const typing = lockRaw !== "quick";
   const lock = lockRaw === "quick" ? null : lockRaw;

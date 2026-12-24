@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
-import { account, limitedGuest, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
+import { account, limitedGuest, onAccountChange, refreshChatStanding } from "../account.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { chatBlockNow, chatBlockText } from "../chat-mod.ts";
 import { TYPE_LOCK_TEXT, chatOn, onChatOn, setChatOn } from "../chat-on.ts";
@@ -165,12 +165,11 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
     };
   }, [gear]);
   const guest = !p?.user.signedIn;
-  const young = tooYoung();
   const banned = guest ? null : chatBlockNow(now);
   useEffect(() => void (banned && refreshChatStanding()), [!!banned]);
   const busy = waitS > 0 || globalChat.sending;
   const muted = globalChat.mutedCount();
-  // (The field for everyone since Dec 3; a device answered too young reads, as a guest does. The chips only with CHAT_TYPED off.)
+  // (The field for everyone since Dec 3; a guest reads. The chips only with CHAT_TYPED off.)
   const typing = CHAT_TYPED;
   const send = async () => {
     const text = draft.trim();
@@ -181,7 +180,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
     field.current?.focus();
   };
   // Why the field can't send, in its place (the band keeps its place and size whatever the state).
-  const why = !on ? "Chat is off" : young ? TYPE_LOCK_TEXT.young : guest ? "Sign in to chat. Guests can read." : banned ? chatBlockText(banned) : null;
+  const why = !on ? "Chat is off" : guest ? "Sign in to chat. Guests can read." : banned ? chatBlockText(banned) : null;
 
   // (A guest where sign-in is set up has no chat, Dec 14: the panel greyed in place, any tap in it the sign-up prompt; nothing is read.)
   const locked = limitedGuest();
@@ -327,7 +326,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
             void send();
           }}
         >
-          {guest && !young && on && onSignIn ? (
+          {guest && on && onSignIn ? (
             <button type="button" class="gchat-field gchat-signin" onClick={onSignIn}>
               Sign in to chat. Guests can read.
             </button>

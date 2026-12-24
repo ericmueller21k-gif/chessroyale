@@ -255,6 +255,7 @@ export function LandingScreen({
   joinCode,
   notice,
   failed,
+  start,
   onGuest,
 }: {
   google: boolean;
@@ -263,8 +264,8 @@ export function LandingScreen({
   /** An old link's lobby has closed ("That match has ended."). */
   notice?: string;
   failed?: boolean;
-  /** From the sign-up prompt's Sign up (Dec 2). Since Dec 3 the landing has one way in, the same either way. */
-  signUp?: boolean;
+  /** The view the box opens at (Dec 24): Create your account, or Sign in from a Sign in button. */
+  start?: "up" | "in";
   onGuest: () => void;
 }) {
   // "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option and we should capture how many click through
@@ -316,10 +317,8 @@ export function LandingScreen({
       <div class="lp-side">
         <div class="lp-signin">
           <section class="lp-card signin landing-signin">
-            {/* (Sign in first, then Sign up below it (Eric, Nov 12); a device that answered the age question "too young": "Online play needs
-                an account", no sign-in.) */}
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined} oneWay
-              steady
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined}
+              start={start}
               after={() => (
                 <div class="lp-guest">
                   <button type="button" class="lp-guest-link" onClick={() => setAsk(true)}>

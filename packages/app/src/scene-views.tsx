@@ -650,7 +650,7 @@ export const VIEWS: Record<string, () => VNode> = {
   squads: () => <SquadsScene />,
   squadsOut: () => <SquadsScene out />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
-  trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
+  trialEnded: () => <TrialEnded onSignUp={() => undefined} onSignIn={() => undefined} />,
   // (The loading view, Dec 17: the Weekly Cup's page while it loads, held there; components/PageLoading.tsx.)
   loadingCup: () => (
     <FrontFrame page="events" nav={NO_NAV}>
