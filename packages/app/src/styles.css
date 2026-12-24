@@ -20004,6 +20004,8 @@ img.qicon {
   text-align: center;
 }
 .gchat-off p {
+  /* (As wide as the chat, so a longer line in another language moves nothing.) */
+  align-self: stretch;
   margin: 0;
 }
 .gchat-turn-on {

@@ -633,7 +633,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         <div class="qoff" ref={feed}>
           <p>{t("chat.offAbout")}</p>
           <button type="button" class="btn btn-small" onClick={() => chat.setOff(false)}>
-            {t("chat.turnChatOn")}
+            <Fit k="chat.turnChatOn" />
           </button>
         </div>
       ) : options ? (

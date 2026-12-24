@@ -1,4 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
+import type { Key } from "../i18n/index.ts";
+import { Fit } from "./Fit.tsx";
 
 /**
  * The first-time hint for a pawn vote, in any mode (Eric, Oct 16: "drag your pawn to the… spot"): a short text box
