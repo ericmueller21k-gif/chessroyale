@@ -914,11 +914,31 @@ export class MatchRunner {
    * time (finishBossBattle).
    */
   bossOutOfTime(): boolean {
+    const alive = this.alive();
+    return this.bankLoses() && alive.length > 0 && alive.every((p) => p.bankMs <= 0);
+  }
+
+  /** An empty bank loses this battle. */
+  private bankLoses(): boolean {
     if (!this.state.boss || (!bulletClock(this.state.boss) && !this.settings.bossClock)) return false;
     // (Against a boss with noTimeLoss, Dash, an empty bank isn't a loss: a move nobody picked in time is played for the crowd.)
-    if (bossRules(this.state.boss)?.noTimeLoss || (this.several() && this.sideBosses().some((b) => bossRules(b)?.noTimeLoss))) return false;
+    return !(bossRules(this.state.boss)?.noTimeLoss || (this.several() && this.sideBosses().some((b) => bossRules(b)?.noTimeLoss)));
+  }
+
+  /**
+   * This turn ran out with nobody's move in: does that empty the bank of everyone still in, so the battle is lost on time whatever the
+   * scores say? Then the banks are emptied and it's true: the caller ends the battle now and asks for no scores (Dec 24; the Snowman's 20
+   * seconds of nothing, Dec 22, in every boss battle). Not a turn cut shorter than the bank (Turf's Short fuse), nor one a bot with a bank
+   * of its own is in. `team`: the bank is the team's one (an online party).
+   */
+  loseOnTime(team = false): boolean {
     const alive = this.alive();
-    return alive.length > 0 && alive.every((p) => p.bankMs <= 0);
+    if (!this.bankLoses() || !alive.length) return false;
+    if (!team && alive.some((p) => p.isBot)) return false;
+    const inc = this.roundSettings().timeIncrementSeconds * 1000;
+    if (alive.some((p) => p.bankMs + inc > this.allowedMsFor(p.id))) return false;
+    this.setTeamBank(0);
+    return true;
   }
 
   /**

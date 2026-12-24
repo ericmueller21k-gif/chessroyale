@@ -2467,6 +2467,8 @@ export class SoloMatch implements GameView {
     // (On the battle's one clock there is no move to score: lost on time now, never after a wait for the engine (Eric, Dec 22).)
     const clockEnd = this.runner.matchClockEndsAt();
     if (this.phase.kind === "play" && clockEnd !== null && Date.now() >= clockEnd) return this.matchClockEnd();
+    // (As much for the bank of any boss battle: before, up to the engine's answer and then the reveal of a move that wasn't played. Dec 24.)
+    if (this.phase.kind === "play" && this.runner.boss && this.runner.loseOnTime()) return void this.nextRound();
     this.submit(null);
   }
 
@@ -2535,9 +2537,8 @@ export class SoloMatch implements GameView {
     // (A boss battle kept on the device: kept with your move in by the next update (its reveal, or his thinking), so a reload before his
     // reply never takes it back; his reply is then played on the rejoin, at its round's start.)
     if (inFinal) return this.showFinalMove(report);
-    // (On the battle's one clock (the Abominable Snowman's), run out on this turn: no move to show, straight to the end and his scene, at
-    // the clock's end as online.)
-    if (this.runner.matchClockEndsAt() !== null && this.runner.bossOutOfTime()) return this.afterReveal();
+    // (The clock run out on this turn: your move isn't played, so there is none to show. Straight to the end, as online.)
+    if (this.runner.bossOutOfTime()) return this.afterReveal();
     if (this.alone && !mine.king && move !== null) {
       // Alone, your move is already on the board: no reveal, straight to the boss's reply. Only a Last Stand stops
       // the game (and the clock): it plays out, then you pick again. (Out of time, the reveal shows the move made.)

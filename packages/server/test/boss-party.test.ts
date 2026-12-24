@@ -386,6 +386,31 @@ describe("Boss Battle party: the review's fixes (#420)", () => {
     expect(C.core.record.phase).not.toBe("lobby");
   });
 
+  it("out of time with one member's move in: once it's scored the results come, with no reveal of a move that isn't played (Dec 24)", () => {
+    const B = inPlay(2);
+    const r = B.last("p1", "round")!;
+    B.core.message("p1", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    B.advance(r.deadline - B.now + DEFAULT_SETTINGS.lateGraceMs + 10);
+    expect(B.core.record.phase).toBe("scoring");
+    const reveals = B.all("p1", "reveal").length;
+    B.hostScores();
+    expect(B.core.record.phase).toBe("results");
+    expect(B.all("p1", "reveal")).toHaveLength(reveals);
+    expect(B.last("p1", "results")).toMatchObject({ timeout: true, bossResult: "boss" });
+  });
+
+  it("out of time with nobody's move in, the host silent: the results come then, never after a wait for scores that can't change them (Dec 24)", () => {
+    const B = inPlay(2);
+    const r = B.last("p1", "round")!;
+    const ply = B.runner().boards.get(B.runner().state.boards[0]!)!.history.length;
+    B.advance(r.deadline - B.now + 1000);
+    expect(B.last("p1", "scoreRequest")).toBeUndefined();
+    expect(B.core.record.phase).toBe("results");
+    expect(B.last("p2", "results")).toMatchObject({ timeout: true, bossResult: "boss" });
+    expect(B.runner().boards.get(B.runner().state.boards[0]!)!.history).toHaveLength(ply);
+    expect(B.core.record.unvouched).toBeUndefined();
+  });
+
   it("5: a party's results never count as an online tier beaten; 6: no fair-play signals from a party's battle", () => {
     const B = inPlay(2);
     const r = B.last("p1", "round")!;

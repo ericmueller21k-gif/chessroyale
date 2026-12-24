@@ -96,6 +96,22 @@ describe("Boss alone plays on Boss Battle's clock, 10 + 10 (Eric, Oct 30: \"10 m
     m.dispose();
   }, 30_000);
 
+  it("out of time with no move in, the engine silent: the results come then, with no wait for scores and no reveal of a move that wasn't played (Dec 24)", async () => {
+    let silent = false;
+    const never = new Promise<never>(() => {});
+    const e = Object.fromEntries(Object.entries(engine).map(([k, f]) => [k, (...a: unknown[]) => (silent ? never : (f as (...a: unknown[]) => unknown)(...a))])) as unknown as UciEngine;
+    const m = new SoloMatch([e], "Ann", { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, bossId: "gingerbread", lastStandFrom: 999 } as Settings);
+    m.start();
+    const p = await turn(m);
+    silent = true;
+    const kinds = new Set<string>();
+    m.subscribe(() => void kinds.add(m.phase.kind));
+    await vi.advanceTimersByTimeAsync(p.deadline - Date.now() + 1000);
+    expect(m.phase).toMatchObject({ kind: "results", bossResult: "boss", timeout: true });
+    expect([...kinds]).toEqual(["results"]);
+    m.dispose();
+  }, 30_000);
+
   it("a test link's clock (bossAloneClock off) keeps the raid's clock", async () => {
     const clocked = new SoloMatch([engine], "Ann", { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, bossId: "gingerbread", bossAloneClock: false } as Settings);
     clocked.start();

@@ -206,6 +206,20 @@ describe("a refereed match: the server plays Santa's moves and scores the player
     expect(m.core.record.unvouched).toBeUndefined();
   });
 
+  it("your clock run out with no move in, the engine server silent: the results come then, never after a wait for scores that can't change them (Dec 24)", () => {
+    const m = match();
+    const r = m.toTurn();
+    const plies = m.runner().boards.get(m.runner().state.boards[0]!)!.history.length;
+    m.searches.length = 0;
+    // (The turn's scores were asked for as it began and never came: before, the end waited 20 s a try, a minute at most, then "no result".)
+    m.advance(r.deadline - m.now + 1000);
+    expect(m.core.record.phase).toBe("results");
+    expect(m.all("results")[0]).toMatchObject({ timeout: true, bossResult: "boss" });
+    expect(m.runner().boards.get(m.runner().state.boards[0]!)!.history).toHaveLength(plies);
+    expect(m.core.record.recluse1?.none).toBeUndefined();
+    expect(m.core.record.unvouched).toBeUndefined();
+  });
+
   it("plays Santa even when he's rested after the match was made: the room's resting bosses don't reach a refereed match", () => {
     // (The POST checked his switch. Before, the room read the resting bosses again and dealt someone else: the review of #1542, B1.)
     const m = match({ auto: true, base: { bossesOff: [SANTA_MATCH.boss] } });

@@ -3513,7 +3513,13 @@ export class LobbyCore {
    * (nextRound: his blizzard's scene on every screen, then the results with `timeout`).
    */
   private matchClockEnd() {
-    const runner = this.runner!;
+    // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
+    this.runner!.syncMatchClock(this.io.now());
+    this.lostOnTime();
+  }
+
+  /** The bank is empty, so the battle is lost: whatever was waiting is dropped, and it finishes now. */
+  private lostOnTime() {
     this.r.bossKey = undefined;
     this.r.bossCheck = undefined;
     this.r.bossPending = undefined;
@@ -3523,8 +3529,6 @@ export class LobbyCore {
     this.r.scoreRequest = null;
     this.r.refScore = undefined;
     this.r.timer = null;
-    // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
-    runner.syncMatchClock(this.io.now());
     this.nextRound();
   }
 
@@ -4436,6 +4440,8 @@ export class LobbyCore {
     // (The battle's one clock out and no move in: lost on time now, with nothing to score.)
     const clockEnd = this.runner.matchClockEndsAt();
     if (clockEnd !== null && this.io.now() >= clockEnd && !this.r.humans.some((h) => this.doneThisRound(h.id))) return this.matchClockEnd();
+    // (As much for the bank of any boss battle: a party's, Santa's match. Dec 24.)
+    if (this.runner.boss && this.io.now() >= this.r.round.deadline && !this.r.humans.some((h) => this.doneThisRound(h.id)) && this.runner.loseOnTime(!!this.r.party)) return this.lostOnTime();
     if (this.r.round.extra) this.runner.spendExtraTimes(this.r.round.extra);
     this.r.phase = "scoring";
     // (Each person's own moves (XP's minimum and the daily reward's, boss tokens, the Welcome Crate): every turn they took, a pick
@@ -4674,6 +4680,8 @@ export class LobbyCore {
       this.setTimer("afterReveal", this.io.now() + FINAL_SHOW_MS + (out.length ? FINAL_CUT_MS : 0));
       return;
     }
+    // (The bank ran out on this turn with someone's move in: it isn't played, so there is no reveal of it to wait for. Dec 24.)
+    if (runner.bossOutOfTime()) return this.lostOnTime();
     this.r.phase = "reveal";
     if (this.settings.mode === "crowd" && report.boards[0]) this.noteLiveVotes(report.boards[0]);
     // Crowd: a bot on the team that made a great move may say so.
