@@ -25624,7 +25624,7 @@ button.sq-tiny {
     display: none;
   }
   .dv-strip .dv-clock {
-    min-width: 63px;
+    min-width: 0;
     padding: 0 3px;
   }
 }
@@ -25850,8 +25850,8 @@ button.sq-tiny {
   font-weight: 700;
 }
 /* The clock: always here, in chess's own style (m:ss, the last ten seconds in tenths). */
-/* (Its least width holds "10:00", here and in the narrow strips above, so it's one width whatever it shows. The name beside it is fitted
-   once, in the vote; at Rapid the clock then took 9 px of it. Dec 24.) */
+/* (It holds an unseen "10:00", so it's one width whatever it shows, in any font. The name beside it is fitted once, in the vote; at Rapid
+   the clock then took 9 px of it. Dec 24.) */
 .dv-clock {
   flex: none;
   min-width: 72px;
@@ -25862,6 +25862,13 @@ button.sq-tiny {
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
+}
+.dv-clock::before {
+  content: "10:00";
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 .dv-clock.on {
   background: var(--text);
@@ -31700,6 +31707,10 @@ body.mo-on .mm-scrim {
 .qtype-field::placeholder {
   color: var(--qc-muted);
 }
+/* (A hint too long for any size, a chat ban's reason, ends in dots.) */
+.qtype-field:placeholder-shown {
+  text-overflow: ellipsis;
+}
 /* Chat's opt-in off (Dec 3): the field's place is a tap that turns chat on, in the placeholder's look. */
 .qtype-field.qtype-lock {
   overflow: hidden;
@@ -36442,6 +36453,14 @@ body:has(.lp) {
 @media (hover: none) {
   .qtype-field {
     height: 40px;
+  }
+  /* (The field's hint, whole in a narrow phone's field too, Dec 24: smaller words where "Message your team", 8.7 times its letters' size,
+     wouldn't fit beside the three buttons, 159 px with the gaps and padding; 14 px from a 360 px phone. What a player types keeps its 14 px.) */
+  .qtype-row {
+    container-type: inline-size;
+  }
+  .qtype-field::placeholder {
+    font-size: clamp(8px, calc((100cqi - 159px) / 8.72), 14px);
   }
   .qtype-emo,
   .qtype-quick {
