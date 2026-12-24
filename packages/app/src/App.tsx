@@ -2536,12 +2536,16 @@ export function App() {
         // (A guest where sign-in is set up, refused by the server's guest gate: the sign-up prompt in place of an error line.)
         if (body.signUp) {
           setInLine(null);
-          openSignUp();
+          // (Asking again after a lobby that filled: home first, the queue screen having nothing left to wait for. A session that has ended
+          // opens no prompt, the app still taking you for signed in, so the server's words say why.)
+          if (retry) leave();
+          if (!openSignUp() && retry) setError(body.message ?? "Couldn't find a match.");
           return;
         }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
         if (body.banned) {
           setInLine(null);
+          if (retry) leave();
           return showBanNotice();
         }
         if (body.code) {
@@ -3792,8 +3796,8 @@ export function App() {
   // 50 v 50's party, idle or asking for a lobby: its queue screen (the frame first, as the queue's).
   if (!match && crowdParty && !crowdParty.done) return <>{home(<CrowdPartyScreen client={crowdParty} onLeave={leaveCrowdParty} />)}</>;
   // Play now: the lobby filled or started a moment before we got in, so ask for the next one (twice at most). The queue stays up meanwhile;
-  // "Can't join" shows once that's given up, or the ask itself failed.
-  if (match instanceof NetMatch && match.error && /already started|full/.test(match.error) && playNowTries.current > 0 && playNowTries.current < 3 && retriedFor.current !== match) {
+  // "Can't join" shows once that's given up, or the ask itself failed. (Not a party's member: the next lobby would be away from the party.)
+  if (match instanceof NetMatch && match.error && /already started|full/.test(match.error) && playNowTries.current > 0 && playNowTries.current < 3 && !match.partyPass && retriedFor.current !== match) {
     retriedFor.current = match;
     queueMicrotask(() => void playNow(playNowMode.current.mode, playNowMode.current.type, true));
   }

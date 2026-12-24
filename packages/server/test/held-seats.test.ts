@@ -70,7 +70,7 @@ function queue(keeps = true, size = 100) {
   const play = async (connects: boolean, name = "Ann") => {
     const at = Date.now();
     const a = (await mm.next(JSON.parse(JSON.stringify(settings)), 60_000)) as { code: string };
-    if (connects)
+    if (connects && a.code)
       setTimeout(() => {
         const l = lobbies.get(a.code)!;
         const ws = new Socket();
@@ -160,6 +160,20 @@ describe("a held seat whose player never connects", () => {
     expect([await q.play(true), await q.play(true)]).toEqual([q.first, q.first]);
     await q.pass(2_000);
     expect(q.waits.length).toBeGreaterThanOrEqual(SIZE - 1);
+  });
+
+  it.each([[["joinable", "reserve"]], [["reserve"]]])("a lobby left earlier whose %s never answers holds nobody up: the next players are seated, and it's asked no more", async (calls) => {
+    const q = await oneLost();
+    await q.pass(CAPACITY.queue.reservationMs - 3_000);
+    const asked: string[] = [];
+    for (const c of calls) (q.lobbies.get(q.first)!.do as unknown as Record<string, unknown>)[c] = () => (asked.push(c), new Promise(() => undefined));
+    const codes: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      void q.play(true).then((c) => codes.push(c));
+      await q.pass(10_000);
+    }
+    expect(codes).toEqual([q.second, q.second, q.second]);
+    expect(asked).toHaveLength(1);
   });
 
   it("never a lobby that has started: after the minute its bots are in, and nobody is sent there", async () => {

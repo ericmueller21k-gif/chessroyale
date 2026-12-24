@@ -123,6 +123,37 @@ test("in too late, the lobby full: PLAY asks again by itself and takes you into 
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
 });
 
+test("in too late and signed out meanwhile: home, told why, never left on the queue screen (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Ed");
+  await fullLobbies(page, 99);
+  let asked = 0;
+  await page.route("**/api/play*", (route) => (++asked > 1 ? route.fulfill({ status: 403, json: { message: "Sign up to play online.", signUp: true } }) : route.continue()));
+  await page.goto(`/?pool=late3-${test.info().project.name}`);
+  await pickMode(page);
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await play.click();
+  await expect(page.getByText("Sign up to play online.")).toBeVisible();
+  await expect(play).toBeVisible();
+  expect(asked).toBe(2);
+});
+
+test("a 50 v 50 party's member in too late is told so, never sent to a lobby away from the party (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Flo");
+  await fullLobbies(page, 99);
+  let asked = 0;
+  await page.route("**/api/play*", (route) => (asked++, route.fulfill({ json: { code: "PARTY" } })));
+  await page.goto(`/?pool=late4-${test.info().project.name}`);
+  // (The pass their party placed them with: squads.ts CROWD_PASS_KEY.)
+  await page.evaluate(() => {
+    for (const s of [localStorage, sessionStorage]) s.setItem("brc.crowdparty.pass", JSON.stringify({ lobby: "PARTY", pass: "party-pass" }));
+  });
+  await pickMode(page);
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(page.getByText("This lobby is full.")).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(asked).toBe(1);
+});
+
 test("every lobby full: PLAY asks twice more, then says so; Cancel in between stops asking (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
   await named(page, "Di");
   await fullLobbies(page, 99);
