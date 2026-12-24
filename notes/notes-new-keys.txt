@@ -1,9 +1,12 @@
-New, changed and removed texts of claude/languages-in-code (+ new, ~ changed, - removed). Marks like [words], [+words], [a|b] and {champion|He|She} are explained in packages/app/src/i18n/README.md.
-No new key, but now allowed: quests.streakDays, common.nth, match.nthSt and boss.nth.* may count, e.g. French "{n}{n|er|e}", Spanish "Racha de {n} {n|día|días}".
-Keep short: settings.hear.* (the sound names beside a label in Settings).
+New and changed texts of claude/languages-in-code (+ new, ~ changed). The marks [words], [+words], [a|b] and {champion|He|She} are explained in packages/app/src/i18n/README.md.
+Every language must update the two changed texts with placeholders, or i18n.test.ts fails: boss.kingTap ({him} is now {champion|him|her}) and quests.streakDays (its count now has forms, e.g. Spanish "Racha de {n} {n|día|días}").
+Russian writes three forms in {champion|…}: his, hers, hers.
+common.first and boss.nth.first are 1st alone (French "1er"); common.nth, boss.nth.* and match.nth* are the rest (French "{n}e").
+Keep short: settings.hear.* (the sound names stand beside a label in Settings).
 
 [boss]
 + boss.short.tapABoard = Tap a board.
++ boss.nth.first = 1st
 + boss.dock.strikes = {champion|He|She} strikes[ the boss]!
 + boss.dock.clockStopped = Clock stopped.
 + boss.dock.hurryUp = Hurry up!
@@ -97,6 +100,7 @@ Keep short: settings.hear.* (the sound names beside a label in Settings).
 ~ claw.insert = Insert one boss token   (was: Insert one boss coin)
 ~ claw.refused = The claw machine couldn't take your boss token.   (was: The claw machine couldn't take your coin.)
 [common]
++ common.first = #1
 + common.turnSoundOn = Turn sound on
 + common.turnSoundOff = Turn sound off
 + common.soundOn = Sound on
@@ -142,6 +146,8 @@ Keep short: settings.hear.* (the sound names beside a label in Settings).
 + profile.icon.customColor = Custom color
 + profile.icon.saving = Saving…
 + profile.icon.save = Save icon
+[quests]
+~ quests.streakDays = {n}-{n|day|day} streak   (was: {n}-day streak)
 [queue]
 + queue.squads = Squads · 8 squads of 4
 [scoresheets]
