@@ -211,7 +211,7 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       def={def}
       evalBar={false}
       chime={false}
-      next={(i) => (i < defs.length ? defs[i]!.title : t(AFTER_VOTES))}
+      next={(i) => (i < defs.length ? told("squads", defs[i]!.title) : t(AFTER_VOTES))}
       extra={
         client.test ? (
           // (An icon, as the match's Next round (Dec 17): its words wrapped onto two lines and touched the replay button on a phone.)
