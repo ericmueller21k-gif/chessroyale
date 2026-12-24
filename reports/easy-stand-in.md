@@ -251,4 +251,8 @@ Every boss, 98 games a cell, good to about 5 points:
 | **2000 player, now** | 67% | 42% | 33% | 21% |
 
 The tower, the 1400 player, 42 games a floor (Maia, the section above, now): floor 14: 67, 95, 99. 17: 50, 49, 64. 18: 64, 57, 51.
-20: 50, 67, 73. 21: 48, 36, 52. 29: 43, 26, 36. 37: 25, 27, 33. 49: 31, 29, 32. Floors 1 to 13 and Very easy are untouched.
+20: 50, 67, 73. 21: 48, 36, 52. 29: 43, 26, 36. 37: 25, 27, 33. 49: 31, 29, 32. Very easy and
+floors 1 to 12 draw exactly as before, and floor 13's draw goes from 9.93 to 9.85. Floor 14 deals two bosses, each meant for Maia 830, so
+the rule doesn't reach it: it's as easy as it was.
+
+Very easy, a 600 player, every boss, 84 games each: 76 won before and 77 now.
