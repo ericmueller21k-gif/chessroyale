@@ -696,6 +696,10 @@ export class SoloMatch implements GameView {
       clock: gardenClock,
     });
     this.moves = [...game.moves];
+    // (Kept from before the bots beside you shared your clock (Dec 24): yours is the team's. One that had run out meanwhile, which lost
+    // nothing then, gets a move's increment, so the battle isn't lost as it opens.)
+    const mine = this.runner.player(HUMAN).bankMs;
+    if (this.settings.soloParty && this.runner.alive().some((p) => p.bankMs !== mine)) this.runner.setTeamBank(mine || this.settings.timeIncrementSeconds * 1000);
     // (A Solo raid resumed: its bots in their seats, so its "again" is a Solo raid's.)
     if (this.raidBots) this.players = [{ id: HUMAN, name: this.playerName, isBot: false, connected: true }, ...this.runner.state.players.filter((p) => p.isBot).map((p): LobbyPlayer => ({ id: p.id, name: p.name, isBot: true, connected: true }))];
     // (What it was kept with, played by its first round (nextRound), and kept as it was until then: the time you'd used on your turn,
@@ -2468,7 +2472,7 @@ export class SoloMatch implements GameView {
     const clockEnd = this.runner.matchClockEndsAt();
     if (this.phase.kind === "play" && clockEnd !== null && Date.now() >= clockEnd) return this.matchClockEnd();
     // (As much for the bank of any boss battle: before, up to the engine's answer and then the reveal of a move that wasn't played. Dec 24.)
-    if (this.phase.kind === "play" && this.runner.boss && this.runner.loseOnTime()) return void this.nextRound();
+    if (this.phase.kind === "play" && this.runner.boss && this.runner.loseOnTime(!!this.settings.soloParty)) return void this.nextRound();
     this.submit(null);
   }
 
@@ -2527,7 +2531,9 @@ export class SoloMatch implements GameView {
     ]);
     if (this.stopped) return;
     this.scored = null;
-    const report = this.runner.finishRound(scored.results, scored.thinkMs, scored.powerUps);
+    // (Bots beside you: one team clock, as a party's (soloPartySettings). A turn costs it your time alone: the bots pick while you think,
+    // and those still at it as you move finish at once. Dec 24.)
+    const report = this.runner.finishRound(scored.results, scored.thinkMs, scored.powerUps, this.settings.soloParty ? thinkMs : undefined);
     const mine = report.boards.find((b) => b.playerIds.includes(HUMAN))!;
     const record = moveRecordFrom(report.stage, report.round, { ...mine, decided: roundDecided(mine) }, (id) => id === HUMAN);
     if (record) this.moves.push(darkOut && record.move === null && !record.abstained ? { ...record, darkOut: true } : record);

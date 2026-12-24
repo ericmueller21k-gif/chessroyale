@@ -1916,4 +1916,4 @@ visible too. The browser hunt found it by comparing the screen before a reload w
 On Dec 22 the Snowman's match got its fix: a clock run out ends it, and no engine is asked. Every other boss battle lost on time the same way
 and kept the wait, up to 20 seconds in Santa's match, because the fix sat in the Snowman's own clock. The tests all used an engine that
 answers at once, so none of them waited. The same search found the Weekly Cup's countdown standing at 0:00: the server's list, kept
-20 seconds to spare the database, could be a copy from just before the start. docs/decisions/2026-12-24-dead-time.md.
+20 seconds to spare the database, could be a copy from just before the start. And a solo battle with bots beside you never ended on time at all: only an online party had one team clock. docs/decisions/2026-12-24-dead-time.md.

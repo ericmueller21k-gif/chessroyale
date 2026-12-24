@@ -1,5 +1,5 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_CLOCK, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
+import { BOSS_CLOCK, DEFAULT_SETTINGS, RAID_SETTINGS, soloPartySettings, type Settings } from "@chessroyale/core";
 import { legalMoves, type UciEngine } from "@chessroyale/chess";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
 
@@ -111,6 +111,60 @@ describe("Boss alone plays on Boss Battle's clock, 10 + 10 (Eric, Oct 30: \"10 m
     expect([...kinds]).toEqual(["results"]);
     m.dispose();
   }, 30_000);
+
+  describe("with bots beside you: one team clock, as a party's (Eric's 10 + 10, \"Out of time loses\"; Dec 24)", () => {
+    const party = (bossId: string): Settings => {
+      const base = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, bossId, lastStandFrom: 999 } as Settings;
+      return { ...base, ...soloPartySettings([{ name: "Bea", rating: 1200 }, { name: "Cal", rating: 1800 }], base) };
+    };
+    const banks = (m: SoloMatch) => m.runner.state.players.map((p) => p.bankMs);
+
+    it("your clock run out ends the battle at once, the engine silent: lost on time", async () => {
+      let silent = false;
+      const never = new Promise<never>(() => {});
+      const e = Object.fromEntries(Object.entries(engine).map(([k, f]) => [k, (...a: unknown[]) => (silent ? never : (f as (...a: unknown[]) => unknown)(...a))])) as unknown as UciEngine;
+      const m = new SoloMatch([e], "Ann", party("gingerbread"));
+      m.start();
+      const p = await turn(m);
+      expect(p.deadline - p.startsAt).toBe((600 + 10) * 1000);
+      silent = true;
+      await vi.advanceTimersByTimeAsync(p.deadline - Date.now() + 1000);
+      expect(m.phase).toMatchObject({ kind: "results", bossResult: "boss", timeout: true });
+      m.dispose();
+    }, 30_000);
+
+    it("a turn costs the team your time, once: never the bots' thinking, nor the God King's strike", async () => {
+      const m = new SoloMatch([engine], "Ann", party("gingerbread"));
+      m.start();
+      const p = await turn(m);
+      // (Bots that would think for minutes.)
+      const think = vi.spyOn(m.runner, "botThinkTimes").mockReturnValue({ bot0: 200_000, bot1: 300_000 });
+      await vi.advanceTimersByTimeAsync(p.startsAt - Date.now() + 5_000);
+      m.callKing(true);
+      expect(m.runner.boss!.kingStrikes).toHaveLength(1);
+      const struck = (m.phase as { deadline: number }).deadline - p.deadline;
+      expect(struck).toBeGreaterThan(1000);
+      await vi.advanceTimersByTimeAsync(struck + 1_000);
+      m.submit((m.runner.crowdAllowed() ?? legalMoves(p.board.fen))[0]!);
+      await vi.advanceTimersByTimeAsync(3_000);
+      think.mockRestore();
+      expect(new Set(banks(m)).size).toBe(1);
+      expect(Math.abs(banks(m)[0]! - (600 + 10 - 6) * 1000)).toBeLessThan(300);
+      m.dispose();
+    }, 30_000);
+
+    it("Dash keeps his own rule: out of time is no loss", async () => {
+      const m = new SoloMatch([engine], "Ann", { ...party("dash"), bossUnfinished: true } as Settings);
+      m.start();
+      const p = await turn(m);
+      expect(m.runner.boss!.id).toBe("dash");
+      await vi.advanceTimersByTimeAsync(p.deadline - Date.now() + 20_000);
+      expect(m.runner.boss!.result).toBeUndefined();
+      expect(m.runner.boss!.crowdMoves).toBeGreaterThan(0);
+      expect(m.phase.kind).not.toBe("results");
+      m.dispose();
+    }, 30_000);
+  });
 
   it("a test link's clock (bossAloneClock off) keeps the raid's clock", async () => {
     const clocked = new SoloMatch([engine], "Ann", { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, bossId: "gingerbread", bossAloneClock: false } as Settings);

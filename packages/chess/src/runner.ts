@@ -929,7 +929,7 @@ export class MatchRunner {
    * This turn ran out with nobody's move in: does that empty the bank of everyone still in, so the battle is lost on time whatever the
    * scores say? Then the banks are emptied and it's true: the caller ends the battle now and asks for no scores (Dec 24; the Snowman's 20
    * seconds of nothing, Dec 22, in every boss battle). Not a turn cut shorter than the bank (Turf's Short fuse), nor one a bot with a bank
-   * of its own is in. `team`: the bank is the team's one (an online party).
+   * of its own is in. `team`: the bank is the team's one (a party, online or solo's with bots).
    */
   loseOnTime(team = false): boolean {
     const alive = this.alive();
@@ -1702,7 +1702,7 @@ export class MatchRunner {
     results: readonly BoardRound[],
     thinkMs: Readonly<Record<string, number>>,
     usedPowerUp: ReadonlySet<string> = new Set(),
-    /** A Boss Battle party: the turn's length, which comes out of the team's one bank (each pick's own time doesn't). */
+    /** A Boss Battle party, solo's with bots too: the turn's length, which comes out of the team's one bank (each pick's own time doesn't). */
     teamMs?: number,
   ): RoundReport {
     const think: Record<string, number> = { ...thinkMs };
