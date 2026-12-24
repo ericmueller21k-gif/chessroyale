@@ -1,6 +1,6 @@
 {
   "locker.tier.common": "Commun",
-  "locker.tier.uncommon": "Peu commun",
+  "locker.tier.uncommon": "Inhabituel",
   "locker.tier.rare": "Rare",
   "locker.tier.epic": "Épique",
   "locker.tier.legendary": "Légendaire",
@@ -40,7 +40,7 @@
   "locker.preview": "Aperçu de {item}",
   "locker.closeGo": "▶ Fermer",
   "locker.tab.all": "Tout",
-  "locker.tab.boards": "Plateau",
+  "locker.tab.boards": "Damier",
   "locker.tab.champions": "Champions",
   "locker.trade.all": "Tout",
   "locker.trade.yes": "Échangeable",

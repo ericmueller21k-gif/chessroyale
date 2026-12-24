@@ -87,8 +87,8 @@ in the fonts.
 | forge | forge | |
 | trade | échange | |
 | purity | pureté | |
-| board (a skin), slots | Plateau, Tête, Visage, Skin, Arme, Monture, Tenue | |
-| Common to Transcendent | Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Transcendant | rarities |
+| board (a skin), slots | Plateau, Tête, Face, Skin, Arme, Selle, Tenue | the Locker's tab for boards is "Damier"; a ride is a "monture" in every sentence |
+| Common to Transcendent | Commun, Inhabituel, Rare, Épique, Légendaire, Mythique, Transcendant | rarities; "Peu commun" ran wider than "Uncommon" |
 | Forge tiers | Argent, Or, Platine, Transcendant | |
 
 **Ranks:** Placement, Bois, Argent, Or, Parangon, Illustre, Sublime, Radieux, Nacré, Transcendant. RP and Elo stay.
@@ -106,7 +106,8 @@ in the fonts.
 | power-up | joker | |
 | spectate | regarder | |
 | leave (counted against you) | départ | |
-| resign | abandonner | "Abandon" heads the end page |
+| resign | abandonner | "Vous abandonnez" heads the end page |
+| Victory!, Defeat | Victoire, Perdu | "Défaite" ran wider; it stays in sentences |
 | a draw | nulle | |
 | White, Black | les Blancs, les Noirs | |
 | blunder, brilliant | gaffe, brillant | |
@@ -211,3 +212,8 @@ no scene to open yet, so its strings are checked by character count only.
 
 Dec 18, with the keys once left out: the guard as it changed that day (no box bigger than its English, nothing reaching out of its box)
 passed for French at every key size. The queue still has no screen the guard opens; its buttons are `Fit` labels.
+
+Dec 24, every other screen: the five guard specs in French at every key size, and stills of a 50 v 50, a boss battle, Squads' votes, the
+Colosseum, Chess Town with a shop, and sign-in up to the birth date. What the guard still reports can't be fixed here: a word whose
+neighbor is shorter than the English one ("Or III", "7e", "Niv. 1/5"), "Game played" in the test scenes, the landing page's "Escouades"
+chip, "Épique" and the color names, and one or two pixels on "Ginger gagne", "Vous abandonnez" and the Locker's tabs.

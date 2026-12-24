@@ -45,7 +45,7 @@
   "shop.after": "Puis",
   "shop.oddsBoss": "C'est la caisse de l'un des {n} boss, tous aussi probables, et elle s'ouvre sans clé.",
   "shop.oddsCrate": "Elle s'ouvre avec une clé de caisse.",
-  "shop.oddsBundle": "Vous recevez {keys} clés et {crates} caisses. Chacune a {chance} de chances d'être une Mythic Crate ; sinon, c'est {others}.",
+  "shop.oddsBundle": "Vous recevez {keys} clés et {crates} caisses. Chacune a {chance} de chances d'être une Mythic Crate, sinon {others}.",
   "shop.crateList": "{names} Crate",
   "shop.eachAsLikely": "{crates}, toutes aussi probables",
   "shop.goToCrates": "Voir les Caisses",

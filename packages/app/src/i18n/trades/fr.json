@@ -20,7 +20,7 @@
   "trades.gone": "Cet échange est terminé.",
   "trades.how": "Touchez vos objets pour les mettre ou les retirer. Au moindre changement, chacun doit retoucher Prêt.",
   "trades.youGive": "Vous donnez",
-  "trades.youGiveHead": "À DONNER",
+  "trades.youGiveHead": "DE VOUS",
   "trades.gives": "{name} donne",
   "trades.givesHead": "DE {name}",
   "trades.asGift": "{name} reçoit vos objets en cadeau.",
