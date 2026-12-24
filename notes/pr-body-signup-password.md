@@ -14,7 +14,7 @@ Branch `claude/signup-password`. **Before it merges:** `PASSWORD_KEY` in Cloudfl
 **Data stored now that wasn't**
 - `passwords`: a salted slow hash sealed with `PASSWORD_KEY`, and which key. Never the password. `password_tries`: wrong ones this hour.
 - `typed_emails`: an email typed and not confirmed. `email_claims` (10 minutes) and `claim_tries` (10 wrong usernames a day): the way back in by it.
-- `name_keys`: names in use. On `users`: `pass_at`, `name_changed_at`, `pick_name`. Cookie `hc_claim`, 10 minutes.
+- `name_keys`: names in use. On `users`: `pass_at`, `name_changed_at`, `pick_name`. Cookies `hc_claim` and `hc_support` (the code above, readable by the page), 10 minutes each.
 - The privacy policy, Download my data and Delete account cover them. The "old enough" answer (`age_ok_at`) is no longer written or read.
 
 **If `PASSWORD_KEY` is missing,** signing up and in by password are off and the box says so; Google and emailed codes work. If it's lost later, saved passwords stop working and those players need a code. A hash takes 74 ms locally; `password-leaks.test.ts` looks for leaks.
