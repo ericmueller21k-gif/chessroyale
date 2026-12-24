@@ -513,6 +513,11 @@
 .reveal-actions.quiet {
   pointer-events: none;
 }
+/* (A long name's two rows apart, a name of one row as tall as before.) */
+.crate-opening .reveal-name {
+  line-height: 1.35;
+  margin-block: -0.175em;
+}
 /* "BONUS!": the card's title, bigger than a tier's name. */
 .cox-bonus-card .reveal-tier {
   font-size: 18px;
@@ -570,6 +575,12 @@
     width: 34px;
     height: 34px;
   }
+}
+/* (The card with both tiles, a shiny item, its etching and three rows about it: tighter, so its foot is whole on every screen, Dec 24.) */
+.paired > .cox-stage:not(.cox-bonus) > .cox-card,
+.paired > .cox-card-still.reveal-card {
+  gap: 4px;
+  padding-block: 12px;
 }
 /* (A short phone: the card with both tiles starts higher and its picture is smaller, with the item that rises into it, so its buttons
    stay on the screen.) */

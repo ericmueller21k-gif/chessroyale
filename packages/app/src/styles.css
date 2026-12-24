@@ -10166,8 +10166,9 @@ body:has(.gk-command) > .dk-plus {
 .crate-room .odds-more > :not(summary) {
   margin: 8px 2px 0;
 }
-/* (Only bonus crates from before held: one line in the row's own box, with nothing to open. Dec 23.) */
+/* (Only bonus crates from before held: one line in the row's own box, with nothing to open, so no arrow's column. Dec 23.) */
 .crate-room .odds-bonus.none {
+  grid-template-columns: 1fr;
   margin: 0;
 }
 /* A short phone (360 × 740): the stage, the Open and the rows a little smaller, so the closed page still fits without scrolling. */
