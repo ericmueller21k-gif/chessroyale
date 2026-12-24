@@ -4302,9 +4302,8 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  * 2026-12-24-boss-levels-won.md). `upTo` is Maia's top, so every level. Not a raid's bridge band, where some moves are Stockfish's by
  * design with Maia there (BOSS_BRAIN.bridgeShareFrom): Stockfish plays it without her (runner.standInRating).
  *   - `own`: a boss's own, lower `upTo`; above it he stays on Stockfish. 0 for the Hidden Boss, and for Santa and the Abominable Snowman
- *     (their refereed matches' moves are the engine server's). The Stranger's ends between his floors 20 and 30: a draw by score wastes
- *     the queens his Soul Blade lends him, since every move wins while he has them (floor 30: a 1400 player scored 80%, against 19% with
- *     Maia and 10% on Stockfish; floor 20: 92%, 50% and 17%, and the easy side is the kinder miss).
+ *     (their refereed matches' moves are the engine server's). The Stranger's ends between his floors 20 and 30: his Soul
+ *     Blade lends him queens the stand-in still spends badly (floor 30: a 1400 player scored 54%, 19% with Maia and 14% on Stockfish).
  *   - `looks`: how many of his moves the one search scores (at the usual nodes), so the bad ones are there to draw.
  *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
  *     score worse a move is when it's a third as likely as the best (as eloDraw's).
@@ -4326,8 +4325,8 @@ export const BOSS_STAND_IN = {
     [600, 120],
     [750, 30],
     [950, 10],
-    [1150, 9],
-    [1600, 6.5],
+    [1150, 9.5],
+    [1600, 7],
     [2050, 5.5],
     [2500, 3],
   ] as readonly (readonly [number, number])[],
