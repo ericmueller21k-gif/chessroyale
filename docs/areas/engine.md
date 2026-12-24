@@ -65,9 +65,11 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   noted against the host (`LobbyRecord.hostFaults`); at `JUDGES.hostFaultRounds` (2) another device hosts while one can (`hostOut`, read by
   `hostNow` and `pickHost`), and the notes go on its account's fair-play record with its result, a watch case by "judges" (Dec 17,
   [decision](../decisions/2026-12-17-host-faults.md)). A host that doesn't answer a round's score request in its window (`SCORE_TIMEOUT_MS`,
-  15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most (a device that takes over the scoring gets its full time, once a round: `scoreAsked`), then every pick scores the same and the match is unvouched (below; Dec 18); it's asked
+  15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most, then every pick scores the same and the match is unvouched (below; Dec 18); it's asked
   to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
-  before). Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
+  before). A device that takes over from one that left gets its full time too (Dec 23, `LobbyRecord.scoreAsked`): not twice in a round, and only until
+  `JUDGES.hostAsks` devices have had a window as they took over; the next gets the time left. A device can still have two, as `scoreTimeout` always
+  gives one, and one that hosts only for a moment has had its window. Told the server re-checks its close calls, a device stays told for the round. Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone, or nobody scored one (or, in a
   friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where the match's first reason (it keeps only that one) was a round or job nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18), and else the usual unvouched line. In a public match with the engine server set up, a job nobody could score unvouches nothing: it marks its players, who see the unaudited line (below). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it

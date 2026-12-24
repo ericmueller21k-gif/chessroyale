@@ -743,8 +743,13 @@ export interface LobbyRecord {
   hostMissed?: string[];
   /** How many devices the open score request has been asked of, each with a window of its own (scoreTimeout; JUDGES.hostAsks at most). */
   scoreAsks?: number;
-  /** The open score request: the device asked last, and those that have had a full window of their own as they took it over (one each a round: resendHostWork, scoreTimeout). */
-  scoreAsked?: { host: string; took: string[] };
+  /**
+   * The open score request: the device asked last; those given a full window as they took it over (`took`: the first host isn't one);
+   * and those told the engine server re-checks their close calls (`told`: askHost). A device that takes over from one that left gets a
+   * window only while it isn't in `took` and fewer than JUDGES.hostAsks are (resendHostWork); scoreTimeout gives one each time it hands
+   * the request on, so a device can have two. One that hosts only for a moment has had its window.
+   */
+  scoreAsked?: { host: string; took: string[]; told: string[] };
   /**
    * Scoresheets (Dec 17; scoresheets-count.ts noteCrowdRound): each person's stats from their picks the crowd played, as each round is
    * played, by player id; their result's write adds their win and boss beaten and counts it on their worn etchings (lobby-do.ts). Kept only
@@ -2228,8 +2233,10 @@ export class LobbyCore {
     if (!host || !this.human(host)?.connected) return;
     // (A refereed match's turn out to the engine server: nothing asked of a device.)
     if (this.r.phase === "scoring" && this.r.scoreRequest && !this.r.judges?.tasks && !this.r.refScore?.lockedAt) {
-      // (A device that takes over the scoring gets its full time, once a round for each device, as reaskBoss's hosts do.)
-      if (this.r.scoreAsked?.host !== host && !this.r.scoreAsked?.took.includes(host) && this.r.timer?.kind === "scoreTimeout") {
+      // (A device that takes over the scoring gets its full time, JUDGES.hostAsks devices a round at most, so a round's length doesn't grow
+      // with the people in it: LobbyRecord.scoreAsked. After that, the time left.)
+      const took = this.r.scoreAsked?.took ?? [];
+      if (this.r.scoreAsked?.host !== host && !took.includes(host) && took.length < this.jcfg.hostAsks && this.r.timer?.kind === "scoreTimeout") {
         this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
         this.askHost(host, true);
       } else this.askHost(host);
@@ -4467,12 +4474,18 @@ export class LobbyCore {
     this.applyScores(boards);
   }
 
-  /** The round's score request to a host, told whether the engine server re-checks its close calls (kept on the request: lobby-do.ts). `took`: it takes the scoring over, with a window of its own. */
+  /**
+   * The round's score request to a host, told whether the engine server re-checks its close calls (kept on the request: lobby-do.ts).
+   * Told so once, it stays so for the round: its first answer, without a re-check of its own, may be the one that comes in. `took`: it
+   * takes the scoring over, with a window of its own.
+   */
   private askHost(host: string, took = false) {
-    const before = this.r.scoreAsked?.took ?? [];
-    this.r.scoreAsked = { host, took: took && !before.includes(host) ? [...before, host] : before };
+    const asked = this.r.scoreAsked ?? { host, took: [], told: [] };
+    const add = (ids: string[], on: boolean) => (on && !ids.includes(host) ? [...ids, host] : ids);
+    const server = asked.told.includes(host) || this.serverRechecks(host);
+    this.r.scoreAsked = { host, took: add(asked.took, took), told: add(asked.told, server) };
     const req = this.r.scoreRequest!;
-    if (this.serverRechecks(host)) req.serverRecheck = true;
+    if (server) req.serverRecheck = true;
     else delete req.serverRecheck;
     this.io.send(host, { t: "scoreRequest", ...req });
   }
