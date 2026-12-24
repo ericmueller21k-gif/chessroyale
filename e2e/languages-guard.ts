@@ -249,9 +249,16 @@ function siblings(all: Box[], i: number): number[] {
   return all.flatMap((b, j) => (j !== i && b.path.replace(/>[^>]+$/, "") === parent ? [j] : []));
 }
 
-/** It's not where it was in English, or not the same size. */
+/**
+ * It's not where it was in English, or not the same size. A plain box of words is as wide as its own words, which differ in every language:
+ * it hasn't moved when it's on the same line, as tall, and starts at the same place or is centered on it (a title's line under it).
+ */
 function moved(b: Box, en: Box): boolean {
-  return Math.max(Math.abs(b.x - en.x), Math.abs(b.y - en.y), Math.abs(b.w - en.w), Math.abs(b.h - en.h)) > SLACK;
+  const off = (...by: number[]) => Math.max(...by.map(Math.abs)) > SLACK;
+  if (off(b.y - en.y, b.h - en.h)) return true;
+  const left = b.x - en.x;
+  if (b.plain && en.plain) return off(left) && off(left + (b.w - en.w) / 2);
+  return off(left, b.w - en.w);
 }
 
 /** The first words in or after box `i` (to name a box that has none of its own). */
