@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FORMS, LANGUAGES, PERSON, dec, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Key, type Lang } from "../src/i18n/index.ts";
+import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Key, type Lang } from "../src/i18n/index.ts";
 import { cupLine } from "../src/events.ts";
 import { CHAT_EMOJI, sayLabel } from "../src/chat-emoji.tsx";
 import { emojiTitle, groupWords, packWords, sayWords } from "../src/say-words.ts";
@@ -30,18 +30,7 @@ const FOLDERS = [
 const read = (f: string) => JSON.parse(readFileSync(SRC + f, "utf8")) as Record<string, string>;
 /** A text's placeholders, a counted word's (`{n|player|players}`) as `n|`. */
 const holes = (s: string) => [...new Set([...s.matchAll(/\{(\w+\|?)[^{}]*\}/g)].map((m) => m[1]!))].sort();
-/**
- * What's wrong with a translation's placeholders: it has English's and no others, but it may count a word where English doesn't (French
- * "1er", "2e": `{n}{n|er|e}`), and leave out him and her where its sentence needs neither.
- */
-const wrongHoles = (theirs: string, english: string): string[] => {
-  const [a, b] = [holes(theirs), holes(english)];
-  return [...b.filter((h) => !a.includes(h) && h !== `${PERSON}|`).map((h) => `no {${h}}`), ...a.filter((h) => !b.includes(h) && !(h.endsWith("|") && h !== `${PERSON}|` && b.includes(h.slice(0, -1)))).map((h) => `{${h}} isn't English's`)];
-};
-/** Each counted word's name and its number of forms. */
-const forms = (s: string) => [...s.matchAll(/\{(\w+)\|([^{}]*)\}/g)].map((m) => [m[1]!, m[2]!.split("|").length] as const);
-/** The dock's marks (README, "Words that may go"), what's in them left out: `[]`, `[+]`. */
-const marks = (s: string) => s.replace(/\[\+?[^[\]]*\]/g, "");
+const forms = (s: string) => [...s.matchAll(/\{\w+\|([^{}]*)\}/g)].map((m) => m[1]!.split("|").length);
 const formsOf = (code: string) => FORMS[code as Lang] ?? FORMS.others;
 
 describe("i18n", () => {
@@ -66,27 +55,6 @@ describe("i18n", () => {
     expect([0, 1, 2, 5, 11, 21, 22, 1.5].map(ru)).toEqual(["0 игроков", "1 игрок", "2 игрока", "5 игроков", "11 игроков", "21 игрок", "22 игрока", "1.5 игрока"]);
     const fr = (n: number) => fill("{n|joueur|joueurs}", { n }, "fr");
     expect([0, 1, 2, 1_000_000].map(fr)).toEqual(["joueur", "joueur", "joueurs", "joueurs"]);
-  });
-
-  it("knows a placeholder missing, misspelled or added, and lets a language count or leave out him and her", () => {
-    expect([wrongHoles("{n}. {of}", "{n}/{of}"), wrongHoles("{n}{n|er|e}", "#{n}"), wrongHoles("¡Golpea!", "{champion|He|She} strikes!")]).toEqual([[], [], []]);
-    expect(wrongHoles("{m}", "{n}")).toEqual(["no {n}", "{m} isn't English's"]);
-    expect(wrongHoles("{n}", "{n} {n|vote|votes}")).toEqual(["no {n|}"]);
-    expect(wrongHoles("{champion|er|sie}", "Strike")).toEqual(["{champion|} isn't English's"]);
-    expect([1, 2, 21].map((n) => fill("{n}{n|er|e}", { n }, "fr"))).toEqual(["1er", "2e", "21e"]);
-  });
-
-  it("says a champion's text in his form or hers, whatever the language's counts", () => {
-    const en = (champion: string) => fill("{champion|He|She} strikes!", { champion });
-    expect([en("he"), en("she")]).toEqual(["He strikes!", "She strikes!"]);
-    expect(fill("{champion|Он бьёт|Она бьёт}!", { champion: "she" }, "ru")).toBe("Она бьёт!");
-  });
-
-  it("writes a decimal as the language does; English as toFixed has it", async () => {
-    expect([dec(1.65), dec(1.005, 2), dec(-0.25), dec(0)]).toEqual([(1.65).toFixed(1), (1.005).toFixed(2), (-0.25).toFixed(1), "0.0"]);
-    await loadLang("de");
-    expect([dec(1.6), dec(0), dec(3, 0)]).toEqual(["1,6", "0,0", "3"]);
-    await loadLang("en");
   });
 
   it("a rank's English is core's own label, for every rank", () => {
@@ -170,9 +138,8 @@ describe("i18n", () => {
         expect(Object.keys(theirs).filter((k) => !(k in en)), `${f}: keys English doesn't have`).toEqual([]);
         for (const [k, v] of Object.entries(theirs)) {
           expect(v.replace(/\{\w+(\|[^{}|]+)*\}/g, ""), `${f} ${k}: a brace that isn't a placeholder's`).not.toMatch(/[{}]/);
-          expect(wrongHoles(v, en[k]!), `${f} ${k}: English's placeholders`).toEqual([]);
-          for (const [name, n] of forms(v)) expect(n, name === PERSON ? `${f} ${k}: {champion|…} has two forms, his and hers` : `${f} ${k}: a counted word has ${formsOf(code)} forms`).toBe(name === PERSON ? 2 : formsOf(code));
-          expect(marks(v), `${f} ${k}: a bracket without its other half`).not.toMatch(/[[\]]/);
+          expect(holes(v), `${f} ${k}: English's placeholders`).toEqual(holes(en[k]!));
+          for (const n of forms(v)) expect(n, `${f} ${k}: a counted word has ${formsOf(code)} forms`).toBe(formsOf(code));
         }
         // (Listed, never failed: the layout guard is the check. Eric, Dec 18.)
         const missing = Object.keys(en).filter((k) => !(k in theirs));

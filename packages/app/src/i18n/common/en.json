@@ -35,6 +35,7 @@
   "common.hoursAgo": "{n}h ago",
   "common.yesterday": "Yesterday",
   "common.yesterdayInLine": "yesterday",
+  "common.first": "#1",
   "common.nth": "#{n}",
   "common.tryAgainButton": "Try again",
   "common.difficulty.very-easy": "Very easy",

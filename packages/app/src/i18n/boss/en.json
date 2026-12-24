@@ -676,6 +676,7 @@
   "boss.short.through.scatter": "Only onto the sparks.",
   "boss.short.through.shield": "Only past the shield.",
   "boss.short.through.roadblock": "Only past the roadblock.",
+  "boss.nth.first": "1st",
   "boss.nth.st": "{n}st",
   "boss.nth.nd": "{n}nd",
   "boss.nth.rd": "{n}rd",

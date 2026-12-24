@@ -190,7 +190,8 @@ function counted(n: number, forms: string[], code: Lang): string {
   return forms[at] ?? forms[0]!;
 }
 
-/** The one placeholder whose forms go by a person, not a number: `{champion|He|She}`, its value his or her pronoun, "he" or "she". */
+/** The one placeholder whose forms go by a person, not a number: `{champion|He|She}`, its value his or her pronoun, "he" or "she".
+ * The first is his, the last hers (Russian, with three forms everywhere, writes hers twice). */
 export const PERSON = "champion";
 /** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. `counts`: the plain numbers,
  * where `vars` has them written out ("12.500"). */
@@ -200,7 +201,7 @@ export function fill(text: string, vars?: Vars, code: Lang = "en", counts = vars
     if (!(name in vars)) return all;
     if (!forms) return String(vars[name]);
     const each = forms.slice(1).split("|");
-    return name === PERSON ? each[vars[name] === "she" ? 1 : 0]! : counted(Number(counts![name]), each, code);
+    return name === PERSON ? (vars[name] === "she" ? each.at(-1)! : each[0]!) : counted(Number(counts![name]), each, code);
   });
 }
 

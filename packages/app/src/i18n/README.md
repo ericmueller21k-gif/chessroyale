@@ -26,13 +26,11 @@ language's own forms after it, always all of them, in this order:
 You may put more of the sentence inside when the rest changes with the number too: `{n|juega un amigo|juegan {n} amigos}` doesn't work
 (no braces inside braces), so repeat the bars instead: `{n|juega|juegan} {n} {n|amigo|amigos}`.
 
-You may count a word where the English doesn't. Places in French: `"{n}{n|er|e}"` is 1er, 2e, 3e.
-
 ## Him and her
 
-The champion beside the player is a man or a woman. `{champion|He|She} strikes!` has his form first, hers second, in every language
-(Russian too), and no number. Put in it whatever changes with the person: `{champion|Он ударил|Она ударила}`. Leave it out when your
-sentence is the same for both.
+The champion beside the player is a man or a woman. `{champion|He|She} strikes!` has his form first and hers second. Put in it whatever
+changes with the person. Russian has three forms everywhere, so it writes hers twice: `{champion|Он ударил|Она ударила|Она ударила}`. When
+your sentence is the same for both, write the same words in each: `{champion|Schlägt|Schlägt}`.
 
 ## Words that may go: `[…]`
 

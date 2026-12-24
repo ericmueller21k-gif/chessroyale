@@ -19,7 +19,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   `toLocaleDateString`; `dec(1.6)` for a score with its decimal ("1,6" in German). A count that needs both: `t("x.players", { n, shown: num(n) })` with `"{shown} {n|player|players}"`.
 - **A label a narrow board cuts short** (the 50 v 50's top row) marks what may go in brackets: `"[Your ]place"`. Each language marks its own.
   The boss dock's lines do the same, with a shorter wording too, through `marked` (`components/DockWords.tsx`; the marks are in the README).
-- **Him or her** (the champion in play): `{champion|He|She}`, two forms in every language, with `championWho()` as its value.
+- **Him or her** (the champion in play): `{champion|He|She}`, his first, hers last, with `championWho()` as its value.
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
   (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and
