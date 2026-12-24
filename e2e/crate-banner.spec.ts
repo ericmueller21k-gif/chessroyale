@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATE_OPEN, ETCHINGS, HELD_BONUS_LINE, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
+import { CRATE_OPEN, ETCHINGS, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
