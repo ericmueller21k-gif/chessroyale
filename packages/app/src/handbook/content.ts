@@ -384,9 +384,9 @@ This section is the ${C.name}'s official rules. Along with everything above:
 /** The quiet around a boss's ultimate, in a player's words (BOSS_POWERS.ultQuiet): a line of the Powers list, or none when it's off. */
 function quietLine(q: UltQuietSettings): string {
   if (!q.on) return "";
-  const when = [...(q.before > 0 ? ["on the turn it warns you its ultimate is coming"] : []), "while the ultimate lasts", ...(q.after > 0 ? [q.after === 1 ? "on the turn after it ends" : `for ${n(q.after, "turn")} after it ends`] : [])];
-  const list = when.length > 1 ? `${when.slice(0, -1).join(", ")} or ${when.at(-1)}` : when[0]!;
-  return `- A boss uses none of its other powers ${list}.${q.floorWide ? " When several bosses share a Battle Tower floor, the others wait at those times too." : ""}\n`;
+  const from = q.before > 0 ? "its ultimate's warning" : "the start of its ultimate";
+  const to = q.after > 0 ? (q.after === 1 ? "the turn after it ends" : `${n(q.after, "turn")} after it ends`) : "its end";
+  return `- A boss uses no other power from ${from} through ${to}.${q.floorWide ? " On a Battle Tower floor, the other bosses wait too." : ""}\n`;
 }
 
 function bosses(src: HandbookSources): HandbookSection {
@@ -398,7 +398,9 @@ function bosses(src: HandbookSources): HandbookSection {
     id: "bosses",
     title: "Bosses",
     body: `
-**Pick a boss and a difficulty, then tap START.** You play every move on a ${clock} clock. You can bring up to ${n(src.soloParty.bots, "bot")} to fight with you and set how strong each one is. To play with friends, use the Battle Tower in Chess Town.
+**You fight a boss on a ${clock} clock.** You can bring up to ${n(src.soloParty.bots, "bot")}. To play with friends, use the Battle Tower in Chess Town.
+
+**Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
 
 ### Powers {#powers}
 - Each boss uses a passive power every few turns, and its ultimate when its rage meter fills. The meter fills faster when the boss loses pieces.
@@ -412,20 +414,15 @@ He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax,
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
-${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday Dungeon" : "the Battle Tower"} to unlock him.${b.id === "stranger" ? " From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real.\n  - From floor 20 he also brings two ultimates each battle, one after the other. On floor 20 it's Gravity Well, which pulls pieces toward the middle, and then Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - From floor 30 Soul Blade comes first, and then his storm or Gravity Well.\n  - In Boss Battle he brings an ultimate for each of his floors you've won: his storm for floor 10, Gravity Well for floor 20 and Soul Blade for floor 30. He uses each one once a battle, in a random order." : ""}`).join("\n")}
+${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday Dungeon" : "the Battle Tower"} to unlock him.${b.id === "stranger" ? "\n  - From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real. He also brings two ultimates each battle, from his storm, Gravity Well, which pulls pieces toward the middle, and Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - In Boss Battle he brings his storm once you've won floor 10, Gravity Well after floor 20 and Soul Blade after floor 30." : ""}`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
-Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb. When it ends, they're gone. The first time you visit him in a climb that has won a floor, he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started. He buys and sells only while you're on a climb. His counter shows three items, and new ones come in after every floor. When you buy one, he puts a new item in its place. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
-
-On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}. From your ninth move on, a best move is a move that's clearly better than every other one.
-
-You can hold three items, and everything you hold comes with you into every floor. The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor. Between floors, the seal will buy back anything you hold for half of what you paid.
-
-You use other items, like Freeze, Hush or Extra Time, from your God King's menu on your turn. Using one doesn't use your move. The Crystal Ball shows you the three best moves for that turn, and no move made on that turn earns a best-move ticket. A few, like Slow Start, work from the moment the floor begins. An Extra Life is used as you buy it and gives your climb one more life.
-
-You roll the Dice Block once a floor: on your turn, tap your God King and pick Roll. It comes up as a piece for your side or as one of the bosses' powers working against them, and the game picks every square and target. Rolling doesn't use your move.
-
-**Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
+- Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb, and he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started.
+- On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}. From your ninth move on, a best move is a move that's clearly better than every other one.
+- His counter shows three items. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
+- You can hold three items. Between floors, the seal will buy back anything you hold for half of what you paid.
+- The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square. An item whose moment never comes stays with you for the next floor.
+- You use other items from your God King's menu on your turn, and using one doesn't use your move. No move made on a Crystal Ball's turn earns a best-move ticket. You can roll the Dice Block once a floor.
 `,
   };
 }
