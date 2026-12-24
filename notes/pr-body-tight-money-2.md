@@ -8,6 +8,7 @@ Goes in after #1814 and before coins go on sale. **Full lane** (money). Patch: `
   - A payment that never gave coins: a refund fails at Stripe, and support then sends too little.
   - Support had sent the whole payment back before our refund went out. Support's refund fails, and the next one sent is too little.
   - Support sends a failed refund again, and our 15-minute retry takes it for another refund of ours.
+- When support's refund of a whole payment has failed by the time we hear of it, our own refund still goes out. Before, it was dropped, for a payment that never gave coins.
 
 **Alerts for support (nothing a player sees)**
 
@@ -17,9 +18,9 @@ Goes in after #1814 and before coins go on sale. **Full lane** (money). Patch: `
 | refund … made by hand for one of ours sent too little / too much … | refund … made by hand sent too little / too much … |
 
 **Tests**
-- Two new tests in `stripe.test.ts`. In the money stories, support now sometimes sends too little after a refund fails. Both files fail on 270d10162 and pass now.
-- Checks changed: the three in `stripe.test.ts` that hold the hand-refund alert's words drop "for one of ours". None removed.
-- Run by the author: 245 unit tests and 1,680 money stories on the final code, all clean.
+- Three new tests in `stripe.test.ts`. In the money stories, support now sometimes sends too little after a refund fails. Both files fail on 270d10162 and pass now.
+- Checks changed: the three in `stripe.test.ts` that hold the hand-refund alert's words drop "for one of ours". The made-up events of two more now carry the payment's amount, as Stripe's do. None removed.
+- Run by the author: 246 unit tests and 1,680 money stories on the final code, all clean.
 - Not run: the browser specs, and nothing was tried against Stripe itself.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
