@@ -800,6 +800,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   something during a turn is sent with `remember` false and sent again after the turn, never kept in its place.
 - **A new key is a new canvas, so it's drawn again** (Dec 24, [story](../docs/history/lessons.md#the-woodpecker-that-left-after-his-first-peck-dec-24-2026)):
   the effect that draws a canvas depends on whatever its `key` does. A test of a drawn figure reads its pixels, after the moment that changes it.
-- **Finding nothing is an answer to keep, and art is drawn ahead for the next moment only** (Dec 24, [story](../docs/history/lessons.md#the-search-that-never-stopped-and-636-poses-for-one-checkmate-dec-24-2026)):
+- **Finding nothing is an answer to keep, and art is drawn ahead for the next moment only** (Dec 24, [story](../docs/decisions/2026-12-24-no-place-searched-once.md)):
   what's looked for on a timer remembers that it found nothing, with all it read, until that changes. Count the frames a warm-up draws: only what the next
   moment can show. A change to a boss's figure, words or warm-up runs his `@perf` test, before and after: CI never does.

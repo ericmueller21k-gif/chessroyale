@@ -7,3 +7,11 @@
   opens without his head moving (a banner leaving, the bar changing rows) is seen at the next look, 100 ms at most. No slow retry is needed.
 - **Where words stand is unchanged:** 1,848 skipped searches in 16 battles were run anyway in a test copy, and none would have answered differently.
 - **Not chosen:** remembering places found too (a line already keeps its place), or making the first search cheaper, which would change how a place is picked.
+
+## The story: the search that never stopped, and 636 poses for one checkmate
+
+Three boss moments had grown several times slower on a weak phone over five weeks, each past its own limit, and nobody knew: those tests are
+run by hand, because they measure the machine. The ninja's words fit nowhere on a phone, so the game searched for a place ten times a second
+and found none each time. Chandy's checkmate shows 27 poses, but all 636, for every rifle and every reach, were being drawn during the
+battle, under his beam and his Dodge. Both had been added to fix something else, and both looked right. Running the commit that set each
+limit against main, in turn, showed how much had been lost and where.
