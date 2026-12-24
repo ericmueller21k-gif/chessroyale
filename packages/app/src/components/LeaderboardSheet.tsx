@@ -1,6 +1,7 @@
 import { cutLabel, isCrowdFifty, roundLive, scoreDp, towerView, type GameView, type TeamPick } from "../game.ts";
 import { RaceTower } from "./RaceTower.tsx";
 import { t } from "../i18n/index.ts";
+import { useEscape } from "../hooks.ts";
 
 /**
  * The full leaderboard as a sheet over the game: the team picked on the scoreboard (`pick`), or your own team. A 50 v 50's list with
@@ -8,6 +9,7 @@ import { t } from "../i18n/index.ts";
  */
 export function LeaderboardSheet({ match, pick, onClose }: { match: GameView; pick?: TeamPick; onClose: () => void }) {
   const view = towerView(match, pick);
+  useEscape(onClose);
   return (
     <div class="tower-overlay" role="dialog" aria-label={t("match.leaderboard")} onClick={onClose}>
       <div class="tower-sheet" onClick={(e) => e.stopPropagation()}>

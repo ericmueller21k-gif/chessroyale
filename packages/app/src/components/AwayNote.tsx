@@ -1,5 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
+import { useEscape } from "../hooks.ts";
 import { FdButton } from "./FrontDoor.tsx";
 
 /**
@@ -25,11 +26,12 @@ export function AwayNote() {
     sync();
     return () => void subs.delete(sync);
   }, []);
-  if (!on) return null;
   const ok = () => {
     pending = false;
     setOn(false);
   };
+  useEscape(ok, on);
+  if (!on) return null;
   return (
     <div class="fd-sheet-scrim away-scrim" onClick={(e) => e.target === e.currentTarget && ok()}>
       <div class="fd-sheet away-note" role="alertdialog" aria-modal="true" aria-labelledby="away-title" aria-describedby="away-text">

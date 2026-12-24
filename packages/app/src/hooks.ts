@@ -24,6 +24,21 @@ export function useRedrawOn(source: Listen | { subscribe: Listen } | null | unde
   return changes;
 }
 
+/**
+ * Escape closes a window: its own, heard before anything under it (a page layer, the town, a match), from the frame that draws it. `on`:
+ * false while it's closed, for a window that draws nothing then.
+ */
+export function useEscape(onClose: () => void, on = true): void {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useLayoutEffect(() => {
+    if (!on) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), close.current());
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
+  }, [on]);
+}
+
 export const seenKey = (b: Pick<BoardView, "id" | "generation">) => `${b.id}:${b.generation}`;
 
 /** How often a screen that draws every frame draws its still parts (ms): as often as your move's screen draws (Play). */

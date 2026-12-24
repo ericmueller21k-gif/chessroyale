@@ -27,7 +27,7 @@ const OUTS = /^(×|✕|✖|x|close|cancel|ok|okay|done|back|not now|no thanks|no
 /** In the page, before the app: what plays, what changes, and what's on screen. */
 function probe() {
   const w = window as any;
-  const songs = new Set<{ node: AudioBufferSourceNode; long: number }>();
+  const songs = new Set<{ node: AudioBufferSourceNode; long: number; at: number; end: number }>();
   const to = new WeakMap<AudioNode, Set<AudioNode | AudioParam>>();
   const T: any = (w.__tapper = { sounds: 0, stores: 0, songs, ids: new WeakMap<Element, number>(), next: Math.floor(Math.random() * 1e9) * 1000 });
   const { connect, disconnect } = AudioNode.prototype;
@@ -45,8 +45,10 @@ function probe() {
     T.sounds++;
     const long = this.buffer?.duration ?? 0;
     if (this.loop || long > 8) {
-      const s = { node: this, long };
+      const s = { node: this, long, at: a[0] ?? 0, end: Infinity };
       songs.add(s);
+      const stop = this.stop;
+      this.stop = (when = 0) => ((s.end = when), stop.call(this, when));
       this.addEventListener("ended", () => songs.delete(s));
     }
     return start.apply(this, a as any);
@@ -104,7 +106,8 @@ function probe() {
       blank: !(document.body.innerText ?? "").trim() && ![...document.querySelectorAll("canvas, img, svg, video")].some(shown),
       crash: document.querySelector(".crash")?.textContent?.slice(0, 200) ?? null,
       locked: !!document.querySelector("#rotate-lock") && !!shown(document.querySelector("#rotate-lock")!),
-      songs: [...songs].map((s) => ({ long: Math.round(s.long * 10) / 10, loop: s.node.loop, heard: Math.round(heard(s.node) * 1000) / 1000 })).filter((s) => s.heard > 0.004),
+      // (One put on the clock for later, as the town's next pass is, isn't playing yet.)
+      songs: [...songs].filter((s) => s.at <= s.node.context.currentTime && s.end > s.node.context.currentTime).map((s) => ({ long: Math.round(s.long * 10) / 10, loop: s.node.loop, heard: Math.round(heard(s.node) * 1000) / 1000 })).filter((s) => s.heard > 0.004),
       steps: history.length,
     };
   };
@@ -237,7 +240,8 @@ async function run(page: Page, n: number, newcomer: boolean) {
       !before || !after || asked !== reqs || opened !== wins || page.url() !== url || after.focus !== before.focus || after.scrolls !== before.scrolls || after.stores !== before.stores || after.changes.some((c) => !before.changes.includes(c));
     let ok = answered();
     if (!ok && !t.off && !t.on) (await wait(1200), (after = await changed()), (ok = answered()));
-    if (t.off || t.on || t.field) return;
+    // (A scene's screen is drawn with buttons that do nothing: scenes.ts.)
+    if (t.off || t.on || t.field || /[?&]scene=/.test(url)) return;
     const b = buttons.get(key) ?? { tries: 0, dead: 0 };
     b.tries++;
     if (!ok) b.dead++;
@@ -311,7 +315,7 @@ async function run(page: Page, n: number, newcomer: boolean) {
     for (const x of l.windows) {
       const first = over.get(x.id);
       if (first === undefined) over.set(x.id, `${l.path}|${base}`);
-      else if (first !== `${l.path}|${base}`) await find("window over another screen", `${x.label} [${x.cls}]: ${first} → ${l.path}|${base}`);
+      else if (x.top && first !== `${l.path}|${base}`) await find("window over another screen", `${x.label} [${x.cls}]: ${first} → ${l.path}|${base}`);
     }
     if (l.locked) {
       size = pick(mine);

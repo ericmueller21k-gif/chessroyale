@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEscape } from "../hooks.ts";
 import { START_FEN, applyMove, toSan } from "@chessroyale/chess";
 import { Board } from "./Board.tsx";
 import { Chevrons } from "./HistoryNav.tsx";
@@ -56,6 +57,7 @@ export function Breakdown({
   // (On the result page the first move's board is open when nothing cost you: the review shows with no tap.)
   const [open, setOpen] = useState<MoveRecord | null>(costly[0] ?? null);
   const short = you !== undefined && line !== undefined ? line - you : null;
+  useEscape(() => onClose?.(), !inline);
   if (inline) return <InlineReview moves={moves} dp={dp} solo={solo} estRating={estRating} />;
   return (
     <div class="breakdown" role="dialog" aria-label={t("results.moveByMove")}>

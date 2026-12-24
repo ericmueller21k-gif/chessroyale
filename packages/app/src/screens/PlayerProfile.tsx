@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
-import { useRedrawOn } from "../hooks.ts";
+import { useEscape, useRedrawOn } from "../hooks.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -183,6 +183,7 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
   const [drawing, setDrawing] = useState(drawFirst && !u?.nameHeld);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useEscape(onClose);
   if (!u) return null;
   const save = async () => {
     setBusy(true);

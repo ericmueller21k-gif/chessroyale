@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { asAdmin, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
+import { asAdmin, asSignedIn, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 
@@ -253,4 +253,49 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
   // The column's live line under FRIENDS (its "Playing now" list went, Nov 7): online and the games played today (Eric, Nov 28).
   await expect(panel.locator(".rc-online")).toHaveText(/^(\d{1,3}(,\d{3})* games played today|You can start a game any time)$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
+test("a window over a page is the first thing Escape and Back close: the page under it stays (Dec 24, the tapper)", async ({ page, isMobile }) => {
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "windows");
+  await page.goto("/?nolanding");
+  const feedback = page.getByRole("dialog", { name: "We'd love your feedback" });
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/settings/);
+  const report = page.getByRole("button", { name: /feedback/i }).first();
+  await report.click();
+  await expect(feedback).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(feedback).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings/);
+  await report.click();
+  await expect(feedback).toBeVisible();
+  await page.goBack();
+  await expect(feedback).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings/);
+  // (Closed by its ✕, its step goes with it: the next Back is the page's.)
+  await report.click();
+  await feedback.getByRole("button", { name: "Close" }).click();
+  await expect(feedback).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+
+  await page.goto("/profile?nolanding");
+  const edit = page.getByRole("dialog", { name: "Edit name & icon" });
+  await page.getByRole("button", { name: "Edit name & icon" }).click();
+  await expect(edit).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+
+  if (isMobile) return;
+  // The right column's chat outlives the page beside it.
+  await page.goto("/?nolanding");
+  await page.getByRole("button", { name: "Events", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/events/);
+  await page.getByRole("button", { name: "Turn on chat" }).click();
+  const ask = page.getByRole("dialog", { name: "Turn on chat?" });
+  await expect(ask).toBeVisible();
+  await page.goBack();
+  await expect(ask).toHaveCount(0);
+  await expect(page).toHaveURL(/\/events/);
 });
