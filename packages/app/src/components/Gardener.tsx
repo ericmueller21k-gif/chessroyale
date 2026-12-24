@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GARDEN_ART, WATER_BEATS, growthArt, growthAt, withPiece, withoutPiece, type GardenView } from "@chessroyale/chess";
 import { BOSS_POWERS, type WaterGrowth } from "@chessroyale/core";
 import { SWEEP_MS } from "../characters/effects/gardener.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { pickLine } from "../characters/boss-beats.ts";
 import { bossKit, type BossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
@@ -267,8 +268,7 @@ function useWake(times: readonly number[]): void {
  * when a seed leaves, lands or finishes.
  */
 function SeedFlights({ orientation }: { orientation: Orientation }) {
-  const [, bump] = useState(0);
-  useEffect(() => onTosses(() => bump((n) => n + 1)), []);
+  useRedrawOn(onTosses);
   const now = Date.now();
   const wake: number[] = [];
   const out: preact.JSX.Element[] = [];

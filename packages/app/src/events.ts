@@ -1,5 +1,5 @@
 import { deviceNow } from "./device-time.ts";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import {
   WEEKLY_CUP,
   checkInOpensAt,
@@ -114,7 +114,7 @@ if (typeof document !== "undefined")
 /** The shared list (null until the first answer). Any screen using it keeps the poll going. */
 export function useEvents(): CupList | null {
   const [, redraw] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = () => redraw((n) => n + 1);
     listeners.add(f);
     if (!list || listeners.size === 1) void refreshEvents();

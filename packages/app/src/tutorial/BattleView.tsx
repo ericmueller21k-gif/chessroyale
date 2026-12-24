@@ -1,5 +1,5 @@
-import { useEffect, useReducer } from "preact/hooks";
 import { BoardFoot } from "../board-foot.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
 import { game } from "../lazy-game.ts";
 import type { SoloMatch } from "../solo.ts";
@@ -18,11 +18,7 @@ const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends:
 
 /** A scripted battle (solo-demo.ts) on the game's own screens, in the frame App.tsx gives a battle alone. */
 export function BattleView({ match }: { match: SoloMatch }) {
-  const [, draw] = useReducer((n: number, _: void) => n + 1, 0);
-  useEffect(() => {
-    draw();
-    return match.subscribe(() => draw());
-  }, [match]);
+  useRedrawOn(match);
   const S = screens;
   const p = match.phase;
   if (!S || !match.runner) return null;

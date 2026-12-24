@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SQUADS, pausedLine } from "@chessroyale/core";
 import { FdButton } from "../components/FrontDoor.tsx";
 import type { PartyClient } from "../squads.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { InviteFriends } from "../components/Friends.tsx";
 import { JoinCode } from "../components/JoinCode.tsx";
 import { isPaused, useServerStatus } from "../status.ts";
@@ -41,8 +42,7 @@ export function PartySheet({
   useServerStatus();
   const resting = isPaused("squads") ? pausedLine("squads") : null;
   const [copied, setCopied] = useState(false);
-  const [, redraw] = useState(0);
-  useEffect(() => party?.subscribe(() => redraw((n) => n + 1)), [party]);
+  useRedrawOn(party);
   // Escape closes it from its first frame (a layout effect: an effect waits for a paint, and an Escape pressed
   // meanwhile was lost), and as the ✕ does now: the latest onClose, which leaves the party made since it opened.
   const close = useRef(onClose);

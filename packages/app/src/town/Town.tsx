@@ -353,7 +353,7 @@ export function TownScreen({
   const narrowNow = useRef(false);
   // (Under a crate opening's layer too, Dec 2: crate-open/cover.ts.)
   const [crateUp, setCrateUp] = useState(openingUp);
-  useEffect(() => onOpeningUp(setCrateUp), []);
+  useLayoutEffect(() => onOpeningUp(setCrateUp), []);
   // (Under a page layer, the same: no frames while it can't be seen. `covered`.)
   narrowNow.current = narrow || covered || crateUp;
   useEffect(() => ctl.current?.squeeze(narrow || covered || crateUp), [narrow, covered, crateUp]);

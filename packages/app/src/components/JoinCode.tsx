@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { useFriends } from "../friends.ts";
 
 /**
@@ -23,7 +23,7 @@ const toggle = (code: string) => {
 export function useCodeHidden(code: string) {
   const { state } = useFriends();
   const [, set] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fn = () => set((n) => n + 1);
     listeners.add(fn);
     return () => void listeners.delete(fn);

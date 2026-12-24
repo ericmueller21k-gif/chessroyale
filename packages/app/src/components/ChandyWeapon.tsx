@@ -12,7 +12,7 @@
  * screen (the phone's bar, the computer's side) draws it.
  */
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useReducer, useRef } from "preact/hooks";
+import { useLayoutEffect, useReducer, useRef } from "preact/hooks";
 import { BOSS_POWERS, CHANDY_MOVES, type ChandyMove } from "@chessroyale/core";
 import type { ChandyView } from "@chessroyale/chess";
 import { CHANDY_RIFLE, RIFLE_STAGES, type RifleStage } from "../characters/chandy.ts";
@@ -79,7 +79,7 @@ const setOpened = (key: string | null) => {
 /** The tap target over his figure (`place`: where it stands), and the screen when it's open there. */
 export function ChandyLook({ match, place }: { match: GameView; place: "bar" | "side" }) {
   const [, redraw] = useReducer((n: number, _: unknown) => n + 1, 0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = () => redraw(undefined);
     listeners.add(f);
     const off = match.subscribe(f);

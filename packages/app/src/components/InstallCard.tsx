@@ -1,5 +1,5 @@
-import { useEffect, useState } from "preact/hooks";
 import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall } from "../install.ts";
+import { useRedrawOn } from "../hooks.ts";
 
 /**
  * Settings' first section, "THE APP" (Eric, Nov 20: "just put it in the settings ... somewhere near the top"): install HunChess as an
@@ -8,8 +8,7 @@ import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall }
  * or a browser that can't install, the button is greyed and the line says why.
  */
 export function InstallCard() {
-  const [, rerender] = useState(0);
-  useEffect(() => onInstallChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onInstallChange);
   const installed = isStandalone();
   const ios = !installed && isIos();
   const live = !installed && !ios && canPromptInstall();

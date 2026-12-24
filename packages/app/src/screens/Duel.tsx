@@ -8,6 +8,7 @@ import { createPortal } from "preact/compat";
 import { RANKED_1V1, controlLabel, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { Board } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { Avatar } from "../components/Items.tsx";
@@ -44,7 +45,7 @@ import { clockTime } from "../events.ts";
  */
 function useSession(s: { subscribe(fn: () => void): () => void }, running: boolean, ms = 100): number {
   const [, redraw] = useState(0);
-  useEffect(() => s.subscribe(() => redraw((n) => n + 1)), [s]);
+  useRedrawOn(s);
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => redraw((n) => n + 1), ms);

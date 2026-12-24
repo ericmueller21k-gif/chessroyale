@@ -117,7 +117,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
   const stick = useRef(true);
   const turnOn = useTurnChatOn();
   const on = chatOn();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const offStore = globalChat.on(() => redraw((n) => n + 1));
     const offOn = onChatOn(() => redraw((n) => n + 1));
     return () => {

@@ -14,6 +14,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { BOARD_SKINS, boardFrame, boardItemId, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
 import { account, beatSantaOf, boardOn, buyBoard, itemPrice, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { OnTop } from "../back-steps.ts";
 import { Coin } from "../components/Coin.tsx";
 import { chunk } from "../stale.ts";
@@ -60,8 +61,7 @@ export function Swatch({ board }: { board: BoardSkin }) {
 type Preview = typeof import("./BoardPreview.tsx");
 
 export function BoardKeeper({ close }: { close: () => void }) {
-  const [, changed] = useState(0);
-  useEffect(() => onAccountChange(() => changed((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const shop = account().profile?.shop;
   const coins = shop?.coins ?? 0;
   const rows = boardRows({ coins, owned: shop?.owned ?? [], worn: boardOn(), peak: peakTierOf(), santa: beatSantaOf(), guest: !account().profile || limitedGuest() });

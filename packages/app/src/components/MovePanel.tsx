@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal, memo } from "preact/compat";
 import { aloneFrame, bossAlone, cutLabel, roundLive, scoreDp, towerView, type BossView, type GameView } from "../game.ts";
 import { popOffHolding, sawSwapHolding } from "@chessroyale/chess";
@@ -283,7 +283,7 @@ const panelSet = (next: Partial<Pick<typeof panel, "tab" | "sheet">>) => {
 };
 function usePanel() {
   const [, redraw] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = () => redraw((n) => n + 1);
     panel.subs.add(f);
     return () => void panel.subs.delete(f);

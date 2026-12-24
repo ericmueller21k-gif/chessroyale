@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { CROWD_PARTY_MAX, DEFAULT_SETTINGS, modeSettings } from "@chessroyale/core";
 import type { MatchChat } from "../chat.ts";
+import { useRedrawOn } from "../hooks.ts";
 import type { PartyClient } from "../squads.ts";
 import { InviteSheet } from "../components/Friends.tsx";
 import { QueueScreen, type PartySlot, type QueueParty, type QueueView } from "./Queue.tsx";
@@ -56,7 +57,7 @@ export function CrowdPartyScreen({
   const [, setTick] = useState(0);
   const [sheet, setSheet] = useState(false);
   // (Every change to the party, and a second's tick so an invite that lapses turns back into a "+" without a message.)
-  useEffect(() => client.subscribe(() => setTick((n) => n + 1)), [client]);
+  useRedrawOn(client);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(t);

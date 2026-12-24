@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 
 /**
  * Which profile is open. Anything that shows a player can open theirs: your pawn on the home screen, any name
@@ -52,7 +52,7 @@ export const profileTarget = () => target;
 
 export function useProfileTarget(): ProfileTarget | null {
   const [, set] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fn = () => set((n) => n + 1);
     listeners.add(fn);
     return () => listeners.delete(fn);

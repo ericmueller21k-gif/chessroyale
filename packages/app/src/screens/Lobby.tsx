@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { NetMatch } from "../net.ts";
 import { QueueScreen } from "./Queue.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
@@ -15,7 +15,7 @@ export function noteLinkCopied(code: string) {
 }
 function useLinkCopied(code: string) {
   const [, set] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fn = () => set((n) => n + 1);
     copiedListeners.add(fn);
     return () => void copiedListeners.delete(fn);

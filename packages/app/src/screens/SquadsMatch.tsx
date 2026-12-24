@@ -860,7 +860,7 @@ function MatchView({
 /** "Jump to my next board", as this device has it (redrawn when it's switched). */
 function useJumpNext(): boolean {
   const [on, setOn] = useState(squadsJumpNext);
-  useEffect(() => onPrefsChange(() => setOn(squadsJumpNext())), []);
+  useLayoutEffect(() => onPrefsChange(() => setOn(squadsJumpNext())), []);
   return on;
 }
 

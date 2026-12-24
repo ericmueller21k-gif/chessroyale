@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { isMuted, onMuteChange, setMuted, unlockAudio } from "../sound.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { crowdAnimations, crowdTrail, onPrefsChange, setCrowdAnimations, setCrowdTrail } from "../prefs.ts";
@@ -181,7 +182,7 @@ export function CycleRow({ label, value, lit, onClick }: { label: string; value:
 /** Sound on or off (the same switch as the sound button). */
 function SoundRow() {
   const [m, setM] = useState(isMuted());
-  useEffect(() => onMuteChange(() => setM(isMuted())), []);
+  useLayoutEffect(() => onMuteChange(() => setM(isMuted())), []);
   return (
     <SwitchRow
       label="Sound"
@@ -196,9 +197,8 @@ function SoundRow() {
 
 /** Music on or off (Settings → Sound's switch): greyed while the sound is off, which silences it too. */
 function MusicRow() {
-  const [, rerender] = useState(0);
-  useEffect(() => onMuteChange(() => rerender((n) => n + 1)), []);
-  useEffect(() => onMusicChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onMuteChange);
+  useRedrawOn(onMusicChange);
   const m = isMuted();
   return <SwitchRow label="Music" on={!m && musicOn()} disabled={m} onClick={() => setMusicOn(!musicOn())} />;
 }
@@ -208,8 +208,7 @@ function MusicRow() {
  * is off, and can't be switched, while the animations are off). Kept in step with Settings through onPrefsChange.
  */
 function AnimationRows({ crowd, own }: { crowd: boolean; own?: OwnAnimations }) {
-  const [, rerender] = useState(0);
-  useEffect(() => onPrefsChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onPrefsChange);
   const anim = crowdAnimations();
   const trail = crowdTrail();
   if (own) return <SwitchRow label="Animations" on={own.on} onClick={own.toggle} />;

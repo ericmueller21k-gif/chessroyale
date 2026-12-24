@@ -4,6 +4,7 @@ import { Fragment } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useInnerStep } from "../back-steps.ts";
+import { useRedrawOn } from "../hooks.ts";
 import {
   BOSS_CRATES,
   CHEST_TEXT,
@@ -2161,8 +2162,7 @@ const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%,
 function BoardsTab() {
   const { profile } = useAccount();
   // (A free pick changes only this device's prefs, not the account: drawn again on either.)
-  const [, redraw] = useState(0);
-  useEffect(() => onPrefsChange(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onPrefsChange);
   const owned = profile?.shop?.owned ?? [];
   const copies = profile?.locker?.items ?? [];
   const on = boardOn();

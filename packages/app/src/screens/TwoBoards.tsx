@@ -7,6 +7,7 @@ import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { COMPUTER_LAYOUT, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { twoBoardSizes, type TwoBoardSizes } from "../characters/two-boards-size.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { PaneProvider, type Pane } from "../pane.ts";
 import { play } from "../sound.ts";
 import { theChampion } from "../champion-on.ts";
@@ -31,7 +32,7 @@ import "./two-boards.css";
 export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch; draw: (game: GameView) => ComponentChildren; exit: () => MatchExit | null; onLeave: () => void }) {
   const [, bump] = useState(0);
   const redraw = useCallback(() => bump((n) => n + 1), []);
-  useEffect(() => tb.subscribe(redraw), [tb]);
+  useRedrawOn(tb);
   // (A turn's clock that starts later, or a strike ending, changes who waits: drawn again a few times a second while the match is on.)
   useEffect(() => {
     if (tb.over) return;

@@ -4,6 +4,7 @@ import { BATTLE_TOWER, TOWER_PARTY } from "@chessroyale/core";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { InviteSheet } from "../components/Friends.tsx";
 import { PARTY_COLORS } from "../board/logic.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
 import { account } from "../account.ts";
 import { maiaEarly } from "../boss-brain.ts";
@@ -51,7 +52,6 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
   /** The squad heads-up (Dec 4: squadHeadsUp), with what its go button does, and its "Don't show this again" box. */
   const [heads, setHeads] = useState<{ go: string; then: () => void } | null>(null);
   const [never, setNever] = useState(false);
-  const [, redraw] = useState(0);
   /**
    * The parties open to newcomers (null: not read yet), read as the card opens and every TOWER_PARTY.listPollMs while it shows; `message`,
    * why you can't join one (a guest where signing in is set up), shown in the list's box, and then it isn't read again while the card shows.
@@ -76,7 +76,7 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
   }, []);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
-  useEffect(() => onTowerParty(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onTowerParty);
   const load = async () => {
     if (standIn) return (setBusy(false), setSt(standIn.state));
     setBusy(true);
@@ -380,10 +380,9 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
  * it ends your climb or takes it back floors). The leader's button says where START goes, from the plan (the review of #835, finding 10).
  */
 export function TowerPartyUp() {
-  const [, redraw] = useState(0);
   const [ask, setAsk] = useState<{ kind: "ready" | "start"; heading: string; note: string; headsUp?: true } | null>(null);
   const [never, setNever] = useState(false);
-  useEffect(() => onTowerParty(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onTowerParty);
   const p = towerParty();
   const view = p?.party ?? null;
   const leading = !!p?.isLeader;

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { cutLabel, myTeam, roundLive, scoreDp, towerView, type GameView, type TeamPick } from "../game.ts";
 import { LeaderboardSheet } from "./LeaderboardSheet.tsx";
 import { RaceTower } from "./RaceTower.tsx";
@@ -73,7 +73,7 @@ export function MiniTower({
 }) {
   // (Without `open` from its place, the space under the board's view, kept in step.)
   const [own, setOwn] = useState(() => underBoardView().open);
-  useEffect(() => (openProp === undefined ? onPrefsChange(() => setOwn(underBoardView().open)) : undefined), [openProp === undefined]);
+  useLayoutEffect(() => (openProp === undefined ? onPrefsChange(() => setOwn(underBoardView().open)) : undefined), [openProp === undefined]);
   const open = openProp ?? own;
   const [sheet, setSheet] = useState(false);
   // (Measured before the first paint, from the room it last had: a scoreboard drawn anew (the chat tab's Back, a screen

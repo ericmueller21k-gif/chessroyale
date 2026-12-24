@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { BOSS_DIFFICULTY, bossDef, ultimatesWon, unlockFloor, type BossDifficultyId } from "@chessroyale/core";
 import { towerApi } from "./tower.ts";
 import { testParams } from "./test-switches.ts";
@@ -65,7 +65,7 @@ export const beatenNow = (): ReadonlyMap<string, BossDifficultyId | null> => bea
 /** The bosses unlocked, kept fresh while the screen is up. */
 export function useUnlocks(): readonly string[] {
   const [, redraw] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = () => redraw((n) => n + 1);
     subs.add(f);
     refreshUnlocks();
@@ -126,7 +126,7 @@ export const unlockNoticeText = (id: string): string => `${bossDef(id)?.name ?? 
 /** The boss whose notice is up (null: none), and its OK. */
 export function useUnlockNotice(): [string | null, () => void] {
   const [, redraw] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = () => redraw((n) => n + 1);
     noticeSubs.add(f);
     return () => {

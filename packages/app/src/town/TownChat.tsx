@@ -168,7 +168,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
 
   // The computer's size (a window crossing it) changes the box's size and type; the test switches can turn on late (the
   // account loads after the town opens), which is when the field appears.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mq = matchMedia(media(CHAT.computerQuery));
     const on = () => setComputer(mq.matches);
     mq.addEventListener("change", on);

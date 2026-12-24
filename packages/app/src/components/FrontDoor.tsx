@@ -1,7 +1,8 @@
 import { Fragment, type ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
 import { liveLineParts, type LiveCounts } from "../live.ts";
@@ -80,8 +81,7 @@ export function DressedPawn({
   tapLabel?: string;
 }) {
   const pawn = useRef<HTMLSpanElement>(null);
-  const [, redraw] = useState(0);
-  useEffect(() => (own ? onAccountChange(() => redraw((n) => n + 1)) : undefined), [own]);
+  useRedrawOn(own ? onAccountChange : null);
   const pawnSide = own ? sideOfPawn(myPawnColor()) : side;
   // Home's hero pawn hops, on a computer as on a phone, not under reduced motion (Eric: "add the bounce effect every 30
   // seconds like we have in autochess"; Oct 24: it never hopped on a computer, because this check and the hop's CSS were

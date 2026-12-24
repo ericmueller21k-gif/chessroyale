@@ -147,7 +147,7 @@ export function TownChatTools({ map = false, mapDisabled = false, pages }: { map
   const mode = useChatMode();
   const [open, setOpen] = useState(false);
   const [mapShown, setMapShown] = useState(mapOn);
-  useEffect(() => onMapOn(() => setMapShown(mapOn())), []);
+  useLayoutEffect(() => onMapOn(() => setMapShown(mapOn())), []);
   return (
     <div class="town-tools">
       {map && (

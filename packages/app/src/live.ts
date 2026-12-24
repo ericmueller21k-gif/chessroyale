@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { FRONT_DOOR, LIVE_LINE, type Activity } from "@chessroyale/core";
 import { limitedGuest } from "./account.ts";
 
@@ -177,7 +177,7 @@ export function watchLive(): () => void {
 /** The live numbers, refreshed every few seconds while the calling screen is open (null until known). */
 export function useLive(): LiveCounts | null {
   const [, set] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fn = () => set((n) => n + 1);
     listeners.add(fn);
     watchers++;
