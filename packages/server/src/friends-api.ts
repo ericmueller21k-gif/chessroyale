@@ -89,7 +89,7 @@ export async function handleFriendsApi(request: Request, env: FriendsEnv, waitUn
   const needSignIn = signInRequired(env);
   if (needSignIn && !isSignedIn(me)) return get ? json({ signIn: true }) : json({ message: SIGN_IN_FOR_FRIENDS }, 401);
   if (request.method === "GET" && path === "/api/friends/search") return json({ players: await searchPlayers(sql, me.id, url.searchParams.get("q") ?? "", needSignIn) });
-  const answer = async () => json({ state: await friendsState(sql, me.id, now, presenceOf) });
+  const answer = async () => json({ state: await friendsState(sql, me.id, now, presenceOf), now });
   if (get) return answer();
 
   const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;

@@ -806,6 +806,7 @@
    "dodged": null
   }
  },
+ "now": 1797885000000,
  "beatSanta": true,
  "tutorials": [],
  "tutorialsWaiting": [
@@ -1284,6 +1285,7 @@
    "dodged": null
   }
  },
+ "now": 1797885000000,
  "beatSanta": true,
  "tutorials": [],
  "tutorialsWaiting": [

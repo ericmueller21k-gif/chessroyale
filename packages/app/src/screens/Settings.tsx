@@ -24,7 +24,7 @@ import { LANGUAGES, lang, pickLang, t, told, type Key, type Lang } from "../i18n
 import { Fit } from "../components/Fit.tsx";
 import { clearAllPremoves } from "../board/yours.ts";
 import { hapticWay, vibrationGreyed } from "../haptics.ts";
-import { REEL_VOICES, getReelVoice, isMuted, onMuteChange, previewPieceSound, previewReel, setMuted, setReelVoice, soundReport, unlockAudio, type ReelVoice } from "../sound.ts";
+import { REEL_VOICES, getReelVoice, isMuted, onMuteChange, previewPieceSound, previewReel, setMuted, setReelVoice, soundReport, stopReelPreview, unlockAudio, type ReelVoice } from "../sound.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup, worded } from "../lazy.tsx";
 import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
@@ -478,6 +478,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
   const { config, profile, failed } = useAccount();
   useRedrawOn(onMuteChange);
   useRedrawOn(onMusicChange);
+  useEffect(() => stopReelPreview, []);
   // (Testing's switches read as they are now: who's a tester is known once the account loads.)
   useRedrawOn(onPrefsChange);
   const [anim, setAnim] = useState(crowdAnimations);

@@ -52,6 +52,25 @@ describe("loading the account", () => {
     expect(testSwitchesAllowed()).toBe(true);
   });
 
+  it("a phone's clock set ahead or behind: a lockout ends when the server's does, in every mode (Dec 24)", async () => {
+    const min = 60_000;
+    for (const off of [-3 * 3_600_000, 0, 40 * min]) {
+      // The server's clock is `off` behind the phone's; the lockouts have 20, 10 and no minutes to run.
+      const now = Date.now() - off;
+      const l = (left: number) => ({ count: 3, lockedUntil: left ? now + left * min : null });
+      vi.stubGlobal("fetch", async (path: string) =>
+        Response.json(path.startsWith("/api/auth/config") ? CONFIG : { ...PROFILE, now, leaves: l(20), modeLeaves: { crowd: l(10), squads: l(0) } }),
+      );
+      await loadAccount();
+      const p = account().profile!;
+      const left = (x: { lockedUntil: number | null } | null | undefined) => Math.round((x!.lockedUntil! - Date.now()) / min);
+      expect(left(p.leaves), `off by ${off / min} minutes`).toBe(20);
+      expect(left(p.modeLeaves!.crowd)).toBe(10);
+      expect(p.modeLeaves!.squads!.lockedUntil).toBeNull();
+      expect(p.now, "read once").toBeUndefined();
+    }
+  });
+
   it("your profile is asked for beside the options, not after them (Nov 10: a round trip less before home knows you)", async () => {
     let meAsked = false;
     let meBeforeConfig = false;

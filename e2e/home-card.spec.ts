@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { asSignedIn, giveItems, test, wearItem } from "./helpers.ts";
 
 /**
  * Home's profile card (Eric, Nov 6; the taps split on Nov 7): a tap on your pawn opens your inventory (the shop's Locker tab); a
@@ -68,4 +68,33 @@ test("the icon and the name are keyboard buttons with a focus ring", async ({ pa
   expect(await name.evaluate((e) => [e.matches(":focus-visible"), getComputedStyle(e).outlineStyle])).toEqual([true, "solid"]);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/profile\/[A-Za-z0-9_-]+$/);
+});
+
+test("phone: a hat at the top of its box stays clear of View profile's words, which don't move; with no hat the pawn is as it was (Dec 24)", async ({ page }) => {
+  test.skip(test.info().project.name === "desktop", "a computer's card has the room");
+  await page.goto("/?nolanding");
+  await asSignedIn(page);
+  const [skin, hood] = await giveItems(page, [{ def: "gingerbread", color: "yellow" }, { def: "easter-bunny-hood", color: "yellow" }]);
+  const read = async () => {
+    const out = [];
+    await page.goto("/?nolanding");
+    await expect(page.locator(".fd-hero .avatar")).toBeVisible();
+    for (const [w, h] of [[360, 800], [390, 844], [430, 932]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      out.push(await page.evaluate(() => {
+        const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        const [pawn, avatar, words] = [box(".fd-hero .fd-pawn-hero"), box(".fd-hero .avatar"), box(".fd-hero-profile-text")];
+        // (The highest an item may rise: 9 points above the pawn's square.)
+        return { words: [words.x, words.y], whole: avatar.height / pawn.height, room: avatar.y - 0.09 * avatar.height - words.bottom };
+      }));
+    }
+    return out;
+  };
+  const bare = await read();
+  for (const b of bare) expect(b.whole, "no hat: the pawn's own size").toBeCloseTo(0.89, 2);
+  await wearItem(page, "skin", skin!);
+  await wearItem(page, "head", hood!);
+  const worn = await read();
+  expect(worn.map((x) => x.words), "the line stays put").toEqual(bare.map((x) => x.words));
+  for (const x of worn) expect(x.room, "the tip under the words").toBeGreaterThanOrEqual(1);
 });
