@@ -1,0 +1,31 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { expect } from "@playwright/test";
+import { test } from "../../e2e/helpers.ts";
+import { SIX, THEME } from "./nine.ts";
+import { account } from "./watch-account.ts";
+/**
+ * The row of numbers over the board in a computer's 50 v 50, in one page made every window from 1100 to 1920 wide and 600 to 1080 tall, with the widest numbers a game can show and everyday ones: room to the board's clock (as it is, and at its widest, 102 px),
+ * the least room between two neighbors' words, how far the row starts left of the board, what stands under it there, and the type's size. cfsweep.json; pictures cfs-<window>-<row>.png at CF_SHOTS=1100x700,... (each with everyday, widest and negative numbers).
+ */
+const OUT = process.env.STILLS_OUT!; mkdirSync(OUT, { recursive: true });
+const ROWS: Record<string, string[]> = { everyday: ["6", "12/50", "in 9 moves", "16/50", "+0.8", "+0.4"], early: ["4", "50/50", "in 11 moves", "T34/50", "−2.5", "+2.0"], cut: ["14", "50/50", "34 v 34", "T34/50", "+10.5", "+11.0"], late: ["42", "2/2", "1 v 1 at move 43", "T2/2", "+112.5", "+108.5"], widest: ["42", "50/50", "1 v 1 at move 43", "T34/50", "+112.5", "+112.5"], minus: ["10", "50/50", "in 14 moves", "T34/50", "−12.5", "−10.5"] };
+const SHOTS = (process.env.CF_SHOTS ?? "1100x700,1140x700,1180x700,1200x768,1280x720,1366x768,1440x900,1536x730,1886x959,1920x1080").split(",");
+test(`the 50 v 50's numbers at every window (${THEME})`, async ({ browser }) => {
+  test.setTimeout(10 * 60_000); const page = await account(browser, SIX.find((s) => s.id.startsWith("laptop"))!); await page.goto("/?debug&pace=quick&mode=crowd&rounds=6&clock=280&augments=0"); await page.getByRole("button", { name: "PLAY", exact: true }).click().catch(() => undefined);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 90_000 }).toBe("play"); await page.waitForTimeout(700); const out: any[] = [];
+  const put = (name: string) => page.evaluate(([r]) => {
+    (window as any).__ghost?.remove(); const row = document.querySelector<HTMLElement>(".cf-row"), live = row?.querySelector<HTMLElement>(":scope > .hud:not([data-ghost])"); if (!row || !live) return null;
+    const ghost = live.cloneNode(true) as HTMLElement; ghost.dataset.ghost = "1"; ghost.style.display = ""; live.style.display = "none"; live.after(ghost); (window as any).__ghost = ghost; const S = [...ghost.querySelectorAll<HTMLElement>(".cf-stat")];
+    S.forEach((s, i) => { const e = s.querySelector<HTMLElement>(".cf-val")!, v = r![i]!; if (i === 3) { const [a, b] = v.split("/"); e.innerHTML = `${a!.startsWith("T") ? "T" : ""}<span>${a!.replace("T", "")}</span><span class="muted">/${b}</span>`; } else if (i === 2) e.innerHTML = `<span>${v.split(/( moves|move )/).map((w, k) => (k % 2 ? `<span class="cf-long">${w}</span>` : w)).join("")}</span>`; else e.textContent = v; });
+    const ink = (s: Element) => { const q = [...s.children].map((c) => { const g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); }); return { l: Math.min(...q.map((x) => x.left)), r: Math.max(...q.map((x) => x.right)), t: Math.min(...q.map((x) => x.top)), b: Math.max(...q.map((x) => x.bottom)) }; };
+    const I = S.map(ink), board = document.querySelector(".board.hb")!.getBoundingClientRect(), pill = [...document.querySelectorAll<HTMLElement>(".board-area *")].filter((e) => /\d:\d\d/.test(e.textContent ?? "") && e.getClientRects().length).map((e) => ({ b: e.getBoundingClientRect(), c: String(e.className) })).filter((p) => p.b.width > 40 && p.b.width < 160 && p.b.height < 40 && p.b.bottom <= board.top + 14).sort((x, y) => x.b.left - y.b.left)[0];
+    const under = new Set<string>(); const w = document.createTreeWalker(document.querySelector("#app")!, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const p = n.parentElement!; if (!n.textContent!.trim() || row.contains(p) || !p.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue; const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(); if (I.some((i) => Math.min(i.r, q.right) - Math.max(i.l, q.left) > 0.5 && Math.min(i.b, q.bottom) - Math.max(i.t, q.top) > 0.5)) under.add(n.textContent!.trim().slice(0, 24)); }
+    const last = I.at(-1)!.r, R = (n: number) => Math.round(n * 10) / 10;
+    return { n: S.length, px: parseFloat(getComputedStyle(ghost).fontSize), val: parseFloat(getComputedStyle(S[0]!.querySelector(".cf-val")!).fontSize), label: parseFloat(getComputedStyle(S[0]!.querySelector("i")!).fontSize), board: Math.round(board.width), gap: pill ? R(pill.b.left - last) : null, pill: pill ? [R(pill.b.width), pill.c.slice(0, 30)] : null, wide: pill ? R(pill.b.right - 102 - last) : null, near: R(Math.min(...I.slice(1).map((q, k) => q.l - I[k]!.r))), left: R(I[0]!.l - board.left), window: R(I[0]!.l), under: [...under], over: R(board.top - Math.max(...I.map((q) => q.b))) };
+  }, [ROWS[name]!] as const);
+  const back = () => page.evaluate(() => { (window as any).__ghost?.remove(); document.querySelectorAll<HTMLElement>(".cf-row > .hud").forEach((e) => (e.style.display = "")); });
+  const W = [...Array.from({ length: 13 }, (_, i) => 1100 + 20 * i), 1366, 1400, 1440, 1500, 1536, 1600, 1680, 1760, 1886, 1920], H = [600, 640, 680, 700, 730, 768, 800, 850, 900, 959, 1080];
+  for (const w of W) for (const h of H) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(130); for (const k of Object.keys(ROWS)) out.push({ at: `${w}x${h}`, row: k, ...(await put(k)) }); await back(); }
+  for (const s of SHOTS) { const [w, h] = s.split("x").map(Number) as [number, number]; await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); for (const k of ["everyday", "widest", "minus"]) { await put(k); await page.screenshot({ path: `${OUT}/cfs-${s}-${k}.png`, scale: "css", clip: { x: 0, y: 0, width: w, height: 130 } }); } await back(); if (s === SHOTS[0] || s === "1536x730" || s === "1440x900") { await put("everyday"); await page.screenshot({ path: `${OUT}/cfs-${s}-whole.png`, scale: "css" }); await back(); } }
+  writeFileSync(`${OUT}/cfsweep.json`, JSON.stringify(out)); await page.context().close();
+});

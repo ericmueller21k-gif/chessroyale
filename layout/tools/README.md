@@ -128,6 +128,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Every buy window: fit, odds' neighbors, scroll | `watch-buyodds` (`OD_PARTS=crates,champion,coins,forge`), then `buyodds-report.py <folder> [<main's folder>]` |
 | The 50 v 50's place column with set points and streaks ("T1", "T34", a place beside a fire); "Out at move"; the Crates tab's order; the reward card's button | `watch-ties` (`FH_PARTS=ties,result,crates,reward`), then `ties-report.py <folder> [-v]` |
 | The numbers over the board in a computer's 50 v 50: the px to the clock with the widest a game can show | `watch-cfrow` (`STILLS_AT=1100x700,1200x768,1280x720`) |
+| The same row at every computer window in one page, with the widest numbers | `watch-cfsweep` (`CF_SHOTS=1100x700,…`), then `cfsweep-report.py <folder>` |
+| Battle Tower's items (one to three, alone and in a party) at every computer window | `watch-itemsweep` (`IS_WHERE=solo,party`, `IS_N=1,2,3`), then `itemsweep-report.py <folder> <main's folder>` |
 | Home's card: name, rank and mode at their longest, every window height in between, all rides under the Tutorial button, the Events words | `watch-homecard` (`HC_PARTS=words,sweep,rides,events,queue`, `STILLS_AT=360x740,375x760`), then `homecard-report.py <folder> [<main's folder>]` |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
 | Hollow's line beside "Your move." after a wrong move into the dark | `watch-darknote` (`DN_PARTS=solo,raid`; `WATCH_BANNER=1` for the maintenance banner) |
