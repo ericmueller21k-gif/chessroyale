@@ -148,7 +148,7 @@ export interface RecentRow {
 
 /** "1st", "2nd", "3rd", "11th"; in another language, as its words write a place. */
 export function nth(n: number): string {
-  if (lang() !== "en") return t("common.nth", { n });
+  if (lang() !== "en") return n === 1 ? t("common.first") : t("common.nth", { n });
   const v = n % 100;
   return `${n}${["th", "st", "nd", "rd"][(v - 20) % 10] || ["th", "st", "nd", "rd"][v] || "th"}`;
 }

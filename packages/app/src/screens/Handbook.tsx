@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
+import { Fit } from "../components/Fit.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
 import { handbookTarget, pageOf } from "../handbook/route.ts";
@@ -218,7 +219,7 @@ function BackToTop() {
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 19V5M5 12l7-7 7 7" />
       </svg>
-      Back to top
+      <Fit k="handbook.backToTop" />
     </button>
   );
 }
@@ -289,7 +290,7 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
         <Draft admin={admin} />
         <Terms />
         <h3 id={anchor("credits")} class="faq-h3">
-          Credits and licenses
+          {t("handbook.credits")}
         </h3>
         {page.credits.map((b, k) => (
           <BlockView key={k} b={b} />

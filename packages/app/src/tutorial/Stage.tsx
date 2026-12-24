@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
@@ -88,7 +89,7 @@ function Loading({ failed }: { failed: ComponentChildren }) {
       {failed}
       {failed && (
         <button type="button" class="tut-btn tut-leave" onClick={closeTutorial}>
-          Go back
+          {t("tutorials.goBack")}
         </button>
       )}
     </div>

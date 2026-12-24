@@ -34612,6 +34612,14 @@ body.cs-on .mm-scrim {
   font-size: 24px;
   font-weight: 900;
 }
+/* (Never narrower than the English place, StageBreak's nthRoom: drawn unseen, no height of its own.) */
+.pod-you-place[data-room]::after {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 .pod-you-mid {
   display: flex;
   flex-direction: column;

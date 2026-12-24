@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ICON_SIZE, type Pixels, floodFill, remember, toHex, toRgba } from "../icon-pixels.ts";
 import { legacyIconGlyph } from "../glyph-art.ts";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
+import { t as say } from "../i18n/index.ts";
 
 export { ICON_SIZE };
 
@@ -142,10 +143,10 @@ export function IconEditor({ initial, onSave, onCancel }: { initial: string; onS
     }
   };
   const tools: [Tool, GlyphId, string][] = [
-    ["pencil", "pencil", "Pencil"],
-    ["eraser", "eraser", "Eraser"],
-    ["fill", "bucket", "Fill"],
-    ["picker", "drop", "Pick a color from the drawing"],
+    ["pencil", "pencil", say("profile.icon.pencil")],
+    ["eraser", "eraser", say("profile.icon.eraser")],
+    ["fill", "bucket", say("profile.icon.fill")],
+    ["picker", "drop", say("profile.icon.picker")],
   ];
   return (
     <div class="icon-editor">
@@ -155,14 +156,14 @@ export function IconEditor({ initial, onSave, onCancel }: { initial: string; onS
           class="icon-canvas"
           width={ICON_SIZE}
           height={ICON_SIZE}
-          aria-label="Your icon, 48 by 48 pixels"
+          aria-label={say("profile.icon.canvas", { n: ICON_SIZE })}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
         />
       </div>
-      <div class="icon-tools" role="toolbar" aria-label="Drawing tools">
+      <div class="icon-tools" role="toolbar" aria-label={say("profile.icon.tools")}>
         {tools.map(([t, glyph, label]) => (
           <button type="button" key={t} class={tool === t ? "on" : ""} aria-label={label} aria-pressed={tool === t} title={label} onClick={() => setTool(t)}>
             <Glyph id={glyph} />
@@ -170,19 +171,19 @@ export function IconEditor({ initial, onSave, onCancel }: { initial: string; onS
         ))}
         <span class="icon-tools-sep" />
         {[1, 2, 3].map((n) => (
-          <button type="button" key={n} class={size === n ? "on" : ""} aria-label={`Brush ${n} pixel${n > 1 ? "s" : ""}`} aria-pressed={size === n} onClick={() => setSize(n)}>
+          <button type="button" key={n} class={size === n ? "on" : ""} aria-label={say("profile.icon.brush", { n })} aria-pressed={size === n} onClick={() => setSize(n)}>
             <i class="icon-brush" style={{ width: `${n * 4}px`, height: `${n * 4}px` }} />
           </button>
         ))}
         <span class="icon-tools-sep" />
-        <button type="button" aria-label="Undo" title="Undo" onClick={undo}>
+        <button type="button" aria-label={say("profile.icon.undo")} title={say("profile.icon.undo")} onClick={undo}>
           ↶
         </button>
-        <button type="button" aria-label="Clear" title="Clear" onClick={clear}>
+        <button type="button" aria-label={say("profile.icon.clear")} title={say("profile.icon.clear")} onClick={clear}>
           <Glyph id="trash" />
         </button>
       </div>
-      <div class="icon-palette" role="radiogroup" aria-label="Color">
+      <div class="icon-palette" role="radiogroup" aria-label={say("profile.icon.color")}>
         {PALETTE.map((c) => (
           <button
             type="button"
@@ -198,17 +199,17 @@ export function IconEditor({ initial, onSave, onCancel }: { initial: string; onS
             }}
           />
         ))}
-        <label class="icon-custom" title="Any color">
-          <input type="color" value={colour} onInput={(e) => setColour(e.currentTarget.value)} aria-label="Custom color" />
+        <label class="icon-custom" title={say("profile.icon.anyColor")}>
+          <input type="color" value={colour} onInput={(e) => setColour(e.currentTarget.value)} aria-label={say("profile.icon.customColor")} />
           <span style={{ background: colour }} />
         </label>
       </div>
       <div class="icon-actions">
         <button type="button" class="btn btn-secondary" onClick={onCancel} disabled={saving}>
-          Cancel
+          {say("common.cancel")}
         </button>
         <button type="button" class="btn btn-primary" onClick={() => void save()} disabled={saving}>
-          {saving ? "Saving…" : "Save icon"}
+          {say(saving ? "profile.icon.saving" : "profile.icon.save")}
         </button>
       </div>
     </div>

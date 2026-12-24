@@ -1,5 +1,6 @@
 import { restLine } from "./rest-words.ts";
 import { t } from "./i18n/index.ts";
+import { listed } from "./i18n/list.ts";
 import { fromServer, loadServerWords } from "./i18n/server-line.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
@@ -2623,7 +2624,7 @@ export function App() {
           // (Asking again after a lobby that filled: home first, the queue screen having nothing left to wait for. A session that has ended
           // opens no prompt, the app still taking you for signed in, so the server's words say why.)
           if (retry) leave();
-          if (!openSignUp() && retry) setError(fromServer(body.message) ?? "Couldn't find a match.");
+          if (!openSignUp() && retry) setError(fromServer(body.message) ?? t("notices.noMatch"));
           return true;
         }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
@@ -3009,8 +3010,8 @@ export function App() {
   const twoBoardsExit = (): MatchExit | null => {
     if (!twoBoards || twoBoards.result) return null;
     if (twoBoards.begun) return { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: twoBoardsLeave };
-    const names = twoBoards.options.opponents.map((_, i) => twoBoards.nameOf(i)).join(" and ");
-    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(names, true) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
+    const names = twoBoards.options.opponents.map((_, i) => twoBoards.nameOf(i));
+    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(listed(names), true) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
   };
   const twoBoardsNav = sideNav(
     "twoBoards",
@@ -3537,7 +3538,7 @@ export function App() {
               { bossId: ask.pair.bossId, maia: ask.pair.maia, name: ask.pair.minion.name },
             ],
             again: false,
-            backText: "Back to the dungeon",
+            backText: "results.backToDungeon",
             // (Kept as it's played, and on the maze's address: a reload or a deploy comes back through the maze into the same match, where
             // it stood, or with its result once it has one.)
             keep: pairKey(ask),
@@ -3599,7 +3600,7 @@ export function App() {
     const layer = townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
     return (
       <>
-        <WorldFrame framed={townFramed} nav={match ? { ...matchNav, chessTown: () => {} } : townNav} layer={layer} slot={maze ? "DUNGEON" : undefined}>
+        <WorldFrame framed={townFramed} nav={match ? { ...matchNav, chessTown: () => {} } : townNav} layer={layer} slot={maze ? t("home.dungeonHead") : undefined}>
           {maze || (
             <TownPage
               framed={townFramed}
@@ -3943,7 +3944,7 @@ export function App() {
             raid={inLine.mode === "raid"}
             waitSeconds={inLine.waitSeconds}
             onCancel={askingAgain ? leave : squads ? leaveSquads : leaveLine}
-            {...(inLine.mode === "squads" ? { title: "Squads · 8 squads of 4", seats: 32 } : {})}
+            {...(inLine.mode === "squads" ? { title: t("queue.squads"), seats: 32 } : {})}
           />,
         )}
       </>

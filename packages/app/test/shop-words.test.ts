@@ -51,7 +51,10 @@ import {
   type CrateOffer,
   type TraderHold,
   type ItemSlot,
+  itemDef,
+  tierInfo,
 } from "@chessroyale/core";
+import { SHOPS } from "../src/town/shops/shops.ts";
 import { KEY_LOST_LINE, NEEDS_ACCOUNT_LINE, SIGNED_OUT_LINE } from "../src/account.ts";
 import { loadWords, t } from "../src/i18n/index.ts";
 import { bonusOddsWords, colorWord, crateBlurb, etchingOdds, everyLevelWords, listed, offerWords, ownColorsWords, percent, purityOdds, slotWord, tierWord, tradeWords, usd, wordsOf } from "../src/i18n/shop-parts.tsx";
@@ -65,7 +68,7 @@ import { etchingCounts, etchingWord, tierName } from "../src/scoresheets/etching
  * The shop's words are in the app (i18n/shop, crates, locker, …) so they can be translated, and core keeps its own English for the server and
  * the Handbook. Here the two are held together: what a player reads about a price, an odd or a purchase is core's line, word for word.
  */
-beforeAll(() => loadWords(["shop", "crates", "locker", "champions", "coins", "trades", "scoresheets"]));
+beforeAll(() => loadWords(["shop", "crates", "locker", "champions", "coins", "trades", "scoresheets", "town"]));
 
 describe("the shop's English is core's, word for word", () => {
   it("each crate offer's odds, a player's and an admin's", () => {
@@ -76,6 +79,12 @@ describe("the shop's English is core's, word for word", () => {
   it("the discount's ribbon and the shop resting", () => {
     expect(t("shop.percentOff", { percent: percent(50) })).toBe(discountLabel(0.5));
     expect(t("shop.resting")).toBe(pausedLine("shop"));
+  });
+
+  it("a boss crate's own prize is a Mythic ride, as its row says", () => {
+    const prizes = Object.values(SHOPS).flatMap((s) => s.prizes.map((id) => itemDef(id)!));
+    expect(prizes.length).toBeGreaterThan(0);
+    for (const d of prizes) expect(`${tierInfo(d.tier).name} ${d.slot}`).toBe(t("town.mythicRide"));
   });
 
   it("rarities, slots and every color", () => {

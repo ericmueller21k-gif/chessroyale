@@ -2106,7 +2106,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
       )}
       {shopTab && shop && !demo && (
         <>
-          <h3 class="ff-title locker-subhead">From the shop</h3>
+          <h3 class="ff-title locker-subhead">{t("crates.fromShop")}</h3>
           <div class="locker-grid">
             {fromShop.map((item) => {
               const worn = shop.equipped.king === item.id;
@@ -2125,8 +2125,8 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                     <KingEffectPreview look={item.look} />
                   </span>
                   <strong>{item.name}</strong>
-                  <span class="small muted">God King effect</span>
-                  {worn && <span class="locker-worn">On</span>}
+                  <span class="small muted">{t("crates.kingEffect")}</span>
+                  {worn && <span class="locker-worn">{t("crates.on")}</span>}
                   {shop.admin?.includes(item.id) && <span class="locker-admin">Admin</span>}
                 </button>
               );
@@ -2134,10 +2134,13 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
           </div>
           {onShop && (
             <p class="muted small">
-              More God King effects in the{" "}
-              <button type="button" class="link-button" onClick={onShop}>
-                Shop ›
-              </button>
+              {rich("crates.moreKingEffects", {
+                shop: (
+                  <button type="button" class="link-button" onClick={onShop}>
+                    {t("crates.shopLink")}
+                  </button>
+                ),
+              })}
             </p>
           )}
         </>

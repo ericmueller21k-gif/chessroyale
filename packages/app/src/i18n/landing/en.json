@@ -34,5 +34,7 @@
   "landing.cheat3": "A real person reviews the case before anyone is banned.",
   "landing.rank1": "In 1 v 1, rank points lost to a cheater come back.",
   "landing.rank2": "In 1 v 1, new accounts are matched with each other first.",
-  "landing.rank3": "Losing to a new account in 1 v 1 costs a proven player less."
+  "landing.rank3": "Losing to a new account in 1 v 1 costs a proven player less.",
+  "landing.carousel": "carousel",
+  "landing.slide": "slide"
 }

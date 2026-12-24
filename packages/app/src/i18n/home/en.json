@@ -147,6 +147,8 @@
   "home.level": "LVL {n}",
   "home.friendsLink": "FRIENDS ›",
   "home.autoChessHead": "AUTO CHESS",
+  "home.dungeonHead": "DUNGEON",
+  "home.townHead": "TOWN",
   "home.inventory": "Inventory",
   "home.yourRank": "Your rank",
   "home.placement": "Placement",

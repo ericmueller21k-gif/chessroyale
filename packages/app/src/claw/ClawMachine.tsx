@@ -17,7 +17,7 @@ import "./claw.css";
  * Boingo's claw machine's controls (Eric, Nov 6; docs/decisions/2026-11-06-claw-machine.md and -boingo-home.md; the flow: flow.ts).
  * The machine is the cabinet in his Funhouse: its claw is drawn by the room (shops/ShopRoom.tsx) from the play this writes
  * (view.ts CLAW_PLAY). Eric, Nov 6: "the real claw machine in the room … not a separate 2D overlay screen". So this is only a small
- * panel docked at the bottom, the cabinet zoomed in above it: "Insert one boss coin" and your boss tokens; a pick drops the coin in
+ * panel docked at the bottom, the cabinet zoomed in above it: "Insert one boss token" and your boss tokens; a pick drops the coin in
  * (the server decides the play now); once it has answered, the claw roams on its own until STOP (or CLAW.roamSeconds), drops, grabs
  * and lifts; a win carries the boss's crate to the chute ("You won Folio's Boss Crate!", Open now: the Crates tab's own opening);
  * a loss drops it back on the pile, or slips ("So close! Try again?"). Closing at any point is safe: the token is spent and any
