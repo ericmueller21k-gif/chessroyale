@@ -11,7 +11,7 @@ import { loadOpening } from "../champion-shop/ChampionGot.tsx";
 import { isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CapsuleArt } from "../components/CapsuleArt.tsx";
 import { NotTradeable, Padlock } from "../screens/Crates.tsx";
-import { ShopPop } from "../screens/Shop.tsx";
+import { Go, ShopPop } from "../screens/Shop.tsx";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { wordsOf } from "../i18n/shop-parts.tsx";
@@ -88,9 +88,11 @@ export function WelcomeCapsule({ xp, onOdds, onGave }: { xp: number; onOdds: () 
           <div class="capsule-state">{locked ? <Level xp={xp} /> : <p role="alert">{error}</p>}</div>
           <div class="locker-dialog-actions">
             <button type="button" class="ff-button small" disabled={locked || busy} onClick={() => void open()}>
+              <Go />
               <Fit k={busy ? "champions.opening" : "champions.open"} />
             </button>
             <button type="button" class="ff-button small" autoFocus onClick={close}>
+              <Go />
               <Fit k="common.close" />
             </button>
           </div>

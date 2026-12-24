@@ -14,7 +14,7 @@ import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import type { Character } from "../characters/sprite.ts";
 import { Coin } from "../components/Coin.tsx";
-import { ShopPop } from "../screens/Shop.tsx";
+import { Go, ShopPop } from "../screens/Shop.tsx";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { colorWord, percent } from "../i18n/shop-parts.tsx";
@@ -278,9 +278,11 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
       <ChampionColorsPick champion={id} owned={owned} chroma={on.chroma} colors={on.colors} onPick={pick} />
       <div class="ct-foot">
         <button type="button" class="ff-button small" disabled={inUse || !ownsChampion(owned, id, on.chroma)} onClick={() => (play("menuSelect"), void wear(on).catch(() => undefined))}>
+          <Go />
           <Fit k={inUse ? "champions.inUse" : "champions.use"} />
         </button>
         <button type="button" class="ff-button small" autoFocus onClick={onClose}>
+          <Go />
           <Fit k="common.close" />
         </button>
       </div>
