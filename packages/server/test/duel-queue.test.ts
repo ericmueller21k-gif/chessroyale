@@ -504,6 +504,25 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     expect(D.made.size).toBe(2);
   });
 
+  it("a search whose first answer was lost on the way asks again and is given the game it was paired into; another tab's or a later search is still refused", async () => {
+    const D = duels();
+    const mm = matchmaker(D.ns);
+    // (Ann's app never hears either answer: the ticket, then the game. It knows only its own search.)
+    await mm.duelNext(null, nth("ann", 1));
+    const bob = await mm.duelNext(null, nth("bob", 1, "tab-two"));
+    const game = "code" in bob ? bob.code : "";
+    expect(game).toBeTruthy();
+    expect(await mm.duelNext(null, nth("ann", 1, "tab-three"))).toEqual({ playing: game });
+    const again = await mm.duelNext(null, nth("ann", 1));
+    expect(again).toMatchObject({ code: game });
+    // (With its ticket, so its Cancel calls the game off as any search's does.)
+    expect(await mm.cancel(ticketOf(again), { tab: "tab-one", n: 1 })).toEqual({ code: game });
+    expect(await mm.duelNext(null, nth("ann", 2))).toEqual({ playing: game });
+    D.over.add(game);
+    expect("searching" in (await mm.duelNext(null, nth("ann", 1)))).toBe(true);
+    expect(D.made.size).toBe(1);
+  });
+
   it("one game at a time survives an eviction or a deploy (#1195's review, S1 and its probe A): the open game is in the object's storage", async () => {
     const D = duels();
     const store = new Map<string, unknown>();
