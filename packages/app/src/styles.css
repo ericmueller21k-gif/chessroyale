@@ -25858,7 +25858,7 @@ button.sq-tiny {
   text-align: center;
   font: 800 20px/30px "Archivo", sans-serif;
   font-variant-numeric: tabular-nums;
-  padding: 0 7px;
+  padding: 0 6px;
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
@@ -25939,10 +25939,16 @@ button.sq-tiny {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-/* (Smaller words where a 16-letter name needs a line of its own beside the two buttons.) */
-@media (max-width: 380px) {
+/* (Smaller words where a 16-letter name needs a line of its own beside the two buttons, with 10% to spare: the device's own font is wider
+   on some.) */
+@media (max-width: 400px) {
   .dv-draw-slot :is(.dv-draw-words, .dv-draw-sent) {
     font-size: 14px;
+  }
+}
+@media (max-width: 380px) {
+  .dv-draw-slot .dv-draw-words {
+    font-size: 13px;
   }
 }
 /* (The narrowest phones, 320 px. "Bartholomew King's first move: 19 s" stays on one line, and the line keeps its height.) */
@@ -25952,10 +25958,10 @@ button.sq-tiny {
     line-height: 19.2px;
   }
   .dv-draw-slot .dv-draw-words {
-    font-size: 12px;
+    font-size: 11px;
   }
   .dv-draw-slot .dv-draw > .btn {
-    padding: 0 10px;
+    padding: 0 8px;
   }
 }
 .dv-result {
@@ -26395,8 +26401,9 @@ button.sq-tiny {
     top: calc(62.5% + var(--r) * 12.5%);
     left: calc(var(--c) * 25%);
     width: 25%;
-    /* (12 px from a 290 px board, a 360 px phone's; smaller only on a 320 px phone's, 220 px, where "Good luck!" ran out of its tile.) */
-    font-size: clamp(8px, calc(var(--board-size) * 0.0417), 12px);
+    /* (12 px from a 310 px board, a 390 px phone's; 11.2 on a 360 px phone's, 8.5 on a 320 px phone's. The longest word, "Calculated.",
+       keeps 10% to spare: this is the device's own font, wider on some.) */
+    font-size: clamp(8px, calc(var(--board-size) * 0.0388), 12px);
     text-wrap: balance;
     overflow-wrap: normal;
     scale: 0.94;
@@ -36454,13 +36461,13 @@ body:has(.lp) {
   .qtype-field {
     height: 40px;
   }
-  /* (The field's hint, whole in a narrow phone's field too, Dec 24: smaller words where "Message your team", 8.7 times its letters' size,
-     wouldn't fit beside the three buttons, 159 px with the gaps and padding; 14 px from a 360 px phone. What a player types keeps its 14 px.) */
+  /* (The field's hint, whole in a narrow phone's field too, Dec 24: smaller words where "Message your team", up to 9 times its letters' size,
+     wouldn't fit beside the three buttons, 159 px with the gaps and padding; 13.6 px on a 360 px phone. What a player types keeps its 14 px.) */
   .qtype-row {
     container-type: inline-size;
   }
   .qtype-field::placeholder {
-    font-size: clamp(8px, calc((100cqi - 159px) / 8.72), 14px);
+    font-size: clamp(8px, calc((100cqi - 159px) / 9.1), 14px);
   }
   .qtype-emo,
   .qtype-quick {

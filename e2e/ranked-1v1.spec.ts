@@ -720,7 +720,8 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
   const vote = [await strips(a), await strips(b)];
   for (const s of vote.flat()) expect(s.whole, `"${s.name}" in the vote`).toBe(true);
   for (const p of [a, b]) await p.evaluate(() => (window as unknown as { duel: { pick(zone: string): void } }).duel.pick("rapid"));
-  // Every phrase a player can pick, in a tile of the start: whole inside it on each phone.
+  // Every phrase a player can pick, in a tile of the start: whole inside it on each phone, in letters 10% wider than this machine's (the
+  // words are in the device's own font, wider on some).
   const phrases = CHAT_PACKS.filter((p) => p.kind === "phrases" && !p.retired).flatMap((p) => p.lines.map((l) => l.text));
   const tile = b.locator(".dv-sx-line").first();
   await expect(tile).toBeVisible();
@@ -728,6 +729,7 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
     await b.setViewportSize({ width, height });
     const out = await tile.evaluate((e, phrases) => {
       const was = e.textContent;
+      e.style.letterSpacing = "0.06em";
       const run = phrases.filter((phrase) => {
         e.firstChild!.textContent = phrase;
         const words = document.createRange();
@@ -736,6 +738,7 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
         return w.left < t.left || w.right > t.right || w.top < t.top || w.bottom > t.bottom || parseFloat(getComputedStyle(e).fontSize) < 8;
       });
       e.firstChild!.textContent = was;
+      e.style.letterSpacing = "";
       return run;
     }, phrases);
     expect(out, `${width} px: phrases that run out of their tile`).toEqual([]);
@@ -749,15 +752,17 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
   await tapMove(black, "e7e5");
   await expect(white.locator(".dv-you .dv-clock")).toHaveText(/^9:/, { timeout: 10_000 });
   expect([await strips(a), await strips(b)], "at 9:59, as in the vote").toEqual(vote);
-  // The draw row, for the one who is asked, at each phone size: before the offer, with it, and with words as long as another language's.
+  // The draw row, for the one who is asked, at each phone size: before the offer, with it (letters 10% wider, as in the tiles), and with
+  // words as long as another language's.
   const rows = async (words?: string) => {
     const out = [];
     for (const [width, height] of [[440, 786], [390, 664], [360, 640], [320, 568]] as const) {
       await black.setViewportSize({ width, height });
       out.push(
         await black.evaluate((words) => {
-          const said = document.querySelector(".dv-draw-words");
+          const said = document.querySelector<HTMLElement>(".dv-draw-words");
           if (said && words) said.textContent = words;
+          if (said) said.style.letterSpacing = "0.06em";
           const slot = document.querySelector(".dv-draw-slot")!.getBoundingClientRect();
           const chat = document.querySelector(".dv-chat")!.getBoundingClientRect();
           const buttons = [...document.querySelectorAll<HTMLElement>(".dv-draw .btn")].map((e) => {
