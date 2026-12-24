@@ -18,7 +18,7 @@ where someone looks up what a boss does before a battle.
 | Chess first | Neither mode is ranked yet. | (cut: it was wrong, both are ranked) |
 | Chess first | See something that doesn't look right? Report the player by tapping their name, or email … More in Fair play. | (cut: Fair play says it) |
 | Chess first, AntiCheat | …so an illegal move can never stand. / …so a player who avoids the engine's top move still stands out. / …so a new account made with it can't play. | (three endings cut) |
-| XP | It counts when you make at least 15 moves of your own, and a game against bots or a boss on your own must also last a little while. | A game counts once you've made 15 moves of your own. ("How your day streak works" has the rest) |
+| XP | It counts when you make at least 15 moves of your own, and a game against bots or a boss on your own must also last a little while. | Your first game each day with 15 or more moves of your own gives +200 XP and a crate. Play one of those every day to build a day streak. |
 | XP | Missing a second day within 7 days, or two days in a row, starts it again. | (cut: "You can miss one day in any 7" says it) |
 | XP | Each of those games gives the rewards of up to 2 of these levels. A streak day's key or boss crate waits the same way. | (cut: the end page and the streak's pop-up say it) |
 | XP | …and all of these games share those 30 coins. / any email address works / so that crate opens / in the Quests window | (cut) |
