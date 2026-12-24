@@ -1144,7 +1144,7 @@ export class NetMatch implements GameView {
       ...(m.king !== undefined ? { king: m.king, kingCalls: m.kingCalls } : {}),
       ...(m.lastStand ? { lastStand: m.lastStand } : {}),
     };
-    const record = moveRecordFrom(m.stage, m.roundsPlayed - 1, mine, (id) => id === this.myId);
+    const record = moveRecordFrom(m.stage, m.roundsPlayed - 1, m.decided === undefined ? mine : { ...mine, decided: m.decided }, (id) => id === this.myId);
     // (A reveal sent again to someone back in it is already among their moves.)
     if (record && m.key !== this.judgedKey) this.moves.push(record);
     this.judgedKey = m.key;

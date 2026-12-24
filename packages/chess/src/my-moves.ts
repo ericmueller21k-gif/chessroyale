@@ -1,4 +1,4 @@
-import { brilliance, type MaterialSlip } from "@chessroyale/core";
+import { brilliance, positionDecided, type MaterialSlip } from "@chessroyale/core";
 import { toSan } from "./rules.ts";
 import type { BoardRound, RoundReport } from "./runner.ts";
 
@@ -31,6 +31,8 @@ export interface MoveRecord {
   /** Your pick separated the field (a brilliant move, made without a power-up). */
   brilliant?: boolean;
   usedPowerUp?: boolean;
+  /** The game was already won or lost before the move, so it says little about your play (core's positionDecided, for "Est. rating"). */
+  decided?: boolean;
   /** Crowd 50 v 50, a miss: your misses in the game with this one (PlayerRoundResult.missNo). */
   missNo?: number;
   /**
@@ -41,8 +43,11 @@ export interface MoveRecord {
   darkOut?: boolean;
 }
 
-/** What a reveal says of your board (BoardRound's part of it). */
-type RevealedBoard = Pick<BoardRound, "fenBefore" | "bestMove"> & { result: Pick<BoardRound["result"], "players" | "brilliant"> };
+/** Whether the game was already decided before a judged round's move (undefined: nothing scored). */
+export const roundDecided = (b: Pick<BoardRound, "scored">): boolean | undefined => (b.scored[0] ? positionDecided(b.scored[0].expected) : undefined);
+
+/** What a reveal says of your board (BoardRound's part of it; `decided`: roundDecided, missing from an older version). */
+type RevealedBoard = Pick<BoardRound, "fenBefore" | "bestMove"> & { decided?: boolean; result: Pick<BoardRound["result"], "players" | "brilliant"> };
 
 /** Your move from a reveal, with what the elimination breakdown needs (null if you weren't picking). */
 export function moveRecordFrom(stage: number, round: number, mine: RevealedBoard, isYou: (id: string) => boolean): MoveRecord | null {
@@ -68,12 +73,13 @@ export function moveRecordFrom(stage: number, round: number, mine: RevealedBoard
     ...(picked.some((p) => p.counted !== undefined) ? { avgRaw: picked.reduce((s, p) => s + p.loss!, 0) / picked.length } : {}),
     brilliant: !!(mine.result.brilliant ?? bril)?.players.includes(me.playerId),
     usedPowerUp: !!me.usedPowerUp,
+    ...(mine.decided !== undefined ? { decided: mine.decided } : {}),
     ...(me.missNo ? { missNo: me.missNo } : {}),
     ...(me.abstained ? { abstained: true } : {}),
   };
 }
 
-type Shared = "stage" | "round" | "fen" | "bestMove" | "found" | "pickers" | "avgLoss" | "avgRaw";
+type Shared = "stage" | "round" | "fen" | "bestMove" | "found" | "pickers" | "avgLoss" | "avgRaw" | "decided";
 
 /** Everyone's own moves as the match room keeps them: what a board's players share once, then each player's own part (`at`: which). */
 export interface MovesLog {
@@ -86,11 +92,12 @@ export function noteMoves(log: MovesLog, stage: number, round: number, boards: R
   let added = false;
   for (const b of boards) {
     let at = -1;
+    const decided = roundDecided(b);
     for (const id of b.playerIds.filter(keep)) {
-      const rec = moveRecordFrom(stage, round, b, (x) => x === id);
+      const rec = moveRecordFrom(stage, round, { ...b, decided }, (x) => x === id);
       if (!rec) continue;
-      const { stage: st, round: r, fen, bestMove, found, pickers, avgLoss, avgRaw, san: _san, ...own } = rec;
-      if (at < 0) at = log.boards.push({ stage: st, round: r, fen, bestMove, found, pickers, avgLoss, ...(avgRaw !== undefined ? { avgRaw } : {}) }) - 1;
+      const { stage: st, round: r, fen, bestMove, found, pickers, avgLoss, avgRaw, decided: _decided, san: _san, ...own } = rec;
+      if (at < 0) at = log.boards.push({ stage: st, round: r, fen, bestMove, found, pickers, avgLoss, ...(avgRaw !== undefined ? { avgRaw } : {}), ...(decided !== undefined ? { decided } : {}) }) - 1;
       (log.by[id] ??= []).push({ at, ...own });
       added = true;
     }
