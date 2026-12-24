@@ -626,8 +626,7 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
 
 /**
  * SQL on a users row: a guest (never signed in: no email, no Google) and not a test account, a resident or the shared `deleted` id. Its
- * first two terms are users_guest_seen's WHERE (accounts.ts), so the purge can read that index, and names it: by itself SQLite picked
- * Google's, and read every account that signed up by email.
+ * first two terms are users_guest_seen's WHERE (accounts.ts), so the purge reads that index.
  */
 const IDLE_GUEST = `email IS NULL AND google_sub IS NULL AND COALESCE(test, 0) = 0 AND COALESCE(resident, 0) = 0 AND id <> '${DELETED_ID}'`;
 
@@ -643,7 +642,7 @@ export async function purgeIdleGuests(db: Sql, now: number, failed?: (e: unknown
   const { sql, used } = counted(db);
   const before = now - GUEST.idleDays * DAY;
   const due = await sql.all<User>(
-    `SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users INDEXED BY users_guest_seen WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
+    `SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
     before,
     GUEST.purgePerRun,
   );

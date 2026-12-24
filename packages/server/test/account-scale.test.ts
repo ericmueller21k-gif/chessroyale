@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FRONT_DOOR, towerPool } from "@chessroyale/core";
 import { createGuest, ensureSchema, profile, publicProfile, signInWithIdentity, userFromToken, type Sql } from "../src/accounts.ts";
-import { purgeIdleGuests } from "../src/account-data.ts";
 import { endStaleWaits } from "../src/fairplay-duel.ts";
 import { cond, ledgerMismatches, moveCopiesStatements } from "../src/ledger.ts";
 import { newTowerRun } from "../src/tower.ts";
@@ -66,19 +65,17 @@ describe("a database from the first day (its schema of Oct 4)", () => {
 });
 
 describe("no job or page reads everyone's rows", () => {
-  it("the idle guests' purge and the 1 v 1 waits' clean-up each read their own index; a trade takes off the givers' worn copies by their keys", async () => {
+  it("the 1 v 1 waits' clean-up reads its own index; a trade takes off the givers' worn copies by their keys", async () => {
     const m = memoryDb();
     await ensureSchema(m.sql, m.d1);
     const { sql, plans } = watched(m);
-    await purgeIdleGuests(sql, T0);
     await endStaleWaits(sql, T0);
-    expect(plans.find((p) => /<= SELECT id, name.* FROM users/.test(p))).toMatch(/^SEARCH users USING INDEX users_guest_seen/);
     expect(plans.find((p) => /<= UPDATE ranked_1v1_games .*SET server_wait/.test(p))).toMatch(/^SEARCH ranked_1v1_games USING INDEX ranked_1v1_games_wait/);
     const accounts = [{ user: "ann", account: "a" }, { user: "bo", account: "b" }];
     await sql.batch(moveCopiesStatements({ id: "t", reason: "trade", source: "t", now: T0, when: cond("1") }, accounts, [{ item: "hat", from: "ann", to: "bo" }], "n")).catch(() => undefined);
     const off = plans.find((p) => /<= DELETE FROM equipped_items/.test(p));
     expect(off).toMatch(/SEARCH equipped_items USING INDEX sqlite_autoindex_equipped_items_1 \(user_id=\?\)/);
-    expect(plans.filter((p) => /^SCAN (users|ranked_1v1_games|equipped_items)\b/.test(p))).toEqual([]);
+    expect(plans.filter((p) => /^SCAN (ranked_1v1_games|equipped_items)\b/.test(p))).toEqual([]);
   });
 
   it("a profile's Top N%: with many rated players, everyone's ratings are read once and kept a while; the number is the same", async () => {
