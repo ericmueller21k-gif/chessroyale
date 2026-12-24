@@ -1,8 +1,8 @@
 # The Handbook's cuts, and suggested cuts for the tutorials (Dec 24, 2026)
 
-The Handbook's own sections went from 4,534 words to 3,820 (16% shorter). A third isn't reached: about 1,300 of the words are odds, prices, refunds
-and the Weekly Cup's official rules, which stay. **One bigger cut is yours to decide:** the list of 16 bosses with their powers (about 250 words
-with the Stranger's lines) is word for word what the boss menu shows. I left it in.
+The Handbook's own sections went from 4,534 words to 3,832 (15% shorter). A third isn't reached: about 1,300 of the words are odds, prices, refunds
+and the Weekly Cup's official rules, which stay. The list of bosses and their powers stays: it's
+where someone looks up what a boss does before a battle.
 
 ## What changed, best first (each section is its own commit, so any can go back)
 
@@ -18,7 +18,7 @@ with the Stranger's lines) is word for word what the boss menu shows. I left it 
 | Chess first | Neither mode is ranked yet. | (cut: it was wrong, both are ranked) |
 | Chess first | See something that doesn't look right? Report the player by tapping their name, or email … More in Fair play. | (cut: Fair play says it) |
 | Chess first, AntiCheat | …so an illegal move can never stand. / …so a player who avoids the engine's top move still stands out. / …so a new account made with it can't play. | (three endings cut) |
-| XP | It counts when you make at least 15 moves of your own, and a game against bots or a boss on your own must also last a little while. | (cut: "How your day streak works" says it) |
+| XP | It counts when you make at least 15 moves of your own, and a game against bots or a boss on your own must also last a little while. | A game counts once you've made 15 moves of your own. ("How your day streak works" has the rest) |
 | XP | Missing a second day within 7 days, or two days in a row, starts it again. | (cut: "You can miss one day in any 7" says it) |
 | XP | Each of those games gives the rewards of up to 2 of these levels. A streak day's key or boss crate waits the same way. | (cut: the end page and the streak's pop-up say it) |
 | XP | …and all of these games share those 30 coins. / any email address works / so that crate opens / in the Quests window | (cut) |
@@ -42,14 +42,14 @@ with the Stranger's lines) is word for word what the boss menu shows. I left it 
 
 Not on any screen yet, so not touched: Trades (#1762 is changing it) and Scoresheets and the Forge.
 
-## The tutorials and the walkthrough: suggestions only, nothing changed
+## The tutorials and the walkthrough: suggestions only, except the first two, which were untrue and are fixed
 
 Best first. "Cut" means the whole line. The narrator's voice is worth keeping, so these are only the lines the screen or the next line already says.
 
 | Tutorial | Line | Suggestion |
 |---|---|---|
-| Walkthrough | Every rule and number, in one place. Open it any time from Settings. | "The rules, in one place." It no longer has every number, and it's in the side menu too. |
-| Walkthrough | Open crates for new pieces and items. | "Open crates for new items." Check first: I found no crate that gives pieces. |
+| Walkthrough | Every rule and number, in one place. Open it any time from Settings. | Done: "The rules, in one place. Open it any time from Settings." |
+| Walkthrough | Open crates for new pieces and items. | Done: "Open crates for new items." No crate gives a piece. |
 | Walkthrough | HunChess runs right from the website, on both computer and phone. No download needed. You can also add it to your home screen. | Cut "No download needed." |
 | Walkthrough | Your profile and your collection. | "Your collection is here too." The title already says Profile. |
 | 1 v 1 | That's one part of HunChess AntiCheat, a system we built ourselves. … (7 lines in a row, to "A report alone never bans anyone.") | The longest talk in any tutorial, and nothing to tap for most of it. Keep the server line, "Using an engine…", "A real person reviews…" and the report. Cut "We know how real players…", "Play that falls far outside that…" and "Games are read together…"; the Handbook has them. |
