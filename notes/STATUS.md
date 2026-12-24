@@ -1427,6 +1427,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   notes/pr-body-languages-2.md, full lane. #1755 is live. **Sign-up "Get back in"** built (b335b6c69), one line added about the email moving; Eric's two
   stills come as eric-get-back-in-*.png on stills/signup-password; open its draft PR when the body comes (no CI on it yet). **boss-levels-2:** draw table
   Easy 9.5, Medium 7, Hard 5, Very hard 3.5 in the final run (20 runners); Very easy and floors 1 to 13 untouched.
+- **Dec 24, 03:58Z: Layout watch, shift 9:** findings 99 to 102 fixed on main; only 24 open (#1679, waits for Eric). Now walking main 7cd822678 at Eric's own sizes,
+  440x786 and 1886x959, light and dark; #1758's new sha and the sign-up come first.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
