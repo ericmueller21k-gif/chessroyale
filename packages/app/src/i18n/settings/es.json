@@ -73,6 +73,8 @@
   "settings.passwordNone": "Crea una para entrar con tu usuario.",
   "settings.passwordSet": "Crear",
   "settings.passwordChange": "Cambiar",
+  "settings.passwordSetIt": "Crear una contraseña",
+  "settings.passwordChangeIt": "Cambiar tu contraseña",
   "settings.yourEmail": "Tu email",
   "settings.yourEmailNone": "Añádelo para el 1 v 1 clasificatorio y para entrar si olvidas tu contraseña.",
   "settings.yourEmailAdd": "Añadir",

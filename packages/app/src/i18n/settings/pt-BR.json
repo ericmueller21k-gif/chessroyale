@@ -73,6 +73,8 @@
   "settings.passwordNone": "Crie uma para entrar com seu usuário.",
   "settings.passwordSet": "Criar",
   "settings.passwordChange": "Mudar",
+  "settings.passwordSetIt": "Criar uma senha",
+  "settings.passwordChangeIt": "Mudar sua senha",
   "settings.yourEmail": "Seu email",
   "settings.yourEmailNone": "Adicione para jogar 1 v 1 ranqueado e entrar se esquecer a senha.",
   "settings.yourEmailAdd": "Adicionar",

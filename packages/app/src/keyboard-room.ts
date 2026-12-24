@@ -26,8 +26,8 @@ export function useKeyboardRoom(form: RefObject<HTMLFormElement>): void {
       if (typed || !button || !(field instanceof HTMLInputElement) || !form.current!.contains(field)) return;
       const under = button.getBoundingClientRect().bottom + ROOM - (vv.offsetTop + vv.height);
       const over = field.getBoundingClientRect().top - ROOM - vv.offsetTop;
-      const by = over < 0 ? over : Math.min(under, over);
-      if (by === 0 || (by > 0 ? under <= 0 : false)) return;
+      const by = over < 0 ? over : Math.max(0, Math.min(under, over));
+      if (!by) return;
       let at: Element | null = form.current;
       while (at && !(at.scrollHeight > at.clientHeight && /auto|scroll/.test(getComputedStyle(at).overflowY))) at = at.parentElement;
       (at ?? document.scrollingElement)?.scrollBy({ top: by });

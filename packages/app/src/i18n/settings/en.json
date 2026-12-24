@@ -73,6 +73,8 @@
   "settings.passwordNone": "Set one to sign in with your username.",
   "settings.passwordSet": "Set",
   "settings.passwordChange": "Change",
+  "settings.passwordSetIt": "Set a password",
+  "settings.passwordChangeIt": "Change your password",
   "settings.yourEmail": "Your email",
   "settings.yourEmailNone": "Add one to play ranked 1 v 1 and to get back in if you forget your password.",
   "settings.yourEmailAdd": "Add",

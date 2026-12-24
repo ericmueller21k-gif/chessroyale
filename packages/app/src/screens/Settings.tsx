@@ -718,7 +718,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
               <strong>{t("settings.password")}</strong>
               <span>{t(u.password ? "settings.passwordHas" : "settings.passwordNone")}</span>
             </span>
-            <button type="button" class="fd-btn small" disabled={!u.signedIn || !config.passwords} onClick={() => askForPassword("settings")}>
+            <button type="button" class="fd-btn small" aria-label={t(u.password ? "settings.passwordChangeIt" : "settings.passwordSetIt")} disabled={!u.signedIn || !config.passwords} onClick={() => askForPassword("settings")}>
               <Fit k={u.password ? "settings.passwordChange" : "settings.passwordSet"} />
             </button>
           </div>

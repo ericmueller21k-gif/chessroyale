@@ -73,6 +73,8 @@
   "settings.passwordNone": "Créez-en un pour vous connecter avec votre pseudo.",
   "settings.passwordSet": "Créer",
   "settings.passwordChange": "Modifier",
+  "settings.passwordSetIt": "Créer un mot de passe",
+  "settings.passwordChangeIt": "Modifier votre mot de passe",
   "settings.yourEmail": "Votre e-mail",
   "settings.yourEmailNone": "Ajoutez-le pour le 1 v 1 classé et en cas d'oubli du mot de passe.",
   "settings.yourEmailAdd": "Ajouter",

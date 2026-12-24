@@ -73,6 +73,8 @@
   "settings.passwordNone": "Задай его, чтобы входить по имени.",
   "settings.passwordSet": "Задать",
   "settings.passwordChange": "Сменить",
+  "settings.passwordSetIt": "Задать пароль",
+  "settings.passwordChangeIt": "Сменить пароль",
   "settings.yourEmail": "Твоя почта",
   "settings.yourEmailNone": "Нужна для рейтинговых 1 v 1 и на случай, если забудешь пароль.",
   "settings.yourEmailAdd": "Добавить",

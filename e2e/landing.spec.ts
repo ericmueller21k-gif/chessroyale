@@ -518,7 +518,7 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
   const button = (name: string) => page.locator(".landing-signin").getByRole("button", { name, exact: true });
   const mobile = test.info().project.name === "phone";
   // (A phone's sizes, and two more the director asked for; a computer's windows on the computer.)
-  const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile && s.width < 900), ...(mobile ? [{ width: 390, height: 664 }, { width: 440, height: 786 }] : KEY_SIZES.filter((s) => !s.mobile))];
+  const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile && s.width < 900), ...(mobile ? [{ width: 390, height: 664 }, { width: 440, height: 786 }] : [...KEY_SIZES.filter((s) => !s.mobile), { width: 1536, height: 730 }])];
   for (const { width, height } of sizes) {
     const at = `${width}x${height}`;
     await page.setViewportSize({ width, height });
@@ -531,6 +531,14 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
       expect(Math.max(...low), `${at}: ${names.join(", ")}`).toBeLessThanOrEqual(height + 0.5);
     };
     await onScreen(["Play", "the age and terms", "I already have an account"]);
+    // Every form's main button is in one place, and a laptop's window shows the whole page.
+    const main = () => page.evaluate(() => document.querySelector(".signin-box > .btn-primary")!.getBoundingClientRect().top + scrollY);
+    const top = await main();
+    const samePlace = async (form: string) => {
+      expect(Math.abs((await main()) - top), `${at}: the button, ${form}`).toBeLessThanOrEqual(2);
+      if (width >= 1200) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${at}: ${form}`).toBeLessThanOrEqual(0);
+    };
+    await samePlace("signing up");
     // Play with nothing typed, then a short password, then a name that's taken: each in the line's place.
     for (const [name, password, says] of [
       ["", "", SIGN_UP_LINES.noName],
@@ -548,6 +556,7 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
     await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     expect(await boxes(page), `${at}: signing in`).toEqual(before);
     await onScreen(["Sign in", "the age and terms", "Create an account"]);
+    await samePlace("signing in");
     await page.getByLabel(SIGN_UP_LINES.who, { exact: true }).fill("Knightrider12345");
     await page.getByLabel("Password", { exact: true }).fill("not this one");
     await button("Sign in").click();
@@ -556,9 +565,13 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
     // By a code: the way back in for a forgotten password.
     await button("Email me a code").click();
     await expect(page.getByLabel("6-digit code")).toBeDisabled();
-    await page.getByLabel("Email", { exact: true }).fill("ann@example.com");
+    // (An address as long as they come: cut after two lines, and nothing moves.)
+    const long = `${"w".repeat(40)}@${"mailbox".repeat(8)}.example.com`;
+    await page.getByLabel("Email", { exact: true }).fill(long);
     await button("Email me a code").click();
-    await expect(line, at).toContainText("We sent a code to ann@example.com.");
+    await expect(line, at).toContainText(`We sent a code to ${long}.`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), at).toBeLessThanOrEqual(0);
+    await samePlace("by code");
     await expect(page.getByLabel("6-digit code")).toBeEnabled();
     expect(await boxes(page), `${at}: by code`).toEqual(before);
     // An account gave that address and never confirmed it: its username is asked for (the one typed before comes along), then the day's are used.
@@ -568,6 +581,7 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
     await expect(page.getByLabel(SIGN_UP_LINES.username, { exact: true })).toHaveValue("Knightrider12345");
     expect(await boxes(page), `${at}: whose it is`).toEqual(before);
     await onScreen(["Sign in", SIGN_UP_LINES.claimNew, "the age and terms"]);
+    await samePlace("whose it is");
     await button("Sign in").click();
     await expect(line, at).toHaveText(SIGN_UP_LINES.claimWrong);
     expect(await boxes(page), `${at}: a wrong username`).toEqual(before);

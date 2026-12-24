@@ -73,6 +73,8 @@
   "settings.passwordNone": "Leg eins fest, um dich mit Namen anzumelden.",
   "settings.passwordSet": "Festlegen",
   "settings.passwordChange": "Ändern",
+  "settings.passwordSetIt": "Passwort festlegen",
+  "settings.passwordChangeIt": "Passwort ändern",
   "settings.yourEmail": "Deine E-Mail",
   "settings.yourEmailNone": "Nötig für Ranglisten-1-v-1 und falls du dein Passwort vergisst.",
   "settings.yourEmailAdd": "Angeben",

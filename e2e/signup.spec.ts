@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, ageClosedLine } from "@chessroyale/core";
+import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
 import { localSql, pickMode, test } from "./helpers.ts";
 
 /**
@@ -185,11 +185,11 @@ test("under the age at the first Buy: what was picked is asked back, Change lose
   await ask.evaluate((el) => Promise.allSettled([...el.getAnimations({ subtree: true }), ...(el.parentElement?.getAnimations() ?? [])].map((a) => a.finished)));
   const size = await place();
   // A double tap on Continue: the second lands where Yes shows, and does nothing.
-  let answers = 0;
-  page.on("request", (r) => void (r.url().endsWith("/api/buy/band") && answers++));
+  const answers: (string | null)[] = [];
+  page.on("request", (r) => void (r.url().endsWith("/api/buy/band") && answers.push(r.postData())));
   await ask.getByRole("button", { name: "Continue" }).dblclick();
   await expect(ask).toContainText(`You picked March ${year}. Is that right?`);
-  expect(answers).toBe(0);
+  expect(answers).toEqual([]);
   expect(await place(), "the card keeps its place").toEqual(size);
   // Change: back, with both still picked.
   await ask.getByRole("button", { name: "Change" }).click();
@@ -201,6 +201,8 @@ test("under the age at the first Buy: what was picked is asked back, Change lose
   const line = ageClosedLine({ min: PLAYER_AGE.min, days: PLAYER_AGE.closedDays });
   const closed = page.getByRole("alertdialog", { name: "Your account is closed" });
   await expect(closed).toContainText(line);
+  // What's sent is only that they're too young: no month or year.
+  expect(answers).toEqual(['{"band":"too-young"}']);
   await closed.getByRole("button", { name: "OK" }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   expect(await me(page)).toMatchObject({ signedIn: false });
@@ -210,6 +212,9 @@ test("under the age at the first Buy: what was picked is asked back, Change lose
   await page.getByLabel("Password", { exact: true }).fill(PASS);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(closed).toContainText(line);
+  // With the code to send us, as the account has no email.
+  await expect(closed.locator(".support-code")).toContainText(SUPPORT_CODE_LINE);
+  await expect(closed.locator(".support-code")).toContainText(/[0-9A-Z]{5}-[0-9A-Z]{5}/);
   await closed.getByRole("button", { name: "OK" }).click();
   await page.getByRole("button", { name: SIGN_UP_LINES.none }).click();
   await signUp(page, `Sam${tag()}`);
@@ -309,4 +314,88 @@ test("an account from before that shares its name sets its first password: signe
   const now = await me(page);
   expect(now).toMatchObject({ id, name: `${name}2`, password: true });
   expect(now.nameUsed).toBeUndefined();
+});
+
+test("Settings' Sign out everywhere, in a browser: every browser of the account is signed out, and this one is back at the front door", async ({ page, browser }) => {
+  await signInOn(page);
+  const name = `Eve${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  await expect(play(page)).toBeVisible();
+  const other = await browser.newContext(test.info().project.use);
+  const p = await other.newPage();
+  await signInOn(p);
+  expect((await p.request.post("/api/auth/password", { data: { who: name, password: PASS } })).status()).toBe(200);
+  expect(await me(p)).toMatchObject({ name, signedIn: true });
+  await page.goto("/settings");
+  await page.getByRole("button", { name: /^Sign out everywhere/ }).click();
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  expect((await me(p)).signedIn).toBe(false);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await other.close();
+});
+
+test("a throwaway address, in the server's own runtime: a code for one makes no account and is used up, and a look-alike spelling of its domain is the same domain", async ({ page }) => {
+  const LINE = "We don't accept throwaway email addresses. Please use another email address.";
+  await signInOn(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const email = `late-${tag()}@mailinator.com`;
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  // (A code as if it was emailed before the domain was on the list. The check is the server's own: throwaway-emails.ts.)
+  await codeFor(page, email, "445566");
+  await page.getByLabel("6-digit code").fill("445566");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator(".signin-line")).toHaveText(LINE);
+  expect(await localSql(page, "SELECT id FROM users WHERE email = ?", email)).toEqual([]);
+  expect(await localSql(page, "SELECT expires_at FROM email_codes WHERE email = ?", email)).toEqual([{ expires_at: 0 }]);
+  // (A fullwidth m, which a mail service reads as an m.)
+  const alike = `alike-${tag()}@\uFF4Dailinator.com`;
+  await codeFor(page, alike, "778899");
+  const post = (path: string, data: object) => page.request.post(path, { data }).then(async (r) => [r.status(), ((await r.json()) as { message?: string }).message]);
+  expect(await post("/api/auth/email/verify", { email: alike, code: "778899" })).toEqual([400, LINE]);
+  // Nor at sign-up, before anything is made.
+  const name = `Tam${tag()}`;
+  for (const typed of [email, alike]) expect(await post("/api/auth/signup", { name, password: PASS, email: typed })).toEqual([400, LINE]);
+  expect(await localSql(page, "SELECT id FROM users WHERE email = ? OR name = ?", alike, name)).toEqual([]);
+});
+
+test("one card at a time after a sign-up with an email: Confirm your email, then the Welcome Crate; a reload in between keeps the crate; both cards fit every phone, with a long address", async ({ page }) => {
+  await signInOn(page);
+  const email = `${"w".repeat(30)}${tag()}@${"mailbox".repeat(4)}.example.com`;
+  await page.goto("/");
+  await signUp(page, `Fay${tag()}`, email);
+  const card = page.getByRole("dialog", { name: "Confirm your email" });
+  const crate = page.getByRole("dialog", { name: /Welcome Crate/ });
+  await expect(card).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(crate).toHaveCount(0);
+  // The title is whole beside the X at every phone's width (320, the narrowest).
+  const clear = (title: string) =>
+    page.getByRole("dialog", { name: title }).evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el.querySelector(".su-title")!);
+      return el.querySelector("[aria-label=Close]")!.getBoundingClientRect().left - words.getBoundingClientRect().right;
+    });
+  for (const [width, height] of [[320, 568], [360, 640], [390, 664], [440, 786]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await clear("Confirm your email"), `${width}x${height}`).toBeGreaterThanOrEqual(0);
+  }
+  await page.reload();
+  await expect(crate).toBeVisible();
+  await crate.getByRole("button", { name: "OK" }).click();
+  // Settings: the address keeps clear of its button, whole in its title.
+  for (const [width, height] of [[320, 568], [360, 640], [440, 786], [1536, 730]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/settings");
+    const row = page.locator(".settings-row", { hasText: "Your email" });
+    await expect(row.locator(".settings-address")).toHaveAttribute("title", email);
+    const gap = await row.evaluate((el) => el.querySelector("button")!.getBoundingClientRect().left - el.querySelector(".settings-address")!.getBoundingClientRect().right);
+    expect(gap, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}x${height}`).toBeLessThanOrEqual(0);
+  }
 });
