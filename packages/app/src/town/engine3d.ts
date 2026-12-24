@@ -57,6 +57,8 @@ import { placeName } from "./place-name.ts";
  * the screen's edge.
  */
 const NEAR_WAY = 0.4;
+/** A boss this many rows from you or more is never over you (the camera stands 9.7 squares back at most: feel.ts). */
+const SEE_REACH = 10;
 /** How far past the world's end a block melts into the sky (squares): the engine's `PAST`. */
 const BLOCK_PAST = 4;
 /** (Tests, `tapPoint`) A tap point and its four neighbors, in TAP_ROOM_PX: each must land on the thing (render.ts `clearAt`). */
@@ -770,6 +772,7 @@ export class Town3D {
   private readonly bossSee: number[];
   private readonly youAt = { x: 0, y: 0, depth: 0, k: 0 };
   private youOn = false;
+  private youY = 0;
   private readonly bossAt: BossOnScreen = { x: 0, y: 0, foot: [0, 0], s: 0, flip: false };
   /** (`draw`) How much of your pawn the boss in `fig` is over, nearer the camera than you (boss-body.ts); `sq`: squares to a pixel of his art. */
   private coverOf(id: keyof typeof BOSS_BODY, foot: readonly [number, number], sq: number): number {
@@ -851,6 +854,7 @@ export class Town3D {
     fig.over = 0;
     // (Where you stand on the screen: a boss over you is drawn see-through.)
     town.you.walker.pose(now, pose);
+    this.youY = pose.y;
     this.youOn = e.project(pose.x, pose.y, 0, this.youAt);
     // The bosses out front: each its animation's frame, turned to the way it walks.
     for (let i = 0; i < town.bosses.length; i++) {
@@ -880,7 +884,8 @@ export class Town3D {
       this.shade(1.6, fig.w, 0);
       // (Over you, see-through; his shadow, his words and his card stay as they are: they read `whole`.)
       const whole = fig.alpha;
-      fig.alpha *= this.bossSee[i] = seeStep(this.bossSee[i]!, this.coverOf(b.home.id as keyof typeof BOSS_BODY, ch.foot, h / ch.h), dt * 1000);
+      // (Rows farther off than the camera ever stands back: he can't be between it and you, so nothing's worked out.)
+      if (this.bossSee[i]! < 1 || Math.abs(pose.y - this.youY) < SEE_REACH) fig.alpha *= this.bossSee[i] = seeStep(this.bossSee[i]!, this.coverOf(b.home.id as keyof typeof BOSS_BODY, ch.foot, h / ch.h), dt * 1000);
       this.putFig(d, 0);
       d.alpha = fig.alpha = whole;
       b.onScreen = d.on && fig.alpha >= 0.5 && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
