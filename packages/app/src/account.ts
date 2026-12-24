@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -1307,6 +1307,8 @@ const told = new Map<string, number>();
 export const priceNow = (what: PriceId): number => told.get(what) ?? shopPrices()[what] ?? 0;
 /** The same for a shop item: a God King effect or a chat pack (free while SHOP_FREE is on), or a board, always at its price (Dec 23). */
 export const itemPrice = (id: string): number => priceNow(`item:${id}`);
+/** Whether an offer's price is this page's own discount, so it's struck through under a ribbon: never a price that changed since the page opened. */
+export const discounted = (offer: ShopOffer): boolean => priceNow(offer) < SHOP.prices[offer] && priceNow(offer) === shopPrice(SHOP.prices[offer]);
 /**
  * Keeps the price a refused buy says is charged now, and every other price that came with it (Dec 24: the crate's own moved, and its window
  * still added up the key's old one), so the page shows and sends them from then on. Was there one?

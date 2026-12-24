@@ -149,8 +149,11 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   On a computer the backgrounds fill the frame's whole middle, from the side menu to the right column, and no further (Dec 13, [2026-12-13-shop-bg-sides.md](../decisions/2026-12-13-shop-bg-sides.md); Dec 14, [2026-12-14-shop-bg-full-middle.md](../decisions/2026-12-14-shop-bg-full-middle.md)): the side menu and the chat keep their color. Their fixed layer's left and right are `--fd-menu` and `--fd-rail`; the e2e check is the last test in `e2e/town-desktop.spec.ts`.
 - **The price you saw is the price you pay** (Dec 22; [2026-12-22-price-shown.md](../decisions/2026-12-22-price-shown.md)): every coin buy (since Dec 23 the Forge's, the boards' and the effects' too) sends the
   price shown (account.ts `priceNow`). Another than the server's own: a 409 with the price now (accounts.ts `otherPrice`), nothing charged, and the page shows that one from then on. The refusal carries every
-  price (core `shopPrices`, Dec 24), so a crate with its key and the coin packs' crates are right after a sale starts or ends too. No price sent (a page from before): 409, `PAGE_TOO_OLD`. A new
+  price (core `shopPrices`, Dec 24), so a crate with its key and the coin packs' crates are right after a sale starts or ends too, and the ribbons and the "50% off" line show only over a
+  price struck through (account.ts `discounted`). No price sent (a page from before): 409, `PAGE_TOO_OLD`. A new
   coin buy goes through `buyInShop` and `otherPrice`. Tests: `champion-shop.test.ts`, app `key-buy.test.ts`, `e2e/champion-shop.spec.ts`.
+  Known, for when a sale is planned: a buy whose answer was lost, asked about again after the price changed, shows the new price in its "bought" window, not the one it was charged.
+  Known, too: Buy stays grayed for a player short of the page's old price when a sale starts, until a reload (no buy is sent, so none is refused).
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
   the first card that sold. Its price opens `BuyPop` (Shop.tsx; `KeyPop` until Dec 13): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need N more
   coins.", Buy grayed); bought, the coins drop and it says "Added to your keys." and how many you have, with Go to Crates / Done. Server: `buyKey`
