@@ -1,3 +1,5 @@
+import { Fit } from "./Fit.tsx";
+import { t as say } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { MATCH_CHALLENGES, type Challenge, type ChallengeProgress, type ChallengeResult, type ChallengeReward } from "@chessroyale/core";
 import type { ChallengeTracker } from "../match-challenges.ts";
@@ -59,11 +61,11 @@ export function MatchChallenges({ tracker, ready }: { tracker: ChallengeTracker;
     return () => clearTimeout(id);
   });
   const done = tracker.progress.filter((p) => p.done).length;
-  const label = `Challenges: ${done} of ${tracker.list.length} done`;
+  const label = say("boss.challengesDone", { n: done, of: tracker.list.length });
   return (
     <>
       {inIntro && introAt !== null && (
-        <div class="mc-intro" role="status" aria-label="This match's challenges">
+        <div class="mc-intro" role="status" aria-label={say("boss.theseChallenges")}>
           {tracker.list.map((c, i) => (
             <div key={c.id} class={`mc-card${c.mandatory ? " must" : ""}`} style={{ animationDuration: `${introCardMs}ms`, animationDelay: `${introAt + i * introCardMs - (cardsAt.current ?? now)}ms` }}>
               <ChallengeText c={c} />
@@ -79,7 +81,7 @@ export function MatchChallenges({ tracker, ready }: { tracker: ChallengeTracker;
           </span>
         </button>
         {open && (
-          <ul class="mc-list" aria-label="Challenges">
+          <ul class="mc-list" aria-label={say("boss.challenges")}>
             {tracker.list.map((c, i) => (
               <ChallengeRow key={c.id} c={c} p={tracker.progress[i]!} fresh={fresh.includes(c.id)} since={shownFrom(tracker.doneAt.get(c.id) ?? now)} />
             ))}
@@ -93,7 +95,7 @@ export function MatchChallenges({ tracker, ready }: { tracker: ChallengeTracker;
 function ChallengeText({ c }: { c: Challenge }) {
   return (
     <>
-      <span class="mc-tag">{c.mandatory ? "Required" : "Bonus"}</span>
+      <span class="mc-tag"><Fit k={c.mandatory ? "boss.required" : "boss.bonus"} /></span>
       <strong class="mc-words">{c.words}</strong>
       <ChallengeRewardChip reward={c.reward} />
     </>
@@ -105,9 +107,9 @@ function ChallengeRow({ c, p, fresh, final = false, since }: { c: Challenge; p: 
   const state = p.done ? "done" : p.failed ? "failed" : "open";
   return (
     <li class={`mc-row ${state}${fresh ? " fresh" : ""}${c.mandatory ? " must" : ""}`} data-id={c.id}>
-      <span class="mc-mark" style={fresh && since !== undefined ? { animationDelay: `${since - born}ms` } : undefined} role="img" aria-label={p.done ? "Done" : p.failed ? "Missed" : "Not done yet"} />
+      <span class="mc-mark" style={fresh && since !== undefined ? { animationDelay: `${since - born}ms` } : undefined} role="img" aria-label={say(p.done ? "boss.chDone" : p.failed ? "boss.chMissed" : "boss.chOpen")} />
       <span class="mc-row-text">
-        <span class="mc-tag">{c.mandatory ? "Required" : "Bonus"}</span>
+        <span class="mc-tag"><Fit k={c.mandatory ? "boss.required" : "boss.bonus"} /></span>
         <span class="mc-words">{c.words}</span>
       </span>
       <span class="mc-side">
@@ -125,8 +127,8 @@ function ChallengeRow({ c, p, fresh, final = false, since }: { c: Challenge; p: 
 /** The result screen's card (the end screen's width, as every box there): each challenge done or not, and what they earned. */
 export function ChallengeResultCard({ list, result }: { list: readonly Challenge[]; result: ChallengeResult }) {
   return (
-    <div class="mc-result" role="group" aria-label="Challenges">
-      <div class="mc-result-title">Challenges</div>
+    <div class="mc-result" role="group" aria-label={say("boss.challenges")}>
+      <div class="mc-result-title">{say("boss.challenges")}</div>
       <ul class="mc-list">
         {list.map((c) => {
           const done = !!result.challenges.find((r) => r.id === c.id)?.done;
@@ -136,13 +138,13 @@ export function ChallengeResultCard({ list, result }: { list: readonly Challenge
       <div class="mc-earned">
         {result.rewards.length ? (
           <>
-            <span>You earned</span>
+            <span>{say("boss.youEarned")}</span>
             {result.rewards.map((r) => (
               <ChallengeRewardChip key={r.piece} reward={r} />
             ))}
           </>
         ) : (
-          <span class="muted">{result.cleared ? "No pieces this time." : list.some((c) => c.mandatory) ? "Win with the required challenge done to earn pieces." : "Win to earn pieces."}</span>
+          <span class="muted">{say(result.cleared ? "boss.noPieces" : list.some((c) => c.mandatory) ? "boss.winRequired" : "boss.winToEarn")}</span>
         )}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { t as say } from "../i18n/index.ts";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { ComponentChildren, JSX } from "preact";
@@ -419,11 +420,11 @@ export const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charC
  * The rage warning on screen (every boss's: BossPowers.tsx's WARN; Dash's Scramble Rush's too): RAGE!, "Next turn: <its name>",
  * and the boss's warning cast, at the board's corner or where it stands (`inPlace`).
  */
-export function rageWarn({ moment, banner, cast, anim }: MomentProps, name: string, when = "Next turn", inPlace = false) {
+export function rageWarn({ moment, banner, cast, anim }: MomentProps, name: string, when = say("boss.nextTurn"), inPlace = false) {
   const a = inPlace ? anim() : null;
   return (
     <div class={`power-moment pm-warn${inPlace ? " pm-stay" : ""}`}>
-      {banner("RAGE!", `${when}: ${name}`, "rage")}
+      {banner(say("boss.rage"), say("boss.rageComes", { when, name }), "rage")}
       {inPlace ? a && <InPlace runKey={moment.key} anims={[a]} since={moment.at} /> : cast("", 0)}
     </div>
   );

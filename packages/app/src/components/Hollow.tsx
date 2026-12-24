@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { ultimate } from "../boss-words.ts";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { pieceAt, sideToMove } from "@chessroyale/chess";
 import { inCheckDrawn } from "../board/logic.ts";
@@ -99,7 +101,7 @@ export function HollowBlackout({ since, boss }: { since: number; boss: BossView 
   const line = notTwice(HOLLOW_BULB_LINES.blackout, `blackout:${since}`, hash(`blackout:${since}`));
   const typed = t < BLACKOUT.lineAt ? 0 : Math.min(line.length, Math.floor((t - BLACKOUT.lineAt) / 45) + 1);
   return (
-    <div class="hollow-blackout" role="alert" aria-label={`${boss.name}: ${line} Your last bulb went out.`} style={{ "--hb-fade": `${BLACKOUT.fadeMs}ms` }}>
+    <div class="hollow-blackout" role="alert" aria-label={`${boss.name}: ${line} ${say("boss.lastBulbOut")}`} style={{ "--hb-fade": `${BLACKOUT.fadeMs}ms` }}>
       <div class="hb-inner">
         <span class="hb-strand">
           <BossEffect name="lifeStrand" anim="lit0" since={since} id={`blackout-${since}`} quiet />
@@ -112,7 +114,7 @@ export function HollowBlackout({ since, boss }: { since: number; boss: BossView 
           </span>
         </p>
         <p class={`hb-why${t >= BLACKOUT.whyAt ? " on" : ""}`} aria-hidden="true">
-          Your last bulb went out.
+          {say("boss.lastBulbOut")}
         </p>
       </div>
     </div>
@@ -153,7 +155,7 @@ function lifeStrip({ boss }: { boss: BossView }) {
   else if (seen.lit !== lit) lifeSeen.set(key, (seen = { lit, from: seen.lit, at: now }));
   const going = seen.at && lit < seen.from;
   return (
-    <span data-tut="bulbs" class="life-strip" role="img" aria-label={`Your bulbs: ${lit} of ${s.of} lit`} data-lit={lit} data-of={s.of}>
+    <span data-tut="bulbs" class="life-strip" role="img" aria-label={say("boss.yourBulbs", { lit, n: s.of })} data-lit={lit} data-of={s.of}>
       <BossEffect name="lifeStrand" anim={going ? `out${seen.from}` : `lit${lit}`} then={going ? `lit${lit}` : undefined} since={going ? seen.at : 0} id={`life-${key}-${lit}-${seen.at}`} />
     </span>
   );
@@ -218,7 +220,7 @@ function BulbStrip({ boss, moments }: { boss: BossView; moments: () => Moment[] 
         : { anim: "relight", then: `lit${STRIP_BULBS}`, since: relightAt };
   const name = computer ? "bulbStrandWide" : "bulbStrand";
   return (
-    <span class="bulb-strip" role="img" aria-label={`${lit} of ${STRIP_BULBS} bulbs lit`} data-lit={lit} data-of={STRIP_BULBS} data-bulbs={n}>
+    <span class="bulb-strip" role="img" aria-label={say("boss.bulbsLit", { lit, n: STRIP_BULBS })} data-lit={lit} data-of={STRIP_BULBS} data-bulbs={n}>
       <BossEffect name={name} anim={look.anim} then={look.then} since={look.since} quiet={look.quiet} id={`bulbs-${name}-${key}-${look.anim}-${look.since}`} />
     </span>
   );
@@ -227,7 +229,7 @@ const bulbStrip = (p: { boss: BossView; moments: () => Moment[] }) => (p.boss.po
 
 /** A block's banner (Eric, Nov 5): his 2 x 2 and his 3 x 3, with how long it lasts. */
 export const blockBanner = (size: number): [string, string] =>
-  size === 3 ? ["PITCH BLACK!", `3×3 dark for ${BOSS_POWERS.darkBigTurns} turns`] : ["DEEPER DARK!", `2×2 dark for ${BOSS_POWERS.darkBlockTurns} turns`];
+  size === 3 ? [say("boss.pitchBlack"), say("boss.dark3", { n: BOSS_POWERS.darkBigTurns })] : [say("boss.deeperDark"), say("boss.dark2", { n: BOSS_POWERS.darkBlockTurns })];
 
 function darkMoment({ boss, moment, now, t, orientation, kit, banner }: MomentProps) {
   const cast = kit?.ch.anims.darkCast;
@@ -235,7 +237,7 @@ function darkMoment({ boss, moment, now, t, orientation, kit, banner }: MomentPr
   const fromPt = hollowCastFrom(kit);
   // (His box is nudged right as every corner box is, to keep him whole on the screen: the darkness leaves his chest there too.)
   const fromNudge = casterNudge(boss.name, ["darkCast", "idle"], HOLLOW_CASTER.left, HOLLOW_CASTER.width);
-  const [title, sub] = moment.kind === "darkBlock" ? blockBanner(moment.size ?? 2) : ["DARKNESS!", moment.square ? `Dark on ${moment.square}` : undefined];
+  const [title, sub] = moment.kind === "darkBlock" ? blockBanner(moment.size ?? 2) : [say("boss.darkness"), moment.square ? say("boss.darkOn", { square: moment.square }) : undefined];
   return (
     <div class={`power-moment pm-dark${moment.kind === "darkBlock" ? ` pm-dark-block size${moment.size ?? 2}` : ""}`}>
       {banner(title, sub, "dark", DARK.bannerMs)}
@@ -248,11 +250,11 @@ function darkMoment({ boss, moment, now, t, orientation, kit, banner }: MomentPr
 }
 
 // Hollow moves twice (the crowd's find rate in Lights out was under lightsOutHold): his banner as it lands.
-const extraMoment = ({ boss, banner }: MomentProps) => <div class="power-moment pm-extra">{banner("TWICE!", `${boss.name.replace(/^The /, "")} moves again`, "dark")}</div>;
+const extraMoment = ({ boss, banner }: MomentProps) => <div class="power-moment pm-extra">{banner(say("boss.twice"), say("boss.movesAgain", { boss: boss.name.replace(/^The /, "") }), "dark")}</div>;
 
 export const HOLLOW_UI = {
   id: "hollow",
-  ultimate: { name: "Lights Out" },
+  ultimate: ultimate("boss.ultLights"),
   moments: {
     dark: {
       order: 0,

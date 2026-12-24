@@ -1,6 +1,8 @@
 import { useLayoutEffect, useState } from "preact/hooks";
-import { BOOST_CRATE_NAME, COIN_BOOST, boostCrateBlurb } from "@chessroyale/core";
+import { BOOST_CRATE_NAME, COIN_BOOST } from "@chessroyale/core";
 import { openBoostCrate } from "../account.ts";
+import { num, t } from "../i18n/index.ts";
+import { wordsOf } from "../i18n/shop-parts.tsx";
 import { play } from "../sound.ts";
 import { CoinBoostCrateArt } from "./BoostArt.tsx";
 
@@ -11,6 +13,8 @@ import { CoinBoostCrateArt } from "./BoostArt.tsx";
  *     hold). A tap opens its dialog: what it does, Open (greyed with none: free, no key) and Not now; opened, "Coin boost on" and OK.
  */
 
+const boostVars = (minutes: number = COIN_BOOST.minutes) => ({ times: num(COIN_BOOST.multiplier), minutes });
+
 export function BoostCrateRow({ held, onOpen }: { held: number; onOpen: () => void }) {
   return (
     <button type="button" class={`ff-window crate-row boost-crate-row${held ? "" : " none"}`} data-crate="coin-boost" data-held={held} onClick={onOpen}>
@@ -19,8 +23,8 @@ export function BoostCrateRow({ held, onOpen }: { held: number; onOpen: () => vo
       </span>
       <span class="crate-row-text">
         <strong>{BOOST_CRATE_NAME}</strong>
-        <span class="crate-row-blurb">{boostCrateBlurb()}</span>
-        <span class="crate-row-held">{held ? `You have ${held} · No key needed` : "You have none · Daily quests sometimes give one"}</span>
+        <span class="crate-row-blurb">{t("crates.boostBlurb", boostVars())}</span>
+        <span class="crate-row-held">{held ? `${t("crates.have", { n: held })} · ${t("crates.noKey")}` : t("crates.boostNone")}</span>
       </span>
       <span class="ff-cursor" aria-hidden="true">
         ▶
@@ -48,7 +52,7 @@ export function BoostCrateDialog({ held, minutes, onClose }: { held: number; min
       play("menuSelect");
       setOpened(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't open it.");
+      setError(wordsOf(e, "crates.cantOpenIt"));
     } finally {
       setBusy(false);
     }
@@ -59,26 +63,26 @@ export function BoostCrateDialog({ held, minutes, onClose }: { held: number; min
         <span class="locker-dialog-art">
           <CoinBoostCrateArt />
         </span>
-        <strong id="boost-dialog-title">{opened ? "Coin boost on!" : BOOST_CRATE_NAME}</strong>
+        <strong id="boost-dialog-title">{opened ? t("crates.boostOn") : BOOST_CRATE_NAME}</strong>
         <p class="small">
           {opened
-            ? `${COIN_BOOST.multiplier}x coins for your next ${minutes} minutes of play.`
-            : `${COIN_BOOST.multiplier}x coins for your next ${COIN_BOOST.minutes} minutes of play. It only counts down while you play a game that earns full coins. Opening another adds ${COIN_BOOST.minutes} minutes.`}
+            ? t("crates.boostNext", boostVars(minutes))
+            : t("crates.boostAbout", boostVars())}
         </p>
-        {!opened && minutes > 0 && <p class="small">Your boost has {minutes} minutes left.</p>}
+        {!opened && minutes > 0 && <p class="small">{t("crates.boostLeft", { n: minutes })}</p>}
         {error && <p class="shop-error">{error}</p>}
         <div class="locker-dialog-actions">
           {opened ? (
             <button type="button" class="ff-button small" autoFocus onClick={onClose}>
-              ▶ OK
+              {t("crates.okGo")}
             </button>
           ) : (
             <>
               <button type="button" class="ff-button small" disabled={busy || held <= 0} onClick={() => void open()}>
-                ▶ Open
+                {t("crates.openGo")}
               </button>
               <button type="button" class="ff-button small" disabled={busy} autoFocus onClick={onClose}>
-                ▶ Not now
+                {t("crates.notNowGo")}
               </button>
             </>
           )}

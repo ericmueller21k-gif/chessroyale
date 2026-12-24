@@ -1,5 +1,6 @@
 import { CROWD_COACH } from "@chessroyale/core";
 import { isCrowdFifty, type GameView } from "./game.ts";
+import { t } from "./i18n/index.ts";
 
 /**
  * A first 50 v 50's coaching (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-50v50.md): in a player's first
@@ -9,12 +10,6 @@ import { isCrowdFifty, type GameView } from "./game.ts";
  * early still counts.
  */
 export const COACHED_KEY = "hunchess.crowdCoached";
-
-export const COACH_LINES = {
-  pick: "Tap a piece, then a square. Your team's picks decide.",
-  score: "You score more the closer you get to the best move.",
-  cut: (lowest: number, after: number) => `The lowest ${lowest} on each side are cut after move ${after}.`,
-} as const;
 
 const coached = new WeakMap<object, boolean>();
 
@@ -47,10 +42,10 @@ export function coaching(match: GameView): boolean {
 export function coachLine(match: GameView, fen: string): string | null {
   if (!coaching(match)) return null;
   const picks = match.moves.length;
-  if (picks === 0) return COACH_LINES.pick;
-  if (picks === 1) return COACH_LINES.score;
+  if (picks === 0) return t("crowd.coachPick");
+  if (picks === 1) return t("crowd.coachScore");
   const cut = match.settings.crowdCuts?.[0];
   const moveNo = Number(fen.split(" ")[5]) || 1;
   if (!cut || moveNo > cut.after) return null;
-  return COACH_LINES.cut(match.settings.lobbySize / 2 - cut.keep, cut.after);
+  return t("crowd.coachCut", { n: match.settings.lobbySize / 2 - cut.keep, move: cut.after });
 }

@@ -1,9 +1,11 @@
-import { BOSS_BRAIN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelZone, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
+import { sayWords } from "./say-words.ts";
+import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PING,
   DUEL_PONG,
   DUEL_PROTOCOL,
+  botStandIn,
   botTakesDraw,
   canOfferDraw,
   clocksRun,
@@ -39,6 +41,7 @@ import { prefetchMaia, startMaia } from "./maia.ts";
 import { MaiaGate } from "./maia-gate.ts";
 import { MatchLink } from "./link.ts";
 import { crumb } from "./problems.ts";
+import { t, type Key } from "./i18n/index.ts";
 import { queuePool, testParams, testSwitchesAllowed } from "./test-switches.ts";
 
 /**
@@ -126,7 +129,13 @@ export function linkShown(s: Pick<DuelSnapshot, "pending" | "reconnecting" | "en
   if (s.end) return { down: false, waiting: false, line: null };
   const down = !!s.reconnecting;
   const waiting = !!s.pending && (down || now - s.pending.at >= DUEL_LINK.pendingShowMs);
-  return { down, waiting, line: down ? "Reconnecting…" : waiting ? "Sending your move…" : null };
+  return { down, waiting, line: down ? t("duel.reconnecting") : waiting ? t("duel.sending") : null };
+}
+
+/** A time control in the language shown: "Blitz 3+2". */
+export function controlShown(c: DuelControl): string {
+  const name = c.name.toLowerCase();
+  return controlLabel({ ...c, name: name === "bullet" || name === "blitz" || name === "rapid" ? t(`duel.${name}`) : c.name });
 }
 
 /** A side's time left at `now` (only the side to move's runs, and only once the clocks run). */
@@ -197,7 +206,8 @@ const talkLock = () => {
 export function pawnLines(lines: readonly ChatLine[], since: number): PawnLine[] {
   return lines.flatMap((l) => {
     if (l.at < since || (l.from !== "w" && l.from !== "b")) return [];
-    const text = l.text ?? chatSay(l.say)?.text ?? "";
+    const say = l.text === undefined ? chatSay(l.say) : null;
+    const text = l.text ?? (say ? sayWords(say) : "");
     return text ? [{ key: String(l.n), from: l.from, text, at: l.at }] : [];
   });
 }
@@ -205,7 +215,7 @@ export function pawnLines(lines: readonly ChatLine[], since: number): PawnLine[]
 const wsBase = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 
 /** A refused watch's line when its close came without the server's reason. */
-const watchRefusedLine = (code: number) => (code === WATCH_REFUSED.full ? "Too many are watching this game." : "This game can't be watched.");
+const watchRefusedLine = (code: number) => (code === WATCH_REFUSED.full ? t("duel.watchFull") : t("duel.watchRefused"));
 const sideOf = (moves: readonly string[]): Color => (moves.length % 2 === 0 ? "w" : "b");
 
 /** Your own side as the screens show it: your account's name, look, 1 v 1 rank and flag (unless "Show my flag" is off). */
@@ -227,7 +237,8 @@ export class NetDuel implements DuelSession {
   private view: DuelView | null = null;
   private you: Color = "w";
   private outcome: DuelOutcome | null = null;
-  private gone: string | null = null;
+  /** (Ours is a function: the 1 v 1's words may still be loading when it goes, so it's read as it's drawn.) */
+  private gone: string | (() => string) | null = null;
   /**
    * Your move sent and not yet answered (F04, Dec 17): the board draws it (`fen`), but the server still has you to move, so the turn and
    * your running clock stay the server's until its answer. Sent again after a reconnect while the game still waits for that ply.
@@ -243,16 +254,16 @@ export class NetDuel implements DuelSession {
     },
     message: (data) => this.onMessage(JSON.parse(data) as DuelServerMessage),
     over: (e) => {
-      if (e.code === 4000) return this.goneNow("That game has ended."), true;
+      if (e.code === 4000) return this.goneNow(() => t("duel.gameEnded")), true;
       // (A refused watch, #1027's review, S5: a guest, a full game, or one not from the town. Its reason on the watch screen, and no more
       // tries: before, the refusal said nothing and it tried again for as long as the game lasted.)
-      if (this.watch && (e.code === WATCH_REFUSED.full || e.code === WATCH_REFUSED.notAllowed)) return this.goneNow(e.reason || watchRefusedLine(e.code)), true;
+      if (this.watch && (e.code === WATCH_REFUSED.full || e.code === WATCH_REFUSED.notAllowed)) return this.goneNow(e.reason || (() => watchRefusedLine(e.code))), true;
       return false;
     },
     refused: async () => {
       const s = await duelStatus(this.code);
       if (!s || s.open || this.link.closed) return false;
-      this.goneNow(s.message ?? "That game has ended.");
+      this.goneNow(s.message ?? (() => t("duel.gameEnded")));
       return true;
     },
     changed: () => this.emit(),
@@ -340,7 +351,7 @@ export class NetDuel implements DuelSession {
     }
   }
 
-  private goneNow(why: string) {
+  private goneNow(why: string | (() => string)) {
     // (A finished game keeps its result on screen; only a game that never showed says it's gone.)
     if (!this.view?.end) this.gone = why;
     this.dispose();
@@ -515,7 +526,7 @@ export class NetDuel implements DuelSession {
       ...(v?.event ? { event: v.event } : {}),
       ...(v?.testLadder ? { testLadder: v.testLadder } : {}),
       outcome: this.outcome,
-      gone: this.gone,
+      gone: typeof this.gone === "function" ? this.gone() : this.gone,
       ...(p ? { pending: { move: p.uci, at: p.at } } : {}),
       // (Only once the game is on screen: before the first welcome the stage shows, waiting.)
       ...(v && this.link.down ? { reconnecting: true } : {}),
@@ -613,8 +624,8 @@ const rnd = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 /**
  * The unranked bot game (the queue's "Play a bot (unranked)"): played on this device by the game's own rules, against
- * Maia at your hidden rating (the bosses' human-like engine, its own draw from its likeliest moves), or Stockfish at
- * that strength while Maia loads, if it can't load here, or above its ceiling (RANKED_1V1.bot). The same vote and
+ * Maia at your hidden rating (the bosses' human-like engine, its own draw from its likeliest moves), or, while Maia loads or if it can't
+ * load here, the bots' stand-in (BOT_STAND_IN). The same vote and
  * board as a ranked game; no chat, no rank, no coins, nothing recorded. The start's lines are kept on this device (`talk`).
  */
 export class BotDuel implements DuelSession {
@@ -738,7 +749,7 @@ export class BotDuel implements DuelSession {
   private speak(from: Color, id: string, at: number) {
     const say = chatSay(id);
     if (!say) return;
-    this.spoken = [...this.spoken, { key: String(this.spoken.length + 1), from, text: say.text, at }].slice(-QUICK_CHAT.feedSize);
+    this.spoken = [...this.spoken, { key: String(this.spoken.length + 1), from, text: sayWords(say), at }].slice(-QUICK_CHAT.feedSize);
     this.emit();
   }
 
@@ -803,14 +814,22 @@ export class BotDuel implements DuelSession {
     if (r.ok) this.set(r.state);
   }
 
-  /** Maia's own draw at the player's rating when it's ready, else Stockfish at that strength. */
+  /**
+   * Maia's own draw at the bot's rating when she's ready and answers in time (its think, or a boss's wait for her if that's longer), so she
+   * takes over from the next move once she's loaded. Else the bots' stand-in (botStandIn), up to BOT_STAND_IN.upTo,
+   * and Stockfish at that strength above it.
+   */
   private async engineMove(fen: string, budgetMs: number): Promise<string> {
     const m = this.maia;
     if (m?.ready()) {
-      const a = await m.candidates(fen, Math.round(this.rating), null, { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: BOSS_BRAIN.multipv }).catch(() => null);
+      const asked = m.candidates(fen, Math.round(this.rating), null, { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: BOSS_BRAIN.multipv }).catch(() => null);
+      const late = new Promise<null>((r) => setTimeout(() => r(null), Math.max(budgetMs, BOSS_BRAIN.timeoutMs)));
+      const a = await Promise.race([asked, late]);
       if (a?.best) return a.best;
     }
     const engine = await ownEngine();
+    const { upTo, looks, nodes } = BOT_STAND_IN;
+    if (this.rating <= upTo) return botStandIn(fen, await engine.topMovesAt(fen, looks, nodes), this.rating, Math.random);
     return engine.playAtElo(fen, Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, this.rating)), undefined, Math.max(150, budgetMs * 0.8));
   }
 
@@ -935,6 +954,15 @@ export type DuelQueueState =
   /** `back`: Auto chess's game you were already in. */
   | { kind: "found"; code: string; back?: boolean }
   | { kind: "cancelled" };
+
+/** Refused with a line of ours, read as it's drawn: the 1 v 1's words may still be loading when it comes. */
+const refusedAs = (key: Key, why: { ended?: InviteEnd; banned?: boolean; signIn?: boolean } = {}): DuelQueueState => ({
+  kind: "refused",
+  ...why,
+  get message() {
+    return t(key);
+  },
+});
 
 /** Where a search in progress is kept for this tab (sessionStorage), so a reload carries on with it. */
 const SAVED_QUEUE_KEY = "brc.duelQueue";
@@ -1094,9 +1122,9 @@ export class DuelQueue {
       // The server doesn't know this ticket any more (it went while this device slept): ask afresh, still searching.
       // (Expired with no ticket sent can't be: refused, rather than asking again and again.)
       // (A friend's invite is over with its ticket: asking afresh would invite them again.)
-      if (body.ended || (body.expired && this.invite)) return this.set({ kind: "refused", message: "That invite has ended.", ended: body.ended ?? "ended" });
+      if (body.ended || (body.expired && this.invite)) return this.set(refusedAs("duel.inviteEnded", { ended: body.ended ?? "ended" }));
       if (body.expired) {
-        if (!this.ticket) return this.set({ kind: "refused", message: "Couldn't find a match. Try again." });
+        if (!this.ticket) return this.set(refusedAs("duel.noMatch"));
         this.ticket = null;
         this.save();
         continue;
@@ -1113,7 +1141,10 @@ export class DuelQueue {
         await new Promise((r) => setTimeout(r, body.retryMs ?? 3000));
         continue;
       }
-      if (!res.ok) return this.set({ kind: "refused", message: body.message ?? "Couldn't find a match. Try again.", ...(body.banned ? { banned: true } : {}), ...(res.status === 401 ? { signIn: true } : {}) });
+      if (!res.ok) {
+        const why = { ...(body.banned ? { banned: true } : {}), ...(res.status === 401 ? { signIn: true } : {}) };
+        return this.set(body.message ? { kind: "refused", message: body.message, ...why } : refusedAs("duel.noMatch", why));
+      }
       if (body.code) {
         this.stopped = true;
         return this.set({ kind: "found", code: body.code, ...(body.back ? { back: true } : {}) });

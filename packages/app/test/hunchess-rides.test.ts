@@ -1,3 +1,4 @@
+import { loadWords } from "../src/i18n/index.ts";
 import { describe, expect, it } from "vitest";
 import type { VNode } from "preact";
 import { CRATE_RIDES, HUNCHESS_RIDES, RIDES as RIDE_SETTINGS, hunchessBase, itemDef } from "@chessroyale/core";
@@ -93,6 +94,7 @@ describe("the HunChess colorway (Nov 6)", () => {
 
 describe("no purity or shine for a HunChess ride on a profile (Nov 6)", () => {
   it("a profile's Wearing row lists a HunChess ride's slot, its colorway and Not tradeable; never a purity or Shiny", async () => {
+    await loadWords(["locker"]);
     const { wornDetails } = await import("../src/item-details.ts");
     for (const d of HUNCHESS_RIDES) {
       const details = wornDetails("ride", { def: d.id, color: "yellow", color2: d.colors === 2 ? "midnight" : null, blemish: 0, seed: 7 });

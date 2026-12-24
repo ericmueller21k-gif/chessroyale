@@ -22,6 +22,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
 import { maskVars } from "./masks.ts";
+import { t } from "../i18n/index.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";

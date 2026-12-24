@@ -18,6 +18,7 @@ import { ChatPanel, chatOf, matchPeople, useMedia } from "./QuickChat.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { usePane } from "../pane.ts";
 import { Glyph } from "./Glyph.tsx";
+import { t, type Key } from "../i18n/index.ts";
 
 /**
  * The boss battle's move list and the panel it shares with the scoreboard (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md):
@@ -33,6 +34,7 @@ import { Glyph } from "./Glyph.tsx";
  */
 
 const PIECE: Record<PieceType, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+const PIECE_WORD: Record<PieceType, Key> = { p: "match.pawn", n: "match.knight", b: "match.bishop", r: "match.rook", q: "match.queen", k: "match.king" };
 const COLOR = { w: "white", b: "black" } as const;
 
 /** A row as the list shows it. */
@@ -128,7 +130,7 @@ function Who({ mover, boss: inView, by, alone, face: live }: { mover: Mover; bos
   );
 }
 
-const WHO_WORD: Record<Exclude<Mover, "king">, string> = { boss: "Boss", crowd: "Crowd", opening: "Opening" };
+const WHO_WORD: Record<Exclude<Mover, "king">, Key> = { boss: "match.moverBoss", crowd: "match.crowd", opening: "match.moverOpening" };
 
 type LiveFace = ReturnType<typeof useLiveFace>;
 type RowProps = { s: Shown; boss: BossView; alone: boolean; hush: boolean; struck: boolean; face: LiveFace };
@@ -152,10 +154,10 @@ const sameRow = (a: RowProps, b: RowProps) =>
 const MoveRow = memo(function MoveRow({ s, boss, alone, hush, struck, face }: RowProps) {
   const { row } = s;
   const other = row.color === "w" ? "b" : "w";
-  const who = s.by ? s.by.name : s.mover === "crowd" && alone ? "You" : s.mover === "king" ? championName() : WHO_WORD[s.mover];
+  const who = s.by ? s.by.name : s.mover === "crowd" && alone ? t("match.you") : s.mover === "king" ? championName() : t(WHO_WORD[s.mover]);
   const words = hush
     ? `${rowNumber(row)} ${who}`
-    : `${rowNumber(row)} ${who}: ${row.castle ?? `${PIECE[s.piece]} to ${row.to}`}${s.captured ? `, takes ${PIECE[s.captured]}` : ""}${s.ms !== null ? `, ${timeShown(s.ms)}` : ""}${struck ? ", crossed out" : ""}`;
+    : `${rowNumber(row)} ${who}: ${row.castle ?? t("match.pieceTo", { piece: t(PIECE_WORD[s.piece]), to: row.to })}${s.captured ? `, ${t("match.takes", { piece: t(PIECE_WORD[s.captured]) })}` : ""}${s.ms !== null ? `, ${timeShown(s.ms)}` : ""}${struck ? `, ${t("match.crossedOut")}` : ""}`;
   return (
     <li class={`mv-row mv-${s.mover}${struck ? " mv-struck" : ""}`} aria-label={words}>
       <Who mover={s.mover} boss={boss} by={s.by} alone={alone} face={face} />
@@ -244,21 +246,20 @@ export function MoveList({ match, hushLast = false, scroll = true, onOpen }: { m
       onClick={onOpen}
     >
       {lights ? (
-        <p class="mv-empty">Lights out: the moves come back after.</p>
+        <p class="mv-empty">{t("match.lightsOut")}</p>
       ) : (
-        <ol class="mv-list" aria-label="Moves">
+        <ol class="mv-list" aria-label={t("match.moves")}>
           {data.opening > 0 && rows.length === data.rows.length && (
             <li class="mv-row mv-opening">
               <span class="mv-open-words">
-                {boss.openingName ? `${boss.openingName} · ` : "Opening · "}
-                {data.opening} {data.opening === 1 ? "move" : "moves"}
+                {boss.openingName || t("match.moverOpening")} · {t("match.movesCount", { n: data.opening })}
               </span>
             </li>
           )}
           {rows.map((s, i) => (
             <MoveRow key={s.row.ply} s={s} boss={who} alone={alone} hush={hushLast && i === rows.length - 1 && s.mover === "boss"} struck={struck.has(s.row.ply)} face={face} />
           ))}
-          {!rows.length && <li class="mv-empty">No moves yet.</li>}
+          {!rows.length && <li class="mv-empty">{t("match.noMoves")}</li>}
         </ol>
       )}
     </div>
@@ -291,7 +292,8 @@ function usePanel() {
   return panel;
 }
 
-const TAB_WORD: Record<PanelTab, string> = { players: "Players", moves: "Moves", chat: "Chat" };
+const TAB_WORD: Record<PanelTab, Key> = { players: "match.players", moves: "match.moves", chat: "match.chat" };
+const tabWord = (tab: PanelTab) => t(TAB_WORD[tab]);
 
 
 /**
@@ -308,12 +310,12 @@ export function BossPanel({ match, hushLast = false }: { match: GameView; hushLa
   const open = () => panelSet({ sheet: match });
   const unread = tab !== "chat" && chat ? chat.unread() : 0;
   return (
-    <section class={`bp${alone ? " bp-alone" : ""}`} aria-label={alone ? "Moves" : "Players and moves"}>
+    <section class={`bp${alone ? " bp-alone" : ""}`} aria-label={alone ? t("match.moves") : t("match.playersAndMoves")}>
       {tabs.length > 1 && (
         <div class="bp-tabs" role="tablist">
           {tabs.map((t) => (
             <button key={t} type="button" role="tab" class={`bp-tab${t === tab ? " on" : ""}`} aria-selected={t === tab} onClick={() => panelSet({ tab: t })}>
-              {TAB_WORD[t]}
+              {tabWord(t)}
               {t === "chat" && unread > 0 && <span class="bp-unread"> {unread}</span>}
             </button>
           ))}
@@ -351,20 +353,20 @@ function PanelSheet({ match, tab, tabs, hushLast }: { match: GameView; tab: Pane
   const view = tab === "players" ? towerView(match) : null;
   return (
     <div class="bp-sheet-back" onClick={close}>
-      <div class="bp-sheet" ref={sheet} role="dialog" aria-modal="true" aria-label={tab === "players" ? "Leaderboard" : "Moves"} onClick={(e) => e.stopPropagation()}>
+      <div class="bp-sheet" ref={sheet} role="dialog" aria-modal="true" aria-label={tab === "players" ? t("match.leaderboard") : t("match.moves")} onClick={(e) => e.stopPropagation()}>
         <div class="bp-sheet-head">
           {tabs.length > 1 ? (
             <div class="bp-tabs" role="tablist">
               {tabs.map((t) => (
                 <button key={t} type="button" role="tab" class={`bp-tab${t === tab ? " on" : ""}`} aria-selected={t === tab} onClick={() => panelSet({ tab: t })}>
-                  {TAB_WORD[t]}
+                  {tabWord(t)}
                 </button>
               ))}
             </div>
           ) : (
-            <strong class="bp-sheet-title">{TAB_WORD[tab]}</strong>
+            <strong class="bp-sheet-title">{tabWord(tab)}</strong>
           )}
-          <button type="button" class="bp-x" aria-label="Close" onClick={close}>
+          <button type="button" class="bp-x" aria-label={t("match.close")} onClick={close}>
             ✕
           </button>
         </div>
@@ -383,10 +385,10 @@ function PanelSheet({ match, tab, tabs, hushLast }: { match: GameView; tab: Pane
 /** A computer: the moves in the column right of the board, above the God King (styles.css, .mv-side). */
 export function MoveSide({ match, hushLast = false }: { match: GameView; hushLast?: boolean }) {
   // (Two boards' lists stand side by side: each named for its boss.)
-  const title = usePane() && match.boss ? match.boss.name : "Moves";
+  const name = usePane() && match.boss ? match.boss.name : null;
   return (
-    <section class="mv-side" aria-label={title === "Moves" ? title : `${title}: moves`}>
-      <div class="mv-side-head">{title}</div>
+    <section class="mv-side" aria-label={name ? t("match.movesOf", { name }) : t("match.moves")}>
+      <div class="mv-side-head">{name ?? t("match.moves")}</div>
       <MoveList match={match} hushLast={hushLast} />
     </section>
   );

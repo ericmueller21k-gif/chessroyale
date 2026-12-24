@@ -1,9 +1,16 @@
+import { sayWords } from "../../say-words.ts";
 import { RANKED_1V1, botLook, chatSay, controlLabel, duelControl, ladderRating, newRankedRecord, rankView, rankedGame, type ItemLook, type RankedRecord } from "@chessroyale/core";
 import { firstMoveBy, clocksRun, canOfferDraw, declineDraw, gameControl, move, newDuel, offerDraw, pick, tick, type Color, type DuelState } from "@chessroyale/chess/duel";
 import { MatchChat } from "../../chat.ts";
 import { account } from "../../account.ts";
 import type { TutorialContext } from "../types.ts";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk, PawnLine } from "../../duel.ts";
+
+/** A quick line's words in the language shown. */
+const lineOf = (id: string): string => {
+  const say = chatSay(id);
+  return say ? sayWords(say) : "";
+};
 
 /**
  * The 1 v 1 tutorial's scripted match (docs/areas/ranked.md, "The tutorial's match"): a `DuelSession` like a real game's, so the real
@@ -102,7 +109,7 @@ export function duelVars(): Record<string, string | number> {
     control: controlLabel(control),
     minutes: control.baseSeconds / 60,
     added: control.incrementSeconds,
-    line: chatSay(YOUR_LINE)?.text ?? "",
+    line: lineOf(YOUR_LINE),
     first: RANKED_1V1.firstMoveSeconds,
     low: RANKED_1V1.tiers[0]!.name,
     high: [...RANKED_1V1.topTiers].sort((a, b) => a.top - b.top)[0]!.name,
@@ -186,7 +193,7 @@ export class DuelDemo implements DuelSession {
   }
 
   private speak(from: Color, id: string) {
-    this.spoken = [...this.spoken, { key: `${from}-${id}`, from, text: chatSay(id)?.text ?? "", at: this.ctx.clock.now() }];
+    this.spoken = [...this.spoken, { key: `${from}-${id}`, from, text: lineOf(id), at: this.ctx.clock.now() }];
     this.emit();
   }
 

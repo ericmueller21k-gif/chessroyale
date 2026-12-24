@@ -45,6 +45,7 @@ import { REFUSED_MS, refusedLine, stormLine, swapLine, throughLine, trainLine } 
 import { Hud } from "./Hud.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { notTwice } from "../characters/said.ts";
+import { t as tx } from "../i18n/index.ts";
 
 const HINT_BRUSHES = ["green", "blue", "yellow"] as const;
 const DARK_COST = BOSS_POWERS.darkTryCost;
@@ -75,7 +76,7 @@ export function ClockNote({ match, seconds }: { match: GameView; seconds: number
     return before !== undefined && seconds > before;
   });
   return (
-    <span class={`clock-note${up ? " up" : ""}`} title={up ? `More time now: ${seconds} s a move` : `${seconds} s a move`}>
+    <span class={`clock-note${up ? " up" : ""}`} title={tx(up ? "match.clockUp" : "match.clockIs", { n: seconds })}>
       <Glyph id="clock" /> {seconds} s{up ? " ▲" : ""}
     </span>
   );
@@ -88,8 +89,8 @@ function FinalTurnLabel({ match, side }: { match: GameView; side: "w" | "b" }) {
   const mates = team.filter((id) => !match.isYou(id)).map((id) => match.nameOf(id));
   return (
     <>
-      <strong>{f.format === "duel" ? "DUEL" : "FINAL"}</strong> · your move for {side === "w" ? "White" : "Black"}
-      {mates.length ? ` (with ${mates.join(", ")})` : ""}
+      <strong>{f.format === "duel" ? tx("match.duelCaps") : tx("match.finalCaps")}</strong> · {tx("match.yourMoveFor", { side: side === "w" ? tx("match.white") : tx("match.black") })}
+      {mates.length ? ` (${tx("match.withMates", { names: mates.join(", ") })})` : ""}
     </>
   );
 }
@@ -321,8 +322,8 @@ export function PlayScreen({
             <>
               {/* (On a phone, dropped while the lit "▲" note is in the line, to leave room for the clock at the board's
                   top right.) */}
-              <span class="pick-for">Your pick for </span>
-              <strong>{side === "w" ? "White" : "Black"}</strong>
+              <span class="pick-for">{tx("match.yourPickFor")} </span>
+              <strong>{side === "w" ? tx("match.white") : tx("match.black")}</strong>
               {clock !== undefined && !waiting && (
                 // (Beside the board's own clock, only the lit "more time now" note shows: see styles.css.)
                 <span class="clock-part">
@@ -335,7 +336,7 @@ export function PlayScreen({
                 <>
                   {" · "}
                   <span class="pick-count">
-                    {doneCount}/{alive.length} picked
+                    {tx("match.pickedOf", { n: doneCount, of: alive.length })}
                   </span>
                 </>
               )}
@@ -371,12 +372,12 @@ export function PlayScreen({
             )}
             {intro && (
               <CenterCount
-                label="Round start"
+                label={tx("match.roundStart")}
                 n={introLeft <= COUNT_FROM_SECONDS ? introLeft : null}
-                note={shown.replaying ? (shown.fromStart ? "New board: replaying it from the start" : "Replaying the moves you missed") : null}
+                note={shown.replaying ? (shown.fromStart ? tx("match.replayNew") : tx("match.replayMissed")) : null}
               />
             )}
-            {ending && !striking && !stalling && <CenterCount label="Round end" n={secsLeft} />}
+            {ending && !striking && !stalling && <CenterCount label={tx("match.roundEnd")} n={secsLeft} />}
             {dash?.id === "dash" && <DashStall boss={dash} stall={stall} />}
             {godKing && <KingSummon {...godKing} />}
             {command && <KingCommand {...command} />}
@@ -517,7 +518,7 @@ export function PlayScreen({
               <i />
             </span>
             <span>
-              <strong>{picked ? "Move in." : "Time's up."}</strong> {extraWait ? `${extraWait.name} is on extra time: ${extraWait.secs} s left.` : "Waiting for other players"}
+              <strong>{picked ? tx("match.moveIn") : tx("match.timesUp")}</strong> {extraWait ? tx("match.waitExtra", { name: extraWait.name, n: extraWait.secs }) : tx("match.waitingOthers")}
             </span>
             {/* (How many have picked: the line above the board says it, "16/50 picked".) */}
           </div>
@@ -533,12 +534,12 @@ export function PlayScreen({
                 ))}
               </ol>
             )}
-            {hint && hint.length === 0 && <p class="muted small hints-wait">Asking the engine…</p>}
+            {hint && hint.length === 0 && <p class="muted small hints-wait">{tx("match.askingEngine")}</p>}
             {/* (A 50 v 50's status box always shows, Eric, Nov 26: on your own pick, "Your move." in its place; on your Extra
                 time, what's happening.) */}
             {fifty && !hint && onExtra && (
               <div class="waiting-banner extra-time" role="status">
-                You're on extra time. Pick before it runs out.
+                {tx("match.onExtraTime")}
               </div>
             )}
             {/* (A player's first 50 v 50s: a coach's line in its place, crowd-coach.ts, Dec 3.) */}

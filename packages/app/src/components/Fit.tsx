@@ -11,11 +11,11 @@ import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
  * Measured once when the words change and once more after a window resize settles (never per frame), against an English twin put in
  * the label's place for a moment: the box's size with the English words is the size it keeps. Use it for a label in a box sized by its
  * words (a button) or a tight one (the side menu); a sentence in a paragraph needs none, as the guard (e2e/languages.spec.ts) measures it.
+ * `en`: the English words, where `vars` holds words of ours that are translated too (a color's name).
  */
-export function Fit({ k, vars }: { k: Key; vars?: Vars }) {
+export function Fit({ k, vars, en = inEnglish(k, vars) }: { k: Key; vars?: Vars; en?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = t(k, vars);
-  const en = inEnglish(k, vars);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || lang() === "en" || shown === en) return;

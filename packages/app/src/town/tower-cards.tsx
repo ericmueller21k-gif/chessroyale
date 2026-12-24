@@ -10,6 +10,8 @@ import { TowerDesk, TowerPartyUp } from "./TowerDesk.tsx";
 import { TowerShop } from "./TowerShop.tsx";
 import { BYE_WAIT, upWords } from "./shops/tower-floor.ts";
 import type { RoomCards } from "./shops/extras.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
 
 export const TOWER_LOBBY_CARDS: RoomCards = {
   talk: (h) => <TowerDesk onGo={h.tower.go} onBest={h.tower.setBest} onOpen={h.tower.clerkDone} />,
@@ -18,7 +20,7 @@ export const TOWER_LOBBY_CARDS: RoomCards = {
   pass: (h, to) =>
     to === "top" ? (
       <button type="button" class="town-btn primary" onClick={() => h.pass("top")}>
-        Go up
+        <Fit k="tower.goUp" />
       </button>
     ) : null,
 };
@@ -30,9 +32,9 @@ export const TOWER_FLOOR_CARDS: RoomCards = {
       return (
         <>
           <button type="button" class="town-btn primary" disabled={byeOn} onClick={() => h.pass("front")}>
-            Down to the lobby
+            <Fit k="tower.goDown" />
           </button>
-          {byeOn && <p class="town-card-text">{BYE_WAIT}</p>}
+          {byeOn && <p class="town-card-text">{t(BYE_WAIT)}</p>}
         </>
       );
     const s = h.tower.floor();
@@ -40,7 +42,7 @@ export const TOWER_FLOOR_CARDS: RoomCards = {
     if (towerParty() && s?.mode === "won") return <TowerPartyUp />;
     const w = upWords(s?.mode ?? "out", s?.floor ?? 1);
     // (His farewell under way: the way up waits too, greyed, why under it.)
-    const note = byeOn && w.on ? BYE_WAIT : w.note;
+    const note = byeOn && w.on ? t(BYE_WAIT) : w.note;
     return (
       <>
         <button type="button" class="town-btn primary" disabled={!w.on || byeOn} onClick={() => h.pass("top")}>
@@ -55,7 +57,7 @@ export const TOWER_FLOOR_CARDS: RoomCards = {
     const s = h.tower.floor();
     return s ? (
       <p class="tw-room-lives" data-tower-lives={livesOf(s.lives)}>
-        <span class="hb-count-label">Lives</span>
+        <span class="hb-count-label">{t("tower.lives")}</span>
         <TowerHearts lives={livesOf(s.lives)} />
       </p>
     ) : null;

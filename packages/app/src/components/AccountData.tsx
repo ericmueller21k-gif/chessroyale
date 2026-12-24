@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { ACCOUNT_DATA_URL, account, deleteMyAccount, limitedGuest } from "../account.ts";
 import { guestTap } from "../signup-prompt.ts";
@@ -34,7 +35,7 @@ export function AccountData() {
     try {
       await deleteMyAccount();
     } catch {
-      setError("Couldn't delete your account. Try again.");
+      setError(t("settings.deleteFailed"));
       setBusy(false);
     }
   };
@@ -53,34 +54,31 @@ export function AccountData() {
           }
         }}
       >
-        Download my data: everything we keep about your account&nbsp;›
+        {t("settings.downloadData")}
       </a>
       {!confirming ? (
         <button type="button" class={`fd-row-link fd-row-danger${guest ? " guest-locked" : ""}`} onClick={() => guestTap() || setConfirming(true)}>
-          Delete account ›
+          {t("settings.deleteAccount")}
         </button>
       ) : (
         <div class="fd-panel fd-delete" role="group" aria-labelledby="fd-delete-title">
-          <strong id="fd-delete-title">Delete your account?</strong>
+          <strong id="fd-delete-title">{t("settings.deleteAsk")}</strong>
           <p>
-            Everything about you goes: your profile, name and icon, sign-in, items, coins, friends, reports and chat lines. You're
-            signed out on every device within a minute, though a game already under way on another device plays to its end. This device's
-            settings reset.
+            {t("settings.deleteWhat")}
           </p>
           <p>
-            Your match results stay, without your name, so the game's numbers stay right. If fair play has banned your account or
-            is looking into it, its records stay, so a new account with the same email or Google account can't get around it.
+            {t("settings.deleteStays")}
           </p>
           {refundable > 0 && (
             <p class="fd-delete-refund">
-              You can still refund {count(refundable)} coins you bought. Refund them before you delete your account, or they go with it.{" "}
+              {t("settings.deleteRefund", { coins: count(refundable) })}{" "}
               <button type="button" class="fd-link" onClick={() => setPurchases(true)}>
-                Open Purchases
+                {t("settings.openPurchases")}
               </button>
             </p>
           )}
           <p>
-            <strong>This can't be undone.</strong>
+            <strong>{t("settings.noUndo")}</strong>
           </p>
           {error && (
             <p class="fd-delete-error" role="alert">
@@ -89,10 +87,10 @@ export function AccountData() {
           )}
           <div class="fd-delete-actions">
             <button type="button" class="fd-btn danger" disabled={busy} onClick={() => void remove()}>
-              Delete my account
+              {t("settings.deleteGo")}
             </button>
             <button type="button" class="fd-btn" disabled={busy} onClick={() => setConfirming(false)}>
-              Keep it
+              {t("settings.keepIt")}
             </button>
           </div>
         </div>

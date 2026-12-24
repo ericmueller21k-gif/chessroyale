@@ -1,4 +1,4 @@
-import { CHEST_SLOTS, CHEST_TEXT, SLOT_NAMES, frameClass, itemChance, itemDef, type ChestSlot, type LockerCopy } from "@chessroyale/core";
+import { CHEST_SLOTS, frameClass, itemChance, itemDef, type ChestSlot, type LockerCopy } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { openWelcomeChest } from "../account.ts";
@@ -7,6 +7,7 @@ import { PageLayer } from "../components/PageLayer.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
 import { ColorsAndPurity, NotTradeable, ROOM_TINT, Reveal, RoomStage, byTierThenName, openTap, pct, usePeek, type PeekItem } from "../screens/Crates.tsx";
 import { t } from "../i18n/index.ts";
+import { slotWord, wordsOf } from "../i18n/shop-parts.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { warmCrateSounds } from "../sound.ts";
 import { testParams } from "../test-switches.ts";
@@ -21,17 +22,17 @@ import { chestOpened, chestRefused, chestWaits, setChestUnseen } from "./unseen.
  * room, a row for each slot with every item's chance, then the Forge Crate's straight reveal, a card for each item. The locker walk
  * (tutorial/chest) starts after the last card.
  */
-export function ChestPageLayer() {
+export function ChestPageLayer({ onClose }: { onClose: () => void }) {
   const [opening, setOpening] = useState(false);
   const walk = () => {
     openTutorial("chest");
     showChest(false);
   };
-  const close = useRef(() => showChest(false));
+  const close = useRef(onClose);
   return (
-    <PageLayer label={CHEST_TEXT.name} testid="chest-layer" onClose={() => close.current()}>
+    <PageLayer label={t("tutorials.chest")} testid="chest-layer" onClose={() => close.current()}>
       <ChestFrame>
-        <ChestPage onBack={() => showChest(false)} onOpen={() => (openTap(), setOpening(true))} />
+        <ChestPage onBack={onClose} onOpen={() => (openTap(), setOpening(true))} />
         {opening && (
           <ChestOpening
             onGot={(items) => {
@@ -70,18 +71,18 @@ export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => voi
     <div class="crate-page crate-room" style={{ "--room": ROOM_TINT.hunchess }} data-testid="chest-page">
       {peek}
       <div class="welcome-crate-hero">
-        <RoomStage art={<WelcomeChestArt />} onBack={onBack} back="‹ Back" onArt={ready ? onOpen : undefined} />
-        <h2 class="crate-title">{CHEST_TEXT.name}</h2>
-        <span class="small">{CHEST_TEXT.blurb}</span>
+        <RoomStage art={<WelcomeChestArt />} onBack={onBack} back={t("crates.backGo")} onArt={ready ? onOpen : undefined} />
+        <h2 class="crate-title">{t("tutorials.chest")}</h2>
+        <span class="small">{t("crates.chestBlurb")}</span>
         <NotTradeable />
       </div>
       <button type="button" class="ff-button crate-open-btn" disabled={!ready} onClick={onOpen}>
-        ▶ Open
-        {!ready && <span class="crate-open-why">{chestOpened() ? t("tutorials.chestOpened") : CHEST_TEXT.locked}</span>}
+        {t("crates.openGo")}
+        {!ready && <span class="crate-open-why">{chestOpened() ? t("tutorials.chestOpened") : t("crates.chestLocked")}</span>}
       </button>
-      <section class="crate-inside" aria-label="What's inside">
+      <section class="crate-inside" aria-label={t("crates.inside")}>
         <h3 class="crate-inside-head">
-          What's inside <span>Tap a row to see its items.</span>
+          {t("crates.inside")} <span>{t("crates.insideTapRow")}</span>
         </h3>
         {CHEST_SLOTS.map((s) => (
           <SlotRow key={s.slot} slot={s} onPeek={openPeek} />
@@ -100,8 +101,8 @@ function SlotRow({ slot: s, onPeek }: { slot: ChestSlot; onPeek: (it: PeekItem) 
       <button type="button" class={`tier-row${open ? " open" : ""}`} style={{ "--tier": "#f2c14e" }} data-slot={s.slot} aria-expanded={open} onClick={() => setOpen(!open)}>
         <span class="tier-gem" aria-hidden="true" />
         <span class="tier-text">
-          <strong>{s.slot === "board" ? "Board" : SLOT_NAMES[s.slot]}</strong>
-          <span class="tier-line">One of {s.items.length} items</span>
+          <strong>{slotWord(s.slot)}</strong>
+          <span class="tier-line">{t("crates.oneOf", { n: s.items.length })}</span>
         </span>
         <span />
         <span class="tier-chev" aria-hidden="true">
@@ -114,7 +115,7 @@ function SlotRow({ slot: s, onPeek }: { slot: ChestSlot; onPeek: (it: PeekItem) 
             const d = itemDef(def)!;
             const finish = { def, color: "red", color2: "emerald", blemish: 12, seed: 1 };
             return (
-              <button type="button" key={def} class={`crate-tile${frameClass(d.tier)}`} aria-label={`Preview ${d.name}`} onClick={() => onPeek(finish)}>
+              <button type="button" key={def} class={`crate-tile${frameClass(d.tier)}`} aria-label={t("locker.preview", { item: d.name })} onClick={() => onPeek(finish)}>
                 <span class="crate-tile-art">
                   <ItemArt def={def} finish={finish} />
                 </span>
@@ -149,27 +150,27 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
       })
       .catch((e: unknown) => {
         if (chestRefused(e)) setChestUnseen(false);
-        if (live) setError(e instanceof Error ? e.message : "Couldn't open it.");
+        if (live) setError(wordsOf(e, "crates.cantOpenIt"));
       });
     return () => void (live = false);
   }, []);
   const it = items?.[at];
   const last = !!items && at === items.length - 1;
   return (
-    <OpenLayer label={CHEST_TEXT.name}>
+    <OpenLayer label={t("tutorials.chest")}>
       <div class="cox-head">
-        <h2 class="ff-title">{CHEST_TEXT.name}</h2>
+        <h2 class="ff-title">{t("tutorials.chest")}</h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
-          {error ?? (items ? `${at + 1} of ${items.length}` : "Opening…")}
+          {error ?? (items ? t("crates.nth", { at: at + 1, n: items.length }) : t("crates.opening"))}
         </p>
       </div>
       <div class="cox-room" data-testid="chest-open">
         <div class="cox-stages">
-          {it && <Reveal key={it.id} item={it} noTrade only={last ? "▶ Go to your locker" : "▶ Next"} onAgain={onDone} onClose={() => (last ? onDone() : setAt(at + 1))} />}
+          {it && <Reveal key={it.id} item={it} noTrade only={t(last ? "crates.toLocker" : "crates.next")} onAgain={onDone} onClose={() => (last ? onDone() : setAt(at + 1))} />}
           {error && (
             <div class="reveal-actions">
               <button type="button" class="ff-button small" onClick={onRefused}>
-                ▶ OK
+                {t("crates.okGo")}
               </button>
             </div>
           )}

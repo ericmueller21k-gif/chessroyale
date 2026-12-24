@@ -1,3 +1,4 @@
+import { t, num } from "./i18n/index.ts";
 import { type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
 import { api } from "./account.ts";
 import { backFrom, openProfile, type ProfileTarget } from "./profile-nav.ts";
@@ -13,6 +14,8 @@ import { backFrom, openProfile, type ProfileTarget } from "./profile-nav.ts";
 export const LADDER_KEEP_MS = 60_000;
 /** A request that hasn't answered in this long has failed (tried once more, then "The ladder didn't load."). */
 const LADDER_TIMEOUT_MS = 10_000;
+/** An answer with no list in it (never shown: the page says the ladder didn't load). */
+export const NO_ROWS = "The ladder didn't load.";
 
 /** The last answer for each mode, and when it came. */
 const kept = new Map<LadderMode, { at: number; answer: LadderAnswer }>();
@@ -30,7 +33,7 @@ export async function loadLadder(mode: LadderMode, now = () => Date.now()): Prom
   const ask = () =>
     api<LadderAnswer>(`/api/ladder?mode=${mode}`, typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(LADDER_TIMEOUT_MS) } : undefined);
   const answer = await ask().catch(ask);
-  if (!Array.isArray(answer.rows)) throw new Error("The ladder didn't load.");
+  if (!Array.isArray(answer.rows)) throw new Error(NO_ROWS);
   kept.set(mode, { at: now(), answer });
   return answer;
 }
@@ -62,17 +65,12 @@ export const winPct = (r: Pick<LadderRow, "wins" | "losses" | "draws">) => {
   const g = r.wins + r.losses + r.draws;
   return g > 0 ? `${Math.round((100 * r.wins) / g)}%` : "–";
 };
-/** The rank's words, as everywhere ("Gold II – 45", "Transcendent – 214"): core's own label. */
-export const rankLine = (rank: RankView) => rank.label;
 /** "#2,418". */
-export const placeText = (n: number) => `#${n.toLocaleString("en-US")}`;
+export const placeText = (n: number) => `#${num(n)}`;
 /** "12,408 ranked players". */
-export const totalLine = (n: number) => `${n.toLocaleString("en-US")} ranked player${n === 1 ? "" : "s"}`;
+export const totalLine = (n: number) => t("ladder.total", { n, shown: num(n) });
 /** Your pinned row's words while you're still placing (`matches`: 50 v 50 and Squads say matches). */
-export const placementLine = (p: { played: number; of: number }, matches = false) => {
-  const left = p.of - p.played;
-  return `Play ${left} more placement ${matches ? "match" : "game"}${left === 1 ? "" : matches ? "es" : "s"} to join the ladder`;
-};
+export const placementLine = (p: { played: number; of: number }, matches = false) => t(matches ? "ladder.placementMatches" : "ladder.placementGames", { n: p.of - p.played });
 
 /** Home's RANKED row's mode as the ladder names it ("crowd" is 50 v 50's). */
 export const ladderModeOf = (m: string | null | undefined): LadderMode => (m === "crowd" || m === "50v50" ? "50v50" : m === "squads" ? "squads" : "1v1");
@@ -104,8 +102,5 @@ export function showLadderMode(m: LadderMode): void {
     // (No history here: the tab is picked all the same.)
   }
 }
-/** Your pinned row's words when you're signed out (or a guest where online play needs signing in). */
-export const SIGN_IN_LINE = "Sign in to join the ladder";
-
 /** The ladder's trophy (the computer's side menu). */
 export const TROPHY_PATHS = ["M8 4h8v5a4 4 0 0 1-8 0z", "M8 6H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6h2.5a2.5 2.5 0 0 1-2.6 3.4", "M12 13v3M8.5 20h7M9.5 20l.5-4h4l.5 4"];

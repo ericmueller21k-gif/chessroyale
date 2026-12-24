@@ -265,17 +265,18 @@ describe("each item's state on the card (nothing hidden: greyed with why)", () =
     ]);
     expect(["noclimb", "busy", "once"].map((state) => itemNote({ state: state as never, unlockAfter: 0 }))).toEqual(["Start a climb first", "Finish your floor first", "One a climb"]);
     expect(Object.keys(PIECE_ITEMS).sort()).toEqual([...pieces].sort());
-    for (const id of pieces) expect(isPieceItem(id) && pieceItemWait(id, 0)).toMatch(/^Wait: /);
+    for (const id of pieces) expect(isPieceItem(id) && pieceItemWait(id, 0).n).toBeGreaterThan(0);
   });
-  it("the waiting words name one condition at a time, and \"down\" is the one word for being behind (the review of #1283)", () => {
+  it("waits for one condition at a time: its move, then its pawns down (the review of #1283; the words: app tower-words.test.ts)", () => {
     const p = TOWER_SHOP.pieces;
+    const [lost, move, down] = [{ for: "lost", n: 1 }, (n: number) => ({ for: "move", n }), (n: number) => ({ for: "down", n })];
     expect(p.bishopBehind).toBe(2);
-    expect([0, p.bishopAfter - 1, p.bishopAfter, 30].map((m) => pieceItemWait("reinforcement-bishop", m))).toEqual(["Wait: move 11", "Wait: move 11", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
-    expect([0, p.knightAfter - 1, p.knightAfter, 30].map((m) => pieceItemWait("comeback-knight", m))).toEqual(["Wait: move 13", "Wait: move 13", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
-    expect([0, 30].map((m) => pieceItemWait("extra-pawn", m))).toEqual(["Wait: a pawn lost", "Wait: a pawn lost"]);
-    expect(pieceItemWait("pawn-pair", 30)).toBe("Wait: a pawn lost");
-    expect([0, p.rookAfter, 40].map((m) => pieceItemWait("reserve-rook", m))).toEqual(["Wait: move 16", "Wait: 4 pawns down", "Wait: 4 pawns down"]);
-    expect([0, p.queenAfter, 40].map((m) => pieceItemWait("queens-return", m))).toEqual(["Wait: move 13", "Wait: 6 pawns down", "Wait: 6 pawns down"]);
+    expect([0, p.bishopAfter - 1, p.bishopAfter, 30].map((m) => pieceItemWait("reinforcement-bishop", m))).toEqual([move(11), move(11), down(2), down(2)]);
+    expect([0, p.knightAfter - 1, p.knightAfter, 30].map((m) => pieceItemWait("comeback-knight", m))).toEqual([move(13), move(13), down(2), down(2)]);
+    expect([0, 30].map((m) => pieceItemWait("extra-pawn", m))).toEqual([lost, lost]);
+    expect(pieceItemWait("pawn-pair", 30)).toEqual(lost);
+    expect([0, p.rookAfter, 40].map((m) => pieceItemWait("reserve-rook", m))).toEqual([move(16), down(4), down(4)]);
+    expect([0, p.queenAfter, 40].map((m) => pieceItemWait("queens-return", m))).toEqual([move(13), down(6), down(6)]);
     // (Queen's Return: one held at a time (the design's "1 a climb", kept by holding: decision 2026-12-07-tower-shop-v2-items).)
     expect(towerItem("queens-return").holdMax).toBe(1);
     // (The cards say the same: "2 pawns down", never "behind".)

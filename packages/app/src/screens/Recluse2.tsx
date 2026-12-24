@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay, dockTold } from "../dock-lines.ts";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createPortal, memo } from "preact/compat";
 import { RECLUSE_PHASE2 } from "@chessroyale/core";
@@ -23,7 +25,7 @@ import { UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { bossFramed, type GameView, type SimulBoardView, type SimulView } from "../game.ts";
 import type { ComponentChildren } from "preact";
 import { ARC_LIFE, ARC_REDRAW, ARC_STRIKES, PHASE_CHANGE, arcPoints, smoothPath, type ArcStrike } from "../recluse-phase2.ts";
-import { Hearts, TOO_SLOW_WORD, lostToHearts } from "../components/RecluseHearts.tsx";
+import { Hearts, tooSlowWord, lostToHearts } from "../components/RecluseHearts.tsx";
 import { CRITICAL, NORMAL, VoiceBubble, bossVoice } from "../speech.tsx";
 import { Hud } from "./Hud.tsx";
 import { useStillKey } from "../hooks.ts";
@@ -259,7 +261,7 @@ export function PhaseChangeScreen({ match, at }: { match: GameView; at: number }
               </>
             )}
             {t >= C.arcAt && t < C.arcEnd + ARC_LIFE && <Arcs t={t} hands={CHANGE_HANDS} />}
-            {t >= C.bannerAt && <FightBanner text="PHASE 2" sub="Win all four boards" tone="boss" sound="bannerStart" ms={C.bannerMs} />}
+            {t >= C.bannerAt && <FightBanner text={say("boss.phase2")} sub={say("boss.winAllFour")} tone="boss" sound="bannerStart" ms={C.bannerMs} />}
           </div>
         </div>
       </div>
@@ -279,16 +281,16 @@ export function PhaseChangeScreen({ match, at }: { match: GameView; at: number }
             <span class="dock-line">
               <strong>
                 {t < C.whiteFull
-                  ? "The book's light takes him!"
+                  ? say("boss.bookLight")
                   : t < C.crackAt
-                    ? "He's transformed!"
+                    ? say("boss.transformed")
                     : t < C.bannerAt
-                      ? "One board becomes four…"
-                      : `${clockShown(RECLUSE_PHASE2.bankSeconds * 1000)} on your clock`}
+                      ? say("boss.oneBecomesFour")
+                      : say("boss.onYourClock", { time: clockShown(RECLUSE_PHASE2.bankSeconds * 1000) })}
               </strong>
             </span>
             {/* (The second line kept, empty until then, so the box keeps its height.) */}
-            <span class="dock-line muted">{t >= C.bannerAt ? "No added time." : split ? "Freestyle" : ""}</span>
+            <span class="dock-line muted">{t >= C.bannerAt ? say("boss.noAddedTime") : split ? say("boss.freestyle") : ""}</span>
           </>
         }
       />
@@ -299,10 +301,9 @@ export function PhaseChangeScreen({ match, at }: { match: GameView; at: number }
 
 const RESULT_WORD = (b: SimulBoardView) => {
   const r = b.result!;
-  if (r.winner === "draw") return "Draw";
-  if (r.how === "slow") return "Too slow";
-  const how = r.how === "time" ? " on time" : r.how === "resign" ? ": resigned" : "";
-  return r.winner === "crowd" ? "Won" : `Lost${how}`;
+  if (r.winner === "draw") return say("boss.resDraw");
+  if (r.how === "slow") return say("boss.resSlow");
+  return say(r.winner === "crowd" ? "boss.resWon" : r.how === "time" ? "boss.resLostTime" : r.how === "resign" ? "boss.resLostResigned" : "boss.resLost");
 };
 
 /**
@@ -325,16 +326,13 @@ function Tag({ b, v, now, big }: { b: SimulBoardView; v: SimulView; now: number;
   );
 }
 
-/** Online, the fight paused for his late move, or ended with no result: what every board still on says, where a result would. */
-export const PAUSED_WORD = "He's thinking…";
-export const NO_RESULT_WORD = "No result";
-/** The dock's words (and the results screen's) when the fight ended with no result: his move never came from the engine server. */
+/** (In English: found by it, `told`.) The dock's words (and the results screen's) when the fight ended with no result: his move never came from the engine server. */
 export const NO_RESULT_LINE = "No result: the Hidden Boss couldn't connect.";
 
 function Outcome({ b, v }: { b: SimulBoardView; v: SimulView }) {
-  if (!b.result) return v.noResult ? <span class="rc-result">{NO_RESULT_WORD}</span> : v.paused != null ? <span class="rc-result">{PAUSED_WORD}</span> : null;
+  if (!b.result) return v.noResult ? <span class="rc-result">{say("boss.noResult")}</span> : v.paused != null ? <span class="rc-result">{say("boss.hesThinking")}</span> : null;
   // (Lost to its last heart: its word over the board as it greys, "wasted" style, timed by its cell: Eric, Nov 16.)
-  if (lostToHearts(b)) return <span class="rc-wasted-word">{TOO_SLOW_WORD}</span>;
+  if (lostToHearts(b)) return <span class="rc-wasted-word">{tooSlowWord()}</span>;
   return <span class={`rc-result ${b.result.winner === "crowd" ? "won" : b.result.winner === "boss" ? "lost" : "draw"}`}>{RESULT_WORD(b)}</span>;
 }
 
@@ -347,7 +345,7 @@ function SimulBoard({ match, v, b, now, small, big, count, children }: { match: 
       <Outcome b={b} v={v} />
       <Hearts b={b} now={now} clock={v.paused ?? now} />
       {/* (Before the clocks run: the countdown, big on every board; "Get ready" over yours.) */}
-      {count != null && count > 0 && <CenterCount label={b.you ? "Get ready" : null} n={count} />}
+      {count != null && count > 0 && <CenterCount label={b.you ? say("boss.getReadyShort") : null} n={count} />}
       {children}
     </Board>
   );
@@ -368,7 +366,7 @@ function Cell({ b, slot, mini, onWatch, children }: { b: SimulBoardView; slot: S
   const style = { ...slotStyle(slot), ...(lost ? { "--rc-grey-d": `${b.slashAt! + S.ms - first.current!}ms`, "--rc-grey-ms": `${S.greyMs}ms` } : {}) };
   const cls = `rc-cell rc-played ${mini ? `rc-mini${b.you ? " you" : ""}` : "rc-big"}${lost ? " rc-wasted" : ""}`;
   return mini ? (
-    <button type="button" class={cls} style={style} aria-label={b.you ? "Back to your board" : `Watch ${b.name}'s board`} onClick={onWatch}>
+    <button type="button" class={cls} style={style} aria-label={b.you ? say("boss.backToBoard") : say("boss.watchBoard", { name: b.name })} onClick={onWatch}>
       {children}
     </button>
   ) : (
@@ -415,21 +413,21 @@ export function SimulScreen({ match }: { match: GameView }) {
     mine.result || !v.playing || !mine.you || v.noResult ? null : yourTurn && mine.turnAt !== null ? { startsAt: mine.turnAt, deadline: mine.turnAt + mine.bankMs } : undefined;
   // (How many are won: the boss bar's right side.)
   const status = v.noResult
-    ? NO_RESULT_LINE
+    ? dockTold(NO_RESULT_LINE)
     : v.decided
     ? v.beaten
-      ? "All four boards won!"
-      : "The boss wins."
+      ? say("boss.allFourWon")
+      : say("boss.bossWins")
     : mine.result
-      ? `Your board: ${RESULT_WORD(mine).toLowerCase()}. The others play on.`
+      ? say("boss.yourBoard", { result: RESULT_WORD(mine).toLowerCase() })
       : !v.playing
         ? // (Before the clocks run: the clock you'll have, as "PHASE 2" said it.)
-          `${clockShown(RECLUSE_PHASE2.bankSeconds * 1000)} on your clock`
+          say("boss.onYourClock", { time: clockShown(RECLUSE_PHASE2.bankSeconds * 1000) })
         : v.paused != null
-        ? PAUSED_WORD
+        ? say("boss.hesThinking")
         : yourTurn
-        ? "Your move"
-        : "The boss is thinking…";
+        ? say("boss.yourMove")
+        : dockSay("boss.bossThinking");
   return (
     <div class={`screen game boss-screen rc-simul ${computer ? "rc-desk" : "rc-phone"}${bossFramed(match) ? " bf-frame" : ""}`}>
       {hud}
@@ -510,15 +508,15 @@ const SimulDock = memo(function SimulDock({
           <span class="dock-line">
             <strong>{line === "ready" ? <>{status.split(" ")[0]}<Extra> {status.split(" ").slice(1).join(" ")}</Extra></> : <Say>{status}</Say>}</strong>
             {/* (Freestyle: FIDE's name for the Chess960 boards, the variant the players see; the line above the board said it.) */}
-            <Long><span class="muted"> · Freestyle</span></Long>
+            <Long><span class="muted"> · {say("boss.freestyle")}</span></Long>
           </span>
           <span class="dock-line muted">
             {line === "back" ? (
-              <button type="button" class="rc-back" aria-label="Back to my board" onClick={onBack}>
-                Back<Long> to my board</Long>
+              <button type="button" class="rc-back" aria-label={say("boss.backToMine")} onClick={onBack}>
+                {say("boss.back")}<Long> {say("boss.toMyBoard")}</Long>
               </button>
             ) : line === "ready" ? (
-              "No added time."
+              say("boss.noAddedTime")
             ) : (
               // (In play: your hearts at your board's right, his word as one goes; your time: the clock at the box's right. A phone's
               // one-line dock cut a rule written here, Nov 16.)

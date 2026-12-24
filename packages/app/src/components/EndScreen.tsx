@@ -2,6 +2,7 @@ import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
+import { t, told } from "../i18n/index.ts";
 import { rpStretches, shownAt, startShown, stillStretches, xpStretches, type Stretch } from "../end-bars.ts";
 import { bossKit, placeFacing } from "../characters/kits.ts";
 import { overShots, resultFigures } from "./BossCharacter.tsx";
@@ -158,7 +159,7 @@ export function BossLineup({ names, result, room = lineupRoom(names, result) }: 
   return (
     <div
       class={`es-lineup es-n${names.length}`}
-      aria-label={`The bosses: ${names.join(", ")}`}
+      aria-label={t("results.theBosses", { names: names.join(", ") })}
       data-testid="es-lineup"
       style={{ width: `${LINEUP.w}px`, height: `${LINEUP.h}px`, margin: `${room.top}px ${room.right}px 0 ${room.left}px` }}
     >
@@ -210,7 +211,7 @@ function EarnedSlot({ kind, slot, down, why, parts, games = false, unranked = fa
     <div class={`es-earned es-earned-${kind}${down ? " es-down" : ""}${why ? (parts ? " es-why-parts" : " es-why") : ""}`} data-testid={`es-earned-${kind}`}>
       {/* (Placement games earn no RP, Eric, Nov 25: their slot says what they are.) */}
       {(() => {
-        const label = kind === "xp" ? "XP EARNED" : games ? "PLACEMENT" : unranked ? "UNRANKED" : down ? "RP LOST" : "RP EARNED";
+        const label = t(kind === "xp" ? "results.xpEarned" : games ? "results.placement" : unranked ? "results.unranked" : down ? "results.rpLost" : "results.rpEarned");
         return (
           <span class="es-earned-label" style={pixelCentered(label, 1)}>
             {label}
@@ -285,13 +286,13 @@ function Track({ plan, refs, emblem }: { plan: TrackPlan; refs: TrackRefs; emble
       emblem={plan.kind === "rp" ? id : undefined}
       who={
         <span ref={refs.who} data-testid={`es-who-${plan.kind}`}>
-          {g ? "Placement games" : plan.kind === "rp" ? at?.label : playerName()}
+          {g ? t("results.placementGames") : plan.kind === "rp" ? at?.label : playerName()}
         </span>
       }
       level={plan.kind === "xp" ? at?.label : undefined}
       share={g ? Math.min(1, g.played / g.of) : (at?.share ?? 0)}
       now={fmt(value)}
-      tail={g ? ` of ${fmt(g.of)} placement games` : tailOf(plan.kind, at ? at.of : plan.per)}
+      tail={g ? ` ${t("results.ofPlacementGames", { of: fmt(g.of) })}` : tailOf(plan.kind, at ? at.of : plan.per)}
       refs={refs}
       max={g ? g.of : plan.per}
       value={value}
@@ -717,9 +718,6 @@ export interface EndRp {
   unranked?: string | null;
 }
 
-/** An unranked game's line in the RP spot, over its reason (Dec 17). */
-export const UNRANKED_LINE = "This game didn't count for rank.";
-
 /**
  * The rewards of every end screen, in order (Eric's mockup B on every end page, Dec 13): one spot for the earned numbers (ranked: "RP
  * EARNED" first, then "XP EARNED" in its place), the screen's own `middle` (given the time a level was reached: the pawn's hop), the plate
@@ -727,7 +725,7 @@ export const UNRANKED_LINE = "This game didn't count for rank.";
  * coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
  * for `none`'s reason). The toast for what the bars and rows don't show (crates, keys) once it has run.
  */
-export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
+export function EndRewards({ xp, none = t("results.noXp"), rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const qBox = useRef<HTMLDivElement>(null);
   const xpSlot = useRef<HTMLSpanElement>(null);
@@ -772,10 +770,10 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
     const give = (m: (QuestMoved & { moved?: boolean })[]) => live && setMoves((was) => was ?? m);
     // (A day's box: every quest, a game with no XP too, none of them moved then.)
     void (day ? questRowsBy(counted ? xp : null) : questsMovedBy(xp!)).then(give);
-    const t = setTimeout(() => give([]), FX.questWaitMs);
+    const giveUp = setTimeout(() => give([]), FX.questWaitMs);
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(giveUp);
     };
   }, [xp]);
   // (The rows are drawn: the sequence's quests can go.)
@@ -816,9 +814,9 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
       onDone?.();
     },
   });
-  const why = xp === undefined ? null : xp === null ? none : xp.none ? XP_NONE_LINES[xp.none] : null;
-  const parts = xp === undefined ? "Counting your XP…" : counted ? xpShownParts(xp.parts).map((p) => (p.xp === null ? p.label : `${p.label} +${fmt(p.xp)}`)).join(" · ") : "";
-  const rpWhy = rp && rp.change === undefined ? null : rpP?.still ? (rpP.note ? UNRANKED_LINE : rp!.change?.placed ? "Placed!" : (rpP.title ?? null)) : null;
+  const why = xp === undefined ? null : xp === null ? told("results", none) : xp.none ? told("results", XP_NONE_LINES[xp.none]) : null;
+  const parts = xp === undefined ? t("results.countingXp") : counted ? xpShownParts(xp.parts).map((p) => (p.xp === null ? told("results", p.label) : `${told("results", p.label)} +${fmt(p.xp)}`)).join(" · ") : "";
+  const rpWhy = rp && rp.change === undefined ? null : rpP?.still ? (rpP.note ? t("results.notRanked") : rp!.change?.placed ? t("results.placed") : (rpP.title ?? null)) : null;
   // (The RP slot only for a rank that counts RP (a top tier's too, since Dec 17) or an unranked game's line: decided as the screen first
   // draws, from the change if it's here, else your rank now. A placement game has only its card, which says where you are (Nov 25: no
   // "Placement 1/5" line over the same card).)
@@ -828,12 +826,12 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
     const p = rpPlan(rp.change, rp.now, rp.unranked);
     return !p.still || !!p.note;
   });
-  const questLine = yours === false ? "Sign in to do quests." : xp === undefined || ((counted || day) && !moves) ? "Checking your quests…" : day ? "No quests right now." : "No quests this game.";
+  const questLine = t(yours === false ? "results.questsSignIn" : xp === undefined || ((counted || day) && !moves) ? "results.questsChecking" : day ? "results.questsNone" : "results.questsNoneMoved");
   return (
     <div class="es-rewards" ref={root} data-es="wait" data-testid="es-rewards">
       {/* (One spot: RP's number, then XP's in its place, the two drawn in one cell so it keeps one size: the sequence sets which shows.) */}
       <div class="es-spot" ref={spot} data-show={rpP && rpSlot ? "rp" : "xp"} data-testid="es-spot" data-tut="end-earned">
-        {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? "Updating your rank…" : (rpP.note ?? "")} games={!!rpP.games} unranked={!!rpP.note} />}
+        {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? t("results.updatingRank") : (rpP.note ?? "")} games={!!rpP.games} unranked={!!rpP.note} />}
         <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} over={xpOver} />
       </div>
       {middle?.(hopAt)}
@@ -858,5 +856,6 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
  * Dec 11: "The quests here is not centered in that little box").
  */
 function QuestsWord({ day }: { day: boolean }) {
-  return <span style={pixelCentered(day ? "YOUR QUESTS" : "QUESTS")}>{day ? "Your quests" : "Quests"}</span>;
+  const word = t(day ? "results.yourQuests" : "results.quests");
+  return <span style={pixelCentered(word.toUpperCase())}>{word}</span>;
 }

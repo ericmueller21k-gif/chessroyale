@@ -1,5 +1,6 @@
+import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CAPSULE_TEXT, WELCOME_GIFT, WELCOME_TEXT, welcomeOpens } from "@chessroyale/core";
+import { WELCOME_GIFT, welcomeOpens } from "@chessroyale/core";
 import { welcomeNoticeSeen } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
@@ -30,7 +31,7 @@ export function WelcomeNotice({ held = false, onShop }: { held?: boolean; onShop
   const first = welcome?.next === WELCOME_GIFT.milestones[1];
   // (Dec 21: the first names the Welcome Champion Capsule too, when one came with it: one notice for both.)
   const both = first && !!welcome?.capsule;
-  const title = both ? CAPSULE_TEXT.waiting : first ? WELCOME_TEXT.waiting : WELCOME_TEXT.earned;
+  const title = t(both ? "notices.bothWaiting" : first ? "notices.crateWaiting" : "notices.crateEarned");
   // (The level words only below the level it opens at, for either crate; review of #1012, N3.)
   const below = !welcomeOpens(profile?.xp ?? 0);
   const ok = useRef<HTMLButtonElement>(null);
@@ -58,17 +59,17 @@ export function WelcomeNotice({ held = false, onShop }: { held?: boolean; onShop
         <p>
           <strong>{title}</strong>
         </p>
-        <p class="small welcome-thanks">{WELCOME_TEXT.thanks}</p>
+        <p class="small welcome-thanks">{t("notices.crateThanks")}</p>
         {both ? (
-          <p class="small welcome-where">{below ? CAPSULE_TEXT.whereLocked : CAPSULE_TEXT.where}</p>
+          <p class="small welcome-where">{t(below ? "notices.bothLocked" : "notices.bothWhere", { n: WELCOME_GIFT.openLevel })}</p>
         ) : (
           <p class="small">
-            It's in your inventory's Crates{below ? `: see what's inside now, and open it at level ${WELCOME_GIFT.openLevel}` : ""}. {WELCOME_TEXT.notTradeable}.
+            {t(below ? "notices.inCratesLevel" : "notices.inCrates", { n: WELCOME_GIFT.openLevel, note: t("notices.notTradeable") })}
           </p>
         )}
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
-            ▶ OK
+            {t("notices.okArrow")}
           </button>
           <button
             type="button"
@@ -78,7 +79,7 @@ export function WelcomeNotice({ held = false, onShop }: { held?: boolean; onShop
               onShop("crates");
             }}
           >
-            ▶ Go to inventory
+            {t("notices.goToInventory")}
           </button>
         </div>
       </div>

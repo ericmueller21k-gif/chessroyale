@@ -4,6 +4,7 @@ import { clockShown } from "../clock-text.ts";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { useFitLines } from "../components/Fit.tsx";
 import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
+import { t } from "../i18n/index.ts";
 
 /**
  * Auto chess's start (docs/areas/autochess.md, "Two players"; drawn in 1 v 1's search stage): your pawn, the platform an opponent will
@@ -15,7 +16,7 @@ export type AcStartStep = { kind: "choose"; note?: string } | { kind: "searching
 
 export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCancel, onInvite }: { step: AcStartStep; you: StageSide; puzzle?: ComponentChildren; onBack: () => void; onBot: () => void; onFind: () => void; onCancel: () => void; onInvite?: () => void }) {
   const found = step.kind === "found";
-  const line = step.kind === "choose" ? (onInvite ? "Invite a friend" : "Opponent") : found ? "Opponent found…" : "Finding opponent…";
+  const line = step.kind === "choose" ? t(onInvite ? "autochess.inviteFriend" : "autochess.opponent") : t(found ? "autochess.found" : "autochess.finding");
   const friend = step.kind === "searching" ? step.with : undefined;
   // (Their name has a line of its own, and a long one gets a smaller font, never a cut.)
   const them = useRef<HTMLSpanElement>(null);
@@ -25,15 +26,15 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
     <div class="fd-home queueing">
       <div class="fd-home-main">
         <DuelStage
-          label="Auto chess"
+          label={t("autochess.title")}
           you={you}
           them={null}
-          tap={step.kind === "choose" && onInvite ? { label: "Invite a friend", go: onInvite } : undefined}
+          tap={step.kind === "choose" && onInvite ? { label: t("autochess.inviteFriend"), go: onInvite } : undefined}
           puzzle
           head={
             <>
-              <h2>Auto chess</h2>
-              <p class="muted dv-sub">Build an army and watch it fight.</p>
+              <h2>{t("autochess.title")}</h2>
+              <p class="muted dv-sub">{t("autochess.about")}</p>
             </>
           }
           waiting={
@@ -51,18 +52,18 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
           }
         >
           {puzzle ?? <SearchPuzzle />}
-          <div class="dv-wait-row" role="group" aria-label="Play Auto chess">
+          <div class="dv-wait-row" role="group" aria-label={t("autochess.play")}>
             <button type="button" class="btn btn-secondary dv-back" disabled={step.kind === "found" && !step.slow} onClick={onBack}>
-              <span aria-hidden="true">‹</span> Back
+              <span aria-hidden="true">‹</span> {t("autochess.back")}
             </button>
             <button type="button" class="btn btn-secondary" disabled={found} onClick={onBot}>
-              Play a bot
+              {t("autochess.playBot")}
             </button>
             <button type="button" class="btn btn-primary" disabled={step.kind !== "choose"} onClick={onFind}>
-              Find a player
+              {t("autochess.findPlayer")}
             </button>
             <button type="button" class="btn btn-secondary dv-cancel" disabled={step.kind !== "searching"} onClick={onCancel}>
-              Cancel
+              {t("autochess.cancel")}
             </button>
           </div>
         </DuelStage>

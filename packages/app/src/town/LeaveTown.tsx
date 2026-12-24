@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t, type Key } from "../i18n/index.ts";
 
 /**
  * "Leave Chess Town?" (Eric: "a little pop-up that just says you are about to leave Chess Town, click yes and no … you should
@@ -11,28 +13,40 @@ import { OnTop } from "../back-steps.ts";
  * rooms, a boss's challenge, the claw machine, its settings, map and chat.
  */
 
-export const LEAVE_TOWN_TITLE = "Leave Chess Town?";
-export const leaveTownText = (dest: string) => `You'll head back to ${dest}.`;
-/** The same question in the Holiday Dungeon, asked by a computer's side menu and the back gesture (Dec 22): nothing is lost by leaving. */
-export const LEAVE_DUNGEON_TITLE = "Leave the dungeon?";
-export const leaveDungeonText = (dest: string) => `Your run is saved. ${leaveTownText(dest)}`;
+/** Where you're leaving for, each its own whole sentence ("You'll head back to the main menu."), as another language needs. */
+const TO = {
+  menu: "menu.toMenu",
+  town: "menu.toTown",
+  boss: "menu.toBoss",
+  events: "menu.toEvents",
+  settings: "menu.toSettings",
+  handbook: "menu.toHandbook",
+  friendsList: "menu.toFriendsList",
+  signIn: "menu.toSignIn",
+  yourGame: "menu.toYourGame",
+  theirGame: "menu.toTheirGame",
+  friends: "menu.toFriends",
+} as const satisfies Record<string, Key>;
+export type LeaveTo = keyof typeof TO;
 
 /**
  * Leaving the Hidden Boss's room with your game request in (Eric, Nov 12: "leaving asks 'Cancel your game request?' (yes = leave and
  * cancel)"): the stairs, back, the side menu, closing the town. The same sheet, its words these. (Town.tsx says whether a request is in:
  * `setRequestWaiting`; the town's own code stays out of the main bundle.)
  */
-export const CANCEL_REQUEST_TITLE = "Cancel your game request?";
-export const CANCEL_REQUEST_TEXT = "Leaving his room gives up your place.";
-export const CANCEL_REQUEST_LEAVE = "Leave and cancel";
 let waiting: () => boolean = () => false;
 /** The town's: whether your game request is in now (null: the town is gone). */
 export const setRequestWaiting = (f: (() => boolean) | null) => void (waiting = f ?? (() => false));
 export const requestWaiting = () => waiting();
 /** Where the town's back button and the phone's back gesture go: the front door (the side menu's Main menu: it was Play until Nov 22). */
-export const TOWN_BACK_TO = "the main menu";
+export const TOWN_BACK_TO: LeaveTo = "menu";
 
-export function LeaveTownConfirm({ dest, onStay, onLeave, request = false, dungeon = false }: { dest: string; /** Asked in the dungeon, not the town. */ dungeon?: boolean; onStay: () => void; onLeave: () => void; /** Your Hidden Boss's request is in: "Cancel your game request?" */ request?: boolean }) {
+/**
+ * `dungeon`: the same question in the Holiday Dungeon, asked by a computer's side menu and the back gesture (Dec 22): nothing is lost by
+ * leaving. `to`: none for the request's question, which doesn't say where. (Its words are the side menu's, on the first load: it's the way
+ * out of a town whose own words won't load. The review of Dec 24.)
+ */
+export function LeaveTownConfirm({ to, onStay, onLeave, request = false, dungeon = false }: { to: LeaveTo | null; dungeon?: boolean; onStay: () => void; onLeave: () => void; /** Your Hidden Boss's request is in: "Cancel your game request?" */ request?: boolean }) {
   const stay = useRef<HTMLButtonElement>(null);
   const stayRef = useRef(onStay);
   stayRef.current = onStay;
@@ -53,16 +67,16 @@ export function LeaveTownConfirm({ dest, onStay, onLeave, request = false, dunge
       <OnTop close={onStay} />
       <div class="fd-sheet town-leave" role="alertdialog" aria-modal="true" aria-labelledby="town-leave-title" aria-describedby="town-leave-text">
         <div class="fd-sheet-head">
-          <h2 id="town-leave-title">{request ? CANCEL_REQUEST_TITLE : dungeon ? LEAVE_DUNGEON_TITLE : LEAVE_TOWN_TITLE}</h2>
+          <h2 id="town-leave-title">{t(request ? "menu.cancelRequest" : dungeon ? "menu.leaveDungeon" : "menu.leaveTown")}</h2>
         </div>
         <p class="fd-sub" id="town-leave-text">
-          {request ? CANCEL_REQUEST_TEXT : dungeon ? leaveDungeonText(dest) : leaveTownText(dest)}
+          {request ? t("menu.cancelRequestText") : to && `${dungeon ? `${t("menu.runSaved")} ` : ""}${t(TO[to])}`}
         </p>
         <button type="button" class="fd-btn primary" ref={stay} onClick={onStay}>
-          Stay
+          <Fit k="menu.stay" />
         </button>
         <button type="button" class="fd-btn" onClick={onLeave}>
-          {request ? CANCEL_REQUEST_LEAVE : "Leave"}
+          <Fit k={request ? "menu.cancelRequestLeave" : "menu.leave"} />
         </button>
       </div>
     </div>

@@ -1,8 +1,10 @@
 import { theChampion } from "../champion-on.ts";
 import { useEffect, useState } from "preact/hooks";
 import { ITEM_BEATS, landedAll } from "@chessroyale/chess";
-import { DICE_ITEM, PIECE_ITEMS, isKingItem, isPieceItem, isTowerItem, pieceItemWait, towerItem, type KingItemId, type TowerItemId } from "@chessroyale/core";
+import { DICE_ITEM, PIECE_ITEMS, isKingItem, isPieceItem, isTowerItem, towerItem, type KingItemId, type TowerItemId } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
+import { t, type Key } from "../i18n/index.ts";
+import { itemName, pieceWait } from "../tower-words.ts";
 import { momentsOf } from "./BossPowers.tsx";
 import { ItemPiece } from "./TowerItem.tsx";
 import { TowerItemIcon } from "./TowerItemIcon.tsx";
@@ -24,9 +26,9 @@ export function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: 
 }
 
 /** The Dice Block's chip until it's rolled: where you roll it. */
-const diceWait = () => `Roll from ${theChampion()}`;
+const diceWait = () => t("tower.rollFrom", { champion: theChampion() });
 /** A menu item's chip until it's used (v2, Dec 7): where you use it. */
-const useWait = () => `Use from ${theChampion()}`;
+const useWait = () => t("tower.useFrom", { champion: theChampion() });
 
 /** A row of the God King's menu under "Your items" (BossDock CommandMenu): the Dice Block's Roll, live on your turn, or an item's state. */
 export interface ItemRow {
@@ -40,14 +42,14 @@ export interface ItemRow {
 }
 
 /** What each menu item does, as its row says while it can be used (v2, Dec 7). */
-export const USE_NOTES: Readonly<Record<KingItemId, string>> = {
-  "extra-time": "Adds 5 minutes to your clock.",
-  hush: "Stops their next power.",
-  "extra-strike": "A Strike with no charge.",
-  roadblock: "Blocks the square they want.",
-  freeze: "Freezes the piece they want to move.",
-  lullaby: "Empties their ultimate meters.",
-  "crystal-ball": "Shows the 3 best moves.",
+export const USE_NOTES: Readonly<Record<KingItemId, Key>> = {
+  "extra-time": "tower.extraTimeUse",
+  hush: "tower.hushUse",
+  "extra-strike": "tower.extraStrikeUse",
+  roadblock: "tower.roadblockUse",
+  freeze: "tower.freezeUse",
+  lullaby: "tower.lullabyUse",
+  "crystal-ball": "tower.crystalBallUse",
 };
 
 /** Whether a menu item can be used now, from the screen's view (the server or the runner checks it again): its greyed reason, or null. */
@@ -60,17 +62,17 @@ export interface UseNow {
   picked: boolean;
 }
 function useNote(i: { item: string; used?: unknown; nothing?: true }, boss: Pick<BossView, "powers" | "side">, now: UseNow): { note: string; off: boolean } {
-  if (i.used) return { note: "Used on this floor.", off: true };
-  if (!now.play) return { note: "Wait for your turn.", off: true };
-  if (i.item === "extra-strike" && now.struck) return { note: "Already struck this move.", off: true };
+  if (i.used) return { note: t("tower.usedFloor"), off: true };
+  if (!now.play) return { note: t("tower.waitTurn"), off: true };
+  if (i.item === "extra-strike" && now.struck) return { note: t("tower.struck"), off: true };
   // (The room refuses the Crystal Ball once your pick is in (the review of #1319, m3).)
-  if (i.item === "crystal-ball" && now.picked) return { note: "Your move is in.", off: true };
+  if (i.item === "crystal-ball" && now.picked) return { note: t("tower.moveIn"), off: true };
   const bosses = boss.side?.bosses ?? [boss];
-  if (i.item === "lullaby" && bosses.every((b) => !b.powers || ((b.powers.rage ?? 0) <= 0 && !b.powers.warned))) return { note: "Their meters are empty.", off: true };
+  if (i.item === "lullaby" && bosses.every((b) => !b.powers || ((b.powers.rage ?? 0) <= 0 && !b.powers.warned))) return { note: t("tower.metersEmpty"), off: true };
   // (Nothing of theirs to hold now: the view's `nothing`, the runner's useRefusal.)
-  if (i.nothing && i.item === "freeze") return { note: "No piece of theirs to freeze now.", off: true };
-  if (i.nothing && i.item === "roadblock") return { note: "No square to block now.", off: true };
-  return { note: USE_NOTES[i.item as KingItemId], off: false };
+  if (i.nothing && i.item === "freeze") return { note: t("tower.noFreeze"), off: true };
+  if (i.nothing && i.item === "roadblock") return { note: t("tower.noBlock"), off: true };
+  return { note: t(USE_NOTES[i.item as KingItemId]), off: false };
 }
 
 /**
@@ -87,23 +89,23 @@ export function itemRows(
 ): ItemRow[] {
   return (boss?.towerItems ?? []).flatMap((i): ItemRow[] => {
     if (i.holder !== holder || i.gone || !isTowerItem(i.item)) return [];
-    if (i.item === DICE_ITEM) return dice ? [{ id: i.item, label: "Roll", note: dice.note, off: dice.state !== "roll", dice: true as const }] : [];
+    if (i.item === DICE_ITEM) return dice ? [{ id: i.item, label: t("tower.roll"), note: dice.note, off: dice.state !== "roll", dice: true as const }] : [];
     const def = towerItem(i.item);
     // (An item used from the menu: live on your turn, greyed with why.)
-    if (isKingItem(i.item)) return [{ id: i.item, label: def.name, ...useNote(i, boss!, now), use: true as const }];
+    if (isKingItem(i.item)) return [{ id: i.item, label: itemName({ id: i.item }), ...useNote(i, boss!, now), use: true as const }];
     // (Off this floor: Queen's Return on a climb that has had one (the review of #1318, m1).)
-    if (i.off) return [{ id: i.item, label: def.name, note: "One a climb.", off: true }];
+    if (i.off) return [{ id: i.item, label: itemName({ id: i.item }), note: t("tower.oneAClimbNote"), off: true }];
     // (The Pawn Pair between its two landings: one has landed, the next waits.)
     const note = i.landed
       ? isPieceItem(i.item) && !landedAll(i)
-        ? `One landed. ${pieceItemWait(i.item, boss!.crowdMoves)}.`
-        : "Landed."
+        ? t("tower.oneLanded", { wait: pieceWait(i.item, boss!.crowdMoves) })
+        : t("tower.landedNote")
       : isPieceItem(i.item)
-        ? `${pieceItemWait(i.item, boss!.crowdMoves)}.`
+        ? t("tower.waitNote", { wait: pieceWait(i.item, boss!.crowdMoves) })
         : def.use === "start"
-          ? "On this floor."
-          : "Coming soon.";
-    return [{ id: i.item, label: def.name, note, off: true }];
+          ? t("tower.onFloorNote")
+          : t("tower.soonNote");
+    return [{ id: i.item, label: itemName({ id: i.item }), note, off: true }];
   });
 }
 
@@ -132,11 +134,11 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   const lit = mine.map((m, k) => (m.item === DICE_ITEM ? !!m.roll : !isPieceItem(m.item) ? !!m.used : !!m.landed && (ats[k] === null || Date.now() >= ats[k]!)));
   const words = (k: number) => {
     const id = mine[k]!.item;
-    if (id === DICE_ITEM) return lit[k] ? "Rolled" : diceWait();
-    if (isKingItem(id)) return lit[k] ? "Used" : useWait();
-    if (!isPieceItem(id)) return "On this floor";
-    if (mine[k]!.off) return "One a climb";
-    return lit[k] ? "Landed" : pieceItemWait(id, boss.crowdMoves);
+    if (id === DICE_ITEM) return lit[k] ? t("tower.rolled") : diceWait();
+    if (isKingItem(id)) return lit[k] ? t("tower.used") : useWait();
+    if (!isPieceItem(id)) return t("tower.onFloor");
+    if (mine[k]!.off) return t("tower.oneAClimb");
+    return lit[k] ? t("tower.landed") : pieceWait(id, boss.crowdMoves);
   };
   // (The words: the first still to land's (one off this floor never will), or once all have, the last one's.)
   const next = mine.findIndex((m, k) => !lit[k] && !m.off);
@@ -144,7 +146,7 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   const id = mine[shown]!.item as TowerItemId;
   const one = mine.length === 1;
   // (A landed piece reads "landed" to a screen reader, as before v2.)
-  const label = mine.map((m, k) => `${towerItem(m.item as TowerItemId).name}: ${lit[k] && isPieceItem(m.item) ? "landed" : words(k)}`).join(", ");
+  const label = mine.map((m, k) => `${itemName({ id: m.item as TowerItemId })}: ${lit[k] && isPieceItem(m.item) ? t("tower.hasLanded") : words(k)}`).join(", ");
   return (
     <span data-tut="floor-item" data-tut-room="2 6" class={`ti-chip${lit[shown] ? " ti-landed" : ""}${one ? "" : " ti-many"}`} data-tower-item={id} data-landed={lit[shown] ? "1" : "0"} data-items={mine.length} role="status" aria-label={label}>
       {mine.map((m, k) =>
@@ -158,7 +160,7 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
         ),
       )}
       <span class="ti-words">
-        {one && <span class="ti-name">{towerItem(id).name}</span>}
+        {one && <span class="ti-name">{itemName({ id })}</span>}
         <span class="ti-wait">{words(shown)}</span>
       </span>
     </span>

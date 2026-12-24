@@ -1,3 +1,4 @@
+import { t as say } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { BOSS_POWERS, stackAt, stackEndMs, stackRowStarts, stackRows, stackRun, stackSliding } from "@chessroyale/core";
 import { hash } from "../characters/boss-beats.ts";
@@ -86,16 +87,18 @@ export function stackStage(view: StackView, now: number): { stage: "intro" | "sl
   return { stage: over ? "over" : "slide", row: view.taps.length, height: run.height, top };
 }
 
+const rowsOf = (n: number): string => say("boss.stackRowsOf", { n, of: stackRows() });
+
 /** The dock's two lines in the tower (each short: Eric's phones at 360 px): what's on, and what it means for you. */
 export function stackDock(boss: Pick<BossView, "powers">, view: StackView, now: number): { line: string; sub: string } {
   const st = stackStage(view, now);
   const done = boss.powers?.stack?.done;
-  if (st.stage === "done" && done) return done.outcome === "none" ? { line: "No taps", sub: "Nothing happens." } : { line: `${done.height} of ${stackRows()} rows`, sub: done.runs > 1 ? "The crowd's middle run." : "" };
+  if (st.stage === "done" && done) return done.outcome === "none" ? { line: say("boss.noTaps"), sub: say("boss.nothingHappensDot") } : { line: rowsOf(done.height), sub: done.runs > 1 ? say("boss.crowdMiddle") : "" };
   // (Watching: this device heard of it late, or you're out. Bots never stack, so nothing here says anyone else is: the review of #1413.)
-  if (!view.play) return { line: "Hold on!", sub: "You sit this one out." };
-  if (st.stage === "intro") return { line: "Get ready!", sub: "Tap to stop each row." };
-  if (st.stage === "slide") return { line: "Tap to stop!", sub: `Row ${st.row + 1} of ${stackRows()}` };
-  return st.top ? { line: "To the top!", sub: `${stackRows()} of ${stackRows()} rows` } : { line: "It fell!", sub: `${st.height} of ${stackRows()} rows` };
+  if (!view.play) return { line: say("boss.holdOn"), sub: say("boss.sitOut") };
+  if (st.stage === "intro") return { line: say("boss.getReady"), sub: say("boss.tapEachRow") };
+  if (st.stage === "slide") return { line: say("boss.tapToStop"), sub: say("boss.rowOf", { n: st.row + 1, of: stackRows() }) };
+  return st.top ? { line: say("boss.toTheTop"), sub: rowsOf(stackRows()) } : { line: say("boss.itFell"), sub: rowsOf(st.height) };
 }
 
 /**
@@ -153,7 +156,7 @@ export function StackLayer({ view, now, onTap }: { view: StackView; now: number;
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [view.key, view.play, view.doneAt]);
-  const title = st.stage === "intro" ? "BIG TOP TOWER!" : st.stage === "over" || st.stage === "done" ? (st.top ? "TO THE TOP!" : view.play ? "IT FELL!" : "") : "";
+  const title = st.stage === "intro" ? say("boss.bigTop") : st.stage === "over" || st.stage === "done" ? (st.top ? say("boss.stackTop") : view.play ? say("boss.fellCaps") : "") : "";
   return (
     <div
       class={`bstk${view.play && view.doneAt === undefined ? " live" : ""}`}

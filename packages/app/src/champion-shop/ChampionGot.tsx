@@ -4,16 +4,18 @@
  * you got.
  */
 import { useErrorBoundary } from "preact/hooks";
-import { CAPSULE_TEXT, CHROMAS, type ChromaId } from "@chessroyale/core";
+import type { ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
-import { theTitle } from "../champion-on.ts";
 import type { ChampionId } from "../characters/champion-voices.ts";
 import { lazyGroup } from "../lazy.tsx";
 import { captureError } from "../problems.ts";
 import { ShopPop } from "../screens/Shop.tsx";
-import { wear } from "./wear.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
+import { colorWord } from "../i18n/shop-parts.tsx";
+import { named, wear } from "./wear.ts";
 
-const opening = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"));
+const opening = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"), ["champions", "locker"]);
 const ChampionOpen = opening.screen("ChampionOpen", null);
 /**
  * Asks for the opening's chunk: whether it's here with its styles. (Its code loads without them when their file fails, and they aren't
@@ -27,18 +29,19 @@ export function ChampionGot({ champion, chroma, noTrade, onDone }: { champion: C
   const use = () => void wear({ champion, chroma, colors: "primary" }).catch(() => undefined);
   if (!broken && opening.loaded()) return <ChampionOpen champion={champion} chroma={chroma} noTrade={noTrade} onUse={use} onDone={onDone} />;
   return (
-    <ShopPop label="Your new champion" onClose={onDone}>
+    <ShopPop label={t("champions.newOne")} onClose={onDone}>
       <BackStep onClose={onDone} />
-      <h2 class="ff-title shop-pop-title">Your new champion</h2>
+      <h2 class="ff-title shop-pop-title">{t("champions.newOne")}</h2>
       <p class="shop-pop-say" role="status">
-        You got {theTitle(champion)} in {CHROMAS.find((c) => c.id === chroma)!.name}.{noTrade && ` ${CAPSULE_TEXT.never}`}
+        {t("champions.got", { name: named(champion), color: colorWord(chroma) })}
+        {noTrade && ` ${t("champions.capsuleNever")}`}
       </p>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus onClick={() => (use(), onDone())}>
-          Use
+          <Fit k="champions.use" />
         </button>
         <button type="button" class="ff-button small" onClick={onDone}>
-          Done
+          <Fit k="common.done" />
         </button>
       </div>
     </ShopPop>

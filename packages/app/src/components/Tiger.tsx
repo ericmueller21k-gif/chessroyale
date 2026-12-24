@@ -1,3 +1,6 @@
+import { Fit } from "./Fit.tsx";
+import { t as say } from "../i18n/index.ts";
+import { ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { BOSS_POWERS } from "@chessroyale/core";
@@ -323,9 +326,6 @@ function useWake(times: readonly (number | null)[]): void {
  * The pump in the boss bar's free room, and what's new in his turn's events (each played once on this device): his trip or place, his
  * reactions. Drawn from the view's `balloon` on the battle's clock; redrawn only when something is due (a stage, the put, a release).
  */
-/** His pump's words when his balloons are off this battle (a tower floor of several whose primary is another boss). */
-export const PUMP_OFF = "Balloons: off on this floor";
-
 export function TigerPump({ boss, moments }: { boss: BossView; moments: () => Moment[] }) {
   const now = Date.now();
   const rec = noteTiger(boss, now, moments());
@@ -397,13 +397,13 @@ export function TigerPump({ boss, moments }: { boss: BossView; moments: () => Mo
       data-place={place.at}
       data-off={off ? "" : undefined}
       role={off ? "img" : undefined}
-      aria-label={off ? PUMP_OFF : undefined}
-      title={off ? PUMP_OFF : undefined}
+      aria-label={off ? say("boss.balloonsOff") : undefined}
+      title={off ? say("boss.balloonsOff") : undefined}
     >
       {place.at !== "side" && sprite}
       {off && (
         <span class="tg-off-tag" aria-hidden="true">
-          OFF
+          <Fit k="boss.off" />
         </span>
       )}
       {side &&
@@ -544,7 +544,7 @@ function hoopsMoment({ boss, moment, t, orientation, banner, cast, kit }: Moment
   const paw = { x: at.x / 100, y: at.y / 100 };
   return (
     <div class="power-moment pm-hoops">
-      {banner("HOOPS!", `No crossing the rings for ${BOSS_POWERS.hoopsCrowdMoves} moves`, "fire", HOOPS_BEATS.throwsAt[0])}
+      {banner(say("boss.hoops"), say("boss.noRings", { n: BOSS_POWERS.hoopsCrowdMoves }), "fire", HOOPS_BEATS.throwsAt[0])}
       {cast("throw1", HOOPS_BEATS.throwsAt[0])}
       <div class="tg-hoops" aria-hidden="true">
         {blocks.map((corner, i) => {
@@ -594,7 +594,7 @@ export function prewarmTiger(name: string): void {
 export const TIGER_UI = {
   id: "tiger",
   // (His hoops come after your move and his: as your next turn begins, after his move shows.)
-  ultimate: { name: "Hoops", when: "After your move" },
+  ultimate: ultimate("boss.ultHoops", "boss.afterYourMove"),
   moments: MOMENTS,
   barProp: ({ boss, moments }) => <TigerPump boss={boss} moments={moments} />,
   // (A tower floor of several: the pump in his part of the split bar, 1x, phone and computer: Nov 20.)

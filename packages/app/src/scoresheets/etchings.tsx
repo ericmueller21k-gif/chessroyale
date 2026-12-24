@@ -5,9 +5,11 @@
  * the crate's one marked "In game") and the tile's corner mark. The Locker, profiles, trades, the end page, the crate's reveal and the
  * Forge all draw these.
  */
-import { CRATE_SLOT, ETCH_TIER_NAMES, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
+import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
 import type { EtchingView } from "../account.ts";
 import { Glyph } from "../components/Glyph.tsx";
+import { num, t, type Key } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 import "./scoresheets.css";
 import wp from "../board/pieces/hunchess/wp.svg?url";
 import wn from "../board/pieces/hunchess/wn.svg?url";
@@ -27,8 +29,6 @@ export const TIER_COLOR: Record<EtchTier, string> = { silver: "#c9d1db", gold: "
 /** A piece taken is drawn dark; the piece that took, light (with "×"). */
 const TAKEN_IMG: Record<Taken, string> = { pawn: bp, knight: bn, bishop: bb, rook: br, queen: bq };
 const MOVER_IMG: Record<Mover, string> = { pawn: wp, knight: wn, bishop: wb, rook: wr, queen: wq, king: wk };
-
-const fmt = (n: number) => n.toLocaleString("en-US");
 
 /** The tier's little cut gem (its color; Transcendent's a prism). */
 export function TierGem({ tier, size = 12 }: { tier: EtchTier; size?: number }) {
@@ -89,25 +89,28 @@ export type EtchPlus = Readonly<Record<string, EtchCounts>>;
  */
 export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" | "slot" | "count" | "moves" | "checks">; plus?: EtchCounts }) {
   const def = etchingDef(e.etching);
-  const name = def?.name ?? "Etching";
+  const name = def ? etchingWord(def.id) : t("scoresheets.etchingAny");
   const own = e.slot === CRATE_SLOT;
-  const add = (n: number | undefined) => (n ? <i class="ss-plus">+{fmt(n)}</i> : null);
+  const add = (n: number | undefined) => (n ? <i class="ss-plus">+{num(n)}</i> : null);
   if (def?.stat.kind === "grand") {
     return (
       <div class="ss-row ss-row-grand" style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
         <TierGem tier={e.tier} />
         <EtchMark stat={def.stat} />
         <span class="ss-row-name ss-prism">{name}</span>
-        {own && <span class="ss-own">In game</span>}
+        {own && <span class="ss-own">{t("scoresheets.inGame")}</span>}
         <span class="ss-grand-counts">
           <span>
-            <b>{fmt(e.count)}</b> captures{add(plus?.count)}
+            {rich("scoresheets.captures", { shown: <b>{num(e.count)}</b> }, { n: e.count })}
+            {add(plus?.count)}
           </span>
           <span>
-            <b>{fmt(e.moves)}</b> moves{add(plus?.moves)}
+            {rich("scoresheets.moves", { shown: <b>{num(e.moves)}</b> }, { n: e.moves })}
+            {add(plus?.moves)}
           </span>
           <span>
-            <b>{fmt(e.checks)}</b> checks{add(plus?.checks)}
+            {rich("scoresheets.checks", { shown: <b>{num(e.checks)}</b> }, { n: e.checks })}
+            {add(plus?.checks)}
           </span>
         </span>
       </div>
@@ -118,9 +121,9 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
       <TierGem tier={e.tier} />
       {def && <EtchMark stat={def.stat} />}
       <span class="ss-row-name">{name}</span>
-      {own && <span class="ss-own">In game</span>}
+      {own && <span class="ss-own">{t("scoresheets.inGame")}</span>}
       <strong class="ss-row-count">
-        {fmt(e.count)}
+        {num(e.count)}
         {add(plus?.count)}
       </strong>
     </div>
@@ -145,9 +148,9 @@ export function EtchPlate({ list }: { list: readonly EtchingView[] | undefined }
   if (!list?.length) return null;
   const used = slotsUsed(list);
   return (
-    <div class="ss-plate" role="group" aria-label={`Scoresheet, ${used} of ${TRACKERS.slots} slots`} data-testid="etch-plate">
+    <div class="ss-plate" role="group" aria-label={t("scoresheets.sheetSlots", { used, slots: TRACKERS.slots })} data-testid="etch-plate">
       <span class="ss-plate-head">
-        Scoresheet <Slots list={list} />
+        {t("scoresheets.sheet")} <Slots list={list} />
       </span>
       {list.map((e) => (
         <EtchRow key={e.id} e={e} />
@@ -159,7 +162,7 @@ export function EtchPlate({ list }: { list: readonly EtchingView[] | undefined }
 /** The tile's corner mark (the Locker, a trade): a little scoresheet, no number. Shown on a copy that has an etching. */
 export function SheetMark() {
   return (
-    <span class="ss-corner" title="Has a scoresheet" data-testid="etch-mark">
+    <span class="ss-corner" title={t("scoresheets.has")} data-testid="etch-mark">
       <svg class="ss-glyph" viewBox="0 0 14 16" aria-hidden="true">
         <path d="M1.5 1.5 H9 L12.5 5 V14.5 H1.5 Z" fill="#fff8e6" stroke="#3a2405" stroke-width="1.5" stroke-linejoin="round" />
         <path d="M9 1.5 V5 H12.5" fill="#e8d3a6" stroke="#3a2405" stroke-width="1.2" stroke-linejoin="round" />
@@ -170,4 +173,7 @@ export function SheetMark() {
 }
 
 /** A tier's name ("Gold"). */
-export const tierName = (t: EtchTier) => ETCH_TIER_NAMES[t];
+export const tierName = (tier: EtchTier): string => t(`scoresheets.tier.${tier}`);
+/** An etching's name ("Pawns taken"), and what it counts, in one line (core's etchingWhat). */
+export const etchingWord = (id: string): string => t(`scoresheets.etching.${id}` as Key);
+export const etchingCounts = (id: string): string => t(`scoresheets.counts.${id}` as Key);

@@ -18,6 +18,9 @@
  *   next beat; an animation's delay is set once, from the moment its leg or its piece was first drawn (a delay set anew each frame
  *   retimes a running animation: Birdie.tsx `Timed`).
  */
+import { t as say } from "../../i18n/index.ts";
+import { dockSay } from "../../dock-lines.ts";
+import { ultimate } from "../../boss-words.ts";
 import type { ComponentChildren } from "preact";
 import { useContext, useMemo, useState } from "preact/hooks";
 import { SLEIGH_RIDE, withPiece, withoutPiece } from "@chessroyale/chess";
@@ -302,7 +305,7 @@ function sleighMoment({ boss, moment, now, t, orientation, banner }: MomentProps
   const stay = t < R.boardAt || t >= R.homeAt;
   return (
     <div class={`power-moment pm-sleigh${stay ? " pm-stay" : ""}`}>
-      {banner("THE ULTIMATE SLEIGH RIDE!", undefined, undefined, R.inAt)}
+      {banner(say("boss.sleighRide"), undefined, undefined, R.inAt)}
       <SleighRide boss={boss} moment={moment} now={now} orientation={orientation} />
     </div>
   );
@@ -325,7 +328,7 @@ export function prewarmSleigh(look?: string): void {
 export const SANTA_UI = {
   id: "santa",
   // (His Sleigh Ride comes at the start of his turn, after your move.)
-  ultimate: { name: "the Ultimate Sleigh Ride", when: "After your move" },
+  ultimate: ultimate("boss.ultSleigh", "boss.afterYourMove"),
   moments: {
     // The Ultimate Sleigh Ride, at the start of his turn before his move: its own screen. He says his line as he takes the reins.
     // (Its banner is its name alone: what it did, in the dock.)
@@ -336,7 +339,7 @@ export const SANTA_UI = {
       // (Short enough for the dock's one line beside his name on a phone: "His riders get off on new squares." was cut at 390 px.)
       // (Only once it's true: from the first rider's landing, or with nobody aboard once the sleigh has gone. Before, it said "They
       // moved." as he dropped into the seat. The director's second browser check, Dec 19. No clock given: the line itself.)
-      dock: (m, t) => (m.empty ? (t === undefined || t >= R.goneAt ? "Nobody rode." : null) : t === undefined || t >= R.dropAt[0] + R.dropMs ? "They moved." : null),
+      dock: (m, t) => (m.empty ? (t === undefined || t >= R.goneAt ? dockSay("boss.nobodyRode") : null) : t === undefined || t >= R.dropAt[0] + R.dropMs ? dockSay("boss.theyMoved") : null),
       own: (boss) => !!boss.powers?.ride && boss.powers.ride.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "sleigh"),
       view: sleighMoment,
     },

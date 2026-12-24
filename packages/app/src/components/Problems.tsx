@@ -1,3 +1,5 @@
+import { rich } from "../i18n/rich.ts";
+import { t, type Key } from "../i18n/index.ts";
 import { Component, type ComponentChildren } from "preact";
 import { dropShell } from "../shell.ts";
 import { useEffect, useState } from "preact/hooks";
@@ -30,10 +32,10 @@ export class ErrorBoundary extends Component<{ children: ComponentChildren }, { 
     if (!this.state.failed) return this.props.children;
     return (
       <div class="screen center crash">
-        <h1>Something went wrong</h1>
-        <p class="muted">Reload to carry on. We keep a note of errors like this so we can fix them.</p>
+        <h1>{t("notices.wrong")}</h1>
+        <p class="muted">{t("notices.wrongAbout")}</p>
         <button type="button" class="btn btn-primary" onClick={() => location.reload()}>
-          Reload
+          {t("notices.reload")}
         </button>
       </div>
     );
@@ -41,10 +43,10 @@ export class ErrorBoundary extends Component<{ children: ComponentChildren }, { 
 }
 
 /** The feedback sheet's kinds, as its choice shows them; a bug comes with this device's diagnostics. */
-const KINDS: { id: ReportKind; glyph: GlyphId; label: string; placeholder: string; hint: string; thanks?: string }[] = [
-  { id: "bug", glyph: "bug", label: "Report a bug", placeholder: "What happened? (optional)", hint: "Sent with details of this screen and device, to help us fix it." },
-  { id: "feedback", glyph: "speech", label: "Feedback", placeholder: "What do you think?", hint: "Only your note is sent.", thanks: "Thanks for your feedback!" },
-  { id: "idea", glyph: "bulb", label: "Suggest an idea", placeholder: "What's your idea?", hint: "Only your note is sent.", thanks: "Thanks for the idea!" },
+const KINDS: { id: ReportKind; glyph: GlyphId; label: Key; placeholder: Key; hint: Key; thanks?: Key }[] = [
+  { id: "bug", glyph: "bug", label: "notices.bug", placeholder: "notices.bugAsk", hint: "notices.bugAbout" },
+  { id: "feedback", glyph: "speech", label: "notices.feedback", placeholder: "notices.feedbackAsk", hint: "notices.onlyNote", thanks: "notices.feedbackThanks" },
+  { id: "idea", glyph: "bulb", label: "notices.idea", placeholder: "notices.ideaAsk", hint: "notices.onlyNote", thanks: "notices.ideaThanks" },
 ];
 
 /** The feedback sheet: closed, or open on a kind; kept here so anything can open it (the match menu, Settings). */
@@ -91,29 +93,25 @@ export function ReportSheet() {
     <div class="fd-sheet-scrim rp-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="rp-title">
         <div class="fd-sheet-head">
-          <h2 id="rp-title">We'd love your feedback</h2>
-          <button type="button" class="fd-icon-btn" aria-label="Close" onClick={close}>
+          <h2 id="rp-title">{t("notices.loveFeedback")}</h2>
+          <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={close}>
             ✕
           </button>
         </div>
         {answer && "id" in answer ? (
           <>
             <p class="rp-id" role="status">
-              {kind.thanks ?? (
-                <>
-                  Report <strong>{answer.id}</strong> — share this id
-                </>
-              )}
+              {kind.thanks ? t(kind.thanks) : rich("notices.reportId", { id: <strong>{answer.id}</strong> })}
             </p>
             <FdButton primary onClick={close}>
-              Done
+              {t("common.done")}
             </FdButton>
           </>
         ) : (
           <>
             {!young && (
               <>
-                <div class="fd-seg three rp-kinds" role="radiogroup" aria-label="What kind">
+                <div class="fd-seg three rp-kinds" role="radiogroup" aria-label={t("notices.whatKind")}>
                   {KINDS.map((k) => (
                     <button
                       type="button"
@@ -129,14 +127,14 @@ export function ReportSheet() {
                       <b aria-hidden="true">
                         <Glyph id={k.glyph} />
                       </b>
-                      {k.label}
+                      {t(k.label)}
                     </button>
                   ))}
                 </div>
-                <textarea class="fp-appeal" rows={3} maxLength={500} aria-label={kind.placeholder} placeholder={kind.placeholder} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
+                <textarea class="fp-appeal" rows={3} maxLength={500} aria-label={t(kind.placeholder)} placeholder={t(kind.placeholder)} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
               </>
             )}
-            <p class="fd-sub">{young ? "Only details of this screen and device are sent, to help us fix bugs." : kind.hint}</p>
+            <p class="fd-sub">{t(young ? "notices.detailsOnly" : kind.hint)}</p>
             {answer && (
               <p class="fd-sub rp-error" role="alert">
                 {answer.error}
@@ -153,7 +151,7 @@ export function ReportSheet() {
                 });
               }}
             >
-              {sending ? "Sending…" : "Send"}
+              {t(sending ? "notices.sending" : "notices.send")}
             </FdButton>
           </>
         )}

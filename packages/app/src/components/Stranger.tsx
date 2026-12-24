@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay, dockTold } from "../dock-lines.ts";
+import { pieceWord, ultimate } from "../boss-words.ts";
 import { CYCLONE_SCENE, SOUL_SCENE, STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, withPiece, type Finisher } from "@chessroyale/chess";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -39,7 +42,7 @@ function strikeMoment({ boss, moment, t, orientation, banner, cast }: MomentProp
   const piece = moment.square ? pieceAt(boss.board.fen, moment.square) : null;
   return (
     <div class="power-moment pm-freeze pm-frostfire">
-      {banner("FROSTFIRE!", piece ? `Your ${PIECE_WORD[piece.type]} is frozen, then its square burns` : undefined, "cold", FREEZE.boltAt)}
+      {banner(say("boss.frostfire"), piece ? say("boss.frozenThenBurns", { piece: pieceWord(piece.type) }) : undefined, "cold", FREEZE.boltAt)}
       {cast("frostfire", FREEZE.boltAt)}
       {moment.square && t >= FREEZE.boltAt && t < FREEZE.iceAt && <Flight name="iceBolt" square={moment.square} orientation={orientation} since={moment.at + FREEZE.boltAt} ms={FREEZE.iceAt - FREEZE.boltAt} aim />}
       {moment.square && t >= FREEZE.iceAt - 60 && t < FREEZE.iceAt + 900 && <Timed class="pw-frost" at={moment.at + FREEZE.iceAt - 60} style={onSquare(moment.square, orientation)} />}
@@ -958,7 +961,7 @@ function stormView(p: MomentProps) {
   return (
     <>
       {/* (Up through the moment's lead alone, its whole length: gone as his leap begins, never over his landing.) */}
-      {p.banner("STORM OF TWO WORLDS!", "Three turns of ice and fire", "storm", 1)}
+      {p.banner(say("boss.storm"), say("boss.stormWhat"), "storm", 1)}
       {stormMoment(p)}
     </>
   );
@@ -1327,7 +1330,7 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   return (
     <div class="power-moment pm-gravity" data-stage={stage}>
       <WellMusic />
-      {banner("GRAVITY WELL!", "Pieces are pulled toward the middle", "storm", 1)}
+      {banner(say("boss.gravity"), say("boss.gravityWhat"), "storm", 1)}
       {/* (Its sounds off his own frames: the orb through the board, each ripple, the beams' rise into the dome, the fade. His frames' cues
           play the rest: the orb's toss, each push, the squeeze.) */}
       {!waiting && <SoundAt id={`${moment.key}:sink`} at={moment.at + S.sinkAt} now={now} sound={STRANGER_SOUNDS.wellSink!} />}
@@ -1445,7 +1448,7 @@ function soulView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   const blade = boss.powers?.stranger?.blade;
   const [minor, rook] = moment.squares ?? (blade ? [blade.minor, blade.rook] : []);
   const piece = (moment.shape ?? blade?.piece) === "n" ? "n" : "b";
-  const head = banner("SOUL BLADE!", `He trades his ${PIECE_WORD[piece]} for your rook`, "storm", 1);
+  const head = banner(say("boss.soulBlade"), say("boss.soulTrade", { piece: pieceWord(piece) }), "storm", 1);
   if (!minor || !rook) return <div class="power-moment pm-soulblade">{head}</div>;
   const computer = onComputer();
   const home = homeOf(computer, moment.key);
@@ -1741,7 +1744,7 @@ function cycloneView({ boss, moment, t, now, orientation, banner }: MomentProps)
   const from = moment.square ?? cy?.from;
   const landed = moment.squares ?? cy?.landed ?? [];
   // (Its banner whatever else is known: the scene needs the piece's square.)
-  if (!from) return <div class="power-moment pm-cyclone">{banner("CYCLONE!", "Only one of the three pieces is real", "storm", 1)}</div>;
+  if (!from) return <div class="power-moment pm-cyclone">{banner(say("boss.cyclone"), say("boss.cycloneWhat"), "storm", 1)}</div>;
   warmCyclone();
   const computer = onComputer();
   const home = homeOf(computer, moment.key);
@@ -1768,7 +1771,7 @@ function cycloneView({ boss, moment, t, now, orientation, banner }: MomentProps)
   const code = `${COLOR[boss.crowdSide === "w" ? "b" : "w"]} ${PIECE_WORD[moment.shape ?? cy?.piece ?? "q"] ?? "queen"}`;
   return (
     <div class="power-moment pm-cyclone" data-stage={stage} data-square={from}>
-      {banner("CYCLONE!", "Only one of the three pieces is real", "storm", 1)}
+      {banner(say("boss.cyclone"), say("boss.cycloneWhat"), "storm", 1)}
       {!waiting && <SoundAt id={`${moment.key}:spin`} at={moment.at + S.spinAt} now={now} sound={STRANGER_SOUNDS.cycloneSpin!} />}
       {!waiting && <SoundAt id={`${moment.key}:crackle`} at={moment.at + S.twisterAt} now={now} sound={STRANGER_SOUNDS.cycloneCrackle!} />}
       {!waiting && <SoundAt id={`${moment.key}:crackle2`} at={moment.at + S.twisterAt + 750} now={now} sound={STRANGER_SOUNDS.cycloneCrackle!} />}
@@ -1855,34 +1858,33 @@ export const STRANGER_UI = {
   id: "stranger",
   // (When his ultimate in play is Gravity Well or Soul Blade, at the start of his turn: its name and when it comes. The view's `ult` is the
   // next to come, so on a tower floor with two (Dec 14) the warning names the second once the first is over; the storm: the default.)
-  ultimate: {
-    name: "the Storm of Two Worlds",
-    in: (boss) => {
+  ultimate: Object.assign(ultimate("boss.ultStorm"), {
+    in: (boss: BossView) => {
       const ult = boss.powers?.stranger?.ult;
-      return ult === "gravity" ? { name: "Gravity Well", when: "After your move" } : ult === "soulblade" ? { name: "Soul Blade", when: "After your move" } : null;
+      return ult === "gravity" ? ultimate("boss.ultGravity", "boss.afterYourMove") : ult === "soulblade" ? ultimate("boss.ultSoul", "boss.afterYourMove") : null;
     },
-  },
+  }),
   moments: {
     frostfire: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + FREEZE.iceAt : undefined), view: strikeMoment },
-    frostfireBurn: { order: 0, kit: "power", dock: (m) => (m.fizzled?.length ? "The fire spared the piece there." : m.shape ? "The square burnt." : "The square burnt empty."), view: burnMoment },
+    frostfireBurn: { order: 0, kit: "power", dock: (m) => (m.fizzled?.length ? dockSay("boss.fireSpared") : dockSay(m.shape ? "boss.squareBurnt" : "boss.squareBurntEmpty")), view: burnMoment },
     // (His finisher, while he still thinks: strangerTurnMoments. No banner: his move is an ordinary capture.)
-    finisher: { order: 2, dock: (m) => `Your ${PIECE_WORD[m.shape ?? "n"] ?? "piece"} falls.`, view: finisherMoment },
+    finisher: { order: 2, dock: (m) => dockSay("boss.falls", { piece: pieceWord(m.shape ?? "n") }), view: finisherMoment },
     // His storm: its opening scene (his banner, his leap, the swords in the board), then each of its turns as it begins, and a fire
     // turn's burn as your move lands.
     storm: { order: 1, kit: "ultimate", lineAt: STORM_SCENE.fireAt, view: stormView },
     // (The dock's words after his name, short enough to be whole on a 360 px phone: refused.ts STORM_SHORT; through your turn, STORM_LINES.)
-    stormIce: { order: 2, appearAt: iceFrom, dock: (m) => (m.squares?.length ? STORM_SHORT.ice : "The storm swirls."), view: stormIceMoment },
-    stormFire: { order: 2, appearAt: fireFrom, dock: (m) => (m.squares?.length ? STORM_SHORT.fire : "The storm swirls."), view: stormFireMoment },
-    stormBurn: { order: 0, dock: (m) => (m.fizzled?.length ? "A piece was spared." : "The marks burnt."), view: stormBurnMoment },
+    stormIce: { order: 2, appearAt: iceFrom, dock: (m) => (m.squares?.length ? dockTold(STORM_SHORT.ice) : dockSay("boss.stormSwirls")), view: stormIceMoment },
+    stormFire: { order: 2, appearAt: fireFrom, dock: (m) => (m.squares?.length ? dockTold(STORM_SHORT.fire) : dockSay("boss.stormSwirls")), view: stormFireMoment },
+    stormBurn: { order: 0, dock: (m) => dockSay(m.fizzled?.length ? "boss.pieceSpared" : "boss.marksBurnt"), view: stormBurnMoment },
     // Gravity Well, at the start of his turn before his move: its own screen (as the Big Bounce's).
     // (No `kit`: his ultimate's animation is his storm's leap off his place; here he stays where he stands (Eric: "he doesn't need to
     // move from his starting position") and its scene plays his own poses (wellAnim). His line as his hands go out; an ultimate's,
     // so it cuts in. The dock's words whole on a 360 px phone, as STORM_SHORT's.)
-    gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
+    gravity: { order: 3, dock: () => dockSay("boss.pulledIn"), own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
     // Soul Blade, at the start of his turn before his move (no `kit`: its scene draws his hops and his blades).
     soulblade: {
       order: 3,
-      dock: () => "Rook traded.",
+      dock: () => dockSay("boss.rookTraded"),
       line: (_kit, m) => soulLine(STRANGER_BLADE_LINES, "begin", m),
       lineAt: SOUL_SCENE.landAt,
       lineLater: { at: SOUL_SCENE.heavyAt, line: (_kit, m) => soulLine(STRANGER_BLADE_FALL_LINES, "fall", m) },
@@ -1891,9 +1893,9 @@ export const STRANGER_UI = {
     },
     // His Cyclone, at the start of his turn before his move (no `kit`: its scene draws his hop and his spin, as his finisher's does); his
     // line as the pieces fly out. A fake you took, at the start of his turn, his line with its poof; the fakes vanishing.
-    cyclone: { order: 3, dock: () => "One is real.", line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
-    cyclonePoof: { order: 0, dock: () => "It's a fake.", line: poofLine, lineAt: POOF_PEAK, view: cyclonePoofView },
-    cycloneGone: { order: 1, dock: () => "Fakes fade.", view: cycloneGoneView },
+    cyclone: { order: 3, dock: () => dockSay("boss.oneReal"), line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
+    cyclonePoof: { order: 0, dock: () => dockSay("boss.fake"), line: poofLine, lineAt: POOF_PEAK, view: cyclonePoofView },
+    cycloneGone: { order: 1, dock: () => dockSay("boss.fakesFade"), view: cycloneGoneView },
   },
   // The frozen piece's ice (the characters' iceOverlay, as Ginger's freeze), and on the flee turn its tile ablaze, its countdown 1.
   board: ({ boss, p, board, orientation, now, appearAt, moments }) => {

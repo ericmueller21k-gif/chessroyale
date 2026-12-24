@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { KEY_SIZES } from "../packages/app/src/sizes/key-sizes.ts";
 import { test } from "./helpers.ts";
+import { MATCH_SCREENS, type Screen } from "./languages-match.ts";
+import { SHOP_SCREENS } from "./languages-shop.ts";
 import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
 
 /**
@@ -27,14 +29,30 @@ const wordsOf = (lang: string): Record<string, string> =>
 const EN = wordsOf("en");
 
 /**
- * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the
- * Handbook. `settled`: what shows once its late parts are in, where it has any (Settings' account, email and friends sections wait on the
- * server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
+ * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer), the
+ * Handbook, your friends, home, Boss Battle, the ladder, your profile, the match's and the shop's screens, Chess Town, the dungeon and the
+ * boss battles' and tower's end pages (not the Colosseum: each opening seats other bots). `settled`: what shows once its late parts are in,
+ * where it has any (Settings' account, email and friends sections wait on the server): an element whose `data-settled` is "1" once all of
+ * them came, "failed" if one didn't.
  */
-const SCREENS: { path: string; ready: string; settled?: string }[] = [
+const SCREENS: readonly Screen[] = [
   { path: "/settings", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]" },
   { path: "/handbook", ready: ".fd-faq .faq-toc" },
+  { path: "/friends", ready: "#fp-offline" },
+  { path: "/?nolanding", ready: ".fd-home" },
+  { path: "/boss?nolanding", ready: ".rd-options" },
+  { path: "/ladder?nolanding", ready: ".ld-cols" },
+  { path: "/profile", ready: ".fd-page .fd-seen" },
+  ...MATCH_SCREENS,
+  ...SHOP_SCREENS,
+  { path: "/town", name: "Chess Town", ready: 'canvas[data-ready="1"]', areas: ["town"] },
+  { path: "/dungeon-tokens", name: "the dungeon's floor", ready: ".dt-view:not(:has(.dt-loading))", areas: ["dungeon"] },
+  { path: "/?scene=boss-win-stand", name: "a boss battle won", ready: ".boss-results .results-top", areas: ["boss", "results"] },
+  { path: "/?scene=tower-floor", name: "a tower floor won", ready: ".tw-result", areas: ["tower", "results"] },
+  { path: "/?scene=tower-climb-over", name: "a climb over", ready: ".tw-result", areas: ["tower", "results"] },
 ];
+
+const NOW = new Date("2026-12-23T18:00:07Z");
 
 /** A pixel of rounding either way. */
 const SLACK = 1;
@@ -91,7 +109,7 @@ function measure(page: Page): Promise<Box[]> {
   });
 }
 
-async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path, ready, settled }: (typeof SCREENS)[number], lang: string): Promise<Box[]> {
+async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path, ready, settled, open, live }: Screen, lang: string): Promise<Box[]> {
   // (Reduced motion holds every loop on its first frame, so English and the translation are measured at the same frame: the rank emblems'
   // loops step along their row, and a strip one 48 px frame further on read as a box reaching out by 240 px against English's 192. Dec 19.)
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1, reducedMotion: "reduce" });
@@ -109,8 +127,14 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     // (A text drawn before its area's words were loaded shows its key: i18n/index.ts says so.)
     const wordless: string[] = [];
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
-    await page.goto(`${path}?lang=${lang}`);
-    await expect(page.locator(ready)).toBeVisible();
+    // (One moment for every measurement, so home's live window shows the same position and words in each language.)
+    if (!live) await page.clock.setFixedTime(NOW);
+    // (The guest account is made before the page opens: a page making it as it asks for the ladder showed another row of your own.)
+    await ctx.request.get("/api/me");
+    await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);
+    // (As long as town.spec.ts gives it: Chess Town's map takes more than 5 s to be drawn on a busy machine.)
+    await expect(page.locator(ready)).toBeVisible({ timeout: 40_000 });
+    await open?.(page);
     await page.evaluate(() => document.fonts.ready);
     // The screen's late parts are in before measuring (Dec 18: Settings' account and email sections wait on the server's answers, and a
     // capture taken before them failed "the same elements as English" now and then). Where the screen marks them in (`settled`, Dec 19),
@@ -142,51 +166,55 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
   }
 }
 
-test("a translation may run longer, but no box grows and the words stay inside their box, on every translated screen at every key size (Eric, Dec 18: docs/rules/eric.md) @phone-only", async ({ browser }) => {
-  test.skip(LANGS.length === 0, "no language but English yet");
-  test.setTimeout(60_000 + LANGS.length * SCREENS.length * KEY_SIZES.length * 8_000);
+/** The languages a screen is measured in: those with words in one of its areas. */
+const langsOf = ({ areas }: Screen): string[] => LANGS.filter((l) => !areas || areas.some((a) => existsSync(`${I18N}${a}/${l}.json`)));
+
+// (A test a screen, so no single one runs for ten minutes, a miss names its screen and CI's shards share them. A screen no language is
+// translated for yet, or a game being played, is opened in English at one size, for a text whose area isn't loaded with its screen.)
+for (const screen of SCREENS) test(`a translation may run longer, but no box grows and the words stay inside their box, on every translated screen at every key size (Eric, Dec 18: docs/rules/eric.md): ${screen.name ?? screen.path} @phone-only`, async ({ browser }) => {
+  const langs = screen.live ? [] : langsOf(screen);
+  test.setTimeout(60_000 + (langs.length + 1) * KEY_SIZES.length * 8_000);
+  if (!langs.length) return void (await boxes(browser, KEY_SIZES[0]!, screen, "en"));
+  const at = screen.name ?? screen.path;
   // (One line per miss, with the sizes where it happens: a language's file is fixed text by text, or the label is made a Fit.)
   const misses = new Map<string, string[]>();
   const miss = (what: string, size: string) => misses.set(what, [...(misses.get(what) ?? []), size]);
   /** Each language's words seen on a measured screen, for the list of the ones that run long (Eric's "extra check"). */
-  const seen = new Map<string, Set<string>>(LANGS.map((l) => [l, new Set()]));
+  const seen = new Map<string, Set<string>>(langs.map((l) => [l, new Set()]));
   const px = (n: number) => Math.round(n);
-  for (const screen of SCREENS) {
-    for (const size of KEY_SIZES) {
-      const english = await boxes(browser, size, screen, "en");
-      for (const lang of LANGS) {
-        const theirs = await boxes(browser, size, screen, lang);
-        const where = `${lang} ${screen.path} ${size.name} (${size.width} × ${size.height})`;
-        expect(theirs.map((b) => b.path), `${where}: the same elements as English`).toEqual(english.map((b) => b.path));
-        theirs.forEach((b, i) => {
-          const en = english[i]!;
-          if (b.text) seen.get(lang)!.add(b.text);
-          const name = b.text ? `"${b.text}" (English "${en.text}")` : `the box around "${firstWords(theirs, i)}"`;
-          const what = `${lang} ${screen.path}: ${name} (${b.path})`;
-          if (!b.words && (b.w > en.w + SLACK || b.h > en.h + SLACK)) {
-            const was = `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`;
-            // (A plain box of words, a title, may grow into free room: what's beside it keeps its English size and place.)
-            const pushed = b.plain ? siblings(theirs, i).find((j) => moved(theirs[j]!, english[j]!)) : undefined;
-            if (!b.plain) miss(`${what} is bigger (a longer text grew it or wrapped)`, was);
-            else if (pushed !== undefined) miss(`${what} grew and pushed ${theirs[pushed]!.text ? `"${theirs[pushed]!.text}"` : theirs[pushed]!.path}`, was);
-          }
-          if (b.out > en.out + SLACK) miss(`${what} reaches out of its box`, `${size.name} by ${px(b.out)} px, English ${px(en.out)}`);
-          if (b.spills && !en.spills) miss(`${what}: what's in it doesn't fit (cut off, or spilling out)`, size.name);
-        });
-      }
+  for (const size of KEY_SIZES) {
+    const english = await boxes(browser, size, screen, "en");
+    for (const lang of langs) {
+      const theirs = await boxes(browser, size, screen, lang);
+      const where = `${lang} ${at} ${size.name} (${size.width} × ${size.height})`;
+      expect(theirs.map((b) => b.path), `${where}: the same elements as English`).toEqual(english.map((b) => b.path));
+      theirs.forEach((b, i) => {
+        const en = english[i]!;
+        if (b.text) seen.get(lang)!.add(b.text);
+        const name = b.text ? `"${b.text}" (English "${en.text}")` : `the box around "${firstWords(theirs, i)}"`;
+        const what = `${lang} ${at}: ${name} (${b.path})`;
+        if (!b.words && (b.w > en.w + SLACK || b.h > en.h + SLACK)) {
+          const was = `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`;
+          // (A plain box of words, a title, may grow into free room: what's beside it keeps its English size and place.)
+          const pushed = b.plain ? siblings(theirs, i).find((j) => moved(theirs[j]!, english[j]!)) : undefined;
+          if (!b.plain) miss(`${what} is bigger (a longer text grew it or wrapped)`, was);
+          else if (pushed !== undefined) miss(`${what} grew and pushed ${theirs[pushed]!.text ? `"${theirs[pushed]!.text}"` : theirs[pushed]!.path}`, was);
+        }
+        if (b.out > en.out + SLACK) miss(`${what} reaches out of its box`, `${size.name} by ${px(b.out)} px, English ${px(en.out)}`);
+        if (b.spills && !en.spills) miss(`${what}: what's in it doesn't fit (cut off, or spilling out)`, size.name);
+      });
     }
   }
-  // (Eric's "extra check": each text well past its English is listed with whether a measured screen showed it. Nothing fails here.)
-  for (const lang of LANGS) {
+  // (Eric's "extra check": each text well past its English that this screen showed is listed. Nothing fails here; `i18n.test.ts` lists them all.)
+  for (const lang of langs) {
     const theirs = wordsOf(lang);
-    const long = longerKeys(EN, theirs);
-    if (!long.length) continue;
-    const lines = long.map((l) => {
+    const lines = longerKeys(EN, theirs).flatMap((l) => {
       const shown = new RegExp(`^${l.theirs.trim().replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+(\\\|[^{}]*)?\}/g, ".+")}$`);
       const on = [...seen.get(lang)!].some((t) => shown.test(t));
-      return `  ${l.key}: "${l.theirs}" (English "${l.english}"): ${on ? "measured on screen" : "not on a measured screen yet"}`;
+      return on ? [`  ${l.key}: "${l.theirs}" (English "${l.english}")`] : [];
     });
-    const note = `${lang}: more than ${LONGER_BY * 100}% longer than the English:\n${lines.join("\n")}`;
+    if (!lines.length) continue;
+    const note = `${lang}: more than ${LONGER_BY * 100}% longer than the English, on ${at}:\n${lines.join("\n")}`;
     test.info().annotations.push({ type: "longer", description: note });
     console.info(note);
   }

@@ -5,6 +5,7 @@
  */
 export * from "./rules.ts";
 export * from "./bot-draw.ts";
+export * from "./bot-stand-in.ts";
 export * from "./protocol.ts";
 export * from "./judge.ts";
 export * from "./pgn.ts";

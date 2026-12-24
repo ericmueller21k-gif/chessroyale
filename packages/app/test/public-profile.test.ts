@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { RANKED_1V1, rankView, type ItemLook, type RankedRecentGame } from "@chessroyale/core";
+import { loadWords } from "../src/i18n/index.ts";
 import type { PublicProfile } from "../src/account.ts";
 import { WORN_ORDER } from "../src/components/FrontDoor.tsx";
 import { RANKED_MODES, RECENT_SHOWN, ago, modeStats, hasOwnIcon, joinedText, levelLine, nth, towerBestsLine, peakLine, rankedState, recentRows, recluseFormsShown, recordText, rpChange, seenLine, streakText, tierTitle, tileWeight, winRate, wornTiles } from "../src/public-profile.ts";
 
 /** The public profile's words and numbers (docs/decisions/2026-10-28-public-profile.md). */
+
+beforeAll(() => loadWords(["profile"]));
 
 const H = 3_600_000;
 const NOW = Date.UTC(2026, 9, 28, 15, 0);
@@ -67,7 +70,7 @@ describe("the line under the name", () => {
 
 describe("Ranked Standing", () => {
   it("the menu: 1v1 first (the default), 50 v 50 and Squads", () => {
-    expect(RANKED_MODES.map((m) => m.label)).toEqual(["1v1", "50 v 50", "Squads"]);
+    expect(RANKED_MODES.map((m) => m.label())).toEqual(["1v1", "50 v 50", "Squads"]);
   });
   it("the tier, the way the card names it", () => {
     expect(tierTitle(rankAt("gold", 3))).toBe("Gold III");

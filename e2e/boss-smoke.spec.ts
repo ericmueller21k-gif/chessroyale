@@ -137,7 +137,11 @@ PLAYABLE.forEach((def, i) => {
     }
     const s = await seen(page);
     if (process.env.SMOKE_DEBUG) console.log(def.id, JSON.stringify(s));
-    expect({ passive: s.kinds.some((k) => passive!.includes(k as PowerEventKind)), ultimate: s.ults >= 1, kinds: s.kinds, phases: s.phases }).toMatchObject({ passive: true, ultimate: true });
+    // (toMatchObject's diff leaves out what isn't asked for, so the message carries it: the powers seen, each phase and its second.)
+    expect(
+      { passive: s.kinds.some((k) => passive!.includes(k as PowerEventKind)), ultimate: s.ults >= 1, kinds: s.kinds, phases: s.phases },
+      `${def.id}: the trigger ${pressed ? "pressed" : "never pressed"}, ${played.size} moves played, seen ${JSON.stringify(s)}`,
+    ).toMatchObject({ passive: true, ultimate: true });
     // (A moment for anything the last power's moment would throw.)
     await page.waitForTimeout(500);
     expect(errors).toEqual([]);
