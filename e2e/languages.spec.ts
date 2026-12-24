@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { KEY_SIZES } from "../packages/app/src/sizes/key-sizes.ts";
 import { test } from "./helpers.ts";
+import { FRONT_SCREENS } from "./languages-front.ts";
 import { MATCH_SCREENS, type Screen } from "./languages-match.ts";
 import { SHOP_SCREENS } from "./languages-shop.ts";
 import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
@@ -46,11 +47,17 @@ const SCREENS: readonly Screen[] = [
   { path: "/boss?nolanding", ready: ".rd-options" },
   { path: "/ladder?nolanding", ready: ".ld-cols" },
   { path: "/profile", ready: ".fd-page .fd-seen" },
+  ...FRONT_SCREENS,
   ...MATCH_SCREENS,
   ...SHOP_SCREENS,
   { path: "/town", name: "Chess Town", ready: 'canvas[data-ready="1"]', areas: ["town"] },
   { path: "/dungeon-tokens", name: "the dungeon's floor", ready: ".dt-view:not(:has(.dt-loading))", areas: ["dungeon"] },
   { path: "/?scene=boss-win-stand", name: "a boss battle won", ready: ".boss-results .results-top", areas: ["boss", "results"] },
+  { path: "/?scene=boss-loss", name: "a boss battle lost", ready: ".boss-results .results-top", areas: ["boss", "results"] },
+  { path: "/?scene=raid&chat", name: "a raid's end page, its chat", ready: ".boss-results .results-top", areas: ["boss", "results", "chat"] },
+  { path: "/?scene=dungeon-win", name: "a dungeon minion beaten", ready: ".boss-results .results-top", areas: ["dungeon", "boss", "results"] },
+  { path: "/?scene=tower-loss-dough", name: "a tower floor lost", ready: ".tw-result", areas: ["tower", "results"] },
+  { path: "/?scene=claw", name: "the claw machine", ready: ".claw-machine", areas: ["claw"] },
   { path: "/?scene=tower-floor", name: "a tower floor won", ready: ".tw-result", areas: ["tower", "results"] },
   { path: "/?scene=tower-climb-over", name: "a climb over", ready: ".tw-result", areas: ["tower", "results"] },
 ];

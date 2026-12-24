@@ -34,6 +34,11 @@ import type { GameView, MoveRecord, Standing } from "./game.ts";
 import { DuelFront, searchStage } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
+import { QueueScreen, type QueueView } from "./screens/Queue.tsx";
+import { CrowdPartyScreen } from "./screens/CrowdParty.tsx";
+import { PartySheet } from "./screens/SquadsParty.tsx";
+import { VoteScreen } from "./screens/Vote.tsx";
+import { ClawMachine } from "./claw/ClawMachine.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
@@ -48,7 +53,7 @@ import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
-import { SquadsClient } from "./squads.ts";
+import { PartyClient, SquadsClient } from "./squads.ts";
 import { sceneGame } from "./xp.ts";
 import { account } from "./account.ts";
 import type { ShownModeRank } from "./ranked.ts";
@@ -507,6 +512,50 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
   return <ResultsScreen match={match} placement={left === "out" ? 23 : left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
 }
 
+/** The queue: 37 people and you in, bots in 40 seconds. */
+function QueueScene() {
+  const [q] = useState((): QueueView => ({
+    settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings,
+    myId: "you",
+    players: Array.from({ length: 38 }, (_, i) => ({ id: i ? `p${i}` : "you", name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), isBot: false, connected: true })),
+    looks: new Map(),
+    fillAt: Date.now() + 40_000,
+    filledAt: null,
+    queueType: "default",
+  }));
+  return <QueueScreen match={q} onCancel={noop} onAway={noop} chat={false} />;
+}
+
+/** A 50 v 50 party before its search: you lead, a friend's in and one's invited; its client never connects. */
+function CrowdPartyScene() {
+  const [client] = useState(() => {
+    const c = new PartyClient("SCENE", noop, "crowd");
+    c.memberId = "you";
+    c.party = {
+      code: "SCENE",
+      kind: "crowd",
+      leaderId: "you",
+      members: [{ id: "you", name: youName(), connected: true }, { id: "f1", name: "Knightowl", connected: true }],
+      max: 4,
+      state: "open",
+      invited: [{ uid: "f2", name: "Pawnstorm", expiresAt: Date.now() + 60_000 }],
+    };
+    return c;
+  });
+  return <CrowdPartyScreen client={client} onLeave={noop} />;
+}
+
+/** The opening vote, 12 pawns in their zones and 20 seconds left. */
+function CrowdVoteScene() {
+  const [{ match, vote }] = useState(() => {
+    const now = Date.now();
+    const standings = Array.from({ length: 100 }, (_, i) => standing({ id: i ? `p${i}` : "you", name: i ? `${CROWD_NAMES[i % CROWD_NAMES.length]}${i}` : youName(), placement: i + 1, isYou: i === 0, isBot: i > 60, team: i % 2 ? "b" : "w" }));
+    const vote = { key: "v0", index: 0, count: 3, startsAt: now - 10_000, until: now + 20_000, votes: Array.from({ length: 12 }, (_, i) => ({ playerId: `p${i + 1}`, option: i % 2, at: now - 9_000, side: i % 2 ? ("w" as const) : ("b" as const) })), result: null };
+    return { match: sceneMatch({ settings: { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings, totalPlayers: 100, phase: { kind: "vote", vote } as GameView["phase"] }, standings), vote };
+  });
+  return <VoteScreen match={match} vote={vote} frame={match} chime={false} firstHint={false} />;
+}
+
 // ---------------- Squads ----------------
 
 /** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. `out`: the bracket still on, your squad
@@ -658,6 +707,24 @@ export const VIEWS: Record<string, () => VNode> = {
   ),
   squads: () => <SquadsScene />,
   squadsOut: () => <SquadsScene out />,
+  // (For the languages guard, Dec 24: screens no other scene shows.)
+  squadsParty: () => (
+    <FrontFrame page="home" nav={NO_NAV}>
+      <PartySheet party={null} loading={false} onCreate={noop} onJoin={noop} onTest={noop} onSignIn={noop} onClose={noop} />
+    </FrontFrame>
+  ),
+  queue: () => (
+    <FrontFrame page="queue" nav={NO_NAV}>
+      <QueueScene />
+    </FrontFrame>
+  ),
+  crowdParty: () => (
+    <FrontFrame page="queue" nav={NO_NAV}>
+      <CrowdPartyScene />
+    </FrontFrame>
+  ),
+  crowdVote: () => <CrowdVoteScene />,
+  claw: () => <ClawMachine onClose={noop} />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
   // (The loading view, Dec 17: the Weekly Cup's page while it loads, held there; components/PageLoading.tsx.)

@@ -34,6 +34,10 @@ export const MATCH_SCREENS: readonly Screen[] = [
   scene("crowd-away", "50 v 50: the end page, removed for being away", ".es-head", ["results", "match"]),
   scene("squads", "Squads: the end page", ".es-head", ["results", "squads"]),
   scene("squads-out", "Squads: knocked out", ".sq-out", ["squads"]),
+  scene("crowd-vote", "50 v 50: the opening vote", ".vote-screen", ["vote", "crowd"]),
+  scene("crowd-unscored", "50 v 50: the end page, some moves not checked", ".es-head", ["results", "match"]),
+  scene("crowd-cut-left", "50 v 50: the end page after a cut", ".es-head", ["results", "match"]),
+  scene("autochess-refused", "Auto chess: people resting", ".dv-wait-row", ["autochess"]),
   { path: "/autochess?intro=1", name: "Auto chess: a game with a bot", ready: ".ac-root", areas: ["autochess"], live: true },
   { path: "/?nolanding", name: "50 v 50: a game with bots", ready: ".fd-home", areas: ["match", "crowd", "vote"], open: soloFromHome, live: true },
 ];
