@@ -43,7 +43,7 @@
   visibility: hidden;
 }
 .bo-gems li > span {
-  --room: 7px;
+  --room: 6px;
   grid-area: 3 / 1;
   box-sizing: border-box;
   width: 0;
@@ -66,7 +66,7 @@
 }
 /* (Six, a Boss Crate's: 8 px between them.) */
 .bo-gems.six li > span {
-  --room: 3px;
+  --room: 2px;
 }
 /* (A champion's twelve colors: two rows of six, "Stained Glass" on two lines.) */
 .bo-gems.many {
