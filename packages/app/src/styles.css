@@ -17867,7 +17867,7 @@ img.qicon {
 }
 /* The chat tab's pickers (Eric, Nov 1): "T" for the phrases and the emoji button, left of "⋯". No rows of buttons under
    the feed (the feed has the room); a picker opens over the feed's foot, and closes on a send, its button or a tap
-   elsewhere. */
+   elsewhere. Since Dec 24 it takes its room from the feed (it lay over it and hid half the newest message), in the same box. */
 .qchat-tab {
   position: relative;
 }
@@ -17893,12 +17893,11 @@ img.qicon {
   cursor: default;
 }
 .qchat-tab .qpop {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
-  z-index: 3;
+  position: relative;
+  flex: none;
+  margin: 0 6px 6px;
   max-height: calc(100% - 34px);
+  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--qc-edge);
@@ -29274,6 +29273,7 @@ body.mo-on .mm-scrim {
 /* The panel (a phone, left of the God King): a small switch on top when there are players to show, then the scoreboard or
    the moves in the same box. */
 .bp {
+  position: relative;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -29339,6 +29339,68 @@ body.mo-on .mm-scrim {
 }
 .bp-body > .qchat {
   border-radius: 0;
+}
+/* With chat on (finding 126, Dec 24: the messages had 8 px at 390 x 664, under a second row that said "Chat" again): the chat's ⋯ stands at
+   the end of the tabs' row, whose room for it is kept on every tab, and the typing row is as low as its buttons. */
+.bp-chat {
+  container: bp / inline-size;
+}
+.bp-chat > .bp-tabs {
+  padding-right: 34px;
+}
+.qchat.qchat-full > .qhead {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  height: 28px;
+  padding: 0;
+  background: none;
+}
+.qchat.qchat-full > .qhead > .qhead-btn {
+  width: 34px;
+  height: 28px;
+}
+.qchat-full .qfeed {
+  padding: 3px 8px;
+}
+.qchat-full .qtype {
+  padding: 2px 8px;
+}
+/* (Small phones: closer tabs. Beside a party's pawns at 320 px the tabs take the whole row, and the ⋯ the feed's corner.) */
+@container bp (max-width: 205px) {
+  .bp-chat > .bp-tabs {
+    padding-right: 28px;
+  }
+  .bp-chat .bp-tab {
+    padding: 0 4px;
+  }
+  .qchat.qchat-full > .qhead > .qhead-btn {
+    width: 28px;
+  }
+  .qchat-full .qtype {
+    padding: 2px 6px;
+  }
+}
+@container bp (max-width: 180px) {
+  .bp-chat .bp-tab {
+    padding: 0 3px;
+    font-size: 11px;
+  }
+}
+@container bp (max-width: 150px) {
+  .bp-chat > .bp-tabs {
+    padding-right: 3px;
+  }
+  .bp-chat .bp-tab {
+    font-size: 10px;
+  }
+  .qchat.qchat-full > .qhead {
+    top: 28px;
+  }
+  .qchat-full .qtype {
+    padding: 2px 4px;
+  }
 }
 
 /* Full size, over the board (a tap on the panel): from the board's top (MovePanel.tsx sets it) to the screen's foot. */
@@ -29522,6 +29584,24 @@ body.mo-on .mm-scrim {
   }
   .boss-dock.dk-strip > .win-form.gk-tool {
     left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px - 94px);
+  }
+  /* (With the panel's tabs they'd lie over the tabs or the chat's ⋯, so they stand in a column at the screen's edge: beside him where the
+     board leaves a margin, a short phone, else under him. Dec 24.) */
+  .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .gk-tool {
+    --tool-top: 104px;
+    top: var(--tool-top);
+    left: min(calc(var(--dk-left, 0px) + var(--dk-w, 100%)), calc(100% - 28px));
+  }
+  .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .engine-move.gk-tool {
+    top: calc(var(--tool-top) + 30px);
+  }
+  .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .win-form.gk-tool {
+    top: calc(var(--tool-top) + 60px);
+  }
+  @media (max-height: 700px) {
+    .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .gk-tool {
+      --tool-top: 42px;
+    }
   }
   /* (Chub & Chirp's carrot count: at the strip's top, just left of him, or of an admin's icons.) */
   .boss-dock.dk-strip > .dk-race-below {
@@ -29778,6 +29858,10 @@ body.mo-on .mm-scrim {
   }
   .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .win-form.gk-tool {
     left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 94px);
+  }
+  /* (Left of the chat's ⋯ at the end of the panel's tabs.) */
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big):has(.bp-tabs) > .gk-tool {
+    margin-left: -36px;
   }
   .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .dk-race-below {
     right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) * var(--dk-n, 1) + 8px);
@@ -36590,6 +36674,41 @@ body:has(.lp) {
   .qtype-send {
     height: 40px;
     padding: 0 12px;
+  }
+  /* (A narrow field's row, a small phone's: finding 132, Dec 24, the field was 4 px wide at 320 px and Send ran off a party's. The three
+     buttons are narrower, so the hint is whole; while you type, the quick lines and the emoji give the field their room, over ten letters.) */
+  @container (max-width: 230px) {
+    .qtype-row > * {
+      --qt-b: clamp(24px, calc((100cqi - 159px) / 3 + 24px), 40px);
+    }
+    .qtype-row > :is(.qtype-quick, .qtype-emo) {
+      width: var(--qt-b);
+      margin-left: -3px;
+    }
+    .qtype-row > .qtype-send {
+      width: 37px;
+      margin-left: -3px;
+      padding: 0 2px;
+      font-size: 12px;
+    }
+    .qtype-row > .qtype-field::placeholder {
+      font-size: clamp(8px, calc((100cqi - 50px - 2 * var(--qt-b)) / (var(--hint) * 1.06)), 14px);
+    }
+    .qtype-row:has(> .qtype-field:focus) > :is(.qtype-quick, .qtype-emo) {
+      display: none;
+    }
+  }
+  /* (A party's at 320 px: Send comes with your words or as you type.) */
+  @container (max-width: 125px) {
+    .qtype-row > * {
+      --qt-b: 24px;
+    }
+    .qtype-row > .qtype-field:placeholder-shown:not(:focus) ~ .qtype-send {
+      display: none;
+    }
+    .qtype-row > .qtype-field::placeholder {
+      font-size: clamp(8px, calc((100cqi - 58px) / (var(--hint) * 1.06)), 14px);
+    }
   }
   .qhead,
   .qchat-lobby .qhead,

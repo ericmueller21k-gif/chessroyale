@@ -310,7 +310,7 @@ export function BossPanel({ match, hushLast = false }: { match: GameView; hushLa
   const open = () => panelSet({ sheet: match });
   const unread = tab !== "chat" && chat ? chat.unread() : 0;
   return (
-    <section class={`bp${alone ? " bp-alone" : ""}`} aria-label={alone ? t("match.moves") : t("match.playersAndMoves")}>
+    <section class={`bp${alone ? " bp-alone" : ""}${tabs.includes("chat") ? " bp-chat" : ""}`} aria-label={alone ? t("match.moves") : t("match.playersAndMoves")}>
       {tabs.length > 1 && (
         <div class="bp-tabs" role="tablist">
           {tabs.map((t) => (

@@ -1212,6 +1212,48 @@
   }
 }
 
+/* An online boss battle on a phone up to 900 px tall (finding 131, Dec 24: with two quests moved, Play again ended up to 192 px past the bottom
+   and Home 244): the same boxes in the same order, the gaps 8 px and 4 px, the crowd's line a size smaller, and the boss and your pawn, together,
+   as big as the height left over (--rd-kh), at least the short phone's 54 px. The height left: the window's less everything else down to Home
+   with two quest rows, so nothing moves when the quests come. Up to 720 px (Safari's 390 x 664) the quest rows are the short phone's and the
+   coin strip is 66 px tall. A window 650 px tall or less keeps the rule above, with that strip and line. */
+@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 900px) {
+  .es-screen.es-over-chat {
+    --es-gap: 8px;
+    --es-gap-in: 4px;
+    --es-rest: 654px;
+  }
+  .es-over-chat .results-duo {
+    --rd-kh: calc(max(54, tan(atan2(var(--app-h) - var(--es-rest), 1px))) / (var(--rd-bh, 70) + var(--rd-below, 0)));
+    --rd-kmax: min(2.25, var(--rd-kh));
+  }
+  .es-over-chat .results-duo:has(.ch-recluse) {
+    --rd-kmax: min(1.25, var(--rd-kh));
+  }
+}
+@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 720px) {
+  .es-screen.es-over-chat {
+    --es-rest: 619px;
+  }
+  .es-over-chat .es-quests {
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
+  }
+}
+@media (max-width: 899px) and (max-height: 900px) {
+  .es-over-chat .es-sub {
+    font-size: 14px;
+    line-height: 18px;
+  }
+}
+@media (max-width: 899px) and (max-height: 720px) {
+  .es-over-chat .es-coin-strip {
+    --cs-h: 66px;
+  }
+}
+
 /* ---- Ranked 1 v 1's end page (Eric, Nov 25; docs/decisions/2026-11-25-end-screens-2.md) ----
  * Play again and Home stacked, the column's width; the chat with its post-game lines. A phone: one tight column, the chat with a message
  * area, the move by move clear of Safari's bar. A computer: the game's own screen (Duel.tsx `dv-ended`), its right column's content

@@ -123,6 +123,14 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
     const el = box.current;
     if (el && scroll) el.scrollTop = el.scrollHeight;
   }, [newest, scroll, !!hint, muted.length]);
+  // (And as the field, the lines or the emoji open under it and take some of its room.)
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !scroll) return;
+    const ro = new ResizeObserver(() => void (el.scrollTop = el.scrollHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scroll]);
   const rows = lines.map((l) => <ChatRow key={l.n} people={people} chat={chat} line={l} teams={teams} onName={onName} tight={!scroll} />);
   const notes = [
     lines.length === 0 && (
@@ -161,8 +169,8 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
 
 
 /**
- * Typing (Nov 7, CHAT_TYPED): the field, our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it over
- * the feed's foot with "T" or the emoji button (`focus`: it takes the keyboard at once); elsewhere it sits where the buttons were. To your
+ * Typing (Nov 7, CHAT_TYPED): the field, our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it under
+ * the feed with "T" or the emoji button (`focus`: it takes the keyboard at once); elsewhere it sits where the buttons were. To your
  * team, or everyone with All. Since Dec 3 it's everyone's chat but a device answered too young: a guest, or a player with chat's opt-in
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
@@ -607,7 +615,8 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
           </button>
         )}
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
-        {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{t(lobby ? "chat.lobby" : "chat.chat")}</span>}
+        {/* (A boss battle's Chat tab says Chat already: its header is the ⋯ alone, on the tabs' row, and its room is the feed's, Dec 24.) */}
+        {!back && variant !== "full" && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{t(lobby ? "chat.lobby" : "chat.chat")}</span>}
         {lobby && !chat.off && <span class="qhead-sub">{t("chat.teamsLater")}</span>}
         {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />

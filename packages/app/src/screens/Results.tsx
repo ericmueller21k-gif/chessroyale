@@ -268,10 +268,27 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
     </div>
   );
   const overChat = !!bossResult && !!chatOf(match);
+  // Whether it counted for your ranking, in words (the rule: RANKING in settings.ts).
+  const counted = (
+    <>
+      {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24.) */}
+      {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
+      {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{t(match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE)}</p>}
+      {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !oneSeat(match) && (
+        <p class="results-unranked">
+          {match.partied
+            ? t(PARTIED_LINE)
+            : match.serverPaced
+              ? t("results.unrankedFew", { n: rankedMinHumans(match.settings.lobbySize) })
+              : t("results.unrankedSolo")}
+        </p>
+      )}
+    </>
+  );
   // (A Battle Tower floor: its own button, Back to the tower, with the climb's summary once it's over.)
   const bossActions = tower ? <TowerResult end={tower} onBack={onHome} /> : actions;
   return (
-    <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""} es-screen`}>
+    <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""}${overChat ? " es-over-chat" : ""} es-screen`}>
       {/* (The top part: a box of its own only on a computer, where a boss battle's review sits beside it.) */}
       <div class="results-top">
         {!(bossResult && sidebar) && (
@@ -334,21 +351,11 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
                 : t("results.gameDrawn")}
           </p>
         )}
-        {/* Whether it counted for your ranking, in words (the rule: RANKING in settings.ts). */}
-        {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24.) */}
-        {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
-        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{t(match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE)}</p>}
-        {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !oneSeat(match) && (
-          <p class="results-unranked">
-            {match.partied
-              ? t(PARTIED_LINE)
-              : match.serverPaced
-                ? t("results.unrankedFew", { n: rankedMinHumans(match.settings.lobbySize) })
-                : t("results.unrankedSolo")}
-          </p>
-        )}
+        {(!overChat || sidebar) && counted}
         {/* (An online raid's buttons, above its chat: under it they were past a computer window's bottom, Dec 22. A tower party's too, Dec 24.) */}
         {overChat && bossActions}
+        {/* (On a phone that line stands under them, so both are on the screen with every reward: end-screen.css, `.es-over-chat`.) */}
+        {overChat && !sidebar && counted}
         {/* Online: quick chat, for the GGs. */}
         <ChatSection match={match} />
         {/* (Boss alone: you'd be the whole list. A boss battle's has no ratings: they count every move, so yours would differ from the
