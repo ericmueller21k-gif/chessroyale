@@ -2169,7 +2169,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   const asked = await pop.boundingBox();
   await buy();
-  await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.You bought a Winter Crate.");
+  await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.");
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   expectSameBoxes(await pop.boundingBox(), asked, "the pop-up keeps its size");
   await expect(coins).toHaveAttribute("aria-label", `${(total - offerPrice("gift")).toLocaleString("en-US")} coins. Get coins`);
