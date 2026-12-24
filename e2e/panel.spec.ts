@@ -158,6 +158,9 @@ test("the panel under the board is never empty: every tap, every remembered layo
       return { cut: hints.filter((_, i) => widths[i]! > e.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(e).paddingLeft)), small: parseFloat(s.fontSize) < 8, typed: getComputedStyle(e).fontSize };
     }, ["Send a message", "Message your team", "Message everyone", "Sign in to chat.", "Chat is read-only."]);
     expect(hint, `the field's hints at ${width} px`).toEqual({ cut: [], small: false, typed: "14px" });
+    // (The feed ends over the field, so the newest message is never half under it: Dec 24.)
+    const under = await p.evaluate(() => document.querySelector(".qchat-tab .qfeed")!.getBoundingClientRect().bottom - document.querySelector(".qchat-tab .qpop")!.getBoundingClientRect().top);
+    expect(under, `the feed's px under the field at ${width} px`).toBeLessThanOrEqual(0);
   }
   await p.locator(".qchat-tab .qpop").getByRole("textbox", { name: "Send a message" }).fill("hello :crown:");
   await p.locator(".qchat-tab .qpop").getByRole("textbox", { name: "Send a message" }).press("Enter");

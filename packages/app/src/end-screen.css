@@ -961,6 +961,11 @@
   font-size: 12px;
   font-weight: 800;
   text-align: right;
+  white-space: nowrap;
+}
+/* (A quest of ten or more: "10/10 ✓" on one line, its bar giving the room from the start: the check stood alone under it, Dec 24.) */
+.es-q-ten {
+  grid-template-columns: 32px minmax(0, 1fr) 28px 48px auto;
 }
 .es-q-reward {
   font-size: 11px;
@@ -1212,34 +1217,24 @@
   }
 }
 
-/* An online boss battle on a phone up to 900 px tall (finding 131, Dec 24: with two quests moved, Play again ended up to 192 px past the bottom
-   and Home 244): the same boxes in the same order, the gaps 8 px and 4 px, the crowd's line a size smaller, and the boss and your pawn, together,
+/* A boss battle's end page on a phone up to 900 px tall (findings 131 and 134, Dec 24: at 390 x 664, an iPhone's browser window, Play again
+   ended up to 116 px past the bottom, and an online raid's up to 232): the same boxes, order and gaps, and the boss and your pawn, together,
    as big as the height left over (--rd-kh), at least the short phone's 54 px. The height left: the window's less everything else down to Home
-   with two quest rows, so nothing moves when the quests come. Up to 720 px (Safari's 390 x 664) the quest rows are the short phone's and the
-   coin strip is 66 px tall. A window 650 px tall or less keeps the rule above, with that strip and line. */
+   with two quest rows (--es-rest), so nothing moves when the quests come. A window 650 px tall or less keeps the rule above. */
 @media (max-width: 899px) and (min-height: 650.02px) and (max-height: 900px) {
-  .es-screen.es-over-chat {
-    --es-gap: 8px;
-    --es-gap-in: 4px;
-    --es-rest: 654px;
+  .es-screen.boss-results {
+    --es-rest: 636px;
   }
-  .es-over-chat .results-duo {
+  /* (An online raid's or a party's has the crowd's two lines too.) */
+  .es-screen.es-over-chat {
+    --es-rest: 698px;
+  }
+  .es-screen .results-duo {
     --rd-kh: calc(max(54, tan(atan2(var(--app-h) - var(--es-rest), 1px))) / (var(--rd-bh, 70) + var(--rd-below, 0)));
     --rd-kmax: min(2.25, var(--rd-kh));
   }
-  .es-over-chat .results-duo:has(.ch-recluse) {
+  .es-screen .results-duo:has(.ch-recluse) {
     --rd-kmax: min(1.25, var(--rd-kh));
-  }
-}
-@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 720px) {
-  .es-screen.es-over-chat {
-    --es-rest: 619px;
-  }
-  .es-over-chat .es-quests {
-    --qr-h: 18px;
-    padding: calc(var(--qr-h) + 3px) 9px 8px;
-    grid-auto-rows: 36px;
-    row-gap: 2px;
   }
 }
 @media (max-width: 899px) and (max-height: 900px) {
@@ -1248,9 +1243,86 @@
     line-height: 18px;
   }
 }
+/* (Where that isn't enough, the coin strip is 66 px tall, was 80, and the quest rows are the short phone's.) */
 @media (max-width: 899px) and (max-height: 720px) {
+  .boss-results .es-coin-strip {
+    --cs-h: 66px;
+  }
+}
+@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 720px) {
+  .es-screen.boss-results {
+    --es-rest: 601px;
+  }
+  .es-screen.es-over-chat {
+    --es-rest: 663px;
+  }
+  .boss-results .es-quests {
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
+  }
+}
+@media (max-width: 899px) and (min-height: 720.02px) and (max-height: 800px) {
+  .es-screen.es-over-chat {
+    --es-rest: 663px;
+  }
   .es-over-chat .es-coin-strip {
     --cs-h: 66px;
+  }
+  .es-over-chat .es-quests {
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
+  }
+}
+
+/* (A Last Stand's card, or a Battle Tower climb's: about 90 and 230 px more. The figures are smaller for it, then the gaps are the 8 px
+   floor and the card's insides closer.) */
+@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 900px) {
+  .es-screen.boss-results:has(.ls-card) {
+    --es-rest: 720px;
+  }
+}
+@media (max-width: 899px) and (max-height: 800px) {
+  .es-screen:has(.tw-climb) .es-duo {
+    zoom: 0.75;
+  }
+  .es-screen .tw-climb {
+    padding: 5px 12px 3px;
+    gap: 4px;
+  }
+  .es-screen .tw-climb-stat {
+    gap: 3px;
+  }
+  .es-screen .tw-climb-stat b {
+    font-size: 20px;
+  }
+}
+@media (max-width: 899px) and (max-height: 720px) {
+  .es-screen:has(.tw-climb) .es-duo {
+    zoom: 0.55;
+  }
+  /* (With two quest rows it's still 16 to 29 px over: the button stays in view, over the card's last line, while the rest scrolls.) */
+  .es-screen .tw-climb ~ .actions {
+    position: sticky;
+    bottom: 4px;
+    z-index: 3;
+  }
+  .es-screen .ls-card-head {
+    min-height: 0;
+    padding: 5px 12px;
+  }
+  .es-screen .ls-card-line {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+}
+@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 720px) {
+  .es-screen:has(.ls-card, .tw-climb) {
+    --es-gap: 8px;
+    --es-gap-in: 4px;
   }
 }
 
@@ -1398,6 +1470,9 @@
   .dv-end-col .es-q {
     grid-template-columns: calc(32 * var(--es-u)) minmax(0, 1fr) calc(40 * var(--es-u)) calc(36 * var(--es-u)) auto;
     column-gap: calc(6 * var(--es-u));
+  }
+  .dv-end-col .es-q-ten {
+    grid-template-columns: calc(32 * var(--es-u)) minmax(0, 1fr) calc(28 * var(--es-u)) calc(48 * var(--es-u)) auto;
   }
   /* (The picture at the column's scale, as its column is (Dec 17, F11: at 900 × 700 it kept 32 px in a 25 px column, over its words and
      touching the next row's).) */

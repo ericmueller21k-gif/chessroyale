@@ -576,6 +576,16 @@ test("the party's first news landing just as its window is drawn, before the pai
   await expect(page.locator(".sq-party-members li:not(.empty)")).toHaveText(/Ann \(you\)/);
   await expect(page.getByRole("button", { name: /^PLAY · 1 player$/ })).toBeVisible();
   expect(await page.evaluate(() => (window as any).__membersAsDrawn), "the window was drawn before the news").toBe(0);
+  // (The smallest phone, Dec 24: PLAY was a 24 px strip, Leave the party 11 px off the screen and the rows 8 px wider than the buttons.)
+  await page.setViewportSize({ width: 320, height: 568 });
+  const card = await page.evaluate(() => {
+    const at = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const [play, leave, rows] = [at(".sq-party-play"), at(".sq-party > .fd-btn.danger"), at(".sq-party-members")];
+    return { play: play.height, leave: leave.bottom, wider: Math.round(rows.width - play.width) };
+  });
+  expect(card.play, "PLAY's height").toBeGreaterThanOrEqual(48);
+  expect(card.leave, "Leave the party's foot").toBeLessThanOrEqual(568);
+  expect(card.wider, "the rows against the buttons").toBe(0);
 });
 
 test("sounds: ticks in the last free seconds, a sting at sudden death, quieter than a move, and silent when muted", { tag: "@phone-only" }, async ({ page }) => {

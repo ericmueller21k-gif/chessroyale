@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test, bossAloneFromHome, endGaps, submitMove, expectSameBoxes } from "./helpers.ts";
+import { asSignedIn, test, bossAloneFromHome, endGaps, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Eric, Nov 7: a boss battle's result screen has no trophy or skull above its title, its title in the God King's pixel type,
@@ -297,5 +297,35 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
       const chat = (await page.locator(".results-top .qchat-page").boundingBox())!;
       const over = (await page.locator(".results-top").getByRole("button", { name: "Home", exact: true }).boundingBox())!;
       expect(over.y + over.height, `${boss} online at ${width} × ${height}: Home's foot`).toBeLessThanOrEqual(Math.min(height, chat.y));
+    }
+});
+
+test("a phone's end pages with two quests done (Dec 24): Play again, or Back to the tower, whole on the screen with no scroll at 440 × 786, 390 × 664 and 360 × 640; no box over another", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  await asSignedIn(page);
+  await page.route("**/api/quests", async (route) => {
+    const answer = await route.fetch();
+    const json = await answer.json();
+    for (const q of json.quests.slice(0, 2)) q.progress = Math.min(q.target, q.progress + 1);
+    await route.fulfill({ response: answer, json });
+  });
+  // (An online raid with its chat; a boss battle with a Last Stand; a tower climb's end; the 50 v 50's podium, whose quests are lower down.)
+  for (const [scene, name] of [["raid&boss=stranger&chat", "Play again"], ["boss-win-stand", "Play again"], ["tower-climb-over", "Back to the Battle Tower"], ["crowd-ranked", "Play again"]] as const)
+    for (const [width, height] of [[440, 786], [390, 664], [360, 640]] as const) {
+      const at = `${scene} at ${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.getByTestId("es-q"), at).toHaveCount(2, { timeout: 20_000 });
+      const button = page.getByRole("button", { name, exact: true }).first();
+      const box = (await button.boundingBox())!;
+      expect(box.y + box.height, `${at}: ${name}'s foot`).toBeLessThanOrEqual(height);
+      if (scene !== "tower-climb-over") {
+        const over = await page.evaluate(() => {
+          const boxes = [...document.querySelectorAll(".results-top .es-coin-strip, .results-top .es-quests, .results-top .ls-card, .results-top .actions")].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+          return boxes.slice(1).map((b, i) => Math.round(b.top - boxes[i]!.bottom)).filter((gap) => gap < 0);
+        });
+        expect(over, `${at}: boxes over each other`).toEqual([]);
+      }
     }
 });

@@ -335,7 +335,7 @@ function QuestRows({ moves, box, line, day = false, foot }: { moves: readonly (Q
           const lit = m.moved !== false;
           const done = !lit && m.quest.progress >= m.quest.target;
           return (
-          <div class={`es-q${day && lit ? " es-q-lit" : ""}${done ? " es-q-done es-q-still" : ""}`} key={m.quest.id} data-from={m.from} data-to={m.quest.progress} data-target={m.quest.target} data-moved={lit ? "1" : "0"} data-testid="es-q">
+          <div class={`es-q${m.quest.target >= 10 ? " es-q-ten" : ""}${day && lit ? " es-q-lit" : ""}${done ? " es-q-done es-q-still" : ""}`} key={m.quest.id} data-from={m.from} data-to={m.quest.progress} data-target={m.quest.target} data-moved={lit ? "1" : "0"} data-testid="es-q">
             <span class="es-q-pic">
               <QuestPicture icon={m.quest.icon} />
             </span>

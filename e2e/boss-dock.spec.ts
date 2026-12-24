@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
-import { BOARD_SEL, asAdmin, engineTop, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, chatTyper, engineTop, named, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
@@ -729,4 +729,48 @@ test("Boss alone on Boss Battle's 10 + 10 (Eric, Oct 30): the clock from the fir
   });
   expect(next).toBeGreaterThan(600_000);
   expect(next).toBeLessThanOrEqual(620_000);
+});
+
+test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lines, the field shows ten letters as you type, and the admins' icons lie over nothing you tap", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await named(page, "Player");
+  const url = `/?debug&pool=strip-${Date.now().toString(36)}`;
+  await page.goto(url);
+  await chatTyper(page);
+  await asAdmin(page);
+  await page.goto(url);
+  await openBossRaid(page);
+  await page.getByRole("button", { name: /^Join a Boss Battle/ }).click();
+  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+  const tab = (name: string) => page.locator(".dk-panel .bp-tab", { hasText: name });
+  const place = () => page.evaluate(() => [".bp-tabs", ".board-row > .board-wrap"].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(" "); }));
+  for (const [width, height] of [[440, 786], [390, 664], [360, 640], [320, 568]] as const) {
+    const at = `${width} × ${height}`;
+    await page.setViewportSize({ width, height });
+    await tab("Players").click();
+    const before = await place();
+    await tab("Chat").click();
+    expect(await place(), `${at}: the tabs and the board stay`).toEqual(before);
+    const field = page.locator(".dk-panel .qtype-field");
+    await field.click();
+    await field.fill("good moves");
+    const seen = await page.evaluate(() => {
+      const q = (s: string) => document.querySelector<HTMLElement>(s)!;
+      const feed = getComputedStyle(q(".dk-panel .qfeed"));
+      const tools = [...document.querySelectorAll<HTMLElement>(".boss-dock > .gk-tool")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+      const taps = [...document.querySelectorAll<HTMLElement>(".dk-panel .bp-tab, .dk-panel .qhead-btn, .dk-panel .qtype-row > *")].filter((e) => e.checkVisibility());
+      return {
+        room: q(".dk-panel .qfeed").clientHeight - parseFloat(feed.paddingTop) - parseFloat(feed.paddingBottom),
+        cut: q(".dk-panel .qtype-field").scrollWidth - q(".dk-panel .qtype-field").clientWidth,
+        tools: tools.length,
+        under: taps.filter((e) => { const b = e.getBoundingClientRect(); return tools.some((t) => t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top); }).map((e) => e.textContent || e.className),
+        out: tools.filter((t) => t.right > innerWidth || t.bottom > innerHeight).length,
+      };
+    });
+    expect(seen.room, `${at}: room for two lines of 22 px`).toBeGreaterThanOrEqual(44);
+    expect(seen.cut, `${at}: px of ten letters out of the field`).toBeLessThanOrEqual(0);
+    expect(seen.tools, `${at}: the admins' icons`).toBeGreaterThan(0);
+    expect({ under: seen.under, out: seen.out }, `${at}: under or past the edge`).toEqual({ under: [], out: 0 });
+    await field.fill("");
+  }
 });

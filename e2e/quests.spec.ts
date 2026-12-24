@@ -365,6 +365,8 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
   const rows = page.getByTestId("es-q");
   await expect(rows.locator(".es-q-text strong")).toHaveText(["Warm Up", "Regular"]);
   await expect(rows.locator(".es-q-count")).toHaveText(["3/3 ✓", "10/10 ✓"]);
+  // (Each on one line: the weekly's check stood alone under its count, Dec 24.)
+  expect(await rows.locator(".es-q-count").evaluateAll((all) => all.map((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size; }))).toEqual([1, 1]);
   await expect(rows.locator(".es-q-reward")).toHaveText(["+300 XP", "+1,500 XP"]);
   await expect(rows.nth(0)).toHaveClass(/es-q-done/);
   await expect(rows.nth(1)).toHaveClass(/es-q-done/);
@@ -372,6 +374,16 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Quest done: Regular · +1 Winter Crate · +1 crate key");
   await expect(toast).not.toContainText("Warm Up");
+  // (A third prize, as a Coin Boost Crate's drop adds, stays inside the card: three ran 18 px over its right edge, Dec 24.)
+  const inside = await toast.evaluate((card) => {
+    const art = card.querySelector(".reward-art")!;
+    const third = art.appendChild(art.firstElementChild!.cloneNode(true)) as HTMLElement;
+    const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+    const past = [art, ...card.querySelectorAll("button")].map((e) => Math.round(e.getBoundingClientRect().right - edge));
+    third.remove();
+    return past;
+  });
+  for (const past of inside) expect(past, "px past the card's inside").toBeLessThanOrEqual(0);
   if (SHOTS) {
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${SHOTS}/quests-toast-${testInfo.project.name}.png` });
