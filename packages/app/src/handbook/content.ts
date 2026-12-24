@@ -342,22 +342,18 @@ function weeklyCup(): HandbookSection {
   const C = WEEKLY_CUP;
   const place = (i: number) => `${i}${i % 10 === 1 && i % 100 !== 11 ? "st" : i % 10 === 2 && i % 100 !== 12 ? "nd" : i % 10 === 3 && i % 100 !== 13 ? "rd" : "th"}`;
   const prizes = C.prizes.map((c, i) => `${place(i + 1)} ${num(c)}`).join(", ");
-  // (The break, then the wait to a whole minute at least roundStartSeconds on: about 3 minutes.)
-  const nextRoundMinutes = Math.max(1, Math.round((C.breakMs + C.roundStartSeconds * 1000 + 30_000) / 60_000));
   return {
     id: "weekly-cup",
     title: C.name,
     body: `
-**The ${C.name} is a free tournament every Saturday at 2:00 PM New York time.** The Events card on home shows it in your own time.
+**The ${C.name} is a free tournament every Saturday at 2:00 PM New York time.**
 
 - **It's ${n(C.rounds, "round")} of Blitz 3+2.** Each round pairs you with someone on the same score, and a win is 1 point and a draw ½. More players add a round or two.
 - **Sign up any time in the week before.** Check in during the last ${n(C.checkInMinutes, "minute")}, or join late until round ${num(C.lateJoinThrough)} begins.
-- **Each round starts at a set time,** about ${n(nextRoundMinutes, "minute")} after the last game of the round before ends. The event's page shows it.
 - **If you don't move in your first ${n(C.firstMoveSeconds, "second")}, you lose that game** and sit out until you tap I'm back.
 - **You can offer a draw from move ${num(C.drawFromMove)}.** A game can still end in a draw sooner by repetition, stalemate or too little material to mate.
 - **Your games earn XP and coins as usual,** and they don't change your rank.
 - **The top ${num(C.prizes.length)} win coins:** ${prizes}. With fewer players fewer places are paid, one for every ${num(C.paidPer)} who check in. 1st also wins a secret chest, once per account.
-- **Prizes are paid once we've checked the results for fair play.** A player found cheating is disqualified and the places move up.
 - **To enter you need an account in the US or Canada** that's at least ${n(C.minAccountDays, "day")} old with ${n(C.minRatedGames, "ranked 1 v 1 game")}. Each person plays on one account.
 
 ### Weekly Cup rules {#weekly-cup-rules}
