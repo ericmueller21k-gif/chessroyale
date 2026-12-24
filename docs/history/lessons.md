@@ -1916,14 +1916,3 @@ visible too. The browser hunt found it by comparing the screen before a reload w
 A 1 v 1 left open is gone back into from the front page, once the account has loaded. Nothing said what happens if it never does: with no
 connection, or our server silent, the app stayed on its logo, with no way home and no games against bots. It went live. Its
 tests held the match's messages back, and never the account's. The way home on the waiting page hid it too: that page is kept for 2 minutes only.
-
-## The boss who was gone on every iPhone (Dec 24, 2026)
-
-From Dec 5, a phone's boss end page fitted the boss and your pawn to their row with `tan(atan2(100cqw, …))`, a way to divide two lengths in CSS.
-Safari works that out as 0 when the length isn't in px, so on every iPhone and iPad the two were gone, a gap in their place. The upright iPad's
-bigger pages (Dec 2) used the same formula and never grew. Every test runs Chromium, an "iPhone" there is Chromium with a small window, and a
-wrong size throws no error. Running every screen in WebKit beside Chromium and comparing each box showed it in one evening.
-
-The same evening: with Safari's toolbar coming back, the 50 v 50 board got narrower and stayed as tall as before (its flex row had stretched it), and
-a screen whose file failed to load once stayed broken through Try again. Every comparison at a fixed size passed: only making the window smaller,
-or failing a request and then reloading, showed them.
