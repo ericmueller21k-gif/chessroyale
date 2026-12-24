@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PASSWORD, SIGN_IN, SIGN_UP_LINES as L } from "@chessroyale/core";
+import { PASSWORD, SIGN_IN, SIGN_UP_LINES as L, noAccountLine } from "@chessroyale/core";
 import { ensureSchema, getUser, passwordSession, signInWithIdentity } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -331,5 +331,48 @@ describe("an email typed at sign-up gets its account back", () => {
     expect((await b.me()).id).toBe(bo);
     expect((await b.say("Ann")).body.user.id).toBe(id);
     expect((await getUser(w.sql, bo))!.email).toBeNull();
+  });
+
+  it("a browser that said its player is too young still gets an account back; only a new one is refused there, by a code or Google", async () => {
+    const w = await world();
+    const id = await w.browser().signUp("Ann", MAIL);
+    const b = w.browser();
+    b.jar.set("hc_young", "13");
+    expect((await b.prove()).body).toEqual({ claim: true });
+    expect(await b.none()).toMatchObject({ status: 403, body: { message: noAccountLine(13) } });
+    expect((await b.say("Ann")).body.user.id).toBe(id);
+    const c = w.browser();
+    c.jar.set("hc_young", "13");
+    w.google.email = "bo@gmail.com";
+    w.google.sub = "g-bo";
+    const bo = await w.browser().signUp("Bo", "bo@gmail.com");
+    expect((await c.google()).location).toBe(`${origin}/?signin=claim`);
+    expect((await c.none()).status).toBe(403);
+    expect((await c.say("Bo")).body.user.id).toBe(bo);
+    // An address nobody gave: refused as before.
+    expect((await c.prove("cy@gmail.com")).status).toBe(403);
+  });
+
+  it("a new account isn't made for an address whose account closed since the step began", async () => {
+    const w = await world();
+    await w.browser().signUp("Ann", MAIL);
+    const b = w.browser();
+    await b.prove();
+    await w.sql.run("INSERT INTO users (id, name, email, created_at, last_seen, closed_at, closed_reason) VALUES ('shut', 'Shut', ?, 0, 0, 1, 'chargebacks')", MAIL);
+    expect((await b.none()).status).toBe(403);
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 2 });
+  });
+
+  it("nor is an address Google doesn't vouch for taken when that Google account is added to another, or signs in again", async () => {
+    const w = await world();
+    await w.browser().signUp("Ann", "ann@uni.edu");
+    w.google.email = "ann@uni.edu";
+    const b = w.browser();
+    const id = await b.signUp("Bo");
+    await b.google();
+    expect(await b.me()).toMatchObject({ id, google: true, email: null });
+    await w.browser().google();
+    expect(await getUser(w.sql, id)).toMatchObject({ google_sub: "g-1", email: null });
+    expect(w.typed()).toHaveLength(1);
   });
 });

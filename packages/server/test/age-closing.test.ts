@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PAYMENTS, PLAYER_AGE, TOO_YOUNG, ageClosedLine, noAccountLine } from "@chessroyale/core";
 import { createSession, ensureSchema, getUser, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { deleteAccount, eraseClosed } from "../src/account-data.ts";
+import { accountDownload, deleteAccount, eraseClosed } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { friendsState, searchPlayers } from "../src/friends.ts";
 import { claimIfFree } from "../src/names.ts";
@@ -199,7 +199,9 @@ describe("support reopens it", () => {
     expect(await findAccount(w.sql, "kiddo")).toEqual({ id, order: null });
     expect(await reopen(w.sql, "admin:e", id, T0 + KEEP - 1)).toBe("Reopened: the account can sign in again. Its player is asked their birth month and year again at the next Buy.");
     expect(await everything()).toEqual(before);
-    expect(await w.sql.all("SELECT by, action, detail FROM payments_log")).toEqual([{ by: "admin:e", action: "reopen", detail: "closed 2026-12-24 (under 13)" }]);
+    expect(await w.sql.all("SELECT by, action, detail FROM payments_log")).toEqual([{ by: "admin:e", action: "reopen", detail: "closed 2026-12-24" }]);
+    // No word of the age is left, in the log or the player's download.
+    expect(JSON.stringify(await accountDownload(w.sql, (await getUser(w.sql, id))!, T0 + KEEP))).not.toMatch(/under 1[34]/);
     const back = browser(w);
     expect((await back.post("/api/auth/password", { who: "Kiddo", password: PASS })).body.user.id).toBe(id);
     expect((await back.call("/api/buy")).body.askBand).toBe(true);

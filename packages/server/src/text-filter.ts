@@ -422,12 +422,15 @@ export function chatRefusal(text: string): string | null {
 
 /**
  * A name as people read it, to tell whether two are the same (names.ts): case, accents, spaces and look-alike letters from other alphabets
- * don't count, nor do a small L for a capital I or a zero for an O. Other digits and symbols do: "Max1" isn't "Maxi".
+ * don't count, nor do a small L for a capital I or a zero for an O. Every dash is one mark, and so is every apostrophe. Other digits and
+ * symbols count: "Max1" isn't "Maxi", and "Magnus." isn't "Magnus".
  */
 export const foldName = (name: string): string =>
   base(name)
     .replace(/./gsu, (c) => LOOKALIKE[c] ?? c)
     .replace(/\s/g, "")
+    .replace(/[\p{Pd}\u2212\u2043]/gu, "-")
+    .replace(/[\u2018\u2019\u201B\u02BC\u02B9\u02BB\u02BD\u2032\u2035\u0060\u00B4\uA78C]/g, "'")
     .replace(/l/g, "i")
     .replace(/0/g, "o");
 

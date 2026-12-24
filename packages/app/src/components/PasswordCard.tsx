@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { PASSWORD_CARD_LINES as L, SIGN_UP_LINES, passwordLengthProblem } from "@chessroyale/core";
-import { askForPassword, savePassword } from "../account.ts";
+import { askForPassword, savePassword, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 
 /**
@@ -19,6 +19,8 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
   const [next, setNext] = useState("");
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** This browser signed in too long ago for an account with no password: the button signs out instead. */
+  const [again, setAgain] = useState(false);
   const close = () => askForPassword(null);
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -27,6 +29,10 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
   }, []);
   const save = async () => {
     if (busy) return;
+    if (again) {
+      close();
+      return void signOut();
+    }
     const short = passwordLengthProblem(next);
     if (old && !now) return setBad(SIGN_UP_LINES.noNow);
     if (short) return setBad(short);
@@ -38,6 +44,7 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
     } catch (e) {
       // (The code's 15 minutes are over: the password it has is needed after all.)
       if ((e as { needsNow?: boolean }).needsNow) setOld(true);
+      if ((e as { signAgain?: boolean }).signAgain) setAgain(true);
       setBad((e as Error).message);
     } finally {
       setBusy(false);
@@ -73,7 +80,7 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
           {bad ?? ""}
         </p>
         <button type="submit" class="fd-btn primary" disabled={busy}>
-          Save password
+          {again ? "Sign out" : "Save password"}
         </button>
       </form>
     </div>

@@ -40,6 +40,8 @@ export const SIGN_UP_LINES = {
   noPassword: "Enter your password.",
   noWho: "Enter your username or email.",
   taken: "That username is taken. Try another.",
+  /** An "@" would read as an email where a player signs in. */
+  noAt: "A username can't have an @ in it.",
   badEmail: "That doesn't look like an email address.",
   /** One answer for a wrong name and a wrong password: it never says whether an account exists. */
   wrong: "That username and password don't match.",
@@ -47,7 +49,9 @@ export const SIGN_UP_LINES = {
   off: "Usernames and passwords aren't working right now. Continue with Google or get a code by email.",
   noNow: "Enter the password you have now.",
   wrongNow: "That isn't the password you have now.",
-  tooMany: "Too many wrong passwords. Try again in an hour, or get a code by email.",
+  tooMany: "Too many wrong passwords. Try again in an hour, or get a code if your account has an email.",
+  /** A password or an email is added to an account with no password only just after signing in (PASSWORD.freshMinutes). */
+  signAgain: "Sign out and sign in again first, so we know it's you.",
   fromHere: "Too many tries from here. Wait a minute and try again.",
   /** An email typed at sign-up and never confirmed, now proven: the account's username is asked for, never shown (server typed-emails.ts). */
   claimTitle: "Get back in",
@@ -59,6 +63,8 @@ export const SIGN_UP_LINES = {
   claimOver: "That took too long. Sign in again.",
   pickTitle: "Pick your username",
   pickNote: "You can change it once later.",
+  /** Before a password is set on an account whose name wouldn't sign it in (server names.ts opensByName). */
+  pickFirst: "Pick a username to sign in with. Your name now can't be used for that.",
 } as const;
 
 /** The edit sheet's lines about the one name change an account has (Eric, Dec 24). */

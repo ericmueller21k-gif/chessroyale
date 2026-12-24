@@ -99,6 +99,17 @@ describe("a username and a password", () => {
     expect(w.db.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
   });
 
+  it("a username has no @, at sign-up, as a pick or as the change", async () => {
+    const w = await setUp();
+    const a = browser(w);
+    for (const name of ["ann@home.7up", "me@x.1", "a@b"]) expect(await a.signUp(name), name).toMatchObject({ status: 400, body: { message: SIGN_UP_LINES.noAt, field: "name" } });
+    await a.signUp("Ann");
+    expect(await a.patch("/api/me", { name: "ann@x.1" })).toMatchObject({ status: 400, body: { message: SIGN_UP_LINES.noAt } });
+    const g = browser(w);
+    await g.google();
+    expect(await g.post("/api/me/name", { name: "gia@x.1" })).toMatchObject({ status: 400, body: { message: SIGN_UP_LINES.noAt } });
+  });
+
   it("two people taking a name at once: one account, and the other is told it's taken", async () => {
     const w = await setUp();
     const both = await Promise.all([browser(w).signUp("Twin", "one long password"), browser(w).signUp("twin", "two long passwords")]);
@@ -161,20 +172,26 @@ describe("a username and a password", () => {
 });
 
 describe("guessing a password", () => {
-  it("wrong ones are counted per name and hour, also for a name nobody has; the owner's browser and the emailed code still work", async () => {
+  /** Uses up all but `left` of the tries counted so far (each real one costs the slow hash). */
+  const nearly = (w: World, left: number) => w.db.prepare("UPDATE password_tries SET n = ?").run(PASSWORD.wrongPerHour - left);
+
+  it("wrong ones are counted by the hour, also for a name nobody has; the owner's browser and the emailed code still work", async () => {
     vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12), toFake: ["Date"] });
     const w = await setUp();
     const owner = browser(w);
     await owner.signUp("Ann", PASS, "ann@example.com");
     await owner.post("/api/me/email", { email: "ann@example.com", code: w.codeTo("ann@example.com") });
     for (const who of ["Ann", "Nobody"]) {
-      const said = [];
-      for (let i = 0; i < PASSWORD.wrongPerHour + 2; i++) said.push((await browser(w).signIn(who, `wrong guess ${i}`)).status);
-      expect(said, who).toEqual([...Array(PASSWORD.wrongPerHour).fill(400), 429, 429]);
+      expect((await browser(w).signIn(who, "wrong guess")).status, who).toBe(400);
+      nearly(w, 1);
+      expect((await browser(w).signIn(who, "wrong guess")).status, who).toBe(400);
+      expect(await browser(w).signIn(who, "wrong guess"), who).toMatchObject({ status: 429, body: { message: SIGN_UP_LINES.tooMany } });
+      w.db.prepare("DELETE FROM password_tries").run();
     }
-    // The count is used up for a stranger, even with the right password; it's another name's or address's own count.
-    expect(await browser(w).signIn("ann")).toMatchObject({ status: 429, body: { message: SIGN_UP_LINES.tooMany } });
-    expect((await browser(w).signIn("ann@example.com", "a wrong guess")).status).toBe(400);
+    await browser(w).signIn("Ann", "wrong guess");
+    nearly(w, 0);
+    // Used up for a stranger, even with the right password.
+    expect((await browser(w).signIn("ann")).status).toBe(429);
     // The owner's browser, signed out: its own count. And the emailed code from anywhere.
     await owner.post("/api/auth/logout", {});
     expect((await owner.signIn("Ann")).status).toBe(200);
@@ -187,15 +204,60 @@ describe("guessing a password", () => {
     expect((await browser(w).signIn("Ann")).status).toBe(200);
   });
 
+  it("an account has one count, whichever of its names or its email is typed; used up by one, the others answer as a wrong password does", async () => {
+    const w = await setUp();
+    const owner = browser(w);
+    await owner.signUp("Ann", PASS, "ann@example.com");
+    await owner.post("/api/me/email", { email: "ann@example.com", code: w.codeTo("ann@example.com") });
+    await owner.patch("/api/me", { name: "Bea" });
+    await browser(w).signIn("Ann", "wrong guess");
+    nearly(w, 1);
+    expect((await browser(w).signIn("Bea", "wrong guess")).status).toBe(400);
+    // (Nothing says the name and the address are one account's: a right password reads as a wrong one there, as for an address nobody has.)
+    const mine = await browser(w).signIn("ann@example.com");
+    expect(mine).toMatchObject({ status: 400, body: { message: SIGN_UP_LINES.wrong } });
+    expect((await browser(w).signIn("nobody@example.com")).body).toEqual(mine.body);
+    // The same number of counts are kept for either.
+    const rows = () => (w.db.prepare("SELECT COUNT(*) AS n FROM password_tries").get() as { n: number }).n;
+    const [before] = [rows()];
+    await browser(w).signIn("Somebody", "wrong guess");
+    expect(rows() - before).toBe(2);
+  });
+
+  it("where Turnstile is on, its check allows more tries, up to a hard limit; without it the limit is as before", async () => {
+    const w = await setUp({ TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" });
+    const mail = w.fetcher;
+    const seen: string[] = [];
+    w.fetcher = (async (url: string, init: RequestInit) => {
+      if (!String(url).includes("turnstile")) return mail(url, init);
+      const token = new URLSearchParams(init.body as string).get("response") ?? (JSON.parse(String(init.body)) as { response?: string }).response;
+      seen.push(String(token));
+      return new Response(JSON.stringify({ success: token === "good", hostname: "hunchess.com" }));
+    }) as unknown as typeof fetch;
+    await browser(w).post("/api/auth/signup", { name: "Ann", password: PASS, turnstile: "good" });
+    const sign = (password: string, turnstile?: string) => browser(w).post("/api/auth/password", { who: "Ann", password, turnstile });
+    expect((await sign("wrong guess")).status).toBe(400);
+    nearly(w, 0);
+    expect((await sign(PASS)).status).toBe(429);
+    expect((await sign(PASS, "bad")).status).toBe(429);
+    expect((await sign("wrong guess", "good")).status).toBe(400);
+    expect((await sign(PASS, "good")).status).toBe(200);
+    w.db.prepare("UPDATE password_tries SET n = ?").run(PASSWORD.wrongPerHourChecked);
+    expect((await sign(PASS, "good")).status).toBe(429);
+    expect(seen).toContain("bad");
+  });
+
   it("guesses at once can't share a count; right ones don't use it up; another account's browser mark is worth nothing", async () => {
     const w = await setUp();
     await browser(w).signUp("Ann");
     for (let i = 0; i < 3; i++) expect((await browser(w).signIn("Ann")).status).toBe(200);
     const mallory = browser(w);
     await mallory.signUp("Mallory");
-    const said = await Promise.all(Array.from({ length: PASSWORD.wrongPerHour + 5 }, (_, i) => mallory.signIn("Ann", `wrong guess ${i}`)));
-    expect(said.filter((r) => r.status === 400)).toHaveLength(PASSWORD.wrongPerHour);
-    expect(said.filter((r) => r.status === 429)).toHaveLength(5);
+    await mallory.signIn("Ann", "wrong guess");
+    nearly(w, 3);
+    const said = await Promise.all(Array.from({ length: 6 }, (_, i) => mallory.signIn("Ann", `wrong guess ${i}`)));
+    expect(said.filter((r) => r.status === 400)).toHaveLength(3);
+    expect(said.filter((r) => r.status === 429)).toHaveLength(3);
   });
 });
 
@@ -277,18 +339,67 @@ describe("accounts from before", () => {
     expect((await b.patch("/api/me", { name: "Magnus the 2nd" })).body.user).toMatchObject({ name: "Magnus the 2nd", nameUsed: true });
   });
 
-  it("an email account adds a password from Settings and signs in with either; its owner hears of it and its other devices are signed out", async () => {
+  it("an account with no password sets one only just after signing in, with a username that signs it in; its owner hears of it and its other devices are signed out", async () => {
     const w = await setUp();
     const u = await signInWithIdentity(w.sql, null, "email", "ann@example.com", {}, 1);
     const [here, there] = [browser(w), browser(w)];
-    here.jar.set("hc_session", await createSession(w.sql, u.id, Date.now() - 86_400_000));
+    here.jar.set("hc_session", await createSession(w.sql, u.id, Date.now() - PASSWORD.freshMinutes * 60_000 - 1));
     there.jar.set("hc_session", await createSession(w.sql, u.id, Date.now()));
-    expect((await here.post("/api/me/password", { password: PASS })).body.user.password).toBe(true);
-    expect((await here.call("/api/me")).body.user.signedIn).toBe(true);
-    expect((await there.call("/api/me")).body.user.signedIn).toBe(false);
+    expect(await here.post("/api/me/password", { password: PASS })).toMatchObject({ status: 403, body: { message: SIGN_UP_LINES.signAgain, signAgain: true } });
+    expect((await there.call("/api/me")).body.user).toMatchObject({ signedIn: true, id: u.id });
+    expect((await getUser(w.sql, u.id))!.pass_at).toBeNull();
+    // ("Player" is nobody's name: it picks one first, and that isn't its one change.)
+    expect(await there.post("/api/me/password", { password: PASS })).toMatchObject({ status: 409, body: { message: SIGN_UP_LINES.pickFirst, pickName: true } });
+    expect((await there.post("/api/me/name", { name: "Ann" })).body.user).toMatchObject({ name: "Ann" });
+    expect((await there.post("/api/me/password", { password: PASS })).body.user).toMatchObject({ password: true });
+    expect((await there.call("/api/me")).body.user.nameUsed).toBeUndefined();
+    expect((await there.call("/api/me")).body.user.signedIn).toBe(true);
+    expect((await here.call("/api/me")).body.user.signedIn).toBe(false);
     expect(w.mails.at(-1)).toMatchObject({ to: "ann@example.com", subject: "Your HunChess password was set" });
     expect(w.mails.at(-1)!.text).not.toContain(PASS);
-    expect((await browser(w).signIn("ann@example.com")).body.user.id).toBe(u.id);
+    for (const who of ["ann@example.com", "Ann"]) expect((await browser(w).signIn(who)).body.user.id, who).toBe(u.id);
+  });
+
+  it("two old accounts with one name: the oldest sets a password as it is; the other picks a username first, for free, once, and each password opens its own account", async () => {
+    const w = await setUp();
+    const at = async (id: string, name: string, created: number) => {
+      await w.sql.run("INSERT INTO users (id, name, email, created_at, last_seen) VALUES (?, ?, ?, ?, 0)", id, name, `${id}@example.com`, created);
+      const b = browser(w);
+      b.jar.set("hc_session", await createSession(w.sql, id, Date.now()));
+      return b;
+    };
+    const [old, young, mail] = [await at("old", "Max", 1), await at("young", "Max", 2), await at("mail", "me@x.1", 3)];
+    forgetFilled();
+    expect((await old.post("/api/me/password", { password: PASS })).status).toBe(200);
+    for (const b of [young, mail]) expect((await b.post("/api/me/password", { password: "nine quiet harbors" })).body.pickName).toBe(true);
+    expect((await young.post("/api/me/name", { name: "max" })).body.message).toBe(SIGN_UP_LINES.taken);
+    expect((await Promise.all([young.post("/api/me/name", { name: "Max Two" }), young.post("/api/me/name", { name: "Max Three" })])).map((x) => x.status)).toContain(200);
+    const name = (await getUser(w.sql, "young"))!.name;
+    expect((await young.post("/api/me/password", { password: "nine quiet harbors" })).status).toBe(200);
+    expect((await browser(w).signIn("Max")).body.user.id).toBe("old");
+    expect((await browser(w).signIn(name, "nine quiet harbors")).body.user.id).toBe("young");
+    // Settled: the route changes nothing more, and the one change is still there.
+    expect((await young.post("/api/me/name", { name: "Max Four" })).body.user.name).toBe(name);
+    expect((await young.patch("/api/me", { name: "Max Five" })).body.user).toMatchObject({ name: "Max Five", nameUsed: true });
+  });
+
+  it("an email is added to an account with no password only just after signing in; nor does a code or Google add one elsewhere", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12), toFake: ["Date"] });
+    const w = await setUp();
+    const u = await signInWithIdentity(w.sql, null, "google", "g-9", {}, 1);
+    const b = browser(w);
+    b.jar.set("hc_session", await createSession(w.sql, u.id, Date.now() - PASSWORD.freshMinutes * 60_000 - 1));
+    await b.post("/api/auth/email/start", { email: "bo@example.com" });
+    const code = w.codeTo("bo@example.com");
+    expect(await b.post("/api/me/email", { email: "bo@example.com", code })).toMatchObject({ status: 403, body: { signAgain: true } });
+    const other = await b.post("/api/auth/email/verify", { email: "bo@example.com", code });
+    expect(other.body.user.id).not.toBe(u.id);
+    expect((await getUser(w.sql, u.id))!.email).toBeNull();
+    // Just signed in: added.
+    b.jar.set("hc_session", await createSession(w.sql, u.id, Date.now()));
+    vi.setSystemTime(Date.now() + 60_000);
+    await b.post("/api/auth/email/start", { email: "cy@example.com" });
+    expect((await b.post("/api/me/email", { email: "cy@example.com", code: w.codeTo("cy@example.com") })).body.user).toMatchObject({ id: u.id, email: "cy@example.com" });
   });
 });
 
@@ -489,10 +600,10 @@ describe("a username's account is an account", () => {
     expect(q.jar.has("hc_session")).toBe(false);
   });
 
-  it("a name's key: spaces, case, accents and look-alikes don't count, digits and other letters do", () => {
-    const same = [["Zoë K", "zoek"], ["АDА", "Ada"], ["Ｗｉｄｅ", "wide"]] as const;
+  it("a name's key: spaces, case, accents and look-alikes don't count, nor which dash or apostrophe; digits, other letters and marks do", () => {
+    const same = [["Zoë K", "zoek"], ["АDА", "Ada"], ["Ｗｉｄｅ", "wide"], ["Jo—Ann", "Jo-Ann"], ["Jo−Ann", "jo‐ann"], ["O’Neil", "O'Neil"], ["Oʼneil", "o`neil"]] as const;
     for (const [a, b] of same) expect(nameKeyOf(a), a).toBe(nameKeyOf(b));
-    for (const [a, b] of [["Max1", "Maxi"], ["Ann_", "Ann"], ["Bob7", "Bobt"]] as const) expect(nameKeyOf(a), a).not.toBe(nameKeyOf(b));
+    for (const [a, b] of [["Max1", "Maxi"], ["Ann_", "Ann"], ["Bob7", "Bobt"], ["Magnus.", "Magnus"], ["Jo-Ann", "JoAnn"], ["Jo_Ann", "Jo-Ann"]] as const) expect(nameKeyOf(a), a).not.toBe(nameKeyOf(b));
     for (const n of ["Player", "PLAYER 7", "Guest2", "Deleted player"]) expect(nameKeyOf(n), n).toBeNull();
     expect(nameKeyOf("🐎🏰")).not.toBeNull();
   });

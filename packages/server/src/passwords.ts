@@ -147,15 +147,27 @@ async function markOf(keys: PasswordKeys, cookie: string | null, userId: string)
   return same(right, new TextEncoder().encode(signed)) ? mark : null;
 }
 /**
- * Whose count a try goes on: the account's from this browser where it has the account's mark, else what was typed (`typed`: an address, or a
- * name folded). Never "this account's" for a stranger, so the count can't tell that a name and an address are the same account's.
+ * The counts a try goes on. A browser with the account's mark has its own. Any other's go on the account's one count, whichever of its names
+ * or its email was typed, and on what was typed (`typed`: an address, or a name folded; null: signed in, changing it). A name or an address
+ * nobody has gets two as well, so the work is the same.
  */
-export async function tryKey(keys: PasswordKeys, userId: string | null, typed: string, cookie: string | null): Promise<string> {
+export async function tryKeys(keys: PasswordKeys, userId: string | null, typed: string | null, cookie: string | null): Promise<{ account: string; typed: string | null }> {
+  const key = async (of: string) => hex(await hmac(keys.now, `tries:${of}`));
   const mark = userId ? await markOf(keys, cookie, userId) : null;
-  return hex(await hmac(keys.now, `tries:${mark ? `known:${userId}:${mark}` : `typed:${typed}`}`));
+  if (mark) return { account: await key(`known:${userId}:${mark}`), typed: null };
+  return { account: await key(userId ? `account:${userId}` : `nobody:${typed}`), typed: typed === null ? null : await key(`typed:${typed}`) };
 }
-/** Counts a try before it's checked, in one statement, so tries at once can't share one. False: PASSWORD.wrongPerHour are used. */
-export async function countTry(sql: Sql, who: string, now: number): Promise<boolean> {
+/**
+ * Counts a try before it's checked: "yes", or no more this hour. "typed": what was typed is used up, which may be said. "account": only the
+ * account's count is, and saying so would tell that a name and an address are one account's, so the caller answers as for a wrong password.
+ */
+export async function mayTry(sql: Sql, who: { account: string; typed: string | null }, now: number, max: number): Promise<"yes" | "typed" | "account"> {
+  if (who.typed && !(await countTry(sql, who.typed, now, max))) return "typed";
+  if (await countTry(sql, who.account, now, max)) return "yes";
+  return who.typed ? "account" : "typed";
+}
+/** One count's try, in one statement, so tries at once can't share one. False: its `max` are used. */
+async function countTry(sql: Sql, who: string, now: number, max: number): Promise<boolean> {
   const row = await sql.first<{ n: number }>(
     `INSERT INTO password_tries (who, n, since) VALUES (?1, 1, ?2)
      ON CONFLICT (who) DO UPDATE SET n = CASE WHEN ?2 - since >= ?3 THEN 1 ELSE n + 1 END, since = CASE WHEN ?2 - since >= ?3 THEN ?2 ELSE since END
@@ -163,11 +175,11 @@ export async function countTry(sql: Sql, who: string, now: number): Promise<bool
     who,
     now,
     HOUR,
-    PASSWORD.wrongPerHour,
+    max,
   );
   return !!row;
 }
 /** A right password's try is given back: only wrong ones count. */
-export const giveTryBack = (sql: Sql, who: string): Promise<void> => sql.run("UPDATE password_tries SET n = n - 1 WHERE who = ? AND n > 0", who);
+export const giveTryBack = (sql: Sql, who: { account: string; typed: string | null }): Promise<void> => sql.run("UPDATE password_tries SET n = n - 1 WHERE who IN (?, ?) AND n > 0", who.account, who.typed);
 /** Counts whose hour is over go (the Worker's 15-minute schedule, index.ts). */
 export const purgePasswordTries = (sql: Sql, now: number): Promise<void> => sql.run("DELETE FROM password_tries WHERE since < ?", now - HOUR);

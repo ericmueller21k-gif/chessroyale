@@ -140,15 +140,17 @@ export async function reopen(sql: Sql, by: string, userId: string, now: number):
   if (!u || u.closed_at === null) return PAY_LINES.notClosed;
   const guard = [`id = ? AND closed_at = ? AND NOT (${PAST_KEEP})`, userId, u.closed_at, now] as const;
   const reopening = cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1));
+  // (One closed for its player's age leaves no word of it once it's reopened: not in the log, nor in the player's download.)
+  const forAge = keptDays(u.closed_reason) === PLAYER_AGE.closedDays;
   await sql.batch([
-    adminLogRow(by, userId, "reopen", `closed ${day(u.closed_at)} (${u.closed_reason ?? "no reason recorded"})`, now, reopening),
+    adminLogRow(by, userId, "reopen", `closed ${day(u.closed_at)}${forAge ? "" : ` (${u.closed_reason ?? "no reason recorded"})`}`, now, reopening),
     // (Its email and Google id may buy again: the bar its closing wrote goes with it (purchases.ts closedIdentityRows). The same
     // mailbox's bar from another closed account goes too: Reopen says this person may buy.)
     ...(await identityHashes(u)).map(([kind, hash]) => stmt(`DELETE FROM closed_identities WHERE kind = ? AND hash = ? AND ${reopening.sql}`, kind, hash, ...reopening.params)),
     stmt(`UPDATE users SET closed_at = NULL, closed_reason = NULL WHERE ${guard[0]}`, ...guard.slice(1)),
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'reopen' AND at = ? AND by = ?", userId, now, by);
-  const then = keptDays(u.closed_reason) === PLAYER_AGE.closedDays ? "Its player is asked their birth month and year again at the next Buy." : "Its chargebacks stay counted, so another one closes it again.";
+  const then = forAge ? "Its player is asked their birth month and year again at the next Buy." : "Its chargebacks stay counted, so another one closes it again.";
   return done ? `Reopened: the account can sign in again. ${then}` : (reopenRefusal(u.closed_at, u.closed_reason, now) ?? PAY_LINES.notClosed);
 }
 

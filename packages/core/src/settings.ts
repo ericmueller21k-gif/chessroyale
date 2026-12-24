@@ -6399,7 +6399,9 @@ export const PASSWORD = {
   rounds: 6,
   /** Wrong passwords an account may be tried with in an hour from browsers it has never signed in on; one it has keeps its own count. */
   wrongPerHour: 20,
-  /** A browser that signed in this long ago or less may set a new password without the one it has (after an emailed code: a forgotten one). */
+  /** The same with Turnstile's check passed (where it's on), so someone else's wrong ones don't keep a player out: the most in any case. */
+  wrongPerHourChecked: 100,
+  /** A browser that signed in this long ago or less may set a new password or add an email without the password the account has, or with none. */
   freshMinutes: 15,
 } as const;
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { CONFIRM_EMAIL_LINES as L, PASSWORD_CARD_LINES, SIGN_IN, SIGN_UP_LINES } from "@chessroyale/core";
-import { account, askForEmailCode, confirmEmail, sendEmailCode } from "../account.ts";
+import { account, askForEmailCode, confirmEmail, sendEmailCode, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { FdButton } from "./FrontDoor.tsx";
 import { CodeInput, looksLikeEmail, useCodeField } from "./SignIn.tsx";
@@ -23,6 +23,8 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
   const [address, setAddress] = useState(first);
   const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** This browser signed in too long ago for an account with no password: the button signs out instead. */
+  const [again, setAgain] = useState(false);
   const [check, setCheck] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const siteKey = account().config?.turnstile ?? null;
@@ -41,6 +43,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
     } catch (e) {
       if ((e as { long?: boolean }).long) code.setLong(true);
       if ((e as { needsNow?: boolean }).needsNow) setAsk(true);
+      if ((e as { signAgain?: boolean }).signAgain) setAgain(true);
       setMsg({ text: (e as Error).message });
     } finally {
       setBusy(false);
@@ -68,6 +71,10 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          if (again) {
+            close();
+            return void signOut();
+          }
           if (!code.ready || busy) return;
           if (ask && !now) return setMsg({ text: SIGN_UP_LINES.noNow });
           void run(() => confirmEmail(address.trim(), code.value, ask ? now : null).then(close));
@@ -92,8 +99,8 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         <p class={`signin-line${msg && !msg.good ? " bad" : ""}`} role="status">
           {msg?.text ?? (code.wasSent ? L.sent : `A code works for ${SIGN_IN.codeMinutes} minutes.`)}
         </p>
-        <button type="submit" class="fd-btn primary" disabled={busy || !code.ready}>
-          Confirm
+        <button type="submit" class="fd-btn primary" disabled={busy || (!code.ready && !again)}>
+          {again ? "Sign out" : "Confirm"}
         </button>
       </form>
     </div>

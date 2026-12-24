@@ -1,11 +1,11 @@
 import { useState } from "preact/hooks";
 import { SIGN_UP_LINES as L } from "@chessroyale/core";
-import { pickName, signOut } from "../account.ts";
+import { account, pickName, signOut } from "../account.ts";
 import { Logo } from "../components/FrontDoor.tsx";
 
 /**
  * "Pick your username" (Eric, Dec 24): the one step a new account made with Google or an emailed code has before it goes in, and one whose
- * name a moderator reset. One field and Play. It isn't the account's one name change (server names.ts).
+ * name a moderator reset, or that sets its first password and shares its name (the password's card is there again after). One field and Play. It isn't the account's one name change (server names.ts).
  */
 export function PickName() {
   const [name, setName] = useState("");
@@ -57,7 +57,7 @@ export function PickName() {
         />
         {/* (What went wrong takes the line's place: nothing moves.) */}
         <p id="pick-line" class={`signin-line${bad ? " bad" : ""}`} role="status">
-          {bad ?? L.pickNote}
+          {bad ?? (account().passwording ? L.pickFirst : L.pickNote)}
         </p>
         <button type="submit" class="btn btn-primary" disabled={busy}>
           Play

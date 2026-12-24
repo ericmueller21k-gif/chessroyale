@@ -53,8 +53,8 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
   const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(failed ? { text: "Google sign-in didn't work. Please try again." } : null);
   const [busy, setBusy] = useState(false);
   const bad = (text: string) => setMsg({ text });
-  // (PAUSE_SIGNIN: every way in shows greyed, with the line. Turnstile's check, while the server has it on: its token goes with a sign-up
-  // and with a code's start, and each try starts a new check.)
+  // (PAUSE_SIGNIN: every way in shows greyed, with the line. Turnstile's check, while the server has it on: its token goes with a sign-up,
+  // a password and a code's start, and each try starts a new check.)
   const paused = useServerStatus().paused.includes("signin");
   const { inLine, config, claiming } = account();
   const view = claiming ? "claim" : chosen;
@@ -114,7 +114,7 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
     if (view === "in") {
       if (!name.trim()) return bad(L.noWho);
       if (!password) return bad(L.noPassword);
-      return void run(() => signInWithPassword(name.trim(), password));
+      return void run(() => checked(() => signInWithPassword(name.trim(), password, check)));
     }
     if (view === "claim") {
       if (claiming?.capped) return;

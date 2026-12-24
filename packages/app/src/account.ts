@@ -271,6 +271,9 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`needsNow`: a new password needs the one the account has: components/PasswordCard.tsx.)
       ...((body as { needsNow?: boolean }).needsNow === true ? { needsNow: true } : {}),
+      // (`signAgain`, `pickName`: it needs a new sign-in, or a username that signs the account in, first.)
+      ...((body as { signAgain?: boolean }).signAgain === true ? { signAgain: true } : {}),
+      ...((body as { pickName?: boolean }).pickName === true ? { pickName: true } : {}),
       // (`over`, `capped`: the step that asks for a username has ended, or its wrong ones for the day are used: claimAccount.)
       ...((body as { over?: boolean }).over === true ? { over: true } : {}),
       ...((body as { capped?: boolean }).capped === true ? { capped: true } : {}),
@@ -1594,8 +1597,8 @@ export async function claimAccount(name: string | null): Promise<void> {
   if (name !== null) askForPassword("fresh");
 }
 
-/** Signs in with a username or an email, and its password. */
-export const signInWithPassword = (who: string, password: string): Promise<void> => enter("/api/auth/password", { who, password });
+/** Signs in with a username or an email, and its password. (`turnstile`: the check's token, if it has passed: it allows more tries an hour.) */
+export const signInWithPassword = (who: string, password: string, turnstile?: string | null): Promise<void> => enter("/api/auth/password", { who, password, ...(turnstile ? { turnstile } : {}) });
 
 /**
  * Makes an account with a username and a password (Eric, Dec 24). An `email` typed isn't the account's until a code confirms it: the
@@ -1628,9 +1631,19 @@ export function closedNoteRead(): void {
 export const confirmEmail = async (email: string, code: string, now: string | null): Promise<void> =>
   set({ profile: await api<Profile>("/api/me/email", { method: "POST", body: JSON.stringify({ email, code, ...(now === null ? {} : { now }) }) }) });
 
-/** Sets or changes the account's password (`now`: the one it has, if any). Every other browser is signed out. */
-export const savePassword = async (password: string, now: string | null): Promise<void> =>
-  set({ profile: await api<Profile>("/api/me/password", { method: "POST", body: JSON.stringify({ password, ...(now === null ? {} : { now }) }) }) });
+/**
+ * Sets or changes the account's password (`now`: the one it has, if any). Every other browser is signed out. An account whose name wouldn't
+ * sign it in picks a username first (PickName), and the card is there again after.
+ */
+export async function savePassword(password: string, now: string | null): Promise<void> {
+  try {
+    set({ profile: await api<Profile>("/api/me/password", { method: "POST", body: JSON.stringify({ password, ...(now === null ? {} : { now }) }) }) });
+  } catch (e) {
+    const p = state.profile;
+    if ((e as { pickName?: boolean }).pickName && p) set({ profile: { ...p, user: { ...p.user, pickName: true } } });
+    throw e;
+  }
+}
 
 /** A new account's username, picked before it goes in (screens/PickName.tsx). */
 export const pickName = async (name: string): Promise<void> => set({ profile: await api<Profile>("/api/me/name", { method: "POST", body: JSON.stringify({ name }) }) });

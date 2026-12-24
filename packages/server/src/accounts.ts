@@ -1110,7 +1110,7 @@ async function signInOnce(
       await sql.batch([stmt("UPDATE users SET google_sub = ?, way_in_at = ? WHERE id = ? AND google_sub IS NULL", value, now, owner.id), stillSo("id = ? AND google_sub = ?", owner.id, value)]);
       owner.google_sub = value;
     }
-    if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email, now))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
+    if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra, now))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
     // (A Google sign-in to an account: its Google id kept as fair play keeps a banned or pooled account's others, as one attached below
     // is; nothing is written for any other account. Every time, not only as it's linked: a retry after a link that landed (a later write
     // failing) finds the account by its Google id, with no link left to see: the review of #1244, R4.)
@@ -1127,7 +1127,7 @@ async function signInOnce(
       stillSo(`id = ? AND ${col} = ? AND pass_at IS ?`, current.id, value, current.pass_at ?? null),
       ...(kind === "email" ? typedGone(value, current.id) : []),
     ]);
-    if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email, now);
+    if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra, now);
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }
   const id = randomToken(12);
@@ -1141,9 +1141,7 @@ async function signInOnce(
     ...(extra.afterGuest ? [funnelStmt("signupAfterGuest", now)] : []),
   ]);
   // (A new account gets no way-in time: its email came with it, as an email sign-up's does. The delta review of #1438, low 1.)
-  // (An address Google doesn't vouch for that an account gave at sign-up isn't taken from it: its holder can still get back in by a code.)
-  const kept = kind === "google" && !extra.link && (await sql.first("SELECT 1 AS x FROM typed_emails WHERE email = ? LIMIT 1", cleanEmail(extra.email)));
-  if (kind === "google" && !kept) await adoptGoogleEmail(sql, id, extra.email, null);
+  if (kind === "google") await adoptGoogleEmail(sql, id, extra, null);
   return (await getUser(sql, id))!;
 }
 
@@ -1163,10 +1161,12 @@ export async function keptIdentities(sql: Sql, u: User, now: number): Promise<Us
 /**
  * A Google account brings its (verified) email to an account that has none, when no other account uses it: on every
  * Google sign-in, so accounts made before this, or made fresh by Google, get it too (admins and fair play match on it).
+ * An address Google doesn't vouch for that another account gave at sign-up isn't taken from it: its holder can still get back in by a code.
  */
-async function adoptGoogleEmail(sql: Sql, userId: string, email: string | null | undefined, now: number | null): Promise<boolean> {
+async function adoptGoogleEmail(sql: Sql, userId: string, { email, link }: SignInExtra, now: number | null): Promise<boolean> {
   const e = cleanEmail(email);
   if (!e || (await sql.first("SELECT id FROM users WHERE email = ?", e))) return false;
+  if (!link && (await sql.first("SELECT 1 AS x FROM typed_emails WHERE email = ? AND user_id <> ? LIMIT 1", e, userId))) return false;
   // (`way_in_at`: an email added is a new way in, as below: trading waits TRADES.wayInDays. The review of #1438, N2.)
   await sql.batch([stmt("UPDATE users SET email = ?, way_in_at = COALESCE(?, way_in_at) WHERE id = ? AND email IS NULL", e, now, userId), ...typedGone(e, userId)]);
   return true;

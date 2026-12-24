@@ -93,8 +93,8 @@ import {
   type BuyRefused,
 } from "./accounts.ts";
 import { accountBanned } from "./fairplay.ts";
-import { claimStatement, fillNameKeys, nameFree, takeName } from "./names.ts";
-import { countTry, couldBePassword, giveTryBack, knownMark, passwordIs, passwordKeys, passwordProblem, passwordStatements, tryKey } from "./passwords.ts";
+import { claimStatement, fillNameKeys, nameFree, opensByName, takeName } from "./names.ts";
+import { couldBePassword, giveTryBack, knownMark, mayTry, passwordIs, passwordKeys, passwordProblem, passwordStatements, tryKeys } from "./passwords.ts";
 import { claimByName, claimCapped, claimNone, claimOf, claimable, startClaim } from "./typed-emails.ts";
 import { isSignedIn } from "./signed-in.ts";
 import { foldName } from "./text-filter.ts";
@@ -528,27 +528,28 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // (The account a sign-in may join or add a way in to: a signed-in one only. Nothing of a guest's carries to an account (Eric, Dec 14:
   // docs/decisions/2026-12-14-guests-bosses-only.md): a guest session, one made where sign-in wasn't set up or from before Dec 14, signs
   // in as if signed out; signInAs ends it, and its row is left to the idle guests' purge.)
-  // An account with a password takes a new way in from a browser that just signed in only (justSignedIn): elsewhere Settings asks for the
-  // password first (POST /api/me/email), and signing in here goes to the address's or the Google account's own account.
+  // An account takes a new way in from a browser that just signed in only (justSignedIn): elsewhere Settings asks for the password first, or
+  // for a new sign-in (notTheirs), and signing in here goes to the address's or the Google account's own account.
   const justSignedIn = async () => {
     const made = token ? await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token)) : null;
     return !!made && now - made.created_at < PASSWORD.freshMinutes * 60_000;
   };
   const signedInHere = isSignedIn(current) ? current : null;
-  const joiner = async () => (signedInHere?.pass_at && !(await justSignedIn()) ? null : signedInHere);
+  const joiner = async () => (signedInHere && (await justSignedIn()) ? signedInHere : null);
   const admin = isAdmin(env as AdminEnv, current);
 
   /**
-   * Whether a change to how an account is signed in to is its owner's: null, or the refusal. It takes the password the account has (`given`),
-   * unless it has none or this browser just signed in. Wrong ones are counted like a sign-in's.
+   * Whether a change to how an account is signed in to is its owner's: null, or the refusal. It takes a browser that just signed in, or
+   * the password the account has (`given`); one with none signs in again. Wrong ones are counted like a sign-in's.
    */
   const notTheirs = async (user: User, given: unknown): Promise<Response | null> => {
-    if (!user.pass_at || (await justSignedIn())) return null;
+    if (await justSignedIn()) return null;
+    if (!user.pass_at) return json({ message: SIGN_UP_LINES.signAgain, signAgain: true }, 403);
     const keys = passwordKeys(env);
     if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
     if (!couldBePassword(given)) return json({ message: SIGN_UP_LINES.noNow, needsNow: true }, 400);
-    const tries = await tryKey(keys, user.id, `changing:${user.id}`, readCookie(request, KNOWN_COOKIE));
-    if (!(await countTry(sql, tries, now))) return json({ message: SIGN_UP_LINES.tooMany }, 429);
+    const tries = await tryKeys(keys, user.id, null, readCookie(request, KNOWN_COOKIE));
+    if ((await mayTry(sql, tries, now, PASSWORD.wrongPerHour)) !== "yes") return json({ message: SIGN_UP_LINES.tooMany }, 429);
     const right = await passwordIs(sql, keys, user.id, given);
     if (right === "no-key") return json({ message: SIGN_UP_LINES.off }, 503);
     if (!right) return json({ message: SIGN_UP_LINES.wrongNow, needsNow: true }, 400);
@@ -726,6 +727,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { name?: unknown; password?: unknown; email?: unknown; turnstile?: unknown };
     const checked = checkName(typeof b.name === "string" ? b.name.slice(0, 64) : "");
     if ("message" in checked) return json({ message: checked.message, field: "name" }, 400);
+    if (checked.name.includes("@")) return json({ message: SIGN_UP_LINES.noAt, field: "name" }, 400);
     const typedEmail = typeof b.email === "string" && b.email.trim() ? b.email : null;
     const address = typedEmail === null ? null : cleanEmail(typedEmail);
     if (typedEmail !== null && !address) return json({ message: SIGN_UP_LINES.badEmail, field: "email" }, 400);
@@ -770,7 +772,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const keys = passwordKeys(env);
     if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
     if (isPaused(env, "signin", now)) return pausedResponse("signin");
-    const b = (await jsonBody(request)) as { who?: unknown; password?: unknown };
+    const b = (await jsonBody(request)) as { who?: unknown; password?: unknown; turnstile?: unknown };
     const who = typeof b.who === "string" ? b.who.trim().slice(0, 254) : "";
     if (!who) return json({ message: SIGN_UP_LINES.noWho }, 400);
     if (!b.password) return json({ message: SIGN_UP_LINES.noPassword }, 400);
@@ -783,10 +785,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       address ? "SELECT id, pass_at FROM users WHERE email = ?" : "SELECT k.user_id AS id, u.pass_at FROM name_keys k LEFT JOIN users u ON u.id = k.user_id WHERE k.key = ?",
       typed,
     );
-    const tries = await tryKey(keys, found?.id ?? null, typed, readCookie(request, KNOWN_COOKIE));
-    if (!(await countTry(sql, tries, now))) return json({ message: SIGN_UP_LINES.tooMany }, 429);
-    const right = await passwordIs(sql, keys, found?.id ?? null, b.password);
-    if (right === "no-key") return json({ message: SIGN_UP_LINES.off }, 503);
+    // (Turnstile's check, where it's on, isn't needed to sign in: passed, it allows more tries an hour. Asked of every try that brings one,
+    // so the time taken says nothing of the counts.)
+    const checked = !!turnstileSiteKey(env) && !!b.turnstile && (await turnstilePassed(env, b.turnstile, fetcher, url.hostname));
+    const tries = await tryKeys(keys, found?.id ?? null, typed, readCookie(request, KNOWN_COOKIE));
+    const may = await mayTry(sql, tries, now, checked ? PASSWORD.wrongPerHourChecked : PASSWORD.wrongPerHour);
+    if (may === "typed") return json({ message: SIGN_UP_LINES.tooMany }, 429);
+    const matched = await passwordIs(sql, keys, found?.id ?? null, b.password);
+    const right = may === "yes" ? matched : false;
+    if (matched === "no-key") return json({ message: SIGN_UP_LINES.off }, 503);
     const user = right && found ? await getUser(sql, found.id) : null;
     if (!user) return json({ message: SIGN_UP_LINES.wrong }, 400);
     await giveTryBack(sql, tries);
@@ -809,6 +816,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { name?: unknown; none?: unknown };
     let user: User;
     if (b.none === true) {
+      const [kind, value] = claim.google_sub ? (["google", claim.google_sub] as const) : (["email", claim.email] as const);
+      const closed = await closedSignIn(sql, kind, value, claim.email);
+      if (closed) return closedAnswer(closed);
+      const young = youngMark(request);
+      if (young && !(await sql.first("SELECT 1 AS x FROM users WHERE email = ? OR google_sub = ?", claim.email, claim.google_sub))) return json({ message: noAccountLine(young) }, 403);
       const go = await claimNone(sql, claim);
       if (!go) return over();
       user = await signInWithIdentity(sql, null, go.kind, go.value, { ...go.extra, afterGuest: guestMarked(request) }, now);
@@ -879,7 +891,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     }
     const young = youngMark(request);
     const joining = await joiner();
-    if (young && !isSignedIn(joining) && !(await sql.first("SELECT 1 AS x FROM users WHERE email = ?", address))) {
+    // (An account gave this address at sign-up: its username is asked for, on any browser. Making a new one is refused there: the claim's route.)
+    const claiming = !joining && (await claimable(sql, address));
+    if (young && !(joining && !joining.email) && !claiming && !(await sql.first("SELECT 1 AS x FROM users WHERE email = ?", address))) {
       await spendEmailCode(sql, address);
       return json({ message: noAccountLine(young) }, 403);
     }
@@ -889,7 +903,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return json({ message: THROWAWAY_LINE }, 400);
     }
     if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, now));
-    if (!joining && (await claimable(sql, address))) {
+    if (claiming) {
       await spendEmailCode(sql, address);
       const step = await startClaim(sql, address, null, now);
       return json({ claim: true, ...((await claimCapped(sql, address, now)) ? { capped: true } : {}) }, 200, { "set-cookie": cookie(CLAIM_COOKIE, step, SIGN_IN.claimMinutes * 60) });
@@ -966,12 +980,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return sentBack(age ? `signin=closed&age=${age.min}&days=${age.days}` : "signin=closed");
     }
     const young = youngMark(request);
-    if (young && !isSignedIn(joining) && !linking && !(await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", claims.sub))) return sentBack(`signin=young&age=${young}`);
-    if (ban) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, now));
+    const ours = !!(await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", claims.sub));
     // (An account gave this address at sign-up and never confirmed it: asked for its username, as after an emailed code. Only a Google
     // account new to us, and only for an address Google vouches for today.)
     const proven = extra.link ? cleanEmail(email) : null;
-    if (!joining && proven && !(await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", claims.sub)) && (await claimable(sql, proven))) {
+    const claiming = !joining && !ours && proven !== null && (await claimable(sql, proven));
+    if (young && !(joining && !joining.google_sub) && !linking && !ours && !claiming) return sentBack(`signin=young&age=${young}`);
+    if (ban) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, now));
+    if (claiming) {
       const asked = sentBack(`signin=${(await claimCapped(sql, proven, now)) ? "claim-capped" : "claim"}`);
       asked.headers.append("set-cookie", cookie(CLAIM_COOKIE, await startClaim(sql, proven, claims.sub, now), SIGN_IN.claimMinutes * 60));
       return asked;
@@ -1013,6 +1029,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const c = checkName(body.name.slice(0, 64), staff);
       if ("message" in c) return json({ message: c.message }, 400);
       if (isSignedIn(current)) {
+        if (c.name.includes("@") && c.name !== current.name) return json({ message: SIGN_UP_LINES.noAt }, 400);
         await fillNameKeys(sql, now, env.DB);
         const no = await takeName(sql, current.id, c.name, now);
         if (no) return json({ message: no }, 409);
@@ -1034,12 +1051,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/me/name" && request.method === "POST") {
     if (!isJson) return json({ message: "Send JSON." }, 415);
     if (!isSignedIn(current)) return json({ message: SIGN_IN_TO_PLAY }, 401);
-    if (current.pick_name !== 1) return json(await yours(current));
+    await fillNameKeys(sql, now, env.DB);
+    // (Or one about to set its first password whose name wouldn't sign it in: POST /api/me/password asks for this.)
+    if (current.pick_name !== 1 && (current.pass_at || (await opensByName(sql, current.name, current.id)))) return json(await yours(current));
     const b = (await jsonBody(request)) as { name?: unknown };
     const c = checkName(typeof b.name === "string" ? b.name.slice(0, 64) : "", admins(current));
     if ("message" in c) return json({ message: c.message }, 400);
-    await fillNameKeys(sql, now, env.DB);
-    const no = await takeName(sql, current.id, c.name, now);
+    if (c.name.includes("@")) return json({ message: SIGN_UP_LINES.noAt }, 400);
+    const no = await takeName(sql, current.id, c.name, now, true);
     if (no) return json({ message: no }, 409);
     return json(await yours((await getUser(sql, current.id))!));
   }
@@ -1096,6 +1115,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const session = await sha256(token);
     const refused = await notTheirs(current, b.now);
     if (refused) return refused;
+    // (The first password: the account's name has to be one it signs in by.)
+    if (!current.pass_at) {
+      await fillNameKeys(sql, now, env.DB);
+      if (!(await opensByName(sql, current.name, current.id))) return current.name_held ? json({ message: NAME_HELD }, 403) : json({ message: SIGN_UP_LINES.pickFirst, pickName: true }, 409);
+    }
     const set = await passwordStatements(keys, current.id, b.password as string, now);
     // (Only while this browser is still signed in: its session can end between the check above and here, with the old password.)
     const still = "id = ? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)";

@@ -7,7 +7,7 @@
  * and pass for them. The names many have ("Player", a guest's) are nobody's.
  */
 import { NAME_CHANGE_LINES, SIGN_UP_LINES } from "@chessroyale/core";
-import { stmt, type Sql, type Stmt } from "./accounts.ts";
+import { cleanEmail, stmt, type Sql, type Stmt } from "./accounts.ts";
 import { NAME_HELD } from "./chat-mod.ts";
 import { signedInSql } from "./signed-in.ts";
 import { foldName } from "./text-filter.ts";
@@ -63,6 +63,8 @@ export async function nameFree(sql: Sql, name: string, userId: string | null = n
   const owner = await nameOwner(sql, name);
   return owner === null || owner === userId;
 }
+/** Whether an account signs in by its name: it holds the name (accounts from before Dec 24 may share one), which doesn't read as an email. */
+export const opensByName = async (sql: Sql, name: string, userId: string): Promise<boolean> => !cleanEmail(name) && (await nameOwner(sql, name)) === userId;
 /** Gives a new account its name's key, in the batch that makes it: the batch fails if someone took the name meanwhile. */
 export const claimStatement = (name: string, userId: string, now: number): Stmt => stmt("INSERT INTO name_keys (key, user_id, at) VALUES (?, ?, ?)", nameKeyOf(name), userId, now);
 /** An account we make ourselves (a resident, a test account, a bot) takes its name if nobody has it. */
@@ -85,19 +87,22 @@ const MAY_NAME = "name_held IS NULL AND (pick_name = 1 OR name_changed_at IS NUL
 /**
  * Gives a signed-in account the name `name` (checked by accounts.ts checkName): the pick it has yet to make, which costs nothing, or its one
  * change. The name it has already is no change. In one batch that claims the name and uses the change together, or does neither, so two tabs
- * can't change it twice. Answers why it couldn't, or null.
+ * can't change it twice. Answers why it couldn't, or null. `first`: asked before the account's first password, so a name it doesn't sign in by
+ * (opensByName) is replaced as a pick.
  */
-export async function takeName(sql: Sql, userId: string, name: string, now: number): Promise<string | null> {
+export async function takeName(sql: Sql, userId: string, name: string, now: number, first = false): Promise<string | null> {
   const read = () => sql.first<Named>("SELECT name, name_held, name_changed_at, pick_name FROM users WHERE id = ?", userId);
   const me = await read();
   if (!me) return "No account.";
   if (me.name_held) return NAME_HELD;
-  const picking = me.pick_name === 1;
+  const picking = me.pick_name === 1 || (first && !(await opensByName(sql, me.name, userId)));
   if (me.name === name && !picking) return null;
   if (!picking && me.name_changed_at !== null) return NAME_CHANGE_LINES.used;
   if (!(await nameFree(sql, name, userId))) return SIGN_UP_LINES.taken;
   const key = nameKeyOf(name);
   await sql.batch([
+    // (`first`: only from the name read above, so two tabs can't pick twice.)
+    ...(picking && me.pick_name !== 1 ? [stmt("UPDATE users SET pick_name = 1 WHERE id = ? AND name = ? AND name_held IS NULL", userId, me.name)] : []),
     stmt(`INSERT OR IGNORE INTO name_keys (key, user_id, at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2 AND ${MAY_NAME})`, key, userId, now),
     stmt(
       `UPDATE users SET name = ?1, name_changed_at = CASE WHEN pick_name = 1 THEN name_changed_at ELSE ?2 END, pick_name = NULL
