@@ -115,6 +115,19 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Defeat (a game's big title) | Revés | "Derrota" didn't fit; it stays "derrota" in sentences |
 | Quests (the end page's tag) | Metas | "Missões" didn't fit; it's "Missões" everywhere else |
 | Rapid (a label beside the clock) | Rapid | "Rápida" didn't fit; it's "Rápida" everywhere else |
+| the item tiers | Comum, Incomum, Raro, Épico, Lendário, Mítico | |
+| Transcendent (items, forges, etchings) | Supremo | "Transcendente" didn't fit there; the rank stays "Transcendente" |
+| top-spin item | item do Giro Supremo | |
+| rider | cavaleiro | |
+| purity / shiny | pureza / reluzente | |
+| HunChess gold and black | ouro e preto HunChess | |
+| Head, Face, Ride, Outfit (the locker's tabs) | Topo, Cara, Sela, Roupa | "Cabeça", "Rosto" and "Montaria" didn't fit; a ride is "montaria" in sentences |
+| etching / forge (verb) / blacksmith | gravura / forjar / ferreiro | |
+| coin boost / crate bonus | boost de moedas / bônus de caixas | |
+| refund / return (an item) / chargeback | reembolso / devolução / contestação | the first mention adds "(chargeback)" |
+| odds | chances | |
+| Ready (a trade) | Certo | |
+| boss token | ficha de chefe | |
 
 ## Measured, not only counted
 
