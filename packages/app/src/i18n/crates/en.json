@@ -135,7 +135,7 @@
   "crates.toLocker": "▶ Go to your locker",
   "crates.next": "▶ Next",
   "crates.backGo": "‹ Back",
-  "crates.boostBlurb": "{times}x coins for {minutes} minutes of play. Free to open, when you choose.",
+  "crates.boostBlurb": "{times}x coins for {minutes} minutes of play.",
   "crates.boostNone": "You have none · Daily quests sometimes give one",
   "crates.boostOn": "Coin boost on!",
   "crates.boostNext": "{times}x coins for your next {minutes} minutes of play.",

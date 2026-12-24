@@ -81,7 +81,7 @@ export function crateBonusLine(levels: number): string {
 }
 
 /** What a Coin Boost Crate gives, in plain words (its row, its dialog, the reward card). */
-export const boostCrateBlurb = (s = COIN_BOOST): string => `${s.multiplier}x coins for ${s.minutes} minutes of play. Free to open, when you choose.`;
+export const boostCrateBlurb = (s = COIN_BOOST): string => `${s.multiplier}x coins for ${s.minutes} minutes of play.`;
 
 /** What a Crate Bonus gives, in plain words. */
 export const crateBonusBlurb = (s = LEVEL_CRATE_BONUS): string => `Your next ${s.levels} level-ups that give crates give double crates.`;
