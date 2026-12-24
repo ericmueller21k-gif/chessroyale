@@ -1890,3 +1890,10 @@ with a king among them (yours, or his own on d7 or e7) the eval bar asked the ch
 taught one reader of the drawn board to cope while the others stayed as they were. Seventy replays under load showed nothing, because it depends on where
 the king stands and not on speed. Walking the king into the middle showed it at once. The sweep that plays every boss's moments had drawn that very
 board all along and never asked whether the eval bar could read it. docs/decisions/2026-12-23-eval-bar-real-position.md.
+
+## The dark's move, played a turn late (Dec 23, 2026)
+
+In a Hollow battle on your own, the 3rd bulb out makes the dark play your move behind a flash of 1.7 seconds. The board was locked for the
+flash, but the God King's button wasn't. Calling him played your turn, and the dark's waiting move then landed on the next one. When that
+move was illegal the battle stopped, and as it had been kept on the device, each reload stopped there too. Thousands of random matches found
+it only once they pressed everything at any moment and reloaded in between; no test had asked what else still works while a move is taken for you.

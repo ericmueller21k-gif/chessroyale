@@ -1,20 +1,29 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { fill, matchLang } from "../src/i18n/index.ts";
+import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Lang } from "../src/i18n/index.ts";
 import { LONGER_BY, longerKeys } from "../src/i18n/longer.ts";
 
 /**
- * The language files (docs/areas/languages.md): each has only English's keys and the same placeholders. A translation may run longer than
- * its English (Eric, Dec 18): what it may never do is move or grow its box, which e2e/languages.spec.ts measures on the screens themselves.
- * So length isn't failed here: a text more than LONGER_BY longer than its English is only listed, as one the layout check should see. A key
- * missing is fine (it shows the English).
+ * The words' files (docs/areas/languages.md), in every area's folder and the tutorials': each language's file has only English's keys and the
+ * same placeholders. A translation may run longer than its English (Eric, Dec 18): what it may never do is move or grow its box, which
+ * e2e/languages.spec.ts measures on the screens themselves. So length isn't failed here: a text more than LONGER_BY longer than its English is
+ * only listed, as one the layout check should see. A key missing is fine (it shows the English), and is counted in the same list.
  */
-const DIR = fileURLToPath(new URL("../src/i18n/", import.meta.url));
-const read = (f: string) => JSON.parse(readFileSync(DIR + f, "utf8")) as Record<string, string>;
-const EN = read("en.json");
-const FILES = readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "en.json");
-const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+const SRC = fileURLToPath(new URL("../src/", import.meta.url));
+const dirs = (at: string) => readdirSync(SRC + at, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+const AREAS = dirs("i18n");
+/** Each folder with words, and what its keys start with. */
+const FOLDERS = [
+  ...AREAS.map((a) => ({ at: `i18n/${a}/`, prefix: `${a}.` })),
+  { at: "tutorial/words/", prefix: "tutorial.kit." },
+  ...dirs("tutorial").filter((d) => existsSync(`${SRC}tutorial/${d}/words`)).map((d) => ({ at: `tutorial/${d}/words/`, prefix: "tutorial." })),
+];
+const read = (f: string) => JSON.parse(readFileSync(SRC + f, "utf8")) as Record<string, string>;
+/** A text's placeholders, a counted word's (`{n|player|players}`) as `n|`. */
+const holes = (s: string) => [...new Set([...s.matchAll(/\{(\w+\|?)[^{}]*\}/g)].map((m) => m[1]!))].sort();
+const forms = (s: string) => [...s.matchAll(/\{\w+\|([^{}]*)\}/g)].map((m) => m[1]!.split("|").length);
+const formsOf = (code: string) => FORMS[code as Lang] ?? FORMS.others;
 
 describe("i18n", () => {
   it("reads a browser's or a stored language as one of ours", () => {
@@ -31,20 +40,54 @@ describe("i18n", () => {
     expect(fill("{n} of {m}", { n: 2 })).toBe("2 of {m}");
   });
 
-  it("English's placeholders are plain names", () => {
-    for (const [k, v] of Object.entries(EN)) expect(v.replace(/\{\w+\}/g, ""), k).not.toMatch(/[{}]/);
+  it("counts as each language does", () => {
+    const en = (n: number) => fill("{n} {n|player|players}", { n });
+    expect([0, 1, 2, 21].map(en)).toEqual(["0 players", "1 player", "2 players", "21 players"]);
+    const ru = (n: number) => fill("{n} {n|игрок|игрока|игроков}", { n }, "ru");
+    expect([0, 1, 2, 5, 11, 21, 22, 1.5].map(ru)).toEqual(["0 игроков", "1 игрок", "2 игрока", "5 игроков", "11 игроков", "21 игрок", "22 игрока", "1.5 игрока"]);
+    const fr = (n: number) => fill("{n|joueur|joueurs}", { n }, "fr");
+    expect([0, 1, 2, 1_000_000].map(fr)).toEqual(["joueur", "joueur", "joueurs", "joueurs"]);
   });
 
-  for (const f of FILES) {
-    it(`${f}: English's keys only, the same placeholders`, () => {
-      const theirs = read(f);
-      const extra = Object.keys(theirs).filter((k) => !(k in EN));
-      expect(extra, "keys English doesn't have").toEqual([]);
-      const wrong = Object.entries(theirs).filter(([k, v]) => holes(v).join() !== holes(EN[k]!).join()).map(([k]) => k);
-      expect(wrong, "placeholders that differ from English's").toEqual([]);
-      // (Listed, never failed: the layout guard is the check. Eric, Dec 18.)
-      const long = longerKeys(EN, theirs);
-      if (long.length) console.info(`${f}: ${long.length} more than ${LONGER_BY * 100}% longer than the English, for the layout check (e2e/languages.spec.ts):\n${long.map((l) => `  ${l.key}: "${l.theirs}" (English "${l.english}")`).join("\n")}`);
+  it("loads an area's words with its screens, in English and in the language shown, each once", async () => {
+    // (Home's are on the first load; Settings' aren't.)
+    expect(t("menu.settings")).toBe("Settings");
+    expect(wordsHere(["menu"])).toBe(true);
+    expect(wordsHere(["settings"])).toBe(false);
+    await loadLang("de");
+    expect(t("menu.settings")).toBe(read("i18n/menu/de.json")["menu.settings"]);
+    await loadWords(["settings"]);
+    expect(wordsHere(["settings"])).toBe(true);
+    expect(t("settings.theme")).toBe(read("i18n/settings/de.json")["settings.theme"]);
+    expect(num(1234)).toBe("1.234");
+    // (The tutorials' lines are the same words.)
+    await loadFolders(["../tutorial/duel/words"]);
+    expect(say("tutorial.duel.stop")).toBe(read("tutorial/duel/words/en.json")["tutorial.duel.stop"]);
+    await loadLang("en");
+    await loadWords(["settings"]);
+    expect(t("settings.theme")).toBe("THEME");
+  });
+
+  for (const { at, prefix } of FOLDERS) {
+    it(`${at}: each key is named by its folder, and each language has only English's keys with the same placeholders`, () => {
+      const en = read(`${at}en.json`);
+      expect(Object.keys(en).filter((k) => !k.startsWith(prefix)), `keys that don't start with ${prefix}`).toEqual([]);
+      for (const f of readdirSync(SRC + at)) {
+        const code = f.replace(/\.json$/, "");
+        expect(LANGUAGES.map((l) => l.code as string), `${at}${f} is a language's file`).toContain(code);
+        const theirs = read(at + f);
+        expect(Object.keys(theirs).filter((k) => !(k in en)), `${f}: keys English doesn't have`).toEqual([]);
+        for (const [k, v] of Object.entries(theirs)) {
+          expect(v.replace(/\{\w+(\|[^{}|]+)*\}/g, ""), `${f} ${k}: a brace that isn't a placeholder's`).not.toMatch(/[{}]/);
+          expect(holes(v), `${f} ${k}: English's placeholders`).toEqual(holes(en[k]!));
+          for (const n of forms(v)) expect(n, `${f} ${k}: a counted word has ${formsOf(code)} forms`).toBe(formsOf(code));
+        }
+        // (Listed, never failed: the layout guard is the check. Eric, Dec 18.)
+        const missing = Object.keys(en).filter((k) => !(k in theirs));
+        if (missing.length) console.info(`${at}${f}: ${missing.length} shown in English until they're translated: ${missing.join(", ")}`);
+        const long = code === "en" ? [] : longerKeys(en, theirs);
+        if (long.length) console.info(`${at}${f}: ${long.length} more than ${LONGER_BY * 100}% longer than the English, for the layout check (e2e/languages.spec.ts):\n${long.map((l) => `  ${l.key}: "${l.theirs}" (English "${l.english}")`).join("\n")}`);
+      }
     });
   }
 

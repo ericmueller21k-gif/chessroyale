@@ -680,8 +680,9 @@ export class SoloMatch implements GameView {
   /**
    * A tower floor rejoined after a reload (or a reopened app): the match as it was kept at its last step, played on from there (the
    * boss's brain loaded again; his entrance not played again once it has). The position is the same, so a reload can't dodge a loss.
-   * Settles once its first round has begun: it rejects if the game can't be played on from what was kept, its brain's load and first
-   * round included (the review of #885, N3: App.tsx's Resume then drops it with a plain line, never a stuck screen).
+   * Settles once its first round is through (his turn, or your kept move scored; at once if it's yours to play): it rejects if the game
+   * can't be played on from what was kept, its brain's load included (the review of #885, N3: each caller then drops what was kept, never
+   * a screen stuck on every reload; Dec 23: the round's own work too, which had failed unheard). Never once the match is closed.
    */
   async resume(game: KeptGame): Promise<void> {
     warmEngineServer();
@@ -713,8 +714,7 @@ export class SoloMatch implements GameView {
     await new Promise<void>((done, fail) => {
       const go = () => {
         try {
-          this.nextRound();
-          done();
+          Promise.resolve(this.nextRound()).then(done, (e) => !this.stopped && fail(e));
         } catch (e) {
           fail(e);
         }
@@ -1148,7 +1148,7 @@ export class SoloMatch implements GameView {
   kingCan(strike = false, now = Date.now()): boolean {
     const p = this.phase;
     const b = this.runner?.boss;
-    if (p.kind !== "play" || !b?.kingCharges || this.kingCalled || kingHelpBlocked(b) || bossRules(b)?.blocksKing) return false;
+    if (p.kind !== "play" || !b?.kingCharges || this.kingCalled || this.darkPlays || kingHelpBlocked(b) || bossRules(b)?.blocksKing) return false;
     if (!strike) return !this.stallHolding(now);
     return !p.strike?.mine && !b.staggerNext && now >= this.playStartedAt - 300 && !this.stallBeatOn(now);
   }
@@ -1157,7 +1157,7 @@ export class SoloMatch implements GameView {
       if (this.phase.kind === "play" && this.runner.kingTried()) this.emit();
       return;
     }
-    if (this.phase.kind !== "play" || !this.runner.boss?.kingCharges || this.kingCalled) return;
+    if (this.phase.kind !== "play" || !this.runner.boss?.kingCharges || this.kingCalled || this.darkPlays) return;
     // (Not while Dash's fake move is on the board: the board takes no move then, the King's neither.)
     if (this.stallHolding(Date.now())) return;
     if (strike) return this.callStrike();
@@ -1222,7 +1222,7 @@ export class SoloMatch implements GameView {
   /** Your turn on its clock, with nothing holding it (the King's strike, Dash's beats): an item can be used or rolled now. */
   private itemNow(): boolean {
     const now = Date.now();
-    if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.stopped || now < this.playStartedAt - 300) return false;
+    if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.darkPlays || this.stopped || now < this.playStartedAt - 300) return false;
     return !((this.frozen && now < this.frozen.until) || this.stallHolding(now) || this.stallBeatOn(now));
   }
   /**
@@ -1269,6 +1269,10 @@ export class SoloMatch implements GameView {
   }
   /** Hollow's dark: how your last attempt into the dark went this turn. */
   darkNote: DarkNote | null = null;
+  /** The dark is playing your move (pickTurn), or your last bulb is out: nothing of yours is taken, or its move would come a turn late. */
+  private get darkPlays(): boolean {
+    return !!this.darkNote?.forced || !!this.darkNote?.blackout;
+  }
   /**
    * Hollow's dark: a move attempt touching a dark square, judged here as the server would: a legal move is your pick;
    * an illegal one costs points and you pick again, until your last try ends the turn as a miss.
@@ -1277,7 +1281,7 @@ export class SoloMatch implements GameView {
     if (this.phase.kind !== "play" || !this.runner.boss || Date.now() < this.playStartedAt - 300) return;
     if (this.frozen && Date.now() < this.frozen.until) return; // While the King strikes.
     if (this.stallHolding(Date.now())) return; // While Dash's fake move is on the board.
-    if (this.darkNote?.forced || this.darkNote?.blackout) return;
+    if (this.darkPlays) return;
     if (this.offScript(move) && !this.demo?.tries?.includes(move)) return;
     const out = this.runner.darkTry(HUMAN, move);
     if (out.kind === "move") {
@@ -2208,22 +2212,23 @@ export class SoloMatch implements GameView {
     }
   }
 
-  private nextRound() {
+  /** The next round begun; what it returns is its work under way (his turn, a kept move's scoring), which a rejoin's `resume` waits for. */
+  private nextRound(): void | Promise<void> {
     // (A demo's script lets each thing begin when it's ready for it.)
     const hold = this.demo?.wait && !this.stopped ? this.demo.wait(this.demoNext()) : undefined;
     if (hold) return void hold.then(() => this.goOn());
-    this.goOn();
+    return this.goOn();
   }
-  private goOn() {
+  private goOn(): void | Promise<void> {
     try {
-      this.playRound(this.resumed);
+      return this.playRound(this.resumed);
     } finally {
       this.resumed = null;
     }
   }
 
   /** The next round, from the game as it stands. `r`: a rejoin's first, with what it was kept with (only that turn's, as kept). */
-  private playRound(r: Extras | null) {
+  private playRound(r: Extras | null): void | Promise<void> {
     if (this.stopped) return;
     const pending = r?.pending ?? null;
     if (this.runner.isOver()) return this.finish();
@@ -2308,8 +2313,8 @@ export class SoloMatch implements GameView {
       const begun = this.runner.begunStep();
       const due = begun ?? this.runner.nextStep();
       if (due?.step.timed) return this.timedTurn(due, begun ? (r?.moment ?? { ms: 0 }) : due.step.timed.start ? undefined : r?.moment);
-      if (due) return void this.stepTurn(due, r?.moment);
-      if (this.runner.bossToMove()) return void this.bossTurn(r?.moment);
+      if (due) return this.stepTurn(due, r?.moment);
+      if (this.runner.bossToMove()) return this.bossTurn(r?.moment);
     } else if (this.runner.isFinal()) return void this.finalTurn();
     this.begun = true;
     this.runner.deal();
@@ -2349,11 +2354,11 @@ export class SoloMatch implements GameView {
     if (pending) {
       this.phase = play;
       if (pending.powerUp) this.hint = [];
-      return void this.score(pending.move, pending.darkOut);
+      return this.score(pending.move, pending.darkOut);
     }
     this.set(play);
     // (Rejoined as a step was to pick your move (BossRules.steps, as the crowd picks: kept as it flashed): it picks it now, as it would have.)
-    if (r && this.runner.nextStep("crowdPick")) return void this.pickTurn(true);
+    if (r && this.runner.nextStep("crowdPick")) return this.pickTurn(true);
     if (!still) this.timer = setTimeout(() => this.timeUp(), intro + allowed - used + this.settings.lateGraceMs);
     // (Rejoined on a turn whose power-up was used (D4): spent, as it was, its hints fetched again. A Crystal Ball's, kept only once the
     // server spent it (useCrystalBall), the same.)
@@ -2442,6 +2447,7 @@ export class SoloMatch implements GameView {
 
   /** The human's pick; final once made. */
   submit(move: string | null) {
+    if (this.darkPlays) return;
     void this.score(move);
   }
 

@@ -1689,6 +1689,8 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 - Unit, every boss mixed: `packages/app/test/crash-hunt.test.ts` plays whole random battles, each from its number alone (one to three bosses,
   floors, items, strikes, saves, reloads, junk answers), with the kit's checks and what the screen works out after every step. 24 in CI;
   thousands by hand: `HUNT=0:2000 HUNT_OUT=<file> npx vitest run packages/app/test/crash-hunt.test.ts`.
+  `match-hunt.test.ts` does the same through the app's own matches (`SoloMatch`, two boards): reloads, items and the God King at any moment
+  (`MATCH_HUNT=0:2000`). A kept game that can't be played on makes `resume` fail, and its caller drops it or starts the floor or pair again.
 - Unit, Alfil: `packages/chess/test/alfil.test.ts` (live: playable, met at random and by name; the cast's pair, the
   guards (his king never left attacked, no check given, nothing left hanging, a position the engine plays), his turns, the schedule and the
   cap of two; the counter (en passant too); the marks and elephants following their pieces; the fusion's engine pick
