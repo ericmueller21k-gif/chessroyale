@@ -69,6 +69,22 @@ test("the Quests button opens the server's quests (names, goals, progress, rewar
   await expect(dialog(page)).toHaveCount(0);
 });
 
+test("the weekly's \"+1,500 XP\" keeps 6 px to the divider and the card's edge at every phone size (Dec 24: 1 px at 440)", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/?scene=quests");
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [430, 932], [440, 786]] as const) {
+    await page.setViewportSize({ width, height });
+    const room = await page.locator(".qo-row.weekly").evaluate((row) => {
+      const words = document.createRange();
+      words.selectNodeContents(row.querySelector(".qo-xp")!);
+      const w = words.getBoundingClientRect();
+      const reward = row.querySelector(".qo-reward")!;
+      const line = (e: Element, side: "Left" | "Right") => parseFloat(getComputedStyle(e)[`border${side}Width`]);
+      return [w.left - reward.getBoundingClientRect().left - line(reward, "Left"), row.getBoundingClientRect().right - line(row, "Right") - w.right];
+    });
+    expect(Math.min(...room), `${width} × ${height}: ${room.map((r) => r.toFixed(1)).join(" and ")} px`).toBeGreaterThanOrEqual(6);
+  }
+});
+
 test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line under the title, each named by its day, filled for the days played, today's ringed, the key filling its bubble and day 7's always gold, today's reward under it; one size whatever it shows; a tap opens how it works, and Escape closes that first", async ({ page }) => {
   // (The ring's parts as the browser draws them: the gap's and the ring's colors and how far each reaches, the bubble's fill and border.)
   const ring = (step: string) =>
