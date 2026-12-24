@@ -12892,26 +12892,24 @@ button.fd-logo {
   outline-offset: 2px;
 }
 /*
- * "View profile" (Eric, Nov 11: "top right of that white container", moved to the bottom right on the director's call, Nov 11, as
- * it cut into the name): in the card's bottom-right corner, 12 px in from its right and bottom edges, so the words sit about 16 px
- * in from the edge (the chevron's own padding). Its 44 px tap box is out of the flow, so nothing else on the card moves. Blue, a
- * chevron, and a light sweep every 6 s (none under reduced motion). Its no-overlap check: home-layout.spec.ts.
+ * "View profile" (Eric, Dec 24): right under your rank and lined up with it. Its 44 px tap box reaches past its 22 px line on both
+ * sides, so your tag grows by the line alone. Blue, a chevron, and a light sweep every 6 s (none under reduced motion).
  */
 .fd-hero-profile {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
+  position: relative;
   z-index: 2;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 2px;
   min-height: 44px;
+  margin: -9px 0 -13px -4px;
   padding: 0 4px;
   border: 0;
   border-radius: 8px;
   background: none;
   color: var(--fd-link);
   font: 600 15px/1 Archivo, system-ui, sans-serif;
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 120ms ease;
@@ -12950,7 +12948,8 @@ button.fd-logo {
 /* Your icon to the left of your name and rating: the pair centered under your pawn, the words ranged left. */
 .fd-hero-id {
   display: flex;
-  align-items: center;
+  /* (Your icon stands beside your name and rank; "View profile" is the line under them.) */
+  align-items: flex-start;
   gap: 12px;
   max-width: 100%;
   min-width: 0;
@@ -13379,11 +13378,11 @@ button.fd-logo {
   }
   /*
    * Your pawn (Oct 24: 75% bigger than 170 × 154, up to 298 × 270), as big as the room under the tag allows: the tag, its
-   * 6 px gap and the card's padding take 72 px of the card's height.
+   * 6 px gap and the card's padding take 94 px of the card's height.
    */
   .fd-hero .fd-pawn-hero {
     width: auto;
-    height: clamp(48px, calc(100cqh - 72px), 270px);
+    height: clamp(48px, calc(100cqh - 94px), 270px);
     aspect-ratio: 170 / 154;
   }
   /*
@@ -13398,24 +13397,24 @@ button.fd-logo {
       gap: 14px;
       padding: 14px 8px 8px;
     }
+    /* (Your words are centered in the room above the gold button, whether it shows or not, so nothing moves when it comes or goes.) */
     .fd-home:not(.queueing) .fd-hero-id {
-      margin-bottom: 0;
+      align-items: center;
+      margin-bottom: 36px;
     }
+    /* (On a narrow phone the pawn leaves your words about 120 px: your rank and its points on one line.) */
     .fd-hero .fd-pawn-hero {
-      height: clamp(48px, calc(100cqh - 22px), 130px);
+      height: clamp(48px, min(100cqh - 22px, (100cqw - 208px) * 154 / 170), 130px);
     }
     .fd-home:not(.queueing) .fd-hero-id {
       order: 0;
     }
-    .fd-hero-sub {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
+    /* (Beside the pawn the rank stands alone: the mode it's for is the one picked just under the card.) */
+    .fd-rank-mode {
+      display: none;
     }
-    /* (Your name beside the pawn has about 115 px on a 360 px phone: it wraps and shows whole (the layout audit's item 14, Dec 2: "Layout
-       St…"). Sixteen M's, the widest a name can be, take three lines at 360 px; three is the most, so under 360 px only such a name ends
-       in "…". The card's height is its container's, so nothing moves.) */
+    /* (Your name beside the pawn wraps and shows whole, up to three lines (the layout audit's item 14, Dec 2: "Layout St…"). The card's
+       height is its container's, so nothing moves.) */
     .fd-hero-name {
       display: -webkit-box;
       -webkit-box-orient: vertical;
@@ -13424,47 +13423,63 @@ button.fd-logo {
       overflow-wrap: anywhere;
       line-height: 20px;
     }
-  }
-  /* (A short card that isn't very short: the tag is centered in the room above "View profile" (bottom right), so a name on two or three
-     lines never meets its words.) */
-  @container fd-hero (min-height: 111px) and (max-height: 189px) {
-    .fd-home:not(.queueing) .fd-hero-id {
-      margin-bottom: 36px;
+    /* (A long name in smaller letters, so it takes two lines at most beside the pawn.) */
+    .fd-hero-name.long {
+      font-size: 15px;
+      line-height: 17px;
     }
   }
-  /*
-   * A very short card (under 110 px: a 360 × 640 phone): the pawn and name row starts at the left, so the "View profile" link
-   * (bottom right, Nov 11, the director's call) fits beside the name; the pawn fits inside the card's content height, always.
-   * Only this row moves, and only on these cards.
-   */
-  @container fd-hero (max-height: 110px) {
+  /* (A shorter card, a phone 640 to 740 px tall: the row starts at the left, so the gold button in the corner clears your words.) */
+  @container fd-hero (max-height: 149px) {
     .fd-hero-in,
     .fd-home:not(.queueing) .fd-hero-in {
       justify-content: flex-start;
     }
+    .fd-home:not(.queueing) .fd-hero-id {
+      margin-bottom: 24px;
+    }
+  }
+  /* (A very short card: the pawn fits inside the card's height, always, and a name takes two lines at most.) */
+  @container fd-hero (max-height: 110px) {
+    .fd-hero-in,
+    .fd-home:not(.queueing) .fd-hero-in {
+      padding: 8px;
+      gap: 10px;
+    }
     .fd-hero .fd-pawn-hero {
       height: clamp(40px, calc(100cqh - 22px), 130px);
     }
-    /* The link (the director, Nov 11): its box at the card's bottom edge and 13 px words, so the words clear the name's words. */
-    .fd-hero-profile {
-      bottom: 0;
+    .fd-home:not(.queueing) .fd-hero-id {
+      margin-top: 2px;
+      margin-bottom: clamp(0px, 100cqh - 76px, 24px);
     }
-    .fd-hero-profile-text {
+    .fd-hero-name {
+      -webkit-line-clamp: 2;
+    }
+    .fd-hero-profile {
       font-size: 13px;
+      margin-block: -12px -16px;
     }
   }
 }
-/* (A mode's rank under your name, R2: under 1024 px its name on a line of its own above the rank, so the line clears "View profile" at
-   the card's foot on every short card (a 360 phone, a 900 window); two lines' room for every pick, so a tap on a mode moves nothing.) */
+/* (Your rank is one line on a phone too, its mode's name first (R2), so a tap on a mode moves nothing.) */
 @media (max-width: 1023px) {
   .fd-home:not(.queueing) .fd-hero-sub {
-    min-height: 32px;
-  }
-  .fd-rank-mode {
     display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .fd-rank-sep {
-    display: none;
+  /* (Beside the pawn a rank too long for one line takes two, never "…".) */
+  @container fd-hero (max-height: 189px) {
+    .fd-home:not(.queueing) .fd-hero-sub {
+      white-space: normal;
+    }
+  }
+}
+@media (max-width: 339px) {
+  .fd-home:not(.queueing) .fd-hero-sub {
+    font-size: 13px;
   }
 }
 /* How the day streak works (StreakTrack.tsx's note, opened from the Quests pop-up, so over it). */
@@ -16590,12 +16605,12 @@ button.fd-seat {
 }
 @media (min-width: 1024px) {
   /* Oct 24: 75% bigger than 170 × 154 (298 px wide), at most the card's width (the card is 564 px at 1024, 340 at 1280, 420 at 1440).
-     (Dec 18: in the 1024 to 1279 px home, stacked, everything but the pawn takes 609 px of the window's height, so under 879 px the pawn
+     (Dec 18: in the 1024 to 1279 px home, stacked, everything but the pawn takes 631 px of the window's height, so under 901 px the pawn
      gives back what's missing, down to 120 px wide, and home fits without scrolling: a sideways tablet's 768 px frame, and a short
      window. It reads the app's height, as a sideways tablet's media queries see 1025 px. From 1280 px the wide home sets its own.
      docs/decisions/2026-12-18-tablet-across-home-fits.md.) */
   .fd-root.framed .fd-hero .fd-pawn-hero {
-    width: min(298px, 100%, max(120px, calc((var(--app-h) - 609px) * 170 / 154)));
+    width: min(298px, 100%, max(120px, calc((var(--app-h) - 631px) * 170 / 154)));
     height: auto;
     aspect-ratio: 170 / 154;
   }
@@ -16723,20 +16738,6 @@ button.fd-seat {
   }
   .fd-root.framed .fd-home.queueing .fd-wait-side .fd-hero-sub {
     font-size: 13px;
-  }
-  /* "View profile" on a line of its own under your name and rank, at the card's right (the Dec 17 playtest: out of the flow, it was
-     drawn over "50 v 50 · Unranked"). Its 40 px tap box overlaps the card's padding, so the card grows only by the words' line. */
-  .fd-root.framed .fd-home.queueing .fd-wait-side > .fd-hero {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-  .fd-root.framed .fd-home.queueing .fd-wait-side .fd-hero-profile {
-    position: static;
-    flex: 1 0 100%;
-    justify-content: flex-end;
-    min-height: 40px;
-    margin: -8px -4px -12px 0;
-    font-size: 14px;
   }
   .fd-root.framed .fd-home .fd-queue {
     --q-grid: min(100%, calc(var(--app-h) - 320px));
