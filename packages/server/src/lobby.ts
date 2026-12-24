@@ -3788,8 +3788,8 @@ export class LobbyCore {
     // (The held pieces' rule, as a device's own move keeps it: bossMoveFrom's swingBarred.)
     const barred = a.once ? swingBarred(a.fen, ok.filter((x) => !allowed || allowed.includes(x.move)), runner.bossHeldPawns()) : [];
     if (barred.length) allowed = (allowed ?? [...legal]).filter((x) => !barred.includes(x));
-    // (A weak boss with no Maia to play him: the easy stand-in's draw, as a device's, a mate missed now and then too. In a won position the
-    // scores tie and the server searched in groups, so the first few (BOSS_STAND_IN.won) are any sound moves, not the engine's best: one turn.)
+    // (A weak boss with no Maia to play him: the easy stand-in's draw, as a device's, a mate missed now and then too. In a decided game the
+    // scores tie and the server searched in groups, so the first few (BOSS_STAND_IN.decided) are any sound moves, not the engine's best: one turn.)
     const easy = a.once ? this.standInNow() : null;
     const mate = ok.length && easy === null ? mateFirst(a.fen, ok, allowed) : undefined;
     // (Santa's refereed match: his own looser draw, SANTA_MATCH.serverDraw. The Abominable Snowman's plays at his strength.)
