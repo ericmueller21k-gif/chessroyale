@@ -15,9 +15,9 @@ No words, screens, rules or numbers changed.
 
 **Changed checks (old → new)**
 - `town-baked.test.ts`, a first visit with no worker: its stand-in for `workerNever` is now `whenNoWorker`, and it also checks that a home closed while waiting leaves nothing waiting. No check removed; none in `docs/rules/eric.md` touched.
-- New: `drawn.test.ts` (4).
+- New: `drawn.test.ts` (4) and `chandy-bar-ahead.test.ts` (1: 235 frames not ready before its fix, none now).
 
-**How:** `characters/drawn.ts` keeps each character's drawings by its id. The 19 "already drawn ahead" flags, one in each boss's file, are one shared `drawAhead(key)`, so a boss who comes back is warmed again.
+**How:** `characters/drawn.ts` keeps each character's drawings by its id. The "already drawn ahead" flags in 21 files are one shared `drawAhead(key)`, so a boss who comes back is warmed again. Chandy's phone bar shares his frames under its own id, so his warm-up now draws whichever figure is shown (review).
 
 **Lane: boss.** No server, money, account or stored data.
 
