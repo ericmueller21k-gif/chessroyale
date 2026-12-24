@@ -144,7 +144,7 @@ for (let n = FROM; n < TO && KIND !== "two"; n++) {
     const used: string[] = [];
     if (KIND === "items") await toFloor(page, floor, items, chance(0.4));
     else {
-      await page.goto(`/?debug&brain=stockfish&boss=${boss.id}${boss.unlock ? "&wip=1" : ""}${KIND === "land" ? "&laststand=1" : ""}`);
+      await page.goto(`/?debug&brain=stockfish&boss=${boss.id}${boss.unlock ? "&wip=1" : ""}`);
       await animations();
       await openSoloBoss(page);
       await page.getByRole("main").getByRole("button", { name: "START" }).click();
@@ -269,6 +269,8 @@ for (let n = FROM; n < TO && KIND !== "two"; n++) {
             const m = (window as any).match;
             if (m.phase.kind !== "play") return "late";
             if (a! < 0.4) m.triggerUltimate();
+            // (The God King's save on this move, whatever it is: a battle opened with ?laststand=1 isn't kept for the reloads.)
+            if (d! > 0.7 && d! < 1) m.runner.forceLastStand = true;
             if (d! < 0.06) m.forceEnd(d! < 0.02 ? "crowd" : d! < 0.04 ? "boss" : "draw");
             if (b! < 0.12) return m.callKing(b! < 0.06), "king";
             const all: string[] = m.runner.crowdAllowed() ?? m.runner.legal?.() ?? [];
