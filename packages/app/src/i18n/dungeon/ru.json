@@ -89,8 +89,8 @@
   "dungeon.wallNotBroken": "Не удалось сломать стену. Попробуй ещё раз.",
   "dungeon.wallUnknown": "Сейчас стену не сломать. Попробуй чуть позже.",
   "dungeon.took": "Это стоило: {list}.",
-  "dungeon.tookYours": "Это стоило {n} {n|жетон|жетона|жетонов}, босс: {boss}.",
-  "dungeon.tookFrom": "{n} {n|жетон|жетона|жетонов} ({boss})",
+  "dungeon.tookYours": "Это стоило {n} {n|жетон|жетона|жетонов} {boss}.",
+  "dungeon.tookFrom": "{n} {n|жетон|жетона|жетонов} {boss}",
   "dungeon.tookMore": "{n} ({boss})",
   "dungeon.tookEach": "по одному жетону ({bosses})",
   "dungeon.tookOneEach": "по одному ({bosses})",
@@ -122,5 +122,5 @@
   "dungeon.crateWaiting": "Santa побеждён. Claus Crate придёт, как только сохранится твой забег по лабиринту.",
   "dungeon.crateSaving": "Твоя победа ещё сохраняется, поэтому Claus Crate пока нет. Загляни через минуту.",
   "dungeon.crateDevice": "Наш сервер не смог судить этот матч, поэтому он не принёс Claus Crate. Победи его ещё раз, чтобы получить кейс.",
-  "dungeon.tookYour": "Это стоило одного жетона, босс: {boss}."
+  "dungeon.tookYour": "Это стоило одного жетона {boss}."
 }
