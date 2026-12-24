@@ -63,6 +63,26 @@ export function boxesOf(name: string, root: HTMLElement): SpotBox[] {
   return [{ top: b.top + row * s, left: b.left + col * s, width: s, height: s, radius: 0, scale: 1 }];
 }
 
+/** What's on its way in or out on a part's screens now: a sheet slides up, a menu opens, a card grows. Not a board's pieces, nor what goes on for ever. */
+export const coming = (): Animation[] =>
+  document.getAnimations().filter((a) => {
+    const on = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+    return a.playState === "running" && a.effect!.getComputedTiming().endTime !== Infinity && !!on && !on.closest(".tut-over, .board.hb") && !!(on.closest(".tut-stage") || !on.closest("#app"));
+  });
+/** Whether what a step lights is in one of those: it's just opening. */
+export const opensWith = (moving: readonly Animation[], names: readonly string[]): boolean =>
+  names.some((n) => named(n).some((el) => moving.some((a) => (a.effect as KeyframeEffect).target!.contains(el))));
+/** What `read` finds with those where they come to rest. They're put back at once, before anything is drawn. */
+export function atRest<T>(moving: readonly Animation[], read: () => T): T {
+  const was = moving.map((a) => a.currentTime);
+  for (const a of moving) a.currentTime = a.effect!.getComputedTiming().endTime!;
+  try {
+    return read();
+  } finally {
+    moving.forEach((a, i) => (a.currentTime = was[i]!));
+  }
+}
+
 /** Brings what `name` lights to the middle of the page it's on (a phone's page is longer than its screen). */
 export const bringUp = (name: string): void => (named(SQUARE.exec(name)?.[2] ?? name)[0] ?? document.querySelector(".tut-stage .board.hb"))?.scrollIntoView({ block: "center" });
 
