@@ -1422,6 +1422,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   #1759: types, server 3,288, app and core 5,522, all passed. Its reviewer is archived; its helper makes the hunt-modes PR (tests only) from
   claude/crash-hunt. #1756 is live. **#1760 (Est. rating) opened** at 68f8bf66c, targeted, merge on green (diff and sheet read). Waiting on CI: #1757
   (44769cb61, reviewed), #1759 (6869e6c5c), #1760.
+- **Dec 24, 03:56Z: Languages 2 merged with main at eebb6347e**, reviewer's last read running. The author now also merges in 7cd822678, #1757 (44769cb61), #1759
+  (6869e6c5c) and #1760 (68f8bf66c), so ONE full run covers all; four pop-ups added to the languages guard. Then the final sha, PR text in
+  notes/pr-body-languages-2.md, full lane. #1755 is live. **Sign-up "Get back in"** built (b335b6c69), one line added about the email moving; Eric's two
+  stills come as eric-get-back-in-*.png on stills/signup-password; open its draft PR when the body comes (no CI on it yet). **boss-levels-2:** draw table
+  Easy 9.5, Medium 7, Hard 5, Very hard 3.5 in the final run (20 runners); Very easy and floors 1 to 13 untouched.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
