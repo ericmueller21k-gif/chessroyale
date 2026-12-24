@@ -150,7 +150,8 @@ test("solo 50 v 50: Leave in the votes goes home with nothing recorded; Resign m
   await expect.poll(() => phase(page), { timeout: 5_000 }).toBe("results");
   await expect(page.locator(".results h1")).toHaveText("You resigned");
   await expect(page.locator(".results .left-line")).toHaveText("Out in 100th place of 100.");
-  await expect(page.locator(".results")).toContainText("It counts as a loss.");
+  // (The confirm has just said it counts as a loss.)
+  await expect(page.locator(".results")).not.toContainText("It counts as a loss.");
   await page.waitForTimeout(2_000);
   expect(await phase(page)).toBe("results");
   // (Its end page: one gap (no blank line under "You resigned"), and nothing judged is one line, never an empty table: round 2c.)
@@ -290,7 +291,7 @@ test("online boss raid: one resigns, a bot takes the seat, the other plays on (a
   const confirm = await openConfirm(a, /^Resign\?$/, /^You'll leave this match and it counts as a loss\. A bot takes your seat\.$/);
   await confirm.getByRole("button", { name: /Resign/ }).click();
   await expect(a.locator(".results h1")).toHaveText("You resigned", { timeout: 10_000 });
-  await expect(a.locator(".results .left-line")).toHaveText(/^Out in \d+(st|nd|rd|th) place of 50\. A bot plays your seat\.$/);
+  await expect(a.locator(".results .left-line")).toHaveText(/^Out in \d+(st|nd|rd|th) place of 50\.$/);
   // This device forgot the seat: the app opened again lands home, not back in the match.
   expect(await a.evaluate((c) => localStorage.getItem(`brc.lobby.${c}`), code)).toBeNull();
   await a.getByRole("button", { name: "Home", exact: true }).click();

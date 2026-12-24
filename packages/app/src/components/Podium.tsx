@@ -149,7 +149,6 @@ export function CrowdPodium({
       <div class="pod-chart" ref={box} role="table" aria-label={t("results.allN", { n: rows.length })}>
         <div class="pod-row pod-title" role="row">
           <span>{t("results.allN", { n: rows.length })}</span>
-          <span class="pod-right">{t("results.outAtAMove")}</span>
         </div>
         <div class="pod-row pod-cols muted" role="row">
           <span>#</span>

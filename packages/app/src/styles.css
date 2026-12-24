@@ -34824,7 +34824,7 @@ body.cs-on .mm-scrim {
   position: sticky;
   top: 0;
   z-index: 2;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   border-top: 0;
   font-size: 13px;
   font-weight: 800;
@@ -34852,8 +34852,7 @@ body.cs-on .mm-scrim {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pod-num,
-.pod-right {
+.pod-num {
   text-align: right;
 }
 .pod-dot {

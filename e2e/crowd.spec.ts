@@ -447,7 +447,8 @@ test("cut from a bots' 50 v 50, \"Why was I cut?\" closed, then Skip to your res
   await page.getByRole("button", { name: "Skip to your result" }).click({ timeout: 60_000 });
   await expect(page.getByTestId("es-title")).toHaveText(/^Out at move \d+$/);
   await expect(page.getByTestId("es-line")).toHaveText(place);
-  await expect(page.locator(".results .left-line")).toHaveText("You left before the end. Your place stands.");
+  // (Those two say it all: no line under them.)
+  await expect(page.locator(".results .left-line")).toHaveCount(0);
 });
 
 test("a miss's words on a computer: whole on one line, above the chat (Dec 24)", async ({ page }) => {
@@ -573,12 +574,13 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
   }
   expect(await phase(page)).toBe("results");
   for (const k of ["play", "watching", "reveal", "poll", "stageBreak"]) expect(seen.has(k)).toBe(true);
-  await expect(page.locator(".team-result")).toBeVisible();
   // The headline (Dec 3, the first-hour review): out at a cut, "Out at move N" over your place; in at the end, your team's result. A gold
   // Play again between your row and the table of everyone, the only one on the page (Home is under the rewards).
   const out = await page.evaluate(() => ((window as any).match.standings().find((s: any) => s.isYou)?.outAtMove ?? null) as number | null);
   await expect(page.getByTestId("es-title")).toHaveText(out === null ? /^(Victory!|Defeat|A draw)$/ : `Out at move ${out}`);
   if (out !== null) await expect(page.getByTestId("es-line")).toHaveText(/^\d+(st|nd|rd|th) of 100$/);
+  // (How the game ended, in a line of its own only where the headline is where you went out.)
+  await expect(page.locator(".team-result")).toHaveCount(out === null ? 0 : 1);
   await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(1);
   const [yourRow, again, chart] = await Promise.all([".pod-you", ".pod-again", ".pod-chart"].map(async (sel) => (await page.locator(sel).boundingBox())!));
   expect(again!.y).toBeGreaterThanOrEqual(yourRow!.y + yourRow!.height);

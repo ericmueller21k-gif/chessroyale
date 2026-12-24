@@ -174,8 +174,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
     !left
       ? ""
       : resigned
-        ? [afk && t("results.missedMoves", { n: left.misses ?? 0 }), t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }), match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn")].filter(Boolean).join(" ")
-        : t("results.leftEarly");
+        ? [afk && t("results.missedMoves", { n: left.misses ?? 0 }), t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }), afk && match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn")].filter(Boolean).join(" ")
+        : "";
   // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
   // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
   const bossWords = !boss || pair
@@ -299,7 +299,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         <EndHeadline title={title} en={asEnglish(titled)} line={lined()} lineEn={tower ? tower.lineEn : asEnglish(lined)} tone={tone} />
         {left ? (
           // (Your place when you left; the match went on without you, or, solo, stopped there.)
-          !alone && (
+          !alone && resigned && (
             <p class="muted left-line" data-en-rows={enRows(leftWords)}>
               <span>{leftWords()}</span>
             </p>
@@ -334,9 +334,11 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}
         {/* (Match challenges, Dec 18: each one done or not, and the pieces they earned.) */}
         {bossResult && match.challenges?.result && <ChallengeResultCard list={match.challenges.list} result={match.challenges.result} />}
-        {/* You resigned: a loss on your record (a boss battle says nothing of the record: its counts just move, Eric, Nov 7). */}
-        {resigned && !bossResult && <p class="team-result bad">{t("results.countsLoss")}</p>}
-        {team && !bossResult && !left && !practice && (
+        {/* Removed for being away: a loss on your record (resigning, the confirm has just said so; a boss battle says nothing of the record: its
+            counts just move, Eric, Nov 7). */}
+        {afk && !bossResult && <p class="team-result bad">{t("results.countsLoss")}</p>}
+        {/* (Out at a cut, the headline is where you went out, so this says how the game ended: with you still in, the headline does.) */}
+        {team && !bossResult && !left && !practice && outAt !== null && (
           <p class={`team-result ${gameWinner === team ? "good" : gameWinner ? "bad" : ""}`}>
             {gameWinner === team
               ? t(team === "w" ? "results.whiteWonGame" : "results.blackWonGame")
