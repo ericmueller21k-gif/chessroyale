@@ -10154,12 +10154,6 @@ body:has(.gk-command) > .dk-plus {
   line-height: 1.4;
   color: #cfd3ff;
 }
-.crate-inside-head span {
-  font-family: system-ui, sans-serif;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
 .tier-row,
 .odds-more summary,
 .odds-bonus.none {
@@ -10364,17 +10358,6 @@ body:has(.gk-command) > .dk-plus {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 2px;
-}
-.odds-tier {
-  font-size: 12px;
-  font-weight: 800;
-  color: color-mix(in srgb, var(--tier) 75%, var(--text));
-}
-/* (On the narrowest phones the English takes two rows too: a Welcome Crate's "Ride · HunChess gold & black".) */
-@media (max-width: 375px) {
-  .odds-tier > .fit {
-    white-space: normal;
-  }
 }
 .odds-pct {
   font-weight: 900;

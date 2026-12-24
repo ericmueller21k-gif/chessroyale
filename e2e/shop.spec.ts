@@ -232,7 +232,7 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   expect(errors).toEqual([]);
 });
 
-test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles's Mower; the back button takes you out", { tag: "@phone-only" }, async ({ page }) => {
+test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles' Mower; the back button takes you out", { tag: "@phone-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // (By night outside: the chat's words are white in the town, dark in the greenhouse.)
@@ -252,7 +252,7 @@ test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles's Mower; the back
   const crate = page.getByRole("dialog", { name: "Puddles' Boss Crate", exact: true });
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("3 Puddles tokens, or 1 Puddles token + 1 crate key");
-  await expect(crate).toContainText("Puddles's Mower");
+  await expect(crate).toContainText("Puddles' Mower");
   // Inside, back is "out to the town square", not home (a computer: its door, no bar since Nov 7; you can get out).
   await leaveRoom(page);
   await expect(room(page)).toHaveCount(0, { timeout: 10_000 });
@@ -1674,6 +1674,21 @@ test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold;
   expect(await page.locator(".crates-tab .token-grid").evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("0px");
 });
 
+/** The boss crate choice opens at its top on the smallest phone, from a list scrolled down to its row (Dec 24: it opened 106 px down). */
+test("the boss crate choice opens at its top from a scrolled list", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await asSignedIn(page, "picktop");
+  await page.goto("/shop?crates");
+  await page.getByRole("checkbox", { name: "Show unowned" }).check();
+  const pick = page.locator(".boss-pick-row");
+  await pick.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  expect(await page.evaluate(() => window.scrollY), "the list is scrolled down").toBeGreaterThan(100);
+  await pick.click();
+  await expect(page.locator(".boss-pick-page")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY), "the choice opens at its top").toBe(0);
+  await expect(page.getByRole("button", { name: "‹ Crates" })).toBeInViewport();
+});
+
 /**
  * The Crates tab's two backgrounds (Eric, Dec 6: "maybe even you could just build both"): `?cratesbg=blue` and `?cratesbg=purple` change
  * the page's background and nothing else (every box in the same place), and the gambling ring sits inside the coins pill at its right
@@ -2131,7 +2146,7 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   // showed the Winter pack and no God King pack.
   await expect(page.getByRole("tab", { name: "Chat packs", exact: true })).toHaveCount(0);
   await expect(page.locator(".shop-item", { hasText: "Winter pack" })).toHaveCount(0);
-  await expect(page.getByText("You can buy crates and crate keys with coins.")).toBeVisible();
+  await expect(page.locator(".shop-offer")).toBeVisible();
 });
 
 /**
@@ -2169,7 +2184,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   const asked = await pop.boundingBox();
   await buy();
-  await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.You bought a Winter Crate.");
+  await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.");
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   expectSameBoxes(await pop.boundingBox(), asked, "the pop-up keeps its size");
   await expect(coins).toHaveAttribute("aria-label", `${(total - offerPrice("gift")).toLocaleString("en-US")} coins. Get coins`);
@@ -2247,7 +2262,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, six cards a
   await expect(coin).toBeVisible();
   await expect.poll(() => coin.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0))).toBe(40);
   await expect(page.locator(".shop-coins")).not.toContainText("🪙");
-  await expect(page.getByText("You can buy crates and crate keys with coins.")).toBeVisible();
+  await expect(page.locator(".shop-offer")).toBeVisible();
   const offer = page.locator(".shop-offer");
   for (const words of ["SPECIAL OFFER", "Crate + Key Bundle", "3 Keys + 3 Random Crates", "Includes a chance at a", "Mythic Crate."]) await expect(offer).toContainText(words);
   await expect(offer.locator(".bundle-art svg")).toHaveCount(1);

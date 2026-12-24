@@ -534,7 +534,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   at 450 ms a step, so even CI's slowest frames (300 ms apart) draw each walk ([2026-11-27-rides-test-pace.md](../decisions/2026-11-27-rides-test-pace.md)).
   **Its moving sound** (Nov 14, Eric: "one continuous sound"; [2026-11-14-ride-sounds.md](../decisions/2026-11-14-ride-sounds.md)): a
   ride listed in `RIDE_SOUND.rides` (its file `/sounds/rides/<id>.wav`) sounds as your own pawn moves on it, in the town and a shop's
-  room; standing, nothing; any other ride silent; on the game's sounds (the Sound switch, a hidden page). Sawyer's Dozer, Puddles's Mower, the Candy Cane Sled's bells (Nov 15; `bright`: round the 6 kHz softening, `gameBus(true)`) and Birdie's Train (Nov 23; `synth`: no file, his own medium train run made in code, looped over its last four puffs, `BIRDIE_RIDE_LOOP`; made as the town shows, before the audio too, never on a moving frame) (`kind: "loop"`)
+  room; standing, nothing; any other ride silent; on the game's sounds (the Sound switch, a hidden page). Sawyer's Dozer, Puddles' Mower, the Candy Cane Sled's bells (Nov 15; `bright`: round the 6 kHz softening, `gameBus(true)`) and Birdie's Train (Nov 23; `synth`: no file, his own medium train run made in code, looped over its last four puffs, `BIRDIE_RIDE_LOOP`; made as the town shows, before the audio too, never on a moving frame) (`kind: "loop"`)
   loop: a hard start and stop, no fades (Nov 16, Eric: "it should be a hard start and stop ... Like boingo";
   [2026-11-16-ride-sound-hard.md](../decisions/2026-11-16-ride-sound-hard.md)): full level and speed on your first moving frame; it
   counts as moving until `holdMs` (120) after your last moving frame, then stops. Each end takes 30 ms (`DECLICK_S`, the Sound
@@ -936,7 +936,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   where one reaches over the walking keys' column, in the middle of the room above them (`cardFloor`). The small cards stay over their
   speaker. Every card's labels and short lines centered: [2026-11-20-ui-centered.md](../decisions/2026-11-20-ui-centered.md).
 - **The crate's card** (Talk): in the middle of the room, **"Babur's Boss Crate"** / **"Puddles' Boss Crate"**, the crate's picture, its
-  prizes (the boss's ride first, always: Balloon Pup; Puddles's Mower; then **"+ 24 Beta Crate items, Common to Epic"**), the price line
+  prizes (the boss's ride first, always: Balloon Pup; Puddles' Mower; then **"+ 24 Beta Crate items, Common to Epic"**), the price line
   (**"3 Babur tokens, or 1 Babur token + 1 crate key"**, `BOSS_CRATE_PRICE` in core's settings), what you have (**"You have 2 Babur tokens
   and 1 crate key."**: `bossHoldings`, your locker's, drawn again whenever your account changes) and two buttons, **"Buy with 3 Babur
   tokens"** and **"Buy with 1 Babur token + 1 crate key"**, each greyed while you can't pay that way (`canAfford`), both through
@@ -1572,7 +1572,7 @@ noted wherever a slice changed one.
 - `e2e/shop.spec.ts` (Nov 2, inside a shop; phone and computer): Babur's card's "Go in", inside zoomed out (+ and − switch to Close and back), a tap
   on the Shopkeeper walks you up and its card's Talk opens "Babur's Boss Crate" (the price line, Balloon Pup, what you have, both buys
   greyed with nothing to pay), the header saying "Babur's Circus", then the view dragged back to the door, "Go out" and you're outside
-  at the tent's door ("Town square" again); Puddles' greenhouse: Drizzle's crate with Puddles's Mower, and the back button takes you out.
+  at the tent's door ("Town square" again); Puddles' greenhouse: Drizzle's crate with Puddles' Mower, and the back button takes you out.
   Round 2: an admin's test grants and both buys, the counts following and the card not growing (shop.md, "Boss tokens"); since Nov 2 the
   crates bought go into the inventory and are opened there with the usual strip. Nov 2: the home card's "Go in" alone; the chat's tone
   in each room (Babur's by day outside, Puddles' by night); a drag inside follows the finger as the town's, a finger and a mouse. Unit:
