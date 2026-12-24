@@ -1,3 +1,16 @@
+/* A length for `tan(atan2(a, b))` (a / b as a number: CSS can't divide two lengths yet) goes through one of these two, worked out in px first:
+   Safari read `78vw` or `100cqw` in there as 78 or 100 px (Dec 24: the boss and your pawn half their size on a phone's end page, gone on a
+   sideways iPad's). Set on the element that uses it. */
+@property --len-a {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --len-b {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 :root {
   /*
    * The window's height for the page: all of it, less the bands at the top while they show (the maintenance banner,
@@ -460,7 +473,9 @@ p {
        edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
        phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
        1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
-    --tz: clamp(1, min(tan(atan2(78vw, 560px)), tan(atan2(100dvh - var(--banner-h), 1000px))), 2);
+    --len-a: 78vw;
+    --len-b: calc(100dvh - var(--banner-h));
+    --tz: clamp(1, min(tan(atan2(var(--len-a), 560px)), tan(atan2(var(--len-b), 1000px))), 2);
   }
   /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
      legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
@@ -26409,7 +26424,8 @@ button.sq-tiny {
        over the laptop's 340 px (Dec 17, the ranked playtest's F01): where the board is held by the window's width (960 × 1080, 1280 × 1024)
        the column is 320 px, and the panel zoomed for the window's height had 218 to 230 px of room, its coin strip's words over each
        other.) */
-    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(100cqw, 340px))));
+    --len-a: 100cqw;
+    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(var(--len-a), 340px))));
     zoom: var(--dv-k);
     grid-row: 2;
     display: flex;
@@ -26437,7 +26453,8 @@ button.sq-tiny {
        below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line). Nor
        more than the laptop's 0.92 times the column's width over its 340 px (`--es-wide`): in a 320 px column "+18 RP" ran past the edge.) */
     --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
-    --es-wide: calc(0.92px * tan(atan2(100cqw / var(--dv-k), 340px)));
+    --len-a: calc(100cqw / var(--dv-k));
+    --es-wide: calc(0.92px * tan(atan2(var(--len-a), 340px)));
     --es-fit: max(0.55px, calc(((100cqh - 84px) / var(--dv-k) - 133px) / var(--es-b)));
     --es-b: calc(372 + 44 * max(1, var(--es-rows, 1) + var(--es-foot, 0)));
   }

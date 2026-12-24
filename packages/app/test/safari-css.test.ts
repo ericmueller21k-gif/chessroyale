@@ -2,13 +2,23 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
+const src = join(import.meta.dirname, "../src");
+const sheets = readdirSync(src, { recursive: true, encoding: "utf8" })
+  .filter((f) => f.endsWith(".css"))
+  .map((f) => ({ f, css: readFileSync(join(src, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "") }));
+
 /** Safari knows `user-select` only as `-webkit-user-select` (the page itself is unselectable), so words to copy need both names. */
 test("words a player can select are selectable in Safari too", () => {
-  const src = join(import.meta.dirname, "../src");
-  const missing = readdirSync(src, { recursive: true, encoding: "utf8" })
-    .filter((f) => f.endsWith(".css"))
-    .flatMap((f) => [...readFileSync(join(src, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  const missing = sheets.flatMap(({ f, css }) =>
+    [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter(([, , body]) => /(^|[;\s])user-select: (text|all)/.test(body!) && !/-webkit-user-select: (text|all)/.test(body!))
       .map(([, selector]) => `${f}: ${selector!.trim()}`));
   expect(missing).toEqual([]);
+});
+
+/** Safari read a `vw`, `dvh` or `cqw` inside `atan2()` as bare px (Dec 24): each goes through a registered length (styles.css, `--len-a`). */
+test("a length divided with tan(atan2()) comes through --len-a or --len-b", () => {
+  const uses = sheets.flatMap(({ f, css }) => [...css.matchAll(/atan2\(([^,]{0,40})/g)].map(([, a]) => `${f}: ${a}`));
+  expect(uses.length).toBeGreaterThan(8);
+  expect(uses.filter((u) => !/: var\(--len-[ab]\)/.test(u))).toEqual([]);
 });

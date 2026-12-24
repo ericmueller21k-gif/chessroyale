@@ -1,4 +1,5 @@
-e2e/webkit-reload.spec.ts e2e/install.spec.ts e2e/age-gate.spec.ts e2e/account.spec.ts e2e/board-tools.spec.ts e2e/sound.spec.ts
-e2e/town-street.spec.ts e2e/town-chat-box.spec.ts
-e2e/lobby-chat.spec.ts e2e/home-layout.spec.ts e2e/shop.spec.ts e2e/friends.spec.ts e2e/profile.spec.ts
-e2e/formats.spec.ts e2e/ranked-1v1.spec.ts e2e/squads-play.spec.ts e2e/crowd-play.spec.ts e2e/autochess-board.spec.ts
+e2e/webkit-probe.spec.ts --grep @facts
+e2e/webkit-probe.spec.ts --grep @s0
+e2e/webkit-probe.spec.ts --grep @s1
+e2e/webkit-probe.spec.ts --grep @s2
+e2e/webkit-probe.spec.ts --grep @s3

@@ -86,24 +86,32 @@ for (const [i, scene] of SCENES.entries()) for (const s of SIZES)
     expect(b.errors.filter((e) => e.startsWith("PAGE")), "page errors in WebKit").toEqual([]);
   });
 
+const PROBE = `<style>@property --l { syntax: "<length>"; inherits: false; initial-value: 0px; }</style>
+<div id=o style="position:absolute;left:0;top:0;width:200px;zoom:2"><div id=z style="width:100px;height:50px;font-size:10px;margin-left:10px">word</div>
+<svg id=v width=40 height=40 viewBox="0 0 40 40" style="display:block"><rect id=vr x=10 y=10 width=20 height=20 /></svg><div id=t style="transform:translateX(20px);width:30px;height:10px"></div>
+<div id=f style="position:fixed;left:30px;top:200px;width:50px;height:20px"></div></div>
+<div style="container-type:inline-size;width:300px"><div id=a1 style="width:calc(100px * tan(atan2(50vw, 100px)))"></div><div id=a2 style="--l:50vw;width:calc(100px * tan(atan2(var(--l), 100px)))"></div>
+<div id=a3 style="width:calc(100px * tan(atan2(100cqw, 100px)))"></div><div id=a4 style="--l:100cqw;width:calc(100px * tan(atan2(var(--l), 100px)))"></div>
+<div id=a5 style="width:calc(100px * tan(atan2(50dvh, 100px)))"></div><div id=a6 style="--l:50dvh;width:calc(100px * tan(atan2(var(--l), 100px)))"></div><div id=a7 style="--l:calc(100cqw - 24px);width:calc(100px * tan(atan2(var(--l), 100px)))"></div></div>
+<button id=b style="appearance:auto">x</button><button id=b2 style="border:0;background:none">x</button>`;
 test("facts: what this WebKit does @facts", async () => {
   const s = SIZES[0]!;
-  const facts = (page: Page) => page.evaluate(async () => {
-    document.body.innerHTML = `<div id=o style="position:absolute;left:0;top:0;width:200px;zoom:2"><div id=z style="width:100px;height:50px;font-size:10px;margin-left:10px">word</div></div><div id=s style="position:absolute;top:300px;user-select:text">copy me</div><div id=n style="-webkit-user-select:none"><span id=c style="user-select:text">code</span></div>`;
-    const z = document.getElementById("z")!, r = z.getBoundingClientRect(), cs = getComputedStyle(z);
-    const range = document.createRange(); range.selectNodeContents(z);
-    const c = document.createElement("canvas"), g = c.getContext("2d")!;
-    g.filter = "brightness(0.5)"; g.fillStyle = "#fff"; g.fillRect(0, 0, 2, 2);
-    const ro = await new Promise((ok) => new ResizeObserver((e) => ok([e[0]!.contentRect.width, e[0]!.contentBoxSize[0]!.inlineSize])).observe(z));
-    const io = await new Promise((ok) => new IntersectionObserver((e) => ok([e[0]!.boundingClientRect.x, e[0]!.boundingClientRect.width])).observe(z));
-    return {
-      ua: navigator.userAgent, zoom: { rect: [r.x, r.y, r.width, r.height], range: range.getBoundingClientRect().height, offsetWidth: z.offsetWidth, offsetLeft: z.offsetLeft, clientWidth: z.clientWidth, csWidth: cs.width, csFont: cs.fontSize, ro, io, css: (z as any).currentCSSZoom },
-      hit: document.elementFromPoint(100, 40)?.id, canvasFilter: [...g.getImageData(0, 0, 1, 1).data], selectText: getComputedStyle(document.getElementById("c")!).webkitUserSelect,
-      has: { ric: typeof requestIdleCallback, offscreen: typeof OffscreenCanvas, checkVisibility: typeof Element.prototype.checkVisibility, roundRect: typeof g.roundRect, segmenter: typeof Intl.Segmenter, wake: "wakeLock" in navigator, vibrate: "vibrate" in navigator, webgl2: !!document.createElement("canvas").getContext("webgl2"), touch: typeof Touch, textWrap: CSS.supports("text-wrap", "balance"), scrollbar: CSS.supports("scrollbar-width", "none"), mp3: document.createElement("audio").canPlayType("audio/mpeg"), webm: document.createElement("video").canPlayType("video/webm"), mp4: document.createElement("video").canPlayType("video/mp4") },
-    };
-  });
+  const facts = async (page: Page) => {
+    await page.evaluate((h) => {
+      document.body.innerHTML = h; document.body.style.cssText = "margin:0";
+      addEventListener("pointerdown", (e) => ((window as any).hit = [e.clientX, e.clientY, e.offsetX, e.offsetY, (e.target as Element).id]), true);
+    }, PROBE);
+    await page.mouse.move(100, 40); await page.mouse.down(); await page.mouse.up();
+    return page.evaluate(() => {
+      const box = (id: string) => { const r = document.getElementById(id)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
+      const css = (id: string) => { const c = getComputedStyle(document.getElementById(id)!); return [c.padding, c.color, c.fontSize]; };
+      return { hit: (window as any).hit, boxes: Object.fromEntries(["o", "z", "v", "vr", "t", "f"].map((i) => [i, box(i)])), atan: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((i) => [i, box("a" + i)[2]])), button: css("b"), bare: css("b2"), std: "currentCSSZoom" in Element.prototype };
+    });
+  };
+  // The raw browser (a page without the app), then the app's page with its own answer for a zoomed box.
+  const raw = async (b: Browser) => { const c = await b.newContext(ctxOf(s)); const p = await c.newPage(); const f = await facts(p); await c.close(); return f; };
   const [a, b] = await Promise.all([open(cr, s, "/?scene=handbook"), open(wk, s, "/?scene=handbook")]);
-  const txt = JSON.stringify({ chromium: await facts(a.page), webkit: await facts(b.page) }, null, 1);
+  const txt = JSON.stringify({ chromium: await raw(cr), webkit: await raw(wk), chromiumApp: await facts(a.page), webkitApp: await facts(b.page) });
   writeFileSync(`${OUT}/facts.json`, txt);
   console.log(txt);
 });

@@ -2,6 +2,8 @@
 // tablet held sideways lays the page out at the laptop's width (tablet-across.ts; Eric, Dec 7), asking through it.
 import { SIZES_PATH, sizesFrame } from "./sizes/device.ts";
 import "./tablet-across.ts";
+// (Safari's boxes in a zoomed page, before anything measures one.)
+import "./zoom-rects.ts";
 import { render } from "preact";
 import { checkBan, isBanned, watchBans } from "./ban.ts";
 import "./board/pieces.css";
