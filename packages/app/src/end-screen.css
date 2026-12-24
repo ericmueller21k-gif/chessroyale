@@ -1303,7 +1303,8 @@
   }
 }
 @media (max-width: 899px) and (max-height: 720px) {
-  .es-screen.boss-results,
+  /* (Not a 1 v 1's end page, which is `boss-results` too and has no boss to make room for.) */
+  .es-screen.boss-results:not(.dv-end),
   .es-screen.boss-results:has(.ls-card, .tw-climb) {
     --es-gap: 6px;
     --es-gap-in: 4px;
