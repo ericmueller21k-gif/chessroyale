@@ -3918,8 +3918,11 @@ export function App() {
         return out;
       }, leave);
     // (Your party: its screen once you're in it, or home if it couldn't be asked. Not if Home was tapped meanwhile.)
-    if (queued.partyPass && currentParty("crowd")) void next(() => openCrowdParty().then(() => onScreen.current === queued));
-    else leavingSearchFirst(() => void next(() => playNow("crowd", type)));
+    if (queued.partyPass && currentParty("crowd")) {
+      // (This match is over for the party: left its pass, the party's effect would close the party we go back to as this lobby's own.)
+      crowdPass.current = null;
+      void next(() => openCrowdParty().then(() => onScreen.current === queued));
+    } else leavingSearchFirst(() => void next(() => playNow("crowd", type)));
   };
   const screen = renderPhase(match, {
     // (Home from a match's results, or a lobby's Leave: home itself, not the Boss raid screen it may have started from.
