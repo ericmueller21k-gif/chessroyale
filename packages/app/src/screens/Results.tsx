@@ -1,7 +1,7 @@
 import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
 import { MiniBoard } from "../components/MiniBoard.tsx";
-import { elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
+import { bossEndAlone, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
@@ -86,7 +86,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
     .slice(0, 3);
   // A boss battle is won or lost against the boss: your place is only your rank in the crowd. (Alone, you're always
   // "1st of 1", which used to read "You won the match!" right above "The Iron Bishop won.")
-  const alone = !!bossResult && match.totalPlayers === 1;
+  const alone = bossEndAlone(match);
   // You left before the end: you resigned (a loss), or you were already out (your place stood; no winner yet).
   const left = match.phase.kind === "results" ? match.phase.left : undefined;
   // (Crowd 50 v 50's removal for being away counts as resigning: CrowdMisses.)

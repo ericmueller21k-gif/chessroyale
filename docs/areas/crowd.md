@@ -368,6 +368,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
     seat or the last of a side; otherwise `runner.retire`). Before move 1 nothing is recorded (`runner.withdraw` if no
     bot sits in). Already out: their place is recorded with everyone's at the end. The match stays ranked as it was.
     Places are out of everyone the match began with (`totalPlayers`: the standings' rows, never the lobby's list, which loses a leaver; Dec 24).
+    A boss battle everyone else left keeps its layout, and its end page has no crowd lines (`bossEndAlone`; `phase.lastOne`, set as it ends).
   - **Away:** gone longer than `LEAVING.awayMs` (120 s) is resigning (`sweepAway`); in 50 v 50 so is the 4th miss in a game (the AFK rule, above); a move locks once everyone still
     here has moved (`roundDone`). Nobody left: the match ends at once and the lobby closes (`wrapUpIfEmpty`).
 - **The 50 v 50 rework (Eric, Nov 16; `notes/designs/crowd-rework.md` on `design/crowd-rework`): every 50 v 50 plays it since

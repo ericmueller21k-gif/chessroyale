@@ -1121,6 +1121,8 @@ export class NetMatch implements GameView {
       // (The 50 v 50 rework: the podium's titles; the standings' rows carry each player's out at move and points a move.)
       ...(m.podium ? { podium: m.podium } : {}),
       ...(m.bossResult ? { bossResult: m.bossResult } : {}),
+      // (Kept as it was at the end: a friend who goes home from the end page doesn't change yours.)
+      ...(this.players.length === 1 ? { lastOne: true as const } : {}),
       // (The Hidden Boss's bullet clock ran out: he won on time.)
       ...(m.timeout ? { timeout: true } : {}),
       ...(m.carrots ? { carrots: true } : {}),

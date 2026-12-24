@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { START_FEN } from "@chessroyale/chess";
 import { estimateRating, openRating } from "@chessroyale/core";
+import { bossEndAlone } from "../src/game.ts";
 import { NetMatch } from "../src/net.ts";
 
 // The 50 v 50's votes during the game and Extra time in the online app (the review of #1186): a cut player can't vote (S1), "X is on
@@ -182,4 +183,20 @@ it("the places are out of everyone the match began with, after somebody left its
   lobby(["me", "p2"]);
   expect(m.totalPlayers).toBe(3);
   expect(m.totalPlayers).toBe(m.standings().length);
+});
+
+it("a boss battle's end page speaks to you alone once everyone else has left, and keeps a crowd's lines when they were there to the end (Dec 24)", () => {
+  const end = (before: string[], after: string[]) => {
+    const { m, tell } = app([]);
+    const lobby = (ids: string[]) => tell({ t: "lobby", players: ids.map((id) => ({ id, name: id, isBot: false, connected: true })), hostId: "me", started: true, lobbySize: 2 });
+    lobby(["me", "p2"]);
+    tell(midVote([standing("me", "Ann", "w"), standing("p2", "Bo", "w")]));
+    lobby(before);
+    tell({ t: "results", placements: { me: 1, p2: 2 }, winner: "Ann", gameWinner: null, bossResult: "boss", lossesByStage: {} });
+    lobby(after);
+    return { alone: bossEndAlone(m), of: m.totalPlayers };
+  };
+  expect(end(["me"], ["me"]), "Bo left during the battle").toEqual({ alone: true, of: 2 });
+  expect(end(["me", "p2"], ["me", "p2"]), "Bo played to the end").toEqual({ alone: false, of: 2 });
+  expect(end(["me", "p2"], ["me"]), "Bo went home from the end page").toEqual({ alone: false, of: 2 });
 });
