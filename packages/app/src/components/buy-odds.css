@@ -80,8 +80,22 @@
 .bo-gems.many li > span {
   --room: 6px;
 }
+/* (One word where the English has two, "Vitrail": in the English words' box, which keeps both its lines.) */
 .bo-gems.many li > .one {
-  --room: 0px;
+  position: relative;
+  width: min-content;
+  min-width: 0;
+  margin: 0;
+}
+.bo-gems.many .one::before {
+  content: attr(data-en);
+  visibility: hidden;
+}
+.bo-gems.many .one > .fit {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
 }
 .bo-gems.many li > .two {
   width: min-content;
