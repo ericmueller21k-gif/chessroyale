@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { openProfile } from "../profile-nav.ts";
 
@@ -32,7 +33,7 @@ export function PlayerName({
       class={`player-name${cls ? ` ${cls}` : ""}`}
       data-fit={fit === "two" ? "two" : fit ? "" : undefined}
       data-tut={tut}
-      aria-label={`${you ? "Your" : `${name}'s`} profile`}
+      aria-label={you ? t("common.yourProfile") : t("common.profileOf", { name })}
       onClick={(e) => {
         // (Names sit in rows and sheets that react to taps of their own.)
         e.stopPropagation();

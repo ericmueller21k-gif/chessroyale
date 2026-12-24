@@ -9,7 +9,7 @@ import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { partyBrush } from "../board/logic.ts";
 import { seenFen, seenSan } from "../camo.ts";
-import { championWords } from "../champion-on.ts";
+import { championWho } from "../champion-on.ts";
 import { COUNT_FROM_SECONDS, CenterCount, TimerBar, useTicks } from "../components/Countdown.tsx";
 import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
@@ -23,7 +23,7 @@ import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
 import { PowerUps } from "../components/PowerUpButton.tsx";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
-import { Extra, Long, Say, Short } from "../components/DockWords.tsx";
+import { Extra, Long, Say, marked } from "../components/DockWords.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LiveGhosts, OneVOneBanner, LinkDown, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
@@ -45,8 +45,9 @@ import { REFUSED_MS, refusedLine, stormLine, swapLine, throughLine, trainLine } 
 import { Hud } from "./Hud.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { notTwice } from "../characters/said.ts";
-import { lang, t as tx } from "../i18n/index.ts";
+import { dec, lang, t as tx } from "../i18n/index.ts";
 import { useFitLines } from "../components/Fit.tsx";
+import { countWord } from "../boss-words.ts";
 
 const HINT_BRUSHES = ["green", "blue", "yellow"] as const;
 const DARK_COST = BOSS_POWERS.darkTryCost;
@@ -223,7 +224,7 @@ export function PlayScreen({
   const view = match.boss ? crowdView(match.boss, side) : { orientation: side === "w" ? ("white" as const) : ("black" as const), turn: 0 as const };
   const orientation = view.orientation;
   const arrows: Arrow[] = [
-    ...(!waiting && hint && !history.browsing ? hint.map((h, i) => ({ move: h.move, brush: HINT_BRUSHES[i]!, label: (h.expected * 100).toFixed(1) })) : []),
+    ...(!waiting && hint && !history.browsing ? hint.map((h, i) => ({ move: h.move, brush: HINT_BRUSHES[i]!, label: dec(h.expected * 100) })) : []),
     ...(barred && !waiting && !history.browsing ? [{ move: barred, brush: "paleGrey" as const, label: "✕" }] : []),
     // A Boss Battle party: everyone's pick this turn, live, an arrow in each one's color (yours too).
     ...(partySeats && !waiting && !history.browsing ? (match.livePicks() ?? []).filter((p) => p.at <= now && partySeats[p.playerId] !== undefined).map((p) => ({ move: p.move, brush: partyBrush(partySeats[p.playerId]!) })) : []),
@@ -413,41 +414,39 @@ export function PlayScreen({
             striking ? (
               <span>
                 <strong>
-                  <Glyph id="crown" /> {championWords().He} strikes<Long> the boss</Long>!
-                </strong> <Extra><span class="muted">Clock stopped.</span></Extra>
+                  <Glyph id="crown" /> {marked("boss.dock.strikes", { champion: championWho() })}
+                </strong> <Extra><span class="muted">{tx("boss.dock.clockStopped")}</span></Extra>
               </span>
             ) : stalling ? (
               // (Dash's stall skit: the clock stands still for it; DashStall.tsx.)
               <span>
-                <strong>{stall!.beat === "slam" ? "Hurry up!" : "He moved again?!"}</strong> <Extra><span class="muted">Clock stopped.</span></Extra>
+                <strong>{tx(stall!.beat === "slam" ? "boss.dock.hurryUp" : "boss.dock.movedAgain")}</strong> <Extra><span class="muted">{tx("boss.dock.clockStopped")}</span></Extra>
               </span>
             ) : waiting && alone && picked ? (
               // Alone, your move is simply played: the boss is already thinking about its reply. (A floor of several: the boss to move
               // next, by name: audit 2, finding 1.)
               <span>
-                <Dots /> <strong>{sideOf(match.boss) ? match.boss.name : "The boss"}</strong><Extra> is thinking</Extra>…
+                <Dots /> {marked("boss.dock.thinking", {}, { boss: <strong>{sideOf(match.boss) ? match.boss.name : tx("boss.theBoss")}</strong> })}
               </span>
             ) : waiting ? (
               <span>
                 {/* (How many have picked: a raid's crowd, "16/50 picked", as the line above the board said.) */}
-                <Dots /> <strong>{picked ? "Move in." : note?.out ? "Out of tries." : "Time's up."}</strong>{" "}
-                {!alone && <span class="muted">{doneCount}/{alive.length}<Extra> picked</Extra></span>}
-                {alive.length > 1 && <Long><span class="muted"> · Waiting for the others</span></Long>}
+                <Dots /> <strong>{tx(picked ? "match.moveIn" : note?.out ? "boss.dock.outOfTries" : "match.timesUp")}</strong>{" "}
+                {!alone && <span class="muted">{marked("boss.dock.pickedOf", { n: doneCount, of: alive.length })}</span>}
+                {alive.length > 1 && <Long><span class="muted">{tx("boss.dock.waitingOthers")}</span></Long>}
               </span>
             ) : intro ? (
-              <span class="muted">Get ready…</span>
+              <span class="muted">{tx("boss.dock.getReady")}</span>
             ) : strike?.mine && !match.boss.staggerNext ? (
               <span>
-                <strong>Strike called.</strong>{" "}
-                <span class="muted">
-                  {strike.calls}/{strike.needed} needed.<Long> Pick your move.</Long>
-                </span>
+                <strong>{tx("boss.dock.strikeCalled")}</strong>{" "}
+                <span class="muted">{marked("boss.dock.strikeNeeds", { n: strike.calls, of: strike.needed })}</span>
               </span>
             ) : duelTurn(own("pig")!) ? (
               // Wrangler's showdown: the rule the player must play by, whole, for the whole turn. (Not the power's
               // name: its banners said it.)
               <span class="duel-note">
-                <strong><Long>Take one of his {duelCount(own("pig")!) === 2 ? "two" : "three"} duels.</Long><Short>Take a duel.</Short></strong>
+                <strong>{marked("boss.dock.takeDuel", { count: countWord(duelCount(own("pig")!)) })}</strong>
               </span>
             ) : refusedNow ? (
               // A move of yours a power refused: why, the dock's whole line for a moment (refused.ts; the box around
@@ -461,34 +460,34 @@ export function PlayScreen({
             ) : partyPick ? (
               // A party: your pick is your arrow, and can change until the last pick resolves the turn.
               <span>
-                <strong>Your pick is in.</strong> <span class="muted">{doneCount}/{alive.length} picked</span>
+                <strong>{tx("boss.dock.pickIn")}</strong> <span class="muted">{tx("match.pickedOf", { n: doneCount, of: alive.length })}</span>
               </span>
             ) : strand && (note?.forced || note?.blackout) ? (
               // Boss alone: the 3rd or 7th bulb out, the dark moves for you; the last, the battle is his. The whole line.
               <span class="dark-note" role="status">
-                {note.blackout ? "Your last bulb is out." : "The dark moves for you."}
+                {tx(note.blackout ? "boss.dock.lastBulb" : "boss.dock.darkMoves")}
               </span>
             ) : (
               <span>
                 {/* (A wrong try into the dark: in a narrow box what it cost says it alone. Dec 23, the layout audit's 94.) */}
-                <strong>{note && !note.pending ? <Long>Your move.</Long> : "Your move."}</strong>{" "}
+                <strong>{note && !note.pending ? <Long>{tx("match.yourMove")}</Long> : tx("match.yourMove")}</strong>{" "}
                 {/* (How many have picked goes first when something else is said after it.) */}
-                {!alone && (note || hint !== null || barred || bulletOn(match.boss) || match.boss.staggerNext ? <Long><span class="muted">{doneCount}/{alive.length} picked </span></Long> : <span class="muted">{doneCount}/{alive.length} picked </span>)}
+                {!alone && (note || hint !== null || barred || bulletOn(match.boss) || match.boss.staggerNext ? <Long><span class="muted">{tx("match.pickedOf", { n: doneCount, of: alive.length })} </span></Long> : <span class="muted">{tx("match.pickedOf", { n: doneCount, of: alive.length })} </span>)}
                 {note && !note.pending && strand ? (
                   // Boss alone: your own attempt into the dark wasn't legal: a bulb out, and how many are left.
                   <span class="dark-note" role="status">
-                    Bulb out · {strand.of - strand.out} left
+                    {tx("boss.dock.bulbOut", { n: strand.of - strand.out })}
                   </span>
                 ) : note && !note.pending ? (
                   // Your own attempt into the dark wasn't legal: what it cost, and the tries you have left.
                   <span class="dark-note" role="status">
-                    −{DARK_COST} · {DARK_TRIES - note.tries} {DARK_TRIES - note.tries === 1 ? "try" : "tries"} left
+                    {tx("boss.dock.darkCost", { cost: DARK_COST, n: DARK_TRIES - note.tries })}
                   </span>
                 ) : note?.pending ? (
-                  <span class="muted">Into the dark…</span>
+                  <span class="muted">{tx("boss.dock.intoDark")}</span>
                 ) : hint !== null ? (
                   <span class="muted">
-                    <Glyph id="bolt" /> {hint.length ? "Top 3" : <>Asking<Extra> the engine</Extra>…</>}
+                    <Glyph id="bolt" /> {hint.length ? tx("boss.dock.top3") : marked("boss.dock.asking")}
                   </span>
                 ) : barred ? (
                   <span class="muted barred-note">✕ {seenSan(board.fen, barred)}</span>
@@ -496,10 +495,10 @@ export function PlayScreen({
                   // (The Hidden Boss's bullet clock, on every move to the end; once he has added time per move, the time
                   // control too: "Bullet 1+10". What's left in your bank is the dock's clock, at the box's right.)
                   <span class="bullet-note">
-                    <strong>Bullet{bulletIncrementOn(match.boss) ? `\u00a0${bulletControl(bulletIncrementOn(match.boss))}` : ""}</strong>
+                    <strong>{tx("boss.ultBullet")}{bulletIncrementOn(match.boss) ? `\u00a0${bulletControl(bulletIncrementOn(match.boss))}` : ""}</strong>
                   </span>
                 ) : (
-                  match.boss.staggerNext && <span class="muted"><Long>Boss staggered.</Long><Short>Staggered.</Short></span>
+                  match.boss.staggerNext && <span class="muted">{marked("boss.dock.staggered")}</span>
                 )}
               </span>
             )
@@ -534,7 +533,7 @@ export function PlayScreen({
                 {hint.map((h, i) => (
                   <li key={h.move} class={`hint-${HINT_BRUSHES[i]}`}>
                     <strong>{h.san}</strong>
-                    <span>{(h.expected * 100).toFixed(1)}%</span>
+                    <span>{dec(h.expected * 100)}%</span>
                   </li>
                 ))}
               </ol>

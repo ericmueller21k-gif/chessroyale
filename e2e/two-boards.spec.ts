@@ -11,7 +11,17 @@ import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.
 import { KING_LINES } from "../packages/app/src/godKing.ts";
 import { TEACHING_LINES } from "../packages/app/src/power-tips.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
-import { TWO_BOARD_LINES as L } from "../packages/app/src/two-boards-lines.ts";
+import BOSS_WORDS from "../packages/app/src/i18n/boss/en.json" with { type: "json" };
+
+/** The match's own words, as i18n/boss has them (the pick's with the God King's "he"). */
+const L = {
+  wonMark: BOSS_WORDS["boss.two.wonMark"],
+  pickMove: BOSS_WORDS["boss.two.pickMove"].replace("{champion|he|she}", "he"),
+  resignNote: BOSS_WORDS["boss.two.resignNote"],
+  resultWon: BOSS_WORDS["boss.two.won"],
+  resultLost: (name: string) => `${name} wins`,
+  resultTime: BOSS_WORDS["boss.two.time"],
+};
 
 const TB = "/?nolanding&debug&twoboards=1&brain=stockfish";
 

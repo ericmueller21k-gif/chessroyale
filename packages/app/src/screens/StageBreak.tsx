@@ -3,7 +3,7 @@ import { MiniBoard } from "../components/MiniBoard.tsx";
 import { RaceTower } from "../components/RaceTower.tsx";
 import { exitFor, exitMatch } from "../match-exit.ts";
 import { MatchMenu } from "../components/MatchMenu.tsx";
-import { t } from "../i18n/index.ts";
+import { lang, t } from "../i18n/index.ts";
 
 export function StageBreakScreen(props: {
   match: GameView;
@@ -71,6 +71,9 @@ export function nth(n: number): string {
   const end = ordinal(n);
   return t(end === "st" ? "match.nthSt" : end === "nd" ? "match.nthNd" : end === "rd" ? "match.nthRd" : "match.nthTh", { n });
 }
+
+/** The room a place has in English ("3rd"), so a language's narrower one ("3.") leaves the words beside it where they are; none in English. */
+export const nthRoom = (n: number | null | undefined): string | undefined => (n && lang() !== "en" ? `${n}${ordinal(n)}` : undefined);
 
 export function ordinal(n: number) {
   const s = ["th", "st", "nd", "rd"];

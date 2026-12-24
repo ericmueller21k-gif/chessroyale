@@ -69,5 +69,6 @@
   "queue.findingOpponent": "Finding an opponent",
   "queue.difficulty": "Difficulty",
   "queue.stars": "Difficulty: {n} of 5 stars",
-  "queue.hidePuzzles": "Hide puzzles"
+  "queue.hidePuzzles": "Hide puzzles",
+  "queue.squads": "Squads · 8 squads of 4"
 }

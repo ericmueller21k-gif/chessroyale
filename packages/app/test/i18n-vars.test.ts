@@ -14,7 +14,7 @@ const words: Record<string, string> = Object.assign({}, ...files.filter((f) => /
 const holes = (key: string) => [...new Set([...words[key]!.matchAll(/\{(\w+)(?:\|[^{}]*)?\}/g)].map((m) => m[1]!))];
 
 /** The functions that say a text by its key, their values second (`rich` has a third argument for the plain ones); `<Fit k vars>` is the same. */
-const SAYS = new Set(["t", "tx", "say", "tt", "rich", "inEnglish", "dockSay"]);
+const SAYS = new Set(["t", "tx", "say", "tt", "rich", "inEnglish", "dockSay", "marked"]);
 
 /** The keys an expression can be: a key, or a choice between keys; null when it's anything else. */
 function keysOf(e: ts.Expression): string[] | null {

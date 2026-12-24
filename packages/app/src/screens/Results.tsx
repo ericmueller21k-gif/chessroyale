@@ -6,14 +6,15 @@ import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { nth } from "./StageBreak.tsx";
-import { asEnglish, t, type Key } from "../i18n/index.ts";
+import { asEnglish, dec, t, type Key } from "../i18n/index.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
+import { bossIn } from "../boss-words.ts";
 import { fromServer } from "../i18n/server-line.ts";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
-import { GUEST_LINES, bossInText, crowdFinalists, openRating, rankedMinHumans } from "@chessroyale/core";
+import { GUEST_LINES, crowdFinalists, openRating, rankedMinHumans } from "@chessroyale/core";
 import { limitedGuest, youngGuest } from "../account.ts";
 import { goSignUp } from "../signup-prompt.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -138,7 +139,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         ? t(tone === "win" ? "results.victory" : tone === "loss" ? "results.defeat" : "results.draw")
         : t("results.placeOf", { place: nth(placement), of: match.totalPlayers });
   const title = titled();
-  const name = boss ? bossInText(boss.name, true) : "";
+  const name = boss ? bossIn(boss.name, true) : "";
   const lined = () => tower
     ? tower.line
     : pair
@@ -152,7 +153,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
             ? t("results.bossDefeated", { boss: name })
             : bossResult === "boss"
               ? t("results.bossWins", { boss: name })
-              : t("results.bossDraw", { boss: bossInText(boss.name) })
+              : t("results.bossDraw", { boss: bossIn(boss.name) })
       : bossResult
         ? ""
         : left && outAt === null
@@ -170,16 +171,16 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
       ? `${NO_RESULT_LINE} ${t(noResult === "board" ? "results.nothingCounts" : "results.placeStands")}`
       : simul
         ? simul.won === simul.of
-          ? t("results.beatOnAll", { boss: bossInText(boss.name), of: simul.of })
-          : t("results.wonSome", { boss: bossInText(boss.name, true), n: simul.won, of: simul.of })
+          ? t("results.beatOnAll", { boss: bossIn(boss.name), of: simul.of })
+          : t("results.wonSome", { boss: bossIn(boss.name, true), n: simul.won, of: simul.of })
         : bossResult === "boss" && (onTime || byCarrots || byBlackout)
-          ? t(onTime ? "results.bossWonTime" : byCarrots ? "results.bossWonCarrots" : "results.bossWonBulbs", { boss: bossInText(boss.name, true) })
+          ? t(onTime ? "results.bossWonTime" : byCarrots ? "results.bossWonCarrots" : "results.bossWonBulbs", { boss: bossIn(boss.name, true) })
           : !alone
             ? bossResult === "crowd"
-              ? t("results.crowdBeat", { boss: bossInText(boss.name) })
+              ? t("results.crowdBeat", { boss: bossIn(boss.name) })
               : bossResult === "boss"
-                ? t("results.bossWon", { boss: bossInText(boss.name, true) })
-                : t("results.bossDrawLine", { boss: bossInText(boss.name) })
+                ? t("results.bossWon", { boss: bossIn(boss.name, true) })
+                : t("results.bossDrawLine", { boss: bossIn(boss.name) })
             : null;
   // (The middle of the rewards: a tower floor's bosses 1-2-1 and your pawn; another boss battle's boss and your pawn (ResultDuo); the
   // 50 v 50's podium; Classic's trophy.)
@@ -385,7 +386,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
                     {rows.map((r, i) => (
                       <tr key={r.label}>
                         <td><span class="fit-own"><FitWords words={r.label} en={rowsEn[i]!.label} hold /></span></td>
-                        <td><span class="fit-own"><Fit k="results.pts" vars={{ n: r.avg.toFixed(1) }} hold /></span></td>
+                        <td><span class="fit-own"><Fit k="results.pts" vars={{ n: dec(r.avg) }} hold /></span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -403,7 +404,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
                   <MiniBoard fen={applyMove(best.fen, best.move!)} lastMove={best.move} orientation={best.fen.split(" ")[1] === "w" ? "white" : "black"} />
                   <p>
                     {best.san}: {best.roundScore >= 0 ? "+" : ""}
-                    {best.roundScore.toFixed(1)}
+                    {dec(best.roundScore)}
                   </p>
                 </div>
               )}
@@ -412,7 +413,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
                   <h2>{t("results.worstMove")}</h2>
                   <MiniBoard fen={applyMove(worst.fen, worst.move!)} lastMove={worst.move} orientation={worst.fen.split(" ")[1] === "w" ? "white" : "black"} />
                   <p>
-                    {worst.san}: {worst.roundScore.toFixed(1)}
+                    {worst.san}: {dec(worst.roundScore)}
                   </p>
                 </div>
               )}

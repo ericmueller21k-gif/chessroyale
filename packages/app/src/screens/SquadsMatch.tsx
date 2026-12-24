@@ -9,7 +9,7 @@ import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } from "../components/MatchMenu.tsx";
 import { SlotIdle } from "../components/SlotIdle.tsx";
 import { reconnecting } from "../game.ts";
-import { lang, t, told } from "../i18n/index.ts";
+import { dec, lang, t, told } from "../i18n/index.ts";
 import { useFitLines } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { useMedia } from "../components/QuickChat.tsx";
@@ -286,7 +286,7 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
             <span key="free" class={`sq-free${free > 0 ? " on" : live ? " running" : ""}${replayLeft > 0 ? " replay" : ""}`} title={t("squads.freeAbout")}>
               {/* (While the replay's extra lasts, its icon in place of the word: the pill keeps its size.) */}
               {replayLeft > 0 && <ReplayIcon size={11} />}
-              {free > 0 ? replayLeft > 0 ? (free / 1000).toFixed(1) : t("squads.free", { n: (free / 1000).toFixed(1) }) : ""}
+              {free > 0 ? replayLeft > 0 ? dec(free / 1000) : t("squads.free", { n: dec(free / 1000) }) : ""}
             </span>
           )}
           <span key={side} class={`sq-clockline-side${side === mine ? " you" : ""}`}>

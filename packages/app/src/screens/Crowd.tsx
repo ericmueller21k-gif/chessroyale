@@ -3,10 +3,10 @@ import { ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/Bos
 import { partsOf } from "../boss-side.ts";
 import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
-import { championName, championWords, TheChampion } from "../champion-on.ts";
+import { championName, championWho, TheChampion } from "../champion-on.ts";
 import { noteMove } from "../champion-reacts.ts";
-import { blunderWords, capitalised, crowdMoveCues, type KingCue } from "../godKing.ts";
-import { CROWD_PICK, CUT_NAMES, brilliance, crowdPickOdds, crowdTopOdds, cutTimeline, majorityOf, type Augment } from "@chessroyale/core";
+import { blunderWords, capitalised, chancesOf, crowdMoveCues, standCost, type KingCue } from "../godKing.ts";
+import { CUT_NAMES, brilliance, cutTimeline, type Augment } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { Board } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
@@ -22,7 +22,7 @@ import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LastStand, clearSquare, lastStandBoard } from "../components/LastStand.tsx";
 import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale/chess";
 import { BossDock, Dots } from "../components/BossDock.tsx";
-import { Extra, Long, Short } from "../components/DockWords.tsx";
+import { Extra, Long, Short, marked } from "../components/DockWords.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, reconnecting, sidesLeft, finalKind, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
@@ -35,7 +35,7 @@ import { Glyph } from "../components/Glyph.tsx";
 import { useFitLines } from "../components/Fit.tsx";
 // (The status box on your own pick: its own module since Nov 26, Squads' frame shows it too.)
 import { LinkDown } from "../components/SlotIdle.tsx";
-import { lang, t as tx, type Key } from "../i18n/index.ts";
+import { dec, lang, t as tx, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 export { LinkDown, SlotIdle } from "../components/SlotIdle.tsx";
 import { seenKey, useBoardAnimations, useMotionTrail, useReplay, useStillKey } from "../hooks.ts";
@@ -78,7 +78,7 @@ export function LiveGhosts({ match, fen, orientation }: { match: GameView; fen: 
   for (const p of visible) seenLive.ids.add(p.playerId);
   return <CrowdGhosts fen={fen} picks={ghostPicks(match, visible)} orientation={orientation} animate={animate} trail={trail} faint />;
 }
-const fmt = (x: number, dp = 1) => (x >= 0 ? "+" : "") + x.toFixed(dp);
+const fmt = (x: number, dp = 1) => (x >= 0 ? "+" : "") + dec(x, dp);
 
 /** Names in a line ("You", "Ana and Ben", "You, Ana and Ben"): you first. */
 /** Matches whose 1 v 1 banner has shown (once a match, whichever screen its first turn is on). */
@@ -422,9 +422,13 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   const crowdSide = sideToMove(fen);
   const plunge = stand && played && stand.after !== undefined && ts >= LAST_STAND.badgeAt && ts < LAST_STAND.slideAt ? (crowdSide === "w" ? stand.after : 1 - stand.after) : null;
   // (In the words of the board the crowd sees: a boss reply only the hidden rook could make isn't named.)
-  const verdict = useMemo(() => (stand ? capitalised(blunderWords(seenFen(fen), stand)) : ""), [mine]);
   // (Where it doesn't fit, "Your chances 52% → 9%" is "Chances 52→9%", then the numbers alone: never without them.)
-  const chances = verdict.match(/^Your chances (.+)$/)?.[1];
+  const verdict = useMemo(() => {
+    if (!stand) return null;
+    if (standCost(seenFen(fen), stand).kind !== "chances") return capitalised(blunderWords(seenFen(fen), stand));
+    const chances = chancesOf(stand);
+    return chances ? marked("boss.dock.chances", chances) : marked("boss.dock.losesGame");
+  }, [mine]);
   const voters = picks.filter((p) => p.move).length;
   const rows = useMemo(() => {
     const byMove = new Map<string, { move: string; votes: number; you: boolean }>();
@@ -503,31 +507,28 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 // The warning: the blunder, and what it loses, in plain words (no numbers but the chances).
                 <>
                   <span class="dock-line">
-                    <strong class="bad blunder-mark"><Extra>?? </Extra><Long>Blunder: </Long>{seenSan(fen, stand.move)}</strong>
+                    <strong class="bad blunder-mark"><Extra>?? </Extra>{marked("boss.dock.blunder", { move: seenSan(fen, stand.move) })}</strong>
                   </span>
                   <span class="dock-line stand-line blunder-words">
-                    {chances ? (
-                      <><Long>{verdict}</Long><Extra><Short>{"Chances "}</Short></Extra><Short>{chances.replace("% → ", "→")}</Short></>
-                    ) : (
-                      <><Long>{verdict}</Long><Short>{verdict.replace(/^Throws the game away$/, "Loses the game")}</Short></>
-                    )}
+                    {verdict}
                   </span>
                 </>
               ) : (
                 <>
                   <span class={`dock-line${blow ? " dk-extra" : ""}`}>
                     <strong class="gold">
-                      {blow ? <><Long><Glyph id="crown" /> </Long>{championWords().He} takes <Long>the blow</Long><Short>it</Short>!</> : <><Extra><Glyph id="crown" /> </Extra><Long>{TheChampion()}</Long><Short>{championWords().He}</Short> {back ? "is back up" : "has fallen"}</>}
+                      {blow ? <Long><Glyph id="crown" /> </Long> : <Extra><Glyph id="crown" /> </Extra>}
+                      {blow ? marked("boss.dock.takesBlow", { champion: championWho() }) : marked(back ? "boss.dock.backUp" : "boss.dock.fallen", { name: TheChampion(), champion: championWho() })}
                     </strong>
                   </span>
                   <span class="dock-line stand-line muted">
                     {blow
-                      ? <>{seenSan(fen, stand.move)} <Long>is </Long>taken back</>
+                      ? marked("boss.dock.takenBack", { move: seenSan(fen, stand.move) })
                       : !back && (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
-                        ? <><Long>{championWords().He} leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Extra><Short> for you</Short></Extra></>
+                        ? marked("boss.dock.leavesYou", { champion: championWho(), n: (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps }, { bolt: <Glyph id="bolt" label={tx("boss.dock.powerUps")} /> })
                         : alone
-                          ? "Pick again"
-                          : <><Long>The crowd picks</Long><Short>Pick</Short> again</>}
+                          ? tx("boss.dock.pickAgain")
+                          : marked("boss.dock.crowdPicksAgain")}
                   </span>
                 </>
               )
@@ -541,37 +542,25 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   {!landed ? (
                     mine.king ? (
                       <strong>
-                        <Glyph id="crown" /> <Long>{TheChampion()}</Long><Short>{championWords().He}</Short> answers<Long> the call</Long>…
+                        <Glyph id="crown" /> {marked("boss.dock.answers", { name: TheChampion(), champion: championWho() })}
                       </strong>
                     ) : (
                       <>
-                        <Dots /> <strong>Counting<Long> the votes</Long>…</strong>
-                        {!bossAlone(match) && voters !== 1 && <span class="muted"> · {voters} votes</span>}
+                        <Dots /> <strong>{marked("boss.dock.counting")}</strong>
+                        {!bossAlone(match) && voters !== 1 && <span class="muted"> · {tx("crowd.votes", { n: voters })}</span>}
                       </>
                     )
                   ) : mine.king ? (
                     <>
                       <strong class="gold">
-                        <Glyph id="crown" /> <Long>{championName()}</Long><Short>{championWords().He}</Short> plays {seenSan(fen, mine.result.playedMove)}
+                        <Glyph id="crown" /> {marked("boss.dock.kingPlays", { name: championName(), champion: championWho(), move: seenSan(fen, mine.result.playedMove) })}
                       </strong>
                     </>
                   ) : (
                     <>
-                      <strong>
-                        Crowd<Long> plays</Long><Short>:</Short> {seenSan(fen, mine.result.playedMove)}
-                      </strong>{" "}
+                      <strong>{marked("boss.dock.crowdPlays", { move: seenSan(fen, mine.result.playedMove) })}</strong>{" "}
                       <Long><span class="muted">
                         · {picks.filter((p) => p.move === mine.result.playedMove).length}/{voters}
-                        {/* 50 v 50: drawn by the pick vote's mode (the rework's crowdPick, from the judge's losses as the scores; before it,
-                            from the three most picked), so its chance when it wasn't a sure thing. */}
-                        {(() => {
-                          const pick = match.settings.crowdPick;
-                          if (match.boss || (!pick && match.settings.crowdPlayedFromTop <= 1) || mine.result.drawRule !== "popular") return "";
-                          const moves = mine.result.players.flatMap((p) => (p.move ? [p.move] : []));
-                          const losses = Object.fromEntries(mine.result.players.flatMap((p) => (p.move && p.loss !== null ? [[p.move, p.loss] as const] : [])));
-                          const odds = (pick ? crowdPickOdds(pick, moves, losses, CROWD_PICK, majorityOf(match.settings)) : crowdTopOdds(moves, match.settings.crowdPlayedFromTop))[mine.result.playedMove];
-                          return odds !== undefined && odds < 1 ? ` · ${Math.round(odds * 100)}% chance` : "";
-                        })()}
                       </span></Long>
                     </>
                   )}
@@ -580,19 +569,19 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
               const youLine = (
                 <span class={`dock-line muted${me && (allowanceNote(me) || missLine(me, match.settings.crowdMisses?.allowed)) ? " allowance-words" : ""}`}>
                   {!me
-                    ? <><Long>You watched · best </Long><Short>Best: </Short>{seenSan(fen, mine.bestMove)}</>
+                    ? marked("boss.dock.watched", { move: seenSan(fen, mine.bestMove) })
                     : !me.move
                       ? mine.king !== undefined && match.kingCalled
                         ? picks.length > 1
-                          ? <><Long>{mine.kingCalls} of {picks.length} called {championWords().him} · </Long>no score</>
-                          : <><Long>You called {championWords().him} · </Long>no score</>
+                          ? marked("boss.dock.calledNoScore", { n: mine.kingCalls ?? 0, of: picks.length, champion: championWho() })
+                          : marked("boss.dock.youCalledNoScore", { champion: championWho() })
                         : missLine(me, match.settings.crowdMisses?.allowed) ? (
                           // (50 v 50's boss final: a miss's words as on the poll's line, shorter where they don't fit.)
                           <>
                             <Long>{missLine(me, match.settings.crowdMisses?.allowed)}</Long>
                             <Short>{missLine(me, match.settings.crowdMisses?.allowed, true)!}</Short>
                           </>
-                        ) : "No move from you."
+                        ) : tx("boss.dock.noMove")
                       : allowanceNote(me) ? (
                         // The opening allowance on your pick, when it made a difference: the note alone (shorter still where
                         // it doesn't fit: DockWords.tsx).
@@ -606,10 +595,10 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                         // "You: Nbxd7+ ⚡ (+45.3) · the best" needed 182. (The reveal's own words don't fit at all:
                         // docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md.)
                         <>
-                          <span class="dk-verdict">{me.move === mine.bestMove ? "Best move" : `Best was ${seenSan(fen, mine.bestMove)}`}</span>
+                          <span class="dk-verdict">{me.move === mine.bestMove ? tx("boss.dock.bestMove") : tx("boss.dock.bestWas", { move: seenSan(fen, mine.bestMove) })}</span>
                           <span class="dk-rest">
-                            <Long>{` · You: ${seenSan(fen, me.move)}`}</Long>
-                            {me.usedPowerUp && <Long><Glyph id="bolt" label="power-up" class="glyph-after" /></Long>}
+                            <Long>{tx("boss.dock.youMove", { move: seenSan(fen, me.move) })}</Long>
+                            {me.usedPowerUp && <Long><Glyph id="bolt" label={tx("results.powerUp")} class="glyph-after" /></Long>}
                             <Extra>{` (${fmt(me.roundScore, dp)})`}</Extra>
                           </span>
                         </>
@@ -682,18 +671,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           );
         })}
         {/* (50 v 50: the box keeps its cap's rows; the rows this round didn't fill stay skeleton, Eric, Nov 25.) */}
-        {isCrowdFifty(match) && <SkeletonRows count={slots - bars.length - (mine.king !== undefined && (mine.kingCalls ?? 0) > 0 ? 1 : 0)} />}
-        {mine.king !== undefined && (mine.kingCalls ?? 0) > 0 && (
-          <div class={`poll-row king-row${landed && mine.king ? " win" : ""}`}>
-            <span class="poll-move">
-              <Glyph id="crown" /> King
-            </span>
-            <span class="poll-bar">
-              <i style={{ width: `${Math.min(100, (100 * (mine.kingCalls ?? 0) * grow) / Math.max(1, voters))}%` }} />
-            </span>
-            <span class="poll-votes">{Math.round((mine.kingCalls ?? 0) * grow)}</span>
-          </div>
-        )}
+        {isCrowdFifty(match) && <SkeletonRows count={slots - bars.length} />}
         {landed && bril && (
           <div class={`brilliant-line${youBrilliant ? " you" : ""}`} role="status">
             <span class="brilliant-mark" aria-hidden="true">!!</span>
@@ -727,7 +705,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
               {!!me.streakBonus && (
                 <>
                   {" · "}
-                  <StreakFire count={me.streak ?? 0} /> +{me.streakBonus.toFixed(2)}
+                  <StreakFire count={me.streak ?? 0} /> +{dec(me.streakBonus, 2)}
                 </>
               )}
               </>)}
@@ -1205,7 +1183,7 @@ function CutOut({
         {match.reconnecting
           ? reconnecting()
           : youOut
-            ? tx("crowd.cutAtMove", { move: cutMove ?? "?", points: gap.toFixed(dp) })
+            ? tx("crowd.cutAtMove", { move: cutMove ?? "?", points: dec(gap, dp) })
             : tx(size ? "crowd.earlierStill" : "crowd.earlierWatch", { sides })}
       </p>
       {children}

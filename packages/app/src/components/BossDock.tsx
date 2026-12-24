@@ -7,11 +7,11 @@ import { BOSS_PARTY, BOSS_POWERS, championDown, isTowerItem, type ItemLook } fro
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
 import { account } from "../account.ts";
-import { aloneFrame, bossAlone, bossTeam, RECONNECTING, type GameView, type StrikeState } from "../game.ts";
+import { aloneFrame, bossAlone, bossTeam, reconnecting, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { useKingGesture } from "../king-gesture.ts";
-import { championName, championWords, TheChampion } from "../champion-on.ts";
+import { championName, championWho, TheChampion } from "../champion-on.ts";
 import { championCant, litBox } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
@@ -236,7 +236,7 @@ export function BossDock(props: BossDockProps) {
                 {say("boss.moveNo", { n: moveNo(view.ply) })}<Long> · {view.ply}/{nav!.total}</Long> · {say("boss.backLive")}
               </button>
             ) : match.reconnecting ? (
-              <strong class="link-down">{RECONNECTING}</strong>
+              <strong class="link-down">{reconnecting()}</strong>
             ) : (
               (pane?.ask ? <span class="dock-line"><Say>{pane.ask}</Say></span> : status)
             )}
@@ -900,7 +900,7 @@ const GodKingUnit = memo(function GodKingUnit({
           playKing("kingCant");
           setNopeAt(Date.now());
         }}
-        aria-label={ready ? say("boss.kingTap", { name: championName(), him: championWords().him }) : spent ? say("boss.kingSpent", { name: championName() }) : championName()}
+        aria-label={ready ? say("boss.kingTap", { name: championName(), champion: championWho() }) : spent ? say("boss.kingSpent", { name: championName() }) : championName()}
       >
         <GodKingSprite
           side={side}

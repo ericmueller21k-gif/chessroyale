@@ -16,8 +16,10 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   the translation by its English; `test/i18n-told.test.ts` checks each has its key.
 - **Counts:** `{n} {n|player|players}`: after the count's name, its forms as the language counts, one and other (Russian: one, few, many).
 - **Numbers and dates:** the browser's own formatting in the language shown: `num(1234)`, or `locale()` for a date's
-  `toLocaleDateString`. A count that needs both: `t("x.players", { n, shown: num(n) })` with `"{shown} {n|player|players}"`.
+  `toLocaleDateString`; `dec(1.6)` for a score with its decimal ("1,6" in German). A count that needs both: `t("x.players", { n, shown: num(n) })` with `"{shown} {n|player|players}"`.
 - **A label a narrow board cuts short** (the 50 v 50's top row) marks what may go in brackets: `"[Your ]place"`. Each language marks its own.
+  The boss dock's lines do the same, with a shorter wording too, through `marked` (`components/DockWords.tsx`; the marks are in the README).
+- **Him or her** (the champion in play): `{champion|He|She}`, his first, hers last, with `championWho()` as its value.
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
   (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and
@@ -38,7 +40,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
 - **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
   `App.tsx`'s home notes), the chats, Daily Quests, the Weekly Cup, Settings, the Handbook's frame, the tutorials' list, the match's
-  screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto Chess, the votes, the end pages), the shop, the boss battles, the Battle Tower, Chess Town, the dungeon, the Colosseum, the claw machine.
+  screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto Chess, the votes, the end pages), the shop, the boss battles, the Battle Tower, Chess Town, the dungeon, the Colosseum, the claw machine, and (Dec 24) the words still in the code, the boss dock's most of all.
   Each screen moved joins the `measureScreens` list of one of the guard's five specs, a test a screen. Still English: the
   profile's "Wearing" tiles (their words load with the locker; left for now, Dec 23). A text core keeps too (the server or a test reads
   it) says the same in both (`i18n.test.ts`).
@@ -77,6 +79,8 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   comes back as a failing check for every language, so a new English text can't go out with a language missing it.) A text more than
   `LONGER_BY` (a fifth)
   longer than its English in letters is listed for the layout check, never failed (`packages/app/src/i18n/longer.ts`, the one threshold).
+- `packages/app/test/no-english.test.ts`: English words written straight into a screen (text, labels, titles) fail; what stays English on
+  purpose is in its lists. It doesn't see a string kept in a variable first.
 - `packages/app/test/i18n-vars.test.ts`: where the code writes a key out, it gives every `{name}` its English has.
 
 ## Cyrillic in the Archivo font (Dec 18)

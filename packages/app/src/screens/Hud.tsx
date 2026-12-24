@@ -14,7 +14,7 @@ import { roundsInStage } from "@chessroyale/core";
 import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
 import { TowerBar, TowerColTitle, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
-import { t, told } from "../i18n/index.ts";
+import { dec, t, told } from "../i18n/index.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
 
 /**
@@ -50,7 +50,7 @@ export function BankBox({ bank, out }: { bank: number; out: boolean }) {
   );
 }
 
-const pts = (x: number) => (Math.abs(x) < 0.05 ? "0.0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(1));
+const pts = (x: number) => (Math.abs(x) < 0.05 ? dec(0) : (x > 0 ? "+" : "−") + dec(Math.abs(x)));
 
 /**
  * Above the board: one clean line with stage and round, your position, your
@@ -107,11 +107,11 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   // (BossTools, the move list under them). Phones and tablets keep the line. The Hidden Boss's phase change and phase 2 too
   // (Eric, Nov 14: everything but the board stays put), the bar saying "Phase 2" there.
   // (One board of a two-board match: its boss's bar alone; the gear is the match's, TwoBoards.tsx. A phone's bar says the moves left.)
-  if (boss && pane) return <BossBar boss={boss} match={match} move={computer ? `Move ${Math.min(boss.crowdMoves + 1, boss.maxMoves)}` : undefined} />;
+  if (boss && pane) return <BossBar boss={boss} match={match} move={computer ? t("boss.moveNo", { n: Math.min(boss.crowdMoves + 1, boss.maxMoves) }) : undefined} />;
   if (boss && mouse)
     return (
       <>
-        {sideOf(boss) ? <TowerBar boss={boss} match={match} caster={caster} /> : <BossBar boss={boss} match={match} move={match.tower || match.towerParty ? undefined : match.bossNote != null ? "Phase 2" : `Move ${Math.min(boss.crowdMoves + 1, boss.maxMoves)}`} />}
+        {sideOf(boss) ? <TowerBar boss={boss} match={match} caster={caster} /> : <BossBar boss={boss} match={match} move={match.tower || match.towerParty ? undefined : match.bossNote != null ? t("boss.barPhase2") : t("boss.moveNo", { n: Math.min(boss.crowdMoves + 1, boss.maxMoves) })} />}
         <BossTools match={match} crowd={crowd} />
       </>
     );
@@ -170,7 +170,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
               </>
             ) : boss ? (
               <>
-                BOSS<span class="muted"> · {match.bossNote != null ? "phase 2" : `move ${Math.min(boss.crowdMoves + 1, boss.maxMoves)}`}</span>
+                {t("boss.barBoss")}<span class="muted"> · {match.bossNote != null ? t("boss.barPhase2Small") : t("match.moveSmall", { n: Math.min(boss.crowdMoves + 1, boss.maxMoves) })}</span>
               </>
             ) : crowd ? (
               <>
