@@ -1,7 +1,8 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { tradesWaiting } from "../trades.ts";
-import { ACTIVITY_LINES, CROWD_PARTY_MAX, FRIENDS, inviteWhat, type FriendEntry, type InviteEntry } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, FRIENDS, type FriendEntry, type InviteEntry } from "@chessroyale/core";
 import {
   addFriend,
   answerFriend,
@@ -26,6 +27,7 @@ import { FdButton } from "./FrontDoor.tsx";
 import { useMedia } from "./QuickChat.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { ago } from "../public-profile.ts";
+import { rich } from "../i18n/rich.ts";
 
 /**
  * Friends' pieces (docs/decisions/2026-10-15-friends-and-invites.md): a friend's row, the phone home's line and the computer's live
@@ -34,18 +36,17 @@ import { ago } from "../public-profile.ts";
  */
 
 /**
- * What they're doing while online ("In Chess Town", "In a 50 v 50": core's ACTIVITY_LINES, Eric, Nov 11), else "In a match" or
+ * What they're doing while online ("In Chess Town", "In a 50 v 50": each activity's `friends.doing.…`, Eric, Nov 11), else "In a match" or
  * "Online" (an app that doesn't say yet); "Last online 2h ago" (or "Offline" when the server didn't say when), or "Online status
  * hidden" for a friend who hides it. The "ago" words are the public profile's (public-profile.ts).
  */
 export function friendStatus(f: FriendEntry, now = Date.now()): string {
-  if (f.hidden) return "Online status hidden";
-  if (f.online && f.doing) return ACTIVITY_LINES[f.doing];
-  if (f.busy) return "In a match";
-  if (f.online) return "Online";
-  if (!f.lastSeen) return "Offline";
-  const when = ago(f.lastSeen, now);
-  return `Last online ${when === "Yesterday" ? "yesterday" : when}`;
+  if (f.hidden) return t("friends.statusHidden");
+  if (f.online && f.doing) return t(`friends.doing.${f.doing}`);
+  if (f.busy) return t("friends.doing.classic");
+  if (f.online) return t("friends.online");
+  if (!f.lastSeen) return t("friends.offline");
+  return t("friends.lastOnline", { when: ago(f.lastSeen, now, true) });
 }
 
 export function Dot({ f }: { f: FriendEntry }) {
@@ -60,7 +61,7 @@ export function Dot({ f }: { f: FriendEntry }) {
 export function InviteButton({
   uid,
   onNote,
-  label = "Invite",
+  label = t("common.invite"),
   small = true,
   primary,
   icon,
@@ -94,10 +95,10 @@ export function InviteButton({
       onClick={() => {
         setBusy(true);
         invitePlayer(uid)
-          .then((t) => {
-            if (!t) return;
+          .then((game) => {
+            if (!game) return;
             setDone(true);
-            onNote(`Invited. The invite lasts ${FRIENDS.inviteMinutes} minutes.`);
+            onNote(t("friends.inviteLasts", { n: FRIENDS.inviteMinutes }));
             timer.current = setTimeout(() => setDone(false), FRIENDS.reinviteMs);
           })
           .catch((e: Error) => onNote(e.message, true))
@@ -105,7 +106,7 @@ export function InviteButton({
       }}
     >
       {icon}
-      {done ? "Invited" : label}
+      {done ? t("common.invited") : label}
     </FdButton>
   );
 }
@@ -132,8 +133,8 @@ export function FriendRow({ f, children }: { f: FriendEntry; children?: Componen
 /** "3 new": requests and invites waiting for you. */
 export function FriendsBadge({ n }: { n: number }) {
   return n > 0 ? (
-    <span class="fr-badge" aria-label={`${n} new`}>
-      {n} new
+    <span class="fr-badge" aria-label={t("friends.new", { n })}>
+      {t("friends.new", { n })}
     </span>
   ) : null;
 }
@@ -150,28 +151,28 @@ export function FriendsPanel({ onOpen }: { onOpen: () => void }) {
     <section class="fd-section fr-panel" aria-labelledby="fr-panel-label">
       <div class="fr-panel-head">
         <h2 class="fd-label" id="fr-panel-label">
-          FRIENDS
+          {t("friends.head")}
         </h2>
         <FriendsBadge n={friendsBadge()} />
         <button type="button" class="fd-link fr-all" onClick={onOpen}>
-          All friends ›
+          {t("friends.all")}
         </button>
       </div>
-      {state && !state.friends.length && <p class="fd-note">Tap a player's name anywhere, then Add friend.</p>}
-      {state && !!state.friends.length && !online.length && <p class="fd-note">No friends online right now.</p>}
+      {state && !state.friends.length && <p class="fd-note">{t("friends.tapToAdd")}</p>}
+      {state && !!state.friends.length && !online.length && <p class="fd-note">{t("friends.noneOnline")}</p>}
       {online.slice(0, FRIENDS.panelMax).map((f) => (
         <FriendRow key={f.id} f={f}>
           <InviteButton uid={f.id} onNote={setNote} />
         </FriendRow>
       ))}
-      {online.length > FRIENDS.panelMax && <p class="fd-note">and {online.length - FRIENDS.panelMax} more online</p>}
+      {online.length > FRIENDS.panelMax && <p class="fd-note">{t("friends.moreOnline", { n: online.length - FRIENDS.panelMax })}</p>}
       {note && <p class="fd-note">{note}</p>}
     </section>
   );
 }
 
 /** "9 min left". */
-const minutesLeft = (inv: InviteEntry, now = Date.now()) => `${Math.max(1, Math.ceil((inv.expiresAt - now) / 60_000))} min left`;
+const minutesLeft = (inv: InviteEntry, now = Date.now()) => t("friends.minLeft", { n: Math.max(1, Math.ceil((inv.expiresAt - now) / 60_000)) });
 
 /**
  * A new invite or friend request, for a moment in a small box at the top right of a front-door page (never over a match; Eric, Nov 16;
@@ -193,23 +194,23 @@ export function FriendToast() {
   if (n.kind === "accepted") return <AcceptedToast friend={n.friend} />;
   const invite = n.kind === "invite";
   const who = invite ? { name: n.inv.name, uid: n.inv.from } : { name: n.req.name, uid: n.req.id };
-  const line = invite ? "invited you" : "wants to be friends";
+  const line = invite ? "friends.invitedYou" : "friends.wants";
   const decline = () => (invite ? dismissInvite(n.inv) : answerFriend(n.req.id, false)).catch(hideToast);
   const accept = () => (invite ? joinInvite(n.inv) : void answerFriend(n.req.id, true).catch(hideToast));
   return (
-    <div class="fr-toast" role="status" aria-label={`${who.name} ${line}`}>
+    <div class="fr-toast" role="status" aria-label={t(line, { name: who.name })}>
       <div class="fr-toast-text">
         <strong>
-          <PlayerName name={who.name} uid={who.uid} /> {line}
+          {rich(line, { name: <PlayerName name={who.name} uid={who.uid} /> })}
         </strong>{" "}
-        <span>{invite ? `to ${inviteWhat(n.inv.kind)}` : "Friend request"}</span>
+        <span>{t(invite ? `friends.to.${n.inv.kind}` : "friends.request")}</span>
       </div>
       <div class="fr-toast-actions">
         <FdButton class="small" onClick={() => void decline()}>
-          Decline
+          {t("common.decline")}
         </FdButton>
         <FdButton primary class="small" onClick={accept}>
-          Accept
+          {t("common.accept")}
         </FdButton>
       </div>
     </div>
@@ -224,18 +225,18 @@ export function FriendToast() {
 export function AcceptedToast({ friend }: { friend: { id: string; name: string } }) {
   const [note, setNote] = useState<string | null>(null);
   return (
-    <div class="fr-toast" role="status" aria-label={`${friend.name} accepted your friend request`}>
+    <div class="fr-toast" role="status" aria-label={t("friends.acceptedYours", { name: friend.name })}>
       <div class="fr-toast-text">
         <strong>
-          <PlayerName name={friend.name} uid={friend.id} /> accepted
+          {rich("friends.accepted", { name: <PlayerName name={friend.name} uid={friend.id} /> })}
         </strong>{" "}
         <span class="fr-toast-one" title={note ?? undefined}>
-          {note ?? "your friend request"}
+          {note ?? t("friends.yourRequest")}
         </span>
       </div>
       <div class="fr-toast-actions">
         <FdButton class="small" onClick={hideToast}>
-          Close
+          {t("common.close")}
         </FdButton>
         <InviteButton uid={friend.id} onNote={setNote} primary greyed />
       </div>
@@ -250,15 +251,15 @@ export function InviteRow({ inv, onNote }: { inv: InviteEntry; onNote: (t: strin
       <span class="fr-dot" aria-hidden="true" />
       <span class="fr-row-text">
         <span>
-          <PlayerName name={inv.name} uid={inv.from} class="fr-name" /> invited you to {inviteWhat(inv.kind)}
+          {rich("friends.invitedYouTo", { name: <PlayerName name={inv.name} uid={inv.from} class="fr-name" />, what: t(`friends.to.${inv.kind}`) })}
         </span>
         <span class="fr-status">{minutesLeft(inv)}</span>
       </span>
       <span class="fr-row-actions">
         <FdButton primary class="small" onClick={() => joinInvite(inv)}>
-          Join
+          {t("common.join")}
         </FdButton>
-        <button type="button" class="fd-icon-btn" aria-label={`Dismiss ${inv.name}'s invite`} onClick={() => void dismissInvite(inv).catch((e: Error) => onNote(e.message))}>
+        <button type="button" class="fd-icon-btn" aria-label={t("friends.dismissInvite", { name: inv.name })} onClick={() => void dismissInvite(inv).catch((e: Error) => onNote(e.message))}>
           ✕
         </button>
       </span>
@@ -274,7 +275,7 @@ export function InviteFriends() {
   return (
     <>
       <FdButton class="fr-invite-friends" onClick={() => setOpen(true)}>
-        Invite friends
+        {t("friends.inviteFriends")}
       </FdButton>
       {open && <InviteSheet onClose={() => setOpen(false)} />}
     </>
@@ -300,30 +301,30 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="fr-invite-title">
         <div class="fd-sheet-head">
-          <h2 id="fr-invite-title">Invite friends</h2>
-          <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
+          <h2 id="fr-invite-title">{t("friends.inviteFriends")}</h2>
+          <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={onClose}>
             ✕
           </button>
         </div>
-        {party && <p class="fd-sub">{party.line ?? `Up to ${CROWD_PARTY_MAX - 1} friends queue with you, all on your team.`}</p>}
-        {state && !state.friends.length && <p class="fd-sub">{party ? "No friends yet. Tap a player's name, then Add friend." : "No friends yet. Tap a player's name, then Add friend. Or share the link."}</p>}
+        {party && <p class="fd-sub">{party.line ?? t("friends.partyOf", { n: CROWD_PARTY_MAX - 1 })}</p>}
+        {state && !state.friends.length && <p class="fd-sub">{t(party ? "friends.noneYet" : "friends.noneYetLink")}</p>}
         <div class="fr-list">
           {state?.friends.map((f) => (
             <FriendRow key={f.id} f={f}>
               {party?.inParty.has(f.id) ? (
                 <FdButton class="small" disabled>
-                  In party
+                  {t("friends.inParty")}
                 </FdButton>
               ) : party?.invited.has(f.id) ? (
                 <FdButton class="small" disabled>
-                  Invited
+                  {t("common.invited")}
                 </FdButton>
               ) : party?.pick ? (
                 <FdButton class="small fr-invite" disabled={!f.online && !f.hidden} onClick={() => party.pick!(f)}>
-                  Invite
+                  {t("common.invite")}
                 </FdButton>
               ) : (
-                <InviteButton uid={f.id} onNote={setNote} {...(party?.full ? { disabled: true, title: "Your party is full" } : {})} />
+                <InviteButton uid={f.id} onNote={setNote} {...(party?.full ? { disabled: true, title: t("friends.partyFull") } : {})} />
               )}
             </FriendRow>
           ))}
@@ -341,8 +342,8 @@ export function FriendSettings() {
   if (status === "signIn") {
     return (
       <section class="fd-section">
-        <h2 class="fd-label">FRIENDS</h2>
-        <p class="fd-note">Sign in to add friends and choose who can invite you.</p>
+        <h2 class="fd-label">{t("friends.head")}</h2>
+        <p class="fd-note">{t("friends.signInSettings")}</p>
       </section>
     );
   }
@@ -354,35 +355,35 @@ export function FriendSettings() {
   const s = state.settings;
   return (
     <section class="fd-section">
-      <h2 class="fd-label">FRIENDS</h2>
+      <h2 class="fd-label">{t("friends.head")}</h2>
       <label class="fd-toggle">
         <span class="fd-toggle-text">
-          <strong>Do Not Disturb (Streamer mode)</strong>
-          <span>Invites and friend requests don't reach you, and the code of a lobby or party you're in shows as dots until you tap it.</span>
+          <strong>{t("friends.dnd")}</strong>
+          <span>{t("friends.dndAbout")}</span>
         </span>
         <input type="checkbox" role="switch" checked={!!s.dnd} onChange={(e) => save({ dnd: e.currentTarget.checked })} />
       </label>
       <div class="fd-toggle-text fr-setting-head">
-        <strong>Invites from</strong>
-        <span>Who can invite you to their lobby or party. Blocked players never can.</span>
+        <strong>{t("friends.invitesFrom")}</strong>
+        <span>{t("friends.invitesFromAbout")}</span>
       </div>
-      <div class="fd-seg three" role="radiogroup" aria-label="Invites from">
+      <div class="fd-seg three" role="radiogroup" aria-label={t("friends.invitesFrom")}>
         {(
           [
-            ["everyone", "Everyone"],
-            ["friends", "Friends"],
-            ["none", "No one"],
+            ["everyone", "friends.everyone"],
+            ["friends", "friends.friends"],
+            ["none", "friends.noOne"],
           ] as const
         ).map(([id, label]) => (
           <button type="button" role="radio" key={id} aria-checked={s.invites === id} class={s.invites === id ? "on" : ""} onClick={() => save({ invites: id })}>
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
       <label class="fd-toggle">
         <span class="fd-toggle-text">
-          <strong>Show when I'm online</strong>
-          <span>Your profile and your friends' lists show when you're online or in a match. Off: nobody sees it.</span>
+          <strong>{t("friends.showOnline")}</strong>
+          <span>{t("friends.showOnlineAbout")}</span>
         </span>
         <input type="checkbox" role="switch" checked={s.showOnline} onChange={(e) => save({ showOnline: e.currentTarget.checked })} />
       </label>
@@ -430,11 +431,11 @@ export function useProfileActions(uid: string, name: string) {
     confirm,
     /** The friend buttons work: the list is here (not switched off, not a guest who must sign in) and nothing is in flight. */
     on: status === "on" && !busy,
-    add: () => run(() => addFriend(uid), "Request sent."),
-    accept: () => run(() => answerFriend(uid, true), `You and ${name} are friends.`),
+    add: () => run(() => addFriend(uid), t("friends.sent")),
+    accept: () => run(() => answerFriend(uid, true), t("friends.nowFriends", { name })),
     cancel: () => run(() => cancelFriendRequest(uid)),
-    remove: () => twice("remove", () => run(() => removeFriend(uid), `You and ${name} are no longer friends.`)),
-    block: () => twice("block", () => run(() => blockPlayer(uid), `${name} is blocked: no requests, invites or chat from them.`)),
-    unblock: () => run(() => unblockPlayer(uid), `${name} is unblocked.`),
+    remove: () => twice("remove", () => run(() => removeFriend(uid), t("friends.noLonger", { name }))),
+    block: () => twice("block", () => run(() => blockPlayer(uid), t("friends.blockedNow", { name }))),
+    unblock: () => run(() => unblockPlayer(uid), t("friends.unblockedNow", { name })),
   };
 }

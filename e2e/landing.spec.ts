@@ -3,9 +3,18 @@ import { test, readsProfile } from "./helpers.ts";
 import { asSignedIn, openSoloBoss, pickMode, playAsGuest, submitMove } from "./helpers.ts";
 import { AGE_STEP_LINE, FRONT_DOOR, GUEST, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, TRIAL_ENDED, guestBosses, guestMayCall, playableBosses } from "@chessroyale/core";
 import { CHESS_FIRST } from "../packages/app/src/handbook/chess-first.ts";
-import { LANDING_SLIDES, SOUND_CREDIT } from "../packages/app/src/landing-slides.ts";
+import WORDS from "../packages/app/src/i18n/landing/en.json" with { type: "json" };
+import { LANDING_SLIDES } from "../packages/app/src/landing-slides.ts";
 
 // The landing page shows only where sign-in is set up; locally there are no Google or Resend secrets, so the config is faked.
+/** Each slide's line, in the carousel's order. */
+const BLURBS = [
+  "100 players share one board, and your team of 50 picks every move together.",
+  "Ranked 1 v 1 is a full game of true chess against one opponent on a real clock.",
+  "8 squads of 4 play a knockout, and you pick moves with your teammates.",
+  "Every boss bends the rules with powers of its own, and good chess still wins.",
+  "Walk around town, meet other players and find the bosses at home.",
+];
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
 
 /**
@@ -185,7 +194,7 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   // The carousel: five slides in Eric's order, 50 v 50 first; a square box; the slide's dots and blurb on the first screen.
   const dots = page.getByRole("tab");
   await expect(dots).toHaveCount(LANDING_SLIDES.length);
-  expect(await dots.evaluateAll((d) => d.map((x) => x.getAttribute("aria-label")))).toEqual(LANDING_SLIDES.map((s) => s.title));
+  expect(await dots.evaluateAll((d) => d.map((x) => x.getAttribute("aria-label")))).toEqual(["50 v 50", "1 v 1", "Squads", "Boss Battle", "Chess Town"]);
   const start = await carousel(page);
   expect(start.at).toBe(0);
   expect(Math.abs(start.slides[2]! - start.slides[3]!)).toBeLessThanOrEqual(1);
@@ -223,11 +232,11 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   // Every slide's blurb in the same box (the tallest's): no slide moves anything below.
   for (let i = 0; i < LANDING_SLIDES.length; i++) {
     await dots.nth(i).click();
-    await expect(page.locator(".lp-blurb.on")).toContainText(LANDING_SLIDES[i]!.blurb);
-    expect({ ...(await carousel(page)), at: 0 }, LANDING_SLIDES[i]!.title).toEqual(start);
+    await expect(page.locator(".lp-blurb.on")).toContainText(BLURBS[i]!);
+    expect({ ...(await carousel(page)), at: 0 }, LANDING_SLIDES[i]!.id).toEqual(start);
   }
   // 1 v 1's blurb says it's a full game of true chess (Eric, Dec 3: "emphasizing 1v1 is a full fledged true chess").
-  expect(LANDING_SLIDES[1]!.blurb).toContain("a full game of true chess");
+  expect(BLURBS[1]).toContain("a full game of true chess");
   // The promises (Eric, Dec 3: "3 bullet points"): each three points from the one source (handbook/chess-first.ts), and Read more, a link
   // to its place in the Handbook (a link, not an expander, so nothing on the page grows).
   for (const [sel, p] of [
@@ -266,7 +275,7 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   expect(col.across, "tablet: nothing sideways").toBeLessThanOrEqual(0);
   await page.setViewportSize(vp);
   // The sound credit (Eric, Dec 3), word for word, the page's last line.
-  await expect(page.locator(".lp-foot .lp-credit")).toHaveText(SOUND_CREDIT);
+  await expect(page.locator(".lp-foot .lp-credit")).toHaveText(WORDS["landing.soundCredit"]);
   expect(await page.evaluate(() => [...document.querySelectorAll(".lp-head, .lp-carousel, .lp-signin, .lp-chess, .lp-anticheat, .lp-rank")].every((e) => e.getBoundingClientRect().bottom <= document.querySelector(".lp-credit")!.getBoundingClientRect().top))).toBe(true);
   // The links at the foot: the Handbook, then the legal pages: its privacy policy (Dec 1).
   await expect(page.locator(".lp-foot").getByRole("link", { name: "Handbook" })).toHaveAttribute("href", "/handbook");

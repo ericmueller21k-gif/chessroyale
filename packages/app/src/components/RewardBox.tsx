@@ -1,6 +1,8 @@
+import { t, told } from "../i18n/index.ts";
+import { rewardWords, streakWords, waitWords } from "../reward-words.ts";
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOOST_CRATE_NAME, CRATE_BONUS_NAME, LEVEL_CRATE_BONUS, crateDef, hasRewards, rewardDrops, rewardLines, waitLine, type CrateLook, type XpGrant, type XpRewards } from "@chessroyale/core";
+import { BOOST_CRATE_NAME, CRATE_BONUS_NAME, LEVEL_CRATE_BONUS, crateDef, hasRewards, rewardDrops, rewardLines, type CrateLook, type XpGrant, type XpRewards } from "@chessroyale/core";
 import { refreshProfile } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
@@ -92,20 +94,21 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   // (A level whose rewards wait, Dec 3: the same title.)
   const reached = [...r.levels, ...(r.wait?.levels ?? [])];
   const level = reached.length ? Math.max(xp.levelAfter, ...reached) : undefined;
-  const waiting = waitLine(r.wait);
+  const waiting = waitWords(r.wait);
+  const streak = streakWords(r.streak);
   // (Something went into your inventory: the daily's crate, a level's, a quest's or its drop.)
   const kept = r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || done.length > 0;
   const title = drops.boost
-    ? `${BOOST_CRATE_NAME}!`
+    ? `${told("results", BOOST_CRATE_NAME)}!`
     : drops.bonus
-      ? `${CRATE_BONUS_NAME}!`
+      ? `${told("results", CRATE_BONUS_NAME)}!`
       : level
-        ? `Level ${level}!`
+        ? t("results.levelReached", { n: level })
         : done.length && !r.daily
           ? done.length === 1
-            ? "Quest done!"
-            : "Quests done!"
-          : "Daily reward";
+            ? t("results.questDone")
+            : t("results.questsDone")
+          : t("results.dailyReward");
   // (Over this screen, not to the shop's page: nothing under it unmounts.)
   const toInventory = () => {
     play("menuSelect");
@@ -151,33 +154,33 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
           )}
         </span>
         <span class="reward-text">
-          {lines.level && <span class="reward-line">{lines.level}</span>}
-          {lines.daily && <span class="reward-line">Daily reward: {lines.daily}</span>}
-          {lines.streak && <span class="reward-line reward-streak">{lines.streak}</span>}
+          {lines.level && <span class="reward-line">{rewardWords(lines.level)}</span>}
+          {lines.daily && <span class="reward-line">{t("results.dailyRewardIs", { things: rewardWords(lines.daily) })}</span>}
+          {streak && <span class="reward-line reward-streak">{streak}</span>}
           {lines.quests.map((q) => (
             <span key={q} class="reward-line reward-quest">
-              {q}
+              {rewardWords(q)}
             </span>
           ))}
           {lines.drops.map((d) => (
             <span key={d} class="reward-line reward-drop">
-              {d}
+              {told("results", d)}
             </span>
           ))}
-          {lines.pick && <span class="reward-line reward-pick">{lines.pick} in Crates.</span>}
+          {lines.pick && <span class="reward-line reward-pick">{t("results.pickInCrates", { pick: told("results", lines.pick) })}</span>}
           {waiting && (
             <span class="reward-line reward-wait" data-testid="reward-wait">
               {waiting}
             </span>
           )}
-          {kept && <span class="reward-line reward-kept">Already in your inventory.</span>}
+          {kept && <span class="reward-line reward-kept">{t("results.inInventory")}</span>}
         </span>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
-            ▶ OK
+            ▶ {t("results.ok")}
           </button>
           <button type="button" class="ff-button small reward-inventory" onClick={toInventory}>
-            ▶ {openNow ? "Open it now" : "Go to inventory"}
+            ▶ {t(openNow ? "results.openNow" : "results.goToInventory")}
           </button>
         </div>
       </div>

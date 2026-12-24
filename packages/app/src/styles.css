@@ -12281,6 +12281,8 @@ button.fd-logo {
   display: inline-block;
   vertical-align: top;
   white-space: nowrap;
+  /* (An inline block doesn't draw its button's underline by itself.) */
+  text-decoration: inherit;
 }
 .fd-btn {
   min-height: 52px;
@@ -13765,7 +13767,7 @@ button.fd-logo {
   font-weight: 800;
   line-height: 1.15;
 }
-.rd-card-text span {
+.rd-card-text > span {
   font-size: 13px;
   color: var(--fd-sub);
 }
@@ -14609,7 +14611,7 @@ button.fd-logo {
 .fd-root .rd-pair .rd-card.rd-half .rd-card-text strong {
   font-size: 13px;
 }
-.fd-root .rd-pair .rd-card.rd-half .rd-card-text span {
+.fd-root .rd-pair .rd-card.rd-half .rd-card-text > span {
   font-size: 12px;
 }
 /* (A 320 px phone: the half card is 137 px wide, so a smaller picture and words keep "Solo Boss Mode" on one line, so no card grows.) */
@@ -14617,7 +14619,7 @@ button.fd-logo {
   .fd-root .fd-play-col .rd-card {
     gap: 10px;
   }
-  .fd-root .fd-play-col .rd-card-text span {
+  .fd-root .fd-play-col .rd-card-text > span {
     font-size: 12px;
   }
   .fd-root .rd-pair .rd-card.rd-half .rd-face {
@@ -14629,7 +14631,7 @@ button.fd-logo {
     height: 22px;
   }
   .fd-root .rd-pair .rd-card.rd-half .rd-card-text strong,
-  .fd-root .rd-pair .rd-card.rd-half .rd-card-text span {
+  .fd-root .rd-pair .rd-card.rd-half .rd-card-text > span {
     font-size: 11px;
   }
 }
@@ -15888,6 +15890,11 @@ a.fd-row-link {
   font-size: 14px;
   color: var(--fd-sub);
   text-align: center;
+}
+/* (The card's width, whatever the language: a longer date moves no edge.) */
+.fd-card > .fd-seen {
+  align-self: stretch;
+  justify-content: center;
 }
 .fd-dot.small {
   width: 9px;
@@ -22814,6 +22821,11 @@ button.sq-tiny {
   text-align: center;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
 }
+/* (Not while the shop or the knocked-out card is open over the board, at any size: they cut it, and the shop says its time itself. Hidden,
+   not gone, so it's back in its place with the right time.) */
+.sq-arena:has(> .mc-shop, > .sq-out-scrim) .sq-banner {
+  visibility: hidden;
+}
 .sq-banner-title {
   font-family: "Archivo Black", Archivo, sans-serif;
   font-size: 22px;
@@ -23131,6 +23143,8 @@ button.sq-tiny {
    XP bar. Dec 21.) */
 .sq-out {
   --es-gap: 12px;
+  position: relative;
+  left: var(--sq-off, 0px);
   text-align: center;
   box-shadow: inset 0 0 0 2px var(--danger);
 }
@@ -23571,7 +23585,8 @@ button.sq-tiny {
    the boards stay in view); "Hide" folds it into a pill. */
 .mc-shop {
   position: fixed;
-  left: 50%;
+  /* (On the board's middle: `--sq-off`, Squads.tsx useBoardOff.) */
+  left: calc(50% + var(--sq-off, 0px));
   bottom: 0;
   z-index: 55;
   box-sizing: border-box;
@@ -32359,6 +32374,10 @@ body.mo-on .mm-scrim {
   font: 900 15px Archivo, system-ui, sans-serif;
   color: var(--fd-gold-text);
   white-space: nowrap;
+}
+/* (The weekly's "+1,500 XP": smaller, so it keeps 6 px and more to the divider and the card's edge.) */
+.qo-row.weekly .qo-xp {
+  font-size: 13px;
 }
 .qo-things {
   display: flex;

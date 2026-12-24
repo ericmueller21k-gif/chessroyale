@@ -1,4 +1,5 @@
-import { RECONNECTING } from "../game.ts";
+import { reconnecting } from "../game.ts";
+import { t } from "../i18n/index.ts";
 
 /** The status box while the match's connection is being made again: the same box, its words in the away red. */
 export function LinkDown() {
@@ -9,7 +10,7 @@ export function LinkDown() {
         <i />
         <i />
       </span>
-      <strong>{RECONNECTING}</strong>
+      <strong>{reconnecting()}</strong>
     </div>
   );
 }
@@ -38,7 +39,7 @@ export function SlotIdle({ coach = null, yours }: { coach?: string | null; yours
   return (
     <div class="waiting-banner slot-idle" aria-hidden="true">
       <i />
-      Waiting…
+      {t("match.waiting")}
     </div>
   );
 }

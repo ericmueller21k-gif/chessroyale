@@ -11,6 +11,9 @@
  * tap during his turn does nothing. One state for the whole app (`opened`), so a screen drawn again keeps it, and only the placement on
  * screen (the phone's bar, the computer's side) draws it.
  */
+import { Fit } from "./Fit.tsx";
+import { t as say } from "../i18n/index.ts";
+import { told } from "../i18n/index.ts";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useReducer, useRef } from "preact/hooks";
 import { BOSS_POWERS, CHANDY_MOVES, type ChandyMove } from "@chessroyale/core";
@@ -35,12 +38,12 @@ export interface WeaponView {
 
 const S = BOSS_POWERS.chandy;
 /** What each move does, in a few words (the FAQ has the rest). */
-const MOVE_WHAT: Record<ChandyMove, string> = {
-  scatter: `${S.scatterSquares} squares blocked`,
-  beam: "A rank and a file held",
-  shields: `${S.shieldCount} of his pieces shielded`,
-  rapidfire: `${S.rapidCount} of yours can't move`,
-  queenlock: "Shoots down your queen's file, or a rook's",
+const moveWhat: Record<ChandyMove, () => string> = {
+  scatter: () => say("boss.wScatter", { n: S.scatterSquares }),
+  beam: () => say("boss.wBeam"),
+  shields: () => say("boss.wShields", { n: S.shieldCount }),
+  rapidfire: () => say("boss.wRapid", { n: S.rapidCount }),
+  queenlock: () => say("boss.wLock"),
 };
 
 /** What the screen shows, from his view (pure). */
@@ -49,10 +52,10 @@ export function weaponView(c: Pick<ChandyView, "upgrades" | "unlocked" | "meter"
   const stage = Math.min(5, n) as RifleStage;
   return {
     stage,
-    label: `${RIFLE_STAGES[stage]} ${n}/${max}`,
-    moves: CHANDY_MOVES.map((id) => ({ id, name: CHANDY_MOVE_NAMES[id], what: MOVE_WHAT[id], on: c.unlocked.includes(id) })),
+    label: `${told("boss", RIFLE_STAGES[stage])} ${n}/${max}`,
+    moves: CHANDY_MOVES.map((id) => ({ id, name: CHANDY_MOVE_NAMES[id], what: moveWhat[id](), on: c.unlocked.includes(id) })),
     meter: c.meter === null ? null : Math.round(Math.max(0, Math.min(1, c.meter)) * 100),
-    note: n >= max ? "Fully upgraded." : "Each locked piece he takes upgrades his rifle and unlocks a move.",
+    note: n >= max ? say("boss.rifleFull") : say("boss.rifleNote"),
   };
 }
 
@@ -97,7 +100,7 @@ export function ChandyLook({ match, place }: { match: GameView; place: "bar" | "
   const c = chandyOf(match.boss);
   return (
     <>
-      <button type="button" class="ch-look-tap" aria-label="Chandy's rifle" aria-haspopup="dialog" aria-disabled={key === null} onClick={() => key !== null && setOpened(key)} />
+      <button type="button" class="ch-look-tap" aria-label={say("boss.hisRifle")} aria-haspopup="dialog" aria-disabled={key === null} onClick={() => key !== null && setOpened(key)} />
       {open && here && c && typeof document !== "undefined" && createPortal(<ChandyWeapon view={weaponView(c)} onClose={() => setOpened(null)} />, document.body)}
     </>
   );
@@ -125,30 +128,30 @@ export function ChandyWeapon({ view, onClose }: { view: WeaponView; onClose: () 
   return (
     <div class="ch-look-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="ch-weapon" role="dialog" aria-modal="true" aria-labelledby="ch-weapon-title" tabIndex={-1} ref={box} data-stage={view.stage}>
-        <button type="button" class="ch-weapon-x" aria-label="Close" onClick={onClose}>
+        <button type="button" class="ch-weapon-x" aria-label={say("boss.close")} onClick={onClose}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
         <div class="ch-up-title" id="ch-weapon-title">
-          RIFLE
+          <Fit k="boss.rifleCaps" />
         </div>
         <div class="ch-up-art">
           <canvas ref={art} aria-hidden="true" />
         </div>
         <div class="ch-up-label">{view.label.toUpperCase()}</div>
-        <ul class="ch-weapon-moves" aria-label="His moves">
+        <ul class="ch-weapon-moves" aria-label={say("boss.hisMoves")}>
           {view.moves.map((m) => (
             <li key={m.id} class={m.on ? "on" : ""} data-move={m.id}>
               <i aria-hidden="true" />
               <span class="ch-wm-name">{m.name}</span>
-              <span class="ch-wm-what">{m.on ? m.what : "Locked"}</span>
+              <span class="ch-wm-what">{m.on ? m.what : say("boss.locked")}</span>
             </li>
           ))}
         </ul>
         <div class={`ch-weapon-meter${view.meter === null ? " ch-off" : ""}`}>
-          <span>{view.meter === null ? "Move meter: at his first upgrade" : `Move meter ${view.meter}%`}</span>
-          <span class="ch-meter" role="meter" aria-label="Move meter" aria-valuenow={view.meter ?? 0} aria-valuemin={0} aria-valuemax={100}>
+          <span>{view.meter === null ? say("boss.meterAtFirst") : say("boss.moveMeterPct", { pct: view.meter })}</span>
+          <span class="ch-meter" role="meter" aria-label={say("boss.moveMeter")} aria-valuenow={view.meter ?? 0} aria-valuemin={0} aria-valuemax={100}>
             <i style={{ width: `${view.meter ?? 0}%` }} />
           </span>
         </div>

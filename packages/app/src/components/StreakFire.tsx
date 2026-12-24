@@ -1,4 +1,5 @@
 import { CROWD_SCORING } from "@chessroyale/core";
+import { t } from "../i18n/index.ts";
 
 /**
  * A streak's fire (Crowd 50 v 50: CrowdScoring's strong moves in a row, from streakFrom): our own small flame, drawn
@@ -10,7 +11,7 @@ export function StreakFire({ count, from = CROWD_SCORING.streakFrom }: { count: 
   if (count < from) return null;
   const tier = streakTier(count, from);
   return (
-    <span class={`streak-fire t${tier}${count > 9 ? " two" : ""}`} role="img" aria-label={`${count} strong moves in a row`} title={`${count} strong moves in a row`}>
+    <span class={`streak-fire t${tier}${count > 9 ? " two" : ""}`} role="img" aria-label={t("match.streakRow", { n: count })} title={t("match.streakRow", { n: count })}>
       <Flame width={9} height={12} />
       <span class="sf-count">{count}</span>
     </span>

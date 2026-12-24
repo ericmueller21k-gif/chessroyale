@@ -1,3 +1,4 @@
+import { t as say } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useRef } from "preact/hooks";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
@@ -153,7 +154,7 @@ export const WARN: MomentUi = {
     // (A boss whose moments all play where it stands, Dash: its warning too, never at the board's corner.)
     // (A boss whose ultimate changes by the battle, the Stranger's Gravity Well: this battle's.)
     const ult = ui?.ultimate.in?.(p.boss) ?? ui?.ultimate;
-    return rageWarn(p, ult?.name ?? "its ultimate", now ? "Now" : ult?.when, !!ui?.inPlace);
+    return rageWarn(p, ult?.name ?? say("boss.itsUltimate"), now ? say("boss.now") : ult?.when, !!ui?.inPlace);
   },
 };
 
@@ -497,19 +498,19 @@ export function RageMeter({ boss, floor = false }: { boss: BossView; /** A Battl
   const glow = pct >= BOSS_POWERS.rageGlowFrom * 100;
   // (Off the tower, a battle with no ultimate or its last come (the Stranger's in Boss Battle, Dec 17: the ones your climbs have won) says
   // "this battle".)
-  const offWords = floor ? "Rage: no ultimate in the Battle Tower" : "Rage: no ultimate this battle";
-  const cappedWords = floor ? "Rage: no more ultimates on this floor" : "Rage: no more ultimates this battle";
+  const offWords = say(floor ? "boss.rageTowerNone" : "boss.rageNone");
+  const cappedWords = say(floor ? "boss.rageFloorOver" : "boss.rageOver");
   return (
     <span
       data-tut="rage"
       class={`rage-meter${glow ? " glow" : ""}${p!.warned ? " warned" : ""}${now ? " now" : ""}${paused ? " paused" : ""}`}
       role="meter"
       data-ult-off={off ? "" : undefined}
-      aria-label={off ? offWords : spent ? (capped ? cappedWords : "Rage: no more ultimates this battle") : locked ? "Rage: unlocks at 5 upgrades" : paused ? "Rage: empty while the ultimate lasts" : `Rage ${pct}%`}
+      aria-label={off ? offWords : spent ? (capped ? cappedWords : say("boss.rageOver")) : locked ? say("boss.rageUnlocks") : paused ? say("boss.ragePaused") : say("boss.ragePct", { pct })}
       aria-valuenow={pct}
       aria-valuemin={0}
       aria-valuemax={100}
-      title={off ? offWords : spent ? (capped ? cappedWords : "Rage: no more ultimates this battle") : locked ? "Rage: unlocks at 5 upgrades" : paused ? "Rage: empty until the boss's ultimate is over" : "Rage: when it's full, the boss's ultimate is coming"}
+      title={off ? offWords : spent ? (capped ? cappedWords : say("boss.rageOver")) : say(locked ? "boss.rageUnlocks" : paused ? "boss.ragePausedTitle" : "boss.rageTitle")}
     >
       {/* (No width transition while it slides down: a transition would override the slide.) */}
       <i ref={bar} style={drain ? { width: `${pct}%`, transition: "none" } : { width: `${pct}%` }} />

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATE_OPEN, HELD_BONUS_LINE, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
+import { CRATE_OPEN, ETCHINGS, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
@@ -525,14 +525,16 @@ for (const motion of ["no-preference", "reduce"] as const)
     await expect(pair).toBeVisible({ timeout: 45_000 });
     await expect(card.locator(".reveal-name")).toHaveText(itemDef("balloon-pup")!.name);
     // The smallest key size: the whole card on the screen, and the risen item on its picture.
-    const at = await layer.evaluate((l) => {
-      const box = (q: string) => l.querySelector(q)!.getBoundingClientRect();
-      const mid = (r: DOMRect) => [r.x + r.width / 2, r.y + r.height / 2, r.width];
-      const [item, art] = [mid(box(".cox-item")), mid(box(".cox-card-art"))];
-      return { spare: l.getBoundingClientRect().bottom - box(".reveal-actions button:last-child").bottom, off: Math.max(...item.map((v, i) => Math.abs(v - art[i]!))) };
-    });
-    expect(at.spare).toBeGreaterThan(0);
-    expect(at.off).toBeLessThan(2);
+    const measure = () =>
+      layer.evaluate((l) => {
+        const box = (q: string) => l.querySelector(q)!.getBoundingClientRect();
+        const mid = (r: DOMRect) => [r.x + r.width / 2, r.y + r.height / 2, r.width];
+        const [item, art] = [mid(box(".cox-item")), mid(box(".cox-card-art"))];
+        return { spare: l.getBoundingClientRect().bottom - box(".reveal-actions button:last-child").bottom, off: Math.max(...item.map((v, i) => Math.abs(v - art[i]!))) };
+      });
+    // (Polled: the card shows about 0.1 s before the item has settled on it.)
+    await expect.poll(async () => (await measure()).off).toBeLessThan(2);
+    expect((await measure()).spare).toBeGreaterThan(0);
     await card.getByRole("button", { name: "▶ Done" }).click();
     await expect(layer).toHaveCount(0);
   });
@@ -547,6 +549,32 @@ test("crates: the end card with both items ends above the page's foot on an upri
   await expect(card.locator(".reveal-shiny")).toBeVisible();
   // (Polled: the card's last scale-in frames.)
   await expect.poll(async () => { const b = (await card.boundingBox())!; return 1024 - (b.y + b.height); }).toBeGreaterThanOrEqual(8);
+});
+
+/** Every etching's name whole in the reveal's cream box (Dec 24: "Knights taken …"), inside the card, the box as tall as ever so nothing under it moves. */
+test("crates: every etching's name is whole on the reveal card, from a 320 px phone to a big window", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 786 });
+  await page.goto("/?scene=bonus-opening");
+  await expect(bonusParts(page).pair).toBeVisible({ timeout: 60_000 });
+  // (Read, not a number: the device's own font sets it, 57 px with Inter and 56 with CI's.)
+  const tall = await page.getByTestId("reveal-etching").evaluate((el) => (el as HTMLElement).offsetHeight);
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [420, 800], [440, 786], [1886, 959]] as const) {
+    await page.setViewportSize({ width, height });
+    // (Each name in the row the scene draws, two pieces and "×"; one piece for a name that isn't "… taken with …".)
+    const bad = await page.getByTestId("reveal-etching").evaluate((el, [names, tall]) => {
+      const box = el as HTMLElement;
+      const name = box.querySelector<HTMLElement>(".ss-row-name")!;
+      const card = box.closest<HTMLElement>(".reveal-card")!;
+      return names.flatMap((n) => {
+        name.textContent = n;
+        box.querySelector<HTMLElement>(".ss-mark img:last-child")!.style.display = n.includes(" taken with ") ? "" : "none";
+        const small = parseFloat(getComputedStyle(name).fontSize) < 11;
+        const out = box.offsetWidth > card.clientWidth - 28;
+        return name.scrollWidth > name.clientWidth || small || out || box.offsetHeight !== tall ? [`${n}: ${name.scrollWidth} in ${name.clientWidth} px, the box ${box.offsetWidth} × ${box.offsetHeight}`] : [];
+      });
+    }, [ETCHINGS.filter((e) => e.stat.kind !== "grand").map((e) => e.name), tall] as const);
+    expect(bad, `${width} × ${height}`).toEqual([]);
+  }
 });
 
 /**
@@ -565,7 +593,7 @@ test("crates: a bonus crate held from before opens as ever and gives none; an ol
   await expect(row).toContainText("You have 1 (1 bonus)");
   await row.click();
   // Its page says it gives no bonus item, in the box of the odds' row: the same height as the row under it.
-  const none = page.getByText(HELD_BONUS_LINE);
+  const none = page.getByText("This crate gives no bonus item.");
   await expect(none).toBeVisible();
   await expect(page.locator(".crate-bonus-odds")).toHaveCount(0);
   const tall = async (l: Locator) => Math.round((await l.boundingBox())!.height);

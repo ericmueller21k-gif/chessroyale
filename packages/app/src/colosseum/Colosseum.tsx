@@ -23,9 +23,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Board } from "../components/Board.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { CycleRow, MatchMenu } from "../components/MatchMenu.tsx";
+import { Fit } from "../components/Fit.tsx";
+import { num, t, type Key } from "../i18n/index.ts";
 import { play, type SoundName } from "../sound.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
-import { COLISEUM_PLACE, isSprite } from "../town/world.ts";
+import { isSprite } from "../town/world.ts";
 import { BLACK_VIEW, BOARD, SEAT_VIEWS, project, squareXZ, VIEWS, otherSeat, railPitch, seats, turnLimits, viewFor, viewsFor, type View } from "./arena.ts";
 import { ArenaGL, PIECE_STYLES, PIECE_STYLE_NAME, SLIDE_S, buildCrowd, pieceStyleOf, type FloorPiece, type PieceStyle } from "./arena-gl.ts";
 import { PIECE_URL, RAIL, crowdArt, propArt, railingArt, sceneArt } from "./art.ts";
@@ -401,10 +403,10 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
         <div class="col-who">
           <div class="col-name">
             {b.name}
-            <span class="col-bot"> (bot)</span>
+            <span class="col-bot"> {t("colosseum.bot")}</span>
           </div>
-          <div class="col-elo">ELO {b.rating}</div>
-          <div class="col-took" aria-label="Pieces taken">
+          <div class="col-elo">{t("colosseum.elo", { n: b.rating })}</div>
+          <div class="col-took" aria-label={t("colosseum.taken")}>
             {took.map((k, j) => (
               <img key={j} src={PIECE_URL[(side === "w" ? "b" : "w") + k]} alt="" draggable={false} />
             ))}
@@ -431,17 +433,17 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
   const white = s?.eval ?? 0.5;
   const evalNow = s ? evalText(s.eval, s.mate) : "";
   const lastMove = s?.moves.length ? s.moves[s.moves.length - 1]! : null;
-  const status = !s ? "" : s.status === "over" ? `${resultText(s)}. Next game soon.` : `Game ${Math.max(1, s.game)} · 3+2`;
+  const status = !s ? "" : s.status === "over" ? t("colosseum.nextSoon", { result: resultText(s) }) : t("colosseum.game", { n: Math.max(1, s.game) });
 
   return (
     <div class="col-screen">
       <header class="col-bar">
         <button type="button" class="col-exit" onClick={onExit}>
-          <span aria-hidden="true">‹</span> Exit
+          <span aria-hidden="true">‹</span> <Fit k="colosseum.exit" />
         </button>
-        <h1>{COLISEUM_PLACE.name}</h1>
+        <h1>{t("colosseum.title")}</h1>
         <button type="button" class="col-seat" onClick={changeSeat}>
-          Change seat
+          <Fit k="colosseum.changeSeat" />
         </button>
         <MatchMenu
           exit={null}
@@ -458,8 +460,8 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
           }}
           extra={
             <CycleRow
-              label="Pieces"
-              value={PIECE_STYLE_NAME[pieces]}
+              label={t("colosseum.pieces")}
+              value={t(PIECE_STYLE_NAME[pieces])}
               lit
               onClick={() => {
                 const next = PIECE_STYLES[(PIECE_STYLES.indexOf(pieces) + 1) % PIECE_STYLES.length]!;
@@ -477,7 +479,7 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
       </header>
       <div class="col-stage">
         <div class="col-arena" ref={box}>
-          <canvas class="col-canvas" ref={canvas} aria-label={COLISEUM_PLACE.name} data-backend={gl === false ? "still" : "webgl"} />
+          <canvas class="col-canvas" ref={canvas} aria-label={t("colosseum.title")} data-backend={gl === false ? "still" : "webgl"} />
           {gl === false && <img class="col-still" src={still} alt="" draggable={false} />}
           {/* The stone railing in front of your seat (a seat's view only: the player views float over the floor), along the
               arena's foot, under the overlay; it takes no taps, so a drag over it still turns your view. */}
@@ -487,10 +489,10 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
         <div class="col-top">
           {card("w")}
           <div class="col-mid">
-            <div class="col-turn">Turn {turnN}</div>
+            <div class="col-turn">{t("colosseum.turn", { n: turnN })}</div>
             {/* (The crowd's size: hidden while PLAYER_COUNTS.show is off, Eric, Nov 29; the box keeps its size, Turn N in its middle.) */}
             {PLAYER_COUNTS.show && (
-              <div class="col-viewers" aria-label={`${viewers} viewers`}>
+              <div class="col-viewers" aria-label={t("colosseum.viewers", { n: viewers, shown: num(viewers) })}>
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                   <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2" />
                   <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -499,7 +501,7 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
               </div>
             )}
           </div>
-          <ol class="col-moves" aria-label="Last moves">
+          <ol class="col-moves" aria-label={t("colosseum.lastMoves")}>
             {[0, 1, 2, 3].map((k) => {
               const r = rows[k];
               return (
@@ -515,7 +517,7 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
         </div>
         <div class="col-side">
           <div class="col-boardrow">
-            <div class="col-eval" aria-label={`Eval ${evalNow}`}>
+            <div class="col-eval" aria-label={t("colosseum.eval", { eval: evalNow })}>
               <div class="col-eval-w" style={{ height: `${Math.round(white * 1000) / 10}%` }} />
               <span class="col-eval-n">{evalNow}</span>
             </div>
@@ -524,9 +526,9 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
             </div>
           </div>
           <div class="col-status">{status}</div>
-          <section class="col-chat" aria-label="Chat">
-            <h2>Chat</h2>
-            <p>Coming soon</p>
+          <section class="col-chat" aria-label={t("colosseum.chat")}>
+            <h2>{t("colosseum.chat")}</h2>
+            <p>{t("colosseum.comingSoon")}</p>
           </section>
         </div>
       </div>

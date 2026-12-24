@@ -27,12 +27,14 @@ import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
 import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, inCheckDrawn, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
+import { t, type Key } from "../i18n/index.ts";
 import { addPremove, dropYours, onYours, setMarks, setQueue, yours } from "./yours.ts";
 
 let nextPieceId = 1;
 let boards = 0;
 const NONE: readonly string[] = [];
 const NO_QUEUE: readonly Premove[] = [];
+const PROMOTE_NAME = { q: "common.promoteQueen", r: "common.promoteRook", b: "common.promoteBishop", n: "common.promoteKnight" } as const satisfies Record<string, Key>;
 
 /** A piece's place on the board: its column and row as a share of its own size (a square), so any size fits. */
 const place = (square: string, orientation: "white" | "black", turn: QuarterTurn) => {
@@ -158,7 +160,7 @@ export function OwnBoard(props: BoardProps) {
         <div
           class="promo"
           role="dialog"
-          aria-label="Promote to"
+          aria-label={t("common.promoteTo")}
           onPointerDown={(e) => (promoDown.current = e.target === e.currentTarget)}
           onClick={(e) => e.target === e.currentTarget && promoDown.current && cancelPromo()}
         >
@@ -179,7 +181,7 @@ export function OwnBoard(props: BoardProps) {
                   // (A move made: its tick, once the move's gone.)
                   haptic("move");
                 }}
-                aria-label={{ q: "Queen", r: "Rook", b: "Bishop", n: "Knight" }[p]}
+                aria-label={t(PROMOTE_NAME[p])}
               >
                 <piece class={`${promoWhite ? "white" : "black"} ${{ q: "queen", r: "rook", b: "bishop", n: "knight" }[p]}`} />
               </button>

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { Board } from "./Board.tsx";
@@ -91,8 +92,8 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
   return (
     <div class={`dv-pz${hidden ? " dv-pz-off" : ""}`} data-puzzle={s?.puzzle.id} data-ply={s?.ply} data-you={s?.you} data-hidden={hidden ? "1" : "0"}>
       <div class="dv-pz-head">
-        <span class="dv-pz-level" aria-label={s ? `Difficulty: ${stars} of 5 stars` : "Difficulty"}>
-          Difficulty{" "}
+        <span class="dv-pz-level" aria-label={s ? t("queue.stars", { n: stars }) : t("queue.difficulty")}>
+          {t("queue.difficulty")}{" "}
           <span class="dv-pz-stars" aria-hidden="true">
             {"★".repeat(stars)}
             <span class="dv-pz-hollow">{"★".repeat(5 - stars)}</span>
@@ -100,7 +101,7 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
         </span>
         <button type="button" role="checkbox" aria-checked={hidden} class="dv-pz-hide" onClick={toggle}>
           <span class="dv-pz-box" aria-hidden="true" />
-          Hide puzzles
+          {t("queue.hidePuzzles")}
         </button>
       </div>
       <div class="dv-pz-board">
@@ -121,7 +122,7 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
       </div>
       <div class="dv-pz-foot">
         <button type="button" class="dv-pz-retry" onClick={retry} disabled={!on}>
-          <span aria-hidden="true">↻</span> Retry
+          <span aria-hidden="true">↻</span> {t("common.retry")}
         </button>
       </div>
     </div>

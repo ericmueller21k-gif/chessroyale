@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SignIn } from "../components/SignIn.tsx";
@@ -6,9 +7,9 @@ import { AntiCheatIcon, ChessFirstIcon, RankProtectionIcon } from "../components
 import { useMedia } from "../components/QuickChat.tsx";
 import { media } from "../media";
 import { useTheme } from "../theme.ts";
-import { FRONT_DOOR, GUEST_LINES } from "@chessroyale/core";
+import { FRONT_DOOR, GUEST } from "@chessroyale/core";
 import { CHESS_FIRST } from "../handbook/chess-first.ts";
-import { LANDING_SLIDES, SOUND_CREDIT, type LandingSlide } from "../landing-slides.ts";
+import { LANDING_SLIDES, soundCredit, type LandingSlide } from "../landing-slides.ts";
 
 /** A computer's layout (styles.css, the landing). */
 const COMPUTER = "(min-width: 900px)";
@@ -74,18 +75,18 @@ function ModeCarousel() {
   };
   const slide = LANDING_SLIDES[at]!;
   return (
-    <section class="lp-carousel" aria-roledescription="carousel" aria-label="Game modes">
+    <section class="lp-carousel" aria-roledescription="carousel" aria-label={t("landing.modes")}>
       <div class="lp-slides" onPointerDown={down} onPointerUp={up} onPointerCancel={() => (from.current = null)}>
         <div class="lp-track" style={{ transform: `translateX(${-100 * at}%)` }}>
           {LANDING_SLIDES.map((s, i) => (
-            <div key={s.id} class="lp-slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}: ${s.title}`} aria-hidden={i !== at}>
+            <div key={s.id} class="lp-slide" role="group" aria-roledescription="slide" aria-label={t("landing.slideOf", { n: i + 1, of: n, title: s.title })} aria-hidden={i !== at}>
               {i === at && !slow && (!still || started === s.id) ? (
                 <SlideClip slide={s} name={media(s.id)} state={clip} />
               ) : (
                 <img class="lp-media" src={`${media(s.id)}.jpg`} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} draggable={false} />
               )}
               {i === at && still && started !== s.id && (
-                <button type="button" class="lp-play" onClick={() => setStarted(s.id)} aria-label={`Play the ${s.title} clip`}>
+                <button type="button" class="lp-play" onClick={() => setStarted(s.id)} aria-label={t("landing.playClip", { title: s.title })}>
                   <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                     <path d="M8 5v14l11-7z" fill="currentColor" />
                   </svg>
@@ -95,7 +96,7 @@ function ModeCarousel() {
           ))}
         </div>
       </div>
-      <div class="lp-dots" role="tablist" aria-label="Choose a mode">
+      <div class="lp-dots" role="tablist" aria-label={t("landing.chooseMode")}>
         {LANDING_SLIDES.map((s, i) => (
           <button key={s.id} type="button" role="tab" class="lp-dot" aria-selected={i === at} aria-label={s.title} onClick={() => go(i)}>
             <span />
@@ -169,34 +170,34 @@ function PromiseCard({ cls, icon, title, bullets, anchor }: { cls: string; icon:
           <li key={b}>{b}</li>
         ))}
       </ul>
-      <a class="lp-more" href={`/handbook#hb-${anchor}`} aria-label={`Read more about ${title}`}>
-        Read more
+      <a class="lp-more" href={`/handbook#hb-${anchor}`} aria-label={t("landing.readAbout", { title })}>
+        {t("landing.readMore")}
         <span aria-hidden="true"> →</span>
       </a>
     </section>
   );
 }
 
-/** Chess first, HunChess AntiCheat and Rank Protection (handbook/chess-first.ts: one source with the Handbook). */
+/** Chess first, HunChess AntiCheat and Rank Protection (the Handbook's own points, handbook/chess-first.ts: the i18n test holds the English to them). */
 function Promises() {
   const C = CHESS_FIRST;
   return (
     <>
       <PromiseCard
         cls="lp-chess"
-        title="Chess first"
-        bullets={C.bullets}
+        title={t("landing.chessFirst")}
+        bullets={[t("landing.chess1"), t("landing.chess2"), t("landing.chess3")]}
         anchor={C.anchor}
         icon={<ChessFirstIcon />}
       />
       <PromiseCard
         cls="lp-anticheat"
         title={C.antiCheat.title}
-        bullets={C.antiCheat.bullets}
+        bullets={[t("landing.cheat1"), t("landing.cheat2"), t("landing.cheat3")]}
         anchor={C.antiCheat.anchor}
         icon={<AntiCheatIcon />}
       />
-      <PromiseCard cls="lp-rank" title={C.rankProtection.title} bullets={C.rankProtection.bullets} anchor={C.rankProtection.anchor} icon={<RankProtectionIcon />} />
+      <PromiseCard cls="lp-rank" title={t("notices.rankProtection")} bullets={[t("landing.rank1"), t("landing.rank2"), t("landing.rank3")]} anchor={C.rankProtection.anchor} icon={<RankProtectionIcon />} />
     </>
   );
 }
@@ -318,14 +319,14 @@ export function LandingScreen({
           <section class="lp-card signin landing-signin">
             {/* (Sign in first, then Sign up below it (Eric, Nov 12); a device that answered the age question "too young": "Online play needs
                 an account", no sign-in.) */}
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined} oneWay
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? t("signin.toJoinLobby", { code: joinCode }) : undefined} oneWay
               steady
               after={() => (
                 <div class="lp-guest">
                   <button type="button" class="lp-guest-link" onClick={() => setAsk(true)}>
-                    Play as a guest
+                    {t("landing.asGuest")}
                   </button>
-                  <p class="muted small landing-note">{GUEST_LINES.landing}</p>
+                  <p class="muted small landing-note">{t("landing.guestNote", { bosses: GUEST.bosses === 3 ? t("landing.three") : GUEST.bosses, n: GUEST.trialMinutes })}</p>
                 </div>
               )}
             />
@@ -336,25 +337,25 @@ export function LandingScreen({
         </div>
       </div>
       <footer class="landing-foot lp-foot">
-        <a href="/handbook">Handbook</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/copyright">Copyright</a>
+        <a href="/handbook">{t("menu.handbook")}</a> · <a href="/privacy">{t("landing.privacy")}</a> · <a href="/terms">{t("landing.terms")}</a> · <a href="/copyright">{t("landing.copyright")}</a>
         {/* (Eric, Dec 3: a quiet line at the foot. True once every sound is our own: the sounds PR, claude/own-sounds-all.) */}
-        <p class="lp-credit">{SOUND_CREDIT}</p>
+        <p class="lp-credit">{soundCredit()}</p>
       </footer>
       {/* (The sign-up prompt's card and scrim, over the page: a fixed layer that moves nothing. components/SignUpPrompt.tsx.) */}
       {ask && (
         <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && setAsk(false)}>
           <div class="fd-sheet su-card" role="dialog" aria-modal="true" aria-labelledby="gp-title" aria-describedby="gp-body">
-            <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={() => setAsk(false)}>
+            <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={() => setAsk(false)}>
               ✕
             </button>
             <h2 id="gp-title" class="su-title">
-              {GUEST_LINES.popup.title}
+              {t("landing.guestTitle")}
             </h2>
             <p id="gp-body" class="fd-sub su-body">
-              {GUEST_LINES.popup.body}
+              {t("landing.guestBody", { bosses: GUEST.bosses, n: GUEST.trialMinutes })}
             </p>
             <button ref={okBtn} type="button" class="fd-btn primary" onClick={guest}>
-              {GUEST_LINES.popup.ok}
+              {t("landing.guestOk")}
             </button>
           </div>
         </div>

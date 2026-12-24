@@ -139,6 +139,8 @@ import {
 } from "@chessroyale/chess/autochess";
 import { botEvaluator, enginePick, newFight, stallEngine, warmEngine } from "../autochess/engine.ts";
 import { firstHopMs, hopWaitMs } from "../autochess/hop.ts";
+import { t, told, type Key } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 import { clockWords, damageWords, endedWords, endWords, fightRulesWords, goldWords, headline, incomeLines, matchWords, moveCount, moveWords, type EndDetail, type EndKind } from "../autochess/words.ts";
 
 /**
@@ -342,14 +344,16 @@ function settingsFor(quick: boolean, gold: number, adjust: boolean, lockIn: bool
   return out;
 }
 
-/** Each step's name: the hexagon timer's word (upper case there) and the computer's right column ("Round 2 · Planning phase"). */
-const PHASE_NAME: Record<Phase, string> = { meet: "Meeting", buy: "Planning", adjust: "Move", fight: "Battle", result: "Result", over: "Result" };
+/** The round and its step, in the computer's right column. */
+const PHASE_LINE: Record<Phase, Key> = { meet: "autochess.phaseMeet", buy: "autochess.phaseBuy", adjust: "autochess.phaseMove", fight: "autochess.phaseFight", result: "autochess.phaseResult", over: "autochess.phaseResult" };
 /** The sounds this screen plays, made ahead (off the page's thread) once the audio is awake. */
 const SOUNDS_USED = ["acPlace", "acHold", "acReroll", "sell", "acXp", "acLevel", "acLock", "acReveal", "acCash", "acStar2", "acStar3"] as const;
 /** What the opponent is called: the same word as a bot in a 1 v 1. */
-const BOT_NAME = "Bot";
+const botName = () => t("autochess.bot");
 /** Whether a square is a dark one (a bench tile takes the color of the square its piece keeps). */
 const squareDark = (square: string) => (square.charCodeAt(0) - 96 + Number(square[1])) % 2 === 0;
+const PIECE: Record<Kind | "k", Key> = { p: "match.pawn", n: "match.knight", b: "match.bishop", r: "match.rook", q: "match.queen", k: "match.king" };
+const pieceName = (kind: Kind | "k") => t(PIECE[kind]);
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /**
@@ -432,7 +436,7 @@ function LevelBadge({ level, xp, cfg }: { level: number; xp: number; cfg: AutoCh
   }, [level]);
   const need = xpToNext(level, cfg);
   return (
-    <i key={pops} class={`ac-badge${pops ? " pop" : ""}`} data-level={level} role="img" aria-label={`Your level ${level}${need === null ? ", the top level" : `, ${xp} of ${need} XP`}`}>
+    <i key={pops} class={`ac-badge${pops ? " pop" : ""}`} data-level={level} role="img" aria-label={need === null ? t("autochess.yourLevelTop", { level }) : t("autochess.yourLevel", { level, xp, need })}>
       {level}
     </i>
   );
@@ -442,7 +446,7 @@ function LevelBadge({ level, xp, cfg }: { level: number; xp: number; cfg: AutoCh
  * How many of a side's pieces stand on the board, against how many its level allows: "0/6 pieces" beside the level (Eric, Dec 5). Reaching
  * the most it may hold gives it a quick grow-and-back bounce (the level badge's pop).
  */
-function PieceCount({ count, max, who }: { count: number; max: number; who: string }) {
+function PieceCount({ count, max, yours }: { count: number; max: number; yours: boolean }) {
   const full = count >= max;
   const last = useRef({ count, full });
   const [pops, setPops] = useState(0);
@@ -451,11 +455,14 @@ function PieceCount({ count, max, who }: { count: number; max: number; who: stri
     last.current = { count, full };
   }, [count, full]);
   return (
-    <span class="ac-count" aria-label={`${who} ${count} of ${max} pieces on the board`}>
-      <b key={pops} class={`ac-count-n${pops ? " pop" : ""}`}>
-        {count}/{max}
-      </b>{" "}
-      pieces
+    <span class="ac-count" aria-label={t(yours ? "autochess.yourPieces" : "autochess.theirPieces", { n: count, of: max })}>
+      {rich("autochess.piecesCount", {
+        count: (
+          <b key={pops} class={`ac-count-n${pops ? " pop" : ""}`}>
+            {count}/{max}
+          </b>
+        ),
+      })}
     </span>
   );
 }
@@ -464,7 +471,7 @@ function PieceCount({ count, max, who }: { count: number; max: number; who: stri
 function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number; text: string; label: string; cls: string }) {
   return (
     <div class={`ac-bar ${kind} ${cls}`} style={{ "--f": Math.max(0, Math.min(1, frac)) } as Record<string, number>} role="group" aria-label={label}>
-      <small>{kind.toUpperCase()}</small>
+      <small>{t(kind === "hp" ? "autochess.hp" : "autochess.xp")}</small>
       <i />
       <b>{text}</b>
     </div>
@@ -561,7 +568,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
         drop();
         address("start");
         if (noShow && searched) return find();
-        setNote(game.gone ?? `${game.view?.invited && game.them ? game.them.name : "Your opponent"} didn't come.`);
+        setNote(game.gone ?? (game.view?.invited && game.them ? t("autochess.nameNoShow", { name: game.them.name }) : t("autochess.noShow")));
       }
       redraw((n) => n + 1);
     });
@@ -587,7 +594,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
       if (s.kind === "refused") {
         queue.current = null;
         if (w && "friend" in w && s.ended === "declined") invitedAt.set(w.friend, at);
-        setNote(w && s.ended === "declined" ? `${w.name} declined.` : w && s.ended === "unanswered" ? `${w.name} didn't answer.` : s.message);
+        setNote(w && s.ended === "declined" ? t("autochess.declined", { name: w.name }) : w && s.ended === "unanswered" ? t("autochess.unanswered", { name: w.name }) : s.message);
       }
       redraw((n) => n + 1);
     });
@@ -621,7 +628,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
   const quiet = !bot && (!playing || !!online.current?.view?.end);
   useEffect(() => (quiet ? watchLive() : undefined), [quiet]);
   const unsure = mayBeOn();
-  const leave: MatchExit = { ...LEAVE_ONLINE, go: () => (online.current?.leave(), onBack()) };
+  const leave: MatchExit = { ...leaveOnline(), go: () => (online.current?.leave(), onBack()) };
   useLayoutEffect(() => {
     if (!playing) exit.playing = unsure;
     if (!playing && !bot) exit.on = unsure;
@@ -636,11 +643,11 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
   if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={again} />;
   const s = queue.current?.state;
   const w = withWhom.current;
-  const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), ...(w ? { with: { words: "friend" in w ? "Waiting for" : "Joining", name: w.name } } : {}) } : { kind: "choose", note };
+  const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), ...(w ? { with: { words: t("friend" in w ? "autochess.waitingFor" : "autochess.joining"), name: w.name } } : {}) } : { kind: "choose", note };
   const start = (
     <AutoChessStart
       step={step}
-      you={{ name: me?.user.name ?? "You", look: me?.locker?.look, rank: null }}
+      you={{ name: me?.user.name ?? t("autochess.you"), look: me?.locker?.look, rank: null }}
       onBack={() => (mayBeOn() ? setAsking(true) : onBack())}
       onBot={() => {
         drop();
@@ -661,7 +668,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
       {sheet && (
         <InviteSheet
           onClose={() => setSheet(false)}
-          party={{ inParty: new Set(), invited: new Set(invitedAt.keys()), full: false, line: "Pick a friend to play Auto chess with.", pick: (f) => leavingSearch(() => find({ friend: f.id, name: f.name })) }}
+          party={{ inParty: new Set(), invited: new Set(invitedAt.keys()), full: false, line: t("autochess.pickFriend"), pick: (f) => leavingSearch(() => find({ friend: f.id, name: f.name })) }}
         />
       )}
       {asking && unsure && (
@@ -674,7 +681,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
 }
 
 /** Leaving a game against a person, before it's over: it loses at once. */
-const LEAVE_ONLINE = { kind: "leave", note: "You lose this game and go home. It doesn't change your rank or coins.", joinNote: "You lose this game. It doesn't change your rank or coins.", row: "Leave", ask: "Leave this game?" } as const;
+const leaveOnline = () => ({ kind: "leave", note: t("autochess.leaveOnline"), joinNote: t("autochess.leaveOnlineJoin"), row: t("autochess.leave"), ask: t("autochess.leaveAsk") }) as const;
 
 /**
  * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
@@ -688,8 +695,8 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   // (The gear's Leave: the back button's action, asked first. Nothing is kept: this game is client-only.)
   // (Against a person, leaving loses the game at once.)
   const leave: MatchExit = online
-    ? { ...LEAVE_ONLINE, ...(online.view?.end ? { note: "You go home." } : {}), go: () => (online.leave(), onBack()) }
-    : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", joinNote: "This game ends, and nothing from it is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
+    ? { ...leaveOnline(), ...(online.view?.end ? { note: t("autochess.leaveOver") } : {}), go: () => (online.leave(), onBack()) }
+    : { kind: "leave", note: t("autochess.leaveBot"), joinNote: t("autochess.leaveBotJoin"), go: onBack, row: t("autochess.leave"), ask: t("autochess.leaveAsk") };
   exit.current = leave;
   exit.playing = !!online && !online.view?.end;
   // (Against a person: any tap or key says you're there: AcOnline.here.)
@@ -755,8 +762,9 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setSlot(document.getElementById(RIGHT_SLOT_TOOLS)), []);
   const msgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // (The rules' own words for a refused tap come in English, chess/src/autochess: `told` finds this language's.)
   const say = (text: string) => {
-    setMsg(text);
+    setMsg(told("autochess", text));
     if (msgTimer.current) clearTimeout(msgTimer.current);
     msgTimer.current = setTimeout(() => setMsg(""), SAY_MS);
   };
@@ -799,11 +807,11 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   const g = game;
   const on = (exit.on = g.phase !== "over" && !online?.view?.end);
   // (As long as the lines it takes the place of, so the box and its buttons stay where they are.)
-  if (!on) leave.joinNote = "This game is over, and nothing from it is recorded.";
+  if (!on) leave.joinNote = t("autochess.leaveOverJoin");
   useEffect(() => (on ? undefined : exit.redraw?.()), [on]);
   // The two avatars (v6): your pawn as home and your profile dress it (your name and items), and the bot's own, a plain look seeded by the match.
   const profile = account().profile;
-  const myName = profile?.user.name || "You";
+  const myName = profile?.user.name || t("autochess.you");
   // (A long name gets a smaller font, then a second row, never a cut: Dec 22.)
   const myInfo = useRef<HTMLDivElement>(null);
   useFitLines(myInfo, myName);
@@ -811,7 +819,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   const botsLook = useMemo(() => botLook(`autochess:${game.match.seed}`).look, [game.match.seed]);
   const them = online?.them ?? null;
   const theirLook = them ? (them.look ?? undefined) : botsLook;
-  const theirName = them?.name ?? BOT_NAME;
+  const theirName = them?.name ?? botName();
   const theirInfo = useRef<HTMLDivElement>(null);
   useFitLines(theirInfo, theirName);
   const turnChatOn = useTurnChatOn();
@@ -940,7 +948,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
       return;
     }
     if (legal && !adj.pick) say(adjustWords("nomove"));
-    else if (!legal && !starMode) say("Tap a piece, then a square");
+    else if (!legal && !starMode) say(t("autochess.tapPiece"));
     const evaluate = botEvaluator(you, botColor, cfg);
     const stop = () => run.stop || cancelled.current;
     const onChange = (army: Army) => (run.latest = army);
@@ -1104,13 +1112,13 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     if ("block" in bought) {
       const line = buyWords(bought.block, offer, cur.match.you.gold, cfg, boardRoom(), offerPrice(cur.round.you, offer, cfg)).line;
       // (A board with no room still takes it on the bench: say so.)
-      return say(bought.block === "limit" && !holdBlock(cur.round.you, cur.match.you.gold, offer, cfg) ? "Board full. Drag to bench" : line);
+      return say(bought.block === "limit" && !holdBlock(cur.round.you, cur.match.you.gold, offer, cfg) ? t("autochess.dragToBench") : line);
     }
     if (online) online.act({ t: "buy", slot, kind: offer.kind, square: offer.square });
     else commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: bought.gold } }, round: { ...cur.round, you: bought.army, shop: bought.shop } });
     setSel(null);
     // (Another offer that could no longer use its square rolled again: the player is told, so an offer doesn't change under their finger unexplained.)
-    if (bought.replaced) say(`${bought.from[0]} rolled again`);
+    if (bought.replaced) say(t("autochess.rolledAgain", { square: bought.from[0]! }));
     else setMsg("");
     if (bought.starUp) return merge(bought.starUp, offer);
     play("acPlace");
@@ -1123,7 +1131,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     if (mergeTimer.current) clearTimeout(mergeTimer.current);
     mergeTimer.current = setTimeout(() => setMerged((m) => (m?.id === id ? null : m)), MERGE_MS);
     play(target.becomes === 3 ? "acStar3" : "acStar2");
-    say(`${offer.square} is ${target.becomes} stars`);
+    say(t("autochess.isStars", { square: offer.square, n: target.becomes }));
   }
 
   /** Buys the offer in a shop slot to hold it on the bench: it keeps its square, and a new offer is rolled into the slot. */
@@ -1137,7 +1145,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     if (online) online.act({ t: "hold", slot, kind: offer.kind, square: offer.square });
     else commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: held.gold } }, round: { ...cur.round, you: held.army, shop: held.shop } });
     setSel(null);
-    say(`Held ${offer.square}`);
+    say(t("autochess.held", { square: offer.square }));
     play("acHold");
   }
 
@@ -1155,7 +1163,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     if (online) online.act({ t: "place", index, kind: held.kind, square: held.square });
     else commit({ ...cur, round: { ...cur.round, you: army, shop } });
     setSel(null);
-    if (replaced) say(`${from[0]} rolled again`);
+    if (replaced) say(t("autochess.rolledAgain", { square: from[0]! }));
     else setMsg("");
     play("acPlace");
   }
@@ -1170,7 +1178,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     const next = buyXp(you, you.gold, cfg);
     if (online) online.act({ t: "xp", level: gref.current.match.you.level, xp: gref.current.match.you.xp });
     else commit({ ...cur, match: { ...cur.match, you: { ...you, level: next.level, xp: next.xp, gold: next.gold } } });
-    say(next.level > you.level ? `Level ${next.level}: ${next.level} pieces` : `+${cfg.levels.buyXp} XP`);
+    say(next.level > you.level ? t("autochess.levelUp", { n: next.level }) : t("autochess.plusXp", { n: cfg.levels.buyXp }));
     play("acXp");
   }
 
@@ -1185,7 +1193,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: cur.match.you.gold + bonus } }, round: { ...cur.round, locks } });
     play("acLock");
     if (bothLocked(locks, at, cur.round.plan.lockAt, cfg)) return toAdjust();
-    say(bonus ? `First: +${bonus} gold` : "You locked in");
+    say(bonus ? t("autochess.firstLocked", { n: bonus }) : t("autochess.youLockedIn"));
   }
 
   /** Rolls the whole shop again for gold (at your level). */
@@ -1214,7 +1222,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     if (online) online.act(isSquare(hold) ? { t: "sell", square: hold.at.square, kind: hold.kind as Kind } : { t: "sellHeld", index: hold.at.held, kind: hold.kind as Kind, square: cur.round.you.bench[hold.at.held]!.square });
     else withGold(cur.match.you.gold + gold, army);
     play("sell");
-    say(`Sold for ${gold}`);
+    say(t("autochess.soldFor", { n: gold }));
     // The gold floats up from where the piece stood: its square, or its slot on the bench.
     addFloat(gold, isSquare(hold) ? cellOf(hold.at.square, orientation) : { slot: hold.at.held, of: cfg.benchSlots });
   }
@@ -1288,7 +1296,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
         if (h && block) say(heldWords(block, h.square, cfg, boardRoom()));
         return;
       }
-      if (hold.kind === "k") return say("King: set by game");
+      if (hold.kind === "k") return say(t("autochess.kingSet"));
     } else if (!adjusting()) return;
     if (phase === "adjust" && hold.kind === "k") return say(adjustWords("kingfixed", cfg));
     if (phase === "adjust") {
@@ -1527,16 +1535,16 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   let clockWordsFull = "";
   if (g.phase === "buy") {
     clock = clockWords(remaining);
-    label = youLocked ? "Locked in" : locked ? "Locked" : "Planning";
-    clockWordsFull = `${label}, ${clock} left`;
+    label = t(youLocked ? "autochess.lockedIn" : locked ? "autochess.locked" : "autochess.planning");
+    clockWordsFull = t("autochess.stepLeft", { step: label, time: clock });
   } else if (g.phase === "adjust") {
     clock = clockWords(remaining);
-    label = "Move";
-    clockWordsFull = `Move step, ${clock} left`;
+    label = t("autochess.move");
+    clockWordsFull = t("autochess.moveLeft", { time: clock });
   } else if (g.phase === "fight") {
     // (The fight's counter is short here: "12/60"; the full words, with "twice as fast", are the clock's spoken label.)
     clock = moveCount(g.fight?.plies ?? 0, cfg);
-    label = "Battle";
+    label = t("autochess.battle");
     clockWordsFull = moveWords(g.fight?.plies ?? 0, cfg, !!g.fight && thinFight(g.fight.fen, cfg));
   }
 
@@ -1544,9 +1552,9 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   let banner: { words: string } | { n: number } | null = null;
   if (g.phase === "buy") {
     if (remaining > 0 && remaining <= COUNT_FROM_SECONDS * 1000) banner = { n: Math.ceil(remaining / 1000) };
-    else if (elapsed < bannerMs()) banner = { words: "ACTION PHASE" };
-  } else if (g.phase === "adjust" && elapsed < bannerMs()) banner = { words: "MOVE PHASE" };
-  else if (g.phase === "fight" && elapsed < bannerMs()) banner = { words: "BATTLE PHASE" };
+    else if (elapsed < bannerMs()) banner = { words: t("autochess.actionPhase") };
+  } else if (g.phase === "adjust" && elapsed < bannerMs()) banner = { words: t("autochess.movePhase") };
+  else if (g.phase === "fight" && elapsed < bannerMs()) banner = { words: t("autochess.battlePhase") };
 
   const held = sel ?? null;
   // A bench piece of yours picked (v5): its tile and the square it goes to light up.
@@ -1602,7 +1610,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   };
   // The shop's odds at your level (v7): each kind's percent, in a small pill in the gold row.
   const odds = oddsFor(g.match.you.level, cfg);
-  const oddsWordsLine = KINDS.map((k) => `${KIND_NAME[k]} ${odds[k]}%`).join(", ");
+  const oddsWordsLine = KINDS.map((k) => `${pieceName(k)} ${odds[k]}%`).join(", ");
   const shopShut = g.phase !== "buy" || locked;
   // The meeting (v9): before round 1 both pawns stand in the middle of the board; they puff away at the start of the buying (`meetOut`, the first MEET_OUT_MS).
   const meetOut = g.phase === "buy" && cfg.introSeconds > 0 && g.match.round === 1 && elapsed < MEET_OUT_MS;
@@ -1633,13 +1641,13 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             right column's slot says the mode and the round instead (portal below), and only the gear shows here. */}
         <header class="ac-head">
           <div class="ac-title">
-            <strong>Auto chess</strong>
-            <span>Round {g.match.round}</span>
+            <strong>{t("autochess.title")}</strong>
+            <span>{t("autochess.round", { n: g.match.round })}</span>
           </div>
           <MatchMenu exit={leave} />
         </header>
-        {slot && createPortal(<p class="rc-sub ac-slot-line">Round {g.match.round} · {PHASE_NAME[g.phase]} phase</p>, slot)}
-          <div class="ac-bench them" aria-label="Their bench">
+        {slot && createPortal(<p class="rc-sub ac-slot-line">{t(PHASE_LINE[g.phase], { n: g.match.round })}</p>, slot)}
+          <div class="ac-bench them" aria-label={t("autochess.theirBench")}>
             {Array.from({ length: cfg.benchSlots }, (_, i) => {
               const h = theirBench[i];
               if (!h)
@@ -1657,7 +1665,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   data-kind={h.kind}
                   data-square={h.square}
                   aria-pressed={tapped}
-                  aria-label={`Their ${KIND_NAME[h.kind]}${heldStars(h) > 1 ? `, ${heldStars(h)} stars,` : ""} held for ${h.square}. Tap to light ${h.square}`}
+                  aria-label={t(heldStars(h) > 1 ? "autochess.theirHeldStars" : "autochess.theirHeld", { piece: pieceName(h.kind), n: heldStars(h), square: h.square })}
                   onClick={() => {
                     if (g.phase !== "buy" && g.phase !== "adjust") return;
                     setTheirTap(tapped ? null : { index: i, kind: h.kind, square: h.square });
@@ -1670,30 +1678,30 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             })}
           </div>
           <div class="ac-players">
-          <div class="ac-side ac-opp" aria-label="Your opponent">
+          <div class="ac-side ac-opp" aria-label={t("autochess.yourOpponent")}>
             <div class="ac-stage">
               <HopPawn look={theirLook} side={theirs} cfg={cfg} kick={botKick} />
             </div>
             <div ref={theirInfo} class="ac-info ac-who" title={them ? theirName : undefined}>
-              {them ? <PlayerName name={theirName} uid={them.uid} class="ac-name" fit="two" /> : <strong class="ac-name">{BOT_NAME}</strong>}
+              {them ? <PlayerName name={theirName} uid={them.uid} class="ac-name" fit="two" /> : <strong class="ac-name">{botName()}</strong>}
               <span class="ac-lvrow">
-                <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${theirName}'s level ${botLevelNow.level}`}>
-                  Lv <b>{botLevelNow.level}</b>
+                <span class="ac-lv" data-level={botLevelNow.level} aria-label={t("autochess.theirLevel", { name: theirName, n: botLevelNow.level })}>
+                  {rich("autochess.lv", { n: <b>{botLevelNow.level}</b> })}
                 </span>
-                <PieceCount count={seen ? seen.circles.length + seen.revealed.length : Object.keys(botArmy.board).length} max={botLevelNow.level} who="Their" />
+                <PieceCount count={seen ? seen.circles.length + seen.revealed.length : Object.keys(botArmy.board).length} max={botLevelNow.level} yours={false} />
               </span>
               {botIsLocked && (
-                <span class="ac-tag ac-bot-locked" aria-label="Opponent locked in">
-                  Locked in
+                <span class="ac-tag ac-bot-locked" aria-label={t("autochess.theyLocked")}>
+                  {t("autochess.lockedIn")}
                 </span>
               )}
               <div class="ac-bars">
-                <Bar kind="hp" cls="ac-hp-bot" frac={botHp / cfg.hp} text={String(botHp)} label="Opponent's HP" />
-                <Bar kind="xp" cls="ac-xp-bot" frac={botNeed === null ? 1 : botLevelNow.xp / botNeed} text={botNeed === null ? "max" : `${botLevelNow.xp}/${botNeed}`} label="Opponent's XP" />
+                <Bar kind="hp" cls="ac-hp-bot" frac={botHp / cfg.hp} text={String(botHp)} label={t("autochess.theirHp")} />
+                <Bar kind="xp" cls="ac-xp-bot" frac={botNeed === null ? 1 : botLevelNow.xp / botNeed} text={botNeed === null ? t("autochess.max") : `${botLevelNow.xp}/${botNeed}`} label={t("autochess.theirXp")} />
               </div>
             </div>
           </div>
-          <div class="ac-side ac-me" aria-label="You">
+          <div class="ac-side ac-me" aria-label={t("autochess.you")}>
             <div class="ac-stage">
               <HopPawn look={myLook} side={mine} cfg={cfg} live kick={myKick} />
             </div>
@@ -1701,13 +1709,13 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
               <strong class="ac-name" data-fit="two">{myName}</strong>
               <span class="ac-lvrow">
                 <span class="ac-lv">
-                  Lv <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} />
+                  {rich("autochess.lv", { n: <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} /> })}
                 </span>
-                <PieceCount count={Object.keys(you.board).length} max={g.match.you.level} who="Your" />
+                <PieceCount count={Object.keys(you.board).length} max={g.match.you.level} yours />
               </span>
               <div class="ac-bars">
-                <Bar kind="hp" cls="ac-hp-you" frac={myHp / cfg.hp} text={String(myHp)} label="Your HP" />
-                <Bar kind="xp" cls="ac-xp-you" frac={myNeed === null ? 1 : g.match.you.xp / myNeed} text={myNeed === null ? "max" : `${g.match.you.xp}/${myNeed}`} label="Your XP" />
+                <Bar kind="hp" cls="ac-hp-you" frac={myHp / cfg.hp} text={String(myHp)} label={t("autochess.yourHp")} />
+                <Bar kind="xp" cls="ac-xp-you" frac={myNeed === null ? 1 : g.match.you.xp / myNeed} text={myNeed === null ? t("autochess.max") : `${g.match.you.xp}/${myNeed}`} label={t("autochess.yourXp")} />
               </div>
             </div>
           </div>
@@ -1779,7 +1787,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                       </span>
                       {says.you && (
                         <span key={says.you.id} class="ac-say">
-                          {says.you.text}
+                          {told("autochess", says.you.text)}
                         </span>
                       )}
                     </div>
@@ -1794,7 +1802,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                       </span>
                       {says.them && (
                         <span key={says.them.id} class="ac-say">
-                          {says.them.text}
+                          {told("autochess", says.them.text)}
                         </span>
                       )}
                     </div>
@@ -1802,12 +1810,12 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   {g.phase === "meet" && (
                     <>
                       <p class="ac-meet-count">
-                        Starting in <b>{introLeft}</b>
+                        {rich("autochess.startingIn", { s: <b>{introLeft}</b> })}
                       </p>
-                      <div class="ac-meet-chat" role="group" aria-label="Quick chat">
+                      <div class="ac-meet-chat" role="group" aria-label={t("autochess.quickChat")}>
                         {QUICK_CHAT.map((line) => (
                           <button key={line} type="button" class={`ac-chat${chatLock ? " off" : ""}`} disabled={chatLock === "no"} onClick={() => quickChat(line)}>
-                            {line}
+                            {told("autochess", line)}
                           </button>
                         ))}
                       </div>
@@ -1838,7 +1846,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
           )}
         </div>
 
-          <div class={`ac-bench you${dragOffer ? " lit" : ""}`} data-ac-drop="bench" aria-label="Bench">
+          <div class={`ac-bench you${dragOffer ? " lit" : ""}`} data-ac-drop="bench" aria-label={t("autochess.bench")}>
             {Array.from({ length: cfg.benchSlots }, (_, i) => {
               const h = g.round.you.bench[i];
               if (!h)
@@ -1858,7 +1866,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                     data-kind={h.kind}
                     data-square={h.square}
                     data-stars={heldStars(h)}
-                    aria-label={`Held ${KIND_NAME[h.kind]}${heldStars(h) > 1 ? `, ${heldStars(h)} stars,` : ""} for ${h.square}`}
+                    aria-label={t(heldStars(h) > 1 ? "autochess.heldStarsFor" : "autochess.heldFor", { piece: pieceName(h.kind), n: heldStars(h), square: h.square })}
                   >
                     <PieceIcon color={mine} kind={h.kind} n={heldStars(h)} ring={ringOn} />
                     <em>{h.square}</em>
@@ -1876,7 +1884,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   data-square={h.square}
                   data-stars={heldStars(h)}
                   aria-disabled={!!block || locked}
-                  aria-label={`Place the ${KIND_NAME[h.kind]}${heldStars(h) > 1 ? ` (${heldStars(h)} stars)` : ""} held for ${h.square}${locked ? ", locked" : block ? `, ${heldWords(block, h.square, cfg, g.match.you.level)}` : ""}`}
+                  aria-label={[t(heldStars(h) > 1 ? "autochess.placeStars" : "autochess.place", { piece: pieceName(h.kind), n: heldStars(h), square: h.square }), locked ? t("autochess.lockedLower") : block && told("autochess", heldWords(block, h.square, cfg, g.match.you.level))].filter(Boolean).join(", ")}
                   onPointerDown={(e) => heldDown(e, i, h.kind)}
                   onPointerMove={movePress}
                   onPointerUp={(e) => endPress(e)}
@@ -1894,16 +1902,16 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
             ))}
           </div>
 
-        <section class="ac-dock" aria-label="Shop">
+        <section class="ac-dock" aria-label={t("autochess.shop")}>
           {/* (The result's box takes the gold row's room too: its line says the next round's gold.) */}
           {g.phase !== "result" && g.phase !== "over" && (
           <div class="ac-goldrow">
-            <span class="ac-gold-you" aria-label="Your gold">
+            <span class="ac-gold-you" aria-label={t("autochess.yourGold")}>
               <i class="ac-coin" />
               <b>{goldNow}</b>
             </span>
-            <button type="button" class={`ac-income${incomeOpen ? " on" : ""}`} aria-expanded={incomeOpen} aria-label={`This round's income: +${income.total}. Show where it comes from`} onClick={() => setIncomeOpen((o) => !o)}>
-              <span class="ac-income-word">Income</span> <b>+{income.total}</b>
+            <button type="button" class={`ac-income${incomeOpen ? " on" : ""}`} aria-expanded={incomeOpen} aria-label={t("autochess.incomeAbout", { n: income.total })} onClick={() => setIncomeOpen((o) => !o)}>
+              <span class="ac-income-word">{t("autochess.income")}</span> <b>+{income.total}</b>
             </button>
             {/* The hexagon timer (Nov 8): the step's name over the time, centered on the box; no bars. */}
             <div class={`ac-clock${locked ? " low" : ""}${g.phase === "fight" ? " quiet" : ""}`} role="timer" aria-label={clockWordsFull}>
@@ -1912,7 +1920,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                 <b>{clock}</b>
               </span>
             </div>
-            <div class="ac-odds" role="img" aria-label={`Chance of each piece in the shop at level ${g.match.you.level}: ${oddsWordsLine}`} data-level={g.match.you.level}>
+            <div class="ac-odds" role="img" aria-label={t("autochess.oddsAt", { n: g.match.you.level, odds: oddsWordsLine })} data-level={g.match.you.level}>
               {KINDS.map((k) => (
                 <span key={k} class={`ac-od${odds[k] === 0 ? " none" : ""}`} data-kind={k} data-odds={odds[k]}>
                   <PieceIcon color="w" kind={k} />
@@ -1923,8 +1931,8 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
           </div>
           )}
           {incomeOpen && g.phase !== "result" && g.phase !== "over" && (
-            <div class="ac-income-box" role="group" aria-label="Income this round">
-              <p class="ac-income-head">Income this round</p>
+            <div class="ac-income-box" role="group" aria-label={t("autochess.incomeRound")}>
+              <p class="ac-income-head">{t("autochess.incomeRound")}</p>
               {income.lines.map((l) => (
                 <p key={l.label} class="ac-income-line">
                   <span>{l.label}</span>
@@ -1932,7 +1940,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                 </p>
               ))}
               <p class="ac-income-line ac-income-total">
-                <span>Total</span>
+                <span>{t("autochess.total")}</span>
                 <b>+{income.total}</b>
               </p>
             </div>
@@ -1941,8 +1949,8 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
           {g.phase === "buy" || g.phase === "adjust" || g.phase === "meet" ? (
             <div class={`ac-shop${shopShut ? " shut" : ""}${dragPiece ? " selling" : ""}`} data-ac-drop="shop">
               <div class="ac-btns">
-                <button type="button" class={`ac-btn ac-xp${xpOff || shopShut ? " off" : ""}`} aria-disabled={xpOff || shopShut} aria-label={`Buy ${cfg.levels.buyXp} XP, ${cfg.levels.buyXpCost} gold`} onClick={buyXpNow}>
-                  <span>Buy XP</span>
+                <button type="button" class={`ac-btn ac-xp${xpOff || shopShut ? " off" : ""}`} aria-disabled={xpOff || shopShut} aria-label={t("autochess.buyXpFor", { n: cfg.levels.buyXp, gold: cfg.levels.buyXpCost })} onClick={buyXpNow}>
+                  <span>{t("autochess.buyXp")}</span>
                   <span class="ac-cost">
                     <i class="ac-coin" />
                     <b>{cfg.levels.buyXpCost}</b>
@@ -1955,10 +1963,10 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   type="button"
                   class={`ac-btn ac-reroll${shopShut || goldNow < rerollNow ? " off" : ""}`}
                   aria-disabled={shopShut || goldNow < rerollNow}
-                  aria-label={`Reroll the shop, ${rerollNow} gold`}
+                  aria-label={t("autochess.rerollFor", { gold: rerollNow })}
                   onClick={reroll}
                 >
-                  <span>Reroll</span>
+                  <span>{t("autochess.reroll")}</span>
                   <span class="ac-cost">
                     <i class="ac-coin" />
                     <b>{rerollNow}</b>
@@ -1987,7 +1995,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                       data-up={up ? up.becomes : undefined}
                       data-price={price}
                       aria-disabled={!!block || shopShut}
-                      aria-label={`${up ? `Star up your ${KIND_NAME[offer.kind]} on ${offer.square} to ${up.becomes} stars` : `Buy a ${KIND_NAME[offer.kind]} on ${offer.square}`}, ${price} gold${shopShut ? (locked ? ", locked" : "") : words ? `, ${words.short}` : ""}`}
+                      aria-label={[up ? t("autochess.starUpFor", { piece: pieceName(offer.kind), square: offer.square, n: up.becomes, gold: price }) : t("autochess.buyFor", { piece: pieceName(offer.kind), square: offer.square, gold: price }), shopShut ? locked && t("autochess.lockedLower") : words && told("autochess", words.short)].filter(Boolean).join(", ")}
                       onPointerDown={(e) => offerDown(e, slot, offer.kind)}
                       onPointerMove={movePress}
                       onPointerUp={(e) => endPress(e)}
@@ -1999,7 +2007,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                         <PieceIcon color={mine} kind={offer.kind} n={up ? up.becomes : 1} ring shift />
                       </span>
                       <span class="ac-nm">
-                        {capital(KIND_NAME[offer.kind])} <em>{offer.square}</em>
+                        {capital(pieceName(offer.kind))} <em>{offer.square}</em>
                       </span>
                       <span class="ac-cost">
                         <i class="ac-coin" />
@@ -2012,10 +2020,10 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
               {/* Sell (a piece of yours selected on the board): over the cards, where a dragged piece is dropped to sell. */}
               {g.phase === "buy" && !locked && held && isSquare(held) && held.kind !== "k" && g.round.you.board[held.at.square] === held.kind && (
                 <button type="button" class="ac-sell" onClick={() => sell(held)}>
-                  Sell {sellValue(held.kind, cfg, starsAt(g.round.you, held.at.square))}
+                  {t("autochess.sellFor", { n: sellValue(held.kind, cfg, starsAt(g.round.you, held.at.square)) })}
                 </button>
               )}
-              {dragPiece && <div class="ac-sell-drop">Drop to sell for {sellValue(dragPiece.kind as Kind, cfg, isSquare(dragPiece) ? starsAt(g.round.you, dragPiece.at.square) : isHeld(dragPiece) ? heldStars(g.round.you.bench[dragPiece.at.held] ?? { kind: "p", square: "" }) : 1)}</div>}
+              {dragPiece && <div class="ac-sell-drop">{t("autochess.dropToSell", { n: sellValue(dragPiece.kind as Kind, cfg, isSquare(dragPiece) ? starsAt(g.round.you, dragPiece.at.square) : isHeld(dragPiece) ? heldStars(g.round.you.bench[dragPiece.at.held] ?? { kind: "p", square: "" }) : 1) })}</div>}
             </div>
           ) : (
             <div class={`ac-card ac-card-${g.phase}`}>
@@ -2025,15 +2033,15 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
                   <div class="ac-card-buttons">
                     {g.phase === "result" ? (
                       <button type="button" class={`ac-go${waiting ? " off" : ""}`} disabled={waiting} onClick={nextRound}>
-                        {waiting ? "Waiting…" : "Next round"}
+                        {t(waiting ? "autochess.waiting" : "autochess.nextRound")}
                       </button>
                     ) : (
                       <>
                         <button type="button" class="ac-go" onClick={playAgain}>
-                          Play again
+                          {t("autochess.playAgain")}
                         </button>
                         <button type="button" class="ac-go ac-go-2" onClick={onBack}>
-                          Home
+                          {t("autochess.home")}
                         </button>
                       </>
                     )}
@@ -2056,14 +2064,14 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
               type="button"
               class={`ac-lock${youLocked ? " done" : locked ? " off" : ""}${bonusOpen && !locked ? " bonus" : ""}`}
               aria-disabled={locked}
-              aria-label={youLocked ? "Locked in" : `Lock in${bonusOpen ? `, the first to lock in gets ${cfg.lockInBonus} gold` : ""}`}
+              aria-label={youLocked ? t("autochess.lockedIn") : bonusOpen ? t("autochess.lockInFirst", { n: cfg.lockInBonus }) : t("autochess.lockIn")}
               onClick={lockIn}
             >
               {youLocked ? (
-                "Locked in"
+                t("autochess.lockedIn")
               ) : (
                 <>
-                  Lock in {bonusOpen && <small>+{cfg.lockInBonus} gold</small>}
+                  {t("autochess.lockIn")} {bonusOpen && <small>{t("autochess.plusGold", { n: cfg.lockInBonus })}</small>}
                 </>
               )}
             </button>

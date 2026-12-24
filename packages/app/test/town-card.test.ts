@@ -1,6 +1,16 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { BOTS, TABLES, addCrowd, addTestPlayer, anyTableFree, createTown, fillTables, ratingLine, ratingText, tableFor, tdist, type Town } from "../src/town/world.ts";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
+import { placeName } from "../src/town/place-name.ts";
+import { ALL_HOMES, BOTS, COLISEUM_PLACE, TABLES, addCrowd, addTestPlayer, anyTableFree, createTown, fillTables, ratingLine, ratingText, tableFor, tdist, type Town } from "../src/town/world.ts";
+
+beforeAll(() => loadWords(["town"]));
+
+describe("a place's name", () => {
+  it("in English is the name on its sign", () => {
+    for (const h of [...ALL_HOMES, COLISEUM_PLACE]) expect(placeName(h.id)).toBe(h.name);
+  });
+});
 
 /**
  * The person card's pieces that aren't DOM (Oct 28, Eric's mockup; docs/decisions/2026-10-28-town-card.md): the test player a real

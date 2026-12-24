@@ -7,8 +7,7 @@
  * the compositor through a long task). Plain DOM on the body, as the transition's canvas is: it outlives the town's page.
  */
 import { CHALLENGE_FEEL } from "./shops/challenge.ts";
-
-export const LATE_CARD_TITLE = "Loading the battle…";
+import { t } from "../i18n/index.ts";
 
 /** Starts the wait: the card shows after `ms` unless the returned call (the wait is over) comes first; that call takes it away. */
 export function lateCard(ms: number = CHALLENGE_FEEL.lateCardMs): () => void {
@@ -21,11 +20,11 @@ export function lateCard(ms: number = CHALLENGE_FEEL.lateCardMs): () => void {
     el.style.cssText =
       "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483001;display:grid;justify-items:center;gap:10px;box-sizing:border-box;width:min(260px,calc(100vw - 32px));padding:16px 18px;border:1px solid rgba(212,165,49,0.55);border-radius:14px;background:rgba(27,24,48,0.94);color:#fff;font-size:18px;text-align:center;pointer-events:none";
     const title = document.createElement("strong");
-    title.textContent = LATE_CARD_TITLE;
+    title.textContent = t("town.lateTitle");
     const bar = document.createElement("span");
     bar.className = "boss-loading-bar busy";
     bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-label", LATE_CARD_TITLE.replace("…", ""));
+    bar.setAttribute("aria-label", t("town.lateName"));
     bar.append(document.createElement("i"));
     el.append(title, bar);
     document.body.append(el);

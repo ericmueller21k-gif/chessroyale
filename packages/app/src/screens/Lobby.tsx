@@ -5,6 +5,7 @@ import { PlayerName } from "../components/PlayerName.tsx";
 import { LobbyChat } from "../components/LobbyChat.tsx";
 import { InviteFriends } from "../components/Friends.tsx";
 import { JoinCode } from "../components/JoinCode.tsx";
+import { t } from "../i18n/index.ts";
 
 /** The lobby whose invite link home's Get friend code copied (its code), for the note under the code. */
 let copiedFor: string | null = null;
@@ -30,7 +31,7 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
   const humans = match.players.filter((p) => !p.isBot);
   const share = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: "HunChess", text: `Join my lobby: ${match.code}`, url: match.inviteUrl });
+      if (navigator.share) await navigator.share({ title: "HunChess", text: t("match.joinLobby", { code: match.code }), url: match.inviteUrl });
       else await navigator.clipboard.writeText(match.inviteUrl);
     } catch {
       // Dismissed.
@@ -39,32 +40,32 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
   return (
     <div class="screen lobby">
       <h1>
-        Lobby <JoinCode code={match.code} />
+        {t("match.lobby")} <JoinCode code={match.code} />
       </h1>
       <div class="invite">
-        <div class="muted small">Invite friends with the link or the code</div>
+        <div class="muted small">{t("match.inviteFriends")}</div>
         <div class="invite-code">
           <JoinCode code={match.code} />
         </div>
         {copied && (
           <div class="muted small" role="status">
-            Invite link copied: paste it to your friends
+            {t("match.inviteCopied")}
           </div>
         )}
         <button type="button" class="btn btn-secondary btn-wide" onClick={share}>
-          Share invite link
+          {t("match.shareInvite")}
         </button>
         <InviteFriends />
       </div>
       <h2 class="muted small">
-        Players ({humans.length} of {match.settings.lobbySize}){match.settings.raid ? "" : " · empty seats fill with bots"}
+        {t("match.playersOf", { n: humans.length, of: match.settings.lobbySize })}{match.settings.raid ? "" : ` · ${t("match.seatsFill")}`}
       </h2>
       <ul class="lobby-players">
         {humans.map((p) => (
           <li key={p.id} class={match.isYou(p.id) ? "you" : ""}>
             <span class={`dot ${p.connected ? "on" : ""}`} aria-label={p.connected ? "connected" : "disconnected"} />
             <PlayerName name={p.name} uid={p.uid} you={match.isYou(p.id)} />
-            {p.id === match.hostId && <span class="host-badge">host</span>}
+            {p.id === match.hostId && <span class="host-badge">{t("match.host")}</span>}
           </li>
         ))}
       </ul>
@@ -75,19 +76,18 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
       {match.isHost ? (
         <>
           <button type="button" class="btn btn-primary btn-wide" onClick={() => match.startMatch()}>
-            Start with {humans.length} {humans.length === 1 ? "player" : "players"}
             {/* (A boss raid has no bots.) */}
-            {match.settings.raid ? "" : ` + ${match.settings.lobbySize - humans.length} bots`}
+            {match.settings.raid ? t("match.startWith", { n: humans.length }) : t("match.startWithBots", { n: humans.length, bots: match.settings.lobbySize - humans.length })}
           </button>
           <p class="muted small">
-            You're the host: your browser scores every round with the chess engine, so keep this tab open. A computer works best.
+            {t("match.hostNote")}
           </p>
         </>
       ) : (
-        <p class="status">Waiting for the host to start…</p>
+        <p class="status">{t("match.waitingHost")}</p>
       )}
       <button type="button" class="btn btn-secondary btn-wide" onClick={onLeave}>
-        Leave
+        {t("match.leave")}
       </button>
     </div>
   );

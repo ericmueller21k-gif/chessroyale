@@ -6,6 +6,7 @@
 import { moveKnock } from "../move-sound.ts";
 import { START_FEN, applyMove, gameEnd, pieceAt, sideToMove, toSan, type GameEnd } from "@chessroyale/chess";
 import { BOTS, type TownBot } from "../town/world.ts";
+import { t, type Key } from "../i18n/index.ts";
 import type { FloorPiece } from "./arena-gl.ts";
 
 /** The time control and the pauses (ms). */
@@ -261,18 +262,18 @@ export class FloorMatch {
 /** A result in words, as the middle of the overlay says it ("White wins on time"). */
 export function resultText(s: Pick<FloorState, "result" | "reason">): string {
   if (!s.result) return "";
-  const who = s.result === "1-0" ? "White wins" : s.result === "0-1" ? "Black wins" : "Draw";
-  const why: Record<Reason, string> = {
-    checkmate: "by checkmate",
-    time: "on time",
-    stalemate: "by stalemate",
-    repetition: "by repetition",
-    fifty_moves: "by the 50-move rule",
-    insufficient_material: "by insufficient material",
-    long: "",
+  const who = s.result === "1-0" ? t("colosseum.whiteWins") : s.result === "0-1" ? t("colosseum.blackWins") : t("colosseum.draw");
+  const why: Record<Reason, Key | null> = {
+    checkmate: "colosseum.byCheckmate",
+    time: "colosseum.onTime",
+    stalemate: "colosseum.byStalemate",
+    repetition: "colosseum.byRepetition",
+    fifty_moves: "colosseum.byFifty",
+    insufficient_material: "colosseum.byMaterial",
+    long: null,
   };
-  const w = s.reason ? why[s.reason] : "";
-  return w ? `${who} ${w}` : who;
+  const w = s.reason && why[s.reason];
+  return w ? t("colosseum.resultHow", { who, how: t(w) }) : who;
 }
 
 /** A clock as the cards show it: "2:58", and tenths under 20 seconds ("0:09.4"). */

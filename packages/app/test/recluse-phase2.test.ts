@@ -1,4 +1,5 @@
-import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadAllWords } from "../src/i18n/index.ts";
 import { readFileSync } from "node:fs";
 import { DEFAULT_SETTINGS, RAID_SETTINGS, RECLUSE_PHASE2, finishBoss } from "@chessroyale/core";
 import { PHASE2_WIN_FEN, applyMove, chess960Fen, fenAtPly, legalMoves, phase2Numbers, slowJudgeMs, type MoveScore } from "@chessroyale/chess";
@@ -13,6 +14,8 @@ import { KING_LINES, kingLine, kingSay, resetKingSpeech } from "../src/godKing.t
 import { KING_VS_RECLUSE, RECLUSE_LINES } from "../src/characters/recluse-lines.ts";
 import { animLength } from "../src/characters/power-art.ts";
 import { boardEndWords } from "../src/components/Breakdown.tsx";
+
+beforeAll(() => loadAllWords());
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
 beforeAll(() => loadOpenings());

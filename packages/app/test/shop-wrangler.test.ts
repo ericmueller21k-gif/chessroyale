@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, adminFirst, bossCrateOf, bossDef, itemDef } from "@chessroyale/core";
 import { SHOP_PIG_BOARD_AT, SHOP_PIG_COUNTER_SIGN, SHOP_PIG_CRATE_AT, SHOP_PIG_LAYOUT, SHOP_PIG_LIGHTS, SHOP_PIG_MARKS, SHOP_PIG_PIECES, SHOP_PIG_POOLS } from "../src/town/shops/pig-art.ts";
 import { SHOP_PUDDLES_LAYOUT, SHOP_PUDDLES_PIECES } from "../src/town/shops/puddles-art.ts";
@@ -27,6 +28,8 @@ import { PARK_TABLE } from "../src/town/houses/park.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 import { renderFrame, type Character } from "../src/characters/sprite.ts";
 import { PIG } from "../src/characters/pig.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * Wrangler's barn and his challenge intro (Nov 4; docs/decisions/2026-11-04-wrangler-home.md): the art's room in the game, his rooster on

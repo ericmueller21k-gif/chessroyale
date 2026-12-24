@@ -450,6 +450,8 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
     expect(mine.moves.length).toBeGreaterThan(0);
     expect(mine.moves.map((m) => [m.fen, m.move, m.loss, m.roundScore])).toEqual(reveals.map((m) => [m.fenBefore, ...m.picks.filter((p) => p.playerId === "p1").flatMap((p) => [p.move, p.loss, p.roundScore])]));
     expect(mine.moves.map((m) => [m.stage, m.round])).toEqual(reveals.map((m) => [m.stage, m.roundsPlayed - 1]));
+    expect(mine.moves.map((m) => m.decided)).toEqual(reveals.map((m) => m.decided));
+    expect(mine.moves.every((m) => typeof m.decided === "boolean")).toBe(true);
     expect(JSON.stringify(mine)).not.toContain("p2");
     // Picked (Ann's the side's one person, so the turn locks): the round with the pick, then its lock.
     const move = legalMoves(r.board!.fen)[3]!;

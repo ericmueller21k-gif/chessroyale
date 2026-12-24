@@ -1,3 +1,5 @@
+import { rich } from "../i18n/rich.ts";
+import { t } from "../i18n/index.ts";
 import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall } from "../install.ts";
 import { useRedrawOn } from "../hooks.ts";
 
@@ -13,26 +15,28 @@ export function InstallCard() {
   const ios = !installed && isIos();
   const live = !installed && !ios && canPromptInstall();
   return (
-    <section class="fd-section install-card" aria-label="Install HunChess">
-      <h2 class="fd-label">THE APP</h2>
+    <section class="fd-section install-card" aria-label={t("settings.install")}>
+      <h2 class="fd-label">{t("settings.theApp")}</h2>
       <button type="button" class="btn btn-primary btn-wide" disabled={!live} onClick={promptInstall}>
-        {installed ? "Installed ✓" : "Install app"}
+        {t(installed ? "settings.installed" : "settings.installApp")}
       </button>
       <p class="install-text">
         {installed ? (
-          "HunChess is installed on this device."
+          t("settings.installedAbout")
         ) : ios ? (
-          <>
-            Tap{" "}
-            <svg class="share-icon" viewBox="0 0 24 24" width="18" height="18" aria-label="Share">
-              <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>{" "}
-            <strong>Share</strong> in Safari, then <strong>Add to Home Screen</strong>. It opens full screen, like an app.
-          </>
+          rich("settings.iosHow", {
+            icon: (
+              <svg class="share-icon" viewBox="0 0 24 24" width="18" height="18" aria-label={t("settings.share")}>
+                <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            ),
+            share: <strong>{t("settings.share")}</strong>,
+            add: <strong>{t("settings.addToHome")}</strong>,
+          })
         ) : live ? (
-          "It gets its own window and icon, without the browser's bars."
+          t("settings.installAbout")
         ) : (
-          "To install, open HunChess in Chrome or Edge. In Safari on a Mac, choose File, then Add to Dock."
+          t("settings.installHow")
         )}
       </p>
     </section>

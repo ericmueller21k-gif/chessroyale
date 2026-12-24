@@ -47,6 +47,7 @@ import type { Rider, RiderTrail } from "./rides.ts";
 import type { Block, Look, Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 import type { LoadPiece } from "./load-steps.ts";
+import { placeName } from "./place-name.ts";
 
 /**
  * The way kept clear between the camera and you (`Engine.way`; Eric, Dec 7: "it should just be going up all the way ... really
@@ -383,6 +384,7 @@ export class Town3D {
   /** (`labels`) Each person's tag's picture's key as last made (made again only when their name, kind or size changes), each place's name's, the bubble's. */
   private readonly tagKeys = new WeakMap<Person, { name: string; kind: TagKind; one: number; key: string; last: LabelArt | null }>();
   private readonly nameKeys: string[] = [];
+  private readonly placeNames: string[] = [];
   private bubbleText = "";
   private bubbleKey = "";
   private camX = 0;
@@ -1272,14 +1274,15 @@ export class Town3D {
       const px = pxOf(b.box);
       const top = (this.pics.manifest.tops[b.box.id] ?? Math.max(geomOf(b.box).top, b.box.front.h * 0.8)) / px;
       if (!this.engine.project(b.fx, b.fy, top, this.pt)) continue;
-      const key = (this.nameKeys[i] ??= `name|${h.name}`);
-      const art = this.labelArt.get(key) ?? this.art(key, (dpr) => paintName(h.name, dpr));
+      const name = (this.placeNames[i] ??= placeName(h.id));
+      const key = (this.nameKeys[i] ??= `name|${name}`);
+      const art = this.labelArt.get(key) ?? this.art(key, (dpr) => paintName(name, dpr));
       if (!art) continue;
       const size = clamp((15 * this.pt.k) / kf, NAME_MIN, NAME_PX);
       // (Never half off the side of the box.)
       const half = (art.bw * size) / NAME_PX / 2;
       if (this.pt.x - half < 2 || this.pt.x + half > this.W - 2) continue;
-      this.put(h.name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
+      this.put(name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
     }
     this.gateBang(now);
     // A boss's line, in a bubble over its head; and each boss on screen with a line coming is told its bubble is ready (world.ts).

@@ -273,6 +273,7 @@ describe("the price shown", () => {
       const { SHOP, PAYMENTS, SHOP_ITEMS, cratesFor, crateAndKey, offerPrice, priceMoved, shopPrices } = await core();
       const sale = SHOP as { discount: number };
       const [{ cratesLine }, { crateFacts }] = [await import("../src/payments.ts"), await import("../src/components/buy-odds.ts")];
+      await (await import("../src/i18n/index.ts")).loadWords(["coins", "crates"]);
       const sent: unknown[] = [];
       try {
         sale.discount = server;

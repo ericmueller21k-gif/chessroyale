@@ -3,7 +3,7 @@
  * the item card's plate (3/3 and 4/3) and the end page's popup, drawn by the real components with made-up copies, etchings and forges.
  * Nothing here talks to the server.
  */
-import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, tierEtchings, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
+import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
 import type { EtchingView, ForgeView } from "../account.ts";
 import { CrateOpening, ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
 import { QuestsOverlay } from "../components/QuestsOverlay.tsx";
@@ -113,7 +113,7 @@ export function ForgeCrateRevealScene() {
 const opened = (id: string, def: string, color: string, seed: number, etched = false) => {
   // (The etched one shiny too: the most a card can hold.)
   const item = { id, def, color, blemish: etched ? 1 : 40, seed };
-  return { item, roll: { fischer: false, ...item }, ...(etched ? { etching: { etching: tierEtchings("gold")[0]!.id, tier: "gold" as const } } : {}) };
+  return { item, roll: { fischer: false, ...item }, ...(etched ? { etching: { etching: "knights-by-king", tier: "gold" as const } } : {}) };
 };
 /**
  * Scene `bonus-opening` (Dec 23): a crate opening with a bonus item, playing from its start: the first card, "BONUS!", the bonus crate's

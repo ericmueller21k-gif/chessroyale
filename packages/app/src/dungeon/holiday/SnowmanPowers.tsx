@@ -7,10 +7,12 @@
  *   frozen piece's own ice, which lasts through your turn.
  * The ice goes as his turn starts (the rules show it only while you're to move).
  */
+import { t as say } from "../../i18n/index.ts";
+import { pieceWord, ultimate } from "../../boss-words.ts";
 import { SNOWMAN_BEATS, pieceAt } from "@chessroyale/chess";
 import { EFFECTS } from "../../characters/power-art.ts";
 import { SpriteAnim } from "../../components/BossEffect.tsx";
-import { Flight, PIECE_WORD, onSquare, type BossUi, type MomentProps } from "../../components/PowerParts.tsx";
+import { Flight, onSquare, type BossUi, type MomentProps } from "../../components/PowerParts.tsx";
 import { Timed } from "../../components/Timed.tsx";
 
 const SB = SNOWMAN_BEATS.snowball;
@@ -20,7 +22,7 @@ function snowballMoment({ boss, moment, t, orientation, banner }: MomentProps) {
   const piece = moment.square ? pieceAt(boss.board.fen, moment.square) : null;
   return (
     <div class="power-moment pm-freeze pm-snowball">
-      {banner("SNOWBALL!", piece ? `Your ${PIECE_WORD[piece.type]} is frozen` : undefined, "cold", SB.throwAt)}
+      {banner(say("boss.snowball"), piece ? say("boss.isFrozen", { piece: pieceWord(piece.type) }) : undefined, "cold", SB.throwAt)}
       {moment.square && t >= SB.throwAt && t < SB.iceAt && <Flight name="iceBolt" square={moment.square} orientation={orientation} since={moment.at + SB.throwAt} ms={SB.flyMs} aim />}
       {moment.square && t >= SB.iceAt - 60 && t < SB.iceAt + 900 && <Timed class="pw-frost" at={moment.at + SB.iceAt - 60} style={onSquare(moment.square, orientation)} />}
     </div>
@@ -30,11 +32,11 @@ function snowballMoment({ boss, moment, t, orientation, banner }: MomentProps) {
 function avalancheMoment({ boss, moment, now, t, orientation, banner }: MomentProps) {
   const piece = moment.square ? pieceAt(boss.board.fen, moment.square) : null;
   const n = moment.squares?.length ?? 0;
-  const sub = !piece ? "It missed" : n > 1 ? `Your ${PIECE_WORD[piece.type]} and the pieces around it are frozen` : `Your ${PIECE_WORD[piece.type]} is frozen`;
+  const sub = !piece ? say("boss.missed") : say(n > 1 ? "boss.frozenAround" : "boss.isFrozen", { piece: pieceWord(piece.type) });
   const growing = now < moment.at + AV.settleAt;
   return (
     <div class="power-moment pm-superfreeze pm-avalanche">
-      {banner("AVALANCHE!", sub, "cold", AV.slideAt)}
+      {banner(say("boss.avalanche"), sub, "cold", AV.slideAt)}
       {moment.square && t >= AV.slideAt && t < AV.total && (
         <span class="pw-clip pw-superclip">
           <span class="pw-superice" style={onSquare(moment.square, orientation)} data-square={moment.square}>
@@ -55,7 +57,7 @@ function avalancheMoment({ boss, moment, now, t, orientation, banner }: MomentPr
 
 export const SNOWMAN_UI = {
   id: "abominable-snowman",
-  ultimate: { name: "Avalanche" },
+  ultimate: ultimate("boss.ultAvalanche"),
   moments: {
     // (Each piece's own ice from the moment the snowball lands, or the avalanche's block settles.)
     snowball: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + SB.iceAt : undefined), view: snowballMoment },

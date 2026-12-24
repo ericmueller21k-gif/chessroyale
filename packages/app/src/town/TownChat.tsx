@@ -52,7 +52,7 @@ import { useServerStatus } from "../status.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { CHAT, CHAT_BOX, ChatLog, Stick, chatBlurs, chatHint, chatShows, clampBox, loadChatPos, onTownChatLineTap, saveChatPos, say, setTownChatLineTap, startChatter, tooSoonText, townTone, type ChatKind, type ChatLine, type Rect } from "./chat.ts";
 import type { SkyTone } from "./sky.ts";
-import { GUEST_CHAT, chatReportOff, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
+import { guestChat, chatReportOff, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
 import { NAME_COLORS, nameColorIndex } from "./names.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { useChatBackground, useChatMode } from "./TownChatTools.tsx";
@@ -60,6 +60,8 @@ import "./town-chat.css";
 import { media } from "../media";
 import { TYPE_LOCK_TEXT, onChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
 /**
  * A party line's "Go to the tower" (Eric, Nov 20: "wouldn't it make more sense to just say like go to the battle tower ... you should be
  * able to click on the clerk and see the parties and like which ones you could join"): into the Battle Tower's lobby by its clerk, his
@@ -77,7 +79,7 @@ function PartyGo({ go }: { go?: () => void }) {
         go?.();
       }}
     >
-      Go to the tower
+      <Fit k="town.goToTower" />
     </button>
   );
 }
@@ -184,8 +186,8 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
 
   // The sky by day or night, once a minute like the town's own (never per frame): the text's tone follows it.
   useEffect(() => {
-    const t = setInterval(() => setTone(townTone()), TOWN_FEEL.skyCheckMs);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setTone(townTone()), TOWN_FEEL.skyCheckMs);
+    return () => clearInterval(timer);
   }, []);
 
   // The lines on show now. After every draw: at the foot if it was (a new line, or one gone, or the mode turned on), where it is if
@@ -444,7 +446,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
       {/* The slight blur behind the whole box, the stream and the typing line together: one rounded rectangle (town-chat.css). */}
       <div class="tc-back" aria-hidden="true" />
       {/* (Focusable, so a keyboard gets to the box: Enter opens typing, as a tap does.) */}
-      <div class="tc-log" ref={scroller} role="log" aria-label="Town chat" tabIndex={0} onScroll={scrolled} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && openTyping()}>
+      <div class="tc-log" ref={scroller} role="log" aria-label={t("town.townChat")} tabIndex={0} onScroll={scrolled} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && openTyping()}>
         {lines.map((l) => {
           // (Each line's markup made once, Nov 27: a line said draws only itself; the lines already there are the same elements, which
           // Preact passes over. A party line's Join reads `onGoTower`: made fresh each time.)
@@ -468,8 +470,8 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
         })}
       </div>
       {unseen > 0 && (
-        <button type="button" class="tc-new" aria-label="Jump to the newest messages" onClick={toFoot}>
-          ↓ new
+        <button type="button" class="tc-new" aria-label={t("town.toNewest")} onClick={toFoot}>
+          ↓ {t("town.new")}
         </button>
       )}
       {/* The typing line: in the strip at the box's foot, which the stream keeps free whether it shows or not, so nothing moves when it does.
@@ -487,7 +489,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
           autocomplete="off"
           autocapitalize="sentences"
           spellcheck={false}
-          aria-label="Message to the town chat"
+          aria-label={t("town.message")}
           onInput={(e) => {
             // (The field stops at maxChars as the server counts them, an emoji as one: no maxLength, which counts UTF-16.)
             const el = e.target as HTMLInputElement;
@@ -498,9 +500,9 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
           onFocus={pin}
           onBlur={unpin}
         />
-        {left <= CHAT.nearEnd && !off && <span class="tc-left">{left} left</span>}
+        {left <= CHAT.nearEnd && !off && <span class="tc-left">{t("town.left", { n: left })}</span>}
         {/* A guest (Eric, on #542): the greyed line says "Make a free account to chat." and a tap on it is the app's sign-in. */}
-        {off === GUEST_CHAT && onSignIn && <button type="button" class="tc-signup" aria-label={GUEST_CHAT} onClick={onSignIn} />}
+        {off === guestChat() && onSignIn && <button type="button" class="tc-signup" aria-label={guestChat()} onClick={onSignIn} />}
         {/* Chat's opt-in off (Dec 3): a tap on the greyed line turns chat on, the notice first once, as in every chat. */}
         {(off === TYPE_LOCK_TEXT.off || off === TYPE_LOCK_TEXT.guestOff) && <button type="button" class="tc-signup" aria-label={off} onClick={turnOn.ask} />}
       </form>
@@ -574,8 +576,8 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
   }, [open]);
   useEffect(() => {
     if (!said) return;
-    const t = setTimeout(() => setOpen(null), 2500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setOpen(null), 2500);
+    return () => clearTimeout(timer);
   }, [said]);
   if (!open) return null;
 
@@ -586,8 +588,8 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
   const act = async (what: () => Promise<string>) => setSaid(await what());
   const noReport = chatReportOff();
   return (
-    <div class="tc-menu" ref={menu} role="group" aria-label={`${line.name}'s message`} style={{ left: `${open.at.x}px`, top: `${open.at.y}px` }}>
-      <strong>{you ? "You" : line.name}</strong>
+    <div class="tc-menu" ref={menu} role="group" aria-label={t("town.messageOf", { name: line.name })} style={{ left: `${open.at.x}px`, top: `${open.at.y}px` }}>
+      <strong>{you ? t("town.you") : line.name}</strong>
       {said ? (
         <p class="tc-menu-said" role="status">
           {said}
@@ -602,7 +604,7 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
               openProfile({ uid, name: line.name, you });
             }}
           >
-            Profile
+            <Fit k="town.profile" />
           </button>
           <button
             type="button"
@@ -613,15 +615,15 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
               setOpen(null);
             }}
           >
-            Mute
+            <Fit k="town.mute" />
           </button>
           <button type="button" class="town-btn" disabled={you || !!noReport} onClick={() => void act(() => reportTownLine({ from: uid, n: line.n! }).catch((e: Error) => e.message))}>
-            Report
+            <Fit k="town.report" />
           </button>
           {noReport && <p class="tc-menu-why">{noReport}</p>}
           {me?.admin && (
             <button type="button" class="town-btn" onClick={() => void act(() => removeTownLine(line.n!))}>
-              Remove
+              <Fit k="town.remove" />
             </button>
           )}
         </>

@@ -759,7 +759,7 @@ below):
   a boss whose powers are built before its art: `?boss=<id>&wip=1`, solo, Boss alone);
   `?power=<id>` brings its ultimate early (warned as turn 2 begins, unleashed on turn 3; its passive as usual; Wrangler's
   `?power=showdown` fills his meter from turn 2, his showdown searched from his next move; `?power=drag` and Alfil's
-  `?power=tusks` bring those passives sooner and more often; Chub & Chirp's `?power=leapfrog` starts the battle from
+  `?power=tusks` bring those passives sooner and more often (solo, `?power=drag` also takes a drag outside `dragLoss`, so one always comes); Chub & Chirp's `?power=leapfrog` starts the battle from
   1.e4 e5, so a hop comes on his first turn: `?boss=hopper&power=leapfrog`; their `?power=carrotpatch` starts it
   from 1.e4 e5 2.Nf3 Nc6, warned as the first turn begins, so the cast comes at the start of his first turn; Smudgy's
   `?power=repaint` starts it from 1.e4 d5 2.exd5 Qxd5 so a Repaint fits, warned once his forced moves are done and a pair exists, the Repaint at
@@ -1012,7 +1012,7 @@ below):
   within 1 px at six sizes, the clock in every frame of three moves), `packages/app/test/boss-clock.test.ts`.
 - **The status box's words (Dec 22):** `components/DockWords.tsx` keeps the line whole at every width. `Long` words go first (or give way to the
   `Short` beside them), then the letters shrink to 12 and 11 px, then the second part goes. A new line: mark what can go, or add its short form to
-  `SHORTER`. Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md. The narrowest box
+  `SHORTER` (`dock-lines.ts`) and to `boss.short.*`. A boss's banners, dock lines and labels are in `i18n/boss/en.json` (docs/areas/languages.md). Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md. The narrowest box
   is 134 px (one board of two at 900 x 700): about 21 letters.
 - **His name in the bar (Dec 22):** `Boss.tsx` `BarName` shrinks a long name until it's whole, never under 11 px, again whenever the bar or
   the status changes size. No boss has a size of his own. Test: `e2e/boss-bar.spec.ts`, beside "Strikes after this move".
@@ -1252,7 +1252,9 @@ below):
 
 A boss battle's result page (`screens/Results.tsx`, class `boss-results`) has no stage table and no best or worst board. Its
 review (`Breakdown` with `inline`) shows under the stats, every move, with the first costly move's board open. On a computer the
-top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
+top part is left and the review right. "Est. rating" counts only your moves made while the game was open (`openRating`, `EST_RATING`), and
+"Most dangerous players" has no numbers here ([2026-12-24-est-rating-open-positions.md](../decisions/2026-12-24-est-rating-open-positions.md)).
+Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
 ("Boss alone: Cancel keeps playing...", the result page's checks).
 
 - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its

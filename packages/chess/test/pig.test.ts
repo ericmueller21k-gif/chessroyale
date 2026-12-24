@@ -37,6 +37,7 @@ import {
   powerTurn,
   prepareTurn,
   pullFrom,
+  pullFen,
   pullOptions,
   qualifies,
   rankShowdowns,
@@ -384,6 +385,24 @@ describe("Wrangler's lasso drag: the rules", () => {
     // Level everywhere: nothing in the band, no drag.
     expect(await dragFrom([valueEngine(() => 0.5)], RUY, 4)).toBeNull();
   });
+
+  it("?power=drag, solo: a drag on his second turn after the smoke's first moves, whatever he plays, though each one is a free move for you", async () => {
+    const first = applyMove(START_FEN, "b1a3");
+    const second = [...pullOptions(first).map((p) => pullFen(first, p)!), ...legalMoves(first).map((m) => applyMove(first, m))].map((f) => applyMove(f, "a3b1"));
+    let turns = 0;
+    for (const fen of second) {
+      for (const move of legalMoves(fen)) {
+        const after = applyMove(fen, move);
+        // (Every drag leaves the crowd a little better off: none in the real band.)
+        const engine = valueEngine((f) => (f === after ? 0.5 : 0.55));
+        const ask = { drag: true as const, seed: 4 };
+        const { drag } = await pigTurn([engine], fen, { ...ask, dragAny: true }, async () => move);
+        expect(drag, `${fen} ${move}`).toMatch(/^[a-h][1-8][a-h][1-8]$/);
+        if (turns++ === 0) expect((await pigTurn([engine], fen, ask, async () => move)).drag).toBe("");
+      }
+    }
+    expect(turns).toBeGreaterThan(400);
+  }, 120_000);
 });
 
 /** An engine for the match: level, but every drag costs the crowd half a pawn (the one nearest the band's middle wins). */
@@ -448,6 +467,11 @@ describe("Wrangler's lasso drag in the match", () => {
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
     expect(r.bossAsks()).toMatchObject({ drag: true });
+    // (A real battle keeps to the band; only the test switch, solo, takes a drag outside it.)
+    expect(r.bossAsks()).not.toHaveProperty("dragAny");
+    r.settings.bossPowerTest = "drag";
+    expect(r.bossAsks()).toMatchObject({ drag: true, dragAny: true });
+    r.settings.bossPowerTest = "";
     const before = fenOf(r);
     const move = legalMoves(before).sort()[0]!;
     // The crowd's king, and a square that isn't next to it: both refused.

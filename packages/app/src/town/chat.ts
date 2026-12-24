@@ -19,6 +19,7 @@
  * server's, TOWN_CHAT. docs/decisions/2026-10-28-town-chat-typing.md.
  */
 import { TOWN_CHAT } from "@chessroyale/core";
+import { lang, locale, told } from "../i18n/index.ts";
 import { skyNow, skyTone, type SkyTone } from "./sky.ts";
 import { HOMES, type HomeId } from "./world.ts";
 
@@ -113,7 +114,7 @@ export interface ChatLine extends Partial<ChatWho> {
 /** The text of the line you get when you try to send before your wait is up: the seconds rounded up, "1 second" singular. */
 export function tooSoonText(waitMs: number): string {
   const s = Math.max(1, Math.ceil(waitMs / 1000));
-  return `Sorry, you can't send another message for ${s} ${s === 1 ? "second" : "seconds"}.`;
+  return told("town", `Sorry, you can't send another message for ${s} ${s === 1 ? "second" : "seconds"}.`);
 }
 
 /**
@@ -125,8 +126,9 @@ export function townTone(now: Date = new Date(), search: string = typeof locatio
   return skyTone(skyNow(now, search));
 }
 
-/** The time of day as the log shows it: hours and minutes, 12-hour, no am/pm ("9:41", "12:05"). */
+/** The time of day as the log shows it: hours and minutes, 12-hour, no am/pm ("9:41", "12:05"); in another language, as it writes them. */
 export function clockText(d: Date): string {
+  if (lang() !== "en") return d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
   return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
@@ -202,7 +204,7 @@ export const chatBlurs = (m: ChatMode, shown: boolean, typing: boolean, backgrou
  * while the box shows and you aren't typing, and goes with the box (new messages' fade, off).
  */
 export const chatHint = (m: ChatMode, shown: boolean, typing: boolean, computer: boolean): { text: string; shows: boolean } => ({
-  text: computer ? CHAT.hintComputer : CHAT.hintPhone,
+  text: told("town", computer ? CHAT.hintComputer : CHAT.hintPhone),
   shows: chatShows(m, shown) && !typing,
 });
 

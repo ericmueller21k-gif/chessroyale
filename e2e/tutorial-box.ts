@@ -170,7 +170,7 @@ const HANDOVERS: Record<string, readonly string[]> = { duel: ["control", "sheet"
 /**
  * On a computer his box stands still (the director, Dec 23, after the layout watch): through a whole part, at three windows, it never moves
  * while a step is up, nor on its way out. And at each step as you come to it, nothing `boxFault` looks for. His box is never
- * seen empty, and the page is never bright before a step in HANDOVERS. (`from`, `until`: as `boxRule`'s.)
+ * seen empty, the page is never bright before a step in HANDOVERS, and the champion's menu is there with its light. (`from`, `until`: as `boxRule`'s.)
  */
 export function stillRule(part: string, { from, until }: { from?: string; until?: string } = {}) {
   test(`on a computer the narrator's box stands still, and off every button and clock: ${part}${from ? ` from ${from}` : ""}${until ? ` until ${until}` : ""}`, async ({ page }, info) => {
@@ -179,7 +179,7 @@ export function stillRule(part: string, { from, until }: { from?: string; until?
     await page.addInitScript((handovers) => {
       const w = window as unknown as { __moves: string[] };
       w.__moves = [];
-      let [was, step, moves, bright, empty] = ["", "", 0, 0, 0];
+      let [was, step, moves, bright, empty, unseen] = ["", "", 0, 0, 0, 0];
       requestAnimationFrame(function look() {
         requestAnimationFrame(look);
         const [root, box] = [document.querySelector<HTMLElement>(".tut-root[data-step]"), document.querySelector<HTMLElement>(".tut-box")];
@@ -193,6 +193,8 @@ export function stillRule(part: string, { from, until }: { from?: string; until?
         const bare = !box.querySelector(".tut-words")!.textContent && Number(getComputedStyle(box).opacity) > 0.02;
         if (bare && !empty++) w.__moves.push(`${step}: his box was empty on its way out`);
         if (!bare) empty = 0;
+        const menu = talks && document.querySelector(".tut-stage .gk-command");
+        if (menu && Number(getComputedStyle(menu).opacity) < 1 && !unseen++) w.__moves.push(`${step}: the light was on the champion's menu before it could be seen`);
         if (fresh) moves = 0;
         else if (at !== was && was) {
           if (talks) w.__moves.push(`${step} moved ${++moves} ${moves > 1 ? "times" : "time"}: ${was} to ${at}`);

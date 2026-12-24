@@ -51,6 +51,7 @@ import {
   toSan,
   loggedMoves,
   noteMoves,
+  roundDecided,
   type MovesLog,
   type RoundBack,
   type BoardRound,
@@ -3788,7 +3789,8 @@ export class LobbyCore {
     // (The held pieces' rule, as a device's own move keeps it: bossMoveFrom's swingBarred.)
     const barred = a.once ? swingBarred(a.fen, ok.filter((x) => !allowed || allowed.includes(x.move)), runner.bossHeldPawns()) : [];
     if (barred.length) allowed = (allowed ?? [...legal]).filter((x) => !barred.includes(x));
-    // (A weak boss with no Maia to play him: the easy stand-in's draw, as a device's, a mate missed now and then too.)
+    // (A weak boss with no Maia to play him: the easy stand-in's draw, as a device's, a mate missed now and then too. In a won position the
+    // scores tie and the server searched in groups, so the first few (BOSS_STAND_IN.won) are any sound moves, not the engine's best: one turn.)
     const easy = a.once ? this.standInNow() : null;
     const mate = ok.length && easy === null ? mateFirst(a.fen, ok, allowed) : undefined;
     // (Santa's refereed match: his own looser draw, SANTA_MATCH.serverDraw. The Abominable Snowman's plays at his strength.)
@@ -4696,6 +4698,7 @@ export class LobbyCore {
       // (The 50 v 50 rework: those cut too, watching to the podium: spectatorsWatch.)
       const mine = report.boards.find((b) => b.playerIds.includes(h.id)) ?? (this.settings.mode === "crowd" && (runner.player(h.id).alive || this.spectatorsWatch()) ? report.boards[0] : undefined);
       const score = mine ? byBoard.get(mine.boardId) : undefined;
+      const decided = mine ? roundDecided(mine) : undefined;
       this.send(h.id, {
         t: "reveal",
         key: round.key,
@@ -4704,6 +4707,7 @@ export class LobbyCore {
         board: mine ? netBoard(runner.boards.get(mine.boardId)!) : null,
         fenBefore: mine?.fenBefore ?? null,
         bestMove: mine?.bestMove ?? null,
+        ...(decided !== undefined ? { decided } : {}),
         playedMove: mine?.result.playedMove ?? null,
         picks: mine?.result.players.map((p) => ({ playerId: p.playerId, move: p.move, loss: p.loss, ...(p.counted !== undefined ? { counted: p.counted } : {}), ...(p.material ? { material: p.material } : {}), roundScore: p.roundScore, ...(p.usedPowerUp ? { usedPowerUp: true } : {}), ...(p.uncapped ? { uncapped: p.uncapped } : {}), ...(p.streakBonus ? { streak: p.streak, streakBonus: p.streakBonus } : {}), ...(p.brilliantBonus ? { brilliantBonus: p.brilliantBonus } : {}), ...(p.defaultMove ? { defaultMove: p.defaultMove, missNo: p.missNo } : {}) })) ?? [],
         drawRule: mine?.result.drawRule ?? "random",

@@ -1,3 +1,4 @@
+import { t, type Key } from "./i18n/index.ts";
 import { WELCOME_GIFT } from "@chessroyale/core";
 
 /**
@@ -18,31 +19,34 @@ export interface TutorialSpot {
   body: string;
 }
 
+/** A slide with its words in the language shown, read as it's drawn. */
+const spot = <Id extends string>(id: Id, title: Key, body: Key) => ({
+  id,
+  get title() {
+    return t(title);
+  },
+  get body() {
+    return t(body);
+  },
+});
+
 export const TUTORIAL_SPOTS: readonly TutorialSpot[] = [
-  { id: "play", title: "PLAY", body: "Tap here to start a match." },
-  { id: "mode-crowd", title: "50 v 50", body: "Two teams of 50 vote on every move." },
-  { id: "mode-1v1", title: "1 v 1", body: "You against one player, ranked." },
-  { id: "mode-squads", title: "Squads", body: "4-player teams across several boards." },
-  { id: "chess-town", title: "Chess Town", body: "Your town of chess games and rewards." },
-  { id: "boss-battle", title: "Boss Battle", body: "Team up against a boss." },
-  { id: "play-with-friends", title: "Play with friends", body: "Invite a friend to a match." },
-  { id: "shop", title: "Shop & crates", body: "Open crates for new pieces and items." },
-  { id: "profile", title: "Profile", body: "Your profile and your collection." },
-  { id: "settings", title: "Settings", body: "Sound, sign-in and help live here." },
+  spot("play", "tutorials.tour.play", "tutorials.tour.playAbout"),
+  spot("mode-crowd", "tutorials.tour.crowd", "tutorials.tour.crowdAbout"),
+  spot("mode-1v1", "tutorials.tour.duel", "tutorials.tour.duelAbout"),
+  spot("mode-squads", "tutorials.tour.squads", "tutorials.tour.squadsAbout"),
+  spot("chess-town", "tutorials.tour.town", "tutorials.tour.townAbout"),
+  spot("boss-battle", "tutorials.tour.boss", "tutorials.tour.bossAbout"),
+  spot("play-with-friends", "tutorials.tour.friends", "tutorials.tour.friendsAbout"),
+  spot("shop", "tutorials.tour.shop", "tutorials.tour.shopAbout"),
+  spot("profile", "tutorials.tour.profile", "tutorials.tour.profileAbout"),
+  spot("settings", "tutorials.tour.settings", "tutorials.tour.settingsAbout"),
 ];
 
-export const TUTORIAL_HANDBOOK_SLIDE = {
-  id: "handbook" as const,
-  title: "HunChess Handbook",
-  body: "Every rule and number, in one place. Open it any time from Settings.",
-};
+export const TUTORIAL_HANDBOOK_SLIDE = spot("handbook", "tutorials.tour.handbook", "tutorials.tour.handbookAbout");
 
 /** The no-spot slide: the game runs in a browser, and the app can also go on the home screen (the install card). */
-export const TUTORIAL_ANYWHERE_SLIDE = {
-  id: "anywhere" as const,
-  title: "Play anywhere",
-  body: "HunChess runs right from the website, on both computer and phone. No download needed. You can also add it to your home screen.",
-};
+export const TUTORIAL_ANYWHERE_SLIDE = spot("anywhere", "tutorials.tour.anywhere", "tutorials.tour.anywhereAbout");
 
 /** The Welcome Crates' stored keys (the first given on your first visit, the second at 25 games): the crates slide shows both, as the Crates tab does. */
 export const TUTORIAL_CRATE_GOALS: readonly number[] = WELCOME_GIFT.milestones;
@@ -110,7 +114,7 @@ export function shouldSaveSeen(dontShowAgain: boolean): boolean {
 }
 
 /** The crate rows on the last slide: each Welcome Crate's goal, with its label. */
-export const TUTORIAL_CRATE_LABEL = (goal: number) => `${goal} games`;
+export const TUTORIAL_CRATE_LABEL = (goal: number) => t("tutorials.tour.games", { n: goal });
 
 /**
  * The last slide's two Welcome Crates (Nov 27): the first is given on the first visit and opens at level 5, so its bar is your level
@@ -120,6 +124,6 @@ export const TUTORIAL_CRATE_LABEL = (goal: number) => `${goal} games`;
 export function tutorialCrateRows(level: number, games: number, signedIn = true): (TutorialCrateBar & { label: string; progress: string })[] {
   const open = WELCOME_GIFT.openLevel;
   const second = WELCOME_GIFT.milestones[1];
-  const row = (bar: TutorialCrateBar, label: string) => (signedIn ? { ...bar, label, progress: `${bar.done} of ${bar.goal}` } : { ...bar, done: 0, fraction: 0, label, progress: "Sign in" });
-  return [row(crateBars(level, [open])[0]!, `Level ${open}`), row(crateBars(games, [second])[0]!, TUTORIAL_CRATE_LABEL(second))];
+  const row = (bar: TutorialCrateBar, label: string) => (signedIn ? { ...bar, label, progress: t("tutorials.tour.of", { n: bar.done, max: bar.goal }) } : { ...bar, done: 0, fraction: 0, label, progress: t("common.signIn") });
+  return [row(crateBars(level, [open])[0]!, t("common.level", { n: open })), row(crateBars(games, [second])[0]!, TUTORIAL_CRATE_LABEL(second))];
 }

@@ -8,6 +8,7 @@ import { crowdAnimations, crowdTrail, onPrefsChange, setCrowdAnimations, setCrow
 import { setThemePref, useTheme } from "../theme.ts";
 import { openReport, reportLocked } from "./Problems.tsx";
 import { openSignUp } from "../signup-prompt.ts";
+import { t } from "../i18n/index.ts";
 
 /**
  * Resigning and leaving a match, the way chess sites do it (Eric, Oct 13; DECISIONS.md, "Resign: leaving a match in
@@ -70,9 +71,9 @@ export function GearIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-const title = (e: MatchExit) => e.ask ?? (e.kind === "resign" ? "Resign?" : "Leave the match?");
-const word = (e: MatchExit) => (e.kind === "resign" ? "Resign" : "Leave");
-const rowLabel = (e: MatchExit) => e.row ?? (e.kind === "resign" ? "Resign" : "Leave the match");
+const title = (e: MatchExit) => e.ask ?? (e.kind === "resign" ? t("match.askResign") : t("match.askLeave"));
+const word = (e: MatchExit) => (e.kind === "resign" ? t("match.resign") : t("match.leave"));
+const rowLabel = (e: MatchExit) => e.row ?? (e.kind === "resign" ? t("match.resign") : t("match.leaveMatch"));
 
 /**
  * A confirm: what happens, Cancel and the go button, centered over the blurred match. Focus starts on Cancel: Enter or a
@@ -98,12 +99,12 @@ export function Confirm({ heading, note, icon, go, onCancel, onGo, never }: { he
       {never && (
         <label class="mm-confirm-never">
           <input type="checkbox" checked={never.on} onChange={(e) => never.set(e.currentTarget.checked)} />
-          Don't show this again
+          {t("common.dontShowAgain")}
         </label>
       )}
       <div class="mm-confirm-actions">
         <button type="button" class="mm-btn" ref={cancel} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
         <button type="button" class="mm-btn mm-go" onClick={onGo}>
           {icon}
@@ -133,7 +134,7 @@ export function ConfirmExit({ exit, onCancel }: { exit: MatchExit; onCancel: () 
 
 /** Report a bug, asked first (the report form covers the game; the match keeps going under it). */
 function ConfirmReport({ onCancel, onReport }: { onCancel: () => void; onReport: () => void }) {
-  return <Confirm heading="Report a bug?" note="The report form covers the game. Your match keeps going." go="Report" onCancel={onCancel} onGo={onReport} />;
+  return <Confirm heading={t("match.askReport")} note={t("match.reportNote")} go={t("match.report")} onCancel={onCancel} onGo={onReport} />;
 }
 
 /** One row of the list (48 px, a divider above it): the label on the left, its control on the right. (No icons: Eric, Dec 10.) */
@@ -158,7 +159,7 @@ export function SwitchRow({ label, on, disabled, onClick }: { label: string; on:
       onClick={onClick}
       control={
         <span class={`mm-switch${on ? " on" : ""}`} aria-hidden="true">
-          {on ? "On" : "Off"}
+          {on ? t("match.on") : t("match.off")}
         </span>
       }
     />
@@ -185,7 +186,7 @@ function SoundRow() {
   useLayoutEffect(() => onMuteChange(() => setM(isMuted())), []);
   return (
     <SwitchRow
-      label="Sound"
+      label={t("match.sound")}
       on={!m}
       onClick={() => {
         unlockAudio();
@@ -200,7 +201,7 @@ function MusicRow() {
   useRedrawOn(onMuteChange);
   useRedrawOn(onMusicChange);
   const m = isMuted();
-  return <SwitchRow label="Music" on={!m && musicOn()} disabled={m} onClick={() => setMusicOn(!musicOn())} />;
+  return <SwitchRow label={t("match.music")} on={!m && musicOn()} disabled={m} onClick={() => setMusicOn(!musicOn())} />;
 }
 
 /**
@@ -211,11 +212,11 @@ function AnimationRows({ crowd, own }: { crowd: boolean; own?: OwnAnimations }) 
   useRedrawOn(onPrefsChange);
   const anim = crowdAnimations();
   const trail = crowdTrail();
-  if (own) return <SwitchRow label="Animations" on={own.on} onClick={own.toggle} />;
+  if (own) return <SwitchRow label={t("match.animations")} on={own.on} onClick={own.toggle} />;
   return (
     <>
-      <SwitchRow label="Animations" on={anim} onClick={() => setCrowdAnimations(!anim)} />
-      {crowd && <SwitchRow label="Motion trail" on={anim && trail} disabled={!anim} onClick={() => setCrowdTrail(!trail)} />}
+      <SwitchRow label={t("match.animations")} on={anim} onClick={() => setCrowdAnimations(!anim)} />
+      {crowd && <SwitchRow label={t("match.motionTrail")} on={anim && trail} disabled={!anim} onClick={() => setCrowdTrail(!trail)} />}
     </>
   );
 }
@@ -227,7 +228,7 @@ function AnimationRows({ crowd, own }: { crowd: boolean; own?: OwnAnimations }) 
 function ThemeRow() {
   const { theme } = useTheme();
   const light = theme === "light";
-  return <CycleRow label="Light / Dark" value={light ? "Light" : "Dark"} lit onClick={() => setThemePref(light ? "dark" : "light")} />;
+  return <CycleRow label={t("match.lightDark")} value={light ? t("match.light") : t("match.dark")} lit onClick={() => setThemePref(light ? "dark" : "light")} />;
 }
 
 /**
@@ -310,7 +311,7 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
   }, [open]);
   return (
     <span class="mm">
-      <button type="button" class={`mm-more${open ? " on" : ""}`} data-tut="match-gear" aria-label="Match options" aria-haspopup="dialog" aria-expanded={!!open} onClick={() => setOpen(open ? null : "menu")}>
+      <button type="button" class={`mm-more${open ? " on" : ""}`} data-tut="match-gear" aria-label={t("match.options")} aria-haspopup="dialog" aria-expanded={!!open} onClick={() => setOpen(open ? null : "menu")}>
         <span aria-hidden="true">
           <GearIcon />
         </span>
@@ -319,10 +320,10 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
         // (The layer over the match: a tap on it, outside the list or the confirm, closes it. Blurred and faded.)
         <div class="mm-scrim" onClick={() => setOpen(null)}>
           {open === "menu" ? (
-            <div class="mm-panel" role="dialog" aria-label="Match options" onClick={(e) => e.stopPropagation()}>
+            <div class="mm-panel" role="dialog" aria-label={t("match.options")} onClick={(e) => e.stopPropagation()}>
               <div class="mm-head">
-                <h2 class="mm-title">Options</h2>
-                <button type="button" class="mm-x" aria-label="Close" onClick={() => setOpen(null)}>
+                <h2 class="mm-title">{t("match.optionsTitle")}</h2>
+                <button type="button" class="mm-x" aria-label={t("match.close")} onClick={() => setOpen(null)}>
                   <span aria-hidden="true">✕</span>
                 </button>
               </div>
@@ -333,7 +334,7 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
                 <ThemeRow />
                 {extra}
                 {exit && <ListRow className="mm-exit" label={rowLabel(exit)} onClick={() => setOpen("confirm")} />}
-                <ListRow label="Report a bug" className={reportLocked() ? "guest-locked" : undefined} onClick={() => (reportLocked() ? openSignUp() : setOpen("report"))} />
+                <ListRow label={t("match.reportBug")} className={reportLocked() ? "guest-locked" : undefined} onClick={() => (reportLocked() ? openSignUp() : setOpen("report"))} />
               </div>
             </div>
           ) : open === "confirm" ? (

@@ -358,21 +358,26 @@ export const isPieceItem = (v: unknown): v is PieceItemId => typeof v === "strin
  * rule holds once `crowdMoves`, your moves made, reaches bishopAfter, so they land as your next move begins; the delta review of #1283),
  * then for you to be down in material ("Wait: 2 pawns down"); the Extra Pawn for a pawn lost. Its numbers are TOWER_SHOP.pieces'.
  */
-export function pieceItemWait(id: PieceItemId, crowdMoves: number): string {
+export function pieceItemWait(id: PieceItemId, crowdMoves: number): PieceWait {
   const s = TOWER_SHOP.pieces;
-  const down = (n: number) => (n === 1 ? "Wait: a pawn down" : `Wait: ${n} pawns down`);
+  const wait = (after: number, behind: number): PieceWait => (crowdMoves < after ? { for: "move", n: after + 1 } : { for: "down", n: behind });
   switch (id) {
     case "extra-pawn":
     case "pawn-pair":
-      return "Wait: a pawn lost";
+      return { for: "lost", n: 1 };
     case "reinforcement-bishop":
-      return crowdMoves < s.bishopAfter ? `Wait: move ${s.bishopAfter + 1}` : down(s.bishopBehind);
+      return wait(s.bishopAfter, s.bishopBehind);
     case "comeback-knight":
-      return crowdMoves < s.knightAfter ? `Wait: move ${s.knightAfter + 1}` : down(s.knightBehind);
+      return wait(s.knightAfter, s.knightBehind);
     case "reserve-rook":
-      return crowdMoves < s.rookAfter ? `Wait: move ${s.rookAfter + 1}` : down(s.rookBehind);
+      return wait(s.rookAfter, s.rookBehind);
     case "queens-return":
-      return crowdMoves < s.queenAfter ? `Wait: move ${s.queenAfter + 1}` : down(s.queenBehind);
+      return wait(s.queenAfter, s.queenBehind);
   }
+}
+/** What a piece item waits for: a pawn lost, the move it can land on, or being `n` pawns down (the app's words: tower-words.ts). */
+export interface PieceWait {
+  readonly for: "lost" | "move" | "down";
+  readonly n: number;
 }
 

@@ -9,6 +9,9 @@
  * Its animations run from `since` (a negative delay), so a redrawn copy shows the same moment, never the start again (.claude/LESSONS.md:
  * "A level that popped twice a move").
  */
+import { Fit } from "./Fit.tsx";
+import { t as say } from "../i18n/index.ts";
+import { told } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CHANDY_RIFLE, RIFLE_STAGES, type RifleStage } from "../characters/chandy.ts";
 import { spriteCanvas } from "../characters/sprite-kit.ts";
@@ -50,10 +53,11 @@ export function ChandyUpgrade({ stage, move, since, class: cls = "" }: { stage: 
   const first = useRef({ since, ago: Math.max(0, Date.now() - since) });
   if (first.current.since !== since) first.current = { since, ago: Math.max(0, Date.now() - since) };
   const ago = first.current.ago;
-  const name = RIFLE_STAGES[stage].toUpperCase();
+  const partName = told("boss", RIFLE_STAGES[stage]);
+  const name = partName.toUpperCase();
   return (
-    <div class={`ch-upgrade ${cls}`} role="status" aria-label={`Upgrade: ${RIFLE_STAGES[stage]}, ${stage} of 5`} style={{ "--ch-ago": `-${ago}ms` }}>
-      <div class="ch-up-title">UPGRADE!</div>
+    <div class={`ch-upgrade ${cls}`} role="status" aria-label={say("boss.upgradeSaid", { part: partName, n: stage })} style={{ "--ch-ago": `-${ago}ms` }}>
+      <div class="ch-up-title"><Fit k="boss.upgradeCaps" /></div>
       <div class="ch-up-art">
         <canvas ref={base} class="ch-up-base" aria-hidden="true" />
         <canvas ref={part} class="ch-up-part" aria-hidden="true" />
@@ -62,7 +66,7 @@ export function ChandyUpgrade({ stage, move, since, class: cls = "" }: { stage: 
       <div class="ch-up-label">
         {name} {stage}/5
       </div>
-      <div class="ch-up-note">{move ? `New move unlocked: ${move}` : " "}</div>
+      <div class="ch-up-note">{move ? say("boss.moveUnlocked", { move }) : " "}</div>
     </div>
   );
 }

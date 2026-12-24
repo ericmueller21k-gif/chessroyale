@@ -1,7 +1,8 @@
+import { t, type Key } from "../i18n/index.ts";
+import { groupWords, packWords, sayWords } from "../say-words.ts";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
-  CHAT_GROUPS,
   CHAT_PACKS,
   QUICK_CHAT,
   canSayToAll,
@@ -63,7 +64,7 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
     } catch (e) {
       q.next = null;
       setLocal(null);
-      setNote({ kind, text: e instanceof Error ? e.message : "Couldn't save that. Try again." });
+      setNote({ kind, text: e instanceof Error ? e.message : t("profile.chatNotSaved") });
     } finally {
       q.busy = false;
     }
@@ -73,7 +74,7 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
     const r = toggleChatPick(picks, id, packs);
     if (!r.ok) {
       const cap = chatPickCap(kind);
-      setNote({ kind, text: r.reason === "full" ? `${cap}/${cap} picked. Take one out to add another.` : "That one's in a pack you don't have yet." });
+      setNote({ kind, text: r.reason === "full" ? t("profile.chatFull", { n: cap, max: cap }) : t("profile.chatLocked") });
       return;
     }
     setNote(null);
@@ -102,10 +103,10 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
       }}
     >
       <h2 class="fd-label" id="qp-label">
-        QUICK CHAT AND EMOJI
+        {t("profile.chatPicks")}
       </h2>
       <p class="fd-note">
-        The lines and emoji you see in your online matches, in your order. Up to {QUICK_CHAT.maxLines} lines and {QUICK_CHAT.maxEmoji} emoji.
+        {t("profile.chatPicksAbout", { lines: QUICK_CHAT.maxLines, emoji: QUICK_CHAT.maxEmoji })}
       </p>
       {(["lines", "emoji"] as const).map((kind) => (
         <PickBlock
@@ -129,19 +130,18 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
 }
 
 const KIND = {
-  lines: { title: "Lines", one: "line", search: "Search lines or packs" },
-  emoji: { title: "Emoji", one: "emoji", search: "Search emoji or packs" },
-} as const;
+  lines: { title: "chat.lines", search: "profile.chatSearchLines", choose: "profile.chatChooseLines", yours: "profile.chatYourLines", none: "profile.chatNoLines", noMatch: "profile.chatNoLineMatch" },
+  emoji: { title: "chat.emojiTitle", search: "profile.chatSearchEmoji", choose: "profile.chatChooseEmoji", yours: "profile.chatYourEmoji", none: "profile.chatNoEmoji", noMatch: "profile.chatNoEmojiMatch" },
+} as const satisfies Record<ChatPickKind, Record<string, Key>>;
 
 /**
  * Lines and emoji are found by their words, their group, their name (emoji) and their pack's name (without the
  * words "pack" and "emoji", which every pack has).
  */
 const fold = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
-const groupName = (s: ChatSay) => CHAT_GROUPS.find((g) => g.id === s.group)?.name ?? "";
 function matches(s: ChatSay, pack: ChatPack, q: string): boolean {
   if (!q) return true;
-  return fold([s.text, s.name ?? "", groupName(s), pack.name.replace(/\b(pack|emoji)\b/gi, "")].join(" ")).includes(q);
+  return fold([sayWords(s), s.kind === "emoji" ? sayLabel(s) : "", groupWords(s), packWords(pack).replace(/\b(pack|emoji)\b/gi, "")].join(" ")).includes(q);
 }
 
 function PickBlock({
@@ -173,24 +173,24 @@ function PickBlock({
   return (
     <div class={`fd-panel qp-block qp-${kind}`}>
       <div class="qp-head">
-        <h3>{k.title}</h3>
-        <span class={`qp-count${picked.length >= cap ? " full" : ""}`} aria-label={`${picked.length} of ${cap} picked`}>
+        <h3>{t(k.title)}</h3>
+        <span class={`qp-count${picked.length >= cap ? " full" : ""}`} aria-label={t("profile.chatPicked", { n: picked.length, max: cap })}>
           {picked.length}/{cap}
         </span>
         <span class="qp-gap" />
         {!isDefault && (
           <button type="button" class="qp-reset" onClick={onReset}>
-            Back to the defaults
+            {t("profile.chatReset")}
           </button>
         )}
       </div>
       {says.length ? (
-        <ol class={`qp-picked${kind === "emoji" ? " emoji" : ""}`} aria-label={`Your ${k.title.toLowerCase()}, in order`} style={kind === "emoji" ? { "--n": cap } : undefined}>
+        <ol class={`qp-picked${kind === "emoji" ? " emoji" : ""}`} aria-label={t(k.yours)} style={kind === "emoji" ? { "--n": cap } : undefined}>
           {says.map((s) => (
             <li key={s.id}>
-              <button type="button" class="qp-chip" aria-label={`Take out ${sayLabel(s)}`} onClick={() => onToggle(s.id)}>
+              <button type="button" class="qp-chip" aria-label={t("profile.chatTakeOut", { what: sayLabel(s) })} onClick={() => onToggle(s.id)}>
                 <span class="qp-chip-text">
-                  <ChatText text={s.text} />
+                  <ChatText text={sayWords(s)} />
                 </span>
                 <span class="qp-x" aria-hidden="true">
                   ✕
@@ -200,7 +200,7 @@ function PickBlock({
           ))}
         </ol>
       ) : (
-        <p class="fd-note">None picked: you'll have no {kind === "lines" ? "lines" : "emoji"} to send in your games.</p>
+        <p class="fd-note">{t(k.none)}</p>
       )}
       <button
         type="button"
@@ -209,7 +209,7 @@ function PickBlock({
         aria-controls={menuId}
         onClick={() => onOpen(!open)}
       >
-        <span>{open ? "Done" : `Choose ${k.title.toLowerCase()}`}</span>
+        <span>{t(open ? "common.done" : k.choose)}</span>
         <span class="qp-drop-count">
           {picked.length}/{cap}
         </span>
@@ -265,8 +265,8 @@ function PickMenu({
         <input
           type="search"
           value={query}
-          placeholder={k.search}
-          aria-label={k.search}
+          placeholder={t(k.search)}
+          aria-label={t(k.search)}
           autocomplete="off"
           autocapitalize="off"
           spellcheck={false}
@@ -274,29 +274,29 @@ function PickMenu({
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
         {query && (
-          <button type="button" class="qp-clear" aria-label="Clear the search" onClick={() => setQuery("")}>
+          <button type="button" class="qp-clear" aria-label={t("profile.chatClear")} onClick={() => setQuery("")}>
             ✕
           </button>
         )}
       </label>
       {full && (
         <p class="qp-menu-note">
-          {cap}/{cap} picked. Take one out to add another.
+          {t("profile.chatFull", { n: cap, max: cap })}
         </p>
       )}
       <div class="qp-list">
         {sections.map(({ pack, own, says }) => (
-          <div key={pack.id} class={`qp-pack${own ? "" : " locked"}`} role="group" aria-label={pack.name}>
+          <div key={pack.id} class={`qp-pack${own ? "" : " locked"}`} role="group" aria-label={packWords(pack)}>
             <div class="qp-pack-head">
-              <strong>{pack.name}</strong>
+              <strong>{packWords(pack)}</strong>
               <span>
                 {pack.free ? (
-                  "Free"
+                  t("profile.chatFree")
                 ) : own ? (
-                  "Yours"
+                  t("profile.chatYours")
                 ) : (
                   <>
-                    <Glyph id="lock" /> In the shop
+                    <Glyph id="lock" /> {t("profile.chatInShop")}
                   </>
                 )}
               </span>
@@ -311,16 +311,16 @@ function PickMenu({
                       type="button"
                       class="qp-opt locked"
                       disabled={!onShop}
-                      aria-label={`${sayLabel(s)}: locked, in the ${pack.name}${onShop ? ". Open the shop" : ""}`}
+                      aria-label={t(onShop ? "profile.chatOptLockedShop" : "profile.chatOptLocked", { what: sayLabel(s), pack: packWords(pack) })}
                       onClick={() => onShop?.()}
                     >
                       <span class="qp-mark" aria-hidden="true">
                         <Glyph id="lock" />
                       </span>
                       <span class="qp-opt-text">
-                        <ChatText text={s.text} />
+                        <ChatText text={sayWords(s)} />
                       </span>
-                      {kind === "lines" && <span class="qp-opt-pack">{pack.name} ›</span>}
+                      {kind === "lines" && <span class="qp-opt-pack">{packWords(pack)} ›</span>}
                     </button>
                   );
                 }
@@ -339,12 +339,11 @@ function PickMenu({
                       {on ? "✓" : ""}
                     </span>
                     <span class="qp-opt-text">
-                      <ChatText text={s.text} />
+                      <ChatText text={sayWords(s)} />
                     </span>
                     {kind === "lines" && (
                       <span class="qp-opt-tag">
-                        {groupName(s)}
-                        {canSayToAll(s.id) ? " · all" : ""}
+                        {canSayToAll(s.id) ? t("profile.chatToAll", { group: groupWords(s) }) : groupWords(s)}
                       </span>
                     )}
                   </button>
@@ -353,14 +352,14 @@ function PickMenu({
             </div>
           </div>
         ))}
-        {!sections.length && <p class="qp-none">No {kind === "lines" ? "lines" : "emoji"} match “{query.trim()}”.</p>}
+        {!sections.length && <p class="qp-none">{t(k.noMatch, { q: query.trim() })}</p>}
       </div>
       <div class="qp-menu-foot">
         <span>
-          {picked.length}/{cap} picked
+          {t("profile.chatPickedShort", { n: picked.length, max: cap })}
         </span>
         <button type="button" class="fd-btn small" onClick={onDone}>
-          Done
+          {t("common.done")}
         </button>
       </div>
     </div>

@@ -18,11 +18,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   ETCH_TIERS,
   PAYMENTS,
-  FORGE_LINES,
   TRACKERS,
   etchingDef,
-  etchingWhat,
-  forgeName,
   frameClass,
   isAdminCopy,
   itemDef,
@@ -48,15 +45,16 @@ import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
 import { maskVars } from "../crate-open/masks.ts";
 import { play, playCrateCues } from "../sound.ts";
-import { EtchRow, TIER_COLOR, TierGem, tierName } from "./etchings.tsx";
+import { num, t } from "../i18n/index.ts";
+import { listed, percent } from "../i18n/shop-parts.tsx";
+import { EtchRow, TIER_COLOR, TierGem, etchingCounts, etchingWord, tierName } from "./etchings.tsx";
 import { SWORD_H, SWORD_W, swordSilhouette, type SwordLook } from "./forge-swords.ts";
 import { SwordArt } from "./sword-art.tsx";
 import "./forge.css";
 
-const fmt = (n: number) => n.toLocaleString("en-US");
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The walrus's line at the top of his window (in character). */
+/** The walrus's line at the top of his window (in character: a character's speech, in English for now). */
 const SAY = "Buy a forge and I'll etch a scoresheet onto one of your items. The fire decides how good it is.";
 
 // ---------------- Your copies, as the forge sees them ----------------
@@ -102,23 +100,23 @@ function swordMask(): JSX.CSSProperties {
 
 /** An example of each tier's etchings, under its odds (the mockup's). */
 const EXAMPLE: Record<EtchTier, string> = { silver: "knights-by-bishop", gold: "rooks-by-knight", platinum: "queens-by-pawn", transcendent: "queens-guard" };
-const example = (t: EtchTier) => etchingDef(EXAMPLE[t])?.name ?? tierEtchings(t)[0]?.name ?? "";
-const pct = (x: number) => `${Number((x * 100).toFixed(2))}%`;
+const example = (tier: EtchTier) => etchingWord(etchingDef(EXAMPLE[tier])?.id ?? tierEtchings(tier)[0]!.id);
+const pct = (x: number) => percent(Number((x * 100).toFixed(2)));
+/** A tier's forge as the inventory names it ("Gold Forge"). */
+const forgeWord = (tier: EtchTier) => t(`scoresheets.forge.${tier}`);
 
 /** The odds, as every paid random reward shows them (the crates' panels): each tier's gem, name, chance, and how many etchings it holds. */
 function Odds() {
   return (
-    <ul class="fg-odds" aria-label="Odds">
-      {ETCH_TIERS.map((t) => (
-        <li key={t} style={{ "--etch": TIER_COLOR[t] }}>
-          <TierGem tier={t} />
+    <ul class="fg-odds" aria-label={t("scoresheets.odds")}>
+      {ETCH_TIERS.map((tier) => (
+        <li key={tier} style={{ "--etch": TIER_COLOR[tier] }}>
+          <TierGem tier={tier} />
           <span class="fg-odds-name">
-            <span class={t === "transcendent" ? "ss-prism-light" : ""}>{tierName(t)}</span>
-            <small>
-              {tierEtchings(t).length} etchings, like {example(t)}
-            </small>
+            <span class={tier === "transcendent" ? "ss-prism-light" : ""}>{tierName(tier)}</span>
+            <small>{t("scoresheets.oddsLike", { n: tierEtchings(tier).length, etching: example(tier) })}</small>
           </span>
-          <b>{pct(tierChance(t))}</b>
+          <b>{pct(tierChance(tier))}</b>
         </li>
       ))}
     </ul>
@@ -127,11 +125,11 @@ function Odds() {
 
 /** Why the Forge button is greyed (null: it isn't): no account, not open to you yet, nothing to forge, short of coins. */
 function buyBlock(coins: number): string | null {
-  if (!account().profile || limitedGuest()) return "Make a free account to forge.";
-  if (!forgeOpen()) return FORGE_LINES.off;
-  if (!forgeCopies().some((c) => !c.block)) return FORGE_LINES.noForgeable;
+  if (!account().profile || limitedGuest()) return t("scoresheets.needsAccount");
+  if (!forgeOpen()) return t("scoresheets.off");
+  if (!forgeCopies().some((c) => !c.block)) return t("scoresheets.noForgeable");
   const price = priceNow("forge");
-  if (coins < price) return `You need ${fmt(price - coins)} more coins.`;
+  if (coins < price) return t("scoresheets.needCoins", { n: price - coins, coins: num(price - coins) });
   return null;
 }
 
@@ -155,7 +153,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
     try {
       setFlow({ forge: await buyForge(), fresh: true });
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "That didn't go through. Try again.");
+      setMsg(e instanceof Error ? e.message : t("scoresheets.failed"));
     } finally {
       setBusy(false);
     }
@@ -163,17 +161,17 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
   return (
     <div class="fg-card" data-testid="forge-card">
       <p class="fg-card-say">{SAY}</p>
-      <p class="fg-card-which">{FORGE_LINES.block.tier}</p>
+      <p class="fg-card-which">{t("scoresheets.which")}</p>
       {forges.length > 0 && (
-        <ul class="fg-mine" aria-label="Your forges">
+        <ul class="fg-mine" aria-label={t("scoresheets.yourForges")}>
           {forges.map((f) => (
             <li key={f.id}>
               <span class="fg-mine-sword">
                 <SwordArt look={f.tier} />
               </span>
-              <span class={`fg-mine-name${f.tier === "transcendent" ? " ss-prism-light" : ""}`}>{forgeName(f.tier)}</span>
+              <span class={`fg-mine-name${f.tier === "transcendent" ? " ss-prism-light" : ""}`}>{forgeWord(f.tier)}</span>
               <button type="button" class="town-btn fg-use" data-testid="forge-use" onClick={() => (play("menuSelect"), setFlow({ forge: f, fresh: false }))}>
-                Use
+                {t("scoresheets.use")}
               </button>
             </li>
           ))}
@@ -182,10 +180,10 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
       <Odds />
       <BuyOddsRows rows={forgeRows(priceNow("forge"), PAYMENTS.live || coinSalesAsked())} />
       <button type="button" class="town-btn primary fg-buy" disabled={!!why || busy} aria-describedby="fg-buy-why" data-testid="forge-buy" onClick={() => void buy()}>
-        Forge <Coin size={18} /> {fmt(priceNow("forge"))}
+        {t("scoresheets.forgeButton")} <Coin size={18} /> {num(priceNow("forge"))}
       </button>
       <p id="fg-buy-why" class={`fg-card-note${why || msg ? " fg-why" : ""}`} role="status">
-        {msg || why || `Your coins: ${fmt(coins)}`}
+        {msg || why || t("scoresheets.yourCoins", { coins: num(coins) })}
       </p>
       {flow && <ForgeFlow forge={flow.forge} fresh={flow.fresh} onClose={() => setFlow(null)} />}
     </div>
@@ -223,7 +221,7 @@ export function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: (
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
       .forEach((a) => a.finish());
   const tap = () => (shown ? onNext() : end());
-  const name = forgeName(tier);
+  const name = forgeWord(tier);
   const mask = swordMask();
   return createPortal(
     <div
@@ -231,7 +229,7 @@ export function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: (
       class={`ru-layer fg-sword-layer`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Your forge: ${name}`}
+      aria-label={t("scoresheets.yourForge", { forge: name })}
       tabIndex={-1}
       data-testid="forge-sword"
       data-shown={shown ? "" : undefined}
@@ -248,7 +246,7 @@ export function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: (
       }}
     >
       <div class="ff-window ru-window">
-        <h2 class="ff-title ru-title">FORGE</h2>
+        <h2 class="ff-title ru-title">{t("scoresheets.forgeHead")}</h2>
         <div class="ru-stage" aria-hidden="true">
           <div class="ru-light ru-rays">
             {Array.from({ length: 16 }, (_, i) => (
@@ -275,16 +273,16 @@ export function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: (
         </div>
         <p class="ru-names">
           <span class="ru-name ru-name-old fg-sword-name" aria-hidden="true">
-            FORGE
+            {t("scoresheets.forgeHead")}
           </span>
           <span class={`ru-name ru-name-new fg-sword-name${tier === "transcendent" ? " fg-prism-name" : ""}`} data-testid="forge-sword-name">
             {name.toUpperCase()}
           </span>
         </p>
         {/* (Its place is always there, so nothing moves as it comes.) */}
-        <p class="fg-sword-note">{shown ? `If you close this, it waits in your inventory as a ${name}.` : " "}</p>
+        <p class="fg-sword-note">{shown ? t("scoresheets.waits", { forge: name }) : " "}</p>
         <button type="button" ref={next} class="ff-button small ru-done" aria-disabled={shown ? undefined : "true"} data-testid="forge-sword-next">
-          ▶ Pick an item
+          ▶ {t("scoresheets.pickItem")}
         </button>
       </div>
     </div>,
@@ -295,7 +293,7 @@ export function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: (
 // ---------------- (2) Pick the item; what it replaces ----------------
 
 /** A greyed tile's short reason (the window says which items can be forged; a Welcome item and the Cup's prize say why they can't). */
-const TILE_BLOCK: Record<ForgeBlock, string> = { tier: "Can't be forged", admin: "Can't be forged", resident: "Can't be forged", welcome: FORGE_LINES.block.welcome, cup: FORGE_LINES.block.cup, board: "Can't be forged" };
+const tileBlock = (b: ForgeBlock): string => t(b === "welcome" ? "scoresheets.noWelcome" : b === "cup" ? "scoresheets.noCup" : "scoresheets.no");
 
 function PickGrid({ copies, chosen, onPick }: { copies: readonly ForgeCopy[]; chosen: string | null; onPick: (c: ForgeCopy) => void }) {
   return (
@@ -318,7 +316,7 @@ function PickGrid({ copies, chosen, onPick }: { copies: readonly ForgeCopy[]; ch
               <ItemArt def={c.it.def} finish={{ ...c.it, color2: c.it.color2 ?? undefined }} kept later />
             </span>
             <span class="fg-copy-name">{itemName(c.it)}</span>
-            <span class="fg-copy-line">{c.block ? TILE_BLOCK[c.block] : `${slotsUsed(c.on)}/${TRACKERS.slots} etched`}</span>
+            <span class="fg-copy-line">{c.block ? tileBlock(c.block) : t("scoresheets.etched", { n: slotsUsed(c.on), of: TRACKERS.slots })}</span>
           </button>
         );
       })}
@@ -339,7 +337,7 @@ function Replace({ on, plan, pick, onPick }: { on: readonly EtchingView[]; plan:
         return (
           <button type="button" key={e.id} class={`fg-replace-row${gone(e) ? " on" : ""}`} disabled={!can} aria-pressed={gone(e)} data-testid="forge-replace-row" onClick={() => onPick(e.id)}>
             <EtchRow e={e} />
-            {e.slot === 0 && <span class="fg-replace-why">This one came with the item from its crate, so it stays.</span>}
+            {e.slot === 0 && <span class="fg-replace-why">{t("scoresheets.stays")}</span>}
           </button>
         );
       })}
@@ -352,7 +350,7 @@ function Replace({ on, plan, pick, onPick }: { on: readonly EtchingView[]; plan:
 /** The forging (FORGE_MS): the item on the anvil, the sword raised over it and down onto it (a clang, sparks, a flash in its color). */
 function Forging({ it, tier }: { it: ItemInstance; tier: EtchTier }) {
   return (
-    <div class={`fg-forge fg-forge-${tier}`} style={{ "--etch": TIER_COLOR[tier] }} aria-label="Forging" data-testid="forge-anvil">
+    <div class={`fg-forge fg-forge-${tier}`} style={{ "--etch": TIER_COLOR[tier] }} aria-label={t("scoresheets.forging")} data-testid="forge-anvil">
       <div class="fg-glow" />
       <div class="fg-rays">
         {Array.from({ length: 12 }, (_, i) => (
@@ -397,14 +395,14 @@ function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: (
   const grand = def?.stat.kind === "grand";
   return (
     <div class={`fg-reveal fg-reveal-${e.tier}`} style={{ "--tier": TIER_COLOR[e.tier], "--etch": TIER_COLOR[e.tier] }} data-testid="forge-reveal">
-      <h2 class="fg-reveal-tier">{tierName(e.tier).toUpperCase()} ETCHING</h2>
+      <h2 class="fg-reveal-tier">{t("scoresheets.tierEtching", { tier: tierName(e.tier).toUpperCase() })}</h2>
       <div class="fg-reveal-etch" data-testid="forge-reveal-name">
         <EtchRow e={e} />
       </div>
       {/* What it counts, in one line under its row (Eric, Dec 17). */}
       {def && (
         <span class="fg-reveal-what" data-testid="forge-reveal-what">
-          {etchingWhat(def.stat)}
+          {etchingCounts(def.id)}
         </span>
       )}
       <span class="reveal-art fg-reveal-art">
@@ -412,9 +410,9 @@ function Reveal({ it, e, onDone }: { it: ItemInstance; e: EtchingView; onDone: (
       </span>
       <strong class="fg-reveal-item">{itemName(it)}</strong>
       <span class="fg-reveal-desc">{itemDef(it.def)?.description}</span>
-      <span class="fg-reveal-note">{grand ? "It takes all three slots, and its counts start at 0 in your next online game." : "Its count starts at 0 in your next online game."}</span>
+      <span class="fg-reveal-note">{t(grand ? "scoresheets.newGrand" : "scoresheets.new")}</span>
       <button type="button" class="ff-button fg-reveal-done" autoFocus onClick={onDone}>
-        ▶ Done
+        ▶ {t("common.done")}
       </button>
     </div>
   );
@@ -484,7 +482,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
       setMade(await forgeItem(forge.id, c.it.id, replace));
       setStep("forging");
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "That didn't go through. Try again.");
+      setMsg(e instanceof Error ? e.message : t("scoresheets.failed"));
     } finally {
       setBusy(false);
     }
@@ -497,19 +495,25 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
       setStep("replace");
     }
   };
-  const named = (ids: readonly string[]) => ids.map((id) => etchingDef(c?.on.find((e) => e.id === id)?.etching ?? "")?.name ?? "an etching").join(" and ");
+  const named = (ids: readonly string[]) =>
+    listed(
+      ids.map((id) => {
+        const def = etchingDef(c?.on.find((e) => e.id === id)?.etching ?? "");
+        return def ? etchingWord(def.id) : t("scoresheets.anEtching");
+      }),
+    );
   const say: Partial<Record<FlowStep, ComponentChildren>> = {
-    pick: <strong>Your {forgeName(tier)} is ready. Which item should it go on?</strong>,
+    pick: <strong>{t("scoresheets.whichItem", { forge: forgeWord(tier) })}</strong>,
     replace:
       plan?.kind === "pick" ? (
         <>
-          <strong>Your {c ? itemName(c.it) : "item"} is full. Pick one to replace.</strong>
-          <span>The one you replace and its count are gone for good.</span>
+          <strong>{c ? t("scoresheets.full", { item: itemName(c.it) }) : t("scoresheets.fullItem")}</strong>
+          <span>{t("scoresheets.goneOne")}</span>
         </>
       ) : (
         <>
-          <strong>This replaces {named(replace)}.</strong>
-          <span>{replace.length > 1 ? "They and their counts are gone for good." : "It and its count are gone for good."}</span>
+          <strong>{t("scoresheets.replaces", { etchings: named(replace) })}</strong>
+          <span>{t(replace.length > 1 ? "scoresheets.goneThey" : "scoresheets.goneIt")}</span>
         </>
       ),
   };
@@ -529,31 +533,31 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
     step === "pick" ? (
       <>
         <button type="button" class="ff-button small" disabled={!c || !!c.block || busy} data-testid="forge-go" onClick={toForge}>
-          ▶ Forge
+          ▶ {t("scoresheets.forgeButton")}
         </button>
         <button type="button" class="ff-button small" onClick={onClose}>
-          ▶ Later
+          ▶ {t("scoresheets.later")}
         </button>
       </>
     ) : step === "replace" ? (
       <>
         <button type="button" class="ff-button small" disabled={busy || (plan?.kind === "pick" && !pick)} data-testid="forge-replace-go" onClick={() => void forgeNow()}>
-          ▶ Replace and forge
+          ▶ {t("scoresheets.replaceForge")}
         </button>
         <button type="button" class="ff-button small" onClick={() => (setStep("pick"), setMsg(""))}>
-          ▶ Back
+          ▶ {t("common.back")}
         </button>
       </>
     ) : null;
   const frozen = still?.at !== undefined && step === "forging" ? { "--fz": `-${still.at}ms` } : undefined;
   return (
-    <OpenLayer label={forgeName(tier)}>
+    <OpenLayer label={forgeWord(tier)}>
       <div class={`fg-layer fg-step-${step}${frozen ? " fg-frozen" : ""}`} style={frozen} data-testid="forge-layer" data-step={step}>
         <h2 class="ff-title fg-title">
           <span class="fg-title-sword">
             <SwordArt look={tier} />
           </span>
-          {forgeName(tier)}
+          {forgeWord(tier)}
         </h2>
         {/* (Its place is always there, two lines tall, so the body under it keeps its place from step to step.) */}
         <p class="fg-say" role="status">

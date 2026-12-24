@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadAllWords } from "../src/i18n/index.ts";
 import type { NetDuty, NetSquadsLobby, NetSquadsHalf, NetTeamClock, SquadsBlock, TokenUse } from "@chessroyale/chess/squads";
 import { START_FEN, applyMove, inCheck } from "@chessroyale/chess";
 import {
   SQUAD_NAMES,
+  squadName,
   lastMovesBy,
   relayMover,
   boardQueue,
@@ -95,6 +97,8 @@ function match(over: Partial<LocalMatch> = {}, boards = 4): LocalMatch {
 
 const duty = (board: number, side: 0 | 1, players: string[], role: NetDuty["role"] = "move", deadline = 20_000): NetDuty => ({ board, side, role, players, deadline });
 const half = (duties: NetDuty[], chips: NetSquadsHalf["chips"] = []): NetSquadsHalf => ({ seq: 0, turn: 0, half: "w", startedAt: 0, duties, scouts: [], forced: [], chips });
+
+beforeAll(() => loadAllWords());
 
 describe("Squads screens: the team clock as the screen runs it", () => {
   it("drains past the free seconds, once for each move being thought about (twice as fast with two)", () => {
@@ -304,8 +308,9 @@ describe("Squads screens: words and numbers", () => {
 
   it("every squad has a short name", () => {
     expect(SQUAD_NAMES).toHaveLength(8);
-    expect(new Set(SQUAD_NAMES).size).toBe(8);
-    for (const n of SQUAD_NAMES) expect(n.length).toBeLessThanOrEqual(7);
+    const names = SQUAD_NAMES.map((_, id) => squadName(id));
+    expect(new Set(names).size).toBe(8);
+    for (const n of names) expect(n.length).toBeLessThanOrEqual(7);
   });
 
   it("where each squad stands, best placed first", () => {

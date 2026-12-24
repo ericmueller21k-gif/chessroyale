@@ -21,8 +21,11 @@
  *   for your king, the zap (his figure's poses for now: the characters' job draws them, fitting the timeline); his line in his speech
  *   box (CHANDY_MATE_LINES). Then the Dodge; survived, the win beat: your mate back on the board, "CHECKMATE!" (the hero banner).
  */
+import { t as say, type Key } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { bossIn, capital, countWord, pieceWord, ultimate } from "../boss-words.ts";
 import { CHANDY_FIRE_AT, CHANDY_FX, MATE_STEPS, dodgeTimeline, linesAfter, pieceAt, withPiece, type ChandyView, type MateStep } from "@chessroyale/chess";
-import { BOSS_POWERS, SPEECH, bossInText, type ChandyMove, type DodgeLine } from "@chessroyale/core";
+import { BOSS_POWERS, SPEECH, type ChandyMove, type DodgeLine } from "@chessroyale/core";
 import type { BossView, DodgeRun } from "../game.ts";
 import { BoardEffects, onEachFrame, prewarm, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { CHANDY, CHANDY_BAR, CHANDY_CLONE, CHANDY_RIFLE, type RifleStage } from "../characters/chandy.ts";
@@ -44,19 +47,40 @@ import { InPlace, hash, type BoardLayerProps, type BossUi, type Moment, type Mom
 import { notTwice } from "../characters/said.ts";
 
 /** His moves' names, as the upgrade window and his banners say them (the queen lock is the Lock-on Shot since Nov 24: it may aim at a rook). */
-export const CHANDY_MOVE_NAMES: Record<ChandyMove, string> = { scatter: "Scatter shot", beam: "Beam", shields: "Shields", rapidfire: "Rapid fire", queenlock: "Lock-on Shot" };
+export const CHANDY_MOVE_NAMES: Record<ChandyMove, string> = {
+  get scatter() {
+    return say("boss.moveScatter");
+  },
+  get beam() {
+    return say("boss.moveBeam");
+  },
+  get shields() {
+    return say("boss.moveShields");
+  },
+  get rapidfire() {
+    return say("boss.moveRapid");
+  },
+  get queenlock() {
+    return say("boss.moveLock");
+  },
+};
 
 /** The words under his banners and in the dock (placeholders, short, for Eric to change: docs/decisions/2026-11-16-chandy-rules.md). */
 export const CHANDY_WORDS = {
-  scatter: "Four squares blocked this turn.",
-  beam: (square?: string) => (square ? `Rank ${square[1]} and the ${square[0]}-file held.` : "A rank and a file held."),
-  shields: "Two of his pieces shielded.",
-  rapid: "Three of your pieces dizzy.",
-  aim: (shape?: string) => (shape === "r" ? "He fires at your rook next. Block its file!" : "He fires at your queen next. Block her file!"),
+  get scatter() {
+    return say("boss.scatterWhat");
+  },
+  beam: (square?: string) => (square ? say("boss.beamOn", { rank: square[1]!, file: square[0]! }) : say("boss.beamWhat")),
+  get shields() {
+    return say("boss.shieldsWhat");
+  },
+  get rapid() {
+    return say("boss.rapidWhat");
+  },
+  aim: (shape?: string) => say(shape === "r" ? "boss.aimRook" : "boss.aimQueen"),
   // (Never "queen" unless the piece is one: the shot may aim at a rook, Nov 24.)
-  shot: (piece: string | null | undefined, stopped: boolean) => (stopped ? "Lock-on Shot: the shot was stopped." : piece === "q" ? "Lock-on Shot: your queen fell." : `Lock-on Shot: your ${PIECES[piece ?? "p"] ?? "piece"} took it.`),
+  shot: (piece: string | null | undefined, stopped: boolean) => (stopped ? dockSay("boss.shotStopped") : piece === "q" ? dockSay("boss.shotQueen") : dockSay("boss.shotTook", { piece: pieceWord(piece ?? "p") })),
 } as const;
-const PIECES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
 /** When his shot fires in a move's moment (ms): his `fire` animation's cue (characters/chandy.ts: 520 ms in; the banners' window). */
 export const FIRE_AT = CHANDY_FIRE_AT;
@@ -185,10 +209,10 @@ const toward = (m: Pick<Moment, "square" | "squares">): readonly string[] => (m.
 
 /** A move of his meter's: his banner (your pawn on it), his shot from the board's top, on the side facing what it hits. */
 const moveMoment =
-  (title: string, sub: (m: Moment) => string) =>
+  (title: Key, sub: (m: Moment) => string) =>
   ({ moment, banner, cast }: MomentProps) => (
     <div class={`power-moment pm-chandy pm-ch-${moment.kind}`} data-square={moment.square ?? ""} data-squares={(moment.squares ?? []).join(",")}>
-      {banner(title, sub(moment), "chandy", FIRE_AT)}
+      {banner(say(title), sub(moment), "chandy", FIRE_AT)}
       {cast("fire", FIRE_AT, toward(moment))}
     </div>
   );
@@ -233,11 +257,11 @@ const shotLine = (_kit: unknown, m: Pick<Moment, "key">): string => notTwice(CHA
 const MOMENTS: Record<"lockOn" | "upgrade" | "scatterShot" | "beam" | "shields" | "rapidFire" | "queenAim" | "queenShot" | "dodge" | "dodgeWin", MomentUi> = {
   // (His moves as your turn begins, after his move: the upgrade it earned first, then his meter's move, then a new lock.)
   upgrade: { order: 0, kit: "power", view: upgradeMoment },
-  scatterShot: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("SCATTER SHOT!", () => CHANDY_WORDS.scatter) },
-  beam: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("BEAM!", (m) => CHANDY_WORDS.beam(m.square)) },
-  shields: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("SHIELDS!", () => CHANDY_WORDS.shields) },
-  rapidFire: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("RAPID FIRE!", () => CHANDY_WORDS.rapid) },
-  queenAim: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("LOCK-ON SHOT!", (m) => CHANDY_WORDS.aim(m.shape)) },
+  scatterShot: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("boss.scatterCaps", () => CHANDY_WORDS.scatter) },
+  beam: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("boss.beamCaps", (m) => CHANDY_WORDS.beam(m.square)) },
+  shields: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("boss.shieldsCaps", () => CHANDY_WORDS.shields) },
+  rapidFire: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("boss.rapidCaps", () => CHANDY_WORDS.rapid) },
+  queenAim: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("boss.lockCaps", (m) => CHANDY_WORDS.aim(m.shape)) },
   lockOn: { order: 2, kit: "powerHit", view: lockMoment },
   // (At the start of his turn: the dock says what the shot did.)
   queenShot: { order: 0, kit: "power", line: shotLine, dock: (m) => CHANDY_WORDS.shot(m.shape, !!m.fizzled?.length), view: shotMoment },
@@ -289,13 +313,13 @@ function ChandyBar({ boss }: { boss: BossView }) {
   const on = c.meter !== null;
   const pct = Math.round((c.meter ?? 0) * 100);
   return (
-    <span class={`ch-bar${on ? "" : " ch-off"}`} title={on ? `Move meter: ${pct}%` : "Move meter: starts at his first upgrade"}>
-      <span class="ch-pips" role="img" aria-label={`Rifle ${c.upgrades} of 5`} data-upgrades={c.upgrades}>
+    <span class={`ch-bar${on ? "" : " ch-off"}`} title={on ? say("boss.moveMeterTitle", { pct }) : say("boss.moveMeterLater")}>
+      <span class="ch-pips" role="img" aria-label={say("boss.rifleOf", { n: c.upgrades })} data-upgrades={c.upgrades}>
         {[1, 2, 3, 4, 5].map((i) => (
           <i key={i} class={i <= c.upgrades ? "on" : ""} />
         ))}
       </span>
-      <span class="ch-meter" role="meter" aria-label={on ? `Move meter ${pct}%` : "Move meter: locked"} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <span class="ch-meter" role="meter" aria-label={on ? say("boss.moveMeterPct", { pct }) : say("boss.moveMeterLocked")} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <i style={{ width: `${pct}%` }} />
       </span>
     </span>
@@ -304,7 +328,7 @@ function ChandyBar({ boss }: { boss: BossView }) {
 
 export const CHANDY_UI = {
   id: "chandy",
-  ultimate: { name: "Dodge" },
+  ultimate: ultimate("boss.ultDodge"),
   moments: MOMENTS,
   bar: ({ boss }) => <ChandyBar boss={boss} />,
   board: (p) => ChandyLayer(p),
@@ -433,7 +457,7 @@ export function DodgeLayer({ boss, run, now, onPick }: { boss: BossView; run: Do
     <>
       <ChandyDodge view={view} />
       {step === "line" && <Say voice={bossVoice} text={null} paced={MATE_LINE} sayKey={`${run.key}:mate-line`} priority={CRITICAL} />}
-      {view.phase === "win" && now < view.since + (tl.win.end - tl.win.at) && <FightBanner key={`${run.key}:win`} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="CHECKMATE!" sub={`You beat ${bossInText(boss.name)}`} ms={tl.win.end - tl.win.at} />}
+      {view.phase === "win" && now < view.since + (tl.win.end - tl.win.at) && <FightBanner key={`${run.key}:win`} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text={say("boss.checkmateCaps")} sub={say("boss.youBeat", { boss: bossIn(boss.name) })} ms={tl.win.end - tl.win.at} />}
     </>
   );
 }
@@ -461,18 +485,18 @@ export function dodgeDock(boss: BossView, run: DodgeRun, now: number): { line: s
   if (!v) return { line: "", sub: "" };
   const S = BOSS_POWERS.chandy;
   // (A mate's opening: the mate held; the win beat: it stands.)
-  if (v.phase === "mate") return { line: "Checkmate?", sub: `${bossInText(boss.name, true)} isn't done yet.` };
-  if (v.phase === "win") return { line: "Checkmate!", sub: `You beat ${bossInText(boss.name)}.` };
+  if (v.phase === "mate") return { line: say("boss.mateAsk"), sub: dockSay("boss.notDone", { boss: bossIn(boss.name, true) }) };
+  if (v.phase === "win") return { line: say("boss.mateYes"), sub: say("boss.youBeatDot", { boss: bossIn(boss.name) }) };
   const left = S.dodgeHits - v.hits;
-  const stake = left <= 1 ? "One more hit and the battle is his." : `${left === 2 ? "Two" : left} hits and the battle is his.`;
-  if (v.phase === "vote") return { line: "Vote where your king stands", sub: `One square is safe. ${stake}` };
-  if (v.phase === "kill") return { line: "Hit!", sub: "The battle is his." };
+  const stake = left <= 1 ? say("boss.stakeOne") : say("boss.stakeMore", { count: left === 2 ? capital(countWord(2)) : left, n: left });
+  if (v.phase === "vote") return { line: dockSay("boss.voteKing"), sub: say("boss.oneSafe", { stake }) };
+  if (v.phase === "kill") return { line: say("boss.hit"), sub: say("boss.battleHis") };
   // (A first hit in the last round: Dodge is over, the board comes back; no "one more hit".)
-  if (v.phase === "result") return v.result === "hit" ? { line: "King cracked!", sub: v.round < 3 ? stake : "The board comes back." } : { line: `Dodged ${v.round} of 3`, sub: v.round < 3 ? "Next round." : "The board comes back." };
-  if (v.phase === "locked" || v.phase === "blast") return { line: "Locked", sub: v.placed ? `Your king on ${v.placed}.` : "Counting the votes." };
-  if (v.phase === "volley") return v.warned ? { line: "Dodge the next one!", sub: `Vote where your king stands. ${stake}` } : { line: "Dodge!", sub: "A warning shot. Watch his clones." };
-  if (v.phase === "open" && v.round === 1) return { line: "Dodge the next one!", sub: `One square is safe. ${stake}` };
-  return { line: "Dodge!", sub: "One square is safe. Watch his clones." };
+  if (v.phase === "result") return v.result === "hit" ? { line: say("boss.kingCracked"), sub: v.round < 3 ? stake : say("boss.boardBack") } : { line: say("boss.dodgedOf", { n: v.round }), sub: say(v.round < 3 ? "boss.nextRound" : "boss.boardBack") };
+  if (v.phase === "locked" || v.phase === "blast") return { line: say("boss.locked"), sub: v.placed ? say("boss.kingOn", { square: v.placed }) : say("boss.counting") };
+  if (v.phase === "volley") return v.warned ? { line: say("boss.dodgeNext"), sub: say("boss.voteKingStake", { stake }) } : { line: say("boss.dodge"), sub: say("boss.warningShot") };
+  if (v.phase === "open" && v.round === 1) return { line: say("boss.dodgeNext"), sub: say("boss.oneSafe", { stake }) };
+  return { line: say("boss.dodge"), sub: say("boss.oneSafeClones") };
 }
 
 // ---------------- Made ahead ----------------

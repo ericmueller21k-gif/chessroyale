@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { DUEL_ZONES, QUICK_CHAT, RANKED_1V1, controlLabel, isDuelZone, voteZoneAt, voteZoneBox, voteZoneCentre, voteZoneFor, zoneControl, type BoardSpot, type DuelControl, type DuelZone, type ItemLook } from "@chessroyale/core";
+import { DUEL_ZONES, QUICK_CHAT, RANKED_1V1, isDuelZone, voteZoneAt, voteZoneBox, voteZoneCentre, voteZoneFor, zoneControl, type BoardSpot, type DuelControl, type DuelZone, type ItemLook } from "@chessroyale/core";
 import type { Color } from "@chessroyale/chess/duel";
 import { Avatar } from "./Items.tsx";
 import { TimerBar } from "./Countdown.tsx";
@@ -10,8 +10,9 @@ import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { useBoardAnimations } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { readMs } from "../speech.tsx";
-import type { DuelTalk, PawnLine } from "../duel.ts";
+import { controlShown, type DuelTalk, type PawnLine } from "../duel.ts";
 import { useStartDelay } from "./Timed.tsx";
+import { t } from "../i18n/index.ts";
 
 /**
  * 1 v 1's time-control vote, drawn over the game's own board (Eric, Oct 16: "we don't want to move that board"):
@@ -221,7 +222,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
           {DUEL_ZONES.map((z, i) => {
             const box = zoneOnScreen(zoneOf(i), orientation);
             // (The zone that won says the control the vote gave: Bullet's says "Bullet 2+1" when Bullet and Blitz met.)
-            const label = won === z && control ? controlLabel(control) : controlLabel(zoneControl(z));
+            const label = won === z && control ? controlShown(control) : controlShown(zoneControl(z));
             return (
               <div key={z} data-tut={`vote-zone-${z}`} class={`dv-label${won === z ? " win" : won ? " lose" : mine === z ? " mine" : ""}`} style={{ left: `${box.left + box.width / 2}%`, top: `${box.top}%` }}>
                 {label}
@@ -236,7 +237,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
         {/* A tap on a zone puts your pawn there, picked up first or not (Eric's rule, every pawn vote: VoteZoneHits). */}
         {open && (
           <VoteZoneHits
-            zones={DUEL_ZONES.map((z, i) => ({ key: z, label: `Pick ${controlLabel(zoneControl(z))}`, box: zoneOnScreen(zoneOf(i), orientation) }))}
+            zones={DUEL_ZONES.map((z, i) => ({ key: z, label: t("duel.pick", { speed: controlShown(zoneControl(z)) }), box: zoneOnScreen(zoneOf(i), orientation) }))}
             onTap={(i) => cast(DUEL_ZONES[i]!, voteZoneCentre(zoneOf(i), you))}
           />
         )}
@@ -245,7 +246,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
           data-side={you}
           style={{ left: `${pos(myAt).left}%`, top: `${pos(myAt).top}%` }}
           role="button"
-          aria-label={open ? "Your pawn: drag it into Bullet, Blitz or Rapid" : "Your pawn"}
+          aria-label={open ? t("duel.yourPawnDrag") : t("duel.yourPawn")}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
@@ -263,13 +264,13 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
       {/* (Dash's count, the app's big 3-2-1 (.cc-num), smaller and in the theme's ink: one number a second, each popping in big and
           shrinking away. Over the board's middle, clear of the pawns and the lines; it takes no taps.) */}
       {secs !== null && (
-        <div class="center-count dv-sx-timer" role="timer" aria-label={`The game starts in ${secs}`} data-secs={secs}>
+        <div class="center-count dv-sx-timer" role="timer" aria-label={t("duel.startsInLabel", { n: secs })} data-secs={secs}>
           <div key={secs} class="cc-num dv-sx-num" aria-hidden="true">
             {secs}
           </div>
         </div>
       )}
-      <VoteHint show={hint && !dragAt} text="Drag your pawn, or tap the speed you want" class="dv-hint" />
+      <VoteHint show={hint && !dragAt} text={t("duel.voteHint")} class="dv-hint" />
     </>
   );
 }
@@ -296,7 +297,7 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
   const optIn = talk.lock() === "off";
   const turnOn = useTurnChatOn();
   return (
-    <div class="dv-sx-lines" data-tut="duel-lines" role="group" aria-label={optIn ? "Your quick lines: turn on chat to send them" : "Your quick lines"}>
+    <div class="dv-sx-lines" data-tut="duel-lines" role="group" aria-label={optIn ? t("duel.yourLinesOff") : t("duel.yourLines")}>
       {lines.map((l, i) => (
         <button
           key={l.id}

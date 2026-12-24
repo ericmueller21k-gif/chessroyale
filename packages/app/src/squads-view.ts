@@ -27,6 +27,7 @@ import {
 import { toSan, type MoveScore } from "@chessroyale/chess";
 import type { Arrow } from "./board/types.ts";
 import { clockShown } from "./clock-text.ts";
+import { t, type Key } from "./i18n/index.ts";
 
 /**
  * What Squads' screens work out from the lobby as the server sends it (docs/areas/squads.md, "The screens"): pure, so
@@ -63,16 +64,18 @@ export interface LocalMatch extends Omit<NetSquadsMatch, "boards"> {
  * The eight squads' names and colors, by squad id (display only: the rules number them). One short word each, so a
  * name fits beside its clock in the phone's strip at 360 px.
  */
-export const SQUAD_NAMES = ["Rooks", "Knights", "Bishops", "Queens", "Kings", "Pawns", "Towers", "Crowns"] as const;
+export const SQUAD_NAMES = ["squads.nameRooks", "squads.nameKnights", "squads.nameBishops", "squads.nameQueens", "squads.nameKings", "squads.namePawns", "squads.nameTowers", "squads.nameCrowns"] as const;
 export const SQUAD_COLOURS = ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#14b8a6", "#f97316", "#ec4899"] as const;
-export const squadName = (id: number | null | undefined) => (id == null ? "?" : (SQUAD_NAMES[id % SQUAD_NAMES.length] ?? `Squad ${id + 1}`));
+export const squadName = (id: number | null | undefined) => (id == null ? "?" : t(SQUAD_NAMES[id % SQUAD_NAMES.length]!));
 export const squadColour = (id: number | null | undefined) => (id == null ? "#888" : (SQUAD_COLOURS[id % SQUAD_COLOURS.length] ?? "#888"));
 
-export const FORMAT_NAME = { relay: "Relay", pairs: "Pairs", final: "Team vote" } as const;
-export const ROUND_NAME = ["Round 1", "Round 2", "Final"] as const;
+const FORMAT_NAME = { relay: "squads.relay", pairs: "squads.pairs", final: "squads.teamVote" } as const;
+export const formatName = (f: keyof typeof FORMAT_NAME) => t(FORMAT_NAME[f]);
+const ROUND_NAME = ["squads.roundOne", "squads.roundTwo", "squads.final"] as const;
+export const roundName = (round: number) => t(ROUND_NAME[round]!);
 
 export function placementText(p: SquadsPlacement): string {
-  return p === 1 ? "1st" : p === 2 ? "2nd" : p === 3 ? "3rd–4th" : "5th–8th";
+  return t(p === 1 ? "squads.first" : p === 2 ? "squads.second" : p === 3 ? "squads.third" : "squads.fifth");
 }
 
 /** A score: "2½", "½", "0". */
@@ -209,7 +212,7 @@ export function boardQueue(m: Pick<LocalMatch, "sides" | "boards" | "state" | "c
  * (between halves, or the other half first, it would say "now" too soon); else none (the queue's order says the rest).
  */
 export function queueLine(rows: readonly TurnRow[]): string | null {
-  return rows[0]?.you && rows[0].lit ? "Your turn · play now" : null;
+  return rows[0]?.you && rows[0].lit ? t("squads.yourTurnNow") : null;
 }
 
 /** How many move on the board before you (screen readers hear it: "Waiting for 2 players"); null: not in it. */
@@ -225,8 +228,8 @@ export function queuePlace(rows: readonly TurnRow[]): number | null {
  */
 export function whenText(row: TurnRow, finished = false): string {
   if (finished) return "";
-  if (row.lit) return row.you ? "Your turn · play now" : "now";
-  return row.ahead === 0 ? "next" : `in ${row.ahead + 1}`;
+  if (row.lit) return t(row.you ? "squads.yourTurnNow" : "squads.now");
+  return row.ahead === 0 ? t("squads.next") : t("squads.inN", { n: row.ahead + 1 });
 }
 
 /**
@@ -243,9 +246,9 @@ export function studyBoard(m: Pick<NetSquadsMatch, "format" | "sides" | "turn" |
   return null;
 }
 
-/** The setting's name and its (i), in plain words (the FAQ uses the same). */
-export const JUMP_NEXT_LABEL = "Quick board jump";
-export const JUMP_NEXT_INFO = "On: once you've moved in Relay, you go straight to the board you play next, to study it while you wait. Off: you stay on your board until the game moves you.";
+/** The setting's name and its (i), in plain words (the internal handbook uses the same name). */
+export const JUMP_NEXT_LABEL: Key = "squads.jumpNext";
+export const JUMP_NEXT_INFO: Key = "squads.jumpNextInfo";
 
 /**
  * Who's watching a board full size (Oct 14) shows the people the server says show it, less these: you, and the
@@ -422,15 +425,15 @@ export function squadMatch(bracket: readonly NetBracketMatch[], squadId: number)
 /** Where a squad stands, in a few words: "Round 1 · v Knights", "Out · 5th–8th", "Champions", "Final · v Kings". */
 export function standingLine(lobby: NetSquadsLobby, squadId: number): string {
   const sq = lobby.squads.find((s) => s.id === squadId);
-  if (sq?.placement === 1) return "Champions";
-  if (sq?.placement) return `Out · ${placementText(sq.placement)}`;
+  if (sq?.placement === 1) return t("squads.champions");
+  if (sq?.placement) return t("squads.outAt", { place: placementText(sq.placement) });
   const bm = squadMatch(lobby.bracket, squadId);
-  if (!bm) return lobby.phase === "bracket" ? "In the bracket" : "Waiting";
+  if (!bm) return lobby.phase === "bracket" ? t("squads.inBracket") : t("squads.waitingShort");
   const other = bm.squads[0] === squadId ? bm.squads[1] : bm.squads[0];
-  const round = ROUND_NAME[bm.round];
-  if (bm.state === "over") return bm.winner === squadId ? `Through · won ${round}` : `Out in ${round}`;
-  if (other === null) return `${round} · waiting`;
-  return `${round} · v ${squadName(other)}`;
+  const round = roundName(bm.round);
+  if (bm.state === "over") return bm.winner === squadId ? t("squads.throughWon", { round }) : t("squads.outIn", { round });
+  if (other === null) return t("squads.roundWaiting", { round });
+  return t("squads.roundAgainst", { round, squad: squadName(other) });
 }
 
 /**
@@ -530,20 +533,20 @@ const sanOf = (fen: string, move: string) => {
 export function tokenWords(u: Pick<TokenUse, "fen" | "move" | "verdict">): string {
   const move = sanOf(u.fen, u.move);
   const v = u.verdict;
-  if (!v) return `${move}: waiting for the judge`;
+  if (!v) return t("squads.tokenWaiting", { move });
   const rival = v.rival ? sanOf(u.fen, v.rival) : null;
-  const pawns = (x: number | undefined) => `${(x ?? 0).toFixed(1)} ${x === 1 ? "pawn" : "pawns"}`;
+  const pawns = (x: number | undefined) => (x === 1 ? t("squads.onePawn", { n: "1.0" }) : t("squads.pawns", { n: (x ?? 0).toFixed(1) }));
   switch (v.why) {
     case "only_move":
-      return `${move}: refunded, every other move lost at least ${pawns(v.pawns)}`;
+      return t("squads.tokenOnly", { move, pawns: pawns(v.pawns) });
     case "close":
-      return v.mate ? `${move}: not refunded, ${rival} mates too` : v.pawns ? `${move}: not refunded, ${rival} was within ${(v.pawns ?? 0).toFixed(1)}` : `${move}: not refunded, ${rival} was just as good`;
+      return v.mate ? t("squads.tokenMates", { move, rival: `${rival}` }) : v.pawns ? t("squads.tokenWithin", { move, rival: `${rival}`, n: v.pawns.toFixed(1) }) : t("squads.tokenAsGood", { move, rival: `${rival}` });
     case "better":
-      return `${move}: not refunded, ${rival} was better by ${v.atLeast ? "at least " : ""}${pawns(v.pawns)}`;
+      return t(v.atLeast ? "squads.tokenBetterLeast" : "squads.tokenBetter", { move, rival: `${rival}`, pawns: pawns(v.pawns) });
     case "unranked":
-      return `${move}: not refunded, the judge couldn't rank the other moves`;
+      return t("squads.tokenUnranked", { move });
     case "no_judge":
-      return `${move}: not refunded, no device could judge it`;
+      return t("squads.tokenNoJudge", { move });
   }
 }
 
@@ -602,13 +605,13 @@ export function itemText(item: MercItem, s: SquadsSettings = SQUADS): { name: st
   // (Numbers and units never split across lines.)
   switch (item) {
     case "stockfish":
-      return { name: "Stockfish token", one: "a Stockfish token", line: `Your top ${c.stockfish.lines} moves for one decision, with their evaluations. Never theirs.` };
+      return { name: t("squads.stockfish"), one: t("squads.aStockfish"), line: t("squads.stockfishLine", { n: c.stockfish.lines }) };
     case "blocks":
-      return { name: "Block points", one: `${c.blockPoints} block points`, line: `+${c.blockPoints} block points.` };
+      return { name: t("squads.blockPoints"), one: t("squads.nBlockPoints", { n: c.blockPoints }), line: t("squads.blockPointsLine", { n: c.blockPoints }) };
     case "shield":
-      return { name: "Shield", one: "a shield", line: "Cancels the next block against you. They still pay for it." };
+      return { name: t("squads.shield"), one: t("squads.aShield"), line: t("squads.shieldLine") };
     case "chip":
-      return { name: "Time chip", one: "a Time chip", line: `Tap it on your move: +${c.chipSeconds}\u00a0s for that move. Kept until used; hold ${c.items.chip.cap}.` };
+      return { name: t("squads.chip"), one: t("squads.aChip"), line: t("squads.chipLine", { n: c.chipSeconds, cap: c.items.chip.cap }) };
   }
 }
 

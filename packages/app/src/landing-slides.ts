@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, SQUADS } from "@chessroyale/core";
 
 /** The 50 v 50's numbers, from its settings. */
@@ -11,45 +12,46 @@ const CROWD = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS };
  */
 export interface LandingSlide {
   id: string;
-  title: string;
-  blurb: string;
+  /** Its words, in the language shown. */
+  readonly title: string;
+  readonly blurb: string;
   /** What the clip shows, for a screen reader. */
-  alt: string;
+  readonly alt: string;
 }
 
 export const LANDING_SLIDES: LandingSlide[] = [
   {
     id: "crowd",
-    title: `${CROWD.lobbySize / 2} v ${CROWD.lobbySize / 2}`,
-    blurb: `${CROWD.lobbySize} players share one board, and your team of ${CROWD.lobbySize / 2} picks every move together.`,
-    alt: "A 50 v 50 game: the team's picks gather on the board, then the move is played",
+    get title() { return t("common.crowd"); },
+    get blurb() { return t("landing.crowd", { n: CROWD.lobbySize, half: CROWD.lobbySize / 2 }); },
+    get alt() { return t("landing.crowdAlt"); },
   },
   {
     id: "duel",
-    title: "1 v 1",
+    get title() { return t("common.duel"); },
     // (Eric, Dec 3: "emphasizing 1v1 is a full fledged true chess". One plain sentence, without the list the Chess first point already makes.)
-    blurb: "Ranked 1 v 1 is a full game of true chess against one opponent on a real clock.",
-    alt: "A ranked 1 v 1 game on a real clock",
+    get blurb() { return t("landing.duel"); },
+    get alt() { return t("landing.duelAlt"); },
   },
   {
     id: "squads",
-    title: "Squads",
-    blurb: `${SQUADS.squadCount} squads of ${SQUADS.squadSize} play a knockout, and you pick moves with your teammates.`,
-    alt: "A Squads match: two partners pick a move together",
+    get title() { return t("common.squads"); },
+    get blurb() { return t("landing.squads", { n: SQUADS.squadCount, size: SQUADS.squadSize }); },
+    get alt() { return t("landing.squadsAlt"); },
   },
   {
     id: "boss",
-    title: "Boss Battle",
-    blurb: "Every boss bends the rules with powers of its own, and good chess still wins.",
-    alt: "A boss battle: the boss arrives on the board",
+    get title() { return t("menu.bossBattle"); },
+    get blurb() { return t("landing.boss"); },
+    get alt() { return t("landing.bossAlt"); },
   },
   {
     id: "town",
-    title: "Chess Town",
-    blurb: "Walk around town, meet other players and find the bosses at home.",
-    alt: "Chess Town: players walking around the town square",
+    get title() { return t("menu.chessTown"); },
+    get blurb() { return t("landing.town"); },
+    get alt() { return t("landing.townAlt"); },
   },
 ];
 
 /** Eric, Dec 3, word for word: the landing's last line. */
-export const SOUND_CREDIT = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
+export const soundCredit = () => t("landing.soundCredit");

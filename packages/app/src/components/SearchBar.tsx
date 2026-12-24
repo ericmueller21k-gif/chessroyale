@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clockShown } from "../clock-text.ts";
 import { answerLeave, awaySearch, leaveAsked, searchOnHome, watchSearch } from "../search.ts";
@@ -40,14 +41,14 @@ export function SearchBar() {
   }, [shown]);
   const now = Date.now();
   const few = shown && a!.few(now);
-  const text = few ? "Expanding search" : `Searching ${a?.name ?? ""}`;
+  const text = few ? t("notices.expanding") : t("notices.searching", { mode: a?.name ?? "" });
   const time = clockShown(Math.max(0, now - (a?.since ?? now)));
   const leave = leaveAsked();
   return (
     <>
       {shown && (
-        <div class={`dq-bar${few ? " few" : ""}`} ref={el} role="region" aria-label={`${a!.name} search`}>
-          <button type="button" class="dq-go" onClick={() => awaySearch()?.back()} aria-label={`${text}, ${time}: back to the ${a!.mode === "1v1" ? "search" : "lobby"}`}>
+        <div class={`dq-bar${few ? " few" : ""}`} ref={el} role="region" aria-label={t("notices.searchOf", { mode: a!.name })}>
+          <button type="button" class="dq-go" onClick={() => awaySearch()?.back()} aria-label={t(a!.mode === "1v1" ? "notices.backToSearch" : "notices.backToLobby", { text, time })}>
             <span class="dq-dot" aria-hidden="true" />
             <span class="dq-text">{text}</span>
             <span class="dq-time">· {time}</span>
@@ -56,7 +57,7 @@ export function SearchBar() {
             </span>
           </button>
           <button type="button" class="dq-cancel" onClick={() => awaySearch()?.cancel()}>
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       )}
@@ -72,14 +73,14 @@ function LeaveConfirm({ name, onStay, onLeave }: { name: string; onStay: () => v
   return (
     <div class="dq-scrim" onClick={onStay}>
       <div class="dq-confirm" role="alertdialog" aria-modal="true" aria-labelledby="dq-confirm-title" aria-describedby="dq-confirm-note" onClick={(e) => e.stopPropagation()}>
-        <strong id="dq-confirm-title">Leave the {name} queue?</strong>
-        <p id="dq-confirm-note">Starting this ends your {name} search.</p>
+        <strong id="dq-confirm-title">{t("notices.leaveQueue", { mode: name })}</strong>
+        <p id="dq-confirm-note">{t("notices.leaveQueueAbout", { mode: name })}</p>
         <div class="dq-confirm-actions">
           <button type="button" class="btn btn-secondary" ref={stay} onClick={onStay}>
-            Stay
+            {t("notices.stay")}
           </button>
           <button type="button" class="btn btn-primary" onClick={onLeave}>
-            Leave queue
+            {t("notices.leaveQueueGo")}
           </button>
         </div>
       </div>

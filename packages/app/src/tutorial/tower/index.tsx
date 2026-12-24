@@ -3,13 +3,14 @@
  * game's own screens. Nothing is asked of the server, and a climb you have isn't touched.
  */
 import type { TutorialPart } from "../types.ts";
+import { loadWords } from "../../i18n/index.ts";
 import { FloorDemo, FloorView, loadFloor } from "./Floor.tsx";
 import { LobbyDemo, LobbyView, loadLobby } from "./Lobby.tsx";
 import { k, steps, type TowerDemo } from "./steps.ts";
 
 export const part: TutorialPart<TowerDemo> = {
   id: "tower",
-  load: () => Promise.all([loadLobby(), loadFloor()]),
+  load: () => Promise.all([loadLobby(), loadFloor(), loadWords(["town", "tower"])]),
   opening: [k("welcome"), k("climb")],
   keepPawn: true,
   open: (ctx) => ({ ctx, lobby: new LobbyDemo(ctx), floor: new FloorDemo(ctx), screen: "lobby" }),

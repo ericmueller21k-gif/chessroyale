@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { BOSS_DIFFICULTY, bossDef, ultimatesWon, unlockFloor, type BossDifficultyId } from "@chessroyale/core";
 import { towerApi } from "./tower.ts";
@@ -79,9 +80,9 @@ export function useUnlocks(): readonly string[] {
  * his dungeon (his refereed match there; the same words as his winter boards' "Complete the Holiday Dungeon to unlock").
  */
 export const unlockLine = (id: string): string => {
-  if (bossDef(id)?.unlock === "dungeon") return "Beat him in the Holiday Dungeon";
+  if (bossDef(id)?.unlock === "dungeon") return t("home.unlockDungeon");
   const floor = unlockFloor(id);
-  return floor ? `Beat him on Battle Tower floor ${floor}` : "";
+  return floor ? t("home.unlockTower", { n: floor }) : "";
 };
 
 // ---------------- "Now available in Boss Battle" (Eric, Nov 27) ----------------
@@ -121,7 +122,7 @@ export const closeUnlockNotice = () => {
 };
 
 /** The notice's words. */
-export const unlockNoticeText = (id: string): string => `${bossDef(id)?.name ?? "A new boss"} is now available in Boss Battle`;
+export const unlockNoticeText = (id: string): string => t("home.unlocked", { name: bossDef(id)?.name ?? t("home.aNewBoss") });
 
 /** The boss whose notice is up (null: none), and its OK. */
 export function useUnlockNotice(): [string | null, () => void] {
@@ -155,8 +156,7 @@ export function ribbonAt(id: string, level: BossDifficultyId, marks: ReadonlyMap
  * (won where the difficulty isn't kept: a raid, a party, the tower, or before Dec 3), else "Not beaten yet".
  */
 export function markLabel(id: string, marks: ReadonlyMap<string, BossDifficultyId | null> = beaten): string {
-  if (!marks.has(id)) return "Not beaten yet";
+  if (!marks.has(id)) return t("home.notBeaten");
   const d = marks.get(id);
-  const level = d ? BOSS_DIFFICULTY.find((x) => x.id === d)?.label : undefined;
-  return level ? `Beaten on ${level}` : "Beaten";
+  return d && BOSS_DIFFICULTY.some((x) => x.id === d) ? t("home.beatenOn", { level: t(`common.difficulty.${d}`) }) : t("home.beaten");
 }

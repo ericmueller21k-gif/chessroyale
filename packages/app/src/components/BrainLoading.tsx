@@ -3,6 +3,7 @@ import type { BossView, GameView } from "../game.ts";
 import { downloadProgress, maiaDownload } from "../maia.ts";
 import { exitMatch } from "../match-exit.ts";
 import { BossFace } from "./BossCharacter.tsx";
+import { t } from "../i18n/index.ts";
 
 /**
  * Solo, the loading step before a boss battle on Maia (DECISIONS.md, "Maia's loading step", Oct 14), over the board:
@@ -12,7 +13,7 @@ import { BossFace } from "./BossCharacter.tsx";
  * Read as the screen draws, every frame.
  */
 export function BrainLoading({ match, boss }: { match: GameView; boss: BossView }) {
-  return <BrainLoadingCard icon={<BossFace boss={boss} />} title="Loading the boss…" onLeave={match.exit === "leave" && match.exitHome ? exitMatch : null} />;
+  return <BrainLoadingCard icon={<BossFace boss={boss} />} title={t("match.loadingBoss")} onLeave={match.exit === "leave" && match.exitHome ? exitMatch : null} />;
 }
 
 /**
@@ -36,10 +37,10 @@ export function BrainLoadingCard({ icon, title, onLeave }: { icon: ComponentChil
       <span class={`boss-loading-bar${share === null ? " busy" : ""}`} role="progressbar" aria-label={title.replace("…", "")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={share === null ? undefined : Math.round(share * 100)}>
         <i style={share === null ? undefined : { transform: `scaleX(${share})` }} />
       </span>
-      <span class="boss-loading-note">{checking ? "\u00a0" : fetching ? "Loading the HunChess engine…" : "Starting…"}</span>
+      <span class="boss-loading-note">{checking ? "\u00a0" : fetching ? t("match.loadingEngine") : t("match.starting")}</span>
       {onLeave && (
         <button type="button" class="btn btn-secondary boss-loading-leave" onClick={onLeave}>
-          Leave
+          {t("match.leave")}
         </button>
       )}
     </div>
