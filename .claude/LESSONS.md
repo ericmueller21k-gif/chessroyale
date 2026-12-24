@@ -186,6 +186,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   layout that keeps a placement (a line's bubble) re-checks every condition that placed it, not a looser one. Test it with the thing
   placed while the screen is still moving (an entrance, a crouch), then measured once it settles.
 
+- **A browser we never ran** (Dec 24, [story](../docs/history/lessons.md#the-boss-at-half-his-size-on-every-iphone-dec-24-2026)):
+  Safari drops what it doesn't know without a word, and Chromium's emulated iPhone isn't Safari. A CSS or canvas feature new to the code is
+  looked up for Safari first. Known so far: a canvas has no `filter`; `user-select` needs its `-webkit-` name; a `vw`, `dvh` or `cqw` in
+  `atan2()` is 0 (`--len-a`); a font's height goes in its file. `safari-css.test.ts` guards those in the styles.
+
 ## Performance: nothing may grow with the match
 
 - **Uploads that waited for the GPU, and an atlas that never gave room back** (Nov 11, [story](../docs/history/lessons.md#uploads-that-waited-for-the-gpu-and-an-atlas-that-never-gave-room-back-nov-11-2026)):

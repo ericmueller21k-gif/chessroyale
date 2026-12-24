@@ -1910,3 +1910,10 @@ and dropping found it, along with a second bug in one match of eleven: after the
 Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new key, which makes a new, empty canvas, and he was drawn only on
 the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
 visible too. The browser hunt found it by comparing the screen before a reload with the one after.
+
+## The boss at half his size on every iPhone (Dec 24, 2026)
+
+From Dec 5, a phone's boss end page fitted the boss and your pawn to their row with `tan(atan2(100cqw, …))`, a way to divide two lengths in CSS.
+Safari works that out as 0 when the length isn't in px, so on every iPhone the two stood at about half their size, and on a sideways iPad they
+were gone. The upright iPad's bigger pages (Dec 2) used the same formula and never grew. Every test runs Chromium, an "iPhone" there is
+Chromium with a small window, and a wrong size throws no error. Running every screen in WebKit beside Chromium and comparing each box showed it in one evening.
