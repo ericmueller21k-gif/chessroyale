@@ -601,7 +601,8 @@ function eraseGuard(userId: string, status: string | null, e: EraseBy, now: numb
 export async function deleteAccount(sql: Sql, user: User, now: number, opts: { purgeFairPlay?: boolean; erasedBy?: EraseBy; guard?: Stmt; why?: string } = {}): Promise<{ keptFairPlay: boolean }> {
   const status = (await caseOf(sql, user.id))?.status ?? null;
   // (`purgeFairPlay`: a test account, deleted by an admin's call (test-accounts.ts): its case was never evidence about a person.)
-  const keepFairPlay = !opts.purgeFairPlay && (status === "banned" || status === "review" || status === "pool");
+  const kept = (s: string | null) => !opts.purgeFairPlay && (s === "banned" || s === "review" || s === "pool");
+  const keepFairPlay = kept(status);
   const e = opts.erasedBy;
   const signIn = await identityHashes(user);
   const ctx: EraseContext = {
@@ -612,14 +613,27 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
     by: e?.by ?? (opts.guard ? "schedule" : "player"),
     why: e?.why ?? opts.why ?? "the player deleted their account",
   };
-  await sql.batch([
-    ...(e ? [eraseGuard(user.id, status, e, now)] : []),
+  // (A ban stands whatever arrives at the same moment, Dec 24: refused, as by `guard` below, and read again unless the file is to be kept, or
+  // not, as read. An EraseBy's own guard asks it.)
+  const same = stmt(
+    "INSERT INTO meta (key, value) SELECT 'erase-guard', NULL WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ? AND status IN ('banned', 'review', 'pool')) <> ?",
+    user.id,
+    keepFairPlay ? 1 : 0,
+  );
+  const writes = [
+    ...(e ? [eraseGuard(user.id, status, e, now)] : opts.purgeFairPlay ? [] : [same]),
     // (`guard`: a statement that fails, refusing the whole batch, unless the account still qualifies: the idle guests' purge, below.)
     ...(opts.guard ? [opts.guard] : []),
     ...ACCOUNT_STORES.flatMap((s) => s.erase(user, ctx)),
     stmt("DELETE FROM users WHERE id = ?", user.id),
     stmt("DELETE FROM sessions WHERE user_id = ?", user.id),
-  ]);
+  ];
+  try {
+    await sql.batch(writes);
+  } catch (err) {
+    if (e || kept((await caseOf(sql, user.id))?.status ?? null) === keepFairPlay) throw err;
+    return deleteAccount(sql, user, now, opts);
+  }
   sessionEnded();
   return { keptFairPlay: keepFairPlay };
 }

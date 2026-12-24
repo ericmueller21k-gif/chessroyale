@@ -83,7 +83,7 @@ export async function openPool(sql: Sql, userId: string, now: number, mode: Pool
   const r = await sql.first<PoolSnap>("SELECT rating, rd, ladder, peak, streak FROM ranked_1v1 WHERE user_id = ?", userId);
   const snap = r ? JSON.stringify({ rating: r.rating, rd: r.rd, ladder: r.ladder, peak: r.peak, streak: r.streak }) : null;
   await sql.run(
-    "INSERT OR REPLACE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above) VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?2, NULL, NULL)",
+    "INSERT OR REPLACE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above) SELECT ?1, ?2, ?3, NULL, ?4, ?5, ?2, NULL, NULL WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?1 AND status = 'pool')",
     userId,
     now,
     again ? 1 : 0,

@@ -1302,7 +1302,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
   const rating = pool.snap?.rating ?? games.at(-1)?.rating ?? null;
   const read = poolRead(games, rating, now, { again: pool.again, locked: false, mode: pool.mode }, pricing.n);
   if (read.action === "lock" && (await lockPool(sql, userId, now))) {
-    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ?", read.why, now, userId);
+    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ? AND status = 'pool'", read.why, now, userId);
     await logCase(sql, userId, "locked", "anticheat", `${read.why} (a person reviews them for a ban)`, now);
     return "lock";
   }
