@@ -56,9 +56,8 @@ A translation may take more letters and more room than its English, but no box g
 neighbor for it; shorter is fine (docs/rules/eric.md; it replaced Dec 17's "every language fits the English box"). A label that
 wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded. Decision:
 [2026-12-18-language-length.md](../decisions/2026-12-18-language-length.md). Guards:
-- `e2e/languages.spec.ts`: each translated screen in German (the longest) and in English at every key size, and in the other
-  languages at the small phone and the laptop (Dec 24: all of them at every size would take about 50 minutes a run), measured element by
-  element. A `?scene=` page loads every area's words, so it can't notice a screen that leaves one out of its list. No
+- `e2e/languages.spec.ts`: each translated screen in each language and in English at every key size, measured element by element. A
+  `?scene=` page loads every area's words, so it can't notice a screen that leaves one out of its list. No
   box (a block, a flex or grid item, a button) may be bigger than its English twin; nothing may reach further out of its box than in
   English or hold more than fits in it. Words (inline text, a `Fit` label) may be wider. It also lists the texts that run long (below),
   each with whether a screen it measures showed it.

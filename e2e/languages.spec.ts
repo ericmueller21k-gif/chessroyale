@@ -10,7 +10,7 @@ import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
 /**
  * A translation may run longer than its English, and nothing grows or moves out of place for it (Eric, Dec 18, a standing rule:
  * docs/rules/eric.md; docs/areas/languages.md). The translated screens are opened in each language (`?lang=<code>`, shown at once and not
- * remembered) and in English at the key sizes (German at every one, the others at two: `measuredAt`), and the two pages are measured element by element (they have the same elements in the same
+ * remembered) and in English at every key size, and the two pages are measured element by element (they have the same elements in the same
  * order, as only the words change). No box (an element laid out as a block, a flex or grid item, a button, a row) is bigger than in
  * English: a longer text never grows its box, wraps onto a new line or pushes the page down. One exception: a box of words only, with
  * nothing drawn around them (a title), may grow into free room when nothing beside it moves or changes size. Smaller is fine (Eric, Dec 17: "if it's
@@ -51,14 +51,6 @@ const SCREENS: readonly Screen[] = [
   { path: "/?scene=tower-floor", name: "a tower floor won", ready: ".tw-result", areas: ["tower", "results"] },
   { path: "/?scene=tower-climb-over", name: "a climb over", ready: ".tw-result", areas: ["tower", "results"] },
 ];
-
-/**
- * The sizes a language is measured at (Dec 24): German, whose words run longest, at every one; the others at the smallest phone and the
- * laptop. (All five at all eight took about a minute of machine time a screen: 50 minutes a run once every screen is translated.)
- */
-const LONGEST = "de";
-const OTHERS_AT = ["small phone", "laptop"];
-const measuredAt = (lang: string, size: string): boolean => lang === LONGEST || OTHERS_AT.includes(size);
 
 const NOW = new Date("2026-12-23T18:00:07Z");
 
@@ -181,7 +173,6 @@ const langsOf = ({ areas }: Screen): string[] => LANGS.filter((l) => !areas || a
 // translated for yet, or a game being played, is opened in English at one size, for a text whose area isn't loaded with its screen.)
 for (const screen of SCREENS) test(`a translation may run longer, but no box grows and the words stay inside their box, on every translated screen at every key size (Eric, Dec 18: docs/rules/eric.md): ${screen.name ?? screen.path} @phone-only`, async ({ browser }) => {
   const langs = screen.live ? [] : langsOf(screen);
-  expect(KEY_SIZES.filter((s) => OTHERS_AT.includes(s.name)).length, "the sizes named above are key sizes").toBe(OTHERS_AT.length);
   test.setTimeout(60_000 + (langs.length + 1) * KEY_SIZES.length * 8_000);
   if (!langs.length) return void (await boxes(browser, KEY_SIZES[0]!, screen, "en"));
   const at = screen.name ?? screen.path;
@@ -192,10 +183,8 @@ for (const screen of SCREENS) test(`a translation may run longer, but no box gro
   const seen = new Map<string, Set<string>>(langs.map((l) => [l, new Set()]));
   const px = (n: number) => Math.round(n);
   for (const size of KEY_SIZES) {
-    const here = langs.filter((l) => measuredAt(l, size.name));
-    if (!here.length) continue;
     const english = await boxes(browser, size, screen, "en");
-    for (const lang of here) {
+    for (const lang of langs) {
       const theirs = await boxes(browser, size, screen, lang);
       const where = `${lang} ${at} ${size.name} (${size.width} × ${size.height})`;
       expect(theirs.map((b) => b.path), `${where}: the same elements as English`).toEqual(english.map((b) => b.path));
