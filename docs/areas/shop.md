@@ -420,7 +420,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**
     (`tokenGotLine`: "an Alfil token", "a Boingo token") and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
     Online: `GET /api/boss/token?battle=CODE`, asked at 0.7, 2.2, 5.2, 11 and 21 s after the results while the room writes them.
-  - **The inventory** (the Crates tab, `TokenStock`): under Ready to open, **"Boss tokens"**: every live boss's token with its count in a
+  - **The inventory** (the Crates tab, `TokenStock`): under Ready to open, **"Boss tokens"** (even rows, none left alone: `tokenColumns`, Dec 24): every live boss's token with its count in a
     badge (Dec 6; "× N" before), greyed at none (shown, not hidden), an admin's admins-first boss's too. **Keys are counted now** (`wallets.crate_keys`; the Crates tab's "Keys × ∞" became the real count), and a boss crate
     bought with one takes one; since Nov 9 every series crate takes one to open too.
   - **The token pictures** are the drawings from `claude/boss-art` (`scripts/boss-art/out/token-<name>/`), copied into
@@ -526,7 +526,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     saved result, ranked game and Squads placement. Guests and bots never get one. A match room marks a player gone too long, idle or
     removed mid-match as `abandoned` (not counted); a resignation counts.
   - **The notice** (`components/WelcomeNotice.tsx`): the first's **"A Welcome Crate is waiting in your inventory"** with **Go to inventory**
-    beside OK (Nov 27; it waits while home's walkthrough is open; its level words only below level 5; e2e's `asSignedIn` closes it unless asked), the second's **"You earned a Welcome Crate!"**, "Thank you for being an early tester!", "It's in
+    (the shop's own page on Crates, no layer: Dec 24) beside OK (Nov 27; it waits while home's walkthrough is open; its level words only below level 5; e2e's `asSignedIn` closes it unless asked), the second's **"You earned a Welcome Crate!"**, "Thank you for being an early tester!", "It's in
     your inventory's Crates. Not tradeable." and OK, once (`POST /api/locker/welcome/seen`), on home alone since Dec 23, never over a result.
   - **In the Crates tab**, first: its art (`HunchessCrateArt`: black and the logo's gold, an idle glint), **"HunChess Welcome Crate"**,
     "Thank you for being an early tester!", a **"Not tradeable"** tag and its line ("Given on your first visit", "Reach level 5 to open",

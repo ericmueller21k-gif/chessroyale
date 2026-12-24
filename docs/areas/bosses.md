@@ -880,7 +880,8 @@ below):
   side with more room, its tail at his head (past a figure standing right beside his head, its tail level with it: your pawn by the God
   King in a phone's strip, Dec 5); narrowed (its words wrapped, at least 96 px, then the 8 px font) before it gives up; never
   over his head, your pawn (`FIGURE_SEL`, above or beside: Eric's rule, nothing touches), the board's squares, the bars, the panel's
-  switch or the menu. A line keeps its place for its whole life, across the screens it outlives,
+  switch or the menu. **Never over your own row** of the players' list in a phone's strip (`offYourRow`, Dec 24: docs/decisions/2026-12-24-words-off-your-row.md):
+  under it, else over it, else he's quiet; guard: `e2e/board-layout.spec.ts`, `yourRowUnderHisWords`. A line keeps its place for its whole life, across the screens it outlives,
   and is placed again only when that place stops fitting (above him, no longer over his head: Dec 8, a line said during his entrance kept at his feet, docs/decisions/2026-12-08-tower-side-panel.md; his head come up into it or its tail (nearer than `TAIL_TIP`, 10 px: Dec 11, a line placed on Moo's breath's low frame had its tail in his ears at the high one) or gone 40 px further from its tail, off the
   screen, over the board), and once as he stands when it was placed while his entrance drew him (Dec 8: Smudgy's drop put it 36 px over his head at rest; docs/decisions/2026-12-08-entrance-placed-again.md). The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
   wider than the room from his figure's right edge to the side menu less 8 px (`--side-room`, set with his size and place; at most

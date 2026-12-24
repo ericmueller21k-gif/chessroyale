@@ -32389,9 +32389,10 @@ body.mo-on .mm-scrim {
   color: var(--fd-gold-text);
   white-space: nowrap;
 }
-/* (The weekly's "+1,500 XP": smaller, so it keeps 6 px and more to the divider and the card's edge.) */
+/* (The weekly's "+1,500 XP" keeps 6 px and more to the divider and the card's edge: a pixel to the right, in the middle of them; smaller
+   where the column is narrower, below.) */
 .qo-row.weekly .qo-xp {
-  font-size: 13px;
+  translate: 1px;
 }
 .qo-things {
   display: flex;
@@ -32537,6 +32538,10 @@ body.mo-on .mm-scrim {
     grid-template-columns: 44px minmax(0, 1fr) 72px;
     gap: 8px;
     padding: 8px;
+  }
+  .qo-row.weekly .qo-xp {
+    font-size: 12px;
+    translate: none;
   }
   .qo-pic {
     width: 44px;
@@ -32822,6 +32827,10 @@ body.mo-on .mm-scrim {
     gap: 8px;
     min-height: 0;
     padding: 7px 8px;
+  }
+  .qo-row.weekly .qo-xp {
+    font-size: 13px;
+    translate: none;
   }
   .qo-card.qo-quests .qo-pic {
     width: 42px;
