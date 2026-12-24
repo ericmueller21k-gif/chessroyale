@@ -1,6 +1,6 @@
-# Home: View profile under your rank, a gold Tutorial button, a plain Events countdown (Dec 24, 2026)
+# Home: View profile under your rank, a gold Tutorial button, Events with no inner box (Dec 24, 2026)
 
-Eric, from his phone: View profile "should go … where it says like Paragon there, like lined up there"; the tutorial "in the bottom
+Eric: View profile "should go … where it says like Paragon there, like lined up there"; the tutorial "in the bottom
 right", "flush", "bigger, and instead of it being blue … pop more"; a checkbox, "do not show tutorial", and "you can still view it from
 your settings"; the Events box is "a container in a container … looks sloppy".
 
