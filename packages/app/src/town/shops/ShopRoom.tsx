@@ -38,6 +38,7 @@ import { artFacing } from "../../characters/sprites.ts";
 import { TOWN_ASKED, testSwitchesAllowed } from "../../test-switches.ts";
 import { setHooks } from "../../window-hooks.ts";
 import { newPt, newView, proj, setView, type CamPair } from "../camera.ts";
+import { phoneChatFoot } from "../chat.ts";
 import { SHOP_FEEL, TOWN_FEEL, type CamSet } from "../feel.ts";
 import { F as RF, FPS, P as RP, REC } from "../frame-report.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
@@ -1863,11 +1864,11 @@ function startRoom(
    * the second frame the view is the same (the camera's place, its zoom, the claw machine's close-in, the canvas's size), that back is
    * copied, as drawn, into a canvas of the room's own size; from then on, while the view stays, one copy draws it. A view that moves
    * (walking, a drag, a zoom, an intro's camera) draws as before, nothing extra. Nothing drawn changes: the same pixels, once.
-   * Its key: camX, camY, the zoom now, clawE, W, H, DPR.
+   * Its key: camX, camY, the zoom now, clawE, W, H, DPR, and how far the view is moved for the Shopkeeper (`low`).
    */
-  const bgNow = new Float64Array(7);
-  const bgLast = new Float64Array(7).fill(NaN);
-  const bgStill = new Float64Array(7).fill(NaN);
+  const bgNow = new Float64Array(8);
+  const bgLast = new Float64Array(8).fill(NaN);
+  const bgStill = new Float64Array(8).fill(NaN);
   const sameBg = (a: Float64Array, b: Float64Array) => {
     for (let i = 0; i < 7; i++) if (a[i] !== b[i]) return false;
     return true;
@@ -2038,7 +2039,7 @@ function startRoom(
   const counterKept = new Map<Up, { cv: HTMLCanvasElement | null; key: Float64Array; prev: Float64Array; x: number; y: number; w: number; h: number }>();
   const drawCounter = (u: Up, img: HTMLCanvasElement, ch: Character) => {
     let k = counterKept.get(u);
-    if (!k) counterKept.set(u, (k = { cv: null, key: new Float64Array(7).fill(NaN), prev: new Float64Array(7).fill(NaN), x: 0, y: 0, w: 0, h: 0 }));
+    if (!k) counterKept.set(u, (k = { cv: null, key: new Float64Array(8).fill(NaN), prev: new Float64Array(8).fill(NaN), x: 0, y: 0, w: 0, h: 0 }));
     if (k.cv && sameBg(bgNow, k.key)) {
       if (k.w > 0) g.drawImage(k.cv, 0, 0, k.w, k.h, k.x, k.y, k.w / DPR, k.h / DPR);
       return;
@@ -3047,7 +3048,7 @@ function startRoom(
     get following() {
       return follow;
     },
-    setLens: (mag, oy) => setView(v, W, H, 0, mag, oy, 0, sets),
+    setLens: (mag, oy) => setView(v, W, H, 0, mag, oy + low, 0, sets),
     dest,
     kidSquares,
     get waitFor() {
@@ -3068,6 +3069,41 @@ function startRoom(
   if (typeof scene === "function") roomFx = scene(R);
   /** The moment the last frame was drawn for (a frame drawn again for a copy or a test's read is that same frame). */
   let drawnAt = 0;
+  // ---- A phone's view, lowered for the Shopkeeper (Dec 24, layout finding 137): as you walked in, the town's chat box lay over him and
+  // took the tap meant for him. So the room is drawn lower by just what he and his tag need to be under the box's foot
+  // (chat.ts `phoneChatFoot`: its own place, whether the chat is on, off or moved, so nothing jumps with it). Walking up brings him
+  // down the screen by itself, so it eases to nothing by the counter. Never more than as you walk in, so your pawn stays in view; at
+  // Close, in a challenge and on a wider screen, none.
+  /** Who must be under the box: the keeper and the room's second one. `head`: how high the figure's top is over its square, in squares. */
+  const clearFigs: { c: number; r: number; head: number }[] = [];
+  if (!ci && !def.hideKid) clearFigs.push({ c: def.at[0], r: def.at[1], head: (def.lift ?? 0) / SQ + (kidSquares * (sheet.foot[1] - sheet.top.idle)) / sheet.h });
+  if (!ci && def.aside && asideFr?.idle && asideCh) clearFigs.push({ c: def.aside.at[0], r: def.aside.at[1], head: (asideCh.foot[1] - asideFr.idle.top[0]!) / SQ });
+  const startX = camX;
+  const startY = camY;
+  /** `low`: how far down the view is moved this frame; `lowWas`: the same before the zoom's share; `lowGap`: what a drag has it off its place by (it glides back). */
+  let low = 0;
+  let lowWas = 0;
+  let lowGap = 0;
+  /** What the figures need with the camera looking at (cx, cy), in the plain view. */
+  const lowAt = (cx: number, cy: number): number => {
+    let need = 0;
+    for (let i = 0; i < clearFigs.length; i++) {
+      const a = clearFigs[i]!;
+      if (proj(v, a.c - cx, cy - a.r, 0, pt)) need = Math.max(need, phoneChatFoot(H) + S.keeperClear.gapPx + S.keeperClear.tagPx + a.head * pt.k - pt.y);
+    }
+    return need;
+  };
+  /** Moves the plain view just set; `e`: how much of it (1 the zoom you walk in at, 0 at Close or closed in on something). */
+  const lowerView = (e: number) => {
+    low = 0;
+    if (!clearFigs.length || W >= S.keeperClear.belowW) return;
+    const at = Math.min(lowAt(startX, startY), lowAt(camX, camY));
+    // (Looking around: the floor follows the finger, so what the view was moved by stays.)
+    if (!follow) lowGap = lowWas - at;
+    lowWas = at + lowGap;
+    low = lowWas * e;
+    if (low) setView(v, W, H, 0, 1, low, 0, sets);
+  };
   const draw = (now: number) => {
     drawnAt = now;
     introFx?.begin?.();
@@ -3082,6 +3118,7 @@ function startRoom(
       wide[k] = S.close[k] + (f.camWide[k] - S.close[k]) * zoomNow;
     }
     setView(v, W, H, 0, 1, 0, 0, sets);
+    lowerView(zoomNow);
     if (cu && cuE > 0) cu.lens();
     // (`?report`: the room's parts under the town's names, frame-report.ts: the ceiling and what's past the walls as the sky, the floor
     // as the ground, the pieces and the fight's set as props, the figures, the lights, the tags and bubbles, the card.)
@@ -3094,6 +3131,7 @@ function startRoom(
     bgNow[4] = W;
     bgNow[5] = H;
     bgNow[6] = DPR;
+    bgNow[7] = low;
     if (pen && tcv) {
       // (The engine's layer: the whole frame handed to the GPU each time, the back's floor as its own triangles. Nothing is kept.
       // The engine's canvas at the room's size while the room shows: the street's own is put back as the room goes, `onPenDone`.)
@@ -3443,6 +3481,7 @@ function startRoom(
         camY = gy;
         vx = vy = 0;
       }
+      lowGap = Math.abs(lowGap) < 0.05 ? 0 : lowGap * e;
     } else vx = vy = 0;
     REC?.mark(RP.logic);
     draw(now);
@@ -3706,7 +3745,7 @@ function startRoom(
     if (isUp(lv, s.c, s.r)) pt.y -= (liftAt(lv, s.c, s.r) * pt.k) / SQ;
     return pt.x >= 0 && pt.x <= W && pt.y >= 0 && pt.y <= H ? { x: pt.x, y: pt.y } : null;
   };
-  /** (Tests) The camera: its zoom, where it looks, and the claw machine's close-up (0 to 1), with the claw's pose and the play's stage. */
+  /** (Tests) The camera: its zoom, where it looks, how far the view is moved for the Shopkeeper (`low`), he and the second keeper as drawn, and the claw machine's close-up (0 to 1), with the claw's pose and the play's stage. */
   /** (Tests) The room's second keeper: what he plays, whether his line shows, and whether you stand where you talk to him; null: none. */
   const hookAside = () => {
     if (!testSwitchesAllowed() || !def.aside) return null;
@@ -3715,7 +3754,7 @@ function startRoom(
   };
   const hookCam = () =>
     testSwitchesAllowed()
-      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: 0, clawPlay: null, ...roomFx?.hookCam?.() }
+      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], low, keeper: kidBox.on ? { ...kidBox } : null, aside: asideBox.on ? { ...asideBox } : null, frames: framesN, claw: 0, clawPlay: null, ...roomFx?.hookCam?.() }
       : null;
   const hookRide = () => (testSwitchesAllowed() ? { ...seen, stepMs: you.stepMs, foot: youFoot.on ? [youFoot.x, youFoot.y] : null } : null);
   /** (Tests) A challenge's state: its step ("walk" until you're both on your marks), where you and the boss stand, the line and the board showing. */

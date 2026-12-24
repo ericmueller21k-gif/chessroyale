@@ -58,6 +58,11 @@ export const CHAT = {
   holdSlopPx: 8,
   /** The box's gap from the map's edges, and from the buttons. */
   margin: 8,
+  /**
+   * A phone's box in its corner (town-chat.css `.town-chat`: `top`, and `height`, a share of the map's height between two sizes), for the
+   * rooms' view, which keeps the Shopkeeper under it (shops/ShopRoom.tsx). e2e/shop.spec.ts checks the two agree.
+   */
+  phoneBox: { top: 8, share: 0.23, min: 150, max: 230 },
   /** Where the box's place, and its mode, are remembered on this device. */
   storageKey: "brc.townChat",
   modeKey: "brc.townChatMode",
@@ -536,6 +541,9 @@ export interface Rect {
 
 /** The box now, in the map's pixels (w = 0: not laid out yet). `TownChat` writes it; the renderer's chips read it. */
 export const CHAT_BOX: Rect = { x: 0, y: 0, w: 0, h: 0 };
+
+/** How far down a phone's map of height `h` the chat box reaches in its corner, whether it's on, off or moved. */
+export const phoneChatFoot = (h: number): number => CHAT.phoneBox.top + Math.max(CHAT.phoneBox.min, Math.min(CHAT.phoneBox.max, h * CHAT.phoneBox.share));
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
