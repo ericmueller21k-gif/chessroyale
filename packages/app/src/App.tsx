@@ -1406,6 +1406,9 @@ export function App() {
   /** This draw is the front door's (no match, game, queue's stage or town over it): a back step shows a page. Set as it draws. */
   const frontDoor = useRef(false);
   frontDoor.current = false;
+  /** Home itself is on screen, nothing started or on its way: a 1 v 1 whose account came late may still take you in. Set as it draws. */
+  const homeIdle = useRef(false);
+  homeIdle.current = false;
   /** Shows a step's page (the back gesture, a page's Back): that page alone, as it was. */
   const showView = (v: FrontView) => {
     const t = profileTarget();
@@ -1619,17 +1622,22 @@ export function App() {
    * with the bar on whatever page you were on.
    */
   const duelLinkUsed = useRef(false);
+  /** The account's load failed, or the splash has given up on it (account.ts): it may still come. */
+  const noAccount = !profile && config?.accounts === false;
   const linksFollowed = useRef(false);
   useEffect(() => void (linksFollowed.current = true), []);
   useEffect(() => {
     if (duelLinkUsed.current) return;
     if (duelRejoin) {
-      // (Its player's own account only: the server lets nobody else in.)
-      if (!profile) return;
+      // (Its player's own account only: the server lets nobody else in. It didn't load: home meanwhile, never the logo for good. The waiting
+      // page stays: it has its own way home.)
+      if (!profile) return void (noAccount && !keptPage(duelRejoin.code) && setRejoining(false));
       duelLinkUsed.current = true;
-      if (leftWait.current || (duelRejoin.uid && duelRejoin.uid !== profile.user.id)) return setRejoining(false);
+      // (Home by now: only from there, with nothing started. The 1 v 1 stays kept for the next time.)
+      const goneOn = () => leftWait.current || (!rejoining && !homeIdle.current);
+      if (goneOn() || (duelRejoin.uid && duelRejoin.uid !== profile.user.id)) return setRejoining(false);
       void duelStatus(duelRejoin.code).then((st) => {
-        if (leftWait.current) return;
+        if (goneOn()) return;
         if (st) heardNow();
         if (st?.open !== false && st?.phase !== "over") joinDuel(duelRejoin.code);
         else forgetDuel(duelRejoin.code);
@@ -1643,7 +1651,7 @@ export function App() {
       const saved = savedDuelQueue();
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
-  }, [!!profile]);
+  }, [!!profile, noAccount]);
   /** Opened at /tower: the floor kept on this device is on its way back (below). */
   const [floorBack, setFloorBack] = useState(() => location.pathname === "/tower");
   /** The online game that has been on screen on this page: coming back into it is over. */
@@ -3184,10 +3192,10 @@ export function App() {
   // In a match (not its lobby or results): the live line says so, for friends' lists.
   setLiveBusy((!!match && !["loading", "lobby", "results"].includes(match.phase.kind)) || (!!squads && !squadsWaiting(squads.lobby)) || (!!duel && !duel.snapshot().end));
   // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`, `startedAgain`: /1v1, a reload's search or its battle starts once the account is known.)
+  const started = !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) || loading;
   setBusy(
     () =>
-      !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) ||
-      loading || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+      started || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
   );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
@@ -3740,6 +3748,7 @@ export function App() {
   // stage, the town or a screen of its own; none adds a step.
   if (!match) {
     frontDoor.current = true;
+    homeIdle.current = !started && frontView().page === "home";
     syncStep(frontView());
   }
   if (!match && handbook) {
