@@ -4283,7 +4283,7 @@ export const BOSS_STAND_IN = {
     [750, 30],
     [950, 10],
     [1150, 9],
-    [1600, 5],
+    [1600, 5.5],
     [2050, 3],
   ] as readonly (readonly [number, number])[],
   maxLoss: 75,
