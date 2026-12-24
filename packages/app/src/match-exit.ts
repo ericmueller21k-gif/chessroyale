@@ -10,11 +10,6 @@ import { t } from "./i18n/index.ts";
  * next), so the control in any screen's top line can call it.
  */
 let handler: (() => void) | null = null;
-/** Where leaving goes: home, or back to the town square (a boss's battle from the town's challenge: the app sets it). */
-let exitTo: "home" | "town" = "home";
-export function setExitTo(to: "home" | "town") {
-  exitTo = to;
-}
 
 export function onExitMatch(fn: () => void): () => void {
   handler = fn;
@@ -57,15 +52,13 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
     if (out) return online ? t("match.exitOutHome") : t("match.exitOutSee");
     // (A token dungeon's fight, on the device or refereed with nobody else in it: left before your first move, it's a loss in the maze.)
     if (m.fromMaze && m.boss) return leftMazeFight(bossIn(m.boss.name));
-    if (!online) return exitTo === "town" ? t("match.exitTown") : t("match.exitHome");
-    if (oneSeat(m)) return t("match.exitHome");
+    if (!online || oneSeat(m)) return t("match.exitHome");
     // (A party's tower floor goes back to the Battle Tower's floor room, never home: Eric, Nov 22.)
     if (m.towerParty) return t(m.seatToBot ? "match.exitTowerBot" : "match.exitTowerFreed");
     return t(m.seatToBot ? "match.exitHomeBot" : "match.exitHomeFreed");
   }
-  if (!online) return m.boss && m.totalPlayers === 1 ? t("match.exitGameLoss") : t("match.exitMatchLoss");
-  if (oneSeat(m)) return t("match.exitLoss");
-  const note = m.seatToBot ? t("match.exitLossBot") : t("match.exitLossOn");
+  if (!online || oneSeat(m)) return t("match.exitLoss");
+  const note = t(m.seatToBot ? "match.exitLossBot" : "match.exitLoss");
   // (A 50 v 50 that counts for the rank (the server says so: someone to compare with, outside your party; never bots, guests or your
   // own party alone): what leaving costs it, in 1 v 1's form, when your leaves count (Dec 5; #1263's review, B1).)
   const cost = m.modeRanked ? yourModeLeaveCost("crowd") : null;

@@ -168,7 +168,7 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
   // (Nobody else is in it, so nothing "goes on without you": Dec 22.)
-  await expect(page.getByRole("alertdialog")).toContainText(/You'll (go back to the maze, and Santa wins this fight\. It|leave this match and it) counts as a loss\.(?! It goes)/);
+  await expect(page.getByRole("alertdialog")).toContainText(/(You'll go back to the maze, and Santa wins this fight\. )?It counts as a loss\.(?! It goes)/);
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
   const back = page.getByRole("button", { name: "Back to the dungeon" });
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });

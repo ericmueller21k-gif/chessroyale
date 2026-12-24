@@ -71,7 +71,7 @@ test("Boss alone: Cancel keeps playing; Resign ends the game at once, a loss (\"
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   // The confirm stays up while the game moves on under it (the screen is drawn afresh each turn): a move, the boss's
   // reply. Then Cancel: the game goes on.
-  const first = await openConfirm(page, /^Resign\?$/, /^The game ends here and counts as a loss\.$/);
+  const first = await openConfirm(page, /^Resign\?$/, /^It counts as a loss\.$/);
   const plies0 = await page.evaluate(() => (window as any).match.runner.boards.get((window as any).match.runner.state.boards[0]).history.length);
   const move: string = await page.evaluate(async () => {
     const m = (window as any).match;
@@ -88,7 +88,7 @@ test("Boss alone: Cancel keeps playing; Resign ends the game at once, a loss (\"
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect(await phase(page)).toBe("play");
   // Resign on the next move.
-  const confirm = await openConfirm(page, /^Resign\?$/, /^The game ends here and counts as a loss\.$/);
+  const confirm = await openConfirm(page, /^Resign\?$/, /^It counts as a loss\.$/);
   await confirm.getByRole("button", { name: /Resign/ }).click();
   await expect.poll(() => phase(page), { timeout: 5_000 }).toBe("results");
   await expect(page.locator(".results h1")).toHaveText("You resigned");
@@ -133,7 +133,7 @@ test("solo 50 v 50: Leave in the votes goes home with nothing recorded; Resign m
   await page.getByRole("button", { name: "PLAY", exact: true }).click();
   await startBotLevel(page);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("vote");
-  const leave = await openConfirm(page, /^Leave the match\?$/, /^You'll go home\. Nothing goes on your record\.$/);
+  const leave = await openConfirm(page, /^Leave the match\?$/, /^Nothing goes on your record\.$/);
   await leave.getByRole("button", { name: "Leave" }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(page.locator(".vote-screen")).toHaveCount(0);
@@ -145,7 +145,7 @@ test("solo 50 v 50: Leave in the votes goes home with nothing recorded; Resign m
   await page.getByRole("button", { name: "PLAY", exact: true }).click();
   await startBotLevel(page);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|watching)$/);
-  const confirm = await openConfirm(page, /^Resign\?$/, /^The match ends here for you and counts as a loss\.$/);
+  const confirm = await openConfirm(page, /^Resign\?$/, /^It counts as a loss\.$/);
   await confirm.getByRole("button", { name: /Resign/ }).click();
   await expect.poll(() => phase(page), { timeout: 5_000 }).toBe("results");
   await expect(page.locator(".results h1")).toHaveText("You resigned");
@@ -181,7 +181,7 @@ test("Squads (a test lobby): Resign leaves the lobby, a bot plays your seat, and
   });
   // In a match: the board's screen.
   await expect(page.locator(".sq-game")).toBeVisible({ timeout: 30_000 });
-  const confirm = await openConfirm(page, /^Resign\?$/, new RegExp(`^You'll leave the lobby and it counts as a loss\\. A bot plays your seat for the ${squad}\\.$`));
+  const confirm = await openConfirm(page, /^Resign\?$/, new RegExp(`^It counts as a loss\\. A bot plays your seat for the ${squad}\\.$`));
   await confirm.getByRole("button", { name: /Resign/ }).click();
   await expect(page.locator(".sq-resigned h1")).toHaveText("You resigned");
   await expect(page.locator(".sq-resigned")).toContainText(`Test lobby: nothing goes on your record. A bot plays your seat for the ${squad}.`);
@@ -204,7 +204,7 @@ test("Squads, a computer's side menu: its question opened in the votes and left 
   await expect(skip).toBeVisible({ timeout: 30_000 });
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
   const ask = page.getByRole("alertdialog");
-  await expect(ask).toContainText("Leave the match? You'll go home, and a bot takes your seat.");
+  await expect(ask).toContainText("Leave the match? A bot takes your seat.");
   // (The votes skipped under the question, as their clock would end them.)
   await skip.evaluate((b) => (b as HTMLElement).click());
   await expect.poll(() => page.evaluate(() => (window as any).squads?.lobby?.phase ?? null), { timeout: 20_000 }).toBe("bracket");
@@ -214,7 +214,7 @@ test("Squads, a computer's side menu: its question opened in the votes and left 
     w.__resigned = 0;
     s.resign = () => (w.__resigned++, resign());
   });
-  await expect(ask).toContainText(/Resign\? You'll leave the lobby and it counts as a loss\./);
+  await expect(ask).toContainText(/Resign\? It counts as a loss\./);
   await ask.getByRole("button", { name: "Resign" }).click();
   await expect(page.locator(".fd-root.fd-on-settings"), "the page it asked for").toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => (window as any).__resigned), "it resigned").toBe(1);
@@ -236,7 +236,7 @@ test("the 50 v 50's and Squads' end pages on a laptop 1536×730 (125%): one gap,
   await page.getByRole("button", { name: "PLAY", exact: true }).click();
   await startBotLevel(page);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|watching)$/);
-  await (await openConfirm(page, /^Resign\?$/, /^The match ends here for you and counts as a loss\.$/)).getByRole("button", { name: /Resign/ }).click();
+  await (await openConfirm(page, /^Resign\?$/, /^It counts as a loss\.$/)).getByRole("button", { name: /Resign/ }).click();
   await expect(page.getByTestId("es-quests")).toHaveText("Quests No quests this game.", { timeout: 20_000 });
   await endPage(page, "50 v 50, laptop 1536×730");
   // (A table, when there is one, no wider than the column: the XP bar's width.)
@@ -259,7 +259,7 @@ test("the 50 v 50's and Squads' end pages on a laptop 1536×730 (125%): one gap,
   await page.goto("/squads/test/relay?nolanding&debug&clock=90,0,3,0");
   await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 30_000 });
   await expect(page.locator(".sq-game")).toBeVisible({ timeout: 30_000 });
-  await (await openConfirm(page, /^Resign\?$/, /^You'll leave the lobby and it counts as a loss\./)).getByRole("button", { name: /Resign/ }).click();
+  await (await openConfirm(page, /^Resign\?$/, /^It counts as a loss\./)).getByRole("button", { name: /Resign/ }).click();
   await expect(page.locator(".sq-resigned h1")).toHaveText("You resigned");
   await endPage(page, "Squads, laptop 1536×730");
   await ctx.close();
@@ -287,7 +287,7 @@ test("online boss raid: one resigns, a bot takes the seat, the other plays on (a
   const names = (p: Page) => p.evaluate(() => (window as any).match.standings().map((s: any) => s.name) as string[]);
   expect(await names(b)).toContain("Resigner");
 
-  const confirm = await openConfirm(a, /^Resign\?$/, /^You'll leave this match and it counts as a loss\. A bot takes your seat\.$/);
+  const confirm = await openConfirm(a, /^Resign\?$/, /^It counts as a loss\. A bot takes your seat\.$/);
   await confirm.getByRole("button", { name: /Resign/ }).click();
   await expect(a.locator(".results h1")).toHaveText("You resigned", { timeout: 10_000 });
   await expect(a.locator(".results .left-line")).toHaveText(/^Out in \d+(st|nd|rd|th) place of 50\. A bot plays your seat\.$/);

@@ -16,7 +16,7 @@ import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
 import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
-import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
+import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { AcAccept, AcExit } from "./screens/AutoChess.tsx";
@@ -1466,7 +1466,6 @@ export function App() {
     rememberBossPick(id);
     bossFromTown.current = id;
     townReturn.current = stand ?? { c: -1, r: -1, facing: 1, view: 0 };
-    setExitTo("town");
     prefetchBossAlone(id, account().profile?.rating ?? null);
     setShowTown(false);
     setTownSeat(null);
@@ -1502,7 +1501,6 @@ export function App() {
   const hiddenFight = (lobby: string, pass: string, seat: number, stand: Stand | null) => {
     bossFromTown.current = null;
     townReturn.current = stand ?? { c: -1, r: -1, facing: 1, view: 0 };
-    setExitTo("town");
     setShowTown(false);
     setTownSeat(null);
     setTownStand(null);
@@ -2839,7 +2837,6 @@ export function App() {
     const back = townReturn.current;
     if (back) {
       townReturn.current = null;
-      setExitTo("home");
       setGoodbyeFrom(bossFromTown.current);
       bossFromTown.current = null;
       setTownStand(back.c >= 0 ? back : null);

@@ -263,18 +263,18 @@ describe("the words when you leave his match, with nobody else in it (Dec 22)", 
   it("before your first move: where you go, who wins, and that it's a loss; not from the maze, home", () => {
     expect(exitNote(fight("Santa", "p-1").m, "leave")).toBe("You'll go back to the maze, and Santa wins this fight. It counts as a loss.");
     expect(exitNote(fight("Abominable Snowman", "p-1").m, "leave")).toBe("You'll go back to the maze, and the Abominable Snowman wins this fight. It counts as a loss.");
-    expect(exitNote(fight("Santa", null).m, "leave")).toBe("You'll go home. Nothing goes on your record.");
+    expect(exitNote(fight("Santa", null).m, "leave")).toBe("Nothing goes on your record.");
   });
   it("a minion's fight on the device says the same before move 1, and that it's a loss after it", () => {
     const m = { serverPaced: false, fromMaze: true, boss: { name: "Gingerbread Man" }, totalPlayers: 1, standings: () => [{ id: "me", isYou: true, out: false }], settings: DEFAULT_SETTINGS } as unknown as Parameters<typeof exitNote>[0];
     expect(exitNote(m, "leave")).toBe("You'll go back to the maze, and the Gingerbread Man wins this fight. It counts as a loss.");
-    expect(exitNote(m, "resign")).toBe("The game ends here and counts as a loss.");
-    expect(exitNote({ ...m, fromMaze: false }, "leave")).toBe("You'll go home. Nothing goes on your record.");
+    expect(exitNote(m, "resign")).toBe("It counts as a loss.");
+    expect(exitNote({ ...m, fromMaze: false }, "leave")).toBe("Nothing goes on your record.");
   });
   it("resigned: a loss, and nothing goes on without you; the end page is a boss battle lost, with no place", () => {
     vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {} });
     const { m, tell } = fight("Santa", "p-1");
-    expect(exitNote(m, "resign")).toBe("You'll leave this match and it counts as a loss.");
+    expect(exitNote(m, "resign")).toBe("It counts as a loss.");
     tell({ t: "resigned", how: "resigned", result: { placement: 1, players: 1, ranked: false } });
     expect(m.phase).toMatchObject({ kind: "results", youWon: false, bossResult: "boss" });
   });
