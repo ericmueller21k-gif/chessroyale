@@ -8,7 +8,9 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
   phone "Back to the Tower" stays in view over the climb card's last line while the page scrolls. Home can still need a scroll.
 - **A raid's end page:** "Unranked: …" is under the buttons on a phone (it was above them).
 - **A battle's Chat tab:** two messages show (8 px before). The second "Chat" title is gone and its "⋯" is at the end of the tabs' row.
-- **Typing in a narrow chat:** the quick lines and emoji step aside, so the field shows ten letters (it was 4 px wide at 320 px).
+- **Typing in a narrow chat:** the quick lines, the emoji and Send stay in place, typing or not, and are narrower. At 320 px, and in a tower
+  party on a small phone, Send is an arrow (still "Send" to a screen reader). Letters in view: ten from 360 px up, six or more at 320 px
+  (the field was 4 px wide), five in a party at 320 px.
 - **The 50 v 50's chat** ends above the field, which used to cover half the newest message.
 - **The reward card** holds three prizes, and "10/10 ✓" stays on one line. Both on computers too.
 - **A Squads leader's card at 320x568:** PLAY is 56 px high (24 before) and Leave the party is on the screen.
@@ -24,7 +26,7 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
 - Known and left: a raid's Home is past the bottom on a tablet on its side (1024x768), as on main.
 - Sheets: `end-light.png`, `end-dark.png`, `chat-light.png`, `chat-dark.png` on `stills/layout-fixes-17b`.
 
-**Checks added** (each fails on main): `boss-result.spec.ts` (end pages), `boss-dock.spec.ts` (chat, field, admins' icons),
+**Checks added** (each fails on main): `boss-result.spec.ts` (end pages), `boss-dock.spec.ts` (chat, field and its buttons, admins' icons),
 `panel.spec.ts` (50 v 50 chat), `quests.spec.ts` (prizes, one line), `squads-play.spec.ts` (the leader's card).
 
 **Check changed:** `silly-fit.spec.ts`, his longest tip over the newest message: at most 0.5 px → 40 px at 320x568 only. It passed there
