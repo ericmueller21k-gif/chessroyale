@@ -350,7 +350,7 @@ function QuestRows({ moves, box, line, day = false, foot }: { moves: readonly (Q
               {m.from}/{m.quest.target}
               {done ? " ✓" : ""}
             </span>
-            <span class="es-q-reward">+{fmt(m.quest.reward.xp)} XP</span>
+            <span class="es-q-reward">{t("quests.xpPlus", { n: fmt(m.quest.reward.xp) })}</span>
           </div>
           );
         })

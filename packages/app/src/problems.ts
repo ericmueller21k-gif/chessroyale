@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { OPS, TOWN_BAKED_FALLBACK, TOWN_GL_FALLBACK, TOWN_LOAD_LATE, type TownBakedFallback, type TownGlFallback, type TownLoadLate } from "@chessroyale/core";
 import { account } from "./account.ts";
 import { fromServer } from "./i18n/server-line.ts";
@@ -216,8 +217,8 @@ export async function reportProblem(kind: ReportKind, note: string): Promise<{ i
   try {
     const res = await fetch("/api/problems", { method: "POST", headers: { "content-type": "application/json" }, body });
     const b = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
-    return b.id ? { id: b.id } : { error: fromServer(b.message) ?? "Couldn't send the report. Try again." };
+    return b.id ? { id: b.id } : { error: fromServer(b.message) ?? t("notices.notSent") };
   } catch {
-    return { error: "Couldn't send the report. Check your connection and try again." };
+    return { error: t("notices.notSentOffline") };
   }
 }

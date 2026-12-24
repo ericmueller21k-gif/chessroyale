@@ -289,5 +289,8 @@
   "match.skipToResult": "Skip to your result",
   "match.coachSettings": "Tap here for settings, like Quick board jump.",
   "match.coachReplay": "Tap to replay moves: the last 2, all of them, or off.",
-  "match.coachBoards": "Tap a board to watch it. Tap yours to come back."
+  "match.coachBoards": "Tap a board to watch it. Tap yours to come back.",
+  "match.outShort": "out",
+  "match.connected": "connected",
+  "match.disconnected": "disconnected"
 }

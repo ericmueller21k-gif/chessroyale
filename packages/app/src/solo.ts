@@ -31,6 +31,7 @@ import { chunk } from "./stale.ts";
 import { type FloorPlay, type KeptGame, floorOutcome, leaveIsFree } from "./tower.ts";
 import type { SoloKeep } from "./solo-kept.ts";
 import { ChallengeTracker } from "./match-challenges.ts";
+import { t } from "./i18n/index.ts";
 // (The two-board match makes its one tracker with the game's code: App.tsx, startTwoBoards.)
 export { ChallengeTracker };
 
@@ -2159,7 +2160,7 @@ export class SoloMatch implements GameView {
     const v = this.simul;
     if (!v) return null;
     // (Only what the title, "BOSS · phase 2", doesn't say: nothing in the phase change, then how many are won.)
-    return v.playing ? `${v.won} of ${v.of} won` : "";
+    return v.playing ? t("boss.wonOf", { n: v.won, of: v.of }) : "";
   }
 
   /**

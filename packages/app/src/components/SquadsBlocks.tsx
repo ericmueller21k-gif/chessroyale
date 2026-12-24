@@ -187,7 +187,7 @@ export function ChipIcon({ size = 14, class: cls = "mc-icon mc-icon-chip" }: { s
 /** "1,240" with a coin (Mercenary). */
 export function Coins({ n, class: cls = "" }: { n: number; class?: string }) {
   return (
-    <span class={`mc-coins ${cls}`} aria-label={`${coinText(n)} coins`}>
+    <span class={`mc-coins ${cls}`} aria-label={t("squads.coins", { n: coinText(n) })}>
       <CoinIcon />
       {coinText(n)}
     </span>

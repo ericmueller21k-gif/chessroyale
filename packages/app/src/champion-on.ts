@@ -117,6 +117,8 @@ const PRONOUNS = {
   she: { He: "She", he: "she", him: "her", His: "Her" },
 } as const;
 export const championWords = (): (typeof PRONOUNS)["he" | "she"] => PRONOUNS[championVoice().pronoun];
+/** The same for a text in the language shown, which has its own forms for him and her: `t("boss.kingTap", { champion: championWho() })`. */
+export const championWho = (): "he" | "she" => championVoice().pronoun;
 /** (The "the" is English's: another language's sentence takes the name alone, and has its own article around it.) */
 const bare = (v: ChampionVoice): boolean => !!v.proper || lang() !== "en";
 const the = (name: string, v: ChampionVoice): string => (bare(v) ? name : `the ${name}`);

@@ -1724,7 +1724,7 @@ export function TownScreen({
                 <div class="town-who">
                   <h2 class="town-fit">
                     <span class="town-name">{bot ? bot.name : person.name}</span>
-                    {bot && <span class="town-bot"> (bot)</span>}
+                    {bot && <span class="town-bot"> {t("town.botTag")}</span>}
                   </h2>
                   {/* A boss's sidekick (Oct 28): whose, under its name; the row is there for a pawn too (empty). */}
                   <p class="town-sub town-fit">{bot ? sidekickText(bot) : t("town.comingSoon")}</p>

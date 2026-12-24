@@ -1,11 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { COACH_MARKS } from "../src/move-replay.ts";
 import { rankShown } from "../src/rank-words.ts";
+import { CAPTURE_SOUNDS, MOVE_SOUNDS } from "../src/piece-sounds.ts";
+import { REEL_VOICES } from "../src/sound.ts";
+import { vibrationGreyed } from "../src/haptics.ts";
 import {
   AUTOCHESS,
   BOOST_CRATE_NAME,
   bossFinalOption,
   BOSS_ROSTER,
+  CHALLENGE_IDS,
+  challengeById,
   COIN_NONE_LINES,
   CRATE_BONUS_NAME,
   CROWD_SETTINGS,
@@ -69,6 +74,14 @@ describe("texts from outside the app's words", () => {
   });
 
   it("the first Relay's tips", () => known(["match"], COACH_MARKS.map((c) => c.text)));
+
+  it("a boss battle's challenges", () => known(["boss"], CHALLENGE_IDS.map((id) => challengeById(id).words)));
+
+  it("Settings' piece and reveal sounds, and why vibration is greyed", () => {
+    known(["settings"], [...MOVE_SOUNDS, ...CAPTURE_SOUNDS].flatMap((o) => [o.label, o.note]));
+    known(["settings"], Object.values(REEL_VOICES).flatMap((v) => [v.label, v.blurb]));
+    known(["settings"], [vibrationGreyed("ios")!, vibrationGreyed(null)!]);
+  });
 
   it("Auto chess's refused taps and its meeting's lines", () => {
     const place = ["half", "king", "taken", "limit", "backrank", "file"] as const;

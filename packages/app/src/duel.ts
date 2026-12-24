@@ -223,7 +223,7 @@ const sideOf = (moves: readonly string[]): Color => (moves.length % 2 === 0 ? "w
 function yourSide(): DuelSide {
   const p = account().profile;
   const flag = p?.flag?.show ? cleanCountry(p.flag.country) : null;
-  return { uid: p?.user.id ?? null, name: p?.user.name ?? "You", look: p?.locker?.look ?? null, rank: p?.ranked1v1?.rank ?? rankView(null), ...(flag ? { flag } : {}) };
+  return { uid: p?.user.id ?? null, name: p?.user.name ?? t("common.you"), look: p?.locker?.look ?? null, rank: p?.ranked1v1?.rank ?? rankView(null), ...(flag ? { flag } : {}) };
 }
 
 // ---------------- A game against a person ----------------

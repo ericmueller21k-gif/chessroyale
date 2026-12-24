@@ -1,3 +1,4 @@
+import { rich } from "../i18n/rich.ts";
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -304,7 +305,7 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
                   <>
                     <Trophy />
                     <span>
-                      <b>{rp}</b> RP
+                      {rich("common.rankFrom", { n: <b>{rp}</b> })}
                     </span>
                   </>
                 )}

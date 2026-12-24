@@ -518,13 +518,14 @@ export function fitBanner(text: string, name: string, measure: (text: string, we
 export function PowerBanner({ boss, side, text, sub, tone = "", ms, by }: { boss: BossView; side: "w" | "b"; text: string; sub?: string; tone?: string; ms: number; by?: { label: string; face: ComponentChildren } }) {
   // (`by`: a banner that isn't a boss's power (a Battle Tower item's landing): its own label and face on the left.)
   const name = by?.label ?? boss.name.replace(/^The /, "");
-  // (Fitted again once the face has loaded, where a battle opens before it has: measured in the fallback until then.)
+  // (Fitted again once the faces have loaded, where a battle opens before they have: measured in the fallback until then. Asked with the
+  // words: a face's Cyrillic is a file of its own, and without them only the Latin one is asked about.)
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
     if (typeof document === "undefined" || !document.fonts) return;
-    const faces = [`italic 900 10px ${BANNER_FONT}`, `400 10px ${NAME_FONT}`].filter((f) => !document.fonts.check(f));
-    if (faces.length) void Promise.all(faces.map((f) => document.fonts.load(f))).then(() => setLoaded(1), () => undefined);
-  }, []);
+    const faces = [[`italic 900 10px ${BANNER_FONT}`, text], [`400 10px ${NAME_FONT}`, name]].filter(([f, words]) => !document.fonts.check(f!, words));
+    if (faces.length) void Promise.all(faces.map(([f, words]) => document.fonts.load(f!, words))).then(() => setLoaded((n) => n + 1), () => undefined);
+  }, [text, name]);
   const fit = useMemo(() => fitBanner(text, name), [text, name, loaded]);
   return (
     <div class={`fight-banner king-cut power-cut ${tone}`} style={bannerLength(ms)} role="alert" aria-label={sub ? `${by ? by.label : boss.name}: ${text} ${sub}` : `${by ? by.label : boss.name}: ${text}`}>

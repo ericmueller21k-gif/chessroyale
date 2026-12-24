@@ -63,7 +63,7 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
       <ul class="lobby-players">
         {humans.map((p) => (
           <li key={p.id} class={match.isYou(p.id) ? "you" : ""}>
-            <span class={`dot ${p.connected ? "on" : ""}`} aria-label={p.connected ? "connected" : "disconnected"} />
+            <span class={`dot ${p.connected ? "on" : ""}`} aria-label={t(p.connected ? "match.connected" : "match.disconnected")} />
             <PlayerName name={p.name} uid={p.uid} you={match.isYou(p.id)} />
             {p.id === match.hostId && <span class="host-badge">{t("match.host")}</span>}
           </li>

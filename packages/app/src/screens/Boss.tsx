@@ -1,7 +1,7 @@
 import { t as say } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { dockSay } from "../dock-lines.ts";
-import { bossIn, capital, countWord, placeWord } from "../boss-words.ts";
+import { bossIn, capital, countWord } from "../boss-words.ts";
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
@@ -32,7 +32,7 @@ import { SideFigures } from "./TowerBar.tsx";
 import { usePane } from "../pane.ts";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
-import { Extra, Long, Say, Short } from "../components/DockWords.tsx";
+import { Extra, Long, Say, Short, struckWords } from "../components/DockWords.tsx";
 import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
@@ -648,7 +648,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                   ? say("boss.notScored")
                   : victim
                   ? youStruck
-                    ? <><Long>{say("boss.youPlayedWorst")} </Long>{say("boss.youFinish", { place: placeWord(match.placement, ordinal(match.placement ?? 0)!) })}</>
+                    ? struckWords(match.placement, ordinal)
                     : say("boss.worstMoves")
                   : boss.lastMove?.staggered && !thinking
                     ? rich("boss.staggered", { more: <Long>{say("boss.weakerMove")}</Long> })
