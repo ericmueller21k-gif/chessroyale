@@ -38,8 +38,11 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (`PickName.tsx`). An email typed at sign-up is the account's only once its code is typed (`ConfirmEmail.tsx`; Settings has the way
   back, with the account's password), and ranked 1 v 1 needs one (`hasConfirmedEmail`). Until then it's in `typed_emails`: whoever proves it
   (a code, or Google where it vouches) is asked for the username, POST `/api/auth/claim` (`typed-emails.ts`), never shown it. "Signed in" is one rule, `signed-in.ts`. A new password ends the other
-  sessions; within `PASSWORD.freshMinutes` of signing in it's set without the old one (a forgotten one, after a code). Without
-  `PASSWORD_KEY` passwords are off, said in the box.
+  sessions; within `PASSWORD.freshMinutes` of signing in it's set without the old one (a forgotten one, after a code). An account with no
+  password sets one, and any account gains an email or Google, only within those minutes. A first password needs a username that signs in
+  (`opensByName`: two old accounts may share one), else it's picked first, for free. A name's key counts every dash as one and every
+  apostrophe as one; other marks count, so "Magnus." may sit beside "Magnus". No "@" in one. Wrong passwords have one count an account
+  (`PASSWORD.wrongPerHour`; Turnstile's check, where it's on, allows `wrongPerHourChecked`). Without `PASSWORD_KEY` passwords are off, said in the box.
 - **Signing in by a code** (Resend), for a forgotten password and accounts with none. A code works for 10 minutes and once, needs 30 s
   between resends and 5 sends an hour per address (`SIGN_IN`). One statement checks a code and uses a right one up, so checks at once
   can't share a code or get extra guesses. Likewise one statement checks the resend gap and the hour's count and records the send, so

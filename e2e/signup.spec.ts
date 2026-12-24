@@ -257,3 +257,50 @@ test("a forgotten password with an email never confirmed: the code, then the acc
   expect((await me(page)).signedIn).toBe(false);
   await other.close();
 });
+
+test("an account from before that shares its name sets its first password: signed in long ago it signs in again first, then it picks a username, and the card is there again", async ({ page }) => {
+  await signInOn(page);
+  const [email, name] = [`old-${tag()}@e2e.test`, `Dot${tag()}`];
+  const enter = async () => {
+    await page.goto("/");
+    await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await codeFor(page, email, "717171");
+    await page.getByLabel("6-digit code").fill("717171");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  await enter();
+  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await closeWelcome(page);
+  const id = String((await me(page)).id);
+  // As one from before: a name many have, and a sign-in of an hour ago.
+  await localSql(page, "UPDATE users SET name = 'Player' WHERE id = ?", id);
+  await localSql(page, "UPDATE sessions SET created_at = ? WHERE user_id = ?", Date.now() - 3_600_000, id);
+  const card = page.getByRole("dialog", { name: PASSWORD_CARD_LINES.set });
+  const set = async () => {
+    await page.goto("/settings");
+    await page.locator(".settings-row", { hasText: "Password" }).getByRole("button").first().click();
+    await card.getByLabel(PASSWORD_CARD_LINES.next).fill(PASS);
+    await card.getByRole("button", { name: "Save password" }).click();
+  };
+  await set();
+  await expect(card.getByRole("status")).toHaveText(SIGN_UP_LINES.signAgain);
+  await card.getByRole("button", { name: "Sign out" }).click();
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  await enter();
+  await expect(play(page)).toBeVisible();
+  await set();
+  await expect(page.getByRole("heading", { name: SIGN_UP_LINES.pickTitle })).toBeVisible();
+  await expect(page.locator("#pick-line")).toHaveText(SIGN_UP_LINES.pickFirst);
+  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(`${name}2`);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await card.getByLabel(PASSWORD_CARD_LINES.next).fill(PASS);
+  await card.getByRole("button", { name: "Save password" }).click();
+  await expect(card).toHaveCount(0);
+  const now = await me(page);
+  expect(now).toMatchObject({ id, name: `${name}2`, password: true });
+  expect(now.nameUsed).toBeUndefined();
+});

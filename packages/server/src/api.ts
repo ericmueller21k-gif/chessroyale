@@ -45,7 +45,7 @@ import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen,
 import { ageClosed } from "./closings.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -205,6 +205,8 @@ export const guestMarkHere = (request: Request): boolean => {
 /** Whether a sign-in brings the guest mark (and may count it): guestMarkHere, and the cookie. */
 const guestMarked = (request: Request): boolean => guestMarkHere(request) && readCookie(request, GUEST_COOKIE) === "1";
 
+/** What a coin buy refused for its price says the prices are now: its own, and everything else's, so the page has them all right (Dec 24). */
+const pricesNow = (r: { price?: number }) => (r.price === undefined ? {} : { price: r.price, prices: shopPrices() });
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 
@@ -1237,7 +1239,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!crateBuyingHere(countryOf(request))) return json({ message: FORGE_LINES.noCrateBuying }, 403);
     const b = (await jsonBody(request)) as { request?: unknown; price?: unknown } | null;
     const r = await buyForge(sql, current, requestId(b?.request), now, admin, undefined, shownPrice(b));
-    return r.ok ? json({ forge: r.forge, forges: r.forges, coins: r.coins }) : json({ message: r.message, ...(r.price === undefined ? {} : { price: r.price }) }, r.status);
+    return r.ok ? json({ forge: r.forge, forges: r.forges, coins: r.coins }) : json({ message: r.message, ...pricesNow(r) }, r.status);
   }
   // POST /api/locker/forge {forge, item, replace}: uses a forge of yours on a copy of yours (Dec 17, scoresheets.ts useForge), once per forge.
   // `replace`: the etchings on it you agreed to lose ([] for none). Answers {etching, item, etchings, forges}; refused, its line.
@@ -1266,8 +1268,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await buyBossCrate(sql, current.id, b?.crate, b?.way, now, admin, requestId(b?.request));
     return r.ok ? json(r) : json({ message: r.message }, 400);
   }
-  // (A refused coin buy: short of coins a 402, another price than the page showed a 409 with the price now, anything else a 400.)
-  const buyRefused = (r: BuyRefused) => json({ message: r.message, ...(r.price === undefined ? {} : { price: r.price }) }, r.short ? 402 : r.price === undefined ? 400 : 409);
+  // (A refused coin buy: short of coins a 402, another price than the page showed a 409 with the prices now, anything else a 400.)
+  const buyRefused = (r: BuyRefused) => json({ message: r.message, ...pricesNow(r) }, r.short ? 402 : r.price === undefined ? 400 : 409);
   // POST /api/shop/key {request, price}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
   // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
   // `price`: the one the page showed, in every buy for coins (accounts.ts otherPrice, shownPrice): another one, or none, is refused.

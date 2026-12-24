@@ -264,6 +264,44 @@ describe("the price shown", () => {
       expect(m.account().profile!.shop!.coins).toBe(177);
     });
 
+  // (The review of #1752: a sale ended with the page open, and the crate's window still added up the key's sale price: 125, not 175.)
+  for (const [name, page, server] of [
+    ["ends", 0.5, 0],
+    ["starts", 0, 0.5],
+  ] as const)
+    it(`a sale that ${name} with the page open: one refused buy, and every price is the server's, a crate with its key and the coin packs' crates too`, async () => {
+      const { SHOP, PAYMENTS, SHOP_ITEMS, cratesFor, crateAndKey, offerPrice, priceMoved, shopPrices } = await core();
+      const sale = SHOP as { discount: number };
+      const [{ cratesLine }, { crateFacts }] = [await import("../src/payments.ts"), await import("../src/components/buy-odds.ts")];
+      const sent: unknown[] = [];
+      try {
+        sale.discount = server;
+        const [now, both] = [shopPrices(), crateAndKey("gift").low];
+        const crates = PAYMENTS.packs.map((p) => cratesFor(p.coins));
+        sale.discount = page;
+        const offers = Object.keys(SHOP.prices) as (keyof typeof SHOP.prices)[];
+        expect(crateAndKey("gift", m.priceNow).low).not.toBe(both);
+        expect(offers.filter(m.discounted)).toEqual(page ? offers : []);
+        vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+          if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
+          if (path.startsWith("/api/me")) return Response.json(PROFILE);
+          sent.push((JSON.parse(String(init?.body)) as { price: number }).price);
+          return Response.json({ message: priceMoved(now.gift), price: now.gift, prices: now }, { status: 409 });
+        });
+        await m.loadAccount();
+        await expect(m.buyShopCrate("gift")).rejects.toThrow(priceMoved(now.gift));
+        expect(sent).toEqual([offerPrice("gift")]);
+        expect(offers.map((o) => m.priceNow(o))).toEqual(offers.map((o) => now[o]));
+        // (No price struck through, so no ribbon and no "50% off" line: Shop.tsx draws them by this.)
+        expect(offers.filter(m.discounted)).toEqual([]);
+        expect([m.priceNow("champion"), m.priceNow("forge"), ...SHOP_ITEMS.map((i) => m.itemPrice(i.id))]).toEqual([now.champion, now.forge, ...SHOP_ITEMS.map((i) => now[`item:${i.id}`])]);
+        expect(crateFacts("gift", m.priceNow).rows.find((r) => r.name === "Crate and its key")!.value).toBe(String(both));
+        expect(PAYMENTS.packs.map((p) => cratesLine(p.coins))).toEqual(crates.map((n) => (n === 1 ? "opens 1 crate with its key" : `opens ${n} crates with keys`)));
+      } finally {
+        sale.discount = 0;
+      }
+    });
+
   for (const [what, item, price, buy] of [
     ["a God King effect (free while the shop is)", "king-storm", () => 0, () => m.buyShopItem("king-storm")],
     ["a board", "board-walnut", (b: number) => b, () => m.buyBoard("board-walnut")],
