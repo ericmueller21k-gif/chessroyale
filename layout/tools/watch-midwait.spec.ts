@@ -7,7 +7,7 @@ import { account } from "./watch-account.ts";
 import { only } from "./shots.ts";
 /**
  * The page for coming back into a game (.match-wait) must never show in the middle of a running one. Every frame, after its paint, of a whole Squads lobby from its vote (the player's own moves made: short endgames, so rounds
- * end soon), and of a 50 v 50 and a raid for a few moves; the page is loaded again once early on, so it has a kept game. MW_MODE=squads,crowd,raid; MW_START=relay; MW_LONG (s, 240); MW_SEAT=black: the losing side, so you are knocked out; MW_RELOAD=0: never loaded again; MW_LATE (ms): the server's messages come that late.
+ * end soon), and of a 50 v 50 and a raid for a few moves; the page is loaded again once early on, so it has a kept game. MW_MODE=squads,crowd,raid; MW_START=relay; MW_LONG (s, 240); MW_SEAT=black: the losing side, so you are knocked out; MW_OUT=1 with it: once you're out, loaded again and opened at the front page (MIDOUT lines); MW_RELOAD=0: never loaded again; MW_LATE (ms): the server's messages come that late.
  * MIDWAIT lines: how often it showed outside the load, for how long, and what the bracket said then. midwait--<mode>--<size>.json has every change of page. mw-<mode>-<n>: a picture each time. STILLS_OUT.
  */
 const OUT = process.env.STILLS_OUT!; mkdirSync(OUT, { recursive: true }); test.describe.configure({ mode: "parallel" });
@@ -31,7 +31,7 @@ for (const v of only(SIX)) for (const mode of (process.env.MW_MODE ?? "squads,cr
   await expect(p.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 200_000 }); await p.waitForTimeout(3000);
   const before = await p.evaluate(() => (window as any).__m); let loaded = 0;
   if (process.env.MW_RELOAD !== "0") { await p.reload(); await expect(p.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 60_000 }); await p.waitForTimeout(500); loaded = Date.now(); }
-  let last = "", shots = 0, moves = 0; const again = new Set<string>();
+  let last = "", shots = 0, moves = 0, out = false; const again = new Set<string>();
   for (const end = Date.now() + long; Date.now() < end; await p.waitForTimeout(120)) {
     if (shots < 6 && (await p.locator(".match-wait").count().catch(() => 0))) { shots++; await p.screenshot({ path: `${OUT}/mw-${mode}-${shots}--${v.id}--${THEME}.png`, scale: "css" }).catch(() => undefined); }
     if (mode === "squads") {
@@ -40,6 +40,9 @@ for (const v of only(SIX)) for (const mode of (process.env.MW_MODE ?? "squads,cr
       const round = process.env.MW_ROUNDS ? await p.evaluate(() => (window as any).squads?.lobby?.bracket?.filter((b: any) => b.state === "playing" && b.key[1] !== "0").map((b: any) => b.key.slice(0, 2)).at(-1) ?? "").catch(() => "") : "";
       if (round && !again.has(round)) { again.add(round); await p.waitForTimeout(2500); await p.reload(); const t0 = Date.now(), ok = await p.locator(".screen.game .board-row > .board-wrap .hb-container").waitFor({ timeout: 30_000 }).then(() => true, () => false); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/mw-again-${round}--${v.id}--${THEME}.png`, scale: "css" });
         console.log(`MIDAGAIN ${v.id} ${round}: ${ok ? `back after ${Date.now() - t0} ms` : "NOT BACK in 30 s"} | ${await p.evaluate(() => { const s = (window as any).squads; return s?.lobby?.bracket?.map((b: any) => `${b.key}:${b.state}${s.matches.has(b.key) ? "" : "(no board)"}`).join(" "); })}`); if (!ok) break; loaded = Date.now(); }
+      // (MW_OUT=1: your squad is out: a picture, then the page loaded again, and the app opened at its front page; every page shown each time.)
+      if (process.env.MW_OUT && !out) { const lost = await p.evaluate(() => { const s = (window as any).squads, at = s?.placed ?? null; return at && at.placement !== 1 ? `out: ${JSON.stringify(at)}` : ""; }).catch(() => "");
+        if (lost) { out = true; await p.waitForTimeout(6000); const shot = (n: string) => p.screenshot({ path: `${OUT}/mw-out-${n}--${v.id}--${THEME}.png`, scale: "css" }), seen = () => p.evaluate(() => (window as any).__m.map((r: any[], i: number, l: any[]) => `${r[1]} ${i + 1 < l.length ? l[i + 1][0] - r[0] : "stays"}`).join(" > ")); await shot("1-out"); const at = p.url(); await p.reload(); await p.waitForTimeout(5000); await shot("2-reloaded"); console.log(`MIDOUT ${v.id} ${lost} | loaded again at ${new URL(at).pathname}: ${await seen()} | now ${new URL(p.url()).pathname}`); await p.goto("about:blank"); await p.goto("/?nolanding&debug"); await p.waitForTimeout(5000); await shot("3-front"); console.log(`MIDOUT ${v.id} front page: ${await seen()} | now ${new URL(p.url()).pathname}`); break; } }
       if (s?.phase === "results") break; if (s?.fen && last !== `${s.key}/${s.seq}`) { last = `${s.key}/${s.seq}`; moves++; await p.waitForTimeout(300); await p.evaluate(([k, m]) => (window as any).squads.choose(k, m), [s.key, pick(s.fen)] as const).catch(() => null); }
       const w = p.getByRole("button", { name: "Watch the bracket" }); if (await w.isVisible().catch(() => false)) await w.click({ timeout: 2000 }).catch(() => undefined);
     } else { const k = await phase(p); if (k === "results" || k === "none") break; if (k === "play") { const fen = await p.evaluate(() => (window as any).match.phase.board.fen as string).catch(() => ""); if (fen && fen !== last) { last = fen; moves++; await submitMove(p, pick(fen)).catch(() => undefined); } } }
