@@ -731,7 +731,7 @@ test("Boss alone on Boss Battle's 10 + 10 (Eric, Oct 30): the clock from the fir
   expect(next).toBeLessThanOrEqual(620_000);
 });
 
-test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lines, the field shows ten letters as you type, and the admins' icons lie over nothing you tap", { tag: "@phone-only" }, async ({ page }) => {
+test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lines, the field shows what you type with its three buttons in place, and the admins' icons lie over nothing you tap", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   await named(page, "Player");
   const url = `/?debug&pool=strip-${Date.now().toString(36)}`;
@@ -744,7 +744,17 @@ test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lin
   await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
   const tab = (name: string) => page.locator(".dk-panel .bp-tab", { hasText: name });
   const place = () => page.evaluate(() => [".bp-tabs", ".board-row > .board-wrap"].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(" "); }));
-  for (const [width, height] of [[440, 786], [390, 664], [360, 640], [320, 568]] as const) {
+  /** The typing row's three buttons, each its place; one that isn't shown, "gone". */
+  const buttons = () =>
+    page.evaluate(() =>
+      [".qtype-quick", ".qtype-emo", ".qtype-send"].map((s) => {
+        const e = document.querySelector<HTMLElement>(`.dk-panel ${s}`)!;
+        const [b, row] = [e, e.parentElement!].map((x) => x.getBoundingClientRect()) as [DOMRect, DOMRect];
+        return e.checkVisibility() && b.width >= 24 && b.right <= row.right + 0.5 ? `${s} ${Math.round(b.x)} ${Math.round(b.width)}` : `${s} gone`;
+      }),
+    );
+  // (At 320 px the field is shorter, Send its arrow: it scrolls as you type.)
+  for (const [width, height, letters] of [[440, 786, 10], [390, 664, 10], [360, 640, 10], [320, 568, 6]] as const) {
     const at = `${width} × ${height}`;
     await page.setViewportSize({ width, height });
     await tab("Players").click();
@@ -752,8 +762,13 @@ test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lin
     await tab("Chat").click();
     expect(await place(), `${at}: the tabs and the board stay`).toEqual(before);
     const field = page.locator(".dk-panel .qtype-field");
+    const resting = await buttons();
+    expect(resting.join(), `${at}: the three buttons`).not.toContain("gone");
     await field.click();
+    expect(await buttons(), `${at}: with the field tapped`).toEqual(resting);
     await field.fill("good moves");
+    expect(await buttons(), `${at}: with words typed`).toEqual(resting);
+    await expect(page.locator(".dk-panel").getByRole("button", { name: "Send", exact: true }), `${at}: Send's name`).toBeVisible();
     const seen = await page.evaluate(() => {
       const q = (s: string) => document.querySelector<HTMLElement>(s)!;
       const feed = getComputedStyle(q(".dk-panel .qfeed"));
@@ -761,16 +776,26 @@ test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lin
       const taps = [...document.querySelectorAll<HTMLElement>(".dk-panel .bp-tab, .dk-panel .qhead-btn, .dk-panel .qtype-row > *")].filter((e) => e.checkVisibility());
       return {
         room: q(".dk-panel .qfeed").clientHeight - parseFloat(feed.paddingTop) - parseFloat(feed.paddingBottom),
-        cut: q(".dk-panel .qtype-field").scrollWidth - q(".dk-panel .qtype-field").clientWidth,
+        letters: (() => {
+          const f = q(".dk-panel .qtype-field") as HTMLInputElement;
+          const c = document.createElement("canvas").getContext("2d")!;
+          c.font = getComputedStyle(f).font;
+          const room = f.clientWidth - 2 * parseFloat(getComputedStyle(f).paddingLeft);
+          return [...f.value].filter((_, i) => c.measureText(f.value.slice(0, i + 1)).width <= room).length;
+        })(),
         tools: tools.length,
         under: taps.filter((e) => { const b = e.getBoundingClientRect(); return tools.some((t) => t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top); }).map((e) => e.textContent || e.className),
         out: tools.filter((t) => t.right > innerWidth || t.bottom > innerHeight).length,
       };
     });
     expect(seen.room, `${at}: room for two lines of 22 px`).toBeGreaterThanOrEqual(44);
-    expect(seen.cut, `${at}: px of ten letters out of the field`).toBeLessThanOrEqual(0);
+    expect(seen.letters, `${at}: letters of "good moves" in view`).toBeGreaterThanOrEqual(letters);
     expect(seen.tools, `${at}: the admins' icons`).toBeGreaterThan(0);
     expect({ under: seen.under, out: seen.out }, `${at}: under or past the edge`).toEqual({ under: [], out: 0 });
     await field.fill("");
   }
+  // (A tower party's panel at 320 px is 120 px wide, your pawn beside it: the three buttons are still all there.)
+  await page.addStyleTag({ content: ".dk-panel { width: 120px !important; flex: none !important; }" });
+  expect(await page.locator(".dk-panel").evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(120);
+  expect((await buttons()).join(), "a party's row at 320 px").not.toContain("gone");
 });

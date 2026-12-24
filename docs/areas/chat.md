@@ -45,6 +45,9 @@ Lane: `social`.
   (docs/decisions/2026-11-01-crowd-steady-box.md). Elsewhere (a
   computer, a raid, Classic) a phone's space under the board is split between the scoreboard and chat, one view at a
   time, never an empty box.
+- **A narrow typing row on a touch screen (Dec 24):** the quick lines, the emoji and Send are always there, narrower on a row of 230 px or
+  less. At 210 px or less Send is an arrow, still named Send (styles.css, the touch rules). Guard: `e2e/boss-dock.spec.ts`, "a battle with
+  others on a phone".
 - **Nothing of chat over or above the board** (Eric, Nov 4: "delete it, chat stays in the chat box below, not above the
   board, never approved that"; docs/decisions/2026-11-04-crowd-votes-afk.md). The new-message bubble (the newest line
   for a moment under the top bar while chat was hidden), its two switches (Settings' "New-message bubble", the chat

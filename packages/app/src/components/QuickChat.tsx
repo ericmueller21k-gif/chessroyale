@@ -302,8 +302,12 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         }}>
           <EmojiIcon />
         </button>
-        <button type="submit" class="qtype-send" disabled={shut || !draft.trim()}>
+        <button type="submit" class="qtype-send" aria-label={t("chat.send")} disabled={shut || !draft.trim()}>
           <Fit k="chat.send" />
+          {/* (On the narrowest rows an arrow alone, as the install card's: styles.css.) */}
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20V5M6 11l6-6 6 6" />
+          </svg>
         </button>
       </form>
       {turnOn.notice}
