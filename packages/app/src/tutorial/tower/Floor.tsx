@@ -2,13 +2,12 @@
  * The tower tutorial's floor: SoloMatch's own battle on a script (solo-demo.ts) against two bosses, on the game's screens, to its result.
  */
 import { diceMove, isDiceMove } from "@chessroyale/core";
-import { useEffect, useReducer } from "preact/hooks";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { game } from "../../lazy-game.ts";
 import type { SoloMatch } from "../../solo.ts";
 import type { DemoNext, SoloDemo } from "../../solo-demo.ts";
 import type { FloorPlay } from "../../tower.ts";
-import { seenKey } from "../../hooks.ts";
+import { seenKey, useRedrawOn } from "../../hooks.ts";
 import { sceneGame } from "../../xp.ts";
 import { BattleView, loadBattle } from "../BattleView.tsx";
 import type { TutorialContext } from "../types.ts";
@@ -150,9 +149,8 @@ const noop = () => undefined;
 const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 export function FloorView({ demo }: { demo: FloorDemo }) {
-  const [, draw] = useReducer((n: number, _: void) => n + 1, 0);
   const m = demo.match;
-  useEffect(() => m?.subscribe(() => draw()), [m]);
+  useRedrawOn(m);
   if (!m) return null;
   const S = game.loaded();
   if (m.phase.kind !== "results" || !S) return <BattleView match={m} />;

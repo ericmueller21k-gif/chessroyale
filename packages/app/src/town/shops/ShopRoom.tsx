@@ -31,6 +31,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { onAccountChange } from "../../account.ts";
+import { useRedrawOn } from "../../hooks.ts";
 import { renderFrame, type Character } from "../../characters/sprite.ts";
 import { mirrorFor } from "../../characters/sprite-kit.ts";
 import { artFacing } from "../../characters/sprites.ts";
@@ -680,8 +681,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
     };
   }, []);
   // What you hold: your locker's, as the server last said (a buy, a token from a battle, an admin's grant), drawn again with it.
-  const [, accountChanged] = useState(0);
-  useEffect(() => onAccountChange(() => accountChanged((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const [busy, setBusy] = useState(false);
   // The crate just bought: its pop-up over the card (Eric, Nov 12: "another pop-up that says that you bought it, and then give you an
   // option to open it now"), and whether Open now is opening it (the Crates tab's own opening, over the room).

@@ -1,9 +1,10 @@
 import { replayWalkthrough } from "../components/Walkthrough.tsx";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { InstallCard } from "../components/InstallCard.tsx";
 import { FriendSettings } from "../components/Friends.tsx";
 import { friendsLoad, useFriends } from "../friends.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { openReport, reportLocked } from "../components/Problems.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
@@ -475,18 +476,17 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
  */
 function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void; onHandbook?: () => void; onAutoChess?: () => void }) {
   const { config, profile, failed } = useAccount();
-  const [, rerender] = useState(0);
-  useEffect(() => onMuteChange(() => rerender((n) => n + 1)), []);
-  useEffect(() => onMusicChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onMuteChange);
+  useRedrawOn(onMusicChange);
   // (Testing's switches read as they are now: who's a tester is known once the account loads.)
-  useEffect(() => onPrefsChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onPrefsChange);
   const [anim, setAnim] = useState(crowdAnimations);
   const [trail, setTrail] = useState(crowdTrail);
   const [focus, setFocus] = useState(focusMode);
   const [chatOn, setChatOn] = useState(() => !chatOff());
   // Chat's opt-in (chat-on.ts): the account's, read again when it changes.
   const [typedOn, setTyped] = useState(chatOnNow);
-  useEffect(() => onChatOn(() => setTyped(chatOnNow())), []);
+  useLayoutEffect(() => onChatOn(() => setTyped(chatOnNow())), []);
   const turnOn = useTurnChatOn();
   // (Squads: Quick board jump, read afresh as prefs change.)
   const jumpNext = squadsJumpNext();

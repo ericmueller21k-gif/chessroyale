@@ -1,6 +1,6 @@
 import { timeLeft } from "./quest-words.ts";
 import { deviceNow } from "./device-time.ts";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { QUESTS, type QuestsAnswer } from "@chessroyale/core";
 import { account, fetchQuests, mustSignInToPlayOnline, rerollQuestNow, setTestQuests } from "./account.ts";
 import { testParams } from "./test-switches.ts";
@@ -64,7 +64,7 @@ function setQuestsDot(user: string, on: boolean): void {
 /** Whether the Quests button shows its green dot now (your account's), redrawn as it changes. */
 export function useQuestsDot(): boolean {
   const [, redraw] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = () => redraw((n) => n + 1);
     dotWatchers.add(f);
     return () => void dotWatchers.delete(f);

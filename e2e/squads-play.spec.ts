@@ -534,6 +534,39 @@ test("the party: one makes it, a friend joins by link, the leader presses PLAY, 
   await fits(page);
 });
 
+test("the party's first news landing just as its window is drawn, before the paint, shows at once: you, and PLAY (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Ann");
+  // (The party's socket stands in for the server: its welcome and the party come in the task that draws the window, before any effect that
+  // runs after the paint, and nothing comes after them, as for a leader alone.)
+  await page.addInitScript(() => {
+    const Real = window.WebSocket;
+    window.WebSocket = new Proxy(Real, {
+      construct(target, [url]: [string]) {
+        const code = /\/api\/squads\/party\/(\w+)\/ws/.exec(url)?.[1];
+        if (!code) return new target(url);
+        const ws = { readyState: 1, send() {}, close() {}, onmessage: null as ((e: { data: string }) => void) | null };
+        const you = { id: "m1", name: "Ann", connected: true };
+        const party = { code, leaderId: you.id, members: [you], max: 4, state: "open" };
+        new MutationObserver((_, seen) => {
+          const list = document.querySelector(".sq-party-members");
+          if (!list) return;
+          seen.disconnect();
+          (window as any).__membersAsDrawn = list.children.length;
+          for (const msg of [{ t: "welcome", memberId: you.id, token: "t" }, { t: "party", party }]) ws.onmessage!({ data: JSON.stringify(msg) });
+        }).observe(document, { childList: true, subtree: true });
+        return ws;
+      },
+    });
+  });
+  await page.goto(`/?nolanding&debug&pool=sqg-${run}`);
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("dialog", { name: "Squads party" }).getByRole("button", { name: "Create a party" }).click();
+  await expect(page.locator(".sq-party-members li:not(.empty)")).toHaveText(/Ann \(you\)/);
+  await expect(page.getByRole("button", { name: /^PLAY · 1 player$/ })).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__membersAsDrawn), "the window was drawn before the news").toBe(0);
+});
+
 test("sounds: ticks in the last free seconds, a sting at sudden death, quieter than a move, and silent when muted", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
   // A tiny team clock (3 s bank, 3 free seconds): sudden death within a turn or two.
