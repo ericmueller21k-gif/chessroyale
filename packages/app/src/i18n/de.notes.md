@@ -6,70 +6,118 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 
 | English | German | Note |
 | --- | --- | --- |
-| HunChess, Classic Gold, the God King, boss names | unchanged | Names stay in English (README). |
+| HunChess, Classic Gold, the God King, bosses, champions, items, crates, boards | unchanged | Names stay in English (README). |
+| RP, Elo, HP, XP, LVL | unchanged | |
+| **The front door** | | |
+| Main menu | Hauptmenü | |
+| Settings | Optionen | |
+| Ladder | Rangliste | RÄNGE on the home button, where RANGLISTE is too wide. |
+| Leaderboard | Bestenliste | |
+| rank, ranks | Rang, Ränge | Tiers: Holz, Silber, Gold, Paragon, Illuster, Erhaben, Strahlend, Perlmutt, Transzendent. |
+| Rank Protection | Rangschutz | |
+| ranked, unranked, casual | Gewertet, Ungewertet, Casual | |
+| placement games | Einstufung | |
+| season | Saison | |
+| rating | Wertung | |
+| queue, Solo queue | Suche, Solo-Suche | |
+| Find match, Cancel, Leave | Suchen, Abbrechen, Verlassen | |
 | Boss Battle | Bosskampf | |
-| Chess Town | Schachdorf | "Schachstadt" is one letter longer than the English. |
-| Ladder | Ränge | "Rangliste" is too long. |
-| Squads | Trupps | Mode name; the heading is TRUPPS. |
-| squad | Trupp | |
-| Relay | Staffel | |
-| Pairs | Paare | |
-| Daily Quests | Tagesziele | "Tagesquests" is a few pixels wider than the English. A quest is a "Ziel". |
-| Handbook | Handbuch | The Handbook's title is "HunChess Handbuch": with a hyphen it is 2 px wider than the English. |
-| Contents | Inhalt | |
-| Privacy policy | Datenschutz | |
-| Terms of service | AGB | What German sites call their terms. |
-| Events | Events | |
-| Shop & crates | Shop, Kisten | crate = Kiste. "Shop & Kisten" is a pixel wider. |
-| coins | Münzen | |
-| Settings | Setup | "Optionen" and "Einstellungen" are wider than "Settings" in the menu and the title. |
-| Profile | Profil | |
-| Main menu | Start | "Hauptmenü" and "Startseite" don't fit. |
-| match | Match | Online-Match |
-| Find match / Cancel | Suchen / Stopp | |
-| Unranked | Ungewertet | |
-| party | Party | |
-| invited | gefragt | "eingeladen" is too long |
-| seat (in a lobby) | Platz | |
-| game (one chess game) | Partie | |
-| move | Zug | |
-| premove | Vorzug | Lichess's German word. |
-| capture | schlagen | |
-| board | Brett | |
-| square | Feld | |
-| piece | Figur | |
-| pawn | Bauer | |
-| pick (a player's move choice) | Wahl, wählen | |
-| the crowd | die Menge | |
-| scoresheet | Spielbogen | |
-| rank points (RP) | Rangpunkte (RP) | RP stays. |
-| rank | Rang | |
-| power-up | Power-up | |
-| Quick chat | Kurzchat | "Schnellchat" is too long. |
-| guest | Gast | |
-| sign in / sign out | anmelden / abmelden | |
-| account | Konto | |
-| theme (light/dark) | Stil | "Design" is one letter too long for THEME. |
-| Light / Dark / Match device | Hell / Dunkel / Wie Gerät | |
+| Crowd, the crowd | Menge, die Menge | Crowd chess is Massenschach. |
+| Auto chess | Autochess | As German players write it. Autoschach is wider. |
+| Squads, squad | Trupps, Trupp | The heading is TRUPPS. |
+| Relay, Pairs | Staffel, Paare | |
+| Battle Tower | Kampfturm | |
+| Chess Town, town square | Schachdorf, Dorfplatz | |
+| Holiday Dungeon | Weihnachts-Dungeon | |
+| Colosseum | Kolosseum | |
+| Weekly Cup | Wochencup | |
+| Enter, check in, unregister, withdraw | Teilnehmen, einchecken, abmelden, aussteigen | In the Weekly Cup. |
+| bye, standings, bracket | Freilos, Tabelle, Turnierbaum | |
+| Daily Quests, quest | Tagesziele, Ziel | |
+| streak, day streak | Serie, Tagesserie | |
+| reward, daily reward | Belohnung, Tagesbonus | |
+| Welcome Chest, Secret chest | Welcome Chest, Geheime Truhe | The Welcome Chest is a name, like the Welcome Crate. |
+| Handbook, contents | Handbuch, Inhalt | |
+| Privacy policy, Terms of service | Datenschutz, AGB | |
+| party, invited, seat | Party, eingeladen, Platz | |
+| profile, account, guest | Profil, Konto, Gast | |
+| sign in, sign out, sign up | anmelden, abmelden, registrieren | |
+| Quick chat | Kurzchat | |
+| mute, report, Do Not Disturb | stumm, melden, Nicht stören | |
+| fair play, cheater, ban | Fairplay, Betrüger, Sperre | |
+| theme: light, dark, match device | Stil: Hell, Dunkel, Wie Gerät | |
 | sound | Ton | |
-| Auto chess | Autoschach | |
-| fair play | Fairplay | |
-| cheater | Betrüger | |
-| ban | Sperre | |
+| Coming soon, soon | Demnächst, bald | |
+| again | nochmal | One word everywhere. |
+| Continue (sign-in button) | Weiter → | "Weiter" alone is narrower than "Continue", so the field beside it grows. |
+| Retry | Neu | "Nochmal" doesn't fit the button. |
+| **Chess** | | |
+| game (one chess game), match | Partie, Match | |
+| move, premove, capture | Zug, Vorzug, schlagen | |
+| board, square, piece | Brett, Feld, Figur | |
+| rank, file (of the board) | Reihe, Linie | The back rank is the Grundreihe. |
+| pick (a player's move choice) | Wahl, wählen | |
+| scoresheet | Spielbogen | |
+| opening | Eröffnung | |
+| quiet move | stiller Zug | |
+| blunder | Patzer | |
+| draw, resign, forfeit | Remis, aufgeben | "Offer a draw" is "Remis bieten". |
+| Defeat | Niederlage | |
+| clock, time scramble | Uhr, Zeitnot | |
+| **In a match** | | |
+| Spectate | Zuschauen | |
+| stage, cut, bank | Phase, Cut, Reserve | |
+| round, final, boss final | Runde, Finale, Bossfinale | "Rd. 1" and "Final" in the narrow bracket. |
+| duel, team final | Duell, Teamfinale | |
+| power-up | Power-up | |
+| same-move token, Time chip | Gleichzug-Token, Zeitchip | |
+| shield, mercenary | Schild, Söldner | |
+| Team vote | Teamwahl | |
+| Majority (a way to vote) | Favorit | "Mehrheit" is 5 px too wide. |
+| capture, captures | Schlagzug; Schlag, Schläge on a scoresheet | An etching is a short sentence: "Turm schlägt", "Schlägt Bauern", "Springer schlägt Bauern". |
+| Random opening | Zufallseröffnung | With a soft hyphen after "Zufalls", so it breaks on its vote card as the English does. |
+| Squads' names | Rooks, Knights, Bishops, … for now | "Türme, Springer, Läufer, Damen, Könige, Bauern, Burgen, Kronen" need a Fit. They take a plural verb: "Rooks haben gewonnen". |
+| bench, lock in, star up, reroll | Bank, Bereit, Aufwerten, Würfeln | Auto chess. |
+| Find a person | Mensch suchen | Against a person, as opposed to a bot. |
+| interest, income | Zinsen, Einkommen | Auto chess. |
+| **The shop** | | |
+| coins | Münzen | COINS on the end page's small heading. |
+| crate, crate key, boss crate | Kiste, Kistenschlüssel, Bosskiste | A small reward tile says "Key". |
+| inventory, locker, equipped | Inventar, Spind, angelegt | |
+| ride, etching, purity, shiny | Reittier, Gravur, Reinheit, glänzend | |
+| Forge | Schmiede | |
+| odds, coin boost | Chancen, Münzboost | |
+| rarities (the labels) | Common, Uncommon, Rare, Epic, Legendary, Mythic for now | "Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär, Mythisch" need a Fit. In sentences they're German already. |
+| Back, Off, Face, Ride (small crate and locker labels) | Back, Off, Face, Ride for now | "Zurück, Aus, Gesicht, Reittier" need a Fit. |
+| your balance, left after | Guthaben, Rest | |
+| trade, tradeable | Tausch, tauschbar | |
+| refund, return, chargeback | Erstattung, Rückgabe, Rückbuchung | Legal words: keep them apart. |
+| **Boss battles, the tower and the town** | | |
+| floor, run, climb | Etage, Run, Aufstieg | "Dein Run" on the end page's card, where Aufstieg is too wide. |
+| ticket, extra life | Ticket, Extraleben | |
+| clerk, the seal | Empfang, die Robbe | |
+| ultimate, rage | die Ultimate, Wut | |
+| power (a boss's) | Kraft | |
+| Strike, charge, Last Stand | Schlag, Ladung, Last Stand | |
+| frozen, iced, dizzy, stunned | eingefroren, vereist, benommen, betäubt | |
+| Blizzard, Super Freeze | Blizzard, Superfrost | |
+| Funhouse, Big Top Tower | Spaßhaus, Zirkusturm | |
+| Roman candle, fireball | Römerlicht, Feuerball | |
+| Lights Out | Licht aus | |
+| carrots, turf | Möhren, Revier | |
+| crease, fold | Falz, falten | |
+| Scatter shot, Beam, Shields, Rapid fire, Lock-on Shot | Streuschuss, Strahl, Schilde, Schnellfeuer, Zielschuss | Chandy's moves ("Aktionen"). |
+| challenge (in a match), challenge (a boss) | Aufgabe, herausfordern | |
+| token, boss coin | Token (das, plural Token), Bossmünze | |
+| minion, sidekick | Scherge, Sidekick | |
+| kick | kicken | |
 
-## Once left out or reworded, now in (Dec 18)
+## A piece's name in a sentence
 
-Until Dec 18 the core's checks allowed no key more characters than its English. Eric's Dec 18 rule lets a translation run longer as long
-as no box grows (docs/rules/eric.md), so:
-
-- `common.back`: "Zurück" (the back arrow's screen-reader label).
-- `settings.themeDark`: "Dunkel", beside "Hell" and "Wie Gerät" (a `Fit` label: it gets a smaller font if it ever wouldn't fit).
-- `queue.exit`: "Verlassen", as German games label leaving a queue (a `Fit` label on the Exit button).
-- `settings.help`: "HILFE" (was "INFO").
-- `settings.signedIn`: "Angemeldet" (was "Verbunden").
+The game puts one word for a piece into many sentences (`{piece}`), and German needs its gender: "dein Turm" but "deine Dame". So no article
+or adjective goes before `{piece}`: "{piece} eingefroren", "Getroffen: {piece}." A boss's own piece is "Boss-{piece}".
 
 ## Checks
 
-`packages/app/test/i18n.test.ts` (characters and placeholders) passes. `e2e/languages.spec.ts` (Settings, the side menu and the Handbook at every key
-size, measured against English) passes for German. The guard doesn't open the queue yet, so its short labels were measured by hand in
-the same font.
+`packages/app/test/i18n.test.ts` checks the keys and placeholders. The languages guard (`e2e/languages*.spec.ts`) measures every screen it opens
+at every key size against English. A few labels are a shorter word than the best one because the best one doesn't fit its box.

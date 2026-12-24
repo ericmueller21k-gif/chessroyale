@@ -13,7 +13,7 @@
   "party.play": "SPIELEN · {n} {n|Spieler|Spieler}",
   "party.waitingPlay": "Warte, bis {name} auf SPIELEN tippt",
   "party.theLeader": "die Leitung",
-  "party.squadsAbout": "Spiel Trupps mit bis zu {n} Freunden: Ihr sitzt alle in einem Trupp, und Bots füllen den Rest.",
+  "party.squadsAbout": "Spiel Trupps mit bis zu {n} Freunden in einem Trupp, und Bots füllen den Rest.",
   "party.create": "Party erstellen",
   "party.orJoin": "oder tritt einer bei",
   "party.join": "Party beitreten",

@@ -67,7 +67,7 @@
   "queue.partyCountOf": "Party · {n} von {of}",
   "queue.inLobby": " in der Lobby",
   "queue.findingOpponent": "Suche einen Gegner",
-  "queue.difficulty": "Schwierigkeit",
+  "queue.difficulty": "Niveau",
   "queue.stars": "Schwierigkeit: {n} von 5 Sternen",
-  "queue.hidePuzzles": "Rätsel ausblenden"
+  "queue.hidePuzzles": "Ohne Rätsel"
 }
