@@ -12,13 +12,13 @@ No new text. (A screen reader hears the existing "Connecting…" on that waiting
 - The Battle Tower's clerk and the town shop's figures already stood clear at all four phone sizes.
 
 **Checks**
-- New in `town-chat-box.spec.ts`: all 14 shops at 440x786, 390x664, 360x640 and 320x568. He and his tag are under the chat box, your pawn is off the keys, the way out is on screen, a tap walks you to him, and the view never jumps.
+- New in `town-chat-box.spec.ts`: all 14 shops at 440x786, 390x664, 360x640 and 320x568. He and his tag are under the chat box, your pawn is off the keys, the way out is on screen, a tap walks you to him, and the view never jumps. A second new test: the view is never lowered in a computer window (a narrow one at 1024x768 too) or on an upright tablet.
 - Added to `back-into-match.spec.ts` (the 1 v 1 resigned and loaded again): no words, the line's room kept, then the end page.
 - No existing check changed or removed.
 
-**Tests run on my machine:** both specs' new and changed tests pass, and the typecheck is clean. CI hasn't run: it starts with the pull request, and this one runs every spec. A room's draw costs the same as main (0.38 ms at rest, 0.35 walking).
+**Tests run on my machine:** both specs' new and changed tests pass, and the app and e2e typechecks are clean. The app's unit tests passed (4,896) before the last commit; the 896 in files near the change passed again after it. CI hasn't run: it starts with the pull request, and this one runs every spec. A room's draw costs the same as main (0.38 ms at rest, 0.35 walking).
 
-Stills, before and after: branch `stills/layout-fixes-20`.
+Stills, before and after, with a shop at every key size: branch `stills/layout-fixes-20`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
