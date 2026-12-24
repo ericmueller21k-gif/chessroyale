@@ -160,6 +160,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Three players in the test address's boss lobby | `watch-raidpeople` (`RP_BOSS`, `RP_MOVES`, `RP_TURNS`, `RP_LAST=h`) |
 | The gap between the rating and the number after it in the players' list | `watch-elofire` (`EF_TURNS=5`) |
 | Sign-up in every language: rows with under a tenth to spare, and a phone's keyboard that lies over the page | `watch-signspare` (`SL_LANGS=en,de`). Its ruler reads the gray words in a box about 14% too wide: look at the picture |
+| Every card with a text box and both kinds of phone keyboard, each field tapped first and while it's open; the longest email in Settings | `watch-keyroom`. At 320 × 568 a window that gets shorter counts as lying on its side, so the "Turn your phone upright" page covers it (main has that too) |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
 
