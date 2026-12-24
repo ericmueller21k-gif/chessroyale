@@ -6,7 +6,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 
 - **Loading (Nov 10, [phone load 2](../decisions/2026-11-10-phone-load-2.md)):** `index.html`'s shell (home's markup, only the logo, hero
   panel and PLAY's outline visible; the splash where this device hasn't landed on home: `shell.ts`) shows before the script runs and goes as
-  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, the Handbook (with the legal text) and Auto chess are chunks (`lazy.tsx`),
+  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, the Handbook (with the legal text), Auto chess, the trade page and every champion but the God King (Dec 24, [decision](../decisions/2026-12-24-load-on-demand.md)) are chunks (`lazy.tsx`),
   preloaded when play is near; the match's (`lazy-game.ts`, with every boss's drawings, effects and powers since Nov 16's
   [bundle split](../decisions/2026-11-16-bundle-split.md)) also 1.5 s after home shows, and at once when play is next: the Bot level box,
   the queue, Play with friends, the Boss Battle screen (Nov 17, [decision](../decisions/2026-11-17-match-chunk-on-intent.md)); making a

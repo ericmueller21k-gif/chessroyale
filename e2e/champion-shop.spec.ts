@@ -706,14 +706,19 @@ test("the champion you wear on a slow connection (Dec 24): the first figure a ba
     look();
   });
   const seen = () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+  let started = () => {};
+  const tapped = new Promise<void>((ok) => (started = ok));
+  const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
   const start = async () => {
     await page.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).click();
     await page.getByRole("main").getByRole("button", { name: "START" }).click();
+    started();
   };
   const inBattle = () => expect(page.locator(".boss-dock .god-king").first()).toBeVisible({ timeout: 60_000 });
   const files = /\/assets\/champion-ninja[^/]*\.js/;
   let asked = 0;
-  await page.route(files, async (r) => (asked++, await new Promise((ok) => setTimeout(ok, 1500)), r.continue()));
+  // (4 s from the tap on START, and inside the 10 s a battle waits, however slow the machine.)
+  await page.route(files, async (r) => (asked++, await Promise.race([tapped.then(() => wait(4000)), wait(8000)]), r.continue()));
   await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
   await start();
   await inBattle();

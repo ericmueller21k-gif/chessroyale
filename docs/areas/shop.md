@@ -41,7 +41,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   version or last change moves), `POST /api/trades/ID/ready|confirm|cancel`; changes have their own burst limit
   (`CAPACITY.rateLimits.trades`). **Belgium** (`TRADES.noCrateBuying`): coins don't buy crates or crate keys there (`/api/shop/crate`,
   `/api/shop/key` answer `TRADE_LINES.noCrateBuying`; the Handbook's Crates and the terms say so).
-  **The screens** (`components/Trade.tsx`, `trade.css`, app `trades.ts`): the friend's profile has **Trade** under Challenge and the friend
+  **The screens** (`components/Trade.tsx`, `trade.css`, a chunk of their own since Dec 24; app `trades.ts`): the friend's profile has **Trade** under Challenge and the friend
   button (greyed until you're friends; shown only where trading is open to you), with the count of their trades waiting for you (core
   `tradeWaiting`); the same count joins the Friends badge (`friendsBadge`) and their row in Friends. Trade opens the trade page as a page
   layer over the profile, in the shop's frame and the Locker's gold: on a computer the middle column (the side menu and the right column
