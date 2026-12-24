@@ -13,15 +13,14 @@ import {
   mulberry32,
   rollCrate,
   tokenBossName,
-  type BonusRoll,
   type CrateRoll,
   type ItemInstance,
 } from "@chessroyale/core";
 import { checkSoloLog } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { accountRow, stockRows } from "./reads.ts";
-import { bonusOf, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type OpenedEtching } from "./locker.ts";
-import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
+import { bonusOf, bonusOpening, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type Opening } from "./locker.ts";
+import { applyOp, bonusAsset, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
 
 /**
  * Boss tokens, crate keys and buying a boss's crate (Eric, Nov 2; BOSS_TOKENS and BOSS_CRATE_PRICE in core's settings;
@@ -298,10 +297,10 @@ export const noneToOpen = (name: string) => `You have no ${name} to open.`;
  * Opens one of your boss crates (the Crates tab, Nov 2), as a crate opens: the roll is the server's (its own randomness, never a test
  * switch: a boss crate is paid for), from that crate's pool, and the item goes into the locker. One ledger op per crate, one
  * transaction: the oldest crate you hold comes off and the item goes in, both recorded (the crate's row goes, its history stays in the
- * ledger), and (Nov 24) the bonus crate and its key when the roll gives one (`opts.bonus`: locker.ts BonusMode; `opts.rng`, a test's).
+ * ledger), and when the roll gives a bonus crate, that crate's item (Dec 23: it opens on the spot; `opts.bonus`: locker.ts BonusMode; `opts.rng`, a test's).
  * So a crate opens once, never twice (two devices at once: one item, one crate gone, the other refused), and nobody opens one they
  * haven't got. The open's key is the app's request id for it (`open:<ledger id>:<request>`): a retry of it opens nothing more, rolls
- * nothing more and answers the first open's item and bonus. (An older app's open, with none, is keyed by the crate it takes:
+ * nothing more and answers the first open's items. (An older app's open, with none, is keyed by the crate it takes:
  * `open:<its row>`.) Holding ordinary and bonus ones of a crate, the ordinary ones open first (each rolls a bonus: you keep your
  * chance), the bonus ones after (they never roll one).
  */
@@ -313,12 +312,12 @@ export async function openBossCrate(
   admin = false,
   request: string | null = null,
   opts: OpenOptions = {},
-): Promise<{ ok: true; roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; etching?: OpenedEtching; locker: LockerState } | { ok: false; message: string }> {
+): Promise<({ ok: true; locker: LockerState } & Opening) | { ok: false; message: string }> {
   const crate = typeof crateId === "string" ? bossCrateDef(crateId) : undefined;
   if (!crate) return { ok: false, message: "No such crate." };
   let me: LedgerAccount | null = request ? await ledgerAccount(sql, userId) : null;
   const keyed = me && request ? keyFor(opKeys.request("open", request), me) : null;
-  // An open's item (and bonus) as stored. Every attempt answers this, never its own roll, so every answer to one request is the same.
+  // An open's items as stored. Every attempt answers this, never its own roll, so every answer to one request is the same.
   const opened = async (op: string | null) => {
     const first = op ? await openedItem(sql, userId, op) : null;
     return first ? { ok: true as const, ...first, locker: await lockerState(sql, userId, admin) } : null;
@@ -343,6 +342,7 @@ export async function openBossCrate(
     const bonus = held.crate === crate.id ? bonusOf(rng, opts.bonus, admin) : null;
     const item = randomHex(9);
     const etch = etchingOf(rng, opts, roll, item, crate.id);
+    const second = bonusOpening(rng, userId, bonus, opts, now);
     const op = keyed ?? `open:${held.id}`;
     const done = await applyOp(sql, me, {
       id: op,
@@ -352,9 +352,9 @@ export async function openBossCrate(
       legs: [
         leg.bossCrateOut(userId, held.id, held.crate),
         leg.item(userId, { ...roll, id: item }, crate.id, now),
-        ...(bonus ? bonusLegs(userId, bonus, item, randomHex(9), now) : []),
+        ...second.legs,
       ],
-      ...openEtching(etch, item, now),
+      ...openEtching([{ item, etch }, ...second.etched], now),
     });
     // This open's item, or (the same open sent twice at once) the other one's.
     if (done === "applied" || (done === "replay" && keyed)) return (await opened(op)) ?? { ok: false, message: noneToOpen(crate.name) };
