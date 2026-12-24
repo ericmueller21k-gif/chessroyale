@@ -229,6 +229,37 @@ test("the streak is read again as the pop-up opens: played yesterday and left op
   await expect(d.locator(".qo-step.done")).toHaveCount(3);
 });
 
+test("the day turns with home left open: the new day's quests come by themselves, and the countdown starts over (Dec 24)", async ({ page }) => {
+  // (The server's answer with 90 s of its day left, on a device whose clock is 3 hours ahead; asked again past that, the next day's.)
+  await page.clock.install({ time: Date.now() + 3 * 3_600_000 });
+  let turned = false;
+  let asked = 0;
+  await page.route(/\/api\/quests$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    asked++;
+    const res = await route.fetch();
+    const a = (await res.json()) as Answer & { now: number };
+    const quests = turned ? a.quests.map((q) => (q.name === "Squad Up" ? { ...q, name: "Fresh Today", progress: 0 } : q)) : a.quests;
+    await route.fulfill({ response: res, json: { ...a, quests, dailyResetAt: a.now + (turned ? 24 * 3_600_000 : 90_000) } });
+  });
+  const d = dialog(page);
+  await page.goto("/?quests=squad-up:1,fifty-fifty,regular:3");
+  await expect.poll(async () => (await answer(page)).quests.map((q) => q.name), { timeout: 20_000 }).toEqual(["Squad Up", "Fifty-Fifty", "Regular"]);
+  await page.goto("/");
+  await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
+  await entry(page).click();
+  await expect(d).toContainText("Squad Up");
+  await expect(d).toContainText("2m");
+  const before = asked;
+  turned = true;
+  await page.clock.fastForward(80_000);
+  expect(asked).toBe(before);
+  await page.clock.fastForward(25_000);
+  await expect(d).toContainText("Fresh Today");
+  await expect(d).toContainText(/2[34]h/);
+  expect(asked).toBe(before + 1);
+});
+
 test.describe("the day's first home visit", () => {
   test.use({ questsSeen: false });
 

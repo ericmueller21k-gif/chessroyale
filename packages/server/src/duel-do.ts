@@ -646,7 +646,8 @@ export async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, out
         key: `duel:${f.id}`,
         facts: { ms, ...share, moves: c === "w" ? Math.ceil(f.moves.length / 2) : Math.floor(f.moves.length / 2), won, resigned: f.reason === "resign" && lost, test: !!f.testSeconds },
         signedInOnly,
-        now: Date.now(),
+        // (The game's end, never this try's time, as a room's and Squads': one that ended before the day turned counts for its own day.)
+        now: f.endedAt,
         paused,
         quest: "duel",
         // (Play coins, Nov 25: a draw's bonus; a win's comes from XP's own win.)

@@ -183,8 +183,12 @@ const insertQuest = (userId: string, period: "daily" | "weekly", def: QuestDef, 
  * off, so anything that reads it as a time still can.
  */
 const HELD = xpDayStart(Date.UTC(9000, 0, 1, 12));
-/** Whether the account's quests are dealt for this XP day and week (or held by the test switch). */
-const dealt = (at: { day: number; week: number } | null, day: number, week: number): boolean => !!at && (at.day === HELD || (at.day === day && at.week === week));
+/**
+ * Whether the account's quests are dealt for this XP day and week, or a later one's (or held by the test switch). Later: a game that ended
+ * before the day turned can be paid after it, stamped with its own time, once home has dealt the new day. Until Dec 24 that dealt the old
+ * day again, and the next read the new one: a quest finished since the turn left the list and another was dealt.
+ */
+const dealt = (at: { day: number; week: number } | null, day: number, week: number): boolean => !!at && (at.day === HELD || (at.day >= day && at.week >= week));
 
 /**
  * Deals the day's dailies and the week's weekly if not yet (the first read of the XP day or week). Nothing to do for the day's
@@ -199,13 +203,13 @@ export async function ensureQuests(sql: Sql, userId: string, now: number, read?:
   const nonce = newId();
   const ours = cond("EXISTS (SELECT 1 FROM quest_days WHERE user_id = ? AND nonce = ?)", userId, nonce);
   const out: Stmt[] = [
-    // (The claim: this attempt's nonce goes in only if this day or week isn't dealt yet; the rest checks it. Never over the test
+    // (The claim: this attempt's nonce goes in only if neither this day or week nor a later one is dealt yet; the rest checks it. Never over the test
     // switch's hold: one set between this attempt's read above and this batch (a test reads its quests while the app sets them) keeps
     // its row, so nothing of this deal goes in.)
     stmt(
       `INSERT INTO quest_days (user_id, day, week, reroll_day, nonce) SELECT ?, ?, ?, NULL, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
        ON CONFLICT (user_id) DO UPDATE SET day = excluded.day, week = excluded.week, nonce = excluded.nonce
-       WHERE (quest_days.day <> excluded.day OR quest_days.week <> excluded.week) AND quest_days.day <> ?`,
+       WHERE (quest_days.day < excluded.day OR quest_days.week < excluded.week) AND quest_days.day <> ?`,
       userId,
       day,
       week,

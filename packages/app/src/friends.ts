@@ -186,7 +186,11 @@ function apply(next: FriendsState) {
 }
 
 function takeAnswer(a: FriendsAnswer) {
-  if ("state" in a) return apply(a.state);
+  if ("state" in a) {
+    // (The invites' ends on this device's clock: on a phone set 10 minutes ahead no invite ever showed, Dec 24.)
+    const ahead = a.now === undefined ? 0 : deviceNow() - a.now;
+    return apply(ahead ? { ...a.state, invites: a.state.invites.map((i) => ({ ...i, expiresAt: i.expiresAt + ahead })) } : a.state);
+  }
   state = null;
   blockedIds = new Set();
   status = "off" in a ? "off" : "signIn";

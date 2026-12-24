@@ -5,6 +5,7 @@ import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
+import { deviceNow } from "./device-time.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
@@ -50,6 +51,8 @@ export interface Profile {
   squadsRank?: ModeSummary | null;
   /** Each mode's leave rules (its own marks lock it alone): null while its rank isn't recorded or the rules rest; missing from an older server. */
   modeLeaves?: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
+  /** The server's time as it answered, with a lockout only: onThisClock reads it once and takes it off. */
+  now?: number;
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
@@ -214,7 +217,15 @@ const showPicks = (w: NonNullable<typeof lookWanted>) => {
   picked.add(l);
   return l;
 };
+/** A profile just answered, its lockouts' ends on this device's clock: a phone set ahead opened PLAY early, one behind counted too long (Dec 24). */
+function onThisClock({ now, ...p }: Profile): Profile {
+  if (now === undefined) return p;
+  const ahead = deviceNow() - now;
+  const here = (l: RankedLeaves | null | undefined) => (l?.lockedUntil ? { ...l, lockedUntil: l.lockedUntil + ahead } : (l ?? null));
+  return { ...p, leaves: here(p.leaves), ...(p.modeLeaves ? { modeLeaves: { crowd: here(p.modeLeaves.crowd), squads: here(p.modeLeaves.squads) } } : {}) };
+}
 const set = (patch: Partial<AccountState>) => {
+  if (patch.profile?.now !== undefined) patch = { ...patch, profile: onThisClock(patch.profile) };
   if (patch.profile && chatWanted && patch.profile.user?.id === chatWanted.user) patch = { ...patch, profile: { ...patch.profile, chatOn: chatWanted.on } };
   if (patch.profile?.locker && lookWanted && patch.profile.user?.id === lookWanted.user && !picked.has(patch.profile.locker)) {
     lookWanted.base = patch.profile.locker;

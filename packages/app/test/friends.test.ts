@@ -32,6 +32,8 @@ let failLoads = 0;
 /** The servers' "busy" for every list load, and how many were asked. */
 let busyLoads = false;
 let busyAsks = 0;
+/** The server's time in its next answers (none: an older server's, which sends none). */
+let serverNow: number | undefined;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
   const path = String(url);
@@ -55,7 +57,7 @@ vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     await wait;
     return json({ state: was });
   }
-  return json({ state: friends });
+  return json({ state: friends, ...(serverNow === undefined ? {} : { now: serverNow }) });
 });
 
 describe("friends in the app", () => {
@@ -116,6 +118,25 @@ describe("friends in the app", () => {
     off();
     friends = { ...friends, invites: was };
     vi.useRealTimers();
+  });
+
+  it("a phone's clock set ahead or behind: an invite still shows, for the minutes it has left (Dec 24)", async () => {
+    await vi.waitFor(() => expect(friendsStatus()).toBe("on"));
+    const was = friends.invites;
+    const M = 60_000;
+    for (const [i, off] of [2 * 60 * M, -2 * 60 * M].entries()) {
+      // (The server's own time is `off` behind this device's.)
+      serverNow = Date.now() - off;
+      friends = { ...friends, invites: [{ ...was[0]!, at: serverNow + i, expiresAt: serverNow + 9 * M }] };
+      await loadFriends();
+      expect(openInvites().length).toBe(1);
+      expect(Math.abs(openInvites()[0]!.expiresAt - Date.now() - 9 * M)).toBeLessThan(M / 10);
+      expect(openInvites(Date.now() + 9 * M + 1000)).toEqual([]);
+      hideToast();
+    }
+    serverNow = undefined;
+    friends = { ...friends, invites: was };
+    await loadFriends();
   });
 
   it("a list load already out when a setting is saved doesn't turn the setting back (Dec 17, friends.spec's 'No one')", async () => {
