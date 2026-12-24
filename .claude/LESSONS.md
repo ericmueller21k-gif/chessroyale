@@ -807,6 +807,5 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   what's looked for on a timer remembers that it found nothing, with all it read, until that changes. Count the frames a warm-up draws: only what the next
   moment can show. A change to a boss's figure, words or warm-up runs his `@perf` test, before and after: CI never does.
 - **What's kept to save time needs a time to go** (Dec 24, [story](../docs/decisions/2026-12-24-long-evening.md)):
-  a `WeakMap` keyed by something the module keeps (a boss's frame, a part) never lets go. A boss's drawings go in `drawings()` (`characters/drawn.ts`),
-  kept by the character's id: a figure that shares another's frames (`CHANDY_BAR`) is drawn ahead itself.
+  a `WeakMap` keyed by something the module keeps (a boss's frame, a part) never lets go. A boss's drawings go in `drawings()` (`characters/drawn.ts`).
   A wait that may never end is given a way to stop waiting. Check a new store with many different ones on one page (`e2e/long-play.spec.ts`), not one twice.

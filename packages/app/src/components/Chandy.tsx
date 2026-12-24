@@ -38,7 +38,7 @@ import { FightBanner } from "./FightBanner.tsx";
 import { GodKingPortrait } from "./GodKing.tsx";
 
 import { spriteCanvas } from "../characters/sprite-kit.ts";
-import { cueAt, type Character } from "../characters/sprite.ts";
+import { cueAt } from "../characters/sprite.ts";
 import { EFFECTS, type EffectName } from "../characters/power-art.ts";
 import { ChandyDodge, type DodgeView } from "./ChandyDodge.tsx";
 import { ChandyUpgrade } from "./ChandyUpgrade.tsx";
@@ -340,7 +340,7 @@ export const CHANDY_UI = {
   },
   // (His Dodge clones, the rifle's stages, his figure at each (his phone bar's too, "chandy-bar"), his board art.)
   prewarm: (ch) => {
-    if (ch.id === "chandy" || ch.id === "chandy-bar") prewarmChandy(ch);
+    if (ch.id === "chandy" || ch.id === "chandy-bar") prewarmChandy();
   },
 } satisfies BossUi;
 
@@ -526,14 +526,13 @@ function warmCanvases(ch: typeof CHANDY_CLONE, done?: () => void): void {
  * drawn as it shows (under 10 ms on a slowed phone), nor his checkmate figure (ChandyDodge.tsx `warmPoses`): drawn here, they were still
  * being drawn as his beam and his Dodge played (Dec 24).
  */
-export function prewarmChandy(ch: Character): void {
-  // (`ch`: the figure drawn here, his own or his phone bar's. They share their frames, but each keeps its own drawings: drawn.ts.)
-  if (!drawAhead(ch.id)) return;
+export function prewarmChandy(): void {
+  if (!drawAhead("chandy")) return;
   prewarmAnims([...Object.values(CHANDY_CLONE.anims), ...Object.values(CHANDY_RIFLE.anims)], () =>
     warmCanvases(CHANDY_CLONE, () =>
       warmCanvases(CHANDY_RIFLE, () => {
         const staged = Object.entries(CHANDY.anims).filter(([name]) => /_s\d$/.test(name));
-        prewarmSprite(ch, staged.flatMap(([, a]) => a.frames));
+        prewarmSprite(CHANDY, staged.flatMap(([, a]) => a.frames));
         for (const fx of Object.keys(EFFECTS).filter((k) => k.startsWith("chandy")) as EffectName[]) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
       }),
     ),

@@ -15,9 +15,8 @@ const store = () => {
   const frames = new Map<string, object>();
   return (id: string): boolean => {
     const f = frames.get(id) ?? frames.set(id, {}).get(id)!;
-    const own = of(id);
-    if (own.has(f)) return false;
-    own.set(f, id);
+    if (of.get(f)) return false;
+    of.set(f, id);
     return true;
   };
 };

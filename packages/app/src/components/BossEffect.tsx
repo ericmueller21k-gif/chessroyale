@@ -69,9 +69,8 @@ export function spriteFrameAt(ch: Character, anim: string, then: string | undefi
 const images = drawings<Frame, Map<string, ImageData>>();
 export function frameImage(ch: Character, frame: Frame, look = ""): ImageData {
   const swap = ch.swap?.() ?? null;
-  const own = images(ch.id);
-  let byLook = own.get(frame);
-  if (!byLook) own.set(frame, (byLook = new Map()));
+  let byLook = images.get(frame);
+  if (!byLook) images.set(frame, (byLook = new Map()));
   const key = `${swap?.id ?? ""}|${look}`;
   let img = byLook.get(key);
   if (!img) {
@@ -87,14 +86,13 @@ export function frameImage(ch: Character, frame: Frame, look = ""): ImageData {
 const canvases = drawings<Frame, { id: string; canvas: HTMLCanvasElement }>();
 function frameCanvas(ch: Character, frame: Frame): HTMLCanvasElement {
   const id = ch.swap?.()?.id ?? "";
-  const own = canvases(ch.id);
-  let c = own.get(frame);
+  let c = canvases.get(frame);
   if (!c || c.id !== id) {
     const canvas = document.createElement("canvas");
     canvas.width = ch.w;
     canvas.height = ch.h;
     canvas.getContext("2d")?.putImageData(frameImage(ch, frame), 0, 0);
-    own.set(frame, (c = { id, canvas }));
+    canvases.set(frame, (c = { id, canvas }));
   }
   return c.canvas;
 }

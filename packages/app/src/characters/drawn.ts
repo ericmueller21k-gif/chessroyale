@@ -1,7 +1,7 @@
 /**
  * What's been drawn, let go once it's old (Dec 24, the long evening). Every boss met kept his drawn frames for good, 10 to 15 MB each: a
- * phone that met them all in one evening held some 250 MB of pictures it would never show again. A character's drawings now go once
- * `KEEP_BOSSES` other bosses have come up since he was last drawn; they're only kept to save time, so he's drawn again if he comes back.
+ * phone that met them all in one evening held some 250 MB of pictures it would never show again. A drawing now goes once `KEEP_BOSSES`
+ * other bosses have come up since it was last used; they're only kept to save time, so it's drawn again if he comes back.
  * The most bosses on one screen is three, so nothing on it ever goes.
  */
 const KEEP_BOSSES = 4;
@@ -10,21 +10,27 @@ const KEEP_BOSSES = 4;
 let recent: string[] = [];
 /** How many times a boss came up who wasn't among them. */
 let turn = 0;
-/** Each character's (and effect's) last drawing: the turn it was at. */
-const drawnAt = new Map<string, number>();
-const kept: Map<string, unknown>[] = [];
+/** Each store's drawings by the turn they were last used at, the newest first. */
+const stores: WeakMap<object, unknown>[][] = [];
 /** What's been drawn ahead (a boss's powers), and the turn it was at. */
 const ahead = new Map<string, number>();
 
-/** A store of drawings for each character, by its id: asked for as it draws, so one still drawn is never old. */
-export function drawings<K extends object, V>(): (id: string) => WeakMap<K, V> {
-  const by = new Map<string, WeakMap<K, V>>();
-  kept.push(by);
-  return (id) => {
-    drawnAt.set(id, turn);
-    let m = by.get(id);
-    if (!m) by.set(id, (m = new WeakMap()));
-    return m;
+/**
+ * A store of drawings, each by what it draws (a frame, a part): characters that share a frame share its drawing. One that's asked for is
+ * used, so what's on screen is never old.
+ */
+export function drawings<K extends object, V>(): { get: (k: K) => V | undefined; set: (k: K, v: V) => void } {
+  const byAge: WeakMap<object, unknown>[] = [new WeakMap()];
+  stores.push(byAge);
+  return {
+    get: (k) => {
+      const at = byAge.findIndex((m) => m.has(k));
+      if (at < 0) return undefined;
+      const v = byAge[at]!.get(k) as V;
+      if (at > 0) byAge[0]!.set(k, v);
+      return v;
+    },
+    set: (k, v) => void byAge[0]!.set(k, v),
   };
 }
 
@@ -34,11 +40,10 @@ export function bossUp(name: string): void {
   recent = [name, ...recent.filter((n) => n !== name)].slice(0, KEEP_BOSSES);
   if (had) return;
   turn++;
-  for (const [id, at] of drawnAt)
-    if (turn - at >= KEEP_BOSSES) {
-      drawnAt.delete(id);
-      for (const by of kept) by.delete(id);
-    }
+  for (const byAge of stores) {
+    byAge.unshift(new WeakMap());
+    byAge.length = Math.min(byAge.length, KEEP_BOSSES);
+  }
 }
 
 /** Whether `key` is still to be drawn ahead: once, and again once its drawings may have gone. */

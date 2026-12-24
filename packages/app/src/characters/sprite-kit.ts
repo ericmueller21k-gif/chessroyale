@@ -128,9 +128,8 @@ export const BOARD_FACING: Facing = "right";
 const canvases = drawings<Character, Map<string, HTMLCanvasElement>>();
 /** One frame of a character as a canvas, made the first time it's asked for. */
 export function spriteCanvas(ch: Character, anim: string, i: number, look?: string): HTMLCanvasElement {
-  const own = canvases(ch.id);
-  let byFrame = own.get(ch);
-  if (!byFrame) own.set(ch, (byFrame = new Map()));
+  let byFrame = canvases.get(ch);
+  if (!byFrame) canvases.set(ch, (byFrame = new Map()));
   const key = `${anim}:${i}:${look ?? ""}`;
   let c = byFrame.get(key);
   if (!c) {

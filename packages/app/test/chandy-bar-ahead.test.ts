@@ -7,8 +7,8 @@ import { prewarmChandy } from "../src/components/Chandy.tsx";
 
 afterEach(() => void vi.unstubAllGlobals());
 
-// (Dec 24: drawings are kept by the character's id. A phone's boss bar draws CHANDY_BAR, which shares CHANDY's frames under its own id, so
-// the warm-up drew his figure's and the bar found none ready.)
+// (Dec 24: a phone's boss bar draws CHANDY_BAR, which shares CHANDY's frames under an id of its own. With drawings kept by the character's
+// id, the warm-up drew his figure's and the bar found none ready.)
 test("Chandy's warm-up on a phone draws his boss bar's frames, the ones it shows, and only once", async () => {
   let made = 0;
   vi.stubGlobal("ImageData", class {
@@ -26,7 +26,7 @@ test("Chandy's warm-up on a phone draws his boss bar's frames, the ones it shows
   expect(staged.length).toBeGreaterThan(200);
 
   bossUp("Chandy");
-  prewarmChandy(CHANDY_BAR);
+  prewarmChandy();
   // (Done once nothing new has been drawn for a while.)
   let last = -1;
   await vi.waitFor(() => {
