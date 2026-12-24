@@ -283,7 +283,12 @@ export async function accountHunt(
       const cost: [string, number][] = [[`crate:${crate}`, 1], ...(boss ? [] : [["crate_keys", 1] as [string, number]])];
       return post(b, "open", "/api/locker/open", { crate, request: id(), ...(rand() < 0.2 ? { bonus: true } : {}) }, { cost, effect: (r) => [...cost.map(([k, n]): [string, number] => [k, -n]), ...items([r.item, ...(r.opened ? [r.opened.item] : [])])] });
     }],
-    [2, (b) => post(b, "welcome", "/api/locker/open", { crate: WELCOME_CRATE_ID }, { effect: (r, a) => (a.held.has(`item:${r.item.id}`) ? [] : items([r.item])) })],
+    // (Opened already, it answers with the same copy again, deleted since or not.)
+    [2, (b) => post(b, "welcome", "/api/locker/open", { crate: WELCOME_CRATE_ID }, { effect: (r, a) => {
+      const again = a.held.has(`item:${r.item.id}`) || a.done.has(`welcome:${r.item.id}`);
+      a.done.add(`welcome:${r.item.id}`);
+      return again ? [] : items([r.item]);
+    } })],
     [5, (b, a) => {
       const boss = pick(keys(a, "token:").length ? keys(a, "token:") : bosses);
       return post(b, "claw", "/api/shop/claw", { boss, request: id() }, { cost: [[`token:${boss}`, 1]], effect: (r) => [[`token:${boss}`, -1], ...(r.won ? count([r.crate]) : [])] });
