@@ -481,19 +481,19 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
   it("the call's shape: the payment's refunds listed first, then POST /v1/refunds with the payment intent, the amount and the key (header and metadata)", async () => {
     const stripe = fakeStripe();
     const send = stripeRefunds(stripeClient(KEY, stripe.fetcher));
-    expect(await send({ session: "cs_test_x", paymentIntent: "pi_test_1", cents: 512, key: "cs_test_x:coins" })).toEqual({ ok: true, ref: expect.stringMatching(/^re_test_/) });
+    expect(await send({ session: "cs_test_x", paymentIntent: "pi_test_1", cents: 512, key: "cs_test_x:coins", paid: 1079 })).toEqual({ ok: true, ref: expect.stringMatching(/^re_test_/) });
     const [list, post] = stripe.seen;
     expect([list!.method, list!.path, list!.params.get("payment_intent")]).toEqual(["GET", "/v1/refunds", "pi_test_1"]);
     expect([post!.method, post!.path, post!.key, Object.fromEntries(post!.params)]).toEqual(["POST", "/v1/refunds", "cs_test_x:coins", { payment_intent: "pi_test_1", amount: "512", "metadata[key]": "cs_test_x:coins" }]);
     // Never twice, past Stripe's 24 hours too: one made with this key is the answer, and nothing is posted.
     const before = stripe.seen.length;
-    expect(await send({ session: "cs_test_x", paymentIntent: "pi_test_1", cents: 512, key: "cs_test_x:coins" })).toEqual({ ok: true, ref: stripe.refunds[0]!.id });
+    expect(await send({ session: "cs_test_x", paymentIntent: "pi_test_1", cents: 512, key: "cs_test_x:coins", paid: 1079 })).toEqual({ ok: true, ref: stripe.refunds[0]!.id });
     expect(stripe.seen.slice(before).map((s) => s.method)).toEqual(["GET"]);
     // No payment intent: nothing sent (pending for support).
-    expect(await send({ session: "cs_test_y", paymentIntent: null, cents: 512, key: "cs_test_y:coins" })).toEqual({ ok: false });
+    expect(await send({ session: "cs_test_y", paymentIntent: null, cents: 512, key: "cs_test_y:coins", paid: 1079 })).toEqual({ ok: false });
     // The stand-in's purchases sent nothing; with no key, any other stays pending.
-    expect(await refundSender(env, stripe.fetcher)({ session: "fake_abc", paymentIntent: null, cents: 5, key: "fake_abc:coins" })).toEqual({ ok: true, ref: null });
-    expect(await refundSender({})({ session: "cs_test_z", paymentIntent: "pi_z", cents: 5, key: "cs_test_z:coins" })).toEqual({ ok: false });
+    expect(await refundSender(env, stripe.fetcher)({ session: "fake_abc", paymentIntent: null, cents: 5, key: "fake_abc:coins", paid: 1079 })).toEqual({ ok: true, ref: null });
+    expect(await refundSender({})({ session: "cs_test_z", paymentIntent: "pi_z", cents: 5, key: "cs_test_z:coins", paid: 1079 })).toEqual({ ok: false });
   });
 
   it("the player's Refund sends the money through Stripe and keeps its refund id; nothing sent names the ledger", async () => {
@@ -666,6 +666,57 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     }
   });
 
+  /** 1,000 of 1,100 coins spent, the rest refunded (97 cents with its tax, not sent yet); then support sends `amount` by hand instead. */
+  async function sentTooMuch(amount: number) {
+    const d = await paidUnheard("ann@example.com", { tax: 80 });
+    await applySession(d.sql, d.s, await readSession(d.s, d.id), T0 + MIN);
+    await sql1000(d.sql, d.who.id);
+    const order = await orderNumber(d.id);
+    expect(await refundCoins(d.sql, d.who.id, order, T0 + 2 * MIN, async () => ({ ok: false }))).toMatchObject({ ok: true, coins: 100, cents: 90, sent: false });
+    const hand = d.stripe.dashboardRefund(d.pi, amount, T0 + 5 * MIN);
+    expect(await d.hears("charge.refunded", { id: "ch_test_1" }, T0 + 6 * MIN)).toBe(200);
+    expect(d.alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand for one of ours sent too much, by ${amount - 97} cents. The coins of the rest of order ${order} weren't taken: Refund in full takes them`)]);
+    const claim = await claimRefund(d.sql, order, T0 + 10 * MIN, refundSender(env, d.stripe.fetcher));
+    expect(claim).toMatchObject({ ok: true, coins: 1000, cents: 909, sent: true });
+    expect(await d.hears("charge.refunded", { id: "ch_test_1" }, T0 + 11 * MIN)).toBe(200);
+    expect(d.alerts.length).toBe(1);
+    expect([(await rowOf(d.sql, d.id))!.status, await coinsOf(d.sql, d.who.id), await stuckRefunds(d.sql, T0 + 30 * DAY)]).toEqual(["refunded", -1000, 0]);
+    return d;
+  }
+  /** 1,000 coins spent, all of them the purchase's. */
+  const sql1000 = async (sql: Sql, id: string) => {
+    await sql.run("UPDATE wallets SET coins = coins - 1000 WHERE user_id = ?", id);
+    await sql.run("UPDATE purchases SET remaining = remaining - 1000 WHERE user_id = ?", id);
+  };
+
+  it("more sent by hand than ours was to: support is told the rest of the coins weren't taken, and Refund in full takes them, sending only what's left (Dec 24)", async () => {
+    // (The whole payment: nothing is left to send, so the claim's money is void, never stuck.)
+    const all = await sentTooMuch(1079);
+    expect(await all.sql.first("SELECT status FROM refunds WHERE kind = 'claim'")).toEqual({ status: "void" });
+    expect(all.stripe.calls("POST", "/v1/refunds")).toEqual([]);
+    // (Part of it.)
+    const part = await sentTooMuch(300);
+    expect(await part.sql.first("SELECT status FROM refunds WHERE kind = 'claim'")).toEqual({ status: "sent" });
+    expect(part.stripe.calls("POST", "/v1/refunds").map((c) => c.params.get("amount"))).toEqual(["779"]);
+  });
+
+  it("a Dashboard refund that failed at Stripe and is sent again takes its coins and counts once (Dec 24)", async () => {
+    const { sql, stripe, s, who, id, pi, hears, counts, alerts } = await paidUnheard("ann@example.com", { tax: 80 });
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    const one = stripe.dashboardRefund(pi, 540, T0 + 2 * MIN);
+    await hears("charge.refunded", { id: "ch_test_1" }, T0 + 3 * MIN);
+    const state = async () => [await rowOf(sql, id), await coinsOf(sql, who.id), await counts()];
+    const before = await state();
+    expect(before.slice(1)).toEqual([550, { counted: 1, chargebacks: 0 }]);
+    Object.assign(one, { status: "failed" });
+    await hears("refund.failed", { id: one.id, status: "failed" }, T0 + DAY);
+    const two = stripe.dashboardRefund(pi, 540, T0 + DAY + MIN);
+    await hears("charge.refunded", { id: "ch_test_1" }, T0 + DAY + 2 * MIN);
+    expect(await state()).toEqual(before);
+    expect(await sql.all("SELECT kind, stripe_ref FROM refunds")).toEqual([{ kind: "dashboard", stripe_ref: two.id }]);
+    expect(alerts.length).toBe(1);
+  });
+
   /** A checkout paid at Stripe that we've not heard of yet. */
   async function paidUnheard(email: string, card: { country?: string; tax?: number } = {}) {
     const { sql } = await world();
@@ -694,6 +745,12 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     expect(await r.hears("charge.refunded", { id: "ch_test_1" }, T0 + 3 * MIN)).toBe(200);
     expect(await r.hears("checkout.session.completed", { id: r.id }, T0 + 4 * MIN)).toBe(200);
     expect([(await rowOf(r.sql, r.id))!.status, await coinsOf(r.sql, r.who.id)]).toEqual(["refunded", 0]);
+
+    // (A card from abroad, whose whole payment support sent back before we heard of it: nothing to tell.)
+    const f = await paidUnheard("cy@example.com", { country: "IE", tax: 80 });
+    f.stripe.dashboardRefund(f.pi, 1079, T0 + 2 * MIN);
+    expect(await f.hears("charge.refunded", { id: "ch_test_1" }, T0 + 3 * MIN)).toBe(200);
+    expect([(await rowOf(f.sql, f.id))!.status, f.alerts, await f.sql.all("SELECT status FROM refunds WHERE status = 'pending'")]).toEqual(["refunded", [], []]);
   });
 
   it("a payment never credited (a card from abroad), disputed before our refund of it went: takes no coins and doesn't count (Dec 24)", async () => {
@@ -709,13 +766,14 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
   });
 
   it("the whole payment sent back by hand before ours went: ours is void, so nothing retries it and the stuck alert stops (Dec 24)", async () => {
-    const { sql, stripe, s, who, id, pi, hears } = await paidUnheard("ann@example.com", { tax: 80 });
+    const { sql, stripe, s, who, id, pi, hears, alerts } = await paidUnheard("ann@example.com", { tax: 80 });
     await applySession(sql, s, await readSession(s, id), T0 + MIN);
     stripe.dashboardRefund(pi, 1079, T0 + 2 * MIN);
     // (Refund pressed before we hear of it: Stripe has nothing left to send.)
     expect(await refundCoins(sql, who.id, await orderNumber(id), T0 + 5 * MIN, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
     expect(await hears("charge.refunded", { id: "ch_test_1" }, T0 + 6 * MIN)).toBe(200);
     expect(await sql.first("SELECT status FROM refunds WHERE kind = 'coins'")).toEqual({ status: "void" });
+    expect(alerts).toEqual([]);
     expect(await stuckRefunds(sql, T0 + 30 * DAY)).toBe(0);
     expect([(await rowOf(sql, id))!.status, await coinsOf(sql, who.id)]).toEqual(["refunded", 0]);
   });
@@ -763,16 +821,35 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
   });
 
   it("a refund pressed during the inquiry came before the dispute, so the dispute doesn't count (Dec 24)", async () => {
-    // (When the money was taken, as the dispute says; or, with none listed yet, the event's own time.)
-    for (const taken of [[{ created: Math.floor((T0 + DAY) / 1000) }], []]) {
+    // (When the money was taken, as the dispute says; or, with none listed yet, the event's own time, a second `created` too.)
+    for (const [type, taken] of [["updated", [{ created: Math.floor((T0 + DAY) / 1000) }]], ["updated", []], ["created", []]] as const) {
       const { sql, s, who, id, hears, counts } = await paidUnheard("ann@example.com");
       await applySession(sql, s, await readSession(s, id), T0 + MIN);
       await sql.run("UPDATE wallets SET coins = coins - 100 WHERE user_id = ?", who.id);
       await hears("charge.dispute.created", inquiry("warning_needs_response"), T0 + 3 * MIN);
       expect(await refundCoins(sql, who.id, await orderNumber(id), T0 + 60 * MIN, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
-      expect(await hears("charge.dispute.updated", inquiry("needs_response", { balance_transactions: taken }), T0 + DAY)).toBe(200);
+      expect(await hears(`charge.dispute.${type}`, inquiry("needs_response", { balance_transactions: taken }), T0 + DAY)).toBe(200);
       expect([(await rowOf(sql, id))!.status, await counts()]).toEqual(["disputed", { counted: 1, chargebacks: 0 }]);
     }
+  });
+
+  it("a prevented dispute takes and counts nothing, and support is told once (Dec 24)", async () => {
+    const { sql, who, id, hears, counts, alerts } = await paidUnheard("ann@example.com");
+    for (const type of ["created", "created", "updated", "closed"]) expect(await hears(`charge.dispute.${type}`, inquiry("prevented"), T0 + 3 * MIN)).toBe(200);
+    expect([(await rowOf(sql, id))!.status, await coinsOf(sql, who.id), await counts()]).toEqual(["paid", 1100, { counted: 0, chargebacks: 0 }]);
+    expect(alerts).toEqual([expect.stringMatching(new RegExp(`dp_test_ask of order ${await orderNumber(id)} was prevented`))]);
+  });
+
+  it("a purchase the bank disputes again, or appeals: nothing more is taken, and support is told once each (Dec 24)", async () => {
+    const { sql, id, hears, counts, alerts } = await paidUnheard("ann@example.com");
+    const says = (n: string, status: string) => ({ id: n, created: opened, status });
+    for (const [type, status] of [["created", "needs_response"], ["updated", "under_review"], ["closed", "won"]]) await hears(`charge.dispute.${type}`, says("dp_test_a", status!), T0 + DAY);
+    expect(alerts).toEqual([expect.stringContaining("dp_test_a closed won")]);
+    for (const type of ["created", "created", "funds_withdrawn"]) await hears(`charge.dispute.${type}`, says("dp_test_b", "needs_response"), T0 + 2 * DAY);
+    for (const status of ["appeal_needs_response", "appeal_under_review"]) await hears("charge.dispute.updated", says("dp_test_a", status), T0 + 3 * DAY);
+    const order = await orderNumber(id);
+    expect(alerts.slice(1)).toEqual([expect.stringContaining(`disputes order ${order} again (dispute dp_test_b)`), expect.stringContaining(`disputes order ${order} again (an appeal of dispute dp_test_a)`)]);
+    expect([(await rowOf(sql, id))!.status, await counts()]).toEqual(["disputed", { counted: 1, chargebacks: 1 }]);
   });
 
   it("charge.dispute.created: a chargeback, opened at the dispute's own time (seconds × 1000)", async () => {

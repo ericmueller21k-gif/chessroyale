@@ -1091,8 +1091,11 @@ export interface RefundMoney {
   since?: number;
   /** A retry's: the Stripe refund ids this purchase's refunds rows hold already (never taken as this one's money). */
   known?: readonly string[];
+  /** What the buyer paid, tax included: no more than what's left of it is asked for. */
+  paid: number;
 }
-export type SendRefund = (r: RefundMoney) => Promise<{ ok: true; ref: string | null } | { ok: false }>;
+/** Sent, with Stripe's refund id; or not. `back`: it can't be, as the whole payment has gone back already. */
+export type SendRefund = (r: RefundMoney) => Promise<{ ok: true; ref: string | null } | { ok: false; back?: true }>;
 
 /**
  * The refunds' money where no Stripe key is set (and every caller's default, so one that forgets the real sender leaves a refund
@@ -1146,20 +1149,23 @@ export const chargebackOpId = (ref: string) => `chargeback:${ref}`;
  * The money of a refund row just written, sent (`send`); or of a pending one, retried (`retried`: when it was pressed, so a refund support
  * made by hand since is taken as its money: RefundMoney `since`, `known`). Sent: marked so, with Stripe's refund id, unless another of our
  * rows holds that id already (a refund made by hand settles one of ours, once). Answers whether the row is sent now. Failed: it stays
- * pending. An `unclaimed` payment's goes back whole (`whole`: every cent Stripe took, whatever the amount). The row is found by its purchase
- * and kind, one each as Stripe's key is, never by its op id: deleting the account replaces that, and may land while the money is sent
- * (Dec 23).
+ * pending; or, when support has sent the whole payment back by hand, it's void (as voidReturned's) and nothing is owed: answers yes. An
+ * `unclaimed` payment's goes back whole (`whole`: every cent Stripe took, whatever the amount). The row is found by its purchase and kind,
+ * one each as Stripe's key is, never by its op id: deleting the account replaces that, and may land while the money is sent (Dec 23).
  */
 async function sendMoney(sql: Sql, p: Own, kind: string, cents: number, send: SendRefund, retried?: { since: number }): Promise<boolean> {
   const money = cents + taxBack(p.tax_cents, cents, p.cents);
   const known = retried
     ? (await sql.all<{ stripe_ref: string }>("SELECT stripe_ref FROM refunds WHERE session_id = ? AND stripe_ref IS NOT NULL", p.session_id)).map((r) => r.stripe_ref)
     : undefined;
-  const r: RefundMoney = { session: p.session_id, paymentIntent: p.payment_intent, cents: money, key: `${p.session_id}:${kind}` };
+  const r: RefundMoney = { session: p.session_id, paymentIntent: p.payment_intent, cents: money, key: `${p.session_id}:${kind}`, paid: p.cents + p.tax_cents };
   if (kind === "unclaimed") r.whole = true;
   if (retried) Object.assign(r, { since: retried.since, known });
-  const sent = money > 0 ? await send(r).catch(() => ({ ok: false as const })) : { ok: true as const, ref: null };
-  if (!sent.ok) return false;
+  const sent = money > 0 ? await send(r).catch(() => ({ ok: false as const, back: undefined })) : { ok: true as const, ref: null };
+  if (!sent.ok) {
+    if (sent.back) await sql.run(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind = ? AND status = 'pending'`, p.session_id, kind);
+    return !!sent.back;
+  }
   // (A retry's answer may be a refund made by hand that the webhook settled another row of this purchase with meanwhile: never both.)
   const once = retried ? " AND NOT EXISTS (SELECT 1 FROM refunds WHERE session_id = ? AND stripe_ref = ?)" : "";
   await sql.run(
@@ -1272,11 +1278,20 @@ async function shortOf(sql: Sql, paymentIntent: string, atStripe: OursAtStripe):
   }
   return Math.abs(short) <= rows.filter((r) => r.kind === "dashboard").length ? 0 : short;
 }
-/** Support's line when what was sent by hand for one of ours isn't its amount (`id`: the last one made by hand), or null. */
+/**
+ * Support's line when what was sent by hand for one of ours isn't its amount (`id`: the last one made by hand), or null. Too much: more has
+ * gone back than the purchase says (`refunded_cents` and its tax, to a cent a refund), so coins of it are still the buyer's; Refund in
+ * full takes them, and sends only what's left of the payment.
+ */
 export async function handLine(sql: Sql, paymentIntent: string, id: string, atStripe: OursAtStripe): Promise<string | null> {
+  const says = `stripe: refund ${id} made by hand for one of ours sent`;
   const short = await shortOf(sql, paymentIntent, atStripe);
-  if (short === 0) return null;
-  return `stripe: refund ${id} made by hand for one of ours sent ${short > 0 ? `too little. Still to send by hand, taking no more coins: ${short} cents` : `too much. Nothing is left to send; past what we owed: ${-short} cents`}`;
+  if (short > 0) return `${says} too little. Still to send by hand, taking no more coins: ${short} cents`;
+  const p = await sql.first<{ session_id: string; cents: number; tax_cents: number; refunded_cents: number }>("SELECT session_id, cents, tax_cents, refunded_cents FROM purchases WHERE payment_intent = ? AND status != 'disputed'", paymentIntent);
+  if (!p) return null;
+  const back = atStripe.filter((x) => x.live);
+  const over = back.reduce((n, x) => n + x.amount, 0) - p.refunded_cents - taxBack(p.tax_cents, p.refunded_cents, p.cents);
+  return over > back.length ? `${says} too much, by ${over} cents. The coins of the rest of order ${await orderNumber(p.session_id)} weren't taken: Refund in full takes them` : null;
 }
 
 /**
@@ -1295,8 +1310,8 @@ export async function handLine(sql: Sql, paymentIntent: string, id: string, atSt
  * refund of the purchase pressed at or before this one (`created`, Stripe's seconds) whose money hasn't gone — still `pending` with no
  * refund of its key holding at Stripe, or `sent` but its refund failed there (`ours`: our refunds of the payment as Stripe has them) — is
  * settled with it instead: `sent`, with this refund's id. Nothing else is booked (its coins, count and `refunded_cents` were, when it
- * was pressed), and the stuck alert stops. The retry's list-first takes the same refund as ours too (stripe.ts stripeRefunds), and
- * whichever comes first settles it, once: no refunds row holds a Stripe id twice. Another amount than ours was to send: support is told
+ * was pressed), and the stuck alert stops. So is one made in the Dashboard that failed at Stripe, by the one that sends it again. The
+ * retry's list-first takes the same refund as ours too (stripe.ts stripeRefunds), and whichever comes first settles it, once: no refunds row holds a Stripe id twice. Another amount than ours was to send: support is told
  * what's left (handLine), and the refund that sends it makes ours up: recorded with no coins and no count, but for what it sends past it
  * (shortOf; Dec 24).
  */
@@ -1312,7 +1327,7 @@ export async function dashboardRefund(
     const p = await sql.first<Own & { user_id: string; refunded_cents: number }>(`SELECT ${OWN_COLS}, user_id, refunded_cents FROM purchases WHERE payment_intent = ?`, paymentIntent);
     if (!p || p.status === "pending" || p.status === "expired") return { ok: false, why: "unknown" };
     const mine = await sql.all<{ op_id: string; kind: string; status: string; stripe_ref: string | null; cents: number }>(
-      "SELECT op_id, kind, status, stripe_ref, cents FROM refunds WHERE session_id = ? AND kind NOT IN ('chargeback', 'dashboard') AND status IN ('pending', 'sent') AND created_at < ? ORDER BY created_at, op_id",
+      "SELECT op_id, kind, status, stripe_ref, cents FROM refunds WHERE session_id = ? AND kind != 'chargeback' AND status IN ('pending', 'sent') AND created_at < ? ORDER BY created_at, op_id",
       p.session_id,
       (refund.created + 1) * 1000,
     );

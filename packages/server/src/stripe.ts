@@ -255,7 +255,10 @@ export const stripeRefunds =
     const since = r.since === undefined ? null : Math.floor(r.since / 1000);
     const byHand = since === null ? undefined : [...all].reverse().find((x) => !x.metadata?.key && live(x) && x.created >= since && !r.known?.includes(x.id));
     if (byHand) return { ok: true, ref: byHand.id };
-    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.whole ? undefined : r.cents, metadata: { key: r.key } }, r.key);
+    // (Support may have sent more by hand than we knew of: only what's left of the payment, or nothing when it's all back.)
+    const left = r.paid - all.reduce((n, x) => n + (live(x) ? x.amount : 0), 0);
+    if (left <= 0) return { ok: false, back: true };
+    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.whole ? undefined : Math.min(r.cents, left), metadata: { key: r.key } }, r.key);
     return live(made) ? { ok: true, ref: made.id } : { ok: false };
   };
 
