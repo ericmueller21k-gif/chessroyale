@@ -74,7 +74,7 @@ import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor,
 import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
 import { lazyGroup, worded } from "./lazy.tsx";
 import { dropShell, markHome } from "./shell.ts";
-import { keepingPage, keptPage, GameWait, MatchWait, WayOut, autoChessCode } from "./match-wait.tsx";
+import { keepingPage, keptPage, BackPage, GameWait, autoChessCode } from "./match-wait.tsx";
 import { PartySheet } from "./screens/SquadsParty.tsx";
 import { CrowdPartyScreen } from "./screens/CrowdParty.tsx";
 import { BotDuel, DuelQueue, NetDuel, savedDuelQueue, setRanked1v1Starter, startRanked1v1, type DuelSession } from "./duel.ts";
@@ -1620,12 +1620,12 @@ export function App() {
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
   }, [!!profile]);
-  // The page of the online game on screen, noted for coming back into it: as this page goes away, and a second into each phase (a page
-  // that goes during a cut has no board to note). match-wait.tsx.
   /** Opened at /tower: the floor kept on this device is on its way back (below). */
   const [floorBack, setFloorBack] = useState(() => location.pathname === "/tower");
   /** You went Home meanwhile (outOfWait): its late answer doesn't take you in. */
   const floorLeft = useRef(false);
+  // The page of the online game on screen, noted for coming back into it: as this page goes away, and a second into each phase (a page
+  // that goes during a cut has no board to note). match-wait.tsx.
   const gameOn = match instanceof NetMatch ? match.code : match ? (isSolo(match) && match.tower ? TOWER_PAGE : null) : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
   useEffect(() => {
     if (gameOn) return keepingPage(gameOn);
@@ -3266,17 +3266,7 @@ export function App() {
   };
   // Coming back into a game this device was in: its own page while it's on its way, never its queue or a page with parts missing (match-wait.tsx).
   const back = keptPage(comingBack());
-  if (back)
-    return back.fits ? (
-      <GameFrame nav={matchNav}>
-        <MatchWait page={back} onHome={outOfWait} />
-      </GameFrame>
-    ) : (
-      <div class="fd-splash">
-        <Logo />
-        <WayOut onHome={outOfWait} />
-      </div>
-    );
+  if (back) return <BackPage page={back} nav={matchNav} onHome={outOfWait} />;
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (

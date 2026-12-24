@@ -88,12 +88,53 @@ test("back into a 50 v 50, by a reload and from home: its own page from the firs
   const out = page.getByRole("alert").filter({ hasText: "Can't reach HunChess right now." });
   await expect(out).toBeVisible({ timeout: 15_000 });
   expect(await page.locator(".mw-board").boundingBox()).toEqual(waiting);
+  // (Its boxes are another window's once this one changes size: the logo, the way home still there.)
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: size.height - 60 });
+  await expect(page.locator(".fd-splash")).toBeVisible();
+  await expect(page.locator(".mw-board")).toHaveCount(0);
+  await page.setViewportSize(size);
   await out.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   late.ms = 0;
   await page.reload();
   await expect(page.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 30_000 });
+  // Resigned: loaded again, the board it left never shows.
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("button", { name: "Resign" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  late.ms = 1000;
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 30_000 });
+  expect((await page.evaluate(() => (window as unknown as { __back: Frame[] }).__back)).filter((f) => f.board).length, "frames with the board after resigning").toBe(0);
+});
+
+test("back into a 1 v 1 on a computer: the side menu waits where it was too", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's side menu");
+  test.setTimeout(3 * 60_000);
+  const pages: Page[] = [];
+  for (const name of ["Ann Back", "Bo Back"]) {
+    // (A window wider than the game: its frame stands in the middle, the menu with it.)
+    const page = await (await browser.newContext({ ...test.info().project.use, viewport: { width: 1536, height: 730 } })).newPage();
+    pages.push(page);
+    await named(page, name);
+    await page.goto(`/1v1?nolanding&debug&pool=back-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  }
+  const page = pages[0]!;
+  await expect(page.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
+  const late = await slowly(page);
+  const places = async (board: string) => [await page.locator(".gm-frame > .fd-side").boundingBox(), await page.locator(board).boundingBox()].map((b) => [b!.x, b!.width].map(Math.round));
+  const was = await places(".duel-screen .hb-container");
+  late.ms = 2500;
+  await page.reload();
+  await expect(page.locator(".mw-board")).toBeVisible();
+  expect(await places(".mw-board"), "the menu and the board, waiting").toEqual(was);
+  await expect(page.locator(".duel-screen .hb-container")).toBeVisible({ timeout: 30_000 });
+  expect(await places(".duel-screen .hb-container"), "and in the game").toEqual(was);
+  for (const p of pages) await p.context().close();
 });
 
 test("back into Squads by a reload: its own page from the first frame, the board in its place", async ({ page }) => {

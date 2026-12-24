@@ -1,6 +1,8 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { LEAVING } from "@chessroyale/core";
+import { Logo } from "./components/FrontDoor.tsx";
+import { GameFrame, type FrontNav } from "./components/FrontMenu.tsx";
 import { t } from "./i18n/index.ts";
 import { ACROSS_CLASS } from "./tablet-across.ts";
 
@@ -24,8 +26,9 @@ export interface KeptPage {
   at: number;
   /** The window it was drawn in, and light or dark: in another one its boxes stand elsewhere or in the wrong colors, so they aren't drawn. */
   win: string;
-  /** A computer's side menu showed its labels (FrontMenu.tsx useMenuLabels). */
+  /** A computer's side menu showed its labels (FrontMenu.tsx useMenuLabels), and how wide the frame it's in was. */
   labels: boolean;
+  frame?: number;
   board: Box;
   /** Where the game says "Reconnecting…" and whose move it is: "Connecting…" shows there. */
   status: Box | null;
@@ -54,9 +57,9 @@ function panelsIn(el: Element, room: Box, deep = 3): Box[] {
   const y = Math.max(b.y, room.y);
   const seen: Box = { x, y, w: Math.min(b.x + b.w, room.x + room.w) - x, h: Math.min(b.y + b.h, room.y + room.h) - y };
   if (seen.w <= 0 || seen.h <= 0) return s.overflow === "visible" && deep ? [...el.children].flatMap((c) => panelsIn(c, room, deep - 1)) : [];
-  // (A picture for a background isn't noted, only its color.)
+  // (A picture for a background isn't noted, only its color; Squads' small boards, in their squads' colors, wait plain.)
   const image = s.backgroundImage.includes("url(") ? "none" : s.backgroundImage;
-  if (image !== "none" || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor)) return [{ ...seen, bg: `${image} ${s.backgroundColor}`, r: s.borderRadius }];
+  if (image !== "none" || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor)) return [{ ...seen, bg: el.closest(".sq-boards") ? "var(--surface-2)" : `${image} ${s.backgroundColor}`, r: s.borderRadius }];
   return deep ? [...el.children].flatMap((c) => panelsIn(c, s.overflow === "visible" ? room : seen, deep - 1)) : [];
 }
 
@@ -84,7 +87,7 @@ function keepPage(code: string): void {
   for (let el = squares.closest(".board-wrap")!; el !== main; el = el.parentElement!)
     for (const beside of el.parentElement!.children) if (beside !== el) panels.push(...panelsIn(beside, boxOf(beside)));
   const status = main.querySelector(".play-slot, .dk-text, .dv-status, .sq-status-row");
-  const page: KeptPage = { code, at: Date.now(), win: win(), labels: !!main.closest(".gm-labels"), board: boxOf(squares), status: status && boxOf(status), panels };
+  const page: KeptPage = { code, at: Date.now(), win: win(), labels: !!main.closest(".gm-labels"), frame: main.closest(".gm-frame")?.getBoundingClientRect().width, board: boxOf(squares), status: status && boxOf(status), panels };
   try {
     localStorage.setItem(KEY, JSON.stringify(page));
   } catch {
@@ -92,17 +95,37 @@ function keepPage(code: string): void {
   }
 }
 
-/** This device's note for a game it was in (`fits`: noted in a window this size and as light or dark, so its boxes can be drawn), or null: none, or gone so long before this page opened that the seat is lost (LEAVING.awayMs). */
-export function keptPage(code: string | null | undefined): (KeptPage & { fits: boolean }) | null {
+/** Left on purpose (Resign, Leave): nothing to come back into. */
+export function forgetPage(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // No storage.
+  }
+}
+
+/** This device's note for a game it was in, or null: none, or gone so long before this page opened that the seat is lost (LEAVING.awayMs). */
+export function keptPage(code: string | null | undefined): KeptPage | null {
   if (!code) return null;
   try {
     const page = JSON.parse(localStorage.getItem(KEY) ?? "null") as KeptPage | null;
-    return page && page.code === code.toUpperCase() && performance.timeOrigin - page.at < LEAVING.awayMs ? { ...page, fits: page.win === win() } : null;
+    return page && page.code === code.toUpperCase() && performance.timeOrigin - page.at < LEAVING.awayMs ? page : null;
   } catch {
     return null;
   }
 }
 const at = ({ x, y, w, h, bg, r }: Box) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, ...(bg ? { background: bg, borderRadius: r } : {}) });
+
+/** Whether its boxes can be drawn: noted in a window this size, and as light or dark. (Looked at again as the window's size changes.) */
+function useFits(page: KeptPage | null): boolean {
+  const redraw = useState(0)[1];
+  useEffect(() => {
+    const again = () => redraw((n) => n + 1);
+    addEventListener("resize", again);
+    return () => removeEventListener("resize", again);
+  }, []);
+  return page?.win === win();
+}
 
 /** No answer for LEAVING.wayOutMs: so it says, with the way home, on a card over the page. The page stays, and an answer still takes you in. */
 export function WayOut({ onHome }: { onHome: () => void }) {
@@ -121,8 +144,21 @@ export function WayOut({ onHome }: { onHome: () => void }) {
   ) : null;
 }
 
-/** `onHome`: the way out if nothing answers (none: the screen it's in has its own). */
-export function MatchWait({ page, onHome }: { page: KeptPage; onHome?: () => void }) {
+/** Coming back into a game: its own page in the match's frame, or the logo where that can't be drawn. `onHome`: the way out if nothing answers. */
+export function BackPage({ page, nav, onHome }: { page: KeptPage; nav: FrontNav; onHome: () => void }) {
+  return useFits(page) ? (
+    <GameFrame nav={nav} width={page.frame}>
+      <MatchWait page={page} onHome={onHome} />
+    </GameFrame>
+  ) : (
+    <div class="fd-splash">
+      <Logo />
+      <WayOut onHome={onHome} />
+    </div>
+  );
+}
+
+function MatchWait({ page, onHome }: { page: KeptPage; onHome?: () => void }) {
   return (
     <div class="match-wait" data-labels={page.labels ? "1" : "0"}>
       {page.panels.map((p, i) => (
@@ -147,5 +183,5 @@ export const autoChessCode = () => new URLSearchParams(location.search).get("gam
 /** A game's own page if this device was in it, else what usually shows meanwhile. */
 export function GameWait({ code, else: otherwise }: { code: string | null; else: JSX.Element }) {
   const page = keptPage(code);
-  return page?.fits ? <MatchWait page={page} /> : otherwise;
+  return useFits(page) && page ? <MatchWait page={page} /> : otherwise;
 }
