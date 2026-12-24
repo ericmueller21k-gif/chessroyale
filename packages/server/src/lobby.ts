@@ -278,7 +278,7 @@ export interface Human {
   seeded?: true;
   /** Its app answers a boss request's `step` (hello's `steps`): only such a device is asked one (never a tab left open across a deploy). */
   steps?: true;
-  /** In its first games (hello's `firstGames`, FIRST_HOUR.steadyBotGames): a lobby of only such people has its bots vote Strong and Normal. */
+  /** In its first games (hello's `firstGames`, FIRST_HOUR.steadyBotGames): a lobby of only such people has its bots vote Strong, Normal and Rapid. */
   firstGames?: true;
   /**
    * Its Maia is loaded (`maiaReady`; forgotten on a reconnect, which the app answers again, and when it says its Maia failed): it may
@@ -751,6 +751,13 @@ export interface LobbyRecord {
   bossLate?: { move: string; extras: BossExtras };
   /** How many devices the open score request has been asked of, each with a window of its own (scoreTimeout; JUDGES.hostAsks at most). */
   scoreAsks?: number;
+  /**
+   * The open score request: the device asked last; those given a full window as they took it over (`took`: the first host isn't one);
+   * and those told the engine server re-checks their close calls (`told`: askHost). A device that takes over from one that left gets a
+   * window only while it isn't in `took` and fewer than JUDGES.hostAsks are (resendHostWork); scoreTimeout gives one each time it hands
+   * the request on, so a device can have two. One that hosts only for a moment has had its window.
+   */
+  scoreAsked?: { host: string; took: string[]; told: string[] };
   /**
    * Scoresheets (Dec 17; scoresheets-count.ts noteCrowdRound): each person's stats from their picks the crowd played, as each round is
    * played, by player id; their result's write adds their win and boss beaten and counts it on their worn etchings (lobby-do.ts). Kept only
@@ -1622,9 +1629,8 @@ export class LobbyCore {
         // (The phase's timer from now, for the device that hosts now: the old one would hand the work back to the resident when it
         // fires, a person back late in the window losing hosting again. The delta review's d-m2.)
         if (this.r.hostId === existing.id) {
-          if (this.r.phase === "scoring" && this.r.scoreRequest && !this.r.judges?.tasks && this.r.timer?.kind === "scoreTimeout") {
-            this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
-          } else if (this.r.phase === "boss" && this.r.bossKey && !this.r.bossCheck && this.r.recluse1?.key !== this.r.bossKey && this.r.timer?.kind === "bossTimeout") {
+          // (A round's scores: resendHostWork gives it its window.)
+          if (this.r.phase === "boss" && this.r.bossKey && !this.r.bossCheck && this.r.recluse1?.key !== this.r.bossKey && this.r.timer?.kind === "bossTimeout") {
             this.setTimer("bossTimeout", this.io.now() + bossTimeoutMs(this.bossAsks()) + hoopsMs(this.runner));
           }
         }
@@ -2239,7 +2245,13 @@ export class LobbyCore {
     if (!host || !this.human(host)?.connected) return;
     // (A refereed match's turn out to the engine server: nothing asked of a device.)
     if (this.r.phase === "scoring" && this.r.scoreRequest && !this.r.judges?.tasks && !this.r.refScore?.lockedAt) {
-      this.io.send(host, { t: "scoreRequest", ...this.r.scoreRequest });
+      // (A device that takes over the scoring gets its full time, JUDGES.hostAsks devices a round at most, so a round's length doesn't grow
+      // with the people in it: LobbyRecord.scoreAsked. After that, the time left.)
+      const took = this.r.scoreAsked?.took ?? [];
+      if (this.r.scoreAsked?.host !== host && !took.includes(host) && took.length < this.jcfg.hostAsks && this.r.timer?.kind === "scoreTimeout") {
+        this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
+        this.askHost(host, true);
+      } else this.askHost(host);
     }
     // (A checked move: re-asked around the host as it is now, the answers in kept: reaskBoss. The Hidden Boss's out to the engine
     // server: nothing asked of a device.)
@@ -2644,7 +2656,7 @@ export class LobbyCore {
     const now = this.io.now();
     const ms = this.settings.voteSeconds * 1000;
     const bots = runner.state.players.filter((p) => p.isBot).map((p) => p.id);
-    // (Every person here is in their first games: the bots all vote Strong and Normal, so it's ordinary chess. Dec 3, the first-hour review.)
+    // (Every person here is in their first games: the bots all vote Strong, Normal and Rapid, so it's ordinary chess. Dec 3, the first-hour review.)
     const steady = this.r.humans.length > 0 && this.r.humans.every((h) => h.firstGames);
     this.r.vote = {
       index,
@@ -4493,7 +4505,7 @@ export class LobbyCore {
     if (next && next !== silent) {
       this.r.scoreAsks = asks + 1;
       this.setHost(next);
-      this.askHost(next);
+      this.askHost(next, true);
       this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
       return;
     }
@@ -4519,10 +4531,18 @@ export class LobbyCore {
     this.applyScores(boards);
   }
 
-  /** The round's score request to a host, told whether the engine server re-checks its close calls (kept on the request: lobby-do.ts). */
-  private askHost(host: string) {
+  /**
+   * The round's score request to a host, told whether the engine server re-checks its close calls (kept on the request: lobby-do.ts).
+   * Told so once, it stays so for the round: its first answer, without a re-check of its own, may be the one that comes in. `took`: it
+   * takes the scoring over, with a window of its own.
+   */
+  private askHost(host: string, took = false) {
+    const asked = this.r.scoreAsked ?? { host, took: [], told: [] };
+    const add = (ids: string[], on: boolean) => (on && !ids.includes(host) ? [...ids, host] : ids);
+    const server = asked.told.includes(host) || this.serverRechecks(host);
+    this.r.scoreAsked = { host, took: add(asked.took, took), told: add(asked.told, server) };
     const req = this.r.scoreRequest!;
-    if (this.serverRechecks(host)) req.serverRecheck = true;
+    if (server) req.serverRecheck = true;
     else delete req.serverRecheck;
     this.io.send(host, { t: "scoreRequest", ...req });
   }
@@ -4626,6 +4646,7 @@ export class LobbyCore {
     if (etchLobby(this.r) && noteCrowdRound((this.r.etch ??= {}), report.boards, (id) => !!this.human(id))) this.r.etchV = (this.r.etchV ?? 0) + 1;
     this.r.scoreRequest = null;
     delete this.r.scoreAsks;
+    delete this.r.scoreAsked;
     // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again. Asked once the
     // round's scores are in, so one never queues on the container ahead of the round's own audit: payOwed.)
     this.payOwed();

@@ -1,17 +1,53 @@
-/* The tutorials' list, its link on home and its row in Settings (Checklist.tsx, TutorialsLink.tsx). The pop-up's frame is Daily Quests' (`qo-`). */
-.fd-hero-profile.tl-home {
-  right: auto;
-  left: 12px;
+/* The tutorials' list, its button on home and its row in Settings (Checklist.tsx, TutorialsLink.tsx). The pop-up's frame is Daily Quests' (`qo-`). */
+/* (Eric, Dec 24: gold, bigger, flush in the card's bottom right corner; narrow enough that no ride's wheels go under it. Out of the flow: nothing moves when it goes.) */
+.tl-home {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px 0 22px 0;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font: 800 16px/1 Archivo, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-/* (A very short card, a 360 x 640 phone: your pawn stands in that corner, so the link is on the line over the card, at its right.) */
-@container fd-hero (max-height: 110px) {
-  .fd-hero-profile.tl-home {
-    left: auto;
-    right: 0;
-    top: -38px;
-    bottom: auto;
-    font-size: 13px;
+/* (A short card: smaller, clear of your name, rank and "View profile". Its tap box still reaches 44 px.) */
+@container fd-hero (max-height: 149px) {
+  .tl-home {
+    min-height: 28px;
+    padding: 0 11px 0 10px;
+    border-radius: 12px 0 22px 0;
+    font-size: 12px;
   }
+  .tl-home::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0 -8px -8px;
+  }
+}
+@media (max-width: 339px) {
+  .tl-home {
+    min-height: 22px;
+    padding: 0 7px;
+  }
+}
+/* (Searching, a computer's card is a small one, all words: the button is home's alone.) */
+.fd-home.queueing .tl-home {
+  display: none;
+}
+.tl-home:active {
+  filter: brightness(0.94);
+}
+.tl-home:focus-visible {
+  outline: 2px solid var(--fd-text);
+  outline-offset: 2px;
 }
 .fd-row-link.tl-settings {
   display: flex;
@@ -83,6 +119,23 @@
 .tl-unseen {
   visibility: hidden;
 }
+.tl-hide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block: -6px -10px;
+  color: var(--fd-sub);
+  font: 600 14px/1.2 Archivo, system-ui, sans-serif;
+  cursor: pointer;
+}
+.tl-hide input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--fd-gold);
+}
 .tl-play {
   min-height: 44px;
   padding: 0 8px;
@@ -143,5 +196,30 @@
   .tl-card .tl-chest {
     min-height: 64px;
     padding-block: 4px;
+  }
+}
+/* (The shortest phones, 320 x 568: the whole list and its box fit, the close button on the screen.) */
+@container qo-back (max-height: 600px) {
+  .tl-card {
+    gap: 4px;
+    padding-top: 8px;
+    padding-bottom: 4px;
+  }
+  .tl-card .qo-rows {
+    gap: 3px;
+  }
+  .tl-card .tl-row,
+  .tl-card .tl-chest {
+    min-height: 56px;
+    padding-block: 2px;
+  }
+  .tl-card .tl-name {
+    font-size: 14px;
+  }
+  .tl-card .tl-about {
+    font-size: 12px;
+  }
+  .tl-hide {
+    min-height: 40px;
   }
 }

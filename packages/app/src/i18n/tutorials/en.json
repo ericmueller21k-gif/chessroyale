@@ -20,5 +20,6 @@
   "tutorials.chestAbout": "Yours when all five are played.",
   "tutorials.chestReady": "Yours to open.",
   "tutorials.chestOpened": "You've opened it.",
-  "tutorials.inMatch": "Finish your match first."
+  "tutorials.inMatch": "Finish your match first.",
+  "tutorials.hide": "Don't show this on my home page"
 }

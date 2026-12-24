@@ -270,7 +270,7 @@ describe("who may buy: the month, the lines, the rule", () => {
     expect(buyAnswer({ ...adult, coins: -1, country: "FR" }, now).line).toBe(BUY_LINES.country);
     expect(buyAnswer({ ...adult, coins: -1, holdUntil: now + DAY }, now).line).toBe(BUY_LINES.held);
     expect(buyAnswer({ ...adult, coins: 0 }, now).line).toBeNull();
-    expect(BUY_LINES.belowZero).toBe("Your coin balance is below zero. The coins you earn pay that back, and then you can buy again.");
+    expect(BUY_LINES.belowZero).toBe("You spent coins that were refunded or charged back, so your balance is below zero. Earn it back to buy again.");
   });
 
   it("refuses in order: a guest, paused, closed, held, the country, then under 16; the band is asked only when nothing before refuses", () => {
@@ -379,10 +379,10 @@ describe("refunds (payments PR 9): refundOffer, the comment, the returns' line",
     expect(cleanComment(42)).toBeNull();
     expect(cleanComment("x".repeat(PAYMENTS.commentMax))).toHaveLength(PAYMENTS.commentMax);
     expect(cleanComment("x".repeat(PAYMENTS.commentMax + 1))).toBeNull();
-    expect(returnsLeftLine(2, false)).toBe("You can return 2 more items that you bought with coins, and get those coins back.");
+    expect(returnsLeftLine(2, false)).toBe("You can return 2 more items that you bought with coins, and get those coins back. Crates and crate keys can't be returned.");
     // (Once champions are on sale: they were bought with coins too. #1605's review.)
-    expect(returnsLeftLine(2, true)).toBe("You can return 2 more items that you bought with coins, and get those coins back. Random champions can't be returned.");
-    expect(returnsLeftLine(1, false)).toBe("You can return 1 more item that you bought with coins, and get those coins back.");
+    expect(returnsLeftLine(2, true)).toBe("You can return 2 more items that you bought with coins, and get those coins back. Crates, crate keys and random champions can't be returned.");
+    expect(returnsLeftLine(1, false)).toBe("You can return 1 more item that you bought with coins, and get those coins back. Crates and crate keys can't be returned.");
     expect(returnsLeftLine(0, true)).toBe(REFUND_LINES.returnsUsed);
   });
 });

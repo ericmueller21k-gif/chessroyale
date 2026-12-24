@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keyPrice, shopItem } from "@chessroyale/core";
+import { PAGE_TOO_OLD, TRACKERS, boardItemId, boardPrice, boardOfItem, championPrice, keyPrice, offerPrice, priceMoved, shopItem } from "@chessroyale/core";
 import { SPEND_RETRY, buyItem, buyKey, createGuest, ensureSchema, grantReward, setChatPicks, shopState, type Sql } from "../src/accounts.ts";
+import { handleAccountApi } from "../src/api.ts";
+import { applyOp, leg, ledgerAccount, ledgerMismatches, newId } from "../src/ledger.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -216,5 +218,70 @@ describe("buying a crate key", () => {
     await expect(buyKey(down, id, "tap-00000001", 1100)).rejects.toThrow("D1 is down");
     expect((await shopState(sql, id)).coins).toBe(price);
     expect(keysOf(db, id)).toBe(0);
+  });
+});
+
+/**
+ * Every route that sells something for coins (each caller of applySpend), with its request (Dec 23): it's charged only at the price the page
+ * showed. Another price, or none (a page opened before every buy sent it), is refused with nothing charged.
+ */
+describe("the price a coin buy says", () => {
+  const WALNUT = boardItemId("walnut");
+  const BUYS: [string, string, object, number][] = [
+    ["a crate key", "/api/shop/key", {}, keyPrice()],
+    ["a crate", "/api/shop/crate", { offer: "gift" }, offerPrice("gift")],
+    ["the bundle", "/api/shop/crate", { offer: "bundle" }, offerPrice("bundle")],
+    ["a champion", "/api/shop/champion", {}, championPrice()],
+    ["a God King effect", "/api/shop/buy", { item: "king-storm" }, price("king-storm")],
+    ["a board", "/api/shop/buy", { item: WALNUT }, boardPrice(boardOfItem(WALNUT)!)],
+    ["a forge", "/api/shop/forge", {}, TRACKERS.forgePrice],
+  ];
+  /** A player with `coins` (an admin with something to forge: forges are theirs alone for now), and a POST as the app sends it. */
+  async function shopper(coins: number) {
+    const { sql, db, d1 } = memoryDb();
+    await ensureSchema(sql);
+    const { user, token } = await createGuest(sql, Date.now(), "Buyer");
+    await sql.run("UPDATE users SET email = 'buyer@example.com' WHERE id = ?", user.id);
+    await grantReward(sql, user.id, coins, 0);
+    const me = (await ledgerAccount(sql, user.id))!;
+    const def = { id: newId(9), def: "candy-cane", color: "red" as const, blemish: 10, seed: 3, fischer: false };
+    await applyOp(sql, me, { id: `test-item:${def.id}`, reason: "test", now: 1000, legs: [leg.item(user.id, def, "winter-1", 1000)] });
+    const origin = "http://localhost";
+    const post = async (path: string, body: object) => {
+      const req = new Request(origin + path, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify(body) });
+      const res = (await handleAccountApi(req, { DB: d1, ADMIN_EMAILS: "buyer@example.com" } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    const spends = () => (db.prepare("SELECT COUNT(DISTINCT op_id) AS n FROM ledger WHERE asset_kind = 'coins' AND delta < 0").get() as { n: number }).n;
+    return { sql, id: user.id, post, spends, coins: async () => (await shopState(sql, user.id)).coins };
+  }
+  const request = "tap-00000001";
+  afterEach(() => {
+    shop.free = false;
+  });
+
+  for (const [name, path, body, now] of BUYS)
+    it(`${name}: another price is refused with the price now, none with "Reload it"; at the price shown it's bought, once`, async () => {
+      const p = await shopper(now * 2);
+      for (const shown of [now - 1, now + 1, 0, String(now), null])
+        expect(await p.post(path, { ...body, request, price: shown }), String(shown)).toEqual({ status: 409, body: { message: priceMoved(now), price: now } });
+      expect(await p.post(path, { ...body, request })).toEqual({ status: 409, body: { message: PAGE_TOO_OLD, price: now } });
+      expect([await p.coins(), p.spends()]).toEqual([now * 2, 0]);
+      expect((await p.post(path, { ...body, request, price: now })).status).toBe(200);
+      // (Asked again, whatever price it says or none: the same buy.)
+      for (const again of [{ price: now }, { price: now + 1 }, {}]) expect((await p.post(path, { ...body, request, ...again })).status).toBe(200);
+      expect([await p.coins(), p.spends()]).toEqual([now, 1]);
+      expect(await ledgerMismatches(p.sql, p.id)).toEqual([]);
+    });
+
+  it("a page that sends no price: everything but a buy for coins still works, a free item too", async () => {
+    shop.free = true;
+    const p = await shopper(0);
+    expect(await p.post("/api/shop/buy", { item: "king-storm" })).toMatchObject({ status: 200, body: { coins: 0 } });
+    expect(await p.post("/api/shop/buy", { item: "king-storm", price: price("king-storm") })).toMatchObject({ status: 200 });
+    expect(await p.post("/api/shop/equip", { item: "king-storm" })).toMatchObject({ status: 200, body: { equipped: { king: "king-storm" } } });
+    expect((await p.post("/api/shop/board-off", {})).status).toBe(200);
+    expect((await p.post("/api/shop/chat", { lines: null })).status).toBe(200);
+    expect((await p.post("/api/shop/buy", { item: "no-such-item" })).body.message).toBe("That item isn't in the shop.");
   });
 });

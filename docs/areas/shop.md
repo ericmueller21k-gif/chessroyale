@@ -30,7 +30,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   neither closed nor banned; worn copies taken off; `items.got_at` set). A copy that moved meanwhile moves nothing and is taken out of any
   other open trade. Holds (core `traderHold`, `copyTradeableAt`; an admin skips the device and way-in waits): an email on the account, a device signed in `sessionHours` (72), no email or
   Google added in `wayInDays` (7, `users.way_in_at`), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
-  waits `receivedDays` (7). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
+  waits `receivedDays` (7), an account on a payments hold can't trade (Dec 23: `TRADE_LINES.accountHeld`; the other player isn't told why). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
   Weekly Cup chest's item), a crate in `lockedCrates` (the Claus Crate's, Dec 17, but an item in `lockedCratesExcept`: its Santa's Board, Dec 19), residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
 in fair play's review or pool trades like anyone until a ban (the pool is quiet: no gate or line only it meets; the delta review of #1438).
 Once the switch is on, an admin trades only with admins (an admin's locker can make free copies: the review of #1438, M1). **Before an
@@ -147,8 +147,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   (through Stripe since PR 8, Dec 13: admins' test payments only until `PAYMENTS.live`) are a balance of their own in the ledger, beside the wallet's coins.
 - **The tabs' backgrounds** (Dec 13, [2026-12-13-shop-locker-backgrounds.md](../decisions/2026-12-13-shop-locker-backgrounds.md)): the Crates tab's soft fade and checks in each tab's own colors: Shop mint to peach (`.crates-bg-mint`), Locker sunrise gold (`.crates-bg-gold`), Crates its own; each darker in dark mode. Shop.tsx's empty `.area-backdrop` paints them. **Off since Dec 22** ([2026-12-22-shop-tabs-plain.md](../decisions/2026-12-22-shop-tabs-plain.md)): `SHOP_TAB_COLORS` in settings.ts; the four tabs show the page's own color (`.crates-bg-plain`).
   On a computer the backgrounds fill the frame's whole middle, from the side menu to the right column, and no further (Dec 13, [2026-12-13-shop-bg-sides.md](../decisions/2026-12-13-shop-bg-sides.md); Dec 14, [2026-12-14-shop-bg-full-middle.md](../decisions/2026-12-14-shop-bg-full-middle.md)): the side menu and the chat keep their color. Their fixed layer's left and right are `--fd-menu` and `--fd-rail`; the e2e check is the last test in `e2e/town-desktop.spec.ts`.
-- **The price you saw is the price you pay** (Dec 22; [2026-12-22-price-shown.md](../decisions/2026-12-22-price-shown.md)): a key's, crate's, bundle's and champion's buy sends the
-  price shown (account.ts `priceNow`). Another than the server's own: a 409 with the price now (accounts.ts `otherPrice`), nothing charged, and the page shows that one from then on. A new
+- **The price you saw is the price you pay** (Dec 22; [2026-12-22-price-shown.md](../decisions/2026-12-22-price-shown.md)): every coin buy (since Dec 23 the Forge's, the boards' and the effects' too) sends the
+  price shown (account.ts `priceNow`). Another than the server's own: a 409 with the price now (accounts.ts `otherPrice`), nothing charged, and the page shows that one from then on. No price sent (a page from before): 409, `PAGE_TOO_OLD`. A new
   coin buy goes through `buyInShop` and `otherPrice`. Tests: `champion-shop.test.ts`, app `key-buy.test.ts`, `e2e/champion-shop.spec.ts`.
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
   the first card that sold. Its price opens `BuyPop` (Shop.tsx; `KeyPop` until Dec 13): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need N more
@@ -489,7 +489,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
   now." in a dashed box), with "Show unowned" at its title row's right (since Dec 6); **Boss tokens**; then, with no heading since Dec 6, **More crates** (Welcome Crates still to earn, with their meters; with the box
   checked, every crate you don't hold: the series crates and the Mythic Crate greyed with a padlock, the Coin Boost Crate and "Boss crate
-  choice" greyed at none, the boss crates; unchecked, those are hidden. Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
+  choice" greyed at none, the boss crates; unchecked, those are hidden. Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it, those you can open now first (Dec 23). **A used
   Welcome Crate's row is gone** (Eric's own exception to "nothing hidden": `welcomeRowsShown` in `welcome-rows.ts`): once opened and its
   reveal seen; its page and its ride stay.
 - **The Crates tab's look** (Eric, Dec 6, the treasure shelf mockup with the arcade card's purple and scoreboard;

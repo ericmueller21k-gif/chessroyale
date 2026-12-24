@@ -240,8 +240,8 @@ const PRACTICE_KEY = "brc.practice";
  * The eval bar (the engine's winning chances, left of the board): off for everyone (Eric, Nov 1: "it should never actually
  * be displayed… disable it across the board… Nothing gets resized when the eval bar isn't enabled"). Settings → Testing shows
  * its row switched off and not tappable ("Off for now"), and a device's stored choice is ignored. Nothing draws the bar, so
- * every board lays out as a player's does. The value is still worked out (EvalBar), so what reads it (`knownEval`: the
- * God King's word on how it's going) is the same.
+ * every board lays out as a player's does. The value is worked out only where it's read: a boss battle (EvalBar's `read`; `knownEval`:
+ * the God King's word on how it's going).
  */
 export const evalBarOn = (): boolean => false;
 

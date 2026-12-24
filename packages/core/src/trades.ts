@@ -1,4 +1,5 @@
 import { TRACKERS, TRADES } from "./settings.ts";
+import { heldAt } from "./payments.ts";
 import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, WELCOME_TEXT, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
 import { itemDef, type ItemInstance } from "./crates.ts";
@@ -99,16 +100,19 @@ export interface TraderFacts {
   sessionAt: number | null;
   /** When an email or Google account was last added to the account (users.way_in_at; null: never since it was made). */
   wayInAt: number | null;
+  /** The end of the account's hold on buying and trading (users.hold_until, PAYMENTS.hold; null: never held). */
+  holdUntil: number | null;
 }
 
 /** Why someone can't trade yet, and until when (`until`: null where it doesn't end on its own). */
 export interface TraderHold {
-  kind: "email" | "newSignIn" | "wayIn";
+  kind: "account" | "email" | "newSignIn" | "wayIn";
   until: number | null;
 }
 
-/** The first hold on someone trading, or null: an email on the account, a device signed in TRADES.sessionHours, no new way in for TRADES.wayInDays. */
+/** The first hold on someone trading, or null: the account not on hold (its line says no reason and no date, as buying's: `until` null), an email on the account, a device signed in TRADES.sessionHours, no new way in for TRADES.wayInDays. */
 export function traderHold(f: TraderFacts, now: number): TraderHold | null {
+  if (heldAt(f.holdUntil, now)) return { kind: "account", until: null };
   if (!f.email) return { kind: "email", until: null };
   const signedIn = f.sessionAt ?? now;
   if (now - signedIn < TRADES.sessionHours * HOUR) return { kind: "newSignIn", until: signedIn + TRADES.sessionHours * HOUR };
@@ -131,6 +135,8 @@ export const TRADE_LINES = {
   notFriends: "You can only trade with friends.",
   cantTrade: (name: string) => `${name} can't trade right now.`,
   accountCant: "This account can't trade.",
+  /** The account's hold (PAYMENTS.hold, Dec 23): no reason and no date, as buying's (BUY_LINES.held). */
+  accountHeld: "Trading isn't available on this account.",
   adminsOnly: "Admin accounts trade only with other admin accounts.",
   self: "That's you.",
   held: (day: string) => `Tradeable ${day}`,
@@ -155,6 +161,7 @@ export const TRADE_LINES = {
 
 /** A hold's line, its day in UTC (the server's refusals). */
 export function holdLine(h: TraderHold): string {
+  if (h.kind === "account") return TRADE_LINES.accountHeld;
   if (h.kind === "email") return TRADE_LINES.email;
   const day = tradeDay(h.until ?? 0);
   return h.kind === "newSignIn" ? TRADE_LINES.newSignIn(day) : TRADE_LINES.wayIn(day);

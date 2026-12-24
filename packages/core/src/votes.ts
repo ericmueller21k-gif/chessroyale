@@ -374,10 +374,10 @@ export function botVotes(rng: Rng, ids: readonly string[], options: number, wind
 
 /**
  * The option bots all vote in a new player's first games with no other people (FIRST_HOUR.steadyBotGames; Dec 3): Strong in "How are
- * moves picked?", Normal in "How does it start?". Undefined for any other vote (the clock): the bots vote as ever.
+ * moves picked?", Normal in "How does it start?", and Rapid, the slowest clock, in "How fast?" (Dec 23). Undefined for any other vote.
  */
 export function steadyVoteOption(vote: PregameVote): number | undefined {
-  const id = vote.id === "pick" ? "strong" : vote.id === "start" ? "normal" : null;
+  const id = vote.id === "pick" ? "strong" : vote.id === "start" ? "normal" : vote.id === "speed" ? "rapid" : null;
   const i = id ? vote.options.findIndex((o) => o.id === id) : -1;
   return i >= 0 ? i : undefined;
 }

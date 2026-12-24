@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed } from "@chessroyale/core";
+import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 
 /**
@@ -54,6 +54,16 @@ test("the walrus's Forge (Dec 17): greyed with why when nothing can be forged; b
   await expect(buy).toBeEnabled();
   await expect(buy).toContainText(String(TRACKERS.forgePrice));
   await expect(card.locator("#fg-buy-why")).toHaveText("Your coins: 1,000");
+  // (Another price at the server, Dec 23: nothing is charged, and the button shows it. The real server's is still the first one, so it
+  // refuses that too, and the button follows it.)
+  const now = TRACKERS.forgePrice + 50;
+  await page.route("**/api/shop/forge", (r) => r.fulfill({ status: 409, json: { message: priceMoved(now), price: now } }), { times: 1 });
+  await buy.click();
+  await expect(card.locator("#fg-buy-why")).toHaveText(priceMoved(now));
+  await expect(buy).toContainText(String(now));
+  await buy.click();
+  await expect(card.locator("#fg-buy-why")).toHaveText(priceMoved(TRACKERS.forgePrice));
+  await expect(buy).toContainText(String(TRACKERS.forgePrice));
   await buy.click();
 
   // The sword's moment: a tap jumps to its end, its tier named; then Pick an item.

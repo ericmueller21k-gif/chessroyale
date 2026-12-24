@@ -209,6 +209,7 @@ describe("the matchmaker's holds: one per account (ROADMAP, Launch readiness 7; 
         get: (code: string) => ({
           create: async (...a: Parameters<InstanceType<typeof Lobby>["create"]>) => (await at(code).loaded(), at(code).lobby.create(...a)),
           reserve: async (...a: Parameters<InstanceType<typeof Lobby>["reserve"]>) => (await at(code).loaded(), at(code).lobby.reserve(...a)),
+          joinable: async () => (await at(code).loaded(), at(code).lobby.joinable()),
           hurry: async () => undefined,
         }),
       };

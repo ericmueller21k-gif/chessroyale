@@ -633,22 +633,42 @@ test("the day streak on home (Dec 4): the flame and the day count on the Quests 
   }
 });
 
-test("the card's View profile sits in its bottom-right corner, its chevron 16 px from the edge, 44 px tall, and opens your profile", async ({ page }) => {
+test("the card's View profile sits right under your rank, lined up with it, 44 px tall, and opens your profile (Eric, Dec 24)", async ({ page }) => {
   await named(page, "Columned");
-  await page.setViewportSize(desktop() ? { width: 1440, height: 900 } : { width: 390, height: 844 });
-  await page.goto("/");
-  const card = (await page.locator(".fd-hero").boundingBox())!;
-  const link = page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true });
-  await expect(link).toHaveText("View profile");
-  const b = (await link.boundingBox())!;
-  const chevron = (await link.locator("svg").boundingBox())!;
-  const inset = card.x + card.width - (chevron.x + chevron.width);
-  expect(inset, "the chevron's inset from the right").toBeGreaterThanOrEqual(14);
-  expect(inset, "the chevron's inset from the right").toBeLessThanOrEqual(18);
-  expect(card.y + card.height - (b.y + b.height), "the box's bottom, near the card's").toBeLessThanOrEqual(14);
-  expect(b.height, "tap height").toBeGreaterThanOrEqual(44);
-  await link.click();
+  for (const [w, h] of desktop() ? [[1440, 900], [900, 700]] as const : [[390, 844], [440, 786], [360, 640]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    const link = page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true });
+    await expect(link).toHaveText("View profile");
+    const rank = (await page.locator(".fd-hero-sub").boundingBox())!;
+    const words = (await link.locator(".fd-hero-profile-text").boundingBox())!;
+    expect(Math.abs(words.x - rank.x), `${w}×${h}: lined up with the rank`).toBeLessThanOrEqual(1);
+    expect(words.y - (rank.y + rank.height), `${w}×${h}: under the rank`).toBeGreaterThanOrEqual(0);
+    expect(words.y - (rank.y + rank.height), `${w}×${h}: right under it`).toBeLessThanOrEqual(10);
+    expect((await link.boundingBox())!.height, "tap height").toBeGreaterThanOrEqual(44);
+  }
+  await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toBeVisible();
+});
+
+test("the card's Tutorial button fills its bottom right corner and covers none of your name, rank or View profile, whatever mode is picked (Eric, Dec 24)", async ({ page }) => {
+  // (A 16-letter name: the layout watch's phones 720 to 780 px tall, where it took three lines and "View profile" went under the button.)
+  await named(page, "Maximilian Wolfe");
+  for (const [w, h] of desktop() ? [[1440, 900], [900, 700]] as const : [[390, 844], [440, 786], [390, 760], [390, 740], [360, 760], [360, 720], [390, 664], [360, 640]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const at of ["/?nolanding", "/?nolanding&mode=crowd"]) {
+      await page.goto(at);
+      await expect(page.getByTestId("home-tutorials")).toBeVisible({ timeout: 30_000 });
+      const r = await page.evaluate(() => {
+        const T = (s: string) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(s)!); return g.getBoundingClientRect(); };
+        const card = document.querySelector(".fd-hero")!.getBoundingClientRect();
+        const tut = document.querySelector(".tl-home")!.getBoundingClientRect();
+        const hit = (q: DOMRect) => tut.left < q.right && q.left < tut.right && tut.top < q.bottom && q.top < tut.bottom;
+        return { right: Math.round(card.right - tut.right), bottom: Math.round(card.bottom - tut.bottom), over: [".fd-hero-name", ".fd-hero-sub", ".fd-hero-profile-text"].filter((s) => hit(T(s))) };
+      });
+      expect(r, `${w}×${h} ${at}`).toEqual({ right: 0, bottom: 0, over: [] });
+    }
+  }
 });
 
 /**
@@ -683,21 +703,6 @@ test("phone: View profile never covers your name, its icon or its level (small c
         expect(Math.min(r.link.b, o.b) - Math.max(r.link.y, o.y), `${label}: ${k} overlap`).toBeLessThanOrEqual(14);
       }
     } else expect(r.boxHits, `${label}: the link's box over your name, icon or level`).toEqual(expect.not.arrayContaining(["name", "icon", "level"]));
-  }
-});
-
-test("computer: View profile moves nothing else on home (the same boxes with and without it)", async ({ page }) => {
-  test.skip(!desktop(), "the computer's layout");
-  await named(page, "Columned");
-  for (const [w, h] of [[1440, 900], [1536, 864]] as const) {
-    await page.setViewportSize({ width: w, height: h });
-    await page.goto("/");
-    await expect(page.getByRole("main").getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
-    const boxes = () => page.evaluate(() => ["main .fd-hero", ".fd-hero-id", ".fd-hero-name", ".fd-hero .fd-pawn-hero", ".fd-play-col", ".fd-right", ".fd-side"].map((s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [s, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }));
-    const shown = await boxes();
-    await page.addStyleTag({ content: ".fd-hero-profile{display:none !important}" });
-    const hidden = await boxes();
-    expect(shown, `${w}×${h}: home's boxes with View profile, and without`).toEqual(hidden);
   }
 });
 
@@ -923,7 +928,7 @@ test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a cra
   await expect(play).toBeVisible();
 });
 
-test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card from 360 px", async ({ page }) => {
+test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card", async ({ page }) => {
   test.skip(desktop(), "a phone's widths");
   await named(page, LONG_NAME);
   for (const scheme of ["light", "dark"] as const) {
@@ -949,8 +954,8 @@ test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-charact
           linkClear: !hit(link, box) && !hit(link, T(document.querySelector(".fd-hero-sub")!)),
         };
       });
-      // (Whole at the known phone widths, 360 and 390; at 320, under them, this widest of names ends in "…" on its third line.)
-      expect(cut, `${width} px, ${scheme}`).toEqual({ cut: width === 320, inCard: true, linkClear: true });
+      // (Whole at every width, 320 too since Dec 24: a long name is in smaller letters beside the pawn.)
+      expect(cut, `${width} px, ${scheme}`).toEqual({ cut: false, inCard: true, linkClear: true });
     }
   }
 });

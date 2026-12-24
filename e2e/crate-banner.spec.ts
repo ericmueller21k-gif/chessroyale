@@ -537,6 +537,18 @@ for (const motion of ["no-preference", "reduce"] as const)
     await expect(layer).toHaveCount(0);
   });
 
+/** The tallest end card (shiny, an etching, the longest description: scene `bonus-opening`) on an upright tablet, the tightest: its foot was cut. */
+test("crates: the end card with both items ends above the page's foot on an upright tablet", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/?scene=bonus-opening");
+  const { card, pair } = bonusParts(page);
+  await expect(pair).toBeVisible({ timeout: 60_000 });
+  await expect(card.getByTestId("reveal-etching")).toBeVisible();
+  await expect(card.locator(".reveal-shiny")).toBeVisible();
+  // (Polled: the card's last scale-in frames.)
+  await expect.poll(async () => { const b = (await card.boundingBox())!; return 1024 - (b.y + b.height); }).toBeGreaterThanOrEqual(8);
+});
+
 /**
  * Bonus crates held from before Dec 23 stay yours: the row counts them, they open with their key as any crate, and give no bonus, even
  * asked. And an opening left unseen by the older app, its bonus a crate you were given, comes back to its item's card alone.
@@ -544,6 +556,8 @@ for (const motion of ["no-preference", "reduce"] as const)
 test("crates: a bonus crate held from before opens as ever and gives none; an older app's unseen opening comes back to its item", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(2 * 60_000);
   const { layer, card, bonus, pair } = bonusParts(page);
+  // (The narrowest phone: the line keeps to one row.)
+  await page.setViewportSize({ width: 320, height: 568 });
   await named(page, "Bonus Holder");
   await giveCrates(page, "bonus:winter-1", 1, 1);
   await page.goto("/shop?crates&bonus=beta-001");
