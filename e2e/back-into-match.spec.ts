@@ -194,7 +194,14 @@ test("a 1 v 1 being played, the app opened at its front page: back into the game
   const slow = await slowly(page);
   await page.reload();
   await expect(page.locator(".dv-status")).toContainText(/move/, { timeout: 30_000 });
+  slow.ms = 4000;
   await resignsAndReloads(page, slow, "1 v 1");
+  // (Nobody was just found: its waiting page leaves the words out and keeps their two lines' room, then the end page comes.)
+  const finding = page.locator(".dv-st-finding");
+  await expect(finding).toHaveText("");
+  expect(await finding.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(2.39);
+  await page.screenshot({ path: test.info().outputPath("resigned-waiting.png") });
+  await expect(page.getByRole("button", { name: "Play again" })).toBeVisible({ timeout: 20_000 });
   await page.goto("/?nolanding&debug");
   await isHome(page);
   for (const p of [page, other]) await p.context().close();

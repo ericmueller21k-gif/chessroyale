@@ -931,6 +931,10 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   never a catwalk square. No more talking range (`SHOP_FEEL.talkRange` is gone). Every shop's squares are checked walkable and
   reachable from the door: `packages/app/test/shop-talk-front.test.ts`.
   [2026-11-21-shopkeepers-talk-in-front.md](../decisions/2026-11-21-shopkeepers-talk-in-front.md).
+- **The Shopkeeper clear of the chat on a phone** (Dec 24, [decision](../decisions/2026-12-24-layout-fixes-20.md)): as you walk in, the view
+  is lowered (`lowerView`, ShopRoom.tsx) until he and his name tag are under the chat box's own bottom edge (`phoneChatFoot`, chat.ts:
+  the stylesheet's box, never measured, so the chat's mode moves nothing), and it eases back to nothing by the counter. Under 600 px only;
+  numbers in `SHOP_FEEL.keeperClear`. `e2e/town-chat-box.spec.ts` checks all 14 shops at four phone sizes.
 - **A panel stands in the middle of the room** (Nov 20, Eric: "the whole box itself should be centered"): the crate's card and a
   keeper's panel (the Battle Tower's clerk: `.town-mid`, ShopRoom.tsx `cardMid`) stand centered in the room with no tail; on a phone,
   where one reaches over the walking keys' column, in the middle of the room above them (`cardFloor`). The small cards stay over their

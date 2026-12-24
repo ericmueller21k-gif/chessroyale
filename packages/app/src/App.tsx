@@ -1088,8 +1088,8 @@ export function App() {
    * interrupted one is never a loss. Its result's Home goes back to the search's stage; its Play again is another random boss.
    */
   const bossWaitRef = useRef(false);
-  /** Into a ranked game (from the queue, or a link to it). Found while you browse: a sound and a buzz, then the stage. */
-  const joinDuel = (code: string) => {
+  /** Into a ranked game (from the queue, or `back`: from a link to it). Found while you browse: a sound and a buzz, then the stage. */
+  const joinDuel = (code: string, back = false) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
       nav.home();
@@ -1102,7 +1102,7 @@ export function App() {
     }
     bossWaitRef.current = false;
     setDuelAway(false);
-    const d = new NetDuel(code.toUpperCase());
+    const d = new NetDuel(code.toUpperCase(), false, back);
     setDuel((old) => {
       old?.dispose();
       return d;
@@ -1631,13 +1631,13 @@ export function App() {
       void duelStatus(duelRejoin.code).then((st) => {
         if (leftWait.current) return;
         if (st) heardNow();
-        if (st?.open !== false && st?.phase !== "over") joinDuel(duelRejoin.code);
+        if (st?.open !== false && st?.phase !== "over") joinDuel(duelRejoin.code, true);
         else forgetDuel(duelRejoin.code);
         setRejoining(false);
       });
     } else if (duelLinkCode) {
       duelLinkUsed.current = true;
-      joinDuel(duelLinkCode);
+      joinDuel(duelLinkCode, true);
     } else if (profile) {
       duelLinkUsed.current = true;
       const saved = savedDuelQueue();

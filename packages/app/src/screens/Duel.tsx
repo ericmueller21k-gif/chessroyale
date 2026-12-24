@@ -164,6 +164,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
  * The versus moment (RANKED_1V1.versusMs, the game's own timing): the same stage, the opponent's pawn dropped onto
  * the empty platform with their name and rank. While the game object waits for both players (`waiting`), the
  * platform is still empty: their pawn arrives as the versus moment starts, so it holds for the whole of it.
+ * (Loaded again at the game's address, `snap.back`: nobody was just found, so the words are left out and their room stays, Dec 24.)
  */
 export function versusStage(snap: DuelSnapshot, puzzle = false) {
   const you = snap.you;
@@ -178,11 +179,11 @@ export function versusStage(snap: DuelSnapshot, puzzle = false) {
   );
   return (
     <DuelStage
-      label={there ? t("duel.opponentFound") : t("duel.opponentFoundDots")}
+      label={there ? t("duel.opponentFound") : snap.back ? t("notices.connecting") : t("duel.opponentFoundDots")}
       you={side(you)}
       them={there ? side(other(you)) : null}
       head={stageHead()}
-      waiting={<span class="dv-st-finding">{t("duel.opponentFoundDots")}</span>}
+      waiting={<span class="dv-st-finding">{!snap.back && t("duel.opponentFoundDots")}</span>}
       puzzle={puzzle}
     >
       {/* (From PLAY's search: the line in the puzzle's place and the row greyed, so the pawns stay where they were.) */}
