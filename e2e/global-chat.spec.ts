@@ -44,6 +44,31 @@ async function turnOn(page: Page) {
 
 const field = (p: Page) => p.getByRole("region", { name: "Global chat" }).getByRole("textbox", { name: "Send a message" });
 
+test("your account still on its way: the chat says nothing of its switch, at its size; then its words (Dec 24: Auto chess said \"Chat is off\" to a player who has it on)", async ({ browser }) => {
+  desktopOnly();
+  const ann = await player(browser, `Ann${run}`, `t0${run}`);
+  await expect.poll(async () => ((await (await ann.request.get("/api/me")).json()) as { chatOn: boolean }).chatOn).toBe(true);
+  let go = () => {};
+  const held = new Promise<void>((r) => (go = r));
+  await ann.route(/\/api\/me(\?|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await ann.goto(`/autochess?chatroom=t0${run}`);
+  const chat = ann.getByRole("region", { name: "Global chat" });
+  await expect(chat).toBeVisible({ timeout: 30_000 });
+  const boxes = () => ann.evaluate(() => [".gchat", ".gchat-feed", ".gchat-band", ".gchat-field"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+  await expect(chat).not.toContainText("Chat is off");
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toHaveCount(0);
+  await expect(field(ann)).toBeDisabled();
+  await expect(field(ann)).toHaveAttribute("placeholder", "");
+  const waiting = await boxes();
+  go();
+  await expect(field(ann)).toBeEnabled({ timeout: 15_000 });
+  await expect(field(ann)).toHaveAttribute("placeholder", "Send a message");
+  expect(await boxes(), "nothing moves as the words come").toEqual(waiting);
+});
+
 test("chat is off by default; turning it on shows the notice once (Not now keeps it off), kept with the account; then typing: a line with our emoji, seen by another player, the filter, and one message every 5 s", async ({ browser }) => {
   desktopOnly();
   test.setTimeout(180_000);

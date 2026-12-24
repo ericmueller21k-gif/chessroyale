@@ -888,7 +888,9 @@ export function HomeScreen({
   const bots = (mode === "classic" ? S.lobbySize : CROWD_SIZE) - 1;
   // The line above PLAY: what PLAY does, for this pick and way of being matched. Always one line, never empty (Eric, Nov 9: "let's make
   // that line always say something"; each fits 320 px: e2e/home-ranked.spec.ts).
-  const hint = !mode ? (
+  // (Searching while you browse: the search's own mode, whatever is picked here. A friend whose party's leader pressed PLAY has picked none.)
+  const lineMode = search?.mode ?? mode;
+  const hint = !lineMode ? (
     // (Nothing picked yet.)
     t("home.tapMode")
   ) : resting ? (
@@ -898,12 +900,12 @@ export function HomeScreen({
     <button type="button" class="fd-link" onClick={onSignIn}>
       {t("signin.guestMode")}
     </button>
-  ) : mode === "squads" ? (
+  ) : lineMode === "squads" ? (
     <LeavesLine mode="squads" otherwise={search?.party ? t("home.squadsPartyHint", { s: fill }) : party ? t("home.queueWith", { n: SQUADS.partyMax - 1 }) : t("home.squadsHint", { s: fill })} />
-  ) : mode === "1v1" ? (
+  ) : lineMode === "1v1" ? (
     // (Your rank: in the panel. A lockout or the delayed queue says so here instead, L1.)
     <LeavesLine otherwise={t("home.duelHint")} />
-  ) : mode === "classic" && type !== "solo" ? (
+  ) : lineMode === "classic" && type !== "solo" ? (
     t("home.classicHint")
   ) : type === "solo" && !partyPicked ? (
     t("home.botsHint", { n: bots })

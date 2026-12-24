@@ -15916,6 +15916,19 @@ a.fd-row-link {
   .fd-queue-chat .qchat-lobby .qfeed-wrap {
     min-height: 28px;
   }
+  /* (Its feed is 33 px: a message's two lines fit in it whole, Dec 24.) */
+  .fd-queue-chat .qfeed.scroll {
+    padding-block: 1px;
+  }
+  .fd-queue-chat .qfeed.scroll :is(.qline, .qline-name) {
+    min-height: 16px;
+    line-height: 15px;
+  }
+  .fd-queue-chat .qfeed.scroll .qicon {
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+  }
 }
 /* An empty seat's dot stays until its pawn pops in, then fades. */
 .fd-seat.pop::before {

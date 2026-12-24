@@ -627,7 +627,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
 
       <section class="fd-section">
         <h2 class="fd-label">{t("settings.chat")}</h2>
-        <Toggle title={t("settings.chatTitle")} checked={typedOn} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
+        <Toggle title={t("settings.chatTitle")} checked={!!typedOn} disabled={typedOn === null} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
           {t("settings.chatInfo")}
         </Toggle>
         {turnOn.notice}

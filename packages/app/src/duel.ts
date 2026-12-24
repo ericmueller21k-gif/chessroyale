@@ -190,7 +190,7 @@ export interface DuelTalk {
    * Why your lines can't go at all, as for any chat line (MatchChat.typeLock): "off" is chat's opt-in, a tap away ("Turn on chat"); a
    * guest or a device too young reads only. Null: they can.
    */
-  lock(): "off" | "young" | "guest" | null;
+  lock(): "wait" | "off" | "young" | "guest" | null;
   /** Chat off on this device (the chat's own switch): no bubbles, and the buttons show grayed. */
   off(): boolean;
   /** The lines said from `since` (this device's time) to `now`, oldest first; a muted or blocked player's never. */

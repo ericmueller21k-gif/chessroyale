@@ -82,7 +82,7 @@ export const mayTownChat = () => !!account().profile?.user.signedIn && !tooYoung
  * it"; Dec 3: "the underage can just read like guests"): anyone with an account here, a guest's or a too-young device's too, once chat
  * is on (its opt-in, as every chat since Dec 3: the town audit's S3). With chat off the box keeps the bosses' and the server's lines.
  */
-export const mayReadTownChat = () => !!account().profile && chatOn();
+export const mayReadTownChat = () => !!account().profile && !!chatOn();
 /** Whether this device sees the other people in the town without being seen (a guest, Eric on #542): not on a device answered "too young". */
 export const mayWatchTown = () => !!account().profile && !tooYoung();
 /**
