@@ -432,7 +432,9 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
     if (end >= 0 && again && new Set(rec.slice(end).filter((r) => r.phase === "play").map((r) => r.fen)).size >= 2) break;
     if ((await phase(page)) === "results") break;
     const s = await yourTurn(page);
-    if (s && !played.has(s.fen)) {
+    // (Your first move after the cutscene waits until he's at rest: played at once, it can start his next action first, every turn. Dec 24.)
+    const rested = end < 0 || rec.slice(end).some((r) => r.phase === "play" && r.figure === "p_idle");
+    if (s && rested && !played.has(s.fen)) {
       played.add(s.fen);
       await submitMove(page, moveOf(s.fen, s.allowed, s.warn ? { from: s.warn.square } : undefined), s.fen);
     }
