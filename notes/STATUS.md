@@ -1354,6 +1354,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 01:36Z: #1751 held seats**: review of b84afdc15 = FIX FIRST (a lobby that never answers stops PLAY for the queue; old lobbies asked one by
   one; the queue screen can stay up when a session ended; no test for dropping started lobbies). Its helper has the list; the new sha goes
   to the same reviewer for a delta. Its CI run was canceled. #1748 is at 1976b8bae, back with the layout watch.
+- **Dec 24, 01:41Z: SIGN-UP APPROVED by Eric** ("In password field put the password requirement in gray light text that removes itself once you start
+  typing, other than that looks good, we should not allow username swaps after an account is made, or if we do it's just one per account").
+  Brief `notes/briefs/signup-password.md`, branch claude/signup-password, full lane with an independent review. My calls: 8+ characters, unique
+  names, one change per account, Google picks a username first.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
