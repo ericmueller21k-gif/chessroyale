@@ -48,6 +48,8 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 /** The game's sounds without the softening (a ride's bells, `gameBus(true)`): the master's level, straight to the speakers. */
 let bright: GainNode | null = null;
+/** Settings' previews (their ▶): as the game's sounds play, but heard with the Sound off, since a tap asked for them. */
+let preview: GainNode | null = null;
 /**
  * The boss music's own way to the speakers (music.ts, `musicBus`): at the master's level, but straight to them, not through the
  * low-pass (Eric, Nov 14: "it sounds much lower quality... we can't compromise on these songs").
@@ -122,7 +124,8 @@ function ensureContext() {
   // (Chrome: the audio device failed under it. It may still say "running", its clock moving, and play nothing.)
   c.addEventListener?.("error", () => markStale("context error"));
   master = ctx.createGain();
-  master.gain.value = MASTER_LEVEL;
+  levelNow = gameLevel();
+  master.gain.value = levelNow;
   musicOut = ctx.createGain();
   musicOut.gain.value = MASTER_LEVEL;
   musicOut.connect(ctx.destination);
@@ -133,8 +136,27 @@ function ensureContext() {
   master.connect(soften).connect(ctx.destination);
   out = soften;
   bright = ctx.createGain();
-  bright.gain.value = MASTER_LEVEL;
+  bright.gain.value = levelNow;
   bright.connect(ctx.destination);
+  preview = ctx.createGain();
+  preview.gain.value = MASTER_LEVEL;
+  preview.connect(soften);
+}
+
+/**
+ * The game's sounds are heard: the Sound switch on and the page shown. What's already playing, or laid ahead on the audio clock (a crate
+ * opening's ticks and sting, a tutorial line), goes quiet with either and comes back with it, in about 30 ms, so there's no click (Dec 24).
+ */
+const gameLevel = () => (muted || pageHidden() ? 0 : MASTER_LEVEL);
+let levelNow = MASTER_LEVEL;
+function levelGame() {
+  const level = gameLevel();
+  if (!ctx || level === levelNow) return;
+  levelNow = level;
+  for (const g of [master, bright]) {
+    g?.gain.cancelScheduledValues(ctx.currentTime);
+    g?.gain.setTargetAtTime(level, ctx.currentTime, 0.01);
+  }
 }
 
 let loading = false;
@@ -255,6 +277,7 @@ export function audioLeft() {
 export function audioReturned() {
   const c = ctx;
   note(pageHidden() ? "page hidden" : `page back (${c?.state ?? "no sound yet"})`);
+  levelGame();
   if (pageHidden()) {
     // (Hidden: the checks below run when it shows again; a blur before it doesn't count.)
     leftAt = -1;
@@ -275,6 +298,7 @@ function rebuildAudio() {
   master = null;
   musicOut = null;
   bright = null;
+  preview = null;
   const close = () => {
     try {
       void old?.close().catch(() => undefined);
@@ -389,6 +413,7 @@ export function setMuted(m: boolean) {
   } catch {
     // Not important.
   }
+  levelGame();
   listeners.forEach((l) => l());
 }
 export function onMuteChange(fn: () => void): () => void {
@@ -466,13 +491,13 @@ function castleSample(at: number) {
   pieceSample("move", at);
   pieceSample("move", at + 0.11, 0.8);
 }
-function startBuffer(buf: AudioBuffer, at: number, level: number, rate: number) {
+function startBuffer(buf: AudioBuffer, at: number, level: number, rate: number, to = master!) {
   const src = ctx!.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate;
   const g = ctx!.createGain();
   g.gain.value = level;
-  src.connect(g).connect(master!);
+  src.connect(g).connect(to);
   src.start(at);
 }
 
@@ -484,12 +509,13 @@ export function previewPieceSound(kind: PieceSoundKind, id: string): void {
   const option = pieceSoundOption(kind, id);
   (globalThis as { __soundLog?: string[] }).__soundLog?.push(`preview:${kind}:${option.id}`);
   unlockAudio();
+  stopReelPreview();
   const c = ctx;
-  if (!c || !master) return;
+  if (!c || !preview) return;
   void loadFile(option.file).then(async (buf) => {
     if (!buf || ctx !== c) return;
     await c.resume().catch(() => undefined);
-    startBuffer(buf, c.currentTime + 0.005, 1, 1);
+    if (ctx === c && preview) startBuffer(buf, c.currentTime + 0.005, 1, 1, preview);
   });
 }
 
@@ -857,9 +883,17 @@ export function setReelVoice(v: ReelVoice) {
   }
 }
 
-/** A whole roulette in a voice, to hear it in Settings: the slowing steps, then the winner's three tones. */
+let reelPreview: ReturnType<typeof setTimeout>[] = [];
+/** Stops a roulette being previewed: another ▶, or Settings left. */
+export function stopReelPreview() {
+  reelPreview.forEach(clearTimeout);
+  reelPreview = [];
+}
+/** A whole roulette in a voice, to hear it in Settings (with the Sound off too): the slowing steps, then the winner's three tones. */
 export function previewReel(voice: ReelVoice) {
   unlockAudio();
+  stopReelPreview();
+  rouletteStep = 0;
   // About 1.9 s over 11 steps, each a little longer than the last, as the reveal's reel slows.
   const raw = Array.from({ length: 11 }, (_, i) => Math.pow(1.22, i));
   const scale = 1900 / raw.reduce((a, b) => a + b, 0);
@@ -867,10 +901,10 @@ export function previewReel(voice: ReelVoice) {
   let last = 0;
   for (const d of raw) {
     last = at;
-    setTimeout(() => play("reel", voice), at);
+    reelPreview.push(setTimeout(() => play("reel", voice), at));
     at += d * scale;
   }
-  setTimeout(() => play("select", voice), last + 450);
+  reelPreview.push(setTimeout(() => play("select", voice), last + 450));
 }
 
 const ARPEGGIO = [1, 1.26, 1.5, 2]; // C E G C
@@ -2389,6 +2423,12 @@ export function warmCrateSounds(tier?: string): void {
   warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
+/** The forge's clang and its tier's sting (scoresheets/Forge.tsx), made ahead the same way as its flow opens. */
+export function warmForgeSounds(sting: string): void {
+  warmSounds(["strangerClang"]);
+  warmMade([["crate", sting]]);
+}
+
 /**
  * A champion's opening's sounds (champion-open/timeline.ts `openCues`) and his own, made ahead the same way. Resolves once they're all made,
  * or after `capMs`; at once when muted. (It waits whether or not the sound is on yet: one just waking from the tap would play a sting
@@ -2436,7 +2476,7 @@ export const crateSoundMade = (name: string): boolean => !!ctx && cached(["crate
 /**
  * Plays the crate opening's cues (crate-open/timeline.ts `cues`: each a piece and its time in ms) on the audio clock, starting
  * `leadMs` from now, when the picture's clock starts too: so no click waits on a frame. Returns a stop for all of them (the opening
- * closed part way, or "Open another"). Muted, hidden or without sound, nothing plays; muted part way, it goes quiet.
+ * closed part way, or "Open another"). Muted, hidden or without sound, nothing plays; muted or hidden part way, it goes quiet (`levelGame`).
  */
 export function playCrateCues(list: readonly { at: number; sound: string }[], leadMs: number): () => void {
   (globalThis as { __soundLog?: string[] }).__soundLog?.push(`crateOpen:${ctx?.state ?? "none"}${muted ? ":muted" : ""}`);
@@ -2469,9 +2509,7 @@ export function playCrateCues(list: readonly { at: number; sound: string }[], le
     if (q.at < 1000 || cached(["crate", q.sound], c.sampleRate)) lay(q);
     else timers.push(setTimeout(() => lay(q), leadMs + q.at - 1000));
   }
-  const quiet = onMuteChange(() => out.gain.setValueAtTime(muted ? 0 : 1, c.currentTime));
   return () => {
-    quiet();
     timers.forEach(clearTimeout);
     for (const src of sources) {
       try {
@@ -2518,22 +2556,28 @@ export const questSound = (s: QuestSound) => play(s === "tick" ? "questTick" : "
 /** A quest pack's done sound fetched ahead, as the overlay opens to show progress (the placeholder is made as it plays). */
 export const warmQuestSounds = () => warmSounds(["questDone"]);
 
-/** Plays a sound; `voice` previews a roulette voice without choosing it (Settings → Sound, "Reveal sound"). */
+/** Plays a sound; `voice` previews a roulette voice without choosing it, the Sound on or off (Settings → Sound, "Reveal sound"). */
 export function play(name: SoundName, voice?: ReelVoice, own?: (t: number) => void) {
   // Tests read this log (set window.__soundLog = [] to start one).
   (globalThis as { __soundLog?: string[] }).__soundLog?.push(`${name}:${ctx?.state ?? "none"}${muted ? ":muted" : ""}`);
   note(`play ${name}: ${ctx?.state ?? "none"}${ctx ? ` t=${ctx.currentTime.toFixed(2)}` : ""}${muted ? " muted" : ""}${pageHidden() ? " hidden" : ""}`);
-  if (muted || !ctx || !master || pageHidden()) return;
+  if ((muted && !voice) || !ctx || !master || pageHidden()) return;
+  levelGame();
   // (Running; or a new context waking inside the tap that made it: the sound starts as it wakes.)
   if (ctx.state !== "running" && !(ctx.state === "suspended" && nowMs() < wakingUntil)) return;
   const chosen = reelVoice;
-  if (voice) reelVoice = voice;
+  const real = master;
+  if (voice) {
+    reelVoice = voice;
+    master = preview;
+  }
   try {
     (own ?? SOUNDS[name])(ctx.currentTime + 0.005);
   } catch {
     // Ignore audio errors.
   } finally {
     reelVoice = chosen;
+    master = real;
   }
 }
 

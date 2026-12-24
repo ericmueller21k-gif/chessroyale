@@ -11,6 +11,9 @@ const node = (extra: object = {}) => {
   const n = { to: [] as unknown[], connect: (x: unknown) => (n.to.push(x), x), ...extra };
   return n;
 };
+type Node = ReturnType<typeof node> & { gain?: { value: number } };
+/** How loud a node comes out at the speakers: its way there, gain by gain. */
+const heard = (n: Node, c: FakeContext): number => ((n as unknown) === c.destination ? 1 : (n.gain?.value ?? 1) * n.to.reduce<number>((sum, x) => sum + heard(x as Node, c), 0));
 class FakeContext {
   static made: FakeContext[] = [];
   static rate = 48000;
@@ -27,10 +30,20 @@ class FakeContext {
   constructor() {
     FakeContext.made.push(this);
   }
-  createGain = () => node({ gain: { value: 1 } });
+  createGain = () => {
+    // (A gain eased to a level is taken as there.)
+    const to = (v: number) => (gain.value = v);
+    const gain = { value: 1, cancelScheduledValues: () => undefined, setTargetAtTime: to, setValueAtTime: to, exponentialRampToValueAtTime: to };
+    return node({ gain, disconnect: () => undefined });
+  };
   createBiquadFilter = () => node({ type: "", frequency: { value: 0 }, Q: { value: 0 } });
   createBuffer = (_ch: number, len: number) => ({ getChannelData: () => new Float32Array(len) });
-  createBufferSource = () => node({ buffer: null, playbackRate: { value: 1 }, start: () => this.started++ });
+  sources: Node[] = [];
+  createBufferSource = () => {
+    const src = node({ buffer: null, playbackRate: { value: 1 }, start: () => this.started++, stop: () => undefined });
+    this.sources.push(src);
+    return src;
+  };
   resume() {
     this.resumes++;
     if (FakeContext.hang || this.state === "closed") return new Promise<void>(() => undefined);
@@ -436,5 +449,103 @@ describe("a recorded file let go while it decodes (Dec 6, audit pass 3 item 45)"
     decodeDone(buf);
     await again;
     expect(sound.decodedFilesNow()).toEqual([url]);
+  });
+});
+
+describe("a sound already playing (Dec 24)", () => {
+  const show = (v: "visible" | "hidden") => {
+    visibility = v;
+    docListeners.get("visibilitychange")?.();
+  };
+  /** A crate opening's cues, laid ahead on the audio clock: how loud its last one comes out, now. */
+  const opening = () => {
+    sound.playCrateCues([{ at: 0, sound: "tick0a" }], 0);
+    const src = last().sources.at(-1)!;
+    return () => heard(src, last());
+  };
+
+  it("goes quiet with the Sound switch, and comes back with it", () => {
+    sound.play("tick");
+    const src = last().sources.at(-1)!;
+    const full = heard(src, last());
+    expect(full).toBeGreaterThan(0);
+    sound.setMuted(true);
+    expect(heard(src, last())).toBe(0);
+    sound.setMuted(false);
+    expect(heard(src, last())).toBe(full);
+  });
+
+  it("goes quiet as the page is put away (a crate opening's ticks and sting are laid ahead), and comes back with it", () => {
+    const loud = opening();
+    const full = loud();
+    expect(full).toBeGreaterThan(0);
+    show("hidden");
+    expect(loud()).toBe(0);
+    show("visible");
+    expect(loud()).toBe(full);
+  });
+
+  it("the page back with the Sound off: still quiet; a context made while it's off starts quiet", () => {
+    const loud = opening();
+    sound.setMuted(true);
+    show("hidden");
+    show("visible");
+    expect(loud()).toBe(0);
+    last().on.get("error")?.();
+    clock += 1000;
+    sound.wakeAudio();
+    expect(FakeContext.made).toHaveLength(2);
+    expect((sound.gameBus()!.out as unknown as Node).gain!.value).toBe(0);
+    sound.setMuted(false);
+    expect((sound.gameBus()!.out as unknown as Node).gain!.value).toBe(0.9);
+  });
+});
+
+describe("Settings' Reveal sound preview (Dec 24)", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+  afterEach(() => void vi.useRealTimers());
+  const log = () => (globalThis as { __soundLog?: string[] }).__soundLog!.filter((x) => /^(reel|select):/.test(x));
+
+  it("plays with the Sound off, as the Move and Capture previews do", () => {
+    sound.setMuted(true);
+    const tones: Node[] = [];
+    const c = last() as unknown as { createOscillator: () => Node };
+    c.createOscillator = () => {
+      const param = () => ({ value: 0, setValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined });
+      const o = node({ type: "", frequency: param(), detune: param(), start: () => undefined, stop: () => undefined });
+      tones.push(o);
+      return o;
+    };
+    sound.previewReel("pan");
+    vi.advanceTimersByTime(5000);
+    expect(tones.length).toBeGreaterThan(11);
+    expect(tones.every((o) => heard(o, last()) > 0)).toBe(true);
+    // (The game's own sounds stay off.)
+    const before = tones.length;
+    sound.play("reel");
+    expect(tones).toHaveLength(before);
+  });
+
+  it("a second ▶ cuts the first off, and so does leaving Settings: never two at once, nothing after", () => {
+    sound.previewReel("pan");
+    vi.advanceTimersByTime(300);
+    const first = log().length;
+    sound.previewReel("marimba");
+    vi.advanceTimersByTime(5000);
+    expect(log().length - first).toBe(12);
+    sound.previewReel("pan");
+    vi.advanceTimersByTime(300);
+    const heardBy = log().length;
+    sound.stopReelPreview();
+    vi.advanceTimersByTime(5000);
+    expect(log()).toHaveLength(heardBy);
+  });
+});
+
+describe("the forge's sounds (Dec 24)", () => {
+  it("are made as its flow opens, not on the page as the sword comes down", async () => {
+    expect(sound.crateSoundMade("sting-rare")).toBe(false);
+    sound.warmForgeSounds("sting-rare");
+    await vi.waitFor(() => expect(sound.crateSoundMade("sting-rare")).toBe(true));
   });
 });
