@@ -130,13 +130,13 @@ test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban 
   // The account's own sign-in cookie never gets it past: a session of its own (the mark cleared) is refused, and ended.
   const token = `e2e${Date.now().toString(36)}${"x".repeat(30)}`;
   await localSql(page, "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", createHash("sha256").update(token).digest("hex"), id, Date.now(), Date.now() + 86_400_000);
-  // (A plain page first: an answer still on its way to the app's page would land after the clear and take the new cookie away.)
+  // (From a plain page, where no late answer to the app's page can take the new cookie away; then the app is opened once, since a second
+  // load could cut the first one's ban answer off between the session's end and the browser's mark.)
   await page.goto("/robots.txt");
+  await page.evaluate(() => localStorage.clear());
   await page.context().clearCookies();
   await page.context().addCookies([{ name: "hc_session", value: token, url: page.url() }]);
   await page.goto("/faq");
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
   await onlyTheBan(page);
   expect(await localSql(page, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", id)).toEqual([{ n: 0 }]);
 
