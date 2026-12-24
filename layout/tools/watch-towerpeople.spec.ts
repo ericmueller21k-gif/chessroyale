@@ -5,6 +5,8 @@ import { submitMove, tapInTown, test } from "../../e2e/helpers.ts";
 import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { only, shooter } from "./shots.ts";
+import { endPage } from "./watch-endpage.ts";
+import { sayChat } from "./watch-saychat.ts";
 /**
  * The Battle Tower climbed by three real players, the one way players fight a boss together (since Dec 17): the clerk's Invite friends, the invite on a friend's home, READY, Start together, floor 1 won (?win=1), its result, back in the floor room, floor 2 for a few turns
  * with chat, one missing a move and leaving, then the host's leaving. Seen by the host (h) and a friend (g): tp-<nn>-<what>-h|g. STILLS_OUT; towerpeople.json has the log. TP_PART=leave, at the usual pace: how long the invite lobby shows before a floor, and floor 1 as first one, then the other leaves.
@@ -38,6 +40,13 @@ for (const v of SIX) if (only([v]).length)
     const start = clerk.getByRole("button", { name: "Start together", exact: true }); await expect(start).toBeEnabled({ timeout: 30_000 }); await start.click(); await wait(900); await both("elevator");
     const floor = async (f: number) => { for (const p of [h, g]) await expect.poll(async () => (await floorNow(p))?.floor ?? null, { timeout: 90_000 }).toBe(f); await wait(500); await both(`f${f}-room`); await wait(1800); await both(`f${f}-room-2`); let was = ""; for (const t0 = Date.now(); Date.now() - t0 < 120_000; await wait(120)) { const k = await phase(h); if (k !== was) { was = k; log.push(`floor ${f} ${k}`); if (k !== "none") { await wait(250); await both(`f${f}-${k}`); } } if (k === "play") break; } await wait(1500); await both(`f${f}-start`); await wait(4500); await both(`f${f}-line`); };
     await floor(1); await lobbies("floor 1");
+    if (process.env.TP_PART === "saychat") { await sayChat(g, `tower ${v.id}`, (w) => one(G, w, "g")); for (const p of [h, g]) await p.context().close(); return; }
+    if (process.env.TP_PART === "winalone" || process.env.TP_PART === "wintwo") {
+      const quit = async (p: Page) => { await p.getByRole("button", { name: "Match options" }).click(); await p.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click(); await p.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click(); await wait(600); await p.goto("/?nolanding&debug").catch(() => undefined); };
+      const say = async (w: string) => { console.log(`ENDPAGE ${v.id} tower ${process.env.TP_PART} ${w} ${JSON.stringify(await endPage(g))}`); await one(G, `end-${w}`, "g"); };
+      await quit(x); if (process.env.TP_PART === "winalone") await quit(h); else await submitMove(h, "h5f7"); await wait(1500); await submitMove(g, "h5f7"); await expect(g.locator("[data-tower-result]")).toBeVisible({ timeout: 90_000 }); await wait(900); await say("0"); await wait(8000); await say("1");
+      if (process.env.TP_PART === "wintwo") { await h.goto("/?nolanding&debug"); await wait(4000); await say("2-friend-gone"); } for (const p of [h, g]) await p.context().close(); return;
+    }
     if (process.env.TP_PART === "leave") {
       for (const p of [h, g, x]) await playQuiet(p, { timeout: false }).catch(() => undefined); await expect.poll(() => phase(g), { timeout: 60_000 }).not.toBe("play"); await expect.poll(() => phase(g), { timeout: 60_000 }).toBe("play"); await x.context().close(); await wait(4000); await both("one-gone");
       await h.getByRole("button", { name: "Match options" }).click(); await h.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click(); await h.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click(); await wait(4000); await one(G, "two-gone", "g");

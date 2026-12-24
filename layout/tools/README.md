@@ -165,6 +165,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Whether the Squads party's card fits | `watch-partyfit` |
 | A draw offered, declined and offered again in a 1 v 1; every greeting in its tile | `watch-drawoffer` (`DO_TILES=1`: the tiles only) |
 | The chat field's hint at eleven phone widths | `watch-hints` (`HI_MODE`) |
+| A boss battle's end page when a friend left, or stayed and then went home | `watch-endalone` (`EA_PART=gone` or `stay`); the tower: `watch-towerpeople` (`TP_PART=winalone` or `wintwo`) |
+| A public raid's end page (about 6 minutes) | `watch-raidend` |
+| The champion's words over the open Chat, typing and pickers, every frame after its paint | `watch-champbox` (`CB_CHAT=1`), `watch-towerpeople` (`TP_PART=saychat`), `watch-roomin` (`RI_SAY=1`) |
 | The Hidden Boss's room into his battle | `watch-roomin` |
 | Two real players in a 50 v 50 on opposite teams, or three in a raid | `watch-crowdpeople` (`CP_MODE=crowd\|raid`, `CP_MIN=32`, `CP_LEAVE=1`). A 50 v 50 takes 11 to 17 minutes |
 | Three real players into a tower floor, every frame: all there, one slow, gone, offline, leaving | `watch-floorin` (`FI_PART`; `FI_NAMES`, `FI_GONE`, `FI_AT`, `FI_WAY=down`) |
