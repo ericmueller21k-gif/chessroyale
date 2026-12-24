@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 24, 2026 (15:15 UTC), the tenth shift. Findings 106 to 125 were looked at again on main: 17 are fixed (section 5), and a small part is left of 107, 115 and 122. Layout fixes 18 waits for its next sha (136 and two small ones). 126 and 130 to 135 are with layout fixes 17b. Newest main checked: `ef91f9ed6`.
+**Last update:** December 24, 2026 (17:35 UTC), the tenth shift. Findings 106 to 125 were looked at again on main: 17 are fixed (section 5), and a small part is left of 107, 115 and 122. Layout fixes 18 waits for its next sha (136 and two small ones). 126 and 130 to 135 are with layout fixes 17b. Newest main checked: `ef91f9ed6`.
 
 ## 1. The sizes
 
@@ -28,6 +28,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Fixed in #1679,** not on main yet. | [1100 × 800](found/24-computer-1100x800.webp) |
+| 137 | A shop in the town, as you walk in | phones: 440 × 786, 390 × 664 and 360 × 640, all 14 shops | **A tap on the Shopkeeper opens the chat's typing line, and you don't walk to him.** The town's chat box, see-through, lies over all of him in 10 of the 14 shops (those of Puddles, Alfil, Big Boy, Wrangler, Ginger, Folio, Smudgy, Boingo, Sawyer, and Moo & Moon) and over 60 to 80% of him in three (Babur, Hollow, and Chub & Chirp; in the last two he also stands half off the left edge). Only Grex's is free. Once you're at the counter nothing is covered, and the way out, the boss outside and his home never are. | [Picture](found/2026-12-24-main-137-keeper-under-chat.png) (four shops as you walk in, one at the counter, one at 360 × 640, outside) |
 | 127 | A 50 v 50 or a raid from the queue, the page loaded again in the middle | 440 × 786 and 1886 × 959, 12 of 12 reloads | **The queue's page comes back first:** "1 / 100, Finding players", for 0.25 to 1 second. | [Picture](found/2026-12-24-back-into-match-flash.png) (left) |
 | 128 | The same, and the app opened again from home | 1886 × 959, 7 of 7; phones less | **Then a page with only the players' list, no board and no boss,** for 0.5 to 1.4 seconds. On a phone the board was missing for 0.5 to 1.8 seconds (an empty page, seen on film once), and a raid's list starts as one row for about 0.3 seconds. | [Picture](found/2026-12-24-back-into-match-flash.png) (middle, and a raid on the right) |
 | 126 | The Chat tab in a boss battle with others | 390 × 664 and 360 × 640 | The messages have a strip 8 px high, so none can be read. At 440 × 786 it is 50 px, two lines. | [Picture](found/2026-12-24-fixes-15-back-dead.png) (last) |

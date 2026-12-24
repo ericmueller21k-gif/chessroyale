@@ -104,6 +104,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Home while your Squads party is in line, for the leader and a friend | `watch-partyline` |
 | Every boss's shop in Chess Town: the room, the Shopkeeper's card, his crate, buying it | `watch-bossshops` (`BS_HOMES`, `BS_N`) |
 | What a tap on the Shopkeeper does as you walk in | `watch-keepertap` (`KT_HOMES`, `KT_FRESH=1`) |
+| What the town's chat covers in a shop, as you walk in, at the counter and outside | `watch-shopcover` (`SC_HOMES`, `SC_OUT=1`) |
 | Resigned, then loaded again before the server answers: does the board you left show | `watch-resignback` (`RB_MODE`, `RB_WAY`, `RB_HOLD`) |
 | A shop person's name tag while they talk and after, every frame | `watch-keepertag` (`KG_HOMES=tower,moo,zebra`) |
 | The global chat and Settings' chat switch while your account loads | `watch-chatwait` (`CW_HOLD` ms, `CW_PAGES`) |
