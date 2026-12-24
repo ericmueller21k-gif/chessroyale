@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { ITEM_DEFS, RECLUSE_PHASE2, TRACKERS, adminCopy } from "@chessroyale/core";
+import { BOSS_POWERS, ITEM_DEFS, RECLUSE_PHASE2, TRACKERS, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
 import { BOARD_SEL, asAdmin, giveItems, keepMazeRun, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
@@ -392,9 +392,9 @@ test("Big Boy's tower on a slow phone: a block dropping on (the 9th), its wobble
 
 test("Sawyer on a slow phone: the split, the board saw and his first saw cut stay within budget, the first time they show", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
-  test.setTimeout(4 * 60_000);
+  test.setTimeout(5 * 60_000);
   await page.addInitScript(instrument);
-  // (?power=boardsaw: the split and the warning as the 2nd turn begins, the board saw on the 3rd, the first cut the 4th.)
+  // (?power=boardsaw: the split and the warning as the 2nd turn begins, the board saw on the 3rd.)
   await page.goto("/?debug&nolanding&clock=60&boss=sawyer&power=boardsaw&laststand=0");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -418,13 +418,23 @@ test("Sawyer on a slow phone: the split, the board saw and his first saw cut sta
   await move();
   // The board saw: he leaps on, revs, saws up the middle, the board splits.
   const saw = await through(() => phase(page).then((p) => p === "play"));
-  await move();
-  // The first saw cut.
-  const cut = await through(() => phase(page).then((p) => p === "play"));
   const powers = await page.evaluate(() => (window as any).match.boss.powers);
   expect(powers.split).toBeTruthy();
   expect(powers.boardSaw).toBeTruthy();
-  expect(powers.cut).toBeTruthy();
+  // The first saw cut, in a battle of its own: in the first it waits until his board saw is over (Eric, Dec 13: no other power around an
+  // ultimate). It comes from turn BOSS_POWERS.sawFirst, a turn later when no edge fits.
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await page.goto("/?debug&nolanding&clock=60&boss=sawyer&laststand=0");
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  let cut: ReturnType<typeof frameStats> | null = null;
+  for (let turn = 2; turn <= BOSS_POWERS.sawFirst + 3 && !cut; turn++) {
+    await move();
+    const frames = await through(() => phase(page).then((p) => p === "play"));
+    if (await page.evaluate(() => !!(window as any).match.boss.powers.cut)) cut = frames;
+  }
+  if (!cut) throw new Error("his first saw cut never came");
   console.log(`Sawyer (slowed phone): split ${f(split)}; board saw ${f(saw)}; cut ${f(cut)}`);
   for (const [what, s] of [["split", split], ["board saw", saw], ["cut", cut]] as const) {
     expect(s.p95, `${what}: 95th percentile frame (ms)`).toBeLessThan(50);
