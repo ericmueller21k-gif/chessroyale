@@ -40,7 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, coversMore, overHard, pageEdges, placeBubble, placeSize, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
+import { awayFigure, coversMore, overChat, overHard, pageEdges, placeBubble, placeSize, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -587,16 +587,16 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       if (!head) return !away;
       const entering = cv!.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
       const cur = placedRef.current;
-      // (While he acts they stay: speech-place.ts `wordsHead`.)
-      if (held && cur?.place && cur.w === w && cur.h === h) return true;
-      if (cur?.place && cur.w === w && cur.h === h && (entering || !cur.entering)) {
+      if (cur?.place && cur.w === w && cur.h === h && (held || entering || !cur.entering)) {
         // (Where it stands now, its own box: its pop-in's dip (gk-bubble-in's translate, BUBBLE_DIP lower) aside, as it was placed.)
         const r = e.getBoundingClientRect();
         const m = new DOMMatrixReadOnly(getComputedStyle(e).transform);
         const top = r.top - m.m42;
         const left = r.left - m.m41;
         const box = { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight };
-        if (stillFits(e, box, head, cur.place, away) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return true;
+        // (While he acts they stay (speech-place.ts `wordsHead`), but never over the chat's field or its newest line.)
+        if (held && !overChat(e, box)) return true;
+        if (!held && stillFits(e, box, head, cur.place, away) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return true;
       }
       const res = ownSize(e, () => placeBubble(e, head, ownSmall.current, away));
       if (!res) return true;
@@ -642,7 +642,16 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
     if (el.current) lined.observe(el.current);
     const t = setInterval(run, 100);
     addEventListener("resize", run);
+    // (A tap can change what's under his words, as Chat opened does: looked at before that frame is painted.)
+    let frame = 0;
+    const tapped = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(run);
+    };
+    addEventListener("click", tapped, true);
     return () => {
+      removeEventListener("click", tapped, true);
+      cancelAnimationFrame(frame);
       lined.disconnect();
       clearInterval(t);
       removeEventListener("resize", run);

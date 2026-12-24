@@ -16,7 +16,7 @@
  * - **Clear of the other bosses' heads** on a tower floor of several beside the board (`liftOver`): a box above its speaker that would
  *   cover another boss is lifted straight up past his top, its tail still pointing down at its speaker.
  * - Neither fits: null, and the box keeps its own place (SpeechBox then only keeps it on the screen).
- * - **Never over your own row** of the players' list in a phone's strip, nor Chat's newest line (Dec 24, `offYourRow`): under it, else over it; no
+ * - **Never over your own row** of the players' list in a phone's strip, nor Chat's field or newest line (Dec 24, `offYourRow`): under it, else over it; no
  *   room, he's quiet.
  *
  * `choosePlace` is pure (unit-tested); `placeBubble` reads the page and calls it.
@@ -312,6 +312,7 @@ export const TAIL_TIP = 10;
  */
 export function stillFits(e: HTMLElement, box: Box, head: Box, { tail, lift = 0, loose = false, row = false }: Place, away = false): boolean {
   const you = yourRow(e);
+  // (Over the chat's newest line for want of room: looked at again each time, so it's off it as soon as there is some.)
   if (you && hits(box, you)) return false;
   // (By your row: kept while it's clear of it and on the page. Not shown: looked at again each time, for room.)
   if (row) return tail !== "none" && box.right <= innerWidth && box.bottom <= pageEdges().bottom;
@@ -385,12 +386,16 @@ function otherBosses(e: Element): Box[] {
 /** A box above him reaches up over a computer's move list. */
 const overList = (e: Element, p: Place, w: number, h: number) => visibleBoxes(".mv-side", e).some((o) => hits({ left: p.left, top: p.top, right: p.left + w, bottom: p.top + h }, o));
 
+/** Your row, or with Chat open what's kept clear there: from its newest line down. `ends`: how far down his words may come, best first. */
+type Kept = Box & { ends?: number[] };
 /**
  * What his words keep off in the panel left of the champion (a phone's strip): your own row in the players' list, where it comes to rest (a
- * row slides to a new place, and a box moves off it once, not after it); with Chat open, the newest line (`chat`), where its feed has room
- * to show it; else the panel's foot, so on every tab his words are off your pawn alike. Null outside a battle with others (no tabs).
+ * row slides to a new place, and a box moves off it once, not after it); with Chat open, its newest line, where the feed has room to show
+ * it, and everything under the feed (the field you type in, its buttons, Send, an open picker): `ends` are the line's top, the feed's foot
+ * and the field's own top. On Moves the panel's foot, so on every tab his words are off your pawn alike. Null outside a battle with others
+ * (no tabs).
  */
-function yourRow(e: Element): (Box & { chat?: boolean }) | null {
+function yourRow(e: Element): Kept | null {
   if (!e.closest(".boss-dock.dk-strip")) return null;
   const row = document.querySelector<HTMLElement>(".dk-panel .tower-row.you");
   const r = row?.getBoundingClientRect();
@@ -400,11 +405,20 @@ function yourRow(e: Element): (Box & { chat?: boolean }) | null {
   }
   const panel = document.querySelector(".dk-panel:has(.bp-tabs)")?.getBoundingClientRect();
   if (!panel) return null;
-  const line = [...document.querySelectorAll(".dk-panel .qfeed.scroll > .qline")].at(-1)?.getBoundingClientRect();
   const feed = document.querySelector(".dk-panel .qfeed")?.getBoundingClientRect();
+  if (!feed) return { left: panel.left, right: panel.right, top: panel.bottom, bottom: panel.bottom, ends: [panel.bottom] };
+  const line = [...document.querySelectorAll(".dk-panel .qfeed.scroll > .qline")].at(-1)?.getBoundingClientRect();
   // (Its letters whole: 3 px of its row are clear above and below them.)
-  const seen = line?.height && feed && line.top >= feed.top - 3 && line.bottom <= feed.bottom + 3;
-  return { left: panel.left, right: panel.right, top: seen ? line.top : panel.bottom, bottom: seen ? line.bottom : panel.bottom, chat: true };
+  const seen = line?.height && line.top >= feed.top - 3 && line.bottom <= feed.bottom + 3;
+  const field = document.querySelector(".dk-panel .qtype-row")?.getBoundingClientRect().top ?? feed.bottom;
+  const ends = [...(seen ? [line.top] : []), feed.bottom, Math.max(feed.bottom, field)];
+  return { left: panel.left, right: panel.right, top: ends[0]!, bottom: panel.bottom, ends };
+}
+
+/** With Chat open, a box over its newest line or anything under it: never kept there, even while he acts (SpeechBox). */
+export function overChat(e: Element, box: Box): boolean {
+  const you = yourRow(e);
+  return !!you?.ends && hits(box, you);
 }
 
 /** The room between your row and a box by it, and the least between a box and the page's bottom edge (px). */
@@ -414,10 +428,11 @@ const ROW_GAP = 2;
  * row (Dec 24: his opening line hid your name and points for 6 s) or your pawn. Null: his own place is clear, or as good as there is.
  * Else under your row: beside him while he still stands level with the box, else under him, as wide as the strip, so the line takes the
  * fewest rows. Else over your row, then snug under him or beside him, then over the panel's switch too. No room: `none`, he's quiet. The
- * words' size is measured, so a longer language finds its own place. (`you.chat`: the same over the chat's newest line.)
+ * words' size is measured, so a longer language finds its own place. With Chat open (`you.ends`): over its newest line, snug, over the
+ * switch; with no room at all there, over that line, but never over the field you type in.
  * docs/decisions/2026-12-24-words-off-your-row.md.
  */
-function offYourRow(e: HTMLElement, you: Box & { chat?: boolean }): Place | null {
+function offYourRow(e: HTMLElement, you: Kept): Place | null {
   const unit = e.closest(".gk-unit")?.getBoundingClientRect();
   const panel = document.querySelector(".dk-panel")?.getBoundingClientRect();
   if (!unit || !panel) return null;
@@ -455,17 +470,25 @@ function offYourRow(e: HTMLElement, you: Box & { chat?: boolean }): Place | null
   const switched = document.querySelector(".dk-panel .bp-tabs")?.getBoundingClientRect().bottom ?? panel.top;
   // (A noise's subtitle keeps its own rows.)
   const plain = !e.querySelector(".speech-sub");
-  // (Under a chat's newest line are its buttons: over it only. No room there: his own place, unless that covers the line.)
-  const low = !you.chat;
-  const place =
-    (low && under + TAIL_INSET <= unit.bottom ? beside(under, foot) : null) ??
-    (low ? (box(panel.left, unit.right, feet, foot, true) ?? box(page.left, page.right, feet, foot, true) ?? beside(under, foot)) : null) ??
-    beside(switched + ROW_GAP, you.top - BUBBLE_DIP) ??
-    // (The longest tips on a short phone: snug, under him or beside him; else over the switch too, whose tabs still take a tap through it.)
-    (plain && low ? (box(page.left, page.right, feet, foot, true, true) ?? beside(under, foot, true)) : null) ??
-    (plain && !low ? beside(switched + ROW_GAP, you.top - BUBBLE_DIP, true) : null) ??
-    beside(panel.top, you.top - BUBBLE_DIP) ??
-    (plain ? beside(panel.top, you.top - BUBBLE_DIP, true) : null);
+  /** Over `end`, under the switch, then over the switch too, whose tabs still take a tap through it. */
+  const above = (end: number, snugFirst: boolean) =>
+    beside(switched + ROW_GAP, end) ??
+    (plain && snugFirst ? beside(switched + ROW_GAP, end, true) : null) ??
+    beside(panel.top, end) ??
+    (plain ? beside(panel.top, end, true) : null);
+  let place: Place | null = null;
+  if (you.ends) {
+    for (const end of you.ends) place ??= above(end - BUBBLE_DIP, true);
+  } else
+    place =
+      (under + TAIL_INSET <= unit.bottom ? beside(under, foot) : null) ??
+      box(panel.left, unit.right, feet, foot, true) ??
+      box(page.left, page.right, feet, foot, true) ??
+      beside(under, foot) ??
+      beside(switched + ROW_GAP, you.top - BUBBLE_DIP) ??
+      // (The longest tips on a short phone: snug, under him or beside him.)
+      (plain ? (box(page.left, page.right, feet, foot, true, true) ?? beside(under, foot, true)) : null) ??
+      above(you.top - BUBBLE_DIP, false);
   e.style.cssText = was;
   return place ?? (clear ? null : { left: 0, top: 0, tail: "none", at: 0, row: true });
 }
