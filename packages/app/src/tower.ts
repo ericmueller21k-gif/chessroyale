@@ -110,6 +110,11 @@ export function ordinal(n: number): string {
   return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 }
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** What a climb's lives mean, in plain words, from the setting: "You can lose twice and go on. The third loss ends the climb." */
+export function livesMean(n: number): string {
+  if (n < 1) return "One loss ends the climb.";
+  return `You can lose ${["once", "twice"][n - 1] ?? `${livesWords(n).split(" ")[0]} times`} and go on. The ${ordinal(n + 1)} loss ends the climb.`;
+}
 
 /** What the screens say when the server can't be reached. */
 export const TOWER_WORDS = {
@@ -125,8 +130,8 @@ export const TOWER_WORDS = {
    */
   endAsk: (floor: number) => `End your run on floor ${floor}?`,
   end: (extra = false) => `You'll lose the tickets and items you have for this run${extra ? ", and the Extra Life you bought for it" : ""}. You can start a new run here anytime.`,
-  /** The clerk's line with no climb under way (Nov 20: lives; Nov 20, Eric: no floor count shown): "How high can you climb? Two lives: the third loss ends it." */
-  climb: `How high can you climb? ${capital(livesWords(BATTLE_TOWER.lives))}: the ${ordinal(BATTLE_TOWER.lives + 1)} loss ends it.`,
+  /** The clerk's line with no climb under way (Nov 20, Eric: no floor count shown): "How high can you climb?" and what the lives mean (Dec 24). */
+  climb: `How high can you climb? ${livesMean(BATTLE_TOWER.lives)}`,
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */
   livesAClimb: `${capital(livesWords(BATTLE_TOWER.lives))} a climb`,
   /** The squad heads-up (Eric, Dec 4): before others first join a solo climb past floor 10 (squadHeadsUp). */

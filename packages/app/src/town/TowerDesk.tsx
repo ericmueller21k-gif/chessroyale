@@ -280,9 +280,10 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
         <p class="town-card-text tw-desk-note tw-plan" role="status">
           {status}
         </p>
-        <div class="tw-desk-row">
+        {/* (Its words apart from your own climb's Start under it, Dec 24: a new player read a gray START over a gold Start as two of one button.) */}
+        <div class="tw-desk-row tw-party-go">
           <button type="button" class="town-btn primary" disabled={!p || !view || !plan.ok || (leading && waiting.length > 0)} aria-pressed={p && !leading ? !!me?.ready : undefined} onClick={() => readyOrStart()}>
-            {p && !leading ? (me?.ready ? "READY ✓" : "READY") : "START"}
+            {p && !leading ? (me?.ready ? "READY ✓" : "READY") : "Start together"}
           </button>
           <button type="button" class="town-btn tw-over" disabled={!p} onClick={() => (leaveTowerParty(), void load())}>
             Leave party
