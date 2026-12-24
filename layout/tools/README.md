@@ -151,6 +151,10 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The side menu's place on home, in a 1 v 1 and on its result | `watch-menuplace` (`MP_WINDOWS=1886x959,1536x730`) |
 | Small letters, cut words, things past an edge or on other words, on every picture a tool takes | `PROBE=1` with any tool here, then `probe-report.py <folder> [size] [kinds]` |
 | Every etching's name in the row on a crate's prize, at every window width | `watch-etchrow` (`ER_WIDTHS=320,360`) |
+| A boss battle with bots from start to result, and how long the champion's words cover each row of the players' list | `watch-raidline`, then `raidline-report.py <folder>` |
+| The Mercenary shop while the window changes size, and the round's card after "Hide" | `watch-mercmove` |
+| The room around each quest's reward | `watch-questxp` |
+| The Battle Tower's shop | `watch-towershop` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
 

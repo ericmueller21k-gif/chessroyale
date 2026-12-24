@@ -272,6 +272,11 @@ for (const v of SIZES) {
       await shoot(page, "fight-back");
       all.after = await cols();
       await page.locator(".dt-back").click();
+      const ask = page.getByRole("button", { name: "Leave", exact: true });
+      await expect(ask).toBeVisible({ timeout: 15_000 });
+      await page.waitForTimeout(500);
+      await shoot(page, "way-ask");
+      await ask.click();
       await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
       await page.waitForTimeout(900);
       await shoot(page, "way-out");
