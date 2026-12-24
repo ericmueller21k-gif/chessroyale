@@ -1024,7 +1024,8 @@ below):
   raid's picks, the time it took as this device saw it), from the match's own history. A phone upright: the panel left of
   the God King, "Players" / "Moves" (and "Chat" with chat on) with other players, the moves alone in Boss alone; a tap
   opens it full size over the board (✕, Escape, a tap outside close it). With Chat on, the chat's "⋯" stands at the end of the tabs' row
-  and the feed has two lines or more on every phone (Dec 24; guard: `e2e/boss-dock.spec.ts`, "a battle with others on a phone"). A computer (`.mv-side`, 900 px and up): right of
+  and the feed has two lines or more on every phone (Dec 24; guard: `e2e/boss-dock.spec.ts`, "a battle with others on a phone"). At 320 x 568 alone
+  a champion's longest tip lies over the newest message (up to 40 px; guard: `e2e/silly-fit.spec.ts`). A computer (`.mv-side`, 900 px and up): right of
   the board, its top level with the board's (since Nov 26 from 1100 px: the shared frame's, above; down to over the God King's frame, 28 px off the board), **half the height it had** (`--mv-h`: half of the board's less 146 px, at
   least 120 px; it grows with the board, 367 px tall by an 880 px board since Oct 29), the column's width, **13 to 15 px off the board** (it's shifted in with a `translate` from `--gk-column`
   and `--board-px`; the column's own 28 px gap and the board's slack go), Boss alone's pawn and the God King below it; a
