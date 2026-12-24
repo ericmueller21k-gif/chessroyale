@@ -113,6 +113,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Struck down in an online raid, and every page after it | `watch-raidout` (`RO_TURNS`, `RO_BOSS`) |
 | A battle's Chat tab, its quick lines and emoji with real fingers: each one's tap, the swipe, the typing row, closed again | `watch-quicklines` (`QL_IN=raid,tower`) |
 | The Squads end page's place beside the gear, in its longest words | `watch-squadsplace` (`SP_TEXT`) |
+| Does the players' list come up whole, at a match's start and after a reload | `watch-listopen` (`LO_IN=tower,crowd`, `LO_N`) |
 | What moves on a real win's end page, the server's answers held | `watch-realmoves` (`RV_LATE=0,3000`) |
 | Pages whose code or stylesheet loads late: every box and style against main, in two orders, and with the files held | `watch-lazy` (`LZ_PART=walk,order,trade,slow`), then `lazy-report.py <folder> <main's folder>` |
 | Your champion in a battle's first pictures, frame by frame, his file held or not | `watch-firstchamp` (`FC_MODES=solo,reload,raid,tower,tutboss,tuttower,boards`, `FC_HOLD=2500`) |
