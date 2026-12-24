@@ -484,7 +484,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   docs/decisions/2026-11-01-eval-bar-off.md). `evalBarOn()` is false on every device, testers and test servers too, so
   `EvalBar` draws nothing on any board (the play, reveal, vote, final and boss screens) and every board takes the room
   a player's always has, centered, on a phone and a computer. Settings → Testing keeps its "Eval bar" row, switched off
-  and not tappable ("Off for now"); a stored `brc.evalBar` is ignored. The value is still worked out (the God King's
+  and not tappable ("Off for now"); a stored `brc.evalBar` is ignored. Outside a boss battle it searches nothing (EvalBar's `read`, Dec 23); in one the value is still worked out (the God King's
   word on how it's going reads it). Each result records it (`results.eval_bar`: 1 on, 0 off, NULL from older apps),
   from solo's post and the online `hello`: every device's reads 0 since Nov 1.
 - **The Reveal sound** (Settings → Sound, Oct 15; was the sound lab): the roulette's voice as the crowd's move is

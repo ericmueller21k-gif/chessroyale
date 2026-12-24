@@ -31,6 +31,24 @@ test("many judges: two devices in one online match each check their speed, judge
   const phone = await (await browser.newContext({ ...devices["iPhone 13"], browserName: undefined } as any)).newPage();
   const tapD = wiretap(desk);
   const tapP = wiretap(phone);
+  // Every full search of a position's top moves this page sends to Stockfish (its judge's, its hints', its bots').
+  for (const p of [desk, phone])
+    await p.addInitScript(() => {
+      const W = window.Worker;
+      const searched: string[] = ((window as any).__searched = []);
+      window.Worker = class extends W {
+        private fen = "";
+        private lines = 1;
+        postMessage(m: any, ...rest: any[]) {
+          if (typeof m === "string") {
+            if (m.startsWith("position fen ")) this.fen = m.slice(13);
+            this.lines = Number(/MultiPV value (\d+)/.exec(m)?.[1] ?? this.lines);
+            if (m.startsWith("go nodes ") && !m.includes("searchmoves") && this.lines > 1) searched.push(this.fen);
+          }
+          (super.postMessage as any)(m, ...rest);
+        }
+      };
+    });
   await named(desk, "Judgy");
   await named(phone, "Phony");
 
@@ -86,6 +104,12 @@ test("many judges: two devices in one online match each check their speed, judge
   for (const tap of [tapD, tapP]) {
     const order = tap.sent.filter((m) => m.t === "judged" || m.t === "judgedDeep").map((m) => `${m.t}:${m.id}`);
     for (const id of dD.keys()) if (order.includes(`judgedDeep:${id}`)) expect(order.indexOf(`judged:${id}`)).toBeLessThan(order.indexOf(`judgedDeep:${id}`));
+  }
+  // Each position's top moves were searched once on each device, though nobody sees an eval bar (Dec 23: most were searched twice).
+  for (const p of [desk, phone]) {
+    const searched: string[] = await p.evaluate(() => (window as any).__searched);
+    expect(searched.length).toBeGreaterThanOrEqual(3);
+    expect(searched.filter((fen, i) => searched.indexOf(fen) !== i), "positions searched again").toEqual([]);
   }
   // Nobody was cross-checking anyone afterwards (the judges did that).
   expect(tapP.sent.some((m) => m.t === "crossCheck")).toBe(false);
