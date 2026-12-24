@@ -2186,7 +2186,7 @@ const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%,
  * its dots and a capture ring (the stylesheet colors each from its own `data-board-colors`), so you see how it will look. Always the free
  * three (this device's pick, never sent anywhere), then every board you own: the board keeper's in his list's order, then your crate
  * boards (one each, however many copies). Tap one and every board changes at once; a bought or crate board is saved on your account, and
- * a free one tapped takes it off. Only you see your choice. "Not tradeable" under every board that never trades (core boardNeverTrades:
+ * a free one tapped takes it off. Only you see your board. "Not tradeable" under every board that never trades (core boardNeverTrades:
  * the free three and the keeper's); a crate board trades as its copy does, so nothing shows under it.
  */
 function BoardsTab() {

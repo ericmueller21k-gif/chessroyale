@@ -69,7 +69,7 @@
   "locker.on": "On",
   "locker.worn": "Worn",
   "locker.hidden": "Hidden by your outfit",
-  "locker.pickBoard": "Only you see your choice.",
+  "locker.pickBoard": "Only you see your board.",
   "locker.cantDelete": "Couldn't delete it.",
   "locker.delete": "Delete {item}?",
   "locker.deleteMany": "Delete {item} ×{n}?",
