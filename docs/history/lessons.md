@@ -1903,7 +1903,7 @@ it only once they pressed everything at any moment and reloaded in between; no t
 A raid stopped for good on the boss's turn when both devices took longer than 15 seconds to answer. Each was asked in turn, and each answer
 arrived just after the other had been asked, so none was ever used. The same loop had been fixed twice before, for the Hidden Boss and for
 scoring, each time only where it was seen. A test for the Sleigh Ride even expected it. Two thousand random matches with people lagging
-and dropping found it, along with a second bug in one match of twelve: after the God King's strike, a reload brought back the strike and no board.
+and dropping found it, along with a second bug in one match of eleven: after the God King's strike, a reload brought back the strike and no board.
 
 ## The woodpecker that left after his first peck (Dec 24, 2026)
 

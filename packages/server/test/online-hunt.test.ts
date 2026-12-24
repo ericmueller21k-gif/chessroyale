@@ -22,4 +22,10 @@ describe("the crash hunt, online", () => {
     }
     expect(bad.slice(0, 6).join("\n\n")).toBe("");
   }, 7_200_000);
+
+  it("the same number plays the same match: a find can be played again", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const [a, b] = [await onlineHunt(0), await onlineHunt(0)];
+    expect(b).toEqual(a);
+  }, 60_000);
 });

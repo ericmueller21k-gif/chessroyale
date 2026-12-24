@@ -10,13 +10,14 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_STAND_IN, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   helpedOn,
   BOT_NAMES,
   bossGuardFrom,
   bossMoveFromScores,
+  easyDraw,
   hatSteer,
   looseDraw,
   bossRules,
@@ -2361,8 +2362,9 @@ export class LobbyCore {
       case "bossMove": {
         if (this.r.phase !== "boss" || this.r.bossKey !== msg.key || typeof msg.move !== "string" || msg.move.length > 128) return;
         const extras: BossExtras = { ...(typeof msg.drag === "string" ? { drag: msg.drag } : {}), ...(typeof msg.showdown === "string" ? { showdown: msg.showdown } : {}), ...(msg.outside === true ? { outside: true } : {}), ...(Array.isArray(msg.beam) ? { beam: msg.beam.filter((x): x is string => typeof x === "string").slice(0, 32) } : {}), ...(typeof msg.balloon === "string" ? { balloon: msg.balloon.slice(0, 2) } : {}), ...(typeof msg.hoops === "string" ? { hoops: msg.hoops.slice(0, 32) } : {}), ...(typeof msg.crease === "string" ? { crease: msg.crease.slice(0, 8) } : {}), ...(typeof msg.storm === "string" ? { storm: msg.storm.slice(0, 48) } : {}) };
+        // (A device's answer after its window, the last one's too, while the engine server looks for the move: kept, serverMissed.)
+        if ((playerId !== this.r.hostId || (this.r.recluse1?.once && this.r.recluse1.key === msg.key)) && this.r.bossTried?.includes(playerId) && ((this.r.step && !this.r.step.crowdMove) || this.bossMoveOk(msg.move))) this.r.bossLate ??= { move: msg.move, extras };
         // (The Hidden Boss's move out to the engine server, no device having answered in time: the server's alone now.)
-        if (playerId !== this.r.hostId && this.r.bossTried?.includes(playerId) && ((this.r.step && !this.r.step.crowdMove) || this.bossMoveOk(msg.move))) this.r.bossLate ??= { move: msg.move, extras };
         if (this.r.recluse1?.key === msg.key) return;
         // (A refereed match's Sleigh Ride out to the engine server: the server's alone, so a device's answer for it isn't heard.)
         if (this.r.refRide?.key === msg.key) return;
@@ -3214,7 +3216,7 @@ export class LobbyCore {
     const now = runner.brainNow(this.r.bossBrain?.rating ?? null);
     // (A Battle Tower floor's own draw goes with it (NetBossBrain.draw): the host and the checker draw alike.)
     const brain = b && now.rating !== null ? { brain: b.brain, rating: now.rating, ...(b.draw && !now.steady ? { draw: b.draw } : {}) } : null;
-    const easy = this.r.bossBrain && !step && (kind === "elo" || kind === "stumble") ? runner.standInRating() : null;
+    const easy = this.standInNow();
     this.io.send(host, {
       t: "bossRequest",
       key: this.r.bossKey!,
@@ -3247,6 +3249,12 @@ export class LobbyCore {
       ...(balloon ? { balloon } : {}),
     });
     return true;
+  }
+
+  /** The easy stand-in's rating for his move now if Maia doesn't play it (runner.standInRating), for a device and the engine server alike; null: none. */
+  private standInNow(): number | null {
+    const kind = this.r.bossKind;
+    return this.r.bossBrain && !this.r.step && (kind === "elo" || kind === "stumble") ? this.runner!.standInRating() : null;
   }
 
   /**
@@ -3378,7 +3386,8 @@ export class LobbyCore {
     // (Each device once: two slow or silent ones were asked in turn forever, and a third never. The crash hunt, Dec 23.)
     const tried = (this.r.bossTried ??= []);
     if (this.r.hostId && !tried.includes(this.r.hostId)) tried.push(this.r.hostId);
-    const next = this.pickHost(...tried);
+    // (At most JUDGES.hostAsks of them, as a round's scores: 49 silent people held a raid's turn 12 minutes. Dec 24.)
+    const next = tried.length < this.jcfg.hostAsks ? this.pickHost(...tried) : null;
     // The Hidden Boss's own move (his room's fight, the Crowd's final), no device having answered it: never a random move, nor
     // another device's window on top (another 15 s for everyone, and two silent devices took turns forever): the engine server's, at
     // his strength, while his turn waits for it (Eric, Nov 13, option 1). Another device hosts his moves to come, as below.
@@ -3389,6 +3398,8 @@ export class LobbyCore {
     // (Residents alone: no engine server, and their devices can't play his move, so another resident's window would only bounce
     // between them forever: his quick move now, the match unvouched, as with no engine server set up. The delta review's d-m1.)
     if (this.hisOwnMove() && residentsOnly(this.r)) return this.hisQuick();
+    // (An answer in already, a little late: it plays now, never after one more window.)
+    if (this.r.bossLate && !this.hisOwnMove()) return this.serverMissed();
     if (next && next !== this.r.hostId) {
       this.setHost(next);
       if (c) {
@@ -3406,19 +3417,19 @@ export class LobbyCore {
     // and the match unvouched, as his phase 2's quick move is.)
     if (this.hisOwnMove()) return this.hisQuick();
     // (Nobody in time, a late answer neither: the engine server plays his move, at his strength. A step has its own fallback.)
-    if (!this.r.bossLate && !this.r.step && this.phase2Search) return this.askHis(true);
+    if (!this.r.step && this.phase2Search) return this.askHis(true);
     this.serverMissed();
   }
 
-  /** No device in time, nor the engine server: the first late answer plays, else as with no engine; the match unvouched either way. */
+  /**
+   * No device in time, nor the engine server: the first late answer plays, else as with no engine. The match is unvouched when that's a
+   * move (his own, or a step's that's the crowd's), never for a power's step, whose pick was the host's alone anyway.
+   */
   private serverMissed() {
     this.r.recluse1 = undefined;
     const late = this.r.bossLate;
-    if (late) {
-      if (!this.r.step || this.r.step.crowdMove) this.unvouch("the boss's move came late, with no second device to check it");
-      return this.playBoss(late.move, late.extras);
-    }
-    this.unvouch("no device answered the boss's turn in time");
+    if (!this.r.step || this.r.step.crowdMove) this.unvouch(late ? "the boss's move came late, with no second device to check it" : "no device answered the boss's turn in time");
+    if (late) return this.playBoss(late.move, late.extras);
     this.noEngine();
   }
 
@@ -3700,7 +3711,8 @@ export class LobbyCore {
 
   /**
    * His move to the engine server (no device answered it): every legal move scored, he plays one at his strength now (the runner's
-   * bossEloNow: the child's Maia rating's Stockfish stand-in, or the man's fixed level), as the turn drew it (`kind`). From now the turn
+   * bossEloNow: the child's Maia rating's Stockfish stand-in, or the man's fixed level; another boss's, `once`: what the devices were
+   * asked for, runner.brainNow, and the easy stand-in as they'd play it, hisSearched), as the turn drew it (`kind`). From now the turn
    * is the server's alone: a device's late answer isn't heard, nor is the host asked again (his next move goes to the devices again).
    */
   private askHis(once = false) {
@@ -3709,7 +3721,7 @@ export class LobbyCore {
     const kind = this.r.bossKind as Recluse1Ask["kind"];
     const referee = !!this.r.party?.referee;
     // (A refereed match's boss at the Stockfish stand-in of his Maia rating, core's levelForMaia: the engine server has no Maia.)
-    const elo = referee && this.settings.bossAloneMaia ? levelForMaia(this.settings.bossAloneMaia) : runner.bossEloNow();
+    const elo = referee && this.settings.bossAloneMaia ? levelForMaia(this.settings.bossAloneMaia) : once ? runner.brainNow(this.r.bossBrain?.rating ?? null).elo : runner.bossEloNow();
     this.r.recluse1 = { key: this.r.bossKey!, fen: this.bossFen(), kind, elo, since: now, at: now, tries: 0, ask: "", ...(once ? { once: true as const } : {}) };
     if (!referee) console.log(`lobby ${this.r.code}: no device answered ${once ? "the boss's" : "the Hidden Boss's"} move: the engine server's, his turn held`);
     this.searchHis();
@@ -3759,12 +3771,18 @@ export class LobbyCore {
     const ok = (scores ?? []).filter((x) => legal.has(x.move));
     // (A mate in one is played first: the engine server never says `mate`, and in a won position every move scores 1, so the sort alone
     // would keep the first legal moves, not the mate. The review of #686, m1; as phase 2's pick.)
-    const allowed = runner.bossAllowed();
-    const mate = ok.length ? mateFirst(a.fen, ok, allowed) : undefined;
+    let allowed = runner.bossAllowed();
+    // (The held pieces' rule, as a device's own move keeps it: bossMoveFrom's swingBarred.)
+    const barred = a.once ? swingBarred(a.fen, ok.filter((x) => !allowed || allowed.includes(x.move)), runner.bossHeldPawns()) : [];
+    if (barred.length) allowed = (allowed ?? [...legal]).filter((x) => !barred.includes(x));
+    // (A weak boss with no Maia to play him: the easy stand-in's draw, as a device's, a mate missed now and then too.)
+    const easy = a.once ? this.standInNow() : null;
+    const mate = ok.length && easy === null ? mateFirst(a.fen, ok, allowed) : undefined;
     // (Santa's refereed match: his own looser draw, SANTA_MATCH.serverDraw. The Abominable Snowman's plays at his strength.)
     const mine = ok.filter((x) => !allowed || allowed.includes(x.move));
     const loose = !!this.r.party?.referee && runner.boss?.id === SANTA_MATCH.boss && a.kind === "elo" && mine.length > 0;
-    let move = mate ?? (loose ? looseDraw(a.fen, mine, SANTA_MATCH.serverDraw, () => this.rng()) : ok.length ? bossMoveFromScores(ok, a.kind, a.elo, () => this.rng(), this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed) : null);
+    const few = [...mine].sort((x, y) => y.expected - x.expected).slice(0, BOSS_STAND_IN.looks);
+    let move = mate ?? (easy !== null && mine.length ? easyDraw(a.fen, few, easy, () => this.rng()) : loose ? looseDraw(a.fen, mine, SANTA_MATCH.serverDraw, () => this.rng()) : ok.length ? bossMoveFromScores(ok, a.kind, a.elo, () => this.rng(), this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed) : null);
     // (Santa's hats steer his ordinary move here as they do on a device (runner-tools.ts bossMoveFrom): hatSteer, from the same scores.)
     if (move && !mate && a.kind === "elo") move = hatSteer(a.fen, move, ok, runner.bossHats(), allowed);
     if (!move) {
