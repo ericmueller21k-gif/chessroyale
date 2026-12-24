@@ -6,9 +6,9 @@ import { LOAD_STEPS, loadStep } from "../src/loadbar.ts";
 describe("the loading bar (Eric, Nov 10: only past a ~2 s hang)", () => {
   it("index.html's shell waits and gives up by FRONT_DOOR's numbers", () => {
     const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-    const m = html.match(/var AFTER = (\d+), STALL = (\d+);/);
+    const m = html.match(/var AFTER = (\d+), STALL = (\d+), AGAIN = (\d+);/);
     expect(m, "the bar's numbers in index.html").toBeTruthy();
-    expect([Number(m![1]), Number(m![2])]).toEqual([FRONT_DOOR.loadBarAfterMs, FRONT_DOOR.loadBarStallMs]);
+    expect(m!.slice(1).map(Number)).toEqual([FRONT_DOOR.loadBarAfterMs, FRONT_DOOR.loadBarStallMs, FRONT_DOOR.loadAgainMs]);
     // The shell's own first step, before the app's script: the game, at a tenth.
     expect(html).toContain('<p class="hc-load-line">Loading the game…</p>');
     expect(html).toMatch(/at = 0\.1,/);

@@ -1,5 +1,6 @@
 import type { ComponentType } from "preact";
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
+import { FRONT_DOOR } from "@chessroyale/core";
 import { Sheet } from "./components/Sheet.tsx";
 import { loadWords, wordsHere, type Area, t } from "./i18n/index.ts";
 import { chunk, reloadOnTap, styled } from "./stale.ts";
@@ -95,29 +96,35 @@ export function LoadFailed({ load, onLoad, onClose, reloads = !onClose }: { load
   useEffect(() => () => void (gone.current = true), []);
   // Try again: the load again; still failing, the page loads again (an older browser keeps a failed file until it does: stale.ts),
   // unless the device says it's offline, or this is a sheet over a screen (Dec 24: a live 1 v 1), when the page stays (except as stale.ts does) and says so again.
-  const retry = () => {
+  const retry = (tap = true) => {
     setTrying(true);
     void load().then((m) => {
       // (Left meanwhile, by the town's side menu say: the page isn't loaded again under another screen.)
       if (gone.current) return;
       if (m) return onLoad();
-      if (!reloads || (typeof navigator !== "undefined" && navigator.onLine === false)) return setTrying(false);
+      if (!tap || !reloads || (typeof navigator !== "undefined" && navigator.onLine === false)) return setTrying(false);
       reloadOnTap();
     });
   };
   // (Back online: tried again by itself, as a tap is. A match goes on meanwhile, and its votes and moves were missed until the tap: Dec 22.)
   // (One listener for as long as it's up, so none comes back unheard as a try ends: Dec 24.)
   const online = useRef(retry);
-  online.current = () => void (trying || retry());
+  online.current = (tap) => void (trying || retry(tap));
   useEffect(() => {
     const back = () => online.current();
     window.addEventListener("online", back);
-    return () => window.removeEventListener("online", back);
+    // (And a screen's file once more by itself after a few seconds, the page never loaded again for it: for a moment after a deploy the
+    // server can answer a file's name with the app's page. Dec 24.)
+    const once = onClose ? undefined : setTimeout(() => online.current(false), FRONT_DOOR.loadAgainMs);
+    return () => {
+      window.removeEventListener("online", back);
+      clearTimeout(once);
+    };
   }, []);
   const again = (
     <>
       <p class="muted">{t("common.screenFailedAbout")}</p>
-      <button type="button" class="btn btn-primary" disabled={trying} onClick={retry}>
+      <button type="button" class="btn btn-primary" disabled={trying} onClick={() => retry()}>
         {t("common.tryAgainButton")}
       </button>
     </>

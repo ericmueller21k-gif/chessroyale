@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { APP_CACHE } from "@chessroyale/core";
+import { APP_CACHE, FRONT_DOOR } from "@chessroyale/core";
 import { asSignedIn, pickMode, soloFromHome, test } from "./helpers.ts";
 
 test.describe(() => {
@@ -230,6 +230,33 @@ test.describe("never waiting for good, no service worker (a first visit, before 
         expect(await page.locator(screen).evaluate((e) => getComputedStyle(e).display)).toBe("flex");
         // (A code file an older browser won't ask for twice comes with the page loaded again by the tap: stale.ts.)
         if (kind === "css") expect(loads, "no reload").toBe(1);
+      });
+
+  // (Dec 24, seen live seconds after a deploy: a file's name answered with the app's page. Both stayed on their line until a tap.)
+  for (const { name, file, says, loads } of [
+    { name: "the app's script", file: /\/assets\/index-[^/]*\.js$/, says: "Couldn't load the game.", loads: 2 },
+    { name: "a screen's file", file: /\/assets\/Handbook-[^/]*\.js$/, says: "This screen didn't load", loads: 1 },
+  ])
+    for (const back of [true, false])
+      test(`${name} answered with the app's page (a deploy half way): ${back ? "right again seconds later, the page gets itself right with no tap" : "never right, one more try and no loop"}`, { tag: "@phone-only" }, async ({ page }) => {
+        let first = 0;
+        let asked = 0;
+        await page.route(file, (r) => {
+          asked++;
+          first ||= Date.now();
+          return back && Date.now() - first > 3_000 ? r.continue() : r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>HunChess</title>" });
+        });
+        let seen = 0;
+        page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && seen++));
+        await page.goto("/privacy");
+        await expect(page.getByText(says)).toBeVisible({ timeout: 30_000 });
+        if (back) await expect(page.getByRole("heading", { name: /Handbook/ }).first()).toBeVisible({ timeout: 20_000 });
+        else {
+          await page.waitForTimeout(3 * FRONT_DOOR.loadAgainMs);
+          await expect(page.getByText(says)).toBeVisible();
+          expect(asked, "asked for once more, no more than that").toBeLessThanOrEqual(2);
+        }
+        expect(seen, "the page's loads").toBe(loads);
       });
 
   test("cut off while a screen loads (Dec 22): it says so, and back online it loads by itself, no tap", async ({ page, context }) => {
