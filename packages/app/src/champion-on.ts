@@ -29,10 +29,14 @@ const failed = new Set<ChampionId>();
 const inNow = new Set<ChampionId>([DEFAULT_CHAMPION]);
 export const championIn = (id: ChampionId) => void inNow.add(id);
 export const isChampionIn = (id: ChampionId): boolean => inNow.has(id);
-/** One whose file didn't come in time: the God King stands in for him for the whole battle, even if it comes meanwhile (champion-load.ts). */
-let standsIn: ChampionId | null = null;
-export const standInFor = (id: ChampionId | null) => void (standsIn = id);
-export const isStoodInFor = (id: ChampionId): boolean => standsIn === id;
+/**
+ * The champion in the battle on screen, his colors with him, kept from its first picture to its result (champion-load.ts `useBattleChampion`):
+ * nothing that comes meanwhile, his own file or a change on another device, changes him. Null: no battle.
+ */
+let held: { id: ChampionId; chroma: ChromaId | null; colors: ChampionColors } | null = null;
+export const isHeld = (): boolean => !!held;
+export const holdChampion = () => void (held ??= { id: championId(), chroma: championChroma(), colors: championColors() });
+export const letChampionGo = () => void (held = null);
 
 /**
  * The account's, set as it loads and changes (main.tsx). Kept on the device, so a page that opens into a match has him before the account
@@ -78,8 +82,8 @@ export function championPicked(): ChampionId {
 }
 /** The champion in play: the one picked, once his file is in (a match waits for it: champion-load.ts); until then the God King, in name and figure alike. */
 export function championId(): ChampionId {
-  const id = championPicked();
-  return isChampionIn(id) && !isStoodInFor(id) ? id : DEFAULT_CHAMPION;
+  const id = held?.id ?? championPicked();
+  return isChampionIn(id) && !failed.has(id) ? id : DEFAULT_CHAMPION;
 }
 export function setChampion(id: ChampionId) {
   kept = isChampion(id) ? id : null;
@@ -103,7 +107,7 @@ let keptChroma = ((): ChromaId | null => {
     return null;
   }
 })();
-export const championChroma = (): ChromaId | null => (championPicked() === DEFAULT_CHAMPION ? null : tested() ? (knownChroma(CHROMA_ASKED) ?? keptChroma) : (worn?.chroma ?? null));
+export const championChroma = (): ChromaId | null => (held ? (championId() === DEFAULT_CHAMPION ? null : held.chroma) : championPicked() === DEFAULT_CHAMPION ? null : tested() ? (knownChroma(CHROMA_ASKED) ?? keptChroma) : (worn?.chroma ?? null));
 export function setChampionChroma(id: ChromaId | null) {
   keptChroma = knownChroma(id);
   try {
@@ -126,7 +130,7 @@ let keptColors = ((): ChampionColors | null => {
     return null;
   }
 })();
-export const championColors = (): ChampionColors => (championPicked() === DEFAULT_CHAMPION ? "primary" : ((tested() ? (knownColors(COLORS_ASKED) ?? keptColors) : worn?.colors) ?? "primary"));
+export const championColors = (): ChampionColors => (held ? (championId() === DEFAULT_CHAMPION ? "primary" : held.colors) : championPicked() === DEFAULT_CHAMPION ? "primary" : ((tested() ? (knownColors(COLORS_ASKED) ?? keptColors) : worn?.colors) ?? "primary"));
 export function setChampionColors(v: ChampionColors) {
   keptColors = v;
   try {

@@ -1,14 +1,15 @@
 /**
  * The champion you wear, loaded when he's needed (Dec 24; docs/decisions/2026-12-24-load-on-demand.md): his drawing, effects, lines and
- * sounds are one file (characters/champion-<id>.ts), asked for as the account says who you wear (main.tsx). A match's screens wait for it
- * as they wait for their own (lazy-game.ts), so he's there from the battle's first picture. Only you see him, so no other is loaded for a match.
+ * sounds are one file (characters/champion-<id>.ts), asked for as the account says who you wear (main.tsx). Only a boss battle draws him,
+ * so only a boss battle waits for him: its start (`championFile.load`) and its first picture (`useBattleChampion`). No other mode does.
  * A file that won't come is tried once more by itself; after that, or after `FRONT_DOOR.championWaitMs`, the God King stands in for him for
- * that whole battle, and it's asked for again before the next.
+ * that whole battle, and it's asked for again at its result.
  */
+import { useEffect, useLayoutEffect, useReducer, useRef } from "preact/hooks";
 import { FRONT_DOOR } from "@chessroyale/core";
-import { championPicked, isChampionIn, isStoodInFor, standInFor } from "./champion-on.ts";
+import { championPicked, holdChampion, isChampionIn, isHeld, letChampionGo } from "./champion-on.ts";
 import type { ChampionId } from "./characters/champion-voices.ts";
-import { lazyGroup, type Also } from "./lazy.tsx";
+import { lazyGroup } from "./lazy.tsx";
 
 /** Each says it's in as it loads (`addChampion`). */
 const FILES: Readonly<Record<Exclude<ChampionId, "god-king">, { preload(): Promise<unknown> }>> = {
@@ -23,32 +24,30 @@ const FILES: Readonly<Record<Exclude<ChampionId, "god-king">, { preload(): Promi
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 const loading = new Map<ChampionId, Promise<void>>();
-/** A battle is on screen (App.tsx): a figure in it is never changed for his file. */
-let battle = false;
+/** The one no battle waits for any more: his file failed twice, or took too long. */
+let gaveUp: ChampionId | null = null;
 
 function load(id: ChampionId): Promise<void> {
-  if (id === "god-king") return Promise.resolve();
-  if (isStoodInFor(id)) {
-    if (battle) return Promise.resolve();
-    standInFor(null);
-  }
-  if (isChampionIn(id)) return Promise.resolve();
+  if (id === "god-king" || isChampionIn(id) || isHeld()) return Promise.resolve();
+  if (gaveUp === id) gaveUp = null;
   let p = loading.get(id);
   if (!p) {
     const come = FILES[id].preload().then((m) => m ?? wait(FRONT_DOOR.loadAgainMs).then(FILES[id].preload));
     p = Promise.race([come, wait(FRONT_DOOR.championWaitMs)]).then(() => {
       loading.delete(id);
-      if (!isChampionIn(id)) standInFor(id);
+      // (Not if another was picked meanwhile: he's the one waited for now.)
+      if (!isChampionIn(id) && id === championPicked()) gaveUp = id;
     });
     loading.set(id, p);
   }
   return p;
 }
 
-/** What a match's screens wait for with their own chunk: every battle's, solo, online, in the tower, the dungeon, on two boards or in a tutorial. */
-export const championFile: Also = {
-  here: () => isChampionIn(championPicked()) || isStoodInFor(championPicked()),
-  load: () => load(championPicked()),
+export const championFile = {
+  /** He's in, or no longer waited for. */
+  here: (): boolean => isChampionIn(championPicked()) || gaveUp === championPicked(),
+  /** Asks for him: settles once he's in or given up on, and never fails. */
+  load: (): Promise<void> => load(championPicked()),
 };
 
 /** Asks for the file of the champion picked now, if he's another than last time: as the page opens, as the account loads, as he's put on. */
@@ -57,13 +56,29 @@ export function askChampion(): void {
   const id = championPicked();
   if (id === asked) return;
   asked = id;
-  // (Picked under a battle, by an account that answered late: he's there from the next one.)
-  if (battle && !isChampionIn(id)) standInFor(id);
-  else void load(id);
+  void load(id);
 }
 
-/** App.tsx says as a battle comes on screen and goes: a file that didn't come is asked for again once it's over. */
-export function noteBattle(on: boolean): void {
-  battle = on;
-  if (!on) void championFile.load();
+/**
+ * Whether a boss battle (`on`: one is on screen, until its result) can be drawn: once your champion's file is in, or given up on. From then
+ * until its result he's the same, whatever comes. True where there's no such battle.
+ */
+export function useBattleChampion(on: boolean): boolean {
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  const begun = useRef(false);
+  begun.current = on && (begun.current || championFile.here());
+  const ready = !on || begun.current;
+  useEffect(() => {
+    if (ready) return;
+    let live = true;
+    const again = () => void (live && (championFile.here() ? look(0) : championFile.load().then(again)));
+    again();
+    return () => void (live = false);
+  }, [ready]);
+  useLayoutEffect(() => {
+    if (!begun.current) return;
+    holdChampion();
+    return () => (letChampionGo(), void championFile.load());
+  }, [begun.current]);
+  return ready;
 }
