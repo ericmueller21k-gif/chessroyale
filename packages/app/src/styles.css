@@ -36790,6 +36790,10 @@ body:has(.lp) {
       padding: 0 2px;
       font-size: 12px;
     }
+    /* (Its width is set here, so no unseen English word has to keep it in another language.) */
+    .qtype-row > .qtype-send::before {
+      content: none;
+    }
     .qtype-row > .qtype-field::placeholder {
       font-size: clamp(8px, calc((100cqi - 13px - 2 * var(--qt-b) - var(--qt-send)) / (var(--hint) * 1.06)), 14px);
     }
@@ -36807,10 +36811,6 @@ body:has(.lp) {
     }
     .qtype-send > .fit {
       display: none;
-    }
-    /* (Nor an unseen English "Send" that keeps the word's width in another language.) */
-    .qtype-row > .qtype-send::before {
-      content: none;
     }
     .qtype-send > svg {
       display: block;
