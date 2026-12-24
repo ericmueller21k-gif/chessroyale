@@ -3,7 +3,7 @@ import { t } from "./i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, PLAYER_AGE, ageClosedLine, noAccountLine, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, PLAYER_AGE, ageClosedLine, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -883,7 +883,7 @@ export function App() {
       askWhose({ capped: signinParam === "claim-capped" });
       goSignUp(false);
     }
-    if (signinParam === "young") setSquadsNote(noAccountLine(age ?? PLAYER_AGE.min));
+    if (signinParam === "young") setSquadsNote(t("signin.noAccount", { n: age ?? PLAYER_AGE.min }));
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
     if (signinParam === "paused") setSquadsNote(restLine("signin"));
     for (const k of ["signin", "age", "days"]) q.delete(k);

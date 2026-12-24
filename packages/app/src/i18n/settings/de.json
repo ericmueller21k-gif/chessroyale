@@ -70,7 +70,7 @@
   "settings.emailNote": "Diese Mails senden wir noch nicht, deine Wahl bleibt gespeichert. Anmeldecodes und Entscheidungen zu deinem Konto, etwa eine Sperre, mailen wir immer.",
   "settings.password": "Passwort",
   "settings.passwordHas": "Du kannst dich mit Name und Passwort anmelden.",
-  "settings.passwordNone": "Leg eins fest, um dich mit Namen anzumelden.",
+  "settings.passwordNone": "Zum Anmelden mit deinem Namen.",
   "settings.passwordSet": "Festlegen",
   "settings.passwordChange": "Ändern",
   "settings.passwordSetIt": "Passwort festlegen",

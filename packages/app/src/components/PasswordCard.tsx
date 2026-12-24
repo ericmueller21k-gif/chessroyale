@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "preact/hooks";
-import { PASSWORD_CARD_LINES as L, SIGN_UP_LINES, passwordLengthProblem } from "@chessroyale/core";
+import { PASSWORD, passwordLengthProblem } from "@chessroyale/core";
+import { t, told } from "../i18n/index.ts";
 import { askForPassword, savePassword, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 
@@ -34,8 +35,8 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
       return void signOut();
     }
     const short = passwordLengthProblem(next);
-    if (old && !now) return setBad(SIGN_UP_LINES.noNow);
-    if (short) return setBad(short);
+    if (old && !now) return setBad(t("signin.up.noNow"));
+    if (short) return setBad(told("signin", short));
     setBusy(true);
     setBad(null);
     try {
@@ -45,7 +46,7 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
       // (The code's 15 minutes are over: the password it has is needed after all.)
       if ((e as { needsNow?: boolean }).needsNow) setOld(true);
       if ((e as { signAgain?: boolean }).signAgain) setAgain(true);
-      setBad((e as Error).message);
+      setBad(told("signin", (e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -63,24 +64,24 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
           void save();
         }}
       >
-        <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={close}>
+        <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={close}>
           ✕
         </button>
         <h2 id="pw-title" class="su-title">
-          {has ? L.change : L.set}
+          {has ? t("signin.card.change") : t("signin.card.set")}
         </h2>
-        <p class="fd-sub su-body">{L.why}</p>
+        <p class="fd-sub su-body">{t("signin.card.why")}</p>
         {/* (For the browser's password manager: which account the password is for.) */}
         <input type="text" name="username" autoComplete="username" value={name} readOnly hidden />
         {old && (
-          <input class="signin-field" type="password" autoComplete="current-password" placeholder={L.now} aria-label={L.now} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
+          <input class="signin-field" type="password" autoComplete="current-password" placeholder={t("signin.card.now")} aria-label={t("signin.card.now")} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
         )}
-        <input class="signin-field" type="password" autoComplete="new-password" placeholder={L.next} aria-label={L.next} value={next} onInput={(e) => setNext(e.currentTarget.value)} />
+        <input class="signin-field" type="password" autoComplete="new-password" placeholder={t("signin.card.next", { n: PASSWORD.min })} aria-label={t("signin.card.next", { n: PASSWORD.min })} value={next} onInput={(e) => setNext(e.currentTarget.value)} />
         <p class={`signin-line${bad ? " bad" : ""}`} role="status">
           {bad ?? ""}
         </p>
         <button type="submit" class="fd-btn primary" disabled={busy}>
-          {again ? "Sign out" : "Save password"}
+          {again ? t("signin.signOut") : t("signin.card.save")}
         </button>
       </form>
     </div>

@@ -28,6 +28,51 @@ const wordsOf = (lang: string): Record<string, string> =>
   Object.assign({}, ...AREAS.map((a) => `${I18N}${a}/${lang}.json`).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, "utf8")) as Record<string, string>));
 const EN = wordsOf("en");
 
+/** The page opened again where Google, email and passwords are set up (none are locally). */
+async function signInSetUp(page: Page, to: string) {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: { accounts: true, google: true, email: true, onlineNeedsSignIn: true, passwords: true, minAge: 13 } }));
+  const lang = new URL(page.url()).searchParams.get("lang") ?? "en";
+  await page.goto(`${to}?lang=${lang}`);
+}
+/** The front door's box at one of its forms, or a closed account's card over it. Found by its places, never its words. */
+async function frontDoor(page: Page, form: "up" | "in" | "code" | "claim" | "closed" = "up") {
+  await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/auth/email/verify", (r) => r.fulfill({ json: { claim: true } }));
+  await page.route("**/api/auth/password", (r) => r.fulfill({ status: 403, json: { message: "Closed.", closed: true } }));
+  if (form === "closed") await page.context().addCookies([{ name: "hc_support", value: "ABCDE-FGHJK", url: page.url() }]);
+  await signInSetUp(page, "/");
+  const box = page.locator(".signin-box");
+  await expect(box).toBeVisible();
+  if (form === "up") return;
+  await box.locator(".signin-other").click();
+  if (form === "in") return;
+  if (form === "closed") {
+    await box.locator("input").nth(0).fill("Ann");
+    await box.locator("input").nth(1).fill("a password of hers");
+    await box.locator('button[type="submit"]').click();
+    return expect(page.locator(".closed-card .support-code")).toBeVisible();
+  }
+  await box.locator(".signin-forgot button").click();
+  await box.locator("input").first().fill("ann@example.com");
+  await box.locator(".btn-secondary").click();
+  await expect(box.locator("input").nth(1)).toBeEnabled();
+  if (form === "code") return;
+  await box.locator("input").nth(1).fill("123456");
+  await box.locator('button[type="submit"]').click();
+  await expect(box.locator(".signin-how")).toBeVisible();
+}
+/** Settings as a signed-in account's, with one of its sign-in cards open. */
+async function accountCard(page: Page, row: "Password" | "Email", card: string) {
+  await page.route(/\/api\/me(\?.*)?$/, async (r) => {
+    const real = (await (await r.fetch()).json()) as { user: object };
+    await r.fulfill({ json: { ...real, user: { ...real.user, signedIn: true, password: row === "Email" || undefined } } });
+  });
+  await signInSetUp(page, "/settings");
+  await expect(page.locator(".fd-settings[data-settled]")).toBeAttached({ timeout: 15_000 });
+  await page.locator(".settings-row > button").nth(row === "Password" ? 0 : 1).click();
+  await expect(page.locator(card)).toBeVisible();
+}
+
 /**
  * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer), the
  * Handbook, your friends, home, Boss Battle, the ladder, your profile, the match's and the shop's screens, Chess Town, the dungeon and the
@@ -43,6 +88,16 @@ const SCREENS: readonly Screen[] = [
   { path: "/boss?nolanding", ready: ".rd-options" },
   { path: "/ladder?nolanding", ready: ".ld-cols" },
   { path: "/profile", ready: ".fd-page .fd-seen" },
+  // (Signing up and in, Dec 24: the front door as it is where sign-in is set up, each of its forms, then the cards over it.)
+  { path: "/", name: "the front door: create your account", ready: "#app > *", areas: ["signin", "landing"], open: (page) => frontDoor(page) },
+  { path: "/", name: "the front door: sign in", ready: "#app > *", areas: ["signin", "landing"], open: (page) => frontDoor(page, "in") },
+  { path: "/", name: "the front door: sign in with a code", ready: "#app > *", areas: ["signin", "landing"], open: (page) => frontDoor(page, "code") },
+  { path: "/", name: "the front door: get back in", ready: "#app > *", areas: ["signin", "landing"], open: (page) => frontDoor(page, "claim") },
+  { path: "/", name: "a closed account's card", ready: "#app > *", areas: ["signin", "landing"], open: (page) => frontDoor(page, "closed") },
+  { path: "/", name: "Set a password", ready: "#app > *", areas: ["signin"], open: (page) => accountCard(page, "Password", ".password-card") },
+  { path: "/", name: "Confirm your email", ready: "#app > *", areas: ["signin"], open: (page) => accountCard(page, "Email", ".confirm-email") },
+  { path: "/?scene=pick-name", name: "pick your username", ready: ".pick-name", areas: ["signin"] },
+  { path: "/?scene=edit-name", name: "edit name & icon", ready: "#edit-name-line", areas: ["profile"] },
   ...MATCH_SCREENS,
   ...SHOP_SCREENS,
   { path: "/town", name: "Chess Town", ready: 'canvas[data-ready="1"]', areas: ["town"] },

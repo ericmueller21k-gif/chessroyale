@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "preact/hooks";
+import { t } from "../i18n/index.ts";
 import { closedNoteRead } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { SupportCode } from "./SupportCode.tsx";
@@ -23,7 +24,7 @@ function Card({ line, code }: { line: string; code: string | null }) {
     <div class="fd-sheet-scrim su-scrim closed-scrim">
       <div class="fd-sheet su-card closed-card" role="alertdialog" aria-modal="true" aria-labelledby="closed-title" aria-describedby="closed-line">
         <h2 id="closed-title" class="su-title">
-          Your account is closed
+          {t("signin.closed.title")}
         </h2>
         <p id="closed-line" class="fd-sub su-body">
           {before}
@@ -32,7 +33,7 @@ function Card({ line, code }: { line: string; code: string | null }) {
         </p>
         <SupportCode code={code} />
         <button type="button" class="fd-btn primary" autoFocus onClick={closedNoteRead}>
-          OK
+          {t("common.ok")}
         </button>
       </div>
     </div>

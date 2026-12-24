@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { SIGN_UP_LINES as L } from "@chessroyale/core";
+import { t, told } from "../i18n/index.ts";
 import { account, pickName, signOut } from "../account.ts";
 import { Logo } from "../components/FrontDoor.tsx";
 
@@ -13,7 +13,7 @@ export function PickName() {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     if (busy) return;
-    if (!name.trim()) return setBad(L.noName);
+    if (!name.trim()) return setBad(t("signin.up.noName"));
     setBusy(true);
     setBad(null);
     try {
@@ -24,7 +24,7 @@ export function PickName() {
         // Not important.
       }
     } catch (e) {
-      setBad((e as Error).message);
+      setBad(told("signin", (e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -40,7 +40,7 @@ export function PickName() {
         }}
       >
         <Logo />
-        <h1 class="trial-title">{L.pickTitle}</h1>
+        <h1 class="trial-title">{t("signin.up.pickTitle")}</h1>
         <input
           class="signin-field"
           type="text"
@@ -49,21 +49,21 @@ export function PickName() {
           autoCapitalize="none"
           spellcheck={false}
           maxLength={16}
-          placeholder={L.username}
-          aria-label={L.username}
+          placeholder={t("signin.up.username")}
+          aria-label={t("signin.up.username")}
           aria-describedby="pick-line"
           value={name}
           onInput={(e) => setName(e.currentTarget.value)}
         />
         {/* (What went wrong takes the line's place: nothing moves.) */}
         <p id="pick-line" class={`signin-line${bad ? " bad" : ""}`} role="status">
-          {bad ?? (account().passwording ? L.pickFirst : L.pickNote)}
+          {bad ?? (account().passwording ? t("signin.up.pickFirst") : t("signin.up.pickNote"))}
         </p>
         <button type="submit" class="btn btn-primary" disabled={busy}>
-          Play
+          {t("signin.up.play")}
         </button>
         <button type="button" class="link-btn signin-other" disabled={busy} onClick={() => void signOut()}>
-          Sign out
+          {t("signin.signOut")}
         </button>
       </form>
     </main>

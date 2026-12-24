@@ -1,8 +1,10 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { PLAYER_AGE, SIGN_IN, SIGN_UP_LINES as L, cleanCode, passwordLengthProblem, pausedLine } from "@chessroyale/core";
+import { PASSWORD, PLAYER_AGE, SIGN_IN, cleanCode, passwordLengthProblem } from "@chessroyale/core";
 import { account, askWhose, claimAccount, onAccountChange, sendEmailCode, showClosed, signInWithGoogle, signInWithPassword, signUp, verifyEmailCode } from "../account.ts";
-import { BUSY_STEP } from "../loadbar.ts";
+import { t, told } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
+import { restLine } from "../rest-words.ts";
 import { useServerStatus } from "../status.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
@@ -22,8 +24,8 @@ type SignInProps = {
   next?: string;
   /** Back from a Google sign-in that didn't work. */
   failed?: boolean;
-  /** What the account is for, in the heading ("join lobby ABCDE": "Create your account to join lobby ABCDE"). */
-  title?: string;
+  /** The lobby the account is for, in the heading ("Create your account to join lobby ABCDE"). */
+  lobby?: string;
   /** The view it opens at: Create your account ("up", the default) or Sign in. */
   start?: "in" | "up";
   /** Under the box's own rows, on every view (the landing's "Play as a guest"). */
@@ -44,14 +46,14 @@ export const looksLikeEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e
  * Nothing shifts (eric.md): every view has the same rows, so the main button keeps its place (the director, Dec 24), and why something
  * didn't work takes the place of the line above it. The age and the terms are right under it, so they're on screen with it.
  */
-export function SignIn({ google, email, next, failed, title, start, after }: SignInProps) {
+export function SignIn({ google, email, next, failed, lobby, start, after }: SignInProps) {
   const [, rerender] = useState(0);
   useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
   const [chosen, setView] = useState<View>(start ?? "up");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [address, setAddress] = useState("");
-  const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(failed ? { text: "Google sign-in didn't work. Please try again." } : null);
+  const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(failed ? { text: t("signin.googleFailed") } : null);
   const [busy, setBusy] = useState(false);
   const bad = (text: string) => setMsg({ text });
   // (PAUSE_SIGNIN: every way in shows greyed, with the line. Turnstile's check, while the server has it on: its token goes with a sign-up,
@@ -81,7 +83,8 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
     } catch (e) {
       if ((e as { closed?: boolean }).closed) return showClosed((e as Error).message);
       if ((e as { long?: boolean }).long) code.setLong(true);
-      bad((e as Error).message);
+      // (The server's line, or a code's, in the language shown where it has words.)
+      bad(told("signin", (e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -94,32 +97,32 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
     }
   };
   const send = () => {
-    if (!looksLikeEmail(address)) return bad(L.badEmail);
+    if (!looksLikeEmail(address)) return bad(t("signin.up.badEmail"));
     void run(() =>
       checked(async () => {
         const r = await sendEmailCode(address, check);
         code.sent(r.long);
-        setMsg({ text: r.kept ?? `We sent a code to ${address.trim()}. It works for ${SIGN_IN.codeMinutes} minutes.`, good: true });
+        setMsg({ text: r.kept ?? t("signin.codeSent", { email: address.trim(), n: SIGN_IN.codeMinutes }), good: true });
       }),
     );
   };
   const submit = () => {
     if (busy || paused || off) return;
     if (view === "up") {
-      if (!name.trim()) return bad(L.noName);
+      if (!name.trim()) return bad(t("signin.up.noName"));
       const short = passwordLengthProblem(password);
-      if (short) return bad(short);
-      if (address.trim() && !looksLikeEmail(address)) return bad(L.badEmail);
+      if (short) return bad(told("signin", short));
+      if (address.trim() && !looksLikeEmail(address)) return bad(t("signin.up.badEmail"));
       return void run(() => checked(() => signUp({ name: name.trim(), password, email: address.trim() || null, turnstile: check })));
     }
     if (view === "in") {
-      if (!name.trim()) return bad(L.noWho);
-      if (!password) return bad(L.noPassword);
+      if (!name.trim()) return bad(t("signin.up.noWho"));
+      if (!password) return bad(t("signin.up.noPassword"));
       return void run(() => checked(() => signInWithPassword(name.trim(), password, check)));
     }
     if (view === "claim") {
       if (claiming?.capped) return;
-      if (!name.trim()) return bad(L.claimEmpty);
+      if (!name.trim()) return bad(t("signin.up.claimEmpty"));
       return void run(() => claimAccount(name.trim()));
     }
     void run(() => verifyEmailCode(address, code.value));
@@ -130,10 +133,18 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
   }, [view]);
   const box = useRef<HTMLFormElement>(null);
   useKeyboardRoom(box);
-  const Heading = title || after ? "h2" : "h3";
-  const heading = view === "up" ? L.title : view === "in" ? L.signInTitle : view === "claim" ? L.claimTitle : L.codeTitle;
+  const Heading = lobby || after ? "h2" : "h3";
+  const to = { code: lobby ?? "" };
+  const heading =
+    view === "claim"
+      ? t("signin.up.claimTitle")
+      : view === "up"
+        ? t(lobby ? "signin.up.join" : "signin.up.title", to)
+        : view === "in"
+          ? t(lobby ? "signin.up.joinIn" : "signin.up.signInTitle", to)
+          : t(lobby ? "signin.up.joinCode" : "signin.up.codeTitle", to);
   const waitsForCheck = !!siteKey && !check;
-  const line = (claiming?.capped ? L.claimCapped : msg?.text) ?? (view === "claim" ? "" : off ? L.off : view === "up" ? L.emailWhy : view === "in" ? "" : L.codeHow);
+  const line = (claiming?.capped ? t("signin.up.claimCapped") : msg?.text) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
   return (
     <form
       ref={box}
@@ -144,15 +155,15 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
         submit();
       }}
     >
-      <Heading class="signin-title">{`${heading}${title ? ` to ${title}` : ""}`}</Heading>
+      <Heading class="signin-title">{heading}</Heading>
       {google && view !== "claim" && (
         <button type="button" class="btn btn-google" disabled={paused} onClick={() => signInWithGoogle(next)}>
-          <GoogleG /> Continue with Google
+          <GoogleG /> {t("signin.google")}
         </button>
       )}
       {view === "claim" ? (
         <>
-          <p class={`signin-how${google ? "" : " short"}${siteKey ? " checked" : ""}`}>{L.claimHow}</p>
+          <p class={`signin-how${google ? "" : " short"}${siteKey ? " checked" : ""}`}>{t("signin.up.claimHow")}</p>
           <input
             key="claim"
             class="signin-field"
@@ -162,8 +173,8 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
             autoCapitalize="none"
             spellcheck={false}
             maxLength={16}
-            placeholder={L.username}
-            aria-label={L.username}
+            placeholder={t("signin.up.username")}
+            aria-label={t("signin.up.username")}
             disabled={claiming?.capped}
             value={name}
             onInput={(e) => setName(e.currentTarget.value)}
@@ -171,9 +182,9 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
         </>
       ) : view === "code" ? (
         <>
-          <input key="code-email" class="signin-field" type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+          <input key="code-email" class="signin-field" type="email" autoComplete="email" placeholder={t("signin.email")} aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
           <button type="button" class="btn btn-secondary" disabled={busy || paused || waitsForCheck || code.inGap} onClick={send}>
-            {code.wasSent ? "Send a new code" : "Email me a code"}
+            {code.wasSent ? t("signin.newCode") : t("signin.emailCode")}
           </button>
           <CodeInput code={code} class="signin-field" />
         </>
@@ -188,8 +199,8 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
             autoCapitalize="none"
             spellcheck={false}
             maxLength={view === "up" ? 16 : 254}
-            placeholder={view === "up" ? L.username : L.who}
-            aria-label={view === "up" ? L.username : L.who}
+            placeholder={view === "up" ? t("signin.up.username") : t("signin.up.who")}
+            aria-label={view === "up" ? t("signin.up.username") : t("signin.up.who")}
             disabled={off}
             value={name}
             onInput={(e) => setName(e.currentTarget.value)}
@@ -200,48 +211,48 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
             type="password"
             name="password"
             autoComplete={view === "up" ? "new-password" : "current-password"}
-            placeholder={view === "up" ? L.password : "Password"}
-            aria-label={view === "up" ? L.password : "Password"}
+            placeholder={view === "up" ? t("signin.up.password", { n: PASSWORD.min }) : t("signin.passwordOnly")}
+            aria-label={view === "up" ? t("signin.up.password", { n: PASSWORD.min }) : t("signin.passwordOnly")}
             disabled={off}
             value={password}
             onInput={(e) => setPassword(e.currentTarget.value)}
           />
           {view === "up" && email && (
-            <input key="email" class="signin-field" type="email" name="email" autoComplete="email" placeholder={L.email} aria-label={L.email} disabled={off} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+            <input key="email" class="signin-field" type="email" name="email" autoComplete="email" placeholder={t("signin.up.email")} aria-label={t("signin.up.email")} disabled={off} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
           )}
         </>
       )}
       {/* (The row sign-up has its email's field in: the way back for a forgotten password, or out of another's.) */}
       {view === "in" && email && (
         <div class="signin-forgot">
-          <span>{L.forgot}</span>
+          <span>{t("signin.up.forgot")}</span>
           <button type="button" class="btn btn-secondary" disabled={paused} onClick={() => go("code")}>
-            Email me a code
+            {t("signin.emailCode")}
           </button>
         </div>
       )}
       {view === "claim" && (
         <div class="signin-forgot">
-          <span>{L.claimNot}</span>
+          <span>{t("signin.up.claimNot")}</span>
           <button type="button" class="btn btn-secondary" disabled={busy || paused} onClick={() => void run(() => claimAccount(null))}>
-            {L.claimNew}
+            {t("signin.up.claimNew")}
           </button>
         </div>
       )}
       {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
       <p class={`signin-line${claiming?.capped || (msg && !msg.good) ? " bad" : ""}`} role="status">
         <span class={!paused && !inLine && msg?.good ? "signin-sent" : undefined} title={msg?.good ? msg.text : undefined}>
-          {paused ? pausedLine("signin") : inLine ? BUSY_STEP[1] : line}
+          {paused ? restLine("signin") : inLine ? t("signin.busy") : line}
         </span>
       </p>
       <button type="submit" class="btn btn-primary" disabled={busy || paused || off || (view === "up" && waitsForCheck) || (view === "code" && !code.ready) || (view === "claim" && !!claiming?.capped)}>
-        {view === "up" ? "Play" : "Sign in"}
+        {view === "up" ? t("signin.up.play") : t("common.signIn")}
       </button>
       <p class="signin-age">
-        {L.age(config?.minAge ?? PLAYER_AGE.min)} <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
+        {rich("signin.up.agree", { terms: <a href="/terms">{t("signin.up.terms")}</a>, privacy: <a href="/privacy">{t("signin.up.privacy")}</a> }, { age: t("signin.up.age", { n: config?.minAge ?? PLAYER_AGE.min }) })}
       </p>
       <button type="button" class="link-btn signin-other" onClick={() => go(view === "in" ? "up" : "in")}>
-        {view === "up" ? L.have : view === "in" ? L.none : L.usePassword}
+        {view === "up" ? t("signin.up.have") : view === "in" ? t("signin.up.none") : t("signin.up.usePassword")}
       </button>
       {after?.()}
     </form>
@@ -288,7 +299,7 @@ export function useCodeField(sent = false) {
 
 /** The code's field, greyed until a code has been sent. */
 export function CodeInput({ code, class: cls }: { code: ReturnType<typeof useCodeField>; class?: string }) {
-  const label = code.long ? `${SIGN_IN.longLength}-character code` : "6-digit code";
+  const label = code.long ? t("signin.codeLong", { n: SIGN_IN.longLength }) : t("signin.code6");
   return (
     <input
       key="code"

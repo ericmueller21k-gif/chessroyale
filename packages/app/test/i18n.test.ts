@@ -8,7 +8,7 @@ import { emojiTitle, groupWords, packWords, sayWords } from "../src/say-words.ts
 import { questGoal, questName, timeLeft } from "../src/quest-words.ts";
 import { RESTING, restLine } from "../src/rest-words.ts";
 import { CHESS_FIRST } from "../src/handbook/chess-first.ts";
-import { ACTIVITIES, ACTIVITY_LINES, CAPSULE_TEXT, CHAT_GROUPS, CHAT_PACKS, HOME_CHAT_PACK, QUESTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, WELCOME_GIFT, WELCOME_TEXT, chatSays, pausedLine, questCountdown, GUEST, GUEST_LINES, RANKED_1V1, RANK_PROTECTION_LINE, SIGN_UP_PROMPT, TRIAL_ENDED, rankSteps, rankView } from "@chessroyale/core";
+import { BUY_LINES, CONFIRM_EMAIL_LINES, NAME_CHANGE_LINES, PASSWORD, PASSWORD_CARD_LINES, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, noAccountLine, ACTIVITIES, ACTIVITY_LINES, CAPSULE_TEXT, CHAT_GROUPS, CHAT_PACKS, HOME_CHAT_PACK, QUESTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, WELCOME_GIFT, WELCOME_TEXT, chatSays, pausedLine, questCountdown, GUEST, GUEST_LINES, RANKED_1V1, RANK_PROTECTION_LINE, SIGN_UP_PROMPT, TRIAL_ENDED, rankSteps, rankView } from "@chessroyale/core";
 import { rankShown, divisionShown } from "../src/rank-words.ts";
 import { LONGER_BY, longerKeys } from "../src/i18n/longer.ts";
 
@@ -69,9 +69,16 @@ describe("i18n", () => {
     expect([side("Bot", "Unranked"), side("Bot", "1200"), side("Casual", "Casual")]).toEqual(["Unranked", "1200", "Casual"]);
   });
 
-  it("a text core keeps too (for the server, or a test) says the same here", () => {
+  it("a text core keeps too (for the server, or a test) says the same here", async () => {
     expect([t("signin.promptTitle"), t("signin.promptBody")]).toEqual([SIGN_UP_PROMPT.title, SIGN_UP_PROMPT.body]);
     expect([t("signin.trialTitle"), t("signin.trialBody1"), t("signin.trialBody2")]).toEqual([TRIAL_ENDED.title, ...TRIAL_ENDED.body]);
+    await loadWords(["profile", "coins"]);
+    // (Signing up and in, Dec 24: core's lines, which the server answers with too, by their names.)
+    const n = (k: string) => ({ n: { "up.long": PASSWORD.max, "up.age": 13 }[k] ?? PASSWORD.min });
+    for (const [part, lines] of Object.entries({ up: SIGN_UP_LINES, confirm: CONFIRM_EMAIL_LINES, card: PASSWORD_CARD_LINES }))
+      for (const [k, line] of Object.entries(lines)) expect(t(`signin.${part}.${k}` as Key, n(`${part}.${k}`)), `${part}.${k}`).toBe(typeof line === "string" ? line : line(13));
+    expect([t("signin.closed.code"), t("signin.noAccount", { n: 13 }), t("home.rankedEmail"), t("profile.nameOnce"), t("profile.nameUsed")]).toEqual([SUPPORT_CODE_LINE, noAccountLine(13), RANKED_EMAIL_LINE, NAME_CHANGE_LINES.before, NAME_CHANGE_LINES.used]);
+    expect([t("coins.band"), t("coins.picked", { month: "March", year: "2016" })]).toEqual([BUY_LINES.band, BUY_LINES.picked("March", "2016")]);
     const g = GUEST_LINES;
     expect([t("signin.guestMode"), t("signin.guestBoss"), t("signin.guestShop"), t("signin.guestTown"), t("signin.guestProfile")]).toEqual([g.mode, g.boss, g.shop, g.town, g.profile]);
     expect([t("landing.guestNote", { bosses: "three", n: GUEST.trialMinutes }), t("landing.guestTitle"), t("landing.guestBody", { bosses: GUEST.bosses, n: GUEST.trialMinutes }), t("landing.guestOk")]).toEqual([g.landing, g.popup.title, g.popup.body, g.popup.ok]);

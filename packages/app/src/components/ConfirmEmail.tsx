@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "preact/hooks";
-import { CONFIRM_EMAIL_LINES as L, PASSWORD_CARD_LINES, SIGN_IN, SIGN_UP_LINES } from "@chessroyale/core";
+import { SIGN_IN } from "@chessroyale/core";
+import { t, told } from "../i18n/index.ts";
 import { account, askForEmailCode, confirmEmail, sendEmailCode, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { FdButton } from "./FrontDoor.tsx";
@@ -44,18 +45,18 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
       if ((e as { long?: boolean }).long) code.setLong(true);
       if ((e as { needsNow?: boolean }).needsNow) setAsk(true);
       if ((e as { signAgain?: boolean }).signAgain) setAgain(true);
-      setMsg({ text: (e as Error).message });
+      setMsg({ text: told("signin", (e as Error).message) });
     } finally {
       setBusy(false);
     }
   };
   const send = () => {
-    if (!looksLikeEmail(address)) return setMsg({ text: SIGN_UP_LINES.badEmail });
+    if (!looksLikeEmail(address)) return setMsg({ text: t("signin.up.badEmail") });
     void run(async () => {
       try {
         const r = await sendEmailCode(address.trim(), check);
         code.sent(r.long);
-        setMsg({ text: r.kept ?? L.sent, good: true });
+        setMsg({ text: r.kept ?? t("signin.confirm.sent"), good: true });
       } finally {
         if (siteKey) setRound((n) => n + 1);
       }
@@ -76,31 +77,31 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
             return void signOut();
           }
           if (!code.ready || busy) return;
-          if (ask && !now) return setMsg({ text: SIGN_UP_LINES.noNow });
+          if (ask && !now) return setMsg({ text: t("signin.up.noNow") });
           void run(() => confirmEmail(address.trim(), code.value, ask ? now : null).then(close));
         }}
       >
-        <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={close}>
+        <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={close}>
           ✕
         </button>
         <h2 id="ce-title" class="su-title">
-          {L.title}
+          {t("signin.confirm.title")}
         </h2>
-        <p class="fd-sub su-body">{L.why}</p>
-        <input class="signin-field" type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+        <p class="fd-sub su-body">{t("signin.confirm.why")}</p>
+        <input class="signin-field" type="email" autoComplete="email" placeholder={t("signin.email")} aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
         <FdButton disabled={busy || code.inGap || (!!siteKey && !check)} onClick={send}>
-          {code.wasSent ? "Send a new code" : "Email me a code"}
+          {code.wasSent ? t("signin.newCode") : t("signin.emailCode")}
         </FdButton>
         <CodeInput code={code} class="signin-field" />
         {ask && (
-          <input class="signin-field" type="password" autoComplete="current-password" placeholder={PASSWORD_CARD_LINES.now} aria-label={PASSWORD_CARD_LINES.now} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
+          <input class="signin-field" type="password" autoComplete="current-password" placeholder={t("signin.card.now")} aria-label={t("signin.card.now")} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
         )}
         {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
         <p class={`signin-line${msg && !msg.good ? " bad" : ""}`} role="status">
-          {msg?.text ?? (code.wasSent ? L.sent : `A code works for ${SIGN_IN.codeMinutes} minutes.`)}
+          {msg?.text ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
         </p>
         <button type="submit" class="fd-btn primary" disabled={busy || (!code.ready && !again)}>
-          {again ? "Sign out" : "Confirm"}
+          {again ? t("signin.signOut") : t("signin.confirm.go")}
         </button>
       </form>
     </div>

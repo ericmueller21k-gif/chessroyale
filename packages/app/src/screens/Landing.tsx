@@ -318,7 +318,7 @@ export function LandingScreen({
       <div class="lp-side">
         <div class="lp-signin">
           <section class="lp-card signin landing-signin">
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? t("signin.toJoinLobby", { code: joinCode }) : undefined}
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} lobby={joinCode ?? undefined}
               start={start}
               after={() => (
                 <div class="lp-guest">

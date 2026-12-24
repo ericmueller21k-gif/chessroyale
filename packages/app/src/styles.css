@@ -14942,6 +14942,11 @@ button.fd-logo {
   color: var(--fd-sub);
 }
 /* (Your email, on one line: a long one smaller, then cut off, the whole of it in its title.) */
+/* (One width for these rows' buttons, wide enough for each language's word: a longer one gets a smaller font, Fit.tsx.) */
+.settings-row > .fd-btn.small {
+  width: 84px;
+  padding-inline: 6px;
+}
 .fd-toggle-text .settings-address {
   overflow: hidden;
   text-overflow: ellipsis;
