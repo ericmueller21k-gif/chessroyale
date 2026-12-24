@@ -1,4 +1,4 @@
-Six small layout fixes: the raid's end page after a Last Stand, the claw machine, item scoresheets, and the friends and party screens.
+Seven small layout fixes: the raid's end page after a Last Stand, the claw machine, item scoresheets, and the friends and party screens.
 
 **What a player sees**
 - **A raid's end page after a Last Stand:** Home stays on the screen on a computer and on a tablet held across. It was 134 to 182 px below the bottom (the Stranger with every reward) and is now about 10 px inside. The gaps, quests and Last Stand card are tighter, and the left column is a little smaller; the boss and your pawn keep 89% of their size (97% with a chat). Raids without a Last Stand, phones and upright tablets are unchanged.
@@ -7,13 +7,14 @@ Six small layout fixes: the raid's end page after a Last Stand, the claw machine
 - **Invite friends:** the room for "Invited. The invite lasts 10 minutes." is there from the start, so Invite moves no row.
 - **Friends page:** requests already waiting as it opens are on top. One that comes in while it's open goes under the lists, as before.
 - **16-letter names** are whole on a party member's "Waiting for …" button, on your card beside a queue and on a friend request, never under 11 px.
+- **In someone else's 50 v 50 party** on a computer, the card names the leader ("With Gwen"). In a party of two it said "Just you".
 
 **Calls made**
 - The raid's coin strip keeps its height: a shorter one made its boost tag touch the line under it.
 - A crate etching that needs two lines and "In game" makes its own row about 32 px instead of 22, because text can't go under 11 px.
 - The Friends sheet is a little taller from the start, by the line it keeps room for.
 
-**Changed checks:** no existing check changed. Five new ones: `boss-result.spec.ts` (the raid after a Last Stand), `claw.spec.ts` (token order, the wheel), `scoresheets.spec.ts` (names whole, rows 22 px), and two in `friends.spec.ts` (requests on top and nothing moving; Invite moving nothing and names whole). Each fails without its change.
+**Changed checks:** no existing check changed. Six new ones: `boss-result.spec.ts` (the raid after a Last Stand), `claw.spec.ts` (token order, the wheel), `scoresheets.spec.ts` (names whole, rows 22 px), and two in `friends.spec.ts` (requests on top and nothing moving; Invite moving nothing and names whole), and `party-line.test.ts` (who the card names). Each fails without its change.
 
 `docs/rules/eric.md` gets one line, no rule in it changed: the quests card taking its rows as they come is Eric's own exception (Nov 26).
 

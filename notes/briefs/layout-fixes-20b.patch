@@ -944,3 +944,79 @@ index 07c3a256d..6b5f4ad95 100644
 -- 
 2.43.0
 
+From 3beee47445d469eb8441228b80023c7932544925 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:18:51 +0000
+Subject: [PATCH] A 50 v 50 party's card names the leader for a member, instead
+ of "Just you"
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/decisions/2026-12-24-small-layout-finds.md |  5 +++--
+ packages/app/src/screens/Queue.tsx              |  8 +++++---
+ packages/app/test/party-line.test.ts            | 15 +++++++++++++++
+ 3 files changed, 23 insertions(+), 5 deletions(-)
+ create mode 100644 packages/app/test/party-line.test.ts
+
+diff --git a/docs/decisions/2026-12-24-small-layout-finds.md b/docs/decisions/2026-12-24-small-layout-finds.md
+index f8249411b..a0a1828cd 100644
+--- a/docs/decisions/2026-12-24-small-layout-finds.md
++++ b/docs/decisions/2026-12-24-small-layout-finds.md
+@@ -1,6 +1,6 @@
+-# Five small layout finds (Dec 24, 2026)
++# Six small layout finds (Dec 24, 2026)
+ 
+-From the layout watch's list (items 139 to 143); the director asked for each.
++From the layout watch's list (items 139 to 143) and the pictures of this batch; the director asked for each.
+ 
+ - **The claw machine's tokens:** the ones you hold come first, among themselves in the crates' order. The order is set as the machine
+   opens, so nothing jumps as you spend one. A mouse's wheel moves the row. No record gave a reason for the fixed order.
+@@ -11,3 +11,4 @@ From the layout watch's list (items 139 to 143); the director asked for each.
+   as before, so nothing moves (Nov 11's reason still holds).
+ - **A 16-letter name** is whole on a party member's "Waiting for …" button, on your card beside a queue and on a friend
+   request, in smaller text (11 px at least).
++- **In someone else's party of two,** the computer card said "Just you". It names the leader first now; "Just you" is for a leader alone.
+diff --git a/packages/app/src/screens/Queue.tsx b/packages/app/src/screens/Queue.tsx
+index 937820d5b..0770bd1c8 100644
+--- a/packages/app/src/screens/Queue.tsx
++++ b/packages/app/src/screens/Queue.tsx
+@@ -427,10 +427,12 @@ function partyTitle(p: QueueParty): string {
+   return t("queue.partyCount", { party: p.leading ? t("queue.yourParty") : t("queue.theirParty", { name: p.leaderName }), n, max: CROWD_PARTY_MAX });
+ }
+ /** A computer's card sub line: who's in with you, who's invited. */
+-function partySub(p: QueueParty): string {
++export function partySub(p: QueueParty): string {
+   const { friends, invited } = partyNames(p);
+-  if (!friends.length && !invited.length) return t("queue.justYou");
+-  return [friends.length ? t("queue.with", { names: friends.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
++  // (A member's names the leader first: in a party of two it said "Just you", Dec 24.)
++  const others = [...(p.leading ? [] : p.slots.flatMap((x) => (x.kind === "friend" && x.lead ? [x.name] : []))), ...friends];
++  if (!others.length && !invited.length) return t("queue.justYou");
++  return [others.length ? t("queue.with", { names: others.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
+ }
+ /**
+  * A phone's one line under the grid: who's in and who's invited (leading, Find match says the rest); a member's starts with who
+diff --git a/packages/app/test/party-line.test.ts b/packages/app/test/party-line.test.ts
+new file mode 100644
+index 000000000..318826f54
+--- /dev/null
++++ b/packages/app/test/party-line.test.ts
+@@ -0,0 +1,15 @@
++import { describe, expect, it } from "vitest";
++import { partySub, type PartySlot, type QueueParty } from "../src/screens/Queue.tsx";
++
++const none = () => undefined;
++const friend = (name: string, lead = false): PartySlot => ({ kind: "friend", key: name, name, ...(lead ? { lead } : {}) });
++const party = (slots: PartySlot[], leading: boolean): QueueParty => ({ slots, leaderName: leading ? "You" : "Gwen", leading, idle: true, onInvite: none, onFind: none, onCancel: none, onLeave: none });
++
++describe("the 50 v 50 party's card on a computer: who's in with you", () => {
++  it("names the leader first for a member; \"Just you\" only when you lead alone (Dec 24)", () => {
++    expect(partySub(party([friend("Gwen", true)], false))).toBe("With Gwen");
++    expect(partySub(party([friend("Max"), friend("Gwen", true)], false))).toBe("With Gwen, Max");
++    expect(partySub(party([friend("Max")], true))).toBe("With Max");
++    expect(partySub(party([], true))).toBe("Just you");
++  });
++});
+-- 
+2.43.0
+
