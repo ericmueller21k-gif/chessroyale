@@ -6,8 +6,7 @@ Branch `claude/shop-odds`, in the layout the director picked (version B).
 - The buy windows of the Winter, Beta, Spring and Boss Crates, the bundle, the crate key and a random champion show a gem and a chance
   per rarity (a champion's: per color), then small rows:
   - "Rarest item" or "Rarest items" (Winter 0.4%, Boss 0.18% each, bundle 0.04% each). A champion's rows are "Each champion" and
-    "Rarest champion and color".
-  - "Bonus item 25%" on every crate and the key.
+    "Rarest champion and color". Every crate and the key also say "Bonus item 25%".
   - "Crate and its key 175" on the series crates (in place of "It opens with a crate key.") and the key. The key's also has "In a Mythic Crate: Always Transcendent".
   - "To buy these coins $1.99": the cheapest pack or packs that cover the price, only while coins are sold (`PAYMENTS.live`, off today).
 - Over the gems, the bundle says "Odds for each crate" and the key "Odds in a Winter, Beta or Spring Crate". The bundle's line now ends
