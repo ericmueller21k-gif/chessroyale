@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, mulberry32, startOnOrAfter } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { handleEventsApi } from "../src/events-api.ts";
+import { forgetKept, handleEventsApi } from "../src/events-api.ts";
 import type { Env } from "../src/index.ts";
 import {
   advancePayouts,
@@ -708,6 +708,30 @@ describe("the list's reads (the audit's issue 7)", () => {
     const guest = counting(sql);
     await eventsList(guest.wrap, null, "US", START + 1000, false);
     expect(guest.seen.length).toBe(1);
+  });
+});
+
+describe("the countdown at 0:00 (Dec 24)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    forgetKept();
+  });
+  it("the list says the event is running within seconds of its start, whenever its kept copy was read", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql);
+    await ensureEvents(sql, BEFORE);
+    forgetKept();
+    const env = { DB: d1 } as unknown as Env;
+    const url = new URL("https://hunchess.test/api/events");
+    const status = async (at: number) => {
+      vi.setSystemTime(at);
+      const r = (await handleEventsApi(new Request(url), env, url, () => undefined))!;
+      return ((await r.json()) as { events: { id: string; status: string }[] }).events.find((e) => e.id === ID)?.status;
+    };
+    // (Somebody's ask just before the start, then the event starts.)
+    expect(await status(START - 1_000)).toBe("scheduled");
+    await startEvent(sql, 3);
+    expect(await status(START + 2_500)).toBe("running");
   });
 });
 

@@ -772,6 +772,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
 - **What the player is waiting for never waits for an engine's answer that can't change it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-clock-ran-out-then-20-seconds-of-nothing-dec-22-2026)):
   a turn with no move in it is ended, not scored. A test of a timed ending runs with the engine silent too (`hold.on`), not only with one that answers at once.
+  The same loss on every path (Dec 24, [story](../docs/history/lessons.md#the-snowmans-fix-stopped-at-the-snowman-dec-24-2026)): solo, party and refereed match each get that test.
+- **A copy kept for speed never outlives a moment a countdown points at** (Dec 24, the same story): near the moment it's kept as briefly as while it runs.
 - **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
   a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.
 - **A limit in a boss's rules is held by the shared code, and its test plays past it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-two-avalanches-were-six-dec-22-2026)):

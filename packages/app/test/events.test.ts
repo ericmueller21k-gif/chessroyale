@@ -134,6 +134,11 @@ describe("how often the app asks", () => {
     expect(nextAsk(list([week("wc-2026-12-05", NOW + 60_000)]), NOW)).toBe(WEEKLY_CUP.pollLiveMs * 4);
     expect(nextAsk(list([week("wc-2026-12-05", NOW + 2 * DAY)], { you: { "wc-2026-12-05": you } }), NOW)).toBe(WEEKLY_CUP.pollIdleMs);
   });
+
+  it("anyone, in the last seconds before the start: every few seconds, so 0:00 turns into Live (Dec 24)", () => {
+    expect(nextAsk(list([week("wc-2026-12-05", NOW + 10_000)]), NOW)).toBe(WEEKLY_CUP.pollLiveMs);
+    expect(nextAsk(list([week("wc-2026-12-05", NOW - 5_000)]), NOW)).toBe(WEEKLY_CUP.pollLiveMs);
+  });
 });
 
 describe("your game: what pulls you in", () => {

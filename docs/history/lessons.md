@@ -1910,3 +1910,10 @@ and dropping found it, along with a second bug in one match of eleven: after the
 Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new key, which makes a new, empty canvas, and he was drawn only on
 the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
 visible too. The browser hunt found it by comparing the screen before a reload with the one after.
+
+## The Snowman's fix stopped at the Snowman (Dec 24, 2026)
+
+On Dec 22 the Snowman's match got its fix: a clock run out ends it, and no engine is asked. Every other boss battle lost on time the same way
+and kept the wait, up to 20 seconds in Santa's match, because the fix sat in the Snowman's own clock. The tests all used an engine that
+answers at once, so none of them waited. The same search found the Weekly Cup's countdown standing at 0:00: the server's list, kept
+20 seconds to spare the database, could be a copy from just before the start. docs/decisions/2026-12-24-dead-time.md.

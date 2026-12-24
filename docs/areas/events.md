@@ -169,7 +169,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 `WEEKLY_CUP` in `packages/core/src/settings.ts`: the schedule (weekday, hour, minute, zone), control, rounds and `moreRoundsFrom`,
 `signUpOpensAfterHours`, `checkInMinutes`, `lateJoinThrough`, `firstMoveSeconds`, `drawFromMove`, `breakMs`, `gameCheckMs`, `roundStartSeconds`,
 `minEntrants`, `maxEntrants`, eligibility (`minAccountDays`, `minRatedGames`, `deviceDays`, `countries`), `prizes`, `paidPer`,
-`checkTop`, `holdHours`, `chestCrate`, and the app's polling (`pollLiveMs`, `pollIdleMs`).
+`checkTop`, `holdHours`, `chestCrate`, and the app's polling (`pollLiveMs`, `pollIdleMs`). From 16 s before a start (`startsNow`) everyone asks every `pollLiveMs`, and
+  the server keeps its list 3 s and not 20, so the countdown's 0:00 turns into round 1 within seconds.
 
 ## Tests
 
