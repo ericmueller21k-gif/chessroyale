@@ -2086,12 +2086,15 @@ export class MatchRunner {
   }
 
   /**
-   * The Maia rating his move now is meant for, when it's low enough that Stockfish at its weakest is no stand-in (BOSS_STAND_IN.upTo): if
+   * The Maia rating his move now is meant for, up to BOSS_STAND_IN.upTo (a boss's own limit: `own`; never in a raid's bridge band): if
    * Maia isn't there, the easy stand-in plays (easyDraw). Null: Stockfish at the boss's strength, as ever.
    */
   standInRating(): number | null {
     if (this.opts.scripted) return null;
-    const rating = this.brainNow(this.humanBrain?.rating ?? this.bossBrainPlan("", true)?.rating ?? null).rating;
+    const brain = this.humanBrain ?? this.bossBrainPlan("", true);
+    // (A raid's bridge band: some of his moves are Stockfish's by design, so all of them are without Maia.)
+    if (brain?.stockfishShare) return null;
+    const rating = this.brainNow(brain?.rating ?? null).rating;
     const upTo = Math.min(BOSS_STAND_IN.upTo, BOSS_STAND_IN.own[this.state.boss?.id ?? ""] ?? Infinity);
     return rating !== null && (rating <= upTo || this.easyFull(this.state.boss!) !== null) ? rating : null;
   }

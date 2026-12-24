@@ -87,7 +87,9 @@ test.describe("Timber", () => {
     await expect(page.locator(".ws-foreman canvas.ws-peck")).toBeVisible();
     expect(await page.locator(".ws-foreman canvas").evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0))).toBe(true);
     // Your move; his move, then his pawn drops on his half: the build moment, the plank on its square, the slot back to 0.
-    await playQuiet(page, { byName: true });
+    // (Knight to e2: it shuts the e-file, so no reply of his gives check or wins a pawn. A drop waits while you're in check, or when it
+    // would put him over workshopLeadMax ahead: after knight to a3 his queen checked about 1 time in 10, Dec 24. timber.test.ts has that rule.)
+    expect(await playQuiet(page, { want: ["g1e2"] })).toBe("g1e2");
     await yourMove(page);
     const w = await page.evaluate(() => (window as any).match.boss.powers.workshop);
     expect(w.drops).toBe(1);
