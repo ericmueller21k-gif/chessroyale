@@ -1373,6 +1373,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   **Eric adds the Worker secret `PASSWORD_KEY`** (asked Dec 24, 02:00Z); needed before the sign-up merges.
 - **Dec 24, 02:07Z: #1745 first hour and #1749 bonus end card MERGED** (main 825f4dab1; 1,959 and 581 passed, 0/0). #1730 is green (363, 0/0) and waits
   for the layout watch. **layout-fixes-12 = #1753** (c1bca8290, light lane; with the layout watch too).
+- **Dec 24, 02:25Z: MERGED #1750 engine fixes, #1748 home card, #1751 held seats** (main 1dfed34fd; each 0 failed, 0 flaky). Told: crash hunt (main + the
+  reviewer's A and B, then its PR), languages base (merge main and shop odds now, one more small merge after #1730). #fatal: '/tmp/claude-0/director/wt-caps-claude-gallant-hamilton-laoi45' is not a working tree = the engine
+  audit's report (docs); then archive the auditor session_01JuCWRtGJizxSgyPvsyjz2j. #1753 needs main merged in (its helper is on it).
+  #1730 waits only for the layout watch.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
