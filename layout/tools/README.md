@@ -161,6 +161,10 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Layout fixes 14's small ones: tokens a row, the profile's buttons, the weekly's XP, Back from the inventory | `watch-smallsix` |
 | Play again to the next queue, every frame (50 v 50, party, Squads; slow, refused, offline) | `watch-playagain` (`PA_PART`) |
 | The page loaded again in the middle of a 50 v 50 or a raid, every frame | `watch-backin` (`BI_MODE`) |
+| The Squads party's card coming back, every frame (link, reload, home; slow, closed, offline) | `watch-partycard` (`PC_SLOW`) |
+| Whether the Squads party's card fits | `watch-partyfit` |
+| A draw offered, declined and offered again in a 1 v 1; every greeting in its tile | `watch-drawoffer` (`DO_TILES=1`: the tiles only) |
+| The chat field's hint at eleven phone widths | `watch-hints` (`HI_MODE`) |
 | The Hidden Boss's room into his battle | `watch-roomin` |
 | Two real players in a 50 v 50 on opposite teams, or three in a raid | `watch-crowdpeople` (`CP_MODE=crowd\|raid`, `CP_MIN=32`, `CP_LEAVE=1`). A 50 v 50 takes 11 to 17 minutes |
 | Three real players into a tower floor, every frame: all there, one slow, gone, offline, leaving | `watch-floorin` (`FI_PART`; `FI_NAMES`, `FI_GONE`, `FI_AT`, `FI_WAY=down`) |
