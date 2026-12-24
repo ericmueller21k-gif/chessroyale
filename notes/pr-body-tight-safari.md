@@ -17,7 +17,7 @@ On other browsers nothing changes: 153 of 154 screens and sizes were identical, 
 - Lengths divided with `tan(atan2())` go through a registered length (`--len-a`, `--len-b`): Safari gives 0 for a `vw`, `dvh` or `cqw` there.
 - `.board-row > .board-wrap { align-self: flex-start }`: Safari kept the height the row had stretched it to.
 - `stale.ts`: a failed `modulepreload` is asked for once more with a plain `fetch` (WebKit bug 270357). It costs one extra request, only after a failure. Own commit.
-- `zoom-rects.ts` (new): Safari's box measurements inside a CSS zoom, corrected once for the whole app.
+- `zoom-rects.ts` (new): Safari's box measurements inside a CSS zoom, corrected once for the whole app. At 440x786 its walk up the parents adds, a frame: 0.03 ms in a battle with an ultimate playing, 0.02 ms dragging a piece, 0.002 ms in the town (WebKit 2.52 on a cloud machine, not a phone); the busiest single frame about 0.6 ms (estimated).
 - `problems.ts` no longer reports the browser's "ResizeObserver loop" notice, that exact message only.
 - The Cyrillic fonts' line height is in the files, replacing `ascent-override`.
 
@@ -25,6 +25,7 @@ On other browsers nothing changes: 153 of 154 screens and sizes were identical, 
 - New: `safari-css.test.ts` (5), `problems-notice.test.ts` (1), one in `stale.test.ts`. Changed or removed: none. New or changed words: none.
 - In WebKit, before and after: a real 50 v 50 against bots and a boss battle at 440x786 → 440x664 → back; one failed file (dropped, then a 404) and a reload.
 - Stills: branch `stills/safari` (main beside this branch, and every key size of the five screens it changes).
+- With #1790 merged in locally: its end pages (boss win and loss, raid, Squads; three phone sizes and an iPad) are the same in Chromium, and within 3 px in WebKit but for one Squads row at 390 px that wraps, as before.
 - Not checked: a real iPhone. The keyboard over a field can only be looked at there.
 
 Lane: targeted. `main.tsx` is a shared foundation, so every spec runs. Decision: `docs/decisions/2026-12-24-safari.md`.
