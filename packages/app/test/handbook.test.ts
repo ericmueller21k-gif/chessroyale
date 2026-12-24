@@ -266,7 +266,10 @@ describe("the Handbook's numbers come from the settings", () => {
 
   it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {
     const t = text("crates");
-    expect(t).toContain("Each crate opens with one key, except a boss's crate, which needs none.");
+    expect(t).toContain("Each crate opens with one key. A boss's crate and the Welcome, Forge and Claus Crates need none.");
+    // (Dec 24: the crates won were missing, and the terms promise every crate's odds here.)
+    expect(t).toMatch(/The Welcome Crate gives one of \d+ rides and the Forge Crate one of \d+ Legendary and Mythic items, each equally likely\./);
+    expect(t).toContain("The Claus Crate gives a Legendary item 65% of the time and a Mythic one 35%.");
     expect(t).toContain(
       `The Shop sells crates for coins. A Winter Crate, a Beta Crate or a Spring Crate costs ${offerPrice("gift")} coins. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
     );

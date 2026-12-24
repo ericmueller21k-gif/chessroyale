@@ -40,10 +40,13 @@ import {
   BOSS_ROSTER,
   CRATES,
   CRATE_BONUS,
+  WELCOME_CRATE,
+  forgeCrateItems,
   MYTHIC_CRATE,
   BUY_LINES,
   PAYMENTS,
   dollars,
+  CLAUS_CRATE_ODDS,
   CLAW,
   keyPrice,
   offerLine,
@@ -128,6 +131,8 @@ export interface HandbookSources {
   bossCratePrice: typeof BOSS_CRATE_PRICE;
   /** Boingo's claw machine: one play's chance at its boss's crate (CLAW.winChance; the terms promise every crate's odds here, Dec 3). */
   clawWinChance: number;
+  /** The crates won, never sold (Dec 24: the terms' promise again): what the Welcome and Forge Crates choose from, and the Claus Crate's Legendary share. */
+  wonCrates: { welcome: number; forge: number; clausLegendary: number };
   xp: typeof XP;
   playCoins: typeof PLAY_COINS;
   quests: typeof QUESTS;
@@ -175,6 +180,11 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   itemTiers: TIERS,
   bossCratePrice: BOSS_CRATE_PRICE,
   clawWinChance: CLAW.winChance,
+  wonCrates: {
+    welcome: WELCOME_CRATE.items.length,
+    forge: forgeCrateItems().length,
+    clausLegendary: CLAUS_CRATE_ODDS.legendary / Object.values(CLAUS_CRATE_ODDS).reduce((sum, w) => sum + w, 0),
+  },
   xp: XP,
   playCoins: PLAY_COINS,
   quests: QUESTS,
@@ -508,11 +518,12 @@ function crates(src: HandbookSources): HandbookSection {
     body: `
 **Everything here is cosmetic.** Items dress your pawn.
 
-- **Each crate opens with one key, except a boss's crate, which needs none.** You earn crates and keys as you play (see [XP, quests and coins](#xp)).
+- **Each crate opens with one key.** A boss's crate and the Welcome, Forge and Claus Crates need none. You earn crates and keys as you play (see [XP, quests and coins](#xp)).
 - **The Shop sells crates for coins.** ${series}. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine} In Belgium, the Shop doesn't sell crates or crate keys for coins.
 - **The Crate + Key Bundle costs ${n(S.bundle, "coin")}.** ${S.bundleLine}${champion}
 - **Boss battles that earn full coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
+- **The Welcome Crate** gives one of ${n(src.wonCrates.welcome, "ride")} and **the Forge Crate** one of ${src.wonCrates.forge} Legendary and Mythic items, each equally likely. **The Claus Crate** gives a Legendary item ${pct(src.wonCrates.clausLegendary, 0)} of the time and a Mythic one ${pct(1 - src.wonCrates.clausLegendary, 0)}.
 - **Each item rolls a tier, a color and a purity.** Our server opens every crate.
 
 | Box | ${src.crates.map((c) => c.name).join(" | ")} | Boss crates |
