@@ -17024,7 +17024,7 @@ button.fd-seat {
     white-space: normal;
   }
   :root:not(.tablet-across) .fd-wait-chat .qtype-send {
-    padding: 0 6px;
+    --word-pad: 6px;
     font-size: 12px;
   }
   :root:not(.tablet-across) .fd-wait-chat .qhead-btn {
@@ -17147,8 +17147,9 @@ button.fd-seat {
   overflow: hidden;
 }
 .qto button {
+  --word-pad: 7px;
   border: 0;
-  padding: 0 var(--qto-pad, 7px);
+  padding: 0 var(--word-pad);
   background: none;
   color: #9aa2b1;
   font: inherit;
@@ -17158,21 +17159,25 @@ button.fd-seat {
   text-transform: uppercase;
   cursor: pointer;
 }
-/* (In another language the button keeps its English width, unseen, and a longer word uses all but 2 px of
-   the padding before it shrinks.) */
-.qto button[data-en] {
+/* (In another language Team, All and Send keep their English width, unseen, and a longer word uses all but 2 px of the padding before it
+   shrinks.) */
+.qto button[data-en],
+.qtype-send[data-en] {
   display: inline-grid;
-  padding: 0 2px;
   align-items: center;
   justify-items: center;
-}
-.qto button[data-en]::before {
-  content: attr(data-en);
-  padding: 0 calc(var(--qto-pad, 7px) - 2px);
-  visibility: hidden;
+  padding: 0 2px;
 }
 .qto button[data-en]::before,
-.qto button[data-en] > .fit {
+.qtype-send[data-en]::before {
+  content: attr(data-en);
+  visibility: hidden;
+  padding: 0 calc(var(--word-pad) - 2px);
+}
+.qto button[data-en]::before,
+.qtype-send[data-en]::before,
+.qto button[data-en] > .fit,
+.qtype-send[data-en] > .fit {
   grid-area: 1 / 1;
 }
 .qto button.on {
@@ -17197,7 +17202,7 @@ button.fd-seat {
 }
 .qchat-split .qto button {
   min-width: 30px;
-  --qto-pad: 4px;
+  --word-pad: 4px;
   letter-spacing: 0.02em;
 }
 .qchat-split .qhead-btn {
@@ -17895,7 +17900,7 @@ img.qicon {
 }
 .qchat-tab .qto button {
   min-width: 30px;
-  --qto-pad: 6px;
+  --word-pad: 6px;
 }
 /* Folded, the scoreboard keeps its share of the width beside chat (or all of it): only its height folds. */
 .screen.game .under-board > .mini-tower.closed {
@@ -31837,7 +31842,8 @@ body.mo-on .mm-scrim {
   place-items: center;
 }
 .qtype-send {
-  padding: 0 10px;
+  --word-pad: 10px;
+  padding: 0 var(--word-pad);
   font: 700 13px Archivo, system-ui, sans-serif;
 }
 .qtype-quick:disabled,
@@ -36561,7 +36567,7 @@ body:has(.lp) {
   }
   .qtype-send {
     height: 40px;
-    padding: 0 12px;
+    --word-pad: 12px;
   }
   .qhead,
   .qchat-lobby .qhead,

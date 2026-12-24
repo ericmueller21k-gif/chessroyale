@@ -291,7 +291,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         }}>
           <EmojiIcon />
         </button>
-        <button type="submit" class="qtype-send" disabled={shut || !draft.trim()}>
+        <button type="submit" class="qtype-send" data-en={lang() === "en" ? undefined : inEnglish("chat.send")} disabled={shut || !draft.trim()}>
           <Fit k="chat.send" />
         </button>
       </form>

@@ -7,7 +7,7 @@ import { LiveNumber } from "./LiveNumber.tsx";
 import { clockShown } from "../clock-text.ts";
 import { StreakFire } from "./StreakFire.tsx";
 import { Glyph } from "./Glyph.tsx";
-import { nameEms } from "./Fit.tsx";
+import { Fit, nameEms } from "./Fit.tsx";
 import { t } from "../i18n/index.ts";
 
 /** Points with their sign, to `dp` decimals (Crowd 50 v 50's are kept to 2: scoreDp). */
@@ -195,12 +195,12 @@ export function RaceTower({
       style={{ "--row": `${ROW}px` }}
     >
       <div class="tower-head">
-        <span>{t("match.pos")}</span>
+        <span><Fit k="match.pos" /></span>
         <span>{t("match.player")}</span>
-        <span title={t("match.ptsTitle")}>{t("match.pts")}</span>
-        <span title={t("match.avgTitle")}>{t("match.avg")}</span>
-        <span title={t("match.eloTitle")}>{t("match.elo")}</span>
-        <span title={t("match.bankTitleShort")}>{t("match.bank")}</span>
+        <span title={t("match.ptsTitle")}><Fit k="match.pts" /></span>
+        <span title={t("match.avgTitle")}><Fit k="match.avg" /></span>
+        <span title={t("match.eloTitle")}><Fit k="match.elo" /></span>
+        <span title={t("match.bankTitleShort")}><Fit k="match.bank" /></span>
         <span title={t("match.unusedPowerUps")}>
           <Glyph id="bolt" label={t("match.unusedPowerUps")} />
         </span>
