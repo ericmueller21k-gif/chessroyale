@@ -7619,7 +7619,7 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (As wide as the card, so a longer name in another language has all of it before it gets smaller: Fit.) */
 .shop-card strong {
-  justify-self: stretch;
+  min-width: 100%;
   font-size: 17px;
   font-weight: 900;
   line-height: 1.15;
@@ -9595,7 +9595,7 @@ body:has(.gk-command) > .dk-plus {
   line-height: 1.1;
 }
 .score-cell > :is(b, small) {
-  justify-self: stretch;
+  min-width: 100%;
   text-align: center;
 }
 .score-cell small {
@@ -10279,6 +10279,12 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   color: color-mix(in srgb, var(--tier) 75%, var(--text));
 }
+/* (On the narrowest phones the English takes two rows too: a Welcome Crate's "Ride · HunChess gold & black".) */
+@media (max-width: 375px) {
+  .odds-tier > .fit {
+    white-space: normal;
+  }
+}
 .odds-pct {
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -10917,7 +10923,7 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (Its words are as wide as the box, centered in it, so none is wider or narrower than another language's.) */
 .locker-dialog > :is(.ff-title, p, strong, .small, .shop-pop-note) {
-  justify-self: stretch;
+  min-width: 100%;
 }
 .locker-dialog-art {
   width: 84px;

@@ -11,7 +11,7 @@
   text-align: center;
 }
 .ct-buy > :is(h2, p) {
-  justify-self: stretch;
+  min-width: 100%;
 }
 .ct-buy h2 {
   margin: 0;
