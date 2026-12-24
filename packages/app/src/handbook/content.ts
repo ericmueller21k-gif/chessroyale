@@ -69,7 +69,6 @@ import {
   MODE_RANKS,
   PLAY_COINS,
   PURITY_BANDS,
-  PURITY_LOOK,
   QUESTS,
   RAID_SETTINGS,
   RANKED_1V1,
@@ -508,19 +507,19 @@ function crates(src: HandbookSources): HandbookSection {
   // (Its own odds only where they aren't the Shop's, said just above.)
   const same = C.capsule.join() === C.roll.join();
   const champion = sold + (C.capsule.length ? `
-- **Every account gets one free Welcome Champion Capsule.** It holds a random champion${same ? " with the same odds" : ""}.${sold ? "" : ` ${fights}`} You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too, and you can never trade the champion.${same ? "" : rolls(C.capsule, "The capsule holds", "Its champion's")}` : "");
+- **Every account gets one free Welcome Champion Capsule.** It holds a random champion${same ? " with the same odds" : ""}.${sold ? "" : ` ${fights}`} You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too${sold ? "" : ", and you can never trade the champion"}.${same ? "" : rolls(C.capsule, "The capsule holds", "Its champion's")}` : "");
   return {
     id: "crates",
     title: "Crates and items",
     body: `
-**Everything here is cosmetic.** Items dress your pawn. Only coins can be bought with real money (see [Coins and prices](#prices)).
+**Everything here is cosmetic.** Items dress your pawn.
 
-- **Each crate opens with one key, except a boss's crate, which needs none.** You earn crates and keys as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells both for coins.
-- **The Shop sells crates for coins.** ${series}, and each opens with a key. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine} In Belgium, the Shop doesn't sell crates or crate keys for coins.
+- **Each crate opens with one key, except a boss's crate, which needs none.** You earn crates and keys as you play (see [XP, quests and coins](#xp)).
+- **The Shop sells crates for coins.** ${series}. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine} In Belgium, the Shop doesn't sell crates or crate keys for coins.
 - **The Crate + Key Bundle costs ${n(S.bundle, "coin")}.** ${S.bundleLine}${champion}
 - **Boss battles that earn full coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
-- **Each item rolls a tier, a color and a purity.** ${purityLookWords()} Our server opens every crate.
+- **Each item rolls a tier, a color and a purity.** Our server opens every crate.
 
 | Box | ${src.crates.map((c) => c.name).join(" | ")} | Boss crates |
 |${columns.map(() => "---|").join("")}---|
@@ -717,12 +716,4 @@ export const handbookAnchors = (page: HandbookPage) => [...page.sections.flatMap
 export function handbookPlainText(src: HandbookSources = HANDBOOK_DEFAULTS): string {
   const page = handbookPage(src);
   return page.sections.map((s) => `${s.title.toUpperCase()}\n\n${plainText(s.blocks)}`).join("\n\n\n") + `\n\n\nCREDITS AND LICENSES\n\n${plainText(page.credits)}\n`;
-}
-
-/** What each purity looks like, in the players' words (core's `purityLook`, PURITY_LOOK in settings.ts). */
-export function purityLookWords(look: { blemishes: boolean } = PURITY_LOOK): string {
-  const top = `An item with ${num(90)}% purity or more shines, and one from ${num(PURITY_LOOK.sparkleFrom)}% sparkles.`;
-  return look.blemishes
-    ? `${top} Below ${num(PURITY_LOOK.cleanFrom)}% an item has a few dark blotches, more the lower it goes, and an item at exactly 0% is a shade darker all over.`
-    : `${top} An item at exactly 0% is covered in polka dots.`;
 }

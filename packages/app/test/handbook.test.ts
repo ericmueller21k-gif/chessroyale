@@ -264,7 +264,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("crates");
     expect(t).toContain("Each crate opens with one key, except a boss's crate, which needs none.");
     expect(t).toContain(
-      `The Shop sells crates for coins. A Winter Crate, a Beta Crate or a Spring Crate costs ${offerPrice("gift")} coins, and each opens with a key. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
+      `The Shop sells crates for coins. A Winter Crate, a Beta Crate or a Spring Crate costs ${offerPrice("gift")} coins. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
     );
     expect(t).toContain(`The Crate + Key Bundle costs ${offerPrice("bundle")} coins. ${offerLine("bundle")}`);
     expect(offerLine("boss")).toBe(`It's one of ${shopBossCrates().length} bosses' crates, each equally likely, and opens without a key.`);
