@@ -684,7 +684,7 @@ export const VIEWS: Record<string, () => VNode> = {
   ),
   raid: () => (
     <GameFrame nav={NO_NAV}>
-      <BossScene end="raid" />
+      <BossScene end="raid" stand={new URLSearchParams(location.search).has("stand")} />
     </GameFrame>
   ),
   towerFloor: () => (

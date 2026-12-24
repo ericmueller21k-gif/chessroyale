@@ -1269,6 +1269,9 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
   button (`EndDuo`, `MIN_DUO_PX`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
   [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
   Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
+- **A raid with a Last Stand on a computer or a tablet across (Dec 24):** its gaps, quests and Last Stand card are tighter, and the column is
+  scaled from its own tallest stack, so Home is on the screen (end-screen.css, `.ls-card` by `.scariest`).
+  [2026-12-24-raid-last-stand-home.md](../decisions/2026-12-24-raid-last-stand-home.md). Guard: the same spec, "after a Last Stand, two quests done".
 
 - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its
   cue's sound (BossCharacter, SpriteAnim and the board's batch in `BossEffect.tsx` call `cueHaptic` beside `play`, so it's
