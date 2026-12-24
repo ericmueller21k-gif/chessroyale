@@ -289,8 +289,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     `nameAlpha`, from positions each frame; the drawn alpha eases toward it over about 150 ms, at most half the way a frame, so a slow frame can't pop it: `easeTag`, Nov 6). It takes the smaller alpha of that and today's far-distance fade
     toward the rim (`tagFar`; `tagAlpha`). **Always shown, whatever the distance**: your own tag; a figure whose card is open (`town.hold`);
     one seated at a table with you; one walking to or from a game with you (`town.meet`, `town.leave`). The figures are always drawn; only the
-    tags go. **"Everyone"** (Town settings, under Chat: "Names", the choices "Near you" and "Everyone") is
-    exactly the old behavior. Remembered on this device (localStorage `brc.townNames`, `near` or `everyone`, in a try/catch).
+    tags go. **"Everyone"** (Town settings, under Chat: "Names", the choices "Near you" and "Everyone", the line "Near you: names show within 5
+    squares of you.") is exactly the old behavior. Remembered on this device (localStorage `brc.townNames`, `near` or `everyone`, in a try/catch).
     Test hook: `__townTags()` lists the tags drawn in the last frame.
 - **The tables' boards** (Oct 27; docs/decisions/2026-10-27-park-tables-live.md): each table's top is a flat slab drawn
   through the camera (`drawBoard` in `render.ts`; sizes `TABLE_BOARD`, pieces `TABLE_PIECES`, the clock's digits

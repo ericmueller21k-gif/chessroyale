@@ -165,6 +165,7 @@
   "town.nearYou": "Near you",
   "town.everyone": "Everyone",
   "town.names": "Names",
+  "town.namesNote": "Near you: names show within {n} {n|squares|squares} of you.",
   "town.goToTower": "Go to the tower",
   "town.townChat": "Town chat",
   "town.toNewest": "Jump to the newest messages",

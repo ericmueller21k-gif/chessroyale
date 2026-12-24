@@ -13,7 +13,7 @@ import { OnTop } from "../back-steps.ts";
 import { GearIcon } from "../components/MatchMenu.tsx";
 import { t, told } from "../i18n/index.ts";
 import { CHAT_BACKGROUND_LABEL, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
-import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
+import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
 import { mapOn, onMapOn, setMapOn } from "./minimap.ts";
 import { FriendsIcon, GearIcon as HomeGearIcon, ShopIcon } from "../components/FrontDoor.tsx";
 import { QuestsBarIcon, QuestsDot } from "../components/QuestsOverlay.tsx";
@@ -210,7 +210,7 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
           </button>
         </div>
         {/* Names (Oct 28): who shows a name tag, under Chat. */}
-        <div class="mm-list" role="radiogroup" aria-label={told("town", NAMES_LABEL)}>
+        <div class="mm-list" role="radiogroup" aria-label={told("town", NAMES_LABEL)} aria-describedby="town-names-note">
           <p class="town-set-head" aria-hidden="true">
             {told("town", NAMES_LABEL)}
           </p>
@@ -219,6 +219,9 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
               <span class="mm-item-label">{told("town", NAMES_CHOICE[m])}</span>
             </button>
           ))}
+          <p class="town-set-note" id="town-names-note">
+            {namesNote()}
+          </p>
         </div>
       </div>
     </div>
