@@ -290,6 +290,8 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
     const x = m as unknown as { key?: string; t: string; boss?: { id?: string }; [k: string]: unknown };
     for (const s of ["rush", "dodge", "stack", "lights"]) if ((x[s] as { key?: string } | undefined)?.key) p.key = (x[s] as { key: string }).key;
     if (typeof x.key === "string") p.key = x.key;
+    // (Which of his powers came, once a turn, as the first person here sees them.)
+    if (m.t === "round" && p === ps.find((q) => q.on)) for (const e of m.boss?.powers?.events ?? []) did(`power ${e.kind}`);
     if (["round", "boss", "reveal", "results", "opening", "lights", "phase2"].includes(m.t)) p.shown = m.t;
     if (["strike", "crystal", "tally", "locked"].includes(m.t) && !p.shown) fail(`seat ${p.seat}'s page is back with "${m.t}" and no board`);
     // The worst moments: as his turn is asked, a moment of his is on, or the turn is locked.
