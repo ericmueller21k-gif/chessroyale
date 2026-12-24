@@ -150,7 +150,7 @@ describe("the shop's English is core's, word for word", () => {
     const L = FORGE_LINES;
     expect([t("scoresheets.off"), t("scoresheets.noForgeable"), t("scoresheets.which"), t("scoresheets.noWelcome"), t("scoresheets.noCup")]).toEqual([L.off, L.noForgeable, L.block.tier, L.block.welcome, L.block.cup]);
     for (const x of ETCH_TIERS) expect(t(`scoresheets.forge.${x}`)).toBe(forgeName(x));
-    expect(t("scoresheets.questGot", { n: 5 })).toBe(`${QUESTS.forger.name}: you played 5 games. Here's what you got:`);
+    expect(t("scoresheets.questGot", { n: 5 })).toBe(`${QUESTS.forger.name}: you played 5 games.`);
     for (const e of ETCHINGS) {
       const name = e.name.toUpperCase();
       for (const words of e.stat.kind === "grand" ? [`${name} CAPTURES`, `${name} CHECKS`] : [name]) expect(popWords({ etching: e.id, tier: e.tier, words })).toBe(words);
