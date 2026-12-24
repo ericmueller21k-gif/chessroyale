@@ -20,7 +20,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **A label a narrow board cuts short** (the 50 v 50's top row) marks what may go in brackets: `"[Your ]place"`. Each language marks its own.
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
-  (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and
+  (and keeps the line's height). Where the label is all its box holds, the words first take up to half of its padding. Measured against an English twin put in the label's place for a moment, once when the words change and
   once more after a window resize settles, never per frame. Used by the side menu's items, Settings' theme buttons and Sign out, and the
   queue's Leave, Cancel and Exit.
   `hold`: the label keeps its own English words' width both ways, whatever its box does (a tag, a column several labels size);

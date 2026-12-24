@@ -3,7 +3,8 @@
 **Asked:** the director, for Eric's rule (Dec 18): a translation may run longer, but no box grows. Many shop labels had odd short words
 because the right one was too long.
 
-- The box keeps its English size and the word gets smaller (`Fit`). English looks the same.
+- The box keeps its English size. A longer word first uses up to half of the box's padding, then gets smaller (`Fit`, so everywhere it's used).
+  English looks the same.
 - **Odds columns:** each gem is as wide as its English name in every language. A longer name first takes the free space on both sides.
 - **Tags and chips** ("Not tradeable", "Ready", "In game") keep their English width for shorter words too.
 - **Under about 11 px the short word stays.** The list went to the director for the translators.
