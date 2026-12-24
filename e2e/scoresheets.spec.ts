@@ -283,3 +283,28 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
     expect(contrast, `its contrast in ${theme}`).toBeGreaterThan(4.5);
   }
 });
+
+// (Dec 24: the window opened inside the quest box's own layer, so the end page's board, its gear and Download PGN drew over it.)
+test("the end page's Item scoresheets window is over everything on the page, on a phone and an upright tablet", async ({ page }) => {
+  for (const [width, height] of [[390, 844], [768, 1024]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?scene=scoresheet-end");
+    await page.getByTestId("scoresheets-line").click({ timeout: 20_000 });
+    const pop = page.getByTestId("scoresheets-popup");
+    await expect(pop).toBeVisible();
+    // What's on top at the window's own points, and at the board's and the gear's middles: the window or its dim, never the page.
+    const under = await pop.evaluate((d) => {
+      const back = d.parentElement!;
+      const r = d.getBoundingClientRect();
+      const points = [0.1, 0.5, 0.9].flatMap((x) => [0.05, 0.5, 0.95].map((y) => [r.x + r.width * x, r.y + r.height * y] as const));
+      for (const e of document.querySelectorAll(".board-area, .es-gear, .mm-btn")) {
+        const b = e.getBoundingClientRect();
+        if (b.width && b.y < innerHeight) points.push([b.x + b.width / 2, Math.min(b.y + b.height / 2, innerHeight - 2)]);
+      }
+      return points.filter(([x, y]) => !back.contains(document.elementFromPoint(x, y))).map(([x, y]) => `${Math.round(x)},${Math.round(y)}: ${document.elementFromPoint(x, y)?.className}`);
+    });
+    expect(under, `${width} x ${height}`).toEqual([]);
+    await pop.getByRole("button", { name: "Close" }).click();
+    await expect(pop).toHaveCount(0);
+  }
+});

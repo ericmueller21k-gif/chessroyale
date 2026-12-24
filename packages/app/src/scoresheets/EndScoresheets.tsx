@@ -9,6 +9,7 @@
  */
 import { t } from "../i18n/index.ts";
 import { Fit } from "../components/Fit.tsx";
+import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { itemDef, itemName, tierInfo, type EtchCounts, type ItemInstance } from "@chessroyale/core";
 import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
@@ -137,7 +138,8 @@ function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
       <button type="button" class="ss-end-line" data-testid="scoresheets-line" onClick={() => setOpen(true)}>
         <Fit k="results.scoresheets" /> <span aria-hidden="true">›</span>
       </button>
-      {open && <ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />}
+      {/* (On the body: the quest box is a layer of its own, and the page's board and gear drew over a window inside it. Dec 24.) */}
+      {open && createPortal(<ScoresheetsPopup moved={moved} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
