@@ -1252,6 +1252,11 @@
   .boss-results .es-coin-strip {
     --cs-h: 66px;
   }
+  /* (Its lines closer only where the parts take two: 69 px of words stood in 66.) */
+  .boss-results .es-cs-text {
+    align-content: space-evenly;
+    row-gap: 1px;
+  }
 }
 @media (max-width: 899px) and (min-height: 650.02px) and (max-height: 720px) {
   .es-screen.boss-results {
@@ -1273,6 +1278,10 @@
   }
   .es-over-chat .es-coin-strip {
     --cs-h: 66px;
+  }
+  .es-over-chat .es-cs-text {
+    align-content: space-evenly;
+    row-gap: 1px;
   }
   .es-over-chat .es-quests {
     --qr-h: 18px;

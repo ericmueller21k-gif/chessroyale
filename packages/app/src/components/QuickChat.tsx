@@ -619,8 +619,8 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
           </button>
         )}
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
-        {/* (A boss battle's Chat tab says Chat already: its header is the ⋯ alone, on the tabs' row, and its room is the feed's, Dec 24.) */}
-        {!back && variant !== "full" && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{t(lobby ? "chat.lobby" : "chat.chat")}</span>}
+        {/* (A boss battle's Chat tab says Chat already: its header is the ⋯ alone, on the tabs' row: styles.css, `.bp-chat`, Dec 24.) */}
+        {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{t(lobby ? "chat.lobby" : "chat.chat")}</span>}
         {lobby && !chat.off && <span class="qhead-sub">{t("chat.teamsLater")}</span>}
         {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />

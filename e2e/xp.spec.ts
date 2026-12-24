@@ -65,6 +65,8 @@ async function topRowFits(box: Locator) {
 const BOX_H = 36;
 /** The coin strip's height (end-screen.css `--cs-h`), as it was beside the old 80 px XP box. */
 const STRIP_H = 80;
+/** (A phone's boss end page on a window up to 720 px tall, Dec 24: its strip is 66 px and its quests card the short phone's.) */
+const shortPhone = (page: Page) => page.viewportSize()!.width < 900 && page.viewportSize()!.height <= 720;
 /**
  * The result column's zoom: a computer's boss result on a window under 870 px tall scales its column with the window's height (Nov 25,
  * docs/decisions/2026-11-25-coin-strip-fit.md), so its sizes on screen are its design sizes times this (1 everywhere else).
@@ -181,7 +183,7 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   const still = (x: Sample) => shape(x).filter((_, i) => i !== 7 && i !== 8);
   for (const x of all) expectSameBoxes(still(x), still(all[0]!), "the rest in its place and size from the first frame");
   // (Exactly the rows it moved: one row, no empty row kept. The card since Dec 10: its 22 px ribbon and 5 px under it, the row, 9 px below.)
-  expect(await page.getByTestId("es-quests").evaluate((e) => e.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1)), "one row, no empty one").toBeCloseTo(22 + 5 + 42 + 9, 0);
+  expect(await page.getByTestId("es-quests").evaluate((e) => e.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1)), "one row, no empty one").toBeCloseTo(shortPhone(page) ? 18 + 3 + 36 + 8 : 22 + 5 + 42 + 9, 0);
   expect(all[0]!.box[3]! / (await colZoom(page)), "the bar's fixed height").toBeCloseTo(BOX_H, 0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/xp-counted-${testInfo.project.name}.png` });
   // Home: the real level and its ring (Level 2, 32% of the way round). (Level 2's reward card first: it waits for OK since Nov 22.)
@@ -334,7 +336,7 @@ test('"No XP: test game." in the same box, the same size: a test switch on (?mat
   const strip = page.getByTestId("es-coin-strip");
   await expect(strip).toHaveClass(/es-cs-off/);
   await expect(strip.getByTestId("es-cs-why")).toHaveText("No coins: test game.");
-  expect((await strip.boundingBox())!.height / z).toBeCloseTo(STRIP_H, 0);
+  expect((await strip.boundingBox())!.height / z).toBeCloseTo(shortPhone(page) ? 66 : STRIP_H, 0);
   // (The bar stands at your XP: 250 of 500.)
   const share = await box.locator(".es-fill").evaluate((e) => new DOMMatrixReadOnly(getComputedStyle(e).transform).a);
   expect(share).toBeCloseTo(0.5, 2);
@@ -451,17 +453,20 @@ test("at 320 px, the widest line and a long count fit their box", { tag: "@phone
   for (const sel of [".es-track-top", ".es-earned-xp .es-parts"]) expect(await page.locator(sel).evaluate((e) => e.scrollWidth <= e.clientWidth), `${sel} fits at 320 px`).toBe(true);
   // The coin strip's widest parts at 320 px: every part whole inside the strip (they may take two lines), nothing cut.
   await expect(page.getByTestId("es-cs-parts")).toHaveText("Play +54 · Win +15 · Top 3 +10");
-  const fit = await page.getByTestId("es-coin-strip").evaluate((strip) => {
+  const wordsFit = () => page.getByTestId("es-coin-strip").evaluate((strip) => {
     const b = strip.getBoundingClientRect();
     return [...strip.querySelectorAll(".es-cs-part, .es-cs-today, .es-cs-pump")].map((e) => {
       const r = e.getBoundingClientRect();
       return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom;
     });
   });
-  expect(fit, "the strip's words whole inside it at 320 px").toEqual([true, true, true, true, true]);
+  expect(await wordsFit(), "the strip's words whole inside it at 320 px").toEqual([true, true, true, true, true]);
   const b = (await box.boundingBox())!;
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(320);
+  // (An iPhone's browser window, Dec 24: the parts take two lines there too.)
+  await page.setViewportSize({ width: 390, height: 664 });
+  expect(await wordsFit(), "the strip's words whole inside it at 390 x 664").toEqual([true, true, true, true, true]);
 });
 
 test("a tap anywhere but a button skips the whole sequence to its end (Eric, Nov 20): the final numbers at once, and it stays there", { tag: "@phone-only" }, async ({ page }) => {

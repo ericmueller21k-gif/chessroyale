@@ -29394,14 +29394,18 @@ body.mo-on .mm-scrim {
   border-radius: 0;
 }
 /* With chat on (finding 126, Dec 24: the messages had 8 px at 390 x 664, under a second row that said "Chat" again): the chat's ⋯ stands at
-   the end of the tabs' row, whose room for it is kept on every tab, and the typing row is as low as its buttons. */
+   the end of the tabs' row, whose room for it is kept on every tab, and the typing row is as low as its buttons. (The panel's chat alone:
+   a 1 v 1's is `qchat-full` too, with its own header.) */
 .bp-chat {
   container: bp / inline-size;
 }
 .bp-chat > .bp-tabs {
   padding-right: 34px;
 }
-.qchat.qchat-full > .qhead {
+.bp-chat .qchat-full .qhead-title {
+  display: none;
+}
+.bp-chat .qchat-full > .qhead {
   position: absolute;
   z-index: 1;
   top: 0;
@@ -29410,14 +29414,14 @@ body.mo-on .mm-scrim {
   padding: 0;
   background: none;
 }
-.qchat.qchat-full > .qhead > .qhead-btn {
+.bp-chat .qchat-full > .qhead > .qhead-btn {
   width: 34px;
   height: 28px;
 }
-.qchat-full .qfeed {
+.bp-chat .qchat-full .qfeed {
   padding: 3px 8px;
 }
-.qchat-full .qtype {
+.bp-chat .qchat-full .qtype {
   padding: 2px 8px;
 }
 /* (Small phones: closer tabs. Beside a party's pawns at 320 px the tabs take the whole row, and the ⋯ the feed's corner.) */
@@ -29428,10 +29432,10 @@ body.mo-on .mm-scrim {
   .bp-chat .bp-tab {
     padding: 0 4px;
   }
-  .qchat.qchat-full > .qhead > .qhead-btn {
+  .bp-chat .qchat-full > .qhead > .qhead-btn {
     width: 28px;
   }
-  .qchat-full .qtype {
+  .bp-chat .qchat-full .qtype {
     padding: 2px 6px;
   }
 }
@@ -29450,10 +29454,10 @@ body.mo-on .mm-scrim {
     padding: 0 2px;
     font-size: 10px;
   }
-  .qchat.qchat-full > .qhead {
+  .bp-chat .qchat-full > .qhead {
     top: 28px;
   }
-  .qchat-full .qtype {
+  .bp-chat .qchat-full .qtype {
     padding: 2px;
   }
 }
