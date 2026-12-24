@@ -1,4 +1,4 @@
-import { FRIENDS, TOWER_PARTY, isGameCode, isInviteKind, pausedLine, type InviteKind } from "@chessroyale/core";
+import { FRIENDS, TOWER_PARTY, isGameCode, isInviteKind, pausedLine, type InviteKind, SERVER_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema } from "./accounts.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, accountOf, isSignedIn, readCookie, signInRequired, type AccountEnv, type WaitUntil } from "./api.ts";
 import { cachedUserId } from "./presence.ts";
@@ -45,7 +45,7 @@ export function friendsOn(env: object): boolean {
 /** The kill switch's line, as every part's (pauses.ts). */
 export const FRIENDS_OFF = pausedLine("friends");
 export const SIGN_IN_FOR_FRIENDS = "Sign in to add friends and send invites.";
-const GAME_GONE = "That lobby or party has started or closed.";
+const GAME_GONE = SERVER_LINES.inviteGone;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v);
@@ -71,7 +71,7 @@ export async function handleFriendsApi(request: Request, env: FriendsEnv, waitUn
   if (path !== "/api/friends" && !path.startsWith("/api/friends/")) return null;
   const get = request.method === "GET" && (path === "/api/friends" || path === "/api/friends/online" || path === "/api/friends/search");
   if (!get && request.method !== "POST") return json({ message: "Not found" }, 404);
-  if (!env.DB) return json({ message: "Accounts aren't set up yet." }, 503);
+  if (!env.DB) return json({ message: SERVER_LINES.accountsOff }, 503);
   if (!friendsOn(env)) return get ? json({ off: true }) : json({ message: FRIENDS_OFF }, 503);
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
@@ -82,10 +82,10 @@ export async function handleFriendsApi(request: Request, env: FriendsEnv, waitUn
   // read, usually), one D1 read for the list, one hub call. (A guest has no friends, so it needs no sign-in check.)
   if (request.method === "GET" && path === "/api/friends/online") {
     const uid = await cachedUserId(sql, readCookie(request, SESSION_COOKIE), now);
-    return uid ? json({ online: await friendsOnline(sql, uid, now, presenceOf) }) : json({ message: "No account on this device yet." }, 401);
+    return uid ? json({ online: await friendsOnline(sql, uid, now, presenceOf) }) : json({ message: SERVER_LINES.noAccount }, 401);
   }
   const me = await accountOf(request, env, waitUntil);
-  if (!me) return json({ message: "No account on this device yet." }, 401);
+  if (!me) return json({ message: SERVER_LINES.noAccount }, 401);
   const needSignIn = signInRequired(env);
   if (needSignIn && !isSignedIn(me)) return get ? json({ signIn: true }) : json({ message: SIGN_IN_FOR_FRIENDS }, 401);
   if (request.method === "GET" && path === "/api/friends/search") return json({ players: await searchPlayers(sql, me.id, url.searchParams.get("q") ?? "", needSignIn) });

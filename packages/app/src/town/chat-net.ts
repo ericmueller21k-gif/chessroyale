@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { FAIRPLAY, TOWN_CHAT } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { account, onAccountChange, reportPlayer, tooYoung } from "../account.ts";
@@ -281,7 +282,7 @@ export async function sendTownChat(raw: string, fetcher: typeof fetch = fetch): 
       feed.waitUntil = Date.now() + body.retryMs;
       return { ok: false, reason: "wait", waitMs: body.retryMs };
     }
-    return { ok: false, reason: "refused", waitMs: 0, message: body.block ? chatBlockText(body.block) : (body.message ?? t("chat.failed", { code: res.status })) };
+    return { ok: false, reason: "refused", waitMs: 0, message: body.block ? chatBlockText(body.block) : (fromServer(body.message) ?? t("chat.failed", { code: res.status })) };
   } catch {
     return { ok: false, reason: "refused", waitMs: 0, message: t("chat.noReach") };
   }
@@ -313,7 +314,7 @@ export async function removeTownLine(n: number, fetcher: typeof fetch = fetch): 
       feed.take({ n: feed.last, lines: [], gone: [n] });
       return t("chat.removed");
     }
-    return ((await res.json().catch(() => ({}))) as { message?: string }).message ?? t("chat.failed", { code: res.status });
+    return fromServer(((await res.json().catch(() => ({}))) as { message?: string }).message) ?? t("chat.failed", { code: res.status });
   } catch {
     return t("chat.noReach");
   }

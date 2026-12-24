@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { SERVER_LINES } from "@chessroyale/core";
 import { AC_PROTOCOL, AC_UPDATE, type AcClientMessage, type AcPlayer, type AcServerMessage } from "@chessroyale/chess/autochess";
 import { d1Sql } from "./accounts.ts";
 import { accountOr503, ageAnswer, isSignedIn } from "./api.ts";
@@ -176,7 +177,7 @@ export class AutoChessGame extends DurableObject<Env> {
     const room = await this.open();
     if (!room) return new Response("No such game", { status: 404 });
     const seat = this.seatOf(room, account?.id);
-    if (!seat) return new Response(JSON.stringify({ message: "This game is between two other players." }), { status: 403 });
+    if (!seat) return new Response(JSON.stringify({ message: SERVER_LINES.othersGameHere }), { status: 403 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     const young = ageAnswer(request) === "under";

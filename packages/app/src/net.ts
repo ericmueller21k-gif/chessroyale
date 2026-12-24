@@ -1,4 +1,5 @@
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
@@ -751,7 +752,7 @@ export class NetMatch implements GameView {
         if (m.banned) showBanNotice();
         // (A refusal that asks a guest to sign up: the sign-up prompt.)
         if (m.signUp) openSignUp();
-        this.error = m.message;
+        this.error = fromServer(m.message);
         this.link.end();
         return this.emit();
       case "closed":

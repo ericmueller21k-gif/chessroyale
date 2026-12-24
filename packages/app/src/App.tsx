@@ -1,5 +1,6 @@
 import { restLine } from "./rest-words.ts";
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
@@ -2517,7 +2518,7 @@ export function App() {
       const res = await fetch(`/api/lobby?${params}`, { method: "POST" });
       const body = (await res.json()) as { code?: string; message?: string; banned?: boolean };
       if (body.banned) return showBanNotice();
-      if (!body.code) throw new Error(body.message ?? t("notices.noLobby"));
+      if (!body.code) throw new Error(fromServer(body.message) ?? t("notices.noLobby"));
       await screens;
       joinLobby(body.code, { mode });
       return body.code;
@@ -2564,7 +2565,7 @@ export function App() {
           // (Asking again after a lobby that filled: home first, the queue screen having nothing left to wait for. A session that has ended
           // opens no prompt, the app still taking you for signed in, so the server's words say why.)
           if (retry) leave();
-          if (!openSignUp() && retry) setError(body.message ?? "Couldn't find a match.");
+          if (!openSignUp() && retry) setError(fromServer(body.message) ?? "Couldn't find a match.");
           return;
         }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
@@ -2588,7 +2589,7 @@ export function App() {
           if (run !== lineRun.current) return;
           continue;
         }
-        throw new Error(body.message ?? t("notices.noMatch"));
+        throw new Error(fromServer(body.message) ?? t("notices.noMatch"));
       }
     } catch (e) {
       if (run !== lineRun.current) return;

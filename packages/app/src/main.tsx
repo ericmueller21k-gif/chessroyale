@@ -26,6 +26,7 @@ import { prepareAudio, wakeAudio } from "./sound.ts";
 import { holdTheme, watchTheme } from "./theme.ts";
 import { sceneAsked, scenePath, type Scene } from "./scenes.ts";
 import { chosenLang, loadAllWords, loadLang, matchLang } from "./i18n/index.ts";
+import { loadServerWords } from "./i18n/server-line.ts";
 import { warmWords } from "./lazy.tsx";
 import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
@@ -163,6 +164,7 @@ async function openApp() {
   const asked = new URLSearchParams(location.search);
   // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
   await loadLang(matchLang(asked.get("lang")) ?? chosenLang());
+  loadServerWords();
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
   if (sizesFrame()) held();

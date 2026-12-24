@@ -1,4 +1,5 @@
 import { t, type Key } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { AGE_STEP_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
@@ -275,10 +276,10 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body: { message?: string; askAge?: boolean; tooYoung?: boolean } = read ?? {};
     // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
-    if (body.askAge) askAgeAgain(body.message === AGE_STEP_LINE ? t("signin.ageStep") : body.message);
+    if (body.askAge) askAgeAgain(body.message === AGE_STEP_LINE ? t("signin.ageStep") : fromServer(body.message));
     if (body.tooYoung) rememberTooYoung();
     // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
-    throw Object.assign(new Error(body.message ?? t("common.failedCode", { code: res.status })), {
+    throw Object.assign(new Error(fromServer(body.message) ?? t("common.failedCode", { code: res.status })), {
       status: res.status,
       ...(body.askAge ? { askAge: true } : {}),
       ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
@@ -1662,7 +1663,7 @@ export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> 
 export async function sendEmailCode(email: string, turnstile?: string | null): Promise<{ kept: string | null; long: boolean }> {
   const r = await api<{ sent?: boolean; message?: string; long?: boolean }>("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email, ...(turnstile ? { turnstile } : {}) }) });
   // (`long`: the code is a long one, as the server makes past the address's wrong codes for the day: docs/decisions/2026-12-03-long-codes.md.)
-  return { kept: r.sent === false ? (r.message ?? null) : null, long: r.long === true };
+  return { kept: r.sent === false ? (fromServer(r.message) ?? null) : null, long: r.long === true };
 }
 
 /**
@@ -2081,7 +2082,7 @@ export async function reportPlayer(target: string, reason: string, match?: strin
     method: "POST",
     body: JSON.stringify({ target, reason, ...(match ? { match } : {}), ...(line ? { line } : {}), ...(townroom ? { townroom } : {}), ...(chatroom ? { chatroom } : {}) }),
   });
-  return r.message ?? t("notices.reported");
+  return fromServer(r.message) ?? t("notices.reported");
 }
 
 export async function fetchProfile(id: string): Promise<PublicProfile> {

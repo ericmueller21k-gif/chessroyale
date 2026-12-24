@@ -12,7 +12,7 @@
  * Stored: what ops.md lists, nothing else (no IP addresses: the rate limits use them in memory only; emails are
  * scrubbed from any text). Rows older than OPS.store.keepDays go with the 15-minute cron (pruneProblems).
  */
-import { GUEST_LINES, OPS } from "@chessroyale/core";
+import { GUEST_LINES, OPS, SERVER_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
 import { SESSION_COOKIE, ageAnswer, isSignedIn, readCookie, signInRequired, signUpFirst, type AccountEnv, type WaitUntil } from "./api.ts";
 import { readCapped } from "./body.ts";
@@ -479,7 +479,7 @@ export async function handleProblems(request: Request, env: ProblemsEnv, waitUnt
   if (wait !== null) return json({ message: TOO_MANY, retryMs: wait }, 429, { "retry-after": String(Math.ceil(wait / 1000)) });
   const p = readProblem(body);
   if (!p) return json({ message: "Bad request" }, 400);
-  if (!env.DB) return json({ message: "Not set up here." }, 503);
+  if (!env.DB) return json({ message: SERVER_LINES.problemsOff }, 503);
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   // A guest on a device that answered the age question "too young" sends nothing it typed: a bug keeps its diagnostics
@@ -511,7 +511,7 @@ export async function handleProblems(request: Request, env: ProblemsEnv, waitUnt
     return json({ ok: true });
   }
   // This instance's cap, then the database's own (in the insert itself).
-  const busy = () => json({ message: "Too many reports right now. Try again in a minute." }, 503);
+  const busy = () => json({ message: SERVER_LINES.manyProblems }, 503);
   if (!reportsWritten.hit("all", now).ok) return busy();
   const id = await saveReport(sql, p, account, now);
   if (!id) {

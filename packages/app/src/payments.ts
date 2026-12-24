@@ -2,6 +2,7 @@ import { PAYMENTS, buyBandOf, cratesFor, type BuyPack, type BuyStatus } from "@c
 import { api, newRequestId, priceNow, refreshProfile } from "./account.ts";
 import { locale, num, t } from "./i18n/index.ts";
 import { usd } from "./i18n/shop-parts.tsx";
+import { fromServer } from "./i18n/server-line.ts";
 
 /**
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
@@ -77,7 +78,7 @@ export function packTap(status: BuyStatus | null, packId: string): PackTap {
   if (!status) return { kind: "wait" };
   const pack = status.packs.find((p) => p.id === packId);
   if (!pack) return { kind: "line", line: t("coins.noPack"), held: false };
-  if (pack.line) return { kind: "line", line: pack.line, held: status.held };
+  if (pack.line) return { kind: "line", line: fromServer(pack.line), held: status.held };
   // (The checkout gets the server's pack, its coins and price: review M2.)
   return status.askBand ? { kind: "band" } : { kind: "checkout", pack };
 }

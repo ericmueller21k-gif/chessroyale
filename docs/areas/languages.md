@@ -36,10 +36,14 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
   `App.tsx`'s home notes), the chats, Daily Quests, the Weekly Cup, Settings, the Handbook's frame, the tutorials' list, the match's
   screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto Chess, the votes, the end pages), the shop, the boss battles, the Battle Tower, Chess Town, the dungeon, the Colosseum, the claw machine.
-  Each screen moved joins the guard's `SCREENS` list, a test a screen. Still English: what the server sends, and the profile's
-  "Wearing" tiles (their words load with the locker). A text core keeps too (the server or a test reads it) says the same in both
-  (`i18n.test.ts`).
+  Each screen moved joins the guard's `SCREENS` list, a test a screen. Still English: the
+  profile's "Wearing" tiles (their words load with the locker; left for now, Dec 23). A text core keeps too (the server or a test reads
+  it) says the same in both (`i18n.test.ts`).
 - **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.
+- **What the server sends** (why it refused, mostly) comes in English and is shown by it: `fromServer(line)` (`i18n/server-line.ts`), where
+  the answer enters the app, finds it in `i18n/server`, names and numbers read back out; a line it doesn't know stays as it came. Never
+  a player's own words. A new line goes in core's `SERVER_LINES` (or its feature's table) and `i18n/server/en.json`;
+  `test/server-lines.test.ts` holds the two equal and lists what stays English (admins' lines, three trade lines with a day in them).
 - **Words for core's things, found by id or by their English:** quick chat's lines (`say-words.ts`: a pick travels as its id, so each reader
   sees their own language), quests (`quest-words.ts`), the Weekly Cup's lines from the server (`cupLine`), what's resting (`rest-words.ts`).
 - **Ranks:** `rankShown(rank)` ("Gold II – 45") and its parts, in `rank-words.ts`, never core's `rank.label`.
@@ -49,7 +53,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **The shop** (shop, champions, crates, locker, coins, trades, scoresheets) is moved. What its screens share is in `i18n/shop-parts.tsx`:
   `usd`, `percent`, `listed`, the words for rarities, slots and colors. Core keeps its own English for the server and the Handbook, and
   `packages/app/test/shop-words.test.ts` holds the two equal, word for word. Names (items, crates, boards, champions, bosses) stay in
-  English, and so does any line the server sends. Its guard entries are in `e2e/languages-shop.ts`, a test a screen.
+  English. Its guard entries are in `e2e/languages-shop.ts`, a test a screen.
 
 ## Eric's rule: a translation may run longer, but never grows a box (Dec 18)
 

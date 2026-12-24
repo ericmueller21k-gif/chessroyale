@@ -1,4 +1,5 @@
 import { lang, locale, t, type Key } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import { useEffect, useState } from "preact/hooks";
 import {
@@ -300,7 +301,7 @@ export function cupLine(sent: string): string {
   const [a, , , have] = (sent.match(/\d+/g) ?? []).map(Number);
   if (a !== undefined && sent === young(a)) return t("events.why.young", { n: a });
   if (a !== undefined && have !== undefined && sent === games(have, a)) return t("events.why.games", { need: a, have });
-  return sent;
+  return fromServer(sent);
 }
 
 /** "Sat, Dec 5 · 1:00 PM CST": a start in the device's own time zone. */

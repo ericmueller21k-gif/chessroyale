@@ -31,6 +31,7 @@ import {
   type Standing,
   type SwissGame,
   type SwissPlayer,
+  SERVER_LINES,
 } from "@chessroyale/core";
 import { orElse } from "./reads.ts";
 import type { Sql, Stmt, User } from "./accounts.ts";
@@ -266,7 +267,7 @@ async function lateCheckIn(sql: Sql, userId: string, id: string, now: number): P
  */
 export async function register(sql: Sql, user: User | null, id: string, country: string | null, now: number, admin = false): Promise<EntryAnswer> {
   const ev = await eventRow(sql, id);
-  if (!ev) return { ok: false, message: "No such event." };
+  if (!ev) return { ok: false, message: SERVER_LINES.noEvent };
   const mine = user ? await sql.first<EntryRow>("SELECT * FROM event_entries WHERE event_id = ? AND user_id = ? AND withdrawn_at IS NULL", id, user.id) : null;
   if (mine) return ev.status === "running" && mine.checked_in_at === null ? lateCheckIn(sql, user!.id, id, now) : { ok: true };
   const why = await refusalFor(sql, user, ev, country, now);
@@ -307,7 +308,7 @@ export async function unregister(sql: Sql, userId: string, id: string, now: numb
 export async function checkIn(sql: Sql, userId: string, id: string, now: number): Promise<EntryAnswer> {
   const ev = await eventRow(sql, id);
   if (ev?.status === "running") return lateCheckIn(sql, userId, id, now);
-  if (!ev || ev.status !== "scheduled" || now < checkInOpensAt(ev.starts_at) || now >= ev.starts_at) return { ok: false, message: "Check-in isn't open." };
+  if (!ev || ev.status !== "scheduled" || now < checkInOpensAt(ev.starts_at) || now >= ev.starts_at) return { ok: false, message: SERVER_LINES.checkInClosed };
   await sql.run("UPDATE event_entries SET checked_in_at = ? WHERE event_id = ? AND user_id = ? AND checked_in_at IS NULL AND withdrawn_at IS NULL", now, id, userId);
   return { ok: true };
 }
@@ -1119,7 +1120,7 @@ export async function logEvent(sql: Sql, eventId: string, by: string, action: st
 
 const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export const NO_CHEST = "You have no chest to open.";
+export const NO_CHEST = SERVER_LINES.noChest;
 
 /** Your chest: none, waiting to be opened, or opened. */
 export async function chestState(sql: Sql, userId: string): Promise<"none" | "ready" | "opened"> {
