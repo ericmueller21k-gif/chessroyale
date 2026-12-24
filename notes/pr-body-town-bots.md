@@ -12,8 +12,8 @@ The bot's score against a Maia player of the same rating (50% is right), 98 game
 | With Maia | – | 54% | – | 40% | – | 51% | – | – | – | – |
 
 **What changed**
-- `BOT_STAND_IN` (settings.ts): without Maia, bots up to 2500 draw as the bosses' stand-in does (`easyDraw`), with their own draw table and a
-  40,000-node search. The bosses' settings are not touched. The bots share #1766's rule for won positions, measured with it.
+- `BOT_STAND_IN` (settings.ts): without Maia, bots up to 2500 draw one of Stockfish's scored moves (`botStandIn`, chess `duel/`), from a
+  40,000-node search. It names every value the bots use and reads none of the bosses' (`BOSS_STAND_IN`), so neither ever moves the other.
 - A Maia that is loaded but late (past 1.5 s, or the bot's think if longer) gives way to the stand-in. It was a random legal move after 4 s
   more; a random move is now only for when no engine answers.
 - `packages/sim/scripts/town-bots.ts`: the sim. Report `reports/town-bots.md`; decision `docs/decisions/2026-12-24-town-bots-no-maia.md`.
@@ -24,8 +24,8 @@ The bot's score against a Maia player of the same rating (50% is right), 98 game
 Maia isn't known: nothing records it. The search's time on a real phone wasn't measured.
 
 **Tests:** none removed. `bot-draw-offer.test.ts`: its fake Stockfish now also answers the stand-in's search; two checks added (who plays at
-which rating; Maia ready but silent never gives a random move). With main merged in (#1766 included): the typecheck, every core and app unit
-test, and chess's easy-stand-in, runner and boss-kit pass. No e2e spec changed.
+which rating; Maia ready but silent never gives a random move). New `duel-bot-stand-in.test.ts`: any change to `BOSS_STAND_IN` leaves the
+bots' moves alone. With main merged in (#1764 included), the typecheck and every core and app unit test pass. No e2e spec changed.
 
 **Lane:** targeted. These games move no rating, pay no coins and send the server nothing, so not the full lane.
 
