@@ -158,3 +158,709 @@ index 29482ffcf..6c9fd5f97 100644
 -- 
 2.43.0
 
+From bb7f2ff521e803e9ba55fac97c199048b722e6aa Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 21:55:18 +0000
+Subject: [PATCH] The claw machine: the tokens you hold come first, and a
+ mouse's wheel moves the row
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/areas/shop.md                    |  2 +-
+ e2e/claw.spec.ts                      | 41 +++++++++++++++++++++++++--
+ packages/app/src/claw/ClawMachine.tsx | 12 ++++++--
+ 3 files changed, 49 insertions(+), 6 deletions(-)
+
+diff --git a/docs/areas/shop.md b/docs/areas/shop.md
+index 86f6906e6..4e23b60b9 100644
+--- a/docs/areas/shop.md
++++ b/docs/areas/shop.md
+@@ -464,7 +464,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
+   per account, in one ledger op (`opKeys.snowmanWall`). Beating him in his refereed match grants a boss crate of every live boss, unopened,
+   once (`opKeys.goldenPresent`).
+ - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
+-  token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
++  token in (the ones you hold first in the row, in the order set as it opens, Dec 24), 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
+   Its odds are in the Handbook's Crates and items (Dec 3, the money review: the terms promise every crate's odds there; `clawWinChance`).
+ - **A crate's page, the crate room** (Eric, Dec 2; [2026-12-02-crate-page-v2.md](../decisions/2026-12-02-crate-page-v2.md); before it
+   Nov 27's [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): every crate's page (series, Mythic, boss, the
+diff --git a/e2e/claw.spec.ts b/e2e/claw.spec.ts
+index 51f988542..4413f7643 100644
+--- a/e2e/claw.spec.ts
++++ b/e2e/claw.spec.ts
+@@ -1,6 +1,6 @@
+ import { expect, type Page } from "@playwright/test";
+-import { bossCrateOf, clawWins, mulberry32 } from "@chessroyale/core";
+-import { asServerAdmin, tapInTown, test } from "./helpers.ts";
++import { BOSS_CRATES, bossCrateOf, clawWins, mulberry32 } from "@chessroyale/core";
++import { asServerAdmin, asSignedIn, localSql, pageAccountId, tapInTown, test } from "./helpers.ts";
+ 
+ /**
+  * Boingo's claw machine (Nov 6; docs/decisions/2026-11-06-claw-machine.md and -boingo-home.md), on a phone and a computer: the machine
+@@ -225,3 +225,40 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
+   await expect.poll(async () => (await cam(page))?.claw).toBe(0);
+   expect(errors).toEqual([]);
+ });
++
++test("the claw's token row (Dec 24): the tokens you hold come first, in the crates' order, and keep their place as you spend them; a mouse's wheel moves the row", async ({ page }) => {
++  test.setTimeout(120_000);
++  await page.goto("/");
++  await asSignedIn(page);
++  const id = await pageAccountId(page);
++  for (const boss of ["clown", "gardener"]) await localSql(page, "INSERT INTO boss_tokens (user_id, boss, n) VALUES (?, ?, 1)", id, boss);
++  await page.goto(`/town?sky=day&clawSeed=${seedFor(false)}`);
++  await intoFunhouse(page);
++  for (const sq of [[14, 16], [18, 10], [19, 7]] as const) await walkTo(page, sq);
++  await expect.poll(async () => (await cam(page))?.claw).toBe(1);
++  await page.waitForTimeout(300);
++  const slot = (await shopAt(page, "slot"))!;
++  await page.mouse.click(slot.x, slot.y);
++  const machine = page.locator(".claw-machine");
++  const row = machine.locator(".claw-picker");
++  const order = () => row.locator(".claw-token").evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.boss!));
++  await expect(row).toBeVisible({ timeout: 15_000 });
++  const crates: string[] = BOSS_CRATES.map((c) => c.boss);
++  const first: string[] = crates.filter((b) => b === "clown" || b === "gardener");
++  const shown = await order();
++  expect(shown.slice(0, 2)).toEqual(first);
++  expect(shown.slice(2), "the others after them, as the crates are listed").toEqual(crates.filter((b) => shown.includes(b) && !first.includes(b)));
++  if (test.info().project.name === "desktop") {
++    // (Over a greyed token, as the first ones past yours are.)
++    await row.locator(".claw-token").nth(2).hover({ force: true });
++    await page.mouse.wheel(0, 200);
++    await expect.poll(() => row.evaluate((r) => r.scrollLeft)).toBeGreaterThan(100);
++  }
++  // Spent: "× 0", in the same place.
++  await row.locator(".claw-token").first().click();
++  await expect(machine).toHaveAttribute("data-stage", "roam", { timeout: 10_000 });
++  await stopAfter(page, Date.now(), 300);
++  await machine.getByRole("button", { name: "Try again" }).click({ timeout: 20_000 });
++  await expect(row.locator(".claw-token").first()).toHaveAttribute("data-count", "0");
++  expect(await order()).toEqual(shown);
++});
+diff --git a/packages/app/src/claw/ClawMachine.tsx b/packages/app/src/claw/ClawMachine.tsx
+index f0cdcf2f7..78e521395 100644
+--- a/packages/app/src/claw/ClawMachine.tsx
++++ b/packages/app/src/claw/ClawMachine.tsx
+@@ -1,5 +1,5 @@
+ import { render } from "preact";
+-import { useEffect, useLayoutEffect, useReducer, useState } from "preact/hooks";
++import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
+ import { BOSS_CRATES, CLAW, adminFirst, bossCrateDef, tokenBossName, type BossCrateDef } from "@chessroyale/core";
+ import { grantTestItems, playClawOnServer } from "../account.ts";
+ import { Fit } from "../components/Fit.tsx";
+@@ -93,7 +93,12 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
+       .catch((e: unknown) => dispatch({ kind: "refused", message: e instanceof Error ? e.message : t("claw.refused") }));
+   };
+ 
+-  const list = offered(admin, tokens);
++  // (The tokens you hold come first (Dec 24: someone with only Boingo's had them out of sight, past five "× 0"), in the crates' own order
++  // among themselves. Decided once, as the machine opens, so nothing moves as you spend one.)
++  const held = useRef<ReadonlySet<string> | null>(null);
++  if (!held.current && profile?.locker) held.current = new Set(Object.keys(tokens).filter((b) => tokens[b]! > 0));
++  const last = (c: BossCrateDef) => (held.current?.has(c.boss) ? 0 : 1);
++  const list = offered(admin, tokens).sort((a, b) => last(a) - last(b));
+   const total = list.reduce((n, c) => n + (tokens[c.boss] ?? 0), 0);
+   const won = s.answer?.won === true && s.answer.crate ? bossCrateDef(s.answer.crate) : undefined;
+ 
+@@ -124,7 +129,8 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
+           {s.stage === "insert" && (
+             <>
+               {total === 0 && <p class="claw-none">{t("claw.noTokens")}</p>}
+-              <div class="claw-picker">
++              {/* (A mouse's wheel moves the row sideways; a trackpad's own sideways scroll is as it was.) */}
++              <div class="claw-picker" onWheel={(e) => !e.deltaX && (e.currentTarget.scrollLeft += e.deltaY)}>
+                 {list.map((c) => {
+                   const n = tokens[c.boss] ?? 0;
+                   return (
+-- 
+2.43.0
+
+From c8759960d3de22049d39d6813b6b6d2ad5e3dee5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 21:55:18 +0000
+Subject: [PATCH] Item scoresheets: an etching's name is whole, "In game" under
+ it
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/areas/scoresheets.md                    |  3 +-
+ e2e/scoresheets.spec.ts                      | 29 +++++++++++++
+ packages/app/src/scoresheets/etchings.tsx    | 14 ++++--
+ packages/app/src/scoresheets/scoresheets.css | 45 +++++++++++++++++++-
+ 4 files changed, 85 insertions(+), 6 deletions(-)
+
+diff --git a/docs/areas/scoresheets.md b/docs/areas/scoresheets.md
+index bd9d63906..54a4cabac 100644
+--- a/docs/areas/scoresheets.md
++++ b/docs/areas/scoresheets.md
+@@ -24,7 +24,8 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
+     goes), the anvil (`FORGE_MS` 2.3 s: the clang, the tier's sting) and the reveal (Eric, Dec 17: no card, one centered column: the tier big with a light sweeping across it, the etching's row, under it one line of what it counts (`etchingWhat`, Dec 17), the item, its name and description, Done; 1.4 zoom on a 740-820 px tall computer window, else 1.5). Later or Escape before the
+     forging keeps the forge.
+   - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "SCORESHEET 3/3", the crate's one "In game"): the Locker's preview,
+-    each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). **Tiles:** the corner mark
++    each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). An etching's name is
++    whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), "In game" under it, the row 22 px. **Tiles:** the corner mark
+     (`SheetMark`) in the Locker and trades; a copy with etchings never stacks in the Locker.
+   - **The end page** (`scoresheets/EndScoresheets.tsx`): "Item scoresheets ›" at the quest box's foot when a worn copy counted this game; its
+     popup lists each with its +N. From `GET /api/scoresheets` once the XP has come, against the counts last read.
+diff --git a/e2e/scoresheets.spec.ts b/e2e/scoresheets.spec.ts
+index f9a6dfc7f..732ef98cd 100644
+--- a/e2e/scoresheets.spec.ts
++++ b/e2e/scoresheets.spec.ts
+@@ -196,6 +196,35 @@ async function tapMove(page: Page, uci: string) {
+   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await page.mouse.click(at(sq).x, at(sq).y);
+ }
+ 
++test("an etching's name is whole (Dec 24) in the end page's window and on an item's card: never under 11 px, in at most two rows, \"In game\" under it, and its row is as tall as before", async ({ page }) => {
++  const sizes = test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[320, 568], [360, 640], [390, 844]];
++  for (const [width, height] of sizes as [number, number][])
++    for (const scene of ["scoresheet-end-open", "scoresheet-card"]) {
++      const at = `${scene} at ${width} × ${height}`;
++      await page.setViewportSize({ width, height });
++      await page.goto(`/?scene=${scene}`);
++      await expect(page.getByTestId("etch-row").first(), at).toBeVisible({ timeout: 20_000 });
++      await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(r))));
++      const rows = await page.locator(".ss-row:not(.ss-row-grand)").evaluateAll((all) =>
++        all.map((row) => {
++          const name = row.querySelector<HTMLElement>(".ss-row-name")!;
++          const own = row.querySelector(".ss-own")?.getBoundingClientRect();
++          const words = document.createRange();
++          words.selectNodeContents(name);
++          const [w, box] = [words.getBoundingClientRect(), name.getBoundingClientRect()];
++          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), under: own ? own.top - box.bottom : 0, tall: (row as HTMLElement).offsetHeight };
++        }),
++      );
++      expect(rows.length, at).toBeGreaterThan(2);
++      for (const r of rows) {
++        expect(r.past, `${at}: "${r.name}" whole`).toBeLessThanOrEqual(0.5);
++        expect(r.px, `${at}: "${r.name}"`).toBeGreaterThanOrEqual(11);
++        expect(r.under, `${at}: "In game" under "${r.name}"`).toBeGreaterThanOrEqual(-0.5);
++        expect(r.tall, `${at}: "${r.name}"'s row`).toBeLessThanOrEqual(22);
++      }
++    }
++});
++
+ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both players; Focus mode hides the pops; a tap on their pawn shows the etching", { tag: "@phone-only" }, async ({ browser }) => {
+   test.setTimeout(3 * 60_000);
+   // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 41 so far. Bo wears none.
+diff --git a/packages/app/src/scoresheets/etchings.tsx b/packages/app/src/scoresheets/etchings.tsx
+index db521d937..31a9a52f9 100644
+--- a/packages/app/src/scoresheets/etchings.tsx
++++ b/packages/app/src/scoresheets/etchings.tsx
+@@ -5,9 +5,10 @@
+  * the crate's one marked "In game") and the tile's corner mark. The Locker, profiles, trades, the end page, the crate's reveal and the
+  * Forge all draw these.
+  */
++import { useRef } from "preact/hooks";
+ import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
+ import type { EtchingView } from "../account.ts";
+-import { Fit, FitWords } from "../components/Fit.tsx";
++import { Fit, FitWords, useFitLines } from "../components/Fit.tsx";
+ import { Glyph } from "../components/Glyph.tsx";
+ import { inEnglish, num, t, type Key } from "../i18n/index.ts";
+ import { rich } from "../i18n/rich.ts";
+@@ -95,6 +96,8 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
+   const def = etchingDef(e.etching);
+   const name = def ? etchingWord(def.id) : t("scoresheets.etchingAny");
+   const own = e.slot === CRATE_SLOT;
++  const row = useRef<HTMLDivElement>(null);
++  useFitLines(row, name);
+   const add = (n: number | undefined) => (n ? <i class="ss-plus">+{num(n)}</i> : null);
+   if (def?.stat.kind === "grand") {
+     return (
+@@ -121,11 +124,14 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
+     );
+   }
+   return (
+-    <div class="ss-row" style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
++    <div class="ss-row" ref={row} style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
+       <TierGem tier={e.tier} />
+       {def && <EtchMark stat={def.stat} />}
+-      <span class="ss-row-name">{name}</span>
+-      {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
++      {/* (A long name gets smaller, then takes two rows, and "In game" is under it: beside it, names were cut to "Rook …", Dec 24.) */}
++      <span class="ss-row-words">
++        <span class="ss-row-name" data-fit="two">{name}</span>
++        {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
++      </span>
+       {/* (As wide as the English count: Spanish writes 1234, and the name would take the comma's room.) */}
+       <strong class="ss-row-count">
+         <span style={{ minWidth: `${e.count.toLocaleString("en-US").length}ch` }}>{num(e.count)}</span>
+diff --git a/packages/app/src/scoresheets/scoresheets.css b/packages/app/src/scoresheets/scoresheets.css
+index a1af53301..439bb485f 100644
+--- a/packages/app/src/scoresheets/scoresheets.css
++++ b/packages/app/src/scoresheets/scoresheets.css
+@@ -61,7 +61,7 @@
+ /* ---- An etching's row. ---- */
+ .ss-row {
+   display: grid;
+-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
++  grid-template-columns: auto auto minmax(0, 1fr) auto;
+   align-items: center;
+   gap: 6px;
+   min-height: 22px;
+@@ -75,6 +75,28 @@
+   white-space: nowrap;
+   text-overflow: ellipsis;
+ }
++/* (The name with "In game" under it, in the row's 22 px. A name still too long at 11 px takes two rows of 11: Fit.tsx `useFitLines`.) */
++.ss-row-words {
++  display: grid;
++  justify-items: start;
++  min-width: 0;
++}
++:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name {
++  width: 100%;
++}
++:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name:not(:only-child) {
++  font-size: 12px;
++  line-height: 12px;
++}
++:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name.fit-two {
++  line-height: 11px;
++  white-space: normal;
++  text-wrap: balance;
++}
++:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-own {
++  padding-block: 0;
++  line-height: 10px;
++}
+ .ss-row-count {
+   font: 800 13px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
+   white-space: nowrap;
+@@ -249,6 +271,20 @@
+   font-size: 14px;
+   text-align: left;
+ }
++/* (A 320 px phone: a smaller picture and gaps, so a name still fits in two rows.) */
++@media (max-width: 359px) {
++  .ss-pop-item {
++    grid-template-columns: 40px minmax(0, 1fr);
++    gap: 6px;
++  }
++  .ss-pop-art {
++    width: 40px;
++    height: 40px;
++  }
++  .ss-pop .ss-row {
++    column-gap: 4px;
++  }
++}
+ 
+ /* ---- A crate opening's etching on its reveal card: the item's own, on scoresheet paper. ---- */
+ .reveal-etch {
+@@ -268,6 +304,13 @@
+   font-size: 12px;
+   font-weight: 800;
+ }
++/* (Here the row is as wide as its words, so "In game" stays beside the name.) */
++.reveal-etch .ss-row {
++  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
++}
++.reveal-etch .ss-row-words {
++  display: contents;
++}
+ /* (A phone whose card is narrower than the longest row: a smaller name, on two lines where one is still too short, in the same height.) */
+ @media (max-width: 423px) {
+   .reveal-etch {
+-- 
+2.43.0
+
+From de1800f9d908d0ed2e60e1b5e5902f549d3098b5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:03:15 +0000
+Subject: [PATCH] The friends page: requests already waiting as it opens are on
+ top
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/areas/hub.md                    |  3 +-
+ e2e/friends.spec.ts                  | 25 +++++++++++
+ packages/app/src/screens/Friends.tsx | 62 ++++++++++++++++------------
+ 3 files changed, 63 insertions(+), 27 deletions(-)
+
+diff --git a/docs/areas/hub.md b/docs/areas/hub.md
+index 2b0a1a392..0fcf21044 100644
+--- a/docs/areas/hub.md
++++ b/docs/areas/hub.md
+@@ -403,7 +403,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
+     the page (icon, name, level; a tap opens their profile, where Add Friend is), **Private lobby** ("Make one or join with a code": Play with friends'
+     sheet), **Online** (each with what they're doing: the app's live line says `?doing=`, core's `ACTIVITIES`,
+     kept in the live hub's memory beside "in a match"; Invite) and **Offline** ("Last online 2h ago", Invite greyed), then invites and friend
+-    requests when any (under the lists, so nothing above them moves when they arrive: fix round, Nov 11), then "Requests sent and blocked ›"
++    requests when any (under the lists, so nothing above them moves when they arrive: fix round, Nov 11; requests already waiting as the
++    page opens are on top of the lists, Dec 24), then "Requests sent and blocked ›"
+     (Cancel, Unblock) and Settings. The query and hash stay on the address in and out of `/friends` and a profile opened from it (test switches, links). The page watches the live line (`watchLive`) while open: its inbox count is how a new request or invite reaches the list. The search reads
+     `users_name`, or `users_name_signed` (partial: signed-in accounts only, its WHERE the search's own text) where sign-in is set up, ordered by
+     the name alone so LIMIT stops after six rows (never every guest named "Player").
+diff --git a/e2e/friends.spec.ts b/e2e/friends.spec.ts
+index d5ad98df8..d5bee6138 100644
+--- a/e2e/friends.spec.ts
++++ b/e2e/friends.spec.ts
+@@ -683,3 +683,28 @@ test("50 v 50 Party: Play again on the results goes back to the party you came w
+   await find.click();
+   await expect.poll(async () => (await lobbyOf(page)) ?? first, { timeout: 20_000 }).not.toBe(first);
+ });
++
++test("the friends page (Dec 24): requests already waiting as it opens are on top of your friends; one that comes in while it's open goes under them, moving nothing", async ({ browser }) => {
++  const tag = Date.now().toString(36).slice(-4);
++  const [bo, ann, cy] = await Promise.all([player(browser, `Bo Top ${tag}`), player(browser, `Ann Top ${tag}`), player(browser, `Cy Top ${tag}`)]);
++  const ask = async (from: { page: Page }) => {
++    await from.page.goto(`/profile/${bo.id}?nolanding`);
++    await from.page.getByRole("button", { name: "Add Friend" }).click();
++    await expect(from.page.locator(".fr-note")).toHaveText("Request sent.");
++  };
++  await ask(ann);
++  await bo.page.goto("/friends?nolanding");
++  const waiting = bo.page.locator("#fr-requests ~ .fr-list .fr-row");
++  await expect(waiting).toHaveText([new RegExp(`Ann Top ${tag}`)]);
++  const y = async (sel: string) => (await bo.page.locator(sel).boundingBox())!.y;
++  const before = [await y("#fr-requests"), await y("#fp-online"), await y("#fp-offline")];
++  expect(before, "requests, then online, then offline").toEqual([...before].sort((a, b) => a - b));
++  await ask(cy);
++  await expect(bo.page.locator("#fr-requests-new ~ .fr-list .fr-row")).toHaveText([new RegExp(`Cy Top ${tag}`)], NEWS);
++  await expect(waiting).toHaveCount(1);
++  expect([await y("#fr-requests"), await y("#fp-online"), await y("#fp-offline")], "nothing above it moved").toEqual(before);
++  expect(await y("#fr-requests-new")).toBeGreaterThan(before[2]!);
++  await waiting.getByRole("button", { name: "Accept" }).click();
++  await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
++  await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Ann Top ${tag}`)], NEWS);
++});
+diff --git a/packages/app/src/screens/Friends.tsx b/packages/app/src/screens/Friends.tsx
+index f72304587..d8ef261c7 100644
+--- a/packages/app/src/screens/Friends.tsx
++++ b/packages/app/src/screens/Friends.tsx
+@@ -3,7 +3,7 @@ import { t } from "../i18n/index.ts";
+ import { useEffect, useRef, useState } from "preact/hooks";
+ import { PageLoading } from "../components/PageLoading.tsx";
+ import { AccountTrouble, FRIENDS_TROUBLE } from "../components/AccountTrouble.tsx";
+-import { FRIENDS, type FriendEntry, type PlayerSearchEntry } from "@chessroyale/core";
++import { FRIENDS, type FriendEntry, type FriendRequestEntry, type PlayerSearchEntry } from "@chessroyale/core";
+ import { FdButton, BackButton } from "../components/FrontDoor.tsx";
+ import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
+ import { PlayerName } from "../components/PlayerName.tsx";
+@@ -55,6 +55,9 @@ export function FriendsScreen({
+     p.catch((e: Error) => setNote(e.message));
+   };
+   const on = status === "on" && !!state;
++  // (The requests already waiting as the list is first drawn here go on top, with it: under eight friends they were off the screen, Dec 24.)
++  const waiting = useRef<ReadonlySet<string> | null>(null);
++  if (on) waiting.current ??= new Set(state.requests.map((r) => r.id));
+   if (more && on) return <SentAndBlocked onBack={() => setMore(false)} run={run} note={note} />;
+   const invites = on ? openInvites() : [];
+   const { online, offline } = friendGroups(state?.friends ?? []);
+@@ -99,6 +102,7 @@ export function FriendsScreen({
+       ))}
+       {on && (
+         <>
++          <Requests id="fr-requests" list={state.requests.filter((r) => waiting.current!.has(r.id))} run={run} />
+           <section class="fd-section" aria-labelledby="fp-online">
+             <h2 class="fd-label" id="fp-online">
+               {t("friends.onlineHead", { n: online.length })}
+@@ -127,7 +131,7 @@ export function FriendsScreen({
+           </section>
+         </>
+       )}
+-      {/* (Invites and requests under the lists, Nov 11: they arrive after the lists' placeholders, so nothing above them moves.) */}
++      {/* (Invites, and requests that come in while the page is open, under the lists, Nov 11: nothing above them moves as they arrive.) */}
+       {!!invites.length && (
+         <section class="fd-section" aria-labelledby="fr-invites">
+           <h2 class="fd-label" id="fr-invites">
+@@ -140,30 +144,7 @@ export function FriendsScreen({
+           </div>
+         </section>
+       )}
+-      {on && !!state.requests.length && (
+-        <section class="fd-section" aria-labelledby="fr-requests">
+-          <h2 class="fd-label" id="fr-requests">
+-            {t("friends.requestsHead")}
+-          </h2>
+-          <div class="fr-list">
+-            {state.requests.map((r) => (
+-              <div key={r.id} class="fr-row">
+-                <span class="fr-row-text">
+-                  <PlayerName name={r.name} uid={r.id} class="fr-name" />
+-                </span>
+-                <span class="fr-row-actions">
+-                  <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>
+-                    {t("common.accept")}
+-                  </FdButton>
+-                  <FdButton class="small" onClick={() => run(answerFriend(r.id, false))}>
+-                    {t("common.decline")}
+-                  </FdButton>
+-                </span>
+-              </div>
+-            ))}
+-          </div>
+-        </section>
+-      )}
++      {on && <Requests id="fr-requests-new" list={state.requests.filter((r) => !waiting.current!.has(r.id))} run={run} />}
+       <div class="fp-foot">
+         <button type="button" class="fd-row-link" disabled={!on} onClick={() => setMore(true)}>
+           {t("friends.sentAndBlockedLink")}
+@@ -176,6 +157,35 @@ export function FriendsScreen({
+   );
+ }
+ 
++/** Friend requests to you, each with Accept and Decline (none: nothing). */
++function Requests({ id, list, run }: { id: string; list: readonly FriendRequestEntry[]; run: (p: Promise<unknown>) => void }) {
++  if (!list.length) return null;
++  return (
++    <section class="fd-section" aria-labelledby={id}>
++      <h2 class="fd-label" id={id}>
++        {t("friends.requestsHead")}
++      </h2>
++      <div class="fr-list">
++        {list.map((r) => (
++          <div key={r.id} class="fr-row">
++            <span class="fr-row-text">
++              <PlayerName name={r.name} uid={r.id} class="fr-name" />
++            </span>
++            <span class="fr-row-actions">
++              <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>
++                {t("common.accept")}
++              </FdButton>
++              <FdButton class="small" onClick={() => run(answerFriend(r.id, false))}>
++                {t("common.decline")}
++              </FdButton>
++            </span>
++          </div>
++        ))}
++      </div>
++    </section>
++  );
++}
++
+ /**
+  * The search box and its results (GET /api/friends/search): it asks FRIENDS.searchDebounceMs after you stop typing, once there
+  * are FRIENDS.searchMinChars characters. The results open in a box under it, over the page, always the same size (FRIENDS.searchMax
+-- 
+2.43.0
+
+From 1528c780fc23694476b9c9b526b1b893b9c9a3b5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:03:16 +0000
+Subject: [PATCH] =?UTF-8?q?Invite=20friends:=20the=20room=20for=20"Invited?=
+ =?UTF-8?q?.=20=E2=80=A6"=20is=20kept,=20so=20no=20row=20moves?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ e2e/friends.spec.ts                     | 22 ++++++++++++++++++++++
+ packages/app/src/components/Friends.tsx |  7 ++++++-
+ 2 files changed, 28 insertions(+), 1 deletion(-)
+
+diff --git a/e2e/friends.spec.ts b/e2e/friends.spec.ts
+index d5bee6138..4b9830d69 100644
+--- a/e2e/friends.spec.ts
++++ b/e2e/friends.spec.ts
+@@ -708,3 +708,25 @@ test("the friends page (Dec 24): requests already waiting as it opens are on top
+   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
+   await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Ann Top ${tag}`)], NEWS);
+ });
++
++test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the friends sheet", async ({ browser }) => {
++  test.setTimeout(120_000);
++  const [ann, bo] = await Promise.all([player(browser, "Gwendolyn Mammow"), player(browser, "Maximilian Wommo")]);
++  await befriend(ann, bo);
++  const q = `names-${test.info().project.name[0]}${Date.now().toString(36).slice(-5)}`;
++  for (const p of [ann.page, bo.page]) await p.goto(`/?nolanding&pool=${q}`);
++  await pickMode(ann.page, "50 v 50");
++  await ann.page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
++  await ann.page.getByRole("button", { name: "PLAY", exact: true }).click();
++  await ann.page.locator(".fd-seat.party-open").first().click();
++  const sheet = ann.page.getByRole("dialog", { name: "Invite friends" });
++  const row = sheet.locator(".fr-row", { hasText: "Maximilian Wommo" });
++  await expect(row).toBeVisible();
++  // (Its slide up over.)
++  await sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
++  const boxes = async () => [await sheet.boundingBox(), await row.boundingBox()];
++  const before = await boxes();
++  await row.getByRole("button", { name: "Invite" }).click();
++  await expect(sheet.getByText("Invited. The invite lasts 10 minutes.")).toBeVisible();
++  expect(await boxes(), "the sheet and its rows, as they were").toEqual(before);
++});
+diff --git a/packages/app/src/components/Friends.tsx b/packages/app/src/components/Friends.tsx
+index 65b37aede..b9b01f6d9 100644
+--- a/packages/app/src/components/Friends.tsx
++++ b/packages/app/src/components/Friends.tsx
+@@ -332,7 +332,12 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
+             </FriendRow>
+           ))}
+         </div>
+-        {note && <p class="fd-note">{note}</p>}
++        {/* (Its room is kept from the start: "Invited. …" coming in under the list pushed every row up, and the next Invite with it, Dec 24.) */}
++        {!!state?.friends.length && !party?.pick && (
++          <p class="fd-note" style={note ? undefined : { visibility: "hidden" }}>
++            {note ?? t("friends.inviteLasts", { n: FRIENDS.inviteMinutes })}
++          </p>
++        )}
+       </div>
+     </div>
+   );
+-- 
+2.43.0
+
+From db311e7857b712e9f9a1f0f626c8e7539e24fd74 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:03:16 +0000
+Subject: [PATCH] A 16-letter name is whole on a party member's button and on
+ your card beside a queue
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/decisions/2026-12-24-small-layout-finds.md | 12 ++++++++++++
+ e2e/friends.spec.ts                             | 16 +++++++++++++++-
+ packages/app/src/screens/Home.tsx               |  9 ++++++---
+ packages/app/src/screens/Queue.tsx              |  9 ++++++---
+ packages/app/src/styles.css                     |  8 ++++++++
+ 5 files changed, 47 insertions(+), 7 deletions(-)
+ create mode 100644 docs/decisions/2026-12-24-small-layout-finds.md
+
+diff --git a/docs/decisions/2026-12-24-small-layout-finds.md b/docs/decisions/2026-12-24-small-layout-finds.md
+new file mode 100644
+index 000000000..0f41a72d1
+--- /dev/null
++++ b/docs/decisions/2026-12-24-small-layout-finds.md
+@@ -0,0 +1,12 @@
++# Five small layout finds (Dec 24, 2026)
++
++From the layout watch's list (items 139 to 143); the director asked for each.
++
++- **The claw machine's tokens:** the ones you hold come first, among themselves in the crates' order. The order is set as the machine
++  opens, so nothing jumps as you spend one. A mouse's wheel moves the row. No record gave a reason for the fixed order.
++- **An etching's name** is whole: "In game" goes under it, a long name gets smaller down to 11 px, then takes two rows. The row stays
++  22 px. One exception: a long crate etching that needs two rows and "In game" makes its own row 32 px.
++- **"Invite friends":** the room for "Invited. The invite lasts 10 minutes." is kept from the start, so Invite moves no row.
++- **Friend requests** already waiting as the friends page opens are on top. One that comes in while it's open goes under the lists,
++  as before, so nothing moves (Nov 11's reason still holds).
++- **A 16-letter name** is whole on a party member's "Waiting for …" button and on your card beside a queue, in smaller text (11 px at least).
+diff --git a/e2e/friends.spec.ts b/e2e/friends.spec.ts
+index 4b9830d69..c648213f8 100644
+--- a/e2e/friends.spec.ts
++++ b/e2e/friends.spec.ts
+@@ -709,7 +709,7 @@ test("the friends page (Dec 24): requests already waiting as it opens are on top
+   await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Ann Top ${tag}`)], NEWS);
+ });
+ 
+-test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the friends sheet", async ({ browser }) => {
++test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the friends sheet; the leader's name is whole on a member's button, and yours on your card beside the party, never under 11 px", async ({ browser }) => {
+   test.setTimeout(120_000);
+   const [ann, bo] = await Promise.all([player(browser, "Gwendolyn Mammow"), player(browser, "Maximilian Wommo")]);
+   await befriend(ann, bo);
+@@ -729,4 +729,18 @@ test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the
+   await row.getByRole("button", { name: "Invite" }).click();
+   await expect(sheet.getByText("Invited. The invite lasts 10 minutes.")).toBeVisible();
+   expect(await boxes(), "the sheet and its rows, as they were").toEqual(before);
++  await ann.page.keyboard.press("Escape");
++  await bo.page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click(NEWS);
++  const button = bo.page.getByRole("button", { name: "Waiting for Gwendolyn Mammow" });
++  await expect(button).toBeDisabled();
++  const whole = async (text: ReturnType<Page["locator"]>, at: string) => {
++    await expect(text, at).toBeVisible();
++    await expect.poll(() => text.evaluate((e) => e.scrollWidth - e.clientWidth), { message: `${at}: whole` }).toBeLessThanOrEqual(0);
++    expect(await text.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), at).toBeGreaterThanOrEqual(11);
++  };
++  for (const [width, height] of isComputer() ? [[1366, 768], [1536, 730], [1886, 959]] : [[320, 568], [360, 640], [390, 664], [440, 786]]) {
++    await bo.page.setViewportSize({ width: width!, height: height! });
++    await whole(bo.page.locator(".fd-party-wait"), `the button at ${width} × ${height}`);
++    if (isComputer()) await whole(bo.page.locator(".fd-wait-side .fd-hero-name"), `your card at ${width} × ${height}`);
++  }
+ });
+diff --git a/packages/app/src/screens/Home.tsx b/packages/app/src/screens/Home.tsx
+index a03c55cee..607f9744c 100644
+--- a/packages/app/src/screens/Home.tsx
++++ b/packages/app/src/screens/Home.tsx
+@@ -1,5 +1,5 @@
+ import { restLine } from "../rest-words.ts";
+-import { Fit } from "../components/Fit.tsx";
++import { Fit, useFitLines } from "../components/Fit.tsx";
+ import { asEnglish, lang, t, type Key } from "../i18n/index.ts";
+ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+ import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
+@@ -998,8 +998,11 @@ export function HomeScreen({
+   const questsLabel = t(questsOn === false ? "menu.questsSignIn" : "home.quests");
+   // The day streak (Dec 4; StreakTrack.tsx): in the Quests pop-up, and its flame and day count on the Quests entry.
+   const streak = yourStreak(profile?.streak);
++  // (A long name in smaller text, never cut: on the small card beside the queue it was "Gwendolyn Moo…", Dec 24.)
++  const heroCard = useRef<HTMLElement>(null);
++  useFitLines(heroCard, `${name} ${queueing} ${side}`);
+   const hero = (
+-    <section class="fd-hero" aria-label={t("common.you")}>
++    <section class="fd-hero" ref={heroCard} aria-label={t("common.you")}>
+       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
+           pawn comes first here, as the queue's small card has it beside the pawn.) */}
+       <div class="fd-hero-in">
+@@ -1018,7 +1021,7 @@ export function HomeScreen({
+         </span>
+         <div class="fd-hero-text">
+           <button type="button" class="fd-hero-namebtn" aria-label={t("home.viewYourProfile")} onClick={onName}>
+-            <span class={name.length > 10 ? "fd-hero-name long" : "fd-hero-name"}>{name}</span>
++            <span class={name.length > 10 ? "fd-hero-name long" : "fd-hero-name"} data-fit={queueing || undefined}>{name}</span>
+             <span class="fd-hero-sub">
+               {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
+               {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">
+diff --git a/packages/app/src/screens/Queue.tsx b/packages/app/src/screens/Queue.tsx
+index 1875d9260..937820d5b 100644
+--- a/packages/app/src/screens/Queue.tsx
++++ b/packages/app/src/screens/Queue.tsx
+@@ -1,5 +1,5 @@
+ import { Component } from "preact";
+-import { t } from "../i18n/index.ts";
++import { lang, t } from "../i18n/index.ts";
+ import { Fit, useFitLines } from "../components/Fit.tsx";
+ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+ import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
+@@ -322,15 +322,18 @@ export function QueueScreen({
+   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
+   // filled) or a member's greyed "Waiting for <leader>" (never hidden). Under it, greyed, that party matches aren't ranked
+   // (CROWD_PARTY.ranked: the fix round of #747, M3), on every one of its screens, so nothing moves.
++  // (A long name in smaller text, never cut: "Waiting for Gwendolyn Moo…", Dec 24.)
++  const partyButtons = useRef<HTMLDivElement>(null);
++  useFitLines(partyButtons, `${lang()} ${party?.leaderName} ${party?.leading}`);
+   const partyRow = party && (
+     <div class="fd-party-actions">
+-      <div class="fd-party-row">
++      <div class="fd-party-row" ref={partyButtons}>
+         <FdButton class="fd-party-leave" onClick={party.onLeave}>
+           <Fit k="queue.leave" />
+         </FdButton>
+         {!party.leading ? (
+           <FdButton class="fd-party-go" disabled>
+-            {t("queue.waitingFor", { name: party.leaderName })}
++            <span class="fd-party-wait" data-fit>{t("queue.waitingFor", { name: party.leaderName })}</span>
+           </FdButton>
+         ) : idle ? (
+           <FdButton primary class="fd-party-go" onClick={party.onFind}>
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index 07c3a256d..9f7de122c 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -34540,6 +34540,11 @@ body.cs-on .mm-scrim {
+   flex: none;
+   min-width: 110px;
+ }
++.fd-party-wait {
++  display: block;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
+ .fd-party-go {
+   flex: 1;
+   min-width: 0;
+@@ -34554,6 +34559,9 @@ body.cs-on .mm-scrim {
+   .fd-party-leave {
+     min-width: 84px;
+   }
++  .fd-party-row .fd-party-go {
++    padding-inline: 6px;
++  }
+ }
+ .fd-party-note {
+   margin-top: 6px;
+-- 
+2.43.0
+
