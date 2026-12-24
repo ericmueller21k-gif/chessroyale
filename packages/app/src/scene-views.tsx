@@ -464,6 +464,44 @@ function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false 
   return <ResultsScreen match={match} placement={1} winner={youName()} onAgain={noop} onHome={noop} />;
 }
 
+/** As long as a chat message gets (GLOBAL_CHAT.maxChars: 80). */
+const LONG_LINE = "Good luck everyone, and please someone keep an eye on the queen on Wrangler's g7";
+
+/** A party of three's floor won, run by the server (Dec 24): its chat (the longest message, then a short one) under the way back. */
+function TowerPartyScene() {
+  const [match] = useState(() => {
+    const settings = bossSettings("pig", { towerFloor: 2, lobbySize: 4 });
+    const names = [youName(), "Maximilian Wolfe", "Bartholomew King"];
+    const standings = names.map((name, i) => standing({ id: i ? `p${i}` : "you", name, placement: i + 1, isYou: !i, rating: 1700 - i * 60, look: i ? undefined : (youLook() ?? undefined) }));
+    const chat = sceneChat();
+    chat.onLog(
+      [
+        // (`&lines=8`: that many, for a feed with more than it shows.)
+        ...Array.from({ length: Number(new URLSearchParams(location.search).get("lines") ?? 2) - 1 }, (_, i) => ({ n: i + 1, from: "p2", say: "" as const, text: LONG_LINE, to: "all" as const, team: null, at: 0 })),
+        { n: 99, from: "you", say: "", text: "Will do", to: "all", team: null, at: 0 },
+      ],
+      [],
+    );
+    const m = sceneMatch(
+      {
+        settings,
+        totalPlayers: 3,
+        moves: sampleMoves(),
+        boss: { ...bossAtEnd(settings, 3), raid: true },
+        serverPaced: true,
+        ranked: false,
+        towerParty: { floor: 2, bosses: ["pig"], beaten: [["gingerbread"]], lives: 2, mine: "party" },
+        chat,
+        phase: { kind: "results", placement: 1, winner: youName(), youWon: true, bossResult: "crowd" },
+      },
+      standings,
+    );
+    sceneGame(m, sampleXp(true));
+    return m;
+  });
+  return <ResultsScreen match={match} placement={1} winner={youName()} onAgain={noop} onHome={noop} />;
+}
+
 /** A 50 v 50's end (the podium): your team won, you 7th of 100; ranked (your rank's change) or not. */
 /** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
 /** `left`: you resigned, or were removed for being away, before the end: last of 100, a bot in your seat, no podium. `out`: you were cut
@@ -663,6 +701,11 @@ export const VIEWS: Record<string, () => VNode> = {
   towerWinGinger: () => (
     <GameFrame nav={NO_NAV}>
       <TowerScene ids={["gingerbread"]} />
+    </GameFrame>
+  ),
+  towerParty: () => (
+    <GameFrame nav={NO_NAV}>
+      <TowerPartyScene />
     </GameFrame>
   ),
   towerClimbOver: () => (
