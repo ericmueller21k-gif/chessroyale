@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { HIDDEN_ROOM } from "@chessroyale/core";
 import { OnTop } from "../back-steps.ts";
-import { useRedrawOn } from "../hooks.ts";
 import { countText, type HiddenRoomClient } from "./hidden-net.ts";
 
 /**
@@ -13,7 +12,8 @@ import { countText, type HiddenRoomClient } from "./hidden-net.ts";
 
 /** The client's answers redraw whoever shows them. */
 function useClient(client: HiddenRoomClient) {
-  useRedrawOn(client);
+  const [, tick] = useState(0);
+  useLayoutEffect(() => client.subscribe(() => tick((n) => n + 1)), [client]);
 }
 
 /** His card's challenge, in place of a boss's Challenge alone (ShopRoom's `challengeCard`). */

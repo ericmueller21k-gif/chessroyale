@@ -2,7 +2,6 @@ import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, GLOBAL_CHAT, QUICK_CHAT, chatSay, chatSays, type ChatSay } from "@chessroyale/core";
 import { account, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
-import { useRedrawOn } from "../hooks.ts";
 import type { ChatLine, MatchChat } from "../chat.ts";
 import { chatBlockText } from "../chat-mod.ts";
 import { isCrowdFifty, oneSeat, type GameView } from "../game.ts";
@@ -13,6 +12,7 @@ import { ChatText, EmojiPicker, sayLabel } from "../chat-emoji.tsx";
 import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
+import { useRedrawOn } from "../hooks.ts";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { media } from "../media";
 

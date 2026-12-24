@@ -2,8 +2,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
-import { useRedrawOn } from "../hooks.ts";
 import { BUSY_STEP } from "../loadbar.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { useServerStatus } from "../status.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
 

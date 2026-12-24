@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { limitedGuest, youngGuest } from "./account.ts";
 
 /**
@@ -37,7 +37,7 @@ export function closeSignUp(): void {
 /** Whether the prompt is open, redrawn as it opens and closes. */
 export function useSignUpPrompt(): boolean {
   const [, redraw] = useState(0);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const f = () => redraw((n) => n + 1);
     subs.add(f);
     return () => void subs.delete(f);
