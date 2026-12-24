@@ -8,7 +8,7 @@ Branch `claude/signup-password`. **Before it merges:** `PASSWORD_KEY` in Cloudfl
 - **Forgot the password:** a code signs in and sets a new one. If the email was never confirmed, "Get back in" asks for the username.
 - **Names** are unique and change once. Google and emailed-code accounts pick theirs first.
 - **Coins:** the birthday question stays at the first Buy and asks back. Under 13 (14 in Quebec), the account closes and is deleted 7 days later.
-- **A closed or banned account** shows a support code once the right sign-in is given; support asks for it and the username, never the password.
+- **A closed account** shows a support code once the right sign-in is given; support asks for it and the username, never the password. The ban screen is as on main.
 - **Languages:** every new line goes through `t()`; Settings' new rows are translated, the sign-up box is English until its files are written.
 
 **Data stored now that wasn't**
