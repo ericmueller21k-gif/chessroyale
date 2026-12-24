@@ -24,8 +24,9 @@ calls, not Eric's.
   hidden; then back in the same frame with the right count at 440, 768 and 1886 px wide.
 - `quests.spec.ts`: 6 px or more on each side at five phone sizes.
 
-**Tests run here:** on this head with main (d23634b24) merged in: typecheck and the three spec files above, whole. Before the merge: the end
-card on an upright tablet, the pages a match ends on and `squads-reward-line.test.ts`. All green. CI runs again on this push.
+**Tests run here:** with main (d23634b24) merged in: typecheck and the three spec files above, whole; the three added checks also with CI's
+font. Before the merge: the end card on an upright tablet, the pages a match ends on and `squads-reward-line.test.ts`. All green. CI's
+first run failed on the etching check alone: it expected 57 px, and CI's font makes the box 56. It now reads the usual height itself.
 
 **Looked at:** the eight key sizes, 440 x 786, 1886 x 959 and 1536 x 730, light and dark. Pictures: branch `stills/layout-fixes-13`
 (`layout-fixes-13.png` is the before and after).
