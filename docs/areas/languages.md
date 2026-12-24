@@ -24,7 +24,8 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   once more after a window resize settles, never per frame. `hold` keeps the label at its own English width, shorter words too
   (`"least"`: only shorter ones); in a table, wrap it in `.fit-own`. `<FitWords words en>` takes words a function makes, with
   `asEnglish(() => nth(7))` for their English. An end page's title takes `en` (`EndHeadline`). A sentence whose lines set the height of
-  what's under it carries its English unseen (`data-en`: the boss pick's line, a Squads round's title).
+  what's under it carries its English unseen (`data-en`: the boss pick's line; the chat's Team, All and Send, where a longer word also uses the padding).
+  A 50 v 50's rows over and under a phone's board are fitted to the row (`useFitLines`, `Play.tsx` and `Crowd.tsx`).
 - **Loading:** the English of the areas home and the side menu are made of (`FIRST` in `index.ts`) is in the main bundle; every other file
   is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
   - a lazy screen: `lazyGroup(() => import("./X.tsx"), ["x"])`;
