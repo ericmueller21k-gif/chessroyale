@@ -1,6 +1,7 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOSS_CLOCK, DEFAULT_SETTINGS, RAID_SETTINGS, soloPartySettings, type Settings } from "@chessroyale/core";
 import { legalMoves, type UciEngine } from "@chessroyale/chess";
+import { reviewTurns } from "../src/components/Breakdown.tsx";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
@@ -113,6 +114,8 @@ describe("Boss alone plays on Boss Battle's clock, 10 + 10 (Eric, Oct 30: \"10 m
     expect([...kinds]).toEqual(["results"]);
     // (The turn you missed is still in your moves, though nothing scored it.)
     expect(m.moves).toMatchObject([{ fen: p.board.fen, move: null, loss: null }]);
+    // (In the review from the start: its best move, coming late, never adds a turn to a page that's up.)
+    expect(reviewTurns(m.moves)).toHaveLength(1);
     m.dispose();
   }, 30_000);
 

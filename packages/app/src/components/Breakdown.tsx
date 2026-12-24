@@ -165,11 +165,17 @@ function MoveRow({ m, open, onOpen, dp }: { m: MoveRecord; open: boolean; onOpen
 }
 
 /**
+ * The turns the result page's review steps through: each with the engine's best move, and the turn you missed as you lost on time,
+ * whose best move can come after the page is up (solo.ts noteMissed): it's there from the start, so nothing on the page moves then.
+ */
+export const reviewTurns = (moves: readonly MoveRecord[]) => moves.filter((m) => m.bestMove || m.move === null);
+
+/**
  * The result page's review (a boss battle): one board, stepped with ◀ ▶ (and the ← → keys on a computer). The stepper row, the
  * board and the text under it keep their places from move to move: stepping only changes the board, the arrows and the words.
  */
 function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveRecord[]; dp: number; solo: boolean; estRating?: number | null }) {
-  const played = moves.filter((m) => m.bestMove);
+  const played = reviewTurns(moves);
   const brilliant = played.filter((m) => m.brilliant);
   const last = played.length - 1;
   const [at, setAt] = useState(0);
