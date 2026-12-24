@@ -61,7 +61,7 @@
 /* ---- An etching's row. ---- */
 .ss-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
   min-height: 22px;
@@ -74,6 +74,28 @@
   font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* (The name with "In game" under it, in the row's 22 px. A name still too long at 11 px takes two rows of 11: Fit.tsx `useFitLines`.) */
+.ss-row-words {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name {
+  width: 100%;
+}
+:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name:not(:only-child) {
+  font-size: 12px;
+  line-height: 12px;
+}
+:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name.fit-two {
+  line-height: 11px;
+  white-space: normal;
+  text-wrap: balance;
+}
+:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-own {
+  padding-block: 0;
+  line-height: 10px;
 }
 .ss-row-count {
   font: 800 13px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -249,6 +271,20 @@
   font-size: 14px;
   text-align: left;
 }
+/* (A 320 px phone: a smaller picture and gaps, so a name still fits in two rows.) */
+@media (max-width: 359px) {
+  .ss-pop-item {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .ss-pop-art {
+    width: 40px;
+    height: 40px;
+  }
+  .ss-pop .ss-row {
+    column-gap: 4px;
+  }
+}
 
 /* ---- A crate opening's etching on its reveal card: the item's own, on scoresheet paper. ---- */
 .reveal-etch {
@@ -267,6 +303,13 @@
 .reveal-etch-head {
   font-size: 12px;
   font-weight: 800;
+}
+/* (Here the row is as wide as its words, so "In game" stays beside the name.) */
+.reveal-etch .ss-row {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+.reveal-etch .ss-row-words {
+  display: contents;
 }
 /* (A phone whose card is narrower than the longest row: a smaller name, on two lines where one is still too short, in the same height.) */
 @media (max-width: 423px) {

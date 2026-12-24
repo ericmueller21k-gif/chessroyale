@@ -196,6 +196,35 @@ async function tapMove(page: Page, uci: string) {
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await page.mouse.click(at(sq).x, at(sq).y);
 }
 
+test("an etching's name is whole (Dec 24) in the end page's window and on an item's card: never under 11 px, in at most two rows, \"In game\" under it, and its row is as tall as before", async ({ page }) => {
+  const sizes = test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[320, 568], [360, 640], [390, 844]];
+  for (const [width, height] of sizes as [number, number][])
+    for (const scene of ["scoresheet-end-open", "scoresheet-card"]) {
+      const at = `${scene} at ${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.getByTestId("etch-row").first(), at).toBeVisible({ timeout: 20_000 });
+      await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(r))));
+      const rows = await page.locator(".ss-row:not(.ss-row-grand)").evaluateAll((all) =>
+        all.map((row) => {
+          const name = row.querySelector<HTMLElement>(".ss-row-name")!;
+          const own = row.querySelector(".ss-own")?.getBoundingClientRect();
+          const words = document.createRange();
+          words.selectNodeContents(name);
+          const [w, box] = [words.getBoundingClientRect(), name.getBoundingClientRect()];
+          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), under: own ? own.top - box.bottom : 0, tall: (row as HTMLElement).offsetHeight };
+        }),
+      );
+      expect(rows.length, at).toBeGreaterThan(2);
+      for (const r of rows) {
+        expect(r.past, `${at}: "${r.name}" whole`).toBeLessThanOrEqual(0.5);
+        expect(r.px, `${at}: "${r.name}"`).toBeGreaterThanOrEqual(11);
+        expect(r.under, `${at}: "In game" under "${r.name}"`).toBeGreaterThanOrEqual(-0.5);
+        expect(r.tall, `${at}: "${r.name}"'s row`).toBeLessThanOrEqual(22);
+      }
+    }
+});
+
 test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both players; Focus mode hides the pops; a tap on their pawn shows the etching", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 41 so far. Bo wears none.

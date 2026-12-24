@@ -24,7 +24,8 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
     goes), the anvil (`FORGE_MS` 2.3 s: the clang, the tier's sting) and the reveal (Eric, Dec 17: no card, one centered column: the tier big with a light sweeping across it, the etching's row, under it one line of what it counts (`etchingWhat`, Dec 17), the item, its name and description, Done; 1.4 zoom on a 740-820 px tall computer window, else 1.5). Later or Escape before the
     forging keeps the forge.
   - **The item card's plate** (`scoresheets/etchings.tsx` `EtchPlate`: "SCORESHEET 3/3", the crate's one "In game"): the Locker's preview,
-    each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). **Tiles:** the corner mark
+    each worn row on a profile (`PublicProfile.etchings`, by slot), and Check your trade (`oneTrade`'s `etchings`). An etching's name is
+    whole (Dec 24): smaller down to 11 px, then on two rows (`useFitLines`), "In game" under it, the row 22 px. **Tiles:** the corner mark
     (`SheetMark`) in the Locker and trades; a copy with etchings never stacks in the Locker.
   - **The end page** (`scoresheets/EndScoresheets.tsx`): "Item scoresheets ›" at the quest box's foot when a worn copy counted this game; its
     popup lists each with its +N. From `GET /api/scoresheets` once the XP has come, against the counts last read.
