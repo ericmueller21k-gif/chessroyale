@@ -449,7 +449,8 @@ function copyOf(e: HTMLElement, line: string): HTMLElement {
 function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box & { placed: boolean } {
   const c = copyOf(e, line);
   const p = placeBubble(c, head, false, away)?.place;
-  if (p?.width) c.style.width = `${p.width}px`;
+  // (As drawn: its own width, whatever the stylesheet's most.)
+  if (p?.width) Object.assign(c.style, { width: `${p.width}px`, maxWidth: "none" });
   if (p?.small) c.classList.add("fit1");
   // (Its exact size: `offsetHeight` rounds, so half a pixel here and half in the line's own let a noise cover 1.5 px more than it may, Dec 22.)
   const r = c.getBoundingClientRect();
@@ -598,15 +599,15 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       if (!res) return true;
       if (away && !res.place) return false;
       // (Its box as placed: a narrower width's height measured with that width.)
-      const wasW2 = e.style.width;
+      const was2 = [e.style.width, e.style.maxWidth] as const;
       const wasSmall2 = e.classList.contains("fit1");
-      if (res.place?.width) e.style.width = `${res.place.width}px`;
+      if (res.place?.width) Object.assign(e.style, { width: `${res.place.width}px`, maxWidth: "none" });
       if (res.place?.small) e.classList.add("fit1");
       const [bw, bh] = [e.offsetWidth, e.offsetHeight];
       const exact = e.getBoundingClientRect();
       // (The noise, one row, or a subtitle's longest word wider than a box this narrow.)
       const spills = !!sub && [...e.querySelectorAll(".speech-clip, .speech-sub")].some((s) => s.scrollWidth > s.clientWidth);
-      e.style.width = wasW2;
+      [e.style.width, e.style.maxWidth] = was2;
       e.classList.toggle("fit1", wasSmall2);
       const p = res.place;
       const m = (most.current = sub && longest ? boxOfLine(e, longest, head, away) : null);

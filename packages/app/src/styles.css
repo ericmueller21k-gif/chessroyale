@@ -30020,8 +30020,8 @@ body.mo-on .mm-scrim {
      82 of his 128 lines did, five rows at most). The box may run past the strip's left edge into the screen's margin, to 4 px from the
      screen's edge, up to 248 px: 28 of the pixel font's 8 px letters a row, so every line he has is two rows. Its rows as tight as a
      computer's party: two rows end 3 px above the team's marks, so from 360 px wide no line touches a teammate or their mark; at 320 px his
-     longest lines take three rows, over the marks, still above the pawns. Measured with all 128 lines at 320 to 430 px wide. The same box in every battle with others since Dec 24:
-     fewer of the list's rows under it.) */
+     longest lines take three rows, over the marks, still above the pawns. Measured with all 128 lines at 320 to 430 px wide. The same box
+     in every battle with others since Dec 24: fewer of the list's rows under it.) */
   .screen.game > .boss-dock.dk-strip:is(.dk-party, :has(.bp-tabs)) > .gk-unit > .gk-bubble {
     top: 31px;
     padding: 5px 9px 4px;

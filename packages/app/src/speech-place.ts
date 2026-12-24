@@ -394,9 +394,9 @@ function yourRow(e: Element): Box | null {
 const ROW_GAP = 2;
 /**
  * Where a champion's words go in a phone's strip when his own place there (the stylesheet's, over the list's first rows) would cover your
- * row (Dec 24: his opening line hid your name and points for 6 s) or your pawn. Null: his own place is clear, or as good as there is. Else under your row: beside him while he
- * still stands level with the box, else under him, as wide as the strip, so the line takes the fewest rows. Else over your row. No room:
- * `none`, he's quiet. The words' size is measured, so a longer language finds its own place. docs/decisions/2026-12-24-words-off-your-row.md.
+ * row (Dec 24: his opening line hid your name and points for 6 s) or your pawn. Null: his own place is clear, or as good as there is.
+ * Else under your row: beside him while he still stands level with the box, else under him, as wide as the strip, so the line takes the
+ * fewest rows. Else over your row. No room: `none`, he's quiet. The words' size is measured, so a longer language finds its own place. docs/decisions/2026-12-24-words-off-your-row.md.
  */
 function offYourRow(e: HTMLElement, you: Box): Place | null {
   const unit = e.closest(".gk-unit")?.getBoundingClientRect();
