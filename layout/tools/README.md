@@ -157,6 +157,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The Battle Tower's shop | `watch-towershop` |
 | The Battle Tower's shop during a climb, every item | `watch-shopclimb` |
 | Three real players climbing the tower together | `watch-towerpeople`; `TP_PART=leave` for how long the invite lobby shows before a floor, and players leaving |
+| The champion's words in a boss battle with three real players, every frame, and what they cover | `watch-champbox` (`CB_MORE="&rounds=99"`: nobody struck; `CB_MOVES`), then `champbox-report.py <folder> [short]` |
+| Layout fixes 14's small ones: tokens a row, the profile's buttons, the weekly's XP, Back from the inventory | `watch-smallsix` |
 | Two real players in a 50 v 50 on opposite teams, or three in a raid | `watch-crowdpeople` (`CP_MODE=crowd\|raid`, `CP_MIN=32`, `CP_LEAVE=1`). A 50 v 50 takes 11 to 17 minutes |
 | Three real players into a tower floor, every frame: all there, one slow, gone, offline, leaving | `watch-floorin` (`FI_PART`) |
 | Messages of 80 letters in every match chat, and what moves | `watch-wraps` (`WR_PART`) |
