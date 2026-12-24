@@ -112,7 +112,6 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | opening allowance | desconto da abertura | |
 | boss crate / crate key | caixa de chefe / chave de caixa | |
 | full coins | moedas completas | |
-| Defeat (a game's big title) | Revés | "Derrota" didn't fit; it stays "derrota" in sentences |
 | Quests (the end page's tag) | Metas | "Missões" didn't fit; it's "Missões" everywhere else |
 | Rapid (a label beside the clock) | Rapid | "Rápida" didn't fit; it's "Rápida" everywhere else |
 | the item tiers | Comum, Incomum, Raro, Épico, Lendário, Mítico | |
@@ -128,6 +127,34 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | odds | chances | |
 | Ready (a trade) | Certo | |
 | boss token | ficha de chefe | |
+| run / climb | jornada / subida | a run in the tower or the dungeon; one way up the tower |
+| ticket (the tower) | bilhete | |
+| squad climb / squad best | subida em grupo / recorde em grupo | "Em grupo: andar 12" on the end page |
+| clerk / the seal | atendente / a foca | |
+| minion / sidekick | capanga / ajudante | |
+| extra life | vida extra | |
+| turn (powers) / your move | turno / sua vez | |
+| rank and file (the board) | fileira e coluna | |
+| frozen | congelou, no gelo | a piece's name comes in without gender: "Congelou: torre", "Torre já era!" |
+| dizzy / stunned | tontura, tonta / atordoou, atordoada | "peça" is feminine; with a name, "Tontura: torre" |
+| charred / burnt | em brasa / em cinzas | both work for any piece |
+| Blizzard, Super Freeze | Nevasca, Supergelo | |
+| Funhouse, Big Top Tower | Casa Maluca, Torre do Circo | |
+| Lights Out | Apagão | |
+| Board Saw, saw cut, Saw Swap | Serra Geral, corte da serra, Inversão | |
+| Mammoth Slam, Tusks | Pancada Mamute, Presas | |
+| Crease (Folio) | Vinco | |
+| Gold Plate, dough | Banho de Ouro, massa | |
+| Time Scramble / Scramble Rush | Apuro de Tempo / Arrumação | |
+| The Fall | a Queda | |
+| Storm of Two Worlds, Soul Blade | Tempestade dos Dois Mundos, Lâmina da Alma | |
+| Lock-on Shot, Scatter shot, Beam, Rapid fire | Tiro Teleguiado, Tiro espalhado, Raio, Rajada | |
+| Move meter / a boss's move | Barra de golpe / golpe | |
+| challenge (of a match) / Required | desafio / Principal | |
+| naughty / nice pawn | peão travesso / peão bonzinho | "levado" also means "taken" |
+| town square / Colosseum | praça da vila / Coliseu | |
+| Dice Block, Roadblock, Lullaby | Bloco-Dado, Barreira, Cantiga | the tower's items are translated; crate items aren't |
+| claw machine | máquina de garra | |
 
 ## Measured, not only counted
 
