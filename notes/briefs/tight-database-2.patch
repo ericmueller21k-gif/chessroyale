@@ -1,0 +1,434 @@
+From e2c9979c2faaf24533dcdd90311cdc1d75fbd517 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 23:08:25 +0000
+Subject: [PATCH] A ban stands whatever arrives at the same moment
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsu6mD2mCozdCymw8S
+---
+ docs/areas/fairplay.md                    |   2 +
+ docs/decisions/2026-12-24-a-ban-stands.md |   8 ++
+ packages/server/src/account-data.ts       |  22 +++-
+ packages/server/src/fairplay-duel.ts      |   2 +-
+ packages/server/src/fairplay-pool.ts      |   2 +-
+ packages/server/src/fairplay.ts           |  73 +++++++----
+ packages/server/test/ban-stands.test.ts   | 149 ++++++++++++++++++++++
+ 7 files changed, 228 insertions(+), 30 deletions(-)
+ create mode 100644 docs/decisions/2026-12-24-a-ban-stands.md
+ create mode 100644 packages/server/test/ban-stands.test.ts
+
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+index 2ec877984..3cd46df74 100644
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -706,6 +706,8 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
+ - Measure false bans before switching anything on: simulate every threshold change (catch rates per cheater type
+   within 1, 2 and 5 matches; false flags and bans per 1,000 honest players at every strength).
+ - Borderline cases go to review (a person), not a ban. A false ban of an honest player is the worst outcome.
++- Only a person changes a banned case, and a ban stands whatever arrives at the same moment: change a case through `setCase` or `raiseCase`
++  only (Dec 24, `ban-stands.test.ts`, [2026-12-24-a-ban-stands.md](../decisions/2026-12-24-a-ban-stands.md)).
+ - No invasive fingerprinting; admin emails live in a Worker variable or secret, never in the repo.
+ - A ban means you can't sign in (Eric's rule: `docs/rules/eric.md`): a new way to sign in, or a new route outside the Worker's
+   `route()`, goes through `signInBan` or the ban gate in the same PR.
+diff --git a/docs/decisions/2026-12-24-a-ban-stands.md b/docs/decisions/2026-12-24-a-ban-stands.md
+new file mode 100644
+index 000000000..aefc067ce
+--- /dev/null
++++ b/docs/decisions/2026-12-24-a-ban-stands.md
+@@ -0,0 +1,8 @@
++# A ban stands whatever arrives at the same moment (Dec 24, 2026)
++
++- **The rule:** only a person changes a banned case. Reports, detection, evasion, the pool, the schedule and the reviewer never do, and a ban's
++  file is kept if the player deletes their account at the same moment. A ban works on the first press.
++- **Raising never lowers:** a review stays a review when a watch arrives beside it.
++- **A decision on an account that has just been deleted** answers "no such player" and sends no email.
++- **Where:** `setCase` (fairplay.ts) asks in its own writes, so every caller has it; `deleteAccount` (account-data.ts) asks in its batch.
++  `ban-stands.test.ts` plays each pair of writes in random orders.
+diff --git a/packages/server/src/account-data.ts b/packages/server/src/account-data.ts
+index df1249472..3d096edf6 100644
+--- a/packages/server/src/account-data.ts
++++ b/packages/server/src/account-data.ts
+@@ -601,7 +601,8 @@ function eraseGuard(userId: string, status: string | null, e: EraseBy, now: numb
+ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { purgeFairPlay?: boolean; erasedBy?: EraseBy; guard?: Stmt; why?: string } = {}): Promise<{ keptFairPlay: boolean }> {
+   const status = (await caseOf(sql, user.id))?.status ?? null;
+   // (`purgeFairPlay`: a test account, deleted by an admin's call (test-accounts.ts): its case was never evidence about a person.)
+-  const keepFairPlay = !opts.purgeFairPlay && (status === "banned" || status === "review" || status === "pool");
++  const kept = (s: string | null) => !opts.purgeFairPlay && (s === "banned" || s === "review" || s === "pool");
++  const keepFairPlay = kept(status);
+   const e = opts.erasedBy;
+   const signIn = await identityHashes(user);
+   const ctx: EraseContext = {
+@@ -612,14 +613,27 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
+     by: e?.by ?? (opts.guard ? "schedule" : "player"),
+     why: e?.why ?? opts.why ?? "the player deleted their account",
+   };
+-  await sql.batch([
+-    ...(e ? [eraseGuard(user.id, status, e, now)] : []),
++  // (A ban stands whatever arrives at the same moment, Dec 24: refused, as by `guard` below, and read again unless the file is to be kept, or
++  // not, as read. An EraseBy's own guard asks it.)
++  const same = stmt(
++    "INSERT INTO meta (key, value) SELECT 'erase-guard', NULL WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ? AND status IN ('banned', 'review', 'pool')) <> ?",
++    user.id,
++    keepFairPlay ? 1 : 0,
++  );
++  const writes = [
++    ...(e ? [eraseGuard(user.id, status, e, now)] : opts.purgeFairPlay ? [] : [same]),
+     // (`guard`: a statement that fails, refusing the whole batch, unless the account still qualifies: the idle guests' purge, below.)
+     ...(opts.guard ? [opts.guard] : []),
+     ...ACCOUNT_STORES.flatMap((s) => s.erase(user, ctx)),
+     stmt("DELETE FROM users WHERE id = ?", user.id),
+     stmt("DELETE FROM sessions WHERE user_id = ?", user.id),
+-  ]);
++  ];
++  try {
++    await sql.batch(writes);
++  } catch (err) {
++    if (e || kept((await caseOf(sql, user.id))?.status ?? null) === keepFairPlay) throw err;
++    return deleteAccount(sql, user, now, opts);
++  }
+   sessionEnded();
+   return { keptFairPlay: keepFairPlay };
+ }
+diff --git a/packages/server/src/fairplay-duel.ts b/packages/server/src/fairplay-duel.ts
+index a9bc5b6f6..6b7bd77a5 100644
+--- a/packages/server/src/fairplay-duel.ts
++++ b/packages/server/src/fairplay-duel.ts
+@@ -1302,7 +1302,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
+   const rating = pool.snap?.rating ?? games.at(-1)?.rating ?? null;
+   const read = poolRead(games, rating, now, { again: pool.again, locked: false, mode: pool.mode }, pricing.n);
+   if (read.action === "lock" && (await lockPool(sql, userId, now))) {
+-    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ?", read.why, now, userId);
++    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ? AND status = 'pool'", read.why, now, userId);
+     await logCase(sql, userId, "locked", "anticheat", `${read.why} (a person reviews them for a ban)`, now);
+     return "lock";
+   }
+diff --git a/packages/server/src/fairplay-pool.ts b/packages/server/src/fairplay-pool.ts
+index d971f0179..7426c3ceb 100644
+--- a/packages/server/src/fairplay-pool.ts
++++ b/packages/server/src/fairplay-pool.ts
+@@ -83,7 +83,7 @@ export async function openPool(sql: Sql, userId: string, now: number, mode: Pool
+   const r = await sql.first<PoolSnap>("SELECT rating, rd, ladder, peak, streak FROM ranked_1v1 WHERE user_id = ?", userId);
+   const snap = r ? JSON.stringify({ rating: r.rating, rd: r.rd, ladder: r.ladder, peak: r.peak, streak: r.streak }) : null;
+   await sql.run(
+-    "INSERT OR REPLACE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above) VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?2, NULL, NULL)",
++    "INSERT OR REPLACE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above) SELECT ?1, ?2, ?3, NULL, ?4, ?5, ?2, NULL, NULL WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?1 AND status = 'pool')",
+     userId,
+     now,
+     again ? 1 : 0,
+diff --git a/packages/server/src/fairplay.ts b/packages/server/src/fairplay.ts
+index f178b873e..ef6e8d73f 100644
+--- a/packages/server/src/fairplay.ts
++++ b/packages/server/src/fairplay.ts
+@@ -116,15 +116,24 @@ export async function logCase(sql: Sql, userId: string, action: string, by: stri
+  * APPEAL_LIFTED. So the evidence goes at its keep date, and an old appeal can't lift a new ban or email "lifted" twice (the review of
+  * #1090, P1; appeals come by email since Nov 13, so only the old form's rows have one).
+  *
+- * An account deleted meanwhile (Dec 24): no new case is opened, and with none kept nothing more is written.
++ * Only a person ("admin:…") changes a banned case: a ban stands whatever arrives at the same moment (Dec 24). `seen`: the status the caller read (null: no case); it's written only over that one.
++ *
++ * Answers "set"; "none", nothing written (a ban only a person may change, a resident, an account deleted meanwhile with no case kept); or
++ * "changed", nothing written, the case no longer as `seen`.
+  *
+  * `poolMode`, as a case enters the pool: the detection that pooled them, whose own rule may release them (fairplay-pool.ts); left out, a
+  * person decides.
+  */
+-export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number, notice?: string | null, poolMode: PoolMode | null = null): Promise<void> {
++export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number, notice?: string | null, poolMode: PoolMode | null = null, seen?: CaseStatus | null): Promise<"set" | "none" | "changed"> {
+   // (Residents, residents.ts: detection, reports and evasion never open or move a case for one; a person still can.)
+-  if (AUTOMATIC.has(by) && (await isResident(sql, userId))) return void console.log(`fair play: ${by} left resident ${userId} alone (${status}: ${reason})`);
++  if (AUTOMATIC.has(by) && (await isResident(sql, userId))) {
++    console.log(`fair play: ${by} left resident ${userId} alone (${status}: ${reason})`);
++    return "none";
++  }
+   const before = await caseOf(sql, userId);
++  if (seen !== undefined && (before?.status ?? null) !== seen) return "changed";
++  const person = by.startsWith("admin:");
++  if (before?.status === "banned" && !person) return "none";
+   const out = before?.status === "pool" && status !== "pool" && status !== "banned";
+   if (out) reason = reason.startsWith(RELEASED) ? reason : reason ? `${RELEASED}: ${reason}` : RELEASED;
+   // (A watch by anyone else isn't a decision: it keeps looking with the evidence it has, docs/fairplay-reviewer.md.)
+@@ -140,20 +149,22 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+     status === "banned"
+       ? [...(by.startsWith("admin:") ? listOwed(userId, now) : []), ...voidEtchings(userId)]
+       : open(before?.status) && !open(status)
+-        ? [forgetOwed(userId)]
++        ? [person ? forgetOwed(userId) : unlessBanned(forgetOwed(userId), userId)]
+         : [];
+   if (before) {
+-    const update = stmt(
+-      `UPDATE fairplay_cases SET status = ?, reason = ?, updated_at = ?${decided ? ", decided_at = ?, decided_by = ?" : ""} WHERE user_id = ?`,
++    const set = stmt(
++      `UPDATE fairplay_cases SET status = ?, reason = ?, updated_at = ?${decided ? ", decided_at = ?, decided_by = ?" : ""} WHERE user_id = ?${seen ? " AND status = ?" : ""}`,
+       status,
+       reason,
+       now,
+       ...(decided ? [now, by] : []),
+       userId,
++      ...(seen ? [seen] : []),
+     );
++    const update = person ? set : unlessBanned(set, userId);
+     if (before.status === "banned" && status !== "banned") await sql.batch([...closeAppeals(userId, by, reason, notice || APPEAL_LIFTED, now), update, ...owed]);
+     else if (owed.length) await sql.batch([update, ...owed]);
+-    else await sql.run(update.sql, ...update.params);
++    else if (!(await sql.first(`${update.sql} RETURNING user_id`, ...update.params)) && seen) return "changed";
+   } else {
+     const insert = stmt(
+       `INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at, decided_at, decided_by) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE}`,
+@@ -166,10 +177,16 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+       decided ? by : null,
+       userId,
+     );
+-    if (owed.length) await sql.batch([insert, ...owed]);
+-    else await sql.run(insert.sql, ...insert.params);
++    try {
++      await sql.batch([insert, ...owed]);
++    } catch (e) {
++      // (There's a case now: once more, over that one.)
++      if (!/unique|constraint/i.test(String(e)) || !(await caseOf(sql, userId))) throw e;
++      return seen === undefined ? setCase(sql, userId, status, by, reason, now, notice, poolMode) : "changed";
++    }
+   }
+-  if (!(await caseOf(sql, userId))) return;
++  const after = await caseOf(sql, userId);
++  if (!after || (after.status === "banned" && status !== "banned" && !person)) return "none";
+   await logCase(sql, userId, status, by, reason, now);
+   // (Banned: disqualified from any Weekly Cup they're in that's running or not yet signed off, the places worked out again: events.ts.
+   // Logged and left there if it fails: the ban itself stands.)
+@@ -182,7 +199,8 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+     const { again } = await openPool(sql, userId, now, poolMode);
+     if (again) await logCase(sql, userId, "note", "anticheat", `pooled again within ${FAIRPLAY.anticheat.againDays} days of a release: a person decides (no automatic release)`, now);
+   }
+-  if (before?.status === "pool" && status !== "pool") await closePool(sql, userId, now, status === "banned" ? "ban" : "release");
++  // (A ban closes whatever row there is.)
++  if (status === "banned" || (before?.status === "pool" && status !== "pool")) await closePool(sql, userId, now, status === "banned" ? "ban" : "release");
+   // (Banned or lifted here: this instance's ban gate reads the case again on the account's next request, ban-cache.ts.)
+   if (status === "banned" || before?.status === "banned") forgetBanChecks(userId);
+   // Flagged or reported: their recent matches' evidence is kept the full time, and waits for the deep re-check.
+@@ -199,7 +217,8 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+     await sql.run("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1 AND played_at >= ?", userId, now - FAIRPLAY.holdBackDays * DAY);
+     await refreshRating(sql, userId);
+   } else if (!held(status) && held(before?.status)) {
+-    await sql.run("UPDATE results SET held = 0 WHERE user_id = ? AND held = 1", userId);
++    const free = unlessBanned(stmt("UPDATE results SET held = 0 WHERE user_id = ? AND held = 1", userId), userId);
++    await sql.run(free.sql, ...free.params);
+     await refreshRating(sql, userId);
+   }
+   if (status === "banned" || status === "pool") {
+@@ -216,11 +235,18 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+   } else if (before?.status === "banned" || ((before?.status === "review" || before?.status === "pool") && status !== before.status)) {
+     // (A ban lifted, or a review or a pool decided: their identities go. An account deleted while in review kept them, account-data.ts,
+     // and its device markers, which go now too: they were kept only for that decision, as purgeEvidence's end date.)
+-    await sql.run("DELETE FROM fairplay_identities WHERE user_id = ?", userId);
+-    await sql.run("DELETE FROM fairplay_devices WHERE user_id = ?1 AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?1)", userId);
++    await sql.batch([
++      unlessBanned(stmt("DELETE FROM fairplay_identities WHERE user_id = ?", userId), userId),
++      unlessBanned(stmt("DELETE FROM fairplay_devices WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?)", userId, userId), userId),
++    ]);
+   }
++  return "set";
+ }
+ 
++/** A write (ending in its WHERE) that a ban standing by then stops. */
++const unlessBanned = (s: Stmt, userId: string): Stmt =>
++  stmt(`${s.sql} AND NOT EXISTS (SELECT 1 FROM fairplay_cases b WHERE b.user_id = ? AND b.status = 'banned')`, ...s.params, userId);
++
+ /** The statements that decide a player's open appeal as their ban is lifted (setCase): its log line first, while it's still open. */
+ function closeAppeals(userId: string, by: string, reason: string, reply: string, now: number): Stmt[] {
+   return [
+@@ -654,7 +680,11 @@ export async function decide(
+   }
+   const notice = typeof opts.notice === "string" && opts.notice.trim() ? opts.notice.trim().slice(0, 1000) : null;
+   // (A ban lifted: its open appeal is decided with it, the note, if any, its reply: setCase.)
+-  await setCase(sql, userId, status, by, typed, now, notice);
++  if ((await setCase(sql, userId, status, by, typed, now, notice)) !== "set") {
++    // (Nothing written: a ban only a person may change, or no such account.)
++    if (await caseOf(sql, userId)) return { ok: false, status: 409, message: "banned cases and their appeals are for a person" };
++    return { ok: false, status: 404, message: "no such player" };
++  }
+   if (user && opts.mail && (status === "banned" || (status === "cleared" && (before?.status === "review" || before?.status === "banned")))) {
+     await opts.mail(user, status === "banned" ? "banned" : before?.status === "banned" ? "lifted" : "cleared", notice).catch((e: unknown) => console.log(`fair play email to ${userId}: ${String(e)}`));
+   }
+@@ -712,14 +742,9 @@ export async function raiseCase(sql: Sql, userId: string, status: "watch" | "rev
+     await logCase(sql, userId, "note", by, reason, now);
+     return false;
+   }
+-  try {
+-    await setCase(sql, userId, status, by, reason, now);
+-  } catch (e) {
+-    // (A case opened since the look above, two reports at once say: raised from what it is now. Dec 24.)
+-    if (c || !/unique|constraint/i.test(String(e))) throw e;
+-    return raiseCase(sql, userId, status, by, reason, now);
+-  }
+-  return true;
++  // (Changed since the look above, two reports at once say: raised from what it is now. Dec 24.)
++  const done = await setCase(sql, userId, status, by, reason, now, undefined, null, c?.status ?? null);
++  return done === "changed" ? raiseCase(sql, userId, status, by, reason, now) : done === "set";
+ }
+ 
+ /**
+@@ -1187,7 +1212,7 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
+   const lock = async (level: LevelVerdict): Promise<"none" | "lock"> => {
+     if (!(await lockPool(sql, userId, now))) return "none";
+     const why = `locked in the pool (a pool match at the ban level): ${level.reasons.join("; ")}`;
+-    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ?", why, now, userId);
++    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ? AND status = 'pool'", why, now, userId);
+     await logCase(sql, userId, "locked", "anticheat", `${why} (a person reviews them for a ban)`, now);
+     return "lock";
+   };
+diff --git a/packages/server/test/ban-stands.test.ts b/packages/server/test/ban-stands.test.ts
+new file mode 100644
+index 000000000..f2f22a1d7
+--- /dev/null
++++ b/packages/server/test/ban-stands.test.ts
+@@ -0,0 +1,149 @@
++import { describe, expect, it, vi } from "vitest";
++import { mulberry32 } from "@chessroyale/core";
++import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
++import { deleteAccount } from "../src/account-data.ts";
++import { caseOf, decide, raiseCase, setCase } from "../src/fairplay.ts";
++import { memoryDb } from "./memory-db.ts";
++
++/** A ban stands whatever arrives at the same moment (Dec 24): two writes to one case at once, their database calls in random orders. */
++vi.setConfig({ testTimeout: 60_000 });
++
++const T0 = Date.UTC(2026, 11, 24, 12);
++const DAY = 86_400_000;
++const ORDERS = Number(process.env.BAN_ORDERS ?? 60);
++
++/** Runs these at once, one database call at a time, whichever `rand` picks next. */
++async function inOrder<T extends readonly ((sql: Sql) => Promise<unknown>)[]>(sql: Sql, rand: () => number, jobs: T) {
++  let held: (() => void)[] = [];
++  const turn = () => new Promise<void>((go) => held.push(go));
++  const gate: Sql = {
++    run: async (q, ...p) => (await turn(), sql.run(q, ...p)),
++    first: async (q, ...p) => (await turn(), sql.first(q, ...p)) as never,
++    all: async (q, ...p) => (await turn(), sql.all(q, ...p)) as never,
++    batch: async (list) => (await turn(), sql.batch(list)),
++  };
++  let left = jobs.length;
++  const all = Promise.allSettled(jobs.map((j) => j(gate).finally(() => left--)));
++  while (left > 0) {
++    await new Promise((r) => setImmediate(r));
++    await new Promise((r) => setImmediate(r));
++    if (held.length) held.splice(Math.floor(rand() * held.length), 1)[0]!();
++  }
++  return (await all).map((r) => (r.status === "fulfilled" ? r.value : `threw: ${String(r.reason)}`));
++}
++
++type Before = "none" | "watch" | "review" | "pool" | "cleared";
++async function world(before: Before) {
++  const m = memoryDb();
++  await ensureSchema(m.sql);
++  const player = async (name: string) => {
++    const g = await createGuest(m.sql, T0 - 30 * DAY, name);
++    return signInWithIdentity(m.sql, g.user, "email", `${name.toLowerCase()}@example.com`, {}, T0 - 30 * DAY);
++  };
++  const [ann, bob] = [await player("Ann"), await player("Bob")];
++  for (let i = 0; i < 3; i++)
++    await m.sql.run("INSERT INTO results (user_id, mode, online, placement, players, avg_score, rating, played_at) VALUES (?, 'crowd', 1, 1, 100, 80, 1500, ?)", ann.id, T0 - (i ? i : 200) * DAY);
++  await m.sql.run("UPDATE users SET rating = 1500 WHERE id = ?", ann.id);
++  await m.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, 1500, 60, 12, 0, 0, 0, 500)", ann.id);
++  if (before === "cleared") await setCase(m.sql, ann.id, "watch", "detection", "first", T0 - 3 * DAY);
++  if (before !== "none") await setCase(m.sql, ann.id, before, before === "cleared" ? "admin:x" : "detection", "earlier", T0 - 2 * DAY, null, before === "pool" ? "crowd" : null);
++  // A ranked game an opponent lost to them (a ban owes its points back), and an appeal waiting for a person: both the ban's to keep.
++  await m.sql.run(
++    "INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points) VALUES ('g1', ?, ?, '5+0', '1-0', 'mate', '', '', ?, ?, 'n', 12, -12)",
++    ann.id,
++    bob.id,
++    T0 - 5 * DAY,
++    T0 - 5 * DAY,
++  );
++  await m.sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES (?, ?, 'please', 'open')", ann.id, T0 - DAY);
++  return { m, ann };
++}
++/** The tables a case's write can touch, put back as they were: a new database for every order would take most of the test's time. */
++function restorer({ m: { db } }: { m: ReturnType<typeof memoryDb> }): () => void {
++  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND (name GLOB 'fairplay_*' OR name GLOB 'anticheat_*' OR name IN ('results', 'users', 'ranked_1v1', 'rank_protection'))").all() as { name: string }[]).map((t) => t.name);
++  const rows = tables.map((t) => db.prepare(`SELECT * FROM ${t}`).all() as Record<string, never>[]);
++  return () =>
++    tables.forEach((t, i) => {
++      db.exec(`DELETE FROM ${t}`);
++      for (const r of rows[i]!) db.prepare(`INSERT INTO ${t} (${Object.keys(r).join()}) VALUES (${Object.keys(r).map(() => "?").join()})`).run(...Object.values(r));
++    });
++}
++type World = Awaited<ReturnType<typeof world>>;
++const ban = (w: World) => (sql: Sql) => decide(sql, w.ann.id, "ban", "admin:x", "a person is sure", T0);
++
++/** What a ban leaves. */
++const banned = ({ m: { db }, ann }: World) => ({
++  case: db.prepare("SELECT status, reason, decided_by FROM fairplay_cases WHERE user_id = ?").get(ann.id),
++  held: db.prepare("SELECT held FROM results WHERE user_id = ? ORDER BY id").all(ann.id),
++  rating: db.prepare("SELECT rating FROM users WHERE id = ?").get(ann.id),
++  identities: db.prepare("SELECT COUNT(*) AS n FROM fairplay_identities WHERE user_id = ?").get(ann.id),
++  owed: db.prepare("SELECT match, points FROM rank_protection WHERE cheater = ?").all(ann.id),
++  appeal: db.prepare("SELECT status, reply FROM fairplay_appeals WHERE user_id = ?").all(ann.id),
++  pool: db.prepare("SELECT COUNT(*) AS n FROM anticheat_pool WHERE user_id = ?").get(ann.id),
++});
++
++/** What can arrive beside it, from each case it can meet. */
++const ARRIVES: [name: string, before: Before[], run: (sql: Sql, id: string) => Promise<unknown>][] = [
++  ["a watch", ["none", "watch", "cleared"], (sql, id) => raiseCase(sql, id, "watch", "reports", "reported", T0)],
++  ["a review", ["none", "watch", "review", "cleared"], (sql, id) => raiseCase(sql, id, "review", "detection", "why", T0)],
++  ["the pool", ["none", "watch", "review"], (sql, id) => setCase(sql, id, "pool", "detection", "why", T0, null, "crowd")],
++  ["a release", ["pool"], (sql, id) => setCase(sql, id, "watch", "anticheat", "looks human now", T0)],
++  ["a closing", ["watch"], (sql, id) => setCase(sql, id, "closed", "auto", "nothing new", T0)],
++  ["a clear", ["watch", "review"], (sql, id) => decide(sql, id, "clear", "reviewer", "nothing in it", T0)],
++];
++
++describe("a ban stands whatever arrives at the same moment", () => {
++  it.each(ARRIVES.flatMap(([name, from, run]) => from.map((b) => [name, b, run] as const)))("%s, the case %s before", async (name, before, run) => {
++    const alone = await world(before);
++    expect(await ban(alone)(alone.m.sql)).toEqual({ ok: true, status: "banned" });
++    const wanted = { ...banned(alone), ...(name === "a clear" ? { appeal: [] } : {}) };
++    const wrong: Record<string, number> = {};
++    const w = await world(before);
++    // (The reviewer decides nothing while an appeal waits.)
++    if (name === "a clear") await w.m.sql.run("DELETE FROM fairplay_appeals");
++    const putBack = restorer(w);
++    for (let seed = 0; seed < ORDERS; seed++) {
++      putBack();
++      const answers = await inOrder(w.m.sql, mulberry32(seed), [ban(w), (sql) => run(sql, w.ann.id)]);
++      const got = banned(w);
++      const off = Object.keys(wanted).filter((k) => JSON.stringify(got[k as keyof typeof got]) !== JSON.stringify(wanted[k as keyof typeof wanted]));
++      for (const a of answers) if (String(a).startsWith("threw")) off.push(String(a));
++      for (const k of off) wrong[k] = (wrong[k] ?? 0) + 1;
++    }
++    expect(wrong).toEqual({});
++  });
++
++  it("a review isn't lowered by a watch at the same moment", async () => {
++    const ended: Record<string, number> = {};
++    const worlds = [await world("none"), await world("watch")].map((w) => ({ ...w, putBack: restorer(w) }));
++    for (let seed = 0; seed < ORDERS; seed++) {
++      const { m, ann, putBack } = worlds[seed % 2]!;
++      putBack();
++      await inOrder(m.sql, mulberry32(seed), [(sql) => raiseCase(sql, ann.id, "review", "detection", "why", T0), (sql) => raiseCase(sql, ann.id, "watch", "reports", "reported", T0)]);
++      const s = (await caseOf(m.sql, ann.id))!.status;
++      ended[s] = (ended[s] ?? 0) + 1;
++    }
++    expect(ended).toEqual({ review: ORDERS });
++  });
++});
++
++describe("a ban and Delete account at the same moment", () => {
++  it("the ban's file is kept, or there's no such player and no email", async () => {
++    const answers = new Set<number>();
++    for (let seed = 0; seed < 20; seed++) {
++      const { m, ann } = await world(seed % 2 ? "none" : "watch");
++      const user = (await getUser(m.sql, ann.id))!;
++      const sent: string[] = [];
++      const [r] = await inOrder(m.sql, mulberry32(seed), [
++        (sql) => decide(sql, ann.id, "ban", "admin:x", "a person is sure", T0, { mail: async (_u, kind) => void sent.push(kind) }),
++        (sql) => deleteAccount(sql, user, T0),
++      ]);
++      expect(m.db.prepare("SELECT 1 FROM users WHERE id = ?").get(ann.id)).toBeUndefined();
++      const now = await caseOf(m.sql, ann.id);
++      answers.add(now ? 200 : 404);
++      if (now) expect([r, now.status, sent]).toEqual([{ ok: true, status: "banned" }, "banned", ["banned"]]);
++      else expect([r, sent]).toEqual([{ ok: false, status: 404, message: "no such player" }, []]);
++    }
++    expect([...answers].sort()).toEqual([200, 404]);
++  });
++});
+-- 
+2.43.0
+
