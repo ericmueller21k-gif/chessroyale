@@ -31,6 +31,9 @@
  *   npx tsx packages/sim/scripts/tower-sim.ts levels <ratings> <cases> <brains> <games> <seed>   every boss at each level, or a floor as
  *   dealt, with and without Maia (Dec 23, reports/easy-stand-in.md): lists with commas, `<games>` a boss (a floor, or one boss, `easy:stranger`: 14 times that). A brain:
  *   `maia`; `none` (no Maia, the settings' stand-in); `sf` (no Maia, Stockfish and no stand-in); `free` (no Maia, the settings' stand-in with no upper limit, a boss's own neither); `t<n>` (no Maia, a draw of `<n>`: a try); `hard=t2`, for that case alone. SHARD=i/N plays every N-th.
+ *   `SIM_STAND_IN`: other stand-in settings to try, as JSON over BOSS_STAND_IN (`{"lost":{"to":0.05,"first":3}}`).
+ *   `SIM_LOG=1`: each line also carries the game (`log`): who acted (`boss` and how he picked, `step`, `crowd`, `round`: the rest of a
+ *   turn), the move, the position after it, and which of his powers' fields changed.
  *   npx tsx packages/sim/scripts/tower-sim.ts scores <dir>                   the score tables from those runs' logs, all under <dir>
  *   npx tsx packages/sim/scripts/tower-sim.ts summary                        prints the tables for reports/tower-sim.md
  */
@@ -110,6 +113,11 @@ async function climb(rating: number, runs: number, seed: number) {
   process.exit(0);
 }
 
+/** A step of a logged game (SIM_LOG): who acted, the move, the position after it, his powers' fields that changed. */
+type LogStep = [who: string, move: string, fen: string, powers: string[]];
+/** His powers' state, a string a field. */
+const powersNow = (r: MatchRunner): Record<string, string> => Object.fromEntries(Object.entries(r.boss?.powers ?? {}).map(([k, v]) => [k, JSON.stringify(v) ?? ""]));
+
 /** One floor through the runner, as the kit's driver plays it; the climber's moves Maia's at `rating`. */
 async function battle(floorSettings: Partial<Settings>, seed: number, rating: number, engine: Awaited<ReturnType<typeof createNodeEngine>>, maia: HumanUciEngine) {
   const settings = {
@@ -132,27 +140,44 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
   if (plan.brain !== "stockfish" && plan.rating !== null) r.humanBrain = { brain: plan.brain, rating: plan.rating, engine: maia, ...draw };
   const opts = { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: 1 };
   const fen = () => r.boards.get(r.state.boards[0]!)!.fen;
+  const log: LogStep[] | undefined = process.env.SIM_LOG ? [["start", "", fen(), []]] : undefined;
+  let was = powersNow(r);
+  const note = (who: string, move = "") => {
+    if (!log) return;
+    const now = powersNow(r);
+    log.push([who, move, fen(), Object.keys({ ...was, ...now }).filter((k) => was[k] !== now[k]).map((k) => `${k}=${(now[k] ?? "").slice(0, 160)}`)]);
+    was = now;
+  };
   if (process.env.TOWER_DEBUG) console.log("start", fen(), r.state.bosses?.map((b) => b.elo) ?? r.boss?.elo, plan);
   for (let i = 0; i < 600 && !r.isOver(); i++) {
     if (r.stageComplete() && process.env.TOWER_DEBUG) console.log("end", fen(), r.boards.get(r.state.boards[0]!)!.history.length);
     if (r.stageComplete()) {
       const end = fen();
       const result = r.finishBossBattle() as "crowd" | "boss" | "draw";
-      return { result, moves: r.boss!.crowdMoves, how: howItEnded(end, r.boss!.crowdMoves, settings), fen: end };
+      return { result, moves: r.boss!.crowdMoves, how: howItEnded(end, r.boss!.crowdMoves, settings), fen: end, log };
     }
     // (Every step (BossRules.steps): at the start of his turn one after another, then his move if they left it his; as the crowd's turn
     // begins one at a time; on these engines, a timed one with nobody at the screen.)
     if (r.bossToMove()) {
-      for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) await r.playStep(engines, "hisTurn");
+      for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) {
+        const step = r.nextStep("hisTurn")!.kind;
+        await r.playStep(engines, "hisTurn");
+        note(`step ${step}`);
+      }
+      const kind = r.bossToMove() ? r.bossMoveKind() : "";
       if (r.bossToMove() && process.env.SIM_SERVER) await serverMove(r, engine, process.env.SIM_SERVER);
       else if (r.bossToMove()) await r.playBoss(engines[0]);
+      if (kind) note(`boss ${kind}`, r.boards.get(r.state.boards[0]!)!.history.at(-1));
       continue;
     }
     if (r.nextStep()) {
+      const step = r.nextStep()!.kind;
       await r.playStep(engines);
+      note(`step ${step}`);
       continue;
     }
     r.deal();
+    note("round");
     const at = fen();
     const allowed = r.crowdAllowed() ?? legalMoves(at);
     let move: string;
@@ -165,6 +190,7 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
       move = a?.best && allowed.includes(a.best) ? a.best : allowed[0]!;
     }
     await r.score(new Map([[r.alive()[0]!.id, { move, thinkMs: 5000 }]]));
+    note("crowd", move);
     if (r.bossKillDue()) r.bossKill();
   }
   return { result: "stuck" as const, moves: r.boss?.crowdMoves ?? 0 };
@@ -284,6 +310,7 @@ async function levels(ratings: number[], ats: string[], brains: string[], games:
   const wanted = jobs.flatMap((j) => (j.brain.includes("=") ? (j.brain.split("=")[0] === j.at ? [{ ...j, brain: j.brain.split("=")[1]! }] : []) : [j]));
   const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
   // (A step further each time round, so a shard gets a mix of the cases, not one long one.)
+  Object.assign(BOSS_STAND_IN, JSON.parse(process.env.SIM_STAND_IN ?? "{}"));
   const own = { upTo: BOSS_STAND_IN.upTo as number, draw: BOSS_STAND_IN.draw, own: BOSS_STAND_IN.own };
   for (const j of wanted.filter((_, n) => (n + Math.floor(n / shards)) % shards === shard)) {
     // (`easy:stranger`: that boss alone at it.)
@@ -295,7 +322,7 @@ async function levels(ratings: number[], ats: string[], brains: string[], games:
     Object.assign(BOSS_STAND_IN, j.brain === "sf" ? { ...own, upTo: 0 } : j.brain === "free" ? { ...own, upTo: 2500, own: {} } : t === null ? own : { upTo: level!.maia, draw: [[0, t], [1, t]] });
     const t0 = Date.now();
     const row = await battle(settings, j.s * 100 + 7, j.rating, engine, maia);
-    const line: LevelRow = { rating: j.rating, at: j.at, brain: j.brain, bosses: settings.bossIds?.length ? [...settings.bossIds] : [settings.bossId], result: row.result, how: row.how, moves: row.moves, sec: Math.round((Date.now() - t0) / 1000) };
+    const line: LevelRow = { rating: j.rating, at: j.at, brain: j.brain, bosses: settings.bossIds?.length ? [...settings.bossIds] : [settings.bossId], result: row.result, how: row.how, moves: row.moves, sec: Math.round((Date.now() - t0) / 1000), ...(row.log ? { log: row.log } : {}) };
     console.log(JSON.stringify(line));
   }
   engine.close?.();

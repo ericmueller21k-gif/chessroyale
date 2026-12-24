@@ -56,13 +56,32 @@ describe("the easy stand-in's draw (easyDraw)", () => {
     expect(taken((rng) => looseDraw(fen, even, 60, rng))).toBeCloseTo(2 / 5, 1);
   });
 
-  it("won, above `won.above`: only the engine's first moves, though every score ties; at Very easy and floor 13 any of them, as before", () => {
-    const { above, from, first } = BOSS_STAND_IN.won;
-    const tied = ["e2e4", "d2d4", "g1f3", "a2a3", "h2h4", "f2f3"].map((move) => ({ move, expected: 1 })) as MoveScore[];
-    const drawn = (rating: number, top = tied) => new Set(Array.from({ length: 400 }, (_, seed) => easyDraw(START, top, rating, mulberry32(seed))));
-    expect(drawn(BOSS_DIFFICULTY[1]!.maia)).toEqual(new Set(tied.slice(0, first).map((m) => m.move)));
-    for (const rating of [very.maia, floorStrength(13, 1).rating, above]) expect(drawn(rating).size).toBe(tied.length);
-    expect(drawn(BOSS_DIFFICULTY[1]!.maia, tied.map((m) => ({ ...m, expected: from - 0.01 }))).size).toBe(tied.length);
+  const six = ["e2e4", "d2d4", "g1f3", "a2a3", "h2h4", "f2f3"];
+  const scored = (...expected: number[]) => six.map((move, i) => ({ move, expected: expected[i] ?? expected.at(-1)! })) as MoveScore[];
+  const drawn = (rating: number, top: MoveScore[], n = 400) => Array.from({ length: n }, (_, seed) => easyDraw(START, top, rating, mulberry32(seed)));
+  const easy = BOSS_DIFFICULTY[1]!.maia;
+  const { above, ahead, decided } = BOSS_STAND_IN;
+
+  it.each([["won", 1, decided.won - 0.01], ["lost", 0, decided.lost + 0.01]])("%s, above `above`: of the moves that tie, only the engine's first; at Very easy and floor 13 any of them, as before", (_, score, open) => {
+    expect(new Set(drawn(easy, scored(score)))).toEqual(new Set(six.slice(0, decided.first)));
+    for (const rating of [very.maia, floorStrength(13, 1).rating, above]) expect(new Set(drawn(rating, scored(score))).size).toBe(six.length);
+    expect(new Set(drawn(easy, scored(open))).size).toBe(six.length);
+  });
+
+  it("won: he can still slip, a move that costs him more than a tie is there to draw", () => {
+    const moves = drawn(easy, scored(1, 1, 1, 1, 1, 0.9));
+    expect(moves).toContain("f2f3");
+    expect(moves).not.toContain("a2a3");
+  });
+
+  it("ahead, above `above`: `times` as loose as in a level game; at Very easy and floor 13 the same", () => {
+    // (Two moves, the second 10 points worse: how often it's drawn says how loosely he draws.)
+    const second = (rating: number, best: number) => drawn(rating, scored(best, best - 0.1).slice(0, 2), 4000).filter((m) => m === "d2d4").length / 4000;
+    const share = (t: number) => Math.exp(-10 / t) / (1 + Math.exp(-10 / t));
+    expect(second(easy, 0.5)).toBeCloseTo(share(easyDrawT(easy)), 1);
+    expect(second(easy, ahead.from + 0.05)).toBeCloseTo(share(ahead.times * easyDrawT(easy)), 1);
+    expect(second(easy, ahead.from + 0.05)).toBeGreaterThan(second(easy, 0.5) + 0.05);
+    for (const rating of [very.maia, above]) expect(second(rating, ahead.from + 0.05)).toBeCloseTo(second(rating, 0.5), 1);
   });
 
   it("never the queen for nothing, however likely the draw", () => {

@@ -211,7 +211,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   // Your arrows, highlights and premoves (board/yours.ts): kept under the game's key when the screen gives one (they stay
   // through its other screens), else under this board's own, forgotten as it goes. Drawn again as they change.
   const ykey = premove?.key ?? `board:${uid}`;
-  useEffect(() => onYours((k) => k === ykey && redraw()), [ykey]);
+  useLayoutEffect(() => onYours((k) => k === ykey && redraw()), [ykey]);
   useEffect(() => () => dropYours(`board:${uid}`), []);
   const mine = yours(ykey);
   const queue = premove && !small ? mine.queue : NO_QUEUE;

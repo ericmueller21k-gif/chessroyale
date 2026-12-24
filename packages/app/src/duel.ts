@@ -1,10 +1,11 @@
 import { sayWords } from "./say-words.ts";
-import { controlLabel, BOSS_BRAIN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
+import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PING,
   DUEL_PONG,
   DUEL_PROTOCOL,
+  botStandIn,
   botTakesDraw,
   canOfferDraw,
   clocksRun,
@@ -624,8 +625,8 @@ const rnd = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 /**
  * The unranked bot game (the queue's "Play a bot (unranked)"): played on this device by the game's own rules, against
- * Maia at your hidden rating (the bosses' human-like engine, its own draw from its likeliest moves), or Stockfish at
- * that strength while Maia loads, if it can't load here, or above its ceiling (RANKED_1V1.bot). The same vote and
+ * Maia at your hidden rating (the bosses' human-like engine, its own draw from its likeliest moves), or, while Maia loads or if it can't
+ * load here, the bots' stand-in (BOT_STAND_IN). The same vote and
  * board as a ranked game; no chat, no rank, no coins, nothing recorded. The start's lines are kept on this device (`talk`).
  */
 export class BotDuel implements DuelSession {
@@ -814,14 +815,22 @@ export class BotDuel implements DuelSession {
     if (r.ok) this.set(r.state);
   }
 
-  /** Maia's own draw at the player's rating when it's ready, else Stockfish at that strength. */
+  /**
+   * Maia's own draw at the bot's rating when she's ready and answers in time (its think, or a boss's wait for her if that's longer), so she
+   * takes over from the next move once she's loaded. Else the bots' stand-in (botStandIn), up to BOT_STAND_IN.upTo,
+   * and Stockfish at that strength above it.
+   */
   private async engineMove(fen: string, budgetMs: number): Promise<string> {
     const m = this.maia;
     if (m?.ready()) {
-      const a = await m.candidates(fen, Math.round(this.rating), null, { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: BOSS_BRAIN.multipv }).catch(() => null);
+      const asked = m.candidates(fen, Math.round(this.rating), null, { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: BOSS_BRAIN.multipv }).catch(() => null);
+      const late = new Promise<null>((r) => setTimeout(() => r(null), Math.max(budgetMs, BOSS_BRAIN.timeoutMs)));
+      const a = await Promise.race([asked, late]);
       if (a?.best) return a.best;
     }
     const engine = await ownEngine();
+    const { upTo, looks, nodes } = BOT_STAND_IN;
+    if (this.rating <= upTo) return botStandIn(fen, await engine.topMovesAt(fen, looks, nodes), this.rating, Math.random);
     return engine.playAtElo(fen, Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, this.rating)), undefined, Math.max(150, budgetMs * 0.8));
   }
 
