@@ -12,7 +12,6 @@
   "coins.fake": "Payments aren't connected yet, so this stands in for the payment page. No money is charged.",
   "coins.fakeOff": "Test payments are off on this site.",
   "coins.checkoutTitle": "Checkout",
-  "coins.stripe": "You'll pay on Stripe's secure page, and then you'll come back here with your coins.",
   "coins.redirect": "You'll be redirected to Stripe for payment.",
   "coins.testMode": "Test mode: no real money.",
   "coins.testCard": "Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242, with any future date and any security code.",

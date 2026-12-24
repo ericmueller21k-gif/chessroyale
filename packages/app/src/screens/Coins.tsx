@@ -252,7 +252,7 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
   };
   return (
     <CoinDialog id="coin-checkout" title={t("coins.checkoutTitle")} label={t("coins.checkoutTitle")} onEscape={onCancel}>
-      <p>{test ? t("coins.testCard") : t("coins.stripe")}</p>
+      {test && <p>{t("coins.testCard")}</p>}
       <p class="coin-checkout-pack">
         <Coin size={24} /> {t("coins.packFor", { coins: num(pack.coins), price: usd(pack.cents) })}
       </p>
