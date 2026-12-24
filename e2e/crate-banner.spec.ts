@@ -428,7 +428,8 @@ test("crates: a bonus crate opens itself after the item's card, and both items a
   await expect(layer.locator(".cox-head .ff-title")).toHaveText(crateDef("beta-001")!.name.replace(" · ", " "));
   expect(await place()).toEqual(before);
   if (shots) await page.screenshot({ path: `${shots}/${name}-6-both.png` });
-  expect(await page.evaluate((k) => localStorage.getItem(k), UNSEEN), "seen").toBeNull();
+  // (Seen once its card has formed.)
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), UNSEEN), { message: "seen" }).toBeNull();
   // No Beta Crate left, so "Open another" is greyed; no Winter Crate came.
   await expect(card.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
   await card.getByRole("button", { name: "▶ Done" }).click();
