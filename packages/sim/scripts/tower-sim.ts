@@ -166,7 +166,7 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
       const kind = r.bossToMove() ? r.bossMoveKind() : "";
       if (r.bossToMove() && process.env.SIM_SERVER) await serverMove(r, engine, process.env.SIM_SERVER);
       else if (r.bossToMove()) await r.playBoss(engines[0]);
-      if (kind) note(`boss ${kind}`, r.bossLast?.move);
+      if (kind) note(`boss ${kind}`, r.boards.get(r.state.boards[0]!)!.history.at(-1));
       continue;
     }
     if (r.nextStep()) {
