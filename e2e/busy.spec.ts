@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { named, test, pickMode, leaveQueue } from "./helpers.ts";
 
 /**
@@ -86,4 +86,63 @@ test("servers busy as the app loads (Dec 21): the splash's line says you're in l
   busy = false;
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("#shell")).toHaveCount(0);
+});
+
+/** Every lobby this page connects to (the first `n`) answers that it's full, as one does when a held seat ran out and went to someone else. */
+const fullLobbies = (page: Page, n: number) => {
+  const met = { sockets: 0 };
+  return page
+    .routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
+      if (++met.sockets > n) return void ws.connectToServer();
+      ws.onMessage((m) => {
+        if (String(m).includes('"hello"')) ws.send(JSON.stringify({ t: "error", message: "This lobby is full.", now: Date.now() }));
+      });
+    })
+    .then(() => met);
+};
+
+test("in too late, the lobby full: PLAY asks again by itself and takes you into the next one, the queue up all along (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Cy");
+  const met = await fullLobbies(page, 1);
+  let asked = 0;
+  // (The second ask meets the busy line first, so what shows meanwhile can be read.)
+  await page.route("**/api/play*", (route) => (++asked === 2 ? route.fulfill({ json: busyAnswer(20) }) : route.continue()));
+  await page.addInitScript(() => {
+    const w = window as unknown as { cantJoin: boolean };
+    w.cantJoin = false;
+    new MutationObserver(() => void (w.cantJoin ||= /Can't join|lobby is full/.test(document.body?.textContent ?? ""))).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await page.goto(`/?pool=late-${test.info().project.name}`);
+  await pickMode(page);
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(page.locator(".fd-queue-busy")).toHaveText("Servers are busy, you're in line: about 20 s");
+  await expect(page.getByText("You're in · seat 1")).toBeVisible();
+  expect([asked, met.sockets]).toEqual([3, 2]);
+  expect(await page.evaluate(() => (window as unknown as { cantJoin: boolean }).cantJoin)).toBe(false);
+  await leaveQueue(page);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+});
+
+test("every lobby full: PLAY asks twice more, then says so; Cancel in between stops asking (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Di");
+  await fullLobbies(page, 99);
+  let asked = 0;
+  let busy = false;
+  await page.route("**/api/play*", (route) => (++asked > 1 && busy ? route.fulfill({ json: busyAnswer(45) }) : route.continue()));
+  await page.goto(`/?pool=late2-${test.info().project.name}`);
+  await pickMode(page);
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await play.click();
+  await expect(page.getByText("This lobby is full.")).toBeVisible();
+  expect(asked).toBe(3);
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  busy = true;
+  asked = 0;
+  await play.click();
+  await expect(page.locator(".fd-queue-busy")).toHaveText("Servers are busy, you're in line: about 45 s");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(play).toBeVisible();
+  const after = asked;
+  await page.waitForTimeout(3000);
+  expect(asked).toBe(after);
 });

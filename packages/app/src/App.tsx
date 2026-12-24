@@ -2670,6 +2670,8 @@ export function App() {
 
   const leave = () => {
     starting.current = null;
+    // (Leaving while PLAY asks for another lobby, this one having filled: it stops asking.)
+    if (match && retriedFor.current === match) leaveLine();
     // (A random boss fight's end: back to the search's stage, the search going on.)
     bossWaitRef.current = false;
     // On purpose: opening the app again doesn't bring you back to this match.
@@ -3787,15 +3789,22 @@ export function App() {
   }
   // 50 v 50's party, idle or asking for a lobby: its queue screen (the frame first, as the queue's).
   if (!match && crowdParty && !crowdParty.done) return <>{home(<CrowdPartyScreen client={crowdParty} onLeave={leaveCrowdParty} />)}</>;
+  // Play now: the lobby filled or started a moment before we got in, so ask for the next one (twice at most). The queue stays up meanwhile;
+  // "Can't join" shows once that's given up, or the ask itself failed.
+  if (match instanceof NetMatch && match.error && /already started|full/.test(match.error) && playNowTries.current > 0 && playNowTries.current < 3 && retriedFor.current !== match) {
+    retriedFor.current = match;
+    queueMicrotask(() => void playNow(playNowMode.current.mode, playNowMode.current.type, true));
+  }
+  const askingAgain = !!match && retriedFor.current === match && !error;
   // (Always a fragment with the frame first, in the queue or not, so the frame is kept from one to the other.)
-  if (!match && inLine)
+  if ((!match || askingAgain) && inLine)
     return (
       <>
         {home(
           <QueueLine
             raid={inLine.mode === "raid"}
             waitSeconds={inLine.waitSeconds}
-            onCancel={leaveLine}
+            onCancel={askingAgain ? leave : leaveLine}
             {...(inLine.mode === "squads" ? { title: "Squads · 8 squads of 4", seats: 32 } : {})}
           />,
         )}
@@ -3809,12 +3818,7 @@ export function App() {
       </>
     );
 
-  // Play now: the lobby started a moment before we got in, so get the next one.
-  if (match instanceof NetMatch && match.error && /already started|full/.test(match.error) && playNowTries.current > 0 && playNowTries.current < 3 && retriedFor.current !== match) {
-    retriedFor.current = match;
-    queueMicrotask(() => void playNow(playNowMode.current.mode, playNowMode.current.type, true));
-  }
-  if (match instanceof NetMatch && match.error) {
+  if (match instanceof NetMatch && match.error && !askingAgain) {
     return (
       <div class="screen center">
         <h1>Can't join</h1>
