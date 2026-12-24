@@ -24,6 +24,7 @@ import {
   type ItemSlot,
   type WornSlot,
   type Rng,
+  SERVER_LINES,
 } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { CLAUS_OP, orElse, profileOps, stockRows, wearRows } from "./reads.ts";
@@ -304,9 +305,9 @@ export async function openCrate(
   opts: OpenOptions = {},
 ): Promise<({ ok: true; locker: LockerState } & Opening) | { ok: false; message: string }> {
   const crate = typeof crateId === "string" ? crateDef(crateId) : undefined;
-  if (!crate) return { ok: false, message: "No such crate." };
+  if (!crate) return { ok: false, message: SERVER_LINES.noCrate };
   const me = await ledgerAccount(sql, userId);
-  if (!me) return { ok: false, message: "No such crate." };
+  if (!me) return { ok: false, message: SERVER_LINES.noCrate };
   const keyed = request ? keyFor(opKeys.request("open", request), me) : null;
   // Every attempt answers the item as stored (this one's, or on a replay the first's), never its own roll, so every answer to one
   // request is the same whichever attempt applied it.
@@ -435,9 +436,9 @@ export async function equipLocker(sql: Sql, userId: string, slot: unknown, itemI
   const it = isAdminCopy(itemId)
     ? admin && (await lockerState(sql, userId, true)).items.find((i) => i.id === itemId)
     : typeof itemId === "string" && (await sql.first<{ def: string }>("SELECT def FROM items WHERE id = ? AND user_id = ?", itemId, userId));
-  if (!it) return { ok: false, message: "That isn't yours." };
-  if (itemDef(it.def)?.slot !== slot) return { ok: false, message: "That doesn't go there." };
-  if (!(await wearCopy(sql, "equipped_items", userId, slot as string, itemId as string))) return { ok: false, message: "That isn't yours." };
+  if (!it) return { ok: false, message: SERVER_LINES.notYours };
+  if (itemDef(it.def)?.slot !== slot) return { ok: false, message: SERVER_LINES.wrongSlot };
+  if (!(await wearCopy(sql, "equipped_items", userId, slot as string, itemId as string))) return { ok: false, message: SERVER_LINES.notYours };
   return { ok: true, locker: await lockerState(sql, userId, admin) };
 }
 

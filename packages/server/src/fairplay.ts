@@ -21,7 +21,7 @@
  * FAIRPLAY.evidenceDaysUnflagged days, so a report made after a match still finds its games; for FAIRPLAY.evidenceDays
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
-import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION } from "@chessroyale/core";
+import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION, SERVER_LINES } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, googleLink, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
@@ -556,10 +556,10 @@ export const latestAppeal = (sql: Sql, userId: string) =>
 
 /** A banned player's appeal (one open at a time, up to 2,000 characters), for a person to decide. */
 export async function appeal(sql: Sql, userId: string, text: unknown, now: number): Promise<{ ok: true } | { ok: false; message: string }> {
-  if ((await caseOf(sql, userId))?.status !== "banned") return { ok: false, message: "Your account isn't banned." };
+  if ((await caseOf(sql, userId))?.status !== "banned") return { ok: false, message: SERVER_LINES.notBanned };
   const t = typeof text === "string" ? text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, 2000) : "";
-  if (t.length < 10) return { ok: false, message: "Tell us a little more (at least a sentence)." };
-  if ((await latestAppeal(sql, userId))?.status === "open") return { ok: false, message: "Your appeal is already with us. A person will read it." };
+  if (t.length < 10) return { ok: false, message: SERVER_LINES.appealShort };
+  if ((await latestAppeal(sql, userId))?.status === "open") return { ok: false, message: SERVER_LINES.appealOpen };
   await sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES (?, ?, ?, 'open')", userId, now, t);
   await logCase(sql, userId, "appeal", "player", null, now);
   return { ok: true };
@@ -749,7 +749,7 @@ export async function reportPlayer(
   held?: (() => Promise<HeldReport>) | null,
 ): Promise<ReportOutcome> {
   const about = typeof target === "string" && target !== reporter.id ? await sql.first<{ id: string; resident: number | null }>("SELECT id, resident FROM users WHERE id = ?", target) : null;
-  if (typeof target !== "string" || !about) return { ok: false, message: "No such player." };
+  if (typeof target !== "string" || !about) return { ok: false, message: SERVER_LINES.noPlayer };
   // (A resident's report never counts (residents.ts): nothing stored, nothing raised. The program never sends one; this is the lock.)
   if (reporter.resident === 1 || (reporter.resident === undefined && (await isResident(sql, reporter.id)))) {
     console.log(`fair play: a report from resident ${reporter.id} ignored`);
@@ -758,7 +758,7 @@ export async function reportPlayer(
   // A line of the town's chat goes with its own reason (FAIRPLAY.reports.chatReason), and that reason needs the line.
   const chat = reason === FAIRPLAY.reports.chatReason;
   const why = chat ? FAIRPLAY.reports.chatReason : FAIRPLAY.reports.reasons.find((r) => r === reason);
-  if (!why) return { ok: false, message: "Pick a reason." };
+  if (!why) return { ok: false, message: SERVER_LINES.pickReason };
   if (chat && !line) return { ok: false, message: LINE_GONE };
   const code = !chat && typeof match === "string" && /^[A-Z2-9]{5}$/.test(match) ? match : null;
   const typed = why === FAIRPLAY.reports.typedReason;
@@ -790,7 +790,7 @@ export async function reportPlayer(
     return { ok: true, already: true };
   }
   const n = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND at > ?", reporter.id, now - DAY))?.n ?? 0;
-  if (n >= FAIRPLAY.reports.perDay) return { ok: false, message: "That's a lot of reports today. Try again tomorrow." };
+  if (n >= FAIRPLAY.reports.perDay) return { ok: false, message: SERVER_LINES.manyReports };
   const lines = typed ? await read() : null;
   await sql.run(
     "INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

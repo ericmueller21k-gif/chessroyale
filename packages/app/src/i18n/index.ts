@@ -1,5 +1,5 @@
 import { APP_CACHE } from "@chessroyale/core";
-import { chunk } from "../stale.ts";
+import { chunk, MINE } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
 /**
@@ -108,7 +108,9 @@ const read = async (folder: string, code: Lang, into: Words): Promise<void> => {
 async function afresh(folder: string, failed: unknown): Promise<{ default: Words }> {
   try {
     const res = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(APP_CACHE.staleCheckMs) });
-    const file = ((await res.json()) as { english?: Record<string, string> }).english?.[folder.slice(2)];
+    const now = (await res.json()) as { version?: string; english?: Record<string, string> };
+    // (Another build's words could be other texts than this page's: a deploy is stale.ts's to answer.)
+    const file = now.version === MINE ? now.english?.[folder.slice(2)] : undefined;
     if (file) return (await import(/* @vite-ignore */ `${file}?again=${Date.now()}`)) as { default: Words };
   } catch {
     // (No answer, or the file fails again.)
@@ -117,6 +119,9 @@ async function afresh(folder: string, failed: unknown): Promise<{ default: Words
 }
 /** (A translation that won't load leaves the English.) */
 const readTheirs = (folder: string) => (shown === "en" ? undefined : read(folder, shown, theirs).catch(() => undefined));
+
+/** Puts words in the language shown by hand: for the tests' made-up translations only. */
+export const tryWords = (words: Words): void => void Object.assign(theirs, words);
 
 /** Makes a language the one shown, with its words for the first screens (before the app first renders). */
 export async function loadLang(code: Lang): Promise<void> {
@@ -179,52 +184,66 @@ function counted(n: number, forms: string[], code: Lang): string {
   return forms[at] ?? forms[0]!;
 }
 
-/** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. */
-export function fill(text: string, vars?: Vars, code: Lang = "en"): string {
+/** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. `counts`: the plain numbers,
+ * where `vars` has them written out ("12.500"). */
+export function fill(text: string, vars?: Vars, code: Lang = "en", counts = vars): string {
   // (A row link's "›" goes with its last word, never alone on a second row: Dec 24.)
   text = text.replace(/ ›$/, "\u00a0›");
   if (!vars) return text;
   return text.replace(/\{(\w+)(\|[^{}]*)?\}/g, (all, name: string, forms?: string) =>
-    !(name in vars) ? all : forms ? counted(Number(vars[name]), forms.slice(1).split("|"), code) : String(vars[name]),
+    !(name in vars) ? all : forms ? counted(Number(counts![name]), forms.slice(1).split("|"), code) : String(vars[name]),
   );
 }
 
 const missed = new Set<string>();
 /** A text by a key that isn't typed (the tutorials' lines): the shown language's, else the English. */
-export function say(key: string, vars?: Vars): string {
-  if (theirs[key]) return fill(theirs[key], vars, shown);
+export function say(key: string, vars?: Vars, counts?: Vars): string {
+  if (theirs[key]) return fill(theirs[key], vars, shown, counts);
   const text = english[key];
   if (text === undefined && !missed.has(key)) {
     // (Drawn before its area's words were loaded: the screen's `words` in lazy.tsx leave it out. The languages guard fails on this line.)
     missed.add(key);
     console.error(`i18n: no words for ${key}`);
   }
-  return fill(text ?? key, vars);
+  return fill(text ?? key, vars, "en", counts);
 }
 
 /** The shown language's text for `key`, else the English. */
 export const t: (key: Key, vars?: Vars) => string = say;
 
-const heard = new Map<string, string | null>();
+/** Where a text is looked for: an area, or the part of one whose keys start so ("notices.rest"). */
+export type Among = Area | `${Area}.${string}`;
+/** A text's key, and the names and numbers read back out of it. */
+export interface Heard {
+  key: string;
+  vars: Record<string, string>;
+}
+const heard = new Map<string, Heard | null>();
 /**
  * A text made outside the app's words (core's vote cards and coin lines, a line a server sends), in the language shown: found by its
  * English among `areas`' words, its names and numbers read back out of it. In English it's the text itself, always. One we have no words
  * for stays as it came. Whatever goes through here has its English in a test (i18n-told.test.ts), so a reworded line can't be missed.
  */
-export function told(areas: Area | readonly Area[], text: string): string {
+export function told(areas: Among | readonly Among[], text: string): string {
   if (shown === "en") return text;
   return heardAs(areas, text) ?? text;
 }
 /** `told`, or null when no text of those areas says it (the test's way in: any language, English too). */
-export function heardAs(areas: Area | readonly Area[], text: string): string | null {
-  const list: readonly Area[] = typeof areas === "string" ? [areas] : areas;
-  const id = `${shown} ${list.join()} ${text}`;
+export function heardAs(areas: Among | readonly Among[], text: string): string | null {
+  const it = heardKey(areas, text);
+  return it && say(it.key, it.vars);
+}
+/** Which of those areas' texts it is, or null. */
+export function heardKey(areas: Among | readonly Among[], text: string): Heard | null {
+  const list: readonly Among[] = typeof areas === "string" ? [areas] : areas;
+  const id = `${list.join()} ${text}`;
   const was = heard.get(id);
   if (was !== undefined) return was;
   const keys = Object.keys(english).filter((k) => list.some((a) => k.startsWith(`${a}.`)));
   // (The plainest first: the text itself, then the pattern with the most words of its own.)
   const own = (k: string) => english[k]!.replace(/\{[^}]*\}/g, "").length;
-  let found = keys.some((k) => english[k] === text) ? say(keys.find((k) => english[k] === text)!) : null;
+  const same = keys.find((k) => english[k] === text);
+  let found: Heard | null = same ? { key: same, vars: {} } : null;
   for (const k of found === null ? keys.filter((k) => english[k]!.includes("{") && own(k) > 0).sort((a, b) => own(b) - own(a)) : []) {
     const names: string[] = [];
     const pattern = english[k]!.split(/(\{[^}]*\})/).map((part) => {
@@ -236,7 +255,7 @@ export function heardAs(areas: Area | readonly Area[], text: string): string | n
     });
     const m = new RegExp(`^${pattern.join("")}$`).exec(text);
     if (!m) continue;
-    found = say(k, Object.fromEntries(names.map((n, i) => [n, m[i + 1]!])));
+    found = { key: k, vars: Object.fromEntries(names.map((n, i) => [n, m[i + 1]!])) };
     break;
   }
   heard.set(id, found);

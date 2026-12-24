@@ -316,12 +316,7 @@ export function QueueScreen({
           : t("queue.noBotsAll", { time: clockShown(now - since.current), size })
         : t("queue.finding", { s: left ?? "…" });
   // Whether it will count for your ranking, in words: Solo never does; online, once the bots are in.
-  const unranked =
-    type === "solo"
-      ? t("queue.unrankedSolo")
-      : (filled || bots > 0) && !isRankedMatch(seats.length - bots, size)
-        ? t("queue.unrankedFew", { n: rankedMinHumans(size) })
-        : null;
+  const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !isRankedMatch(seats.length - bots, size) ? "queue.unrankedFew" : null;
   const modeName = raid ? t("queue.bossBattle") : match.settings.mode === "classic" ? t("queue.classic", { size }) : t("queue.crowd");
   const exit = useQueueExit(onCancel, onAway, filled);
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
@@ -375,7 +370,7 @@ export function QueueScreen({
             none come, so no room.) */}
         {(unranked || type !== "botsoff") && (
           <div class="fd-queue-rank" style={unranked ? undefined : { visibility: "hidden" }}>
-            {unranked ?? t("queue.unrankedFew", { n: rankedMinHumans(size) })}
+            <Fit k={unranked ?? "queue.unrankedFew"} vars={{ n: rankedMinHumans(size) }} />
           </div>
         )}
         {/* Bots off: one tap to Default, right under the wait (in view on any phone). */}

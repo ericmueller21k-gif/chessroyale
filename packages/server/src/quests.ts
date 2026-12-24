@@ -19,6 +19,7 @@ import {
   type QuestPaid,
   type QuestView,
   type QuestsAnswer,
+  SERVER_LINES,
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { cond, leg, ledgerAccount, newId as ledgerId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
@@ -300,7 +301,7 @@ export async function questsAnswer(sql: Sql, userId: string, now: number, paused
 }
 
 /** The refusal of a reroll that can't be made. */
-export const NO_REROLL = "That quest can't be swapped now.";
+export const NO_REROLL = SERVER_LINES.noSwap;
 
 /**
  * POST /api/quests/reroll {quest}: a daily's free reroll today (QUESTS.rerollsPerDaily), on an unfinished daily that no reroll dealt

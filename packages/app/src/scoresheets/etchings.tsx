@@ -122,8 +122,9 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
       {def && <EtchMark stat={def.stat} />}
       <span class="ss-row-name">{name}</span>
       {own && <span class="ss-own">{t("scoresheets.inGame")}</span>}
+      {/* (As wide as the English count: Spanish writes 1234, and the name would take the comma's room.) */}
       <strong class="ss-row-count">
-        {num(e.count)}
+        <span style={{ minWidth: `${e.count.toLocaleString("en-US").length}ch` }}>{num(e.count)}</span>
         {add(plus?.count)}
       </strong>
     </div>

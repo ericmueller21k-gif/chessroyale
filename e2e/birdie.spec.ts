@@ -415,6 +415,9 @@ test("Birdie's train when you saved the piece (Eric, Nov 24): it still rides the
   expect(errors).toEqual([]);
 });
 
+/** Armored Birdie standing: at rest, or as he stands when he's ahead or behind (his reply after the cutscene can take a piece: then never `p_idle`). */
+const armoredRest = (figure: string | null) => figure === "p_idle" || figure === "p_smug" || figure === "p_rattled";
+
 test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, the reveal, the hold), then Armored Birdie in the bar, and his train warns again", async ({ page }) => {
   // (His next warning after his fall: from your 9th turn since Dec 13, trainEvery 7 after the first; was your 7th.)
   test.setTimeout(220_000);
@@ -433,7 +436,7 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
     if ((await phase(page)) === "results") break;
     const s = await yourTurn(page);
     // (Your first move after the cutscene waits until he's at rest: played at once, it can start his next action first, every turn. Dec 24.)
-    const rested = end < 0 || rec.slice(end).some((r) => r.phase === "play" && r.figure === "p_idle");
+    const rested = end < 0 || rec.slice(end).some((r) => r.phase === "play" && armoredRest(r.figure));
     if (s && rested && !played.has(s.fen)) {
       played.add(s.fen);
       await submitMove(page, moveOf(s.fen, s.allowed, s.warn ? { from: s.warn.square } : undefined), s.fen);
@@ -478,7 +481,7 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
   const yours = rec.slice(end).filter((r) => r.phase === "play" && r.figure);
   expect(yours.length).toBeGreaterThan(30);
   expect(yours.every((r) => r.figure!.startsWith("p_")), `Armored Birdie after: ${[...new Set(yours.map((r) => r.figure))]}`).toBe(true);
-  expect(new Set(yours.map((r) => r.figure)).has("p_idle"), "at rest in p_idle").toBe(true);
+  expect(yours.some((r) => armoredRest(r.figure)), `at rest: ${[...new Set(yours.map((r) => r.figure))]}`).toBe(true);
   // Armored Birdie keeps the train (Eric, Nov 23): a warning on a turn after his fall, its crossing on the board, the dock naming it.
   const warnedAfter = rec.slice(fellAt).filter((r) => r.phase === "play" && r.warn && r.warn.turn > rec[fellAt]!.fell!);
   expect(warnedAfter.length, "his train warns again after his fall").toBeGreaterThan(0);

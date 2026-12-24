@@ -1,4 +1,4 @@
-import { LADDER, RANKED_1V1, ladderPlaces, modeRankSettings, rankView, type LadderAnswer, type LadderMode, type LadderRow, type LadderYou, type RankMode } from "@chessroyale/core";
+import { LADDER, RANKED_1V1, ladderPlaces, modeRankSettings, rankView, type LadderAnswer, type LadderMode, type LadderRow, type LadderYou, type RankMode, SERVER_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, userOfRequest, type Sql, type User } from "./accounts.ts";
 import { SESSION_COOKIE, isSignedIn, readCookie, signInRequired, type AccountEnv } from "./api.ts";
 import { isAdmin, type AdminEnv } from "./admin.ts";
@@ -202,9 +202,9 @@ export async function handleLadder(request: Request, env: AccountEnv & AdminEnv 
   if (request.method !== "GET") return json({ message: "Not found" }, 404);
   const asked = url.searchParams.get("mode") ?? "1v1";
   const rankMode = asked === "50v50" ? "crowd" : asked === "squads" ? "squads" : null;
-  if (asked !== "1v1" && !(rankMode && modeRanksOn(env, rankMode, now))) return json({ message: "That mode has no ladder yet." }, 404);
+  if (asked !== "1v1" && !(rankMode && modeRanksOn(env, rankMode, now))) return json({ message: SERVER_LINES.noLadder }, 404);
   const mode = asked as LadderMode;
-  if (!env.DB) return json({ message: "The ladder isn't available here." }, 503);
+  if (!env.DB) return json({ message: SERVER_LINES.ladderOff }, 503);
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const admins: AdminCheck = (u) => isAdmin(env, u);

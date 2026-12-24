@@ -21,7 +21,7 @@ import { ItemArt } from "./Items.tsx";
 import { PageLayer } from "./PageLayer.tsx";
 import { colorName } from "../screens/Crates.tsx";
 import { account, refreshProfile, type EtchingView } from "../account.ts";
-import { locale, t } from "../i18n/index.ts";
+import { lang, locale, t } from "../i18n/index.ts";
 import { percent } from "../i18n/shop-parts.tsx";
 import { worded } from "../lazy.tsx";
 import { EtchPlate, SheetMark } from "../scoresheets/etchings.tsx";
@@ -45,7 +45,8 @@ import "../trade.css";
  */
 
 /** The page's numbers' day, in the player's own time zone. */
-const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" });
+/** A day over a copy's picture: "Dec 30", and in another language its digits ("30/12"), as the month's name wouldn't fit ("30 de dez."). */
+const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { month: lang() === "en" ? "short" : "numeric", day: "numeric" });
 
 /** Why a copy of yours can't go in now, or null: it can. */
 export function heldLabel(id: string, holds: TradeHolds): string | null {
