@@ -713,13 +713,17 @@ export function eloDraw(top: readonly MoveScore[], elo: number, rng: Rng): strin
 /**
  * The easy stand-in's move (BOSS_STAND_IN): Stockfish's scored moves drawn as loosely as the Maia rating he was meant to play at asks,
  * blunders too, but never one past `maxLoss` nor a queen or rook for nothing (isGift), and a capture `captures` times as likely as its
- * score alone makes it, as people play; in a won position, one of the engine's first few (`won`). The same seed draws the same move
- * (BOSS_CHECK).
+ * score alone makes it, as people play. Looser when he's ahead (`ahead`), and in a decided game only the first few of the moves that tie
+ * (`decided`). The same seed draws the same move (BOSS_CHECK).
  */
 export function easyDraw(fen: string, top: readonly MoveScore[], rating: number, rng: Rng, s: typeof BOSS_STAND_IN = BOSS_STAND_IN): string {
+  const t = easyDrawT(rating, s);
+  if (rating <= s.above) return looseDraw(fen, top, t, rng, s.maxLoss, s.captures);
+  const best = top[0]!.expected;
   // (`top` in the engine's order, best first: what still tells his moves apart once their scores tie.)
-  const from = rating > s.won.above && top[0]!.expected >= s.won.from ? top.slice(0, s.won.first) : top;
-  return looseDraw(fen, from, easyDrawT(rating, s), rng, s.maxLoss, s.captures);
+  const decided = best >= s.decided.won || best <= s.decided.lost;
+  const from = decided ? top.filter((m, i) => i < s.decided.first || moveLoss(best, m.expected).points > s.decided.tie) : top;
+  return looseDraw(fen, from, best >= s.ahead.from ? t * s.ahead.times : t, rng, s.maxLoss, s.captures);
 }
 
 /** How loosely the easy stand-in draws at a Maia rating (BOSS_STAND_IN.draw): straight between its points, held past the ends. */
