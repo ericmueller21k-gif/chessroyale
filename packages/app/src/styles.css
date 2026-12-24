@@ -627,6 +627,24 @@ p {
   border-radius: 10px;
   background: var(--surface);
 }
+/* (No answer: the way home, on the board; under the logo where there's no board.) */
+.mw-out {
+  max-width: 260px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  text-align: center;
+  white-space: normal;
+}
+.mw-out p {
+  margin: 0 0 12px;
+}
+.fd-splash .mw-out {
+  position: fixed;
+  top: calc(50% + 48px);
+}
 /* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
    going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
    of the board's two colors going around it (--sq-edge, core boards.ts boardVars), just outside the squares, so the board keeps its
@@ -1047,11 +1065,12 @@ p {
   color: var(--bad);
 }
 
-/* A 50 v 50 miss's words on the reveal's line (CrowdMisses): shorter under 380 px, so the one line keeps them whole. */
+/* A 50 v 50 miss's words on the reveal's line (CrowdMisses): shorter under 380 px and in a computer's column
+   (CROWD_FRAME, 280 px or so: Dec 24, the second line went under the chat), so the one line keeps them whole. */
 .result-text .miss-narrow {
   display: none;
 }
-@media (max-width: 379px) {
+@media (max-width: 379px), (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .result-text .miss-wide {
     display: none;
   }

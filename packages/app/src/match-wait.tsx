@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { LEAVING } from "@chessroyale/core";
 import { t } from "./i18n/index.ts";
 import { ACROSS_CLASS } from "./tablet-across.ts";
@@ -21,7 +22,7 @@ interface Box {
 export interface KeptPage {
   code: string;
   at: number;
-  /** The window it was drawn in: in another one its boxes stand elsewhere, so they aren't drawn. */
+  /** The window it was drawn in, and light or dark: in another one its boxes stand elsewhere or in the wrong colors, so they aren't drawn. */
   win: string;
   /** A computer's side menu showed its labels (FrontMenu.tsx useMenuLabels). */
   labels: boolean;
@@ -32,7 +33,7 @@ export interface KeptPage {
 }
 
 const KEY = "brc.matchPage";
-const win = () => `${innerWidth}x${innerHeight}`;
+const win = () => `${innerWidth}x${innerHeight} ${document.documentElement.dataset.theme}`;
 /** Where `el` is on the page. (A tablet on its side: the page's own frame starts under its black bar, tablet-across.ts, and what's fixed is placed from there.) */
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
@@ -91,19 +92,37 @@ function keepPage(code: string): void {
   }
 }
 
-/** This device's note for a game it was in (`fits`: noted in a window this size, so its boxes can be drawn), or null: none, or gone so long that the seat is lost (LEAVING.awayMs). */
+/** This device's note for a game it was in (`fits`: noted in a window this size and as light or dark, so its boxes can be drawn), or null: none, or gone so long before this page opened that the seat is lost (LEAVING.awayMs). */
 export function keptPage(code: string | null | undefined): (KeptPage & { fits: boolean }) | null {
   if (!code) return null;
   try {
     const page = JSON.parse(localStorage.getItem(KEY) ?? "null") as KeptPage | null;
-    return page && page.code === code.toUpperCase() && Date.now() - page.at < LEAVING.awayMs ? { ...page, fits: page.win === win() } : null;
+    return page && page.code === code.toUpperCase() && performance.timeOrigin - page.at < LEAVING.awayMs ? { ...page, fits: page.win === win() } : null;
   } catch {
     return null;
   }
 }
 const at = ({ x, y, w, h, bg, r }: Box) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, ...(bg ? { background: bg, borderRadius: r } : {}) });
 
-export function MatchWait({ page }: { page: KeptPage }) {
+/** No answer for LEAVING.wayOutMs: so it says, with the way home, on a card over the page. The page stays, and an answer still takes you in. */
+export function WayOut({ onHome }: { onHome: () => void }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const at = setTimeout(() => setLate(true), LEAVING.wayOutMs);
+    return () => clearTimeout(at);
+  }, []);
+  return late ? (
+    <div class="mw-out" role="alert">
+      <p>{t("notices.offline")}</p>
+      <button type="button" class="btn btn-primary" onClick={onHome}>
+        {t("common.home")}
+      </button>
+    </div>
+  ) : null;
+}
+
+/** `onHome`: the way out if nothing answers (none: the screen it's in has its own). */
+export function MatchWait({ page, onHome }: { page: KeptPage; onHome?: () => void }) {
   return (
     <div class="match-wait" data-labels={page.labels ? "1" : "0"}>
       {page.panels.map((p, i) => (
@@ -113,6 +132,11 @@ export function MatchWait({ page }: { page: KeptPage }) {
       <div class="mw-status" role="status" style={at(page.status ?? page.board)}>
         <span class={page.status ? undefined : "mw-on-board"}>{t("notices.connecting")}</span>
       </div>
+      {onHome && (
+        <div class="mw-status" style={at(page.board)}>
+          <WayOut onHome={onHome} />
+        </div>
+      )}
     </div>
   );
 }

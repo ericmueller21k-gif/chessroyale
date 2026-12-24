@@ -54,6 +54,8 @@ async function slowly(page: Page) {
   await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
     const server = ws.connectToServer();
     const open = Date.now() + late.ms;
+    // (Infinity: no answer at all.)
+    if (late.ms === Infinity) return server.onMessage(() => undefined);
     server.onMessage((m) => void setTimeout(() => ws.send(m), Math.max(0, open - Date.now())));
   });
   await page.addInitScript(record);
@@ -79,6 +81,19 @@ test("back into a 50 v 50, by a reload and from home: its own page from the firs
   }
   late.ms = 500;
   await comesBack(page, late, "home");
+  // No answer at all: the page stays as it is and says so, with a way home. Nothing is resigned: opened again, it's back in the match.
+  late.ms = Infinity;
+  await page.reload();
+  const waiting = await page.locator(".mw-board").boundingBox();
+  const out = page.getByRole("alert").filter({ hasText: "Can't reach HunChess right now." });
+  await expect(out).toBeVisible({ timeout: 15_000 });
+  expect(await page.locator(".mw-board").boundingBox()).toEqual(waiting);
+  await out.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  late.ms = 0;
+  await page.reload();
+  await expect(page.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 30_000 });
 });
 
 test("back into Squads by a reload: its own page from the first frame, the board in its place", async ({ page }) => {
@@ -92,6 +107,26 @@ test("back into Squads by a reload: its own page from the first frame, the board
   for (const ms of [0, 2500]) {
     late.ms = ms;
     await comesBack(page, late, "reload");
+  }
+});
+
+test("back to a game that ended meanwhile: it says so, with the way home, and the waiting page goes", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Backer");
+  await page.goto("/");
+  for (const [path, seat, words] of [
+    ["/1v1/ZZZZZ", null, "That game has ended."],
+    ["/lobby/ZZZZZ", "brc.lobby.ZZZZZ", "That match has ended."],
+    ["/squads/ZZZZZ", "brc.squads.ZZZZZ", "That match has ended."],
+  ] as const) {
+    // (As if this device had been in it a moment ago.)
+    await page.evaluate((seat) => {
+      const box = { x: 20, y: 120, w: 320, h: 320 };
+      localStorage.setItem("brc.matchPage", JSON.stringify({ code: "ZZZZZ", at: Date.now(), win: `${innerWidth}x${innerHeight} ${document.documentElement.dataset.theme}`, labels: false, board: box, status: null, panels: [] }));
+      if (seat) localStorage.setItem(seat, "a-seat");
+    }, seat);
+    await page.goto(path);
+    await expect(page.getByText(words), path).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".match-wait"), path).toHaveCount(0);
   }
 });
 

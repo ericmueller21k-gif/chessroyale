@@ -450,6 +450,15 @@ test("cut from a bots' 50 v 50, \"Why was I cut?\" closed, then Skip to your res
   await expect(page.locator(".results .left-line")).toHaveText("You left before the end. Your place stands.");
 });
 
+test("a miss's words on a computer: whole on one line, above the chat (Dec 24)", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's column");
+  await page.goto("/?debug&pace=quick&mode=crowd&clock=6&augments=0");
+  await soloFromHome(page);
+  const line = page.locator(".poll-result", { hasText: "Missed" }).locator(".result-text");
+  await expect(line).toBeVisible({ timeout: 60_000 });
+  expect(await line.evaluate((el) => ({ words: (el as HTMLElement).innerText.trim(), high: el.getBoundingClientRect().height }))).toEqual({ words: "Missed: a safe pick (1 of 3)", high: 20 });
+});
+
 test("50 v 50's AFK rule (Eric, Nov 4): each miss says the move picked for you (a safe one (1 of 3), from the 3rd a random one: the timeout limit, Dec 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
