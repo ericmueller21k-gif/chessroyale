@@ -1,0 +1,23 @@
+/** Every champion's sounds, for the sound worker (sound-worker.ts), which makes them ahead; the page has only those of the champions it loaded. */
+import { CHAMPION_VOICES, type ChampionId, type ChampionSounds } from "./champion-voices.ts";
+import { BABOON_SOUNDS } from "./baboon-sounds.ts";
+import { BUNNY_SOUNDS } from "./bunny-sounds.ts";
+import { GOD_QUEEN_SOUNDS } from "./god-queen-sounds.ts";
+import { GOOSE_SOUNDS } from "./goose-sounds.ts";
+import { NINJA_SOUNDS } from "./ninja-sounds.ts";
+import { REINA_SOUNDS } from "./reina-sounds.ts";
+import { STORM_WIZARD_SOUNDS } from "./storm-wizard-sounds.ts";
+
+const SOUNDS: Readonly<Record<Exclude<ChampionId, "god-king">, ChampionSounds>> = {
+  "storm-wizard": STORM_WIZARD_SOUNDS,
+  ninja: NINJA_SOUNDS,
+  reina: REINA_SOUNDS,
+  "god-queen": GOD_QUEEN_SOUNDS,
+  goose: GOOSE_SOUNDS,
+  bunny: BUNNY_SOUNDS,
+  baboon: BABOON_SOUNDS,
+};
+/** The worker's champions have their sounds. */
+export function addChampionSounds(): void {
+  for (const [id, sounds] of Object.entries(SOUNDS)) CHAMPION_VOICES[id as ChampionId].sounds = sounds;
+}

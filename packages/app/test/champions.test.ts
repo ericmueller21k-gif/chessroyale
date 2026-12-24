@@ -6,7 +6,8 @@ import { KING_LINES, REACT_CUES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
 import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
-import { CHAMPIONS, LIT_ROOM, championLook, championOn, withChampion } from "../src/characters/champions.ts";
+import { CHAMPIONS } from "../src/characters/champions-all.ts";
+import { LIT_ROOM, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, isChampion, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
@@ -379,6 +380,7 @@ describe("a champion never breaks a battle", () => {
     vi.resetModules();
     const on = await import("../src/champion-on.ts");
     const { championSteps: steps } = await import("../src/characters/champions.ts");
+    await import("../src/characters/champions-all.ts");
     on.setChampion("storm-wizard");
     const broken = () => {
       throw new Error("no part");

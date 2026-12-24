@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { asAdmin, localSql, chatTyper, named, openBossRaid, openSoloBoss, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
+import "../packages/app/src/characters/champions-all.ts";
 import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
 import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
 import { SILLY, sillyFits, sillyStays } from "./silly-fit.ts";

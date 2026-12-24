@@ -3,7 +3,7 @@ import { CHROMAS, type ChromaId } from "@chessroyale/core";
 import { asAdmin, test } from "./helpers.ts";
 import { chromaLook } from "../packages/app/src/characters/champion-chromas.ts";
 import type { ChampionId } from "../packages/app/src/characters/champion-voices.ts";
-import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
+import { CHAMPIONS } from "../packages/app/src/characters/champions-all.ts";
 import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
 import { renderFrame } from "../packages/app/src/characters/sprite.ts";
 import { OPEN } from "../packages/app/src/champion-open/timeline.ts";

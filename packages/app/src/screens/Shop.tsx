@@ -10,7 +10,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerOnSale, shopItem, shopOffersPack, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, buyCrateKey, buyShopCrate, buyShopItem, discounted, itemPrice, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
-import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
 import { play, warmCrateSounds } from "../sound.ts";
 import { BundleDrop } from "../components/BundleDrop.tsx";
@@ -18,7 +17,7 @@ import { BuyOdds } from "../components/BuyOdds.tsx";
 import { crateFacts } from "../components/buy-odds.ts";
 import { coinSalesAsked } from "../test-switches.ts";
 import { useAccount } from "./Profile.tsx";
-import { CratesPanel, LockerPanel, type LockerDemo } from "./Crates.tsx";
+import { ChampionsLoading, CratesPanel, KingEffectPreview, LockerPanel, type LockerDemo } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { GamblingWarning } from "../components/GamblingWarning.tsx";
@@ -26,10 +25,6 @@ import { CoinsPopup } from "./Coins.tsx";
 import { checkoutReturn } from "../payments.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
-/** (A component, so its words are read as it's drawn.) */
-function ChampionsLoading() {
-  return <PageLoading line={t("champions.loading")} />;
-}
 /** The Champions tab (champion-tab/ChampionsTab.tsx): its own chunk, with the champions' drawings, loaded as the tab opens. */
 const ChampionsTab = lazyGroup(() => import("../champion-tab/ChampionsTab.tsx")).screen("ChampionsTab", <ChampionsLoading />);
 

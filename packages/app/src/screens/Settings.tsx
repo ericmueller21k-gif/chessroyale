@@ -16,7 +16,7 @@ import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
-import { championChroma, championColors, championId, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
+import { championChroma, championColors, championPicked, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
 import { TutorialsSection } from "../tutorial/TutorialsLink.tsx";
@@ -164,7 +164,7 @@ function ChampionOpening() {
         data-testid="champion-open-try"
         onClick={() => {
           unlockAudio();
-          const id = championId();
+          const id = championPicked();
           const others = (Object.keys(CHAMPION_VOICES) as ChampionId[]).filter((c) => c !== DEFAULT_CHAMPION);
           setOne({ champion: id === DEFAULT_CHAMPION ? any(others) : id, chroma: championChroma() ?? any(CHROMAS).id });
         }}
@@ -182,7 +182,7 @@ function ChampionOpening() {
  * its two colorings, swapped with a tap: grayed for the God King, who has neither.
  */
 function ChampionChoice() {
-  const [on, setOn] = useState(championId);
+  const [on, setOn] = useState(championPicked);
   const [chroma, setChroma] = useState(championChroma);
   const [colors, setColors] = useState(championColors);
   const none = on === DEFAULT_CHAMPION;
@@ -203,7 +203,7 @@ function ChampionChoice() {
               class={on === id ? "on" : ""}
               onClick={() => {
                 setChampion(id);
-                setOn(championId());
+                setOn(championPicked());
                 setChroma(championChroma());
                 setColors(championColors());
               }}
