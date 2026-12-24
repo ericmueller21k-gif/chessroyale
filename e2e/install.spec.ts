@@ -104,7 +104,7 @@ test.describe("never waiting for good, no service worker (a first visit, before 
   });
 
   // (Dec 24, a review: the tap did nothing, nor did any tap after it. The words are a file of their own since the languages.)
-  test("a sheet whose words won't load (Dec 24) says so over the screen, closes, says so at the next tap too, and Try again opens it", { tag: "@phone-only" }, async ({ page }) => {
+  test("a sheet whose words won't load (Dec 24) says so over the screen, closes, says so at the next tap too, and Try again opens it, never loading the page again", { tag: "@phone-only" }, async ({ page }) => {
     await asSignedIn(page, "words");
     let failing = true;
     await page.route(/\/assets\/english-coins-[^/]*\.js$/, (r) => (failing ? r.abort("connectionreset") : r.continue()));
@@ -119,8 +119,15 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     await expect(notice).toHaveCount(0);
     await page.locator(".settings-purchases").click();
     await expect(notice).toBeVisible({ timeout: 30_000 });
+    // (Still not loading, by a tap or as the connection comes back: it says so again. The page loaded again, under a live 1 v 1 too.)
+    const again = notice.getByRole("button", { name: "Try again" });
+    for (const retry of [() => again.click(), () => page.evaluate(() => void dispatchEvent(new Event("online")))]) {
+      await Promise.all([page.waitForResponse("**/version.json"), retry()]);
+      await expect(again).toBeEnabled();
+      expect(loads, "no reload").toBe(1);
+    }
     failing = false;
-    await notice.getByRole("button", { name: "Try again" }).click();
+    await again.click();
     await expect(page.locator(".purchases-sheet")).toBeVisible({ timeout: 30_000 });
     await expect(notice).toHaveCount(0);
     expect(loads, "no reload").toBe(1);
