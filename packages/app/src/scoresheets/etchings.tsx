@@ -7,9 +7,9 @@
  */
 import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
 import type { EtchingView } from "../account.ts";
-import { Fit } from "../components/Fit.tsx";
+import { Fit, FitWords } from "../components/Fit.tsx";
 import { Glyph } from "../components/Glyph.tsx";
-import { num, t, type Key } from "../i18n/index.ts";
+import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import "./scoresheets.css";
 import wp from "../board/pieces/hunchess/wp.svg?url";
@@ -84,13 +84,16 @@ export function EtchMark({ stat }: { stat: EtchStat }) {
 /** A copy's etchings with what a game added to each (the end page's +N), by the etching's own id. */
 export type EtchPlus = Readonly<Record<string, EtchCounts>>;
 
+/** One of a Transcendent's three counts, "4,102 moves". */
+const Count = ({ k, n }: { k: Key; n: number }) => <FitWords words={t(k, { n, shown: num(n) })} en={inEnglish(k, { n, shown: "\0" })} drawn={rich(k, { shown: <b>{num(n)}</b> }, { n })} />;
+
 /**
  * An etching's row: its tier's gem, its mark, its name and its count (a Transcendent: its name, then its three counts under it), with
  * "In game" on the crate's own (the one other players see in a game). `plus`: what this game added (the end page's popup).
  */
 export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" | "slot" | "count" | "moves" | "checks">; plus?: EtchCounts }) {
   const def = etchingDef(e.etching);
-  const name = def ? etchingWord(def.id) : t("scoresheets.etchingAny");
+  const says = () => (def ? etchingWord(def.id) : t("scoresheets.etchingAny"));
   const own = e.slot === CRATE_SLOT;
   const add = (n: number | undefined) => (n ? <i class="ss-plus">+{num(n)}</i> : null);
   if (def?.stat.kind === "grand") {
@@ -98,19 +101,19 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
       <div class="ss-row ss-row-grand" style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
         <TierGem tier={e.tier} />
         <EtchMark stat={def.stat} />
-        <span class="ss-row-name ss-prism">{name}</span>
+        <span class="ss-row-name ss-prism"><FitWords words={says()} en={asEnglish(says)} /></span>
         {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
         <span class="ss-grand-counts">
           <span>
-            {rich("scoresheets.captures", { shown: <b>{num(e.count)}</b> }, { n: e.count })}
+            <Count k="scoresheets.captures" n={e.count} />
             {add(plus?.count)}
           </span>
           <span>
-            {rich("scoresheets.moves", { shown: <b>{num(e.moves)}</b> }, { n: e.moves })}
+            <Count k="scoresheets.moves" n={e.moves} />
             {add(plus?.moves)}
           </span>
           <span>
-            {rich("scoresheets.checks", { shown: <b>{num(e.checks)}</b> }, { n: e.checks })}
+            <Count k="scoresheets.checks" n={e.checks} />
             {add(plus?.checks)}
           </span>
         </span>
@@ -121,7 +124,7 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
     <div class="ss-row" style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
       <TierGem tier={e.tier} />
       {def && <EtchMark stat={def.stat} />}
-      <span class="ss-row-name">{name}</span>
+      <span class="ss-row-name"><FitWords words={says()} en={asEnglish(says)} /></span>
       {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
       {/* (As wide as the English count: Spanish writes 1234, and the name would take the comma's room.) */}
       <strong class="ss-row-count">

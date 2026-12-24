@@ -223,7 +223,7 @@ function english(el: HTMLElement, box: HTMLElement, en: string): { label: number
   twin.style.lineHeight = "";
   twin.style.minWidth = "";
   twin.style.marginInline = "";
-  const said = en.split("\0");
+  const said = en.split("\0").filter(Boolean);
   for (const n of [...twin.childNodes]) if (n instanceof Text) n.data = said.shift() ?? "";
   el.style.display = "none";
   box.insertBefore(twin, el);
