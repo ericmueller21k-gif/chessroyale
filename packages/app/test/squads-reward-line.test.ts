@@ -22,7 +22,7 @@ describe("Squads: the placement's reward line", () => {
     expect(squadsRewardLine({ crates: 1 }, true)).toBe("Test lobby: no rewards.");
   });
 
-  it("a bot played most of your seat's moves: no crates, and why", () => {
-    expect(squadsRewardLine({ crates: 0, why: "bot" }, false)).toBe("No crates: a bot played more of your moves than you did.");
+  it("fewer than half of your moves played: no crates, and why", () => {
+    expect(squadsRewardLine({ crates: 0, underHalf: true }, false)).toBe("No crates: you played fewer than half of your moves.");
   });
 });
