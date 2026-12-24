@@ -886,8 +886,8 @@ export function App() {
     const num = (k: string) => (/^\d{1,2}$/.test(q.get(k) ?? "") ? Number(q.get(k)) : null);
     const [age, days] = [num("age"), num("days")];
     if (signinParam === "closed") {
-      if (age !== null && days !== null) showClosed(ageClosedLine({ min: age, days }));
-      else void loadServerWords().then(() => showClosed(fromServer(BUY_LINES.closed)));
+      const line = age !== null && days !== null ? ageClosedLine({ min: age, days }) : BUY_LINES.closed;
+      void loadServerWords().then(() => showClosed(fromServer(line)));
     }
     // (The address Google proved was given to an account at sign-up: the box asks for its username. SignIn.tsx.)
     if (signinParam === "claim" || signinParam === "claim-capped") {

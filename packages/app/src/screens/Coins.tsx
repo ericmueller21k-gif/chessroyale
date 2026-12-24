@@ -51,6 +51,7 @@ import { locale, num, t } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { percent, usd } from "../i18n/shop-parts.tsx";
 import { fromServer } from "../i18n/server-line.ts";
+import { Fit } from "../components/Fit.tsx";
 import { worded } from "../lazy.tsx";
 
 /**
@@ -137,7 +138,7 @@ function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer
     setBusy(true);
     setMsg(null);
     answerBuyBand(Number(month), Number(year), minAge)
-      .then((r) => ("closed" in r && typeof r.closed === "object" ? (onCancel(), showClosed(ageClosedLine(r.closed), true)) : onAnswer(r as BuyStatus)))
+      .then((r) => ("closed" in r && typeof r.closed === "object" ? (onCancel(), showClosed(fromServer(ageClosedLine(r.closed)), true)) : onAnswer(r as BuyStatus)))
       .catch((e: unknown) => setMsg((e as Error).message))
       .finally(() => setBusy(false));
   };
@@ -175,10 +176,10 @@ function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer
       </p>
       <div class="refund-card-actions">
         <button type="button" class="fd-btn primary" disabled={busy || !month || !year || sure === "wait"} onClick={() => (asked ? answer() : setSure("wait"))}>
-          {asked ? t("home.yes") : t("coins.continue")}
+          <Fit k={asked ? "home.yes" : "coins.continue"} />
         </button>
         <button type="button" class="fd-btn" disabled={busy} onClick={() => (asked ? (setSure("no"), setMsg(null)) : onCancel())}>
-          {asked ? t("coins.change") : t("common.cancel")}
+          <Fit k={asked ? "coins.change" : "common.cancel"} />
         </button>
       </div>
     </CoinDialog>
