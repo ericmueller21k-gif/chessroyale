@@ -12095,6 +12095,7 @@ body:has(.fd-root) {
 .fd-logo {
   font-family: "Archivo Black", Archivo, sans-serif;
   font-size: 24px;
+  font-weight: 400;
   letter-spacing: -0.5px;
   color: var(--fd-text);
   background: none;
