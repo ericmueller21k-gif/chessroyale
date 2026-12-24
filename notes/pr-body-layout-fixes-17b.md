@@ -21,8 +21,9 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
 - All of these at 440x786, 390x664, 360x640 and 320x568 (end pages not at 320), in a real raid and a tower party of two.
 - End pages at 430x932, both tablet sizes and five computer windows, light and dark, against main: nothing moved, apart from the
   "Unranked" line, which the raid test page now shows as a real raid does.
-- Typecheck, the app's 4,881 unit tests, and the specs of the areas touched. Three tests failed there: the one below, and two on the
-  desktop (`boss-result` raid page, `quests` reroll) that passed on two reruns each. The changed tests also pass with #1786 merged in.
+- Typecheck, the app's 4,881 unit tests (before main's last merge and the chat row's change; CI runs them again), and the specs of the areas touched. Three tests failed there: the one below, and two on the
+  desktop (`boss-result` raid page, `quests` reroll) that passed on two reruns each. The changed tests also
+  pass with #1786 merged in locally; `QuickChat.tsx` then conflicts on the Send button: keep both `aria-label` and `data-en`.
 - Known and left: a raid's Home is past the bottom on a tablet on its side (1024x768), as on main.
 - Sheets: `end-light.png`, `end-dark.png`, `chat-light.png`, `chat-dark.png` on `stills/layout-fixes-17b`.
 
