@@ -1,0 +1,171 @@
+/*
+ * A buy pop-up's odds and full cost (BuyOdds.tsx; Dec 23, the director's pick of two layouts): a row of gems, then small rows. The names
+ * are 11 px on a phone and 12 on a computer. The room comes from the question's box (3 lines, not 4), so the pop-up hardly grows.
+ */
+.buy-odds {
+  display: grid;
+  gap: 7px;
+  box-sizing: border-box;
+  width: 100%;
+  padding-top: 4px;
+}
+.bo-label {
+  margin-bottom: -3px;
+  color: #c7d2fe;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+.bo-gems {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #c7d2fe;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.bo-gems li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+}
+.bo-gems i {
+  width: 11px;
+  height: 11px;
+  margin: 1px 0 2px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 2px;
+}
+.bo-gems b {
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* (A champion's twelve colors: two rows of six, "Stained Glass" on two lines.) */
+.bo-gems.many {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  row-gap: 5px;
+}
+.bo-gems.many span {
+  width: min-content;
+}
+.bo-rows {
+  display: grid;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.buy-odds .bo-rows {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  color: #c7d2fe;
+}
+.bo-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bo-rows dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.buy-odds dd {
+  color: #fff;
+}
+.shop-pop-buy .shop-pop-say {
+  height: calc(3 * 1.35em);
+  font-size: 14px;
+}
+/* (The bundle's bought line names every crate it gave: up to three lines under its head.) */
+.shop-pop-bundle .shop-pop-say {
+  height: calc(4 * 1.35em + 2px);
+}
+/* A short screen (the 360 × 640 phone, the 900 × 700 window): a smaller picture, so the window still fits. */
+@media (max-height: 700px) and (max-width: 1023px) {
+  .shop-pop-buy {
+    gap: 6px;
+  }
+  .shop-pop-buy .shop-pop-art {
+    zoom: 0.68;
+  }
+  .shop-pop-bundle .shop-pop-art {
+    zoom: 0.56;
+  }
+}
+/* The narrowest phones: the gems' room. */
+@media (max-width: 340px) {
+  .locker-dialog.shop-pop-buy {
+    padding-inline: 6px;
+  }
+  .bo-gems {
+    letter-spacing: -0.2px;
+  }
+  .bo-gems b {
+    font-size: 11px;
+  }
+}
+/* A computer (and a tablet across): the picture and the odds on the left, the buy on the right. */
+@media (min-width: 1024px) {
+  .locker-dialog.shop-pop-buy {
+    grid-template-columns: 1.08fr 1fr;
+    column-gap: 24px;
+    align-items: center;
+    width: 660px;
+    padding: 16px 18px;
+  }
+  .shop-pop-buy > .shop-pop-title {
+    grid-column: 1 / -1;
+  }
+  .shop-pop-buy > .shop-pop-art {
+    grid-area: 2 / 1;
+  }
+  .shop-pop-buy:not(.shop-pop-bundle) > .shop-pop-art {
+    width: 124px;
+    height: 124px;
+  }
+  .shop-pop-buy > .buy-odds {
+    grid-area: 3 / 1 / span 2;
+    align-self: start;
+  }
+  .shop-pop-bundle .bo-label {
+    margin-top: 6px;
+  }
+  .shop-pop-buy > .shop-pop-note {
+    grid-area: 5 / 1;
+  }
+  .shop-pop-buy > .shop-pop-say {
+    grid-area: 2 / 2;
+    font-size: 15px;
+  }
+  .shop-pop-buy > .shop-pop-rows {
+    grid-area: 3 / 2;
+    max-width: none;
+  }
+  .shop-pop-buy > .locker-dialog-actions {
+    grid-area: 4 / 2 / span 2;
+    align-self: end;
+  }
+  .shop-pop-buy .bo-label,
+  .shop-pop-buy .bo-gems {
+    font-size: 12px;
+  }
+  .shop-pop-buy .bo-gems b,
+  .shop-pop-buy .bo-rows {
+    font-size: 13px;
+  }
+}

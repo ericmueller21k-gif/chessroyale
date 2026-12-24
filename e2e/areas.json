@@ -218,7 +218,7 @@
     },
     "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
       "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts", "e2e/tutorial-walk.ts"],
-      "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-tower.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts", "e2e/tutorial-crowd.spec.ts"]
+      "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-tower.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts", "e2e/tutorial-still.spec.ts", "e2e/tutorial-still-boss.spec.ts", "e2e/tutorial-crowd.spec.ts"]
     },
     "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
       "paths": ["packages/app/src/tutorial/squads/**", "e2e/tutorial-walk.ts"],
@@ -1086,6 +1086,9 @@
         "packages/app/src/screens/Shop.tsx",
         "packages/app/src/components/BundleDrop.tsx",
         "packages/app/src/screens/Coins.tsx",
+        "packages/app/src/components/BuyOdds.tsx",
+        "packages/app/src/components/buy-odds.ts",
+        "packages/app/src/components/buy-odds.css",
         "packages/app/src/components/CoinReveal.tsx",
         "packages/app/src/payments.ts",
         "packages/app/src/screens/Crates.tsx",

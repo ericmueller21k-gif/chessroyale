@@ -405,6 +405,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 `slamGuardNodes` (the landing guard), `BOSS_BRAIN` (Maia; its loading step:
 `loadGateMs`, `stockfishBackMs`, `downloadMb`), `BOSS_TIERS`,
 `BOSS_DIFFICULTY`, `JUDGES` in settings.ts; Worker variables `ENGINE_DAILY_SEARCHES`, `ENGINE_OFF`.
+The engine audit of Dec 23 (what was measured, and each call made on it): `reports/engine-audit-2026-12-23.md`.
+
 The launch plan for `ENGINE_DAILY_SEARCHES` (Dec 18; nothing changed yet) is `reports/engine-budget-plan.md`: what each row of the day's
 searches pays for, what a search and an awake instance cost, demand at 100 to 10,000 daily players, and four steps (measure, pace the
 live audits, 6,000 at launch, two engines on `standard-3`), the money ones waiting for Eric.

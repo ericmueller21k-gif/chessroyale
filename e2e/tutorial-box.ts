@@ -29,7 +29,7 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
   test(`the narrator never covers what's lit, at any key size: ${part}${from ? ` from ${from}` : ""}${until ? ` until ${until}` : ""}`, async ({ page }, info) => {
     test.setTimeout(480_000);
     const mobile = info.project.name === "phone";
-    const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [] : [{ width: 1536, height: 730 }])];
+    const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [] : [{ width: 1536, height: 730 }, { width: 1886, height: 959 }])];
     const faults: string[] = [];
     let last = "";
     // (From the first new size on, a page that stood still for over 1 s is noted on CI's run page, and fails nothing: main, Dec 23, 2 s with no cause found.)
@@ -138,5 +138,82 @@ const boxFault = (page: Page) =>
       if (g.left < 3 || g.top < 3 || g.right > innerWidth - 3 || g.bottom > innerHeight - 3) return `the glow's line off the screen: ${JSON.stringify(g)}`;
     }
     const over = lit.find((l) => Math.min(l.right, b.right) - Math.max(l.left, b.left) > 1 && Math.min(l.bottom, b.bottom) - Math.max(l.top, b.top) > 1);
-    return over ? `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}` : null;
+    if (over) return `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}`;
+    // (Nor in the opening: the page under its black isn't seen.)
+    if (innerWidth < 900 || document.querySelector<HTMLElement>(".tut-root")?.dataset.step === "opening") return null;
+    // (On a computer: a button or a clock in view that he's over. Not one behind an open pop-up, under a sheet, scrolled out of its list, or as big as a board.)
+    const sheets = [...document.querySelectorAll('.tut-stage :is([role="dialog"], [aria-modal="true"]), body > :not(#app, .tut-over), body > :not(#app, .tut-over) [aria-modal="true"]')];
+    const popUp = sheets.filter((o) => o.matches('[aria-modal="true"]') && o.checkVisibility()).at(-1);
+    const things = [...document.querySelectorAll<HTMLElement>(".tut-stage *, body > :not(#app, .tut-over) *")].filter((e) => e.matches('button, [role="button"], [role="timer"]') || (!e.children.length && /^\d+:\d\d$/.test(e.textContent!.trim())));
+    // (His box as it's drawn on the page: the tutorial's layer needn't start at the page's corner. And of a clock its words, not the room beside them.)
+    const o = document.querySelector(".tut-root")!.getBoundingClientRect();
+    const drawn = { left: b.left + o.left, top: b.top + o.top, right: b.right + o.left, bottom: b.bottom + o.top };
+    const range = document.createRange();
+    for (const e of things) {
+      range.selectNodeContents(e);
+      const r = (e.children.length || !/^\d+:\d\d$/.test(e.textContent!.trim()) ? e : range).getBoundingClientRect();
+      if (r.width * r.height > 0.2 * innerWidth * innerHeight || Math.min(r.right, drawn.right) - Math.max(r.left, drawn.left) < 2 || Math.min(r.bottom, drawn.bottom) - Math.max(r.top, drawn.top) < 2) continue;
+      if (e.closest(".board.hb") || (popUp && !popUp.contains(e)) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+      const inside = (o: Element) => ((q) => x > q.left && x < q.right && y > q.top && y < q.bottom)(o.getBoundingClientRect());
+      if (sheets.some((o) => !o.contains(e) && !e.contains(o) && o.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING && inside(o))) continue;
+      let list = e.parentElement;
+      while (list && (getComputedStyle(list).overflow === "visible" || inside(list))) list = list.parentElement;
+      if (!list) return `over a button or a clock: "${e.getAttribute("aria-label") ?? e.textContent!.trim()}" (${e.className})`;
+    }
+    return null;
   });
+
+/**
+ * On a computer his box stands still (the director, Dec 23, after the layout watch): through a whole part, at three windows, it moves at most
+ * once while a step is up, and never on its way out. And at each step as you come to it, nothing `boxFault` looks for. (`from`, `until`: as `boxRule`'s.)
+ */
+export function stillRule(part: string, { from, until }: { from?: string; until?: string } = {}) {
+  test(`on a computer the narrator's box stands still, and off every button and clock: ${part}${from ? ` from ${from}` : ""}${until ? ` until ${until}` : ""}`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "a computer's rule");
+    test.setTimeout(640_000);
+    await page.addInitScript(() => {
+      const w = window as unknown as { __moves: string[] };
+      w.__moves = [];
+      let [was, step, moves] = ["", "", 0];
+      requestAnimationFrame(function look() {
+        requestAnimationFrame(look);
+        const [root, box] = [document.querySelector<HTMLElement>(".tut-root[data-step]"), document.querySelector<HTMLElement>(".tut-box")];
+        if (!root || !box) return;
+        const at = `${box.style.left} ${box.style.top} ${box.style.width}`;
+        const talks = root.dataset.state === "line";
+        const fresh = step !== (step = talks ? root.dataset.step! : step);
+        if (fresh) moves = 0;
+        else if (at !== was && was) {
+          if (talks && ++moves > 1) w.__moves.push(`${step} moved ${moves} times: ${was} to ${at}`);
+          if (!talks && Number(getComputedStyle(box).opacity) > 0.02) w.__moves.push(`${step} moved on its way out: ${was} to ${at}`);
+        }
+        was = at;
+      });
+    });
+    const faults: string[] = [];
+    for (const [width, height] of [[1366, 768], [1886, 959], [900, 700]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/?nolanding&quick&tutorial=${part}${from ? `&at=${from}` : ""}`);
+      let last = "";
+      await expect(async () => {
+        const at = await look(page);
+        const over = at.end || (!!until && at.step === until);
+        if (!over && at.tap) {
+          if (at.step !== last) {
+            last = at.step;
+            // (Long enough for a board or a sheet still coming in, and for his one move after it.)
+            await page.waitForTimeout(450);
+            await settled(page);
+            const fault = await boxFault(page);
+            if (fault) faults.push(`${last} at ${width} x ${height}: ${fault}`);
+          }
+          await page.mouse.click(at.tap.x, at.tap.y);
+        }
+        expect(over).toBe(true);
+      }).toPass({ intervals: [60], timeout: 200_000 });
+      faults.push(...(await page.evaluate(() => (window as unknown as { __moves: string[] }).__moves)).map((m) => `${m} at ${width} x ${height}`));
+    }
+    expect(faults).toEqual([]);
+  });
+}

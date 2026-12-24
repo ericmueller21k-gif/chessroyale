@@ -296,7 +296,7 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
   const optIn = talk.lock() === "off";
   const turnOn = useTurnChatOn();
   return (
-    <div class="dv-sx-lines" role="group" aria-label={optIn ? "Your quick lines: turn on chat to send them" : "Your quick lines"}>
+    <div class="dv-sx-lines" data-tut="duel-lines" role="group" aria-label={optIn ? "Your quick lines: turn on chat to send them" : "Your quick lines"}>
       {lines.map((l, i) => (
         <button
           key={l.id}

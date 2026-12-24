@@ -125,7 +125,7 @@ describe("crates and the bundle for coins", () => {
     expect(offerLine("boss", true)).toBe(`It's one of ${BOSS_CRATES.length} bosses' crates, each equally likely, and opens without a key.`);
     expect(offerLine("gift")).toBe("It opens with a crate key.");
     expect(offerLine("bundle")).toBe(
-      "You get 3 crate keys and 3 crates. Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each equally likely.",
+      "You get 3 crate keys and 3 crates. Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter, Beta or Spring Crate, each equally likely.",
     );
   });
 });

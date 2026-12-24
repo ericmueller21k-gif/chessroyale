@@ -266,7 +266,7 @@ describe("the Handbook's numbers come from the settings", () => {
     );
     expect(t).toContain(`The Crate + Key Bundle costs ${offerPrice("bundle")} coins. ${offerLine("bundle")}`);
     expect(offerLine("boss")).toBe(`It's one of ${shopBossCrates().length} bosses' crates, each equally likely, and opens without a key.`);
-    expect(t).toContain("Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each equally likely.");
+    expect(t).toContain("Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter, Beta or Spring Crate, each equally likely.");
   });
 });
 

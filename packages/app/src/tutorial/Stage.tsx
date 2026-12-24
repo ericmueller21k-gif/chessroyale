@@ -12,7 +12,7 @@ import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { boardsIn, boxesOf, bringUp, covers, inside, openBoards, placeFor, placesFor, sameBoxes, whole, type Area } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, bringUp, covers, farFrom, inside, onKey, openBoards, placeFor, placesFor, sameBoxes, standBy, wayOf, whole, type Area, thingsIn } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -104,6 +104,10 @@ function closeOn(error: unknown): void {
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** What his place goes by is at rest once it has stood still this long (ms). */
+const REST_MS = 100;
+/** How long after he begins he looks once more at what he covers: a menu takes this long to come in (ms). */
+const LOOK_MS = 350;
 /** The scene's box and light wait this long before they go, so a step that says its next line at once keeps them on the screen. */
 const LINGER_MS = 90;
 /** The longest the fifth part's end card waits for the server to say the Welcome Chest is there (ms). */
@@ -319,7 +323,11 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const View = part.View;
   const line = cur?.line ?? null;
   const text = line?.line ? lineText(line.line) : "";
-  const boxStyle = place && { left: `${place.left}px`, top: `${place.top}px`, width: `${place.right - place.left}px`, height: `${place.bottom - place.top}px` };
+  // (A place chosen just as he was tapped on is never drawn: he goes from where he is.)
+  const stands = useRef(place);
+  if (state.kind === "line" || !stands.current) stands.current = place;
+  const box = stands.current;
+  const boxStyle = box && { left: `${box.left}px`, top: `${box.top}px`, width: `${box.right - box.left}px`, height: `${box.bottom - box.top}px` };
   return (
     <div class="tut-root" data-tutorial={part.id} data-step={step?.id ?? ""} data-state={state.kind}>
       <div class="tut-stage" ref={stage} inert>
@@ -392,8 +400,8 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
   const glideUntil = useRef(0);
   const screen = useRef("");
   const brought = useRef<{ names: string[]; until: number }>({ names: [], until: 0 });
-  /** The boards' boxes when last measured, and until when his place still follows them after a new size. */
-  const laid = useRef<{ boards: SpotBox[]; until: number }>({ boards: [], until: 0 });
+  /** What his place goes by: as last measured and since when, as it was when his place was chosen, until when it follows a new size, whether he has moved in this step, and when he looks once more at what he covers (0: he has). */
+  const laid = useRef<{ now: SpotBox[]; since: number; then: SpotBox[]; until: number; spent: boolean; lookAt: number }>({ now: [], since: 0, then: [], until: 0, spent: false, lookAt: 0 });
   const frame = useRef(onFrame);
   frame.current = onFrame;
   const says = useRef(saying);
@@ -407,6 +415,7 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
       glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     }
     const [W, H] = [root.clientWidth, root.clientHeight];
+    const wide = W >= 900;
     const moved = screen.current !== (screen.current = `${W} ${H}`);
     const names = step ? litNames(step as Step<never>) : [];
     // (A phone turned: what the part had scrolled to comes back on the screen, once the page is drawn at its new size. What it never scrolled to
@@ -424,17 +433,42 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const target = glow ? inside(glow, W, H, GLOW_LINE) : null;
     const all = target ? [...lit, target] : lit;
     const clear = (step?.clear ?? []).flatMap((n) => boxesOf(n, root));
-    const boards = boardsIn(root);
+    const from = last.current.target;
+    const way = wide && fresh && glideUntil.current && from && target ? wayOf(from, target) : [];
+    // (The opening is black: nothing under it counts.)
+    const black = step?.id === "opening";
+    const boards = black ? [] : boardsIn(root);
     const half = lit.length ? openBoards(boards, root) : [];
-    // (A board gets its new size a frame or more after the screen does: his place is chosen again with it.)
-    if (moved) laid.current.until = performance.now() + 3000;
-    const relaid = performance.now() < laid.current.until && !sameBoxes(boards, laid.current.boards);
-    laid.current.boards = boards;
+    // His place is chosen as he starts to talk, and held: a box on its way out fades where it stood. What it goes by can still move (a camera
+    // glides, a board gets its new size a frame or more after the screen does): once that's at rest he moves after it, once in a step.
+    const about = wide ? aboutOf(W, H, lit, target, boards) : null;
+    const by = [...all, ...clear, ...boards];
+    const l = laid.current;
+    if (!sameBoxes(by, l.now)) l.since = performance.now();
+    l.now = by;
+    if (moved) l.until = performance.now() + 3000;
+    if (fresh || moved) l.spent = false;
     let place = last.current.place;
-    if (!place || fresh || moved || relaid || covers(place, [...all, ...clear])) {
+    const talks = !!step && says.current;
+    const again = !!place && performance.now() - l.since >= REST_MS && !sameBoxes(by, l.then) && (performance.now() < l.until || (!l.spent && (covers(place, [...all, ...clear]) || farFrom(place, about))));
+    if (wide && place && talks && l.lookAt && performance.now() > l.lookAt && !fresh && !moved && !again) {
+      l.lookAt = 0;
+      // (A menu or a pawn still on its way in as he began: he makes way for it.)
+      const things = l.spent || black ? [] : thingsIn(root);
+      if (onKey(place, things)) {
+        const to = standBy(W, H, { lit: all, about, boards, things, was: null });
+        if (!onKey(to, things)) [place, l.spent] = [to, true];
+      }
+    }
+    if (!place || (talks && (fresh || moved || again))) {
+      l.then = by;
+      l.lookAt = performance.now() + LOOK_MS;
+      // (While a new size is still settling he may follow it as often as it takes.)
+      if (again && !fresh && !moved && performance.now() >= l.until) l.spent = true;
       const css = getComputedStyle(root);
       const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
-      place = placeFor(placesFor(W, H, all, safe), all, W >= 900 ? boards : [], clear);
+      const keep = [...clear, ...way].map((x) => ({ left: x.left, top: x.top, right: x.left + x.width, bottom: x.top + x.height, cost: 1000, px: 0 }));
+      place = wide ? standBy(W, H, { lit: all, about, boards, things: black ? [] : [...thingsIn(root), ...keep], was: fresh && !moved ? place : null }) : placeFor(placesFor(W, H, all, safe), all, clear);
     }
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;
