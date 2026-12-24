@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { asAdmin, test } from "../../e2e/helpers.ts";
 import { SIX, THEME } from "./nine.ts";
@@ -17,6 +17,9 @@ for (const PART of (process.env.TUT_PART ?? "sample").split(",")) for (const v o
     test.setTimeout(12 * 60_000);
     const page = await account(browser, v), { errors } = shooter(page, v, `tut-${PART}`), rows: Record<string, unknown>[] = [];
     page.on("pageerror", (e) => errors.push(`page error: ${String(e).slice(0, 200)}`));
+    // TUT_LONGLINES="src/file.ts,...": every spoken line of each file (a sentence in quotes) is the file's longest one, so the bubbles are at their biggest.
+    const LONG = (process.env.TUT_LONGLINES?.split(",") ?? []).map((f) => [...new Set([...readFileSync(f, "utf8").matchAll(/"([A-Z][^"\n\\]*[ ][^"\n\\]*[.!?…])"/g)].map((m) => m[1]!))].sort((x, y) => y.length - x.length)).filter((l) => l.length > 1);
+    if (LONG.length) await page.route("**/*.js", async (route) => { const r = await route.fetch(); let js = await r.text(); for (const l of LONG) for (const t of l.slice(1)) js = js.replaceAll(`"${t}"`, JSON.stringify(l[0])).replaceAll("`" + t + "`", JSON.stringify(l[0])); await route.fulfill({ response: r, body: js }); });
     await asAdmin(page); await page.goto(`/?nolanding&tutorial=${PART}${process.env.TUT_SLOW ? "" : "&quick"}${process.env.TUT_AT ? `&at=${process.env.TUT_AT}` : ""}`);
     const shot = (n: string) => page.screenshot({ path: `${OUT}/tut-${PART}-${n}--${v.id}.png`, scale: "css" });
     const read = () => page.evaluate(() => {
