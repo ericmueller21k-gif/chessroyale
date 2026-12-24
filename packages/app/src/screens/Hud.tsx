@@ -127,21 +127,21 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                 {picks.done}/{picks.of}
               </Stat>
             )}
-            {!match.final && <Stat label="Next cut" tut="next-cut">{nextCutValue(countdown, movesLeft)}</Stat>}
+            {!match.final && <Stat label="Next cut" cls="cf-next" tut="next-cut"><NextCut words={nextCutValue(countdown, movesLeft)} /></Stat>}
             {rank > 0 && !duel && (
-              <Stat label="Your place" cls={`hud-rank${inZone ? " danger" : ""}`}>
+              <Stat label={<><Long>Your </Long>place</>} cls={`hud-rank${inZone ? " danger" : ""}`}>
                 {tie && "T"}
                 <LiveNumber value={tie ?? rank} format={(x) => String(Math.round(x))} goodWhenDown />
                 <span class="muted">/{match.final ? match.final.order.length : alive.length}</span>
               </Stat>
             )}
             {me && !match.final && (
-              <Stat label="Your points" cls={`hud-score ${inZone ? "danger" : "safe"}`}>
+              <Stat label={<><Long>Your </Long>points</>} cls={`hud-score ${inZone ? "danger" : "safe"}`}>
                 <LiveNumber value={me.points} format={pts} />
               </Stat>
             )}
             {cutScore !== null && me && !match.final && (
-              <Stat label="Cut line" cls="hud-cut" tut="cut-score">
+              <Stat label={<>Cut<Long> line</Long></>} cls="hud-cut" tut="cut-score">
                 <LiveNumber value={cutScore} format={pts} />
               </Stat>
             )}
@@ -250,8 +250,12 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   );
 }
 
+/** A word the 50 v 50's top row leaves out over a narrow board (board-size.css `.cf-long`, Dec 24): "Place", "Points", "Cut", "in 11", "1 v 1 at 43". */
+const Long = ({ children }: { children: ComponentChildren }) => <span class="cf-long">{children}</span>;
+const NextCut = ({ words }: { words: string }) => <span>{words.split(/( moves|move )/).map((w, i) => (i % 2 ? <Long key={i}>{w}</Long> : w))}</span>;
+
 /** One number of the 50 v 50's top row on a computer, under its small gray label (Nov 26). */
-function Stat({ label, cls, tut, children }: { label: string; cls?: string; /** Its name for the tutorials' light. */ tut?: string; children: ComponentChildren }) {
+function Stat({ label, cls, tut, children }: { label: ComponentChildren; cls?: string; /** Its name for the tutorials' light. */ tut?: string; children: ComponentChildren }) {
   return (
     <span class="cf-stat" data-tut={tut}>
       <i>{label}</i>
