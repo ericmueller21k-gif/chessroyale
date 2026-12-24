@@ -36,6 +36,6 @@ export const CAPSULE_TEXT = {
   none: "You have no Welcome Champion Capsule to open.",
   /** The first Welcome Crate's notice, when a capsule came with it: its title, and its line below the level they open at and from it. */
   waiting: "A Welcome Crate and a Champion Capsule are waiting for you",
-  whereLocked: `The crate is under Crates and the capsule is under Champions. Both open at level\u00a0${WELCOME_GIFT.openLevel}, and neither can be traded.`,
-  where: "The crate is under Crates and the capsule is under Champions. Neither can be traded.",
+  whereLocked: `The capsule is under Champions. Both open at level\u00a0${WELCOME_GIFT.openLevel}, and neither can be traded.`,
+  where: "The capsule is under Champions. Neither can be traded.",
 } as const;
