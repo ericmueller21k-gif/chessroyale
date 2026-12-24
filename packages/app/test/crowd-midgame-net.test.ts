@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { START_FEN } from "@chessroyale/chess";
+import { estimateRating, openRating } from "@chessroyale/core";
 import { NetMatch } from "../src/net.ts";
 
 // The 50 v 50's votes during the game and Extra time in the online app (the review of #1186): a cut player can't vote (S1), "X is on
@@ -150,5 +151,22 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
     // Fewer than this page has (a match that began before the server kept them): this page's stay.
     tell({ t: "myMoves", moves: [before], upTo: "k2" });
     expect(m.moves).toHaveLength(2);
+  });
+
+  it("Est. rating is the same after a reload, and is the estimate from every move when a reveal doesn't say (an older server; Dec 24)", () => {
+    const play = (says: boolean) => {
+      const { m, tell } = app([]);
+      [[1.2, false], [0.4, false], [2, false], [0, true], [0, true]].forEach(([loss, decided], i) => {
+        tell(round(`k${i}`));
+        tell({ t: "reveal", key: `k${i}`, stage: 0, roundsPlayed: i + 1, board, fenBefore: START_FEN, bestMove: "e2e4", playedMove: "e2e4", picks: [{ playerId: "me", move: "e2e4", loss, roundScore: 5 }], ...(says ? { decided } : {}), expectedAfter: {}, bestExpected: 0.5, drawRule: "random", standings, cutoff: 0, until: now, slots: [] });
+      });
+      return m;
+    };
+    const before = play(true);
+    expect(openRating(before.moves, 3000)).toBe(estimateRating([1.2, 0.4, 2]));
+    const { m: after, tell } = app([]);
+    tell({ t: "myMoves", moves: JSON.parse(JSON.stringify(before.moves)), upTo: "k4" });
+    expect(openRating(after.moves, 3000)).toBe(openRating(before.moves, 3000));
+    expect(openRating(play(false).moves, 3000)).toBe(3000);
   });
 });

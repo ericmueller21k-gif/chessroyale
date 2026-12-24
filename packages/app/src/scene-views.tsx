@@ -299,7 +299,7 @@ function sampleMoves(): MoveRecord[] {
     .filter((_, i) => i % 2 === 0)
     .map(({ fen, move }, i): MoveRecord => {
       const loss = [0, 0.4, 2.1, 0, 5.6][i % 5]!;
-      return { stage: 0, round: i, fen, move, san: toSan(fen, move), loss, roundScore: -loss, bestMove: legalMoves(fen)[0]! };
+      return { stage: 0, round: i, fen, move, san: toSan(fen, move), loss, decided: false, roundScore: -loss, bestMove: legalMoves(fen)[0]! };
     });
 }
 

@@ -1252,7 +1252,9 @@ below):
 
 A boss battle's result page (`screens/Results.tsx`, class `boss-results`) has no stage table and no best or worst board. Its
 review (`Breakdown` with `inline`) shows under the stats, every move, with the first costly move's board open. On a computer the
-top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
+top part is left and the review right. "Est. rating" counts only your moves made while the game was open (`openRating`, `EST_RATING`), and
+"Most dangerous players" has no numbers here ([2026-12-24-est-rating-open-positions.md](../decisions/2026-12-24-est-rating-open-positions.md)).
+Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
 ("Boss alone: Cancel keeps playing...", the result page's checks).
 
 - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its

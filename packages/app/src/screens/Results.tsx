@@ -11,7 +11,7 @@ import { rich } from "../i18n/rich.ts";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
-import { GUEST_LINES, bossInText, crowdFinalists, rankedMinHumans } from "@chessroyale/core";
+import { GUEST_LINES, bossInText, crowdFinalists, openRating, rankedMinHumans } from "@chessroyale/core";
 import { limitedGuest, youngGuest } from "../account.ts";
 import { goSignUp } from "../signup-prompt.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -348,7 +348,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {overChat && actions}
         {/* Online: quick chat, for the GGs. */}
         <ChatSection match={match} />
-        {/* (Boss alone: you'd be the whole list.) */}
+        {/* (Boss alone: you'd be the whole list. A boss battle's has no ratings: they count every move, so yours would differ from the
+            review's Est. rating.) */}
         {scariest.length > 0 && !alone && (
           <div class="scariest">
             <h2 class="small muted">{t("results.dangerous")}</h2>
@@ -356,7 +357,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
               {scariest.map((s) => (
                 <li key={s.id} class={s.isYou ? "you" : ""}>
                   <PlayerName name={s.name} uid={s.uid} you={s.isYou} bot={s.isBot} />
-                  <strong>{s.rating}</strong>
+                  {!match.boss && <strong>{s.rating}</strong>}
                 </li>
               ))}
             </ol>
@@ -424,7 +425,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
       {/* A boss battle's review: every move, on the page (the first costly move's board open), no tap needed (Eric's brief). */}
       {hasReview && (
         <div class="results-review">
-          {simulBoard ? <BoardReview board={simulBoard} /> : <Breakdown inline moves={match.moves} dp={scoreDp(match.settings)} solo={!match.serverPaced} estRating={me?.rating ?? null} />}
+          {simulBoard ? <BoardReview board={simulBoard} /> : <Breakdown inline moves={match.moves} dp={scoreDp(match.settings)} solo={!match.serverPaced} estRating={openRating(match.moves, me?.rating ?? null)} />}
         </div>
       )}
       {/* A boss battle that dropped you a token: its box, over the screen (Eric, Nov 2). */}
