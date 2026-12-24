@@ -76,6 +76,48 @@ export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 1
   }, [words, min, gives]);
 }
 
+/**
+ * Names side by side in `root`, each centered at its own place (the odds' gems; each marked `data-name`): two that would come closer than
+ * `gap` px both get smaller, and so does one wider than its box. Names with room keep their size. English is never touched.
+ */
+export function useFitRow(root: RefObject<HTMLElement>, words: string, gap = 4) {
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || lang() === "en") return;
+    const go = () => {
+      const names = [...el.querySelectorAll<HTMLElement>("[data-name]")];
+      for (const n of names) Object.assign(n.style, { fontSize: "", lineHeight: "" });
+      const was = names.map((n) => ({ px: parseFloat(getComputedStyle(n).fontSize), line: getComputedStyle(n).lineHeight }));
+      const share = names.map(() => 1);
+      // (A few rounds, as a font's width doesn't scale exactly with its size; all of them in one layout a round.)
+      for (let round = 0; round < 3; round++) {
+        const at = names.map((n) => n.getBoundingClientRect());
+        const by = names.map((n, i) => Math.min(1, n.parentElement!.getBoundingClientRect().width / at[i]!.width));
+        at.forEach((a, i) => {
+          const b = at[i + 1];
+          // (The next row's first name.)
+          if (!b || b.left < a.left) return;
+          const fits = ((b.left + b.right - a.left - a.right) / 2 - gap) / ((a.width + b.width) / 2);
+          by[i] = Math.min(by[i]!, fits);
+          by[i + 1] = Math.min(by[i + 1]!, fits);
+        });
+        if (by.every((x) => x > 0.995)) return;
+        names.forEach((n, i) => {
+          if (by[i]! > 0.995) return;
+          share[i] = Math.max(SMALLEST, share[i]! * by[i]!);
+          Object.assign(n.style, { fontSize: `${was[i]!.px * share[i]!}px`, lineHeight: was[i]!.line });
+        });
+      }
+    };
+    go();
+    fitting.set(el, go);
+    void document.fonts?.ready.then(() => fitting.has(el) && go());
+    return () => {
+      fitting.delete(el);
+    };
+  }, [words, gap]);
+}
+
 /** Whether one of them is cut as it stands. */
 function tooLong(els: readonly HTMLElement[]): boolean {
   return els.some((el) => {

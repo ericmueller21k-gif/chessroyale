@@ -36,20 +36,24 @@
   gap: 1px;
 }
 /* (A gem is as wide as its English name in every language, so its neighbors stay in place: that name, not drawn, lies under the one
-   shown. A longer name, "Ungewöhnlich", first takes `--room` of the free space on each side, then a smaller font: Fit.) */
+   shown. A longer one, "Ungewöhnlich", takes the free space beside it, and gets smaller where two would touch: useFitRow.) */
 .bo-gems li::before {
   content: attr(data-en);
   grid-area: 3 / 1;
   visibility: hidden;
 }
 .bo-gems li > span {
-  --room: 6px;
+  --room: 10px;
   grid-area: 3 / 1;
   box-sizing: border-box;
   width: 0;
   min-width: calc(100% + 2 * var(--room));
   margin-inline: calc(-1 * var(--room));
-  text-align: center;
+  display: grid;
+  justify-content: center;
+}
+.bo-gems li > span > span {
+  white-space: nowrap;
 }
 .bo-gems i {
   width: 11px;
@@ -64,10 +68,6 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-/* (Six, a Boss Crate's: 8 px between them.) */
-.bo-gems.six li > span {
-  --room: 2px;
-}
 /* (A champion's twelve colors: two rows of six, "Stained Glass" on two lines.) */
 .bo-gems.many {
   display: grid;
@@ -77,40 +77,10 @@
 .bo-gems.many li::before {
   width: min-content;
 }
-.bo-gems.many li > span {
-  --room: 6px;
-}
-/* (A narrow phone's gems are 12 px apart, 14 px in the grid, and a computer's too, in half its pop-up: two long names side by side never touch.) */
-@media (max-width: 385px), (min-width: 1024px) {
-  .bo-gems:not(.six, .many) li > span {
-    --room: 4px;
-  }
-  .bo-gems.many li > span {
-    --room: 5px;
-  }
-}
-/* (One word where the English has two, "Vitrail": in the English words' box, which keeps both its lines.) */
-.bo-gems.many li > .one {
-  position: relative;
+.bo-gems.many .two {
   width: min-content;
-  min-width: 0;
-  margin: 0;
-}
-.bo-gems.many .one::before {
-  content: attr(data-en);
-  visibility: hidden;
-}
-.bo-gems.many .one > .fit {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.bo-gems.many li > .two {
-  width: min-content;
-  min-width: 0;
-  margin: 0;
-  text-align: inherit;
+  white-space: normal;
+  text-align: center;
 }
 .bo-rows {
   display: grid;
@@ -169,6 +139,9 @@
   }
   .bo-gems {
     letter-spacing: -0.2px;
+  }
+  .bo-gems li > span {
+    --room: 6px;
   }
   .bo-gems b {
     font-size: 11px;
