@@ -1,0 +1,135 @@
+diff --git a/docs/areas/match-challenges.md b/docs/areas/match-challenges.md
+index c368b94c1..083776f41 100644
+--- a/docs/areas/match-challenges.md
++++ b/docs/areas/match-challenges.md
+@@ -10,7 +10,7 @@ each earning pieces. You still have to win. Decision: [2026-12-18-match-challeng
+   `color`, `piece`, `from`, `to`, `captured`, `promotion`, `flags`, `check`), never from the screen, so the same game always gives
+   the same result and a server can check it later by replaying the game. Moves a boss's power makes between turns aren't moves
+   (a burned piece isn't "lost").
+-- **The list** (15): required: lose a piece, castle, move the same piece twice in a row, give check 3 times, capture with a pawn
++- **The list** (16): required: lose a piece, castle, move the same piece twice in a row, give check 3 times, capture with a pawn
+   twice. Bonus: capture 6 pawns, both rooks, both bishops, both knights, their queen, the same piece 3 times in a row, promote,
+   en passant, win without moving your queen, win in 30 moves or fewer, lose your queen. Two of them ("win without…", "win in…")
+   are met only by the win and can fail on the way; queen-stays and lose-queen are never dealt together.
+diff --git a/docs/areas/santa-match.md b/docs/areas/santa-match.md
+index 47ca72bdb..84a6ecfd0 100644
+--- a/docs/areas/santa-match.md
++++ b/docs/areas/santa-match.md
+@@ -141,8 +141,8 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
+ - **The grant also unlocks the board keeper's three winter boards** (Dec 19; [shop.md](shop.md), "The winter boards"): `clausCrateWon` (one read of
+   the grant's ledger op) answers the profile's `beatSanta` and `buyItem`'s check. A held win unlocks them once a person releases it; an admin's
+   test win never does, as it never grants the crate.
+-- **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token (`soloPayRoom`: a party
+-  lobby), since its prize is the crate.
++- **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token, since its prize is the crate,
++  and its coins come from the day's 30 (`soloPayRoom` "room": "This boss fight earns up to 30 coins a day."; the Snowman's match too).
+ - **The account's data**: a hold and the last day's started matches are in the download (`account-data.ts`, the store
+   `santaPrize`) and go with the account. A win saved after the account is gone settles nothing.
+ 
+diff --git a/docs/areas/scoresheets.md b/docs/areas/scoresheets.md
+index bd9d63906..bf5996266 100644
+--- a/docs/areas/scoresheets.md
++++ b/docs/areas/scoresheets.md
+@@ -69,7 +69,7 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
+   - Ranked 1 v 1 and Weekly Cup games: each side's moves (chess `etchMoves`) and a win, with the game's row (ranked.ts).
+   - 50 v 50, online raids, Classic: each person's picks the crowd played, kept on the lobby's record as rounds are played (`etch`, stored
+     under its own key only when a round adds to it, as `fair`),
+-    then a win and (a raid won) a boss beaten (lobby-do.ts `lobbyEtch`). Only a matchmade lobby, no party, no test, not resting on one
++    then a win and (a raid won) a boss beaten (lobby-do.ts `lobbyEtch`; a drawn 50 v 50 or raid is neither, for its first place too). Only a matchmade lobby, no party, no test, not resting on one
+     device's word, with another account in it.
+   - Squads: each person's own moves (a relay's, a pair's pick that played, a vote's voters for the move played; never a seat a bot played
+     that half, `squadsEtchPeople`) and a win (1st), with their reward's row (squads-do.ts `squadsEtch`), on the same rules.
+diff --git a/docs/decisions/2026-12-24-a-draw-is-no-win.md b/docs/decisions/2026-12-24-a-draw-is-no-win.md
+new file mode 100644
+index 000000000..73e604a87
+--- /dev/null
++++ b/docs/decisions/2026-12-24-a-draw-is-no-win.md
+@@ -0,0 +1,10 @@
++# A drawn 50 v 50 or raid is no win on a scoresheet
++
++Dec 24, the director's call on the pay job's finding.
++
++- **What happened:** the first place of a drawn 50 v 50 counted a win on their scoresheet, and the first place of a drawn raid a win and a
++  boss beaten. The end page, the XP, the coins and the quests all called the same game a draw.
++- **Now:** a team mode's win is the team's win. A draw counts its moves (captures, checks and the rest) and no win or boss. The Classic mode's
++  win is still its first place.
++- **Santa's and the Snowman's matches** pay as they did, from the day's 30 coins. Their end page now says "This boss fight earns up to 30
++  coins a day." It had the line for boss battles with friends.
+diff --git a/packages/server/src/lobby-do.ts b/packages/server/src/lobby-do.ts
+index be24e7153..18dde1fef 100644
+--- a/packages/server/src/lobby-do.ts
++++ b/packages/server/src/lobby-do.ts
+@@ -1129,7 +1129,8 @@ export function lobbyXpGame(
+ /**
+  * A room whose pay rests on one device's word with nobody who could ever check the boss (SOLO_PAY; the director's call 1 on Eric's option
+  * 2, Dec 3): a Boss Battle party (`party`: only its friends, and no checker is drawn from a party), a Battle Tower party's floor
+- * (`tower`) and the Hidden Boss's room (`room`: his first phase), and a boss raid everyone who took a seat in is one person (`alone`: one
++ * (`tower`) and the Hidden Boss's room (`room`: his first phase; a refereed match's too, Santa's or the Abominable
++ * Snowman's, played alone), and a boss raid everyone who took a seat in is one person (`alone`: one
+  * account, or one device for a guest; bots beside them). The tower's floors and his room were left out on Dec 3 because our server was to
+  * play their bosses (the design's PR 3); until it does, their bosses' moves are the host's alone, the same farm as a Boss Battle party's
+  * (the outside audit of Dec 4, finding 1). Its results pay coins only from the day's SOLO_PAY.coinsPerDay and drop no boss token, and the levels they reach wait (xp.ts
+@@ -1139,7 +1140,7 @@ export function lobbyXpGame(
+  * same as an honest checker who dropped. Null: neither.
+  */
+ export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tower" | null {
+-  if (rec.party) return rec.party.room ? "room" : rec.party.tower ? "tower" : "party";
++  if (rec.party) return rec.party.room || rec.party.referee ? "room" : rec.party.tower ? "tower" : "party";
+   if (!rec.overrides?.raid) return null;
+   const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
+   const owners = new Set(sat.map((id) => rec.accounts?.[id] ?? id));
+@@ -1150,14 +1151,15 @@ export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tow
+  * Scoresheets (Dec 17; docs/areas/scoresheets.md): one person's counts for a lobby's match, or undefined when it doesn't count: a lobby
+  * that may count (lobby.ts etchLobby: matchmade, no party, no test switch), not resting on one device's word (`unvouched`), with another
+  * account in it (a person alone with bots, a raid on your own: soloPayRoom's rule), and no result for nobody (the Hidden Boss's phase 2).
+- * Their picks the crowd played (LobbyRecord.etch), their win (their team's, or first place), and a raid won is a boss beaten too. Keyed
+- * by the lobby and when it was made, as its results.
++ * Their picks the crowd played (LobbyRecord.etch), their win (their team's, or Classic's first place, as lobbyXpGame's: a draw has none), and a raid
++ * won is a boss beaten too. Keyed by the lobby and when it was made, as its results.
+  */
+ export function lobbyEtch(rec: LobbyRecord, p: Pick<PendingResult, "playerId" | "result">): ResultEtch | undefined {
+   if (!etchLobby(rec) || rec.unvouched || p.result.noResult || soloPayRoom(rec)) return undefined;
+   const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
+   if (new Set(sat.map((id) => rec.accounts?.[id] ?? id)).size < 2) return undefined;
+-  const won = !p.result.abandoned && (p.result.teamWon === true || (p.result.teamWon === null && p.result.placement === 1));
++  const classic = rec.overrides?.mode !== "crowd" && !rec.overrides?.raid;
++  const won = !p.result.abandoned && (classic ? p.result.placement === 1 : p.result.teamWon === true);
+   const counts = gameEtchings(withResult(rec.etch?.[p.playerId] ?? emptyStats(), { won, bossBeaten: won && !!rec.overrides?.raid }));
+   return Object.keys(counts).length ? { game: `${rec.code}:${rec.createdAt}`, counts } : undefined;
+ }
+diff --git a/packages/server/test/scoresheets-count.test.ts b/packages/server/test/scoresheets-count.test.ts
+index f1e97365a..b2be63217 100644
+--- a/packages/server/test/scoresheets-count.test.ts
++++ b/packages/server/test/scoresheets-count.test.ts
+@@ -148,6 +148,17 @@ describe("a crowd's match (50 v 50, raids, Classic)", () => {
+     expect(lobbyEtch(rec(), res({ teamWon: false }))?.counts.wins).toBeUndefined();
+     expect(lobbyEtch(rec(), res({ abandoned: true }))?.counts.wins).toBeUndefined();
+   });
++  it("a drawn 50 v 50 or raid is no win and no boss beaten, for its first place too; Classic's first place wins", () => {
++    const drawn = res({ teamWon: null, placement: 1 });
++    expect(lobbyEtch(rec(), drawn)?.counts.wins).toBeUndefined();
++    // (Their moves in it still count.)
++    expect(lobbyEtch(rec(), drawn)?.counts.pawns).toEqual({ count: 1, moves: 0, checks: 0 });
++    const raid = lobbyEtch(rec({ overrides: { mode: "crowd", raid: true } } as Partial<LobbyRecord>), drawn);
++    expect(raid?.counts.wins).toBeUndefined();
++    expect(raid?.counts.bosses).toBeUndefined();
++    expect(lobbyEtch(rec({ overrides: { mode: "classic" } } as Partial<LobbyRecord>), drawn)?.counts.wins).toEqual({ count: 1, moves: 0, checks: 0 });
++    expect(lobbyEtch(rec({ overrides: { mode: "classic" } } as Partial<LobbyRecord>), res({ teamWon: null, placement: 2 }))?.counts.wins).toBeUndefined();
++  });
+   it("never a private lobby, a party's, a test's, one on one device's word, one person alone, or no result", () => {
+     expect(lobbyEtch(rec({ auto: undefined }), res())).toBeUndefined();
+     expect(lobbyEtch(rec({ party: {} } as Partial<LobbyRecord>), res())).toBeUndefined();
+diff --git a/packages/server/test/xp.test.ts b/packages/server/test/xp.test.ts
+index 2142d6309..87d613955 100644
+--- a/packages/server/test/xp.test.ts
++++ b/packages/server/test/xp.test.ts
+@@ -414,6 +414,9 @@ describe("each match room's XP", () => {
+     expect(gameOf(party({ tower: { fight: "f1" } })).soloPay).toBe("tower");
+     expect(soloPayRoom(party({ room: true, partyCode: "" }))).toBe("room");
+     expect(gameOf(party({ room: true, partyCode: "" })).soloPay).toBe("room");
++    // A refereed match (Santa's, the Abominable Snowman's) is played alone: the same pay, and never "with friends".
++    expect(soloPayRoom(party({ referee: true, size: 1, partyCode: "" }))).toBe("room");
++    expect(gameOf(party({ referee: true, size: 1, partyCode: "" })).soloPay).toBe("room");
+     // A raid of one person, one who left included, or one account on two devices: alone.
+     expect(soloPayRoom(raid("p1"))).toBe("alone");
+     expect(gameOf(raid("p1")).soloPay).toBe("alone");
