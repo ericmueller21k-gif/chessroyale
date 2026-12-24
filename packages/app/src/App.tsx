@@ -68,7 +68,7 @@ import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
 import { handbookPathOf, leaveLink } from "./handbook/route.ts";
-import { useMedia } from "./components/QuickChat.tsx";
+import { useMedia, WIDE } from "./components/QuickChat.tsx";
 import { LobbyChat } from "./components/LobbyChat.tsx";
 import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
@@ -131,8 +131,13 @@ const SquadsScreen = game.screen("SquadsScreen");
 const DashTap = game.screen("DashTap", null);
 const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
-/** A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). */
+/**
+ * A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). Drawn only in a window
+ * with its column (styles.css, .tower-side): a phone has its own list under the board, and drew this one too, out of sight (Dec 24).
+ */
 const SideTower = worded(({ match }: { match: GameView }) => {
+  const wide = useMedia(WIDE);
+  if (!wide) return null;
   const v = towerView(match);
   return (
     <>

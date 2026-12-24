@@ -51,6 +51,7 @@ async function comesBack(page: Page, late: { ms: number }, how: "reload" | "home
   // (A computer's list: one box from its first frame.)
   const lists = new Set(all.flatMap((f) => (f.list ? [f.list.map(Math.round).join()] : [])));
   expect(lists.size, `${at}: the list's boxes ${[...lists].join(" | ")}`).toBeLessThanOrEqual(1);
+  if (lists.size) expect(all.filter((f) => f.game && !f.list).length, `${at}: frames with the game's board and not the list`).toBe(0);
 }
 
 async function slowly(page: Page) {
