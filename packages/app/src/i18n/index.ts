@@ -187,6 +187,8 @@ function counted(n: number, forms: string[], code: Lang): string {
 /** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. `counts`: the plain numbers,
  * where `vars` has them written out ("12.500"). */
 export function fill(text: string, vars?: Vars, code: Lang = "en", counts = vars): string {
+  // (A row link's "›" goes with its last word, never alone on a second row: Dec 24.)
+  text = text.replace(/ ›$/, "\u00a0›");
   if (!vars) return text;
   return text.replace(/\{(\w+)(\|[^{}]*)?\}/g, (all, name: string, forms?: string) =>
     !(name in vars) ? all : forms ? counted(Number(counts![name]), forms.slice(1).split("|"), code) : String(vars[name]),

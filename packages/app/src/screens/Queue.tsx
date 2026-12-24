@@ -1,6 +1,6 @@
 import { Component } from "preact";
 import { t } from "../i18n/index.ts";
-import { Fit } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
 import type { LobbyPlayer } from "@chessroyale/chess";
@@ -449,11 +449,14 @@ function partyLine(p: QueueParty): string {
  */
 export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefined, filled: boolean) {
   const [keep, setKeep] = useState(keepInQueue);
+  // (Its words whole beside Exit on the narrowest phone, 320 px, in any language: smaller ones there. Dec 24.)
+  const exitRow = useRef<HTMLDivElement>(null);
+  useFitLines(exitRow, `${!!onAway} ${t("queue.keepMe")}`);
   if (!onAway) return { go: onCancel, label: t("queue.leaveQueue"), row: null };
   const stays = keep && filled;
   const go = () => (keep ? !stays && onAway() : onCancel());
   const row = (
-    <div class="fd-exit-row">
+    <div class="fd-exit-row" ref={exitRow}>
       <label class="fd-keep">
         <input
           type="checkbox"
@@ -464,7 +467,7 @@ export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefi
             rememberKeepInQueue(v);
           }}
         />
-        <span>{t("queue.keepMe")}</span>
+        <span data-fit>{t("queue.keepMe")}</span>
       </label>
       <button type="button" class="fd-btn fd-cancel fd-exit" disabled={stays} onClick={go}>
         <Fit k="queue.exit" />

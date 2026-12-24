@@ -36,6 +36,8 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   lobby still waits. All due are asked at once; one that has started, or gives no answer in a second, is forgotten. 50 v 50 and raids, not
   parties. In too late, the app asks again behind the queue screen, twice at most (App.tsx `askingAgain`; not a party's member). Tests:
   `held-seats.test.ts`, `matchmaker.test.ts`, `busy.spec.ts`.
+- **Play again** (Dec 24; [2026-12-24-layout-fixes-17.md](../decisions/2026-12-24-layout-fixes-17.md)): the result stays, its button greyed,
+  until the next queue or party screen is there (App.tsx `nextFrom`; 50 v 50 and Squads). Tests: `matchmaking.spec.ts`, `squads-play.spec.ts`.
 - **A seating that fails** (a lobby or game that couldn't be opened, or any call in it that threw: `create`, `reserve`,
   storage; docs/decisions/2026-10-17-seating-throw-puts-back.md): `form()` catches it in one place, logs it
   (`Matchmaker.form`, counted as `mm.seatThrew` when it threw, `mm.createFailed` when a create answered no), and stops

@@ -706,7 +706,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: {
         <div class="dv-draw-slot">
           {!over && snap.drawOffer === them ? (
               <div class="dv-draw" role="alert">
-                <span>{t("duel.offersDraw", { name: theirName })}</span>
+                <span class="dv-draw-words">{t("duel.offersDraw", { name: theirName })}</span>
                 <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
                   {t("duel.accept")}
                 </button>

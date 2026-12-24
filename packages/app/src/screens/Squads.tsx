@@ -76,7 +76,7 @@ function SquadsResigned({ client, actions }: { client: SquadsClient; actions: Sq
         <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
           {t("squads.home")}
         </button>
-        <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
+        <button type="button" class="btn btn-primary" disabled={actions.asking} onClick={actions.onAgain}>
           {t(actions.party ? "squads.backToParty" : "squads.queueAgain")}
         </button>
       </div>
@@ -294,7 +294,7 @@ function OutCard({ client, actions, onSpectate }: { client: SquadsClient; action
         <button type="button" class="fd-btn" onClick={onSpectate}>
           {t("squads.watchBracket")}
         </button>
-        <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
+        <button type="button" class="fd-btn primary" disabled={actions.asking} onClick={actions.onAgain}>
           {t(actions.party ? "squads.backToParty" : "squads.queueAgain")}
         </button>
       </div>
@@ -400,7 +400,7 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
         <div class="sq-card sq-after">
           <div class="sq-card-title">{rich("squads.spectatingPlaced", { place: <span class="fd-nowrap">{placementText(placed.placement)}</span> }, { squad: squadName(placed.squadId) })}</div>
           <div class="sq-card-actions">
-            <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
+            <button type="button" class="fd-btn primary" disabled={actions.asking} onClick={actions.onAgain}>
               {t(actions.party ? "squads.backToParty" : "squads.queueAgain")}
             </button>
             <button type="button" class="fd-btn" onClick={actions.onHome}>
@@ -488,7 +488,7 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
         <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
           {t("squads.home")}
         </button>
-        <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
+        <button type="button" class="btn btn-primary" disabled={actions.asking} onClick={actions.onAgain}>
           {t(actions.party ? "squads.backToParty" : "squads.playAgain")}
         </button>
       </div>
