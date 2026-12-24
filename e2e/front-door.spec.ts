@@ -300,7 +300,7 @@ test("a window over a page is the first thing Escape and Back close: the page un
   await expect(page).toHaveURL(/\/events/);
 });
 
-test("Back in a lobby or on Auto chess's page moves nothing, its address included: a reload comes back to it (Dec 24, the tapper)", async ({ page, isMobile }) => {
+test("Back in a lobby, on Auto chess's page or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper)", async ({ page, isMobile }) => {
   const path = () => page.evaluate(() => location.pathname);
   // (Not `goBack`, which waits for an address the app has already put back.)
   const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
@@ -331,4 +331,11 @@ test("Back in a lobby or on Auto chess's page moves nothing, its address include
   await page.reload();
   await expect(page.locator(".screen.lobby")).toBeVisible();
   expect(await path()).toBe(lobby);
+
+  // The Colosseum (another page's step put under it: its own way in is the town's gate).
+  await page.goto("/colosseum");
+  await expect(page.getByRole("button", { name: "Match options" })).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => (history.replaceState(null, "", "/settings"), history.pushState(null, "", "/colosseum")));
+  await back();
+  expect(await path()).toBe("/colosseum");
 });

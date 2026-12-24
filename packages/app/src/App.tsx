@@ -1658,7 +1658,7 @@ export function App() {
   // that goes during a cut has no board to note). match-wait.tsx.
   const gameOn = match instanceof NetMatch ? match.code : match ? (isSolo(match) && match.tower ? TOWER_PAGE : null) : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
   // (The address a reload comes back to it by, put back when Back moves it off: onPop.)
-  gameAddress.current = match instanceof NetMatch ? `/lobby/${match.code}` : match ? (gameOn ? "/tower" : null) : squads ? `/squads/${squads.code}` : duel instanceof NetDuel ? `/1v1/${duel.code}` : duelQueue && !duel && !duelAway ? "/1v1" : null;
+  gameAddress.current = match instanceof NetMatch ? `/lobby/${match.code}` : match ? (gameOn ? "/tower" : null) : squads ? `/squads/${squads.code}` : duel instanceof NetDuel ? `/1v1/${duel.code}` : duelQueue && !duel && !duelAway ? "/1v1" : showColosseum ? "/colosseum" : null;
   useEffect(() => {
     if (gameOn) return keepingPage(gameOn);
   }, [gameOn, match?.phase.kind, squads?.lobby?.phase]);
