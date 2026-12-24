@@ -6,7 +6,7 @@ import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { nth } from "./StageBreak.tsx";
-import { asEnglish, dec, t, type Key } from "../i18n/index.ts";
+import { asEnglish, dec, enRows, t, type Key } from "../i18n/index.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { bossIn } from "../boss-words.ts";
@@ -163,6 +163,19 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
           : placement === 1
             ? t("results.youWon")
             : "";
+  /** The line under the headline as plain words (its row in English: `enRows`). */
+  const subWords = () => {
+    const of = match.totalPlayers;
+    const inCrowd = p2Head || bossResult;
+    if (placement === 1) return inCrowd ? t("results.bestInCrowd", { of }) : t("results.youWon");
+    return inCrowd ? t("results.placeInCrowd", { name: winner, place: nth(placement), of }) : t("results.nameWon", { name: winner });
+  };
+  const leftWords = () =>
+    !left
+      ? ""
+      : resigned
+        ? [afk && t("results.missedMoves", { n: left.misses ?? 0 }), t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }), match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn")].filter(Boolean).join(" ")
+        : t("results.leftEarly");
   // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
   // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
   const bossWords = !boss || pair
@@ -287,33 +300,27 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         {left ? (
           // (Your place when you left; the match went on without you, or, solo, stopped there.)
           !alone && (
-            <p class="muted left-line">
-              {resigned
-                ? [
-                    afk && t("results.missedMoves", { n: left.misses ?? 0 }),
-                    t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }),
-                    match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn"),
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
-                : t("results.leftEarly")}
+            <p class="muted left-line" data-en-rows={enRows(leftWords)}>
+              <span>{leftWords()}</span>
             </p>
           )
         ) : (
           !alone &&
           !podium && (
-            <p class="muted es-sub">
-              {p2Head || bossResult ? (
-                placement === 1 ? (
-                  t("results.bestInCrowd", { of: match.totalPlayers })
+            <p class="muted es-sub" data-en-rows={enRows(subWords)}>
+              <span>
+                {p2Head || bossResult ? (
+                  placement === 1 ? (
+                    t("results.bestInCrowd", { of: match.totalPlayers })
+                  ) : (
+                    <>{rich("results.placeInCrowd", { name: topName }, { place: nth(placement), of: match.totalPlayers })}</>
+                  )
+                ) : placement === 1 ? (
+                  t("results.youWon")
                 ) : (
-                  <>{rich("results.placeInCrowd", { name: topName }, { place: nth(placement), of: match.totalPlayers })}</>
-                )
-              ) : placement === 1 ? (
-                t("results.youWon")
-              ) : (
-                <>{rich("results.nameWon", { name: topName })}</>
-              )}
+                  <>{rich("results.nameWon", { name: topName })}</>
+                )}
+              </span>
             </p>
           )
         )}

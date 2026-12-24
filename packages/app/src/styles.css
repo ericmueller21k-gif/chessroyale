@@ -14365,6 +14365,18 @@ button.fd-logo {
   font-size: 14px;
   color: var(--fd-muted);
 }
+/* (A line that keeps the rows its English words take, unseen under its own, so what's under it stands where it does in English.) */
+[data-en-rows] {
+  display: grid;
+}
+[data-en-rows]::before {
+  content: attr(data-en-rows);
+  visibility: hidden;
+}
+[data-en-rows]::before,
+[data-en-rows] > span {
+  grid-area: 1 / 1;
+}
 /* (The pick page's: as high as its English words make it, unseen under its own, so the stage over it is one size in every language.) */
 .bs-line[data-en] {
   display: grid;

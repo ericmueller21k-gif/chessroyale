@@ -6,7 +6,7 @@ import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { pawnLook } from "../looks.ts";
 import { nth, nthRoom } from "../screens/StageBreak.tsx";
-import { asEnglish, dec, t, told } from "../i18n/index.ts";
+import { asEnglish, dec, enRows, t, told } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { stagesAhead, type GameView, type Standing } from "../game.ts";
 
@@ -98,7 +98,9 @@ export function CrowdPodium({
   return (
     <div class="podium" ref={page}>
       <p class="pod-mode muted">{modeLine(s)}</p>
-      <h2 class="pod-head">{endWords(gameWinner, fen, s)}</h2>
+      <h2 class="pod-head" data-en-rows={enRows(() => endWords(gameWinner, fen, s))}>
+        <span>{endWords(gameWinner, fen, s)}</span>
+      </h2>
       <p class="pod-sub muted">
         {lastMove ? t("results.moveN", { n: lastMove }) : ""}
         {lastMove && oneVOne && lastMove >= oneVOne ? ` · ${t("results.oneFrom", { n: oneVOne })}` : ""}
