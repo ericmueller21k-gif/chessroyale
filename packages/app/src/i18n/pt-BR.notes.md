@@ -36,7 +36,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Default (the queue's bots-on option) | Padrão | |
 | Bots off | Sem bots | |
 | bots | bots | |
-| Unranked | Casual | |
+| Unranked (a game) | Casual | a player without a rank is "Sem rank" |
 | Classic (the mode) | Clássico | |
 | Crowd (the mode) | Povo | "Multidão" is too long beside "· 50 v 50" |
 | lobby | sala | |
@@ -64,6 +64,35 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | ban | banimento | |
 | report (a player) | denunciar | |
 | email | email | |
+| Placement (the first ranked games) | Provisório, partidas provisórias | what chess sites call a first rating |
+| tiers | Madeira, Prata, Ouro, Exemplar, Ilustre, Sublime, Radiante, Perolado, Transcendente | |
+| Rank Protection | Proteção de Rank | |
+| Battle Tower | Torre de Batalha | never "Torre" alone where it could read as the rook; the profile's line is the one exception |
+| floor (of the tower) | andar | |
+| Holiday Dungeon | Masmorra Natalina | |
+| Boss alone | Chefe solo | |
+| Chess first | Xadrez primeiro | the link under the logo is "Xadrez 1º" until it can shrink |
+| crowd (your side's players) | povo | "Povo das brancas" |
+| White / Black (the side) | brancas / pretas | "joga de brancas"; "Deu brancas" for "White wins", as Brazilians say a result |
+| streak | série | |
+| win / loss / draw | vitória / derrota / empate | V, D, E in a record |
+| leaves (leaving games) | abandonos | |
+| resign | abandonar | |
+| forfeit, withdraw | desistir | |
+| mute / unmute | mutar / desmutar | |
+| quick chat's line | frase | the tab that says only "Lines" is "Falas" |
+| blunder | capivarada | the Brazilian chess word |
+| brilliant | brilhante | |
+| reroll, swap, trade | trocar, troca | |
+| standings | classificação | |
+| pairing | emparceiramento | |
+| ride | montaria | |
+| locker / inventory | armário / inventário | |
+| Forge (the thing you spend) | Forja | the Forge Crate, Welcome Crate and Champion Capsule are names, so they stay English, feminine: "uma Welcome Crate" |
+| Welcome Chest | Baú de Boas-vindas | |
+| Last Stand / Strike | Última Defesa / Golpe | |
+| last seen | visto | |
+| sponsors | patrocinadores | "patrocínios" where the line is tight |
 
 ## Measured, not only counted
 
