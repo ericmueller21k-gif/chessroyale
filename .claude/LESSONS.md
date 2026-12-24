@@ -330,6 +330,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     restarted by one request holds the new version up to 5 minutes.
   - A test that waits on the browser's own machinery (a worker taking over) logs the browser's view of it: each worker version's running
     status from CDP's `ServiceWorker` domain. The page's open requests showed nothing, because the request that did it came and went.
+- **Nothing holds the logo but what gives up by itself** (Dec 24, [story](../docs/history/lessons.md#the-logo-that-waited-for-an-account-dec-24-2026)):
+  a wait before home shows ends on failure and silence as well as on success. Test each one with `/api` blocked and with `/api` never answering,
+  and with this device's older notes gone.
 
 ## Tests
 

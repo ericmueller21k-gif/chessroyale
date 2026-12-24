@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { named, openBossRaid, pickMode, test } from "./helpers.ts";
+import { bossAloneFromHome, named, openBossRaid, pickMode, test } from "./helpers.ts";
 
 /**
  * Coming back into an online game (packages/app/src/match-wait.tsx; docs/decisions/2026-12-24-back-into-a-match.md): from the app's first
@@ -206,6 +206,72 @@ test("a 1 v 1 being played, the app opened at its front page: back into the game
   await page.goto("/?nolanding&debug");
   await isHome(page);
   for (const p of [page, other]) await p.context().close();
+});
+
+test("a game kept to go back into, and an account that doesn't load: home as soon as without one; come late, back in only if nothing was started", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(5 * 60_000);
+  const [a, b] = await Promise.all(["Ann Late", "Bo Late"].map(async (name) => {
+    const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await named(page, name);
+    await page.goto(`/1v1?nolanding&debug&pool=late-${test.info().repeatEachIndex}`);
+    return page;
+  }));
+  for (const p of [a!, b!]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
+  const white = (await a!.evaluate(() => (window as any).duel.snapshot().you)) === "w";
+  for (const [p, uci, n] of [[white ? a! : b!, "e2e4", 1], [white ? b! : a!, "e7e5", 2]] as const) {
+    await p.evaluate((m) => (window as any).duel.move(m), uci);
+    for (const q of [a!, b!]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+  }
+  const context = a!.context();
+  const kept = (await a!.evaluate(() => localStorage.getItem("brc.1v1.current")))!;
+  expect(kept).toContain("code");
+  await a!.close();
+  const play = (page: Page) => page.getByRole("button", { name: "PLAY", exact: true });
+  // Opened at the front page, more than 2 minutes on (no waiting page left), with the game's servers as `api` has them.
+  const open = async (api: "offline" | "silent", keys: Record<string, string> = { "brc.1v1.current": kept }) => {
+    const page = await context.newPage();
+    let answer = () => {};
+    const answered = new Promise<void>((ok) => (answer = ok));
+    await page.route(/\/api\//, async (r) => {
+      if (api === "offline") return r.abort();
+      await answered;
+      await r.continue().catch(() => undefined);
+    });
+    await page.addInitScript((k) => {
+      for (const key of ["brc.matchPage", "brc.1v1.current", "brc.current", "brc.squads.current"]) localStorage.removeItem(key);
+      for (const [key, v] of Object.entries(k)) localStorage.setItem(key, v);
+    }, keys);
+    await page.goto("/?nolanding&debug");
+    return { page, answer };
+  };
+  // (A 50 v 50's or a raid's seat the same.)
+  for (const api of ["offline", "silent"] as const)
+    for (const keys of [undefined, { "brc.current": "ZZZZZ", "brc.lobby.ZZZZZ": "a-seat" }]) {
+      const { page } = await open(api, keys);
+      await expect(play(page), `${api}, ${keys ? "a 50 v 50" : "a 1 v 1"} kept: home`).toBeVisible({ timeout: 10_000 });
+      await page.close();
+    }
+  // A battle against a boss started by then, or another page open: it stays, and the 1 v 1 is still kept for the next time.
+  for (const to of ["battle", "settings"]) {
+    const { page, answer } = await open("silent");
+    const on = to === "battle" ? page.locator(".screen.game .hb-container").first() : page.getByRole("heading", { name: "Settings" });
+    await expect(play(page)).toBeVisible({ timeout: 10_000 });
+    if (to === "battle") await bossAloneFromHome(page);
+    else await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+    await expect(on).toBeVisible({ timeout: 30_000 });
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/api/me") && r.ok(), { timeout: 20_000 }), answer()]);
+    await page.waitForTimeout(2_000);
+    await expect(on).toBeVisible();
+    await expect(page.locator(".duel-screen")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("brc.1v1.current"))).toBe(kept);
+    await page.close();
+  }
+  // Home and nothing started: the account comes, and it's back in the game.
+  const idle = await open("silent");
+  await expect(play(idle.page)).toBeVisible({ timeout: 10_000 });
+  idle.answer();
+  await expect(idle.page.locator(".duel-screen .hb-container")).toBeVisible({ timeout: 20_000 });
+  for (const p of [idle.page, b!]) await p.context().close();
 });
 
 test("a raid with others and Squads, resigned and loaded again before the server answers: the board it left never shows", { tag: "@phone-only" }, async ({ page }) => {
