@@ -750,7 +750,8 @@ function retryOnReturn() {
 async function sendAgeAnswer(ok: boolean, waiting?: PendingSignIn | null): Promise<AgeAnswer> {
   const code = !ok && waiting?.kind === "email" ? { email: waiting.email, code: waiting.code } : {};
   const { age } = await api<{ age: AgeAnswer }>("/api/auth/age", { method: "POST", body: JSON.stringify({ oldEnough: ok, ...code }) });
-  if (age === "under") set({ profile: await readMe() });
+  // (That read failing isn't the answer failing: "too young" is still remembered on the device, by the caller.)
+  if (age === "under") await readMe().then((profile) => set({ profile }), () => undefined);
   return age;
 }
 
