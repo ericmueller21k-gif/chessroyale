@@ -1,6 +1,7 @@
 import { DUNGEON_TOKENS, SANTA_MATCH, SERVER_LINES } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { jsonBody } from "./body.ts";
+import { ACCOUNT_THERE } from "./ledger.ts";
 
 /**
  * The Holiday Dungeon's saving (docs/decisions/2026-12-18-dungeon-server-save.md; docs/areas/dungeon-tokens.md, "Saving"): a signed-in
@@ -230,7 +231,7 @@ export async function saveDungeonRun(
   // (No base: the run grew from no copy of the server's, so it goes in only where there's none.)
   const grewFrom = base.length ? `dungeon_runs.saved_at IN (${base.map(() => "?").join(", ")})` : "0";
   await sql.run(
-    `INSERT INTO dungeon_runs (user_id, dungeon, run, saved_at) VALUES (?, ?, ?, ?)
+    `INSERT INTO dungeon_runs (user_id, dungeon, run, saved_at) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE}
      ON CONFLICT (user_id, dungeon) DO UPDATE SET run = excluded.run, saved_at = excluded.saved_at,
        santa_lives = CASE WHEN ? AND json_extract(dungeon_runs.run, '$.lives') >= ? AND json_extract(dungeon_runs.run, '$.done') <= ? AND json_extract(dungeon_runs.run, '$.id') IS ? THEN dungeon_runs.santa_lives END
      WHERE excluded.saved_at > dungeon_runs.saved_at AND ${grewFrom}`,
@@ -238,6 +239,7 @@ export async function saveDungeonRun(
     dungeon,
     text,
     savedAt,
+    userId,
     reachedSanta(run) ? 1 : 0,
     run.lives,
     run.done ? 1 : 0,

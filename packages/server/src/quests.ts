@@ -22,7 +22,7 @@ import {
   SERVER_LINES,
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
-import { cond, leg, ledgerAccount, newId as ledgerId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
+import { ACCOUNT_THERE, cond, leg, ledgerAccount, newId as ledgerId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 import { questDropLegs } from "./coin-boost.ts";
 
 /**
@@ -358,7 +358,7 @@ export async function questStatements(
   const rows = (await rowsOf(sql, me.user)).filter((q) => q.done_at === null);
   const attempt = newId();
   const out: Stmt[] = [
-    stmt("INSERT INTO quest_games (user_id, game, attempt, at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, game) DO NOTHING", me.user, game.key, attempt, game.now),
+    stmt(`INSERT INTO quest_games (user_id, game, attempt, at) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE} ON CONFLICT (user_id, game) DO NOTHING`, me.user, game.key, attempt, game.now, me.user),
   ];
   const ops: Op[] = [];
   for (const q of rows) {

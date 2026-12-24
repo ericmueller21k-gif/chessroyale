@@ -29,6 +29,7 @@ import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report
 import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
+import { ACCOUNT_THERE } from "./ledger.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
 import { voidEtchings } from "./scoresheets-store.ts";
 
@@ -353,12 +354,13 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
   let pooled = c?.status === "pool";
   if (device && /^[A-Za-z0-9_-]{16,64}$/.test(device)) {
     await sql.run(
-      `INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES (?, ?, ?, ?)
+      `INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE}
        ON CONFLICT (device, user_id) DO UPDATE SET last_seen = excluded.last_seen WHERE fairplay_devices.last_seen < excluded.last_seen - 3600000`,
       device,
       user.id,
       now,
       now,
+      user.id,
     );
   }
   // (A resident, residents.ts: its device is recorded as anyone's, and nothing more. Evasion never bans, reviews or pools one, and it never

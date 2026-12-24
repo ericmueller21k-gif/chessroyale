@@ -74,7 +74,7 @@ import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
 import { TUTORIAL_SCHEMA, finishedParts, partsWaiting, towerBegun } from "./tutorial.ts";
-import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
+import { ACCOUNT_THERE, LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
@@ -821,7 +821,8 @@ export async function createGuest(sql: Sql, now: number, name = "Player"): Promi
   return { user: { id, name: called, icon: "♟", email: null, google_sub: null, created_at: now, pawn_color: null, resident: null, name_held: null }, token };
 }
 
-const sessionInsert = (hash: string, userId: string, now: number) => stmt("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hash, userId, now, now + SESSION_DAYS * DAY);
+const sessionInsert = (hash: string, userId: string, now: number) => 
+  stmt(`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE}`, hash, userId, now, now + SESSION_DAYS * DAY, userId);
 export async function createSession(sql: Sql, userId: string, now: number): Promise<string> {
   const token = randomToken();
   await sql.batch([sessionInsert(await sha256(token), userId, now)]);
@@ -2088,7 +2089,7 @@ function storedChatPicks(row: { lines: string | null; emoji: string | null }): S
 
 async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids: readonly string[] | null): Promise<void> {
   const v = ids === null ? null : JSON.stringify(ids);
-  await sql.run("INSERT OR IGNORE INTO chat_picks (user_id) VALUES (?)", userId);
+  await sql.run(`INSERT OR IGNORE INTO chat_picks (user_id) SELECT ? WHERE ${ACCOUNT_THERE}`, userId, userId);
   await sql.run(`UPDATE chat_picks SET ${kind === "lines" ? "lines" : "emoji"} = ? WHERE user_id = ?`, v, userId);
 }
 

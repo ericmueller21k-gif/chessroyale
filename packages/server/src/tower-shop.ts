@@ -20,7 +20,7 @@ import {
   type TowerItemId,
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
-import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opOutcome, opStatements, requestId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
+import { ACCOUNT_THERE, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opOutcome, opStatements, requestId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md; the rules: core tower-shop.ts).
@@ -131,12 +131,13 @@ async function sealHint(sql: Sql, userId: string, now: number): Promise<boolean>
   const run = await sql.first<{ id: string }>("SELECT id FROM tower_runs WHERE user_id = ? AND status = 'open' ORDER BY kind = 'solo' DESC, updated_at DESC LIMIT 1", userId);
   const key = run?.id ?? "none";
   return !!(await sql.first(
-    `INSERT INTO tower_shop (user_id, roll, at, hinted_run) VALUES (?, 0, ?, ?)
+    `INSERT INTO tower_shop (user_id, roll, at, hinted_run) SELECT ?, 0, ?, ? WHERE ${ACCOUNT_THERE}
      ON CONFLICT (user_id) DO UPDATE SET hinted_run = excluded.hinted_run WHERE tower_shop.hinted_run IS NULL OR tower_shop.hinted_run != excluded.hinted_run
      RETURNING user_id`,
     userId,
     now,
     key,
+    userId,
   ));
 }
 

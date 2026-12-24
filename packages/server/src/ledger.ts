@@ -104,6 +104,11 @@ export interface Cond {
 }
 export const cond = (sql: string, ...params: unknown[]): Cond => ({ sql, params });
 const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
+/**
+ * An insert's guard, one value (the account's id): the account is still there. An account may be deleted while another request or a match
+ * room of its is under way; a row written after that would keep its id for good (Dec 24: the account hunt, test/account-hunt.test.ts).
+ */
+export const ACCOUNT_THERE = "EXISTS (SELECT 1 FROM users WHERE id = ?)";
 /** A random id, in hex (`bytes` random bytes): a ledger id, an attempt's nonce, a purchase's ledger reference (purchases.ts). */
 export const newId = (bytes = 12) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const COLS = "op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce";
