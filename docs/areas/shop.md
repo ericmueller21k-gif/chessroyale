@@ -469,7 +469,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   per account, in one ledger op (`opKeys.snowmanWall`). Beating him in his refereed match grants a boss crate of every live boss, unopened,
   once (`opKeys.goldenPresent`).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
-  token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
+  token in (the ones you hold first in the row, in the order set as it opens, Dec 24), 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
   Its odds are in the Handbook's Crates and items (Dec 3, the money review: the terms promise every crate's odds there; `clawWinChance`).
 - **A crate's page, the crate room** (Eric, Dec 2; [2026-12-02-crate-page-v2.md](../decisions/2026-12-02-crate-page-v2.md); before it
   Nov 27's [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): every crate's page (series, Mythic, boss, the
