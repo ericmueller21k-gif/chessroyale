@@ -1,8 +1,9 @@
 **A clock at 0:00 does what it promised** (job 20, `dead-time`)
 
-Every wait in the game was measured on a phone screen at real pace, or read in the code. Three held the screen for nothing, and are fixed.
+Every wait in the game was measured on a phone screen at real pace, or read in the code. These held the screen for nothing, or never came, and are fixed.
 
 - **A boss battle's clock run out ends the battle at once.** With no move in, solo, a party and Santa's match first waited for scores that couldn't change the loss: up to 15 s for a party, up to 20 s a try in Santa's match, which could then end with no result. The Snowman's match got this fix on Dec 22; now every boss battle on a clock has it (Dash's never ends on time).
+- **With bots beside you, your clock at 0:00 now ends the battle too** (Eric's Oct 30 rule, "Out of time loses"). Your bots had their own clocks, so it went on. It's one team clock now, as a party's, and a turn costs it your time alone. A battle saved before this goes on with your clock; one already at 0:00 gets one more move.
 - **A move that comes as the clock runs out is no longer shown**, since the battle is already lost on time and it is never played.
 - **The Weekly Cup's countdown turns into round 1 within a few seconds.** It could stand at 0:00 for 20 s or more: the server kept its list for 20 s, and a viewer's app asked every 16 s.
 
@@ -23,7 +24,7 @@ Every wait in the game was measured on a phone screen at real pace, or read in t
 | Chess Town: loading; the Battle Tower's door | 4.2; 1.7 | the loading list; the door |
 
 Loading times are from a test machine without a graphics card. Every other pause is a setting, so it stays.
-**Tests:** 6 added (solo 1, party 2, Santa's match 1, the Cup's list 1, its asking 1); each failed without its fix. No existing check changed or removed. The boss clock was also run out in a browser.
+**Tests:** 10 added: solo 1, with bots 4 (Dash's own rule among them), a party 2, Santa's match 1, the Cup 2. Each fails without its fix, but for Dash's, which guards what stays. No existing check changed or removed. The clock was also run out in a browser, alone and with two bots.
 **Lane:** full, with a second reader: it changes how a match ends, and Santa's match pays a prize. `runner.ts` is shared, so every browser spec runs. No new player words.
 **Decision:** `docs/decisions/2026-12-24-dead-time.md`
 
