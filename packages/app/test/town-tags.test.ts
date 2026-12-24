@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { NAMES_CHOICE, NAMES_KEY, NAMES_LABEL, NAMES_MODES, TAG_STYLE, easeTag, loadNamesMode, nameAlpha, namesMode, namesNote, onNamesMode, saveNamesMode, setNamesMode, nearestMade, tagAlpha, tagKey, type TagKind } from "../src/town/tags.ts";
+import { NAMES_CHOICE, NAMES_KEY, NAMES_LABEL, NAMES_MODES, TAG_STYLE, easeTag, loadNamesMode, nameAlpha, namesMode, onNamesMode, saveNamesMode, setNamesMode, nearestMade, tagAlpha, tagKey, type TagKind } from "../src/town/tags.ts";
 
 /**
  * The people's name tags (Eric, Oct 28, after trying 50 bots; docs/areas/town-square.md, "Name tags"): tags show only near you by default
@@ -101,12 +101,10 @@ describe("the Names setting (Town settings, under Chat): Near you (the default) 
   afterEach(() => vi.unstubAllGlobals());
   const stub = (store: Map<string, string>) => vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 
-  it("is named in Eric's words, in this order, with the line under it", () => {
+  it("is named in Eric's words, in this order", () => {
     expect(NAMES_MODES).toEqual(["near", "everyone"]);
     expect(NAMES_LABEL).toBe("Names");
     expect(NAMES_CHOICE).toEqual({ near: "Near you", everyone: "Everyone" });
-    expect(namesNote()).toBe("Near you: names show within 5 squares of you.");
-    expect(namesNote(7)).toBe("Near you: names show within 7 squares of you.");
   });
 
   it("is near to begin with and remembered on this device once set: a reload asks again and gets the one stored; a stranger or a storage that won't answer is near", async () => {

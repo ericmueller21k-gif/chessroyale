@@ -77,9 +77,8 @@ export const CHAT_MODES: readonly ChatMode[] = ["always", "new", "off"];
 export const CHAT_MODE_LABEL: Readonly<Record<ChatMode, string>> = { always: "Chat: always on", new: "Chat: new messages only", off: "Chat: off" };
 /** What each choice is called in the town's settings sheet. */
 export const CHAT_MODE_CHOICE: Readonly<Record<ChatMode, string>> = { always: "Always on", new: "New messages", off: "Off" };
-/** "Chat background", in Town settings (Eric approved the name, Oct 28), and its line under it. */
+/** "Chat background", in Town settings (Eric approved the name, Oct 28) */
 export const CHAT_BACKGROUND_LABEL = "Chat background";
-export const CHAT_BACKGROUND_NOTE = "A soft tint behind the chat, always on while the chat shows.";
 /** The mode a tap on the icon goes to: always on, new messages, off, and round again. */
 export const nextChatMode = (m: ChatMode): ChatMode => CHAT_MODES[(CHAT_MODES.indexOf(m) + 1) % CHAT_MODES.length]!;
 

@@ -389,13 +389,6 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* The line under "Chat background" in Town settings. */
-.town-set-note {
-  margin: 0;
-  padding: 0 16px 12px;
-  color: var(--muted);
-  font: 500 13px/1.35 Archivo, system-ui, sans-serif;
-}
 /* (The tick is drawn, not text: a radio's name is its words alone.) */
 .town-set-row[aria-checked="true"]::after {
   content: "✓";

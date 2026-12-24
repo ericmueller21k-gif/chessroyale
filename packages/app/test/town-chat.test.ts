@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOWN_CHAT } from "@chessroyale/core";
-import { CHAT, CHATTER, CHAT_BACKGROUND_LABEL, CHAT_BACKGROUND_NOTE, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, ChatLog, Stick, chatBackground, chatBlurs, chatHint, chatMode, chatShows, clampBox, chatterDelay, clockText, loadChatBackground, loadChatMode, loadChatPos, nextChatMode, onChatBackground, onChatMode, onTownChatLineTap, pickChatter, saveChatBackground, saveChatMode, saveChatPos, say, setChatBackground, setChatMode, setTownChatLineTap, startChatter, tooSoonText, townTone, unsay, type ChatKind } from "../src/town/chat.ts";
+import { CHAT, CHATTER, CHAT_BACKGROUND_LABEL, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, ChatLog, Stick, chatBackground, chatBlurs, chatHint, chatMode, chatShows, clampBox, chatterDelay, clockText, loadChatBackground, loadChatMode, loadChatPos, nextChatMode, onChatBackground, onChatMode, onTownChatLineTap, pickChatter, saveChatBackground, saveChatMode, saveChatPos, say, setChatBackground, setChatMode, setTownChatLineTap, startChatter, tooSoonText, townTone, unsay, type ChatKind } from "../src/town/chat.ts";
 import { NAME_COLORS, NAME_COLOR_LIMIT, nameColorIndex, pickNameColor } from "../src/town/names.ts";
 import { skyTone, skyWeights } from "../src/town/sky.ts";
 import { ALL_HOMES, HOMES, hasTownBoss } from "../src/town/world.ts";
@@ -102,9 +102,8 @@ describe("\"Chat background\" (Eric, Oct 28: a switch in Town settings for the b
   afterEach(() => vi.unstubAllGlobals());
   const stub = (store: Map<string, string>) => vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 
-  it("is named and explained in Eric's words", () => {
+  it("is named as Eric approved", () => {
     expect(CHAT_BACKGROUND_LABEL).toBe("Chat background");
-    expect(CHAT_BACKGROUND_NOTE).toBe("A soft tint behind the chat, always on while the chat shows.");
   });
 
   it("is off to begin with, and remembered on this device once set: a reload asks again and gets the one stored; a stranger or a storage that won't answer is off", async () => {

@@ -93,7 +93,6 @@ test("name tags show only near you by default: a far figure has none, a near one
   await expect(names.getByRole("radio")).toHaveText(["Near you", "Everyone"]);
   await expect(names.getByRole("radio", { name: "Near you" })).toHaveAttribute("aria-checked", "true");
   await expect(names.getByRole("radio", { name: "Everyone" })).toHaveAttribute("aria-checked", "false");
-  await expect(sheet(page).getByText("Near you: names show within 5 squares of you.")).toBeVisible();
   const heads = await sheet(page).locator(".town-set-head").allTextContents();
   expect(heads.map((h) => h.trim()), "Names comes under Chat").toEqual(["Chat", "Names"]);
   // (The chat's own three choices are unchanged.)

@@ -12,8 +12,8 @@ import { createPortal } from "preact/compat";
 import { OnTop } from "../back-steps.ts";
 import { GearIcon } from "../components/MatchMenu.tsx";
 import { t, told } from "../i18n/index.ts";
-import { CHAT_BACKGROUND_LABEL, CHAT_BACKGROUND_NOTE, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
-import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
+import { CHAT_BACKGROUND_LABEL, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
+import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
 import { mapOn, onMapOn, setMapOn } from "./minimap.ts";
 import { FriendsIcon, GearIcon as HomeGearIcon, ShopIcon } from "../components/FrontDoor.tsx";
 import { QuestsBarIcon, QuestsDot } from "../components/QuestsOverlay.tsx";
@@ -200,20 +200,17 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
             </button>
           ))}
         </div>
-        {/* The blur's switch (the same On / Off switch as the match options'), and its line, under the chat's modes. */}
+        {/* The blur's switch (the same On / Off switch as the match options'), under the chat's modes. */}
         <div class="mm-list">
-          <button type="button" class="mm-item" role="switch" aria-checked={background} aria-describedby="town-bg-note" onClick={() => setChatBackground(!background)}>
+          <button type="button" class="mm-item" role="switch" aria-checked={background} onClick={() => setChatBackground(!background)}>
             <span class="mm-item-label">{told("town", CHAT_BACKGROUND_LABEL)}</span>
             <span class={`mm-switch${background ? " on" : ""}`} aria-hidden="true">
               {t(background ? "town.on" : "town.modeOff")}
             </span>
           </button>
-          <p class="town-set-note" id="town-bg-note">
-            {told("town", CHAT_BACKGROUND_NOTE)}
-          </p>
         </div>
         {/* Names (Oct 28): who shows a name tag, under Chat. */}
-        <div class="mm-list" role="radiogroup" aria-label={told("town", NAMES_LABEL)} aria-describedby="town-names-note">
+        <div class="mm-list" role="radiogroup" aria-label={told("town", NAMES_LABEL)}>
           <p class="town-set-head" aria-hidden="true">
             {told("town", NAMES_LABEL)}
           </p>
@@ -222,9 +219,6 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
               <span class="mm-item-label">{told("town", NAMES_CHOICE[m])}</span>
             </button>
           ))}
-          <p class="town-set-note" id="town-names-note">
-            {namesNote()}
-          </p>
         </div>
       </div>
     </div>

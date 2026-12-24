@@ -289,8 +289,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     `nameAlpha`, from positions each frame; the drawn alpha eases toward it over about 150 ms, at most half the way a frame, so a slow frame can't pop it: `easeTag`, Nov 6). It takes the smaller alpha of that and today's far-distance fade
     toward the rim (`tagFar`; `tagAlpha`). **Always shown, whatever the distance**: your own tag; a figure whose card is open (`town.hold`);
     one seated at a table with you; one walking to or from a game with you (`town.meet`, `town.leave`). The figures are always drawn; only the
-    tags go. **"Everyone"** (Town settings, under Chat: "Names", the choices "Near you" and "Everyone", the line "Near you: names show within 5
-    squares of you.") is exactly the old behavior. Remembered on this device (localStorage `brc.townNames`, `near` or `everyone`, in a try/catch).
+    tags go. **"Everyone"** (Town settings, under Chat: "Names", the choices "Near you" and "Everyone") is
+    exactly the old behavior. Remembered on this device (localStorage `brc.townNames`, `near` or `everyone`, in a try/catch).
     Test hook: `__townTags()` lists the tags drawn in the last frame.
 - **The tables' boards** (Oct 27; docs/decisions/2026-10-27-park-tables-live.md): each table's top is a flat slab drawn
   through the camera (`drawBoard` in `render.ts`; sizes `TABLE_BOARD`, pieces `TABLE_PIECES`, the clock's digits
@@ -402,8 +402,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     scroll back. The header's **chat icon** (two speech bubbles in our own drawing: always on both green, new messages the top one green and
     the bottom gray, off both gray; named "Chat: always on", "Chat: new messages only", "Chat: off") goes to the next mode on a tap. The **gear**
     beside it opens "Town settings", a small sheet over the town (the match options' look): the chat's mode as three choices (Always on, New
-    messages, Off), under them **"Chat background"** (a switch, off by default; its line: "A soft tint behind the chat, always on while the chat
-    shows.": the tint always, the blur while you type), and under Chat **"Names"** (two choices, "Near you" and "Everyone"; "Name tags", below). On a phone (and a tablet) both icons sit at the right end of the "Town
+    messages, Off), under them **"Chat background"** (a switch, off by default: the tint always, the blur while you type), and under Chat **"Names"** (two choices, "Near you" and "Everyone"; "Name tags", below). On a phone (and a tablet) both icons sit at the right end of the "Town
     square" bar's line; on a computer (in the frame) the chat icon sits right after the title and the gear alone at the right end; never over the title. The box's place and size are the same in every mode; off takes
     it away (the box is hidden and the edge chips may use its space).
   - **A line**: "[9:41] Name: message" (this device's clock, 12-hour, no am/pm; the name bold: gold for a boss and mint for a kid,
@@ -1692,7 +1691,7 @@ noted wherever a slice changed one.
   a name's tap the menu's); the header's icon (never over the title, on its line: at the right end on a phone, right after the title on a computer; always on (both bubbles green), new messages
   only (the top one), off (none) with the bubbles' colors and
   the accessible names; off hiding the box and the lines that came meanwhile showing when it's on again; remembered
-  across a reload) and the gear's "Town settings" sheet (the chat's three radios, "Chat background" as a switch with its line under them, setting
+  across a reload) and the gear's "Town settings" sheet (the chat's three radios, "Chat background" as a switch under them, setting
   the mode, closed by Escape, its X and a tap outside); the typing line for a signed-in player (80 characters, the count shown whole, one every
   15 s, a try inside the wait giving the gray "Sorry, you can't send another message for N seconds." line and nothing sent to the server, your line
   back from the server as a player in a palette color, the same all visit, Enter sending and closing typing); a greyed line with the reason for a guest
