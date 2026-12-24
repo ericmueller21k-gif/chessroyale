@@ -11,9 +11,9 @@ import { BOARD_SKINS, boardItemId, boardPrice } from "./boards.ts";
 import { CHAT_PACKS, chatPackItem, type ChatPicks } from "./chat.ts";
 import { adminFirst } from "./boss.ts";
 import { BOSS_CRATES, CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, itemChance, liveStrip, presentChance, type BossCrateDef, type CrateDef } from "./crates.ts";
-import type { ChampionsState } from "./champions.ts";
+import { championPrice, type ChampionsState } from "./champions.ts";
 import type { Rng } from "./rng.ts";
-import { PAYMENTS, QUICK_CHAT, SHOP } from "./settings.ts";
+import { PAYMENTS, QUICK_CHAT, SHOP, TRACKERS } from "./settings.ts";
 
 /** "board": the board keeper's boards in the town shop (Dec 12, boards.ts), sold only there; one on your board or none (`ShopState.board`). */
 export type ShopSlot = "king" | "chat" | "board";
@@ -250,7 +250,20 @@ export function crateAndKey(offer?: CrateOffer, priceOf: (o: ShopOffer) => numbe
 }
 
 /** How many crates a number of coins opens, each bought with its key, at the lowest price on sale (the coin packs say it, Dec 23). */
-export const cratesFor = (coins: number): number => Math.floor(coins / crateAndKey().low);
+export const cratesFor = (coins: number, priceOf: (o: ShopOffer) => number = offerPrice): number => Math.floor(coins / crateAndKey(undefined, priceOf).low);
+
+/** Something sold for coins: a Shop offer, a random champion, a Forge, or an item of SHOP_ITEMS. */
+export type PriceId = ShopOffer | "champion" | "forge" | `item:${string}`;
+/**
+ * Every price in coins now (Dec 24). A buy refused for its price carries them all, so a page left open over a sale's start or end shows
+ * every price right at once: a crate with its key adds two of them up. (An item is free while SHOP_FREE is on; a board never is.)
+ */
+export const shopPrices = (): Record<PriceId, number> => ({
+  ...(Object.fromEntries((Object.keys(SHOP.prices) as ShopOffer[]).map((o) => [o, offerPrice(o)])) as Record<ShopOffer, number>),
+  champion: championPrice(),
+  forge: TRACKERS.forgePrice,
+  ...Object.fromEntries(SHOP_ITEMS.map((i) => [`item:${i.id}`, i.slot !== "board" && SHOP_FREE ? 0 : i.price])),
+});
 
 /** What it costs, in cents, to buy at least this many coins: coins come only in packs, so the cheapest pack or packs that cover them. */
 export function centsForCoins(coins: number, packs: readonly { coins: number; cents: number }[] = PAYMENTS.packs): number {
@@ -265,7 +278,8 @@ export const shortOfCoins = (price: number, have: number): string =>
 
 /**
  * The refusal of a buy whose page showed another price than the server's (Dec 22): a page left open over a price change is never charged a
- * price it didn't show. It names the price now, and the app shows that one from then on (account.ts priceNow).
+ * price it didn't show. It names the price now, and the app shows that one from then on, and the others that came with it (shopPrices;
+ * account.ts priceNow).
  */
 export const priceMoved = (price: number): string => `The price is ${price.toLocaleString("en-US")} coins now. You weren't charged.`;
 

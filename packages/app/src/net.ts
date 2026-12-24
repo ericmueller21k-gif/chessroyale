@@ -880,6 +880,8 @@ export class NetMatch implements GameView {
       case "strike": {
         // Players who already picked see him strike too.
         if (m.key !== this.key || (this.phase.kind !== "play" && (this.phase.kind !== "scoring" || this.phase.watched))) return;
+        // (His crowns drop as he strikes, as in a solo battle: Dec 24.)
+        if (m.charges !== undefined && this.boss) this.boss = { ...this.boss, kingCharges: m.charges };
         const prev = this.phase.strike;
         const strike = { calls: m.calls, needed: m.needed, mine: !!prev?.mine, ...(m.at !== undefined ? { at: this.local(m.at), until: this.local(m.until!) } : {}) };
         // He struck: the clock stood still meanwhile, for the bots still thinking too.
