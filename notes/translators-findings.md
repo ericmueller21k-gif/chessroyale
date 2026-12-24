@@ -21,3 +21,11 @@
 - docs/areas/languages.md:39 still says a moved screen joins `SCREENS`: it's a `measureScreens` list in one of the five specs now.
 - After a deploy the Cyrillic fonts are fetched again (only the current version's cache is read): accepted.
 - A styles.css change that breaks a translation shows only on main (areas.json doesn't run the guard for it): as before the branch; decide when translations are in.
+
+## From layout fixes 16 (Dec 24): measured with de, ru, fr, pt-BR in GitHub's browser
+Shorter words needed (someone who knows the language checks them; the 1 v 1's greeting tiles at 320, 360 and partly 390 px):
+- de "Schneewahnsinn!" (soft hyphen after "Schnee"), "Nicht, solange ich stehe!" ("Nicht mit mir!")
+- ru "Да здравствует король!" ("Слава королю!"), "С праздниками!" (soft hyphen after "праздни", no room to spare), "Не пройдёте, пока я здесь!" (none yet), "Чуть-чуть не хватило!" ("Почти!")
+- fr "Pas tant que je tiens !" ("Pas devant moi !"); pt-BR "Só por cima de mim!" fits, but not in 10% wider letters
+Chat hints that still end in dots at 320 px: de "Melde dich zum Chatten an.", "Der Chat ist nur zum Lesen.", fr "Compte requis pour écrire.", ru "Чат только для чтения." (3 px)
+Guard red with de and ru: "Der Chat ist aus." / "Чат выключен." are wider than "Chat is off." and push the button beside them (queue, both parties; tablet across and computers).
