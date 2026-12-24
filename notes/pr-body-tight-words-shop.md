@@ -32,11 +32,11 @@ Eric: "a full sweep of things that can be just trimmed from a text standpoint �
 
 **Changed checks**, in `e2e/shop.spec.ts` unless named; none guards a rule in `eric.md`, though the file holds guards:
 - Twice, "You can buy crates and crate keys with coins." is visible → the special offer is visible.
-- "Show unowned" also opens the boss crate choice at 360x640 and checks it starts at its top (added; it failed before the fix).
+- Added: "the boss crate choice opens at its top from a scrolled list", at 360x640 (it fails without the fix: 106 px down).
 - Four checks and one test title say "Puddles' Mower" in place of "Puddles's Mower" (`shop.spec.ts`, `shop-room.test.ts`, `internal-handbook.test.ts`, `crates.test.ts`).
 - A bought Winter Crate says "Added to your crates.You bought a Winter Crate." → "Added to your crates."
 
-**Tests here:** typecheck; four unit files (97 tests); 14 shop, coins and Stripe e2e runs and the Welcome Chest spec on phone and computer; the Welcome Crate spec (phone only). After the last three commits: typecheck, ten unit files (296 tests), and "Show unowned", the 20th level's boss crate (both on phone and computer) and Puddles' greenhouse (phone only). Shop, coins, checkout, delete, a crate's page, the Welcome Crate and the boss crate choice were looked at in all eight key sizes. Stills: branch `stills/tight-words-shop`. The Mower's id is unchanged and nothing is stored or looked up by its name; its measured hash in `ride-cells.ts` is new because it covers the whole file, and its drawing is the same. Note: `docs/decisions/2026-12-24-shop-words.md`.
+**Tests here:** typecheck; four unit files (97 tests); 14 shop, coins and Stripe e2e runs and the Welcome Chest spec on phone and computer; the Welcome Crate spec (phone only). After the follow-ups: typecheck, ten unit files (296 tests), and in e2e "Show unowned" (a guard, unchanged) and the 20th level's boss crate on phone and computer, the new test and Puddles' greenhouse on the phone. Shop, coins, checkout, delete, a crate's page, the Welcome Crate and the boss crate choice were looked at in all eight key sizes. Stills: branch `stills/tight-words-shop`. The Mower's id is unchanged and nothing is stored or looked up by its name; its measured hash in `ride-cells.ts` is new because it covers the whole file, and its drawing is the same. Note: `docs/decisions/2026-12-24-shop-words.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
