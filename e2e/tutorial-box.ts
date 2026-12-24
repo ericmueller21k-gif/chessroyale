@@ -165,8 +165,8 @@ const boxFault = (page: Page) =>
   });
 
 /**
- * On a computer his box stands still (the director, Dec 23, after the layout watch): through a whole part, at three windows, it moves at most
- * once while a step is up, and never on its way out. And at each step as you come to it, nothing `boxFault` looks for. (`from`, `until`: as `boxRule`'s.)
+ * On a computer his box stands still (the director, Dec 23, after the layout watch): through a whole part, at three windows, it never moves
+ * while a step is up, nor on its way out. And at each step as you come to it, nothing `boxFault` looks for. (`from`, `until`: as `boxRule`'s.)
  */
 export function stillRule(part: string, { from, until }: { from?: string; until?: string } = {}) {
   test(`on a computer the narrator's box stands still, and off every button and clock: ${part}${from ? ` from ${from}` : ""}${until ? ` until ${until}` : ""}`, async ({ page }, info) => {
@@ -185,7 +185,7 @@ export function stillRule(part: string, { from, until }: { from?: string; until?
         const fresh = step !== (step = talks ? root.dataset.step! : step);
         if (fresh) moves = 0;
         else if (at !== was && was) {
-          if (talks && ++moves > 1) w.__moves.push(`${step} moved ${moves} times: ${was} to ${at}`);
+          if (talks) w.__moves.push(`${step} moved ${++moves} ${moves > 1 ? "times" : "time"}: ${was} to ${at}`);
           if (!talks && Number(getComputedStyle(box).opacity) > 0.02) w.__moves.push(`${step} moved on its way out: ${was} to ${at}`);
         }
         was = at;
@@ -202,8 +202,8 @@ export function stillRule(part: string, { from, until }: { from?: string; until?
         if (!over && at.tap) {
           if (at.step !== last) {
             last = at.step;
-            // (Long enough for a board or a sheet still coming in, and for his one move after it.)
-            await page.waitForTimeout(450);
+            // (Longer where a sheet or a menu has just opened: he began before it stood still, and jumped up to 0.35 s later. The layout watch, Dec 24.)
+            await page.waitForTimeout(["sheet", "play", "roll"].includes(last) ? 600 : 450);
             await settled(page);
             const fault = await boxFault(page);
             if (fault) faults.push(`${last} at ${width} x ${height}: ${fault}`);

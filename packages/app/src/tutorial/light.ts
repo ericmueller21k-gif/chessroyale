@@ -63,6 +63,26 @@ export function boxesOf(name: string, root: HTMLElement): SpotBox[] {
   return [{ top: b.top + row * s, left: b.left + col * s, width: s, height: s, radius: 0, scale: 1 }];
 }
 
+/** How long at most he waits for what a step lights to come in (ms). */
+const COMES_IN_MS = 600;
+/**
+ * Waits until what a step lights is drawn and stands still: a sheet slides up, a menu opens. He begins after it, so his box is placed once, by
+ * where it ends up.
+ */
+export async function cameIn(names: readonly string[]): Promise<void> {
+  const things = names.filter((n) => !SQUARE.test(n));
+  const end = performance.now() + COMES_IN_MS;
+  const coming = () => {
+    const els = things.map(named);
+    if (els.some((e) => !e.length)) return true;
+    return document.getAnimations().some((a) => {
+      const on = a.playState === "running" && a.effect instanceof KeyframeEffect && a.effect.getComputedTiming().endTime !== Infinity ? a.effect.target : null;
+      return !!on && els.flat().some((e) => on.contains(e));
+    });
+  };
+  while (coming() && performance.now() < end) await new Promise(requestAnimationFrame);
+}
+
 /** Brings what `name` lights to the middle of the page it's on (a phone's page is longer than its screen). */
 export const bringUp = (name: string): void => (named(SQUARE.exec(name)?.[2] ?? name)[0] ?? document.querySelector(".tut-stage .board.hb"))?.scrollIntoView({ block: "center" });
 

@@ -22,6 +22,8 @@ export interface RunnerHost {
   typeMs(line: Line): number;
   /** A step of the part threw: the tutorial can't go on. */
   failed(error: unknown): void;
+  /** What a step lights is drawn and has stopped coming in. */
+  ready?(names: readonly string[]): Promise<void>;
   /** The skip-ahead's dark, in and out. */
   dark(on: boolean): Promise<void>;
 }
@@ -127,6 +129,8 @@ export class Runner<D> {
     if (this.left) return;
     // (Nothing to say and nothing to tap: a moment of the match that just plays.)
     if (!linesOf(s as Step<never>).length && !s.only) return this.finish();
+    await this.host.ready?.(litNames(s as Step<never>));
+    if (this.left) return;
     this.line(0);
   }
 
