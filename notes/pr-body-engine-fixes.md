@@ -26,7 +26,7 @@ Two fixes from the engine audit of Dec 23. Full lane: scoring and fair play.
 
 **Changed checks, old → new:** none changed or removed. New: two in `top-cache.test.ts`, three in `device-trust.test.ts`, and `judges.spec.ts` also checks that neither device searches a position twice. The main check of each fix fails on the old code. No guard of `docs/rules/eric.md` is touched.
 
-**Tests, with main merged in (#1738):** the full typecheck passes, and so do 11 unit test files (276 tests) and `judges.spec.ts` and `eval-bar.spec.ts` on the computer project. One eval bar test is skipped there, and the phone project wasn't run locally. CI runs every spec for this PR.
+**Tests, with main merged in (#1738):** the full typecheck passes, and so do 11 unit test files (276 tests). `judges.spec.ts` (made for the computer project only) and `eval-bar.spec.ts` (computer and phone) pass. CI runs every spec for this PR.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
