@@ -250,7 +250,8 @@
   box-sizing: border-box;
   display: grid;
   gap: 4px;
-  width: min(270px, 100%);
+  /* (As wide as its row needs, the longest name whole, up to the card.) */
+  min-width: min(270px, 100%);
   margin: 2px auto;
   padding: 6px 10px;
   border: 2px solid #3a2405;
@@ -261,6 +262,22 @@
 .reveal-etch-head {
   font-size: 12px;
   font-weight: 800;
+}
+/* (A phone whose card is narrower than the longest row: a smaller name, on two lines where one is still too short, in the same height.) */
+@media (max-width: 423px) {
+  .reveal-etch {
+    padding-inline: 8px;
+  }
+  .reveal-etch .ss-row {
+    column-gap: 5px;
+  }
+  .reveal-etch .ss-row-name {
+    margin-block: -1px;
+    font-size: 11px;
+    line-height: 12px;
+    white-space: normal;
+    overflow: visible;
+  }
 }
 
 /* ---- A 1 v 1 (part 3, Dec 17; DuelEtchings.tsx): the pop in a player's strip, their pawn's tap and its card. ---- */

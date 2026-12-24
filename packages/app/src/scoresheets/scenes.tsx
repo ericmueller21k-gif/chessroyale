@@ -113,7 +113,7 @@ export function ForgeCrateRevealScene() {
 const opened = (id: string, def: string, color: string, seed: number, etched = false) => {
   // (The etched one shiny too: the most a card can hold.)
   const item = { id, def, color, blemish: etched ? 1 : 40, seed };
-  return { item, roll: { fischer: false, ...item }, ...(etched ? { etching: { etching: tierEtchings("gold")[0]!.id, tier: "gold" as const } } : {}) };
+  return { item, roll: { fischer: false, ...item }, ...(etched ? { etching: { etching: "knights-by-king", tier: "gold" as const } } : {}) };
 };
 /**
  * Scene `bonus-opening` (Dec 23): a crate opening with a bonus item, playing from its start: the first card, "BONUS!", the bonus crate's

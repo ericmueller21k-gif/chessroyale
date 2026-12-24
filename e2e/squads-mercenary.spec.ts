@@ -316,6 +316,53 @@ test("the shop between rounds, a Stockfish token, a Time chip and a shield: boug
   expect(await page.evaluate(() => (window as any).__banners)).toContainEqual(expect.objectContaining({ key: s.key, board: canceled.board, kind: "shield" }));
 });
 
+/**
+ * Dec 24: beside the side menu and the columns the shop and the knocked-out card stood on the window's middle, 135 px off the board's, with
+ * the round's card cut in half behind them. Set in the page, on a real lobby's shop: no message from the server after that.
+ */
+test("on a computer the shop and the knocked-out card stand on the board's middle, the round's card hidden behind them and back, counting, once the shop is", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "a computer's windows");
+  test.setTimeout(120_000);
+  await named(page, "Tess");
+  await page.goto(`/squads/test/pairs?${new URLSearchParams({ nolanding: "", debug: "", clock: "120,0,3,0", mode: "mercenary" })}`);
+  await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Got it" }).click({ timeout: 30_000 });
+  await page.evaluate(() => {
+    const s = (window as any).squads;
+    s.onMessage = () => undefined;
+    for (const m of s.matches.values()) if (m.state === "break") m.startsAt = Date.now() + 90_000;
+    s.wallets.find((w: any) => w.squadId === s.mySquad.id).shop.until = Date.now() + 90_000;
+    s.emit();
+  });
+  const card = page.locator(".sq-banner");
+  const centered = async (sel: string) => {
+    for (const [width, height] of [[900, 700], [1366, 768], [1536, 730], [1886, 959]] as const) {
+      await page.setViewportSize({ width, height });
+      const off = () =>
+        page.evaluate((sel) => {
+          const mid = (q: string) => ((r) => r.left + r.width / 2)(document.querySelector(q)!.getBoundingClientRect());
+          return Math.abs(mid(sel) - mid(".board-area .board-row > .board-wrap"));
+        }, sel);
+      await expect.poll(off, { message: `${sel} at ${width} × ${height}: off the board's middle` }).toBeLessThanOrEqual(1);
+      await expect(card).toBeHidden();
+    }
+  };
+  await centered(".mc-shop");
+  await page.locator(".mc-shop-hide").click();
+  await expect(card).toBeVisible();
+  const left = await page.evaluate(() => {
+    const until = [...(window as any).squads.matches.values()].find((m: any) => m.state === "break").startsAt;
+    return Math.abs(Number(document.querySelector(".sq-banner-count")!.textContent) - (until - Date.now()) / 1000);
+  });
+  expect(left, "the card's count, seconds off").toBeLessThanOrEqual(1.5);
+  await page.evaluate(() => {
+    const s = (window as any).squads;
+    s.placed = { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
+    s.emit();
+  });
+  await centered(".sq-out");
+});
+
 test("who each squad plays, the bracket's headings and its squads' names are whole at every size they show at (Dec 22: \"Round 2 · v Bisho…\", \"Final · Team v…\"), a squad in sudden death's row too, Mercenary and Classic", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(120_000);
   for (const touch of [false, true]) {

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
 import { squadsVotes, type NetSquadsLobby, type SquadsPlacement } from "@chessroyale/chess/squads";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
@@ -348,9 +348,40 @@ function MyTokens({ client }: { client: SquadsClient }) {
   return <TokenBreakdown log={m.tokenLog} sides={m.sides} mine={m.sides.findIndex((s) => s.squadId === sq!.id)} />;
 }
 
+/**
+ * How far the board's middle is from the window's, on the arena as `--sq-off`: the shop and the knocked-out card stand on the board's middle
+ * (styles.css). Beside the side menu and the columns that's not the window's; on a phone it's 0. Measured after every render, and as the
+ * window or the board changes size.
+ */
+function useBoardOff() {
+  const seen = useRef<{ ro: ResizeObserver; board: Element | null } | null>(null);
+  useLayoutEffect(() => {
+    const arena = document.querySelector<HTMLElement>(".sq-arena");
+    if (!arena) return;
+    const board = () => arena.querySelector(".board-area .board-row > .board-wrap");
+    const measure = () => {
+      const b = board()?.getBoundingClientRect();
+      const off = b ? Math.round(b.left + b.width / 2 - document.documentElement.clientWidth / 2) : 0;
+      const v = `${off}px`;
+      if (arena.style.getPropertyValue("--sq-off") !== v) arena.style.setProperty("--sq-off", v);
+    };
+    seen.current ??= { ro: new ResizeObserver(measure), board: null };
+    const now = board();
+    if (now !== seen.current.board) {
+      seen.current.ro.disconnect();
+      seen.current.ro.observe(arena);
+      if (now) seen.current.ro.observe(now);
+      seen.current.board = now;
+    }
+    measure();
+  });
+  useLayoutEffect(() => () => seen.current?.ro.disconnect(), []);
+}
+
 /** The bracket phase: your match, or watching (with the bracket in the panel). */
 function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
   const [spectating, setSpectating] = useState(false);
+  useBoardOff();
   const computer = useMedia(COMPUTER_LAYOUT);
   const lobby = client.lobby!;
   const mine = client.mySquad;
