@@ -24,10 +24,18 @@ const record = () => {
   requestAnimationFrame(frame);
 };
 
+/** Where `selector` is, once it's there: found and measured in one step (a locator's boundingBox is two, and null if a screen is swapped between them). */
+async function boxOf(page: Page, selector: string): Promise<number[]> {
+  const box = await page.waitForFunction((s) => {
+    const r = document.querySelector(s)?.getBoundingClientRect();
+    return r?.width ? [r.x, r.y, r.width, r.height] : null;
+  }, selector);
+  return (await box.jsonValue())!;
+}
+
 /** Loads the page again with the match's code 0.7 s late and the server's messages `late` ms late: every frame until the game is in. */
 async function comesBack(page: Page, late: { ms: number }, how: "reload" | "home") {
-  const board = await page.locator(".screen.game .board-row > .board-wrap .hb-container").boundingBox();
-  const was = [board!.x, board!.y, board!.width, board!.height];
+  const was = await boxOf(page, ".screen.game .board-row > .board-wrap .hb-container");
   if (how === "reload") await page.reload();
   else await page.goto("/?debug");
   const frames = () => page.evaluate(() => (window as unknown as { __back: Frame[] }).__back);
@@ -99,10 +107,10 @@ test("back into a 50 v 50, by a reload and from home: its own page from the firs
   // No answer at all: the page stays as it is and says so, with a way home. Nothing is resigned: opened again, it's back in the match.
   late.ms = Infinity;
   await page.reload();
-  const waiting = await page.locator(".mw-board").boundingBox();
+  const waiting = await boxOf(page, ".mw-board");
   const out = page.getByRole("alert").filter({ hasText: "Can't reach HunChess right now." });
   await expect(out).toBeVisible({ timeout: 15_000 });
-  expect(await page.locator(".mw-board").boundingBox()).toEqual(waiting);
+  expect(await boxOf(page, ".mw-board")).toEqual(waiting);
   // (Its boxes are another window's once this one changes size: the logo, the way home still there.)
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.width, height: size.height - 60 });
@@ -231,7 +239,7 @@ test("back into a 1 v 1 on a computer: the side menu waits where it was too", as
   const page = pages[0]!;
   await expect(page.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
   const late = await slowly(page);
-  const places = async (board: string) => [await page.locator(".gm-frame > .fd-side").boundingBox(), await page.locator(board).boundingBox()].map((b) => [b!.x, b!.width].map(Math.round));
+  const places = async (board: string) => [await boxOf(page, ".gm-frame > .fd-side"), await boxOf(page, board)].map(([x, , width]) => [x!, width!].map(Math.round));
   const was = await places(".duel-screen .hb-container");
   late.ms = 2500;
   await page.reload();
