@@ -5227,21 +5227,20 @@ export const RANKED_1V1 = {
  * The 1 v 1 bot's and the town bots' moves while Maia isn't there (loading, failed, late, a device that can't run it): a bot rated `upTo`
  * or under plays the bosses' stand-in (easyDraw, BOSS_STAND_IN) with its own `draw`, from a search of `nodes`, small enough for a phone in a
  * bullet game; above it, Stockfish at its rating. Its own draw, because the bosses' is set against their powers and lost nearly every
- * plain game; and Stockfish at a bot's rating is much weaker than Maia there from about 1100 up
+ * plain game; and Stockfish at a bot's rating is weaker than Maia there from 900 up (8% at 1300)
  * (docs/decisions/2026-12-24-town-bots-no-maia.md; reports/town-bots.md).
  */
 export const BOT_STAND_IN = {
   upTo: 2500,
   nodes: 40_000,
   draw: [
-    [700, 10],
-    [900, 10],
-    [1100, 9],
-    [1300, 8],
-    [1500, 6.5],
-    [1700, 6],
-    [2000, 4],
-    [2500, 2],
+    [600, 9.7],
+    [700, 7.7],
+    [900, 7.2],
+    [1300, 6.9],
+    [1500, 5.8],
+    [2000, 4.6],
+    [2500, 2.6],
   ] as readonly (readonly [number, number])[],
 };
 
