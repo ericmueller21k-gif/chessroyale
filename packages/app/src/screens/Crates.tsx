@@ -255,11 +255,13 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   const { profile } = useAccount();
   const locker = profile?.locker;
   // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted).
-  const [resume] = useState(() => {
+  const [resume, setResume] = useState(() => {
     const u = getUnseen();
     if (!u || !anyCrate(u.crate) || (locker && !locker.items.some((i) => i.id === u.item.id))) return null;
     return u;
   });
+  // (Shown once: closed, its crate's Open opens the next one, never this reveal again. Dec 24.)
+  const resumed = () => setResume(null);
   const [open, setOpen] = useState<CrateDef | null>(() => (resume && !isWelcomeCrate(resume.crate) ? anyCrate(resume.crate)! : ((!resume && at && anyCrate(at)) || null)));
   const [direct, setDirect] = useState(!resume && !!open);
   // The Welcome Crate row open (1 or 2); an unseen one's reveal resumes on its own row.
@@ -280,10 +282,10 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   useChestShown();
   const chest = chestWaits();
   if (picking) return <BossPickPage onBack={() => setPicking(false)} />;
-  if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} direct={direct} onBack={() => (setDirect(false), setOpen(null))} />;
+  if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} direct={direct} onResumed={resumed} onBack={() => (resumed(), setDirect(false), setOpen(null))} />;
   if (welcomeOpen !== null) {
     const row = welcome.find((r) => r.n === welcomeOpen)!;
-    return <WelcomePage row={row} resume={resumeRow !== null && welcomeOpen === resumeRow ? (resume ?? undefined) : undefined} onBack={() => setWelcomeOpen(null)} />;
+    return <WelcomePage row={row} resume={resumeRow !== null && welcomeOpen === resumeRow ? (resume ?? undefined) : undefined} onResumed={resumed} onBack={() => (resumed(), setWelcomeOpen(null))} />;
   }
   // The page, top to bottom (Eric, Nov 25: "refactor this page a bit"; docs/decisions/2026-11-25-crates-page-tidy.md): your keys and
   // crates; Ready to open (every crate you can open now: Welcome Crates still to open, the crates you hold, a boss crate to choose); your
@@ -872,7 +874,7 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
  * Open (greyed with its reason when it can't open), what's inside by tier, the bonus crate's odds and Colors and purity, closed. With
  * everything closed it fits a phone's screen.
  */
-function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef; resume?: Unseen; direct?: boolean; onBack: () => void }) {
+function CratePage({ crate, resume, direct = false, onResumed, onBack }: { crate: CrateDef; resume?: Unseen; direct?: boolean; /** Its opening closed: `resume` has been shown. */ onResumed: () => void; onBack: () => void }) {
   // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21. `direct`, the same for this page's whole life:
   // the layer opened at it, so Back is the layer's, to the screen you came from.)
   if (!direct) useInnerStep(onBack);
@@ -958,7 +960,7 @@ function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef;
           crate={crate}
           force={boss ? {} : { fischer: forceFischer, shiny: forceShiny, ...(forceBonus ? { bonus: forceBonus } : {}) }}
           resume={resume}
-          onClose={() => setOpening(false)}
+          onClose={() => (setOpening(false), onResumed())}
         />
       )}
       <RoomStage art={boss ? <BossCrateArt crate={boss} /> : <look.Crate />} onBack={onBack} onArt={canOpen ? () => setAskOpen(true) : undefined} />
@@ -1117,7 +1119,7 @@ const CrateOdds = memo(
  * (its row's line: "Finish 25 games to unlock", "Reach level 5 to open", "Ready", "Opened" with its ride), and every ride it can give (each equally likely), in the HunChess colorway,
  * with no purity anywhere. "▶ Open" opens a ready one (greyed until then, and once it's opened), with the Crates tab's own strip and reveal.
  */
-function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Unseen; onBack: () => void }) {
+function WelcomePage({ row, resume, onResumed, onBack }: { row: WelcomeRowView; resume?: Unseen; onResumed: () => void; onBack: () => void }) {
   // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21.)
   useInnerStep(onBack);
   const [opening, setOpening] = useState(!!resume);
@@ -1126,7 +1128,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
   return (
     <div class={`crate-page crate-room welcome-page crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": ROOM_TINT.hunchess }}>
       {peek}
-      {opening && <CrateOpening crate={WELCOME_CRATE} force={{}} resume={resume} onClose={() => setOpening(false)} />}
+      {opening && <CrateOpening crate={WELCOME_CRATE} force={{}} resume={resume} onClose={() => (setOpening(false), onResumed())} />}
       {/* (The crate room as every crate's page, Dec 2: the stage, then its name and state in its gold and black.) */}
       <div class={`welcome-crate-hero ${row.state}${welcomeHeld(row) ? " locked level-locked" : ""}`}>
         <RoomStage

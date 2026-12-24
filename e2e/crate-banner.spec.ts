@@ -486,6 +486,42 @@ test("crates: Done on the first card goes to the bonus, and leaving during its o
   expect((await lockerOf(page)).items, "the same two items").toHaveLength(2);
 });
 
+/**
+ * An opening is shown once and never costs a second crate (Dec 24): after a reload brings its reveal back, Done and Open open the next
+ * crate (the same reveal showed again and nothing opened); and an Open whose answer was lost on the way shows its item at the next Open
+ * (it used up another crate, or, with none left, said you needed one).
+ */
+test("crates: a reveal that came back after a reload isn't shown again, and an Open whose answer was lost shows its item at the next Open", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const { layer, card } = bonusParts(page);
+  const open = page.getByRole("button", { name: /Open · 1 key/ });
+  const items = async () => (await lockerOf(page)).items.map((i) => i.id);
+  await named(page, "Once Opener");
+  await giveCrates(page, "beta-001", 2, 2);
+  await page.goto("/shop?crates");
+  await page.locator('.crate-row[data-crate="beta-001"]').click();
+  await open.click();
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), UNSEEN)).not.toBeNull();
+  await page.reload();
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  const first = await items();
+  await card.getByRole("button", { name: "▶ Done" }).click();
+  await expect(layer).toHaveCount(0);
+
+  // The last crate: the server opens it, and neither answer (the try and its retry) reaches the phone.
+  await page.route("**/api/locker/open", async (r) => (await r.fetch(), await r.abort()));
+  await open.click();
+  await expect(layer.locator(".cox-status.error")).toBeVisible({ timeout: 20_000 });
+  const both = await items();
+  expect(both.length, "the next crate opened").toBeGreaterThan(first.length);
+  await page.unroute("**/api/locker/open");
+  await layer.getByRole("button", { name: "▶ Done" }).click();
+  await open.click();
+  await expect(card).toBeVisible({ timeout: 40_000 });
+  await expect(layer.locator(".cox-status.error")).toHaveCount(0);
+  expect(await items(), "the same opening's items, no other crate").toEqual(both);
+});
+
 test("crates: Wear on the first card wears it and the bonus still comes; Open another waits for the bonus, then opens another", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const { layer, card, bonus, pair } = bonusParts(page);

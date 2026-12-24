@@ -88,7 +88,7 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
   const pick = (boss: string) => {
     const request = newRequestId();
     dispatch({ kind: "pick", boss, request });
-    playClawOnServer(boss, request, testSeed())
+    playClawOnServer(boss, testSeed())
       .then((answer) => dispatch({ kind: "answer", answer }))
       .catch((e: unknown) => dispatch({ kind: "refused", message: e instanceof Error ? e.message : t("claw.refused") }));
   };

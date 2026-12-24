@@ -379,6 +379,31 @@ async function postOnce<T>(path: string, body: object, request = newRequestId())
 const ACTION_RETRY_MS = 800;
 
 /**
+ * Whether an action's answer never came (none, the site's gate, the server's own error, one cut off on the way): it may have gone through.
+ * Only our server's refusal, a 4xx, says nothing did.
+ */
+const answerLost = (e: unknown): boolean => {
+  const { status } = e as { status?: number };
+  return status === undefined || status < 400 || status >= 500;
+};
+/**
+ * postOnce for an action that takes something of yours (a crate opened, a token played), its id kept in `asked` for `what` while its
+ * answer is lost, as a coin buy's is (sendBuy): the next tap asks about the same one and shows what it gave, never spending another.
+ */
+async function postKept<T>(what: string, path: string, body: object): Promise<T> {
+  const request = asked.get(what) ?? newRequestId();
+  asked.set(what, request);
+  try {
+    const r = await postOnce<T>(path, body, request);
+    asked.delete(what);
+    return r;
+  } catch (e) {
+    if (!answerLost(e)) asked.delete(what);
+    throw e;
+  }
+}
+
+/**
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
  * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again. While the servers are busy
  * it's asked again and again, for CAPACITY.overload.retry.accountMs; `waiting` is told at each busy answer and as it's asked again, and
@@ -1186,7 +1211,7 @@ async function sendForgeBuy(price: number): Promise<ForgeView> {
     return r.forge;
   } catch (e) {
     const status = (e as { status?: number }).status;
-    const lost = status === undefined || status < 400 || status >= 500;
+    const lost = answerLost(e);
     // (Another price keeps its id, as sendBuy's does.)
     if (!lost && !notePrice("forge", e)) asked.delete("forge");
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
@@ -1278,11 +1303,11 @@ export const tokenCount = (boss: string): { tokens: number; keys: number } => {
 
 /**
  * Buys a boss's crate inside its shop (`way`: 3 of its tokens, or a token and a crate key) into your inventory, unopened (Nov 2: the
- * Crates tab opens it, `openCrate`), on the server, in one transaction (server/boss-tokens.ts), once (postOnce). Your locker comes back
+ * Crates tab opens it, `openCrate`), on the server, in one transaction (server/boss-tokens.ts), once (postKept). Your locker comes back
  * with it. Throws the server's message (not enough, the shop resting).
  */
 export async function buyBossCrateOnServer(crate: string, way: "tokens" | "key"): Promise<void> {
-  const r = await postOnce<{ crate: string; locker: Locker }>("/api/shop/boss-crate", { crate, way });
+  const r = await postKept<{ crate: string; locker: Locker }>(`boss-crate:${crate}:${way}`, "/api/shop/boss-crate", { crate, way });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
 }
 
@@ -1296,29 +1321,19 @@ export interface ClawAnswer {
 
 /**
  * Boingo's claw machine (Nov 6): one of `boss`'s tokens in, and the server decides at once whether it won that boss's crate (one
- * transaction: server/claw.ts). `request`: this play's own id, made once per coin, so asking again after a hiccup (no answer, or the
- * server's own error) answers the same play and never spends a second token. Your locker comes back with it. `seed`: the e2e's hook
+ * transaction: server/claw.ts), once (postKept: after an answer that never came, the boss's next coin answers the same play and never spends
+ * a second token). Your locker comes back with it. `seed`: the e2e's hook
  * (`?clawSeed=`), which the server honors only where TEST_SWITCHES is on. Throws the server's message (no token, a guest, resting).
  */
-export async function playClawOnServer(boss: string, request: string, seed?: number): Promise<ClawAnswer> {
-  const body = JSON.stringify({ boss, request, ...(seed !== undefined ? { seed } : {}) });
-  const ask = () => api<ClawAnswer & { locker: Locker }>("/api/shop/claw", { method: "POST", body });
-  let r: ClawAnswer & { locker: Locker };
-  try {
-    r = await ask();
-  } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status !== undefined && status < 500) throw e;
-    await new Promise((done) => setTimeout(done, 800));
-    r = await ask();
-  }
+export async function playClawOnServer(boss: string, seed?: number): Promise<ClawAnswer> {
+  const r = await postKept<ClawAnswer & { locker: Locker }>(`claw:${boss}`, "/api/shop/claw", { boss, ...(seed !== undefined ? { seed } : {}) });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return { won: r.won === true, ...(r.won === true && r.crate ? { crate: r.crate } : {}), boss: r.boss, ...(r.again ? { again: true } : {}) };
 }
 
 /**
  * A buy whose answer never came (the delta review of #1218, D1), by what it buys ("key", or a crate offer: "boss", "gift", "beta",
- * "bundle"): its request id, kept here rather than in the pop-up, so the next buy of the same thing asks about the same one after a
+ * "bundle"), and an open's, a claw play's and the like (postKept): its request id, kept here rather than in the pop-up, so the next buy of the same thing asks about the same one after a
  * close, a reopen or leaving the Shop, and the server answers it without buying another. Cleared once the server answers, bought or
  * refused; a refusal for another price keeps it (sendBuy). Each thing keeps its own, so a lost Winter Crate buy is never answered as a Beta Crate tap. The ops are `key:<ledger id>:
  * <request>`, `crate:…` and `bundle:…`, so a kept id can't touch another account after a sign-out.
@@ -1375,7 +1390,7 @@ async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: strin
     // The shop resting (503, pausedLine) counts as lost, so its id is kept: nothing is recorded under it either, and the next tap buys
     // once. Keep it that way: a new id there gains nothing. So does another price: this buy's first try may still be running on the version
     // before, at the price shown, and the next Buy is then answered as that one, never charged again.)
-    const lost = status === undefined || status < 400 || status >= 500;
+    const lost = answerLost(e);
     if (!notePrice(what, e) && !lost) asked.delete(what);
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     if (!lost) throw e;
@@ -1520,25 +1535,25 @@ export type Opened = OpenedCrate & { opened?: OpenedCrate & { crate: string } };
 export type OpenedEtching = { etching: string; tier: EtchTier };
 
 /**
- * Opens a crate on the server, once (postOnce: a retry answers the same items). `force`: the test switches (?fischer=1,
+ * Opens a crate on the server, once (postKept: a retry, or the next Open after a lost answer, answers the same items). `force`: the test switches (?fischer=1,
  * ?shiny=1, ?bonus=1 or ?bonus=<crate>), honored only for those allowed them (test-switches.ts; the server checks too). The locker it
  * answers (both items in it, with a bonus crate) is yours at once.
  */
 export async function openCrate(crate: string, force: OpenForce = {}): Promise<Opened> {
-  const r = await postOnce<Opened & { locker: Locker }>("/api/locker/open", { crate, ...force });
+  const r = await postKept<Opened & { locker: Locker }>(`open:${crate}`, "/api/locker/open", { crate, ...force });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return { roll: r.roll, item: r.item, ...(r.opened ? { opened: r.opened } : {}), ...(r.etching ? { etching: r.etching } : {}) };
 }
 
-/** Opens a Coin Boost Crate you hold (Nov 26; free, no key: COIN_BOOST.minutes of boost on), once (postOnce). Your locker comes back. */
+/** Opens a Coin Boost Crate you hold (Nov 26; free, no key: COIN_BOOST.minutes of boost on), once (postKept). Your locker comes back. */
 export async function openBoostCrate(): Promise<void> {
-  const r = await postOnce<{ locker: Locker }>("/api/locker/boost", {});
+  const r = await postKept<{ locker: Locker }>("boost", "/api/locker/boost", {});
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
 }
 
 /** Picks a level's boss crate (Nov 9): into your boss crates, unopened. Answers the crate's id. */
 export async function pickBossCrate(crate: string): Promise<string> {
-  const r = await postOnce<{ crate: string; locker: Locker }>("/api/locker/pick", { crate });
+  const r = await postKept<{ crate: string; locker: Locker }>(`pick:${crate}`, "/api/locker/pick", { crate });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return r.crate;
 }
