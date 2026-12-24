@@ -4297,8 +4297,14 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
 
 /**
  * The easy stand-in: a battle meant for Maia at `upTo` or under, while Maia isn't there (loading, failed, too slow, a device that can't
- * run it). Stockfish's own strength stops at 1320 with no blunders, so nobody at 600 or 800 beat the tower's floor 1 against it (0 of 40;
- * reports/easy-stand-in.md). Above `upTo`, Stockfish at the boss's strength, as ever. docs/decisions/2026-12-23-easy-stand-in.md.
+ * run it). Stockfish's own strength stops at 1320 with no blunders, so nobody at 600 or 800 beat the tower's floor 1 against it (0 of 40),
+ * and Easy was as hard as Hard. Above `upTo` (Very hard), Stockfish at the boss's strength, which fits as it is; a draw under 3 made
+ * nothing harder (reports/easy-stand-in.md; docs/decisions/2026-12-23-easy-stand-in.md, 2026-12-24-boss-levels-no-maia.md).
+ * Keep `upTo` at 2200 or less: past it a raid's bridge band has moves that are Stockfish's by design (BOSS_BRAIN.bridgeShareFrom), with Maia there.
+ *   - `own`: a boss's own, lower `upTo`; above it he stays on Stockfish. 0 for the Hidden Boss, and for Santa and the Abominable Snowman
+ *     (their refereed matches' moves are the engine server's). The Stranger's ends between his floors 20 and 30: a draw by score wastes
+ *     the queens his Soul Blade lends him, since every move wins while he has them (floor 30: a 1400 player scored 80%, against 19% with
+ *     Maia and 10% on Stockfish; floor 20: 92%, 50% and 17%, and the easy side is the kinder miss).
  *   - `looks`: how many of his moves the one search scores (at the usual nodes), so the bad ones are there to draw.
  *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
  *     score worse a move is when it's a third as likely as the best (as eloDraw's).
@@ -4309,13 +4315,16 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  * Never a queen or rook for nothing either (BATTLE_TOWER.giftPieces).
  */
 export const BOSS_STAND_IN = {
-  upTo: 1000,
+  upTo: 2050,
+  own: { recluse: 0, santa: 0, "abominable-snowman": 0, stranger: 1400 } as Readonly<Record<string, number>>,
   looks: 30,
   draw: [
     [600, 120],
     [750, 30],
-    [950, 7],
-    [1400, 4],
+    [950, 10],
+    [1150, 9],
+    [1600, 5.5],
+    [2050, 3],
   ] as readonly (readonly [number, number])[],
   maxLoss: 75,
   captures: 2,
