@@ -1467,6 +1467,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   helper merges main then and sends a new sha; also waits for the layout watch (and its word on the round's card under the shop on phones).
   After #1758: session_01JuCWRsMkcSDU1yceabb2Kz makes claude/tutorial-menu-light (the light's frame comes with the menu).
 - **Dec 24, 05:02Z: logo fix #1763 merged** (425 passed, 0/0; main d23634b24). Tell Eric once it's live.
+- **Dec 24, 05:21Z: main's full run at 7cd822678 is clean** (1,982 passed, 0/0). Logo is LIVE, told Eric. **#1764 is red** on its own new test (install.spec.ts:107, "Try again"
+  after words that won't load), both tries; its helper finds the cause, waits for the other shards, merges main, new sha. **#1765** also hides Squads' round card on phones
+  while the shop or "Knocked out" is open (layout watch); same push as its merge of main after #1764. **tutorial-menu-light** is ready, pushed after #1758.
+  Safety net: trig_014YERGUj3oV9VnABt4mHxvk, 07:21Z.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
