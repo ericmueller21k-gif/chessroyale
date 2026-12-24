@@ -1,0 +1,68 @@
+# The e2e specs in WebKit (iPhone 13), on claude/tight-safari only. e2e/webkit-shards.txt: one line of spec files a runner.
+name: webkit
+on:
+  push:
+    branches: [claude/tight-safari]
+concurrency:
+  group: webkit-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  E2E_PREBUILT: "1"
+  TOWN_DOUBLED: "1"
+  PLAYWRIGHT_HTML_OPEN: never
+  WRANGLER_SEND_METRICS: "false"
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: p
+        run: |
+          n=$(grep -c . e2e/webkit-shards.txt || true)
+          echo "shards=$(seq -s, 1 "$n" | sed 's/^/[/; s/$/]/')" >> "$GITHUB_OUTPUT"
+  shard:
+    needs: plan
+    if: ${{ needs.plan.outputs.shards != '[]' }}
+    name: webkit ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      E2E_SHARD_LABEL: webkit ${{ matrix.shard }}
+      E2E_SUMMARY_FILE: e2e-summary/shard-${{ matrix.shard }}.json
+      SHARD: ${{ matrix.shard }}
+      SHOTS: webkit-shots
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w maia-worker && (cd packages/app && npx vite build)
+      - run: |
+          files=$(grep . e2e/webkit-shards.txt | sed -n "${SHARD}p")
+          echo "Files: $files"
+          npx playwright test -c playwright.webkit.config.ts $files --grep-invert @perf --retries 0 --trace off --max-failures 60 \
+            --reporter=list,json,./e2e/ci-summary.ts
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: webkit-shots/results.json
+          HOME: /root
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: webkit-${{ matrix.shard }}
+          path: |
+            webkit-shots/
+            e2e-summary/
+            test-results/**/*.png
+          retention-days: 5
+          if-no-files-found: ignore
