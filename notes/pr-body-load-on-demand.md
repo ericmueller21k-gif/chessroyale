@@ -22,6 +22,7 @@ A reload into an online raid, until the board shows: 2.3 s on main and here, 4.7
 
 **Checks.**
 - New: `champion-load.test.ts` (with a file that never answers, a 1 v 1's screen and search go on at once); `first-load.test.ts` (nothing of a champion's on the first load); one test in `champion-shop.spec.ts` (a slow file, then a failed one). Each half fails without the wait.
+- New, in `trades.spec.ts`'s trade through the screens: the profile's Trade button is as wide as its row before the trade page has loaded. Fails without its two rules in `styles.css`.
 - Changed: imports only, in 8 unit tests and 7 e2e files, as the champions now come from `champions-all.ts`. `champion-worn.test.ts` loads two champions. No assertion changed or removed.
 
 **Lane.** Targeted. `main.tsx` changed, so every e2e spec runs. Locally: this test and two of `tutorial-boss.spec.ts` on both projects, `trades.spec.ts` and two of `back-into-match.spec.ts` on the phone, the champion, trade, sound and loading unit tests, typecheck.
