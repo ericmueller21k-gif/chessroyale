@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BAKED_NAME, TOWN_FILE_PATH } from "../src/town/manifest.ts";
 
@@ -407,4 +407,16 @@ describe("the page's side: it says which version it runs", () => {
     expect(replies).toEqual(["/assets/index-abc.js"]);
     vi.unstubAllGlobals();
   });
+});
+
+it("the fonts for letters English doesn't use aren't downloaded ahead: the build's list and the service worker tell the same files apart", () => {
+  const read = (name: string, file: string) => new RegExp(new RegExp(`const ${name} = /(.+)/;`).exec(readFileSync(new URL(file, import.meta.url), "utf8"))![1]!);
+  const build = read("LAZY_FILES", "../vite.config.ts");
+  expect(read("LAZY", "../sw-template.js").source).toBe(build.source);
+  const fonts = readdirSync(new URL("../public/fonts", import.meta.url)).filter((f) => f.endsWith(".woff2"));
+  const lazy = fonts.filter((f) => build.test(`/fonts/${f}`)).sort();
+  expect(lazy).toEqual(["archivo-black-cyrillic", "archivo-cyrillic", "inter-black-italic-cyrillic", "inter-black-italic-extra", "press-start-2p-cyrillic"].map((f) => `${f}.woff2`));
+  // (Each is fetched only for its letters: a face with a `unicode-range`.)
+  const faces = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8").match(/@font-face \{[^}]*\}/g)!;
+  for (const f of lazy) expect(faces.filter((x) => x.includes(f)).every((x) => x.includes("unicode-range")), f).toBe(true);
 });

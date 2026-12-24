@@ -17,6 +17,7 @@ import { chatBlockText, mutes, setChatBlock } from "../chat-mod.ts";
 import { typeLockNow } from "../chat.ts";
 import { OFFSET_KEEP_MS, reloadOnce } from "../duel.ts";
 import { t } from "../i18n/index.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { MatchLink } from "../link.ts";
 import { chatOff } from "../prefs.ts";
 import type { Game } from "../screens/AutoChess.tsx";
@@ -145,7 +146,7 @@ export class AcOnline {
       refused: async () => {
         const s = await statusOf(code);
         if (!s || s.open || this.link.closed) return false;
-        this.goneNow(s.message ?? t("autochess.gameEnded"));
+        this.goneNow(fromServer(s.message) ?? t("autochess.gameEnded"));
         return true;
       },
       changed: () => this.emit(),
@@ -287,11 +288,11 @@ export class AcOnline {
         break;
       case "sayNo":
         if (msg.block) setChatBlock(msg.block);
-        this.heard?.tell(msg.block ? chatBlockText(msg.block) : (msg.message ?? t("autochess.waitToSay")));
+        this.heard?.tell(msg.block ? chatBlockText(msg.block) : (fromServer(msg.message) ?? t("autochess.waitToSay")));
         break;
       case "error":
         if (msg.reload && reloadOnce()) return;
-        this.goneNow(msg.message);
+        this.goneNow(fromServer(msg.message));
         break;
       case "closed":
         this.link.end();

@@ -1,6 +1,7 @@
 import type { NetTowerPlan } from "@chessroyale/chess/squads";
 import { BATTLE_TOWER } from "@chessroyale/core";
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 
 /** What READY or START asks first (your own climb ends, or goes back floors, or turns into a squad climb), or null. */
 export interface PlanAsk {
@@ -31,7 +32,7 @@ const sentences = (...all: (string | false)[]): string => all.filter(Boolean).jo
  */
 export function planWords(plan: NetTowerPlan | undefined, me: string | null, say = t): { line: string; up: string; ask: PlanAsk | null; ok: boolean } {
   if (!plan) return { line: "", up: say("tower.startParty"), ask: null, ok: false };
-  if (plan.kind === "wait") return { line: plan.message, up: say("tower.startParty"), ask: null, ok: false };
+  if (plan.kind === "wait") return { line: fromServer(plan.message), up: say("tower.startParty"), ask: null, ok: false };
   // (Dec 4: the party plays its leader's solo climb, saved for them alone. Their START onto a floor after 10 turns it squad: the heads-up.)
   if (plan.kind === "host") {
     const mine = plan.host === me;

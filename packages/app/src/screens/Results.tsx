@@ -8,6 +8,7 @@ import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { nth } from "./StageBreak.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
@@ -215,7 +216,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             <MatchMenu exit={exitFor(match)} />
           </div>
           <div class="results-guest">
-            <p class="results-guest-line">{GUEST_LINES.results}</p>
+            <p class="results-guest-line">{fromServer(GUEST_LINES.results)}</p>
             {!youngGuest() && (
               <>
                 <FdButton

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type GameStats, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings, SERVER_LINES } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
 import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
@@ -718,11 +718,11 @@ const graceUntil = (job: WorkJob) => job.firstAt! + Math.max(SQUADS_LOBBY.botWor
 
 const mineIn = (m: SquadsMatch, id: string) => m.sides.some((x) => x.seats.includes(id));
 
-export const SQUADS_FULL = "This lobby is full.";
-export const SQUADS_STARTED = "This match has already started.";
-export const SQUADS_ENDED = "That match has ended.";
+export const SQUADS_FULL = SERVER_LINES.lobbyFull;
+export const SQUADS_STARTED = SERVER_LINES.matchStarted;
+export const SQUADS_ENDED = SERVER_LINES.matchEnded;
 export const SQUADS_OTHER_ACCOUNT = "That seat belongs to another account.";
-export const SQUADS_UPDATE = "Update the app to play Squads (reload the page).";
+export const SQUADS_UPDATE = SERVER_LINES.updateSquads;
 
 const showMs = (lm: LiveMatch, s: SquadsSettings) =>
   1000 * (lm.m.format === "relay" ? s.moveShowSeconds : lm.m.format === "pairs" ? s.pairRevealSeconds : s.finalRevealSeconds);
@@ -878,7 +878,7 @@ export class SquadsCore {
     let partyId: string;
     const party = opts.party ? Object.entries(this.r.parties).find(([, p]) => p.pass === opts.party) : undefined;
     if (party) {
-      if (party[1].members.length >= party[1].size) return { ok: false, message: "Your party's seats here are taken." };
+      if (party[1].members.length >= party[1].size) return { ok: false, message: SERVER_LINES.seatsTaken };
       partyId = party[0];
     } else {
       const promised = this.r.solos.findIndex((t) => t > now);

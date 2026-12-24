@@ -135,6 +135,41 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     expect(loads, "no reload").toBe(1);
   });
 
+  test("the Welcome Chest's page won't load (Dec 24): it says so, and a Try again that fails too loads the page again", { tag: "@phone-only" }, async ({ page }) => {
+    // (An older browser: the file stays failed until the page loads again. Try again did nothing there.)
+    let failing = true;
+    await page.route(/\/assets\/ChestPage-[^/]*\.js/, (r) => (failing ? r.abort("connectionreset") : r.continue()));
+    let loads = 0;
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    await page.goto("/?chest=earned");
+    const notice = page.getByRole("dialog", { name: "This screen didn't load" });
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    expect(loads, "no reload by itself").toBe(1);
+    await Promise.all([page.waitForEvent("load"), notice.getByRole("button", { name: "Try again" }).click()]);
+    failing = false;
+    await expect(notice.or(page.locator(".crate-page")).first()).toBeVisible({ timeout: 30_000 });
+    expect(loads, "one reload, by the tap").toBe(2);
+  });
+
+  test("words that won't load after a deploy (Dec 24) aren't taken from the newer build", { tag: "@phone-only" }, async ({ page }) => {
+    await asSignedIn(page, "deploy");
+    const again: string[] = [];
+    page.on("request", (r) => void (r.url().includes("?again=") && again.push(r.url())));
+    let failed = 0;
+    await page.route(/\/assets\/english-coins-[^/]*\.js/, (r) => (failed++, r.abort("connectionreset")));
+    await page.route("**/version.json", async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...((await res.json()) as object), version: "another-build" } });
+    });
+    await page.goto("/settings");
+    const heard = page.waitForResponse("**/version.json");
+    await page.locator(".settings-purchases").click();
+    await heard;
+    await page.waitForTimeout(500);
+    expect(failed).toBeGreaterThan(0);
+    expect(again).toEqual([]);
+  });
+
   test("Chess Town's words won't load (Dec 24): it says so, and the back gesture still asks and leaves", { tag: "@phone-only" }, async ({ page }) => {
     await page.route(/\/assets\/english-town-[^/]*\.js/, (r) => r.abort("connectionreset"));
     await page.goto("/");

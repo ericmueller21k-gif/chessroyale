@@ -44,7 +44,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, type RankMode } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, type RankMode, SERVER_LINES } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -261,7 +261,7 @@ const askAgeFirst = () => json({ message: AGE_STEP_LINE, askAge: true }, 403);
 const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
 /** Turnstile's site key where the check is on (both of its keys set), else null. */
 export const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
-export const TURNSTILE_LINE = "Please finish the check above, then try again.";
+export const TURNSTILE_LINE = SERVER_LINES.finishCheck;
 /**
  * Whether Turnstile's token for this request passes (Cloudflare's siteverify; a token works once, for 5 minutes), and was solved on this
  * site (its `hostname`, as Cloudflare advises: a token solved on another site with our key is refused; the review of #1193, N3).
@@ -276,7 +276,7 @@ async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof 
   const body = res?.ok ? ((await res.json().catch(() => null)) as { success?: unknown; hostname?: unknown } | null) : null;
   return body?.success === true && body.hostname === host;
 }
-export const SENDS_FROM_HERE = "Too many codes asked for from here. Wait a minute and try again.";
+export const SENDS_FROM_HERE = SERVER_LINES.codesFromHere;
 /** The email an account's owner gets when a Google account is added to it as a way to sign in (the Google callback, below). */
 export const GOOGLE_ADDED = {
   subject: "A Google account can now sign in to your HunChess account",
@@ -340,7 +340,7 @@ export async function accountOr503(request: Request, env: AccountEnv, waitUntil?
   } catch (e) {
     console.log(`account read: ${String(e)}`);
     if (overloaded(e)) return busyAnswer(); // (The app asks a read again by itself: account.ts `api`.)
-    return json({ message: "We couldn't check your account. Try again." }, 503);
+    return json({ message: SERVER_LINES.accountCheck }, 503);
   }
 }
 
@@ -416,7 +416,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       ...(turnstileSiteKey(env) ? { turnstile: turnstileSiteKey(env) } : {}),
     });
   }
-  if (!env.DB) return json({ message: "Accounts aren't set up yet." }, 503);
+  if (!env.DB) return json({ message: SERVER_LINES.accountsOff }, 503);
   const sql: Sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const now = Date.now();
@@ -506,7 +506,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/town/hidden: a device at the Hidden Boss's room in the town (hidden-room-api.ts: the room's four, its request, the start
   // of his fight; "Fill with 3 bots" for admins only). No session lookup past the cached ones.
   if (path === "/api/town/hidden" && request.method === "POST") {
-    if (!env.LIVE) return json({ message: "The town isn't set up here." }, 503);
+    if (!env.LIVE) return json({ message: SERVER_LINES.townOff }, 503);
     return hiddenRoomResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, device: readCookie(request, DEVICE_COOKIE), tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), paused: isPaused(env, "raid", now) ? "raid" : isPaused(env, `boss:${HIDDEN_ROOM.boss}`, now) ? `boss:${HIDDEN_ROOM.boss}` : null }, now);
   }
 
@@ -520,7 +520,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const pm = path.match(/^\/api\/profile\/([A-Za-z0-9_-]{1,64})$/);
   if (pm && request.method === "GET") {
     const p = await publicProfile(sql, pm[1]!, now, admins, { modeRanks: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } });
-    if (!p) return json({ message: "No such player." }, 404);
+    if (!p) return json({ message: SERVER_LINES.noPlayer }, 404);
     // Hiding when you're online hides when you played too: others get each recent match's day, not its time (you get
     // yours exact: "See your result" finds a match by it). The session from this instance's cache, usually no D1 read.
     if (p.hidden && (await cachedUserId(sql, token, now).catch(() => null)) !== p.id) {
@@ -664,14 +664,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // the review of #687, minor 2). ----
   if (path === "/api/auth/email/start" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    if (!email) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    if (!email) return json({ message: SERVER_LINES.emailOff }, 503);
     // (PAUSE_SIGNIN, Dec 3: the kill switch for every way to sign in.)
     if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
     const { email: raw, turnstile } = (await jsonBody(request)) as { email?: unknown; turnstile?: unknown };
     const address = cleanEmail(raw);
-    if (!address) return json({ message: "That doesn't look like an email address." }, 400);
+    if (!address) return json({ message: SERVER_LINES.notEmail }, 400);
     // (The accounts audit's issue 3, Dec 3: a cap on codes per caller, at the edge; then Turnstile where it's on; then the address's own
     // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
     if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
@@ -699,20 +699,20 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
         html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:${started.long ? 3 : 6}px">${shown}</p><p>It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.</p>`,
       }),
     });
-    if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
+    if (!sent.ok) return json({ message: SERVER_LINES.emailFailed }, 502);
     // (An answer starts its time again, so it outlasts the code.)
     return json({ ok: true, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const key = codeKey(env);
-    if (!key) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    if (!key) return json({ message: SERVER_LINES.emailOff }, 503);
     if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
     const b = (await jsonBody(request)) as { email?: unknown; code?: unknown; emails?: unknown };
     const address = cleanEmail(b.email);
-    if (!address || typeof b.code !== "string") return json({ message: "Enter the code from the email." }, 400);
+    if (!address || typeof b.code !== "string") return json({ message: SERVER_LINES.enterCode }, 400);
     // Whether it can finish now: this device just answered "old enough", or the account it lands on has. Read before the code is
     // checked, so a right code is used up only by a check that signs in; one that must ask first keeps it live, and the app sends it
     // again with the answer (no new code). The answer is the same for a wrong code either way.
@@ -723,7 +723,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       // wrong long code: longCodeRefused. The delta review of #1193, S1 and N2.)
       const state = await codeState(sql, address, now);
       if (state.long) longCodeRefused();
-      return json({ message: state.ended ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one.", ...(state.long ? { long: true } : {}) }, 400);
+      return json({ message: state.ended ? CODE_LINES.wrongDay : SERVER_LINES.wrongCode, ...(state.long ? { long: true } : {}) }, 400);
     }
     // A ban means you can't sign in (Eric, Nov 13): once the code shows the address is theirs, a banned account (or ban evasion:
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
@@ -757,7 +757,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // comes back, unless the Google account's own account has answered) ----
   const redirectUri = `${url.origin}/api/auth/google/callback`;
   if (path === "/api/auth/google/start" && request.method === "GET") {
-    if (!google) return json({ message: "Google sign-in isn't set up yet." }, 503);
+    if (!google) return json({ message: SERVER_LINES.googleOff }, 503);
     // (PAUSE_SIGNIN: back to the page, which shows the line, as Settings and the landing grey the ways in.)
     if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=paused`, 302);
     // (?signin=age: the app shows the friendly line to a device that's too young.)
@@ -782,7 +782,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return new Response(null, { status: 302, headers });
   }
   if (path === "/api/auth/google/callback" && request.method === "GET") {
-    if (!google) return json({ message: "Google sign-in isn't set up yet." }, 503);
+    if (!google) return json({ message: SERVER_LINES.googleOff }, 503);
     const state = url.searchParams.get("state");
     const code = url.searchParams.get("code");
     if (!state || state !== readCookie(request, STATE_COOKIE) || !code || ageRefusal(request)) return Response.redirect(`${url.origin}/?signin=failed`, 302);
@@ -862,14 +862,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true }, 200, guestMarkHere(request) ? { "set-cookie": cookie(GUEST_COOKIE, "1", GUEST.markDays * 86_400) } : {});
   }
 
-  if (!current) return json({ message: "No account on this device yet." }, 401);
+  if (!current) return json({ message: SERVER_LINES.noAccount }, 401);
 
   // PATCH /api/me {name?, icon?, pawn?, chatOn?}. Not from a guest on a device that answered "too young": it keeps the default name and
   // icon. (Someone signed in there, say in a tab opened before the answer, still may.) `pawn`: "white" or "black" (the default
   // pawn color, pawn-color.ts); the town's next look of you is read again then, not after its minute. `chatOn` (the chat's opt-in,
   // Nov 7) is kept for a signed-in account only: a guest's stays on its device.
   if (path === "/api/me" && request.method === "PATCH") {
-    if (ageAnswer(request) === "under" && !isSignedIn(current)) return json({ message: "Guests play under the default name and icon." }, 403);
+    if (ageAnswer(request) === "under" && !isSignedIn(current)) return json({ message: SERVER_LINES.guestName }, 403);
     const body = (await jsonBody(request)) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
     // (A moderator's reset holds the name and icon, Dec 3: the player can't change them until a moderator lets them.)
     if ((body.name !== undefined || body.icon !== undefined) && current.name_held) return json({ message: NAME_HELD }, 403);
@@ -880,7 +880,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const c = checkName(body.name.slice(0, 64), staff);
       if ("message" in c) return json({ message: c.message }, 400);
     }
-    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: "Pick white or black." }, 400);
+    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: SERVER_LINES.pickColor }, 400);
     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
     // (The email choices, Dec 2: a signed-in account's, either or both.)
     const e = body.emails;
@@ -897,8 +897,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { show?: unknown; country?: unknown } | null;
     const show = typeof b?.show === "boolean" ? b.show : undefined;
     const country = b?.country === undefined ? undefined : cleanCountry(b.country);
-    if (country === null) return json({ message: "Pick a country from the list." }, 400);
-    if (show === undefined && country === undefined) return json({ message: "Nothing to change." }, 400);
+    if (country === null) return json({ message: SERVER_LINES.pickCountry }, 400);
+    if (show === undefined && country === undefined) return json({ message: SERVER_LINES.nothingToChange }, 400);
     await setFlag(sql, current.id, { ...(show !== undefined ? { show } : {}), ...(country ? { country } : {}) });
     const row = await sql.first<{ country: string | null; flag_off: number | null }>("SELECT country, flag_off FROM users WHERE id = ?", current.id);
     return json({ flag: { country: cleanCountry(row?.country), show: row?.flag_off !== 1 } });
@@ -938,7 +938,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await jsonBody(request)) as { confirm?: unknown };
-    if (b?.confirm !== "delete") return json({ message: "Confirm that you want to delete your account." }, 400);
+    if (b?.confirm !== "delete") return json({ message: SERVER_LINES.confirmDelete }, 400);
     // (Its open checkouts closed at Stripe first (PR 8), so none is paid after it goes; one paid anyway is refunded at once: unclaimed.)
     const stripe = stripeOf(env, fetcher);
     if (stripe) for (const id of await openCheckouts(sql, current.id, now)) await expireSession(stripe, id).catch(() => undefined);
@@ -994,7 +994,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // Signed-in accounts only (a guest: refused, nothing spent). `seed` (the e2e's hook) only where TEST_SWITCHES is "1", never in
   // production and never an admin's. Answers {won, crate?, boss, again?, locker}.
   if (path === "/api/shop/claw" && request.method === "POST") {
-    if (!isSignedIn(current)) return json({ message: "Sign in to play the claw machine." }, 403);
+    if (!isSignedIn(current)) return json({ message: SERVER_LINES.clawSignIn }, 403);
     const b = (await jsonBody(request)) as { boss?: unknown; request?: unknown; seed?: unknown };
     const seed = (env as AdminEnv).TEST_SWITCHES === "1" && typeof b?.seed === "number" && Number.isInteger(b.seed) ? b.seed : undefined;
     const r = await playClaw(sql, current.id, b?.boss, b?.request, now, { admin, ...(seed !== undefined ? { seed } : {}) });
@@ -1300,7 +1300,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
         : null;
     const r = await reportPlayer(sql, current, b.target, b.reason, b.match, now, line, held);
     if (!r.ok) return json({ message: r.message }, 400);
-    const already = typeof b.match === "string" ? "You've already reported this player in this match." : "You've already reported this player today.";
+    const already = typeof b.match === "string" ? SERVER_LINES.reportedMatch : SERVER_LINES.reportedToday;
     return json({ ok: true, ...(r.already ? { already: true } : {}), message: r.already ? already : REPORT_THANKS });
   }
 
@@ -1313,14 +1313,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/chat {text | say}: a message in the global chat (signed in, chat on; guests read; a device the age gate marked too young
   // sends the preset lines only): global-chat-api.ts.
   if (path === "/api/chat" && request.method === "POST") {
-    if (!env.LIVE) return json({ message: "The chat isn't set up here." }, 503);
+    if (!env.LIVE) return json({ message: SERVER_LINES.chatOff }, 503);
     return chatPostResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { user: current, tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now);
   }
 
   // POST /api/town/chat {text}: a message in the town square's chat (town-chat-api.ts: signed in, old enough, not banned,
   // not paused; the room checks the rest). POST /api/town/chat/remove {n}: a moderator takes a line out.
   if ((path === "/api/town/chat" || path === "/api/town/chat/remove") && request.method === "POST") {
-    if (!env.LIVE) return json({ message: "The chat isn't set up here." }, 503);
+    if (!env.LIVE) return json({ message: SERVER_LINES.chatOff }, 503);
     const hub = liveHub(env as Required<Pick<AccountEnv, "LIVE">>);
     if (path === "/api/town/chat/remove") return townRemoveResponse(request, hub, isAdmin(env as AdminEnv, current), now, waitUntil, (env as AdminEnv).TEST_SWITCHES === "1");
     return townPostResponse(request, sql, hub, { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now, waitUntil);
@@ -1408,11 +1408,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // The tutorials (Dec 23; tutorial.ts). POST /api/tutorial/start {part, user}: a part starts, by the server's clock. POST /api/tutorial/finish {part, user}: it
   // was played to its end ({finished, waitMs?}). Admins and test servers only until TUTORIAL.live; a guest has none.
   if ((path === "/api/tutorial/start" || path === "/api/tutorial/finish") && request.method === "POST") {
-    if (!isSignedIn(current)) return json({ message: "Sign in for tutorials." }, 403);
+    if (!isSignedIn(current)) return json({ message: SERVER_LINES.tutorialsSignIn }, 403);
     if (!TUTORIAL.live && !admin && (env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
     const { part, user } = ((await jsonBody(request)) ?? {}) as { part?: unknown; user?: unknown };
     // (Said for another account, signed in on this device as the part was played: never counted for this one.)
-    if (user !== current.id) return json({ message: "Another account is signed in." }, 409);
+    if (user !== current.id) return json({ message: SERVER_LINES.otherAccount }, 409);
     if (!isTutorialPart(part)) return json({ message: "Bad part" }, 400);
     if (path === "/api/tutorial/finish") return json(await finishTutorial(sql, current.id, part, now));
     await startTutorial(sql, current.id, part, now);

@@ -67,6 +67,7 @@ import {
   shownFlag,
   PAGE_TOO_OLD,
   priceMoved,
+  SERVER_LINES,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
@@ -2134,11 +2135,11 @@ export const shownPrice = (body: { price?: unknown } | null | undefined): unknow
  * page showed (otherPrice).
  */
 /** A retired chat pack's refusal (core/chat.ts `retired`). */
-export const RETIRED_PACK_OFF_SALE = "That pack is off sale while it's redrawn.";
+export const RETIRED_PACK_OFF_SALE = SERVER_LINES.packOffSale;
 
 export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false, shown?: unknown): Promise<{ ok: true; shop: ShopState } | BuyRefused> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
-  if (!item) return { ok: false, message: "That item isn't in the shop." };
+  if (!item) return { ok: false, message: SERVER_LINES.notInShop };
   const state = await shopState(sql, userId);
   if (state.owned.includes(item.id)) return { ok: true, shop: admin ? await shopState(sql, userId, true) : state };
   // (A chat pack retired from chat, the Unicode emoji, Dec 3: off sale until it's redrawn. Owners keep it.)
@@ -2154,7 +2155,7 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   const price = board ? boardPrice(board) : SHOP_FREE ? 0 : item.price;
   const moved = otherPrice(shown, price);
   if (moved) return moved;
-  if (price > state.coins) return board ? { ok: false, short: true, message: shortOfCoins(price, state.coins) } : { ok: false, message: "Not enough coins." };
+  if (price > state.coins) return board ? { ok: false, short: true, message: shortOfCoins(price, state.coins) } : { ok: false, message: SERVER_LINES.notEnoughCoins };
   // One op in the ledger (`shop:<ledger id>:<item>`; ledger.ts), as one transaction (D1's batch: all of it or none), as another buy
   // may have run since the read above (docs/decisions/2026-10-16-atomic-shop-purchase.md): it applies only while the item isn't yours
   // and the coins are there, checked in that same transaction; then the item goes in and the coins come off. Two taps on one item pay
@@ -2175,7 +2176,7 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // Owned: bought now, or by another buy since (this one refused, changing nothing): a no-op success, as above. Not owned: short of
   // coins, or refused twice by changes meanwhile.
   if (done !== "applied" && !(await sql.first("SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?", userId, item.id)))
-    return done === "refused" ? { ok: false, message: SPEND_RETRY } : board ? { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) } : { ok: false, message: "Not enough coins." };
+    return done === "refused" ? { ok: false, message: SPEND_RETRY } : board ? { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) } : { ok: false, message: SERVER_LINES.notEnoughCoins };
   // A chat pack's lines go into any empty slots of the player's quick chat (the rest they pick in their profile).
   if (item.slot === "chat" && item.look.pack) {
     const { picks, added } = chatPicksAfterGetting(state.chat, item.look.pack);
@@ -2239,7 +2240,7 @@ async function cratesBought(sql: Sql, op: string): Promise<CratesBought | null> 
 }
 
 /** A crate offer's refusal when the Shop doesn't sell it (not one, or a card with no crate yet: the HunChess Crate). */
-export const NOT_ON_SALE = "That isn't on sale yet.";
+export const NOT_ON_SALE = SERVER_LINES.notOnSale;
 
 /**
  * Buys a crate card's crate or the Crate + Key Bundle for coins (Dec 13, Eric: "Can we open up buying now?";
@@ -2315,9 +2316,9 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
     // (Not written, the copy traded or deleted since the read: answered as any copy that isn't yours. Dec 21.)
     if (crateBoardOf(def) && (await wearCopy(sql, "equipped", userId, "board", itemId))) return { ok: true, shop: await shopState(sql, userId, admin) };
   }
-  if (!item) return { ok: false, message: "That item isn't in the shop." };
+  if (!item) return { ok: false, message: SERVER_LINES.notInShop };
   const state = await shopState(sql, userId, admin);
-  if (!state.owned.includes(item.id)) return { ok: false, message: "Get it first." };
+  if (!state.owned.includes(item.id)) return { ok: false, message: SERVER_LINES.getFirst };
   // Chat packs aren't equipped: every one you own is yours to use.
   if (item.slot === "chat") return { ok: true, shop: state };
   // (Checked again in the statement that writes the row (Dec 21): an item returned since the read left a row naming it, back on once it was
@@ -2328,7 +2329,7 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
      ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id`,
     ...[userId, item.slot, item.id, ...(always ? [] : [userId, item.id])],
   );
-  if (!worn) return { ok: false, message: "Get it first." };
+  if (!worn) return { ok: false, message: SERVER_LINES.getFirst };
   return { ok: true, shop: await shopState(sql, userId, admin) };
 }
 

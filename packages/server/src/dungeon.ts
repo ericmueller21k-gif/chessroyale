@@ -1,4 +1,4 @@
-import { DUNGEON_TOKENS, SANTA_MATCH } from "@chessroyale/core";
+import { DUNGEON_TOKENS, SANTA_MATCH, SERVER_LINES } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { jsonBody } from "./body.ts";
 
@@ -185,7 +185,7 @@ export const reachedSanta = (r: Pick<DungeonRun, "beaten">): boolean => SANTA_MA
 
 const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-const BAD = "That dungeon save couldn't be read.";
+const BAD = SERVER_LINES.badSave;
 
 /** What the server holds for an account's dungeon: the run and when the device saved it (both null: nothing). */
 export async function dungeonRun(sql: Sql, userId: string, dungeon: string): Promise<{ run: DungeonRun | null; savedAt: number | null }> {

@@ -76,6 +76,7 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       assignment: ${{ steps.plan.outputs.assignment }}
       note: ${{ steps.plan.outputs.note }}
+      langs: ${{ steps.plan.outputs.langs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -134,6 +135,8 @@ jobs:
       SHARD: ${{ matrix.shard }}
       # Each shard's spec files, as the plan spread them (a JSON list of Playwright filters, shard 1 first).
       ASSIGNMENT: ${{ needs.plan.outputs.assignment }}
+      # A pull request that changes only some languages' files: the languages guard measures those (empty: all of them).
+      E2E_LANGS: ${{ needs.plan.outputs.langs }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
