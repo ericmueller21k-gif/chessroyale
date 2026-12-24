@@ -658,8 +658,8 @@ export const TOWN_FEEL = {
    * A boss between the camera and you goes see-through (boss-body.ts; `SHOP_FEEL.seeThrough`) once his body is over this share of your
    * pawn, and is whole again under the smaller share; it takes `bossSeeMs`.
    */
-  bossSeeOn: 0.25,
-  bossSeeOff: 0.12,
+  bossSeeOn: 0.3,
+  bossSeeOff: 0.27,
   bossSeeMs: 200,
   /** A bot's pawn. */
   botSquares: 1.25,
