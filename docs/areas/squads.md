@@ -700,7 +700,8 @@ door's look; every class is `sq-`.
     the final's is "SQUAD FINAL" with both squads' members. Knocked-out squads watch the final on the same screen.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
-- **Knocked out:** a sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
+- **Knocked out:** on a computer on the board's middle, as the shop (`--sq-off`, `useBoardOff` in Squads.tsx; Dec 24), the round's card hidden behind
+  either and back in its place once the shop is hidden. A sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
   party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **The panel's own
   room** (Dec 23, `2026-12-23-squads-under-the-board.md`): on a phone, an upright tablet or a window 900 to 1099 px wide the panel is the room the
   board and its clocks leave and scrolls inside itself; the board never gives way. After a round: the card with its buttons, the bracket, then the
@@ -730,7 +731,7 @@ door's look; every class is `sq-`.
   Classic and a result there counts as Classic (`squadsVotes`/`heldVotes`/`rulesFromVotes`/`botModeVotes` take
   `mercenary`, true only for a test lobby: `SquadsCore.mercenaryOffered`).
 - **Mercenary on screen** (`components/MercenaryShop.tsx`; classes `mc-`):
-  - **The shop** (`MercenaryShop`): a sheet at the foot of the screen while your squad's shop is open (nothing behind it
+  - **The shop** (`MercenaryShop`): a sheet at the foot of the screen, on the board's middle, while your squad's shop is open (nothing behind it
     dimmed), until your next match starts: the one line "Spend your coins on items for the next round or save them for
     later.", your squad's coins and the other squad's (with its cart), any catch-up, every item (its icon, what it does,
     the price now, how many of the round's cap are in the cart, − and Buy), and the last few purchases by name. "Hide"

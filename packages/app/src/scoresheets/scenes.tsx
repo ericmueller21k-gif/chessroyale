@@ -3,7 +3,7 @@
  * the item card's plate (3/3 and 4/3) and the end page's popup, drawn by the real components with made-up copies, etchings and forges.
  * Nothing here talks to the server.
  */
-import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, tierEtchings, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
+import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
 import type { EtchingView, ForgeView } from "../account.ts";
 import { CrateOpening, ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
 import { QuestsOverlay } from "../components/QuestsOverlay.tsx";

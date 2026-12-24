@@ -348,7 +348,13 @@ test("on a computer the shop and the knocked-out card stand on the board's middl
     }
   };
   await centered(".mc-shop");
-  await page.locator(".mc-shop-hide").click();
+  // (In the same frame: the first one drawn without the shop has the card.)
+  const back = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>(".mc-shop-hide")!.click();
+    while (document.querySelector(".mc-shop")) await new Promise(requestAnimationFrame);
+    return getComputedStyle(document.querySelector(".sq-banner")!).visibility;
+  });
+  expect(back).toBe("visible");
   await expect(card).toBeVisible();
   const left = await page.evaluate(() => {
     const until = [...(window as any).squads.matches.values()].find((m: any) => m.state === "break").startsAt;

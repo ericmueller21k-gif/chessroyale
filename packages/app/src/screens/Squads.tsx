@@ -350,7 +350,7 @@ function MyTokens({ client }: { client: SquadsClient }) {
 
 /**
  * How far the board's middle is from the window's, on the arena as `--sq-off`: the shop and the knocked-out card stand on the board's middle
- * (styles.css). Beside the side menu and the columns that's not the window's; on a phone it's 0. Measured after every render, and as the
+ * (styles.css). Beside the side menu and the columns that's not the window's; under 900 px wide it's 0. Measured after every render, and as the
  * window or the board changes size.
  */
 function useBoardOff() {
@@ -360,7 +360,8 @@ function useBoardOff() {
     if (!arena) return;
     const board = () => arena.querySelector(".board-area .board-row > .board-wrap");
     const measure = () => {
-      const b = board()?.getBoundingClientRect();
+      // (Narrower, the board is in the middle: no box read there, so a phone never lays out early for it.)
+      const b = innerWidth < 900 ? undefined : board()?.getBoundingClientRect();
       const off = b ? Math.round(b.left + b.width / 2 - document.documentElement.clientWidth / 2) : 0;
       const v = `${off}px`;
       if (arena.style.getPropertyValue("--sq-off") !== v) arena.style.setProperty("--sq-off", v);

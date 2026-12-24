@@ -276,6 +276,7 @@
     font-size: 11px;
     line-height: 12px;
     white-space: normal;
+    text-wrap: balance;
     overflow: visible;
   }
 }
