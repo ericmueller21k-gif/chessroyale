@@ -5112,6 +5112,8 @@ export const RANKED_1V1 = {
   recordRetryHours: 24,
   /** In the queue: after this long, PLAY's search says "Expanding the search…"; a town table's offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
+  /** A search the server fails under (an update restarts it) asks again this many times in a row, 2 s apart, before it says there's no match. */
+  searchRetries: 10,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within
    * `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of their two deviations, at most

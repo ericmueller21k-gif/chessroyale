@@ -254,10 +254,10 @@ function CrateName({ name }: { name: string }) {
 export function CratesPanel({ at }: { /** Opened at this crate's page (the reward card's "Open it now"), its Back the screen you came from. */ at?: string }) {
   const { profile } = useAccount();
   const locker = profile?.locker;
-  // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted).
+  // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted, or newer than this page).
   const [resume] = useState(() => {
     const u = getUnseen();
-    if (!u || !anyCrate(u.crate) || (locker && !locker.items.some((i) => i.id === u.item.id))) return null;
+    if (!u || !anyCrate(u.crate) || !itemDef(u.item.def) || (locker && !locker.items.some((i) => i.id === u.item.id))) return null;
     return u;
   });
   const [open, setOpen] = useState<CrateDef | null>(() => (resume && !isWelcomeCrate(resume.crate) ? anyCrate(resume.crate)! : ((!resume && at && anyCrate(at)) || null)));
@@ -1243,7 +1243,7 @@ export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /**
     let live = true;
     // (`?etch` asks for its etching roll where the server's test switches are on, as a crate's opening does.)
     void openForgeCrate(crateSwitchesHere() && testParams().has("etch"))
-      .then((r) => live && setGot(r))
+      .then((r) => live && (itemDef(r.item.def) ? setGot(r) : setError(t("crates.reload"))))
       .catch((e: unknown) => live && setError(wordsOf(e, "crates.cantOpenIt")));
     return () => {
       live = false;
@@ -1560,7 +1560,10 @@ export function CrateOpening({
       .then(async (r) => {
         // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it). (The bonus crate's is in the first's.)
         if (!second && kept) setUnseen({ crate: base.id, ...r });
-        warmCrateSounds(itemDef(r.item.def)!.tier);
+        const def = itemDef(r.item.def);
+        // (An item newer than this page, an update while it's open: yours, its reveal waiting for the page loaded again. Dec 24.)
+        if (!def) throw new Error(t("crates.reload"));
+        warmCrateSounds(def.tier);
         await ready;
         if (here) setResult(r);
       })

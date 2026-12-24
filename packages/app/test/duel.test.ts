@@ -103,6 +103,41 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
+  it("the server failing mid-search (an update restarts the matchmaker under the ask it's holding): asked again; a tap it can't take, a paused mode and a server that stays down are said", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.useFakeTimers();
+    try {
+      const down = [500, { message: "Couldn't find a match. Try again." }] as const;
+      const on = [200, { searching: true, ticket: "t-1" }] as const;
+      const { RANKED_1V1 } = await import("@chessroyale/core");
+      const run = async (answers: (readonly [number, object])[]) => {
+        const asked: string[] = [];
+        vi.stubGlobal("fetch", async (url: string) => {
+          asked.push(url);
+          const [status, body] = answers.shift() ?? down;
+          return new Response(JSON.stringify(body), { status });
+        });
+        vi.resetModules();
+        const { DuelQueue } = await import("../src/duel.ts");
+        const q = new DuelQueue();
+        void q.start();
+        await vi.advanceTimersByTimeAsync(120_000);
+        return { asked: plain(asked), state: q.state };
+      };
+      const back = await run([on, down, [502, {}], [200, { expired: true }], down, on, [200, { code: "ABCDE" }]]);
+      expect(back.asked).toEqual(["search=TAB-1", "ticket=t-1", "ticket=t-1", "ticket=t-1", "search=TAB-1", "search=TAB-1", "ticket=t-1"].map((q) => `/api/1v1/play?${q}`));
+      expect(back.state).toEqual({ kind: "found", code: "ABCDE" });
+      const refused = await run([down, on]);
+      expect([refused.asked.length, refused.state.kind]).toEqual([1, "refused"]);
+      const paused = await run([on, [503, { message: "Paused.", paused: "ranked1v1" }], on]);
+      expect([paused.asked.length, paused.state.kind]).toEqual([2, "refused"]);
+      const gone = await run([on]);
+      expect([gone.asked.length, gone.state.kind]).toEqual([2 + RANKED_1V1.searchRetries, "refused"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a search is saved for a reload after every ask, carried on with its ticket and wait, and forgotten once found", async () => {
     const saved = new Map<string, string>();
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) });

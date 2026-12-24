@@ -1067,6 +1067,8 @@ export class DuelQueue {
   /** Test switches, read once (the address changes as you browse): a pool of its own, each side's clock. */
   private readonly test: Record<string, string>;
   private stopped = false;
+  /** How many times in a row a failing server is still asked again: none until the search is on (a tap it can't take says so at once). */
+  private retries = 0;
   private listeners = new Set<() => void>();
 
   /**
@@ -1092,6 +1094,7 @@ export class DuelQueue {
         if (v) this.test[k] = v;
       }
     this.ticket = resume?.ticket ?? null;
+    if (this.ticket) this.retries = RANKED_1V1.searchRetries;
     const since = resume?.since ?? Date.now();
     this.state = { kind: "searching", since };
     const few = Number(this.test.fewAfter);
@@ -1153,6 +1156,7 @@ export class DuelQueue {
         message?: string;
         banned?: boolean;
         expired?: boolean;
+        paused?: string;
         delayMs?: number;
         back?: boolean;
         ended?: InviteEnd;
@@ -1186,6 +1190,13 @@ export class DuelQueue {
         await new Promise((r) => setTimeout(r, body.retryMs ?? 3000));
         continue;
       }
+      // (The server failed under a search that was on, Dec 24: every update restarts the matchmaker, which holds an ask nearly all the time.
+      // Asked again, as after a dropped connection.)
+      if (res.status >= 500 && !body.paused && this.retries > 0) {
+        this.retries--;
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
       if (!res.ok) {
         const why = { ...(body.banned ? { banned: true } : {}), ...(res.status === 401 ? { signIn: true } : {}) };
         return this.set(body.message ? { kind: "refused", message: fromServer(body.message), ...why } : refusedAs("duel.noMatch", why));
@@ -1194,6 +1205,7 @@ export class DuelQueue {
         this.stopped = true;
         return this.set({ kind: "found", code: body.code, ...(body.back ? { back: true } : {}) });
       }
+      this.retries = RANKED_1V1.searchRetries;
     }
   }
 

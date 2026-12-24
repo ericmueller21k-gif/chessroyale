@@ -142,6 +142,8 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
     openWelcomeChest(testParams().get("chest") === "earned" ? { earned: true } : {})
       .then((got) => {
         if (!live) return;
+        // (An item newer than this page, an update while it's open: the chest waits for the page loaded again. Dec 24.)
+        if (got.some((i) => !itemDef(i.def))) return setError(t("crates.reload"));
         setChestUnseen(false);
         // (Opened before, on another device, and every item since deleted: nothing to show.)
         if (!got.length) return onRefused?.();

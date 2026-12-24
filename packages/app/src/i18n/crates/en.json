@@ -91,6 +91,7 @@
   "crates.chestBlurb": "Your prize for finishing every tutorial",
   "crates.cantOpenIt": "Couldn't open it.",
   "crates.cantOpen": "Couldn't open the crate.",
+  "crates.reload": "Reload the page to see your new item.",
   "crates.opening": "Opening…",
   "crates.oddsLabel": "Odds",
   "crates.oddsUnder": "under {chance}",

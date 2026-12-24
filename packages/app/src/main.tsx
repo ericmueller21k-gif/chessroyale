@@ -161,6 +161,8 @@ if (location.pathname === "/chandy") {
  * count here, its screen alone; otherwise the app, as if the switch weren't there.
  */
 async function openApp() {
+  // (The app's own styles didn't load: index.html says so and loads the page again, so nothing is drawn without them. Dec 24.)
+  if ((window as { hcLoadFailed?: boolean }).hcLoadFailed) return;
   const asked = new URLSearchParams(location.search);
   // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
   await loadLang(matchLang(asked.get("lang")) ?? chosenLang());
