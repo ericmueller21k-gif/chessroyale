@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import * as A from "../src/town/shops/moo-art.ts";
 import { SHOPS } from "../src/town/shops/shops.ts";
-import { isFloor, makeRoom, stepsFrom, walkable } from "../src/town/shops/room.ts";
+import { isFloor, makeRoom, stepsFrom, tapTarget, walkable } from "../src/town/shops/room.ts";
 import { introOf, marksOf } from "../src/town/shops/challenge.ts";
 import { PARK_TABLE, TABLE_BOARD } from "../src/town/houses/park.ts";
 import { MOO_INTRO, MOO_INTRO_FEEL } from "../src/town/shops/intros/moo.ts";
@@ -24,6 +24,17 @@ describe("Moo & Moon's barn", () => {
     expect(room.exits.map((s) => `${s.c},${s.r}`)).toEqual(["7,15", "8,15"]);
     const d = stepsFrom(room, room.start);
     for (let r = 4; r <= 14; r++) for (const c of [5, 10]) expect(d[r * N + c], `${c},${r}`).toBeGreaterThanOrEqual(0);
+  });
+  it("a tap on floor you can't walk to (behind the back stalls' walls) walks you to the square nearest it, never nowhere", () => {
+    const d = stepsFrom(room, room.start);
+    const cut = [];
+    for (let r = 0; r < N; r++)
+      for (let c = 0; c < N; c++) {
+        if (walkable(room, c, r) && d[r * N + c]! < 0) cut.push(`${c},${r}`);
+        const to = tapTarget(room, room.start, c, r).dest!;
+        expect(d[to.r * N + to.c], `a tap on ${c},${r} goes to ${to.c},${to.r}`).toBeGreaterThanOrEqual(0);
+      }
+    expect(cut).toContain("2,2");
   });
   it("has three cow stalls down each side of the aisle, a cow in each facing the aisle, and none of Wrangler's pens, saddles or board stand", () => {
     const walls = at("stall-wall");

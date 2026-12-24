@@ -452,8 +452,8 @@ export type RoomTap = { kind: "square" | "keeper" | "aside" | "door" | "pass"; d
 
 /**
  * Where a tap on the square (c, r) sends you from `from`: the Shopkeeper or the counter, to the nearest talk square
- * (`Room.talkAt`: in front of the counter); the way out or a square just inside it, to the nearest of those; a free square, there; anything else solid, the
- * nearest free square to it. `dest` null: nowhere to go.
+ * (`Room.talkAt`: in front of the counter); the way out or a square just inside it, to the nearest of those; a free square, there; anything solid, or
+ * floor with no way to it, the nearest square to it you can reach. `dest` null: nowhere to go.
  */
 export function tapTarget(room: Room, from: Sq, c: number, r: number): RoomTap {
   // (The room's second keeper, his shop's pieces: to the nearest square in front of his counter.)
@@ -465,7 +465,7 @@ export function tapTarget(room: Room, from: Sq, c: number, r: number): RoomTap {
   // (The door tapped, of a room's doors to others: to just inside it.)
   const ps = room.passes.find((p) => has(p.squares, c, r) || has(p.inside, c, r));
   if (ps) return { kind: "pass", dest: best(room, from, (x, y) => (has(ps.inside, x, y) ? Math.abs(x - c) : null)) };
-  if (walkable(room, c, r)) return { kind: "square", dest: { c, r } };
+  // (A free square you can reach is its own nearest; floor with no way to it, behind a bar or a stall's wall, sends you beside it.)
   return { kind: "square", dest: best(room, from, (x, y) => Math.max(Math.abs(x - c), Math.abs(y - r))) };
 }
 
