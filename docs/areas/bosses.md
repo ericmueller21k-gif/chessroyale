@@ -1260,9 +1260,12 @@ top part is left and the review right. "Est. rating" counts only your moves made
 Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
 ("Boss alone: Cancel keeps playing...", the result page's checks).
 
-- **On a phone up to 900 px tall (Dec 24):** the boss and your pawn, together, are as big as the height left over (`--rd-kh` from
-  `--app-h` less `--es-rest`, end-screen.css), so Play again is on the screen with two quest rows. An online raid's page
-  (`es-over-chat`) says "Unranked" under its buttons. [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
+- **On a phone (Dec 24):** Play again is on the screen with two quest rows, whose room is kept from the start. First the gaps, the coin
+  strip and the quest rows get smaller (end-screen.css, by the window's height). Then the boss and your pawn, together, give up only the
+  px still missing: `components/phone-room.ts` measures them and `ResultDuo` sets `--rd-kh`. At 650 px tall or less it's Home that has to
+  fit, where the pair stays at its least size or more (`MIN_BODY_PX`). A climb's end uses the same hook for its row of bosses above the
+  button (`EndDuo`, `MIN_DUO_PX`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
+  [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
   Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
 
 - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its

@@ -3,8 +3,8 @@ import { questsForYou } from "../quests.ts";
 
 /** Two quest rows' room is kept from the start, so nothing moves as the quests come (with more, the button is a scroll away). */
 const QUEST_ROWS = 2;
-/** The room left under the button (px). */
-const FOOT_PX = 4;
+/** The room left under the button (px): the short phone's own gap. */
+const FOOT_PX = 6;
 
 export const pxOf = (e: Element, name: string) => parseFloat(getComputedStyle(e).getPropertyValue(name)) || 0;
 

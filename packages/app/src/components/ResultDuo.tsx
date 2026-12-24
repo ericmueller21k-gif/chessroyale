@@ -31,6 +31,7 @@ export const RESULT_ATTACK_MS = KING_ATTACK.leaveAt - KING_ATTACK.landAt;
 
 /** His body and the rows under his feet are never drawn less tall than this on a phone (px; Dec 6, a 640 px tall window's). */
 const MIN_BODY_PX = 54;
+
 export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; result: "crowd" | "boss" | "draw"; hopAt?: number }) {
   const boss = match.boss!;
   // (The kit of the form he's in: the Hidden Boss's child has no attack, so none on his loss screen.)

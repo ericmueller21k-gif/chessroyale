@@ -1245,7 +1245,7 @@
 
 /* A boss battle's end page on a phone (findings 131 and 134, Dec 24: at 390 x 664, an iPhone's browser window, Play again ended up to 192 px
    past the bottom). Room comes from the gaps first, then the coin strip (66 px, was 80) and the quest rows (the short phone's). The boss and
-   your pawn come last, and give up only the px still missing (ResultDuo.tsx, `usePairFit`: `--rd-kh`; Eric, Nov 25: "they can be bigger").
+   your pawn come last, and give up only the px still missing (phone-room.ts: `--rd-kh`; Eric, Nov 25: "they can be bigger").
    An online raid's or a party's (`.es-over-chat`) has the crowd's line too, a Last Stand (`.ls-card`) and a climb (`.tw-climb`) a card. */
 @media (max-width: 899px) {
   .es-screen .results-duo {
