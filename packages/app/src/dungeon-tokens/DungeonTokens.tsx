@@ -1290,7 +1290,6 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       {stage === "done" && (
         <div class="dt-card" role="dialog" aria-label={t("dungeon.end")}>
           <h2>{boss && run.beaten.includes(boss.id) ? t("dungeon.beatBoss", { name: boss.name }) : t("dungeon.madeIt")}</h2>
-          <p>{boss && run.beaten.includes(boss.id) ? t("dungeon.throughIt") : t("dungeon.reachedEnd")}</p>
           {/* (Room for the longest line from the card's first frame: every line it can say lies under the one shown, unseen, so the
               card is as tall before the server answers as after. Eric: "nothing shifts"; the review of #1560, S5.) */}
           {boss && run.beaten.includes(boss.id) && prize && (

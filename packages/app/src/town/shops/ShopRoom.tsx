@@ -841,7 +841,6 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
           <div class="town-card shop-bought" role="dialog" aria-label={gotLine(got.name)}>
             <h2>{gotLine(got.name)}</h2>
             <CardCrate frames={room.frames["crate"]} crate={got} />
-            <p class="shop-bought-line">{t("town.itsInInventory")}</p>
             <button
               type="button"
               class="town-btn primary"
