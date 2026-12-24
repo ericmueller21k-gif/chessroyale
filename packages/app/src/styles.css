@@ -34433,6 +34433,14 @@ body.cs-on .mm-scrim {
   font-size: 24px;
   font-weight: 900;
 }
+/* (At least as wide as in English, "3rd", so the words beside it start in the same place where it's written "3.") */
+.pod-you-place::after {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 .pod-you-mid {
   display: flex;
   flex-direction: column;

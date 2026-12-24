@@ -221,7 +221,7 @@ export function measureScreens(screens: readonly Screen[]) {
           if (!b.words && (b.w > en.w + SLACK || b.h > en.h + SLACK)) {
             const was = `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`;
             // (A plain box of words, a title, may grow into free room: what's beside it keeps its English size and place.)
-            const pushed = b.plain ? siblings(theirs, i).find((j) => moved(theirs[j]!, english[j]!)) : undefined;
+            const pushed = b.plain ? siblings(theirs, i).find((j) => moved(theirs[j]!, english[j]!, b.h > en.h + SLACK)) : undefined;
             if (!b.plain) miss(`${what} is bigger (a longer text grew it or wrapped)`, was);
             else if (pushed !== undefined) miss(`${what} grew and pushed ${theirs[pushed]!.text ? `"${theirs[pushed]!.text}"` : theirs[pushed]!.path}`, was);
           }
@@ -255,14 +255,14 @@ function siblings(all: Box[], i: number): number[] {
 
 /**
  * It's not where it was in English, or not the same size. A plain box of words is as wide as its own words, which differ in every language:
- * it hasn't moved when it's on the same line, as tall, and starts at the same place or is centered on it (a title's line under it).
+ * it hasn't moved when it's on the same line, as tall, and starts at the same place or is centered on it (a title's line under it). Nor
+ * when it's higher up beside a text that got wider only (`taller`: it's taller too): that can't push it up, a smaller title let it.
  */
-function moved(b: Box, en: Box): boolean {
+function moved(b: Box, en: Box, taller: boolean): boolean {
   const off = (...by: number[]) => Math.max(...by.map(Math.abs)) > SLACK;
-  if (off(b.y - en.y, b.h - en.h)) return true;
   const left = b.x - en.x;
-  if (b.plain && en.plain) return off(left) && off(left + (b.w - en.w) / 2);
-  return off(left, b.w - en.w);
+  if (b.plain && en.plain) return off(b.h - en.h) || (taller ? off(b.y - en.y) : b.y > en.y + SLACK) || (off(left) && off(left + (b.w - en.w) / 2));
+  return off(left, b.w - en.w, b.y - en.y, b.h - en.h);
 }
 
 /** The first words in or after box `i` (to name a box that has none of its own). */

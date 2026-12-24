@@ -5,7 +5,7 @@ import { useFitLines } from "./Fit.tsx";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { pawnLook } from "../looks.ts";
-import { nth } from "../screens/StageBreak.tsx";
+import { nth, ordinal } from "../screens/StageBreak.tsx";
 import { t, told } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { stagesAhead, type GameView, type Standing } from "../game.ts";
@@ -127,7 +127,9 @@ export function CrowdPodium({
         )}
       </p>
       <div class="pod-you">
-        <span class="pod-you-place">{place(me?.placement)}</span>
+        <span class="pod-you-place" data-room={me?.placement ? `${me.placement}${ordinal(me.placement)}` : "—"}>
+          {place(me?.placement)}
+        </span>
         <span class="pod-you-mid">
           <span>
             <strong>{t("results.you")}</strong>
