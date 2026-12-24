@@ -562,7 +562,7 @@ test("the party's first news landing just as its window is drawn, before the pai
           const list = document.querySelector(".sq-party-members");
           if (!list) return;
           seen.disconnect();
-          (window as any).__membersAsDrawn = list.children.length;
+          (window as any).__membersAsDrawn = list.querySelectorAll("li:not(.empty)").length;
           for (const msg of [{ t: "welcome", memberId: you.id, token: "t" }, { t: "party", party }]) ws.onmessage!({ data: JSON.stringify(msg) });
         }).observe(document, { childList: true, subtree: true });
         return ws;
@@ -707,4 +707,54 @@ test("the party sheet: Escape closes it from its first frame, and leaves a party
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect.poll(members, { timeout: 10_000 }).toBe(0);
+});
+
+test("your party's own card from its first frame, at one size (Dec 24): home's Party and the party's link, on a slow connection too; the card for players without a party never shows", async ({ page }) => {
+  // (It showed until the server answered, and your party grew out of it, in two jumps. "Back to your party" after a match opens the same way.)
+  test.setTimeout(90_000);
+  await named(page, "Maximilian Wolfe");
+  await page.addInitScript(() => {
+    const seen: string[] = ((window as any).__cards = []);
+    const frame = () => {
+      const card = document.querySelector<HTMLElement>(".sq-party");
+      // (Its layout box: the sheet's slide in is a transform.)
+      const now = card ? `${card.querySelectorAll(".fd-join").length ? "no party" : "party"} ${card.querySelector(".sq-party-members li")?.textContent ?? "nobody"} ${card.offsetTop} ${card.offsetHeight}` : "";
+      if (now && seen.at(-1) !== now) seen.push(now);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  const query = `?nolanding&debug&pool=sqcard-${run}-${test.info().project.name}`;
+  const openFromHome = async () => {
+    await page.goto(`/${query}`);
+    await page.getByRole("radio", { name: /Squads/ }).click();
+    await page.getByRole("radio", { name: /^Party/ }).click();
+  };
+  await openFromHome();
+  await page.getByRole("button", { name: "Create a party" }).click();
+  const play = page.getByRole("button", { name: "PLAY · 1 player" });
+  await expect(play).toBeEnabled({ timeout: 15_000 });
+  const code = (await page.locator(".sq-invite-code").textContent())!.trim();
+  const cards = () => page.evaluate(() => (window as any).__cards as string[]);
+  const yours = (await cards()).at(-1)!;
+  expect(yours).toMatch(/^party Maximilian Wolfe \(you\)leader \d+ \d+$/);
+  for (const slow of [false, true]) {
+    if (slow) {
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      await page.route(`**/api/squads/party/${code}`, async (r) => {
+        await wait(800);
+        await r.continue();
+      });
+      await page.routeWebSocket(new RegExp(`/api/squads/party/${code}/ws`), async (ws) => {
+        await wait(600);
+        ws.connectToServer();
+      });
+    }
+    for (const [from, open] of [["home's Party", openFromHome], ["its link", () => page.goto(`/squads/party/${code}${query}`)]] as const) {
+      await open();
+      if (slow) await expect(play, `${from}: PLAY waits for the server`).toBeDisabled();
+      await expect(play, from).toBeEnabled({ timeout: 15_000 });
+      expect(await cards(), `${from}${slow ? ", a slow connection" : ""}: every card drawn`).toEqual([yours]);
+    }
+  }
 });

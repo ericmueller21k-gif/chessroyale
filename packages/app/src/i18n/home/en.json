@@ -41,6 +41,7 @@
   "home.tapMode": "Tap a game mode to get started",
   "home.queueWith": "Queue with up to {n} friends",
   "home.squadsHint": "Solo queue: bots fill any empty seat after {s} s",
+  "home.squadsPartyHint": "Bots fill the empty seats in your lobby after {s} s",
   "home.duelHint": "Ranked chess vs one player near your level",
   "home.classicHint": "Classic is being reworked",
   "home.botsHint": "Start at once with {n} bots",
