@@ -1208,77 +1208,46 @@
     grid-auto-rows: 36px;
     row-gap: 2px;
   }
-  /* (A really small phone, Eric, Dec 6: "just do what's the easiest fix"; docs/decisions/2026-12-06-small-phones.md. A plain boss battle's
-     result, two stacked buttons under the boss row, ran 82 px below: the pair is drawn smaller here. His scale is capped so his body and
-     the rows under his feet are at most 54 px tall (Gingerbread at 0.86, was 2.25); your pawn is drawn at his scale, so the two keep their
-     sizes against each other, and the row's width fit above still keeps 16 px between them and the gutters.) */
-  .es-screen .results-duo {
-    --rd-kh: calc(54 / (var(--rd-bh, 70) + var(--rd-below, 0)));
-    --rd-kmax: min(2.25, var(--rd-kh));
-  }
-  .es-screen .results-duo:has(.ch-recluse) {
-    --rd-kmax: min(1.25, var(--rd-kh));
-  }
 }
 
-/* A boss battle's end page on a phone up to 900 px tall (findings 131 and 134, Dec 24: at 390 x 664, an iPhone's browser window, Play again
-   ended up to 116 px past the bottom, and an online raid's up to 232): the same boxes, order and gaps, and the boss and your pawn, together,
-   as big as the height left over (--rd-kh), at least the short phone's 54 px. The height left: the window's less everything else down to Home
-   with two quest rows (--es-rest), so nothing moves when the quests come. A window 650 px tall or less keeps the rule above. */
-@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 900px) {
-  .es-screen.boss-results {
-    --es-rest: 636px;
-  }
-  /* (An online raid's or a party's has the crowd's two lines too.) */
-  .es-screen.es-over-chat {
-    --es-rest: 698px;
-  }
+/* A boss battle's end page on a phone (findings 131 and 134, Dec 24: at 390 x 664, an iPhone's browser window, Play again ended up to 192 px
+   past the bottom). Room comes from the gaps first, then the coin strip (66 px, was 80) and the quest rows (the short phone's). The boss and
+   your pawn come last, and give up only the px still missing (ResultDuo.tsx, `usePairFit`: `--rd-kh`; Eric, Nov 25: "they can be bigger").
+   An online raid's or a party's (`.es-over-chat`) has the crowd's line too, a Last Stand (`.ls-card`) and a climb (`.tw-climb`) a card. */
+@media (max-width: 899px) {
   .es-screen .results-duo {
-    --rd-kh: calc(max(54, tan(atan2(var(--app-h) - var(--es-rest), 1px))) / (var(--rd-bh, 70) + var(--rd-below, 0)));
-    --rd-kmax: min(2.25, var(--rd-kh));
+    --rd-kmax: min(2.25, var(--rd-kh, 9));
   }
   .es-screen .results-duo:has(.ch-recluse) {
-    --rd-kmax: min(1.25, var(--rd-kh));
+    --rd-kmax: min(1.25, var(--rd-kh, 9));
   }
 }
 @media (max-width: 899px) and (max-height: 900px) {
+  /* (His words' two lines stay clear of the XP lines over them with the smaller gaps.) */
+  .es-screen.es-over-chat .results-duo .boss-char.place-results {
+    margin-top: 60px;
+  }
+  .es-screen.es-over-chat {
+    --es-gap: 8px;
+    --es-gap-in: 4px;
+  }
   .es-over-chat .es-sub {
     font-size: 14px;
     line-height: 18px;
   }
 }
-/* (Where that isn't enough, the coin strip is 66 px tall, was 80, and the quest rows are the short phone's.) */
-@media (max-width: 899px) and (max-height: 720px) {
-  .boss-results .es-coin-strip {
-    --cs-h: 66px;
+@media (max-width: 899px) and (max-height: 800px) {
+  .es-screen.boss-results:has(.ls-card, .tw-climb) {
+    --es-gap: 8px;
+    --es-gap-in: 4px;
   }
-  /* (Its lines closer only where the parts take two: 69 px of words stood in 66.) */
-  .boss-results .es-cs-text {
-    align-content: space-evenly;
-    row-gap: 1px;
-  }
-}
-@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 720px) {
-  .es-screen.boss-results {
-    --es-rest: 601px;
-  }
-  .es-screen.es-over-chat {
-    --es-rest: 663px;
-  }
-  .boss-results .es-quests {
-    --qr-h: 18px;
-    padding: calc(var(--qr-h) + 3px) 9px 8px;
-    grid-auto-rows: 36px;
-    row-gap: 2px;
-  }
-}
-@media (max-width: 899px) and (min-height: 720.02px) and (max-height: 800px) {
-  .es-screen.es-over-chat {
-    --es-rest: 663px;
+  .es-screen.boss-results:has(.ls-card) .results-duo .boss-char.place-results {
+    margin-top: 60px;
   }
   .es-over-chat .es-coin-strip {
     --cs-h: 66px;
   }
+  /* (Its lines closer only where the parts take two: 69 px of words stood in 66.) */
   .es-over-chat .es-cs-text {
     align-content: space-evenly;
     row-gap: 1px;
@@ -1288,19 +1257,6 @@
     padding: calc(var(--qr-h) + 3px) 9px 8px;
     grid-auto-rows: 36px;
     row-gap: 2px;
-  }
-}
-
-/* (A Last Stand's card, or a Battle Tower climb's: about 90 and 230 px more. The figures are smaller for it, then the gaps are the 8 px
-   floor and the card's insides closer.) */
-@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 900px) {
-  .es-screen.boss-results:has(.ls-card) {
-    --es-rest: 720px;
-  }
-}
-@media (max-width: 899px) and (max-height: 800px) {
-  .es-screen:has(.tw-climb) .es-duo {
-    zoom: 0.75;
   }
   .es-screen .tw-climb {
     padding: 5px 12px 3px;
@@ -1314,10 +1270,28 @@
   }
 }
 @media (max-width: 899px) and (max-height: 720px) {
-  .es-screen:has(.tw-climb) .es-duo {
-    zoom: 0.55;
+  .es-screen.boss-results,
+  .es-screen.boss-results:has(.ls-card, .tw-climb) {
+    --es-gap: 6px;
+    --es-gap-in: 4px;
   }
-  /* (With two quest rows it's still 16 to 29 px over: the button stays in view, over the card's last line, while the rest scrolls.) */
+  .es-screen.boss-results .results-duo .boss-char.place-results {
+    margin-top: 60px;
+  }
+  .boss-results .es-coin-strip {
+    --cs-h: 66px;
+  }
+  .boss-results .es-cs-text {
+    align-content: space-evenly;
+    row-gap: 1px;
+  }
+  .boss-results .es-quests {
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
+  }
+  /* (A lost climb is still past the bottom: its button stays in view, over the card's last lines, while the rest scrolls.) */
   .es-screen .tw-climb ~ .actions {
     position: sticky;
     bottom: 4px;
@@ -1330,12 +1304,6 @@
   .es-screen .ls-card-line {
     font-size: 13px;
     line-height: 1.2;
-  }
-}
-@media (max-width: 899px) and (min-height: 650.02px) and (max-height: 720px) {
-  .es-screen:has(.ls-card, .tw-climb) {
-    --es-gap: 8px;
-    --es-gap-in: 4px;
   }
 }
 
