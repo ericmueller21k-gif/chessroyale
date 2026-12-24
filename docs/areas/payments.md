@@ -164,8 +164,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `v1`, constant time, 300 s), then `checkout.session.completed` (the session read from Stripe and credited), `.expired`, `charge.refunded`
   (a **Dashboard refund**, ours carrying metadata `key` skipped: `dashboardRefund`, once by Stripe's id, the coins back in proportion, all
   of them when in full, one count; one that sends the money of our own pending or failed refund **settles that refund** instead, and the
-  retry's list-first takes it as ours too, so nothing is booked or sent twice), `charge.dispute.created`; a dispute closed won and a failed
-  refund alert ops. A paid session whose amount or currency isn't ours is `unclaimed` and refunded whole. The 15-minute schedule
+  retry's list-first takes it as ours too, so nothing is booked or sent twice; the whole payment back, one of ours still pending is void), `charge.dispute.created`
+  (either one first reads a payment we haven't heard of: `knowPayment`); a dispute closed won and a failed refund alert ops. A paid session whose amount or currency isn't ours is `unclaimed` and refunded whole. The 15-minute schedule
   sweeps pending checkouts past their minutes (`sweepCheckouts`). Delete account expires its open sessions first.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
@@ -356,6 +356,8 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   a return check at once), the return check without the webhook and only for the owner; a wrong currency or amount (refunded whole); a
   card from abroad refunded at once; the sweep; refunds' call shape and never twice; Dashboard refunds, and one sent by hand for a pending
   or failed refund of ours settling it (the webhook, and the retry posting nothing); a dispute; the admin-only gate through the API.
+- `packages/server/test/money-stories.test.ts` (Dec 24): all of it as random stories beside a small model, one step at a time and at once with failing calls;
+  `STORY_SEEDS=2000 STORY_FROM=1` runs more ([2026-12-24-money-and-trade-stories.md](../decisions/2026-12-24-money-and-trade-stories.md)).
 - `packages/server/test/purchases.test.ts`: the migration on a copy of the schema from before (`test/fixtures/schema-2026-11-26.json`),
   the checkout (never a guest's; the stored pack), the credit (once, at once, every refusal; a guest's kept as unclaimed), earned first
   across several purchases, the guarded races (a spend meanwhile, coins earned meanwhile, a give-back to an older purchase meanwhile,

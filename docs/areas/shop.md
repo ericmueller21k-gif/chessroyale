@@ -34,7 +34,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Weekly Cup chest's item), a crate in `lockedCrates` (the Claus Crate's, Dec 17, but an item in `lockedCratesExcept`: its Santa's Board, Dec 19), residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
 in fair play's review or pool trades like anyone until a ban (the pool is quiet: no gate or line only it meets; the delta review of #1438).
 Once the switch is on, an admin trades only with admins (an admin's locker can make free copies: the review of #1438, M1). **Before an
-account comes off ADMIN_EMAILS, delete it or clear its locker**: the copies it made as an admin would become tradeable. Unfriending or blocking cancels the pair's open trade, and a trade shows the other's
+account comes off ADMIN_EMAILS, delete it or clear its locker**: the copies it made as an admin would become tradeable. Unfriending or blocking cancels the pair's open trade (and none opens as it happens, nor with an account being deleted), and a trade shows the other's
 locker only while they're friends. Both sides' open trades count toward `openPerAccount`. Open trades
   end after `openHours` (72) unchanged; records go after `keepDays` (400) (`pruneTrades`, the 15-minute schedule). Routes: `GET/POST
   /api/trades`, `GET/PUT /api/trades/ID`, `GET /api/trades/ID/pulse` (an open window's one-row check: read the trade again only when its

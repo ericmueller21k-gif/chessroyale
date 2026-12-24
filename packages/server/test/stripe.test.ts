@@ -3,7 +3,7 @@ import { BUY_LINES, PAYMENTS, REFUND_LINES, keyPrice, taxBack } from "@chessroya
 import { buyKey, createGuest, createSession, ensureSchema, sessionsEndedSoFar, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
-import { answerBand, claimRefund, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
+import { answerBand, chargeback, claimRefund, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
 import { checkoutKey, formBody, forgetTax, isTestKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -80,6 +80,8 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
     if (had) return had.sent === params.toString() ? reply(had.body) : fail(400, "idempotency_key_in_use", "Keys for idempotent requests can only be used with the same parameters they were first used with.");
     const keep = (body: unknown) => (s.key && byKey.set(s.key, { sent: params.toString(), body: structuredClone(body) }), reply(body));
     if (method === "GET" && url.pathname === "/v1/tax/settings") return reply({ object: "tax.settings", status: opts.tax ?? "pending" });
+    if (method === "GET" && url.pathname === "/v1/checkout/sessions")
+      return reply({ object: "list", data: [...sessions.values()].filter((x) => (x.payment_intent as { id?: string } | null)?.id === params.get("payment_intent")), has_more: false, url: "/v1/checkout/sessions" });
     if (method === "POST" && url.pathname === "/v1/checkout/sessions") {
       const id = `cs_test_a1${String(++n).padStart(6, "0")}Fake`;
       const session = {
@@ -639,6 +641,69 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     expect((await handleStripeWebhook(await refundedHook(o.pi, T0 + 2 * DAY), env, { sql: o.sql, fetcher: o.stripe.fetcher, now: T0 + 2 * DAY, alert: (m: string) => alerts.push(m) })).status).toBe(200);
     expect(await o.state()).toEqual({ ...was, refunds: [{ kind: "coins", status: "sent", stripe_ref: hand.id }] });
     expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand sent ${o.money - 1} cents for one of ours that was to send ${o.money}`)]);
+  });
+
+  /** A checkout paid at Stripe that we've not heard of yet. */
+  async function paidUnheard(email: string, card: { country?: string; tax?: number } = {}) {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const who = await buyer(sql, email);
+    await startCheckout(sql, s, who, { pack: "coins-1100", cents: 999, request: "req-late-0001" }, ctx());
+    const id = [...stripe.sessions.keys()][0]!;
+    const pi = stripe.pay(id, card);
+    const hears = async (type: string, object: Record<string, unknown>, now: number) =>
+      (await handleStripeWebhook(await hook(event(type, { payment_intent: pi, ...object }), Math.floor(now / 1000)), env, { sql, fetcher: stripe.fetcher, now })).status;
+    const counts = async () => sql.first("SELECT refund_count AS counted, chargebacks FROM users WHERE id = ?", who.id);
+    return { sql, stripe, s, who, id, pi, hears, counts };
+  }
+  const opened = Math.floor((T0 + 2 * MIN) / 1000);
+
+  it("a refund or a dispute heard before the payment itself still lands on it: no coins stay (Dec 24)", async () => {
+    const d = await paidUnheard("ann@example.com");
+    expect(await d.hears("charge.dispute.created", { id: "dp_test_3", created: opened }, T0 + 3 * MIN)).toBe(200);
+    expect(await d.hears("checkout.session.completed", { id: d.id }, T0 + 4 * MIN)).toBe(200);
+    expect([(await rowOf(d.sql, d.id))!.status, await coinsOf(d.sql, d.who.id), await d.counts()]).toEqual(["disputed", 0, { counted: 1, chargebacks: 1 }]);
+
+    const r = await paidUnheard("bo@example.com", { tax: 80 });
+    r.stripe.dashboardRefund(r.pi, 1079, T0 + 2 * MIN);
+    expect(await r.hears("charge.refunded", { id: "ch_test_1" }, T0 + 3 * MIN)).toBe(200);
+    expect(await r.hears("checkout.session.completed", { id: r.id }, T0 + 4 * MIN)).toBe(200);
+    expect([(await rowOf(r.sql, r.id))!.status, await coinsOf(r.sql, r.who.id)]).toEqual(["refunded", 0]);
+  });
+
+  it("a payment never credited (a card from abroad), disputed before our refund of it went: takes no coins and doesn't count (Dec 24)", async () => {
+    const { sql, stripe, who, id, hears, counts } = await paidUnheard("ann@example.com", { country: "IE" });
+    await sql.run("INSERT INTO wallets (user_id, coins) VALUES (?1, 500) ON CONFLICT (user_id) DO UPDATE SET coins = 500", who.id);
+    // (Stripe refuses a refund of a disputed payment.)
+    const refuses = (async (u: RequestInfo | URL, i?: RequestInit) => (i?.method === "POST" && String(u).endsWith("/v1/refunds") ? new Response(JSON.stringify({ error: { code: "charge_disputed" } }), { status: 400 }) : stripe.fetcher(u, i))) as typeof fetch;
+    const s = stripeClient(KEY, refuses);
+    await applySession(sql, s, await readSession(s, id), T0 + 3 * MIN);
+    expect(await sql.first("SELECT kind, status FROM refunds")).toEqual({ kind: "unclaimed", status: "pending" });
+    expect(await hears("charge.dispute.created", { id: "dp_test_4", created: opened }, T0 + 4 * MIN)).toBe(200);
+    expect([(await rowOf(sql, id))!.status, await coinsOf(sql, who.id), await counts()]).toEqual(["disputed", 500, { counted: 0, chargebacks: 0 }]);
+  });
+
+  it("the whole payment sent back by hand before ours went: ours is void, so nothing retries it and the stuck alert stops (Dec 24)", async () => {
+    const { sql, stripe, s, who, id, pi, hears } = await paidUnheard("ann@example.com", { tax: 80 });
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    stripe.dashboardRefund(pi, 1079, T0 + 2 * MIN);
+    // (Refund pressed before we hear of it: Stripe has nothing left to send.)
+    expect(await refundCoins(sql, who.id, await orderNumber(id), T0 + 5 * MIN, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
+    expect(await hears("charge.refunded", { id: "ch_test_1" }, T0 + 6 * MIN)).toBe(200);
+    expect(await sql.first("SELECT status FROM refunds WHERE kind = 'coins'")).toEqual({ status: "void" });
+    expect(await stuckRefunds(sql, T0 + 30 * DAY)).toBe(0);
+    expect([(await rowOf(sql, id))!.status, await coinsOf(sql, who.id)]).toEqual(["refunded", 0]);
+  });
+
+  it("an account deleted as its dispute is written: the record kept names nobody (Dec 24)", async () => {
+    const { sql, s, who, id } = await paidUnheard("ann@example.com", { country: "IE" });
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    let armed = true;
+    const racing: Sql = { ...sql, batch: async (b) => (armed && ((armed = false), await deleteAccount(sql, who, T0 + 3 * MIN)), sql.batch(b)) };
+    expect(await chargeback(racing, { session: id }, T0 + 3 * MIN, "dp_test_5", T0 + 2 * MIN)).toMatchObject({ ok: true, taken: 0 });
+    expect(await sql.all("SELECT DISTINCT user_id FROM refunds")).toEqual([{ user_id: "deleted" }]);
+    expect((await rowOf(sql, id))!.status).toBe("disputed");
   });
 
   it("charge.dispute.created: a chargeback, opened at the dispute's own time (seconds × 1000)", async () => {

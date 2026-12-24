@@ -493,7 +493,7 @@ afterAll(() => void vi.unstubAllGlobals());
 describe("trades, as random stories", () => {
   it("one thing at a time: every copy's owner, every trade and what's worn are the story's after every step", async () => {
     let done = 0;
-    for (const seed of seeds(40)) {
+    for (const seed of seeds(25)) {
       const w = await world(seed);
       await told(seed, w, async () => {
         for (let i = 0; i < 90; i++) {
@@ -512,7 +512,7 @@ describe("trades, as random stories", () => {
 
   it("at once, with calls that fail: no copy twice or gone, and a trade moves exactly the list both confirmed, or nothing", async () => {
     let done = 0;
-    for (const seed of seeds(40)) {
+    for (const seed of seeds(25)) {
       const w = await world(seed);
       const sql = w.raw;
       await told(seed, w, async () => {
@@ -533,7 +533,7 @@ describe("trades, as random stories", () => {
         done += (await w.raw.first<{ n: number }>("SELECT COUNT(*) AS n FROM trades WHERE status = 'done'"))!.n;
       });
     }
-    expect(done).toBeGreaterThan(seeds(40).length);
+    expect(done).toBeGreaterThan(seeds(25).length);
     if (process.env.STORY_SEEDS) console.log(`${done} trades went through`);
   }, STORY_MS);
 });

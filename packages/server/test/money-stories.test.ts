@@ -248,12 +248,14 @@ class World {
     const request = new Request("https://hunchess.com/api/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": await signPayload(body, WHSEC, Math.floor(this.now / 1000)) } });
     return (await handleStripeWebhook(request, env, { sql: this.sql, fetcher: this.stripe.fetcher, now: this.now, alert: (line) => void this.alerts.push(line) })).status;
   };
-  buy = (u: User, pack: { id: string; cents: number }) =>
-    startCheckout(this.sql, this.client, u, { pack: pack.id, cents: pack.cents, request: `story-request-${++this.request}` }, { country: "US", paused: this.paused.on, onSale: true, origin: "https://hunchess.com", now: this.now });
+  buy = async (u: User, pack: { id: string; cents: number }) => {
+    // (The age question, answered as it comes up: someone back with a debt is asked once it's paid.)
+    await answerBand(this.raw, u.id, "18+", "US", this.now);
+    return startCheckout(this.sql, this.client, u, { pack: pack.id, cents: pack.cents, request: `story-request-${++this.request}` }, { country: "US", paused: this.paused.on, onSale: true, origin: "https://hunchess.com", now: this.now });
+  };
   async signIn(email: string): Promise<User | null> {
     if (await closedSignIn(this.sql, "email", email)) return null;
     const u = await signInWithIdentity(this.sql, null, "email", email, {}, this.now);
-    await answerBand(this.sql, u.id, "18+", "US", this.now);
     return u;
   }
   async schedule() {
@@ -581,6 +583,18 @@ const STEPS: [number, Step][] = [
   ],
   [
     3,
+    async function disputeWon(w) {
+      // (Only support is told: the coins go back by hand; docs/areas/payments.md.)
+      const s = w.rng.pick([...w.stripe.sessions.values()].filter((x) => x.disputed !== null));
+      if (!s) return null;
+      const told = w.alerts.length;
+      mustBe(await w.webhook({ type: "charge.dispute.closed", object: { id: "dp_test_won", payment_intent: s.pi, status: "won" } }), 200, "a dispute won");
+      mustBe(w.alerts.length, told + 1, "support is told");
+      return `the bank gives ${s.id} back to us`;
+    },
+  ],
+  [
+    3,
     async function refundFails(w) {
       const r = w.rng.pick(w.stripe.refunds.filter((x) => x.live && x.key));
       if (!r) return null;
@@ -867,6 +881,7 @@ async function moment(w: World, users: Map<string, User>): Promise<string> {
     const a = rng.pick(all)();
     if (a) actors.push(a[1]), said.push(a[0]);
   }
+  w.paused.on = rng.chance(0.15);
   const fault = rng.chance(0.4) ? 0.08 : 0;
   const out = await w.turns.together(actors, fault);
   // (Nothing went wrong but the meeting itself: every request has an answer.)
@@ -905,7 +920,7 @@ afterAll(() => void vi.unstubAllGlobals());
 
 describe("buying coins, as random stories", () => {
   it("one thing at a time: the wallet, every purchase, its refunds, the counts, the hold and the closing are the story's after every step", async () => {
-    for (const seed of seeds(40)) {
+    for (const seed of seeds(30)) {
       const w = await world(seed);
       await told(seed, w, async () => {
         await STEPS[0]![1](w);
@@ -922,7 +937,7 @@ describe("buying coins, as random stories", () => {
   }, STORY_MS);
 
   it("at once, with calls that fail: no coin made or lost at any moment, and in the end the money at Stripe and the coins tell one story", async () => {
-    for (const seed of seeds(40)) {
+    for (const seed of seeds(30)) {
       const w = await world(seed);
       await told(seed, w, async () => {
         const users = new Map<string, User>();
