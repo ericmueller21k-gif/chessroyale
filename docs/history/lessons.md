@@ -1910,3 +1910,10 @@ and dropping found it, along with a second bug in one match of eleven: after the
 Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new key, which makes a new, empty canvas, and he was drawn only on
 the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
 visible too. The browser hunt found it by comparing the screen before a reload with the one after.
+
+## The search that every update ended (Dec 24, 2026)
+
+A 1 v 1 search is an ask the server holds for a couple of seconds, over and over, so there's nearly always one out. A deploy restarts the
+server under it, the ask fails, and the app took that for "Couldn't find a match". A dropped connection was asked again; a server error
+wasn't. No test restarted the server under a search. Playing yesterday's page against today's server found it, along with a crate whose new
+item the older page couldn't draw.

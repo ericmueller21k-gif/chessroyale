@@ -800,3 +800,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   something during a turn is sent with `remember` false and sent again after the turn, never kept in its place.
 - **A new key is a new canvas, so it's drawn again** (Dec 24, [story](../docs/history/lessons.md#the-woodpecker-that-left-after-his-first-peck-dec-24-2026)):
   the effect that draws a canvas depends on whatever its `key` does. A test of a drawn figure reads its pixels, after the moment that changes it.
+- **An update lands under every open page** (Dec 24, [story](../docs/history/lessons.md#the-search-that-every-update-ended-dec-24-2026)):
+  an ask the server holds open treats a server error as a dropped connection and asks again, with an end. An id the server sends (an item, a
+  champion, a crate) may be newer than the page: look it up before drawing it, and say to reload if it isn't there.
