@@ -23,7 +23,7 @@ With German picked, a boss battle in play still showed English. Those words now 
 - New: `no-english`, `dock-words`, `i18n-forms`; more in `i18n-told` and `shop-words`. No guard of Eric's was edited.
 
 **Tests**
-- Typecheck; app and core units: 5,592 passed. `boss-dock`, `two-boards`, `claw` e2e: 63 passed; 12 of them and `quests` ran again on the last commit and passed.
+- Typecheck; app and core units: 5,592 passed. `boss-dock`, `two-boards`, `claw` e2e: 63 passed; 11 of them and one of `quests` ran again on the last commit and passed.
 - English before and after at 440 x 786 and 1886 x 959: a boss battle solo and online, and 83 menus and end pages (before the last commit, which changes no English text): running animations aside, no box moved. Only the title's own unseen box got wider.
 - German in a throwaway copy (also before it), made-up words for the new keys: boss battles run solo and online, no box moves. The languages guard (`languages-coins` not run) still fails 5 of 59 screens there: four end pages on German's own titles ("Niederlage"), Settings on my overlong sound names. Chess Town timed out once under load and passed alone.
 
