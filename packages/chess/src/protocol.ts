@@ -1077,6 +1077,8 @@ export type ServerMessage = { now: number } & (
       board: NetBoard | null;
       fenBefore: string | null;
       bestMove: string | null;
+      /** The game was already won or lost before the move, by the board's scores with the boss's rules in (my-moves.ts roundDecided). */
+      decided?: boolean;
       playedMove: string | null;
       picks: NetPick[];
       /** How the played move was chosen from the group's picks. */

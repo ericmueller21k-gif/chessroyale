@@ -4302,9 +4302,8 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  * 2026-12-24-boss-levels-won.md). `upTo` is Maia's top, so every level. Not a raid's bridge band, where some moves are Stockfish's by
  * design with Maia there (BOSS_BRAIN.bridgeShareFrom): Stockfish plays it without her (runner.standInRating).
  *   - `own`: a boss's own, lower `upTo`; above it he stays on Stockfish. 0 for the Hidden Boss, and for Santa and the Abominable Snowman
- *     (their refereed matches' moves are the engine server's). The Stranger's ends between his floors 20 and 30: a draw by score wastes
- *     the queens his Soul Blade lends him, since every move wins while he has them (floor 30: a 1400 player scored 80%, against 19% with
- *     Maia and 10% on Stockfish; floor 20: 92%, 50% and 17%, and the easy side is the kinder miss).
+ *     (their refereed matches' moves are the engine server's). The Stranger's ends between his floors 20 and 30: his Soul
+ *     Blade lends him queens the stand-in still spends badly (floor 30: a 1400 player scored 54%, 19% with Maia and 14% on Stockfish).
  *   - `looks`: how many of his moves the one search scores (at the usual nodes), so the bad ones are there to draw.
  *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
  *     score worse a move is when it's a third as likely as the best (as eloDraw's).
@@ -4328,8 +4327,8 @@ export const BOSS_STAND_IN = {
     [950, 10],
     [1150, 9.5],
     [1600, 7],
-    [2050, 5],
-    [2500, 3.5],
+    [2050, 5.5],
+    [2500, 3],
   ] as readonly (readonly [number, number])[],
   won: { above: 1000, from: 0.99, first: 3 },
   maxLoss: 75,
@@ -4633,6 +4632,16 @@ export const MATCHMAKING = {
  */
 export const RANKING = {
   rankedMinHumanShare: 0.3,
+} as const;
+
+/**
+ * "Est. rating" on a boss battle's result page counts only your moves made while the game was open: the best move's expected score for
+ * you from `openFrom` to `openTo`. Past either, almost any move keeps the result, so a won game's easy moves read as a master's
+ * (docs/decisions/2026-12-24-est-rating-open-positions.md).
+ */
+export const EST_RATING = {
+  openFrom: 0.1,
+  openTo: 0.9,
 } as const;
 
 /** The real players a match needs to count for ranking, in a mode with this many seats (30 of 100; 15 of a raid's 50). */

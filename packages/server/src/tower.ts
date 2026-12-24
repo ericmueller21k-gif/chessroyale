@@ -338,7 +338,7 @@ export const TOWER_LINES = {
   notUnderWay: "That floor isn't under way.",
   tooSoon: "That floor only just began.",
   notFree: "That boss is back: leaving now counts as a loss.",
-  partyStart: "A party's climb starts from its START at the clerk.",
+  partyStart: "Start a party's climb with Start together at the clerk.",
   partyFloor: "Your party is on this floor. Its result comes from the match.",
   busy: (name: string) => `${name} is on a floor of their climb right now.`,
   gone: (name: string) => `${name}'s account has been deleted. Kick them to climb on.`,

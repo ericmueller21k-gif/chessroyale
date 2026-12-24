@@ -179,6 +179,21 @@ describe("in a battle", () => {
     expect(board.bases?.at(-1)).toEqual({ ply: board.history.length, fen });
   });
 
+  it("his move gives check: the finished pawn waits on the bench, and drops at the end of his next turn once you're out of it", async () => {
+    const b = battle(3, { test: "scraps" });
+    await crowdMove(b.r, () => "b1a3");
+    b.r.applyBossMove("d5e5");
+    expect(kingAttacked(fenOf(b.r), "w")).toBe(true);
+    expect(powersOf(b.r).workshop!.drops).toBe(0);
+    expect(powersOf(b.r).workshop!.last ?? null).toBeNull();
+    expect(finished(powersOf(b.r).workshop!.prog)).toEqual([0]);
+    await crowdMove(b.r, () => "d1e2");
+    b.r.applyBossMove("a7a6");
+    const w = powersOf(b.r).workshop!;
+    expect(w).toMatchObject({ drops: 1, last: { piece: "p" } });
+    expect(pieceAt(fenOf(b.r), w.last!.square)).toEqual({ color: "b", type: "p" });
+  });
+
   it("drops at most one piece a turn, the first finished he can have that leaves him at most a pawn ahead, and starts its slot over", async () => {
     const b = battle(4);
     await crowdMove(b.r);

@@ -394,7 +394,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 | Many judges (lobby side) | `packages/server/src/judges.ts` (pure helpers), the flow in `lobby.ts` ("Many judges") |
 | The engine server | `engine/`, `packages/server/src/engine.ts` (`containerScore`: the one way in; `serverJudgeAt`: the judges' requests in groups, `judgeGroups` and `mergeGroups` in `judges.ts`); routes `/api/engine/ping`, `/api/engine/score`; its CI check `.github/workflows/engine-container.yml` (`packages/chess/test/engine-container.test.ts`) |
 | The positions refused (rules, cases) | `stockfishRefuses` in `packages/chess/src/uci.ts`; `packages/chess/test/stockfish-refuses-cases.ts` |
-| Ratings from move losses | `packages/core/src/rating.ts`, `rating-curve.ts` |
+| Ratings from move losses (`openRating`: a boss battle's "Est. rating", open positions only) | `packages/core/src/rating.ts`, `rating-curve.ts` |
 | The boss's brain: the rule, the text client | `packages/chess/src/boss-brain.ts`, `human-uci.ts`; `bossMoveFrom` in `runner.ts` |
 | Maia in the browser (start, prefetch, free) | `packages/app/src/maia.ts`, `boss-brain.ts` (who may run it; the admins' `?brain=` link), `solo.ts` (`startBrain`), `net.ts` (`useBrain`, `hostBoss`) |
 | The loading step (solo): Stockfish paused, Maia alone | `packages/app/src/maia-gate.ts`, `components/BrainLoading.tsx`; `pauseEngines` in `engine.ts`; `UciEngine.pause` (`uci.ts`), `HumanUciEngine.loaded` |

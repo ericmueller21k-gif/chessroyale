@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesMean, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, type KeptFloor } from "../src/tower.ts";
 
 // (The server's answers, faked: your account is ready at once.)
 vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
@@ -121,8 +121,15 @@ describe("the tower's rules on the device", () => {
     // (Today's setting, 2: built from livesWords and ordinal, so another number changes the words with it.)
     expect(BATTLE_TOWER.lives).toBe(2);
     // (Nov 20, Eric: no floor count shown to players, so the clerk's line asks how high instead of naming the 99.)
-    expect([TOWER_WORDS.climb, TOWER_WORDS.livesAClimb]).toEqual(["How high can you climb? Two lives: the third loss ends it.", "Two lives a climb"]);
+    expect([TOWER_WORDS.climb, TOWER_WORDS.livesAClimb]).toEqual(["How high can you climb? You can lose twice and go on. The third loss ends the climb.", "Two lives a climb"]);
     expect(TOWER_WORDS.climb).not.toContain(String(BATTLE_TOWER.floors));
+    // (What they mean, in plain words, whatever the setting: Dec 24.)
+    expect([0, 1, 3, 12].map(livesMean)).toEqual([
+      "One loss ends the climb.",
+      "You can lose once and go on. The second loss ends the climb.",
+      "You can lose three times and go on. The fourth loss ends the climb.",
+      "You can lose 12 times and go on. The 13th loss ends the climb.",
+    ]);
     expect([0, 1, 2, 3, 10, 12].map(livesWords)).toEqual(["no lives", "one life", "two lives", "three lives", "ten lives", "12 lives"]);
     expect([1, 2, 3, 4, 10, 11, 12, 13, 21, 22, 23, 101].map(ordinal)).toEqual(["first", "second", "third", "fourth", "tenth", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st"]);
   });
