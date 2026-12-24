@@ -4,6 +4,28 @@ Sizes in px as drawn: on the small phone (360 px wide), then the smallest anywhe
 **Not measured** = no size of its own: the text either doesn't shrink or its screen isn't one the guard opens.
 Pixel-font labels (the shop's titles and buttons) are fine from 8 px, everything else from about 11 px.
 
+## 0. Marked by the director (Dec 24): too small to read, so a shorter word or none
+
+A readable short word beats a full word nobody can read. Every label that would be drawn under 9 px, or under its English size where English is itself
+under 9. Each keeps the short word it has or gets a shorter one. Where neither exists, tell the director. The pixel font's floor is 8 px, so crates.pickNone (fr 8.7, es 8.4) isn't marked.
+
+| Where | Word | Drawn at / English |
+|---|---|---|
+| Quest reward's name (quests.key, quests.keyMany, quests.forge and the crate's name) | de Schlüssel, de Schmiede | 5.0 / 8.3 |
+| | fr Caisse | 6.6 / 8.3 |
+| | pt Chave, pt Caixa | 7.1, 7.9 / 8.3 |
+| | ru Ключ | 7.9 / 8.3 |
+| Quest card's reward tag | de Belohnung | 7.5 / 10 |
+| Color chip on a crate's page (the color's name, so it changes everywhere) | pt Vermelho | 7.5 / 12 |
+| | ru Перламутр (Жемчуг is shorter), ru Красный, ru Шалфей | 7.5, 7.6, 8.8 / 12 |
+| shop.key, on a tablet across | de Kistenschlüssel | 8.7 / 14 |
+| locker.notTradeable, on a tile | de Nicht tauschbar | 8.9 / 10 |
+
+**Also to fix in the languages' files**
+- **de** the bundle's question: a capital, "Das Paket aus Kisten …".
+- **quests.streakDays** needs both forms: de `{n} {n|Tag|Tage} in Serie`, es `Racha de {n} {n|día|días}`.
+- **fr** the Forge's example lines ("19 types, ex. …") are now too short: a wording that takes two lines, as English does (part 4).
+
 ## 1. Put these back: they fit
 
 | Key | Wanted word | Size |
