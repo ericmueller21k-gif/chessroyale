@@ -1,28 +1,25 @@
-A raid's end page after a Last Stand keeps Home on the screen on a computer and on a tablet held across. The Last Stand card made that page longer than the window, so Home was below the bottom.
+Six small layout fixes: the raid's end page after a Last Stand, the claw machine, item scoresheets, and the friends and party screens.
 
-**What a player sees** (raids that ended after a Last Stand only)
+**What a player sees**
+- **A raid's end page after a Last Stand:** Home stays on the screen on a computer and on a tablet held across. It was 134 to 182 px below the bottom (the Stranger with every reward) and is now about 10 px inside. The gaps, quests and Last Stand card are tighter, and the left column is a little smaller; the boss and your pawn keep 89% of their size (97% with a chat). Raids without a Last Stand, phones and upright tablets are unchanged.
+- **Claw machine:** the tokens you hold come first. The order is set as the machine opens, so nothing jumps as you spend one. A mouse's wheel moves the row.
+- **Item scoresheets:** an etching's name is whole on the end page's window and an item's card. "In game" goes under it, and a long name gets smaller or takes two lines. The rows and windows keep their size.
+- **Invite friends:** the room for "Invited. The invite lasts 10 minutes." is there from the start, so Invite moves no row.
+- **Friends page:** requests already waiting as it opens are on top. One that comes in while it's open goes under the lists, as before.
+- **16-letter names** are whole on a party member's "Waiting for …" button, on your card beside a queue and on a friend request, never under 11 px.
 
-| Window | Home past the bottom before | Now |
-| --- | --- | --- |
-| 1024x768 tablet, 1366x768 | 143 px | 10 px or more inside |
-| 1536x730 | 134 px | 10 px inside |
-| 1886x959 | 182 px | 11 px inside |
+**Calls made**
+- The raid's coin strip keeps its height: a shorter one made its boost tag touch the line under it.
+- A crate etching that needs two lines and "In game" makes its own row about 32 px instead of 22, because text can't go under 11 px.
+- The Friends sheet is a little taller from the start, by the line it keeps room for.
 
-(The Stranger with every reward, the tallest page.)
+**Changed checks:** no existing check changed. Five new ones: `boss-result.spec.ts` (the raid after a Last Stand), `claw.spec.ts` (token order, the wheel), `scoresheets.spec.ts` (names whole, rows 22 px), and two in `friends.spec.ts` (requests on top and nothing moving; Invite moving nothing and names whole). Each fails without its change.
 
-- The gaps, the quests and the Last Stand card are tighter, as on a phone since #1790. The whole left column is then a little smaller. The boss and your pawn keep 89% of their size, or 97% with a chat.
-- Raids without a Last Stand, phones and upright tablets are unchanged.
-- The quests card still takes its rows as they come. That is Eric's own exception (Nov 26), and it is now in the list in `docs/rules/eric.md`.
+`docs/rules/eric.md` gets one line, no rule in it changed: the quests card taking its rows as they come is Eric's own exception (Nov 26).
 
-**Call made:** the coin strip keeps its height, because a shorter one made its boost tag touch the line under it.
+**Tests run on my machine:** the new checks; `friends`, `claw`, `scoresheets` and `home-layout` in full on phone and computer; the raid's older computer test; the crate opening's etching test; both typechecks. CI runs on the pull request.
 
-**Changed checks**
-- New in `boss-result.spec.ts`: a raid after a Last Stand with two quests done, at 1280x600, 1366x768, 1536x730 and 1886x959, with and without a chat. Home is whole, the page doesn't scroll and the boss keeps his size. It fails without the change.
-- No existing check changed. `docs/rules/eric.md` gets one new line, and no rule in it changed.
-
-**Tests run on my machine:** the new test, the raid's older computer test, and both typechecks. CI runs on the pull request.
-
-Decision: `docs/decisions/2026-12-24-raid-last-stand-home.md`. Stills: branch `stills/layout-fixes-20`, `4-raid-last-stand.webp`.
+Decisions: `docs/decisions/2026-12-24-raid-last-stand-home.md` and `2026-12-24-small-layout-finds.md`. Stills at every key size: branch `stills/layout-fixes-20`, `4` to `10`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

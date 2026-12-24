@@ -704,28 +704,29 @@ index 65b37aede..b9b01f6d9 100644
 -- 
 2.43.0
 
-From db311e7857b712e9f9a1f0f626c8e7539e24fd74 Mon Sep 17 00:00:00 2001
+From 2ee2228239fdb73da39a611ca848ba3e1e4f6cef Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 22:03:16 +0000
-Subject: [PATCH] A 16-letter name is whole on a party member's button and on
- your card beside a queue
+Subject: [PATCH] A 16-letter name is whole on a party member's button, on your
+ card beside a queue and on a friend request
 
 Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
 ---
- docs/decisions/2026-12-24-small-layout-finds.md | 12 ++++++++++++
- e2e/friends.spec.ts                             | 16 +++++++++++++++-
- packages/app/src/screens/Home.tsx               |  9 ++++++---
- packages/app/src/screens/Queue.tsx              |  9 ++++++---
- packages/app/src/styles.css                     |  8 ++++++++
- 5 files changed, 47 insertions(+), 7 deletions(-)
+ .../2026-12-24-small-layout-finds.md          | 13 ++++++++
+ e2e/friends.spec.ts                           | 31 ++++++++++++++++---
+ packages/app/src/screens/Friends.tsx          |  8 +++--
+ packages/app/src/screens/Home.tsx             |  9 ++++--
+ packages/app/src/screens/Queue.tsx            |  9 ++++--
+ packages/app/src/styles.css                   | 12 +++++++
+ 6 files changed, 70 insertions(+), 12 deletions(-)
  create mode 100644 docs/decisions/2026-12-24-small-layout-finds.md
 
 diff --git a/docs/decisions/2026-12-24-small-layout-finds.md b/docs/decisions/2026-12-24-small-layout-finds.md
 new file mode 100644
-index 000000000..0f41a72d1
+index 000000000..f8249411b
 --- /dev/null
 +++ b/docs/decisions/2026-12-24-small-layout-finds.md
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,13 @@
 +# Five small layout finds (Dec 24, 2026)
 +
 +From the layout watch's list (items 139 to 143); the director asked for each.
@@ -733,17 +734,52 @@ index 000000000..0f41a72d1
 +- **The claw machine's tokens:** the ones you hold come first, among themselves in the crates' order. The order is set as the machine
 +  opens, so nothing jumps as you spend one. A mouse's wheel moves the row. No record gave a reason for the fixed order.
 +- **An etching's name** is whole: "In game" goes under it, a long name gets smaller down to 11 px, then takes two rows. The row stays
-+  22 px. One exception: a long crate etching that needs two rows and "In game" makes its own row 32 px.
++  22 px. One exception: a long crate etching that needs two rows and "In game" makes its own row about 32 px.
 +- **"Invite friends":** the room for "Invited. The invite lasts 10 minutes." is kept from the start, so Invite moves no row.
 +- **Friend requests** already waiting as the friends page opens are on top. One that comes in while it's open goes under the lists,
 +  as before, so nothing moves (Nov 11's reason still holds).
-+- **A 16-letter name** is whole on a party member's "Waiting for …" button and on your card beside a queue, in smaller text (11 px at least).
++- **A 16-letter name** is whole on a party member's "Waiting for …" button, on your card beside a queue and on a friend
++  request, in smaller text (11 px at least).
 diff --git a/e2e/friends.spec.ts b/e2e/friends.spec.ts
-index 4b9830d69..c648213f8 100644
+index 4b9830d69..cd5f9bcc3 100644
 --- a/e2e/friends.spec.ts
 +++ b/e2e/friends.spec.ts
-@@ -709,7 +709,7 @@ test("the friends page (Dec 24): requests already waiting as it opens are on top
-   await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Ann Top ${tag}`)], NEWS);
+@@ -686,7 +686,7 @@ test("50 v 50 Party: Play again on the results goes back to the party you came w
+ 
+ test("the friends page (Dec 24): requests already waiting as it opens are on top of your friends; one that comes in while it's open goes under them, moving nothing", async ({ browser }) => {
+   const tag = Date.now().toString(36).slice(-4);
+-  const [bo, ann, cy] = await Promise.all([player(browser, `Bo Top ${tag}`), player(browser, `Ann Top ${tag}`), player(browser, `Cy Top ${tag}`)]);
++  const [bo, ann, cy] = await Promise.all([player(browser, `Bo Top ${tag}`), player(browser, `Gwen Wommow ${tag}`), player(browser, `Cy Top ${tag}`)]);
+   const ask = async (from: { page: Page }) => {
+     await from.page.goto(`/profile/${bo.id}?nolanding`);
+     await from.page.getByRole("button", { name: "Add Friend" }).click();
+@@ -695,10 +695,19 @@ test("the friends page (Dec 24): requests already waiting as it opens are on top
+   await ask(ann);
+   await bo.page.goto("/friends?nolanding");
+   const waiting = bo.page.locator("#fr-requests ~ .fr-list .fr-row");
+-  await expect(waiting).toHaveText([new RegExp(`Ann Top ${tag}`)]);
++  await expect(waiting).toHaveText([new RegExp(`Gwen Wommow ${tag}`)]);
+   const y = async (sel: string) => (await bo.page.locator(sel).boundingBox())!.y;
+   const before = [await y("#fr-requests"), await y("#fp-online"), await y("#fp-offline")];
+   expect(before, "requests, then online, then offline").toEqual([...before].sort((a, b) => a - b));
++  // (Its 16 letters whole, on the smallest phone too.)
++  if (!isComputer()) {
++    const size = bo.page.viewportSize()!;
++    await bo.page.setViewportSize({ width: 360, height: 640 });
++    const name = waiting.locator(".fr-name");
++    await expect.poll(() => name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
++    expect(await name.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(11);
++    await bo.page.setViewportSize(size);
++  }
+   await ask(cy);
+   await expect(bo.page.locator("#fr-requests-new ~ .fr-list .fr-row")).toHaveText([new RegExp(`Cy Top ${tag}`)], NEWS);
+   await expect(waiting).toHaveCount(1);
+@@ -706,10 +715,10 @@ test("the friends page (Dec 24): requests already waiting as it opens are on top
+   expect(await y("#fr-requests-new")).toBeGreaterThan(before[2]!);
+   await waiting.getByRole("button", { name: "Accept" }).click();
+   await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
+-  await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Ann Top ${tag}`)], NEWS);
++  await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Gwen Wommow ${tag}`)], NEWS);
  });
  
 -test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the friends sheet", async ({ browser }) => {
@@ -751,7 +787,7 @@ index 4b9830d69..c648213f8 100644
    test.setTimeout(120_000);
    const [ann, bo] = await Promise.all([player(browser, "Gwendolyn Mammow"), player(browser, "Maximilian Wommo")]);
    await befriend(ann, bo);
-@@ -729,4 +729,18 @@ test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the
+@@ -729,4 +738,18 @@ test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the
    await row.getByRole("button", { name: "Invite" }).click();
    await expect(sheet.getByText("Invited. The invite lasts 10 minutes.")).toBeVisible();
    expect(await boxes(), "the sheet and its rows, as they were").toEqual(before);
@@ -770,6 +806,39 @@ index 4b9830d69..c648213f8 100644
 +    if (isComputer()) await whole(bo.page.locator(".fd-wait-side .fd-hero-name"), `your card at ${width} × ${height}`);
 +  }
  });
+diff --git a/packages/app/src/screens/Friends.tsx b/packages/app/src/screens/Friends.tsx
+index d8ef261c7..2c3b6e06d 100644
+--- a/packages/app/src/screens/Friends.tsx
++++ b/packages/app/src/screens/Friends.tsx
+@@ -1,4 +1,5 @@
+ import { restLine } from "../rest-words.ts";
++import { useFitLines } from "../components/Fit.tsx";
+ import { t } from "../i18n/index.ts";
+ import { useEffect, useRef, useState } from "preact/hooks";
+ import { PageLoading } from "../components/PageLoading.tsx";
+@@ -159,9 +160,12 @@ export function FriendsScreen({
+ 
+ /** Friend requests to you, each with Accept and Decline (none: nothing). */
+ function Requests({ id, list, run }: { id: string; list: readonly FriendRequestEntry[]; run: (p: Promise<unknown>) => void }) {
++  // (A long name in smaller text, beside Accept and Decline on a small phone.)
++  const rows = useRef<HTMLElement>(null);
++  useFitLines(rows, list.map((r) => r.name).join("\n"));
+   if (!list.length) return null;
+   return (
+-    <section class="fd-section" aria-labelledby={id}>
++    <section class="fd-section" ref={rows} aria-labelledby={id}>
+       <h2 class="fd-label" id={id}>
+         {t("friends.requestsHead")}
+       </h2>
+@@ -169,7 +173,7 @@ function Requests({ id, list, run }: { id: string; list: readonly FriendRequestE
+         {list.map((r) => (
+           <div key={r.id} class="fr-row">
+             <span class="fr-row-text">
+-              <PlayerName name={r.name} uid={r.id} class="fr-name" />
++              <PlayerName name={r.name} uid={r.id} class="fr-name" fit />
+             </span>
+             <span class="fr-row-actions">
+               <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>
 diff --git a/packages/app/src/screens/Home.tsx b/packages/app/src/screens/Home.tsx
 index a03c55cee..607f9744c 100644
 --- a/packages/app/src/screens/Home.tsx
@@ -836,10 +905,21 @@ index 1875d9260..937820d5b 100644
          ) : idle ? (
            <FdButton primary class="fd-party-go" onClick={party.onFind}>
 diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
-index 07c3a256d..9f7de122c 100644
+index 07c3a256d..6b5f4ad95 100644
 --- a/packages/app/src/styles.css
 +++ b/packages/app/src/styles.css
-@@ -34540,6 +34540,11 @@ body.cs-on .mm-scrim {
+@@ -24694,6 +24694,10 @@ button.sq-tiny {
+   text-overflow: ellipsis;
+   text-align: left;
+ }
++/* (A fitted name is as wide as its row anyway; the cap would hide from Fit.tsx that it's too long.) */
++.fr-row-text .fr-name[data-fit] {
++  max-width: none;
++}
+ .fr-status {
+   font-size: 12.5px;
+   color: var(--fd-muted);
+@@ -34540,6 +34544,11 @@ body.cs-on .mm-scrim {
    flex: none;
    min-width: 110px;
  }
@@ -851,12 +931,12 @@ index 07c3a256d..9f7de122c 100644
  .fd-party-go {
    flex: 1;
    min-width: 0;
-@@ -34554,6 +34559,9 @@ body.cs-on .mm-scrim {
+@@ -34554,6 +34563,9 @@ body.cs-on .mm-scrim {
    .fd-party-leave {
      min-width: 84px;
    }
 +  .fd-party-row .fd-party-go {
-+    padding-inline: 6px;
++    padding-inline: 3px;
 +  }
  }
  .fd-party-note {
