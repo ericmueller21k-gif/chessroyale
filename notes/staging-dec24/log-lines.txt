@@ -1,0 +1,71 @@
+The staging run of Dec 24, 2026, 00:01 to 00:13Z (script 91bb9e530). Main lines of its log; ids left out.
+
+== 00:02:17Z up
+names checked: chessroyale-staging, hunchess-staging
+staging answers 200
+== 00:04:03Z 1,000 players
+11s | home 82, failed 24, queue 61 | play→lobby p50/p95 953/1501 ms | rtt - ms | errors 142 | generator cpu 28%
+21s | home 101, failed 39, queue 194 | play→lobby p50/p95 878/1234 ms | rtt - ms | errors 206 | generator cpu 43%
+31s | home 99, failed 43, queue 241, match 100, inLine 18 | play→lobby p50/p95 877/1222 ms | rtt - ms | errors 241 | generator cpu 54%
+41s | home 89, failed 47, queue 412, match 100, inLine 19 | play→lobby p50/p95 870/1289 ms | rtt - ms | errors 274 | generator cpu 57%
+51s | home 110, failed 48, queue 549, match 100, inLine 27 | play→lobby p50/p95 883/4373 ms | rtt - ms | errors 291 | generator cpu 49%
+61s | home 107, failed 48, queue 712, match 100, inLine 33 | play→lobby p50/p95 901/8129 ms | rtt 47/74 ms | errors 316 | generator cpu 47%
+71s | home 6, failed 48, queue 745, match 195, inLine 6 | play→lobby p50/p95 908/11009 ms | rtt 47/75 ms | errors 322 | generator cpu 49%
+81s | failed 48, queue 757, match 195 | play→lobby p50/p95 909/11502 ms | rtt 46/75 ms | errors 322 | generator cpu 25%
+91s | failed 48, queue 576, match 376 | play→lobby p50/p95 909/11502 ms | rtt 44/75 ms | errors 322 | generator cpu 45%
+101s | failed 48, queue 404, match 548 | play→lobby p50/p95 909/11502 ms | rtt 47/80 ms | errors 322 | generator cpu 62%
+111s | failed 48, queue 322, match 630 | play→lobby p50/p95 909/11502 ms | rtt 47/79 ms | errors 322 | generator cpu 59%
+121s | failed 48, queue 141, match 811 | play→lobby p50/p95 909/11502 ms | rtt 49/86 ms | errors 322 | generator cpu 69%
+131s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 53/112 ms | errors 322 | generator cpu 90%
+141s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 52/107 ms | errors 322 | generator cpu 63%
+151s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 52/107 ms | errors 322 | generator cpu 73%
+161s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 52/105 ms | errors 322 | generator cpu 67%
+171s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 51/111 ms | errors 322 | generator cpu 65%
+181s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 51/107 ms | errors 322 | generator cpu 52%
+191s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 51/106 ms | errors 322 | generator cpu 66%
+201s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 51/105 ms | errors 322 | generator cpu 66%
+211s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 51/106 ms | errors 322 | generator cpu 57%
+221s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 51/106 ms | errors 322 | generator cpu 60%
+231s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/105 ms | errors 322 | generator cpu 66%
+241s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/104 ms | errors 322 | generator cpu 52%
+251s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/104 ms | errors 322 | generator cpu 60%
+261s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/104 ms | errors 322 | generator cpu 65%
+271s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/104 ms | errors 322 | generator cpu 55%
+281s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/104 ms | errors 322 | generator cpu 57%
+291s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/103 ms | errors 322 | generator cpu 67%
+301s | failed 48, queue 89, match 863 | play→lobby p50/p95 909/11502 ms | rtt 50/104 ms | errors 322 | generator cpu 75%
+311s | failed 48, queue 87, match 804, done 61 | play→lobby p50/p95 909/11502 ms | rtt 50/103 ms | errors 324 | generator cpu 52%
+321s | failed 48, queue 84, match 674, done 194 | play→lobby p50/p95 909/11502 ms | rtt 50/103 ms | errors 327 | generator cpu 61%
+331s | failed 48, queue 73, match 538, done 341 | play→lobby p50/p95 909/11502 ms | rtt 50/102 ms | errors 338 | generator cpu 53%
+341s | failed 48, queue 47, match 393, done 512 | play→lobby p50/p95 909/11502 ms | rtt 50/101 ms | errors 364 | generator cpu 56%
+351s | failed 48, queue 31, match 272, done 649 | play→lobby p50/p95 909/11502 ms | rtt 50/101 ms | errors 380 | generator cpu 34%
+361s | failed 48, queue 6, match 134, done 812 | play→lobby p50/p95 909/11502 ms | rtt 50/101 ms | errors 405 | generator cpu 29%
+371s | failed 48, match 12, done 940 | play→lobby p50/p95 909/11502 ms | rtt 50/101 ms | errors 411 | generator cpu 16%
+== 00:10:19Z the last matches settle
+== 00:11:19Z T = 2026-12-24T00:11:19Z
+names checked: chessroyale-staging, hunchess-staging
+== 00:11:35Z one guest, one game
+10s | queue 1 | play→lobby p50/p95 1214/1214 ms | rtt - ms | errors 0 | generator cpu 1%
+20s | queue 1 | play→lobby p50/p95 1214/1214 ms | rtt - ms | errors 0 | generator cpu 0%
+30s | queue 1 | play→lobby p50/p95 1214/1214 ms | rtt - ms | errors 0 | generator cpu 0%
+40s | queue 1 | play→lobby p50/p95 1214/1214 ms | rtt - ms | errors 0 | generator cpu 0%
+50s | queue 1 | play→lobby p50/p95 1214/1214 ms | rtt - ms | errors 0 | generator cpu 0%
+60s | queue 1 | play→lobby p50/p95 1214/1214 ms | rtt - ms | errors 0 | generator cpu 0%
+== 00:12:52Z dry run
+  accounts                                 979   1 since
+names checked: chessroyale-staging, hunchess-staging
+== 00:12:57Z restore
+  accounts                                 979   1 since
+Restored to bookmark 00000001-00001773-0000514b-b8a59eab8a392feac388b4661274e3c6
+  accounts                                 979 -> 978
+took 17 s
+names checked: chessroyale-staging, hunchess-staging
+== 00:13:15Z undo
+  accounts                                 978
+Restored to bookmark 00000001-ffffffff-0000514b-90f52298cb3ff45b1a904c970a777968
+  accounts                                 978 -> 979
+took 12 s
+== 00:13:27Z all steps done
+== 00:13:27Z down (the run ended with 0)
+Staging deleted and checked: the Worker and the database are gone.
+== 00:13:33Z end, code 0
