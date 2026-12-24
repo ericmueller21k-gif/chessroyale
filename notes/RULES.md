@@ -422,3 +422,5 @@ Paste into every helper brief, under "Before you start":
   merge step checks for the label in the full lane.**
 - **A job "in progress" for 10 minutes with no step started is a dead machine (seen Dec 22): cancel that run and re-run it once.**
 - **Dec 24: a helper can't hold a commit back.** A hook in its container asks it to push whenever its turn ends, so "commit locally, wait for my word" can end in a push that cancels a run (#1800: 9 of 15 shards lost). Work that waits goes on `claude/director-notes` as a patch (`git format-patch`, notes/briefs/), and a merge that must wait is asked for only at the moment it's needed.
+
+- **A conflict only in a docs file (Dec 24, the director's call):** when a PR whose run is already green conflicts with main only in a docs file (e.g. `.claude/LESSONS.md`), its author pushes the merge of main, touching only that file by hand, and only `check` runs again before it merges. Never before its run has ended: a push cancels it.
