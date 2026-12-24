@@ -1512,6 +1512,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   merges before it. **#1766 is at b6023dae9** (Timber's test fixed), CI running.
 - **Dec 24, 06:50Z: PR #1769, the shared listening hook** (claude/listen-hook 9274edb17, read by me, good): the Squads party's empty window reproduced and fixed. **Order: #1764 → #1769 (merges main, 8 files) →
   #1762** (its author solves its side). #1766 is free to go in any time it's green.
+- **Dec 24, 06:56Z: #1764's second run: 2,041 passed, 0 failed, 2 flaky**, neither its own: timber:65 (fixed in #1766) and birdie:418 (its test played too fast to see him at rest; my small PR from
+  claude/gallant-hamilton-laoi45). #1764 now merges main and runs once more. **Sign-up's head is 353d024e5** (the review's five points; no CI on it, GitHub sees a conflict; next push after #1764).
+  Small question for later: the ban screen could say that signing in from another browser shows the support code; its text is a guard (Eric's exact line), so today only the policy says it.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
