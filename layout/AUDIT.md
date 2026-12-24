@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 24, 2026 (03:45 UTC), the ninth shift, still going. Ten branches answered: nine are fine, and the narrator's wait (`claude/tutorial-box-settle`) isn't ready to go live. No new findings on main. Findings 99 and 102 are fixed on main (`5645d26e`); 100 and 101 are fixed too, but still to be seen there. Newest main checked: `5645d26e`.
+**Last update:** December 24, 2026 (03:45 UTC), the ninth shift, still going. Ten branches answered: nine are fine, and the narrator's wait (`claude/tutorial-box-settle`) isn't ready to go live. No new findings on main. Findings 99 to 102 are fixed on main (`5645d26e`), and only 24 is still open. Newest main checked: `5645d26e`.
 
 ## 1. The sizes
 
@@ -28,16 +28,11 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Fixed in #1679,** not on main yet. | [1100 × 800](found/24-computer-1100x800.webp) |
-| 100 | The 50 v 50 tutorial, after its game: the step about XP | 900 × 700 made bigger, to 1366 × 768 or 1920 × 1080 | If the window changes size during the step before (the podium) and you tap on within 3 seconds, the page is dark and nothing is lit. What the narrator talks about is below the window. Light. | [laptop](found/1720-xp-laptop.webp) |
-| 101 | The Boss Battle tutorial, during the battle | 1920 × 1080 made smaller, to 900 × 700 | The narrator's box becomes tall and narrow and covers half of Hollow until the next step. Its words are whole. Light. | [before on the left, now on the right](found/1720-narrow-box-main-left-branch-right.webp) |
 
 ### The causes, for the helper who fixes them
 
 Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are suggestions from reading the code. None has been tried.
 
-- **99, the lobby's flash** (lines at `f3fe4535`). `town/Town.tsx:1082`, `setLobbyUp` runs as the lobby draws its first frame, and `useTakeIn("tower", …)` opens the tutorial after that, so the door's black is already lifting. To see it again: `watch-tutstart` with `TS_PARTS=tower`, then `tutstart-flash.py`.
-- **100, the dark XP step.** `tutorial/Stage.tsx:411-413`: for 3 seconds after a change of size the step's own part is brought back on the screen. The next step's `before` scrolls while that still runs, and the podium is brought back over it. To see it again: `watch-tutshrink` with `TS_TAP=1 TS_FROM=small-window TS_TO=laptop-1366`.
-- **101, the narrow box.** `tutorial/light.ts`, `drawnBox` measures a board by its squares since #1720. Those probably get their new size a moment after the window does, so the box is placed beside a board that's still big. To see it again: `watch-tutsize` with `TUT_PART=boss TS_PAIRS=small`.
 - **24, the small board from 1100 px.** From 1100 px the page has three columns: the players' list, the board, and the moves with the chat. The two side columns keep
   their width, so the board only gets what is left. The height makes no difference: we measured 640 to 1080 px. These are the sizes in px:
 
@@ -159,9 +154,9 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live, in the director's order:
-   - `claude/tutorial-box-settle` again, once it's fixed: `watch-boxfilm` at the six steps in its row below, then `boxfilm-light.py` (no blink) and `box-waits.py`.
+   - `claude/tutorial-box-settle` again, once it's fixed: `watch-boxfilm` at the steps in its row below, then `boxfilm-light.py` (no blink) and `box-waits.py`.
    - `claude/signup-password`: sign-up, sign-in, the username step, the confirm-email and age sheets, Settings' rows. Small screens and long usernames first.
-2. Findings to see again on main: 100 and 101 (`watch-tutshrink`, `watch-tutsize`), and 24 once #1679 is in (`watch-columns`).
+2. A finding to see again on main: 24, once #1679 is in (`watch-columns`).
 3. A small one to look at, on main too: on the small phone and the upright tablet, the narrator's box lies on the champion's speech bubble for 1 to 4 seconds at about ten steps of the Boss Battle and four of the tower.
 4. Known-good pictures of Squads and the tower, the two still missing (section 3). `watch-tower` takes good pictures of a floor, but `good.py` can't compare them yet, because they're saved without their measurements.
 5. Five random spots, different ones than last time (section 3 lists the ones already seen).
@@ -170,7 +165,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
-| The narrator waits until a sheet or a menu has stopped, so he no longer jumps | `claude/tutorial-box-settle` (#1758) at `4cc2659c`. The four spots filmed at 1886 × 959, 1366 × 768, 900 × 700 and 390 × 844; all five tutorials walked and every step's wait timed against the version before | Dec 24 | Not yet. The jump is gone, but while he waits the dimming goes too: the page blinks bright for 0.05 to 0.2 seconds at the king's menu, "Roll", the meter and the report sheet, and for about 0.6 seconds after the 1 v 1's vote ([picture](found/2026-12-24-narrator-wait-blinks.png)). No other step waits longer than before. |
+| The narrator waits until a sheet or a menu has stopped, so he no longer jumps | `claude/tutorial-box-settle` (#1758) at `4cc2659c`. The four spots filmed at 1886 × 959, 1366 × 768, 900 × 700 and 390 × 844; all five tutorials walked and every step's wait timed against the version before | Dec 24 | Not yet. The jump is gone, but while he waits the dimming goes too: the page blinks bright for 0.05 to 0.2 seconds at the king's menu, "Roll", the meter and the report sheet, and for about 0.6 seconds after the 1 v 1's vote ([picture](found/2026-12-24-narrator-wait-blinks.png)). On a phone "Resign" waits 0.65 seconds too, for a button only computers have ([picture](found/2026-12-24-narrator-wait-resign-phone.png)). No other step waits noticeably longer than before. |
 | The odds and the full cost in every buy window, live | Main at `2c3feda4`, all nine sizes, 390 × 664 and 1536 × 730 in light; 360 × 640 and 1536 × 730 in dark | Dec 24 | Fine. The bundle fits at 360 × 640 with 20 px free above and below. At 320 × 568, not one of our sizes, it scrolls 80 px and Cancel is below the screen. |
 | The 50 v 50's numbers sized by the board (finding 102), and the words of the tower's carried items under their icons, clear of the hearts | `claude/layout-fixes-12` at `c1bca829`. 253 computer windows from 1100 × 600 to 1920 × 1080 with everyday, tied, negative and the widest numbers, light and dark; one, two and three items alone and in a party at 152 windows from 900 wide; the 50 v 50 tutorial at three windows | Dec 24 | Merge. The numbers keep 34 px or more to the clock everywhere (main: under or on it in more than half the views); no item touches the hearts. The type is 11 px from 1100 to about 1220 wide ([picture](found/2026-12-24-fixes-12.png)). |
 | The narrator's box stands beside what he talks about, now by one rule that reads the page | `claude/tutorial-box-near` (#1730) at `4ea08332`. All five tutorials from start to end at 1886 × 959, 1920 × 1080, 1536 × 730, 1366 × 768, 900 × 700 and a tablet lying down; the tower and the Boss Battle with every spoken line at its longest; 390 × 844 step by step against main | Dec 24 | Merge. The eight earlier points are gone: no clock, button, score or speech bubble is covered, and there is no flash at the top right. Left over: when the report sheet or the king's menu opens, the new line starts in the old place and jumps after 0.2 to 0.35 seconds ([picture](found/2026-12-24-narrator-late-hop.png)). On a phone he stands exactly where he does on main. |
@@ -263,6 +258,8 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 **Fixed, and seen right on main at `5645d26e` (December 24), light:**
 - 99, the lobby's flash before the Battle Tower tutorial. One run at each of the nine sizes: the door's black, then the tutorial, nothing in between.
+- 100, the 50 v 50 tutorial's step about XP after the window changes size. From 900 × 700 to 1366 × 768 and 1920 × 1080, at seven moments each: what's lit is always on the screen.
+- 101, the narrator's box after the window gets smaller in the Boss Battle. Changed between 1920 × 1080 and 900 × 700 at every step: 63 boxes, none narrow or tall.
 - 102, the 50 v 50's numbers under the board's clock. At 253 windows from 1100 to 1920 px wide, 34 px or more to the clock with the widest numbers.
 
 **Fixed, and seen right on main at `f3fe4535` (December 23), all nine sizes:**
