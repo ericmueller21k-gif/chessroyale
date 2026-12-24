@@ -31,6 +31,7 @@
  *   npx tsx packages/sim/scripts/tower-sim.ts levels <ratings> <cases> <brains> <games> <seed>   every boss at each level, or a floor as
  *   dealt, with and without Maia (Dec 23, reports/easy-stand-in.md): lists with commas, `<games>` a boss (a floor, or one boss, `easy:stranger`: 14 times that). A brain:
  *   `maia`; `none` (no Maia, the settings' stand-in); `sf` (no Maia, Stockfish and no stand-in); `free` (no Maia, the settings' stand-in with no upper limit, a boss's own neither); `t<n>` (no Maia, a draw of `<n>`: a try); `hard=t2`, for that case alone. SHARD=i/N plays every N-th.
+ *   `SIM_STAND_IN`: other stand-in settings to try, as JSON over BOSS_STAND_IN (`{"lost":{"to":0.05,"first":3}}`).
  *   `SIM_LOG=1`: each line also carries the game (`log`): who acted (`boss` and how he picked, `step`, `crowd`, `round`: the rest of a
  *   turn), the move, the position after it, and which of his powers' fields changed.
  *   npx tsx packages/sim/scripts/tower-sim.ts scores <dir>                   the score tables from those runs' logs, all under <dir>
@@ -309,6 +310,7 @@ async function levels(ratings: number[], ats: string[], brains: string[], games:
   const wanted = jobs.flatMap((j) => (j.brain.includes("=") ? (j.brain.split("=")[0] === j.at ? [{ ...j, brain: j.brain.split("=")[1]! }] : []) : [j]));
   const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
   // (A step further each time round, so a shard gets a mix of the cases, not one long one.)
+  Object.assign(BOSS_STAND_IN, JSON.parse(process.env.SIM_STAND_IN ?? "{}"));
   const own = { upTo: BOSS_STAND_IN.upTo as number, draw: BOSS_STAND_IN.draw, own: BOSS_STAND_IN.own };
   for (const j of wanted.filter((_, n) => (n + Math.floor(n / shards)) % shards === shard)) {
     // (`easy:stranger`: that boss alone at it.)

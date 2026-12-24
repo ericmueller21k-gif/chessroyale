@@ -4311,6 +4311,8 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  *     There the scores tie (often 26 of 29 moves at exactly 1) and only the engine's order tells them apart, so he wandered: after a power
  *     that lifts your pieces or lends him some (Alfil's Slam, the Stranger's Soul Blade), and in any won game. Very easy and the tower's
  *     floors to 13 are left as they were (Eric: "stupid easy").
+ *   - `lost`: the same for a boss who is losing (his best move worth `to` or less; over `won.above` too): every move scores about 0, so he
+ *     gave away the rest of his pieces and never came back, as he does with Maia (docs/decisions/2026-12-24-boss-by-boss.md).
  *   - `maxLoss`: never a move giving away more points than this. Under BOSS_CHECK.throwLoss, so an honest device never looks like it threw.
  *   - `captures`: how many times likelier a capture is than its score alone makes it. A person at these ratings takes a piece about
  *     twice as often as the plain draw did, and Dash's Clock Slap and Chandy's lock-on come only after a capture
@@ -4331,6 +4333,7 @@ export const BOSS_STAND_IN = {
     [2500, 3],
   ] as readonly (readonly [number, number])[],
   won: { above: 1000, from: 0.99, first: 3 },
+  lost: { to: 0.01, first: 3 },
   maxLoss: 75,
   captures: 2,
 } as const;
