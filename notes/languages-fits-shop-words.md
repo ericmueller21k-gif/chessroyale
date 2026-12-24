@@ -23,6 +23,7 @@ under 9. Each keeps the short word it has or gets a shorter one. Where neither e
 at 96489b5b3) they're drawn at 8.6, 8.4 and 8.3 px on a crate's color chips, and at 8 px or more on a trade's card. Шалфей is 9.8 px there now.
 
 **Also to fix in the languages' files**
+- **pt, ru** once trades.ready is Pronto / Готово, the lines that name that button must say the same word: trades.how still says "Certo" and «ОК».
 - **fr** locker.twoColors: `{a}/{b}` needs a zero-width space after the slash, as the Spanish has, so "Émeraude/Cobalt" can go on two lines. Without it
   the longest pairs don't fit a trade's card on a phone.
 - **de** the bundle's question: a capital, "Das Paket aus Kisten …".
