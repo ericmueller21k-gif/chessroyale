@@ -22,14 +22,18 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Him or her** (the champion in play): `{champion|He|She}`, his first, hers last, with `championWho()` as its value.
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
-  (and keeps the line's height). Where the label is all its box holds, the words first take up to half of its padding. Measured against an English twin put in the label's place for a moment, once when the words change and
-  once more after a window resize settles, never per frame. Used by the side menu's items, Settings' theme buttons and Sign out, and the
-  queue's Leave, Cancel and Exit.
-  `hold`: the label keeps its own English words' width both ways, whatever its box does (a tag, a column several labels size);
-  `hold="least"`: only shorter words keep it (a tab with room to spare). Words made by a function: `<FitWords words={nth(7)}
-  en={asEnglish(() => nth(7))} />`. A title centered in a grid has `min-width: 100%`, so longer words use the free room first.
-  `room={[2, 4]}` lets a label take px beside it (a chip's dot). `useFitRows` keeps two lines in the rows the English takes (a trade's card).
-  It stops at 0.6 of the font, so check the size drawn: under about 11 px (8 in the pixel font) a shorter word is better.
+  (and keeps the line's height). Where the label is all its box holds, the words first take up to half of its padding. Measured against
+  an English twin put in the label's place for a moment, once when the words change and once more after a window resize settles, never per
+  frame. `hold`: the label keeps its own English words' width both ways, whatever its box does (a tag, a column several labels size);
+  `hold="least"`: only shorter words keep it (a tab with room to spare). In a table, wrap it in `.fit-own`. Words made by a function:
+  `<FitWords words={nth(7)} en={asEnglish(() => nth(7))} />`. A title centered in a grid has `min-width: 100%`, so longer words use the
+  free room first. `room={[2, 4]}` lets a label take px beside it (a chip's dot). `useFitRows` keeps two lines in the rows the English
+  takes (a trade's card). It stops at 0.6 of the font, so check the size drawn: under about 11 px (8 in the pixel font) a shorter word is better.
+- **Rows and titles:** an end page's title takes `en` (`EndHeadline`). A sentence whose lines set the height of what's under it carries its
+  English unseen (`data-en`: the boss pick's line; `data-en-rows={enRows(words)}`, its words in a span: the end pages' sentences). A 50 v
+  50's rows over and under a phone's board are fitted to the row (`useFitLines`, `Play.tsx` and `Crowd.tsx`). Where a page's styles or
+  specs count its spans (the scoreboard's header), fit the span itself with `data-fit`, no `Fit` inside. The chat's Team, All and Send let
+  a longer word use their padding.
 - **Loading:** the English of the areas home and the side menu are made of (`FIRST` in `index.ts`) is in the main bundle; every other file
   is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
   - a lazy screen: `lazyGroup(() => import("./X.tsx"), ["x"])`;

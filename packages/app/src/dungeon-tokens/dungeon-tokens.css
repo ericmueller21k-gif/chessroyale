@@ -173,6 +173,12 @@
   text-align: center;
   white-space: nowrap;
 }
+/* (A wide bar: room for the title in every language, its middle where it was.) */
+@container dungeon (min-width: 700px) {
+  .dt-title {
+    width: 17em;
+  }
+}
 /* A phone: Back is the town bar's own arrow, and the title a little smaller and midway between the buttons, so the three keep one line. */
 @container dungeon (max-width: 479px) {
   .dt-top {

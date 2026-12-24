@@ -1,5 +1,5 @@
 import { Fit, ems } from "./Fit.tsx";
-import { t } from "../i18n/index.ts";
+import { inEnglish, lang, t } from "../i18n/index.ts";
 import { sayWords } from "../say-words.ts";
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -295,7 +295,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         }}>
           <EmojiIcon />
         </button>
-        <button type="submit" class="qtype-send" disabled={shut || !draft.trim()}>
+        <button type="submit" class="qtype-send" data-en={lang() === "en" ? undefined : inEnglish("chat.send")} disabled={shut || !draft.trim()}>
           <Fit k="chat.send" />
         </button>
       </form>
@@ -458,6 +458,7 @@ function ToSwitch({ chat, disabled = false }: { chat: MatchChat; disabled?: bool
           type="button"
           aria-pressed={chat.to === to}
           class={chat.to === to ? "on" : ""}
+          data-en={lang() === "en" ? undefined : inEnglish(to === "team" ? "chat.team" : "chat.all")}
           disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();
@@ -638,7 +639,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         <div class="qoff" ref={feed}>
           <p>{t("chat.offAbout")}</p>
           <button type="button" class="btn btn-small" onClick={() => chat.setOff(false)}>
-            {t("chat.turnChatOn")}
+            <Fit k="chat.turnChatOn" />
           </button>
         </div>
       ) : options ? (

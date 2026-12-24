@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.ts";
+import { Fit } from "./Fit.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { Board } from "./Board.tsx";
@@ -93,7 +94,7 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
     <div class={`dv-pz${hidden ? " dv-pz-off" : ""}`} data-puzzle={s?.puzzle.id} data-ply={s?.ply} data-you={s?.you} data-hidden={hidden ? "1" : "0"}>
       <div class="dv-pz-head">
         <span class="dv-pz-level" aria-label={s ? t("queue.stars", { n: stars }) : t("queue.difficulty")}>
-          {t("queue.difficulty")}{" "}
+          <Fit k="queue.difficulty" hold />{" "}
           <span class="dv-pz-stars" aria-hidden="true">
             {"★".repeat(stars)}
             <span class="dv-pz-hollow">{"★".repeat(5 - stars)}</span>
@@ -101,7 +102,7 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
         </span>
         <button type="button" role="checkbox" aria-checked={hidden} class="dv-pz-hide" onClick={toggle}>
           <span class="dv-pz-box" aria-hidden="true" />
-          {t("queue.hidePuzzles")}
+          <Fit k="queue.hidePuzzles" />
         </button>
       </div>
       <div class="dv-pz-board">
@@ -122,7 +123,7 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
       </div>
       <div class="dv-pz-foot">
         <button type="button" class="dv-pz-retry" onClick={retry} disabled={!on}>
-          <span aria-hidden="true">↻</span> {t("common.retry")}
+          <span aria-hidden="true">↻</span> <Fit k="common.retry" />
         </button>
       </div>
     </div>
