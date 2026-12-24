@@ -30,5 +30,14 @@ css='''body{font:16px/1.4 system-ui,sans-serif;background:#f3f1ec;color:#1b1b1b;
 section{background:#fff;border-radius:14px;padding:10px 14px;margin:10px 0}.s{margin:0 0 8px;font-weight:600}.n{background:#f2c14e;color:#111;border-radius:8px;padding:1px 8px;margin-right:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two p{margin:0;overflow-wrap:anywhere}h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#777;margin:0 0 4px}.new{background:#eef7ee;border-radius:10px;padding:8px}.gone p{color:#888}
 @media(prefers-color-scheme:dark){body{background:#17181b;color:#eee}section{background:#232529}.new{background:#21352a}h3{color:#aaa}.gone p{color:#999}}'''
-open('/tmp/claude-0/s/881837694579/scratchpad/eric/word-cuts.html','w').write(f'<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Word cuts</title><style>{css}</style><h1>Words cut from the game</h1><p>Any line can come back. Just say its number.</p>'+''.join(out))
+import base64
+pic=base64.b64encode(open('/tmp/claude-0/s/881837694579/scratchpad/wt/suggestion-crate-price-line-phone.png','rb').read()).decode()
+sug=[('A','Boss crate card in town','"3 Babur tokens, or 1 Babur token + 1 crate key" sits right over two buttons that say the same thing. You set how that line looks.','Take the line out',pic),
+('B','Purchases','The rule for returning items is said twice: once with the refunds and again under ITEM RETURNS.','Say it once, under ITEM RETURNS',None),
+('C','Shop, on the crate cards','"A crate with special rewards." and "A classic crate with a variety of rewards." They come from your mockup.','Take both out',None),
+('D','Town settings, Names','"Near you: names show within 5 squares of you." under the choices "Near you" and "Everyone"','Take it out',None),
+('E','Auto Chess','The same step is called "ACTION PHASE" in one place and "Planning" in another.','Call it "Planning" in both',None)]
+out.append('<h2>Not changed. These are yours to decide</h2>')
+for l,s,b,a,p in sug: out.append(f'<section><p class="s"><b class="n">{l}</b> {s}</p><div class="two"><div><h3>Now</h3><p>{b}</p></div><div class="new"><h3>Idea</h3><p>{a}</p></div></div>'+(f'<img src="data:image/png;base64,{p}" style="width:240px;border-radius:10px;margin-top:10px">' if p else '')+'</section>')
+open('/tmp/claude-0/s/881837694579/scratchpad/eric/word-cuts.html','w').write(f'<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Word cuts</title><style>{css}</style><h1>Words cut from the game</h1><p>Any line can come back: just say its number. At the end are five more ideas (A to E) that we left alone, because they touch things you set yourself or change what a line is for.</p>'+''.join(out))
 print('total',n)
