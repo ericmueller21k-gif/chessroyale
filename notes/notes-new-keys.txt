@@ -1,0 +1,207 @@
+New, changed and removed texts of claude/languages-in-code (+ new, ~ changed, - removed). Marks like [words], [+words], [a|b] and {champion|He|She} are explained in packages/app/src/i18n/README.md.
+No new key, but now allowed: quests.streakDays, common.nth, match.nthSt and boss.nth.* may count, e.g. French "{n}{n|er|e}", Spanish "Racha de {n} {n|día|días}".
+Keep short: settings.hear.* (the sound names beside a label in Settings).
+
+[boss]
++ boss.short.tapABoard = Tap a board.
++ boss.dock.strikes = {champion|He|She} strikes[ the boss]!
++ boss.dock.clockStopped = Clock stopped.
++ boss.dock.hurryUp = Hurry up!
++ boss.dock.movedAgain = He moved again?!
++ boss.dock.thinking = {boss}[+ is thinking]…
++ boss.dock.outOfTries = Out of tries.
++ boss.dock.pickedOf = {n}/{of}[+ picked]
++ boss.dock.waitingOthers =  · Waiting for the others
++ boss.dock.getReady = Get ready…
++ boss.dock.strikeCalled = Strike called.
++ boss.dock.strikeNeeds = {n}/{of} needed.[ Pick your move.]
++ boss.dock.takeDuel = [Take one of his {count} duels.|Take a duel.]
++ boss.dock.pickIn = Your pick is in.
++ boss.dock.lastBulb = Your last bulb is out.
++ boss.dock.darkMoves = The dark moves for you.
++ boss.dock.bulbOut = Bulb out · {n} left
++ boss.dock.darkCost = −{cost} · {n} {n|try|tries} left
++ boss.dock.intoDark = Into the dark…
++ boss.dock.top3 = Top 3
++ boss.dock.asking = Asking[+ the engine]…
++ boss.dock.staggered = [Boss staggered.|Staggered.]
++ boss.dock.blunder = [Blunder: ]{move}
++ boss.dock.chances = [Your chances {from}% → {to}%][+|Chances ][|{from}→{to}%]
++ boss.dock.losesGame = [Throws the game away|Loses the game]
++ boss.dock.takesBlow = {champion|He|She} takes [the blow|it]!
++ boss.dock.backUp = [{name}|{champion|He|She}] is back up
++ boss.dock.fallen = [{name}|{champion|He|She}] has fallen
++ boss.dock.takenBack = {move} [is ]taken back
++ boss.dock.leavesYou = [{champion|He|She} leaves you ]{bolt}×{n}[+| for you]
++ boss.dock.powerUps = power-ups
++ boss.dock.pickAgain = Pick again
++ boss.dock.crowdPicksAgain = [The crowd picks|Pick] again
++ boss.dock.answers = [{name}|{champion|He|She}] answers[ the call]…
++ boss.dock.counting = Counting[ the votes]…
++ boss.dock.kingPlays = [{name}|{champion|He|She}] plays {move}
++ boss.dock.crowdPlays = Crowd[ plays|:] {move}
++ boss.dock.watched = [You watched · best |Best: ]{move}
++ boss.dock.calledNoScore = [{n} of {of} called {champion|him|her} · ]no score
++ boss.dock.youCalledNoScore = [You called {champion|him|her} · ]no score
++ boss.dock.noMove = No move from you.
++ boss.dock.bestMove = Best move
++ boss.dock.bestWas = Best was {move}
++ boss.dock.youMove =  · You: {move}
++ boss.blunderLoses.n = loses your knight
++ boss.blunderLoses.b = loses your bishop
++ boss.blunderLoses.r = loses your rook
++ boss.blunderLoses.q = loses your queen
++ boss.blunderMate = allows mate
++ boss.blunderChances = your chances {from}% → {to}%
++ boss.blunderAway = throws the game away
++ boss.chancesChange = {from}% → {to}%
++ boss.replyWins.n = wins your knight
++ boss.replyWins.b = wins your bishop
++ boss.replyWins.r = wins your rook
++ boss.replyWins.q = wins your queen
++ boss.replyCheckmate = checkmate
++ boss.replyMateIn = mate in {n}
++ boss.blunderMove = Move {n}: {move}??
++ boss.barBoss = BOSS
++ boss.barPhase2 = Phase 2
++ boss.barPhase2Small = phase 2
++ boss.wonOf = {n} of {of} won
++ boss.two.wonMark = You won this board.
++ boss.two.pickMove = Tap the board {champion|he|she} plays on.
++ boss.two.pickStrike = Tap the board {champion|he|she} strikes.
++ boss.two.resignNote = Both games end here, and the match counts as a loss.
++ boss.two.won = You won both boards!
++ boss.two.draw = A draw loses the match.
++ boss.two.time = Your clock ran out.
++ boss.two.left = It counts as a loss.
++ boss.goal.losePiece = Lose a piece.
++ boss.goal.castle = Castle.
++ boss.goal.samePieceTwice = Move the same piece twice in a row.
++ boss.goal.samePiece = Move the same piece {n} times in a row.
++ boss.goal.checks = Give check {n} times.
++ boss.goal.pawnCaptures = Capture with a pawn twice.
++ boss.goal.pawns = Capture {n} pawns.
++ boss.goal.rooks = Capture both of their rooks.
++ boss.goal.bishops = Capture both of their bishops.
++ boss.goal.knights = Capture both of their knights.
++ boss.goal.queen = Capture their queen.
++ boss.goal.promote = Promote a pawn.
++ boss.goal.enPassant = Capture en passant.
++ boss.goal.queenStays = Win without moving your queen.
++ boss.goal.quickWin = Win in {n} moves or fewer.
++ boss.goal.loseQueen = Lose your queen.
+~ boss.kingTap = {name}: tap to summon {champion|him|her}   (was: {name}: tap to summon {him})
+[chat]
++ chat.closeChat = Close chat
+[claw]
+~ claw.insert = Insert one boss token   (was: Insert one boss coin)
+~ claw.refused = The claw machine couldn't take your boss token.   (was: The claw machine couldn't take your coin.)
+[common]
++ common.turnSoundOn = Turn sound on
++ common.turnSoundOff = Turn sound off
++ common.soundOn = Sound on
++ common.soundOff = Sound off
++ common.threat = Threat {n}
++ common.yourProfile = Your profile
++ common.profileOf = {name}'s profile
++ common.difficultyLabel = Difficulty
+[crates]
++ crates.fromShop = From the shop
++ crates.kingEffect = God King effect
++ crates.on = On
++ crates.moreKingEffects = More God King effects in the {shop}
++ crates.shopLink = Shop ›
+[handbook]
++ handbook.backToTop = Back to top
++ handbook.credits = Credits and licenses
+[home]
++ home.dungeonHead = DUNGEON
++ home.townHead = TOWN
+[landing]
++ landing.carousel = carousel
++ landing.slide = slide
+[match]
++ match.outShort = out
++ match.connected = connected
++ match.disconnected = disconnected
+[notices]
++ notices.notSent = Couldn't send the report. Try again.
++ notices.notSentOffline = Couldn't send the report. Check your connection and try again.
+[profile]
++ profile.icon.pencil = Pencil
++ profile.icon.eraser = Eraser
++ profile.icon.fill = Fill
++ profile.icon.picker = Pick a color from the drawing
++ profile.icon.canvas = Your icon, {n} by {n} pixels
++ profile.icon.tools = Drawing tools
++ profile.icon.brush = Brush {n} {n|pixel|pixels}
++ profile.icon.undo = Undo
++ profile.icon.clear = Clear
++ profile.icon.color = Color
++ profile.icon.anyColor = Any color
++ profile.icon.customColor = Custom color
++ profile.icon.saving = Saving…
++ profile.icon.save = Save icon
+[queue]
++ queue.squads = Squads · 8 squads of 4
+[scoresheets]
++ scoresheets.xpMark = XP
+[settings]
++ settings.showFlagInfo = Your country's flag shows after your name in 1 v 1 games.
++ settings.pickCountry = Pick a country
++ settings.noVibrationPhone = Not available on iPhone.
++ settings.noVibration = Not available on this device.
++ settings.hear.classicKnock = Classic knock
++ settings.hear.classicLight = Classic light
++ settings.hear.classicDeep = Classic deep
++ settings.hear.classicSoft = Classic soft
++ settings.hear.woodenTap = Wooden tap
++ settings.hear.doubleKnock = Classic double knock
++ settings.hear.lightDouble = Classic light double
++ settings.hear.deepDouble = Classic deep double
++ settings.hear.softDouble = Classic soft double
++ settings.hear.woodenKnock = The wooden knock (the default)
++ settings.hear.higher = The classic, a little higher
++ settings.hear.lower = The classic, a little lower
++ settings.hear.softer = The classic, softer
++ settings.hear.bright = Short and bright
++ settings.hear.pieceOnPiece = Piece on piece, then the board (the default)
++ settings.hear.pan = Steel pan
++ settings.hear.warm = Warm (the default)
++ settings.hear.kalimba = Kalimba
++ settings.hear.softPluck = A soft pluck
++ settings.hear.marimba = Marimba
++ settings.hear.wooden = Wooden
++ settings.hear.glockenspiel = Glockenspiel
++ settings.hear.bell = A bright bell
++ settings.hear.musicBox = Music box
++ settings.hear.tinkly = Tinkly
++ settings.hear.blip = 8-bit blip
++ settings.hear.oldGame = Like an old video game
+[shop]
++ shop.goesToLocker = What you get goes to your Locker, where you wear it.
++ shop.packRedrawn = This pack is being redrawn.
++ shop.yours = Yours
++ shop.notOnSale = Not on sale
++ shop.moreLines = +{n} more
++ shop.freeYours = Free · yours
++ shop.wearingLocker = Wearing · Locker ›
++ shop.inLocker = In your Locker ›
++ shop.getFree = Get · Free
++ shop.buyFor = Buy · {coins}
++ shop.chatNote = Your quick lines and emoji are one tap away in every match's chat.
++ shop.chatPick = Choose your lines and emoji in your profile ›
++ shop.kingSoon = Coming later: King kill moves and more animations.
++ shop.packAdded = Added to your quick chat: {lines}.
++ shop.linesFullNow = Your lines are full now ({cap}/{cap}).
++ shop.emojiFullNow = Your emoji are full now ({cap}/{cap}).
++ shop.linesFull = Your quick chat lines are full ({cap}/{cap}), so nothing changed in your games yet.
++ shop.emojiFull = Your quick chat emoji are full ({cap}/{cap}), so nothing changed in your games yet.
++ shop.packPick = Pick these in your profile ›
+[squads]
++ squads.coins = {n} coins
+[town]
++ town.botTag = (bot)
++ town.mythicRide = Mythic ride
+[tutorials]
++ tutorials.goBack = Go back
