@@ -13,7 +13,7 @@ On #1785 one shard ran on a machine four times too slow. GitHub cut it at 60 min
 **Tested here:** a small run killed half way leaves its record with the failed test, and the run's page lists it as "interrupted"; typecheck of e2e; the `ci-select` tests (58).
 Not tested: GitHub's own cut at a time limit, which only a real slow machine shows.
 
-Lane: tools. `e2e.yml` makes this PR run the whole suite.
+Lane: tools. Its own run was the smoke set (43 tests).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
