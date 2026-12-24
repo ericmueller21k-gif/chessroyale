@@ -185,6 +185,12 @@ function apply(next: FriendsState) {
   emit();
 }
 
+/** An answer that's none of the three is a failure like the server's own, never "sign in". */
+function known(a: FriendsAnswer): FriendsAnswer {
+  if ("state" in a || "off" in a || "signIn" in a) return a;
+  throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+}
+
 function takeAnswer(a: FriendsAnswer) {
   if ("state" in a) return apply(a.state);
   state = null;
@@ -221,7 +227,7 @@ export async function loadFriends(): Promise<void> {
   const asked = forAccount;
   const since = acted;
   try {
-    const ask = () => api<FriendsAnswer>("/api/friends");
+    const ask = () => api<FriendsAnswer>("/api/friends").then(known);
     const answer = await ask().catch(async (e: { status?: number }) => {
       // (Busy servers were already asked a few times, spaced out, by `api`: never again right after.)
       if (status !== "unknown" || isBusy(e) || (e.status !== undefined && e.status < 500)) throw e;
@@ -325,15 +331,7 @@ onLive(() => {
 
 async function act(action: string, body: object): Promise<void> {
   acted++;
-  const res = await fetch(`/api/friends/${action}`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const answer = (await res.json().catch(() => ({}))) as FriendsAnswer & { message?: string };
-  if (!res.ok) throw new Error(fromServer(answer.message) ?? t("common.failedCode", { code: res.status }));
-  takeAnswer(answer);
+  takeAnswer(known(await api<FriendsAnswer>(`/api/friends/${action}`, { method: "POST", body: JSON.stringify(body) })));
 }
 
 export const addFriend = (id: string) => act("request", { id });
@@ -361,10 +359,9 @@ export const keepSearch = (q: string) => void (searchKept = q);
  * server's line when it refuses (too many searches, signed out, friends off).
  */
 export async function findPlayers(q: string, signal?: AbortSignal): Promise<PlayerSearchEntry[]> {
-  const res = await fetch(`/api/friends/search?q=${encodeURIComponent(q)}`, { credentials: "same-origin", signal });
-  const body = (await res.json().catch(() => ({}))) as { players?: PlayerSearchEntry[]; message?: string; off?: true; signIn?: true };
+  const body = await api<{ players?: PlayerSearchEntry[]; off?: true; signIn?: true }>(`/api/friends/search?q=${encodeURIComponent(q)}`, { signal });
   if (body.players) return body.players;
-  throw new Error(fromServer(body.message) ?? t(body.signIn ? "friends.findSignIn" : "friends.searchOff"));
+  throw new Error(t(body.signIn ? "friends.findSignIn" : "friends.searchOff"));
 }
 
 // ---------------- Inviting, and joining an invite ----------------

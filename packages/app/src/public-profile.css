@@ -282,6 +282,11 @@
   pointer-events: none;
   animation: pp-note-out 300ms 6s both;
 }
+/* (The page didn't load: it stays until it does.) */
+.pp-failed .pp-note {
+  pointer-events: auto;
+  animation: none;
+}
 @keyframes pp-note-out {
   0%,
   0.001% {

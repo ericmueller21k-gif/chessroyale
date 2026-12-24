@@ -34,6 +34,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("an account that didn't load comes back by itself (Dec 24)", () => {
+  afterEach(() => void vi.useRealTimers());
+  it("a server down as the page opens, then back: the account loads with no tap and no reload, asked less and less often meanwhile", async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    const seen: boolean[] = [];
+    a.onAccountChange(() => seen.push(!!a.account().config?.accounts && !a.account().profile));
+    const calls = server([500]);
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await loading;
+    expect(a.account()).toMatchObject({ failed: "server", profile: null });
+    seen.length = 0;
+    const first = calls.length;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    // (Two asks of /api/me and one of the options each time, at most one time in 45 s once it has settled.)
+    expect(calls.length - first).toBeGreaterThan(20);
+    expect(calls.length - first).toBeLessThan(3 * 17);
+    server([200]);
+    await vi.advanceTimersByTimeAsync(FRONT_DOOR.askAgain.maxMs * 1.25 + 1_000);
+    expect(a.account().profile?.user.id).toBe("u");
+    expect(a.account().failed).toBeNull();
+    // (Home never went back to the splash while it was asked.)
+    expect(seen).not.toContain(true);
+    const back = server([200]);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(back).toEqual([]);
+  });
+});
+
 describe("loading the account", () => {
   it("your profile failing once on the server's side: asked again, and the account loads", async () => {
     const calls = server([503, 200]);

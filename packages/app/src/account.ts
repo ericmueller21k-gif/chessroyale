@@ -6,6 +6,7 @@ import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
+import { askAgain } from "./ask-again.ts";
 import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
@@ -291,7 +292,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       // (`price`: what the thing costs now, where this page showed another; `prices`: everything else's (core shopPrices). priceNow below.)
       ...(typeof (body as { price?: unknown }).price === "number" ? { price: (body as { price: number }).price } : {}),
       ...((body as { prices?: unknown }).prices ? { prices: (body as { prices: object }).prices } : {}),
-      // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
+      // (`signUp`: a guest's refusal, the guest gate's or guardRequests' below: the caller may open the sign-up prompt.)
       ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
       // (`limit`: which of an account's limits refused it, where a route has more than one behind a status: Santa's match, whose 429
       // the play rate limit also answers. dungeon/holiday/santa-match-net.ts.)
@@ -326,8 +327,11 @@ export async function postFor<T extends object>(path: string): Promise<{ res: Re
  * that fetch on their own too (the tower, friends, Squads, 1 v 1): a request to any other `/api/` route is answered here, unsent, as the
  * server's guest gate would answer it (403, the sign-up line, `signUp`). Anyone else's requests go as ever. (A lobby's WebSocket isn't a
  * fetch: only the locked ways to play open one, and the gate refuses it.)
+ *
+ * And no request to our API is waited on for good (Dec 24): one whose caller set no limit is given up after FRONT_DOOR.apiTimeoutMs, as no
+ * answer. `api()` had its own, but PLAY, parties, the tower and the chats ask on their own. (An admin's page may take longer.)
  */
-export function guardGuestRequests(): void {
+export function guardRequests(): void {
   const real = globalThis.fetch.bind(globalThis);
   globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     // (Once the profile is known: before it, a signed-in player isn't taken for a guest, and the server's gate refuses a guest's early
@@ -339,7 +343,8 @@ export function guardGuestRequests(): void {
       if (url.origin === new URL(here).origin && url.pathname.startsWith("/api/") && !guestMayCall(method, url.pathname))
         return Promise.resolve(new Response(JSON.stringify({ message: GUEST_LINES.account, signUp: true }), { status: 403, headers: { "content-type": "application/json" } }));
     }
-    return real(input, init);
+    const ours = typeof input === "string" && input.startsWith("/api/") && !input.startsWith("/api/admin/");
+    return real(input, ours && !init?.signal && typeof AbortSignal.timeout === "function" ? { ...init, signal: AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) } : init);
   };
 }
 
@@ -474,7 +479,8 @@ function meRequest(name?: string) {
   // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
   return { path: meUrl(q), method: q.has("settle") ? ("POST" as const) : ("GET" as const), unsent, kept };
 }
-async function runLoad(name?: string): Promise<void> {
+/** `byItself`: asked again after a failure with nobody waiting on it (`comeBack`): busy servers are asked once, not stood in line for. */
+async function runLoad(name?: string, byItself = false): Promise<void> {
   lastName = name;
   retryOnReturn();
   let config: NonNullable<AccountState["config"]> | null = null;
@@ -488,7 +494,7 @@ async function runLoad(name?: string): Promise<void> {
   // (The servers busy: the splash stays up and its line says so, until the account is in; never home without it.)
   let busy = false;
   const waiting = () => {
-    if (load !== loads) return false;
+    if (load !== loads || byItself) return false;
     busy = true;
     loadStep("busy");
     return true;
@@ -513,16 +519,19 @@ async function runLoad(name?: string): Promise<void> {
     const young = storedYoung || config.age === "under";
     // (A sign-in waiting in line has used the answer up: its box keeps the one it was drawn with, so nothing in it changes meanwhile.)
     const age = young ? "under" : state.inLine ? state.age : (config.age ?? null);
-    // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
-    const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
+    // (The splash gave up meanwhile, or this is a load after one that failed: the options go up with the profile below, so home doesn't go
+    // back to the splash until it's in.)
+    const gaveUpOnIt = !!state.failed && state.config?.accounts === false;
     if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
-    if (!config.accounts) return void ((loadedBy = load), (splashGaveUp = false), set({ config, age, failed: null }), loadStep("last"));
+    if (!config.accounts) return void ((loadedBy = load), (splashGaveUp = false), comeBack?.(), (comeBack = null), set({ config, age, failed: null }), loadStep("last"));
     if (!busy) loadStep("account");
     const { soloOpen, ...profile } = await me;
     if (load < loadedBy) return latestLoad;
     loadedBy = load;
     splashGaveUp = false;
+    comeBack?.();
+    comeBack = null;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
     set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(asked.kept, profile.user.id, soloOpen) });
     // (A board picked while it loaded: saved now. A failure shows the account's board again: saveBoard.)
@@ -539,11 +548,15 @@ async function runLoad(name?: string): Promise<void> {
     splashGaveUp = false;
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
+    // (Asked again by itself until it loads: the shop and home had no account for good. Not past the site's gate, which needs its sign-in.)
+    comeBack ??= askAgain(() => (state.failed && state.failed !== "gate" ? (latestLoad = runLoad(lastName, true)) : undefined));
   } finally {
     clearTimeout(splash);
   }
 }
 let lastName: string | undefined;
+/** Stops the asking again after a load that failed (null: none on). */
+let comeBack: (() => void) | null = null;
 /** Account loads started (loadAccount): the splash's give-up is only its own load's. */
 let loads = 0;
 /** The newest load that succeeded: an older load's answer never writes over it (audit pass 3, item 29). */

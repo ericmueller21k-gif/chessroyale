@@ -3,6 +3,7 @@ import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import {
+  FRONT_DOOR,
   WEEKLY_CUP,
   WEEKLY_CUP_TEXT,
   checkInOpensAt,
@@ -14,7 +15,7 @@ import {
   type CupSummary,
   type CupYou,
 } from "@chessroyale/core";
-import { account, api } from "./account.ts";
+import { account, api, failureOf, type AccountFailure } from "./account.ts";
 
 /**
  * The Weekly Cup in the app (docs/areas/events.md): one shared read of GET /api/events (the Events card, the pop-up, home's prize notice,
@@ -29,6 +30,9 @@ let list: CupList | null = null;
 let skew = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let asking = false;
+/** Why there's no list yet, and how many asks in a row have failed. */
+let trouble: AccountFailure | null = null;
+let misses = 0;
 const listeners = new Set<Listener>();
 
 /** The server's time now (countdowns and windows read this, never the device's own clock alone). */
@@ -92,18 +96,26 @@ export async function refreshEvents(): Promise<void> {
   try {
     const before = deviceNow();
     const a = await api<CupList>("/api/events");
+    if (!Array.isArray(a.events) || !a.you) throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
     skew = a.now - Math.round((before + deviceNow()) / 2);
     list = a;
+    trouble = null;
+    misses = 0;
     for (const f of listeners) f();
-  } catch {
-    // (Offline, or no server: the card keeps what it had.)
+  } catch (e) {
+    // (Offline, or no server: the card keeps what it had. With none yet, the Events page says why.)
+    misses++;
+    if (!list) {
+      trouble = failureOf(e);
+      for (const f of listeners) f();
+    }
   } finally {
     asking = false;
     if (timer) clearTimeout(timer);
     if (listeners.size)
       timer = setTimeout(
         () => void refreshEvents(),
-        document.hidden ? WEEKLY_CUP.pollIdleMs : nextAsk(list),
+        document.hidden ? WEEKLY_CUP.pollIdleMs : list ? nextAsk(list) : Math.min(FRONT_DOOR.askAgain.maxMs, FRONT_DOOR.askAgain.firstMs * 2 ** (misses - 1)) * (0.75 + Math.random() / 2),
       );
   }
 }
@@ -113,6 +125,9 @@ if (typeof document !== "undefined")
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && listeners.size) void refreshEvents();
   });
+
+/** Why the list didn't load, while there is none (null: it has, or is on its way). It's asked for again by itself. */
+export const eventsTrouble = () => trouble;
 
 /** The shared list (null until the first answer). Any screen using it keeps the poll going. */
 export function useEvents(): CupList | null {
@@ -250,7 +265,8 @@ export function popDue(l: CupList | null, now = serverNow()): string | null {
 
 export async function fetchEventPage(id: string): Promise<CupPage> {
   const before = deviceNow();
-  const p = await api<CupPage>(`/api/events/${id}`);
+  const p = await api<CupPage & { message?: string }>(`/api/events/${id}`);
+  if (!p.event) throw Object.assign(new Error(fromServer(p.message) ?? t("notices.badAnswer")), { status: p.message ? 404 : 502 });
   skew = p.now - Math.round((before + deviceNow()) / 2);
   return p;
 }
@@ -279,7 +295,11 @@ export async function eventAction(
   }
 }
 
-export const fetchPast = () => api<CupPast[]>("/api/events/past");
+export const fetchPast = async () => {
+  const past = await api<CupPast[]>("/api/events/past");
+  if (!Array.isArray(past)) throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+  return past;
+};
 export const fetchFeatured = () =>
   api<{ featured: CupFeatured | null }>("/api/events/featured").then(
     (r) => r.featured,

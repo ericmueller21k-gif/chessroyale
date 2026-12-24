@@ -52,6 +52,7 @@ import { rich } from "../i18n/rich.ts";
 import { percent, usd } from "../i18n/shop-parts.tsx";
 import { fromServer } from "../i18n/server-line.ts";
 import { worded } from "../lazy.tsx";
+import { useAskAgain } from "../ask-again.ts";
 
 /**
  * The coin pop-up's moments (the heads-up, the band question, the checkout, the first purchase's pop-up): the app's normal card, as the
@@ -305,15 +306,17 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
   // and the server's "No account on this device yet." stood in the line box for good, with no heads-up. "Loading…" shows until then.
   // (The account's load ended without one, as offline: asked anyway, so the line says why; asked again if the account comes in after.)
   const user = profile?.user.id;
+  const [asks, setAsks] = useState(0);
+  useAskAgain(!!failed && !status, () => setAsks((n) => n + 1));
   const ask = !!user || (!!config && !config.accounts);
   useEffect(() => {
     if (!ask) return;
     let live = true;
-    setFailed(null);
     loadBuy()
       .then((s) => {
         if (!live) return;
         setStatus(s);
+        setFailed(null);
         // (Not on the way back from Stripe's page: the heads-up came before that Buy. Not where nothing can be bought: the line says why.)
         if (s.headsUp && !returned && !s.line) setMoment({ kind: "headsUp" });
       })
@@ -321,7 +324,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
     return () => {
       live = false;
     };
-  }, [ask, user]);
+  }, [ask, user, asks]);
   // Back from Stripe's page (PR 8): the server credits this account's checkout from Stripe's word and says how it went; still being
   // confirmed, it's asked again until it's settled (payments.ts watchPaid). Left without paying: says no money was taken.
   useEffect(() => {
@@ -539,16 +542,8 @@ function Purchases({ onClose }: { onClose: () => void }) {
       (d) => (setData(d), setFailed(null)),
       (e: unknown) => setFailed((e as Error).message),
     );
-  useEffect(() => {
-    let live = true;
-    loadPurchases().then(
-      (d) => live && setData(d),
-      (e: unknown) => live && setFailed((e as Error).message),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  useEffect(() => void load(), []);
+  useAskAgain(!!failed && !data, load);
   const returns = data?.returns ?? { left: 0, items: [] };
   // (The sheet's Escape is heard first: with a moment over it, it closes the moment, never the sheet under it.)
   const close = () => (moment ? setMoment(null) : onClose());
@@ -558,7 +553,12 @@ function Purchases({ onClose }: { onClose: () => void }) {
       {/* (The same words always: a refund's outcome is its message, a return's the returns' count, so nothing above the list moves.) */}
       <p class="purchases-note">{t("coins.refunds")}</p>
       {failed ? (
-        <p class="fd-error">{failed}</p>
+        <div class="purchases-empty">
+          <p class="fd-error">{failed}</p>
+          <button type="button" class="fd-btn small" onClick={() => void load()}>
+            {t("common.tryAgainButton")}
+          </button>
+        </div>
       ) : !data ? (
         <p class="fd-note purchases-empty">{t("common.loading")}</p>
       ) : data.purchases.length === 0 ? (

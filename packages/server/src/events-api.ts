@@ -133,7 +133,10 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   const m = path.match(/^\/api\/events\/(wc-\d{4}-\d{2}-\d{2})(?:\/(register|unregister|checkin|back|withdraw))?$/);
   if (!m) return json({ message: "Not found" }, 404);
   const id = m[1]!;
-  if (!m[2] && request.method === "GET") return json(await page(sql, id, me, countryFor(request, env), now, paused));
+  if (!m[2] && request.method === "GET") {
+    const p = await page(sql, id, me, countryFor(request, env), now, paused);
+    return json(p, "message" in p ? 404 : 200);
+  }
   if (!m[2] || request.method !== "POST") return json({ message: "Not found" }, 404);
   if (!me) return json({ message: WEEKLY_CUP_TEXT.guest }, 401);
   pages.delete(id);

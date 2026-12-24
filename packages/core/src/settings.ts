@@ -4504,6 +4504,12 @@ export const FRONT_DOOR = {
    * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
    */
   apiTimeoutMs: 15_000,
+  /**
+   * What didn't load (your account, a page's list) is asked for again by itself this long after it failed, then twice as long each time, up
+   * to `maxMs`, each wait a little random so the players of one outage don't all come back at once (Dec 24: after an outage, home and the
+   * shop had no account until a reload).
+   */
+  askAgain: { firstMs: 10_000, maxMs: 60_000 },
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */

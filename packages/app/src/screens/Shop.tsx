@@ -18,6 +18,7 @@ import { BuyOdds } from "../components/BuyOdds.tsx";
 import { crateFacts } from "../components/buy-odds.ts";
 import { coinSalesAsked } from "../test-switches.ts";
 import { useAccount } from "./Profile.tsx";
+import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { CratesPanel, LockerPanel, type LockerDemo } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
@@ -126,7 +127,8 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
         <>
       {!shop ? (
         // (Still loading on a first visit: the guest account is being made. Unavailable only once that's known.)
-        config && (!config.accounts || profile) ? <p class="muted">{t("shop.noAccount")}</p> : <PageLoading />
+        // (It didn't load: why, with Try again, Dec 24.)
+        failed ? <div class="fp-trouble"><AccountTrouble failed={failed} /></div> : config && (!config.accounts || profile) ? <p class="muted">{t("shop.noAccount")}</p> : <PageLoading />
       ) : (
         <>
           <ShopPage onCrates={() => setArea("crates")} />

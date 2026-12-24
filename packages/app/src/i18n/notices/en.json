@@ -61,6 +61,7 @@
   "notices.offline": "Can't reach HunChess right now. Check your connection, then try again.",
   "notices.accountFailed": "HunChess couldn't load your account just now. Please try again.",
   "notices.friendsFailed": "HunChess couldn't load your friends just now. Please try again.",
+  "notices.pageFailed": "HunChess couldn't load this page just now. Please try again.",
   "notices.trying": "Trying…",
   "notices.chatAsk": "Turn on chat?",
   "notices.chatAskAbout": "Chat is typed by players. We filter hate speech and slurs, and you can report anyone by tapping their name. You may still see things you don't like: chat at your own risk. You can turn chat off any time in Settings.",
