@@ -54,7 +54,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **The shop** (shop, champions, crates, locker, coins, trades, scoresheets) is moved. What its screens share is in `i18n/shop-parts.tsx`:
   `usd`, `percent`, `listed`, the words for rarities, slots and colors. Core keeps its own English for the server and the Handbook, and
   `packages/app/test/shop-words.test.ts` holds the two equal, word for word. Names (items, crates, boards, champions, bosses) stay in
-  English. Its guard entries are in `e2e/languages-shop.ts`, a test a screen.
+  English. Its guard entries are in `e2e/languages-shop.spec.ts` and `languages-coins.spec.ts`, a test a screen.
 
 ## Eric's rule: a translation may run longer, but never grows a box (Dec 18)
 
@@ -62,11 +62,13 @@ A translation may take more letters and more room than its English, but no box g
 neighbor for it; shorter is fine (docs/rules/eric.md; it replaced Dec 17's "every language fits the English box"). A label that
 wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded. Decision:
 [2026-12-18-language-length.md](../decisions/2026-12-18-language-length.md). Guards:
-- `e2e/languages.spec.ts`: each translated screen in each language and in English at every key size, measured element by element. A
+- `e2e/languages-guard.ts`, with its screens in five spec files (`languages.spec.ts` for the front door, `languages-match`, `-shop`,
+  `-coins` and `-places`; CI hands out whole files): each translated screen in each language and in English at every key size, measured element by element. A
   `?scene=` page loads every area's words, so it can't notice a screen that leaves one out of its list. No
   box (a block, a flex or grid item, a button) may be bigger than its English twin; nothing may reach further out of its box than in
   English or hold more than fits in it. Words (inline text, a `Fit` label) may be wider. It also lists the texts that run long (below),
-  each with whether a screen it measures showed it.
+  each with whether a screen it measures showed it. A pull request that changes only languages' own files measures those languages
+  (`E2E_LANGS`, set by `ci-select.mjs`); main measures all of them.
 - `packages/app/test/i18n.test.ts`: in every folder, each file has English's keys only, the same placeholders and its language's number of
   counted forms. A key not translated yet is listed, never failed. (At the end of this wave, once the translators are done, "has every key"
   comes back as a failing check for every language, so a new English text can't go out with a language missing it.) A text more than
@@ -78,9 +80,10 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
 
 Archivo has no Cyrillic, so Russian draws in Roboto Flex cut to Archivo's widths and line height, added to the `Archivo` and
 `Archivo Black` families in `styles.css` with a Cyrillic `unicode-range` (fetched only when a page shows Cyrillic). The fonts are
-`public/fonts/archivo-cyrillic.woff2` and `archivo-black-cyrillic.woff2`, built by `scripts/build-cyrillic-font.py`. Decision:
+`public/fonts/archivo-cyrillic.woff2` and `archivo-black-cyrillic.woff2`, built by `scripts/build-cyrillic-font.py`. Press Start 2P and
+the banners' Inter use their own Cyrillic (`LICENSE.md` there). The service worker doesn't download any of them ahead (`LAZY_FILES`). Decision:
 [2026-12-18-cyrillic-font.md](../decisions/2026-12-18-cyrillic-font.md).
 
 ## Running the guard locally
 
-`npx playwright test e2e/languages.spec.ts --project phone` (under the shared e2e lock). It skips when no language file exists.
+`E2E_LANGS=de npx playwright test e2e/languages --project phone` (under the shared e2e lock; without `E2E_LANGS`, every language). It skips when no language file exists.

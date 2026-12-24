@@ -1,5 +1,6 @@
 import { restLine } from "../rest-words.ts";
 import { t, locale } from "../i18n/index.ts";
+import { Fit } from "./Fit.tsx";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AGE_GATE, SIGN_IN, birthYears, cleanCode } from "@chessroyale/core";
@@ -137,7 +138,7 @@ export function SignIn(props: SignInProps) {
           setFirst(null);
         }}
       >
-        {t(pending?.kind === "email" ? "signin.otherEmail" : "common.back")}
+        <Fit k={pending?.kind === "email" ? "signin.otherEmail" : "common.back"} />
       </button>
     </div>
   );
@@ -278,7 +279,7 @@ function Reserve({ Heading, oneWay, after, heading, boxes }: { Heading: "h2" | "
           <div class="signin-links">
             <span class="muted small">{t("signin.googleAgain")}</span>
             <button type="button" tabIndex={-1} class="link-btn">
-              {t("common.back")}
+              <Fit k="common.back" />
             </button>
           </div>
         )}
@@ -344,7 +345,7 @@ function AgeQuestion({ again, emails, reserve, onOk }: { again: boolean; emails?
   };
   const go = (
     <button type="button" class="btn btn-primary" disabled={busy || !month || !year} onClick={answer}>
-      {t("signin.continue")}
+      <Fit k="signin.continue" />
     </button>
   );
   // (With the boxes, Continue joins the month and the year in one row, so the view keeps Sign in's size: eric.md, "nothing shifts".)

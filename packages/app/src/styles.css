@@ -4928,6 +4928,10 @@ button.history-label {
 .signin-options .signin-row.signin-born-go > select {
   padding: 0 8px;
 }
+/* (The month's room as its English names make it, so shorter ones in another language don't widen the year and Continue.) */
+.signin-options .signin-row.signin-born-go > select:first-child {
+  flex-basis: 118px;
+}
 .signin-options .signin-row.signin-born-go > .btn {
   flex: 1 0 auto;
   padding: 0 12px;

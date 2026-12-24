@@ -146,8 +146,12 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     await expect
       .poll(
         async () => {
-          const n = await page.evaluate(() => document.getElementsByTagName("*").length);
-          same = n === last ? same + 1 : 0;
+          // (And nothing short still coming in, as the queue's seats pop in one by one: Dec 24.)
+          const [n, moving] = await page.evaluate(() => [
+            document.getElementsByTagName("*").length,
+            document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 5000),
+          ] as const);
+          same = n === last && !moving ? same + 1 : 0;
           last = n;
           return same >= 2;
         },
@@ -165,9 +169,9 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
 const langsOf = ({ areas }: Screen): string[] => LANGS.filter((l) => !areas || areas.some((a) => existsSync(`${I18N}${a}/${l}.json`)));
 
 /**
- * A test a screen, so no single one runs for ten minutes, a miss names its screen and CI's shards share them. Four spec files call it, each
+ * A test a screen, so no single one runs for ten minutes, a miss names its screen and CI's shards share them. Five spec files call it, each
  * with its screens, because CI hands out whole files (Dec 24: in five languages one file was about an hour): languages.spec.ts (the front
- * door), languages-match.spec.ts, languages-shop.spec.ts and languages-places.spec.ts. A screen no language is translated for yet, or a
+ * door), languages-match.spec.ts, languages-shop.spec.ts, languages-coins.spec.ts and languages-places.spec.ts. A screen no language is translated for yet, or a
  * game being played, is opened in English at one size, for a text whose area isn't loaded with its screen.
  */
 export function measureScreens(screens: readonly Screen[]) {
