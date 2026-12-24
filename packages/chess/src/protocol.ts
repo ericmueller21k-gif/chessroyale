@@ -701,8 +701,7 @@ export interface NetChatLine {
   /** A preset line's id ("" for a typed one). */
   say: string;
   /**
-   * What a player typed (Nov 7, CHAT_TYPED: tidied and passed by the server's filter). Sent only to players who turned chat on and
-   * whose device the age gate didn't mark too young (docs/decisions/2026-11-07-typed-chat-everywhere.md).
+   * What a player typed (Nov 7, CHAT_TYPED: tidied and passed by the server's filter). Sent only to players who turned chat on (docs/decisions/2026-11-07-typed-chat-everywhere.md).
    */
   text?: string;
   to: "team" | "all";
@@ -810,7 +809,7 @@ export type ClientMessage =
    * Quick chat, this device's choices: chat off (nothing is sent to it, and it can't send), and the players muted
    * for this match (their lines aren't sent to it).
    */
-  | { t: "chatPrefs"; off?: boolean; muted?: string[]; /** Chat is on for typed lines here (its opt-in; the server checks the account and the age gate). */ typed?: boolean }
+  | { t: "chatPrefs"; off?: boolean; muted?: string[]; /** Chat is on for typed lines here (its opt-in; the server checks the account). */ typed?: boolean }
   /**
    * Many judges: this device's engine speed (nodes per second), from its speed check on joining. `maiaSaved`: Maia's files are saved
    * on this device already (a phone may then be drawn to check the boss's Maia moves: BOSS_CHECK.loaders). `tablet`: a touchscreen
@@ -1315,7 +1314,7 @@ export type ServerMessage = { now: number } & (
    * Quick chat: your line was dropped; `retryAt` (server time) is when it (or anything, for the gap and burst limits)
    * could go. `block`: your chat ban (reason "mod").
    */
-  | { t: "chatNo"; say: string; reason: ChatRefusal; retryAt: number; block?: ChatBlock; /** Why, in words (a typed message: the filter's, the age gate's). */ message?: string }
+  | { t: "chatNo"; say: string; reason: ChatRefusal; retryAt: number; block?: ChatBlock; /** Why, in words (a typed message: the filter's). */ message?: string }
   /**
    * The Hidden Boss's cutscene before his phase change online (RECLUSE_CUTSCENE.holdMs; the scene is the app's): from `at` (server
    * time) to `until`, when his phase change starts for everyone (the `phase2` message's `at`). Sent once, as the hold begins.

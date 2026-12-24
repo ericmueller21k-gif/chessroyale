@@ -59,7 +59,7 @@ export function PickName() {
         <p id="pick-line" class={`signin-line${bad ? " bad" : ""}`} role="status">
           {bad ?? L.pickNote}
         </p>
-        <button type="submit" class="fd-btn primary" disabled={busy}>
+        <button type="submit" class="btn btn-primary" disabled={busy}>
           Play
         </button>
         <button type="button" class="link-btn signin-other" disabled={busy} onClick={() => void signOut()}>

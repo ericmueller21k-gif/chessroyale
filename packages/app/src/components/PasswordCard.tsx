@@ -1,0 +1,81 @@
+import { useLayoutEffect, useState } from "preact/hooks";
+import { PASSWORD_CARD_LINES as L, SIGN_UP_LINES, passwordLengthProblem } from "@chessroyale/core";
+import { askForPassword, savePassword } from "../account.ts";
+import { useAccount } from "../screens/Profile.tsx";
+
+/**
+ * Setting or changing the account's password (Eric, Dec 24): from Settings, and offered after signing in with an emailed code, which is how
+ * a forgotten one is replaced (the server takes a new one without the old for PASSWORD.freshMinutes after a sign-in). Every other browser
+ * is signed out. Never over a game, and its X always closes it (Settings has the way back).
+ */
+export function PasswordCard() {
+  const { passwording, profile } = useAccount();
+  return passwording && profile?.user.signedIn ? <Card name={profile.user.name} has={!!profile.user.password} fresh={passwording === "fresh"} /> : null;
+}
+
+function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean }) {
+  const [old, setOld] = useState(has && !fresh);
+  const [now, setNow] = useState("");
+  const [next, setNext] = useState("");
+  const [bad, setBad] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const close = () => askForPassword(null);
+  useLayoutEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+  const save = async () => {
+    if (busy) return;
+    const short = passwordLengthProblem(next);
+    if (old && !now) return setBad(SIGN_UP_LINES.noNow);
+    if (short) return setBad(short);
+    setBusy(true);
+    setBad(null);
+    try {
+      await savePassword(next, old ? now : null);
+      close();
+    } catch (e) {
+      // (The code's 15 minutes are over: the password it has is needed after all.)
+      if ((e as { needsNow?: boolean }).needsNow) setOld(true);
+      setBad((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
+      <form
+        class="fd-sheet su-card confirm-email password-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pw-title"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={close}>
+          ✕
+        </button>
+        <h2 id="pw-title" class="su-title">
+          {has ? L.change : L.set}
+        </h2>
+        <p class="fd-sub su-body">{L.why}</p>
+        {/* (For the browser's password manager: which account the password is for.) */}
+        <input type="text" name="username" autoComplete="username" value={name} readOnly hidden />
+        {old && (
+          <input class="signin-field" type="password" autoComplete="current-password" placeholder={L.now} aria-label={L.now} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
+        )}
+        <input class="signin-field" type="password" autoComplete="new-password" placeholder={L.next} aria-label={L.next} value={next} onInput={(e) => setNext(e.currentTarget.value)} />
+        <p class={`signin-line${bad ? " bad" : ""}`} role="status">
+          {bad ?? ""}
+        </p>
+        <button type="submit" class="fd-btn primary" disabled={busy}>
+          Save password
+        </button>
+      </form>
+    </div>
+  );
+}

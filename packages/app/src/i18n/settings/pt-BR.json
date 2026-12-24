@@ -67,5 +67,13 @@
   "settings.emailNote": "Ainda não mandamos esses emails; suas escolhas ficam salvas até lá. Sempre mandamos códigos de login e decisões sobre a conta, como banimento.",
   "settings.themeDark": "Escuro",
   "settings.music": "Música",
-  "settings.help": "AJUDA"
+  "settings.help": "AJUDA",
+  "settings.password": "Senha",
+  "settings.passwordHas": "Você pode entrar com seu usuário e senha.",
+  "settings.passwordNone": "Crie uma para entrar com seu usuário.",
+  "settings.passwordSet": "Criar",
+  "settings.passwordChange": "Mudar",
+  "settings.yourEmail": "Seu email",
+  "settings.yourEmailNone": "Adicione para jogar 1 v 1 ranqueado e entrar se esquecer a senha.",
+  "settings.yourEmailAdd": "Adicionar"
 }

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { SIGN_IN, SIGN_UP_LINES as L, cleanCode, passwordLengthProblem, pausedLine } from "@chessroyale/core";
-import { account, onAccountChange, sendEmailCode, signInWithGoogle, signInWithPassword, signUp, verifyEmailCode } from "../account.ts";
+import { PLAYER_AGE, SIGN_IN, SIGN_UP_LINES as L, cleanCode, passwordLengthProblem, pausedLine } from "@chessroyale/core";
+import { account, onAccountChange, sendEmailCode, showClosed, signInWithGoogle, signInWithPassword, signUp, verifyEmailCode } from "../account.ts";
 import { BUSY_STEP } from "../loadbar.ts";
 import { useServerStatus } from "../status.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
@@ -40,8 +40,8 @@ export const looksLikeEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e
  * username and a password with an optional email. "I already have an account" is the same box for signing in: a username or email and its
  * password, Google, or a code by email, which is also the way back in for a forgotten password.
  *
- * Nothing shifts (eric.md): the three views have the same rows at the same heights (Google, three fields or buttons, one line, the main
- * button, the link, the terms), and why something didn't work takes the place of the line above the main button.
+ * Nothing shifts (eric.md): the three views are the same height, and why something didn't work takes the place of the line above the
+ * main button. The age and the terms are right under Play, so they're on screen with it (the director, Dec 24).
  */
 export function SignIn({ google, email, next, failed, title, start, after }: SignInProps) {
   const [, rerender] = useState(0);
@@ -57,6 +57,8 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
   // and with a code's start, and each try starts a new check.)
   const paused = useServerStatus().paused.includes("signin");
   const { inLine, config } = account();
+  // (No key to keep passwords with on this server: their fields show greyed, and Google and the emailed code still work.)
+  const off = !!config && !config.passwords && view !== "code";
   const siteKey = config?.turnstile ?? null;
   const [check, setCheck] = useState<string | null>(null);
   const [round, setRound] = useState(0);
@@ -74,6 +76,7 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
     try {
       await fn();
     } catch (e) {
+      if ((e as { closed?: boolean }).closed) return showClosed((e as Error).message);
       if ((e as { long?: boolean }).long) code.setLong(true);
       bad((e as Error).message);
     } finally {
@@ -98,7 +101,7 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
     );
   };
   const submit = () => {
-    if (busy || paused) return;
+    if (busy || paused || off) return;
     if (view === "up") {
       if (!name.trim()) return bad(L.noName);
       const short = passwordLengthProblem(password);
@@ -116,7 +119,12 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
   const Heading = title || after ? "h2" : "h3";
   const heading = view === "up" ? L.title : view === "in" ? L.signInTitle : L.codeTitle;
   const waitsForCheck = !!siteKey && !check;
-  const line = msg?.text ?? (view === "up" ? L.emailWhy : view === "in" ? L.forgot : L.codeHow);
+  const line = msg?.text ?? (off ? L.off : view === "up" ? L.emailWhy : view === "in" ? "" : L.codeHow);
+  const agree = (
+    <p class="signin-age">
+      {L.age(config?.minAge ?? PLAYER_AGE.min)} <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
+    </p>
+  );
   return (
     <form
       class="signin-box"
@@ -153,6 +161,7 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
             maxLength={view === "up" ? 16 : 254}
             placeholder={view === "up" ? L.username : L.who}
             aria-label={view === "up" ? L.username : L.who}
+            disabled={off}
             value={name}
             onInput={(e) => setName(e.currentTarget.value)}
           />
@@ -164,32 +173,39 @@ export function SignIn({ google, email, next, failed, title, start, after }: Sig
             autoComplete={view === "up" ? "new-password" : "current-password"}
             placeholder={view === "up" ? L.password : "Password"}
             aria-label={view === "up" ? L.password : "Password"}
+            disabled={off}
             value={password}
             onInput={(e) => setPassword(e.currentTarget.value)}
           />
-          {email &&
-            (view === "up" ? (
-              <input key="email" class="signin-field" type="email" name="email" autoComplete="email" placeholder={L.email} aria-label={L.email} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
-            ) : (
-              <button key="to-code" type="button" class="btn btn-secondary" disabled={paused} onClick={() => go("code")}>
-                Email me a code
-              </button>
-            ))}
+          {view === "up" && email && (
+            <input key="email" class="signin-field" type="email" name="email" autoComplete="email" placeholder={L.email} aria-label={L.email} disabled={off} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+          )}
         </>
       )}
       {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
       <p class={`signin-line${msg && !msg.good ? " bad" : ""}`} role="status">
         {paused ? pausedLine("signin") : inLine ? BUSY_STEP[1] : line}
       </p>
-      <button type="submit" class="btn btn-primary" disabled={busy || paused || (view === "up" && waitsForCheck) || (view === "code" && !code.ready)}>
+      <button type="submit" class="btn btn-primary" disabled={busy || paused || off || (view === "up" && waitsForCheck) || (view === "code" && !code.ready)}>
         {view === "up" ? "Play" : "Sign in"}
       </button>
+      {view === "in" ? (
+        // (The emailed code is the quieter way in, and the way back for a forgotten password.)
+        email && (
+          <div class="signin-forgot">
+            <span>{L.forgot}</span>
+            <button type="button" class="btn btn-secondary" disabled={paused} onClick={() => go("code")}>
+              Email me a code
+            </button>
+          </div>
+        )
+      ) : (
+        agree
+      )}
       <button type="button" class="link-btn signin-other" onClick={() => go(view === "in" ? "up" : "in")}>
         {view === "up" ? L.have : view === "in" ? L.none : L.usePassword}
       </button>
-      <p class="signin-age">
-        {L.age} <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
-      </p>
+      {view === "in" && agree}
       {after?.()}
     </form>
   );

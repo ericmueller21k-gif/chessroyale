@@ -67,5 +67,13 @@
   "settings.emailUpdates": "Compte et nouveautés",
   "settings.emailUpdatesInfo": "Votre compte, le fair-play (points rendus quand un tricheur est pris) et les nouveautés.",
   "settings.emailOffers": "Coupes, sponsors et offres",
-  "settings.emailNote": "Ces e-mails ne partent pas encore, mais vos choix sont gardés. Les codes de connexion et les décisions sur votre compte, comme un ban, partent toujours."
+  "settings.emailNote": "Ces e-mails ne partent pas encore, mais vos choix sont gardés. Les codes de connexion et les décisions sur votre compte, comme un ban, partent toujours.",
+  "settings.password": "Mot de passe",
+  "settings.passwordHas": "Connexion possible avec votre pseudo et ce mot de passe.",
+  "settings.passwordNone": "Créez-en un pour vous connecter avec votre pseudo.",
+  "settings.passwordSet": "Créer",
+  "settings.passwordChange": "Modifier",
+  "settings.yourEmail": "Votre e-mail",
+  "settings.yourEmailNone": "Ajoutez-le pour le 1 v 1 classé et en cas d'oubli du mot de passe.",
+  "settings.yourEmailAdd": "Ajouter"
 }

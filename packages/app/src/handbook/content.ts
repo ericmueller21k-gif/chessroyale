@@ -641,7 +641,7 @@ function trades(src: HandbookSources): HandbookSection {
 - **Trades are final.** We can't undo a trade.
 - **Anything you agree to outside HunChess, such as money, is between you and the other player.** We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.
 - **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Your locker shows the day on each item that's waiting.
-- **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address or a Google account is added to yours.
+- **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address, a Google account or a new password is added to yours.
 - **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? " the Welcome Chest's items," : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
 - **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
 `,

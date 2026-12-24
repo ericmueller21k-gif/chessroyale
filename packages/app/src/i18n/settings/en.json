@@ -67,5 +67,13 @@
   "settings.emailUpdates": "Account and game updates",
   "settings.emailUpdatesInfo": "Your account, fair play (like points returned after a cheater is caught) and game updates.",
   "settings.emailOffers": "Events, sponsors and offers",
-  "settings.emailNote": "We don't send these emails yet, and we'll keep your choices for when we do. We always email sign-in codes and decisions about your account, such as a ban."
+  "settings.emailNote": "We don't send these emails yet, and we'll keep your choices for when we do. We always email sign-in codes and decisions about your account, such as a ban.",
+  "settings.password": "Password",
+  "settings.passwordHas": "You can sign in with your username and password.",
+  "settings.passwordNone": "Set one to sign in with your username.",
+  "settings.passwordSet": "Set",
+  "settings.passwordChange": "Change",
+  "settings.yourEmail": "Your email",
+  "settings.yourEmailNone": "Add one to play ranked 1 v 1 and to get back in if you forget your password.",
+  "settings.yourEmailAdd": "Add"
 }

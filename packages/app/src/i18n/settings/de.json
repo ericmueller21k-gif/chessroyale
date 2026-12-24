@@ -67,5 +67,13 @@
   "settings.emailUpdates": "Konto- und Spiel-News",
   "settings.emailUpdatesInfo": "Dein Konto, Fairplay (etwa Punkte zurück nach einem Betrug) und Spiel-News.",
   "settings.emailOffers": "Events, Sponsoren, Angebote",
-  "settings.emailNote": "Diese Mails senden wir noch nicht, deine Wahl bleibt gespeichert. Anmeldecodes und Entscheidungen zu deinem Konto, etwa eine Sperre, mailen wir immer."
+  "settings.emailNote": "Diese Mails senden wir noch nicht, deine Wahl bleibt gespeichert. Anmeldecodes und Entscheidungen zu deinem Konto, etwa eine Sperre, mailen wir immer.",
+  "settings.password": "Passwort",
+  "settings.passwordHas": "Du kannst dich mit Name und Passwort anmelden.",
+  "settings.passwordNone": "Leg eins fest, um dich mit Namen anzumelden.",
+  "settings.passwordSet": "Festlegen",
+  "settings.passwordChange": "Ändern",
+  "settings.yourEmail": "Deine E-Mail",
+  "settings.yourEmailNone": "Nötig für Ranglisten-1-v-1 und falls du dein Passwort vergisst.",
+  "settings.yourEmailAdd": "Angeben"
 }

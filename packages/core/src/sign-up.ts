@@ -27,7 +27,7 @@ export const SIGN_UP_LINES = {
   have: "I already have an account",
   none: "Create an account",
   who: "Username or email",
-  forgot: "Forgot your password? Get a code by email.",
+  forgot: "Forgot your password?",
   codeHow: "We'll email you a code to sign in with.",
   usePassword: "Use my password",
   /** Under the ways in, before the Terms and the Privacy Policy's links. */
@@ -66,6 +66,15 @@ export const CONFIRM_EMAIL_LINES = {
   sent: "We sent you a code. Enter it here.",
   has: "This account already has a confirmed email.",
   others: "Another HunChess account uses that email. Sign in with it to play there, or use a different email here.",
+} as const;
+
+/** The card that sets or changes a password (components/PasswordCard.tsx). */
+export const PASSWORD_CARD_LINES = {
+  set: "Set a password",
+  change: "Set a new password",
+  why: "You'll be signed out on your other devices.",
+  now: "The password you have now",
+  next: `New password (${PASSWORD.min} or more characters)`,
 } as const;
 
 /** Ranked 1 v 1 without a confirmed email (Eric, Dec 24): the greyed button's line and the server's refusal. */

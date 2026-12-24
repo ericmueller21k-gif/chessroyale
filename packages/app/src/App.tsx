@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, PLAYER_AGE, ageClosedLine, noAccountLine, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -30,11 +30,13 @@ import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
+import { ClosedCard } from "./components/ClosedCard.tsx";
 import { ConfirmEmail } from "./components/ConfirmEmail.tsx";
+import { PasswordCard } from "./components/PasswordCard.tsx";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -505,8 +507,7 @@ function leftNote(how: LeftHow | null | undefined): string {
 }
 
 /**
- * Back from Google: ?signin=google (or failed; age: a device that's too young; age-google: the server asks the age question
- * before this Google account can sign in, then Google again). Read once, then tidied out of the address bar.
+ * Back from Google: ?signin=google (or failed, closed, young, paused: the effect that reads it). Read once, then tidied out of the address bar.
  */
 const signinParam = new URLSearchParams(location.search).get("signin");
 
@@ -847,11 +848,18 @@ export function App() {
   useEffect(() => {
     if (!signinParam) return;
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
-    if (signinParam === "closed") setSquadsNote(BUY_LINES.closed);
+    // (`age` and `days`: closed for its player's age, Dec 24. Numbers only: nothing in an address is ever shown as text.)
+    const q = new URLSearchParams(location.search);
+    const num = (k: string) => (/^\d{1,2}$/.test(q.get(k) ?? "") ? Number(q.get(k)) : null);
+    const [age, days] = [num("age"), num("days")];
+    if (signinParam === "closed") {
+      if (age !== null && days !== null) showClosed(ageClosedLine({ min: age, days }));
+      else setSquadsNote(BUY_LINES.closed);
+    }
+    if (signinParam === "young") setSquadsNote(noAccountLine(age ?? PLAYER_AGE.min));
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
     if (signinParam === "paused") setSquadsNote(pausedLine("signin"));
-    const q = new URLSearchParams(location.search);
-    q.delete("signin");
+    for (const k of ["signin", "age", "days"]) q.delete(k);
     history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
   }, []);
   // The live line's heartbeat (and "online"), once you have an account here.
@@ -1115,6 +1123,8 @@ export function App() {
     // Already searching (1 v 1's PLAY while you browse): back to the stage, the same search.
     if (duelQueue && !duel && duelQueue.state.kind === "searching") return duelBackToStage();
     if (mustSignInToPlayOnline()) return chooseGuest(false);
+    // (No confirmed email, Dec 24: the card that confirms one, as PLAY's greyed tap opens. The server refuses too.)
+    if (needsEmailForRanked()) return askForEmailCode("");
     if (isPaused("ranked1v1")) return setError(pausedLine("ranked1v1"));
     duel?.dispose();
     setDuel(null);
@@ -1187,6 +1197,7 @@ export function App() {
       history.replaceState(null, "", "/");
       return chooseGuest(false);
     }
+    if (needsEmailForRanked()) return askForEmailCode("");
     duelQueue?.cancel();
     duel?.dispose();
     setDuel(null);
@@ -3785,6 +3796,8 @@ export function App() {
       />
       {/* (The code of an email typed at sign-up, Dec 24: over home alone, never a queue or a game.) */}
       {!queue && <ConfirmEmail />}
+      {!queue && <PasswordCard />}
+      <ClosedCard />
     </FrontFrame>
     );
   }

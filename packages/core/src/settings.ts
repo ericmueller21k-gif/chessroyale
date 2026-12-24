@@ -6314,6 +6314,8 @@ export const PLAYER_AGE = {
   years: 100,
   /** An account closed for its player's age is deleted this many days later, by the Worker's 15-minute schedule. */
   closedDays: 7,
+  /** The question asked back ("Is that right?") takes no Yes for this long, so a double tap on Continue can't confirm. */
+  sureMs: 800,
   /** The browser it was closed on makes no new account for this many hours. */
   browserHours: 24,
 } as const;

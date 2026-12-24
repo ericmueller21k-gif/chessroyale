@@ -99,7 +99,7 @@ export class MatchChat {
    */
   pick: "lines" | "emoji" | null = null;
   readonly typeBar = { quick: false, picker: false, draft: "" };
-  /** Why the last typed message didn't go (the server's words: the filter, the age gate), shown a moment over the field. */
+  /** Why the last typed message didn't go (the server's words: the filter), shown a moment over the field. */
   note: string | null = null;
   /** When this device last typed (local time): one typed message every GLOBAL_CHAT.gapMs, as the server holds it. */
   private typedAt = -Infinity;
@@ -202,9 +202,7 @@ export class MatchChat {
   }
 
   /**
-   * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat", and "the
-   * underage can just read like guests"): null when they can. "off": chat's opt-in is off (a tap on the field turns it on); "young": a
-   * device answered too young, reads only; "guest": signed out, reads only. Each sees the same field, greyed with why. "quick": typed chat
+   * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat"): null when they can. "off": chat's opt-in is off (a tap on the field turns it on); "guest": signed out, reads only. Each sees the same field, greyed with why. "quick": typed chat
    * off everywhere (CHAT_TYPED), the preset lines for everyone.
    */
   typeLock(): "quick" | "off" | "guest" | null {

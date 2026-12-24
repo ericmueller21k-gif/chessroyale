@@ -50,7 +50,7 @@ export function HiddenCard({ client }: { client: HiddenRoomClient }) {
 
 /**
  * The count over his room ("2 of 4"), for everyone in it from the start ("0 of 4"), so it never appears from nothing (review n2).
- * Greyed for someone not in the count (a guest, a device too young, a banned account: the server tells them nothing).
+ * Greyed for someone not in the count (a guest, a banned account: the server tells them nothing).
  */
 export function HiddenCount({ client }: { client: HiddenRoomClient }) {
   useClient(client);

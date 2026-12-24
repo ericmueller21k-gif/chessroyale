@@ -40,8 +40,8 @@ import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
-import { account, limitedGuest, mustSignInToPlayOnline } from "../account.ts";
-import { GUEST_LINES, guestMayMeet } from "@chessroyale/core";
+import { account, askForEmailCode, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
+import { GUEST_LINES, RANKED_EMAIL_LINE, guestMayMeet } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
 
 /** A boss a guest can't play (Dec 2, guest.ts): greyed in the boss menus, START greyed with its line, a tap the sign-up prompt. */
@@ -870,9 +870,12 @@ export function HomeScreen({
   }, [lockUntil]);
   // (A guest: PLAY greyed for every mode, its tap the sign-up prompt.)
   const guestLocked = !!mode && soloOnly;
+  // (Ranked 1 v 1 without a confirmed email, Dec 24: greyed the same way; its tap, and the line's, open the card that confirms one.)
+  const emailLocked = mode === "1v1" && !guestLocked && needsEmailForRanked();
   const play = () => {
     if (!mode || resting || lockUntil) return;
     if (guestLocked) return onSignIn();
+    if (emailLocked) return askForEmailCode("");
     if (mode === "squads") return party ? onParty() : onSquads();
     if (mode === "1v1") return onRanked1v1();
     // (Party: your party's queue screen, idle until its leader's Find match.)
@@ -895,6 +898,10 @@ export function HomeScreen({
     // (A guest, Dec 14: the line opens the sign-up prompt, as PLAY does.)
     <button type="button" class="fd-link" onClick={onSignIn}>
       {GUEST_LINES.mode}
+    </button>
+  ) : emailLocked ? (
+    <button type="button" class="fd-link" onClick={() => askForEmailCode("")}>
+      {RANKED_EMAIL_LINE}
     </button>
   ) : mode === "squads" ? (
     <LeavesLine mode="squads" otherwise={party ? `Queue with up to ${SQUADS.partyMax - 1} friends` : `Solo queue: bots fill any empty seat after ${fill} s`} />
@@ -1317,7 +1324,7 @@ export function HomeScreen({
       {/* (Dimmed until a mode is picked: Eric, Oct 18.) */}
       <button
         type="button"
-        class={`fd-play${guestLocked ? " guest-locked" : ""}`}
+        class={`fd-play${guestLocked || emailLocked ? " guest-locked" : ""}`}
         data-tour="play"
         disabled={searching || !mode || loading || !!resting || !!lockUntil || (mode === "classic" && type !== "solo")}
         onClick={play}

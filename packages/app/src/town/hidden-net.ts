@@ -60,7 +60,7 @@ export const countText = (count: number, max: number = HIDDEN_ROOM.players): str
 
 export class HiddenRoomClient {
   info: RoomInfo | null = null;
-  /** Not signed in (or too young): you watch the room, you aren't in its count, and Challenge says why (`refused`). */
+  /** Not signed in: you watch the room, you aren't in its count, and Challenge says why (`refused`). */
   refused: string | null = null;
   /** A request in flight (the card's buttons wait). */
   busy = false;
@@ -138,7 +138,7 @@ export class HiddenRoomClient {
   }
 
   /**
-   * The stairs up: in, or the server's line why not (a team is in the room, or you were put out). A guest (or a device too young) watches: in, uncounted. No answer (the
+   * The stairs up: in, or the server's line why not (a team is in the room, or you were put out). A guest watches: in, uncounted. No answer (the
    * server down): in, as a guest is, so the stairs never strand you. Your fight made meanwhile (a lost answer): not in, no words
    * (`message` null): its summoning takes you.
    */

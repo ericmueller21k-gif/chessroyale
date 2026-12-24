@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { ClosedCard } from "../components/ClosedCard.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
 import { AntiCheatIcon, ChessFirstIcon, RankProtectionIcon } from "../components/LandingIcons.tsx";
@@ -107,7 +108,7 @@ function ModeCarousel() {
         {LANDING_SLIDES.map((s, i) => (
           <p key={s.id} class={i === at ? "lp-blurb on" : "lp-blurb"} aria-hidden={i !== at}>
             {/* (The mode's name in the caption line, off the clip: on the slide it covered the board's corner.) */}
-            <span class="lp-chip">{s.title}</span> {s.blurb}
+            <span class="lp-chip">{s.title}</span> <span class="lp-words">{s.blurb}</span>
           </p>
         ))}
       </div>
@@ -339,6 +340,7 @@ export function LandingScreen({
         {/* (Eric, Dec 3: a quiet line at the foot. True once every sound is our own: the sounds PR, claude/own-sounds-all.) */}
         <p class="lp-credit">{SOUND_CREDIT}</p>
       </footer>
+      <ClosedCard />
       {/* (The sign-up prompt's card and scrim, over the page: a fixed layer that moves nothing. components/SignUpPrompt.tsx.) */}
       {ask && (
         <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && setAsk(false)}>

@@ -15,8 +15,7 @@ import { pickNameColor } from "./names.ts";
  * FRONT_DOOR.livePollMs while the town is open and the tab is visible): no request, poll or socket of its own beyond
  * that. Sending is POST /api/town/chat; the server checks everything, and the app mirrors its numbers (TOWN_CHAT).
  *
- * Anyone with an account here reads players' lines, a guest and (Dec 3) a device the age gate marked too young as well; only a
- * signed-in player on a device not marked too young types. Muted and blocked players' lines never reach the log, and muting someone
+ * Anyone with an account here reads players' lines, a guest as well; only a signed-in player types. Muted and blocked players' lines never reach the log, and muting someone
  * takes their lines out of it. Parsing an answer happens in the request's callback, never in the town's frame loop.
  * docs/decisions/2026-10-28-town-chat-typing.md.
  */

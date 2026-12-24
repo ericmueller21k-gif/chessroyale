@@ -67,5 +67,13 @@
   "settings.emailUpdates": "Аккаунт и новости игры",
   "settings.emailUpdatesInfo": "Аккаунт, честная игра (возврат очков за читера) и новости игры.",
   "settings.emailOffers": "Ивенты, спонсоры и акции",
-  "settings.emailNote": "Мы пока не шлём эти письма, но сохраним твой выбор на будущее. Коды входа и решения по аккаунту, например бан, приходят всегда."
+  "settings.emailNote": "Мы пока не шлём эти письма, но сохраним твой выбор на будущее. Коды входа и решения по аккаунту, например бан, приходят всегда.",
+  "settings.password": "Пароль",
+  "settings.passwordHas": "Можно входить по имени и паролю.",
+  "settings.passwordNone": "Задай его, чтобы входить по имени.",
+  "settings.passwordSet": "Задать",
+  "settings.passwordChange": "Сменить",
+  "settings.yourEmail": "Твоя почта",
+  "settings.yourEmailNone": "Нужна для рейтинговых 1 v 1 и на случай, если забудешь пароль.",
+  "settings.yourEmailAdd": "Добавить"
 }

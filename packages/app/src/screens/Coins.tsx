@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { BUY_LINES, MONTHS, PAYMENTS, birthYears, capLine, returnsLeftLine, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { account, limitedGuest } from "../account.ts";
+import { BUY_LINES, MONTHS, PAYMENTS, PLAYER_AGE, ageClosedLine, birthYears, capLine, returnsLeftLine, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { account, limitedGuest, showClosed } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { CoinReveal } from "../components/CoinReveal.tsx";
@@ -114,24 +114,40 @@ function HeadsUp({ onContinue, onNotNow }: { onContinue: () => void; onNotNow: (
 }
 
 /** The band question (the first Buy, and an under-18 band again after 6 months): a birth month and year; only the band leaves the device. */
-function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) => void; onCancel: () => void }) {
+function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer: (status: BuyStatus) => void; onCancel: () => void }) {
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // (What was picked is asked back, whatever it is, before it counts: Dec 24. Yes waits a moment, so a double tap can't confirm.)
+  const [sure, setSure] = useState<"no" | "wait" | "ask">("no");
+  useEffect(() => {
+    if (sure !== "wait") return;
+    const t = setTimeout(() => setSure("ask"), PLAYER_AGE.sureMs);
+    return () => clearTimeout(t);
+  }, [sure]);
+  const asked = sure !== "no";
   const answer = () => {
     setBusy(true);
     setMsg(null);
-    answerBuyBand(Number(month), Number(year))
-      .then(onAnswer)
+    answerBuyBand(Number(month), Number(year), minAge)
+      .then((r) => ("closed" in r && typeof r.closed === "object" ? (onCancel(), showClosed(ageClosedLine(r.closed), true)) : onAnswer(r as BuyStatus)))
       .catch((e: unknown) => setMsg((e as Error).message))
       .finally(() => setBusy(false));
   };
   return (
     <CoinDialog id="coin-band" label="Before you buy coins" onEscape={onCancel}>
-      <p>{BUY_LINES.band}</p>
+      {/* (Both questions keep their room, so the card and its buttons stay put.) */}
+      <div class="coin-band-ask">
+        <p class={asked ? "off" : ""} aria-hidden={asked}>
+          {BUY_LINES.band}
+        </p>
+        <p class={asked ? "" : "off"} aria-hidden={!asked} aria-live="polite">
+          {asked ? BUY_LINES.picked(MONTHS[Number(month) - 1]!, year) : ""}
+        </p>
+      </div>
       <div class="coin-born" role="group" aria-label="Birth month and year">
-        <select aria-label="Birth month" value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
+        <select aria-label="Birth month" disabled={asked} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
           <option value="">Month</option>
           {MONTHS.map((m, i) => (
             <option key={m} value={String(i + 1)}>
@@ -139,7 +155,7 @@ function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) =>
             </option>
           ))}
         </select>
-        <select aria-label="Birth year" value={year} onChange={(e) => setYear(e.currentTarget.value)}>
+        <select aria-label="Birth year" disabled={asked} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
           <option value="">Year</option>
           {birthYears(new Date()).map((y) => (
             <option key={y} value={String(y)}>
@@ -152,11 +168,11 @@ function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) =>
         {msg ?? ""}
       </p>
       <div class="refund-card-actions">
-        <button type="button" class="fd-btn primary" disabled={busy || !month || !year} onClick={answer}>
-          Continue
+        <button type="button" class="fd-btn primary" disabled={busy || !month || !year || sure === "wait"} onClick={() => (asked ? answer() : setSure("wait"))}>
+          {asked ? "Yes" : "Continue"}
         </button>
-        <button type="button" class="fd-btn" onClick={onCancel}>
-          Cancel
+        <button type="button" class="fd-btn" disabled={busy} onClick={() => (asked ? (setSure("no"), setMsg(null)) : onCancel())}>
+          {asked ? "Change" : "Cancel"}
         </button>
       </div>
     </CoinDialog>
@@ -427,6 +443,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
         {moment?.kind === "headsUp" && <HeadsUp onContinue={() => setMoment(null)} onNotNow={onClose} />}
         {moment?.kind === "band" && (
           <BandQuestion
+            minAge={status?.minAge ?? PLAYER_AGE.min}
             onCancel={() => setMoment(null)}
             onAnswer={(s) => {
               setStatus((old) => ({ ...s, headsUp: old?.headsUp ?? false }));

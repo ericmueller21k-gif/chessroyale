@@ -134,14 +134,19 @@ export function pointsBackLine(back: PointsBack): string {
 export interface AccountState {
   /**
    * Sign-in options the server has set up (null until known; accounts false = no accounts here). `testSwitches`: the
-   * server has TEST_SWITCHES on (local, e2e, staging), so the address's test switches work for everyone (test-switches.ts).
+   * server has TEST_SWITCHES on (local, e2e, staging), so the address's test switches work for everyone (test-switches.ts). `passwords`:
+   * usernames with a password work here (their fields are greyed where they don't). `minAge`: the age for an account where you are.
    */
-  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; turnstile?: string } | null;
+  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; turnstile?: string; passwords?: boolean; minAge?: number } | null;
   profile: Profile | null;
   /** A sign-in by email went through but the busy servers couldn't read its account yet: it's asked for by itself, and the box says so. */
   inLine?: boolean;
   /** An address waiting for its code (askForEmailCode): the card that takes it is open over the page. `sent`: the code is on its way. */
   confirming: { address: string; sent: boolean } | null;
+  /** The card that sets a password is open (components/PasswordCard.tsx). "fresh": just signed in with a code, so the old one isn't asked for. */
+  passwording: "settings" | "fresh" | null;
+  /** An account closed for its player's age (components/ClosedCard.tsx). `out`: it was the one signed in here, so the app starts afresh after. */
+  closedNote: { line: string; out: boolean } | null;
   /**
    * Why your account didn't load (null: it loaded, or it's loading): Profile and Settings say why, with Try again (Nov 20: Profile sat
    * on "Loading…" for good). The app plays on without an account meanwhile (`config.accounts` false).
@@ -172,7 +177,7 @@ export function failureOf(e: unknown): AccountFailure {
   return err?.status === undefined ? "offline" : "server";
 }
 
-let state: AccountState = { config: null, profile: null, failed: null, soloKept: null, confirming: null };
+let state: AccountState = { config: null, profile: null, failed: null, soloKept: null, confirming: null, passwording: null, closedNote: null };
 const listeners = new Set<() => void>();
 /**
  * The chat switch's value while its save is on its way (updateChatOn), else null. Any profile answer meanwhile (an earlier tap's save,
@@ -259,6 +264,10 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       status: res.status,
       ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
+      // (`needsNow`: a new password needs the one the account has: components/PasswordCard.tsx.)
+      ...((body as { needsNow?: boolean }).needsNow === true ? { needsNow: true } : {}),
+      // (`closed`: the account is closed for its player's age, said in its own card: components/ClosedCard.tsx.)
+      ...((body as { closed?: boolean }).closed === true ? { closed: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
       // (`price`: what the thing costs now, where this page showed another: priceNow below.)
@@ -1442,6 +1451,11 @@ export function mustSignInToPlayOnline(): boolean {
 export function limitedGuest(): boolean {
   return mustSignInToPlayOnline();
 }
+/** Signed in with no confirmed email, which ranked 1 v 1 needs (Eric, Dec 24; Google's counts; server signed-in.ts hasConfirmedEmail). */
+export function needsEmailForRanked(): boolean {
+  const u = state.profile?.user;
+  return !!state.config?.onlineNeedsSignIn && !!u?.signedIn && !u.email && !u.google;
+}
 /** An account the server keeps things for: signed in, or a guest account where sign-in isn't set up. Never a limited guest's. */
 const hasAccount = () => !!state.profile && !limitedGuest();
 /**
@@ -1513,7 +1527,11 @@ async function enter(path: string, body: object): Promise<void> {
 }
 
 /** Signs in with an emailed code, or makes the account of an address new to us (it picks its username next: PickName). */
-export const verifyEmailCode = (email: string, code: string): Promise<void> => enter("/api/auth/email/verify", { email, code });
+export async function verifyEmailCode(email: string, code: string): Promise<void> {
+  await enter("/api/auth/email/verify", { email, code });
+  // (An account with a password signed in without it: a forgotten one can be replaced now.)
+  if (state.profile?.user.password) askForPassword("fresh");
+}
 
 /** Signs in with a username or an email, and its password. */
 export const signInWithPassword = (who: string, password: string): Promise<void> => enter("/api/auth/password", { who, password });
@@ -1534,6 +1552,16 @@ export async function signUp(b: { name: string; password: string; email: string 
 
 /** The address a sign-up or Settings wants confirmed: the card that takes its code is open (components/ConfirmEmail.tsx). "": none typed yet. */
 export const askForEmailCode = (address: string | null, sent = address !== null && address !== ""): void => set({ confirming: address === null ? null : { address, sent } });
+
+/** Opens (or closes, null) the card that sets a password. */
+export const askForPassword = (from: AccountState["passwording"]): void => set({ passwording: from });
+
+/** Shows why an account is closed (components/ClosedCard.tsx), and its OK. */
+export const showClosed = (line: string, out = false): void => set({ closedNote: { line, out } });
+export function closedNoteRead(): void {
+  if (state.closedNote?.out) location.replace("/");
+  else set({ closedNote: null });
+}
 
 /** Ties an address to the account you're on, with the code sent to it. */
 export const confirmEmail = async (email: string, code: string): Promise<void> =>

@@ -13,7 +13,7 @@
  * keyboard opens on a phone, the cursor goes in on a computer). Enter or the keyboard's Send sends and closes it; a press on the map,
  * or Escape, closes it (the words stay for the next tap); the blur goes with it, and the tint with it unless "Chat background" (Town
  * settings) is on, which keeps the tint behind the box whenever the box shows (the blur only while you type: the frame rate's corner,
- * town-chat.css). A guest, a device marked too young, a paused chat or a chat ban opens the same
+ * town-chat.css). A guest, a paused chat or a chat ban opens the same
  * greyed line with the reason in it.
  *
  * Three modes, set by the header's chat icon or the gear's sheet (TownChatTools.tsx), remembered on this device: always on (the box
@@ -29,10 +29,9 @@
  * only when a line comes or goes or typing opens or closes; nothing in the town's frame loop. The rules and the numbers are in
  * chat.ts; docs/areas/town-square.md, "The chat log".
  *
- * Players' messages (chat-net.ts; docs/decisions/2026-10-28-town-chat-typing.md): only a signed-in player on a device the
- * age gate didn't mark too young types and gets other players' lines (riding on the live poll); a guest's log has the
+ * Players' messages (chat-net.ts; docs/decisions/2026-10-28-town-chat-typing.md): only a signed-in player types and gets other players' lines (riding on the live poll); a guest's log has the
  * bosses' and kids' chatter alone. The typing line opens for everyone on a tap (nothing hidden): greyed with why for a guest ("Sign in
- * to chat with other players."), a young device, while the chat is paused (the switch) or your chat is off (a
+ * to chat with other players."), while the chat is paused (the switch) or your chat is off (a
  * moderator). It waits for the server's answer. Too soon after your last message, or refused (the server's reasons), you get a gray
  * line in the stream that only you see (`whisper`: "Sorry, you can't send another message for 12 seconds."); nothing is sent for
  * the wait. Players' lines leave the log at once when you may no longer see them (signed out, paused) or mute or block their player.
@@ -143,7 +142,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
 
   // Other players' lines, for a signed-in player (nothing is asked for anyone else): into the log as players' lines with who
   // said them; out again when a moderator removes one or you mute or block its player, and all of them when you may no
-  // longer see them (signed out, a device marked too young, the chat paused); the switch redraws the field. They keep coming
+  // longer see them (signed out, the chat paused); the switch redraws the field. They keep coming
   // whatever the mode (off too: no extra requests, and turning it on shows the last minute).
   useEffect(() => {
     // (What this device may read changed: the server's lines start over, from what it may read now.)

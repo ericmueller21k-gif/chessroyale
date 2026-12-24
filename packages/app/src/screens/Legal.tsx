@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SHOP, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
+import { CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
 import { countryNames } from "../handbook/content.ts";
 
 /**
@@ -14,7 +14,7 @@ import { countryNames } from "../handbook/content.ts";
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
 /** (The day TUTORIAL.live turns on, this becomes that day's date: the tutorials' sentence, below, shows from then. Until then only admins have their rows.) */
-export const UPDATED = "December 23, 2026";
+export const UPDATED = "December 24, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -28,6 +28,9 @@ const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")
 const Blank = ({ children }: { children: ComponentChildren }) => <span class="legal-blank">[{children}]</span>;
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
+
+/** The age for an account, and Quebec's (PLAYER_AGE, the one table the sign-up and the coin shop read). */
+const AGE = `${PLAYER_AGE.min} or older (${PLAYER_AGE.byRegion["CA-QC"]} in Quebec)`;
 
 /**
  * The draft notice, atop each legal section until the details only Eric can give are in: one line for players; for admins, the
@@ -58,8 +61,9 @@ function DraftList() {
           inbox before launch: Cloudflare Email Routing, with a catch-all so replies to login@ and fairplay@ arrive too (Eric).
         </li>
         <li>
-          <strong>Minimum age:</strong> 13 everywhere (decided Nov 30), asked as a neutral birth month and year before an account
-          is made; under 13, guest play only. The EU's higher ages (up to 16) are for data used on consent; ours is used to run the
+          <strong>Minimum age:</strong> {PLAYER_AGE.min} everywhere and {PLAYER_AGE.byRegion["CA-QC"]} in Quebec, said under the sign-up's Play (decided Dec 24). A
+          birth month and year are asked only at the first purchase; an answer under the age closes the account, and it's deleted{" "}
+          {PLAYER_AGE.closedDays} days later. The EU's higher ages (up to 16) are for data used on consent; ours is used to run the
           game and keep it fair, never on consent.
         </li>
         <li>
@@ -120,9 +124,8 @@ export function Privacy() {
         <li>Guests play without an account, so we never get their email, and nothing they play is stored on our servers.</li>
         <li>
           We email you to sign you in, about your account's security and about any fair-play decision on your account. Anything else we
-          send only if you agreed, in one of two boxes we show as you sign up: news about your account, fair play and game updates, and
-          news about events, sponsors and offers. In the US the first box starts ticked, and everywhere else both start unticked. You can
-          change both in Settings, and every one of those emails has a link to stop them. We never share or sell your email address, and
+          send only if you turn it on in Settings: news about your account, fair play and game updates, and news about events, sponsors
+          and offers. Both start off, and every one of those emails has a link to stop them. We never share or sell your email address, and
           sponsors' offers come from us.
         </li>
         <li>You can download your data or delete your account at any time in Settings.</li>
@@ -133,9 +136,10 @@ export function Privacy() {
         title="Your account"
         what={
           <p>
-            Your account id, display name, icon and when you joined. If you sign in, your email address or Google account id, that
-            you said you're {AGE_GATE.minAge} or older (never your birth date), and which emails you agreed to. We never take your name
-            from Google or your email.
+            Your account id, username, icon and when you joined, and when you changed your username. Your email address if you confirmed
+            one, your Google account id if you use Google, and which emails you agreed to. If you have a password, we keep only a scrambled
+            form of it (a salted hash, sealed with a key that isn't in the database) and when you set it. We can't read your password. We
+            don't ask your age or birthday to make an account, and we never take your name from Google or your email.
           </p>
         }
         why="to run your account on every device you sign in on."
@@ -154,9 +158,9 @@ export function Privacy() {
       />
       <Item
         title="Signing in"
-        what={<p>A sign-in cookie for each device, and the codes we email you.</p>}
+        what={<p>A sign-in cookie for each device, the codes we email you, and how many wrong passwords were tried in the last hour.</p>}
         why="to sign you in and to stop abuse."
-        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address."
+        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address; the count of wrong passwords for about an hour."
       />
       <Item
         title="Online status"
@@ -366,12 +370,12 @@ export function Privacy() {
           <strong>hc_oauth</strong> and <strong>hc_next</strong> exist only during "Continue with Google", for 10 minutes.
         </li>
         <li>
-          <strong>hc_emails</strong> holds the two email choices you made while "Continue with Google" makes your account. It lasts up to{" "}
-          {AGE_GATE.answerMinutes} minutes, and it's deleted when you sign in.
+          <strong>hc_known</strong> shows that you've signed in with your password on this browser before, so someone else's wrong guesses
+          can't lock you out of it. It lasts 400 days.
         </li>
         <li>
-          <strong>hc_age</strong> holds only whether you're {AGE_GATE.minAge} or older, never your birth date, for up to{" "}
-          {AGE_GATE.tooYoungDays} days.
+          <strong>hc_young</strong> is set when an account is closed because its player is too young for one. No new account can be made on
+          that browser for a day. It holds only the age for an account, never yours.
         </li>
         <li>
           <strong>hc_guest</strong> says only that this browser chose to play as a guest. It lasts {GUEST.markDays} days, or until you sign
@@ -379,8 +383,7 @@ export function Privacy() {
           are.
         </li>
         <li>
-          <strong>Local storage</strong> keeps your settings, the game you're in so you can come back to it, and an "under{" "}
-          {AGE_GATE.minAge}" answer. The app's own files are also kept so it opens quickly.
+          <strong>Local storage</strong> keeps your settings and the game you're in so you can come back to it. The app's own files are also kept so it opens quickly.
         </li>
       </ul>
 
@@ -389,7 +392,7 @@ export function Privacy() {
         <li>
           <strong>Cloudflare</strong> hosts the game and stores everything above, in the United States and other countries. Like any
           web host, it sees your IP address to deliver the game. We use your IP address only for a moment, to limit abuse, and never
-          store it. When you ask for a sign-in code, Cloudflare may also check that you're a person (Turnstile). That check looks at
+          store it. When you make an account or ask for a sign-in code, Cloudflare may also check that you're a person (Turnstile). That check looks at
           your browser and your IP address, and Cloudflare uses what it sees only to run the check.
         </li>
         <li>
@@ -410,11 +413,14 @@ export function Privacy() {
 
       <h3>Children</h3>
       <p>
-        HunChess is a game for a general audience and isn't directed to children under {AGE_GATE.minAge}. Before an account is made, we
-        ask for a birth month and year; the date is checked on the device and never sent to us. Under {AGE_GATE.minAge}, you play as a
-        guest with the default name and icon: you can't play online, chat with other players or add friends, and nothing you type
-        reaches us. If we learn we have personal information from a child under {AGE_GATE.minAge}, we delete it. Parents can email{" "}
-        <Mail />.
+        HunChess is a game for a general audience and isn't directed to children under {PLAYER_AGE.min}. You must be {AGE} to have an
+        account. If you're younger, you can play as a guest, with the default name and icon and nothing you type sent to us.
+      </p>
+      <p>
+        If we learn that an account's player is younger than that, we close it at once. Nobody can sign in to it or see it, and we use
+        what's in it for nothing. We delete it {PLAYER_AGE.closedDays} days later, the way Delete account does. Those days are there only
+        so that a wrong birthday can be put right: email <Mail /> before they're over and we'll look at it with you. Parents can email the
+        same address at any time, and we'll delete the account sooner if they ask.
       </p>
 
       <h3>Your rights</h3>
@@ -425,7 +431,7 @@ export function Privacy() {
           answers. A chat report you made is in it without the other player's words.
         </li>
         <li>
-          <strong>Correct it:</strong> change your name and icon in your profile, or email us.
+          <strong>Correct it:</strong> change your icon at any time and your username once in your profile, or email us.
         </li>
         <li>
           <strong>Delete it:</strong> Settings → Delete account (below), or email <Mail />.
@@ -494,18 +500,22 @@ export function Terms() {
 
       <h3>Who can play</h3>
       <p>
-        Anyone can play as a guest. To make an account, you must be {AGE_GATE.minAge} or older, or the minimum age where you live
-        if it's higher, and each person may have one account. Under {AGE_GATE.minAge}, you play as a guest with the default name
-        and icon.
+        Anyone can play as a guest. To make an account, you must be {AGE}, or the minimum age where you live if it's higher, and
+        each person may have one account. If you're younger, you can play as a guest with the default name and icon. We close an account
+        whose player is too young for one, and delete it {PLAYER_AGE.closedDays} days later.
       </p>
 
       <h3>Your account</h3>
       <ul>
         <li>
           Guests can try the first few bosses on their own device for {GUEST.trialMinutes} minutes. To keep playing, and for everything
-          else, sign in with Google or with a code we email you.
+          else, make an account with a username and a password, or with Google. An email address is optional, but ranked 1 v 1 needs one you've confirmed.
         </li>
-        <li>Keep your sign-in to yourself. You're responsible for what's played on your account.</li>
+        <li>Your username must follow the chat rules, and you can change it once.</li>
+        <li>
+          Pick a password of {PASSWORD.min} or more characters that you don't use anywhere else, and keep it to yourself. You're responsible for
+          what's played on your account.
+        </li>
         <li>You can stop playing at any time, and delete your account in Settings.</li>
       </ul>
 
@@ -592,7 +602,7 @@ export function Terms() {
           To buy coins, you must be signed in, {PAYMENTS.buyers.minAge} or older, and in {countryNames(PAYMENTS.buyers.countries)}. If
           you're {PAYMENTS.buyers.minAge} or {PAYMENTS.buyers.adultAge - 1}, you can spend up to {dollars(PAYMENTS.buyers.minorCapCents)}{" "}
           before tax in each month, which starts at {XP.dayStartUtcHour}:00 UTC on the 1st. The first time you buy, we ask your birth month and year and keep only which of these
-          groups you're in, and we ask again every {PAYMENTS.buyers.askAgainMonths} months until you're {PAYMENTS.buyers.adultAge}.
+          groups you're in (if you're too young for an account, we close it), and we ask again every {PAYMENTS.buyers.askAgainMonths} months until you're {PAYMENTS.buyers.adultAge}.
         </li>
         <li>You can have one checkout open at a time. Stripe takes the payment, and we never see your card number.</li>
         <li>We may pause buying on an account without giving a reason, as the refund policy's pause does.</li>

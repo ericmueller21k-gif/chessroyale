@@ -14,8 +14,7 @@ import { GearIcon } from "./MatchMenu.tsx";
  * The global chat, in the computer's right column on every front-door page (home, the queue, the town and its rooms, the pages):
  * Eric's approved mockup (Nov 7, notes/briefs/assets/chat-column-*.png). "GLOBAL CHAT" with its gear (chat on or off, unmute), the
  * lines (a name in its color, the time, the words with our pixel emoji), and the band at the foot: "Send a message" and the emoji
- * button. Typed chat (CHAT_TYPED): signed-in players type; guests read; a device the age gate marked too young keeps the quick
- * chips (and gets no typed lines); chat is off until you turn it on (the one-time notice). One message every 5 s, and the server's
+ * button. Typed chat (CHAT_TYPED): signed-in players type; guests read; chat is off until you turn it on (the one-time notice). One message every 5 s, and the server's
  * cap: "Chat is busy, try again." docs/decisions/2026-11-07-typed-chat-column.md.
  */
 
@@ -56,7 +55,7 @@ function Row({ line, you, onName }: { line: GlobalLine; you: boolean; onName: (l
   );
 }
 
-/** The quick chips (CHAT_TYPED off; a device answered too young reads since Dec 3): the Lobby / Yours / Emoji tabs of before Nov 7. */
+/** The quick chips (CHAT_TYPED off): the Lobby / Yours / Emoji tabs of before Nov 7. */
 type Tab = "lobby" | "lines" | "emoji";
 const TABS: { id: Tab; label: string }[] = [
   { id: "lobby", label: "Lobby" },

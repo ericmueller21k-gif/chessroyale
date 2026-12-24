@@ -617,9 +617,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"), or, closed for the player's age, ageClosedLine. Its
   // sessions ended when it closed; nothing is made for it, and this browser keeps whatever it had (a guest), as the device isn't banned.
 
-  const closedLine = (closed: { closed_at: number; closed_reason: string | null }) => {
+  const closedAnswer = (closed: { closed_at: number; closed_reason: string | null }) => {
     const age = ageClosed(closed, now);
-    return age ? ageClosedLine(age) : BUY_LINES.closed;
+    // (`closed`: the app says it in a card of its own.)
+    return json(age ? { message: ageClosedLine(age), closed: true } : { message: BUY_LINES.closed }, 403);
   };
 
   /**
@@ -739,7 +740,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (Whose account it is counts as shown by its password, as by a code: only now is a ban or a closed account told.)
     if (await accountBanned(sql, user, now)) return banAnswer(sql, token, user.id);
     const closed = await closedSignIn(sql, "id", user.id);
-    if (closed) return json({ message: closedLine(closed) }, 403);
+    if (closed) return closedAnswer(closed);
     return signInAs(user);
   }
 
@@ -791,7 +792,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const closed = await closedSignIn(sql, "email", address);
     if (closed) {
       await spendEmailCode(sql, address);
-      return json({ message: closedLine(closed) }, 403);
+      return closedAnswer(closed);
     }
     const young = youngMark(request);
     if (young && !isSignedIn(joining) && !(await sql.first("SELECT 1 AS x FROM users WHERE email = ?", address))) {

@@ -8,7 +8,7 @@ import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
 /**
  * "Confirm your email" (Eric, Dec 24): a small card that takes the code sent to the address typed at sign-up, or adds an address from
- * Settings or ranked 1 v 1's line. Over home and Settings only, never over a game, and "Not now" always closes it (Settings has the way
+ * Settings or ranked 1 v 1's line. Over home and Settings only, never over a game, and its X always closes it (Settings has the way
  * back). The address joins the account only with its code.
  */
 export function ConfirmEmail() {
@@ -86,7 +86,6 @@ function Card({ first, was }: { first: string; was: boolean }) {
         <button type="submit" class="fd-btn primary" disabled={busy || !code.ready}>
           Confirm
         </button>
-        <FdButton onClick={close}>Not now</FdButton>
       </form>
     </div>
   );

@@ -67,5 +67,13 @@
   "settings.emailUpdates": "Avisos de cuenta y juego",
   "settings.emailUpdatesInfo": "Tu cuenta, juego limpio (como puntos devueltos si cae un tramposo) y novedades.",
   "settings.emailOffers": "Eventos, marcas y ofertas",
-  "settings.emailNote": "Aún no enviamos estos emails, pero guardamos tu elección. Siempre enviamos códigos de acceso y decisiones sobre tu cuenta, como un baneo."
+  "settings.emailNote": "Aún no enviamos estos emails, pero guardamos tu elección. Siempre enviamos códigos de acceso y decisiones sobre tu cuenta, como un baneo.",
+  "settings.password": "Contraseña",
+  "settings.passwordHas": "Puedes entrar con tu usuario y contraseña.",
+  "settings.passwordNone": "Crea una para entrar con tu usuario.",
+  "settings.passwordSet": "Crear",
+  "settings.passwordChange": "Cambiar",
+  "settings.yourEmail": "Tu email",
+  "settings.yourEmailNone": "Añádelo para el 1 v 1 clasificatorio y para entrar si olvidas tu contraseña.",
+  "settings.yourEmailAdd": "Añadir"
 }

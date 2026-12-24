@@ -119,7 +119,7 @@ export class GlobalChatStore {
     return Math.max(this.waitUntil, mine ? Math.min(mine, Date.now()) + GLOBAL_CHAT.gapMs : 0);
   }
 
-  /** Says a preset line (the quick chips: a device the age gate marked too young, or CHAT_TYPED off). */
+  /** Says a preset line (the quick chips: CHAT_TYPED off). */
   say(id: string, fetcher: typeof fetch = fetch) {
     return this.send({ say: id }, fetcher);
   }
