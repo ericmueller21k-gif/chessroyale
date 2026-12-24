@@ -2463,7 +2463,10 @@ export function App() {
     else if (!page) tb?.options.onLeave?.();
   };
   /** Your champion is in for the boss battle on screen, or there is none: no other mode waits for him, and he stays the same until its result. */
-  const championReady = useBattleChampion((!!match?.boss && !unmet(match) && match.phase.kind !== "results") || !!twoBoards);
+  const championReady = useBattleChampion(
+    (!!match?.boss && !unmet(match) && match.phase.kind !== "results") || !!twoBoards,
+    match instanceof NetMatch && !!game.loaded() && !(match.phase.kind === "boss" && match.phase.intro),
+  );
   /** The battle's screens are here for the party's floor on its way in (`floorWaits`; a reload's splash), or didn't come, which its own screen says. */
   const [floorCode, setFloorCode] = useState(true);
   /** A party's floor on its way in (Dec 24): the room you stood in stays up until its battle's first picture is here, never its lobby's page. */

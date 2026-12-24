@@ -4506,6 +4506,8 @@ export const FRONT_DOOR = {
   apiTimeoutMs: 15_000,
   /** A match waits this long at most for the file of the champion you wear (app champion-load.ts); then the God King stands in for him for that whole battle. */
   championWaitMs: 10_000,
+  /** The same (ms) in an online battle whose clock already runs (a reload or a join into it), from when the rest of its screen is ready. */
+  championWaitOnlineMs: 3_000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */

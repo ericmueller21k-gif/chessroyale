@@ -2,7 +2,7 @@
  * The champion you wear, loaded when he's needed (Dec 24; docs/decisions/2026-12-24-load-on-demand.md): his drawing, effects, lines and
  * sounds are one file (characters/champion-<id>.ts), asked for as the account says who you wear (main.tsx). Only a boss battle draws him,
  * so only a boss battle waits for him: its start (`championFile.load`) and its first picture (`useBattleChampion`). No other mode does.
- * A file that won't come is tried once more by itself; after that, or after `FRONT_DOOR.championWaitMs`, the God King stands in for him for
+ * A file that won't come is tried once more by itself; after that, or after `FRONT_DOOR.championWaitMs` (sooner online), the God King stands in for him for
  * that whole battle, and it's asked for again at its result.
  */
 import { useEffect, useLayoutEffect, useReducer, useRef } from "preact/hooks";
@@ -61,9 +61,10 @@ export function askChampion(): void {
 
 /**
  * Whether a boss battle (`on`: one is on screen, until its result) can be drawn: once your champion's file is in, or given up on. From then
- * until its result he's the same, whatever comes. True where there's no such battle.
+ * until its result he's the same, whatever comes. True where there's no such battle. `running`: only he keeps an online battle, its clock
+ * running, from the screen, so he's waited for `FRONT_DOOR.championWaitOnlineMs` more at most.
  */
-export function useBattleChampion(on: boolean): boolean {
+export function useBattleChampion(on: boolean, running = false): boolean {
   const [, look] = useReducer((n: number) => n + 1, 0);
   const begun = useRef(false);
   begun.current = on && (begun.current || championFile.here());
@@ -75,6 +76,11 @@ export function useBattleChampion(on: boolean): boolean {
     again();
     return () => void (live = false);
   }, [ready]);
+  useEffect(() => {
+    if (ready || !running) return;
+    const over = setTimeout(() => ((gaveUp = championPicked()), look(0)), FRONT_DOOR.championWaitOnlineMs);
+    return () => clearTimeout(over);
+  }, [ready, running]);
   useLayoutEffect(() => {
     if (!begun.current) return;
     holdChampion();

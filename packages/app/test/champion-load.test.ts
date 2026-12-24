@@ -32,15 +32,15 @@ async function open(files: Record<string, readonly Answer[]>, kept: Record<strin
   const root = new El("div");
   // (What a battle's page shows, drawing by drawing: nothing while it waits, else who stands there.)
   const shown: (string | null)[] = [];
-  const Battle = ({ on }: { on: boolean }) => (shown.push(file.useBattleChampion(on) ? champion.championId() : null), null);
+  const Battle = ({ on, running }: { on: boolean; running: boolean }) => (shown.push(file.useBattleChampion(on, running) ? champion.championId() : null), null);
   return {
     ...file,
     champion,
     store,
     tries,
     come: (id: string) => later[id]!(),
-    /** A battle on screen (true), or its result (false). */
-    battle: async (on: boolean) => (render(h(Battle, { on }), root as never), await vi.advanceTimersByTimeAsync(50), shown.at(-1)),
+    /** A battle on screen (true), or its result (false). `running`: online, its clock running. */
+    battle: async (on: boolean, running = false) => (render(h(Battle, { on, running }), root as never), await vi.advanceTimersByTimeAsync(50), shown.at(-1)),
     shown,
     pick: (w: ReturnType<typeof wears>) => (champion.setAccountChampion(w), file.askChampion()),
   };
@@ -89,6 +89,23 @@ it("that comes after the limit changes nothing in the battle under way", async (
   expect(await a.battle(true)).toBe("god-king");
   await a.battle(false);
   expect(a.champion.championId()).toBe("ninja");
+});
+
+it("that never answers keeps an online battle whose clock runs 3 s at most, counted from its clock's start, and then stays out of it", async () => {
+  const a = await open({ ninja: ["nothing"] });
+  a.pick(wears("ninja"));
+  // (Its intro: no clock yet.)
+  await a.battle(true);
+  await vi.advanceTimersByTimeAsync(FRONT_DOOR.championWaitOnlineMs + 500);
+  expect(await a.battle(true, true)).toBeNull();
+  await vi.advanceTimersByTimeAsync(FRONT_DOOR.championWaitOnlineMs - 100);
+  expect(a.shown.at(-1)).toBeNull();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(a.shown.at(-1)).toBe("god-king");
+  a.come("ninja");
+  expect(await a.battle(true, true)).toBe("god-king");
+  await a.battle(false);
+  expect(await a.battle(true, true)).toBe("ninja");
 });
 
 it("another champion on the account, changed on another device, waits for the battle's result, his file in or not", async () => {
