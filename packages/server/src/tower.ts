@@ -268,13 +268,8 @@ export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> 
  */
 export async function unlockBoss(sql: Sql, userId: string, boss: string, now: number): Promise<void> {
   // (Only for an account that still exists, the review's N1: a deletion between a settle's check and this write leaves no row behind.)
-  await sql.run(
-    "INSERT INTO boss_unlocks (user_id, boss, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) ON CONFLICT (user_id, boss) DO NOTHING",
-    userId,
-    boss,
-    now,
-    userId,
-  );
+  const { sql: write, params } = unlockStmt(userId, boss, now);
+  await sql.run(write, ...params);
 }
 /** An admin's test switch off (santa-unlock.ts): the boss locked again for this account. Never a win's path. */
 export async function lockBoss(sql: Sql, userId: string, boss: string): Promise<void> {

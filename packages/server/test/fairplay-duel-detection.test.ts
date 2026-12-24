@@ -10,6 +10,7 @@ import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepC
 import { lockPool } from "../src/fairplay-pool.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { purgeDuelGames, recordDuel, type FinishedDuel } from "../src/ranked.ts";
+import { deletedMeanwhile } from "./gone-lib.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (These tests play dozens of games between the same two accounts within minutes, to test fair play's reading of them. The same pair's
@@ -91,7 +92,8 @@ async function price(sql: Awaited<ReturnType<typeof setup>>["sql"], at: { w: rea
 }
 
 async function setup() {
-  const { sql, d1 } = memoryDb();
+  const m = memoryDb();
+  const { sql, d1 } = m;
   await ensureSchema(sql);
   const ann = (await createGuest(sql, T0, "Ann")).user;
   const bob = (await createGuest(sql, T0, "Bob")).user;
@@ -102,7 +104,7 @@ async function setup() {
     await recordDuel(sql, { id, players, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 3000), startedAt: endedAt - 5 * MIN, endedAt } satisfies FinishedDuel);
     return id;
   };
-  return { sql, d1, ann, bob, play };
+  return { m, sql, d1, ann, bob, play };
 }
 const row = (sql: Awaited<ReturnType<typeof setup>>["sql"], id: string) =>
   sql.first<{ checked: string | null; judged: string | null; fair_at: number | null; server_wait: number; pre: string | null }>("SELECT checked, judged, fair_at, server_wait, pre FROM ranked_1v1_games WHERE id = ?", id);
@@ -1523,4 +1525,33 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(later).not.toContain(first);
     expect({ ...(await rec(s.sql, s.ann.id)), games: 0 }).toEqual({ ...adopted, games: 0 });
   });
+});
+
+describe("an account deleted while its 1 v 1 games are read (Dec 24): no level, trail or case is left for it", () => {
+  it("their level worked out again", async () => {
+    const { left, done } = await deletedMeanwhile(async () => {
+      const s = await setup();
+      await agreed(s, line(110), T0);
+      await price(s.sql, { w: RARE, b: PLAIN }, T0 + 2 * MIN);
+      // (The pricing read their level already: started over, so a first level is written.)
+      for (const t of ["fairplay_duel", "fairplay_cases", "fairplay_log", "anticheat_pool"]) await s.sql.run(`DELETE FROM ${t}`);
+      return { m: s.m, who: s.ann, now: T0 + 3 * MIN, run: (sql) => duelRelevel(sql, s.ann.id, T0 + 3 * MIN) };
+    });
+    expect(left).toEqual([]);
+    expect(done.m.db.prepare("SELECT COUNT(*) AS n FROM fairplay_duel").get()).toMatchObject({ n: 1 });
+  }, 60_000);
+
+  it("the second device's scores, which settle the game: its trail", async () => {
+    const { left, done } = await deletedMeanwhile(async () => {
+      const s = await setup();
+      const moves = line(110);
+      const id = await s.play(moves, T0);
+      const r = reports(moves, { w: () => engine, b: human });
+      await post(s.sql, s.ann, id, r, T0 + MIN);
+      expect(s.m.db.prepare("SELECT COUNT(*) AS n FROM fairplay_duel_trail").get()).toMatchObject({ n: 0 });
+      return { m: s.m, who: s.ann, now: T0 + MIN, run: (sql) => post(sql, s.bob, id, r, T0 + MIN) };
+    });
+    expect(left).toEqual([]);
+    expect(done.m.db.prepare("SELECT COUNT(*) AS n FROM fairplay_duel_trail").get()).toMatchObject({ n: 2 });
+  }, 60_000);
 });

@@ -4,6 +4,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import { createGuest, createSession, ensureSchema, identityHashes, normalizeEmail, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { APPEAL_LIFTED, appeal, banCheck, caseOf, decide, decideAppeal, eligibleForRanked, fairStatus, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { caseEmail, caseMailer, fairplayFrom } from "../src/fairplay-mail.ts";
+import { deleteAccount } from "../src/account-data.ts";
 import { handleAdmin, isAdmin, openCases } from "../src/admin.ts";
 import { forgetSecrets, handleAccountApi, withSecrets } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -166,9 +167,9 @@ describe("bans", () => {
     await setCase(sql, x.id, "review", "reports", "3 reports", 1000);
     await decide(sql, x.id, "clear", "admin:e", "nothing in its games", 2000);
     // Later, an account with the same address is deleted while in review (account-data.ts keeps its identity).
-    const [[, hash]] = (await identityHashes({ email: "xy+1@gmail.com", google_sub: null })) as [[string, string]];
-    await sql.run("INSERT INTO fairplay_identities (kind, hash, user_id, at) VALUES ('email', ?, 'deleted-in-review', 3000)", hash);
-    await setCase(sql, "deleted-in-review", "review", "detection", "engine-like moves", 3000);
+    const y = await player(sql, "Y", "xy+1@gmail.com");
+    await setCase(sql, y.id, "review", "detection", "engine-like moves", 3000);
+    expect(await deleteAccount(sql, y, 3500)).toEqual({ keptFairPlay: true });
     expect(await banCheck(sql, x, null, 4000)).toEqual({ banned: false });
     expect((await caseOf(sql, x.id))?.status).toBe("cleared");
   });

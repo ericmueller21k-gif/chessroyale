@@ -4,6 +4,7 @@ import { BOSS_CRATES, SHOP_ITEMS, TUTORIAL, WELCOME_CHEST_ID, WELCOME_CRATE_ID, 
 import { d1Sql, ensureSchema, recordResult, type Sql } from "../src/accounts.ts";
 import { COVERED_TABLES } from "../src/account-data.ts";
 import { forgetSecrets } from "../src/api.ts";
+import { ensureEvents } from "../src/events.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { grantXp } from "../src/xp.ts";
@@ -102,6 +103,8 @@ export async function accountHunt(
   // ---- The database, each call held until the run lets it go, in a random order ----
   const { db, sql, d1 } = memoryDb();
   await ensureSchema(sql, d1);
+  await ensureEvents(sql, now);
+  const cup = (db.prepare("SELECT id FROM events ORDER BY starts_at LIMIT 1").get() as Json).id;
   let held: (() => void)[] = [];
   let gated = false;
   let chance = 0;
@@ -316,6 +319,13 @@ export async function accountHunt(
       return def ? post(b, "wear", "/api/locker/equip", { slot: itemDef(def)!.slot, item: rand() < 0.8 ? item : null }) : null;
     }],
     [2, (b, a) => (keys(a, "shop:").length ? post(b, "equip", "/api/shop/equip", { item: pick(keys(a, "shop:")) }) : null)],
+    [1, (b) => post(b, "equip starter", "/api/shop/equip", { item: "king-holy" })],
+    [2, (b) => post(b, "cup sign-up", `/api/events/${cup}/${pick(["register", "register", "register", "unregister"])}`, {})],
+    [2, (b, a) => {
+      const other = pick(everyone).id;
+      return other === a.id ? null : post(b, "report", "/api/report", { target: other, reason: "Cheating", match: `A${pick(["B", "C", "D", "E"])}CDE` });
+    }],
+    [1, (b, a) => post(b, "bug report", "/api/problems", { kind: "bug", note: "stuck", account: a.id })],
     [1, (b) => post(b, "board off", "/api/shop/board-off", {})],
     [1, (b) => post(b, "quest list", "/api/quests/reroll", { quest: "0123456789abcdef01" })],
     [2, (b, a) => ({
@@ -433,6 +443,9 @@ export async function accountHunt(
       browsers.push(b);
       await signIn(b, `p${i}@example.com`);
       const me = await ledgerAccount(sql, b.who!.id);
+      // (Old enough, with enough rated games, for the Weekly Cup.)
+      await sql.run("UPDATE users SET created_at = created_at - ? WHERE id = ?", 30 * 24 * 60 * MIN, b.who!.id);
+      await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, 1500, 60, 12, 0, 0, 0, 500)", b.who!.id);
       await applyOp(sql, me!, {
         id: `test-stock:${me!.account}`,
         reason: "test",

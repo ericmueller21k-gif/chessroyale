@@ -2347,9 +2347,9 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
   // bought again. A starter, and an effect an admin wears, are theirs with no `inventory` row.)
   const always = item.starter || (admin && wornFromLocker(item));
   const worn = await sql.first(
-    `INSERT INTO equipped (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${always ? "1" : "EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)"}
+    `INSERT INTO equipped (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${always ? ACCOUNT_THERE : "EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)"}
      ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id`,
-    ...[userId, item.slot, item.id, ...(always ? [] : [userId, item.id])],
+    ...[userId, item.slot, item.id, ...(always ? [userId] : [userId, item.id])],
   );
   if (!worn) return { ok: false, message: SERVER_LINES.getFirst };
   return { ok: true, shop: await shopState(sql, userId, admin) };
