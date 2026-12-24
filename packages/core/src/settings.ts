@@ -6371,6 +6371,9 @@ export const SIGN_IN = {
   wrongPerDay: 10,
   longLength: 10,
   sendsPerIpMinute: 5,
+  /** Getting an account back by an email typed at sign-up and never confirmed (server typed-emails.ts): how long the username is asked for, and an address's wrong ones a day. */
+  claimMinutes: 10,
+  claimWrongPerDay: 10,
   /** Expired sessions deleted per run of the Worker's 15-minute schedule (accounts.ts purgeSessions; one statement). */
   sessionPurgePerRun: 5000,
 } as const;

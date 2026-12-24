@@ -30,10 +30,10 @@ export type { RankedSummary };
 export interface Profile {
   /** `nameHeld`: a moderator reset the name and icon and holds them (Dec 3): the edit sheet shows them greyed, with why. */
   /**
-   * `nameHeld` above. `email`: a confirmed one. `password`: the account has one. `pickName`: it hasn't picked its username yet (made with
+   * `nameHeld` above. `email`: a confirmed one. `password`: the account has one. `typedEmail`: typed at sign-up and not confirmed yet. `pickName`: it hasn't picked its username yet (made with
    * Google or a code, or its name was reset): PickName's step. `nameUsed`: its one name change is used (Dec 24).
    */
-  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor; nameHeld?: true; password?: true; pickName?: true; nameUsed?: true };
+  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor; nameHeld?: true; password?: true; typedEmail?: string; pickName?: true; nameUsed?: true };
   /** The shop: coins, items owned and what's equipped (missing from an older server). */
   shop?: ShopState;
   /** Crate items you own, what you wear, and your crates and keys. */
@@ -143,6 +143,11 @@ export interface AccountState {
   inLine?: boolean;
   /** An address waiting for its code (askForEmailCode): the card that takes it is open over the page. `sent`: the code is on its way. */
   confirming: { address: string; sent: boolean } | null;
+  /**
+   * The address just proven (a code, or Google) was given to an account at sign-up and never confirmed: the sign-in box asks for that
+   * account's username (SignIn.tsx, the view "claim"). `capped`: the day's wrong ones are used. Null: nothing asked.
+   */
+  claiming: { capped: boolean } | null;
   /** The card that sets a password is open (components/PasswordCard.tsx). "fresh": just signed in with a code, so the old one isn't asked for. */
   passwording: "settings" | "fresh" | null;
   /** An account closed for its player's age (components/ClosedCard.tsx). `out`: it was the one signed in here, so the app starts afresh after. */
@@ -177,7 +182,7 @@ export function failureOf(e: unknown): AccountFailure {
   return err?.status === undefined ? "offline" : "server";
 }
 
-let state: AccountState = { config: null, profile: null, failed: null, soloKept: null, confirming: null, passwording: null, closedNote: null };
+let state: AccountState = { config: null, profile: null, failed: null, soloKept: null, confirming: null, claiming: null, passwording: null, closedNote: null };
 const listeners = new Set<() => void>();
 /**
  * The chat switch's value while its save is on its way (updateChatOn), else null. Any profile answer meanwhile (an earlier tap's save,
@@ -266,6 +271,9 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`needsNow`: a new password needs the one the account has: components/PasswordCard.tsx.)
       ...((body as { needsNow?: boolean }).needsNow === true ? { needsNow: true } : {}),
+      // (`over`, `capped`: the step that asks for a username has ended, or its wrong ones for the day are used: claimAccount.)
+      ...((body as { over?: boolean }).over === true ? { over: true } : {}),
+      ...((body as { capped?: boolean }).capped === true ? { capped: true } : {}),
       // (`closed`: the account is closed for its player's age, said in its own card: components/ClosedCard.tsx.)
       ...((body as { closed?: boolean }).closed === true ? { closed: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
@@ -1545,9 +1553,12 @@ async function enter(path: string, body: object): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's.)
   await sendUnsentResult();
   try {
-    set({ profile: await api<Profile>(path, { method: "POST", body: JSON.stringify(body) }) });
+    const r = await api<Profile | { claim: true; capped?: true }>(path, { method: "POST", body: JSON.stringify(body) });
+    if ("claim" in r) return set({ claiming: { capped: !!r.capped } });
+    set({ profile: r, claiming: null });
   } catch (e) {
     if (!isBusy(e)) throw e;
+    set({ claiming: null });
     set({ inLine: true });
     await loadAccount();
     // (`failed`: the wait ran out, so a profile still here is the one from before. A signed-in one is another account's, and this browser
@@ -1563,6 +1574,24 @@ export async function verifyEmailCode(email: string, code: string): Promise<void
   await enter("/api/auth/email/verify", { email, code });
   // (An account with a password signed in without it: a forgotten one can be replaced now.)
   if (state.profile?.user.password) askForPassword("fresh");
+}
+
+/** Asks for the username of the account that gave the address just proven (`from`), as Google's way back does, or stops asking (null). */
+export const askWhose = (from: AccountState["claiming"]): void => set({ claiming: from });
+
+/**
+ * That username, typed: signed in, with its old password and sessions ended, so a new password is asked for. Null: a new account instead,
+ * which picks its username next.
+ */
+export async function claimAccount(name: string | null): Promise<void> {
+  try {
+    await enter("/api/auth/claim", name === null ? { none: true } : { name });
+  } catch (e) {
+    if ((e as { over?: boolean }).over) set({ claiming: null });
+    if ((e as { capped?: boolean }).capped) set({ claiming: { capped: true } });
+    throw e;
+  }
+  if (name !== null) askForPassword("fresh");
 }
 
 /** Signs in with a username or an email, and its password. */
@@ -1596,8 +1625,8 @@ export function closedNoteRead(): void {
 }
 
 /** Ties an address to the account you're on, with the code sent to it. */
-export const confirmEmail = async (email: string, code: string): Promise<void> =>
-  set({ profile: await api<Profile>("/api/me/email", { method: "POST", body: JSON.stringify({ email, code }) }) });
+export const confirmEmail = async (email: string, code: string, now: string | null): Promise<void> =>
+  set({ profile: await api<Profile>("/api/me/email", { method: "POST", body: JSON.stringify({ email, code, ...(now === null ? {} : { now }) }) }) });
 
 /** Sets or changes the account's password (`now`: the one it has, if any). Every other browser is signed out. */
 export const savePassword = async (password: string, now: string | null): Promise<void> =>

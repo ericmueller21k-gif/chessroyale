@@ -33,7 +33,7 @@ import { useTrialOver } from "./trial.ts";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -504,7 +504,7 @@ function leftNote(how: LeftHow | null | undefined): string {
 }
 
 /**
- * Back from Google: ?signin=google (or failed, closed, young, paused: the effect that reads it). Read once, then tidied out of the address bar.
+ * Back from Google: ?signin=google (or claim, failed, closed, young, paused: the effect that reads it). Read once, then tidied out of the address bar.
  */
 const signinParam = new URLSearchParams(location.search).get("signin");
 
@@ -852,6 +852,11 @@ export function App() {
     if (signinParam === "closed") {
       if (age !== null && days !== null) showClosed(ageClosedLine({ min: age, days }));
       else setSquadsNote(BUY_LINES.closed);
+    }
+    // (The address Google proved was given to an account at sign-up: the box asks for its username. SignIn.tsx.)
+    if (signinParam === "claim" || signinParam === "claim-capped") {
+      askWhose({ capped: signinParam === "claim-capped" });
+      goSignUp(false);
     }
     if (signinParam === "young") setSquadsNote(noAccountLine(age ?? PLAYER_AGE.min));
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)

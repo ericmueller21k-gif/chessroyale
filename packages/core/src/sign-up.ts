@@ -49,6 +49,14 @@ export const SIGN_UP_LINES = {
   wrongNow: "That isn't the password you have now.",
   tooMany: "Too many wrong passwords. Try again in an hour, or get a code by email.",
   fromHere: "Too many tries from here. Wait a minute and try again.",
+  /** An email typed at sign-up and never confirmed, now proven: the account's username is asked for, never shown (server typed-emails.ts). */
+  claimTitle: "Get back in",
+  claimHow: "An account was made with this email. Type its username to get back in, or make a new account.",
+  claimNew: "Make a new account",
+  claimEmpty: "Type the username.",
+  claimWrong: "That isn't the username on an account made with this email.",
+  claimCapped: "Too many wrong usernames today. Email support@hunchess.com, or make a new account.",
+  claimOver: "That took too long. Sign in again.",
   pickTitle: "Pick your username",
   pickNote: "You can change it once later.",
 } as const;

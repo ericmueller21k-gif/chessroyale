@@ -104,7 +104,7 @@ import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturne
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
-import { NAMES_SCHEMA, PASSWORDS_SCHEMA, SIGN_UP_COLUMNS } from "./sign-up-schema.ts";
+import { NAMES_SCHEMA, PASSWORDS_SCHEMA, SIGN_UP_COLUMNS, TYPED_EMAILS_SCHEMA } from "./sign-up-schema.ts";
 import { isSignedIn, signedInSql } from "./signed-in.ts";
 import { cut16, nameRefusal } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
@@ -317,6 +317,7 @@ const SCHEMA = [
   ...SCORESHEETS_SCHEMA,
   ...NAMES_SCHEMA,
   ...PASSWORDS_SCHEMA,
+  ...TYPED_EMAILS_SCHEMA,
   // Santa's prize held for a person's look (Dec 18): a refereed win whose fair-play check found something (santa-match.ts).
   ...SANTA_SCHEMA,
   // The Abominable Snowman's golden present held for a person's look, and his matches' limits (Dec 21; snowman-quest.ts).
@@ -837,6 +838,19 @@ export async function createSession(sql: Sql, userId: string, now: number): Prom
   await sql.batch([sessionInsert(await sha256(token), userId, now)]);
   return token;
 }
+/** The same for a sign-in by password: null when the password it was checked against (`passAt`) has been changed or ended since. */
+export async function passwordSession(sql: Sql, userId: string, passAt: number | null, now: number): Promise<string | null> {
+  const token = randomToken();
+  const made = await sql.first(
+    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE id = ? AND pass_at IS ? RETURNING user_id",
+    await sha256(token),
+    now,
+    now + SESSION_DAYS * DAY,
+    userId,
+    passAt,
+  );
+  return made ? token : null;
+}
 
 export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
@@ -1008,7 +1022,7 @@ async function withCounts(sql: Sql, u: User, now: number): Promise<User> {
  * once it doesn't (meta.value is NOT NULL), so nothing in it lands: another tab's sign-in changed the row since it was read (the outside
  * audit of Dec 4, finding 4). signInTo then runs once more on the row as it is now.
  */
-const stillSo = (cond: string, ...params: unknown[]) => stmt(`INSERT INTO meta (key, value) SELECT 'sign-in-guard', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE ${cond})`, ...params);
+export const stillSo = (cond: string, ...params: unknown[]) => stmt(`INSERT INTO meta (key, value) SELECT 'sign-in-guard', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE ${cond})`, ...params);
 
 async function signInTo(
   sql: Sql,
@@ -1027,7 +1041,10 @@ async function signInTo(
     // that fails again, still shows: the review of #1244, R6.)
     if (again) throw e;
     console.log(`sign-in: tried once more after: ${String(e)}`);
-    return signInTo(sql, current ? await getUser(sql, current.id) : null, kind, value, extra, now, true);
+    const fresh = current ? await getUser(sql, current.id) : null;
+    // (Its password was changed or ended meanwhile, which ends this browser's session too: nothing is added to it.)
+    if (current && fresh?.pass_at !== current.pass_at) throw e;
+    return signInTo(sql, fresh, kind, value, extra, now, true);
   }
 }
 
@@ -1107,7 +1124,8 @@ async function signInOnce(
     await sql.batch([
       // (`way_in_at`: a new way in pauses trading for TRADES.wayInDays: trades.ts.)
       stmt(`UPDATE users SET ${col} = ?, way_in_at = ? WHERE id = ? AND ${col} IS NULL`, value, now, current.id),
-      stillSo(`id = ? AND ${col} = ?`, current.id, value),
+      stillSo(`id = ? AND ${col} = ? AND pass_at IS ?`, current.id, value, current.pass_at),
+      ...(kind === "email" ? typedGone(value, current.id) : []),
     ]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email, now);
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
@@ -1118,20 +1136,26 @@ async function signInOnce(
   // (Counted with the account, in its batch: a sign-up that loses a race to another tab's counts nothing, and its retry finds the account.)
   await sql.batch([
     stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen, pick_name) VALUES (?, 'Player', ?, ?, ?, 1)`, id, value, now, now),
+    ...(kind === "email" ? typedGone(value, id) : []),
     funnelStmt("signup", now),
     ...(extra.afterGuest ? [funnelStmt("signupAfterGuest", now)] : []),
   ]);
   // (A new account gets no way-in time: its email came with it, as an email sign-up's does. The delta review of #1438, low 1.)
-  if (kind === "google") await adoptGoogleEmail(sql, id, extra.email, null);
+  // (An address Google doesn't vouch for that an account gave at sign-up isn't taken from it: its holder can still get back in by a code.)
+  const kept = kind === "google" && !extra.link && (await sql.first("SELECT 1 AS x FROM typed_emails WHERE email = ? LIMIT 1", cleanEmail(extra.email)));
+  if (kind === "google" && !kept) await adoptGoogleEmail(sql, id, extra.email, null);
   return (await getUser(sql, id))!;
 }
+
+/** An address an account now has confirmed comes off every account that only typed it, and what that account had typed goes (typed-emails.ts). */
+export const typedGone = (email: string, userId: string): Stmt[] => [stmt("DELETE FROM typed_emails WHERE email = ?", email), stmt("DELETE FROM typed_emails WHERE user_id = ?", userId)];
 
 /**
  * A banned or pooled account's email or Google id kept as fair play keeps its others (fairplay-schema.ts keepIdentities), as it comes to the
  * account: one added, a Google id it signs in with, an email Google brings. setCase keeps only the ones the account has as its case opens,
  * and doesn't run again for it (the #1169 review's S3). Answers the account.
  */
-async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
+export async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
   await sql.batch(keepIdentities(u.id, now, await identityHashes(u)));
   return u;
 }
@@ -1144,7 +1168,7 @@ async function adoptGoogleEmail(sql: Sql, userId: string, email: string | null |
   const e = cleanEmail(email);
   if (!e || (await sql.first("SELECT id FROM users WHERE email = ?", e))) return false;
   // (`way_in_at`: an email added is a new way in, as below: trading waits TRADES.wayInDays. The review of #1438, N2.)
-  await sql.run("UPDATE users SET email = ?, way_in_at = COALESCE(?, way_in_at) WHERE id = ? AND email IS NULL", e, now, userId);
+  await sql.batch([stmt("UPDATE users SET email = ?, way_in_at = COALESCE(?, way_in_at) WHERE id = ? AND email IS NULL", e, now, userId), ...typedGone(e, userId)]);
   return true;
 }
 
@@ -1675,6 +1699,7 @@ export async function profile(
       ...(user.name_held ? { nameHeld: true } : {}),
       // (Whether it has a password, has yet to pick its username, or has used its one name change: Dec 24.)
       ...(user.pass_at ? { password: true } : {}),
+      ...(!user.email && account.typed_email ? { typedEmail: account.typed_email } : {}),
       ...(user.pick_name === 1 && !user.name_held ? { pickName: true } : {}),
       ...(user.pick_name !== 1 && user.name_changed_at ? { nameUsed: true } : {}),
     },

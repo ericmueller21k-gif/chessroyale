@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
+import { CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SIGN_IN, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
 import { countryNames } from "../handbook/content.ts";
 
 /**
@@ -136,8 +136,9 @@ export function Privacy() {
         title="Your account"
         what={
           <p>
-            Your account id, username, icon and when you joined, and when you changed your username. Your email address if you confirmed
-            one, your Google account id if you use Google, and which emails you agreed to. If you have a password, we keep only a scrambled
+            Your account id, username, icon and when you joined, and when you changed your username. Your email address, if you
+            gave one. We keep one you typed when you signed up even before you confirm it, so you can get back in with it if you forget
+            your password. Until you confirm it, we send it nothing but codes. Your Google account id if you use Google, and which emails you agreed to. If you have a password, we keep only a scrambled
             form of it (a salted hash, sealed with a key that isn't in the database) and when you set it. We can't read your password. We
             don't ask your age or birthday to make an account, and we never take your name from Google or your email.
           </p>
@@ -158,9 +159,9 @@ export function Privacy() {
       />
       <Item
         title="Signing in"
-        what={<p>A sign-in cookie for each device, the codes we email you, and how many wrong passwords were tried in the last hour.</p>}
+        what={<p>A sign-in cookie for each device, the codes we email you, how many wrong passwords were tried in the last hour, and how many wrong usernames were typed for your email in a day.</p>}
         why="to sign you in and to stop abuse."
-        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address; the count of wrong passwords for about an hour."
+        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address; the count of wrong passwords for about an hour, and of wrong usernames for about a day."
       />
       <Item
         title="Online status"
@@ -373,6 +374,10 @@ export function Privacy() {
         <li>
           <strong>hc_known</strong> shows that you've signed in with your password on this browser before, so someone else's wrong guesses
           can't lock you out of it. It lasts 400 days.
+        </li>
+        <li>
+          <strong>hc_claim</strong> is set when you prove an email that an account gave but never confirmed, while we ask for that account's
+          username. It lasts {SIGN_IN.claimMinutes} minutes, or until you sign in.
         </li>
         <li>
           <strong>hc_young</strong> is set when an account is closed because its player is too young for one. No new account can be made on

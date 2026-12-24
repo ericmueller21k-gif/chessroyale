@@ -28,6 +28,29 @@ export const PASSWORDS_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS password_tries_since ON password_tries (since)`,
 ];
 
+/** Emails typed at sign-up and not confirmed, and the step that gets an account back by one (typed-emails.ts). */
+export const TYPED_EMAILS_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS typed_emails (
+    user_id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS typed_emails_email ON typed_emails (email)`,
+  `CREATE TABLE IF NOT EXISTS email_claims (
+    token_hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    google_sub TEXT,
+    at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS email_claims_email ON email_claims (email)`,
+  // (Wrong usernames typed for an address in a day.)
+  `CREATE TABLE IF NOT EXISTS claim_tries (
+    email TEXT PRIMARY KEY,
+    n INTEGER NOT NULL,
+    since INTEGER NOT NULL
+  )`,
+];
+
 export const SIGN_UP_COLUMNS = [
   // (When the account's password was set, NULL: it has none. The password itself is only in `passwords`.)
   { table: "users", column: "pass_at", type: "INTEGER" },

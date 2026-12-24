@@ -78,6 +78,7 @@ import { SERVER_RECHECK_NODES, serverScoreAt, warmEngine, type EngineEnv } from 
 import { takeEngineCall } from "./engine-calls.ts";
 import { isPaused, pausedResponse, switchStatus, type KillSwitchEnv } from "./kill-switches.ts";
 import { purgePasswordTries } from "./passwords.ts";
+import { purgeClaims } from "./typed-emails.ts";
 
 /** The most POST /api/engine/score reads (bytes): a position and up to 8 moves fit in far less; the container itself takes at most 4,096. */
 const ENGINE_SCORE_BODY_MAX = 4_096;
@@ -202,6 +203,8 @@ export default {
       await step("codes", (sql) => purgeEmailCodes(sql, Date.now()));
       // Wrong passwords' counts, once their hour is over (passwords.ts).
       await step("password-tries", (sql) => purgePasswordTries(sql, Date.now()));
+      // The step that asks for a username, once its minutes are over, and its wrong usernames' counts after a day (typed-emails.ts).
+      await step("email-claims", (sql) => purgeClaims(sql, Date.now()));
       // Expired sessions (accounts.ts; the privacy policy says how long they're kept).
       await step("sessions", (sql) => purgeSessions(sql, Date.now()));
       // (Dec 2's guest 50 v 50 claims went on Dec 14 with the game they counted: the table is dropped by the schema, accounts.ts.)

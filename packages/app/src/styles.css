@@ -4668,8 +4668,9 @@ button.history-label {
    all of them, so changing view, or an error in the line's place, moves nothing. */
 .signin-box {
   --field-h: 50px;
+  --field-gap: 8px;
   display: grid;
-  gap: 8px;
+  gap: var(--field-gap);
 }
 .signin-field {
   box-sizing: border-box;
@@ -4745,6 +4746,25 @@ button.history-label {
 }
 .signin-age a {
   color: inherit;
+}
+/* Whose the address just proven is (the view "claim"): its words take the room of Google's button and one field, so the rows under them stay. */
+.signin-how {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  height: calc(2 * var(--field-h) + var(--field-gap));
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+.signin-how.short {
+  height: var(--field-h);
+}
+/* (And Turnstile's, where it's on: this view has no check.) */
+.signin-how.checked {
+  padding-bottom: calc(65px + var(--field-gap));
+  box-sizing: content-box;
 }
 .signin-title {
   margin: 0;
@@ -14700,6 +14720,17 @@ button.fd-logo {
 /* "Pick your username" (Dec 24, screens/PickName.tsx): the same column, its field and line the sign-in's. */
 .pick-name {
   gap: 10px;
+  font-family: Archivo, system-ui, sans-serif;
+}
+.pick-name :where(button, input) {
+  font-family: inherit;
+}
+/* (Its link: the landing's color.) */
+.pick-name .link-btn {
+  color: var(--fd-gold-text);
+}
+:root[data-theme="light"] .pick-name .link-btn {
+  color: #8a5f05;
 }
 .pick-name .trial-title {
   margin-top: 6px;
@@ -36164,7 +36195,7 @@ body:has(.lp) {
     width: min(100%, max(var(--lp-least, 104px), var(--app-h) - var(--lp-rest)));
     justify-self: center;
   }
-  .lp:has(.signin-turnstile) {
+  .lp:has(.signin-turnstile, .signin-how.checked) {
     --lp-rest: 704px;
   }
 }
@@ -36173,7 +36204,7 @@ body:has(.lp) {
     --lp-rest: 522px;
     gap: 8px;
   }
-  .lp:has(.signin-turnstile) {
+  .lp:has(.signin-turnstile, .signin-how.checked) {
     --lp-rest: 576px;
     --lp-least: 64px;
   }
@@ -36195,9 +36226,9 @@ body:has(.lp) {
   }
   .lp .signin-box {
     --field-h: 44px;
-    gap: 7px;
+    --field-gap: 7px;
   }
-  .lp .signin-box:has(.signin-turnstile) {
+  .lp .signin-box:has(.signin-turnstile, .signin-how.checked) {
     --field-h: 40px;
   }
 }
@@ -36316,7 +36347,7 @@ body:has(.lp) {
   }
   .lp .signin-box {
     --field-h: 40px;
-    gap: 6px;
+    --field-gap: 6px;
   }
   .lp .signin-box > .btn {
     font-size: 16px;

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "preact/hooks";
-import { CONFIRM_EMAIL_LINES as L, SIGN_IN, SIGN_UP_LINES } from "@chessroyale/core";
+import { CONFIRM_EMAIL_LINES as L, PASSWORD_CARD_LINES, SIGN_IN, SIGN_UP_LINES } from "@chessroyale/core";
 import { account, askForEmailCode, confirmEmail, sendEmailCode } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { FdButton } from "./FrontDoor.tsx";
@@ -12,11 +12,14 @@ import { TurnstileCheck } from "./TurnstileCheck.tsx";
  * back). The address joins the account only with its code.
  */
 export function ConfirmEmail() {
-  const { confirming } = useAccount();
-  return confirming ? <Card key={confirming.address} first={confirming.address} was={confirming.sent} /> : null;
+  const { confirming, profile } = useAccount();
+  return confirming ? <Card key={confirming.address} first={confirming.address} was={confirming.sent} has={!!profile?.user.password} /> : null;
 }
 
-function Card({ first, was }: { first: string; was: boolean }) {
+function Card({ first, was, has }: { first: string; was: boolean; has: boolean }) {
+  // (Asked for the account's password, unless it was just made: `was`. The server says when that's too long ago.)
+  const [ask, setAsk] = useState(has && !was);
+  const [now, setNow] = useState("");
   const [address, setAddress] = useState(first);
   const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +40,7 @@ function Card({ first, was }: { first: string; was: boolean }) {
       await fn();
     } catch (e) {
       if ((e as { long?: boolean }).long) code.setLong(true);
+      if ((e as { needsNow?: boolean }).needsNow) setAsk(true);
       setMsg({ text: (e as Error).message });
     } finally {
       setBusy(false);
@@ -64,7 +68,9 @@ function Card({ first, was }: { first: string; was: boolean }) {
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (code.ready && !busy) void run(() => confirmEmail(address.trim(), code.value).then(close));
+          if (!code.ready || busy) return;
+          if (ask && !now) return setMsg({ text: SIGN_UP_LINES.noNow });
+          void run(() => confirmEmail(address.trim(), code.value, ask ? now : null).then(close));
         }}
       >
         <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={close}>
@@ -79,6 +85,9 @@ function Card({ first, was }: { first: string; was: boolean }) {
           {code.wasSent ? "Send a new code" : "Email me a code"}
         </FdButton>
         <CodeInput code={code} class="signin-field" />
+        {ask && (
+          <input class="signin-field" type="password" autoComplete="current-password" placeholder={PASSWORD_CARD_LINES.now} aria-label={PASSWORD_CARD_LINES.now} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
+        )}
         {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
         <p class={`signin-line${msg && !msg.good ? " bad" : ""}`} role="status">
           {msg?.text ?? (code.wasSent ? L.sent : `A code works for ${SIGN_IN.codeMinutes} minutes.`)}

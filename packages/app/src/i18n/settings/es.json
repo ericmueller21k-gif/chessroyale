@@ -75,5 +75,7 @@
   "settings.passwordChange": "Cambiar",
   "settings.yourEmail": "Tu email",
   "settings.yourEmailNone": "Añádelo para el 1 v 1 clasificatorio y para entrar si olvidas tu contraseña.",
-  "settings.yourEmailAdd": "Añadir"
+  "settings.yourEmailAdd": "Añadir",
+  "settings.yourEmailTyped": "{email}. Sin confirmar.",
+  "settings.yourEmailConfirm": "Confirmar"
 }

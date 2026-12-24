@@ -121,6 +121,8 @@ export interface AccountRow {
   flag_off: number | null;
   known: number;
   tester: number;
+  /** The email typed at sign-up, while it isn't confirmed (typed-emails.ts). */
+  typed_email?: string | null;
   coins: number | null;
   xp: number | null;
   crates: number | null;
@@ -151,7 +153,8 @@ export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> 
        r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at,
        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id AND t.finished_at IS NOT NULL) AS tutorials,
        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id) AS tutorials_started,
-       EXISTS (SELECT 1 FROM testers t WHERE t.user_id = me.id) AS tester
+       EXISTS (SELECT 1 FROM testers t WHERE t.user_id = me.id) AS tester,
+       (SELECT t.email FROM typed_emails t WHERE t.user_id = me.id) AS typed_email
      FROM (SELECT ? AS id) me LEFT JOIN users u ON u.id = me.id LEFT JOIN wallets w ON w.user_id = me.id LEFT JOIN chat_picks c ON c.user_id = me.id LEFT JOIN ranked_1v1 r ON r.user_id = me.id`,
     userId,
     // (The guest profile's empty database answers nothing: guest-profile.ts.)

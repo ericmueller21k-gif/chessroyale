@@ -99,6 +99,16 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => [stmt("DELETE FROM name_keys WHERE user_id = ?", u.id), stmt("DELETE FROM passwords WHERE user_id = ?", u.id)],
   },
   {
+    // An email typed at sign-up and not confirmed (Dec 24; typed-emails.ts). Deleting: it goes, with the day's count of wrong usernames for it.
+    name: "unconfirmedEmail",
+    tables: ["typed_emails", "claim_tries"],
+    export: (sql, u) => sql.first("SELECT email, at FROM typed_emails WHERE user_id = ?", u.id),
+    erase: (u) => [
+      stmt("DELETE FROM claim_tries WHERE email = ? OR email = (SELECT email FROM typed_emails WHERE user_id = ?)", u.email, u.id),
+      stmt("DELETE FROM typed_emails WHERE user_id = ?", u.id),
+    ],
+  },
+  {
     name: "signInCode",
     tables: ["email_codes"],
     // The latest code sent to the account's email (never the code itself, only that one was sent).
@@ -535,6 +545,7 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   fairplay_budget: "the deep re-check's searches per day",
   engine_usage: "the engine server's searches per day (engine.ts)",
   meta: "the schema's version",
+  email_claims: "an address someone just proved is theirs, for the 10 minutes they're asked which account gave it, before any sign-in (typed-emails.ts)",
   password_tries: "wrong passwords this hour, by a keyed hash that names nobody (passwords.ts); gone within the hour and a quarter",
   events: "each week's Weekly Cup: its start, status and settings (events.ts)",
   event_log: "admins' actions on the Weekly Cup (an account's id in a prize decision is replaced when the account is deleted: weeklyCup's erase)",

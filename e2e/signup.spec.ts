@@ -65,6 +65,10 @@ test("a username and a password make an account with no email; ranked 1 v 1 asks
   await card.getByRole("button", { name: "Email me a code" }).click();
   await codeFor(page, email, "424242");
   await card.getByLabel("6-digit code").fill("424242");
+  // (An email is a way in, so adding one takes the account's password.)
+  await card.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(card.getByRole("status")).toHaveText(SIGN_UP_LINES.noNow);
+  await card.getByLabel(PASSWORD_CARD_LINES.now).fill(PASS);
   await card.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(card).toHaveCount(0);
   expect(await me(page)).toMatchObject({ name, email });
@@ -103,11 +107,12 @@ test("an email typed at sign-up is confirmed by its code on a small card home sh
   expect(await me(page), "not the account's until it's confirmed").toMatchObject({ email: null });
   // Settings has the way back.
   await page.goto("/settings");
-  await page.locator(".settings-row", { hasText: "Your email" }).getByRole("button", { name: "Add" }).click();
-  await card.getByLabel("Email", { exact: true }).fill(email);
+  await page.locator(".settings-row", { hasText: "Your email" }).getByRole("button", { name: "Confirm" }).click();
+  await expect(card.getByLabel("Email", { exact: true })).toHaveValue(email);
   await card.getByRole("button", { name: "Email me a code" }).click();
   await codeFor(page, email, "515151");
   await card.getByLabel("6-digit code").fill("515151");
+  await card.getByLabel(PASSWORD_CARD_LINES.now).fill(PASS);
   await card.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.locator(".settings-row", { hasText: "Your email" })).toContainText(email);
   await expect(page.locator(".settings-row", { hasText: "Your email" }).getByRole("button", { name: "Add" })).toBeDisabled();
@@ -207,4 +212,48 @@ test("under the age at the first Buy: what was picked is asked back, Change lose
   await page.goto("/?signin=closed&age=13&days=3");
   await expect(closed).toContainText(ageClosedLine({ min: 13, days: 3 }));
   expect(new URL(page.url()).search).toBe("");
+});
+
+test("a forgotten password with an email never confirmed: the code, then the account's username, then a new password; somebody else's guess gets nothing", async ({ page, browser }) => {
+  const name = `Bea${tag()}`;
+  const email = `${name.toLowerCase()}@example.com`;
+  await signInOn(page);
+  await page.goto("/");
+  await signUp(page, name, email);
+  await expect(play(page)).toBeVisible();
+  const id = (await me(page)).id;
+  // Settings shows the address as not confirmed, with the way to confirm it.
+  await page.getByRole("dialog", { name: "Confirm your email" }).getByRole("button", { name: "Close" }).click();
+  await page.goto("/settings");
+  await expect(page.getByText(`${email}. Not confirmed.`)).toBeVisible();
+  // Another browser, where the password is forgotten.
+  const other = await browser.newContext(test.info().project.use);
+  const p = await other.newPage();
+  await signInOn(p);
+  await p.goto("/");
+  const box = p.locator(".landing-signin");
+  await box.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await box.getByRole("button", { name: "Email me a code" }).click();
+  await p.getByLabel("Email", { exact: true }).fill(email);
+  await box.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(p, email, "246810");
+  await p.getByLabel("6-digit code").fill("246810");
+  await box.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(p.getByRole("heading", { name: SIGN_UP_LINES.claimTitle })).toBeVisible();
+  // (Its username is never on the page.)
+  expect(await p.locator("body").innerText()).not.toContain(name);
+  await p.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill("SomebodyElse");
+  await box.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(p.locator(".signin-line")).toHaveText(SIGN_UP_LINES.claimWrong);
+  expect((await me(page)).id).toBe(id);
+  await p.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(name);
+  await box.getByRole("button", { name: "Sign in", exact: true }).click();
+  const card = p.getByRole("dialog", { name: PASSWORD_CARD_LINES.set });
+  await card.getByLabel(PASSWORD_CARD_LINES.next).fill("nine quiet harbors");
+  await card.getByRole("button", { name: "Save password" }).click();
+  await expect(card).toHaveCount(0);
+  expect(await me(p)).toMatchObject({ id, email, password: true });
+  // The browser that made it is signed out.
+  expect((await me(page)).signedIn).toBe(false);
+  await other.close();
 });

@@ -512,6 +512,8 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
   await page.route("**/api/auth/signup", (r) => r.fulfill({ status: 409, json: { message: SIGN_UP_LINES.taken, field: "name" } }));
   await page.route("**/api/auth/password", (r) => r.fulfill({ status: 429, json: { message: SIGN_UP_LINES.tooMany } }));
   await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/auth/email/verify", (r) => r.fulfill({ json: { claim: true } }));
+  await page.route("**/api/auth/claim", (r) => r.fulfill(r.request().postDataJSON().name === "Knightrider12345" ? { status: 400, json: { message: SIGN_UP_LINES.claimWrong } } : { status: 429, json: { message: SIGN_UP_LINES.claimCapped, capped: true } }));
   const line = page.locator(".signin-line");
   const button = (name: string) => page.locator(".landing-signin").getByRole("button", { name, exact: true });
   const mobile = test.info().project.name === "phone";
@@ -559,6 +561,22 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
     await expect(line, at).toContainText("We sent a code to ann@example.com.");
     await expect(page.getByLabel("6-digit code")).toBeEnabled();
     expect(await boxes(page), `${at}: by code`).toEqual(before);
+    // An account gave that address and never confirmed it: its username is asked for (the one typed before comes along), then the day's are used.
+    await page.getByLabel("6-digit code").fill("123456");
+    await button("Sign in").click();
+    await expect(page.getByRole("heading", { name: SIGN_UP_LINES.claimTitle })).toBeVisible();
+    await expect(page.getByLabel(SIGN_UP_LINES.username, { exact: true })).toHaveValue("Knightrider12345");
+    expect(await boxes(page), `${at}: whose it is`).toEqual(before);
+    await onScreen(["Sign in", SIGN_UP_LINES.claimNew, "the age and terms"]);
+    await button("Sign in").click();
+    await expect(line, at).toHaveText(SIGN_UP_LINES.claimWrong);
+    expect(await boxes(page), `${at}: a wrong username`).toEqual(before);
+    await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill("Another");
+    await button("Sign in").click();
+    await expect(line, at).toHaveText(SIGN_UP_LINES.claimCapped);
+    await expect(button("Sign in")).toBeDisabled();
+    await expect(button(SIGN_UP_LINES.claimNew)).toBeEnabled();
+    expect(await boxes(page), `${at}: too many usernames`).toEqual(before);
     await button(SIGN_UP_LINES.usePassword).click();
     await button(SIGN_UP_LINES.none).click();
     expect(await boxes(page), `${at}: back`).toEqual(before);

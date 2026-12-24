@@ -326,6 +326,32 @@ describe("the email", () => {
     expect((await g.post("/api/me/email", { email: "x@example.com", code: "123456" })).body.message).toBe(CONFIRM_EMAIL_LINES.has);
   });
 
+  it("adding one takes the account's password, unless this browser just signed in; no other way in is added without it either", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12), toFake: ["Date"] });
+    const w = await setUp();
+    const a = browser(w);
+    const id = (await a.signUp("Ann")).body.user.id as string;
+    vi.setSystemTime(Date.now() + (PASSWORD.freshMinutes + 1) * 60_000);
+    const add = async (more: object) => a.post("/api/me/email", { email: "ann@example.com", code: w.codeTo("ann@example.com"), ...more });
+    await a.post("/api/auth/email/start", { email: "ann@example.com" });
+    expect(await add({})).toMatchObject({ status: 400, body: { message: SIGN_UP_LINES.noNow, needsNow: true } });
+    expect(await add({ now: "not it at all" })).toMatchObject({ status: 400, body: { message: SIGN_UP_LINES.wrongNow, needsNow: true } });
+    expect((await getUser(w.sql, id))!.email).toBeNull();
+    // (The refusals left the code as it was.)
+    expect((await add({ now: PASS })).body.user).toMatchObject({ id, email: "ann@example.com" });
+    // A borrowed phone's holder signing in with their own address or Google account goes to their own account.
+    const b = browser(w);
+    const bo = (await b.signUp("Bo")).body.user.id as string;
+    vi.setSystemTime(Date.now() + (PASSWORD.freshMinutes + 1) * 60_000);
+    await b.post("/api/auth/email/start", { email: "eve@example.com" });
+    expect((await b.post("/api/auth/email/verify", { email: "eve@example.com", code: w.codeTo("eve@example.com") })).body.user.id).not.toBe(bo);
+    await b.signIn("Bo");
+    vi.setSystemTime(Date.now() + (PASSWORD.freshMinutes + 1) * 60_000);
+    await b.google();
+    expect((await b.call("/api/me")).body.user.id).not.toBe(bo);
+    expect(await getUser(w.sql, bo)).toMatchObject({ email: null, google_sub: null });
+  });
+
   it("an email that can't be sent never stops the sign-up", async () => {
     const w = await setUp();
     w.fetcher = (async () => {

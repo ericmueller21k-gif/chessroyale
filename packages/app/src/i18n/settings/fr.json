@@ -75,5 +75,7 @@
   "settings.passwordChange": "Modifier",
   "settings.yourEmail": "Votre e-mail",
   "settings.yourEmailNone": "Ajoutez-le pour le 1 v 1 classé et en cas d'oubli du mot de passe.",
-  "settings.yourEmailAdd": "Ajouter"
+  "settings.yourEmailAdd": "Ajouter",
+  "settings.yourEmailTyped": "{email}. Non confirmé.",
+  "settings.yourEmailConfirm": "Confirmer"
 }
