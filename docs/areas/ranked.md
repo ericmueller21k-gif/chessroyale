@@ -399,7 +399,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **The bot game** (`BotDuel` in `packages/app/src/duel.ts`): "Play a bot (unranked)" plays on the device by the same
   rules, the same vote (the bot picks at random) and the same board: Maia at the player's hidden rating (the first
   queue answer's `botRating`; the bosses' human-like engine, its own draw, `BOSS_BRAIN` temperature and top-p) when
-  that's within `bot.maiaMin`-`maiaMax` and Maia may run here, else (and while Maia loads) Stockfish at that strength
+  that's within `bot.maiaMin`-`maiaMax` and Maia may run here, else (while Maia loads, or no answer in 1.5 s) the
+  bosses' easy stand-in up to `bot.standIn.upTo` (`easyDraw`; Dec 24, [decision](../decisions/2026-12-24-town-bots-no-maia.md), numbers
+  [reports/town-bots.md](../../reports/town-bots.md), sim `packages/sim/scripts/town-bots.ts`), Stockfish at that strength above it
   (`playAtElo`, 1320-3190). It thinks within `bot.thinkMs`, never more than `clockShare` of its clock; an engine that errs or
   hangs is given up on `bot.stallMs` past the think and the bot plays a legal move at random (Dec 2: a bot that sat on its turn
   for good). **Your draw offer** (Dec 2, `docs/decisions/2026-12-02-bot-draw-offer.md`): the bot answers `bot.draw.answerMs`
