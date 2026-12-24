@@ -1,0 +1,160 @@
+From a3098f8e8335d2b1f8e1cd24e1cba2867e003c72 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 21:29:06 +0000
+Subject: [PATCH] A raid's end page after a Last Stand keeps Home on the screen
+ on a computer and a tablet across
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/areas/bosses.md                          |  3 ++
+ .../2026-12-24-raid-last-stand-home.md        | 10 ++++++
+ docs/rules/eric.md                            |  4 +++
+ e2e/boss-result.spec.ts                       | 31 +++++++++++++++++++
+ packages/app/src/end-screen.css               | 29 +++++++++++++++++
+ packages/app/src/scene-views.tsx              |  2 +-
+ 6 files changed, 78 insertions(+), 1 deletion(-)
+ create mode 100644 docs/decisions/2026-12-24-raid-last-stand-home.md
+
+diff --git a/docs/areas/bosses.md b/docs/areas/bosses.md
+index 764e3c2da..218c801a9 100644
+--- a/docs/areas/bosses.md
++++ b/docs/areas/bosses.md
+@@ -1267,6 +1267,9 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
+   button (`EndDuo`, `MIN_DUO_PX`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
+   [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
+   Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
++- **A raid with a Last Stand on a computer or a tablet across (Dec 24):** its gaps, quests and Last Stand card are tighter, and the column is
++  scaled from its own tallest stack, so Home is on the screen (end-screen.css, `.ls-card` by `.scariest`).
++  [2026-12-24-raid-last-stand-home.md](../decisions/2026-12-24-raid-last-stand-home.md). Guard: the same spec, "after a Last Stand, two quests done".
+ 
+ - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its
+   cue's sound (BossCharacter, SpriteAnim and the board's batch in `BossEffect.tsx` call `cueHaptic` beside `play`, so it's
+diff --git a/docs/decisions/2026-12-24-raid-last-stand-home.md b/docs/decisions/2026-12-24-raid-last-stand-home.md
+new file mode 100644
+index 000000000..9456e31c0
+--- /dev/null
++++ b/docs/decisions/2026-12-24-raid-last-stand-home.md
+@@ -0,0 +1,10 @@
++# A raid's end page after a Last Stand keeps Home on the screen (Dec 24, 2026)
++
++On a computer or a tablet held across, a raid that ended after a Last Stand had one more card, and Home was past the bottom: up to 143 px
++at 1024 × 768 and 1366 × 768, 134 at 1536 × 730 and 182 at 1886 × 959 (the Stranger, every reward).
++
++- The gaps, the quests and the Last Stand card take the phone's tighter sizes, then the whole column is scaled from its own tallest stack.
++  The boss and your pawn keep 89% of their size (97% with a chat). A raid without a Last Stand is as it was.
++- Call: the coin strip keeps its height. Shorter, its boost tag touched the line under it.
++- Call: the scale may go down to 0.55 (was 0.6), so a 600 px tall window fits too.
++- The quests card still takes its rows as they come: Eric's own exception (Nov 26), now listed in `docs/rules/eric.md`.
+diff --git a/docs/rules/eric.md b/docs/rules/eric.md
+index 6e0431c87..f08a5b780 100644
+--- a/docs/rules/eric.md
++++ b/docs/rules/eric.md
+@@ -27,6 +27,10 @@ removed (old → new) and says whether any of them guards a rule here.
+     - Eric, Dec 17: the Claus Crate, Santa's prize, is never listed while you don't hold it, with the box ticked or not ("it won't show
+       up in like your unowned crates. It just shows up if you beat him"). Guard: `e2e/shop.spec.ts` ("the Claus Crate (Dec 17)").
+       [2026-12-17-claus-crate.md](../decisions/2026-12-17-claus-crate.md).
++  - Named exception (Eric, Nov 26): the quests on an end page. The card takes exactly the rows the game moved, so Play again and Home may
++    move down once as they come, before anything counts ("we don't need any gaps … if there's 3 quests that you checked off, then there's 3
++    quests, and then it starts after that"). Guard: `e2e/xp.spec.ts` ("one row, no empty one").
++    [2026-11-26-quests-no-empty-rows.md](../decisions/2026-11-26-quests-no-empty-rows.md).
+   - Eric, Oct 18: "nothing should actually be forced moving around… those things need to be static."
+   - Eric, Oct 25: "if we start making it where you have to press other things to make other options appear, it's just going
+     to get sloppy over time… containers should never be getting shifted and… buttons hidden behind pressing other things."
+diff --git a/e2e/boss-result.spec.ts b/e2e/boss-result.spec.ts
+index 1cf5948e9..efe7f97da 100644
+--- a/e2e/boss-result.spec.ts
++++ b/e2e/boss-result.spec.ts
+@@ -305,6 +305,37 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
+     }
+ });
+ 
++test("a raid's end page on a computer after a Last Stand, two quests done (Dec 24): Home is whole in the window with no scroll, and the boss keeps his size", async ({ page }) => {
++  test.skip(test.info().project.name !== "desktop", "a computer's layout");
++  test.setTimeout(120_000);
++  await page.goto("/");
++  await asSignedIn(page);
++  await page.route("**/api/quests", async (route) => {
++    const answer = await route.fetch();
++    const json = await answer.json();
++    for (const q of json.quests.slice(0, 2)) q.progress = Math.min(q.target, q.progress + 1);
++    await route.fulfill({ response: answer, json });
++  });
++  for (const boss of ["gingerbread", "stranger"])
++    for (const [width, height] of [[1280, 600], [1366, 768], [1536, 730], [1886, 959]] as const)
++      for (const chat of ["", "&chat"]) {
++        const at = `${boss}${chat} at ${width} × ${height}`;
++        await page.setViewportSize({ width, height });
++        await page.goto(`/?scene=raid&stand&boss=${boss}${chat}`);
++        await expect(page.locator(".results-top > .ls-card"), at).toBeVisible({ timeout: 20_000 });
++        await expect(page.getByTestId("es-q"), at).toHaveCount(2, { timeout: 20_000 });
++        const m = await page.evaluate(() => {
++          const top = document.querySelector(".results-top")!;
++          const home = [...top.querySelectorAll(".actions .btn")].map((b) => b.getBoundingClientRect().bottom);
++          return { home: Math.max(...home), chat: top.querySelector(".qchat-page")?.getBoundingClientRect().top ?? Infinity, boss: top.querySelector(".results-duo .boss-char")!.getBoundingClientRect().height };
++        });
++        expect(m.home, `${at}: Home's foot`).toBeLessThanOrEqual(Math.min(height, m.chat));
++        if (!chat) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${at}: no scroll`).toBeLessThanOrEqual(1);
++        // (He and your pawn shrink only with the whole column: his least height is a share of the window's.)
++        expect(m.boss, `${at}: his height`).toBeGreaterThan(height * (boss === "stranger" ? 0.2 : 0.11));
++      }
++});
++
+ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to the tower, whole on the screen with no scroll at 440 × 786, 390 × 664 and 360 × 640; no box over another", { tag: "@phone-only" }, async ({ page }) => {
+   test.setTimeout(180_000);
+   await page.goto("/");
+diff --git a/packages/app/src/end-screen.css b/packages/app/src/end-screen.css
+index d5993c0b8..5446f6ceb 100644
+--- a/packages/app/src/end-screen.css
++++ b/packages/app/src/end-screen.css
+@@ -1639,6 +1639,35 @@
+     font-size: 15px;
+     line-height: 20px;
+   }
++  /* (With a Last Stand its card is one more, and Home was up to 182 px past the bottom, Dec 24. The gaps, the quests and that card are as tight
++     as on a phone, and the column is scaled from its own tallest stack, the Stranger's with every reward. With a chat, the buttons are above
++     the chat and the list, so its stack down to Home is shorter.) */
++  .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card) {
++    --es-gap: 6px;
++    --es-gap-in: 4px;
++    gap: var(--es-gap);
++    zoom: clamp(0.55, tan(atan2(var(--app-h) - 24px, 1040px)), 2);
++  }
++  .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card):has(> .qchat) {
++    zoom: clamp(0.55, tan(atan2(var(--app-h) - 24px, 948px)), 2);
++  }
++  .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card) .results-duo .boss-char.place-results {
++    margin-top: 60px;
++  }
++  .results-top:has(> .scariest):has(> .ls-card) .es-quests {
++    --qr-h: 18px;
++    padding: calc(var(--qr-h) + 3px) 9px 8px;
++    grid-auto-rows: 36px;
++    row-gap: 2px;
++  }
++  .results-top:has(> .scariest) .ls-card-head {
++    min-height: 0;
++    padding: 5px 12px;
++  }
++  .results-top:has(> .scariest) .ls-card-line {
++    font-size: 13px;
++    line-height: 1.2;
++  }
+ }
+ /* (No move of yours to show: the result's column is the page's, centered in it: never a half-empty page, Nov 25, round 2c.) */
+ @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+diff --git a/packages/app/src/scene-views.tsx b/packages/app/src/scene-views.tsx
+index 29482ffcf..6c9fd5f97 100644
+--- a/packages/app/src/scene-views.tsx
++++ b/packages/app/src/scene-views.tsx
+@@ -684,7 +684,7 @@ export const VIEWS: Record<string, () => VNode> = {
+   ),
+   raid: () => (
+     <GameFrame nav={NO_NAV}>
+-      <BossScene end="raid" />
++      <BossScene end="raid" stand={new URLSearchParams(location.search).has("stand")} />
+     </GameFrame>
+   ),
+   towerFloor: () => (
+-- 
+2.43.0
+
