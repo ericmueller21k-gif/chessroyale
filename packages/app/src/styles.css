@@ -595,6 +595,56 @@ p {
   -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
 }
+/* Coming back into an online game: its page before it's in (match-wait.tsx), the empty board and the panels where they stood. */
+.match-wait > * {
+  position: fixed;
+}
+/* (Its boxes are the window's own pixels: an upright tablet's column is zoomed.) */
+.fd-center .match-wait {
+  zoom: calc(1 / var(--tz, 1));
+}
+.mw-board {
+  background-color: var(--sq-dark);
+}
+.mw-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--sq-light);
+  -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+}
+.mw-status {
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* (No line of its own in this game, or none just then: on the board, on a card.) */
+.mw-on-board {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+/* (No answer: the way home, on the board; under the logo where there's no board.) */
+.mw-out {
+  max-width: 260px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  text-align: center;
+  white-space: normal;
+}
+.mw-out p {
+  margin: 0 0 12px;
+}
+.fd-splash .mw-out {
+  position: fixed;
+  top: calc(50% + 72px);
+}
 /* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
    going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
    of the board's two colors going around it (--sq-edge, core boards.ts boardVars), just outside the squares, so the board keeps its
@@ -1015,11 +1065,12 @@ p {
   color: var(--bad);
 }
 
-/* A 50 v 50 miss's words on the reveal's line (CrowdMisses): shorter under 380 px, so the one line keeps them whole. */
+/* A 50 v 50 miss's words on the reveal's line (CrowdMisses): shorter under 380 px and in a computer's column
+   (CROWD_FRAME, 280 px or so: Dec 24, the second line went under the chat), so the one line keeps them whole. */
 .result-text .miss-narrow {
   display: none;
 }
-@media (max-width: 379px) {
+@media (max-width: 379px), (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .result-text .miss-wide {
     display: none;
   }

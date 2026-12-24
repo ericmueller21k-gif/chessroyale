@@ -24,6 +24,12 @@ export interface LinkHost {
   quickTries?: number;
 }
 
+/** When a match's server last said something, on any socket (a pong says nothing): the waiting page's patience counts from it (match-wait.tsx). */
+let heardAt = 0;
+export const lastHeard = (): number => heardAt;
+/** An answer about a match, asked another way (its status). */
+export const heardNow = (): void => void (heardAt = Date.now());
+
 /**
  * A match's socket to its server, for the 50 v 50, Squads and the 1 v 1 alike (Dec 21; the 1 v 1's own before, Dec 17 and 18): a drop is
  * known at once (`down`), it's tried again with growing waits, each a little different so a restarted server isn't met by everyone in the
@@ -68,7 +74,9 @@ export class MatchLink {
     };
     ws.onmessage = (e) => {
       this.pingAt = null;
-      if (e.data !== DUEL_PONG) this.host.message(e.data as string);
+      if (e.data === DUEL_PONG) return;
+      heardNow();
+      this.host.message(e.data as string);
     };
     ws.onclose = (e) => {
       if (this.closed || this.host.over?.(e)) return;

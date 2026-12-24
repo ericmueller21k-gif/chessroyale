@@ -148,8 +148,10 @@ jobs:
         run: |
           v=$(node -p 'require("@playwright/test/package.json").version')
           [ "$v" = 1.56.1 ] || { echo "::error::@playwright/test is $v: change the container image tag to v$v (e2e.yml, shard and perf)"; exit 1; }
-      # (Not `npm run build`: the app's build typechecks first, which `check` already does.)
+      # (Not `npm run build`: the app's build typechecks first, which `check` already does. Two minutes: it takes 43 s, 69 at most in
+      # 6,273 builds. The one machine that took 223 s was four times too slow and was cut at 60 minutes (Dec 24): this lets it go before a test runs.)
       - name: Build the app
+        timeout-minutes: 2
         run: npm run build -w maia-worker && (cd packages/app && npx vite build)
       - name: Run ${{ format('shard {0} of {1}', matrix.shard, needs.plan.outputs.total) }}
         run: |
@@ -161,8 +163,9 @@ jobs:
             --reporter=list,github,html,./e2e/ci-summary.ts
       # (Kept 90 days, the most GitHub keeps: each run's failed and flaky tests, for a look at which tests catch real bugs
       # and which only flake (Eric, Oct 18). Under a kilobyte a shard.)
+      # (Always: a shard cut at its time limit is "cancelled", and what it knew is kept too.)
       - name: Keep the summary
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-summary-${{ matrix.shard }}
@@ -173,7 +176,7 @@ jobs:
       # (A failed attempt's summary under its own name too: "Re-run failed jobs" replaces e2e-summary-N, which left no record of the
       # failure the rerun cleared (Dec 14, the starved-runner study). The result job lists them; nothing reads them for timings.)
       - name: Keep a failed attempt's summary
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-failed-${{ matrix.shard }}-a${{ github.run_attempt }}
@@ -232,8 +235,8 @@ jobs:
             echo "### A test passed only on its retry, so main is red: fix it at its cause (its trace is in the shard's e2e-report artifact)." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-      # (A run red with no failed test, Nov 9 audit F2: GitHub dropped the shards or this job. Said plainly, so the director
-      # re-runs it once instead of hunting for a test.)
+      # (A run red because GitHub dropped the shards or this job, Nov 9 audit F2, or a shard was cut at its time limit: said plainly.
+      # Never "No test failed": it said so on Dec 24 over a cut shard with 14 failed tests.)
       - name: The plan and every shard green
         if: ${{ needs.plan.result != 'success' || needs.shard.result != 'success' }}
         env:
@@ -241,7 +244,7 @@ jobs:
           SHARD: ${{ needs.shard.result }}
         run: |
           if [ "$PLAN" = "success" ] && [ "$SHARD" != "failure" ]; then
-            echo "### No test failed: the shards were $SHARD (GitHub didn't run them). Re-run this run once." >> "$GITHUB_STEP_SUMMARY"
+            echo "### The shards were $SHARD: one stopped before its tests ended, or GitHub didn't run it. Read what failed above and that shard's log first, then re-run this run once." >> "$GITHUB_STEP_SUMMARY"
           fi
           exit 1
 

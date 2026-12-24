@@ -153,7 +153,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     "flaky": the summary lists it first, and **on main it turns the run red** (the `result` job's "No flaky test on
     main", Nov 10, audit F1): fix it at its cause from its trace, never with a longer wait or a retry. A PR isn't held
     up by one. The summary's title says which red it is (Nov 12, audit Q3): "red: flaky only (N)" (fix the flakes) or
-    "red: N failed" (a real failure: find its cause or revert). A red run with no failed test (GitHub dropped shards): "Re-run failed jobs" once.
+    "red: N failed" (a real failure: find its cause or revert). A red run with no failed test (GitHub dropped shards): "Re-run failed jobs" once. A shard cut at its 60 minutes
+    keeps its record too since Dec 24 ("interrupted", with the tests that had failed): read those before the one re-run. The shard's build step is cut at 2 minutes, so a machine
+    far too slow is let go before its tests start ([decision](../decisions/2026-12-24-slow-machine.md)).
   - **A page that stops answering names its code** (Nov 24, `docs/decisions/2026-11-24-renderer-watchdog.md`): Playwright's `expect`
     makes its first check with no timeout, so a hung page holds a 5 s expect until the test's 5-minute timeout, with no trace (moo.spec
     Nov 20, boss-bar.spec Nov 24). `watchRenderer` in `e2e/helpers.ts` watches every test's `page`: a ping every 10 s, and one unanswered
