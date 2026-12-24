@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 24, 2026 (12:35 UTC), the end of the ninth shift. Layout fixes 14, 15, 16 and 17 are answered: all four can merge, and 15 is on main (`2dd11fbde`). Still open on main with no fix waiting: 24, 126, 127 to 129 (going to layout fixes 18) and the new 130 to 132. Findings 106 to 125 stay in the list until they're seen fixed on main. Newest main checked: `0f9092e49`.
+**Last update:** December 24, 2026 (15:15 UTC), the tenth shift. Findings 106 to 125 were looked at again on main: 17 are fixed (section 5), and a small part is left of 107, 115 and 122. Layout fixes 18 waits for its next sha (136 and two small ones). 126 and 130 to 135 are with layout fixes 17b. Newest main checked: `ef91f9ed6`.
 
 ## 1. The sizes
 
@@ -28,27 +28,11 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Fixed in #1679,** not on main yet. | [1100 × 800](found/24-computer-1100x800.webp) |
-| 111 | The Battle Tower with friends, between a floor's room and its battle | all sizes seen: 440 × 786 and 1886 × 959, light and dark | **The page for inviting friends flashes up for 0.4 to 0.75 seconds:** "Lobby RCKCS", a code, "Share invite link", "Start with 3 players". Everyone in the party sees it, before every floor. The floor's battle should follow the room at once. | [Picture](found/2026-12-24-tower-party-lobby-flash.png) (middle) |
-| 112 | The players' list in a boss battle with others, from the 4th move | 440 × 786 and 390 × 844 | The best rating wears a flame, and the flame pushes it against the next number: 1942 and 0 read "19420" (0.3 px between them, 5.3 px in the other rows). | [Picture](found/2026-12-24-players-list-rating-and-bubble.png) (left) |
-| 106 | A boss battle with others: a tower party's floor, a raid, a battle with bots from the boss picker, the Hidden Boss | every phone and the upright tablet; computers are fine | Your champion's first line lies over your own row in the players' list for 6 to 7 seconds at the start. A line of two rows or more hides your name, your points and the player under you. So does his word about a boss's power, for 4 seconds. **Every later line does it too, all battle long** ("They want your queen. Move her or put a guard on her!"), and it covers the top of the Chat tab as well. In the tower only his save keeps quiet for this reason. | [Picture](found/2026-12-24-raid-line-covers-you.png), [in a tower party](found/2026-12-24-players-list-rating-and-bubble.png) (right) |
-| 119 | Squads with a party, "Back to your party" after a match | all sizes seen: 440 × 786 and 1886 × 959, light and dark | **Another card flashes up first.** For 0.07 to 0.09 seconds, longer on a slow connection, the card for players without a party shows ("Squads party", "Create a party", a box for a code). Then your party grows out of it, on a computer in two jumps. | [Picture](found/2026-12-24-squads-party-card-flash.png) (second frame) |
-| 120 | A 1 v 1 when the other player offers a draw | phones: from 13 letters in their name at 440 × 786, from 9 at 390 × 664, from 6 at 360 × 640, any name at 320 × 568 | **"Decline" drops to a second row, and the chat under it jumps down 28 to 48 px,** so its text box is cut by the screen's bottom edge. Eric's rule: nothing shifts. | [Picture](found/2026-12-24-1v1-draw-offer-and-names.png) (first three) |
-| 121 | A 1 v 1 at Rapid 10+5 | 390 × 664 and 360 × 640 | Long names are whole in the vote and cut once the game starts ("Bartholomew …", "Maximilian W…"). At Blitz they stay whole. | [Picture](found/2026-12-24-1v1-draw-offer-and-names.png) (fourth, and Blitz beside it) |
 | 127 | A 50 v 50 or a raid from the queue, the page loaded again in the middle | 440 × 786 and 1886 × 959, 12 of 12 reloads | **The queue's page comes back first:** "1 / 100, Finding players", for 0.25 to 1 second. | [Picture](found/2026-12-24-back-into-match-flash.png) (left) |
 | 128 | The same, and the app opened again from home | 1886 × 959, 7 of 7; phones less | **Then a page with only the players' list, no board and no boss,** for 0.5 to 1.4 seconds. On a phone the board was missing for 0.5 to 1.8 seconds (an empty page, seen on film once), and a raid's list starts as one row for about 0.3 seconds. | [Picture](found/2026-12-24-back-into-match-flash.png) (middle, and a raid on the right) |
-| 124 | A 50 v 50, "Play again" after the match | 440 × 786 and 1886 × 959 | **Home flashes up between the result and the queue,** for 0.05 to 0.1 seconds. | [Picture](found/2026-12-24-crowd-play-again-flash.png) (middle) |
 | 126 | The Chat tab in a boss battle with others | 390 × 664 and 360 × 640 | The messages have a strip 8 px high, so none can be read. At 440 × 786 it is 50 px, two lines. | [Picture](found/2026-12-24-fixes-15-back-dead.png) (last) |
-| 113 | The Battle Tower with friends, the page after a floor | 1886 × 959 | "Back to the tower", the page's only way on, is cut in half by the window's bottom edge, under an empty chat box. | [Picture](found/2026-12-24-tower-party-small-ones.png) (top) |
-| 114 | The same page | 440 × 786 and 1886 × 959 | "Unranked: fewer than 2 real players, so your ranking didn't change." It says so to three real players, on floors that never count for ranking. | [Picture](found/2026-12-24-tower-party-small-ones.png) (top) |
-| 115 | The chat in a match and on its result | 440 × 786 and 1886 × 959 | A message may have 80 letters, but only its first 25 to 60 show ("Good luck everyone, and please so…"), with empty room above it. Nothing opens the rest. | [Picture](found/2026-12-24-tower-party-small-ones.png) (bottom left) |
-| 107 | The Battle Tower's clerk | 440 × 786 and 1886 × 959 | His card opens over the words he has just said and cuts them. His bubble also covers the top half of his own name tag. | [Picture](found/2026-12-24-main-walk-small-ones.png) (right) |
-| 108 | Settings | 440 × 786 | "Sign out everywhere …" and "Download my data …" fill their row, and the "›" stands alone on a second one. | [Picture](found/2026-12-24-main-walk-small-ones.png) (left) |
-| 109 | Your profile | 1886 × 959 | "Friends" stands alone under "Edit name & icon" and "Open locker". | [Picture](found/2026-12-24-main-walk-small-ones.png) (left) |
-| 110 | Shop, the Crates tab | 1886 × 959 | Thirteen boss tokens in a row and the 14th alone under them. | [Picture](found/2026-12-24-main-walk-small-ones.png) (left) |
-| 116 | The clerk's card with friends in the party; the names on the board after a move | 440 × 786, the card also 1886 × 959 | The four seats cut names from about 10 letters ("Maximilian …", "Bartholom…"). On the phone's board a long name breaks inside a word ("Maximilia / n Wolfe"). | [Picture](found/2026-12-24-tower-party-small-ones.png) (bottom right) |
-| 117 | "Go to inventory" in the Welcome window | computers | It opens the Crates page without the side menu and the friends column. Their places stay empty, and a crate's colored background stops short of both edges. Eric's rule (Dec 22): a computer page keeps its two columns. | [Picture](found/2026-12-24-inventory-without-menu.png) |
-| 118 | The Battle Tower's shop | 440 × 786 and 1886 × 959 | The title "Shop" stands 3 to 4 px higher than the back button and the purse beside it. | none |
-| 125 | The end of a 50 v 50 that somebody left | seen at 1886 × 959 | The top says "1st of 99", the list under it "All 100". | none |
+| 115 | The chat in a lobby you made, before the match | phones, seen at 440 × 786 | A message may have 80 letters, but only its first 25 to 35 show, with an empty line above it. Nothing opens the rest. (Fixed in the match and on its result, and right on computers.) | [Picture](found/2026-12-24-main-left-of-106-to-125.png) (middle) |
+| 107 | The Battle Tower's clerk | 440 × 786 and 1886 × 959 | His bubble covers the top half of his own name tag. (His card no longer opens over his words.) | [Picture](found/2026-12-24-main-left-of-106-to-125.png) (left) |
 | 129 | Play again or PLAY when the server fails with an answer that isn't its own | 440 × 786 | Home says "Unexpected token 'o', "no" is not valid JSON" under PLAY. Made by hand: every answer of `/api/play` replaced by a bare 500. | [Picture](found/2026-12-24-server-error-words.png) |
 | 130 | The Squads party's card, for its leader | 320 × 568 | **PLAY is a strip 24 px high** (56 on every larger phone), Leave the party runs 11 px off the bottom until you scroll, and the players' rows stick out about 8 px to the right of the buttons. | [Picture](found/2026-12-24-party-card-320.png) (320, then 360 as it should be) |
 | 136 | A 1 v 1 in play, the app closed and opened at its front page | seen at 440 × 786 | **There is no way back into the game,** and home says nothing about it, while the other player's game goes on. Only the game's own address leads back. On layout fixes 18 the 50 v 50, the raid, Squads and a tower floor take you back in from home; not tried on main. | [Picture](found/2026-12-24-fixes-18-duel-home.png) (first and last) |
@@ -57,27 +41,14 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 135 | A done weekly quest on the end pages | the same four sizes | "10/10 ✓" breaks, and the check stands alone on a second row. "3/3 ✓" fits. | [Picture](found/2026-12-24-end-page-390x664.png) (first two) |
 | 131 | A raid's end page | 440 × 786 | **Play again ends 4 to 29 px past the bottom** when a friend stayed or the raid was full of bots, with Home below it; when the friend had left, only Home is past it, by 17 px. In short test games: with real XP and coins the height may differ. | [Picture](found/2026-12-24-fixes-17-end-page.png) (the last two) |
 | 132 | The Chat tab in a raid with others | 320 × 568 | **The message field is 4 px wide,** so you can't see what you type (73 px at 360 × 640, 175 at 440 × 786). | [Picture](found/2026-12-24-fixes-14-chat-open.png) (the first two) |
-| 122 | Home, while your party is in line for Squads | 440 × 786 and 1886 × 959 | The gray line over PLAY says "Solo queue: bots fill any empty seat after 8 s", right under "Party · 2 of 32 in the lobby". | [Picture](found/2026-12-24-squads-party-card-flash.png) (last) |
-| 123 | A 1 v 1 on the narrowest phone | 320 × 568 only | "Good luck!" and "Nice move!" run out of their tiles into the next one. "Bartholomew King's first move: 19 s" puts its "s" alone on a second line, and what is under it moves down. | [Picture](found/2026-12-24-1v1-draw-offer-and-names.png) (last) |
+| 122 | Home, while your party is in line for Squads and a friend leads it | 440 × 786 and 1886 × 959 | The gray line over PLAY says "Tap a game mode to get started", though the search is running. (Fixed for the leader: "Bots fill the empty seats in your lobby after 8 s".) | [Picture](found/2026-12-24-main-left-of-106-to-125.png) (right) |
 
 ### The causes, for the helper who fixes them
 
 Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are suggestions from reading the code. None has been tried.
 
-- **106, the champion's first line.** `components/LastStand.tsx` has `quiet` for his save on a party's floor (`!!match.party && layout.strip`, `screens/Crowd.tsx`). His first line (`VoiceBubble`,
-  `components/BossDock.tsx`) has nothing like it. Smallest fix: keep him quiet too while the players' list is under his bubble.
-
-- **111, the lobby's flash.** `App.tsx`, `renderPhase`, `case "lobby"`: a tower party's floor starts as a lobby, so `LobbyScreen` is drawn until the server begins. Smallest fix: for a party's floor, keep the
-  floor room or show the battle's own loading screen there, as the way into a battle alone does.
-- **112, the rating.** `.t-elo .glyph-fire` in `styles.css`: the flame and the number are wider than the list's rating column on a phone, and spill to its right. Smallest fix: a wider column in the small list, or the flame out of the
-  row's flow.
-- **113, "Back to the tower".** `screens/Results.tsx`: a raid's buttons were moved above its chat on Dec 22 for the same reason (`overChat`). `<TowerResult>` still comes after it.
-- **114, "Unranked".** `screens/Results.tsx`: the line is left out for a boss battle only when a device runs it (`match.serverPaced || !bossResult`). A party's floor is run by the server.
 - **115, a long message.** `.qline` in `styles.css` is one line (`white-space: nowrap`), and `.qline-text` ends in dots. Smallest fix: let the words wrap where the feed scrolls.
-- **119, the party card's flash.** `App.tsx`, `joinParty`: it opens the sheet (`setPartyOpen(true)`) and only then asks the server whether the party is still there (`await partyStatus(code)`), so `PartySheet` is drawn with no party. `openParty` (home's Party with a party you still have) goes the same way. Smallest fix: with a party on its way, draw the party's own card with its code and empty seats, or open the sheet once the party has answered.
-- **120, the draw offer.** `.dv-draw` in `styles.css` wraps (`flex-wrap: wrap`), and `.dv-draw-slot` has a least height, not a fixed one (its comment says "one button's height whatever it holds"). Smallest fix: no wrap, and let the words shrink (`useFitLines`) or say "Offers a draw": their name stands over the board anyway.
-- **121, names at Rapid.** `screens/Duel.tsx`, `DuelStrip`: `useFitLines` measures again when the name, the rank, the flag or "away" changes, not when the clock does. In the vote it reads "–:––"; "10:00" is wider and takes 8 to 9 px of the name. Smallest fix: add the clock's number of characters to the words it watches. The test for long names (`e2e/ranked-1v1.spec.ts`) resizes the window, which measures again, so it can't see this.
-- **122.** `screens/Home.tsx`, the Squads line: `party` there is what is picked on home, not the line you are in.
+- **122.** `screens/Home.tsx`, `hint`: with no mode picked it is always `home.tapMode`, and a friend in a party has picked none. Smallest fix: while a search runs, say what the leader's page says.
 
 - **24, the small board from 1100 px.** From 1100 px the page has three columns: the players' list, the board, and the moves with the chat. The two side columns keep
   their width, so the board only gets what is left. The height makes no difference: we measured 640 to 1080 px. These are the sizes in px:
@@ -200,7 +171,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live, in the director's order. Waiting for shift 10: layout fixes 18 (findings 127 to 129: `watch-backin`, `watch-playagain`), 17b (findings 131 and 132: `watch-endalone`, `watch-raidend`, `watch-champbox` with `CB_CHAT=1`), the two languages Fit branches, and sign-up on its final sha. After that 126, and 130 (`watch-partyfit`).
-2. Findings to see again on main: 106 to 125 once layout fixes 14, 16 and 17 are in (15 is), and 24 once #1679 is in (`watch-columns`).
+2. Findings to see again on main: 126 and 130 to 135 once layout fixes 17b is in, 136 once layout fixes 18 is, and 24 once #1679 is in (`watch-columns`).
 3. **Measure letters in the headless shell,** as GitHub does: `PW_CHROME=/opt/pw-browsers/chromium_headless_shell`. It draws words 2 to 4% wider than full Chromium. Say which one you used.
 4. **To see what a frame really showed, read after its paint.** A browser runs every `requestAnimationFrame` step first, then paints. A tool's own step often runs before the game's, so it reads boxes the game is about to move, and reports a jump or a cover nobody saw. `cover` in `watch-saychat.ts` does it right: its frame step only posts a message (`MessageChannel`), and the message's handler, which runs after the paint, does the measuring. `watch` in `watch-champbox`, `watch-drawoffer` and `watch-partycard` still read in the step itself: check anything they show for a single frame with the other way before calling it a finding.
 5. A small one to look at, on main too: on the small phone and the upright tablet, the narrator's box lies on the champion's speech bubble for 1 to 4 seconds at about ten steps of the Boss Battle and four of the tower.
@@ -322,6 +293,15 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 - **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
   drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
+
+**Fixed, and seen right on main at `c0f22471` and `ef91f9ed6` (December 24), light, mostly at 440 × 786 and 1886 × 959:**
+- 106, the champion's words over the list and the chat. In about 19,000 frames his box covered something in two, 34 px on an open picker, and never the chat field.
+- 108, 109, 110: Settings' "›" stays with its last word, the profile's three buttons share a row, and the boss tokens stand 7 and 7 on a phone and 14 in a row on a computer.
+- 111, the lobby's flash between a tower floor's room and its battle: not shown in any frame. One run at each of the two sizes.
+- 112, the rating's flame. Every row has 7.3 px before the next number (390 × 844 and 440 × 786).
+- 113 and 114, the page after a tower floor. 116, the names on the clerk's seats: whole on two rows.
+- 117, "Go to inventory" keeps the side menu and the friends column. 118, the tower shop's title is level with the back button, to a pixel or so.
+- 119, 120, 121, 123, 124 and 125: the party card's flash, the draw offer, the names at Rapid, the 1 v 1 at 320 × 568, home between two 50 v 50s, and the count at the end of one.
 
 **Fixed, and seen right on main at `5645d26e` (December 24), light:**
 - 99, the lobby's flash before the Battle Tower tutorial. One run at each of the nine sizes: the door's black, then the tutorial, nothing in between.
