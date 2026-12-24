@@ -7,3 +7,10 @@
   rest is as before. Every card in every room gets this, so none is drawn for a frame in the wrong spot.
 - **Not done:** a longer wait before he talks. It would hide the fault and slow every step.
 - **Checks:** none changed. `tutorial-still.spec` guards it.
+
+## The story
+
+In the Battle Tower's tutorial the clerk's card opens and the narrator picks his place beside its Continue button. The room put a new card in its
+place on the next frame it drew, so until then the card stood in the corner, where the last one had been. The tutorial starts his line from an
+effect, and Preact runs effects after 35 ms when no frame comes. On a slow machine he chose his place by the card in the corner, then jumped
+across the screen. The walk through the tutorial failed on main and passed on its retry. The fault was older than the pull request it showed up after.

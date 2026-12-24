@@ -800,6 +800,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   something during a turn is sent with `remember` false and sent again after the turn, never kept in its place.
 - **A new key is a new canvas, so it's drawn again** (Dec 24, [story](../docs/history/lessons.md#the-woodpecker-that-left-after-his-first-peck-dec-24-2026)):
   the effect that draws a canvas depends on whatever its `key` does. A test of a drawn figure reads its pixels, after the moment that changes it.
-- **What shows is in its place already** (Dec 24, [story](../docs/history/lessons.md#the-narrator-who-read-the-card-a-frame-early-dec-24-2026)):
+- **What shows is in its place already** (Dec 24, [story](../docs/decisions/2026-12-24-card-in-place.md#the-story)):
   a thing placed by a frame loop is placed in a layout effect as it opens too. An effect can run before the next frame (after 35 ms), so nothing may
   count on a frame having been drawn. To see such a fault, slow the browser (`Emulation.setCPUThrottlingRate`, 3); a busy machine didn't show it.

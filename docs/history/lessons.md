@@ -1910,10 +1910,3 @@ and dropping found it, along with a second bug in one match of eleven: after the
 Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new key, which makes a new, empty canvas, and he was drawn only on
 the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
 visible too. The browser hunt found it by comparing the screen before a reload with the one after.
-
-## The narrator who read the card a frame early (Dec 24, 2026)
-
-In the Battle Tower's tutorial the clerk's card opens and the narrator picks his place beside its Continue button. The room put a new card in its
-place on the next frame it drew, so until then the card stood in the corner, where the last one had been. The tutorial starts his line from an
-effect, and Preact runs effects after 35 ms when no frame comes. On a slow machine he chose his place by the card in the corner, then jumped
-across the screen. The walk through the tutorial failed on main and passed on its retry. The fault was older than the pull request it showed up after.
