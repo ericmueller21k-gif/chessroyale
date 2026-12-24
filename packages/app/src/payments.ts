@@ -2,6 +2,7 @@ import { BUY_LINES, PAYMENTS, buyBandOf, cratesFor, type AgeClosed, type BuyPack
 import { api, newRequestId, priceNow, refreshProfile } from "./account.ts";
 import { locale, num, t } from "./i18n/index.ts";
 import { usd } from "./i18n/shop-parts.tsx";
+import { fromServer } from "./i18n/server-line.ts";
 
 /**
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
@@ -77,7 +78,7 @@ export function packTap(status: BuyStatus | null, packId: string): PackTap {
   if (!status) return { kind: "wait" };
   const pack = status.packs.find((p) => p.id === packId);
   if (!pack) return { kind: "line", line: t("coins.noPack"), held: false };
-  if (pack.line) return { kind: "line", line: pack.line, held: status.held };
+  if (pack.line) return { kind: "line", line: fromServer(pack.line), held: status.held };
   // (The checkout gets the server's pack, its coins and price: review M2.)
   return status.askBand ? { kind: "band" } : { kind: "checkout", pack };
 }
@@ -275,13 +276,14 @@ export async function startStripeCheckout(pack: { id: string; cents: number }, r
   return r.url;
 }
 
-/** What the way back from Stripe answers: the coins added, still confirming, or why not (the server's line). */
+/** What the way back from Stripe answers: the coins added, still confirming, or why not (the server's line, in the language shown). */
 export type PaidAnswer = { status: "paid"; coins: number; first: boolean } | { status: "pending"; message: string } | { status: "ended"; message: string };
 
 /** Back from Stripe's page: the server credits the account's own checkout from Stripe's word (never from this address's). */
 export async function confirmPaid(session: string): Promise<PaidAnswer> {
   const r = await api<PaidAnswer>("/api/buy/paid", { method: "POST", body: JSON.stringify({ session }) });
-  if (r.status === "paid") await refreshProfile().catch(() => undefined);
+  if (r.status !== "paid") return { ...r, message: fromServer(r.message) };
+  await refreshProfile().catch(() => undefined);
   return r;
 }
 

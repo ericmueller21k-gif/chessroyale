@@ -54,6 +54,12 @@ const rectOf = (p: Page, sel: string): Promise<Box> =>
     const r = el.getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height };
   });
+/** The first of each, in one read of the page. */
+const rectsOf = (p: Page, ...sels: string[]): Promise<Box[]> =>
+  p.evaluate((all) => all.map((sel) => {
+    const r = document.querySelector(sel)!.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }), sels);
 const meets = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!;
 /** Waits until your pawn has stopped (its square the same for a while). */
@@ -349,17 +355,18 @@ test("new messages: the same box as always on that fades: the lines show when a 
   const gone = await rectOf(page, ".tc-line");
   expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, { x: gone.x + 20, y: gone.y + gone.h / 2 }), "a faded line takes no taps: the map's").toBe("CANVAS");
 
-  // The next message brings the box back with only what's new; the faded lines wait.
+  // The next message brings the box back with only what's new; the faded lines wait. (From here the tap has `fadeAfterMs` to land: on a slow
+  // machine each read of the page takes a second or two, so the box and the line are measured in one read.)
   await say(page, "Sparky", "something new now", "kid");
   await expect(log(page)).toHaveCSS("opacity", "1");
   await expect(page.locator(".tc-line")).toHaveCount(1);
   await expect(page.locator(".tc-line")).toHaveText(/Sparky: something new now$/);
-  expectSameBoxes(await rectOf(page, ".town-chat"), b0);
+  const [chat, only] = await rectsOf(page, ".town-chat", ".tc-line");
+  expectSameBoxes(chat!, b0);
 
   // A tap while the lines show opens typing, and the box is "high text" until you finish: every line of the last 5 minutes comes back (the
   // faded ones too), nothing fades (not after the wait), it scrolls; the icon doesn't change (one bubble green: it's a temporary thing).
-  const only = await rectOf(page, ".tc-line");
-  await tapAt(page, only.x + only.w - 8, only.y + 6);
+  await tapAt(page, only!.x + only!.w - 8, only!.y + 6);
   await expect(box).toHaveAttribute("data-typing", "1");
   await expect(box).toHaveAttribute("data-blur", "1");
   await expect(page.locator(".tc-form input")).toBeVisible();

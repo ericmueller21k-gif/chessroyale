@@ -40,6 +40,7 @@ interface Files {
   dungeon: typeof import("./dungeon/en.json");
   colosseum: typeof import("./colosseum/en.json");
   claw: typeof import("./claw/en.json");
+  server: typeof import("./server/en.json");
 }
 export type Area = keyof Files;
 export type Key = { [A in Area]: Exclude<keyof Files[A], "default"> }[Area];

@@ -116,7 +116,7 @@ export function takePlace(key: string, path = location.pathname): unknown {
 
 /** This page's build (vite.config.ts's `__APP_VERSION__`, as version.json names it); "dev" on the dev server, which has no version.json. */
 declare const __APP_VERSION__: string | undefined;
-const MINE = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
+export const MINE = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
 
 /**
  * The server's build against this page's (`/version.json`): "another" (a deploy has landed since this page loaded), "same", or null:

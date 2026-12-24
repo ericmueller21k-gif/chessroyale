@@ -1,6 +1,7 @@
 import { lang, locale, t, type Key } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import {
   WEEKLY_CUP,
   WEEKLY_CUP_TEXT,
@@ -116,7 +117,7 @@ if (typeof document !== "undefined")
 /** The shared list (null until the first answer). Any screen using it keeps the poll going. */
 export function useEvents(): CupList | null {
   const [, redraw] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = () => redraw((n) => n + 1);
     listeners.add(f);
     if (!list || listeners.size === 1) void refreshEvents();
@@ -300,7 +301,7 @@ export function cupLine(sent: string): string {
   const [a, , , have] = (sent.match(/\d+/g) ?? []).map(Number);
   if (a !== undefined && sent === young(a)) return t("events.why.young", { n: a });
   if (a !== undefined && have !== undefined && sent === games(have, a)) return t("events.why.games", { need: a, have });
-  return sent;
+  return fromServer(sent);
 }
 
 /** "Sat, Dec 5 · 1:00 PM CST": a start in the device's own time zone. */

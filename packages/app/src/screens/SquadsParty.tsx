@@ -1,12 +1,14 @@
 import { restLine } from "../rest-words.ts";
 import { t } from "../i18n/index.ts";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SQUADS } from "@chessroyale/core";
 import { FdButton } from "../components/FrontDoor.tsx";
 import type { PartyClient } from "../squads.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { InviteFriends } from "../components/Friends.tsx";
 import { JoinCode } from "../components/JoinCode.tsx";
 import { rich } from "../i18n/rich.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -44,8 +46,7 @@ export function PartySheet({
   useServerStatus();
   const resting = isPaused("squads") ? restLine("squads") : null;
   const [copied, setCopied] = useState(false);
-  const [, redraw] = useState(0);
-  useEffect(() => party?.subscribe(() => redraw((n) => n + 1)), [party]);
+  useRedrawOn(party);
   // Escape closes it from its first frame (a layout effect: an effect waits for a paint, and an Escape pressed
   // meanwhile was lost), and as the ✕ does now: the latest onClose, which leaves the party made since it opened.
   const close = useRef(onClose);
@@ -120,7 +121,7 @@ export function PartySheet({
             {p?.state === "queueing" ? (
               <div class="sq-party-state" role="status">
                 <strong>{t("party.finding")}</strong>
-                {p.busy && <span class="muted small">{p.busy.message}</span>}
+                {p.busy && <span class="muted small">{fromServer(p.busy.message)}</span>}
                 {party.isLeader && (
                   <FdButton class="small" onClick={() => party.cancel()}>
                     {t("common.cancel")}

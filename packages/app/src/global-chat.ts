@@ -1,5 +1,6 @@
 import { sayWords } from "./say-words.ts";
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { isBlocked } from "./friends.ts";
 import { GLOBAL_CHAT, chatSay } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
@@ -166,7 +167,7 @@ export class GlobalChatStore {
         this.error = chatBlockText(body.block);
       } else {
         if (typeof body.retryMs === "number") this.waitUntil = Date.now() + body.retryMs;
-        this.error = body.message ?? t("chat.failed", { code: res.status });
+        this.error = fromServer(body.message) ?? t("chat.failed", { code: res.status });
       }
     } catch {
       this.error = t("chat.noReach");

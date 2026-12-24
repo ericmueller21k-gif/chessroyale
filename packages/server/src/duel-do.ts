@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
-import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid, pairWinShare } from "@chessroyale/core";
+import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid, pairWinShare, SERVER_LINES } from "@chessroyale/core";
 import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
 import { accountOr503, isSignedIn, signInRequired, withSecrets } from "./api.ts";
@@ -404,17 +404,17 @@ export class DuelGame extends DurableObject<Env> {
     const color: Color | null = account?.id === players.w.uid ? "w" : account?.id === players.b.uid ? "b" : null;
     if (new URL(request.url).searchParams.get("watch") === "1") {
       // (A Weekly Cup game too, Dec 3: every one can be watched from its event's page.)
-      if (!this.record.town && !this.record.event) return refusedSocket(WATCH_REFUSED.notAllowed, "This game can't be watched.");
+      if (!this.record.town && !this.record.event) return refusedSocket(WATCH_REFUSED.notAllowed, SERVER_LINES.cantWatch);
       // (Never by its own players, Dec 3: the ranked audit's issue 2, a player reading their opponent before connecting.)
-      if (color) return refusedSocket(WATCH_REFUSED.notAllowed, "You're playing in this game.");
-      if (this.watchers().length >= TOWN_TABLES.watchersMax) return refusedSocket(WATCH_REFUSED.full, "Too many are watching this game.");
+      if (color) return refusedSocket(WATCH_REFUSED.notAllowed, SERVER_LINES.ownGame);
+      if (this.watchers().length >= TOWN_TABLES.watchersMax) return refusedSocket(WATCH_REFUSED.full, SERVER_LINES.manyWatching);
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
       pair[1].serializeAttachment({ color: null, watch: true } satisfies Attached);
       countCall("duel.watch");
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
-    if (!color) return new Response(JSON.stringify({ message: "This game is between two other players." }), { status: 403 });
+    if (!color) return new Response(JSON.stringify({ message: SERVER_LINES.othersGameHere }), { status: 403 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
@@ -551,7 +551,7 @@ export class DuelGame extends DurableObject<Env> {
     }
     if (!msg || typeof msg !== "object" || msg.t !== "hello") {
       try {
-        ws.close(1008, "Watching only.");
+        ws.close(1008, SERVER_LINES.watchingOnly);
       } catch {
         // Already gone.
       }

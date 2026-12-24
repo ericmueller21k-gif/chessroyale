@@ -15,7 +15,9 @@ import { ChatText, EmojiPicker, sayLabel } from "../chat-emoji.tsx";
 import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
+import { useRedrawOn } from "../hooks.ts";
 import { DEFAULT_ICON } from "../glyph-art.ts";
+import { cutTownText, withChatCode } from "../town/chat-net.ts";
 import { media } from "../media";
 
 /**
@@ -222,7 +224,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         <EmojiPicker
           onPick={(code) => {
             const d = kept.draft;
-            setDraft(`${d}${d && !d.endsWith(" ") ? " " : ""}${code} `.slice(0, 200));
+            setDraft(withChatCode(d, `${d}${d && !d.endsWith(" ") ? " " : ""}${code} `, GLOBAL_CHAT.maxChars));
             setPicker(false);
             field.current?.focus();
           }}
@@ -253,12 +255,17 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
             type="text"
             enterKeyHint="send"
             autoComplete="off"
-            maxLength={200}
             aria-label={t("chat.sendMessage")}
             placeholder={why ?? t(!chat.hasTeams() ? "chat.sendMessage" : chat.to === "team" ? "chat.messageTeam" : "chat.messageAll")}
             disabled={shut}
             value={shut ? "" : draft}
-            onInput={(e) => setDraft(e.currentTarget.value)}
+            onInput={(e) => {
+              // (It stops at the server's own limit, as the town's: it took 200, and past 80 the message was refused and lost. Dec 24.)
+              const el = e.currentTarget;
+              const cut = cutTownText(el.value, GLOBAL_CHAT.maxChars);
+              if (cut !== el.value) el.value = cut;
+              setDraft(cut);
+            }}
             onKeyDown={(e) => e.key === "Escape" && setPicker(false)}
           />
         )}
@@ -476,7 +483,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   const feed = useRef<HTMLDivElement>(null);
   // (The buttons are the profile's picks: redraw if they change, e.g. picked in your profile during the match.)
   const [, redraw] = useState(0);
-  useEffect(() => onAccountChange(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   // A name's menu and the options stay open across the match's screens: they're the chat's, not this panel's.
   const menu = chat.menuFor;
   const setMenu = (id: string | null) => {
@@ -712,8 +719,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
 
 /** Chat's switches: chat off, and the players muted this match. */
 function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: MatchChat; onDone: () => void }) {
-  const [, redraw] = useState(0);
-  useEffect(() => onPrefsChange(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onPrefsChange);
   const muted = chat.mutedIds();
   const turnOn = useTurnChatOn();
   return (
@@ -759,7 +765,7 @@ export function UnderBoard({ match }: { match: GameView }) {
   const phone = useMedia(LOCKED_PHONE);
   const mid = useMedia(CROWD_MID);
   const [view, setView] = useState<UnderBoardView>(underBoardView);
-  useEffect(() => onPrefsChange(() => setView(underBoardView())), []);
+  useLayoutEffect(() => onPrefsChange(() => setView(underBoardView())), []);
   // A phone's 50 v 50, and a small computer window's: one box for the whole match (KeptBox), with or without chat.
   if ((phone || mid) && isCrowdFifty(match)) return <KeptBox match={match} chat={chat} />;
   // (Its own fold arrow, on the same view.)
@@ -870,7 +876,7 @@ function KeptBox({ match, chat }: { match: GameView; chat: MatchChat | null }) {
  */
 function CrowdBox({ match, chat, box }: { match: GameView; chat: MatchChat | null; box: HTMLDivElement }) {
   const [view, setView] = useState<UnderBoardView>(underBoardView);
-  useEffect(() => onPrefsChange(() => setView(underBoardView())), []);
+  useLayoutEffect(() => onPrefsChange(() => setView(underBoardView())), []);
   const [on, setOn] = useState(() => chatTabOn.get(match) ?? false);
   const show = (c: boolean) => {
     chatTabOn.set(match, c);

@@ -1,4 +1,4 @@
-import { FRIENDS, FRONT_DOOR, CAPACITY, isInviteSetting, levelOf, type FriendsState, type InviteKind, type InviteSetting, type PlayerSearchEntry } from "@chessroyale/core";
+import { FRIENDS, FRONT_DOOR, CAPACITY, isInviteSetting, levelOf, type FriendsState, type InviteKind, type InviteSetting, type PlayerSearchEntry, SERVER_LINES } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { readTogether } from "./reads.ts";
 import { cancelPairStatement } from "./trades.ts";
@@ -71,7 +71,7 @@ export const FRIENDS_COLUMNS = [
 
 export const FRIEND_TEXT = {
   self: "That's you.",
-  noPlayer: "No such player.",
+  noPlayer: SERVER_LINES.noPlayer,
   guestTarget: "This player isn't signed in, so they can't add friends yet.",
   guestInvite: "This player isn't signed in, so they can't join online games yet.",
   unblockFirst: "You've blocked this player. Unblock them first.",

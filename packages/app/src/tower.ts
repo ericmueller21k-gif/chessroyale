@@ -6,6 +6,7 @@ import { accountReady } from "./boss-tokens.ts";
 import { squadWords } from "./tower-plan.ts";
 import { loadWords, t } from "./i18n/index.ts";
 import { listed } from "./i18n/list.ts";
+import { fromServer } from "./i18n/server-line.ts";
 
 /**
  * The Battle Tower's solo climb on this device (PR 10; docs/areas/battle-tower.md): the server's routes (`/api/tower`, PR 9: the run
@@ -216,6 +217,7 @@ async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
       // (No answer: as a server error.)
     }
     const plain = read && typeof read === "object" ? (read as Record<string, unknown>) : null;
+    if (typeof plain?.message === "string") plain.message = fromServer(plain.message);
     if (status >= 200 && status < 300 && plain) return { ok: true, body: plain as T };
     const busy = !body && isBusy(plain);
     if ((status === 0 || busy || (status >= 500 && status !== 503)) && tries === 0) {

@@ -1,7 +1,9 @@
 import { t } from "../i18n/index.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { CROWD_PARTY_MAX, DEFAULT_SETTINGS, modeSettings } from "@chessroyale/core";
 import type { MatchChat } from "../chat.ts";
+import { useRedrawOn } from "../hooks.ts";
 import type { PartyClient } from "../squads.ts";
 import { InviteSheet } from "../components/Friends.tsx";
 import { QueueScreen, type PartySlot, type QueueParty, type QueueView } from "./Queue.tsx";
@@ -54,7 +56,7 @@ export function CrowdPartyScreen({
   const [, setTick] = useState(0);
   const [sheet, setSheet] = useState(false);
   // (Every change to the party, and a second's tick so an invite that lapses turns back into a "+" without a message.)
-  useEffect(() => client.subscribe(() => setTick((n) => n + 1)), [client]);
+  useRedrawOn(client);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(t);
@@ -77,7 +79,7 @@ export function CrowdPartyScreen({
     leaderName: client.isLeader ? t("common.you") : (leader?.name ?? t("party.theLeader")),
     leading: client.isLeader,
     idle: !searching && !asking,
-    ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: p.busy.message } : { busy: null } } : {}),
+    ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: fromServer(p.busy.message) } : { busy: null } } : {}),
     onInvite: () => setSheet(true),
     onFind: () => client.queue(),
     onCancel: () => client.cancel(),

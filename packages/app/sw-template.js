@@ -6,9 +6,9 @@ const FILES = __FILES__;
 // The Maia box (/engine/maia/: the worker, its runtime and the model, about 40 MB): not precached, but kept once
 // fetched (a battle that uses it, or the boss menu's prefetch), in a cache named by its files' contents.
 const MAIA = "__MAIA__";
-// Pictures (not precached: vite.config.ts's LAZY_FILES, the same test): kept in this version's cache the first time they're
-// shown, then answered from it. The landing page's demo video (/media/) streams from the network.
-const LAZY = /\.(png|jpe?g|webp|gif|avif)$/;
+// Pictures, and the fonts for letters English doesn't use (Dec 24) (not precached: vite.config.ts's LAZY_FILES, the same test): kept in
+// this version's cache the first time they're shown, then answered from it. The landing page's demo video (/media/) streams from the network.
+const LAZY = /\.(png|jpe?g|webp|gif|avif)$|-(cyrillic|extra)\.woff2$/;
 // The bosses' music (/music/, not precached: fetched after the town's first frame or when a battle needs it, music.ts): kept once
 // fetched in MUSIC_CACHE, which every version shares, each piece with its contents' hash (HASH_HEADER), and answered from it only
 // while that's the hash in MUSIC_HASHES (Nov 14): a deploy fetches again only the songs it changed.

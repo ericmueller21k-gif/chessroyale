@@ -1,7 +1,7 @@
 import { t, type Key } from "../i18n/index.ts";
 import { groupWords, packWords, sayWords } from "../say-words.ts";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   CHAT_PACKS,
   QUICK_CHAT,
@@ -19,6 +19,7 @@ import {
   type ChatSay,
 } from "@chessroyale/core";
 import { account, limitedGuest, onAccountChange, saveChatPicks } from "../account.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { play } from "../sound.ts";
 import { Glyph } from "./Glyph.tsx";
@@ -31,8 +32,7 @@ import { Glyph } from "./Glyph.tsx";
  * account at once, so it follows you like the rest of your profile.
  */
 export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?: boolean }) {
-  const [, rerender] = useState(0);
-  useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const shop = account().profile?.shop;
   // While a change is being saved: what the player chose (the account's picks once the server has answered).
   const [local, setLocal] = useState<ChatPicks | null>(null);

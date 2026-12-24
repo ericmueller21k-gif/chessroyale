@@ -1,4 +1,4 @@
-import { CAPACITY, WELCOME_GIFT, XP } from "@chessroyale/core";
+import { CAPACITY, WELCOME_GIFT, XP, SERVER_LINES } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { keyFor, opKeys } from "./ledger.ts";
 import { signedInSql } from "./signed-in.ts";
@@ -21,7 +21,7 @@ export const orElse = <T, F>(part: Promise<T>, fallback: F, log?: string): Promi
     return fallback;
   });
 
-const BUSY = { busy: true, message: "Servers are busy. Try again in a moment.", retryMs: CAPACITY.overload.retry.firstMs };
+const BUSY = { busy: true, message: SERVER_LINES.busy, retryMs: CAPACITY.overload.retry.firstMs };
 /** The answer to a read the overloaded database refused: the app asks again by itself, a little later (account.ts). `headers`: the answer's own (a cookie). */
 export function busyAnswer(headers = new Headers()): Response {
   headers.set("content-type", "application/json");

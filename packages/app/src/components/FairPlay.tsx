@@ -1,6 +1,7 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useReducer, useState } from "preact/hooks";
 import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import { enterBan, isBanned, onBanChange } from "../ban.ts";
+import { fromServer, loadServerWords } from "../i18n/server-line.ts";
 
 /**
  * Fair play's ban screen (Eric, Nov 13: "If you try to sign in, it would say your account has been banned. For more information,
@@ -23,15 +24,17 @@ export function useBanned(): boolean {
   return banned;
 }
 
-const [BEFORE, AFTER] = BANNED_LINE.split(SUPPORT_EMAIL) as [string, string];
-
 export function BanScreen() {
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  // (Its words may still be on their way, on a page that opens with it.)
+  useEffect(() => void loadServerWords().then(() => look(0)), []);
+  const [before, after] = fromServer(BANNED_LINE).split(SUPPORT_EMAIL);
   return (
     <main class="ban-screen">
       <p class="ban-line" role="alert">
-        {BEFORE}
+        {before}
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-        {AFTER}
+        {after}
       </p>
     </main>
   );

@@ -1837,6 +1837,19 @@ p {
   font-size: 9px;
   margin-right: 1px;
 }
+/* (The small lists' rating: its text 11 px at the most and its flame smaller, so a flame and four digits stay in the column, 4 px or
+   more clear of the power-ups, every row's right edge in one line. Dec 24: "1942" and "0" read as "19420".) */
+.tower-mini .t-elo,
+.tower-mini .tower-head span:nth-child(5) {
+  padding-right: 2px;
+}
+.tower-mini .t-elo {
+  font-size: 11px;
+}
+.tower-mini .t-elo .glyph-fire {
+  font-size: 7px;
+  margin-right: 0;
+}
 .t-avg,
 .t-bank {
   text-align: right;
@@ -4377,13 +4390,17 @@ button.history-label {
   max-width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  /* (Broken only between words, Dec 24: "Maximilia / n Wolfe". `--ems`, the longest word's width (CrowdGhosts.tsx), draws it smaller to fit
+     the square, 8 px at the least; a word too long even then ends in dots.) */
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
   white-space: normal;
   text-align: center;
-  font-size: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
+  --side: clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
+  font-size: clamp(8px, calc((var(--board-size) * 0.125 - 2.5px - 2 * var(--side)) / var(--ems, 1)), clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px));
   line-height: 1.2;
   /* (1 px sides on a phone's board, so a six-letter name fits its square; 3 px from a tablet's up. Dec 21.) */
-  padding: 0 clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
+  padding: 0 var(--side);
 }
 /* "+N": everyone else who picked it, a badge on the piece's top-right corner. */
 .crowd-count {
@@ -6087,6 +6104,13 @@ button.history-label {
   src: url("/fonts/press-start-2p.woff2") format("woff2");
   font-display: swap;
 }
+/* (Its own Cyrillic, fetched only when a page shows Cyrillic in it: docs/decisions/2026-12-24-languages-ready.md.) */
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("/fonts/press-start-2p-cyrillic.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
 .boss-dock {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -6896,6 +6920,23 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 900;
   font-style: italic;
   font-display: swap;
+}
+/* (Inter's own Cyrillic, and the French œ and German „ its Latin file leaves out: each fetched only when a banner shows one.) */
+@font-face {
+  font-family: "Banner Inter";
+  src: url("/fonts/inter-black-italic-cyrillic.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Banner Inter";
+  src: url("/fonts/inter-black-italic-extra.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0152-0153, U+201E;
 }
 .fb-text {
   font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
@@ -15760,6 +15801,10 @@ a.fd-row-link {
   padding: 10px 12px;
   margin-top: auto;
 }
+/* (Your words' box is the room beside your pawn, however long they are in a language.) */
+.fd-queue-you > div {
+  flex: 1 1 auto;
+}
 .fd-you-title {
   font-weight: 800;
   font-size: 16px;
@@ -15838,6 +15883,9 @@ a.fd-row-link {
     margin: 0;
     padding: 0 0 2px;
     background: none;
+  }
+  .fd-queue-you > div {
+    text-align: center;
   }
   .fd-queue-you .fd-pawn,
   .fd-queue-you .fd-you-sub {
@@ -17284,6 +17332,25 @@ img.qicon {
 }
 .qline.emoji .qline-text {
   font-size: 17px;
+}
+/* Where the feed scrolls, a long message is read whole: its words go on under the name, as the global chat's do (Dec 24). A `fit` feed keeps one
+   row a line: a longer one there wouldn't fit under the rest, and its box opens to the whole chat. */
+.qfeed.scroll .qline {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.qfeed.scroll .qline > * {
+  vertical-align: middle;
+}
+.qfeed.scroll .qline > * + * {
+  margin-left: 5px;
+}
+.qfeed.scroll .qicon {
+  display: inline-block;
+}
+.qfeed.scroll .qline-to {
+  display: inline-block;
 }
 .qline-to {
   flex: none;

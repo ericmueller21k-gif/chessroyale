@@ -5,6 +5,7 @@ import { account, askWhose, claimAccount, onAccountChange, sendEmailCode, showCl
 import { t, told } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { restLine } from "../rest-words.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { useServerStatus } from "../status.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
@@ -47,8 +48,7 @@ export const looksLikeEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e
  * didn't work takes the place of the line above it. The age and the terms are right under it, so they're on screen with it.
  */
 export function SignIn({ google, email, next, failed, lobby, start, after }: SignInProps) {
-  const [, rerender] = useState(0);
-  useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const [chosen, setView] = useState<View>(start ?? "up");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");

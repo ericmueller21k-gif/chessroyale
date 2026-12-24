@@ -1,4 +1,5 @@
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
@@ -6,7 +7,7 @@ import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
 import { steadyBots } from "./first-games.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
-import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
   toSan,
@@ -182,6 +183,8 @@ export class NetMatch implements GameView {
   myId: string | null = null;
   started = false;
   error: string | null = null;
+  /** `error` says the lobby filled or started before we got in (read from the server's own line: `error` is in the language shown). */
+  tooLate = false;
   /**
    * The lobby is gone (closed, or no such lobby): the app goes home with a note. For a code typed into Join, it's an
    * error ("Can't join") instead.
@@ -751,7 +754,8 @@ export class NetMatch implements GameView {
         if (m.banned) showBanNotice();
         // (A refusal that asks a guest to sign up: the sign-up prompt.)
         if (m.signUp) openSignUp();
-        this.error = m.message;
+        this.error = fromServer(m.message);
+        this.tooLate = m.message === SERVER_LINES.lobbyFull || m.message === SERVER_LINES.matchStarted;
         this.link.end();
         return this.emit();
       case "closed":

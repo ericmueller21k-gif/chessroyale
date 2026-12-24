@@ -1,4 +1,4 @@
-import { GLOBAL_CHAT } from "@chessroyale/core";
+import { GLOBAL_CHAT, SERVER_LINES } from "@chessroyale/core";
 import { shopState, type Sql, type User } from "./accounts.ts";
 import { caseOf } from "./fairplay.ts";
 import { CHAT_OFF, chatBlock } from "./chat-mod.ts";
@@ -77,7 +77,7 @@ export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub,
   const body: { say?: unknown; text?: unknown; since?: unknown; chatroom?: unknown } | null = await readJson(request, TOWN_BODY_MAX);
   if (!body) return json({ message: typedTooLong(GLOBAL_CHAT.maxChars) }, 413);
   const typed = typeof body.text === "string";
-  if (!typed && typeof body.say !== "string") return json({ message: "Only the preset lines can go in the chat." }, 400);
+  if (!typed && typeof body.say !== "string") return json({ message: SERVER_LINES.presetOnly }, 400);
   // (A line's id is short, a typed message at most TOWN_INPUT_MAX before it's tidied: nothing bigger goes on to the shared hub.)
   const said = typed ? { text: (body.text as string).slice(0, TOWN_INPUT_MAX) } : { say: (body.say as string).slice(0, 64) };
   if ((await caseOf(sql, user.id))?.status === "banned") return json({ message: BANNED_FROM_CHAT, banned: true }, 403);

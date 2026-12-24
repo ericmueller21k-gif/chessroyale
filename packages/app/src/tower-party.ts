@@ -3,6 +3,7 @@ import type { TowerState, TowerStripInfo } from "./tower.ts";
 import type { NetTowerFloorAt } from "@chessroyale/chess/squads";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 
 /**
  * The Battle Tower's party on this device (Nov 20; docs/decisions/2026-11-20-tower-party.md): the clerk's Invite friends and Open party
@@ -176,7 +177,7 @@ export async function openTowerParties(room?: string): Promise<{ parties: OpenPa
       parties: body.parties.filter(
         (p): p is OpenParty => !!p && typeof p.code === "string" && /^[A-Z2-9]{5}$/.test(p.code) && typeof p.leader === "string" && typeof p.members === "number" && typeof p.max === "number",
       ),
-      message: typeof body.message === "string" ? body.message : null,
+      message: typeof body.message === "string" ? fromServer(body.message) : null,
     };
   } catch {
     return null;
@@ -247,19 +248,25 @@ export function enterPartyFloor(e: PartyFloorEntry): void {
   enterHandler?.(e);
 }
 
-/** The others in a party (an admin's bots too, Dec 4: they take seats), in seat order: their seats (their colors in the floor room). */
-const matesOf = (p: PartyClient | null): { seat: number }[] =>
+/** One of the others in a party: their seat (their color in the floor room), their name, and whether they're a bot. */
+export interface PartyMate {
+  seat: number;
+  name: string;
+  bot: boolean;
+}
+/** The others in a party (an admin's bots too, Dec 4: they take seats), in seat order. */
+const matesOf = (p: PartyClient | null): PartyMate[] =>
   (p?.party?.members ?? [])
     .filter((m) => m.id !== p?.memberId)
-    .map((m) => ({ seat: m.seat ?? 0 }))
+    .map((m) => ({ seat: m.seat ?? 0, name: m.name, bot: !!m.bot }))
     .sort((a, b) => a.seat - b.seat);
 /** The others as the party's last floor began (its socket closed while it's played, and is opened again after). */
-let floorMates: { seat: number }[] = [];
+let floorMates: PartyMate[] = [];
 /** The party's last floor as its START began it (Dec 4: NetTowerFloorAt), kept as the mates are. */
 let floorAt: NetTowerFloorAt | null = null;
 
 /** The others in your party, in seat order: as the party is now, or as its floor began while you're away from it (on the floor). */
-export function partyMates(): { seat: number }[] {
+export function partyMates(): PartyMate[] {
   const live = towerParty();
   return live?.party ? matesOf(live) : floorMates;
 }

@@ -1,6 +1,6 @@
 import { t, clockLocale } from "../i18n/index.ts";
-import { useEffect, useState } from "preact/hooks";
 import { account, chatNoticeSeen, onAccountChange, pointsBackLine, pointsBackSeen } from "../account.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { FdButton } from "./FrontDoor.tsx";
 
 /**
@@ -9,8 +9,7 @@ import { FdButton } from "./FrontDoor.tsx";
  * server (so it doesn't come back next time). The notice comes with your profile (server/src/chat-mod.ts).
  */
 export function ChatNotice() {
-  const [, redraw] = useState(0);
-  useEffect(() => onAccountChange(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const notice = account().profile?.chatMod?.notice;
   if (!notice) return null;
   const close = () => void chatNoticeSeen();
@@ -47,8 +46,7 @@ export function ChatNotice() {
  * the server. It waits while a moderator's notice is up.
  */
 export function PointsBackNotice() {
-  const [, redraw] = useState(0);
-  useEffect(() => onAccountChange(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const p = account().profile;
   const back = p?.pointsBack;
   if (!back?.modes.length || p?.chatMod?.notice) return null;

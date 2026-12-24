@@ -1,4 +1,4 @@
-import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine } from "@chessroyale/core";
+import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine, SERVER_LINES } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
 import { TYPED_EMPTY, holdTyped, typedText, typedTooLong, type TypedHeld } from "./typed-chat.ts";
 
@@ -160,7 +160,7 @@ export class GlobalChat {
    */
   post(sender: GlobalSender, say: unknown, now: number): GlobalPost {
     if (!canSayHome(say, sender.owned)) {
-      return { ok: false, reason: "unknown", message: chatSay(say) ? "That line can't go in the global chat." : "Only the preset lines can go in the chat." };
+      return { ok: false, reason: "unknown", message: chatSay(say) ? SERVER_LINES.notInGlobal : SERVER_LINES.presetOnly };
     }
     return this.send(sender, { say: say as string }, now);
   }
@@ -171,7 +171,7 @@ export class GlobalChat {
    * and then the limits. Nothing refused is kept.
    */
   postText(sender: GlobalSender, text: unknown, now: number): GlobalPost {
-    if (!(this.o.typed ?? CHAT_TYPED)) return { ok: false, reason: "unknown", message: "Only the preset lines can go in the chat." };
+    if (!(this.o.typed ?? CHAT_TYPED)) return { ok: false, reason: "unknown", message: SERVER_LINES.presetOnly };
     const t = typedText(text, this.o.maxChars);
     if (!t.ok) return { ok: false, reason: "text", message: t.message };
     const p = this.send(sender, { text: t.text }, now);

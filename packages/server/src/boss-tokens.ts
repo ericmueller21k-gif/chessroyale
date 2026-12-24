@@ -15,6 +15,7 @@ import {
   tokenBossName,
   type CrateRoll,
   type ItemInstance,
+  SERVER_LINES,
 } from "@chessroyale/core";
 import { checkSoloLog } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
@@ -258,7 +259,7 @@ export async function buyBossCrate(
   request: string | null = null,
 ): Promise<{ ok: true; crate: string; locker: LockerState } | { ok: false; message: string }> {
   const crate = typeof crateId === "string" ? bossCrateDef(crateId) : undefined;
-  if (!crate) return { ok: false, message: "No such crate." };
+  if (!crate) return { ok: false, message: SERVER_LINES.noCrate };
   if (way !== "tokens" && way !== "key") return { ok: false, message: "No such price." };
   const cost = wayCost(way);
   const me = await ledgerAccount(sql, userId);
@@ -315,7 +316,7 @@ export async function openBossCrate(
   opts: OpenOptions = {},
 ): Promise<({ ok: true; locker: LockerState } & Opening) | { ok: false; message: string }> {
   const crate = typeof crateId === "string" ? bossCrateDef(crateId) : undefined;
-  if (!crate) return { ok: false, message: "No such crate." };
+  if (!crate) return { ok: false, message: SERVER_LINES.noCrate };
   let me: LedgerAccount | null = request ? await ledgerAccount(sql, userId) : null;
   const keyed = me && request ? keyFor(opKeys.request("open", request), me) : null;
   // An open's items as stored. Every attempt answers this, never its own roll, so every answer to one request is the same.

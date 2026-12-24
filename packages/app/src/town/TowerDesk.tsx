@@ -4,13 +4,14 @@ import { BATTLE_TOWER, TOWER_PARTY } from "@chessroyale/core";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { InviteSheet } from "../components/Friends.tsx";
 import { PARTY_COLORS } from "../board/logic.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
 import { account } from "../account.ts";
 import { maiaEarly } from "../boss-brain.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
 import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
-import { Fit } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import "../tower.css";
 
@@ -53,7 +54,6 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
   /** The squad heads-up (Dec 4: squadHeadsUp), with what its go button does, and its "Don't show this again" box. */
   const [heads, setHeads] = useState<{ go: string; then: () => void } | null>(null);
   const [never, setNever] = useState(false);
-  const [, redraw] = useState(0);
   /**
    * The parties open to newcomers (null: not read yet), read as the card opens and every TOWER_PARTY.listPollMs while it shows; `message`,
    * why you can't join one (a guest where signing in is set up), shown in the list's box, and then it isn't read again while the card shows.
@@ -78,7 +78,7 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
   }, []);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
-  useEffect(() => onTowerParty(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onTowerParty);
   const load = async () => {
     if (standIn) return (setBusy(false), setSt(standIn.state));
     setBusy(true);
@@ -192,6 +192,9 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
   // (Admins' bots, Dec 4: TOWER_PARTY.botsForAll opens them to everyone; the server checks it again.)
   const botsHere = TOWER_PARTY.botsForAll || !!account().profile?.admin;
   const firstFree = seats.findIndex((m) => !m);
+  // (A long name whole in its seat: the seat's gaps, then smaller letters, 11 px at the least, then a second row, broken between words. Dec 24.)
+  const seatList = useRef<HTMLUListElement>(null);
+  useFitLines(seatList, JSON.stringify([t("tower.openSeat"), p?.memberId, view?.leaderId, seats.map((m) => m && [m.name, m.id, m.ready])]), 11, true);
   const readyOrStart = (confirmed = false) => {
     if (!p) return;
     fresh();
@@ -259,7 +262,7 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
         </ul>
       </div>
       <div class={`tw-desk-panel${p ? " in-party" : " solo"}`}>
-        <ul class="tw-seats" aria-label={t("tower.yourParty")}>
+        <ul class="tw-seats" ref={seatList} aria-label={t("tower.yourParty")}>
           {seats.map((m, seat) => (
             <li key={seat} class={`tw-seat${m ? "" : " free"}${m && !m.connected ? " away" : ""}${!m && botsHere && seat === firstFree ? " botable" : ""}`} style={{ "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] }}>
               <span class="tw-seat-dot" aria-hidden="true" />
@@ -269,7 +272,7 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
                   <Fit k="tower.addBot" />
                 </button>
               ) : (
-                <span class="tw-seat-name">{!m ? t("tower.openSeat") : m.id === p?.memberId ? t("tower.nameYou", { name: m.name }) : m.name}</span>
+                <span class="tw-seat-name" data-fit="two">{!m ? t("tower.openSeat") : m.id === p?.memberId ? t("tower.nameYou", { name: m.name }) : m.name}</span>
               )}
               {m && (m.id === view?.leaderId ? <span class="tw-seat-mark" aria-label={t("tower.leader")}>★</span> : m.ready ? <span class="tw-seat-mark" aria-label={t("tower.isReady")}>✓</span> : null)}
               {/* (Kick: on each other member's seat, the leader's to press, greyed during a floor; asked first: they never come back in.) */}
@@ -384,10 +387,9 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
  * it ends your climb or takes it back floors). The leader's button says where START goes, from the plan (the review of #835, finding 10).
  */
 export function TowerPartyUp() {
-  const [, redraw] = useState(0);
   const [ask, setAsk] = useState<{ kind: "ready" | "start"; heading: string; note: string; headsUp?: true } | null>(null);
   const [never, setNever] = useState(false);
-  useEffect(() => onTowerParty(() => redraw((n) => n + 1)), []);
+  useRedrawOn(onTowerParty);
   const p = towerParty();
   const view = p?.party ?? null;
   const leading = !!p?.isLeader;

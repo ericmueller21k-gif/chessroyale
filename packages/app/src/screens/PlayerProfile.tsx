@@ -4,6 +4,7 @@ import { useKeyboardRoom } from "../keyboard-room.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -309,8 +310,7 @@ function OwnProfileScreen({
   onShop?: () => void;
   onFriends?: () => void;
 }) {
-  const [, rerender] = useState(0);
-  useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
+  useRedrawOn(onAccountChange);
   const { config, profile: me, failed } = account();
   const own = !!target.you || (!!me && target.uid === me.user.id);
   const friends = useFriends();

@@ -1,7 +1,8 @@
 import { t } from "../i18n/index.ts";
 import { SOLO_ABANDON, bossDef } from "@chessroyale/core";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { KEPT_NOT_LOADED, account, forfeitKeptSolo } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { forfeitAsk, keptMoves, keptNote, keptReal, onForfeitAsk, resumeKeptSolo, type KeptSolo } from "../solo-kept.ts";
@@ -28,8 +29,7 @@ export const keptAskUp = (): boolean => !!forfeitAsk() || !!cardFor(account());
  */
 export function GameInProgress() {
   const k = cardFor(useAccount());
-  const [, tick] = useState(0);
-  useEffect(() => onForfeitAsk(() => tick((n) => n + 1)), []);
+  useRedrawOn(onForfeitAsk);
   const ask = forfeitAsk();
   const up = !!ask || !!k;
   // (Escape is the question's Cancel; the card waits for one of its two. Nothing under either hears it: LESSONS.md, Nov 11.)

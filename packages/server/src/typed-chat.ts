@@ -1,4 +1,4 @@
-import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT } from "@chessroyale/core";
+import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT, SERVER_LINES } from "@chessroyale/core";
 import { chatRefusal } from "./text-filter.ts";
 import { charCount, tidyMessage, TOWN_INPUT_MAX } from "./town-chat.ts";
 
@@ -91,7 +91,7 @@ export function typedSay(
   now: number,
   gapMs: number = GLOBAL_CHAT.gapMs,
 ): { ok: true; text: string } | { ok: false; reason: "typed" | "text" | "gap"; message: string; retryAt: number } {
-  if (!CHAT_TYPED) return { ok: false, reason: "typed", message: "Only the preset lines can go in the chat.", retryAt: now };
+  if (!CHAT_TYPED) return { ok: false, reason: "typed", message: SERVER_LINES.presetOnly, retryAt: now };
   if (!st.may?.[who]) return { ok: false, reason: "typed", message: TYPED_OFF, retryAt: now };
   const t = typedText(text);
   if (!t.ok) return { ok: false, reason: "text", message: t.message, retryAt: now };

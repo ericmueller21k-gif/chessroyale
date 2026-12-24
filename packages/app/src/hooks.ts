@@ -1,9 +1,28 @@
-import { useEffect, useReducer, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { applyMove, baseAt } from "@chessroyale/chess";
 import type { BoardView, GameView } from "./game.ts";
 import { crowdAnimations, crowdTrail, onPrefsChange } from "./prefs.ts";
 
 const MAX_REPLAY = 5;
+
+type Listen = (changed: () => void) => () => void;
+
+/**
+ * Draws the component again at every change of `source`: something with a `subscribe` (a match, a party), or a listener such as
+ * `onAccountChange`. None (null) is fine. Returns how many changes it has heard.
+ *
+ * It listens in a layout effect, in the same task as the drawing, so no message or answer can land between the two. A `useEffect` runs
+ * after the paint, and what landed before it was never drawn: a leader alone in a Squads party saw no members and no PLAY (Dec 24,
+ * docs/decisions/2026-12-24-listen-hook.md).
+ */
+export function useRedrawOn(source: Listen | { subscribe: Listen } | null | undefined): number {
+  const [changes, changed] = useReducer((n: number, _: void) => n + 1, 0);
+  useLayoutEffect(() => {
+    const redraw = () => changed();
+    return typeof source === "function" ? source(redraw) : source?.subscribe(redraw);
+  }, [source]);
+  return changes;
+}
 
 export const seenKey = (b: Pick<BoardView, "id" | "generation">) => `${b.id}:${b.generation}`;
 
@@ -19,8 +38,7 @@ export const STILL_MS = 200;
  * and Preact leaves it alone.
  */
 export function useStillKey(match: GameView, now: number): string {
-  const [changes, changed] = useReducer((n: number, _: unknown) => n + 1, 0);
-  useEffect(() => match.subscribe(() => changed(undefined)), [match]);
+  const changes = useRedrawOn(match);
   const boss = useRef<{ board: unknown; n: number }>({ board: null, n: 0 });
   const board = match.boss?.board ?? null;
   if (board !== boss.current.board) boss.current = { board, n: boss.current.n + 1 };
@@ -137,13 +155,13 @@ export function afterDrawn(ms: number, fn: () => void, clock: FrameClock = PAGE)
 /** Settings → Board, "Animations" (picks as ghost pieces), kept in sync if it changes. */
 export function useBoardAnimations(): boolean {
   const [on, setOn] = useState(crowdAnimations());
-  useEffect(() => onPrefsChange(() => setOn(crowdAnimations())), []);
+  useLayoutEffect(() => onPrefsChange(() => setOn(crowdAnimations())), []);
   return on;
 }
 
 /** Settings → Board, "Motion trail" (picks fly to their squares, with animations on), kept in sync if it changes. */
 export function useMotionTrail(): boolean {
   const [on, setOn] = useState(crowdTrail());
-  useEffect(() => onPrefsChange(() => setOn(crowdTrail())), []);
+  useLayoutEffect(() => onPrefsChange(() => setOn(crowdTrail())), []);
   return on;
 }

@@ -1,5 +1,6 @@
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { t } from "../i18n/index.ts";
+import { fromServer } from "../i18n/server-line.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { mayTownChat } from "./chat-net.ts";
 import { showBanNotice } from "../components/FairPlay.tsx";
@@ -108,18 +109,21 @@ export class HiddenRoomClient {
         const no = b as { message?: string; banned?: boolean } | null;
         // (Banned for fair play: the app drops to its ban screen (the answer's header, and here too); the card's line the short of it,
         // so the card keeps its size meanwhile. Review M1; Nov 13, a ban means you can't sign in.)
-        this.refused = no?.banned ? t("town.banned") : (no?.message ?? t("town.signInChallenge"));
+        this.refused = no?.banned ? t("town.banned") : (fromServer(no?.message) ?? t("town.signInChallenge"));
         if (no?.banned) showBanNotice();
         this.emit();
         return null;
       }
       if (!res.ok || !isInfo(b)) {
         const m = (b as { message?: string } | null)?.message;
-        if (m && this.info) this.info = { ...this.info, message: m };
+        if (m && this.info) this.info = { ...this.info, message: fromServer(m) };
         this.emit();
         return null;
       }
       if (this.done && action !== "leave") return b;
+      // (Why it says no, and how your request ended: the server's lines.)
+      if (b.message) b.message = fromServer(b.message);
+      if (b.outcome && b.outcome.kind !== "fight") b.outcome.message = fromServer(b.outcome.message);
       this.info = b;
       if (b.outcome && !this.seen.has(b.outcome.n)) {
         this.seen.add(b.outcome.n);
@@ -146,7 +150,7 @@ export class HiddenRoomClient {
   async enter(): Promise<{ ok: true } | { ok: false; message: string | null }> {
     this.done = false;
     const b = await this.ask("enter");
-    if (b && !b.in) return { ok: false, message: this.done ? null : (b.message ?? HIDDEN_ROOM_LINES.full) };
+    if (b && !b.in) return { ok: false, message: this.done ? null : (b.message ?? fromServer(HIDDEN_ROOM_LINES.full)) };
     return { ok: true };
   }
 
@@ -165,7 +169,7 @@ export class HiddenRoomClient {
     if (!b || this.done || b.in || b.outcome?.kind === "fight") return;
     // (Dropped meanwhile, a disconnect: back in if there's room; full, out you go. Put out for standing by a request: out, with why.)
     const again = await this.ask("enter");
-    if (again && !again.in && !this.done) this.onShut(again.message ?? HIDDEN_ROOM_LINES.full);
+    if (again && !again.in && !this.done) this.onShut(again.message ?? fromServer(HIDDEN_ROOM_LINES.full));
   }
 
   stop() {

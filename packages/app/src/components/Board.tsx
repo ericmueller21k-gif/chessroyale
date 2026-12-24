@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { seenFen } from "../camo.ts";
+import { useRedrawOn } from "../hooks.ts";
 import { balloonFen, nextPoof, onTigerChange } from "../tiger-show.ts";
 import { play } from "../sound.ts";
 import { boardKnock } from "../move-sound.ts";
@@ -43,7 +44,7 @@ export function Board(props: BoardProps) {
 /** Draws the board again as a landing balloon's piece goes on (its poof), and whenever a landing is noted. */
 function useBalloonWake(): void {
   const [tick, bump] = useState(0);
-  useEffect(() => onTigerChange(() => bump((n) => n + 1)), []);
+  useRedrawOn(onTigerChange);
   useEffect(() => {
     const now = Date.now();
     const at = nextPoof(now);

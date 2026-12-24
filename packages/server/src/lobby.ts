@@ -7,7 +7,7 @@ import type { BossLobby } from "./bosses/base.ts";
 import { rideAnswer, rideAsks, rideHeard, rideStart, type RefRide } from "./bosses/santa-ride.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
-import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
+import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent, SERVER_LINES } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_STAND_IN, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
@@ -838,9 +838,9 @@ export interface JudgesRecord {
 }
 
 /** What someone is told when they open a match that's over (results still up, or long gone). */
-export const MATCH_ENDED = "That match has ended.";
+export const MATCH_ENDED = SERVER_LINES.matchEnded;
 /** A lobby that no longer takes new players (or, matchmade, not this one: the engine pool's apart, lobby-do.ts). */
-export const MATCH_STARTED = "This match has already started.";
+export const MATCH_STARTED = SERVER_LINES.matchStarted;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const isChance = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
@@ -900,7 +900,7 @@ export function refereeBoard(job: ScoreJob, scores: readonly MoveScore[]): Board
   };
 }
 /** Someone not in the party at a party's battle (a guessed code). */
-export const PARTY_ONLY = "This battle is for its party.";
+export const PARTY_ONLY = SERVER_LINES.partyBattle;
 
 /**
  * When a lobby closes and why (null: not while a match is on with someone connected). Then its Durable Object
@@ -1658,7 +1658,7 @@ export class LobbyCore {
     else if (token) return { ok: false as const, message: MATCH_ENDED, ended: true as const };
     if (this.r.phase === "results") return { ok: false as const, message: MATCH_ENDED, ended: true as const };
     if (this.r.phase !== "lobby" || this.r.auto?.filledAt) return { ok: false as const, message: MATCH_STARTED };
-    if (this.r.humans.length >= this.settings.lobbySize) return { ok: false as const, message: "This lobby is full." };
+    if (this.r.humans.length >= this.settings.lobbySize) return { ok: false as const, message: SERVER_LINES.lobbyFull };
     // A party's battle: only its members, each by their own pass into their own seat, from their own account.
     const pl = this.r.party;
     const admit = pl && typeof party.pass === "string" && Object.hasOwn(pl.admits, party.pass) ? pl.admits[party.pass]! : null;
@@ -3789,8 +3789,8 @@ export class LobbyCore {
     // (The held pieces' rule, as a device's own move keeps it: bossMoveFrom's swingBarred.)
     const barred = a.once ? swingBarred(a.fen, ok.filter((x) => !allowed || allowed.includes(x.move)), runner.bossHeldPawns()) : [];
     if (barred.length) allowed = (allowed ?? [...legal]).filter((x) => !barred.includes(x));
-    // (A weak boss with no Maia to play him: the easy stand-in's draw, as a device's, a mate missed now and then too. In a won position the
-    // scores tie and the server searched in groups, so the first few (BOSS_STAND_IN.won) are any sound moves, not the engine's best: one turn.)
+    // (A weak boss with no Maia to play him: the easy stand-in's draw, as a device's, a mate missed now and then too. In a decided game the
+    // scores tie and the server searched in groups, so the first few (BOSS_STAND_IN.decided) are any sound moves, not the engine's best: one turn.)
     const easy = a.once ? this.standInNow() : null;
     const mate = ok.length && easy === null ? mateFirst(a.fen, ok, allowed) : undefined;
     // (Santa's refereed match: his own looser draw, SANTA_MATCH.serverDraw. The Abominable Snowman's plays at his strength.)
