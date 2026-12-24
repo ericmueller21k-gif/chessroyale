@@ -26,7 +26,7 @@ Branch `claude/signup-password`. **Before it merges:** `PASSWORD_KEY` in Cloudfl
 - `fairplay-admin`: 7 → 8 forms (support code). `handbook`: the closed account's sentence. `autochess-online.spec`: a name of its own per test. `i18n`: the age question's lines out, sign-up's in. `languages.spec`: 9 more screens.
 - Eric's rules' guards (the director OK'd them): `fairplay.spec` signs in through the new box; `town-chat.spec` loses its too-young device.
 - `guest-limits`: email boxes as ticked at sign-up, first one on in the US → both off; the trial's end names the new ways in. `payments`: under 13 → no band.
-- `chat-mod.spec`: `.fd-note` → `.edit-name-line`. `profile.spec`: Buy asks back. `testers.spec`: picks a username.
+- `chat-mod.spec`: `.fd-note` → `.edit-name-line`. `profile.spec`: Buy asks back. `testers.spec`: picks a username. `signup.spec` (new here), changed since the review: "address. Not confirmed." on one line → on two; the address's title → its whole text shown.
 - `accounts`: the config has `minAge`. `payments-admin`, `refunds`: `closedSignIn` true/false → the row or null. `closed-accounts`: `pastKeep` takes the days. `alerts`: "past their 90 days" → "past their days". `friends`: index `users_name_signed` → `users_name_account`.
 
 **Local, with languages 2 (6fadfdbe0) merged in:** typecheck clean; all 11,546 unit tests pass; `signup`, `landing`, and `languages` on the new screens and Settings pass. Pictures: branch `stills/signup-password`. Note: `docs/decisions/2026-12-24-sign-up.md`. **Lane:** full (sign-in, stored data).
