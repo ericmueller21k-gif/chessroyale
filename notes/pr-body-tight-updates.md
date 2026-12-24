@@ -1,0 +1,24 @@
+# An update under an open page: a new item's crate says to reload, a 1 v 1 search goes on, no page without its styles
+
+Pages an hour, a day and a week old were played against today's server, swapped under each game, crate, purchase, search and town. No game or coin was lost. Three things broke for the player, now fixed.
+
+**What changed for players**
+- **A crate with an item newer than the page:** the crate was spent and the item yours, but the page showed "Cannot read properties of undefined", and going back to the Crates tab broke the whole page. It now says to reload, and the reveal comes after that. The Forge Crate and the Welcome Chest say the same.
+- **A 1 v 1 or Auto Chess search:** each deploy restarts the matchmaker, and the search ended with "Couldn't find a match. Try again." It now asks again, 10 times in a row at most (`RANKED_1V1.searchRetries`). A first tap that fails, or a paused mode, still says so at once.
+- **The app's styles missing for some seconds after a deploy:** the whole page stayed unstyled. It now says "Couldn't load the game." (as for the app's script) and loads again by itself, once a minute at most.
+
+**New words:** `crates.reload`: (none) → "Reload the page to see your new item." In every key size: branch `stills/tight-updates`.
+
+**Checks**
+- New: `duel.test.ts` "the server failing mid-search"; `shop.spec` "an item newer than the open page".
+- `welcome-chest.spec` "a chest earned…": also an item newer than the page.
+- `install.spec` "answered with the app's page": also the app's styles; its stand-in answer now has the server's `nosniff` header.
+- No check removed or loosened, and no guard of Eric's rules changed. All of them failed before their fix.
+
+**Lane:** targeted. The crate and search changes are in the app only: no roll, odds, coins, rating or stored data. `main.tsx` makes CI run the whole suite. #1798 also edits `Crates.tsx`, in other lines.
+
+**Ran here:** typecheck; all unit tests (5,598 pass); the new and changed browser tests on a phone.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRv3b4BuBE1VkeXQvNi
