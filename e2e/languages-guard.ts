@@ -224,7 +224,7 @@ export function measureScreens(screens: readonly Screen[]) {
           if (!b.words && (b.w > en.w + SLACK || b.h > en.h + SLACK)) {
             const was = `${size.name} ${px(b.w)} × ${px(b.h)}, English ${px(en.w)} × ${px(en.h)} px`;
             // (A plain box of words, a title, may grow into free room: what's beside it keeps its English size and place.)
-            const pushed = b.plain ? siblings(theirs, i).find((j) => moved(theirs[j]!, english[j]!, b.h > en.h + SLACK)) : undefined;
+            const pushed = b.plain ? siblings(theirs, i).find((j) => moved(theirs[j]!, english[j]!)) : undefined;
             if (!b.plain) miss(`${what} is bigger (a longer text grew it or wrapped)`, was);
             else if (pushed !== undefined) miss(`${what} grew and pushed ${theirs[pushed]!.text ? `"${theirs[pushed]!.text}"` : theirs[pushed]!.path}`, was);
           }
@@ -259,17 +259,15 @@ function siblings(all: Box[], i: number): number[] {
 /**
  * It's not where it was in English, or not the same size. A box with words of its own is as wide as they are, and they differ in every
  * language: it hasn't moved when it's on the same line, as tall, and starts, is centered or ends at the same place (a value at a row's
- * end), unless it got narrower than its words did (squeezed). Nor when a plain one is higher up beside a text that got wider only
- * (`taller`: it's taller too): that can't push it up, a smaller title let it.
+ * end), unless it got narrower than its words did (squeezed).
  */
-function moved(b: Box, en: Box, taller: boolean): boolean {
+function moved(b: Box, en: Box): boolean {
   const off = (...by: number[]) => Math.max(...by.map(Math.abs)) > SLACK;
   const left = b.x - en.x;
   const wider = b.w - en.w;
   if (!b.text || !en.text) return off(left, wider, b.y - en.y, b.h - en.h);
-  const line = b.plain && en.plain && !taller ? b.y > en.y + SLACK : off(b.y - en.y);
   const squeezed = wider < Math.min(0, b.own - en.own) - SLACK;
-  return line || off(b.h - en.h) || squeezed || (off(left) && off(left + wider / 2) && off(left + wider));
+  return off(b.y - en.y, b.h - en.h) || squeezed || (off(left) && off(left + wider / 2) && off(left + wider));
 }
 
 /** The first words in or after box `i` (to name a box that has none of its own). */

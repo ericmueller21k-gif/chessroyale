@@ -29,10 +29,6 @@
   gap: var(--es-gap-in, 6px);
   text-align: center;
 }
-/* (As wide as the page, not as its words: a longer title, or its translation, never grows it.) */
-.results-top > .es-head {
-  align-self: stretch;
-}
 .results .es-title,
 .es-title {
   font-family: "Press Start 2P", ui-monospace, monospace;
