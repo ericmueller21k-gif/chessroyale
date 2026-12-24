@@ -643,8 +643,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   - **The game** is the 1 v 1 bot game's (`BotDuel` in `duel.ts` with `town`, `screens/Duel.tsx`), on this device: the bot's
     name and its rating on its strip (a sidekick's face, its idle's first frame, in place of the pawn there and on the
     loading step: `face`, an image made as you both sit), "Casual" on yours (not your 1 v 1 rank), no versus moment; first Boss alone's loading step ("Loading the bot…": `MaiaGate`,
-    this device's Stockfish paused, Maia loaded alone, at most `loadGateMs`; the same `maiaAllowed` rule; Stockfish at the
-    bot's rating until Maia is ready, or if it can't run), then the bot game's vote (Bullet, Blitz or Rapid) and its clock;
+    this device's Stockfish paused, Maia loaded alone, at most `loadGateMs`; the same `maiaAllowed` rule; until Maia is ready,
+    or if it can't run, the bot game's stand-in, [ranked.md](ranked.md)), then the bot game's vote (Bullet, Blitz or Rapid) and its clock;
     Maia plays at the bot's rating. Colors at random. Casual: "Casual game", no rank change, no coins, nothing sent to the
     server. The gear has Leave (before the first moves) or Resign. A draw offer is answered within about a second (the bot game's
     rule, [ranked.md](ranked.md), "The bot game"; Dec 2).

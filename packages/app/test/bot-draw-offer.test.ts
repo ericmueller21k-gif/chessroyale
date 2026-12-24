@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { QUICK_CHAT, RANKED_1V1 } from "@chessroyale/core";
+import { BOSS_BRAIN, BOT_STAND_IN, QUICK_CHAT, RANKED_1V1 } from "@chessroyale/core";
 
 /**
  * A draw offered to a bot (Eric, Dec 2: "I'm completely locked out of the game while I wait for it to accept a draw that it can't
@@ -16,12 +16,20 @@ const engine = {
   },
   look: (_fen: string): Promise<{ move: string; expected: number }[]> => Promise.resolve([{ move: "a2a3", expected: 0.5 }]),
 };
-vi.mock("../src/maia.ts", () => ({ startMaia: vi.fn(() => null), prefetchMaia: vi.fn() }));
+/** Maia, loaded and ready, as a test sets her (null: she can't run here). */
+let maia: { candidates: (fen: string) => Promise<{ best: string } | null> } | null = null;
+vi.mock("../src/maia.ts", () => ({ startMaia: vi.fn(() => maia && { ...maia, ready: () => true, loaded: async () => true, close: () => undefined, error: null }), prefetchMaia: vi.fn() }));
+/** What the bot's Stockfish was asked for its moves: a strength, or the stand-in's scored moves (lines and nodes). */
+const asked: (string | number)[] = [];
 // (A player who may chat: signed in, chat on, not too young. The start's lines in the bot game hold as any chat line: chat.ts typeLockNow.)
 vi.mock("../src/chat.ts", async (orig) => ({ ...(await orig<typeof import("../src/chat.ts")>()), typeLockNow: () => null }));
 vi.mock("../src/engine.ts", () => ({
   pauseEngines: vi.fn(),
-  ownEngine: vi.fn(async () => ({ playAtElo: (fen: string) => engine.move(fen), topMovesAt: (fen: string) => engine.look(fen) })),
+  ownEngine: vi.fn(async () => ({
+    playAtElo: (fen: string, elo: number) => (asked.push(elo), engine.move(fen)),
+    // (Many lines: the stand-in's moves. One: the look at your draw offer.)
+    topMovesAt: async (fen: string, n: number, nodes: number) => (n === 1 ? engine.look(fen) : (asked.push(`${n}@${nodes}`), [{ move: await engine.move(fen), expected: 0.5 }])),
+  })),
 }));
 
 const firstMove = (fen: string) => {
@@ -118,6 +126,55 @@ describe("a draw offered to a bot", () => {
       expect(made).toBe(3);
       expect(toMove(s.moves)).toBe(you);
       g.dispose();
+    }
+  });
+});
+
+describe("a bot's moves without Maia (docs/decisions/2026-12-24-town-bots-no-maia.md)", () => {
+  const { upTo, looks, nodes } = BOT_STAND_IN;
+  const standIn = `${looks}@${nodes}`;
+  /** A game to your move, the bot's moves its Stockfish's last legal one (never a random one by chance), and what it was asked. */
+  async function played(rating: number) {
+    asked.length = 0;
+    engine.move = (fen) => {
+      const m = new Chess(fen).moves({ verbose: true }).at(-1)!;
+      return Promise.resolve(m.from + m.to + (m.promotion ?? ""));
+    };
+    const { BotDuel } = await import("../src/duel.ts");
+    const g = new BotDuel(rating);
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.versusMs);
+    await toYourMove(g);
+    const s = g.snapshot();
+    const at = s.you === "w" ? 1 : 0;
+    const before = new Chess();
+    for (const m of s.moves.slice(0, at)) before.move(m);
+    const own = before.moves({ verbose: true }).at(-1)!;
+    g.dispose();
+    return { asked: [...asked], first: s.moves[at], own: own.from + own.to + (own.promotion ?? "") };
+  }
+
+  it("rated BOT_STAND_IN.upTo or under, the stand-in; above it, Stockfish at the bot's strength", async () => {
+    for (const rating of [600, upTo]) expect(new Set((await played(rating)).asked)).toEqual(new Set([standIn]));
+    expect(new Set((await played(upTo + 100)).asked)).toEqual(new Set([upTo + 100]));
+  });
+
+  it("Maia ready but no answer: the same, never a random move; Maia answering plays her own", async () => {
+    vi.stubGlobal("Worker", class {});
+    try {
+      maia = { candidates: () => new Promise(() => undefined) };
+      for (const rating of [800, 2000]) {
+        const r = await played(rating);
+        expect(new Set(r.asked)).toEqual(new Set([standIn]));
+        expect(r.first).toBe(r.own);
+      }
+      expect(BOSS_BRAIN.timeoutMs).toBeLessThan(RANKED_1V1.bot.stallMs);
+      maia = { candidates: async (fen) => ({ best: await engine.move(fen) }) };
+      const hers = await played(800);
+      expect(hers.asked).toEqual([]);
+      expect(hers.first).toBe(hers.own);
+    } finally {
+      maia = null;
+      vi.unstubAllGlobals();
     }
   });
 });
