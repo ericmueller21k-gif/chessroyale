@@ -68,10 +68,10 @@ index cf4e1f1b5..e6d82e5de 100644
    XP in `writeReward` (keys `coins:squads:<code>:<made>:<ledger id>`, `coinsbonus:…`); the end screens show them in the coin strip under
 diff --git a/docs/decisions/2026-12-24-a-draw-is-no-win.md b/docs/decisions/2026-12-24-a-draw-is-no-win.md
 new file mode 100644
-index 000000000..2e3cd46bf
+index 000000000..451acadec
 --- /dev/null
 +++ b/docs/decisions/2026-12-24-a-draw-is-no-win.md
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +# A drawn 50 v 50 or raid is no win on a scoresheet
 +
 +Dec 24, the director's call on the pay job's finding.
@@ -79,7 +79,8 @@ index 000000000..2e3cd46bf
 +- **What happened:** the first place of a drawn 50 v 50 counted a win on their scoresheet, and the first place of a drawn raid a win and a
 +  boss beaten. The end page, the XP, the coins and the quests all called the same game a draw.
 +- **Now:** a team mode's win is the team's win. A draw counts its moves (captures, checks and the rest) and no win or boss. The Classic mode's
-+  win is still its first place.
++  win is still its first place. The profile's recent games say DRAW for a drawn 50 v 50, where they said WIN for its first place and LOSS for
++  everyone else.
 +- **Santa's and the Snowman's matches** pay as they did, from the day's 30 coins. Their end page now says "This boss fight earns up to 30
 +  coins a day." It had the line for boss battles with friends.
 +  The (i) beside it is gone for these two: its reason, a boss moved by a player's device, isn't true when our server plays him.
@@ -111,6 +112,22 @@ index 89bb2950b..3c9649083 100644
    "squads.gotCrates": "You got {n} {n|crate|crates}.",
    "squads.knockedOut": "Knocked out",
    "squads.watchBracket": "Watch the bracket",
+diff --git a/packages/app/src/public-profile.ts b/packages/app/src/public-profile.ts
+index b15b036d9..98de2f534 100644
+--- a/packages/app/src/public-profile.ts
++++ b/packages/app/src/public-profile.ts
+@@ -208,8 +208,9 @@ function resultRow(r: PublicProfile["recent"][number], i: number, now: number):
+   }
+   if (r.mode === "crowd") {
+     // (A match with no team recorded: older ones, "everyone moves": the winner took 1st.)
+-    const won = r.won ?? r.placement === 1;
+-    return { ...base, face: { kind: "mode", mode: "crowd" }, pill: resultPill(won ? "win" : "loss"), title: t("common.crowd") };
++    // (With teams, no winner is a draw: Dec 24. Someone who left has their loss.)
++    const tone = r.won === null && r.team ? "draw" : (r.won ?? r.placement === 1) ? "win" : "loss";
++    return { ...base, face: { kind: "mode", mode: "crowd" }, pill: resultPill(tone), title: t("common.crowd") };
+   }
+   const squads = r.mode === "squads";
+   return {
 diff --git a/packages/app/src/screens/Squads.tsx b/packages/app/src/screens/Squads.tsx
 index 5d760b6a1..f43f4793c 100644
 --- a/packages/app/src/screens/Squads.tsx
@@ -167,6 +184,20 @@ index c3df652f7..4733fbd2e 100644
  });
  
  describe("a Squads rank's wait", () => {
+diff --git a/packages/app/test/public-profile.test.ts b/packages/app/test/public-profile.test.ts
+index 38f3b4fea..0b8e45f5b 100644
+--- a/packages/app/test/public-profile.test.ts
++++ b/packages/app/test/public-profile.test.ts
+@@ -209,6 +209,9 @@ describe("Recent Matches", () => {
+     const [win, loss, old] = recentRows([], [other({ won: true, playedAt: before(1) }), other({ won: false, playedAt: before(2) }), other({ won: null, team: null, placement: 1, playedAt: before(3) })], NOW);
+     expect(win).toMatchObject({ pill: { text: "WIN", tone: "win" }, title: "50 v 50", sub: "Casual · 1h ago", face: { kind: "mode", mode: "crowd" }, rp: { text: "—" } });
+     expect(loss).toMatchObject({ pill: { text: "LOSS", tone: "loss" } });
++    // (Drawn, a team's result with no winner: DRAW for its first place and everyone else.)
++    const drawn = recentRows([], [other({ won: null, placement: 1, playedAt: before(1) }), other({ won: null, placement: 40, playedAt: before(2) })], NOW);
++    for (const r of drawn) expect(r).toMatchObject({ pill: { text: "DRAW", tone: "draw" }, title: "50 v 50" });
+     // (An older match with no team: everyone moved, so the one who placed 1st won.)
+     expect(old).toMatchObject({ pill: { text: "WIN" } });
+     expect(recentRows([], [other({ won: null, team: null, placement: 7 })], NOW)[0]!.pill.text).toBe("LOSS");
 diff --git a/packages/app/test/squads-reward-line.test.ts b/packages/app/test/squads-reward-line.test.ts
 index ce4d8aa9e..122af7b77 100644
 --- a/packages/app/test/squads-reward-line.test.ts
