@@ -1,4 +1,5 @@
 import { RATING_CURVE } from "./rating-curve.ts";
+import { EST_RATING } from "./settings.ts";
 
 /**
  * An engine-based rating estimate from a player's move losses. It isn't a real
@@ -61,4 +62,17 @@ export function estimateRating(losses: readonly number[], curve = RATING_CURVE):
   if (prior === undefined) priors.set(curve, (prior = lossForRating(PRIOR_RATING, curve)));
   const mean = (losses.reduce((s, x) => s + x, 0) + PRIOR_MOVES * prior) / (losses.length + PRIOR_MOVES);
   return ratingForLoss(mean, curve);
+}
+
+/** The game was already decided for the player to move, `best` being the best move's expected score for them (EST_RATING). */
+export const positionDecided = (best: number): boolean => best < EST_RATING.openFrom || best > EST_RATING.openTo;
+
+/**
+ * A boss battle's "Est. rating": your judged moves made while the game was open (null: fewer than RATING_MIN_MOVES of them). With a judged
+ * move that doesn't say whether it was (`decided` missing: a match kept or sent by an older version), `all`, the estimate from every move.
+ */
+export function openRating(moves: readonly { loss: number | null; decided?: boolean }[], all: number | null): number | null {
+  const judged = moves.filter((m) => m.loss !== null);
+  if (judged.some((m) => m.decided === undefined)) return all;
+  return estimateRating(judged.filter((m) => !m.decided).map((m) => m.loss!));
 }
