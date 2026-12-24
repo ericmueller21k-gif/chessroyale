@@ -87,7 +87,7 @@ import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { account } from "./account.ts";
 import { openSignUp } from "./signup-prompt.ts";
-import { MatchLink } from "./link.ts";
+import { MatchLink, ServerClock, partingWord } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { trackCamo } from "./camo.ts";
 import { evalBarOn } from "./prefs.ts";
@@ -317,8 +317,11 @@ export class NetMatch implements GameView {
   /** The socket to the lobby: reconnected when it drops, the token bringing us back to the same seat (link.ts). */
   private readonly link = new MatchLink({
     label: "match",
-    url: () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/lobby/${this.code}/ws`,
-    opened: () => this.hello(),
+    url: () => this.url,
+    opened: () => {
+      this.clock.fresh();
+      this.hello();
+    },
     message: (data) => this.onMessage(JSON.parse(data) as ServerMessage),
     // (A lobby that's gone, closed or never was, refuses every connection.)
     refused: async () => {
@@ -344,7 +347,10 @@ export class NetMatch implements GameView {
     return this.link.down;
   }
   private listeners = new Set<() => void>();
-  private offset = 0;
+  private readonly clock = new ServerClock();
+  private get url(): string {
+    return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/lobby/${this.code}/ws`;
+  }
   private key: string | null = null;
   /** Fair play: look-aways during each move's clock, sent with the pick. */
   private lookAways = new LookAways();
@@ -377,7 +383,7 @@ export class NetMatch implements GameView {
     readonly practice = false,
   ) {
     // (The hippo gardener's seeds count by the server's clock: his meter and tosses read it through the garden's source.)
-    setGardenSource(() => Date.now() + this.offset);
+    setGardenSource(() => Date.now() + this.clock.offset);
     // (Online the server's times rule: the banners' default extra, whatever a tester's ?bannerplus= says.)
     timingOnDevice(false);
     this.unPremoves = onYours((key) => this.tellPremove(key));
@@ -458,6 +464,7 @@ export class NetMatch implements GameView {
     if (!exit) return;
     this.send({ t: "resign" });
     if (this.exitHome) {
+      this.sayLater("resign");
       forgetSeat(this.code);
       return void (this.exited = true);
     }
@@ -469,10 +476,18 @@ export class NetMatch implements GameView {
     this.resignTimer = setTimeout(() => {
       if (!this.resigning) return;
       this.resigning = false;
+      this.sayLater("resign");
       forgetSeat(this.code);
       this.exited = true;
       this.emit();
     }, LEAVING.confirmWaitMs);
+  }
+
+  /** Gone with no connection: this seat's last word goes once there is one (link.ts). */
+  private sayLater(t: "resign" | "leave") {
+    if (this.link.open || this.closed) return;
+    const hello = this.helloNow();
+    if (hello.t === "hello" && hello.token) partingWord(this.url, hello, { t });
   }
 
   /** The server's answer: how you left, and your result if one went on your record. */
@@ -609,7 +624,7 @@ export class NetMatch implements GameView {
   }
 
   private local(serverTime: number) {
-    return serverTime - this.offset;
+    return serverTime - this.clock.offset;
   }
 
   private tokenKey() {
@@ -631,6 +646,9 @@ export class NetMatch implements GameView {
   }
 
   private hello() {
+    this.send(this.helloNow());
+  }
+  private helloNow(): ClientMessage {
     let token: string | undefined;
     try {
       token = localStorage.getItem(this.tokenKey()) ?? undefined;
@@ -638,12 +656,13 @@ export class NetMatch implements GameView {
       // No storage: join as a new player.
     }
     // (`seeded`: this app plays a boss request's seed, so it may check the boss's moves: BOSS_CHECK. `steps`: it answers a request's step.)
-    this.send({ t: "hello", token, name: this.playerName, device: deviceKind(), practice: this.practice, look: account().profile?.locker?.look ?? {}, lastBoss: lastBoss(), evalBar: evalBarOn(), seeded: true, steps: true, ...(steadyBots() ? { firstGames: true as const } : {}), ...(this.partyPass && !token ? { party: this.partyPass, seat: this.partySeat } : {}) });
+    return { t: "hello", token, name: this.playerName, device: deviceKind(), practice: this.practice, look: account().profile?.locker?.look ?? {}, lastBoss: lastBoss(), evalBar: evalBarOn(), seeded: true, steps: true, ...(steadyBots() ? { firstGames: true as const } : {}), ...(this.partyPass && !token ? { party: this.partyPass, seat: this.partySeat } : {}) };
   }
 
   /** Leaves before the match starts (Cancel in the queue): the seat is freed, and this device forgets it. */
   leave() {
     this.send({ t: "leave" });
+    this.sayLater("leave");
     forgetSeat(this.code);
     this.dispose();
   }
@@ -720,7 +739,7 @@ export class NetMatch implements GameView {
   }
 
   private onMessage(m: ServerMessage) {
-    this.offset = m.now - deviceNow();
+    this.clock.heard(m.now, deviceNow());
     if ("slots" in m && m.slots) this.slotList = m.slots;
     switch (m.t) {
       case "welcome":

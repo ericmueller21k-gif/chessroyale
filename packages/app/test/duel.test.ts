@@ -214,14 +214,33 @@ describe("the 1 v 1 queue and game in the app", () => {
 
   it("the server's clock: the quickest message's sample is kept, not the latest", async () => {
     const { NetDuel } = await import("../src/duel.ts");
-    const d = new NetDuel("ABCDE") as unknown as { onMessage(m: unknown): void; offset: number };
+    const d = new NetDuel("ABCDE") as unknown as { onMessage(m: unknown): void; clock: { offset: number } };
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
     d.onMessage({ t: "presence", connected: { w: true, b: true }, now: 1_000_000 + 4_950 }); // 50 ms on the way
     d.onMessage({ t: "presence", connected: { w: true, b: true }, now: 1_000_000 + 4_700 }); // 300 ms: slower
-    expect(d.offset).toBe(4_950);
+    expect(d.clock.offset).toBe(4_950);
     d.onMessage({ t: "presence", connected: { w: true, b: true }, now: 1_000_000 + 4_990 }); // 10 ms: quicker
-    expect(d.offset).toBe(4_990);
+    expect(d.clock.offset).toBe(4_990);
+    vi.useRealTimers();
+  });
+
+  it("the 50 v 50's and Squads' clocks the same (Dec 24): a message heard 8 s late (the app was put away) shows the time that's really left", async () => {
+    const { NetMatch } = await import("../src/net.ts");
+    const { SquadsClient } = await import("../src/squads.ts");
+    vi.useFakeTimers({ now: 1_000_000 });
+    const inside = (m: unknown) => m as { onMessage(x: object): void; local(t: number): number };
+    for (const [name, m, hello] of [
+      ["50 v 50", inside(new NetMatch("ABCDE", "Ann", async () => [])), { t: "welcome", playerId: "me", token: "t", code: "ABCDE" }],
+      ["Squads", inside(new SquadsClient("ABCDE")), { t: "welcome", v: 7, playerId: "me", token: "t", code: "ABCDE", test: false }],
+    ] as const) {
+      m.onMessage({ ...hello, now: Date.now() + 5_000 });
+      const sent = Date.now() + 5_000;
+      vi.setSystemTime(Date.now() + 8_000);
+      m.onMessage({ t: "extraTime", key: "k", playerId: "me", until: 0, left: 0, now: sent });
+      // (A turn that ends 15 s after it was said has 7 s left, not 15.)
+      expect(m.local(sent + 15_000) - Date.now(), name).toBe(7_000);
+    }
     vi.useRealTimers();
   });
 
@@ -786,6 +805,7 @@ describe("a room's status that doesn't say (Dec 22, the review of #1630)", () =>
     );
     vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
     vi.useFakeTimers();
     const { PartyClient } = await import("../src/squads.ts");
     const p = new PartyClient("ABCDE", () => {}, "tower");

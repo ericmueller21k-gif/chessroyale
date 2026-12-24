@@ -39,7 +39,7 @@ import { ownEngine, pauseEngines } from "./engine.ts";
 import { judgeDuel } from "./duel-judge.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
 import { MaiaGate } from "./maia-gate.ts";
-import { MatchLink } from "./link.ts";
+import { MatchLink, ServerClock, partingWord } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
@@ -252,9 +252,9 @@ export class NetDuel implements DuelSession {
   /** The socket to the server: reconnected when it drops ("Reconnecting…"), pinged while linked (link.ts). */
   private readonly link = new MatchLink({
     label: "1v1",
-    url: () => `${wsBase()}/api/1v1/game/${this.code}/ws${this.watch ? "?watch=1" : ""}`,
+    url: () => this.url,
     opened: () => {
-      this.offsetAt = null;
+      this.clock.fresh();
       this.send({ t: "hello", v: DUEL_PROTOCOL });
     },
     message: (data) => this.onMessage(JSON.parse(data) as DuelServerMessage),
@@ -275,13 +275,10 @@ export class NetDuel implements DuelSession {
     visibility: () => this.notePageSwitch(),
     quickTries: DUEL_LINK.quickTries,
   });
-  /**
-   * The server's clock minus this device's (ms). Each message gives a sample, short by however long it took to
-   * arrive, so the largest sample (the quickest message) is kept; a fresh connection, or one older than OFFSET_KEEP_MS,
-   * starts over.
-   */
-  private offset = 0;
-  private offsetAt: number | null = null;
+  private readonly clock = new ServerClock();
+  private get url(): string {
+    return `${wsBase()}/api/1v1/game/${this.code}/ws${this.watch ? "?watch=1" : ""}`;
+  }
   private listeners = new Set<() => void>();
 
   readonly chat = new MatchChat({
@@ -334,7 +331,7 @@ export class NetDuel implements DuelSession {
   }
 
   private local(t: number): number {
-    return t - this.offset;
+    return t - this.clock.offset;
   }
 
   connect() {
@@ -385,6 +382,7 @@ export class NetDuel implements DuelSession {
     // (Left an aborted game before its outcome came, e.g. Abort then Home at once: a dodge may still be on its way to being recorded,
     // so your profile, home's note and line, is read again a moment later.)
     if (!this.watch && this.view?.end?.result === "aborted" && !this.outcome) setTimeout(() => void refreshProfile().catch(() => undefined), 2000);
+    if (this.asked?.t === "resign" && !this.link.open && !this.link.closed) partingWord(this.url, { t: "hello", v: DUEL_PROTOCOL }, this.asked);
     this.chat.dispose();
     this.link.dispose();
   }
@@ -409,18 +407,8 @@ export class NetDuel implements DuelSession {
     };
   }
 
-  /** One message's clock sample: kept if it's the quickest yet (the largest), or the kept one has grown old. */
-  private sampleOffset(serverNow: number) {
-    const now = Date.now();
-    const sample = serverNow - now;
-    if (this.offsetAt === null || sample > this.offset || now - this.offsetAt > OFFSET_KEEP_MS) {
-      this.offset = sample;
-      this.offsetAt = now;
-    }
-  }
-
   private onMessage(msg: DuelServerMessage) {
-    if (typeof msg.now === "number") this.sampleOffset(msg.now);
+    if (typeof msg.now === "number") this.clock.heard(msg.now, Date.now());
     switch (msg.t) {
       case "welcome":
         this.you = msg.you;
@@ -674,9 +662,6 @@ export function forgetDuel(code?: string): void {
 
 /** A seat as the screens show it: the test ladder's bot (TEST_LADDER.botId, no account) with no profile behind its name. */
 const seatOf = (p: DuelSide): DuelSide => (p.uid === TEST_LADDER.botId ? { ...p, uid: null } : { ...p });
-
-/** A kept clock sample is replaced by a slower one after this long (the two clocks drift a little). */
-export const OFFSET_KEEP_MS = 5 * 60_000;
 
 /** Reloads the page for a new app, unless it did so in the last minute (then false: a loop helps nobody). */
 export function reloadOnce(): boolean {

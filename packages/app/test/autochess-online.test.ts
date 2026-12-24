@@ -10,7 +10,7 @@ let OFFSET_KEEP_MS: number;
 beforeAll(async () => {
   vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "", pathname: "/autochess" });
   ({ AcOnline: Online } = await import("../src/autochess/online.ts"));
-  ({ OFFSET_KEEP_MS } = await import("../src/duel.ts"));
+  ({ OFFSET_KEEP_MS } = await import("../src/link.ts"));
   await (await import("../src/i18n/index.ts")).loadAllWords();
 });
 

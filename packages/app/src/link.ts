@@ -1,6 +1,6 @@
 import { deviceNow } from "./device-time.ts";
 import { closeTutorial, realMatches, tutorialOpen } from "./tutorial/open.ts";
-import { DUEL_LINK, MATCH_LINK } from "@chessroyale/core";
+import { DUEL_LINK, LEAVING, MATCH_LINK } from "@chessroyale/core";
 import { DUEL_PING, DUEL_PONG } from "@chessroyale/chess/duel";
 import { crumb } from "./problems.ts";
 
@@ -22,6 +22,8 @@ export interface LinkHost {
   visibility?(): void;
   /** How many tries in a row wait at most DUEL_LINK.reconnectMaxMs before the longer waits (MATCH_LINK's unless given; a 1 v 1 has more, your clock running). */
   quickTries?: number;
+  /** Not a match on screen (a party, or a last word: `partingWord`): it closes no tutorial and keeps none from opening. */
+  aside?: true;
 }
 
 /** When a match's server last said something, on any socket (a pong says nothing): the waiting page's patience counts from it (match-wait.tsx). */
@@ -29,6 +31,31 @@ let heardAt = 0;
 export const lastHeard = (): number => heardAt;
 /** An answer about a match, asked another way (its status). */
 export const heardNow = (): void => void (heardAt = Date.now());
+
+/** A kept clock sample is replaced by a slower one after this long (the two clocks drift a little). */
+export const OFFSET_KEEP_MS = 5 * 60_000;
+
+/**
+ * The server's clock less this device's (ms). Each message gives a sample, short by however long it took to be heard (seconds, when the
+ * page was frozen meanwhile), so the largest one (the quickest message) is kept; a fresh connection, or one kept OFFSET_KEEP_MS, starts over.
+ */
+export class ServerClock {
+  offset = 0;
+  private at: number | null = null;
+
+  /** A message the server sent at `serverNow`, heard at `now` on this device. */
+  heard(serverNow: number, now: number): void {
+    const sample = serverNow - now;
+    if (this.at !== null && sample <= this.offset && now - this.at <= OFFSET_KEEP_MS) return;
+    this.offset = sample;
+    this.at = now;
+  }
+
+  /** A fresh connection: its first message is taken as it comes. */
+  fresh(): void {
+    this.at = null;
+  }
+}
 
 /**
  * A match's socket to its server, for the 50 v 50, Squads and the 1 v 1 alike (Dec 21; the 1 v 1's own before, Dec 17 and 18): a drop is
@@ -54,6 +81,11 @@ export class MatchLink {
 
   constructor(private readonly host: LinkHost) {}
 
+  /** The socket is open: what's sent now goes. */
+  get open(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
   /** Dropped, and being made again. */
   get down(): boolean {
     return this.wasLinked && !this.linked && !this.closed;
@@ -62,8 +94,10 @@ export class MatchLink {
   connect() {
     if (this.closed) return;
     // (A real match: a tutorial open over it closes, and with it the clock it wore.)
-    realMatches.add(this);
-    if (tutorialOpen()) closeTutorial();
+    if (!this.host.aside) {
+      realMatches.add(this);
+      if (tutorialOpen()) closeTutorial();
+    }
     const ws = new WebSocket(this.host.url());
     this.ws = ws;
     this.startedAt = deviceNow();
@@ -75,7 +109,7 @@ export class MatchLink {
     ws.onmessage = (e) => {
       this.pingAt = null;
       if (e.data === DUEL_PONG) return;
-      heardNow();
+      if (!this.host.aside) heardNow();
       this.host.message(e.data as string);
     };
     ws.onclose = (e) => {
@@ -100,7 +134,7 @@ export class MatchLink {
   }
 
   send(msg: object) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    if (this.open) this.ws!.send(JSON.stringify(msg));
   }
 
   /** A ping now if none waits: with something that matters just sent, a link that died is found the sooner. */
@@ -219,4 +253,27 @@ export class MatchLink {
       // Already closed.
     }
   }
+}
+
+/**
+ * Resign or Leave pressed with no connection, for a match or party the screen has left: said as soon as there's a way through (`hello`, as
+ * the same seat, then `last`), so nobody waits for someone who has gone. After LEAVING.awayMs the server's away rule has done it.
+ */
+export function partingWord(url: string, hello: object, last: object): void {
+  const link: MatchLink = new MatchLink({
+    label: "parting",
+    aside: true,
+    url: () => url,
+    opened: () => link.send(hello),
+    message: () => {
+      if (link.closed) return;
+      link.send(last);
+      link.end();
+      setTimeout(() => link.dispose(), 1000);
+    },
+    refused: async () => false,
+    changed: () => undefined,
+  });
+  link.connect();
+  setTimeout(() => link.dispose(), LEAVING.awayMs);
 }
