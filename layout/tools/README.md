@@ -109,6 +109,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The figures' sizes on every boss's phone end pages against main, and what moves as the quests come late | `watch-endfig` (`EF_PAGES`, `EF_BOSSES`, `EF_LATE`), then `endfig-report.py <folder> <main's folder>` |
 | Boingo's claw played through, every stage | `watch-clawplay` (`CL_ONLY=clown`: one boss's tokens only, scrollbars drawn, a wheel tried) |
 | Two real players with 16-letter names: profile, request, report, challenge, party, block, global chat | `watch-people` (`PE_PARTS`, `PE_NAMES`), then `shots-report.py <folder>` |
+| A game in play that something interrupts: the phone turned, the connection cut, the app away a minute | `watch-interrupt` (`IN_MODE`, `IN_WAYS`, `IN_DROP=1`, `IN_SEE`), then `shots-report.py` |
+| Struck down in an online raid, and every page after it | `watch-raidout` (`RO_TURNS`, `RO_BOSS`) |
 | What moves on a real win's end page, the server's answers held | `watch-realmoves` (`RV_LATE=0,3000`) |
 | Pages whose code or stylesheet loads late: every box and style against main, in two orders, and with the files held | `watch-lazy` (`LZ_PART=walk,order,trade,slow`), then `lazy-report.py <folder> <main's folder>` |
 | Your champion in a battle's first pictures, frame by frame, his file held or not | `watch-firstchamp` (`FC_MODES=solo,reload,raid,tower,tutboss,tuttower,boards`, `FC_HOLD=2500`) |
