@@ -30,3 +30,7 @@ Shorter words needed (someone who knows the language checks them; the 1 v 1's gr
 Chat hints that still end in dots at 320 px: de "Melde dich zum Chatten an.", "Der Chat ist nur zum Lesen.", fr "Compte requis pour écrire.", ru "Чат только для чтения." (3 px)
 Guard red with de and ru: "Der Chat ist aus." / "Чат выключен." are wider than "Chat is off." and push the button beside them (queue, both parties; tablet across and computers).
 - ru "Этаж {n} проигран · осталась 1 жизнь" (Battle Tower, a floor lost): 5 px out on the small phone, 8 px lower on the big one: shorter words needed
+
+## Sign-up's sentences (its reviewer, Dec 24, with a pretend German 35% longer): keep each about as long as the English
+- `signin.up.agree` ("By playing, you're 13 or older…"): one line on the big phone, the tablet across and computers; two lines grow the whole box by 17 px. Matters most.
+- `signin.confirm.why`, `signin.card.why`, and the support code's sentence: one line more on the smaller phones grows their box.
