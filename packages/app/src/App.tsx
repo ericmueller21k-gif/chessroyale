@@ -1842,8 +1842,10 @@ export function App() {
     history.replaceState(null, "", `/squads/${c.code}${location.search}`);
     c.connect();
   };
-  /** Squads' PLAY: the solo queue (in line while the servers are busy). */
-  const squadsPlay = async () => {
+  /** Out of a Squads lobby: its seat given up, unless it's gone already. */
+  const quitSquads = (c: SquadsClient) => (!c.left && !c.gone ? c.leave() : c.dispose());
+  /** Squads' PLAY: the solo queue (in line while the servers are busy). `from`: the lobby Play again leaves. True: refused or failed. */
+  const squadsPlay = async (from?: SquadsClient): Promise<boolean> => {
     unlockAudio();
     const run = ++lineRun.current;
     setLoading(true);
@@ -1856,19 +1858,37 @@ export function App() {
       },
       () => run !== lineRun.current,
     );
-    if (run !== lineRun.current || !r) return;
+    if (run !== lineRun.current || !r) return false;
     setInLine(null);
     setLoading(false);
     if ("code" in r) {
+      if (from) quitSquads(from);
       // (Queued for Squads: the first-time tip for move replay, until it's dismissed for good.)
       queuedSquads(r.code);
       joinSquads(r.code);
-    } else if ("banned" in r) showBanNotice();
+      return false;
+    }
+    if ("banned" in r) showBanNotice();
     else if ("error" in r) setError(r.error);
+    return true;
+  };
+  /**
+   * Play again after a game online: the game's last page stays, its button greyed, until the next screen is there to draw. Leaving first
+   * showed home for as long as the server took to answer (Dec 24, finding 124). `ask` says whether nothing came of it: then `out`.
+   */
+  const [againFrom, setAgainFrom] = useState<AnyMatch | SquadsClient | null>(null);
+  const nextFrom = async (from: AnyMatch | SquadsClient, ask: () => Promise<boolean>, out: () => void) => {
+    setAgainFrom(from);
+    try {
+      if (await ask()) out();
+    } finally {
+      setAgainFrom(null);
+    }
   };
   const leaveSquads = () => {
-    if (squads && !squads.left && !squads.gone) squads.leave();
-    else squads?.dispose();
+    // (Left while Play again asks for the next lobby: it stops asking.)
+    if (squads && againFrom === squads) leaveLine();
+    if (squads) quitSquads(squads);
     setSquads(null);
     history.replaceState(null, "", `/${location.search}`);
   };
@@ -2024,10 +2044,11 @@ export function App() {
   };
   /** After a lobby: queue again alone, or back to your party (its leader queues you all again). */
   const squadsAgain = () => {
-    const fromParty = !!squads?.party && !!currentParty();
-    leaveSquads();
-    if (fromParty) void joinParty(currentParty()!);
-    else void squadsPlay();
+    if (!squads) return;
+    if (squads.party && currentParty()) {
+      leaveSquads();
+      void joinParty(currentParty()!);
+    } else void nextFrom(squads, () => squadsPlay(squads), leaveSquads);
   };
   const partySheet = partyOpen && (
     <PartySheet
@@ -2537,14 +2558,14 @@ export function App() {
     }
   };
 
-  /** PLAY: the queue for a mode (the 50 v 50 lobby that's filling up, or a raid's). */
+  /** PLAY: the queue for a mode (the 50 v 50 lobby that's filling up, or a raid's). Its answer, true: refused or failed (not canceled). */
   const playNowTries = useRef(0);
   const playNowMode = useRef<{ mode: "crowd" | "raid"; type: Exclude<MatchmakingType, "solo"> }>({ mode: "crowd", type: "default" });
   const retriedFor = useRef<AnyMatch | null>(null);
   /** Servers busy: in line for a seat (the queue screen says so, with about how long). */
   const [inLine, setInLine] = useState<{ mode: "crowd" | "raid" | "squads"; waitSeconds: number } | null>(null);
   const lineRun = useRef(0);
-  const playNow = async (mode: "crowd" | "raid", type: Exclude<MatchmakingType, "solo"> = "default", retry = false, ticket?: string) => {
+  const playNow = async (mode: "crowd" | "raid", type: Exclude<MatchmakingType, "solo"> = "default", retry = false, ticket?: string): Promise<boolean> => {
     playNowTries.current = retry ? playNowTries.current + 1 : 1;
     playNowMode.current = { mode, type };
     const run = ++lineRun.current;
@@ -2565,7 +2586,7 @@ export function App() {
       for (;;) {
         const res = await fetch(`/api/play${q.size ? `?${q}` : ""}`, { method: "POST" });
         const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean; signUp?: boolean };
-        if (run !== lineRun.current) return; // Canceled while asking.
+        if (run !== lineRun.current) return false; // Canceled while asking.
         // (A guest where sign-in is set up, refused by the server's guest gate: the sign-up prompt in place of an error line.)
         if (body.signUp) {
           setInLine(null);
@@ -2573,18 +2594,19 @@ export function App() {
           // opens no prompt, the app still taking you for signed in, so the server's words say why.)
           if (retry) leave();
           if (!openSignUp() && retry) setError(fromServer(body.message) ?? "Couldn't find a match.");
-          return;
+          return true;
         }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
         if (body.banned) {
           setInLine(null);
           if (retry) leave();
-          return showBanNotice();
+          showBanNotice();
+          return true;
         }
         if (body.code) {
           setInLine(null);
           joinLobby(body.code, { queue: mode });
-          return;
+          return false;
         }
         // "Servers are busy, you're in line: about N s": wait as told, then ask again with the ticket (same place).
         // A 429 while in line just means ask a little later.
@@ -2593,15 +2615,16 @@ export function App() {
           setInLine((cur) => ({ mode, waitSeconds: body.waitSeconds ?? cur?.waitSeconds ?? 30 }));
           setLoading(false);
           await new Promise((r) => setTimeout(r, Math.max(1000, body.retryMs ?? 3000)));
-          if (run !== lineRun.current) return;
+          if (run !== lineRun.current) return false;
           continue;
         }
         throw new Error(fromServer(body.message) ?? t("notices.noMatch"));
       }
     } catch (e) {
-      if (run !== lineRun.current) return;
+      if (run !== lineRun.current) return false;
       setInLine(null);
       setError((e as Error).message);
+      return true;
     } finally {
       if (run === lineRun.current) setLoading(false);
     }
@@ -2709,8 +2732,8 @@ export function App() {
 
   const leave = () => {
     starting.current = null;
-    // (Leaving while PLAY asks for another lobby, this one having filled: it stops asking.)
-    if (match && retriedFor.current === match) leaveLine();
+    // (Leaving while PLAY or Play again asks for another lobby: it stops asking.)
+    if (match && (retriedFor.current === match || againFrom === match)) leaveLine();
     // (A random boss fight's end: back to the search's stage, the search going on.)
     bossWaitRef.current = false;
     // On purpose: opening the app again doesn't bring you back to this match.
@@ -3227,7 +3250,7 @@ export function App() {
     );
   }
   // Squads: the lobby you're in (the waiting room is the home screen's queue, as for Crowd).
-  if (squads && !match) {
+  if (squads && !match && !(inLine && againFrom === squads)) {
     const overlayS = profileOpen && (
       <div class="fd-overlay">
         <FrontFrame>
@@ -3255,7 +3278,7 @@ export function App() {
     return (
       <>
         <GameFrame nav={squadsNav}>
-          <SquadsScreen client={squads} actions={{ onHome: leaveSquads, onResign: () => squads.resign(), onAgain: squadsAgain, party: !!squads.party }} />
+          <SquadsScreen client={squads} actions={{ onHome: leaveSquads, onResign: () => squads.resign(), onAgain: squadsAgain, asking: againFrom === squads, party: !!squads.party }} />
         </GameFrame>
         {overlayS}
         {sideConfirm}
@@ -3840,7 +3863,7 @@ export function App() {
     retriedFor.current = match;
     queueMicrotask(() => void playNow(playNowMode.current.mode, playNowMode.current.type, true));
   }
-  const askingAgain = !!match && retriedFor.current === match && !error;
+  const askingAgain = !!match && (retriedFor.current === match || againFrom === match) && !error;
   // (Always a fragment with the frame first, in the queue or not, so the frame is kept from one to the other.)
   if ((!match || askingAgain) && inLine)
     return (
@@ -3849,7 +3872,7 @@ export function App() {
           <QueueLine
             raid={inLine.mode === "raid"}
             waitSeconds={inLine.waitSeconds}
-            onCancel={askingAgain ? leave : leaveLine}
+            onCancel={askingAgain ? leave : squads ? leaveSquads : leaveLine}
             {...(inLine.mode === "squads" ? { title: "Squads · 8 squads of 4", seats: 32 } : {})}
           />,
         )}
@@ -3908,10 +3931,20 @@ export function App() {
   const fiftyAgain = () => {
     const queued = match instanceof NetMatch && match.auto && match.settings.mode === "crowd" && !match.settings.raid ? match : null;
     const type = queued?.queueType === "botsoff" ? "botsoff" : "default";
-    leave();
-    if (!queued) return;
-    if (queued.partyPass && currentParty("crowd")) void openCrowdParty();
-    else leavingSearchFirst(() => void playNow("crowd", type));
+    if (!queued) return leave();
+    const next = (ask: () => Promise<boolean>) =>
+      nextFrom(queued, async () => {
+        const out = await ask();
+        // (Done with this match, as leaving its results is.)
+        if (!out) forgetSeat(queued.code);
+        return out;
+      }, leave);
+    // (Your party: its screen once you're in it, or home if it couldn't be asked. Not if Home was tapped meanwhile.)
+    if (queued.partyPass && currentParty("crowd")) {
+      // (This match is over for the party: left its pass, the party's effect would close the party we go back to as this lobby's own.)
+      crowdPass.current = null;
+      void next(() => openCrowdParty().then(() => onScreen.current === queued));
+    } else leavingSearchFirst(() => void next(() => playNow("crowd", type)));
   };
   const screen = renderPhase(match, {
     splash: !floorCode,
@@ -3925,6 +3958,7 @@ export function App() {
     // (A random boss fight while the search goes on: another, if it's still going.)
     // (A dungeon fight has no "again" (Eric, Dec 19): its one way out is "Back to the dungeon", where the next fight is.)
     again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
+    asking: againFrom === match,
     homeTo: dungeonReturn.current ? "dungeon" : townReturn.current ? "town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the
@@ -3988,7 +4022,7 @@ export function App() {
     return match instanceof NetMatch && match.auto && (k === "loading" || k === "lobby");
   }
 
-  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor). */ splash?: boolean }) {
+  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor). */ splash?: boolean }) {
     const p = match.phase;
     if (actions.splash || resumingSplash(match))
       return (
@@ -4055,6 +4089,7 @@ export function App() {
           placement={p.placement}
           winner={p.winner}
           onAgain={actions.again}
+          asking={actions.asking}
           onHome={actions.leave}
           // (A boss's battle from the town's challenge: its leaving goes back to the town, where you stood.)
           homeTo={actions.homeTo}
