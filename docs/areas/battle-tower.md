@@ -625,7 +625,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   way (TowerBar.tsx `Beaten`, the last 9), and "New best!" once the server says so (its row kept). Its Back opens the lobby on the square
   facing the clerk (`enterRoom`'s "straight" with `atKeeper`), his card closed, never the floor room; as it shows (`shopReady`) he says a line
   naming the floor and then a come-again line, in his bubble (the lobby's scene, `tower-scene.ts` `towerLobbyFx`'s `labels`, from the host's
-  `tower.clerk()`: Town.tsx `clerkS`; timing `SHOP_FEEL.clerkEnd`; his card opening ends them, Dec 24). The lines and their pure picker: `characters/tower-clerk-climb.ts`
+  `tower.clerk()`: Town.tsx `clerkS`; timing `SHOP_FEEL.clerkEnd`; his card opening ends them, Dec 24; his name tag waits while he talks, as any shopkeeper's does, `ShopRoom.tsx` `drawKeeperTag`). The lines and their pure picker: `characters/tower-clerk-climb.ts`
   (by floor 1-3, 4-10, 11-25, 26+, a new best, the top; never his last pick). A floor won or a life spent with lives left goes back to the
   floor room as before. `?clerkend=22` (admins testing) opens the town in the lobby with his lines for floor 22; the end page's scenes are
   `tower-climb-over` and `tower-climb-best`. Checks: app `test/tower-clerk-climb.test.ts`; `e2e/battle-tower.spec.ts`, the lives test's end

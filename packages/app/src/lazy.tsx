@@ -3,7 +3,7 @@ import { useEffect, useReducer, useRef, useState } from "preact/hooks";
 import { FRONT_DOOR } from "@chessroyale/core";
 import { Sheet } from "./components/Sheet.tsx";
 import { loadWords, wordsHere, type Area, t } from "./i18n/index.ts";
-import { chunk, reloadOnTap, styled } from "./stale.ts";
+import { chunk, reloadForStaleChunk, reloadOnTap, serverBuild, styled } from "./stale.ts";
 
 /**
  * What shows in a screen's place until it's here: its own loading view; null, for a piece inside a screen or a notice nobody asked for
@@ -102,8 +102,12 @@ export function LoadFailed({ load, onLoad, onClose, reloads = !onClose }: { load
       // (Left meanwhile, by the town's side menu say: the page isn't loaded again under another screen.)
       if (gone.current) return;
       if (m) return onLoad();
-      if (!tap || !reloads || (typeof navigator !== "undefined" && navigator.onLine === false)) return setTrying(false);
-      reloadOnTap();
+      const stay = () => setTrying(false);
+      if (!reloads || (typeof navigator !== "undefined" && navigator.onLine === false)) return stay();
+      if (tap) return reloadOnTap();
+      // (By itself: only at an address of its own, which the page comes back to; once the server answers; and once a minute at most.)
+      if (location.pathname === "/") return stay();
+      void serverBuild().then((b) => (b && !gone.current && reloadForStaleChunk()) || stay());
     });
   };
   // (Back online: tried again by itself, as a tap is. A match goes on meanwhile, and its votes and moves were missed until the tap: Dec 22.)
@@ -113,8 +117,8 @@ export function LoadFailed({ load, onLoad, onClose, reloads = !onClose }: { load
   useEffect(() => {
     const back = () => online.current();
     window.addEventListener("online", back);
-    // (And a screen's file once more by itself after a few seconds, the page never loaded again for it: for a moment after a deploy the
-    // server can answer a file's name with the app's page. Dec 24.)
+    // (And a screen's file once more by itself after a few seconds: for a moment after a deploy the server can answer a file's name with
+    // the app's page. Dec 24.)
     const once = onClose ? undefined : setTimeout(() => online.current(false), FRONT_DOOR.loadAgainMs);
     return () => {
       window.removeEventListener("online", back);

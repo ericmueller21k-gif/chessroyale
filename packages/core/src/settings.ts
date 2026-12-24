@@ -4539,7 +4539,7 @@ export const FRONT_DOOR = {
   /**
    * A file of the game's that didn't load is asked for once more by itself after this long (Dec 24: for some seconds after a deploy the
    * server can answer a new file's name with the app's page). The splash loads the page again (index.html, the number written in as above);
-   * a screen asks for its file alone (lazy.tsx).
+   * a screen asks for its file alone first, and loads the page again only where stale.ts's once a minute allows it (lazy.tsx).
    */
   loadAgainMs: 5_000,
   /**

@@ -44,7 +44,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
-  still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online), never a reload to home with no word
+  still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online, and since Dec 24 once after `FRONT_DOOR.loadAgainMs`, 5 s: a server half way through a deploy
+  can answer a file's name with the app's page; a browser that keeps the failed file then loads the page again, once a minute at most and never at `/`; the splash's "Couldn't load the game" in index.html does so too), never a reload to home with no word
   ([decision](../decisions/2026-12-03-never-wait-forever.md)). A screen whose CSS file alone fails is the same (Dec 22): the file is asked
   for once more at once, then the notice (`styled` in `stale.ts`; install.spec's "a screen whose styles alone"). Chess Town's and the Colosseum's pages do both too (Dec 22; install.spec's "won't load"). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker

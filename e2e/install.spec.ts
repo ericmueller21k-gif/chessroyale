@@ -232,31 +232,31 @@ test.describe("never waiting for good, no service worker (a first visit, before 
         if (kind === "css") expect(loads, "no reload").toBe(1);
       });
 
-  // (Dec 24, seen live seconds after a deploy: a file's name answered with the app's page. Both stayed on their line until a tap.)
-  for (const { name, file, says, loads } of [
-    { name: "the app's script", file: /\/assets\/index-[^/]*\.js$/, says: "Couldn't load the game.", loads: 2 },
-    { name: "a screen's file", file: /\/assets\/Handbook-[^/]*\.js$/, says: "This screen didn't load", loads: 1 },
+  // (Dec 24, seen live seconds after a deploy: a file's name answered with the app's page. Both stayed on their line until a tap. The third is
+  // the second in a browser that keeps a failed file, Safari and CI's: the page loads again once, at the address it was on.)
+  for (const { name, file, says, kept, loads } of [
+    { name: "the app's script", file: /\/assets\/index-[^/]*\.js$/, says: "Couldn't load the game.", kept: false, loads: [2, 2] },
+    { name: "a screen's file", file: /\/assets\/Handbook-[^/]*\.js/, says: "This screen didn't load", kept: false, loads: [1, 2] },
+    { name: "a screen's file, in a browser that keeps a failed one,", file: /\/assets\/Handbook-[^/]*\.js/, says: "This screen didn't load", kept: true, loads: [2, 2] },
   ])
     for (const back of [true, false])
-      test(`${name} answered with the app's page (a deploy half way): ${back ? "right again seconds later, the page gets itself right with no tap" : "never right, one more try and no loop"}`, { tag: "@phone-only" }, async ({ page }) => {
+      test(`${name} answered with the app's page (a deploy half way): ${back ? "right again seconds later, the page gets itself right with no tap" : "never right, loaded again once and no loop"}`, { tag: "@phone-only" }, async ({ page }) => {
         let first = 0;
-        let asked = 0;
-        await page.route(file, (r) => {
-          asked++;
-          first ||= Date.now();
-          return back && Date.now() - first > 3_000 ? r.continue() : r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>HunChess</title>" });
-        });
         let seen = 0;
         page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && seen++));
+        await page.route(file, (r) => {
+          first ||= Date.now();
+          return back && Date.now() - first > 3_000 && !(kept && seen === 1) ? r.continue() : r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>HunChess</title>" });
+        });
         await page.goto("/privacy");
         await expect(page.getByText(says)).toBeVisible({ timeout: 30_000 });
-        if (back) await expect(page.getByRole("heading", { name: /Handbook/ }).first()).toBeVisible({ timeout: 20_000 });
+        if (back) await expect(page.getByRole("heading", { name: /Handbook/ }).first()).toBeVisible({ timeout: 25_000 });
         else {
-          await page.waitForTimeout(3 * FRONT_DOOR.loadAgainMs);
+          await page.waitForTimeout(4 * FRONT_DOOR.loadAgainMs);
           await expect(page.getByText(says)).toBeVisible();
-          expect(asked, "asked for once more, no more than that").toBeLessThanOrEqual(2);
         }
-        expect(seen, "the page's loads").toBe(loads);
+        expect(seen, "the page's loads").toBeGreaterThanOrEqual(loads[0]!);
+        expect(seen, "the page's loads").toBeLessThanOrEqual(loads[1]!);
       });
 
   test("cut off while a screen loads (Dec 22): it says so, and back online it loads by itself, no tap", async ({ page, context }) => {
