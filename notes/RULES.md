@@ -416,3 +416,5 @@ Paste into every helper brief, under "Before you start":
 
 - **The crate spin is Eric's own design; leave it (Dec 5; again Dec 23, when I asked him to change it: "that's intentional design ... leave it, and don't be fucking with things that I've already spent with Claude building").** Transcendent and Rider tiles pass three times as often as they land, and 10% of boss-crate opens tease next to a rider. Never propose changing either.
 - **Before asking Eric to change something that's built (Dec 23), read why it's there:** the code's comment, `docs/decisions/`, `docs/history/`. If he asked for it, it stays, and it isn't a question. Only a new fact he hasn't heard may be told, once, as a fact.
+- **Figures give up room last (Dec 24, from Eric's Nov 25 "the character models are small here too").** When a page must fit, first take the empty room and the gaps, then text and boxes; the boss and
+  the pawn shrink last and only by the px still missing. Before/after sheets are read for figures that got clearly smaller, even when everything fits (#1790 was held for it after a clean run).
