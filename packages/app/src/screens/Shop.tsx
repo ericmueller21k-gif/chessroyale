@@ -3,8 +3,8 @@ import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup, worded } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
-import { account, buyCrateKey, buyShopCrate, buyShopItem, priceNow, type CratesBought } from "../account.ts";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { account, buyCrateKey, buyShopCrate, buyShopItem, itemPrice, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -82,8 +82,8 @@ function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; i
       <div class="shop-head">
         <BackButton onClick={onBack} />
         {/* (The coin count opens the coin pop-up over the shop: Eric, Dec 2, "it should be like a pop-up, big pop-up".) */}
-        <button type="button" class="shop-coins shop-coins-buy" aria-label={`${shop?.coins ?? 0} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
-          <Coin size={30} /> {shop?.coins ?? 0}
+        <button type="button" class="shop-coins shop-coins-buy" aria-label={`${count(shop?.coins ?? 0)} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
+          <Coin size={30} /> {count(shop?.coins ?? 0)}
           <span class="shop-coins-plus" aria-hidden="true">
             +
           </span>
@@ -180,11 +180,11 @@ function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; i
                     </button>
                   ) : (
                     <button type="button" class="btn btn-small btn-primary" disabled={busy !== null} onClick={() => void act(item.id, buyShopItem)}>
-                      {SHOP_FREE || item.price === 0 ? (
+                      {itemPrice(item.id) === 0 ? (
                         "Get · Free"
                       ) : (
                         <>
-                          Buy · <Coin /> {item.price}
+                          Buy · <Coin /> {itemPrice(item.id)}
                         </>
                       )}
                     </button>

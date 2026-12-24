@@ -12,8 +12,8 @@
  * loads). The server checks everything again: its price, the rank, the win against Santa, the coins (accounts.ts buyItem).
  */
 import { useEffect, useState } from "preact/hooks";
-import { BOARD_SKINS, boardFrame, boardItemId, boardPrice, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
-import { account, beatSantaOf, boardOn, buyBoard, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
+import { BOARD_SKINS, boardFrame, boardItemId, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
+import { account, beatSantaOf, boardOn, buyBoard, itemPrice, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
 import { OnTop } from "../back-steps.ts";
 import { Coin } from "../components/Coin.tsx";
 import { chunk } from "../stale.ts";
@@ -39,7 +39,8 @@ export interface BoardRow {
 export function boardRows(a: { coins: number; owned: readonly string[]; worn: string | null; peak: string | null; santa: boolean; guest: boolean }): BoardRow[] {
   return BOARD_SKINS.map((board) => {
     const item = boardItemId(board.id);
-    const price = boardPrice(board);
+    // (The price the server last said, where it refused this page's own: account.ts itemPrice.)
+    const price = itemPrice(item);
     const base = { board, item, price };
     if (a.owned.includes(item)) return a.worn === item ? { ...base, state: "worn", line: "On your board" } : { ...base, state: "on", line: "Yours" };
     // (A winter board says how to unlock it to a guest too: the dungeon comes before the account's buy.)
