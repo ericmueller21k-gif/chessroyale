@@ -713,10 +713,13 @@ export function eloDraw(top: readonly MoveScore[], elo: number, rng: Rng): strin
 /**
  * The easy stand-in's move (BOSS_STAND_IN): Stockfish's scored moves drawn as loosely as the Maia rating he was meant to play at asks,
  * blunders too, but never one past `maxLoss` nor a queen or rook for nothing (isGift), and a capture `captures` times as likely as its
- * score alone makes it, as people play. The same seed draws the same move (BOSS_CHECK).
+ * score alone makes it, as people play; in a won position, one of the engine's first few (`won`). The same seed draws the same move
+ * (BOSS_CHECK).
  */
 export function easyDraw(fen: string, top: readonly MoveScore[], rating: number, rng: Rng, s: typeof BOSS_STAND_IN = BOSS_STAND_IN): string {
-  return looseDraw(fen, top, easyDrawT(rating, s), rng, s.maxLoss, s.captures);
+  // (`top` in the engine's order, best first: what still tells his moves apart once their scores tie.)
+  const from = rating > s.won.above && top[0]!.expected >= s.won.from ? top.slice(0, s.won.first) : top;
+  return looseDraw(fen, from, easyDrawT(rating, s), rng, s.maxLoss, s.captures);
 }
 
 /** How loosely the easy stand-in draws at a Maia rating (BOSS_STAND_IN.draw): straight between its points, held past the ends. */
