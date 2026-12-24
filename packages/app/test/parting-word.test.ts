@@ -93,6 +93,7 @@ describe("leaving with no connection", () => {
       await noWay(30_000);
       for (let t = 0; made.at(-1)!.readyState !== 0 && t < 10_000; t += 100) await vi.advanceTimersByTimeAsync(100);
       const ws = made.at(-1)!;
+      expect(ws === made[0], `${c.name}: only the dead socket`).toBe(false);
       expect(ws.url, c.name).toBe(`wss://hunchess.test${c.url}`);
       open(ws, c.welcome);
       ws.onmessage({ data: JSON.stringify({ t: "lobby", now: Date.now() }) });
