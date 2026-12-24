@@ -1695,6 +1695,11 @@ p {
   background-color: #101216;
   z-index: 1;
 }
+/* (Its first frames: RaceTower sets `data-painted`.) */
+.tower-rows:not([data-painted]),
+.tower-rows:not([data-painted]) > .tower-row {
+  transition: none;
+}
 .tower-row:nth-child(odd) {
   background-image: linear-gradient(rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.025));
 }
