@@ -15,7 +15,7 @@
 //   node e2e/ci-select.mjs unmapped <base>   fails (exit 1) when a file added from <base> to HEAD under packages/, or a
 //                                           new spec, has no entry in e2e/areas.json (the `check` workflow's first step)
 // It writes `specs` (the spec files, space-separated; empty for every spec), `total` (how many shards), `shards` (their
-// numbers, as JSON) and `note` (one line) to $GITHUB_OUTPUT, and why each changed path runs what it runs to $GITHUB_STEP_SUMMARY; to
+// numbers, as JSON), `langs` (the languages the languages guard measures; empty for all) and `note` (one line) to $GITHUB_OUTPUT, and why each changed path runs what it runs to $GITHUB_STEP_SUMMARY; to
 // stdout when they aren't set.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
@@ -296,6 +296,16 @@ export function unmapped(added, areas) {
       out.push({ path, fix: "add it (or a glob) to its area's `paths` in e2e/areas.json, to `none` if no browser test needs it, or to `full` if it's shared by every screen" });
   }
   return out;
+}
+
+/**
+ * The languages a pull request changes when it changes nothing but translations (`<code>.json` in an area, but English's, and
+ * `<code>.notes.md`): the languages guard then measures those alone (E2E_LANGS, languages.spec.ts). Empty, so every language, for any other
+ * change: another file can grow a box in all of them. Main's runs measure them all.
+ */
+export function langsOf(changed) {
+  const codes = changed.map((p) => /^packages\/app\/src\/i18n\/(?:[\w-]+\/([\w-]+)\.json|([\w-]+)\.notes\.md)$/.exec(p)).map((m) => m?.[1] ?? m?.[2] ?? "en");
+  return codes.includes("en") ? [] : [...new Set(codes)].sort();
 }
 
 /** How many shards `specs` need at SHARD_SECONDS each: at least 1, at most MAX_SHARDS, never more than the files. */
@@ -858,15 +868,21 @@ function main(argv) {
   }
   const all = specFiles();
   let picked;
+  let langs = [];
   if (mode === "full" && rest.length === 1) picked = { full: rest[0], specs: [], why: [] };
   // (A traced module's change is read from git at the base and from the working tree: the checkout.)
-  else if (mode === "diff" && rest.length === 1) picked = select(diffFrom(rest[0]), readAreas(), all, gitRepo(rest[0]));
+  else if (mode === "diff" && rest.length === 1) {
+    const changed = diffFrom(rest[0]);
+    picked = select(changed, readAreas(), all, gitRepo(rest[0]));
+    langs = langsOf(changed);
+  }
   else if (mode === "files" && rest.length) picked = select(rest, readAreas(), all, gitRepo(localBase()));
   else throw new Error('usage: node e2e/ci-select.mjs full "<why>" | diff <base> | files <path>... | unmapped <base>');
   // (E2E_LIVE_TIMINGS: main's last green run's records, downloaded by the plan job; E2E_LIVE_RUN: that run's number.)
   const live = process.env.E2E_LIVE_TIMINGS ? Object.keys(readLiveTimings(process.env.E2E_LIVE_TIMINGS)).length : 0;
   const source = live ? `main's last green run (#${process.env.E2E_LIVE_RUN ?? "?"}, ${live} file${live === 1 ? "" : "s"}), the rest e2e/ci-timings.json` : "e2e/ci-timings.json";
   const { outputs, md } = plan(picked, readTimings(), all, source);
+  outputs.langs = langs.join(" ");
   const lines = Object.entries(outputs).map(([k, v]) => `${k}=${v.replace(/\n/g, " ")}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");

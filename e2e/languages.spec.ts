@@ -22,7 +22,10 @@ import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
 const I18N = fileURLToPath(new URL("../packages/app/src/i18n/", import.meta.url));
 /** Every area's folder (i18n/<area>/<code>.json), and the languages with a file in any of them; English is the measure. */
 const AREAS = readdirSync(I18N, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-const LANGS = [...new Set(AREAS.flatMap((a) => readdirSync(I18N + a)))].map((f) => f.replace(/\.json$/, "")).filter((l) => l !== "en").sort();
+const ALL_LANGS = [...new Set(AREAS.flatMap((a) => readdirSync(I18N + a)))].map((f) => f.replace(/\.json$/, "")).filter((l) => l !== "en").sort();
+/** All of them, but on a pull request that changes nothing but some languages' own files: those (E2E_LANGS, "de fr": e2e/ci-select.mjs, `langsOf`). */
+const ASKED = (process.env.E2E_LANGS ?? "").split(" ").filter(Boolean);
+const LANGS = ASKED.length ? ALL_LANGS.filter((l) => ASKED.includes(l)) : ALL_LANGS;
 /** A language's words, all areas together. */
 const wordsOf = (lang: string): Record<string, string> =>
   Object.assign({}, ...AREAS.map((a) => `${I18N}${a}/${lang}.json`).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, "utf8")) as Record<string, string>));
@@ -51,6 +54,11 @@ const SCREENS: readonly Screen[] = [
   { path: "/?scene=tower-floor", name: "a tower floor won", ready: ".tw-result", areas: ["tower", "results"] },
   { path: "/?scene=tower-climb-over", name: "a climb over", ready: ".tw-result", areas: ["tower", "results"] },
 ];
+
+/** How many languages' pages are open at once (most of a visit is waiting for the page to settle: Dec 24). */
+const AT_ONCE = 3;
+// (The screens share a shard's two workers: each test makes its own accounts and pages.)
+test.describe.configure({ mode: "parallel" });
 
 const NOW = new Date("2026-12-23T18:00:07Z");
 
@@ -183,9 +191,12 @@ for (const screen of SCREENS) test(`a translation may run longer, but no box gro
   const seen = new Map<string, Set<string>>(langs.map((l) => [l, new Set()]));
   const px = (n: number) => Math.round(n);
   for (const size of KEY_SIZES) {
-    const english = await boxes(browser, size, screen, "en");
+    const measured = new Map<string, Box[]>();
+    const all = ["en", ...langs];
+    while (all.length) await Promise.all(all.splice(0, AT_ONCE).map(async (l) => void measured.set(l, await boxes(browser, size, screen, l))));
+    const english = measured.get("en")!;
     for (const lang of langs) {
-      const theirs = await boxes(browser, size, screen, lang);
+      const theirs = measured.get(lang)!;
       const where = `${lang} ${at} ${size.name} (${size.width} × ${size.height})`;
       expect(theirs.map((b) => b.path), `${where}: the same elements as English`).toEqual(english.map((b) => b.path));
       theirs.forEach((b, i) => {
