@@ -1020,3 +1020,174 @@ index 000000000..318826f54
 -- 
 2.43.0
 
+From 65c5efbe5c48bbff0698f871ea01129c3b7c0bb9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 23:47:28 +0000
+Subject: [PATCH] A phone's players' list has its full height from its first
+ frame
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/areas/crowd.md                           |  2 +-
+ .../2026-12-24-small-layout-finds.md          | 13 +++--
+ e2e/crowd.spec.ts                             | 57 +++++++++++++++++++
+ packages/app/src/components/RaceTower.tsx     | 11 +++-
+ packages/app/src/styles.css                   |  5 ++
+ 5 files changed, 79 insertions(+), 9 deletions(-)
+
+diff --git a/docs/areas/crowd.md b/docs/areas/crowd.md
+index c1d744dc8..ed3cae7fd 100644
+--- a/docs/areas/crowd.md
++++ b/docs/areas/crowd.md
+@@ -428,7 +428,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
+ | Screens | `packages/app/src/screens/` (`Play`, `Crowd`, `Reveal`, `StageBreak`, `Final`, `Results`, `Hud`, `Spectate`) |
+ | The board and its overlays | `components/Board.tsx` (the board itself: [board.md](board.md)), `CrowdGhosts.tsx`, `EvalBar.tsx`, `Breakdown.tsx`, `Gavel.tsx`, `ShadeMoves.tsx`, `NameTags.tsx` (the reveal's names, apart and on the board) |
+ | Online lobby flow | `packages/server/src/lobby.ts` (pure), `lobby-do.ts` (the Durable Object) |
+-| The players' list | `components/RaceTower.tsx`, `MiniTower.tsx`. Dark in both themes, except the small list by the board (`.mini-tower`), white in the light one: a color for a name there needs its light twin (styles.css; `e2e/panel.spec.ts`, 4.5 to 1). The ✓ keeps its room, picked or not, and a long name is drawn smaller to fit the rest, in CSS from its width in ems (`nameEms`; no row is measured; Dec 23) |
++| The players' list | `components/RaceTower.tsx`, `MiniTower.tsx`. Its height and rows slide only once it has been painted (`data-painted`, Dec 24). Dark in both themes, except the small list by the board (`.mini-tower`), white in the light one: a color for a name there needs its light twin (styles.css; `e2e/panel.spec.ts`, 4.5 to 1). The ✓ keeps its room, picked or not, and a long name is drawn smaller to fit the rest, in CSS from its width in ems (`nameEms`; no row is measured; Dec 23) |
+ | Resigning and leaving | `components/MatchMenu.tsx` (the gear and its list, the confirms), `match-exit.ts` (what it offers, its words), `SoloMatch.resign`, `NetMatch.resign`, `LobbyCore.resign` (`lobby.ts`), `runner.handOver` / `retire` / `withdraw` |
+ 
+ ## Settings
+diff --git a/docs/decisions/2026-12-24-small-layout-finds.md b/docs/decisions/2026-12-24-small-layout-finds.md
+index a0a1828cd..fbeccd294 100644
+--- a/docs/decisions/2026-12-24-small-layout-finds.md
++++ b/docs/decisions/2026-12-24-small-layout-finds.md
+@@ -1,14 +1,15 @@
+-# Six small layout finds (Dec 24, 2026)
++# Seven small layout finds (Dec 24, 2026)
+ 
+-From the layout watch's list (items 139 to 143) and the pictures of this batch; the director asked for each.
++From the layout watch's list (items 139 to 143, 145) and the pictures of this batch; the director asked for each.
+ 
+ - **The claw machine's tokens:** the ones you hold come first, among themselves in the crates' order. The order is set as the machine
+-  opens, so nothing jumps as you spend one. A mouse's wheel moves the row. No record gave a reason for the fixed order.
+-- **An etching's name** is whole: "In game" goes under it, a long name gets smaller down to 11 px, then takes two rows. The row stays
++  opens, so spending one moves nothing. A mouse's wheel moves the row. No record gave a reason for the fixed order.
++- **An etching's name** is whole: "In game" goes under it; a long name gets smaller, then takes two rows. The row stays
+   22 px. One exception: a long crate etching that needs two rows and "In game" makes its own row about 32 px.
+ - **"Invite friends":** the room for "Invited. The invite lasts 10 minutes." is kept from the start, so Invite moves no row.
+-- **Friend requests** already waiting as the friends page opens are on top. One that comes in while it's open goes under the lists,
+-  as before, so nothing moves (Nov 11's reason still holds).
++- **Friend requests** already waiting as the friends page opens are on top. One that comes in later goes under the lists,
++  as before, so nothing moves (Nov 11).
+ - **A 16-letter name** is whole on a party member's "Waiting for …" button, on your card beside a queue and on a friend
+   request, in smaller text (11 px at least).
+ - **In someone else's party of two,** the computer card said "Just you". It names the leader first now; "Just you" is for a leader alone.
++- **A phone's players' list** has its full height from its first frame. Nothing in it slides until it has been painted once; later changes still do.
+diff --git a/e2e/crowd.spec.ts b/e2e/crowd.spec.ts
+index 1aac427f8..c30264705 100644
+--- a/e2e/crowd.spec.ts
++++ b/e2e/crowd.spec.ts
+@@ -807,3 +807,60 @@ async function topNames(page: Page, sizes: typeof KEY_SIZES, of: string): Promis
+   }
+   return bad;
+ }
++
++/** Each players' list as it was painted in its first second: its height, and the height it's going to. */
++async function recordLists(page: Page) {
++  await page.addInitScript(() => {
++    const since = new Map<Element, number>();
++    const seen = ((window as any).__lists = [] as { at: number; tall: number; full: number }[]);
++    // (A message right after the frame's own work reads what that frame painted; an animation frame reads the one before.)
++    const painted = new MessageChannel();
++    painted.port1.onmessage = () => {
++      for (const e of document.querySelectorAll<HTMLElement>(".tower-rows")) {
++        if (!e.getClientRects().length) continue;
++        if (!since.has(e)) since.set(e, performance.now());
++        const at = Math.round(performance.now() - since.get(e)!);
++        if (at < 1000) seen.push({ at, tall: Math.round(e.getBoundingClientRect().height), full: Math.round(parseFloat(e.style.height)) });
++      }
++    };
++    const frame = () => {
++      painted.port2.postMessage(0);
++      requestAnimationFrame(frame);
++    };
++    requestAnimationFrame(frame);
++  });
++  return async (what: string) => {
++    await expect.poll(() => page.evaluate(() => (window as any).__lists.length), { message: `${what}: a list on the screen`, timeout: 30_000 }).toBeGreaterThan(5);
++    // (Its first five frames: one row growing to its full height takes about 30.)
++    const first = await page.evaluate(() => (window as any).__lists.splice(0).slice(0, 5));
++    for (const f of first) expect(f.tall, `${what}: the list's height ${f.at} ms after it shows: ${JSON.stringify(first)}`).toBe(f.full);
++  };
++}
++
++test("a phone's players' list has its full height from its first frame (Dec 24: it opened from one row in half a second): a raid beginning, reloaded, and back from Moves", { tag: "@phone-only" }, async ({ page }) => {
++  test.setTimeout(2 * 60_000);
++  const wholeAtOnce = await recordLists(page);
++  await page.goto("/?debug&clock=60");
++  await openBossRaid(page);
++  await page.getByRole("main").getByRole("button", { name: /^Join a Boss Battle/ }).click();
++  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
++  await wholeAtOnce("the raid begins");
++  await page.reload();
++  await wholeAtOnce("after a reload");
++  const tabs = page.locator(".dk-panel").getByRole("tab");
++  await tabs.filter({ hasText: "Moves" }).click();
++  await expect(page.locator(".dk-panel .bp-tower")).toHaveCount(0);
++  await page.evaluate(() => (window as any).__lists.splice(0));
++  await tabs.filter({ hasText: "Players" }).click();
++  await wholeAtOnce("back to Players");
++});
++
++test("a phone's 50 v 50 list has its full height from its first frame (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
++  // (Room for a fourth row: before the box is measured there are three.)
++  await page.setViewportSize({ width: 440, height: 786 });
++  const wholeAtOnce = await recordLists(page);
++  await page.goto("/?debug&pace=quick&mode=crowd&clock=30&augments=0");
++  await soloFromHome(page);
++  await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/play|watching/);
++  await wholeAtOnce("the 50 v 50 begins");
++});
+diff --git a/packages/app/src/components/RaceTower.tsx b/packages/app/src/components/RaceTower.tsx
+index 833d9983a..31eb0a501 100644
+--- a/packages/app/src/components/RaceTower.tsx
++++ b/packages/app/src/components/RaceTower.tsx
+@@ -1,4 +1,4 @@
+-import { useRef } from "preact/hooks";
++import { useLayoutEffect, useRef } from "preact/hooks";
+ import { ChatText } from "../chat-emoji.tsx";
+ import { medalOf, type Standing } from "../game.ts";
+ import type { ChatFloat } from "../chat.ts";
+@@ -189,6 +189,13 @@ export function RaceTower({
+   const head = useRef<HTMLDivElement>(null);
+   const fits = lang() === "en" ? undefined : "";
+   useFitLines(head, `${lang()} ${mini} ${bank} ${avg}`, 6);
++  // (Nothing slides until the list has been painted once: its first height comes before its box is measured (MiniTower), and it opened
++  // from one row over half a second, Dec 24. Two frames, as the box's first measures land inside the first.)
++  const list = useRef<HTMLDivElement>(null);
++  useLayoutEffect(() => {
++    const el = list.current!;
++    requestAnimationFrame(() => requestAnimationFrame(() => (el.dataset.painted = "")));
++  }, []);
+   // (Your row with its real place in this list: Eric, Dec 2.)
+   const mine = pin ? standings.map((s, i) => ({ ...s, rank: i + 1 })).find((s) => s.isYou) : undefined;
+ 
+@@ -215,7 +222,7 @@ export function RaceTower({
+         </div>
+       )}
+       <div class={pin ? "tower-scroll" : "tower-list"}>
+-        <div class="tower-rows" style={{ height: `${y}px` }}>
++        <div class="tower-rows" ref={list} style={{ height: `${y}px` }}>
+           {gaps.map((g) => (
+             <div key={`gap${g}`} class="tower-gap" style={{ transform: `translateY(${g}px)` }}>
+               ⋯
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index 6b5f4ad95..6b4c684ef 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -1653,6 +1653,11 @@ p {
+   background-color: #101216;
+   z-index: 1;
+ }
++/* (Its first frames: RaceTower sets `data-painted`.) */
++.tower-rows:not([data-painted]),
++.tower-rows:not([data-painted]) > .tower-row {
++  transition: none;
++}
+ .tower-row:nth-child(odd) {
+   background-image: linear-gradient(rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.025));
+ }
+-- 
+2.43.0
+
