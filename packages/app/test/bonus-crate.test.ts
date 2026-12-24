@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { CRATE_BONUS, bonusOddsLine, bossCrateDef, crateDef } from "@chessroyale/core";
+import { loadWords } from "../src/i18n/index.ts";
 import { BonusCard } from "../src/screens/Crates.tsx";
 import { BONUS } from "../src/crate-open/timeline.ts";
 import { TokenArt } from "../src/components/TokenArt.tsx";
@@ -28,6 +29,8 @@ function texts(node: unknown): string[] {
   return [];
 }
 const card = (id: string) => BonusCard({ crate: (crateDef(id) ?? bossCrateDef(id))! });
+
+beforeAll(() => loadWords(["crates"]));
 
 describe("the bonus crate's card", () => {
   it("a series crate: BONUS! and the crate's name, with no button and no word of a crate or key to keep", () => {

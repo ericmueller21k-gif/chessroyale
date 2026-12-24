@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { FRONT_DOOR } from "@chessroyale/core";
 import { Logo } from "./FrontDoor.tsx";
@@ -11,7 +12,7 @@ let leftShownAt = -Infinity;
  * once and shows only after `FRONT_DOOR.loadingViewAfterMs`, so a fast load never flashes it. The page's head, Back and the side columns
  * stay where they are. Not the town, its shops or a match: they have their own loading cards.
  */
-export function PageLoading({ line = "Loading…" }: { /** What its line says (the shop's Champions tab: "Loading champions"). */ line?: string } = {}) {
+export function PageLoading({ line = t("common.loading") }: { /** What its line says (the shop's Champions tab: "Loading champions"). */ line?: string } = {}) {
   // (One load handing over to the next, the Weekly Cup's list then its page: shown at once, so it doesn't blink off between them.)
   const [shown, setShown] = useState(() => performance.now() - leftShownAt < FRONT_DOOR.loadingViewAfterMs);
   useEffect(() => {

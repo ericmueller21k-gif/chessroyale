@@ -11,40 +11,41 @@
 import { TOWN_FEEL } from "./feel.ts";
 import { COMMON, type TownFile } from "./manifest.ts";
 import { PLAN } from "./plan.ts";
+import { t, type Key } from "../i18n/index.ts";
 
 /** A piece of the load (its weight: `TOWN_FEEL.loadWeights`). */
 export type LoadPiece = keyof typeof TOWN_FEEL.loadWeights;
 
 /** Each piece's line on the card, as it starts. A piece may say more lines as it goes (a district's pictures, a shader). */
-export const LOAD_LINES: Record<LoadPiece, string> = {
-  files: "Loading the town's pictures…",
-  fonts: "Loading the fonts…",
-  place: "Putting each picture in its place…",
-  make: "Writing the name tags…",
-  items: "Dressing the pawns…",
-  rides: "Getting the rides ready…",
-  looks: "Waking up the pawns…",
-  gpu: "Building the town…",
-  engine: "Loading the 3D engine…",
-  pages: "Unpacking the pictures for 3D…",
-  world: "Laying out the streets…",
-  start: "Starting the 3D engine…",
-  upload: "Sending the pictures to the graphics card…",
-  soft: "Finding the soft shadows…",
-  meshes: "Building the houses…",
-  pools: "Lighting the lamps…",
-  scene: "Putting the town together…",
-  signs: "Painting the signs…",
-  tables: "Setting up the tables…",
-  shaders: "Compiling the shaders…",
-  frame: "Drawing the first view…",
-  result: "Saving your floor…",
-  room: "Opening the room…",
-  roomFrame: "Drawing the room…",
+export const LOAD_LINES: Record<LoadPiece, Key> = {
+  files: "town.loadFiles",
+  fonts: "town.loadFonts",
+  place: "town.loadPlace",
+  make: "town.loadMake",
+  items: "town.loadItems",
+  rides: "town.loadRides",
+  looks: "town.loadLooks",
+  gpu: "town.loadGpu",
+  engine: "town.loadEngine",
+  pages: "town.loadPages",
+  world: "town.loadWorld",
+  start: "town.loadStart",
+  upload: "town.loadUpload",
+  soft: "town.loadSoft",
+  meshes: "town.loadMeshes",
+  pools: "town.loadPools",
+  scene: "town.loadScene",
+  signs: "town.loadSigns",
+  tables: "town.loadTables",
+  shaders: "town.loadShaders",
+  frame: "town.loadFrame",
+  result: "town.loadResult",
+  room: "town.loadRoom",
+  roomFrame: "town.loadRoomFrame",
 };
 
 /** The card's line as it comes back after a lost WebGL context (Town.tsx `restoreTown`, `restoreTown3D`): the pictures put back on the GPU. */
-export const AGAIN_LINE = "Loading the town's pictures again…";
+export const AGAIN_LINE: Key = "town.loadAgain";
 
 /** The 3D town's load, in order (the world engine: `loadTown` with `ENGINE_3D`). */
 export const LOAD_3D: readonly LoadPiece[] = ["files", "fonts", "place", "make", "items", "rides", "looks", "engine", "pages", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
@@ -60,9 +61,9 @@ export const LOAD_ROOM: readonly LoadPiece[] = ["result", "room", "roomFrame"];
 
 /** A baked file's line as it lands: its district's name (street-plan.json), the shared pictures, or the sidekicks. */
 export function fileLine(f: Pick<TownFile, "group" | "district">): string {
-  if (f.district === COMMON) return f.group === "shared" ? "Loading the roofs and window lights…" : "Loading the sidekicks…";
+  if (f.district === COMMON) return f.group === "shared" ? t("town.loadShared") : t("town.loadSidekicks");
   const name = PLAN.districts.find((d) => d.id === f.district)?.name;
-  return name ? `Loading ${name.replace(/^The /, "the ")}…` : LOAD_LINES.files;
+  return name ? t("town.loadDistrict", { district: name.replace(/^The /, "the ") }) : t(LOAD_LINES.files);
 }
 
 /** (Tests, `__townLoadSteps`) Each line the card said, and how long until the next one (ms). */
@@ -111,7 +112,7 @@ export class LoadBar {
     if (from === undefined) return;
     if (this.now !== piece) {
       this.now = piece;
-      line ??= LOAD_LINES[piece];
+      line ??= t(LOAD_LINES[piece]);
     }
     const share = (from + this.weights[piece] * Math.max(0, Math.min(1, within))) / this.total;
     // (Never back, and never full before `done`: full is the town drawn.)

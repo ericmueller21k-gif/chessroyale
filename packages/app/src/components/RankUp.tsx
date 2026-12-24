@@ -1,6 +1,8 @@
+import { divisionShown } from "../rank-words.ts";
+import { t } from "../i18n/index.ts";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { divisionTitle, type RankView } from "@chessroyale/core";
+import type { RankView } from "@chessroyale/core";
 import { holdOpening } from "../crate-open/cover.ts";
 import { maskVars } from "../crate-open/masks.ts";
 import { EMBLEMS, EMBLEM_SHEET, EMBLEM_SIZE } from "../emblems/rank-emblems.ts";
@@ -82,7 +84,7 @@ export function RankUp({ from, to, onClose }: { from: RankView; to: RankView; on
       class="ru-layer"
       role="dialog"
       aria-modal="true"
-      aria-label={`New rank: ${divisionTitle(to)}`}
+      aria-label={t("common.newRank", { rank: divisionShown(to) })}
       tabIndex={-1}
       data-testid="rank-up"
       data-shown={shown ? "" : undefined}
@@ -99,7 +101,7 @@ export function RankUp({ from, to, onClose }: { from: RankView; to: RankView; on
       }}
     >
       <div class="ff-window ru-window">
-        <h2 class="ff-title ru-title">RANK UP!</h2>
+        <h2 class="ff-title ru-title">{t("results.rankUp")}</h2>
         <div class="ru-stage" aria-hidden="true">
           <div class="ru-light ru-rays">
             {Array.from({ length: RAYS }, (_, i) => (
@@ -120,15 +122,15 @@ export function RankUp({ from, to, onClose }: { from: RankView; to: RankView; on
         </div>
         <p class="ru-names">
           <span class="ru-name ru-name-old" aria-hidden="true">
-            {divisionTitle(from)}
+            {divisionShown(from)}
           </span>
           <span class="ru-name ru-name-new" data-testid="rank-up-name">
-            {divisionTitle(to)}
+            {divisionShown(to)}
           </span>
         </p>
         {/* (Greyed until the new rank is out; a tap on it before then jumps there, as a tap anywhere does.) */}
         <button type="button" ref={done} class="ff-button small ru-done" aria-disabled={shown ? undefined : "true"} data-testid="rank-up-done">
-          ▶ Done
+          ▶ {t("results.done")}
         </button>
       </div>
     </div>,

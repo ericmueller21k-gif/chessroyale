@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 
 // An admin's town (Nov 3): the homes and kids of the bosses in the game for admins first are in it (admin-town.ts). The town is the
 // street town for everyone since Nov 13 (its layout: town-street.test.ts, Timber's lodge among the homes on their lots); a player's
@@ -6,6 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
 const { ADMIN_BOTS, BOTS, TOWN_BOTS, createTown, homeDoor, sidekickText } = await import("../src/town/world.ts");
+
+beforeAll(() => loadWords(["town"]));
 
 /** Rivet in an admin's town (docs/decisions/2026-11-03-timber-home.md): among the bots, his door the lodge's. */
 describe("an admin's town: Rivet (Nov 3)", () => {

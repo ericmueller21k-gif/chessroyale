@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { BOARD_SAW, SAW_CUT, SAW_SWAP, SPLIT, bannerLeadMs, hisRanks, pieceAt, powerFxMs, sawSwapLeadMs, swapPlacement, swapSquare, withoutPiece } from "@chessroyale/chess";
 import { BOSS_POWERS, MOO_CINEMATIC, SAWYER_LOOKS, type SawCut, type SplitPawn } from "@chessroyale/core";
@@ -276,7 +278,7 @@ const rimFilter = (rim = 0, shade = 0): string => {
 
 function splitMoment({ boss, moment, now, t, orientation, banner }: MomentProps) {
   const split = boss.powers?.split;
-  if (!split?.pawn || !split.square) return <div class="power-moment pm-split">{banner("SPLIT PAWN!", "He gets a second pawn", "saw", SPLIT.bannerMs)}</div>;
+  if (!split?.pawn || !split.square) return <div class="power-moment pm-split">{banner(say("boss.splitPawn"), say("boss.secondPawn"), "saw", SPLIT.bannerMs)}</div>;
   const mine = boss.crowdSide === "w" ? "b" : "w";
   const pawn = centreOf(split.pawn, orientation);
   const half = centreOf(split.square, orientation);
@@ -311,7 +313,7 @@ function splitMoment({ boss, moment, now, t, orientation, banner }: MomentProps)
   const r2 = (n: number) => Math.round(n * 100) / 100;
   return (
     <div class="power-moment pm-split">
-      {banner("SPLIT PAWN!", "He gets a second pawn", "saw", SPLIT.bannerMs)}
+      {banner(say("boss.splitPawn"), say("boss.secondPawn"), "saw", SPLIT.bannerMs)}
       <div class="hb-pieces sw-layer" aria-hidden="true" data-look={SAWYER_LOOKS.split} data-split={t < SPLIT.crackAt ? "saw" : t < settledAt ? "apart" : "settled"}>
         {at?.shadow && <Shadow at={at.shadow.at} size={at.shadow.size} />}
         {air.map((h) => (
@@ -399,7 +401,7 @@ function cutMoment({ moment, banner, cast }: MomentProps) {
   const [a, b] = moment.squares ?? [];
   return (
     <div class="power-moment pm-cut">
-      {banner("SAW CUT!", a && b ? `No crossing ${a}–${b}` : undefined, "saw", SAW_CUT.cutAt)}
+      {banner(say("boss.sawCut"), a && b ? say("boss.noCrossing", { a, b }) : undefined, "saw", SAW_CUT.cutAt)}
       {cast("cut", SAW_CUT.cutAt)}
     </div>
   );
@@ -466,7 +468,7 @@ function boardSawMoment({ boss, moment, t, banner }: MomentProps) {
           : { anim: "leap", since: moment.at + BOARD_SAW.offAt - LEAP.upAt };
   return (
     <div class="power-moment pm-boardsaw">
-      {banner("BOARD SAW!", `No crossing the middle for ${BOSS_POWERS.boardSawTurns} turns`, "saw")}
+      {banner(say("boss.boardSaw"), say("boss.noMiddle", { n: BOSS_POWERS.boardSawTurns }), "saw")}
       <div class="hb-pieces sw-layer" aria-hidden="true" data-boardsaw={t < BOARD_SAW.runAt ? "rev" : t < BOARD_SAW.splitAt ? "run" : "split"}>
         {at?.shadow && <Shadow at={at.shadow.at} size={at.shadow.size} />}
         {at && <Figure boss={boss} at={at.at} flip={false} anim={anim.anim} since={anim.since} id="boardsaw" />}
@@ -588,7 +590,7 @@ function sawSwapMoment({ boss, t, orientation, banner, cast }: MomentProps) {
   const r2 = (n: number) => Math.round(n * 1000) / 1000;
   return (
     <div class="power-moment pm-sawswap" data-swap={t < B.liftAt ? "saw" : t < B.landAt ? "slide" : "landed"}>
-      {banner("SAW SWAP!", "He swaps his half out of check", "saw", B.bannerMs)}
+      {banner(say("boss.sawSwap"), say("boss.swapsHalf"), "saw", B.bannerMs)}
       {cast("cut", B.cutAt)}
       {on && (
         <div class="hb-pieces sw-layer" aria-hidden="true">
@@ -661,7 +663,7 @@ const splitLine = (kit: ReturnType<typeof bossKit>, m: Pick<Moment, "key">): str
 /** Sawyer's powers on screen. His rules: packages/chess/src/bosses/sawyer.ts. */
 export const SAWYER_UI = {
   id: "sawyer",
-  ultimate: { name: "the Board Saw" },
+  ultimate: ultimate("boss.ultSaw"),
   moments: {
     split: { order: 0, kit: "power", line: splitLine, view: splitMoment },
     cut: { order: 0, kit: "power", appearAt: (m, square) => (m.squares?.includes(square) ? m.at + SAW_CUT.cutAt : undefined), view: cutMoment },

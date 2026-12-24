@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { useFriends } from "../friends.ts";
 
@@ -40,7 +41,7 @@ export function JoinCode({ code, text = code, class: cls = "" }: { code: string;
   const { on, hidden, toggle } = useCodeHidden(code);
   if (!on) return <span class={cls}>{text}</span>;
   return (
-    <button type="button" class={`jc ${cls}${hidden ? " jc-hidden" : ""}`} aria-label={hidden ? "Code hidden. Tap to show it." : `${text}. Tap to hide it.`} onClick={toggle}>
+    <button type="button" class={`jc ${cls}${hidden ? " jc-hidden" : ""}`} aria-label={hidden ? t("party.codeHidden") : t("party.codeShown", { code: text })} onClick={toggle}>
       <span class="jc-text" aria-hidden="true">
         {text}
       </span>

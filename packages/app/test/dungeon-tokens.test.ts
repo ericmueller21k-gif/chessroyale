@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
+import { groupName } from "../src/dungeon-tokens/DungeonTokens.tsx";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
-import { byWall, groupName, groupOf, lastDirOf, placeOf, reachable, seenBy, sightOf, stopOf, walkOf, walkUps, walkable, wallOn, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
+import { byWall, groupOf, lastDirOf, placeOf, reachable, seenBy, sightOf, stopOf, walkOf, walkUps, walkable, wallOn, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
 import { SPECIALS, boardOf, breakWall, callOff, canSpend, endWalk, grab, keyOf, land, loadRun, newRun, openPresent, rollAfter, runFrom, settle, spend, startMove, themeOf, tread, usable, wallAs } from "../src/dungeon-tokens/state.ts";
 
 /**

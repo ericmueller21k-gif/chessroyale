@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords, t as words } from "../src/i18n/index.ts";
 import { readdirSync } from "node:fs";
 import { itemDef } from "@chessroyale/core";
 import { sheetHash } from "../../../scripts/bake-sidekicks.ts";
@@ -6,7 +7,9 @@ import type { Character } from "../src/characters/sprite.ts";
 import { SIDEKICK_SHEETS } from "../src/town/sidekick-sheets.ts";
 import { N, wrapF, wrapI } from "../src/town/camera.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { ADMIN_BOTS, hasFigure, APRON, BOTS, CROWD_MAX, HOMES, TOWN_BOTS, addCrowd, START, TABLES, Walker, anyTableFree, canGoHome, homeDoor, inSquare, plotDist, sendHome, botLabel, cancelMeet, comeOut, createTown, tdist, walkable, holdBot, isSprite, meet, meetReady, meetSeat, playAtTableText, ratingText, seatOf, seatText, seated, sidekickText, spriteAnim, stepsFrom, tableFor, tableStates, tick, townLine, waitingBot, waveMs, walkWalker, type HomeId, type Person, type Sq, type Town } from "../src/town/world.ts";
+import { ADMIN_BOTS, hasFigure, APRON, BOTS, CROWD_MAX, HOMES, TOWN_BOTS, addCrowd, START, TABLES, Walker, anyTableFree, canGoHome, homeDoor, inSquare, plotDist, sendHome, botLabel, cancelMeet, comeOut, createTown, tdist, walkable, holdBot, isSprite, meet, meetReady, meetSeat, ratingText, seatOf, seatText, seated, sidekickText, spriteAnim, stepsFrom, tableFor, tableStates, tick, townLine, waitingBot, waveMs, walkWalker, type HomeId, type Person, type Sq, type Town } from "../src/town/world.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /** Each sidekick's sprite file (and its id, `sidekick-<file>`), by its boss's home. */
 const HOME_FILE: Record<HomeId, string> = { clown: "boingo", pig: "wrangler", smudgy: "smudgy", bigboy: "bigboy", hopper: "chubchirp", folio: "folio", moo: "moo", gardener: "puddles", sawyer: "sawyer", tiger: "babur", alfil: "alfil", gingerbread: "ginger", grex: "jefferson", hollow: "hollow", timber: "timber", dash: "blitz" };
@@ -201,7 +204,7 @@ describe("town square: the bots (Oct 27)", () => {
     const tess = BOTS.find((b) => b.name === "Tempo Tess")!;
     expect(botLabel(tess)).toBe("Tempo Tess (bot)");
     expect(ratingText(tess)).toBe("Rating 1500");
-    expect(playAtTableText(tess)).toBe("Play Tempo Tess (bot) · 1500");
+    expect(words("town.playAtTable", { name: botLabel(tess), rating: tess.rating })).toBe("Play Tempo Tess (bot) · 1500");
     // Each bot in the square: its name tag, its entry in BOTS and its look (one field, BOTS' own).
     expect(t.bots.map((p) => p.name)).toEqual(BOTS.map(botLabel));
     t.bots.forEach((p, i) => {

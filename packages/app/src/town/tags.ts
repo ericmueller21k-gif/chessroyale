@@ -7,6 +7,7 @@
  * with white text (`TAG_STYLE`), a pawn a white one with dark text, you gold. Pure (the setting's memory aside: localStorage, in a
  * try/catch); the drawing is render.ts'. docs/areas/town-square.md, "Name tags".
  */
+import { told } from "../i18n/index.ts";
 import { TOWN_FEEL } from "./feel.ts";
 
 /** The kinds of tag: yours, a pawn's (a bot) and a boss's sidekick's. A tag's picture is one a name and kind (render.ts, `tagPic`). */
@@ -128,7 +129,7 @@ export const NAMES_MODES: readonly NamesMode[] = ["near", "everyone"];
 /** What each choice is called in the settings sheet, the sheet's heading for them, and the line under them. */
 export const NAMES_CHOICE: Readonly<Record<NamesMode, string>> = { near: "Near you", everyone: "Everyone" };
 export const NAMES_LABEL = "Names";
-export const namesNote = (radius: number = TOWN_FEEL.nameRadius): string => `Near you: names show within ${radius} squares of you.`;
+export const namesNote = (radius: number = TOWN_FEEL.nameRadius): string => told("town", `Near you: names show within ${radius} squares of you.`);
 /** Where the choice is remembered on this device. */
 export const NAMES_KEY = "brc.townNames";
 

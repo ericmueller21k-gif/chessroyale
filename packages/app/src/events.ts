@@ -1,7 +1,9 @@
+import { lang, locale, t, type Key } from "./i18n/index.ts";
 import { deviceNow } from "./device-time.ts";
 import { useEffect, useState } from "preact/hooks";
 import {
   WEEKLY_CUP,
+  WEEKLY_CUP_TEXT,
   checkInOpensAt,
   type CupFeatured,
   type CupList,
@@ -287,14 +289,28 @@ export const seenPrizes = () =>
     body: "{}",
   }).then(() => refreshEvents());
 
+/**
+ * The Weekly Cup's own lines (why you can't enter, a cancelled week's note) come from the server in English: one this app knows shows in
+ * the language on screen, any other as it was sent.
+ */
+export function cupLine(sent: string): string {
+  const { young, games, ...lines } = WEEKLY_CUP_TEXT;
+  const known = Object.entries(lines).find(([, text]) => text === sent);
+  if (known) return t(`events.why.${known[0]}` as Key);
+  const [a, , , have] = (sent.match(/\d+/g) ?? []).map(Number);
+  if (a !== undefined && sent === young(a)) return t("events.why.young", { n: a });
+  if (a !== undefined && have !== undefined && sent === games(have, a)) return t("events.why.games", { need: a, have });
+  return sent;
+}
+
 /** "Sat, Dec 5 · 1:00 PM CST": a start in the device's own time zone. */
 export function localStart(at: number): string {
-  const day = new Intl.DateTimeFormat("en-US", {
+  const day = new Intl.DateTimeFormat(locale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
   }).format(at);
-  const time = new Intl.DateTimeFormat("en-US", {
+  const time = new Intl.DateTimeFormat(locale(), {
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
@@ -304,7 +320,7 @@ export function localStart(at: number): string {
 
 /** A time of day in the player's own clock: "2:47 PM". */
 export function clockTime(at: number): string {
-  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(at);
+  return new Intl.DateTimeFormat(locale(), { hour: "numeric", minute: "2-digit" }).format(at);
 }
 
 /**
@@ -312,7 +328,7 @@ export function clockTime(at: number): string {
  * still to come; null once it has started.
  */
 export function roundStartLine(ev: Pick<CupSummary, "round" | "roundStartsAt">, now = serverNow()): string | null {
-  return ev.roundStartsAt !== null && now < ev.roundStartsAt ? `Round ${ev.round} starts at ${clockTime(ev.roundStartsAt)}.` : null;
+  return ev.roundStartsAt !== null && now < ev.roundStartsAt ? t("events.roundStarts", { n: ev.round, time: clockTime(ev.roundStartsAt) }) : null;
 }
 
 /** About how long from the last game of a round to the next round's start (minutes): the break, then the wait to a whole minute. */
@@ -325,8 +341,8 @@ export function shortLeft(ms: number): string {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${pad(m)}m`;
+  if (d) return `${t("common.daysShort", { n: d })} ${t("common.hoursShort", { n: h })}`;
+  if (h) return `${t("common.hoursShort", { n: h })} ${t("common.minutesShort", { n: pad(m) })}`;
   return `${m}:${pad(s % 60)}`;
 }
 /** The page's countdown: "2d 14:05:33", "42:15". */
@@ -337,7 +353,7 @@ export function longLeft(ms: number): string {
   const m = Math.floor((s % 3600) / 60);
   const hms =
     h || d ? `${pad(h)}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
-  return d ? `${d}d ${hms}` : hms;
+  return d ? `${t("common.daysShort", { n: d })} ${hms}` : hms;
 }
 /** Days, hours, minutes and seconds, each a tile's digits. */
 export function countParts(ms: number): string[] {
@@ -349,8 +365,9 @@ export function countParts(ms: number): string[] {
   return [pad(d), pad(h), pad(m), pad(s)];
 }
 
+/** A place: "2nd" in English, "#2" in the other languages. */
 export const ordinal = (n: number) =>
-  `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
+  lang() !== "en" ? t("common.nth", { n }) : `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
 /** Points as chess writes them: 4.5 → "4½". */
 export const scoreText = (x: number) =>
   `${Math.floor(x) || (x % 1 ? "" : "0")}${x % 1 ? "½" : ""}`;

@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { CROWD_CUTS, CROWD_SETTINGS, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
 import { cutCountdown, lossRows, medalOf, nextCutValue, shortCountdown, stagesAhead, sidesLeft, stagesLine, towerView, yourMoveLine, type Standing } from "../src/game.ts";
 import { endWords } from "../src/components/Podium.tsx";
+import { loadAllWords } from "../src/i18n/index.ts";
+
+beforeAll(() => loadAllWords());
 
 /** The results table names what was played (the audit, Oct 15: a boss battle's row read "Duel"). */
 describe("the results table's rows", () => {

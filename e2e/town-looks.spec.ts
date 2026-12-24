@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { BOTS, sidekickText } from "../packages/app/src/town/world.ts";
+import { ALL_HOMES, BOTS } from "../packages/app/src/town/world.ts";
 import { giveItems, tapInTown, test, townTap, townTapPoint, wearItem, expectSameBoxes } from "./helpers.ts";
 import { TOWN_ITEM_FRAMES } from "@chessroyale/core";
 
@@ -22,6 +22,12 @@ import { TOWN_ITEM_FRAMES } from "@chessroyale/core";
  * home's light with nothing in front of it.
  */
 test.use({ actionTimeout: 15_000 });
+
+/** A sidekick's line on its card ("Hollow's sidekick", "Puddles' sidekick"), as the town's words have it. */
+const sidekickOf = (home: string): string | null => {
+  const boss = ALL_HOMES.find((h) => h.id === home)?.boss;
+  return boss ? `${boss}${boss.endsWith("s") ? "'" : "'s"} sidekick` : null;
+};
 
 // The chat log's box (Oct 28; shown where the test switches are on, as here) lies over a corner of the map and takes taps there (v4: every
 // touch on its own area while it shows, the empty part too; before, its text field only); on the phone project's short screen that corner
@@ -331,7 +337,7 @@ test("a long name or line shrinks its own words to fit its row (Eric, Oct 29), n
       lines: bots.filter((b) => b.line).map((b) => ({ b: b.line!, w: w("500 9.5px Archivo", b.line!) })),
       rates: bots.map((b) => ({ b: b.rating, w: w("500 9.5px Archivo", b.rating) })),
     };
-  }, BOTS.map((b) => ({ name: b.name, label: `${b.name} (bot)`, line: sidekickText(b), rating: `Rating ${b.rating}` })));
+  }, BOTS.map((b) => ({ name: b.name, label: `${b.name} (bot)`, line: b.boss ? sidekickOf(b.boss) : null, rating: `Rating ${b.rating}` })));
   expect(room.nameMin).toBe(10);
   expect(room.lineMin).toBe(7.5);
   for (const n of room.names) expect((13 * room.nameRoom) / n.w, `${n.b}: the size it shrinks to`).toBeGreaterThanOrEqual(room.nameMin + 0.25);

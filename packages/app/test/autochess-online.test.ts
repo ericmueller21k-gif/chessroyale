@@ -11,6 +11,7 @@ beforeAll(async () => {
   vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test", search: "", pathname: "/autochess" });
   ({ AcOnline: Online } = await import("../src/autochess/online.ts"));
   ({ OFFSET_KEEP_MS } = await import("../src/duel.ts"));
+  await (await import("../src/i18n/index.ts")).loadAllWords();
 });
 
 const view = (over: object = {}) => ({ round: 3, phase: "buy", phaseAt: 0, fight: null, themGoneUntil: null, end: null, you: {}, ...over }) as unknown as AcView;

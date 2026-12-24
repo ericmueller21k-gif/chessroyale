@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { SOLO_ABANDON, bossDef } from "@chessroyale/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
@@ -8,11 +9,11 @@ import { BossPortrait } from "./BossPortrait.tsx";
 import { Confirm } from "./MatchMenu.tsx";
 
 /** The boss's name as the card says it (the kit's; "the boss" for one this version doesn't know). */
-const bossName = (id: string): string => bossDef(id)?.name ?? "the boss";
+const bossName = (id: string): string => bossDef(id)?.name ?? t("notices.theBoss");
 
 /** What a Forfeit does now, by your moves (SOLO_ABANDON.minMoves): a loss past the mark, nothing under it. */
 export const forfeitNote = (k: KeptSolo): string =>
-  keptReal(k) ? "Forfeiting counts as a loss." : `Under ${SOLO_ABANDON.minMoves} moves, forfeiting doesn't count.`;
+  keptReal(k) ? t("notices.forfeitLoss") : t("notices.forfeitFree", { n: SOLO_ABANDON.minMoves });
 
 /** The kept game whose card shows. */
 const cardFor = ({ soloKept: k, profile }: ReturnType<typeof account>): KeptSolo | null => (k && profile && k.user === profile.user.id ? k : null);
@@ -47,14 +48,14 @@ export function GameInProgress() {
     return (
       <div class="mm-scrim gp-scrim" onClick={() => ask.answer(false)}>
         <Confirm
-          heading="Forfeit your game in progress?"
-          note={`Your game against ${bossName(k.boss)} (move ${keptMoves(k)}) ends. ${forfeitNote(k)}`}
-          go="Forfeit"
+          heading={t("notices.forfeitAsk")}
+          note={t("notices.forfeitAbout", { boss: bossName(k.boss), n: keptMoves(k), note: forfeitNote(k) })}
+          go={t("notices.forfeit")}
           onCancel={() => ask.answer(false)}
           // (Ended meanwhile (its result sent): the start goes on too. A tab still playing it stops at its next keep.)
           onGo={() =>
             void forfeitKeptSolo(k).then((why) => {
-              if (why === KEPT_NOT_LOADED) keptNote(why);
+              if (why === KEPT_NOT_LOADED) keptNote(t(why));
               ask.answer(why !== KEPT_NOT_LOADED);
             })
           }
@@ -77,23 +78,23 @@ function KeptCard({ kept: k }: { kept: KeptSolo }) {
       <OnTop close={() => {}} />
       <div class="mm-confirm gp-card" role="alertdialog" aria-modal="true" aria-labelledby="gp-title" aria-describedby="gp-note" data-testid="game-in-progress">
         <p class="gp-title" id="gp-title">
-          You have a game in progress
+          {t("notices.gameInProgress")}
         </p>
         <div class="gp-boss">
           {def && <BossPortrait boss={{ name: def.name, icon: def.icon }} class="gp-face" label="" />}
           <span class="gp-line">
-            {name} · Move {keptMoves(k)}
+            {t("notices.bossMove", { boss: name, n: keptMoves(k) })}
           </span>
         </div>
         <p class="gp-note" id="gp-note">
           {forfeitNote(k)}
         </p>
         <div class="mm-confirm-actions">
-          <button type="button" class="mm-btn" onClick={() => void forfeitKeptSolo(k).then((why) => why && keptNote(why))}>
-            Forfeit
+          <button type="button" class="mm-btn" onClick={() => void forfeitKeptSolo(k).then((why) => why && keptNote(t(why)))}>
+            {t("notices.forfeit")}
           </button>
           <button type="button" class="mm-btn gp-resume" ref={resume} onClick={() => resumeKeptSolo(k)}>
-            Resume
+            {t("notices.resume")}
           </button>
         </div>
       </div>

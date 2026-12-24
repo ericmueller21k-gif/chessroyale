@@ -7,6 +7,7 @@
  */
 import { HOLIDAY_DUNGEON } from "@chessroyale/core";
 import { centralDay } from "./snow.ts";
+import { t } from "../i18n/index.ts";
 
 /** The lot the dungeon's way in is (street-plan.json): "to the left of where the Colosseum is" (Eric's brief). */
 export const DUNGEON_GATE = "The west gate";
@@ -50,4 +51,4 @@ export function dungeonDaysLeft(now: Date, w: Days = HOLIDAY_DUNGEON): number | 
 }
 
 /** The card's line beside its clock: "42 days left", "1 day left", "Last day"; nothing with no last day. */
-export const daysLeftLine = (n: number | null): string => (n === null ? "" : n === 0 ? "Last day" : n === 1 ? "1 day left" : `${n} days left`);
+export const daysLeftLine = (n: number | null): string => (n === null ? "" : n === 0 ? t("town.lastDay") : t("town.daysLeft", { n }));

@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { CHROMAS, CRATE_BONUS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bonusOddsLine, bundleCrates, centsForCoins, championPool, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
 import { chance, championFacts, crateFacts, forgeRows, inDollars } from "../src/components/buy-odds.ts";
 import { handbookSections } from "../src/handbook/content.ts";
-import { COIN_WORDS, cratesLine } from "../src/payments.ts";
+import { loadAllWords, t } from "../src/i18n/index.ts";
+import { cratesLine } from "../src/payments.ts";
+
+// (The screens' words, as their chunks load them: lazy.tsx.)
+beforeAll(loadAllWords);
 
 /** The buy pop-ups' odds and full cost (Dec 23): core's own numbers, the same as the Handbook's. */
 const crates = handbookSections().find((s) => s.id === "crates")!.body;
@@ -134,6 +138,6 @@ describe("the full cost", () => {
       expect((n + 1) * both).toBeGreaterThan(coins);
       expect(cratesLine(coins)).toBe(n === 1 ? "opens 1 crate with its key" : `opens ${n} crates with keys`);
     }
-    expect(COIN_WORDS.license).toContain("license");
+    expect(t("coins.license")).toContain("license");
   });
 });

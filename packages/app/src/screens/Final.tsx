@@ -8,13 +8,15 @@ import { seenKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { Glyph } from "../components/Glyph.tsx";
+import { t as tx } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 
 /** A finalist's name ("You" for you): a tap opens their profile. */
 function Name({ match, id }: { match: GameView; id: string }) {
   const s = match.standings().find((x) => x.id === id);
   return (
     <PlayerName name={match.nameOf(id)} uid={s?.uid} you={match.isYou(id)} bot={s?.isBot}>
-      {match.isYou(id) ? "You" : match.nameOf(id)}
+      {match.isYou(id) ? tx("match.you") : match.nameOf(id)}
     </PlayerName>
   );
 }
@@ -46,8 +48,9 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
   const quality = (id: string) => (whole ? final.scores[id]?.matchLoss : final.scores[id]?.avg) ?? null;
   const leader = [...final.order].filter((id) => quality(id) !== null).sort((a, b) => quality(a)! - quality(b)!)[0];
   const size = final.teams[0].length;
-  const title = final.format === "duel" ? "DUEL · 1v1" : `FINAL · ${size}v${size}`;
+  const title = final.format === "duel" ? `${tx("match.duelCaps")} · ${tx("match.oneShort")}` : `${tx("match.finalCaps")} · ${tx("match.sidesShort", { a: size, b: size })}`;
   const justOut = final.justOut ?? [];
+  const called = (id: string) => (match.isYou(id) ? tx("match.you") : match.nameOf(id));
   useEffect(() => {
     // Everyone watches the final board, so nothing needs replaying on your turn.
     match.seen.set(seenKey(final.board), final.board.ply);
@@ -61,12 +64,12 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
           <strong>{title}</strong> ·{" "}
           {whole ? (
             <>
-              move {final.turn + (final.mover ? 1 : 0)}
-              {final.cutIn != null ? ` · next cut in ${final.cutIn}` : " · to the end"}
+              {tx("match.moveSmall", { n: final.turn + (final.mover ? 1 : 0) })}
+              {` · ${final.cutIn != null ? tx("match.nextCutIn", { n: final.cutIn }) : tx("match.toTheEnd")}`}
             </>
           ) : (
             <>
-              move {Math.min(final.turn + (final.mover ? 1 : 0), final.totalTurns)} of {final.totalTurns}
+              {tx("match.moveOf", { n: Math.min(final.turn + (final.mover ? 1 : 0), final.totalTurns), of: final.totalTurns })}
             </>
           )}
         </div>
@@ -83,22 +86,22 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
       <div class="final-panel">
         {justOut.length > 0 && (
           <div class="final-cut" role="alert">
-            <Glyph id="cross" /> <strong>{justOut.map((id) => (match.isYou(id) ? "You" : match.nameOf(id))).join(" and ")}</strong>{" "}
-            {justOut.length === 1 && !match.isYou(justOut[0]!) ? "is" : "are"} out: the weakest on {justOut.length === 1 ? "their" : "each"} side over the match.
+            <Glyph id="cross" /> {rich(justOut.length > 1 ? "match.outBoth" : match.isYou(justOut[0]!) ? "match.outYou" : "match.outOne", {
+              who: <strong>{justOut.length > 1 ? tx("match.namesAnd", { names: justOut.slice(0, -1).map(called).join(", "), last: called(justOut.at(-1)!) }) : called(justOut[0]!)}</strong>,
+            })}
           </div>
         )}
         <div class="final-last" role="status">
           {final.mover ? (
             final.last && Date.now() ? (
               <>
-                <strong>{match.isYou(final.last.playerId) ? "You" : match.nameOf(final.last.playerId)}</strong> played{" "}
-                <strong>{final.last.san}</strong>{" "}
+                {rich(match.isYou(final.last.playerId) ? "match.youPlayed" : "match.theyPlayed", { who: <strong>{called(final.last.playerId)}</strong>, move: <strong>{final.last.san}</strong> })}{" "}
                 <span class={final.last.loss === null ? "bad" : final.last.loss < 0.5 ? "good" : final.last.loss > 5 ? "bad" : ""}>
                   {/* (50 v 50: how many of the misses the game allows, CrowdMisses.) */}
-                  {final.last.loss === null ? (final.last.missNo && match.settings.crowdMisses ? `missed (${final.last.missNo} of ${match.settings.crowdMisses.allowed})` : "missed") : final.last.loss < 0.05 ? "best move" : `−${final.last.loss.toFixed(1)}`}
+                  {final.last.loss === null ? (final.last.missNo && match.settings.crowdMisses ? tx("match.missedOf", { n: final.last.missNo, of: match.settings.crowdMisses.allowed }) : tx("match.missed")) : final.last.loss < 0.05 ? tx("crowd.bestMove") : `−${final.last.loss.toFixed(1)}`}
                 </span>
                 <div class="muted small">
-                  Next: {match.isYou(final.mover) ? "your move" : `${match.nameOf(final.mover)} is thinking…`}
+                  {tx("match.nextUp")} {match.isYou(final.mover) ? tx("match.yourMoveNext") : tx("match.thinking", { name: match.nameOf(final.mover) })}
                 </div>
               </>
             ) : (
@@ -108,11 +111,11 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
                   <i />
                   <i />
                 </span>{" "}
-                {match.isYou(final.mover) ? "Your move" : `${match.nameOf(final.mover)} is thinking…`}
+                {match.isYou(final.mover) ? tx("match.yourMoveNow") : tx("match.thinking", { name: match.nameOf(final.mover) })}
               </>
             )
           ) : (
-            "The final is over."
+            tx("match.finalOver")
           )}
         </div>
         <div class="final-teams">
@@ -121,24 +124,24 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
               <div class="final-team-head">
                 <span class={`side-chip ${sides[t]}`} aria-hidden="true" />
                 {/* (A duel is one player a side: the side's color, not "Team 1".) */}
-                {match.settings.finalFormat === "duel" ? "" : `Team ${t + 1} · `}
-                {sides[t] === "w" ? "White" : "Black"}
+                {match.settings.finalFormat === "duel" ? "" : `${tx("match.teamN", { n: t + 1 })} · `}
+                {sides[t] === "w" ? tx("match.white") : tx("match.black")}
               </div>
               {team.map((id) => (
                 <div key={id} class={`final-player${match.isYou(id) ? " you" : ""}${final.mover === id ? " to-move" : ""}`}>
                   <span class="final-name">
                     {leader === id && (
-                      <span class="final-crown" title="Lowest average loss so far">
+                      <span class="final-crown" title={tx("match.lowestLoss")}>
                         <Glyph id="crown" />
                       </span>
                     )}
                     <Name match={match} id={id} />
                   </span>
-                  <span class="final-avg" title={whole ? "Average loss per move over the whole match (lower is better)" : "Average loss per move in the final (lower is better)"}>
+                  <span class="final-avg" title={whole ? tx("match.lossWhole") : tx("match.lossFinal")}>
                     {avgText(quality(id))}
                   </span>
                   <span class="muted small">
-                    {whole && final.scores[id]?.rating ? `${final.scores[id]!.rating} rated` : `${final.scores[id]?.moves ?? 0} ${(final.scores[id]?.moves ?? 0) === 1 ? "move" : "moves"}`}
+                    {whole && final.scores[id]?.rating ? tx("match.ratedAt", { n: final.scores[id]!.rating! }) : tx("match.movesCount", { n: final.scores[id]?.moves ?? 0 })}
                   </span>
                 </div>
               ))}
@@ -147,7 +150,7 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
         </div>
         {(final.out?.length ?? 0) > 0 && (
           <div class="final-outs">
-            <span class="muted small">Out:</span>
+            <span class="muted small">{tx("match.outLabel")}</span>
             {final.out!.map((o) => (
               <span key={o.id} class={`final-out-name${match.isYou(o.id) ? " you" : ""}`}>
                 <Name match={match} id={o.id} />
@@ -157,10 +160,10 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
         )}
         <p class="muted small">
           {final.format === "duel"
-            ? "The best player on each side, one on one, to the end of the game. The winner of the game wins the match."
+            ? tx("match.finalDuelNote")
             : final.format === "team"
-              ? "Teammates take turns for their side. After each round of turns the weakest on each side goes out (average loss over the whole match), down to 2v2, which plays to the end. Winning the game goes on both teammates' records; your own move quality places you."
-              : "Teammates take turns moving for their side. The lowest average loss per move wins the match; the game's result only breaks a tie."}
+              ? tx("match.finalTeamNote")
+              : tx("match.finalNote")}
         </p>
       </div>
     </div>

@@ -16,6 +16,7 @@ import { isBlocked } from "../friends.ts";
 import { chatBlockText, mutes, setChatBlock } from "../chat-mod.ts";
 import { typeLockNow } from "../chat.ts";
 import { OFFSET_KEEP_MS, reloadOnce } from "../duel.ts";
+import { t } from "../i18n/index.ts";
 import { MatchLink } from "../link.ts";
 import { chatOff } from "../prefs.ts";
 import type { Game } from "../screens/AutoChess.tsx";
@@ -140,11 +141,11 @@ export class AcOnline {
         if (this.leaving) this.send({ t: "leave" });
       },
       message: (data) => this.onMessage(JSON.parse(data) as AcServerMessage),
-      over: (e) => e.code === 4000 && (this.goneNow("That game has ended."), true),
+      over: (e) => e.code === 4000 && (this.goneNow(t("autochess.gameEnded")), true),
       refused: async () => {
         const s = await statusOf(code);
         if (!s || s.open || this.link.closed) return false;
-        this.goneNow(s.message ?? "That game has ended.");
+        this.goneNow(s.message ?? t("autochess.gameEnded"));
         return true;
       },
       changed: () => this.emit(),
@@ -166,9 +167,9 @@ export class AcOnline {
   notice(name: string): string {
     const v = this.view;
     if (!v || v.end) return "";
-    if (this.link.down) return "Reconnecting…";
-    if ((v.you?.idle ?? 0) >= AUTOCHESS_PVP.idleRounds - 1) return "Tap anything to stay in the game.";
-    if (v.themGoneUntil !== null) return `${name} is away and loses in ${Math.max(0, Math.ceil((v.themGoneUntil - this.serverNow()) / 1000))} s.`;
+    if (this.link.down) return t("autochess.reconnecting");
+    if ((v.you?.idle ?? 0) >= AUTOCHESS_PVP.idleRounds - 1) return t("autochess.tapToStay");
+    if (v.themGoneUntil !== null) return t("autochess.awayLoses", { name, s: Math.max(0, Math.ceil((v.themGoneUntil - this.serverNow()) / 1000)) });
     return "";
   }
 
@@ -279,14 +280,14 @@ export class AcOnline {
         this.pending = "";
         this.link.welcomed();
         this.show(msg.game);
-        if (msg.no && this.lastAct !== "here") this.heard?.tell("That didn't go through.");
+        if (msg.no && this.lastAct !== "here") this.heard?.tell(t("autochess.notThrough"));
         break;
       case "said":
         if (msg.from === "you" || !(chatOff() || mutes.has(this.them?.uid) || isBlocked(this.them?.uid))) this.heard?.said(msg.from, msg.line);
         break;
       case "sayNo":
         if (msg.block) setChatBlock(msg.block);
-        this.heard?.tell(msg.block ? chatBlockText(msg.block) : (msg.message ?? "Wait a moment to say more."));
+        this.heard?.tell(msg.block ? chatBlockText(msg.block) : (msg.message ?? t("autochess.waitToSay")));
         break;
       case "error":
         if (msg.reload && reloadOnce()) return;

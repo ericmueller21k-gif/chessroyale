@@ -9,13 +9,16 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import { DUNGEON_TOKENS, SNOWMAN_WALL, WALL_BROKE, WALL_NOTE, WALL_TITLE, wallTakenLine } from "@chessroyale/core";
+import { DUNGEON_TOKENS, SNOWMAN_WALL, tokenBossName } from "@chessroyale/core";
 import { OnTop } from "../back-steps.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t, type Key } from "../i18n/index.ts";
+import { listed } from "../i18n/list.ts";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, bossIn, byWall, groupName, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { PIECES, bossIn, byWall, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
 import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
 import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
@@ -90,7 +93,7 @@ export interface TokenMazeProps {
   /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
   prize?: () => Promise<string | null>;
   /** Every line `prize` can answer: the end card keeps room for the longest from its first frame, so the line's arrival moves nothing. */
-  prizeLines?: readonly string[];
+  prizeLines?: Readonly<Record<string, string>>;
   /** The end card has said `prize`'s line for `DUNGEON_TOKENS.unlockNoticeMs` (the host's notice of a boss unlocked goes over it then). */
   onPrizeSaid?: (line: string | null) => void;
   /** In the town's frame on a computer (town/TownPage.tsx WorldFrame): the maze is the middle box, not the whole screen. */
@@ -111,11 +114,11 @@ export interface TokenMazeProps {
  */
 export interface MazeWall {
   broken: boolean | null;
-  say: string;
+  say: () => string;
   can: boolean;
   onBreak: () => Promise<{ taken: string[] } | string>;
   /** The golden present's card's words behind him (where its prize is for the account). */
-  present: string;
+  present: () => string;
   /** Ask the server again (the wall's card opening: what you hold may have changed since the maze opened). */
   refresh?: () => void;
 }
@@ -127,11 +130,15 @@ const wipeModule = () => (wipeMod ??= import("../town/shops/intro.ts"));
 const WIPE = { home: "dungeon-minion", def: { cues: {} } };
 const BOSS_WIPE = { home: "dungeon-boss", def: { cues: {} } };
 
-const NAMES: Record<Piece, string> = { pawn: "Pawn", knight: "Knight", bishop: "Bishop", rook: "Rook", queen: "Queen", king: "King" };
-const PLURAL: Record<Token, string> = { pawn: "pawn", knight: "knight", bishop: "bishop", rook: "rook", queen: "queen" };
+/** "Pawn token", on the tray's buttons. */
+const NAMES: Record<Piece, Key> = { pawn: "dungeon.pawnToken", knight: "dungeon.knightToken", bishop: "dungeon.bishopToken", rook: "dungeon.rookToken", queen: "dungeon.queenToken", king: "dungeon.kingToken" };
+/** "a pawn token" and "the pawn", in a sentence. */
+const ONE: Record<Token, Key> = { pawn: "dungeon.aPawn", knight: "dungeon.aKnight", bishop: "dungeon.aBishop", rook: "dungeon.aRook", queen: "dungeon.aQueen" };
+const THE: Record<Token, Key> = { pawn: "dungeon.thePawn", knight: "dungeon.theKnight", bishop: "dungeon.theBishop", rook: "dungeon.theRook", queen: "dungeon.theQueen" };
+const COUNT: Record<Token, Key> = { pawn: "dungeon.pawns", knight: "dungeon.knights", bishop: "dungeon.bishops", rook: "dungeon.rooks", queen: "dungeon.queens" };
 const TOKENS: readonly Token[] = ["pawn", "knight", "bishop", "rook", "queen"];
 /** "25 pawn tokens", "1 rook token". */
-const countOf = (k: Token, n: number) => `${n} ${PLURAL[k]} ${n === 1 ? "token" : "tokens"}`;
+const countOf = (k: Token, n: number) => t(COUNT[k], { n });
 
 type Stage = "idle" | "picked" | "moving" | "spotted" | "intro" | "fight" | "golden" | "done" | "wall";
 /**
@@ -157,11 +164,11 @@ let frames = 0;
 
 /** The line a present's prize reads (docs/rules/writing.md). */
 function prizeLine(p: Prize): string {
-  if (p.kind === "tokens") return p.n === 1 ? `The present held a ${PLURAL[p.piece]} token.` : `The present held ${p.n} ${PLURAL[p.piece]} tokens.`;
-  if (p.kind === "coal") return "The present held a lump of coal.";
-  if (p.kind === "lose") return p.piece ? `The present was a trick, and you lost a ${PLURAL[p.piece]} token.` : "The present was a trick, but you had no tokens to lose.";
-  if (p.kind === "trap") return "A candy-cane trap! You slid back two tiles.";
-  return "You found the golden present!";
+  if (p.kind === "tokens") return t("dungeon.presentHeld", { tokens: p.n === 1 ? t(ONE[p.piece]) : countOf(p.piece, p.n) });
+  if (p.kind === "coal") return t("dungeon.presentCoal");
+  if (p.kind === "lose") return p.piece ? t("dungeon.presentTrick", { token: t(ONE[p.piece]) }) : t("dungeon.presentTrickNone");
+  if (p.kind === "trap") return t("dungeon.trap");
+  return t("dungeon.goldenFound");
 }
 
 /**
@@ -169,16 +176,31 @@ function prizeLine(p: Prize): string {
  * answer came after the wait), or another tab picked it up meanwhile: nothing goes up from here this visit (#1522's delta review, S2).
  * The next visit has it.
  */
-const SAVED_ELSEWHERE = "Your run was saved on another device. Leave and come back in to pick it up.";
+const savedElsewhere = () => t("dungeon.savedElsewhere");
 /** The line when you pick up a piece on a tile (Dec 19). */
-const gotLine = (p: PickupPiece) => `You picked up a ${PLURAL[p]} token, and the ${PLURAL[p]} is lit for your next move.`;
+const gotLine = (p: PickupPiece) => t("dungeon.pickedUp", { token: t(ONE[p]), piece: t(THE[p]) });
 /** The extra lives you have left: the tray's hearts, read out. */
-const livesLabel = (n: number) => (n <= 0 ? "No extra lives left" : n === 1 ? "One extra life left" : n === 2 ? "Two extra lives left" : `${n} extra lives left`);
+const livesLabel = (n: number) => (n <= 0 ? t("dungeon.livesNone") : n === 1 ? t("dungeon.livesOne") : n === 2 ? t("dungeon.livesTwo") : t("dungeon.livesMany", { n }));
 /** What losing the fight ahead costs, with `n` extra lives left. */
-const stakes = (n: number) => (n <= 0 ? "If you lose, your run starts over." : `If you lose, you use ${n === 1 ? "your last extra life" : `one of your ${n === 2 ? "two" : n} extra lives`}.`);
-/** The line after a lost fight that left `n` extra lives. */
+const stakes = (n: number) => (n <= 0 ? t("dungeon.stakesNone") : n === 1 ? t("dungeon.stakesOne") : n === 2 ? t("dungeon.stakesTwo") : t("dungeon.stakesMany", { n }));
+/** The line after a lost fight that left `n` extra lives, `foes`: how many you fought (a language may say a pair's "won" its own way). */
 /** (Two rows at 320 px with the longest name: a third row covers the minimap, Dec 22; e2e/dungeon-santa-arrival.spec.ts.) */
-const lostLine = (name: string, n: number) => `${name} won. You get your move back, with ${n <= 0 ? "no extra lives" : n === 1 ? "one extra life" : `${n} extra lives`} left.`;
+const lostLine = (name: string, foes: number, n: number) => t(n <= 0 ? "dungeon.lostNone" : n === 1 ? "dungeon.lostOne" : "dungeon.lostMany", { name, foes, n });
+/** The fight's name in a sentence: "Jingle", or a pair's "Cocoa and Nutmeg". */
+export const groupName = (g: readonly Pick<Minion, "name">[]): string => listed(g.map((m) => m.name));
+/** Which tokens breaking the wall took (their bosses' ids), as core's `wallTakenLine` words it. */
+function tookLine(taken: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const id of taken) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const groups = [...counts].map(([id, n]) => ({ boss: tokenBossName(id), n }));
+  if (!groups.length) return "";
+  if (groups.length === 1) return t(groups[0]!.n === 1 ? "dungeon.tookYour" : "dungeon.tookYours", groups[0]!);
+  // (Most first, then the ones it took a single token from, together.)
+  const parts = groups.filter((g) => g.n > 1).sort((a, b) => b.n - a.n).map((g, i) => t(i === 0 ? "dungeon.tookFrom" : "dungeon.tookMore", g));
+  const ones = groups.filter((g) => g.n === 1).map((g) => g.boss);
+  if (ones.length) parts.push(t(!parts.length ? "dungeon.tookEach" : ones.length > 1 ? "dungeon.tookOneEach" : "dungeon.tookOne", { bosses: listed(ones) }));
+  return t("dungeon.took", { list: listed(parts) });
+}
 /** The roll's explanation, shown in the line until your first move on this device (Dec 19). */
 const ROLL_TOLD = "hunchess.tokenMaze.rollTold";
 const rollTold = () => {
@@ -196,7 +218,7 @@ const testSeed = (): number | undefined => {
 
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
-  if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
+  if (!props.allowed) return <p class="dt-refused">{t("dungeon.adminsOnly")}</p>;
   const { allowed: _, ...rest } = props;
   return <TokenMaze maze={HOLIDAY_MAZE} {...rest} />;
 }
@@ -374,7 +396,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       // (No tokens left, with `DUNGEON_TOKENS.outOfTokens` "over": the run starts over.)
       setPicked(null);
       setStage("idle");
-      return setNote("You ran out of tokens, so your run starts over from the beginning.");
+      return setNote(t("dungeon.outOfTokens"));
     }
     if (!rollTold()) {
       setTold(true);
@@ -384,7 +406,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
         /* No storage: told again next visit. */
       }
     }
-    if (rerolls) popUp("Neither lit piece could move from here, so you got a new piece for free.");
+    if (rerolls) popUp(t("dungeon.rerolled"));
     // (The golden present has its own card in the middle, so its words stay in the line.)
     else if (prize) (prize.kind === "golden" ? setNote : popUp)(prizeLine(prize));
     else if (got.length) popUp(gotLine(got[got.length - 1]!));
@@ -426,9 +448,9 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
         const r = breakWall(runRef.current, P);
         const kept = setRun(r);
         // (Which tokens it took, said as it breaks (Eric, Dec 21), shown a little longer than a usual pop-up so the names can be read.)
-        popUp(`${WALL_BROKE} ${wallTakenLine(got.taken)}`.trim(), SNOWMAN_WALL.brokePopMs);
+        popUp(`${t("dungeon.wallBroke")} ${tookLine(got.taken)}`.trim(), SNOWMAN_WALL.brokePopMs);
         // (Not kept: his fight would count for nothing, as in `arrive`.)
-        if (!kept) return calledOff(SAVED_ELSEWHERE);
+        if (!kept) return calledOff(savedElsewhere());
         const m = r.fight ? P.minions.find((x) => x.id === r.fight!.minion) : undefined;
         if (!m) return setStage("idle");
         anim.current = { kind: "spot", minion: m, group: groupOf(P, m), t0: performance.now() };
@@ -452,13 +474,13 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     setNote(say);
   };
   /** A fight lost: the run after it (state.ts `settle`; `over`: a new one), kept, sent, and said. */
-  const lost = (name: string, next: Run, over: boolean) => {
+  const lost = (name: string, foes: number, next: Run, over: boolean) => {
     setRun(next);
     checkpoint();
     setStage("idle");
     // (As in `calledOff`: a loss told at the boss's "!" leaves no fight ahead.)
     toFight.current = false;
-    setNote(over ? `${name} beat you with no extra lives left, so your run starts over.` : lostLine(name, next.lives));
+    setNote(over ? t("dungeon.lostOver", { name, foes }) : lostLine(name, foes, next.lives));
   };
   const resultRef = useRef(result);
   resultRef.current = result;
@@ -480,10 +502,11 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     if (!f || !isWaiting(runRef.current, whole, result.minion)) return;
     // (A pair's both names: "Cocoa and Nutmeg".)
     const fm = P.minions.find((m) => m.id === f.minion);
-    const name = fm ? groupName(groupOf(P, fm)) : "The minion";
+    const foes = fm ? groupOf(P, fm) : [];
+    const name = fm ? groupName(foes) : t("dungeon.theMinion");
     // (No result: the meeting is called off. Two rows of the maze's line at a phone's width, never three: the director's second
     // browser check, Dec 19. "…, so nothing was lost. Walk up again when you're ready." made the line's box taller, over the minimap.)
-    if (result.none) return calledOff(result.say ?? `Your match with ${name} ${result.unmet ? "couldn't start" : "had no result"}. Nothing was lost.`);
+    if (result.none) return calledOff(result.say ?? t(result.unmet ? "dungeon.noStart" : "dungeon.noResult", { name }));
     const had = runRef.current.tokens;
     const { run: next, over } = settle(runRef.current, P, result.won, result.left);
     if (result.won) {
@@ -491,12 +514,12 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
       // (The boss beaten ends the run: its card says so, `land`.)
       if (f.minion === boss?.id) setNote(null);
-      else popUp(won.length ? `You beat ${name} and won ${won.join(" and ")}. Keep going!` : `You beat ${name}. Keep going!`);
+      else popUp(won.length ? t("dungeon.beatWon", { name, tokens: listed(won) }) : t("dungeon.beat", { name }));
       landed(next, f.from);
       checkpoint();
       return;
     }
-    lost(name, next, over);
+    lost(name, foes.length, next, over);
   }
 
   // The server's copy, asked for once as you come in, and weighed against this device's run (server-save.ts `weigh`). Taken only before
@@ -537,7 +560,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       setRunState(r);
       setPicked(null);
       setStage(r.done ? "done" : "idle");
-      setNote("We picked up your saved run.");
+      setNote(t("dungeon.pickedUpRun"));
     });
     // (A page the browser may show again (`persisted`, for Back) is only hidden too.)
     const leave = (e?: PageTransitionEvent) => save.leave(runRef.current, !!e?.persisted);
@@ -892,7 +915,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       // line saying why: #1602's review, nit 2.)
       if (!setRun(r)) {
         anim.current = null;
-        return calledOff(SAVED_ELSEWHERE);
+        return calledOff(savedElsewhere());
       }
       // (The boss never walks up: his arrival plays where he stands, `sceneAt`.)
       // (A pair both see you: `groupOf`, `MinionDef.pair`.)
@@ -925,7 +948,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
           if (typeof say === "string") calledOff(say);
           else {
             const { run: next, over } = settle(runRef.current, P, false, say.left);
-            lost(groupName(groupOf(P, m)), next, over);
+            lost(groupName(groupOf(P, m)), groupOf(P, m).length, next, over);
           }
         };
         // (Never before his "!" has had its beat: an answer that comes at once would snap you back as your walk stops, with no sign
@@ -1015,7 +1038,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       const first = await beforeFightRef.current?.(ask);
       if (first === "cancel" || first === "card") {
         fighting.current = false;
-        if (first === "cancel") calledOff("You get your move back.");
+        if (first === "cancel") calledOff(t("dungeon.moveBack"));
         return;
       }
       toFight.current = true;
@@ -1118,25 +1141,25 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   /** A test switch: `?allpieces`, every piece usable whatever the roll (the tests' walks through the maze with any piece). */
   const allPieces = testParams().has("allpieces");
   const line =
-    (elsewhere ? SAVED_ELSEWHERE : note) ??
+    (elsewhere ? savedElsewhere() : note) ??
     (stage === "picked"
       ? picked === "pawn"
-        ? "Your pawn can move two tiles in a line, but only one the way you last moved."
-        : "Tap a glowing tile to move there, or tap the token again to put it back."
+        ? t("dungeon.linePawn")
+        : t("dungeon.linePicked")
       : stage === "moving"
         ? " "
         : fightMinion?.boss && (stage === "spotted" || stage === "intro")
           ? // (The maze's own words while he arrives, so the box is never an empty bar: who it is isn't said before he has shown himself.)
             ((stage === "intro" ? fightMinion.notes?.speaks : fightMinion.notes?.seen) ?? " ")
           : stage === "spotted" || stage === "fight"
-          ? `${fightName ?? "A minion"} ${fightMinion?.boss ? "is ready for you." : "spotted you!"} ${stakes(run.lives)}`
+          ? `${t(fightMinion?.boss ? "dungeon.ready" : "dungeon.spotted", { name: fightName ?? t("dungeon.aMinion"), foes: fightMinion ? groupOf(P, fightMinion).length : 1 })} ${stakes(run.lives)}`
           : stage === "done"
-            ? "You made it through the dungeon!"
+            ? t("dungeon.lineDone")
             : stage === "wall" || (stage === "idle" && byWall(P, board, run.at))
-              ? WALL_NOTE
+              ? t("dungeon.wallNote")
               : told
-              ? "Tap a token to see where that piece can go."
-              : "Use your pawn or the lit piece. A new piece lights up after each move.");
+              ? t("dungeon.lineTap")
+              : t("dungeon.lineRoll"));
 
   if (over) over.current = stage === "done";
   useEffect(() => {
@@ -1163,29 +1186,29 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       </div>
       <header class="dt-top">
         {/* (The town's bar and its buttons, `.fd-icon-btn`, each with its word: Eric, Dec 22, "nobody can see that".) */}
-        <button type="button" class="fd-icon-btn dt-back" aria-label="Back" onClick={onLeave}>
+        <button type="button" class="fd-icon-btn dt-back" aria-label={t("common.back")} onClick={onLeave}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
-          <span class="dt-back-word">Back</span>
+          <span class="dt-back-word"><Fit k="common.back" /></span>
         </button>
-        <h1 class="dt-title">Holiday Dungeon</h1>
+        <h1 class="dt-title">{t("dungeon.title")}</h1>
         <button type="button" class="fd-icon-btn dt-over" disabled={asking} aria-haspopup="dialog" onClick={() => setAskOver(true)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
             <path d="M4 3.5v4.2h4.2" />
           </svg>
-          Start over
+          <Fit k="dungeon.startOver" />
         </button>
       </header>
       {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen || covered} />, slot)}
       <p class="dt-line" data-testid="dt-line">
-        {failed ? "The dungeon couldn't load on this device." : line}
+        {failed ? t("dungeon.noLoad") : line}
       </p>
-      <button type="button" class="dt-map" style={{ width: `calc(var(--dt-map-px) * ${MAP_SPAN})`, height: `calc(var(--dt-map-px) * ${MAP_SPAN})` }} aria-label="Open the map" onClick={() => setMapOpen(true)}>
+      <button type="button" class="dt-map" style={{ width: `calc(var(--dt-map-px) * ${MAP_SPAN})`, height: `calc(var(--dt-map-px) * ${MAP_SPAN})` }} aria-label={t("dungeon.openMap")} onClick={() => setMapOpen(true)}>
         <canvas ref={mapRef} style={{ width: `calc(var(--dt-map-px) * ${P.w})`, height: `calc(var(--dt-map-px) * ${P.d})` }} />
       </button>
-      <div class="dt-tray" role="group" aria-label="Your tokens">
+      <div class="dt-tray" role="group" aria-label={t("dungeon.yourTokens")}>
         {PIECES.map((p) => {
           const count = p === "king" ? null : run.tokens[p];
           // (Only the pawn and the lit piece can be used; the rest show greyed in place. `?allpieces`, a test switch: every piece.)
@@ -1198,7 +1221,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
               data-piece={p}
               disabled={busy || asking || !can}
               aria-pressed={picked === p}
-              aria-label={`${NAMES[p]} token, ${count === null ? (p === "king" ? "always free" : "unlimited") : count}`}
+              aria-label={`${t(NAMES[p])}, ${count === null ? t(p === "king" ? "dungeon.alwaysFree" : "dungeon.unlimited") : count}`}
               onClick={() => pick(p)}
             >
               {/* (Keyed by the roll's seed, so the lit piece pops each time it's lit.) */}
@@ -1229,9 +1252,9 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       {askOver && (
         <div class="mm-scrim" onClick={() => setAskOver(false)}>
           <Confirm
-            heading="Start over?"
-            note="You go back to the start of the dungeon, and this run is lost."
-            go="Start over"
+            heading={t("dungeon.startOverAsk")}
+            note={t("dungeon.startOverNote")}
+            go={t("dungeon.startOver")}
             onCancel={() => setAskOver(false)}
             onGo={() => {
               setAskOver(false);
@@ -1242,37 +1265,37 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       )}
       {cover && <div class="dt-cover" data-phase={cover} style={{ transitionDuration: `${DUNGEON_TOKENS.coverOutMs}ms` }} aria-hidden="true" />}
       {stage === "golden" && (
-        <div class="dt-card" role="dialog" aria-label="The golden present">
-          <h2>The golden present!</h2>
-          <p>{wall?.present ?? "Inside is a boss crate."}</p>
+        <div class="dt-card" role="dialog" aria-label={t("dungeon.golden")}>
+          <h2>{t("dungeon.goldenTitle")}</h2>
+          <p>{wall?.present() ?? t("dungeon.goldenCrate")}</p>
           <button type="button" class="dt-go" onClick={() => setStage(runRef.current.done ? "done" : "idle")}>
-            OK
+            {t("dungeon.ok")}
           </button>
         </div>
       )}
       {stage === "wall" && wall && (
-        <div class="dt-card" role="dialog" aria-label={WALL_TITLE} data-testid="dt-wall">
-          <h2>{WALL_TITLE}</h2>
-          <p>{wall.say}</p>
+        <div class="dt-card" role="dialog" aria-label={t("dungeon.wallTitle")} data-testid="dt-wall">
+          <h2>{t("dungeon.wallTitle")}</h2>
+          <p>{wall.say()}</p>
           <div class="dt-row">
             <button type="button" class="dt-go" data-testid="dt-wall-break" disabled={!wall.can || breaking} onClick={breakIt}>
-              Break the wall
+              <Fit k="dungeon.wallBreak" />
             </button>
             <button type="button" class="dt-go dt-quiet" onClick={() => setStage("idle")}>
-              Not now
+              <Fit k="dungeon.notNow" />
             </button>
           </div>
         </div>
       )}
       {stage === "done" && (
-        <div class="dt-card" role="dialog" aria-label="The end of the dungeon">
-          <h2>{boss && run.beaten.includes(boss.id) ? `You beat ${boss.name}!` : "You made it!"}</h2>
-          <p>{boss && run.beaten.includes(boss.id) ? "You made it through the Holiday Dungeon." : "You reached the end of the dungeon."}</p>
+        <div class="dt-card" role="dialog" aria-label={t("dungeon.end")}>
+          <h2>{boss && run.beaten.includes(boss.id) ? t("dungeon.beatBoss", { name: boss.name }) : t("dungeon.madeIt")}</h2>
+          <p>{boss && run.beaten.includes(boss.id) ? t("dungeon.throughIt") : t("dungeon.reachedEnd")}</p>
           {/* (Room for the longest line from the card's first frame: every line it can say lies under the one shown, unseen, so the
               card is as tall before the server answers as after. Eric: "nothing shifts"; the review of #1560, S5.) */}
           {boss && run.beaten.includes(boss.id) && prize && (
             <p class="dt-prize">
-              {(prizeLines ?? []).map((l) => (
+              {Object.values(prizeLines ?? {}).map((l) => (
                 <span class="dt-prize-room" aria-hidden="true">
                   {l}
                 </span>
@@ -1281,7 +1304,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
             </p>
           )}
           <button type="button" class="dt-go" disabled={asking} onClick={restart}>
-            Start over
+            <Fit k="dungeon.startOver" />
           </button>
         </div>
       )}

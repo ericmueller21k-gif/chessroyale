@@ -1,11 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { t } from "../i18n/index.ts";
 import { play } from "../sound.ts";
 
-/** What the message says (Eric approved these words, Nov 1). */
-export const GAMBLING_WARNING = "Crates are chance, like gambling. Only spend money you're okay losing.";
-
 /**
- * The crate page's gambling warning (Eric, Nov 1): a small red ring, see-through in the middle, with a bubbly solid-red "!" in it,
+ * The crate page's gambling warning (Eric, Nov 1; he approved its words, `crates.gambling`): a small red ring, see-through in the middle, with a bubbly solid-red "!" in it,
  * always at the top right of the crate pages (the Crates tab and each crate's own page). It's positioned over the page's corner
  * (styles.css, `gamble-ring`), so it takes no room and moves nothing. A tap opens a short message box with a Close button (also
  * Escape, and a tap outside it); closing puts you back on the ring.
@@ -29,7 +27,7 @@ export function GamblingWarning() {
   }, [open]);
   return (
     <>
-      <button type="button" ref={ring} class="gamble-ring" aria-label="Gambling warning" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" ref={ring} class="gamble-ring" aria-label={t("crates.gamblingLabel")} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
           <circle cx="16" cy="16" r="13.2" fill="none" stroke="currentColor" stroke-width="3" />
           {/* (The "!": a chubby drop for the bar and a round dot, both solid, their corners all rounded.) */}
@@ -42,11 +40,11 @@ export function GamblingWarning() {
       </button>
       {open && (
         <div class="locker-dialog-back" onClick={close}>
-          <div class="ff-window locker-dialog gamble-dialog" role="dialog" aria-modal="true" aria-label="Gambling warning" onClick={(e) => e.stopPropagation()}>
-            <p>{GAMBLING_WARNING}</p>
+          <div class="ff-window locker-dialog gamble-dialog" role="dialog" aria-modal="true" aria-label={t("crates.gamblingLabel")} onClick={(e) => e.stopPropagation()}>
+            <p>{t("crates.gambling")}</p>
             <div class="locker-dialog-actions">
               <button type="button" class="ff-button small" autoFocus onClick={close}>
-                ▶ Close
+                {t("locker.closeGo")}
               </button>
             </div>
           </div>

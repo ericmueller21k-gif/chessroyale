@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect } from "preact/hooks";
 import { MOO_BEATS, POWER_FX, fullMoonLeadMs } from "@chessroyale/chess";
 import { MOO_CINEMATIC } from "@chessroyale/core";
@@ -248,7 +250,7 @@ function MoonPhase({ boss }: { boss: BossView }) {
   if (pct === null) return null;
   const grid = moonPixels(step);
   return (
-    <span class={`mo-moon${p?.paused ? " paused" : ""}`} role="img" aria-label={`Moon ${Math.round((step / 8) * 100)}% full`} data-step={step} data-pct={pct}>
+    <span class={`mo-moon${p?.paused ? " paused" : ""}`} role="img" aria-label={say("boss.moonFull", { pct: Math.round((step / 8) * 100) })} data-step={step} data-pct={pct}>
       <svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true">
         {grid.flatMap((row, y) => row.map((v, x) => (v === null ? null : <rect key={`${x},${y}`} x={x} y={y} width="1" height="1" class={v ? "lit" : "dark"} />)))}
       </svg>
@@ -292,7 +294,7 @@ export function prewarmMoo(name: string): void {
 export const MOO_UI = {
   id: "moo",
   // (The Full Moon comes at the start of his turn, after your move, as Alfil's Slam.)
-  ultimate: { name: "Full Moon", when: "After your move" },
+  ultimate: ultimate("boss.ultMoon", "boss.afterYourMove"),
   moments: MOMENTS,
   // His meter's moon, beside it in the boss bar.
   ultBar: ({ boss }) => <MoonPhase boss={boss} />,

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, adminFirst, bossCrateOf, bossDef, itemDef } from "@chessroyale/core";
 import { SHOP_FOLIO_CRATE_AT, SHOP_FOLIO_LAYOUT, SHOP_FOLIO_LIGHTS, SHOP_FOLIO_MARKS, SHOP_FOLIO_PIECES, SHOP_FOLIO_POOLS } from "../src/town/shops/folio-art.ts";
 import {
@@ -23,6 +24,8 @@ import { ADMIN_BOTS, BOTS, TOWN_BOTS, isSprite } from "../src/town/world.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 import { PAWN_BASE } from "../src/town/render.ts";
 import { renderFrame, type Character } from "../src/characters/sprite.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * Folio's sanctuary and its challenge intro (Nov 5; docs/decisions/2026-11-05-folio-home.md): the art's room in the game (the clean page,

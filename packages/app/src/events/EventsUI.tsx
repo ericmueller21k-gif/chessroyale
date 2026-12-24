@@ -4,12 +4,15 @@
  * payouts), the event's page (sign up, who's in, check-in, your game, the standings and the round's games, the end and its prizes), Past
  * winners, and home's note for a prize won (with the chest's opening). They draw the server's answers (events.ts) and call back.
  */
+import { locale, num, t } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
+import { rankShown } from "../rank-words.ts";
+import { Fit } from "../components/Fit.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {
   WEEKLY_CUP,
-  WEEKLY_CUP_TEXT,
   PLAYER_COUNTS,
   checkInOpensAt,
   itemDef,
@@ -29,6 +32,7 @@ import {
   chipState,
   clockTime,
   countParts,
+  cupLine,
   currentEvent,
   eventAction,
   fetchEventPage,
@@ -109,13 +113,13 @@ export function EventsChip({ list }: { list: CupList | null }) {
   if (st.kind === "live")
     return (
       <span class="ev-chip live" aria-hidden="true">
-        <span class="ev-dot" /> LIVE
+        <span class="ev-dot" /> {t("events.live")}
       </span>
     );
   if (st.kind === "checkin")
     return (
       <span class="ev-chip go" aria-hidden="true">
-        Check in
+        <Fit k="events.checkIn" />
       </span>
     );
   if (st.kind === "none")
@@ -135,10 +139,10 @@ export function EventsChip({ list }: { list: CupList | null }) {
 /** The chip's words for a screen reader (the card's label). */
 export function chipLabel(list: CupList | null): string {
   const st = chipState(list);
-  if (st.kind === "live") return "Events, live now";
-  if (st.kind === "checkin") return "Events, check in now";
-  if (st.kind === "none") return "Events";
-  return `Events, ${st.kind === "in" ? "you're in, " : ""}starts in ${shortLeft(st.left)}`;
+  if (st.kind === "live") return t("events.sayLive");
+  if (st.kind === "checkin") return t("events.sayCheckIn");
+  if (st.kind === "none") return t("events.events");
+  return t(st.kind === "in" ? "events.sayIn" : "events.saySoon", { time: shortLeft(st.left) });
 }
 
 /** The secret chest (Eric, Dec 3): a dark chest with gold bands, a "?" on its lock and a faint glow; nothing of what's inside shows. */
@@ -283,7 +287,7 @@ function CashPile({ place }: { place: number }) {
 
 const Coin = () => <span class="ev-coin" aria-hidden="true" />;
 
-const TILES = ["Days", "Hrs", "Min", "Sec"];
+const TILES = ["events.days", "events.hours", "events.minutes", "events.seconds"] as const;
 
 /**
  * The countdown to the second (Eric, Dec 7: "we don't need the milliseconds, just all the way through till seconds"): four tiles whose
@@ -304,7 +308,7 @@ function Countdown({ at }: { at: number }) {
     <div
       class="ev-ms"
       role="timer"
-      aria-label={`Starts in ${longLeft(at - serverNow())}`}
+      aria-label={t("events.startsInTime", { time: longLeft(at - serverNow()) })}
     >
       {TILES.map((label, i) => (
         <span key={label} class="ev-tile" aria-hidden="true">
@@ -316,7 +320,9 @@ function Countdown({ at }: { at: number }) {
           >
             {first[i]}
           </span>
-          <small>{label}</small>
+          <small>
+            <Fit k={label} />
+          </small>
         </span>
       ))}
     </div>
@@ -374,7 +380,7 @@ export function EventsPopup({
         <span class="qo-crest ev-crest" aria-hidden="true">
           <MedalIcon size={34} />
         </span>
-        <button type="button" class="qo-x" aria-label="Close" onClick={onClose}>
+        <button type="button" class="qo-x" aria-label={t("common.close")} onClick={onClose}>
           <svg
             viewBox="0 0 24 24"
             width="18"
@@ -390,15 +396,15 @@ export function EventsPopup({
         </button>
         <header class="qo-head">
           <h2 id="ev-title" class="qo-title">
-            {WEEKLY_CUP.name}
+            {t("events.name")}
           </h2>
           <span class="qo-when">
             {!ev
-              ? "Every Saturday"
+              ? t("events.everySaturday")
               : live
-                ? `Live now · Round ${ev.round} of ${ev.rounds ?? WEEKLY_CUP.rounds}`
+                ? t("events.liveRound", { n: ev.round, of: ev.rounds ?? WEEKLY_CUP.rounds })
                 : ev.note
-                  ? ev.note
+                  ? cupLine(ev.note)
                   : localStart(ev.startsAt)}
           </span>
         </header>
@@ -411,45 +417,49 @@ export function EventsPopup({
             {live ? (
               <div class="ev-livebox">
                 <span class="ev-chip live">
-                  <span class="ev-dot" /> LIVE
+                  <span class="ev-dot" /> {t("events.live")}
                 </span>
                 <strong>
-                  Round {ev!.round} of {ev!.rounds ?? WEEKLY_CUP.rounds}
+                  {t("events.round", { n: ev!.round, of: ev!.rounds ?? WEEKLY_CUP.rounds })}
                 </strong>
                 <span>
                   {signed
-                    ? "You're playing in it."
-                    : "Watch the games as they're played."}
+                    ? t("events.youPlay")
+                    : t("events.watchThem")}
                 </span>
               </div>
             ) : ev && ev.status === "scheduled" ? (
               <>
-                <span class="ev-ms-label">Starts in</span>
+                <span class="ev-ms-label">{t("events.startsIn")}</span>
                 <Countdown at={ev.startsAt} />
               </>
             ) : (
               <div class="ev-livebox none">
-                <strong>{ev?.note ?? "No event this week"}</strong>
+                <strong>{ev?.note ? cupLine(ev.note) : t("events.noneThisWeek")}</strong>
               </div>
             )}
             <div class="ev-top">
-              <span class="ev-top-label">1st place wins</span>
+              <span class="ev-top-label">{t("events.firstWins")}</span>
               <div class="ev-top-row">
                 <GoldPile size={78} />
                 <span class="ev-top-coins">
-                  <strong>{prizes[0]!.toLocaleString("en-US")}</strong>
-                  <small>coins</small>
+                  <strong>{num(prizes[0]!)}</strong>
+                  <small>
+                    <Fit k="events.coins" />
+                  </small>
                 </span>
                 <span class="ev-plus" aria-hidden="true">
                   +
                 </span>
                 <span class="ev-top-chest">
                   <SecretChest size={58} />
-                  <small>Secret chest</small>
+                  <small>
+                    <Fit k="events.secretChest" />
+                  </small>
                 </span>
               </div>
               <span class="ev-top-line">
-                The top {prizes.length} all win coins. Entry is free.
+                {t("events.topWin", { n: prizes.length })}
               </span>
             </div>
           </section>
@@ -458,14 +468,14 @@ export function EventsPopup({
             aria-hidden={!payouts}
             style={{ visibility: payouts ? "visible" : "hidden" }}
           >
-            <span class="ev-top-label">All payouts</span>
+            <span class="ev-top-label">{t("events.allPayouts")}</span>
             <ol class="ev-pay">
               {prizes.map((c, i) => (
                 <li key={i} class={i === 0 ? "first" : undefined}>
                   <span class="ev-pay-place">{ordinal(i + 1)}</span>
                   <span class="ev-pay-coins">
                     <CoinIcon size={18} />
-                    {c.toLocaleString("en-US")}
+                    {num(c)}
                   </span>
                   {i === 0 && (
                     <span class="ev-pay-chest">
@@ -476,8 +486,7 @@ export function EventsPopup({
               ))}
             </ol>
             <span class="ev-top-line">
-              With fewer players, fewer places are paid. Prizes are paid once
-              we've checked the results for fair play.
+              {t("events.fewer")}
             </span>
           </section>
         </div>
@@ -489,7 +498,7 @@ export function EventsPopup({
               ref={ok}
               onClick={() => onPage(ev!.id)}
             >
-              {signed ? "Your games" : "Watch games"}
+              <Fit k={signed ? "events.yourGames" : "events.watchGames"} />
             </button>
           ) : signed ? (
             <button
@@ -498,7 +507,7 @@ export function EventsPopup({
               ref={ok}
               onClick={() => onPage(ev!.id)}
             >
-              <CheckMark /> You're in
+              <CheckMark /> <Fit k="events.youreIn" />
             </button>
           ) : (
             <button
@@ -506,10 +515,10 @@ export function EventsPopup({
               class="fd-btn primary ev-cta"
               ref={ok}
               disabled={!ev || paused || ev.status !== "scheduled"}
-              title={paused ? WEEKLY_CUP_TEXT.paused : undefined}
+              title={paused ? t("events.why.paused") : undefined}
               onClick={() => ev && onPage(ev.id)}
             >
-              Enter
+              <Fit k="events.enter" />
             </button>
           )}
           <button
@@ -517,14 +526,14 @@ export function EventsPopup({
             class="fd-btn ev-cta2"
             onClick={() => setPayouts((p) => !p)}
           >
-            {payouts ? "Back" : "View all payouts"}
+            <Fit k={payouts ? "common.back" : "events.viewPayouts"} />
           </button>
         </div>
-        {paused && <p class="ev-note ev-center">{WEEKLY_CUP_TEXT.paused}</p>}
+        {paused && <p class="ev-note ev-center">{t("events.why.paused")}</p>}
         <div class="ev-foot">
-          <span>{next ? `Next: ${localStart(next.startsAt)}` : ""}</span>
+          <span>{next ? t("events.next", { when: localStart(next.startsAt) }) : ""}</span>
           <button type="button" class="ev-past" onClick={onPast}>
-            Past winners ›
+            <Fit k="events.pastLink" />
           </button>
         </div>
       </div>
@@ -572,10 +581,7 @@ export function PrizeNote({ list }: { list: CupList | null }) {
       <div class="ev-prize-note-body">
         {p.chest ? <SecretChest size={40} /> : <GoldPile size={44} />}
         <span>
-          {`You won ${p.coins.toLocaleString("en-US")} coins in the ${WEEKLY_CUP.name} (${ordinal(p.place)}).`}
-          {p.chest && list?.chest === "ready" && !ride
-            ? " The secret chest is yours too."
-            : ""}
+          {t(p.chest && list?.chest === "ready" && !ride ? "events.wonChest" : "events.won", { coins: num(p.coins), cup: t("events.name"), place: ordinal(p.place) })}
         </span>
       </div>
       {ride && (
@@ -590,9 +596,7 @@ export function PrizeNote({ list }: { list: CupList | null }) {
             }}
           />
           <span>
-            The chest held{" "}
-            <strong>{itemDef(ride.def)?.name ?? "a ride"}</strong>. It's in your
-            inventory.
+            {rich("events.chestHeld", { ride: <strong>{itemDef(ride.def)?.name ?? t("events.aRide")}</strong> })}
           </span>
         </div>
       )}
@@ -600,7 +604,7 @@ export function PrizeNote({ list }: { list: CupList | null }) {
       <div class="ev-prize-note-actions">
         {p.chest && list?.chest === "ready" && !ride && (
           <button type="button" class="fd-btn primary small" onClick={open}>
-            Open the chest
+            <Fit k="events.openChest" />
           </button>
         )}
         <button
@@ -611,7 +615,7 @@ export function PrizeNote({ list }: { list: CupList | null }) {
             void seenPrizes();
           }}
         >
-          OK
+          {t("common.ok")}
         </button>
       </div>
     </div>
@@ -656,10 +660,10 @@ function PlayerRow({
       <span class="ld-who">
         <strong class="ld-name">
           <span class="ld-name-text">{p.name}</span>
-          {you && <span class="ld-tag">You</span>}
+          {you && <span class="ld-tag">{t("common.you")}</span>}
         </strong>
         <span class="ld-rank" style={{ "--tier": p.rank.color }}>
-          {p.rank.label}
+          {rankShown(p.rank)}
         </span>
       </span>
       <RankEmblem rank={p.rank} class="ld-emblem" />
@@ -687,15 +691,15 @@ function ResultChips({ rounds }: { rounds: string[] }) {
 function rules(ev: CupSummary): string[] {
   const c = WEEKLY_CUP;
   return [
-    `${ev.rounds ?? c.rounds} rounds of Blitz, 3 minutes each with 2 seconds added every move.${ev.rounds ? "" : " A big field plays a round or two more."} Each round pairs you with someone on the same score, and never the same person twice.`,
-    `A win is 1 point and a draw is ½, and you can offer a draw from move ${c.drawFromMove}. Players on the same points are split by how strong their opponents' scores were.`,
-    `Check in during the ${c.checkInMinutes} minutes before it starts, or you won't be paired in round 1. You can still join until round ${c.lateJoinThrough} begins.`,
-    `Each round starts at the time shown here, about ${minutesToNextRound()} minutes after the last game of the round before ends.`,
-    `If you don't move in your first ${c.firstMoveSeconds} seconds or don't show up, you lose that game and sit out until you tap I'm back.`,
-    "Your games earn XP and coins as usual. They don't change your rank.",
-    `The top ${c.prizes.length} win coins (one paid place for every ${c.paidPer} players, so fewer with a small field), and 1st also wins a secret chest. To win a prize you must finish at least one game played over the board and score more than 0 points. Prizes are paid once we've checked the results for fair play.`,
-    `It's called off if fewer than ${c.minEntrants} players check in, and it ends early when no pairing without a rematch is left.`,
-    "Entry is free, and each person plays on one account.",
+    t(ev.rounds ? "events.rule1" : "events.rule1Big", { n: ev.rounds ?? c.rounds }),
+    t("events.rule2", { n: c.drawFromMove }),
+    t("events.rule3", { n: c.checkInMinutes, round: c.lateJoinThrough }),
+    t("events.rule4", { n: minutesToNextRound() }),
+    t("events.rule5", { n: c.firstMoveSeconds }),
+    t("events.rule6"),
+    t("events.rule7", { n: c.prizes.length, per: c.paidPer }),
+    t("events.rule8", { n: c.minEntrants }),
+    t("events.rule9"),
   ];
 }
 
@@ -711,7 +715,7 @@ function Prizes({ page }: { page: CupPage }) {
             <span class="ev-prize-who">{p.name}</span>
             <span class="ev-prize-coins">
               <Coin />
-              {p.coins.toLocaleString("en-US")}
+              {num(p.coins)}
             </span>
             {p.chest && (
               <span class="ev-prize-chest">
@@ -719,11 +723,7 @@ function Prizes({ page }: { page: CupPage }) {
               </span>
             )}
             <span class={`ev-paid ${p.status}`}>
-              {p.status === "paid"
-                ? "Paid"
-                : p.status === "void"
-                  ? "Void"
-                  : "Checking"}
+              <Fit k={p.status === "paid" ? "events.paid" : p.status === "void" ? "events.void" : "events.checking"} />
             </span>
           </li>
         ))}
@@ -736,7 +736,7 @@ function Prizes({ page }: { page: CupPage }) {
               <span class="ev-prize-place">{ordinal(place)}</span>
               <span class="ev-prize-coins">
                 <Coin />
-                {c.toLocaleString("en-US")}
+                {num(c)}
               </span>
             </li>
           );
@@ -753,7 +753,7 @@ function Prizes({ page }: { page: CupPage }) {
           {i === 0 && <GoldPile size={44} />}
           <span class="ev-prize-coins">
             <Coin />
-            {c.toLocaleString("en-US")}
+            {num(c)}
           </span>
           {i === 0 && (
             <span class="ev-prize-chest">
@@ -772,19 +772,18 @@ function waitLine(
   games: readonly { black: unknown; result: string | null }[],
   bye: boolean,
 ): string {
-  if (bye) return "You have the bye this round: a point.";
+  if (bye) return t("events.byeLine");
   const last = ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds);
   const on = games.some((g) => g.black && g.result === null);
   const mins = Math.max(1, Math.round(WEEKLY_CUP.breakMs / 60_000));
-  const soon = mins === 1 ? "in a minute" : `in ${mins} minutes`;
   const next = minutesToNextRound();
   if (on)
     return last
-      ? "Your game is over. The results come when the last game ends."
-      : `Your game is over. Round ${ev.round + 1} starts about ${next} minutes after the last game of this round ends.`;
+      ? t("events.overLast")
+      : t("events.overNext", { round: ev.round + 1, n: next });
   return last
-    ? `Every game is over. The results come ${soon}.`
-    : `Every game is over. Round ${ev.round + 1} starts in about ${next} minutes.`;
+    ? t(mins === 1 ? "events.allOverMinute" : "events.allOver", { n: mins })
+    : t("events.allOverNext", { round: ev.round + 1, n: next });
 }
 
 /** The Weekly Cup's page while it loads (its own, or the list that says which event is on): its head, and the loading view under it. */
@@ -794,7 +793,7 @@ export function EventLoading({ onBack }: { onBack: () => void }) {
     <div class="fd-page ld ev-page ev-event">
       <header class="fd-page-head ld-head">
         <BackButton onClick={onBack} />
-        <h1>{WEEKLY_CUP.name}</h1>
+        <h1>{t("events.name")}</h1>
         <span class="fd-head-spacer" />
       </header>
       <PageLoading />
@@ -808,10 +807,10 @@ export function NoEvents({ onBack }: { onBack: () => void }) {
     <div class="fd-page ld ev-page">
       <header class="fd-page-head ld-head">
         <BackButton onClick={onBack} />
-        <h1>Events</h1>
+        <h1>{t("events.events")}</h1>
         <span class="fd-head-spacer" />
       </header>
-      <p class="ld-empty">No events right now. Check back soon.</p>
+      <p class="ld-empty">{t("events.noEvents")}</p>
     </div>
   );
 }
@@ -880,14 +879,14 @@ export function EventPage({
   const act = async (a: EventAction) => {
     setBusy(true);
     const r = await eventAction(id, a);
-    setNote(r.ok ? null : (r.message ?? null));
+    setNote(r.ok || !r.message ? null : cupLine(r.message));
     await load();
     setBusy(false);
   };
   const head = (
     <header class="fd-page-head ld-head">
       <BackButton onClick={onBack} />
-      <h1>{WEEKLY_CUP.name}</h1>
+      <h1>{t("events.name")}</h1>
       <span class="fd-head-spacer" />
     </header>
   );
@@ -899,7 +898,7 @@ export function EventPage({
         <div class="ev-body">
           <section class="ev-hero">
             <button type="button" class="fd-btn" onClick={() => void load()}>
-              Retry
+              <Fit k="common.retry" />
             </button>
           </section>
         </div>
@@ -914,18 +913,18 @@ export function EventPage({
   const opponentName = mine?.opponent.name;
   // (While it runs: why Join now is greyed, or null. A registered player who missed check-in joins with it while late join is open.)
   const joinLine = you?.withdrawn
-    ? "You withdrew from this event."
+    ? t("events.withdrew")
     : you?.registered
       ? ev.round < WEEKLY_CUP.lateJoinThrough
         ? null
-        : WEEKLY_CUP_TEXT.closed
-      : page.refusal;
+        : t("events.why.closed")
+      : page.refusal && cupLine(page.refusal);
   // (A computer's cup: the trophy, the event's name and its start, at the top of the hero in every state.)
   const cupHead = (
     <div class="ev-cup-head ev-wide-only">
       <Trophy size={56} />
       <span class="ev-cup-name">
-        <strong>{ev.name}</strong>
+        <strong>{t("events.name")}</strong>
         <span>{localStart(ev.startsAt)}</span>
       </span>
     </div>
@@ -933,7 +932,7 @@ export function EventPage({
   const hero = ended ? (
     <section class="ev-hero ev-end">
       {cupHead}
-      <div class="ev-podium" aria-label="The top three">
+      <div class="ev-podium" aria-label={t("events.topThree")}>
         {[1, 0, 2].map((k) => {
           const s = page.standings?.[k];
           if (!s) return <div key={k} class={`ev-pod p${k + 1}`} />;
@@ -951,19 +950,18 @@ export function EventPage({
       </div>
       {myRow && (
         <p class="ev-you-line">
-          You finished <strong>{ordinal(myRow.place)}</strong> with{" "}
-          {scoreText(myRow.points)} of {ev.rounds ?? WEEKLY_CUP.rounds}.
+          {rich("events.finished", { place: <strong>{ordinal(myRow.place)}</strong> }, { points: scoreText(myRow.points), of: ev.rounds ?? WEEKLY_CUP.rounds })}
         </p>
       )}
       <p class="ev-note">
-        Prizes are paid once we've checked the results for fair play.
+        {t("events.paidOnce")}
       </p>
     </section>
   ) : calledOff ? (
     <section class="ev-hero">
       {cupHead}
       <strong class="ev-round-sub">
-        {ev.note ?? WEEKLY_CUP_TEXT.cancelled}
+        {ev.note ? cupLine(ev.note) : t("events.why.cancelled")}
       </strong>
     </section>
   ) : running ? (
@@ -971,14 +969,14 @@ export function EventPage({
       {cupHead}
       <div class="ev-round">
         <span class="ev-chip live small">
-          <span class="ev-dot" /> LIVE
+          <span class="ev-dot" /> {t("events.live")}
         </span>
         <strong>
-          Round {ev.round} of {ev.rounds ?? WEEKLY_CUP.rounds}
+          {t("events.round", { n: ev.round, of: ev.rounds ?? WEEKLY_CUP.rounds })}
         </strong>
         <span class="ev-round-sub">
           {roundStartLine(ev, now) ??
-            `${page.games.filter((g) => g.black && g.result === null).length} games still on`}
+            t("events.stillOn", { n: page.games.filter((g) => g.black && g.result === null).length })}
         </span>
       </div>
       {you?.registered && !you.withdrawn && you.checkedIn ? (
@@ -986,27 +984,25 @@ export function EventPage({
           {mine && !mine.over ? (
             <>
               <span class="ev-yours-line">
-                Board {mine.board} · You play{" "}
-                <strong>{mine.color === "w" ? "White" : "Black"}</strong>{" "}
-                against <strong>{opponentName}</strong>
+                {rich("events.board", { side: <strong>{t(mine.color === "w" ? "events.white" : "events.black")}</strong>, name: <strong>{opponentName}</strong> }, { n: mine.board })}
               </span>
               <button
                 type="button"
                 class="fd-btn primary ev-big"
                 onClick={() => onPlay(mine.code)}
               >
-                Play your game
+                <Fit k="events.playGame" />
               </button>
               <span class="ev-yours-sub">
                 {ev.roundStartsAt !== null && now < ev.roundStartsAt
-                  ? `Your game starts at ${clockTime(ev.roundStartsAt)}. If you don't move in your first ${WEEKLY_CUP.firstMoveSeconds} seconds, you lose it.`
-                  : `If you don't move in your first ${WEEKLY_CUP.firstMoveSeconds} seconds, you lose this game.`}
+                  ? t("events.gameStarts", { time: clockTime(ev.roundStartsAt), n: WEEKLY_CUP.firstMoveSeconds })
+                  : t("events.moveSoon", { n: WEEKLY_CUP.firstMoveSeconds })}
               </span>
             </>
           ) : you.paused ? (
             <>
               <span class="ev-yours-line">
-                You missed a game, so you're sitting out.
+                {t("events.satOut")}
               </span>
               <button
                 type="button"
@@ -1014,7 +1010,7 @@ export function EventPage({
                 disabled={busy}
                 onClick={() => void act("back")}
               >
-                I'm back
+                <Fit k="events.imBack" />
               </button>
             </>
           ) : (
@@ -1023,9 +1019,7 @@ export function EventPage({
                 {waitLine(ev, page.games, you.bye)}
               </span>
               <button type="button" class="fd-btn ev-big" disabled>
-                {ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds)
-                  ? "Waiting for the results"
-                  : `Waiting for round ${ev.round + 1}`}
+                {ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds) ? <Fit k="events.waitResults" /> : <Fit k="events.waitRound" vars={{ n: ev.round + 1 }} />}
               </button>
             </>
           )}
@@ -1035,11 +1029,11 @@ export function EventPage({
             disabled={busy}
             onClick={() =>
               confirm(
-                "Withdraw from the event? Every round left counts as a loss.",
+                t("events.withdrawAsk"),
               ) && void act("withdraw")
             }
           >
-            Withdraw from the event
+            <Fit k="events.withdraw" />
           </button>
         </div>
       ) : (
@@ -1052,10 +1046,10 @@ export function EventPage({
             disabled={busy || !!joinLine}
             onClick={() => void act("register")}
           >
-            Join now
+            <Fit k="events.joinNow" />
           </button>
           <span class="ev-yours-sub">
-            {joinLine ?? "Rounds you missed count as 0."}
+            {joinLine ?? t("events.missed")}
           </span>
         </div>
       )}
@@ -1066,14 +1060,14 @@ export function EventPage({
       <span class="ev-next-when ev-narrow-only">{localStart(ev.startsAt)}</span>
       <div
         class="ev-count big ev-narrow-only"
-        aria-label={`Starts in ${longLeft(ev.startsAt - now)}`}
+        aria-label={t("events.startsInTime", { time: longLeft(ev.startsAt - now) })}
       >
-        <small>Starts in</small>
+        <small>{t("events.startsIn")}</small>
         <strong>{longLeft(ev.startsAt - now)}</strong>
       </div>
       {/* (A computer: the countdown much bigger (Eric, Dec 13), the pop-up's tiles to the second.) */}
       <div class="ev-bigcount ev-wide-only">
-        <span class="ev-ms-label">Starts in</span>
+        <span class="ev-ms-label">{t("events.startsIn")}</span>
         <Countdown at={ev.startsAt} />
       </div>
       {you?.registered ? (
@@ -1085,10 +1079,10 @@ export function EventPage({
               disabled={busy}
               onClick={() => void act("checkin")}
             >
-              Check in
+              <Fit k="events.checkIn" />
             </button>
             <span class="ev-yours-sub">
-              You're registered. Check in now so you're paired in round 1.
+              {t("events.registered")}
             </span>
           </>
         ) : (
@@ -1098,17 +1092,16 @@ export function EventPage({
               class="fd-btn ev-big ev-signed"
               disabled={busy}
               onClick={() =>
-                confirm("Unregister from the Weekly Cup?") &&
+                confirm(t("events.unregisterAsk")) &&
                 void act("unregister")
               }
             >
-              <CheckMark /> {you.checkedIn ? "Checked in" : "You're in"} ·
-              Unregister
+              <CheckMark /> <Fit k={you.checkedIn ? "events.checkedInOut" : "events.inOut"} />
             </button>
             <span class="ev-yours-sub">
               {you.checkedIn
-                ? "You'll be paired in round 1."
-                : `Check in opens ${WEEKLY_CUP.checkInMinutes} minutes before the start.`}
+                ? t("events.paired")
+                : t("events.checkInOpens", { n: WEEKLY_CUP.checkInMinutes })}
             </span>
           </>
         )
@@ -1120,11 +1113,10 @@ export function EventPage({
             disabled={busy || !!page.refusal}
             onClick={() => void act("register")}
           >
-            Register
+            <Fit k="events.register" />
           </button>
           <span class="ev-yours-sub">
-            {page.refusal ??
-              "Free. You can unregister any time before it starts."}
+            {page.refusal ? cupLine(page.refusal) : t("events.free")}
           </span>
         </>
       )}
@@ -1169,7 +1161,7 @@ export function EventPage({
                   <em>{scoreText(g.black.points)}</em>
                 </>
               ) : (
-                <em>Bye</em>
+                <em>{t("events.bye")}</em>
               )}
             </span>
             {g.result ? (
@@ -1186,7 +1178,7 @@ export function EventPage({
                 class="ev-watch"
                 onClick={() => onWatch(g.code!)}
               >
-                Watch
+                <Fit k="events.watch" />
               </button>
             ) : (
               <span class="ev-result" />
@@ -1200,12 +1192,12 @@ export function EventPage({
   // runs, as before); a computer keeps the box in its place in every state, its Games tab greyed until there are games.
   const hasGames = (running || ended) && page.games.length > 0;
   const first = running
-    ? { label: "Standings", sub: `Live, round ${ev.round}` }
+    ? { label: t("events.standings"), sub: t("events.liveIn", { n: ev.round }) }
     : ended
-      ? { label: "Final standings", sub: `${ev.rounds ?? WEEKLY_CUP.rounds} rounds` }
+      ? { label: t("events.final"), sub: t("events.rounds", { n: ev.rounds ?? WEEKLY_CUP.rounds }) }
       : {
-          label: PLAYER_COUNTS.show ? `Who's in · ${page.players.length}` : "Who's in",
-          sub: "Signed up",
+          label: PLAYER_COUNTS.show ? t("events.whosInCount", { n: page.players.length }) : t("events.whosIn"),
+          sub: t("events.signedUp"),
         };
   const shown = hasGames ? tab : "standings";
   const whos = page.players.length ? (
@@ -1220,7 +1212,7 @@ export function EventPage({
       ))}
     </div>
   ) : (
-    <p class="ev-note">Nobody has signed up yet. Be the first.</p>
+    <p class="ev-note">{t("events.nobody")}</p>
   );
   return (
     <div class={`fd-page ld ev-page ev-event ev-${ev.status}`}>
@@ -1236,12 +1228,12 @@ export function EventPage({
           {/* (A phone shows the prizes and how it works before it runs, as before; a computer has them as columns in every state.) */}
           {!calledOff && (
             <section class={`ev-sec ev-prize-col${running ? " ev-wide-only" : ""}`}>
-              <h2 class="ev-h">Prizes</h2>
+              <h2 class="ev-h">{t("events.prizes")}</h2>
               <Prizes page={page} />
             </section>
           )}
           <section class={`ev-sec ev-rules${running || ended ? " ev-wide-only" : ""}`}>
-            <h2 class="ev-h">How it works</h2>
+            <h2 class="ev-h">{t("events.how")}</h2>
             <ul>
               {rules(ev).map((r) => (
                 <li key={r}>{r}</li>
@@ -1249,7 +1241,7 @@ export function EventPage({
             </ul>
             {onRules && (
               <button type="button" class="ev-rules-link" onClick={onRules}>
-                Read the full Weekly Cup rules
+                {t("events.readRules")}
               </button>
             )}
           </section>
@@ -1275,15 +1267,15 @@ export function EventPage({
                 disabled={!hasGames}
                 onClick={() => setTab("games")}
               >
-                Games
-                <span>{hasGames ? `Round ${page.gamesRound}` : "From round 1"}</span>
+                {t("events.games")}
+                <span>{hasGames ? t("events.roundN", { n: page.gamesRound ?? 1 }) : t("events.fromRound1")}</span>
               </button>
             </div>
             {!running && <h2 class="ev-h ev-narrow-only">{first.label}</h2>}
             <div class={`ev-panes on-${shown}`}>
               <div class="ev-tabbody ev-pane ev-pane-first">{running || ended ? standings : whos}</div>
               <div class="ev-tabbody ev-pane ev-pane-games">
-                {hasGames ? games : <p class="ev-note ev-pane-empty">The round's games show here once the event starts.</p>}
+                {hasGames ? games : <p class="ev-note ev-pane-empty">{t("events.gamesSoon")}</p>}
               </div>
             </div>
           </section>
@@ -1342,7 +1334,7 @@ export function PastPage({
     <div class="fd-page ld ev-page">
       <header class="fd-page-head ld-head">
         <BackButton onClick={onBack} />
-        <h1>Past winners</h1>
+        <h1>{t("events.past")}</h1>
         <span class="fd-head-spacer" />
       </header>
       <div class="ev-body">
@@ -1358,7 +1350,7 @@ export function PastPage({
                 onClick={() => onOpen(p.id)}
               >
                 <span class="ev-past-when">
-                  {new Intl.DateTimeFormat("en-US", {
+                  {new Intl.DateTimeFormat(locale(), {
                     month: "short",
                     day: "numeric",
                     year: "numeric",
@@ -1371,13 +1363,13 @@ export function PastPage({
                     </span>
                   ))}
                   {!p.top.length && (
-                    <span class="ev-note">Prizes being checked</span>
+                    <span class="ev-note">{t("events.beingChecked")}</span>
                   )}
                 </span>
               </button>
             ))
           ) : (
-            <p class="ev-note">No Weekly Cup has finished yet.</p>
+            <p class="ev-note">{t("events.noneYet")}</p>
           )}
         </div>
       </div>

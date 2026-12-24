@@ -1,5 +1,6 @@
-import { WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, WALL_UNKNOWN, wallCost, wallLine } from "@chessroyale/core";
+import { wallCost } from "@chessroyale/core";
 import { api } from "../../account.ts";
+import { t } from "../../i18n/index.ts";
 import { testSwitchesAllowed } from "../../test-switches.ts";
 
 /**
@@ -46,7 +47,7 @@ export async function snowmanQuestNow(): Promise<SnowmanQuest | null> {
  * What the wall's card says for this quest (core wallLine: "Breaking it costs 5 boss tokens. You have 3."), or why it can't be broken
  * here. No quest (the server not reached): WALL_UNKNOWN, true before any try (the review of #1587, N1).
  */
-export const wallSay = (q: SnowmanQuest | null): string => (!q ? WALL_UNKNOWN : !q.signedIn ? WALL_SIGN_IN : wallLine(q.have));
+export const wallSay = (q: SnowmanQuest | null): string => (!q ? t("dungeon.wallUnknown") : !q.signedIn ? t("dungeon.wallSignIn") : t("dungeon.wallCost", { n: wallCost(), have: q.have }));
 /** You may break it now: signed in, standing, and holding as many boss tokens as it costs. */
 export const wallCan = (q: SnowmanQuest | null): boolean => !!q && q.signedIn && q.wall === "standing" && q.have >= q.cost;
 
@@ -55,21 +56,21 @@ export const wallCan = (q: SnowmanQuest | null): boolean => !!q && q.signedIn &&
  * on the device (a fight our server didn't referee wins nothing). Null quest: what's inside alone.
  */
 export const PRESENT_LINES = {
-  granted: "Inside was a boss crate from every boss. They're waiting in your inventory.",
-  held: "Inside is a boss crate from every boss. Your win is being checked before they're handed out.",
-  open: "Inside is a boss crate from every boss. They're yours when you beat the Snowman in a match our server referees.",
+  granted: "dungeon.goldenGranted",
+  held: "dungeon.goldenHeld",
+  open: "dungeon.goldenOpen",
 } as const;
-export const presentLine = (q: SnowmanQuest | null): string => PRESENT_LINES[q?.prize ?? "open"];
+export const presentLine = (q: SnowmanQuest | null): string => t(PRESENT_LINES[q?.prize ?? "open"]);
 
 /** Breaks the wall (POST /api/dungeon/snowman/wall): once it's broken, the tokens it took (their bosses' ids); else the line saying why not. */
 export async function breakWallNow(): Promise<{ taken: string[] } | string> {
   try {
     const r = await api<{ wall?: string; taken?: unknown }>("/api/dungeon/snowman/wall", { method: "POST" });
-    return r.wall === "broken" ? { taken: Array.isArray(r.taken) ? r.taken.filter((x): x is string => typeof x === "string") : [] } : WALL_NOT_BROKEN;
+    return r.wall === "broken" ? { taken: Array.isArray(r.taken) ? r.taken.filter((x): x is string => typeof x === "string") : [] } : t("dungeon.wallNotBroken");
   } catch (e) {
     // (By the answer's status: 409, fewer tokens than it costs; 401, no account.)
     const status = (e as { status?: unknown } | null)?.status;
-    return status === 409 ? WALL_SHORT : status === 401 ? WALL_SIGN_IN : WALL_NOT_BROKEN;
+    return status === 409 ? t("dungeon.wallShort", { n: wallCost() }) : status === 401 ? t("dungeon.wallSignIn") : t("dungeon.wallNotBroken");
   }
 }
 
@@ -82,9 +83,13 @@ export interface SnowmanSeat {
 
 /** What the maze says when the server won't start his match (two rows of its line at a phone's width at the most). */
 export const SNOWMAN_REFUSED_LINES = {
-  on: "Your last match with the Snowman is still closing. Try again soon.",
-  day: "The Snowman has no more matches today. Come back tomorrow.",
-} as const;
+  get on() {
+    return t("dungeon.snowmanOn");
+  },
+  get day() {
+    return t("dungeon.snowmanDay");
+  },
+};
 
 /**
  * Testing, `?snowclock=N` as the page opened (the maze's address; the fight's start leaves it): his clock N seconds long, online (the
