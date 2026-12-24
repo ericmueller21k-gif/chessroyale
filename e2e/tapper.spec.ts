@@ -114,8 +114,8 @@ function probe() {
   /** Buttons a finger can press but no eye can see, and ones in plain sight with something over their middle (not a window's scrim). */
   T.odd = () => {
     const out: string[] = [];
-    // (Meant to lie over what's under them: a page over a game, the search's bar once the page is scrolled, the list of names found, a loading cover.)
-    const OVER = ".fd-overlay, .dq-bar, .fp-results, .boss-loading";
+    // (Meant to lie over what's under them: the chat's own menus, a page over a game, the search's bar once the page is scrolled, the list of names found, a loading cover.)
+    const OVER = ".gchat-menu, .gchat-pop, .chat-emo, .fd-overlay, .dq-bar, .fp-results, .boss-loading";
     for (const e of document.querySelectorAll('button, a[href], [role="button"], [role="tab"]')) {
       if ((e as any).disabled || e.closest("[inert]")) continue;
       const r = e.getBoundingClientRect();
