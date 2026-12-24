@@ -94,7 +94,7 @@ import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
-import { inEnglish, num, t, type Key } from "../i18n/index.ts";
+import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { bonusOddsWords, colorWord, crateBlurb, etchingOdds, everyLevelWords, listed, ownColorsWords, percent, purityOdds, slotWord, tierWord, tradeWords, whose, wordsOf } from "../i18n/shop-parts.tsx";
@@ -152,8 +152,8 @@ export const finishLine = (it: Colored & { blemish: number }) => // (A HunChess 
  * "Not tradeable" (Eric, Nov 6): on the Welcome Crate and its rides, wherever they show; on the Forge Crate's copy; and on any crate whose
  * items never trade (core neverTrades: the Claus Crate's, Dec 18), on its row, its page and its reveal.
  */
-export function NotTradeable({ line = t("locker.notTradeable") }: { line?: string }) {
-  return <span class="not-tradeable">{line}</span>;
+export function NotTradeable({ says = () => t("locker.notTradeable") }: { says?: () => string }) {
+  return <span class="not-tradeable"><FitWords words={says()} en={asEnglish(says)} hold /></span>;
 }
 
 // ---------------- Crates ----------------
@@ -433,7 +433,7 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
         {/* (Its line says which items trade all the same, if any: the Claus Crate's Santa's Board, Dec 19. core crateTradeLine.) */}
         {neverTrades(c.id) && (
           <span>
-            <NotTradeable line={tradeWords(c)} />
+            <NotTradeable says={() => tradeWords(c)} />
           </span>
         )}
       </span>
@@ -558,7 +558,8 @@ function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: 
  * A level's boss crate to choose (Nov 9: every XP.bossCrateEvery-th level, 20th since Nov 20), always there (shown, not hidden): greyed with none to choose, "Choose your
  * boss crate" when one waits. Its page lists the live bosses' crates.
  */
-const pickTitle = (picks: number) => (!picks ? t("crates.pickNone") : picks === 1 ? t("crates.pickOne") : t("crates.pickMany", { n: picks }));
+const pickSays = (picks: number) => (!picks ? t("crates.pickNone") : picks === 1 ? t("crates.pickOne") : t("crates.pickMany", { n: picks }));
+const PickTitle = ({ picks }: { picks: number }) => <FitWords words={pickSays(picks)} en={asEnglish(() => pickSays(picks))} />;
 function BossPickRow({ picks, onOpen }: { picks: number; onOpen: () => void }) {
   const [first] = pickableBossCrates();
   return (
@@ -571,7 +572,7 @@ function BossPickRow({ picks, onOpen }: { picks: number; onOpen: () => void }) {
         </span>
       )}
       <span class="crate-row-text">
-        <strong>{pickTitle(picks)}</strong>
+        <strong><PickTitle picks={picks} /></strong>
         <span class="crate-row-blurb">{t("crates.pickBlurb", { n: XP.bossCrateEvery })}</span>
         <span class="crate-row-held">{picks ? t("crates.toChoose", { n: picks }) : t("crates.noneToChoose")}</span>
       </span>
@@ -604,7 +605,7 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
       <button type="button" class="btn btn-secondary btn-small" onClick={onBack}>
         <Fit k="crates.back" />
       </button>
-      <h3 class="ff-title">{pickTitle(picks)}</h3>
+      <h3 class="ff-title"><PickTitle picks={picks} /></h3>
       <p class="small muted">
         {t("crates.pickAbout", { n: XP.bossCrateEvery })}
       </p>
@@ -942,7 +943,7 @@ function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef;
         <CrateName name={crate.name} />
       </h2>
       {/* (A crate whose items never trade, under its name as on the Welcome Crate's page: the Claus Crate's, Dec 18.) */}
-      {neverTrades(crate.id) && <NotTradeable line={tradeWords(crate)} />}
+      {neverTrades(crate.id) && <NotTradeable says={() => tradeWords(crate)} />}
       {/* (Greyed with its reason when it can't open: shown, not hidden. Its name is its label; the reason describes it.) */}
       <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} aria-label={label} aria-describedby={why ? "crate-open-why" : undefined} onClick={startOpen}>
         <span class="crate-open-label">{label}</span>

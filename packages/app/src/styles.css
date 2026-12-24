@@ -9812,6 +9812,8 @@ body:has(.gk-command) > .dk-plus {
 }
 .crate-row-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 4px;
 }
 /* (A crate's series, "Series 001", on its own line under its name.) */
@@ -10289,6 +10291,8 @@ body:has(.gk-command) > .dk-plus {
 }
 .odds-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 2px;
 }
 .odds-tier {
@@ -31561,6 +31565,7 @@ body.mo-on .mm-scrim {
   font-size: 11px;
   font-weight: 800;
   line-height: 1.4;
+  text-align: center;
   white-space: nowrap;
 }
 .locker-item .not-tradeable,
