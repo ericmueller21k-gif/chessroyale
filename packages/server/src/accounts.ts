@@ -2108,11 +2108,12 @@ function storedChatPicks(row: { lines: string | null; emoji: string | null }): S
   return { lines: list(row.lines), emoji: list(row.emoji) };
 }
 
-async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids: readonly string[] | null): Promise<void> {
-  const v = ids === null ? null : JSON.stringify(ids);
-  await sql.run(`INSERT OR IGNORE INTO chat_picks (user_id) SELECT ? WHERE ${ACCOUNT_THERE}`, userId, userId);
-  await sql.run(`UPDATE chat_picks SET ${kind === "lines" ? "lines" : "emoji"} = ? WHERE user_id = ?`, v, userId);
-}
+/** The writes that store a kind's picks (null: the defaults), in one batch; with `when`, only while it holds (a pack's buy, below). */
+const chatPickStatements = (userId: string, kind: ChatPickKind, ids: readonly string[] | null, when: Cond = cond("1")): Stmt[] => [
+  stmt(`INSERT OR IGNORE INTO chat_picks (user_id) SELECT ? WHERE ${ACCOUNT_THERE} AND (${when.sql})`, userId, userId, ...when.params),
+  stmt(`UPDATE chat_picks SET ${kind === "lines" ? "lines" : "emoji"} = ? WHERE user_id = ? AND (${when.sql})`, ids === null ? null : JSON.stringify(ids), userId, ...when.params),
+];
+const storeChatPicks = (sql: Sql, userId: string, kind: ChatPickKind, ids: readonly string[] | null) => sql.batch(chatPickStatements(userId, kind, ids));
 
 /**
  * Quick chat: the lines and/or emoji a player picked in their profile, in their order. Each is cleaned (known lines
@@ -2183,6 +2184,10 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // and the coins are there, checked in that same transaction; then the item goes in and the coins come off. Two taps on one item pay
   // once (the second is the same op); two items at once can't go below zero. The coins: earned first, then bought (Nov 26,
   // purchases.ts applySpend: planned from a fresh read, guarded on it, planned again once if something changed meanwhile).
+  // A chat pack's lines go into any empty slots of the player's quick chat, in the buy's own transaction (the rest they pick in their profile).
+  const pack = item.slot === "chat" ? item.look.pack : undefined;
+  const lines = pack ? chatPicksAfterGetting(state.chat, pack) : null;
+  const kind: ChatPickKind = pack && chatPack(pack)?.kind === "emoji" ? "emoji" : "lines";
   const me = await ledgerAccount(sql, userId);
   // (Its op: `shop:<ledger id>:<item>`, then `…:r<n>` once it has been returned n times (an item return, PR 9), so it can be bought again.)
   const returned = me ? await itemReturned(sql, me.account, item.id) : 0;
@@ -2193,18 +2198,13 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
         now,
         when: cond(`NOT EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?) AND (${spend.when.sql})`, userId, item.id, ...spend.when.params),
         legs: [leg.shopItem(userId, item.id, now), ...spend.legs],
+        ...(lines?.added.length ? { also: (ours: Cond) => chatPickStatements(userId, kind, lines.picks[kind], ours) } : {}),
       }))
     : "refused";
   // Owned: bought now, or by another buy since (this one refused, changing nothing): a no-op success, as above. Not owned: short of
   // coins, or refused twice by changes meanwhile.
   if (done !== "applied" && !(await sql.first("SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?", userId, item.id)))
     return done === "refused" ? { ok: false, message: SPEND_RETRY } : board ? { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) } : { ok: false, message: SERVER_LINES.notEnoughCoins };
-  // A chat pack's lines go into any empty slots of the player's quick chat (the rest they pick in their profile).
-  if (item.slot === "chat" && item.look.pack) {
-    const { picks, added } = chatPicksAfterGetting(state.chat, item.look.pack);
-    const kind: ChatPickKind = chatPack(item.look.pack)?.kind === "emoji" ? "emoji" : "lines";
-    if (added.length) await storeChatPicks(sql, userId, kind, picks[kind]);
-  }
   return { ok: true, shop: await shopState(sql, userId, admin) };
 }
 
