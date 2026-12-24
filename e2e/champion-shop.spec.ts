@@ -686,3 +686,57 @@ test("the buy, his opening's two buttons and his preview at every key size: each
     await expect(opening).toHaveCount(0);
   }
 });
+
+test("the champion you wear on a slow connection (Dec 24): the first figure a battle shows is him; his file won't come, and the God King stands in for that whole battle, and he's back for the next", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await asSignedIn(page, "champslow");
+  await setCoins(page, SHOP.champions.price);
+  await buy(page, 1, ["ninja"]);
+  expect((await page.request.post("/api/shop/champion-on", { data: { champion: "ninja", chroma: null, colors: "primary" } })).ok()).toBe(true);
+  // Every figure of yours that a battle draws, frame by frame, as it first shows and as it changes.
+  await page.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { __seen: string[] }).__seen = []);
+    const look = () => {
+      for (const k of document.querySelectorAll(".god-king")) {
+        const who = k.getAttribute("data-champion") ?? "god-king";
+        if (seen[seen.length - 1] !== who) seen.push(who);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+  const start = async () => {
+    await page.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).click();
+    await page.getByRole("main").getByRole("button", { name: "START" }).click();
+  };
+  const inBattle = () => expect(page.locator(".boss-dock .god-king").first()).toBeVisible({ timeout: 60_000 });
+  const files = /\/assets\/champion-ninja[^/]*\.js/;
+  let asked = 0;
+  await page.route(files, async (r) => (asked++, await new Promise((ok) => setTimeout(ok, 1500)), r.continue()));
+  await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
+  await start();
+  await inBattle();
+  expect(await seen()).toEqual(["ninja"]);
+  expect(asked).toBe(1);
+
+  // It fails, and once more by itself: the battle opens with the God King.
+  await page.evaluate(() => localStorage.removeItem("brc.soloKept"));
+  await page.unroute(files);
+  await page.route(files, (r) => r.abort());
+  await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
+  await start();
+  await inBattle();
+  // (It would come now. He's in this battle, so he stays.)
+  await page.unroute(files);
+  await page.waitForTimeout(1000);
+  expect(await seen()).toEqual(["god-king"]);
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  await expect(page.getByTestId("es-title")).toBeVisible({ timeout: 20_000 });
+  expect(await seen()).toEqual(["god-king"]);
+  await page.mouse.click(4, 4);
+  await page.getByRole("button", { name: "Play again" }).click();
+  await expect.poll(seen).toEqual(["god-king", "ninja"]);
+});

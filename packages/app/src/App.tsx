@@ -2697,8 +2697,8 @@ export function App() {
     void game.preload().then(() => setScreensIn(true));
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);
-  // (A champion's file that didn't come in time: never swapped in under a battle, asked for again after it.)
-  const inBattle = (!!match && !unmet(match)) || !!twoBoards;
+  // (A champion's file that didn't come in time: never swapped in under a battle, asked for again at its result, so Play again has him.)
+  const inBattle = (!!match && !unmet(match) && match.phase.kind !== "results") || !!twoBoards;
   useLayoutEffect(() => noteBattle(inBattle), [inBattle]);
   const lineState = useRef(inLine);
   lineState.current = inLine;
