@@ -58,10 +58,10 @@ const read = (page: Page) => page.evaluate(() => {
   return { out, wide: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight };
 });
 
-for (const [i, scene] of SCENES.entries()) for (const s of SIZES)
-  test(`scene ${scene.id} ${s.name} @s${i % 4}`, async () => {
+for (const [i, scene] of SCENES.entries()) for (const lang of ["", "de", "ru"]) for (const s of lang ? [SIZES[1]!] : SIZES)
+  test(`scene ${scene.id} ${s.name} ${lang ? `${lang} @lang` : "@s"}${i % 4}`, async () => {
     test.setTimeout(60_000);
-    const url = `/?scene=${scene.id}&theme=dark`;
+    const url = `/?scene=${scene.id}&theme=dark${lang && `&lang=${lang}`}`;
     const [a, b] = await Promise.all([open(cr, s, url), open(wk, s, url)]);
     const [ra, rb] = await Promise.all([read(a.page), read(b.page)]);
     const by = new Map(ra.out.map((o) => [o.k, o]));
@@ -79,9 +79,9 @@ for (const [i, scene] of SCENES.entries()) for (const s of SIZES)
     const pair = await cr.newPage({ viewport: { width: s.width * 2 + 10, height: s.height } });
     await pair.setContent(`<body style="margin:0;display:flex;gap:10px;background:#f0f"><img src="data:image/png;base64,${pa.toString("base64")}"><img src="data:image/png;base64,${pb.toString("base64")}">`);
     await pair.waitForTimeout(150);
-    await pair.screenshot({ path: `${OUT}/${scene.id}--${s.name}.jpg`, type: "jpeg", quality: 72 });
+    await pair.screenshot({ path: `${OUT}/${scene.id}--${s.name}${lang}.jpg`, type: "jpeg", quality: 72 });
     await pair.close();
-    writeFileSync(`${OUT}/${scene.id}--${s.name}.txt`, [`wide ${ra.wide}->${rb.wide} tall ${ra.tall}->${rb.tall}`, ...b.errors.filter((e) => !a.errors.includes(e)).map((e) => `ERR ${e}`), ...diffs].join("\n"));
+    writeFileSync(`${OUT}/${scene.id}--${s.name}${lang}.txt`, [`wide ${ra.wide}->${rb.wide} tall ${ra.tall}->${rb.tall}`, ...b.errors.filter((e) => !a.errors.includes(e)).map((e) => `ERR ${e}`), ...diffs].join("\n"));
     await a.ctx.close(); await b.ctx.close();
     expect(b.errors.filter((e) => e.startsWith("PAGE")), "page errors in WebKit").toEqual([]);
   });

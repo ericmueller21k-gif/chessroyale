@@ -1,1 +1,2 @@
-e2e/webkit-reload.spec.ts
+e2e/webkit-cases.spec.ts
+e2e/webkit-probe.spec.ts --grep @lang
