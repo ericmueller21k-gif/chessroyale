@@ -1,6 +1,6 @@
 # Runs on every pull request (and on main): the typecheck and the unit tests. A red check means don't merge.
 # The e2e suite (Playwright on emulated phones and computers) runs in its own workflow: e2e.yml.
-# Three jobs side by side (Nov 6): `unit` (every test outside packages/chess/test), `chess` (the typecheck since Nov 9, and packages/chess's
+# Three jobs side by side (Nov 6): `unit` (every test outside packages/chess/test, in two halves since Dec 24), `chess` (the typecheck since Nov 9, and packages/chess's
 # tests: the boss simulations, 61% of the test time) and `check`, green when both are: the one to read, as before.
 name: check
 on:
@@ -14,9 +14,15 @@ concurrency:
   group: ${{ github.event_name == 'push' && 'check-main' || format('check-{0}', github.event.pull_request.number || github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # (Two halves since Dec 24: one runner took 9 to 14.5 minutes, and a slow one was cut off at 15. Half 1 is packages/app, half 2 every other
+  # package: every test still runs, once. The pull request's own checks below run on half 1.)
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,7 +31,7 @@ jobs:
       # Stills and GIFs stay out of the repo (Nov 6: history already holds 420 MB of images). A pull request may add an
       # image under docs/ only if a test reads it: list it in FIXTURES (none today; no test reads an image in docs/).
       - name: No new images under docs/
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && matrix.half == 1 }}
         env:
           FIXTURES: ""
         run: |
@@ -39,12 +45,12 @@ jobs:
       # A new file under packages/ (or a new spec) that e2e/areas.json doesn't place would run every e2e spec on every
       # pull request that touches it; this names it in the first minute (Nov 10, audit F3). Plain Node: no install.
       - name: Every new file is in e2e/areas.json
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && matrix.half == 1 }}
         run: node e2e/ci-select.mjs unmapped HEAD^1
       # Decision notes stay short (CLAUDE.md: "a decision note of about five lines"): the Nov 12 bloat sweep found 116 notes and
       # 34k words in 3.5 days, every helper re-reading them; Nov 16 (T4, Eric's OK): 250 -> 200 words. A warning, not a failure.
       - name: New decision notes are short
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && matrix.half == 1 }}
         run: |
           for f in $(git -c core.quotepath=off diff --name-only --diff-filter=A HEAD^1 HEAD -- docs/decisions | grep '\.md$' || true); do
             w=$(wc -w < "$f")
@@ -53,7 +59,7 @@ jobs:
       # PR bodies stay short too (the Nov 16 bloat sweep, T4: 43% over 40 lines; Eric's OK, Nov 16). A warning, not a failure.
       # At 40 lines since Nov 26 (was 60; the Nov 26 sweep, Q3, Eric's go-ahead): the cap the helpers' brief sets.
       - name: The PR body is short
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && matrix.half == 1 }}
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
@@ -65,8 +71,12 @@ jobs:
           cache: npm
       - run: npm ci
       # (Nov 30, Eric's OK: the boss parity file runs in chess half 2, the shorter half: `PARITY` below. The pipeline audit's Q1.)
-      - name: Unit tests (all but packages/chess and the boss parity file, which `chess` runs)
-        run: npx vitest run --exclude "packages/chess/test/**" --exclude packages/server/test/boss-kit-parity.test.ts
+      - if: ${{ matrix.half == 1 }}
+        name: Unit tests (half 1 of 2, packages/app)
+        run: npx vitest run packages/app/
+      - if: ${{ matrix.half == 2 }}
+        name: Unit tests (half 2 of 2, all but packages/app, packages/chess and the boss parity file, which `chess` runs)
+        run: npx vitest run --exclude "packages/app/**" --exclude "packages/chess/test/**" --exclude packages/server/test/boss-kit-parity.test.ts
 
   # (Two halves since Nov 19: the tower's kit and layer tests doubled this job, which then set check's time; the sweep's N2,
   # Eric's OK. Every test still runs on every PR, half on each runner.) Split by time since Nov 23 (Eric: "Yes, rebalance"):
