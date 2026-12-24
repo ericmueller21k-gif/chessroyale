@@ -125,7 +125,8 @@ describe("a support code is shown only after a proven sign-in", () => {
     const b = w.browser();
     expect(JSON.parse((await b.signIn("Ann")).text)).toMatchObject({ message: L.tooMany });
     expect(b.code()).toBeUndefined();
-  });
+    // (Every wrong password is hashed for real: about 3 s on a quiet computer.)
+  }, 30_000);
 
   it("to an open account, or in Settings, never; a sign-in that works clears the last one", async () => {
     const w = await world();
