@@ -108,7 +108,7 @@
   "scoresheets.counts.knight-errant": "Cuenta capturas, jugadas y jaques de tu caballo.",
   "scoresheets.counts.bishops-mitre": "Cuenta capturas, jugadas y jaques de tu alfil.",
   "scoresheets.etchingAny": "Grabado",
-  "scoresheets.inGame": "Esta vez",
+  "scoresheets.inGame": "Partida",
   "scoresheets.captures": "{shown} {n|captura|capturas}",
   "scoresheets.moves": "{shown} {n|jugada|jugadas}",
   "scoresheets.checks": "{shown} {n|jaque|jaques}",

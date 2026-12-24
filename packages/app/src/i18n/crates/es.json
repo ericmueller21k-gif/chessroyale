@@ -23,7 +23,7 @@
   "crates.more": "Más cajas",
   "crates.crateKeys": "Llaves de caja",
   "crates.keys": "Llaves",
-  "crates.coinBoost": "Bono",
+  "crates.coinBoost": "Bono de monedas",
   "crates.off": "No",
   "crates.min": "{n} min",
   "crates.boostLine": "Bono de monedas: {times} monedas · quedan {n} min de juego",

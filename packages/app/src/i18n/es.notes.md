@@ -98,6 +98,7 @@ Use these words everywhere, so the same thing always has the same name.
 | sudden death, Armageddon | muerte súbita (MS), Armagedón |
 | Last Stand, Strike | Resistencia final, Golpe |
 | HP, bench, gold, income, star up (Auto chess) | PV, banco, oro, ingresos, subir |
+| reroll (Auto chess's button) | Otras (the button has room for 6 letters) |
 | tower climb, run, floor, ticket, lives | subida, recorrido, piso, ticket, vidas |
 | clerk, seal (the tower's) | recepción, foca |
 | dungeon, maze, minion, present | mazmorra, laberinto, esbirro, regalo |

@@ -26,7 +26,7 @@
   "vote.bullet": "Bullet {clock}",
   "vote.blitz": "Blitz {clock}",
   "vote.rapid": "Rapid {clock}",
-  "vote.clockNote": "{min} min + {inc} s · máx. {cap} s",
+  "vote.clockNote": "{min} min + {inc} s · máx.\u00a0{cap}\u00a0s",
   "vote.bossFinal": "Final del jefe",
   "vote.bossHim": "Final del jefe: el top {n} se une contra él",
   "vote.bossAny": "Final del jefe: el top {n} se une contra un jefe",

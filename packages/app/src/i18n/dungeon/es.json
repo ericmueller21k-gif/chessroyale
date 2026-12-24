@@ -121,6 +121,6 @@
   "dungeon.crateHeld": "Estamos revisando tu victoria antes de entregar la Claus Crate.",
   "dungeon.crateWaiting": "Venciste a Santa. Recibirás la Claus Crate en cuanto se guarde tu recorrido por el laberinto.",
   "dungeon.crateSaving": "Tu victoria aún se está guardando, así que la Claus Crate todavía no está aquí. Vuelve a mirar en un minuto.",
-  "dungeon.crateDevice": "Nuestro servidor no pudo arbitrar esta partida, así que la victoria no dio la Claus Crate. Véncelo otra vez para ganarla.",
+  "dungeon.crateDevice": "Nuestro servidor no pudo arbitrar esta partida, así que la victoria no dio la Claus Crate. Vence a Santa otra vez para ganarla.",
   "dungeon.tookYour": "Se llevó tu ficha de {boss}."
 }
