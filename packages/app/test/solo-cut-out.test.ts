@@ -69,6 +69,45 @@ describe("a cut player in a solo 50 v 50 (the rework, C3)", () => {
     m.dispose();
   }, 60_000);
 
+  it("leaving once you're out, from the cut or by \"Skip to your result\": your place, and the move whose cut took you (Dec 23: it said \"A draw\")", async () => {
+    for (const from of ["stageBreak", "simulating"]) {
+      const m = new SoloMatch([engine], "Ann", settings);
+      m.start();
+      await toYourCut(m);
+      const place = m.placement!;
+      const cut = settings.crowdCuts![m.runner.player("you").outInStage!]!.after;
+      // (The stand-in engine plays the rest within one tick: left from the screen's own update, as a tap on it would.)
+      const left = () => void (m.phase.kind === from && m.resign());
+      m.subscribe(left);
+      left();
+      await seen(m, 60_000);
+      expect(m.phase).toMatchObject({ kind: "results", placement: place, left: { how: "out", outAt: cut } });
+      m.dispose();
+    }
+  }, 60_000);
+
+  it("the end's move is the cut screen's, in the real schedule of cuts", async () => {
+    const m = new SoloMatch([engine], "Ann", { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS, augments: false, crowdMisses: undefined } as Settings);
+    m.start();
+    await toYourCut(m);
+    // (The cut screen reads its move off the next position: Black's, the game's move just played.)
+    const next = m.phase.kind === "stageBreak" ? m.phase.nextBoards![0]!.fen.split(" ") : [];
+    expect(next[1]).toBe("w");
+    m.resign();
+    expect(m.phase).toMatchObject({ kind: "results", left: { how: "out", outAt: Number(next[5]) - 1 } });
+    m.dispose();
+  }, 60_000);
+
+  it("resigning while you're in: a resign, with no cut's move", async () => {
+    const m = new SoloMatch([engine], "Ann", settings);
+    m.start();
+    for (let i = 0; m.exit !== "resign" && i < 200; i++) await vi.advanceTimersByTimeAsync(500);
+    m.resign();
+    expect(m.phase).toMatchObject({ kind: "results", left: { how: "resigned" } });
+    expect(m.phase.kind === "results" && m.phase.left?.outAt).toBeUndefined();
+    m.dispose();
+  }, 60_000);
+
   it("tapping Spectate: the game is watched move by move, and its end still brings the results by itself", async () => {
     const m = new SoloMatch([engine], "Ann", settings);
     m.start();

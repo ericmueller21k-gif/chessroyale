@@ -501,6 +501,7 @@ export const BIGBOY: BossRules = {
       play: (b, engines) => bigboyBattle.playBounce(b, engines),
       apply: (b, answer) => bigboyBattle.applyBounce(b, pickOf(answer)),
       moment: () => "bounce",
+      edits: true,
       ultimate: true,
     },
   ],

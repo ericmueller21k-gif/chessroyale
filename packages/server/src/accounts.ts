@@ -65,6 +65,7 @@ import {
   type XpGrant,
   cleanCountry,
   shownFlag,
+  PAGE_TOO_OLD,
   priceMoved,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
@@ -2046,9 +2047,7 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   // (Three reads at once, two of which /api/me shares with its other parts: reads.ts.)
   const [wear, me, champions] = await Promise.all([wearRows(sql, userId), accountRow(sql, userId), championsOf(sql, userId)]);
   const rows = wear.filter((r) => r.kind === "on");
-  const stored = wear.filter((r) => r.kind === "own").map((r) => r.item_id).filter((id) => shopItem(id));
-  const starters = SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id);
-  const all = [...new Set([...starters, ...stored])];
+  const all = ownedOf(wear);
   const copies = admin ? adminShopCopies(all) : [];
   const owned = [...all, ...copies];
   const equipped = Object.fromEntries(SHOP_CATEGORIES.filter((c) => !c.ownOnly).map((c) => [c.slot, starterItem(c.slot).id])) as Record<EquipSlot, string>;
@@ -2063,6 +2062,14 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   }
   return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, champions, ...(copies.length ? { admin: copies } : {}) };
 }
+
+/** The shop items an account has, from its rows: the starters, then what it got (never an admin's copies). */
+const ownedOf = (wear: Awaited<ReturnType<typeof wearRows>>): string[] => {
+  const stored = wear.filter((r) => r.kind === "own").map((r) => r.item_id).filter((id) => shopItem(id));
+  return [...new Set([...SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id), ...stored])];
+};
+/** `shopState(…).owned` alone, in one read: a player's chat packs as they join a match (Dec 23). */
+export const ownedItems = async (sql: Sql, userId: string): Promise<string[]> => ownedOf(await wearRows(sql, userId));
 
 /** Quick chat picks as stored (each kind a list, or null for the defaults). */
 function storedChatPicks(row: { lines: string | null; emoji: string | null }): StoredChatPicks {
@@ -2111,18 +2118,25 @@ export const SPEND_RETRY = "That didn't go through. Try again.";
 export type BuyRefused = { ok: false; short?: true; price?: number; message: string };
 /**
  * Refuses a buy whose page showed another price (`shown`, as its request says) than the one charged now (Dec 22). Asked after a retry is
- * answered and before anything is spent. The server only ever charges its own price. No `shown`: a page from before Dec 22, sold as before.
+ * answered and before anything is spent. The server only ever charges its own price; at 0 nothing is charged, so nothing is refused. The
+ * routes say NO_PRICE for a request without one (Dec 23: a page from before every buy sent its price), refused with "Reload it". No `shown`
+ * at all: the server's own call, which showed nobody a price.
  */
-export const otherPrice = (shown: unknown, price: number): BuyRefused | null => (shown === undefined || shown === price ? null : { ok: false, price, message: priceMoved(price) });
+export const otherPrice = (shown: unknown, price: number): BuyRefused | null =>
+  shown === undefined || shown === price || price === 0 ? null : { ok: false, price, message: shown === NO_PRICE ? PAGE_TOO_OLD : priceMoved(price) };
+/** What a coin buy's route passes on as `shown`: the price its request says, or NO_PRICE when it says none. */
+export const NO_PRICE = Symbol("no price");
+export const shownPrice = (body: { price?: unknown } | null | undefined): unknown => (body?.price === undefined ? NO_PRICE : body.price);
 
 /**
  * Gets an item (free while SHOP_FREE is on, otherwise paid in coins). What you really own decides (an admin copy is
- * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's.
+ * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's. `shown`: the price the
+ * page showed (otherPrice).
  */
 /** A retired chat pack's refusal (core/chat.ts `retired`). */
 export const RETIRED_PACK_OFF_SALE = "That pack is off sale while it's redrawn.";
 
-export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; short?: true; message: string }> {
+export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false, shown?: unknown): Promise<{ ok: true; shop: ShopState } | BuyRefused> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId);
@@ -2138,6 +2152,8 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
     if (!canBuyBoard(board, { peak, santa })) return { ok: false, message: `${reachLine(board)}.` };
   }
   const price = board ? boardPrice(board) : SHOP_FREE ? 0 : item.price;
+  const moved = otherPrice(shown, price);
+  if (moved) return moved;
   if (price > state.coins) return board ? { ok: false, short: true, message: shortOfCoins(price, state.coins) } : { ok: false, message: "Not enough coins." };
   // One op in the ledger (`shop:<ledger id>:<item>`; ledger.ts), as one transaction (D1's batch: all of it or none), as another buy
   // may have run since the read above (docs/decisions/2026-10-16-atomic-shop-purchase.md): it applies only while the item isn't yours

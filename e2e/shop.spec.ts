@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
+import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, crateAndKey, offerLine, offerOdds, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes, readsProfile } from "./helpers.ts";
 
 /**
@@ -1428,7 +1428,7 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(riderRow.locator(".tier-pct")).toHaveText("2.0%");
   await expect(riderRow).toContainText("5 items · 0.40% each");
   await expect(page.locator('.tier-row[data-tier="common"] .tier-pct')).toHaveText("38%");
-  await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.");
+  await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.");
   // (The shockwave, Dec 6: the first opening shown as landing on a crate rider, the second on a Common box, by rewriting the server's
   // answer in the page (the stored rolls are the server's own); a rider's landing hits with it, a Common's doesn't. Transcendent's:
   // crate-banner.spec, "the Transcendent banner fits its words".)
@@ -2156,11 +2156,14 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   };
   await setCoins(page, total);
   await page.reload();
-  await expect(coins).toHaveAttribute("aria-label", `${total} coins. Get coins`);
+  await expect(coins).toHaveAttribute("aria-label", `${total.toLocaleString("en-US")} coins. Get coins`);
   // The Winter Crate: asked, bought, the coins down by its price; its row in Crates says you have one, and nothing was opened.
   await page.locator('.shop-card[data-offer="gift"] .shop-price').click();
   await expect(pop).toContainText(`Buy a Winter Crate for ${offerPrice("gift")} coins?`);
-  await expect(pop.locator(".shop-pop-note")).toHaveText(offerLine("gift"));
+  // (Its odds and full cost, Dec 23: a gem for each tier, and the crate with its key; no dollars while no coins are sold.)
+  await expect(pop.locator(".bo-gems li")).toHaveCount(offerOdds("gift").tiers.length);
+  await expect(pop.locator(".bo-rows")).toContainText(`Crate and its key ${crateAndKey("gift").low}`);
+  await expect(pop.locator(".bo-rows")).not.toContainText("$");
   // (The rows, Dec 13: your coins, the price and your coins after.)
   const rows = [total, offerPrice("gift"), total - offerPrice("gift")].map((n) => n.toLocaleString("en-US"));
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
@@ -2169,11 +2172,26 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.You bought a Winter Crate.");
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   expectSameBoxes(await pop.boundingBox(), asked, "the pop-up keeps its size");
-  await expect(coins).toHaveAttribute("aria-label", `${total - offerPrice("gift")} coins. Get coins`);
+  await expect(coins).toHaveAttribute("aria-label", `${(total - offerPrice("gift")).toLocaleString("en-US")} coins. Get coins`);
   await pop.getByRole("button", { name: "Go to Crates" }).click();
   await expect(pop).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Ready to open" }).locator('.series-crate-row[data-crate="winter-1"]')).toContainText("You have 1");
   expect(await locker()).toMatchObject({ items: [], seriesCrates: { "winter-1": 1 }, keys: 0 });
+  // Every buy window whole on the smallest phone, the dollars shown (`?coinsales`), so nothing in it is under a scroll (Dec 23).
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/shop?coinsales");
+  for (const id of ["gift", "boss", "bundle", "key"]) {
+    await page.locator(`[data-offer="${id}"] .shop-price`).click();
+    await expect(pop.locator(".bo-rows")).toContainText("$");
+    const box = (await pop.boundingBox())!;
+    expect(box.y, `${id}'s top`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${id}'s bottom`).toBeLessThanOrEqual(640);
+    await page.keyboard.press("Escape");
+    await expect(pop).toHaveCount(0);
+  }
+  await page.setViewportSize(size);
+  await page.goto("/shop");
   // The bundle: 3 keys and 3 crates, each a Winter, Beta, Spring (Dec 17) or Mythic Crate, said in its bought line.
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await page.locator(".shop-offer .shop-price").click();
@@ -2799,11 +2817,11 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
     await page.locator('.tier-row[data-tier="fischer"]').click();
     await colors.locator("summary").click();
     await expect(colors).toHaveJSProperty("open", true);
-    // (The bonus crate's odds in their own row, Dec 2: "Bonus crates · 25%", opening to the same words as the Handbook's.)
-    await expect(bonus.locator("summary")).toHaveText(`Bonus crates · ${Math.round(CRATE_BONUS.chance * 100)}%›`);
+    // (The bonus crate's odds in their own row, Dec 2: "Bonus item · 25%", opening to the same words as the Handbook's.)
+    await expect(bonus.locator("summary")).toHaveText(`Bonus item · ${Math.round(CRATE_BONUS.chance * 100)}%›`);
     await bonus.locator("summary").click();
     await expect(bonus.locator(".crate-bonus-odds")).toBeVisible();
-    await expect(bonus.locator(".crate-bonus-odds")).toContainText("chance of a bonus crate");
+    await expect(bonus.locator(".crate-bonus-odds")).toContainText("also gives a bonus item");
     // (Each purity chip's chance exact and short: "1 in N" or a percent to 3 decimals, never a long float; the review of #1007.)
     const chips = await colors.locator(".color-chip").filter({ hasText: "Purity" }).allTextContents();
     expect(chips).toHaveLength(PURITY_BANDS.length);

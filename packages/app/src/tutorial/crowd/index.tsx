@@ -1,4 +1,4 @@
-import { XP } from "@chessroyale/core";
+import { CROWD_VOTES, XP } from "@chessroyale/core";
 import { BoardFoot } from "../../board-foot.ts";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { MatchMenu } from "../../components/MatchMenu.tsx";

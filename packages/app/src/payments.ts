@@ -1,4 +1,4 @@
-import { BUY_LINES, PAYMENTS, buyBandOf, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, buyBandOf, cratesFor, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { api, newRequestId, refreshProfile } from "./account.ts";
 
 /**
@@ -35,11 +35,14 @@ export const COIN_WORDS = {
   stripe: "You'll pay on Stripe's secure page, and then you'll come back here with your coins.",
   /** Under Pay, live and test mode alike (Eric, Dec 13). */
   redirect: "You'll be redirected to Stripe for payment.",
+  /** Over Pay (Dec 23), with a link to the terms after it. */
+  license: "You get a license to use what you buy in the game.",
   /** Stripe's test key (admins only while packs aren't on sale): the coin pop-up's line and the checkout's. */
   testMode: "Test mode: no real money.",
   testCard: "Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242, with any future date and any security code.",
-  /** Back from Stripe's page: still asking the server, or the checkout left. */
+  /** Back from Stripe's page: still asking the server, the server not reached (asked again: watchPaid), or the checkout left. */
   checking: "Checking your payment…",
+  paidNoAnswer: "HunChess didn't answer. If you paid, your coins will still arrive. We'll keep checking.",
   canceled: "You left the checkout, so no money was taken.",
   noPurchases: "You haven't bought any coins.",
   tapPrice: "Tap a price to buy.",
@@ -79,6 +82,12 @@ export const gamesOfPlay = (coins: number): number => Math.max(1, Math.round(coi
 export const playLine = (coins: number): string => {
   const n = gamesOfPlay(coins);
   return `or about ${n} ${n === 1 ? "game" : "games"} of play`;
+};
+
+/** How many crates a pack opens, each bought with its key (Dec 23): "opens 2 crates with keys". */
+export const cratesLine = (coins: number): string => {
+  const n = cratesFor(coins);
+  return n === 1 ? "opens 1 crate with its key" : `opens ${count(n)} crates with keys`;
 };
 
 /** Play to earn's one line (Eric, Dec 2, of the coin pop-up: "keep it clean"): about 140 coins an hour. */
@@ -238,15 +247,29 @@ export interface PurchasesRead {
 export const loadPurchases = () => api<PurchasesRead>("/api/buy/purchases");
 
 const post = <T>(path: string, body: unknown) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
+/** The orders whose Refund got no answer, so it may have gone through: the next press says so (`again`). */
+const refundLost = new Set<string>();
 /**
  * A purchase's unspent coins refunded, by its order number (POST /api/buy/refund): the server takes the coins and sends the money (its
- * refund seam: Stripe from PR 8). Answers what came back, or throws the server's line.
+ * refund seam: Stripe from PR 8). Answers what came back, or throws the server's line. Pressed again after an answer that never came, it
+ * answers the refund already made (Dec 23).
  */
 export async function refundPurchase(order: string): Promise<{ coins: number; cents: number }> {
-  const r = await post<{ coins: number; cents: number }>("/api/buy/refund", { order });
-  await refreshProfile().catch(() => undefined);
-  return r;
+  try {
+    const r = await post<{ coins: number; cents: number }>("/api/buy/refund", { order, ...(refundLost.has(order) ? { again: true } : {}) });
+    refundLost.delete(order);
+    await refreshProfile().catch(() => undefined);
+    return r;
+  } catch (e) {
+    if (noAnswer(e)) refundLost.add(order);
+    throw e;
+  }
 }
+/** Did a request get no answer from our server: none at all, or its own error (it may have done it)? */
+const noAnswer = (e: unknown): boolean => {
+  const status = (e as { status?: number }).status;
+  return status === undefined || status >= 500;
+};
 /** The refund message's optional comment, kept with that refund. */
 export const sendRefundComment = (order: string, comment: string) => post<{ ok: true }>("/api/buy/refund/comment", { order, comment });
 /** An item bought with coins returned for its coins (2 for life). */
@@ -269,17 +292,27 @@ export async function checkout(pack: string): Promise<{ coins: number; first: bo
   return r;
 }
 
-/** A Buy's request id, one per checkout card: a retried Pay makes the same Stripe session (the server's idempotency key). */
+/** A Buy's request id, one per checkout card, until the server says that Buy is done (`ended`). */
 export const checkoutRequest = () => newRequestId();
 
+/** The Stripe session this page last sent the player to: the browser's back can bring them here with it paid (Dec 23). */
+let last: string | undefined;
 /**
  * Stripe's payment page for a pack (POST /api/buy/checkout, PR 8): the pack and the price on screen (the server refuses one that changed,
  * with `reload`), and this Buy's request id. Answers the page's address; the caller goes there. Throws the server's line (`reload` on it
- * when the packs should be read again).
+ * when the packs should be read again). It names the page the player was last sent to (`after`): paid, the server says so instead of opening
+ * another (`ended` on the error, the coins read again), and the next press is a new Buy.
  */
 export async function startStripeCheckout(pack: { id: string; cents: number }, request: string): Promise<string> {
-  const r = await api<{ url: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request }) });
+  const r = await api<{ url: string; session?: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request, after: last }) }).catch(async (e: unknown) => {
+    if ((e as { ended?: boolean }).ended) {
+      last = undefined;
+      await refreshProfile().catch(() => undefined);
+    }
+    throw e;
+  });
   if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error(BUY_LINES.retry);
+  last = r.session;
   return r.url;
 }
 
@@ -291,6 +324,50 @@ export async function confirmPaid(session: string): Promise<PaidAnswer> {
   const r = await api<PaidAnswer>("/api/buy/paid", { method: "POST", body: JSON.stringify({ session }) });
   if (r.status === "paid") await refreshProfile().catch(() => undefined);
   return r;
+}
+
+/** Ends the watch before, when another starts. */
+let endWatch: () => void = () => undefined;
+/**
+ * Back from Stripe's page: asks how the payment went until it's settled (Dec 23), as PAYMENTS.paidAsk says: soon, then more slowly, and at
+ * once when the page is looked at again or the connection comes back. `hear` gets each answer, a failure as "pending" with its line. The
+ * coins show in the count as they land (confirmPaid reads the account again), after `stop` too: that only stops the telling.
+ */
+export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { stop: () => void } {
+  endWatch();
+  const W = PAYMENTS.paidAsk;
+  let [telling, over, asking, n] = [true, false, false, 0];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const seen = () => document.visibilityState === "visible" && ask();
+  const end = () => {
+    over = true;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", seen);
+    removeEventListener("online", ask);
+  };
+  function ask(): void {
+    if (over || asking) return;
+    asking = true;
+    clearTimeout(timer);
+    void confirmPaid(session)
+      .catch((e: unknown): PaidAnswer => {
+        // (Asked too often, 429: the payment is still on its way, and it's asked again.)
+        if ((e as { status?: number }).status === 429) return { status: "pending", message: BUY_LINES.paidPending };
+        return noAnswer(e) ? { status: "pending", message: COIN_WORDS.paidNoAnswer } : { status: "ended", message: (e as Error).message };
+      })
+      .then((r) => {
+        asking = false;
+        if (over) return;
+        if (r.status !== "pending") end();
+        else if (++n < W.soon + W.later) timer = setTimeout(ask, n < W.soon ? W.soonMs : W.laterMs);
+        if (telling) hear(r);
+      });
+  }
+  document.addEventListener("visibilitychange", seen);
+  addEventListener("online", ask);
+  endWatch = end;
+  ask();
+  return { stop: () => void (telling = false) };
 }
 
 let returned: string | null | undefined;

@@ -3,7 +3,7 @@ import { BUY_LINES, PAYMENTS, REFUND_LINES, shopItem } from "@chessroyale/core";
 import { buyItem, createGuest, createSession, ensureSchema, equipItem, grantReward, profile, shopState, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
-import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
+import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
 import { handleOpsAdmin } from "../src/ops-admin.ts";
 import {
   answerBand,
@@ -13,6 +13,7 @@ import {
   claimRefund,
   closedSignIn,
   creditPurchase,
+  dashboardRefund,
   itemReturns,
   orderNumber,
   purchaseList,
@@ -21,6 +22,7 @@ import {
   refundComment,
   returnItem,
   retryRefunds,
+  stuckRefunds,
   type SendRefund,
 } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -138,6 +140,8 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
     // A second refund of it is refused, and changes nothing (nor sends money again).
     expect(await refundCoins(sql, ann.id, order, T0 + DAY, m.send)).toEqual({ ok: false, message: REFUND_LINES.refunded });
+    // Pressed again after an answer that never came (Dec 23): the refund made is answered, and no more money or coins move.
+    expect(await refundCoins(sql, ann.id, order, T0 + DAY + 1, m.send, true)).toEqual({ ok: true, coins: 200, cents: 199, sent: true });
     expect(m.calls).toHaveLength(1);
     expect(await coinsOf(sql, ann.id)).toBe(50);
     expect((await countsOf(sql, ann.id))?.refund_count).toBe(1);
@@ -755,6 +759,207 @@ describe("the hold and the chargebacks follow the person (Dec 3, the money revie
     const later = T0 + HOUR + PAYMENTS.closed.barYears * 365 * 86_400_000 + 1;
     cy = await signedIn(sql, "cy@example.com", later);
     expect(await countsOf(sql, cy.id)).toMatchObject({ refund_count: 0 });
+  });
+});
+
+describe("a debt follows the person, as the counts do (Dec 23)", () => {
+  /** Three effects bought with a pack that's then charged back: the balance goes below zero. Answers the account and what it owes. */
+  async function owing(sql: Sql, email = "ann@example.com", google = false) {
+    let ann = await signedIn(sql, email);
+    if (google) ann = await signInWithIdentity(sql, ann, "google", "g-ann", {}, T0);
+    const session = `cs_test_debt_${email.split("@")[0]}`;
+    await buy(sql, ann, 1100, session);
+    let spent = 0;
+    for (const id of [STORM, EMERALD, HELLFIRE]) {
+      expect(await buyItem(sql, ann.id, id, T0 + 1)).toMatchObject({ ok: true });
+      spent += price(id);
+    }
+    expect(await chargeback(sql, { session }, T0 + HOUR, null, T0 + HOUR)).toMatchObject({ ok: true, taken: 1100 });
+    expect(await coinsOf(sql, ann.id)).toBe(-spent);
+    return { ann, owed: spent };
+  }
+  const guest = async (sql: Sql, now: number) => (await createGuest(sql, now, "Player")).user;
+  /** The same person's new account, by email (its age band isn't asked while it's below zero). */
+  const back = async (sql: Sql, now: number, email = "ann@example.com") => signInWithIdentity(sql, await guest(sql, now), "email", email, {}, now);
+
+  it("a deleted account's balance below zero: a new account with the same email starts there and can't buy until it's earned back; taken once", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    const again = await back(sql, T0 + 3 * HOUR, "Ann+new@Example.com");
+    expect(await coinsOf(sql, again.id)).toBe(-owed);
+    expect(await buyStatus(sql, again.id, "US", T0 + 3 * HOUR)).toMatchObject({ line: BUY_LINES.belowZero });
+    expect(await ledgerMismatches(sql, again.id)).toEqual([]);
+    // Another sign-in, and two at once: not taken again.
+    await Promise.all([1, 2].map(() => signInWithIdentity(sql, null, "email", "ann@example.com", {}, T0 + 4 * HOUR)));
+    expect(await coinsOf(sql, again.id)).toBe(-owed);
+    // Coins earned pay it back. What's still owed follows a second delete.
+    await earn(sql, again.id, 100);
+    await deleteAccount(sql, again, T0 + 5 * HOUR);
+    const third = await back(sql, T0 + 6 * HOUR);
+    expect(await coinsOf(sql, third.id)).toBe(100 - owed);
+    await earn(sql, third.id, owed);
+    expect(await coinsOf(sql, third.id)).toBe(100);
+    expect((await buyStatus(sql, third.id, "US", T0 + 6 * HOUR)).line).toBeNull();
+    expect(await ledgerMismatches(sql, third.id)).toEqual([]);
+  });
+
+  it("two first sign-ins at once take it once; a guest's coins count toward it", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    const g = await guest(sql, T0 + 3 * HOUR);
+    await earn(sql, g.id, 40);
+    const [a, b] = await Promise.all([1, 2].map(() => signInWithIdentity(sql, g, "email", "ann@example.com", {}, T0 + 3 * HOUR)));
+    expect(a!.id).toBe(b!.id);
+    const had = a!.id === g.id ? 40 : 0;
+    expect(await coinsOf(sql, a!.id)).toBe(had - owed);
+    expect(await ledgerMismatches(sql, a!.id)).toEqual([]);
+  });
+
+  it("an account with an email and a Google id: whichever comes back first takes it, and the other owes nothing", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql, "ann@example.com", true);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    const byEmail = await back(sql, T0 + 3 * HOUR);
+    const byGoogle = await signInWithIdentity(sql, await guest(sql, T0 + 4 * HOUR), "google", "g-ann", {}, T0 + 4 * HOUR);
+    expect(byGoogle.id).not.toBe(byEmail.id);
+    expect([await coinsOf(sql, byEmail.id), await coinsOf(sql, byGoogle.id)]).toEqual([-owed, 0]);
+    // (The counts follow both, as before.)
+    expect([(await countsOf(sql, byEmail.id))?.chargebacks, (await countsOf(sql, byGoogle.id))?.chargebacks]).toEqual([1, 1]);
+  });
+
+  it("another account of the same mailbox deleted while its debt is coming back: that one's is kept for the next sign-in", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql);
+    // (A second account by a Google id, its email the same mailbox under another spelling.)
+    const two = await guest(sql, T0);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    await sql.run("UPDATE users SET email = 'ann+two@example.com', google_sub = 'g-two' WHERE id = ?", two.id);
+    await sql.run("INSERT INTO wallets (user_id, coins) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET coins = ?2", two.id, -owed - 500);
+    let once = true;
+    const between: Sql = {
+      ...sql,
+      async all<T>(...a: Parameters<Sql["all"]>) {
+        const rows = await sql.all<T>(...a);
+        if (once && String(a[0]).includes("FROM payment_counts")) {
+          once = false;
+          await deleteAccount(sql, (await sql.first<User>("SELECT * FROM users WHERE id = ?", two.id))!, T0 + 3 * HOUR);
+        }
+        return rows;
+      },
+    };
+    const again = await signInWithIdentity(between, await guest(sql, T0 + 3 * HOUR), "email", "ann@example.com", {}, T0 + 3 * HOUR);
+    expect(once).toBe(false);
+    expect(await coinsOf(sql, again.id)).toBe(0);
+    await signInWithIdentity(sql, null, "email", "ann@example.com", {}, T0 + 4 * HOUR);
+    expect(await coinsOf(sql, again.id)).toBe(-owed - 500);
+  });
+
+  it("its email and its Google id signing in to two accounts at the same moment: one of the two takes it, the whole of it, once", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql, "ann@example.com", true);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    const at = T0 + 3 * HOUR;
+    const [g, h] = [await guest(sql, at), await guest(sql, at)];
+    // (Each step of one waits for the other's, so both have read the debt before either takes it.)
+    let waiting: (() => void)[] = [];
+    const together: Sql = {
+      ...sql,
+      async all<T>(...a: Parameters<Sql["all"]>) {
+        const rows = await sql.all<T>(...a);
+        if (String(a[0]).includes("FROM payment_counts"))
+          await new Promise<void>((go) => (waiting.push(go), waiting.length === 2 && (waiting.forEach((w) => w()), (waiting = []))));
+        return rows;
+      },
+    };
+    const [byEmail, byGoogle] = await Promise.all([signInWithIdentity(together, g, "email", "ann@example.com", {}, at), signInWithIdentity(together, h, "google", "g-ann", {}, at)]);
+    expect(byEmail.id).not.toBe(byGoogle.id);
+    const both = [await coinsOf(sql, byEmail.id), await coinsOf(sql, byGoogle.id)];
+    expect(both.sort((a, b) => a - b)).toEqual([-owed, 0]);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM ledger WHERE reason = 'debt'")).toEqual({ n: 1 });
+    expect(await sql.first("SELECT COUNT(*) AS n FROM payment_counts")).toEqual({ n: 0 });
+    for (const id of [byEmail.id, byGoogle.id]) expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("a balance of zero or more is never kept; a debt goes with the kept row after PAYMENTS.closed.barYears", async () => {
+    const { sql } = await world();
+    const bo = await signedIn(sql, "bo@example.com");
+    await earn(sql, bo.id, 500);
+    await deleteAccount(sql, bo, T0 + 1);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM payment_counts")).toEqual({ n: 0 });
+    const { ann } = await owing(sql);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    const later = await back(sql, T0 + 2 * HOUR + PAYMENTS.closed.barYears * 365 * DAY + 1);
+    expect(await coinsOf(sql, later.id)).toBe(0);
+  });
+
+  it("the dispute is won after all: the coins given back to the new account bring it to where it would have been", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    const again = await back(sql, T0 + 3 * HOUR);
+    const me = (await ledgerAccount(sql, again.id))!;
+    expect(await applyOp(sql, me, { id: "test:won", reason: "test", now: T0 + 4 * HOUR, legs: [leg.coins(again.id, 1100)] })).toBe("applied");
+    expect(await coinsOf(sql, again.id)).toBe(1100 - owed);
+    expect((await buyStatus(sql, again.id, "US", T0 + 4 * HOUR)).line).toBeNull();
+  });
+});
+
+describe("a refund still on its way when its account is deleted (Dec 23)", () => {
+  const failing: SendRefund = async () => ({ ok: false });
+  const LATE = Date.UTC(2026, 11, 2, 23, 30);
+  const day = (t: number) => t - (t % DAY);
+  const refundRows = (sql: Sql) => sql.all<{ op_id: string; user_id: string; status: string; stripe_ref: string | null; created_at: number }>("SELECT op_id, user_id, status, stripe_ref, created_at FROM refunds");
+
+  for (const [when, at] of [["at noon", T0], ["late in the day", LATE]] as const)
+    it(`pressed ${when}: it's still sent, once, and then only its day is kept`, async () => {
+      const { sql } = await world();
+      const ann = await signedIn(sql, "ann@example.com", at - HOUR);
+      const order = await buy(sql, ann, 200, "cs_test_pend00001", at - HOUR);
+      expect(await refundCoins(sql, ann.id, order, at, failing)).toMatchObject({ ok: true, sent: false });
+      await deleteAccount(sql, ann, at + MIN);
+      const m = money();
+      expect(await retryRefunds(sql, at + 15 * MIN, m.send)).toBe(1);
+      expect(await retryRefunds(sql, at + 30 * MIN, m.send)).toBe(0);
+      expect(m.calls.map((c) => c.key)).toEqual(["cs_test_pend00001:coins"]);
+      // (The refund's own time goes to Stripe's check for one made by hand since, not the day's start.)
+      expect(m.calls[0]!.since).toBe(at);
+      expect(await stuckRefunds(sql, at + 3 * DAY)).toBe(0);
+      expect(await refundRows(sql)).toEqual([{ op_id: expect.stringMatching(/^deleted:[0-9a-f]{24}$/), user_id: "deleted", status: "sent", stripe_ref: "re_1", created_at: day(at) }]);
+    });
+
+  it("deleted while the money is being sent: it's marked sent, with only its day, and never sent again (the player's refund and support's)", async () => {
+    for (const kind of ["coins", "claim"] as const) {
+      const { sql } = await world();
+      const ann = await signedIn(sql, "ann@example.com", LATE - HOUR);
+      const order = await buy(sql, ann, 200, "cs_test_pend00002", LATE - HOUR);
+      const m = money();
+      const deletes: SendRefund = async (r) => (await deleteAccount(sql, ann, LATE + 1), m.send(r));
+      const done = kind === "coins" ? await refundCoins(sql, ann.id, order, LATE, deletes) : await claimRefund(sql, order, LATE, deletes);
+      expect(done, kind).toMatchObject({ ok: true, sent: true });
+      expect(await retryRefunds(sql, LATE + 15 * MIN, m.send), kind).toBe(0);
+      expect(m.calls, kind).toHaveLength(1);
+      expect(await refundRows(sql), kind).toMatchObject([{ user_id: "deleted", status: "sent", stripe_ref: "re_1", created_at: day(LATE) }]);
+    }
+  });
+
+  it("settled by hand in Stripe's Dashboard, or void once the bank gave the money back: only its day is kept from then on", async () => {
+    for (const how of ["by hand", "disputed"] as const) {
+      const { sql } = await world();
+      const ann = await signedIn(sql, "ann@example.com", LATE - HOUR);
+      const order = await buy(sql, ann, 200, "cs_test_pend00003", LATE - HOUR);
+      expect(await refundCoins(sql, ann.id, order, LATE, failing)).toMatchObject({ sent: false });
+      await deleteAccount(sql, ann, LATE + MIN);
+      expect((await refundRows(sql))[0], how).toMatchObject({ status: "pending", created_at: LATE });
+      if (how === "by hand") expect(await dashboardRefund(sql, "pi_cs_test_pend00003", { id: "re_hand", amount: 211, created: (LATE + HOUR) / 1000 }, LATE + HOUR)).toMatchObject({ settled: "coins" });
+      else expect(await chargeback(sql, { session: "cs_test_pend00003" }, LATE + HOUR, "dp_1", LATE + HOUR)).toMatchObject({ ok: true });
+      const row = (await refundRows(sql)).find((r) => r.op_id.startsWith("deleted:") && r.status !== "lost")!;
+      expect(row, how).toMatchObject({ status: how === "by hand" ? "sent" : "void", created_at: day(LATE) });
+      const m = money();
+      expect(await retryRefunds(sql, LATE + 2 * HOUR, m.send), how).toBe(0);
+      expect(m.calls, how).toEqual([]);
+    }
   });
 });
 

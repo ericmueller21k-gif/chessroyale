@@ -27,22 +27,27 @@ const remember = (fen: string, w: number) => {
  * never stands on the board, and lets it go back as the piece slides back.
  *
  * Off for everyone since Nov 1 (prefs.ts, `evalBarOn`): nothing is drawn and the board takes its room, as a player's does
- * (every screen's CSS narrows the board only for `.eval-bar ~ .board-wrap`). The value is still worked out, so what reads
- * it (`knownEval`: the God King's word on how it's going) is the same.
+ * (every screen's CSS narrows the board only for `.eval-bar ~ .board-wrap`). Off, it searches nothing (Dec 23: it cost each device a
+ * search a position nobody saw), except where the value is read: `read`, a boss battle (`knownEval`: the God King's word on how it's going).
  */
 export function EvalBar({
   fen,
   orientation,
   evaluate,
   override = null,
+  read = false,
 }: {
   fen: string;
   orientation: "w" | "b";
   evaluate?: (fen: string) => Promise<number | null>;
   override?: number | null;
+  /** Something reads the value though the bar is off (knownEval): it's worked out all the same. */
+  read?: boolean;
 }) {
   const [white, setWhite] = useState<number | null>(() => known.get(fen) ?? lastShown);
+  const off = !evalBarOn() && !read;
   useEffect(() => {
+    if (off) return;
     let live = true;
     const show = (w: number) => {
       remember(fen, w);
@@ -78,7 +83,7 @@ export function EvalBar({
     return () => {
       live = false;
     };
-  }, [fen]);
+  }, [fen, off]);
 
   if (!evalBarOn()) return null;
   const shown = override ?? white;

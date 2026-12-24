@@ -1,6 +1,5 @@
 import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
-import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { MiniBoard } from "../components/MiniBoard.tsx";
 import { elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
@@ -24,6 +23,7 @@ import { partsOf } from "../boss-side.ts";
 import { NO_RESULT_LINE } from "./Recluse2.tsx";
 import { CrowdPodium } from "../components/Podium.tsx";
 import { phase2Headline } from "../recluse-phase2.ts";
+import { useTutorialOpen } from "../tutorial/open.ts";
 import { TowerResult, TowerTickets, useTowerEnd } from "./TowerResult.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 
@@ -42,6 +42,8 @@ export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't
 export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home", pair, practice = false }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] }; /** The tutorial's made-up match (sceneGame): its whole page for a guest too, its rank's row whatever your account has. */ practice?: boolean }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
+  // (A tutorial's made-up match: it drops no token.)
+  const tutorial = !!useTutorialOpen();
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
   const xpAsk = match.serverPaced ? { code: (match as { code?: string }).code ?? null } : { solo: true };
   const xp = useGameXp(match, xpAsk);
@@ -105,8 +107,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const [rewarded, setRewarded] = useState(false);
   const boss = bossResult && match.boss ? match.boss : null;
   // (Cut before the end of a 50 v 50: the result leads with where you went out, "Out at move 14" and "82nd of 100"; "Defeat" is for a
-  // team that lost with you still in. Dec 3, the first-hour review.)
-  const outAt = podium && !left ? (me?.outAtMove ?? null) : null;
+  // team that lost with you still in. Dec 3, the first-hour review. Gone before the game was over, no podium, too: Dec 23.)
+  const outAt = (podium ? me?.outAtMove : left?.outAt) ?? null;
   // The end screen's headline (Eric, Nov 20): "Victory!" / "Defeat" and the match's line under it.
   const tone: EndTone = tower
     ? tower.tone
@@ -128,7 +130,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
     ? "Removed for being away"
     : resigned && !tower
       ? "You resigned"
-      : bossResult || team
+      : bossResult || (team && !left)
         ? tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"
         : `${placement}${ordinal(placement)} of ${match.totalPlayers}`;
   const name = boss ? bossInText(boss.name, true) : "";
@@ -148,7 +150,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
               : `A draw with ${bossInText(boss.name)}`
       : bossResult
         ? ""
-        : left
+        : left && outAt === null
         ? ""
         : team
           ? `${placement}${ordinal(placement)} of ${match.totalPlayers}`
@@ -423,9 +425,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         </div>
       )}
       {/* A boss battle that dropped you a token: its box, over the screen (Eric, Nov 2). */}
-      {match.settings.raid && <TokenBox match={match} />}
-      {/* (A finished game may have earned the Welcome Crate, Nov 6: its one-time notice, asked for again as the result is saved.) */}
-      <WelcomeNotice refresh />
+      {match.settings.raid && !tutorial && <TokenBox match={match} />}
     </div>
   );
 }

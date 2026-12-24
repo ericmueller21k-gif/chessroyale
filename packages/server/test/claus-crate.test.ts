@@ -122,16 +122,16 @@ describe("the Claus Crate on the server", () => {
     for (const it of items) expect(Object.keys(it).filter((k) => ["crate", "fischer", "no_trade"].includes(k))).toEqual([]);
   });
 
-  it("an opening takes no key even when you hold some, and keeps its bonus crate's key rule (a series bonus comes with a key)", async () => {
+  it("an opening takes no key even when you hold some, and gives none with its bonus crate, which opens itself (Dec 23)", async () => {
     const { sql, user } = await world();
     await grantTestItems(sql, user.id, { keys: 3 }, T0);
     await grantClausCrate(sql, user.id, "santa-match-1", T0 + 1);
     const r = await openCrate(sql, user.id, CLAUS_CRATE.id, {}, T0 + 2, false, null, { bonus: { force: "winter-1" }, rng: mulberry32(5) });
     if (!r.ok) throw new Error(r.message);
-    expect(r.bonus).toEqual({ crate: "winter-1", key: true });
+    expect(r.opened?.crate).toBe("winter-1");
     const after = await lockerState(sql, user.id);
-    expect(after.keys).toBe(4);
-    expect(after.bonusCrates["winter-1"]).toBe(1);
+    expect(after.keys).toBe(3);
+    expect(after.bonusCrates).toEqual({});
     expect(await ledgerMismatches(sql, user.id)).toEqual([]);
   });
 

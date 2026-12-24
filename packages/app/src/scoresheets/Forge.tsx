@@ -17,6 +17,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   ETCH_TIERS,
+  PAYMENTS,
   FORGE_LINES,
   TRACKERS,
   etchingDef,
@@ -36,7 +37,10 @@ import {
   type ForgePlan,
   type ItemInstance,
 } from "@chessroyale/core";
-import { account, buyForge, forgeItem, limitedGuest, onAccountChange, type EtchingView, type ForgeView } from "../account.ts";
+import { account, buyForge, forgeItem, limitedGuest, onAccountChange, priceNow, type EtchingView, type ForgeView } from "../account.ts";
+import { BuyOddsRows } from "../components/BuyOdds.tsx";
+import { forgeRows } from "../components/buy-odds.ts";
+import { coinSalesAsked } from "../test-switches.ts";
 import { Coin } from "../components/Coin.tsx";
 import { ItemArt } from "../components/Items.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
@@ -125,7 +129,8 @@ function buyBlock(coins: number): string | null {
   if (!account().profile || limitedGuest()) return "Make a free account to forge.";
   if (!forgeOpen()) return FORGE_LINES.off;
   if (!forgeCopies().some((c) => !c.block)) return FORGE_LINES.noForgeable;
-  if (coins < TRACKERS.forgePrice) return `You need ${fmt(TRACKERS.forgePrice - coins)} more coins.`;
+  const price = priceNow("forge");
+  if (coins < price) return `You need ${fmt(price - coins)} more coins.`;
   return null;
 }
 
@@ -175,8 +180,9 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
         </ul>
       )}
       <Odds />
+      <BuyOddsRows rows={forgeRows(priceNow("forge"), PAYMENTS.live || coinSalesAsked())} />
       <button type="button" class="town-btn primary fg-buy" disabled={!!why || busy} aria-describedby="fg-buy-why" data-testid="forge-buy" onClick={() => void buy()}>
-        Forge <Coin size={18} /> {fmt(TRACKERS.forgePrice)}
+        Forge <Coin size={18} /> {fmt(priceNow("forge"))}
       </button>
       <p id="fg-buy-why" class={`fg-card-note${why || msg ? " fg-why" : ""}`} role="status">
         {msg || why || `Your coins: ${fmt(coins)}`}

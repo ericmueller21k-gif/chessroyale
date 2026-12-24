@@ -290,6 +290,7 @@ test("the boss results guard (Nov 30): Boss alone results the server records, we
   await expect(admin.locator(`a[href="/admin/fairplay/case/${id}"]`)).toBeVisible();
   await admin.goto(`/admin/fairplay/case/${id}`);
   await admin.getByPlaceholder("Reason (for the record; required)").fill("e2e: a strong newcomer");
+  admin.once("dialog", (d) => void d.accept());
   await admin.getByRole("button", { name: "Clear the boss flag" }).click();
   await expect(admin.getByText("Boss flag cleared.")).toBeVisible();
   expect(await localSql(page, "SELECT status FROM fairplay_boss_flags WHERE user_id = ?", id)).toEqual([{ status: "cleared" }]);
@@ -454,8 +455,26 @@ test("Rank Protection (Dec 2): a person's ban on the review page gives each oppo
   await admin.goto("/?debug");
   await asServerAdmin(admin);
   await admin.goto(`/admin/fairplay/case/${carl}`);
-  await admin.getByPlaceholder("Reason (for the log; required)").fill("e2e: engine moves");
-  await admin.getByRole("button", { name: "Ban (can't sign in)" }).click();
+  // (Dec 23: Enter in the reason presses nothing, and Ban asks first; canceled, nothing happens.)
+  const asked: string[] = [];
+  let answer = false;
+  admin.on("dialog", (d) => {
+    asked.push(d.message());
+    void (answer ? d.accept() : d.dismiss());
+  });
+  const banned = () => localSql(page, "SELECT status FROM fairplay_cases WHERE user_id = ? AND status = 'banned'", carl);
+  const reason = admin.getByPlaceholder("Reason (for the log; required)");
+  await reason.fill("e2e: engine moves");
+  await reason.press("Enter");
+  await expect(reason).toHaveValue("e2e: engine moves");
+  expect(asked).toEqual([]);
+  const ban = admin.getByRole("button", { name: "Ban (can't sign in)" });
+  await ban.click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toMatch(/^Ban Cheat Carl\? They can't sign in/);
+  expect(await banned()).toEqual([]);
+  answer = true;
+  await ban.click();
   await expect(admin.getByText("Done.", { exact: true })).toBeVisible();
   await expect(admin.locator(".card", { hasText: /^Rank Protection:/ })).toHaveText("Rank Protection: 18 rank points given back to 1 player over 1 match");
   expect((await localSql<{ ladder: number }>(page, "SELECT ladder FROM ranked_1v1 WHERE user_id = ?", hal))[0]!.ladder).toBe(1018);

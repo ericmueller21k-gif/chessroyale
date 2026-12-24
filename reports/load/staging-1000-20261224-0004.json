@@ -1,0 +1,371 @@
+{
+  "base": "https://chessroyale-staging.eric-mueller21k.workers.dev",
+  "players": 1000,
+  "rampS": 60,
+  "opts": {
+    "base": "https://chessroyale-staging.eric-mueller21k.workers.dev",
+    "mode": "crowd",
+    "pool": "loadmy0su4it",
+    "homeDwellMs": 10000,
+    "chatChance": 0.1,
+    "maxSessionMs": 300000,
+    "heartbeatMs": 30000
+  },
+  "generatorCpuMax": 0.9046083945261076,
+  "minutes": 6.240283333333333,
+  "startedAt": 1798070644325,
+  "seconds": 375.199,
+  "timings": {
+    "http status": {
+      "n": 5760,
+      "p50": 56.95802299999923,
+      "p90": 80.04607599999872,
+      "p99": 119.23616400000174,
+      "max": 472.64532299999973,
+      "mean": 58.62117028750005
+    },
+    "server status": {
+      "n": 5734,
+      "p50": 18,
+      "p90": 40,
+      "p99": 50,
+      "max": 204,
+      "mean": 19.529996512033485
+    },
+    "http auth config": {
+      "n": 1000,
+      "p50": 36.517696999999316,
+      "p90": 55.54507100000046,
+      "p99": 466.10521199999994,
+      "max": 761.1204899999998,
+      "mean": 51.766862384999996
+    },
+    "http me": {
+      "n": 1133,
+      "p50": 237.4777400000021,
+      "p90": 307.6208800000022,
+      "p99": 729.0642990000015,
+      "max": 6044.057989,
+      "mean": 254.53306183495167
+    },
+    "http events": {
+      "n": 5760,
+      "p50": 85.98054299999785,
+      "p90": 122.81255200000305,
+      "p99": 211.50113600000623,
+      "max": 5269.435415,
+      "mean": 93.02442660520799
+    },
+    "server auth config": {
+      "n": 976,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "server events": {
+      "n": 5695,
+      "p50": 49,
+      "p90": 79,
+      "p99": 117,
+      "max": 5002,
+      "mean": 52.322388059701495
+    },
+    "server me": {
+      "n": 1038,
+      "p50": 188,
+      "p90": 242,
+      "p99": 318,
+      "max": 5697,
+      "mean": 206.27938342967244
+    },
+    "arrival (to your account)": {
+      "n": 978,
+      "p50": 254.63980999999694,
+      "p90": 1624.0790999999954,
+      "p99": 7235.661408,
+      "max": 21011.784845000002,
+      "mean": 614.56840711043
+    },
+    "http tower": {
+      "n": 978,
+      "p50": 124.58706200000597,
+      "p90": 176.37096100000053,
+      "p99": 531.2096759999986,
+      "max": 4182.508659,
+      "mean": 142.66113537218817
+    },
+    "server tower": {
+      "n": 874,
+      "p50": 84,
+      "p90": 123,
+      "p99": 164,
+      "max": 4139,
+      "mean": 94.69679633867277
+    },
+    "http friends": {
+      "n": 978,
+      "p50": 127.51760900000227,
+      "p90": 171.41909399999713,
+      "p99": 513.3192020000001,
+      "max": 4054.733767,
+      "mean": 140.11315489570586
+    },
+    "server friends": {
+      "n": 872,
+      "p50": 86,
+      "p90": 120,
+      "p99": 163,
+      "max": 4008,
+      "mean": 91.30160550458716
+    },
+    "http quests": {
+      "n": 978,
+      "p50": 226.2144879999978,
+      "p90": 291.9060550000004,
+      "p99": 602.4841799999995,
+      "max": 4381.2597399999995,
+      "mean": 228.4260643435583
+    },
+    "server quests": {
+      "n": 813,
+      "p50": 182,
+      "p90": 238,
+      "p99": 300,
+      "max": 4193,
+      "mean": 188.28044280442805
+    },
+    "http live": {
+      "n": 2263,
+      "p50": 88.46477899999991,
+      "p90": 125.52549999999974,
+      "p99": 431.46503899999516,
+      "max": 4229.9298309999995,
+      "mean": 99.96582901193122
+    },
+    "server live": {
+      "n": 2101,
+      "p50": 50,
+      "p90": 78,
+      "p99": 123,
+      "max": 4029,
+      "mean": 55.07282246549262
+    },
+    "http play": {
+      "n": 1075,
+      "p50": 247.77193400000033,
+      "p90": 358.19695299999876,
+      "p99": 662.6994170000035,
+      "max": 3986.4049040000004,
+      "mean": 261.8662684734885
+    },
+    "server play": {
+      "n": 952,
+      "p50": 204,
+      "p90": 295,
+      "p99": 580,
+      "max": 3853,
+      "mean": 221.07983193277312
+    },
+    "playToCode": {
+      "n": 952,
+      "p50": 267.3648649999959,
+      "p90": 850.2697929999995,
+      "p99": 15077.516393999998,
+      "max": 26449.09295800001,
+      "mean": 1329.5873698518908
+    },
+    "wsOpen": {
+      "n": 863,
+      "p50": 479.631773000001,
+      "p90": 666.5088790000009,
+      "p99": 846.8905110000051,
+      "max": 1743.2247780000034,
+      "mean": 476.82812109154054
+    },
+    "playToLobby": {
+      "n": 863,
+      "p50": 908.5814910000045,
+      "p90": 4372.54759,
+      "p99": 15613.23029,
+      "max": 27116.726089000003,
+      "mean": 1985.8998147566647
+    },
+    "queueWait": {
+      "n": 863,
+      "p50": 55600,
+      "p90": 58786,
+      "p99": 59306,
+      "max": 59417,
+      "mean": 49969.88876013905
+    },
+    "busyEstimateS": {
+      "n": 97,
+      "p50": 10000,
+      "p90": 10000,
+      "p99": 10000,
+      "max": 10000,
+      "mean": 10000
+    },
+    "inLineMs": {
+      "n": 92,
+      "p50": 10835.241922000001,
+      "p90": 14913.968481,
+      "p99": 26236.837590000003,
+      "max": 26236.837590000003,
+      "mean": 10996.401019097828
+    },
+    "http heartbeat": {
+      "n": 8579,
+      "p50": 67.57774900000368,
+      "p90": 91.25798500000383,
+      "p99": 140.516546999992,
+      "max": 564.1551700000055,
+      "mean": 69.99922606376039
+    },
+    "server heartbeat": {
+      "n": 8550,
+      "p50": 31,
+      "p90": 50,
+      "p99": 78,
+      "max": 159,
+      "mean": 32.067368421052635
+    },
+    "pickRtt": {
+      "n": 5698,
+      "p50": 49.58379000000423,
+      "p90": 81.45677399999113,
+      "p99": 151.54309899997315,
+      "max": 437.58932700002333,
+      "mean": 54.21156837346431
+    }
+  },
+  "counts": {
+    "playersFailed": 48,
+    "msgsOut": 10206,
+    "msgsIn": 1239907,
+    "busy me": 133,
+    "busy quests": 148,
+    "busy tower": 83,
+    "toldBusy": 92,
+    "busy friends": 85,
+    "busy live": 118,
+    "busy events": 33,
+    "busy heartbeat": 29,
+    "chatNo typed": 618,
+    "hostScores": 172,
+    "end timeUp": 952
+  },
+  "errors": {
+    "auth config 404 ": 23,
+    "status 404 ": 24,
+    "me 404 ": 22,
+    "events 503 ": 2,
+    "auth config 503 ": 1,
+    "events 404 ": 30,
+    "friends 404 ": 19,
+    "tower 404 ": 21,
+    "friends 503 ": 2,
+    "live 503 ": 1,
+    "live 404 ": 43,
+    "quests 404 ": 17,
+    "play 404 ": 25,
+    "status 503 ": 2,
+    "play 503 ": 1,
+    "ws refused 404": 7,
+    "ws refused 503": 82,
+    "ws error WebSocket was closed before the connection was established": 89
+  },
+  "server": {
+    "since": 0,
+    "d1": {
+      "SELECT meta": 1,
+      "CREATE schema": 187,
+      "DROP schema": 1,
+      "SELECT pragma_table_info": 1,
+      "ALTER schema": 112,
+      "UPDATE users": 99,
+      "UPDATE events": 1,
+      "UPDATE event_payouts": 1,
+      "UPDATE tower_runs": 1,
+      "INSERT boss_unlocks": 1,
+      "DELETE equipped": 1,
+      "INSERT meta": 1,
+      "INSERT users": 101,
+      "INSERT sessions": 101,
+      "SELECT event_entries": 6,
+      "SELECT welcome_crates": 101,
+      "SELECT ranked_modes": 204,
+      "SELECT tutorials": 101,
+      "SELECT chat_mod_log": 101,
+      "SELECT inventory": 101,
+      "SELECT champions": 101,
+      "SELECT series_crates": 101,
+      "SELECT items": 101,
+      "SELECT ranked_1v1_games": 101,
+      "SELECT ranked_conduct": 204,
+      "SELECT rank_protection": 101,
+      "SELECT ledger": 101,
+      "SELECT results": 274,
+      "SELECT wallets": 99,
+      "SELECT sessions": 453,
+      "SELECT quest_days": 73,
+      "SELECT quest_progress": 141,
+      "INSERT quest_days": 70,
+      "INSERT quests": 210,
+      "DELETE quest_games": 70,
+      "SELECT tower_runs": 72,
+      "SELECT tower_best": 72,
+      "SELECT users": 52,
+      "SELECT friends": 52,
+      "SELECT invites": 52,
+      "SELECT fairplay_cases": 108,
+      "SELECT fairplay_devices": 107,
+      "INSERT ops_errors": 3,
+      "SELECT solo_games": 3,
+      "SELECT event_payouts": 5
+    },
+    "d1Reads": 2989,
+    "d1Writes": 960,
+    "routes": {
+      "GET /api/auth/config": {
+        "n": 100,
+        "ms": 0
+      },
+      "GET /api/events": {
+        "n": 93,
+        "ms": 1366
+      },
+      "GET /api/me": {
+        "n": 101,
+        "ms": 19329
+      },
+      "GET /api/tower": {
+        "n": 67,
+        "ms": 5640
+      },
+      "GET /api/quests": {
+        "n": 66,
+        "ms": 12283
+      },
+      "GET /api/live": {
+        "n": 143,
+        "ms": 6403
+      },
+      "GET /api/friends": {
+        "n": 49,
+        "ms": 4131
+      },
+      "GET /api/status": {
+        "n": 60,
+        "ms": 179
+      },
+      "POST /api/play": {
+        "n": 103,
+        "ms": 23211
+      }
+    },
+    "calls": {}
+  }
+}

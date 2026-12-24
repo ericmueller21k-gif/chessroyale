@@ -170,7 +170,7 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
         </div>
         {/* Same row as the play screen (eval bar + board), so the board never moves or resizes between phases. */}
         <div class="board-row">
-        <EvalBar fen={fenShown} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
+        <EvalBar fen={fenShown} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} read={!!match.boss} />
         <Board
           fen={fenShown}
           orientation={orientation}

@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, RAID_SETTINGS, SQUADS, SQUADS_LOB
 import { legalMoves, type BoardScore, type ScoreJob, type ServerMessage } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, squadsLegalMoves, squadsVotes } from "@chessroyale/chess/squads";
 import { LobbyCore, OTHER_ACCOUNT, atTheDoor, hostBoardOk, newLobbyRecord } from "../src/lobby.ts";
-import { drawJudges, judgeWeight } from "../src/judges.ts";
+import { drawJudges, emptyStats, judgeWeight } from "../src/judges.ts";
 import { SQUADS_OTHER_ACCOUNT } from "../src/squads-lobby.ts";
 import { fallbackTop } from "../src/squads-bots.ts";
 import { library, setup } from "./lobby-fixture.ts";
@@ -17,10 +17,10 @@ type Msg = ServerMessage;
 const VOTES_MS = FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000 + squadsVotes().length * (SQUADS.voteSeconds * 1000 + voteResultMs(SQUADS));
 
 /** A lobby on a fake clock with the full settings given (no test shortcuts but the board intro). */
-function lobby(settings: Partial<Settings>) {
+function lobby(settings: Partial<Settings>, io: { serverEngine?: boolean; serverScore?: () => void } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
-  const core = new LobbyCore(newLobbyRecord("ABCDE", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]) }, library, mulberry32(7), {
+  const core = new LobbyCore(newLobbyRecord("ABCDE", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]), ...io }, library, mulberry32(7), {
     ...DEFAULT_SETTINGS,
     boardIntroSeconds: 0,
     ...settings,
@@ -403,6 +403,125 @@ describe("a host that doesn't answer a round's score request (the outside review
     expect(round()).toEqual({ asked: ["p2", "p1"], ms: WINDOW });
     expect(L.core.record.hostMissed).toEqual(["p2"]);
     expect(round()).toEqual({ asked: ["p1"], ms: 0 });
+  });
+});
+
+describe("a device that takes over the scoring", () => {
+  /** A crowd round locked, its scores asked of p1, with `phones` people here. */
+  function locked(phones: number, io?: Parameters<typeof lobby>[1]) {
+    const L = lobby({ roundsPerStage: 8, firstStageRounds: 8 }, io);
+    for (let i = 0; i < phones; i++) L.core.connect(undefined, `P${i}`, "phone", false, 1500);
+    L.core.message("p1", { t: "start" });
+    for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(250);
+    for (let i = 1; i <= phones; i++) L.core.message(`p${i}`, { t: "pick", key: L.last(`p${i}`, "round")!.key, move: legalMoves(L.last(`p${i}`, "round")!.board!.fen)[0]! });
+    expect(L.core.record.phase).toBe("scoring");
+    expect(L.core.record.hostId).toBe("p1");
+    return L;
+  }
+  const back = (L: ReturnType<typeof lobby>, id: string) => L.core.connect(L.core.record.humans.find((h) => h.id === id)!.token, undefined);
+
+  it("gets its full time", () => {
+    for (const phones of [2, 3]) {
+      const L = locked(phones);
+      L.advance(8_000);
+      L.core.disconnect("p1");
+      const next = L.core.record.hostId!;
+      expect(next).not.toBe("p1");
+      expect(L.last(next, "scoreRequest")).toBeTruthy();
+      L.advance(14_000);
+      expect(L.core.record.phase, `${phones} people`).toBe("scoring");
+      expect(L.core.record.hostId).toBe(next);
+      L.advance(1_500);
+      expect(L.core.record.hostId === next && L.core.record.phase === "scoring", "no longer than that").toBe(false);
+    }
+  });
+
+  it("a round always ends when devices keep taking over from each other", () => {
+    const L = locked(2);
+    const from = L.now;
+    for (let i = 0; i < 100 && L.core.record.phase === "scoring"; i++) {
+      L.advance(5_000);
+      if (L.core.record.phase !== "scoring") break;
+      const host = L.core.record.hostId!;
+      L.core.disconnect(host);
+      back(L, host);
+    }
+    expect(L.core.record.phase).not.toBe("scoring");
+    // (The first window, one for each device as it took over, and what's left of the scoreTimeout's own asks.)
+    expect(L.now - from).toBeLessThanOrEqual((1 + 2 + JUDGES.hostAsks) * 15_000);
+    expect(L.core.record.scoreAsked).toBeUndefined();
+  });
+
+  it("someone else coming back changes nothing for the device already asked", () => {
+    const L = locked(3);
+    L.advance(8_000);
+    L.core.disconnect("p2");
+    back(L, "p2");
+    expect(L.core.record.hostId).toBe("p1");
+    L.advance(7_500);
+    expect(L.core.record.hostId).not.toBe("p1");
+  });
+
+  it("only so many devices get it in a round, so a round is no longer with more people in it", () => {
+    const length = (phones: number) => {
+      const L = locked(phones);
+      const from = L.now;
+      // (Each device leaves for good just before its time is up.)
+      for (let i = 0; i < 5_000 && L.core.record.phase === "scoring"; i++) {
+        L.advance(100);
+        if (L.core.record.phase === "scoring" && L.core.record.timer!.at - L.now <= 500) L.core.disconnect(L.core.record.hostId!);
+      }
+      expect(L.core.record.phase, `${phones} people`).not.toBe("scoring");
+      return L.now - from;
+    };
+    const long = length(45);
+    expect(long).toBe(length(30));
+    // (The first window, JUDGES.hostAsks as devices left, and the scoreTimeout's own hand-ons.)
+    expect(long).toBeLessThanOrEqual((1 + JUDGES.hostAsks + (JUDGES.hostAsks - 1)) * 15_000);
+  });
+
+  it("a device given its time by the timeout isn't given it again when the scoring comes back to it", () => {
+    const L = locked(3);
+    L.advance(15_100);
+    const second = L.core.record.hostId!;
+    expect(second).not.toBe("p1");
+    L.advance(8_000);
+    L.core.disconnect(second);
+    const third = L.core.record.hostId!;
+    expect(["p1", second]).not.toContain(third);
+    back(L, second);
+    L.advance(8_000);
+    L.core.disconnect(third);
+    expect(L.core.record.hostId).toBe(second);
+    L.advance(7_500);
+    expect(L.core.record.hostId === second && L.core.record.phase === "scoring").toBe(false);
+  });
+
+  it("told the engine server re-checks its close calls, a device stays told for the round; another is told how it is now", () => {
+    const L = locked(2, { serverEngine: true, serverScore: () => undefined });
+    const flag = (id: string) => L.last(id, "scoreRequest")!.serverRecheck;
+    const asks = (id: string) => L.inbox.get(id)!.filter((m) => m.t === "scoreRequest").length;
+    expect(flag("p1")).toBe(true);
+    // The server rests, and both devices are fast enough to re-check for themselves.
+    const j = (L.core.record.judges ??= { devices: {}, stats: emptyStats() });
+    j.restUntil = L.now + 60_000;
+    for (const id of ["p1", "p2"]) j.devices[id] = { ...j.devices[id], nps: JUDGES.maxNps } as never;
+    // Asked again itself:
+    back(L, "p1");
+    expect(asks("p1")).toBe(2);
+    expect(flag("p1")).toBe(true);
+    // Another takes over: it re-checks for itself.
+    L.core.disconnect("p1");
+    expect(L.core.record.hostId).toBe("p2");
+    expect(flag("p2")).toBeUndefined();
+    expect(L.core.record.scoreRequest!.serverRecheck).toBeUndefined();
+    // And back to the first, whose first answer may still come:
+    back(L, "p1");
+    L.core.disconnect("p2");
+    expect(L.core.record.hostId).toBe("p1");
+    expect(asks("p1")).toBe(3);
+    expect(flag("p1")).toBe(true);
+    expect(L.core.record.scoreRequest!.serverRecheck).toBe(true);
   });
 });
 

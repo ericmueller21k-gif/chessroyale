@@ -9,8 +9,8 @@
  * (Dec 17: the status, events and quests asks and the heartbeat's busy=1 added, as the app makes them since October's runs. Not
  * faked: many judges (no "speed" is sent, so the host scores every round, as with fewer than two capable devices), the town
  * (/town, a page of its own) and global chat (off until a guest turns it on).)
- * (Dec 21: a player with a session given (`cookie`, run.ts --signed-in) arrives as the signed-in app does: POST /api/me?settle=1, then its
- * friends and trades too. Either kind asks /api/me again while it's "busy", as account.ts does.)
+ * (Dec 21: a player with a session given (`cookie`, run.ts --signed-in) arrives as the signed-in app does: POST /api/me?settle=1. Dec 23: each
+ * asks /api/auth/config, its friends and the tower too, and no longer its trades, as the app does today. Either kind asks /api/me again while it's "busy", as account.ts does.)
  * When the lobby makes it the host, it answers the host's work (scores, bot plans, the boss's move) with
  * deterministic fake numbers at once, so the test measures the servers, not Stockfish.
  */
@@ -112,7 +112,7 @@ export class FakePlayer {
       if (serverMs !== null) this.m.time(`server ${name}`, serverMs);
       if (body?.busy && res.status === 503) this.m.count(`busy ${name}`);
       else if (res.status === 429) this.m.count(`429 ${name}`);
-      else if (res.status >= 400) this.m.error(`${name} ${res.status} ${body?.message ?? ""}`);
+      else if (res.status >= 400) this.m.error(`${name} ${res.status} ${body?.message ?? "(not the game's own answer)"}`);
       return { status: res.status, body, serverMs };
     } catch (e) {
       this.m.error(`${name} ${(e as Error).name}: ${(e as Error).message}`);
@@ -129,6 +129,7 @@ export class FakePlayer {
       void this.http("GET", "/api/events", "events");
     };
     page();
+    void this.http("GET", "/api/auth/config", "auth config");
     const pageTimer = setInterval(page, 60_000);
     try {
       await this.visit();
@@ -148,9 +149,9 @@ export class FakePlayer {
     }
     if (me.status !== 200) return this.fail();
     this.m.time("arrival (to your account)", performance.now() - arrived);
-    if (this.o.cookie) for (const what of ["friends", "trades"]) void this.http("GET", `/api/${what}`, what);
-    // Home: your quests (dealt on the day's first read; a guest has them where sign-in isn't set up, as on staging).
-    void this.http("GET", "/api/quests", "quests");
+    // Home: your friends, your quests (dealt on the day's first read) and the tower's marks, as a signed-in app asks (Dec 23, counted in the
+    // real app: reports/load/arrival-2026-12-23.md). A guest's too: where sign-in isn't set up, as on staging, a guest has an account.
+    for (const what of ["friends", "quests", "tower"]) void this.http("GET", `/api/${what}`, what);
     // The home screen: the live line every 5 s.
     const dwell = rand(0, this.o.homeDwellMs);
     const homeUntil = Date.now() + dwell;
@@ -224,10 +225,21 @@ export class FakePlayer {
       this.m.count("msgsIn");
       this.onMessage(msg);
     });
+    // (Refused: what it said is counted, then it's closed, so "close" below tries again as the app's link does. With this listener, ws closes
+    // nothing by itself: on Dec 24, 89 refused players never tried again, and their lobbies waited the whole minute for them.)
+    let refused = false;
     ws.on("unexpected-response", (_req, res) => {
-      this.m.error(`ws refused ${res.statusCode}`);
+      refused = true;
+      let text = "";
+      res.on("data", (d) => (text += d));
+      res.on("close", () => {
+        this.m.error(`ws refused ${res.statusCode}${text.includes('"busy":true') ? " busy" : ""}`);
+        ws.terminate();
+      });
     });
-    ws.on("error", (e) => this.m.error(`ws error ${e.message}`));
+    ws.on("error", (e) => {
+      if (!refused) this.m.error(`ws error ${e.message}`);
+    });
     ws.on("close", () => {
       if (this.finished) return;
       this.m.count(opened ? "wsDropped" : "wsRefused");
@@ -247,6 +259,7 @@ export class FakePlayer {
     if (this.finished) return;
     this.finished = true;
     this.m.count(`end ${how}`);
+    if (!this.welcomedAt) this.m.count("neverGotIn");
     if (this.state === "queue" && how === "timeUp") this.send({ t: "leave" });
     this.ws?.close();
     this.set("done");

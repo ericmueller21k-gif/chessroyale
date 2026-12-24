@@ -4106,6 +4106,44 @@ export const KING_SPEECH = {
     losing: 0.1,
     spent: 1,
   } as Record<string, number>,
+  /**
+   * The champion reacting on your turn (Eric, Dec 23): his answers to a boss's powers and his cheering as you get closer to a win
+   * (champion-reacts.ts). He talked too much once (Oct 9), so few of either.
+   */
+  react: {
+    /** At most this many with words a battle, and this many gestures (but a power's first use and an ultimate are always answered)… */
+    linesMax: 10,
+    gesturesMax: 10,
+    /** …no line sooner than this many crowd moves after the last reaction. */
+    gapMoves: 3,
+    /** Any two reactions are at least this far apart (ms): on two boards, both boards' may come due at once. */
+    apartMs: 6000,
+    /** A power he has answered this battle is answered again this often, and that often with words. */
+    repeatChance: 0.5,
+    repeatWords: 0.35,
+    /** The beat after the boss's words end, and how long into your turn he may still react (ms). */
+    afterMs: 500,
+    waitMs: 10_000,
+    /** Never with less than this left on your clock (ms). */
+    clockMs: 10_000,
+    /** An answer about your clock waits this many of your moves for one with the time (Time Scramble's five have 3 s each). */
+    rushedWaitMoves: 6,
+    /** Cheering: a move this close to the best (points) is a good one, so many running are a run, and so many runs a battle are cheered. */
+    goodLoss: 4,
+    streak: 4,
+    streaksMax: 2,
+    /** None while your chances are under this. */
+    cheerFrom: 0.55,
+    /** You won a piece (this many points at once) and lead by `aheadLead`; his army is down to `thinLeft` or `nearlyLeft`, you ahead by its lead. */
+    wonPiece: 3,
+    aheadLead: 2,
+    thinLeft: 13,
+    thinLead: 5,
+    nearlyLeft: 6,
+    nearlyLead: 8,
+    /** The last step comes again after this many moves. */
+    nearlyAgainMoves: 8,
+  },
 } as const;
 
 /**
@@ -4654,6 +4692,13 @@ export interface JudgeConfig {
   refereeWaitMs: number;
 }
 
+/**
+ * This device's Stockfish workers (app engine.ts). `startLateMs`: once one has started, another is waited for this long at most (a phone
+ * short of memory may never start it): a match begins on those that did, and nothing waits forever on one that didn't. `giveUpMs`: none
+ * started for this long, and nothing more of the engine's file coming down: the start says it couldn't load. Dec 23.
+ */
+export const DEVICE_ENGINES = { startLateMs: 8_000, giveUpMs: 30_000 };
+
 export const JUDGES: JudgeConfig = {
   /** The switch: off, the lobby's host scores every round as before (one device, the engine server re-checking close calls). */
   on: true,
@@ -5055,9 +5100,11 @@ export const RANKED_1V1 = {
    * The same two accounts (Dec 3, the ranked audit's issue 3 and the online audit's 6: rank points farmed between friends' accounts;
    * docs/decisions/2026-12-03-ranked-farming.md; server ranked.ts pairToday): within `windowHours`, after `gamesPerDay` rated games
    * between them their next games are unranked (kept for fair play, nothing of either rank moves), and neither gains more than
-   * `pointsPerDay` rank points from the other (the game that would pass it gains up to it).
+   * `pointsPerDay` rank points from the other (the game that would pass it gains up to it). Those unranked games' win bonus (XP.win and
+   * the win's or draw's PLAY_COINS.bonus) grows with the game's length, in full from `fullWinMinutes` (Dec 23; core pairWinShare;
+   * docs/decisions/2026-12-23-pvp-pay.md).
    */
-  pair: { gamesPerDay: 3, pointsPerDay: 40, windowHours: 24 },
+  pair: { gamesPerDay: 3, pointsPerDay: 40, windowHours: 24, fullWinMinutes: 3 },
   /**
    * Colors (Eric, Nov 25: "Color balance seems good"; docs/decisions/2026-11-25-duel-color-balance.md; core's firstGetsWhite): as a
    * pair is seated, nobody gets one color more than `maxInRow` games in a row when the other player can take it instead; then White
@@ -5481,11 +5528,12 @@ export const CRATE_OPEN = {
  * The bonus crate (Eric, Nov 24: "like League of Legends does this ... a crate and key combo in addition to whatever item you get ...
  * it's a 25% chance, and then every crate possible that exists, even ones that have been retired, just evenly spread ... And if it
  * requires a key, though, then we need to give it a key as well"; docs/decisions/2026-11-24-bonus-crate.md; core `bonus-crate.ts`,
- * the server's opens). Every crate opening (a series crate's, a boss crate's) rolls it on the server, in the same op as the item; a
- * bonus crate's own opening never does (Eric: "you can't just keep crating into other crates").
+ * the server's opens). Every crate opening (a series crate's, a boss crate's) rolls it on the server, in the same op as the item, and
+ * since Dec 23 the bonus crate opens right there: its item is yours, and no crate or key goes into your inventory
+ * (docs/decisions/2026-12-23-bonus-crate-opens.md). It never rolls another (Eric: "you can't just keep crating into other crates").
  */
 export const CRATE_BONUS = {
-  /** The chance an opening also gives a bonus crate (and its key, if it opens with one). */
+  /** The chance an opening also gives a bonus crate, opened on the spot: a bonus item. */
   chance: 0.25,
 } as const;
 
@@ -5710,6 +5758,11 @@ export const PAYMENTS = {
    * earned). No time limit, and no money moves, so they don't count toward the hold.
    */
   itemReturns: 2,
+  /**
+   * Back from Stripe's page while the payment is still being confirmed (Dec 23): the app asks again every `soonMs`, `soon` times, then every
+   * `laterMs`, `later` times, and whenever the page is looked at again.
+   */
+  paidAsk: { soonMs: 2000, soon: 5, laterMs: 15_000, later: 20 },
   /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.
@@ -6978,6 +7031,8 @@ export const BOSS_TOKENS = {
  *   - Solo time XP (the device's word for the moves; the server's clock only proves time passed) is capped at `soloMinutesPerDay`
  *     minutes an XP day (1,200 XP): a game past it pays what's left ("Daily solo limit"). The director's call (review M2, Nov 9);
  *     Eric may change the number. A solo result the server never timed earns no XP at all (review M1).
+ *   - A private room's time XP (every room but a matchmade one: a player's own, a party's, one the server opens for one player) is capped at `roomMinutesPerDay` minutes an XP day
+ *     ("Daily limit"; Dec 23, docs/decisions/2026-12-23-pvp-pay.md). Its win keeps the friends' rule above.
  *   - The result screen's XP box: the bar fills from the old XP to the new over `fillMs` (by how much it gains, between the two),
  *     each part appearing in turn; a level-up fills to the end, pops "Level N!" for `levelUpMs`, and carries on from empty. Online,
  *     the screen asks the server for its game's XP at `asksMs` after the results (the room may still be writing them).
@@ -7008,6 +7063,7 @@ export const XP = {
   soloWinsPerDay: 5,
   soloWinMinMinutes: 5,
   soloMinutesPerDay: 120,
+  roomMinutesPerDay: 240,
   dayStartUtcHour: 8,
   fillMs: { min: 1500, max: 2500 },
   levelUpMs: 700,

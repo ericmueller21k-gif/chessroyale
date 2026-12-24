@@ -95,14 +95,14 @@ decisions. In this order:
    runtime variables (no deploy needed), and a tested one-command rollback to the previous deploy.
 5. **`RUNBOOK.md` for AI sessions:** what to check each day, what each alert means, the switches and the rollback, and
    what to bring to Eric.
-6. **A D1 restore drill on staging** (Time Travel): the script and the steps are written (Dec 21, RUNBOOK.md); the drill waits for
-   Eric's yes. And gradual or canary deploys.
+6. **A D1 restore drill on staging** (Time Travel): done Dec 24, 2026. The restore took 17 s and the undo 12 s
+   (RUNBOOK.md). Still to do: gradual or canary deploys.
 7. **The known blockers:**
    - gate the test switches: done (Oct 15, #224; item (d) under the Hidden Boss's notes above);
    - the engine container's Stockfish 17.1 against the browsers' 19;
    - chat moderation (report and mute);
    - the privacy policy and terms (Eric's sign-off);
-   - loot-box rules before any real-money crates: decided (docs/decisions/2026-12-23-random-items-rules.md), its four changes still to make;
+   - loot-box rules before any real-money crates: decided (docs/decisions/2026-12-23-random-items-rules.md), its four changes made Dec 24;
    - judges drawn by a device's *measured* speed (each one's first job timed), not its claim; until then the claim is
      capped at `JUDGES.maxNps` and 3 times the lobby's median, which still leaves small lobbies a bigger share
      (docs/decisions/2026-11-10-judge-pairing.md);

@@ -13,7 +13,10 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `packages/chess/src/uci.ts` (`UciEngine`) speaks UCI; the same code runs in Node (tests, sims: `src/node.ts`) and in
   the browser (a Web Worker pool, Stockfish 19 lite WASM: `packages/app/src/engine.ts`). The browser engine is
   deterministic (`reports/judge-determinism.md`). Home warms one worker (`warmEngine`); the rest of the pool starts when
-  play is near: a match, the queue, the boss menu, Squads, 1 v 1 (`App.tsx`, `playNear`; Nov 10, phone load).
+  play is near: a match, the queue, the boss menu, Squads, 1 v 1 (`App.tsx`, `playNear`; Nov 10, phone load). A device
+  searches each position's top moves once outside a boss battle: `TopMovesCache` (`runner-tools.ts`) keeps every search it starts until the next round's prefetch leaves the position out (Dec 23).
+  A worker that never starts holds nothing up (Dec 23): `DEVICE_ENGINES.startLateMs` after the first, the pool is those that started; none
+  by `giveUpMs` (longer while the file is still downloading), it's refused, and a battle's start says "Couldn't load the game".
 - **The best move is the highest-scored pick** (`docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md`):
   the judge's best (the top-8 search's first line, or what the re-check made best), unless a pick scored above it
   (`bestOf` in `packages/core/src/scoring.ts`; a tie keeps the judge's best). `resolveBoard` names it on every path, so
@@ -64,7 +67,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   [decision](../decisions/2026-12-17-host-faults.md)). A host that doesn't answer a round's score request in its window (`SCORE_TIMEOUT_MS`,
   15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most, then every pick scores the same and the match is unvouched (below; Dec 18); it's asked
   to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
-  before). Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
+  before). A device that takes over from one that left gets its full time too (Dec 23, `LobbyRecord.scoreAsked`): not twice in a round, and only until
+  `JUDGES.hostAsks` devices have had a window as they took over; the next gets the time left. A device can still have two, as `scoreTimeout` always
+  gives one, and one that hosts only for a moment has had its window. Told the server re-checks its close calls, a device stays told for the round. Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone, or nobody scored one (or, in a
   friends' lobby or one with no engine server set up, two judges' dispute had no verdict or nobody could score a job) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10); where the match's first reason (it keeps only that one) was a round or job nobody scored, the results say "Some moves in this match couldn't be checked, so it pays as a solo game." (`unscored`, Dec 18), and else the usual unvouched line. In a public match with the engine server set up, a job nobody could score unvouches nothing: it marks its players, who see the unaudited line (below). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
@@ -167,7 +172,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   app's pattern) isn't compared with the server's for blame; any other omission is. The re-check goes first to the
   **engine server**: native Stockfish 17.1 (full network) in a Cloudflare Container (`engine/Dockerfile`, `engine/server.mjs`,
   class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). In solo, a device whose
-  re-check the server refuses or doesn't answer re-checks it itself. In a lobby the host is told to leave re-checks to the server
+  re-check the server refuses or doesn't answer re-checks it itself. (A computer re-checking its own first was measured and dropped, Dec 23: table below.) In a lobby the host is told to leave re-checks to the server
   (`serverRecheck`, net.ts `hostScore`). **When the server can't** (Dec 21, [decision](../decisions/2026-12-21-host-recheck.md)), two of the
   lobby's devices do (`lobby.ts` `deviceCheck`): only numbers both give alike count, and one that differs, is late (3.5 s, `deepWaitMs`) or leaves ends it. Over budget:
   at once, for the day (`rechecksSpent`). Silent: 8.5 s after it's asked (sooner if the round's 15 s would run out), and its answer wins. **Nobody re-checks a move he has a stake in**
@@ -207,6 +212,15 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   container's own 17.1 reads the same re-checks 3.2 points apart on average (`reports/container-accuracy.md`), so
   moving it to Stockfish 19 (built from the browsers' stockfish.js source) is recommended (DECISIONS.md, "The engine
   server's own Stockfish, checked in CI").
+- **Solo's re-checks stay with the server first** (Dec 23). `judge-cuts.ts` replayed with each engine as the referee, 4,000 matches, 60 positions:
+
+  | Who re-checks | Top-quarter players cut (19 / 17.1 as referee) | Its search |
+  | --- | ---: | ---: |
+  | The engine server, 2M nodes | 0.63% / 0.45% | about 3 s |
+  | A computer, 2M nodes | 0.63% / 0.45% | 6.5 s here, 11.7 s at half speed |
+  | A device, 700k nodes | 0.69% / 0.62% | 1.9 s here, 3.9 s at half speed |
+
+  At the depth that's as fair, a computer takes 2 to 4 times as long; at the fast depth it's probably less fair.
 - **Deep checks on players' computers** (`JUDGES.deepOnDevices`) are built and ship **off**: the browsers' lite network
   is less accurate than the server's (`reports/deep-accuracy.md`), and fairness comes first. A device whose re-check
   leaves out only the picks above the first line (an older app's pattern) is never blamed, which a device could copy
@@ -391,6 +405,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 `slamGuardNodes` (the landing guard), `BOSS_BRAIN` (Maia; its loading step:
 `loadGateMs`, `stockfishBackMs`, `downloadMb`), `BOSS_TIERS`,
 `BOSS_DIFFICULTY`, `JUDGES` in settings.ts; Worker variables `ENGINE_DAILY_SEARCHES`, `ENGINE_OFF`.
+The engine audit of Dec 23 (what was measured, and each call made on it): `reports/engine-audit-2026-12-23.md`.
+
 The launch plan for `ENGINE_DAILY_SEARCHES` (Dec 18; nothing changed yet) is `reports/engine-budget-plan.md`: what each row of the day's
 searches pays for, what a search and an awake instance cost, demand at 100 to 10,000 daily players, and four steps (measure, pace the
 live audits, 6,000 at launch, two engines on `standard-3`), the money ones waiting for Eric.

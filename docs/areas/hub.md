@@ -295,9 +295,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     the tag stands beside the pawn instead, as it did when the room was short (Oct 18), so home fits with no scrolling
     from 360×640 up in every mode. At 320×568 home fits too, with a small pawn (about 51 px).
     ([docs/decisions/2026-10-18-phone-home-fits.md](../decisions/2026-10-18-phone-home-fits.md)). Big tap targets, no
-    sideways scroll at 320–430 px; on a short card (beside the pawn) your name wraps, up to three lines, and shows whole from 360 px, the tag
-    centered above "View profile" (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); on a tall card it's one line and ellipsizes.
-  - **Your profile (Nov 11):** "View profile" in the card's bottom-right corner (13 px words and its box at the bottom edge on cards under 110 px); `e2e/home-layout.spec.ts`, "View profile never covers your name".
+    sideways scroll at 320–430 px; on a short card (beside the pawn) your name wraps, up to three lines, over 10 letters smaller, and shows whole, the tag
+    centered (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); on a tall card it's one line and ellipsizes.
+  - **Your profile:** "View profile" is a line of your tag, under your rank and lined up with it (Eric, Dec 24, [2026-12-24-home-card-tutorial-button.md](../decisions/2026-12-24-home-card-tutorial-button.md)); `e2e/home-layout.spec.ts`. Beside the pawn (cards under 190 px) the rank line leaves out the mode's name.
+  - **The gold Tutorial button** fills the card's bottom right corner, smaller on cards under 150 px, and isn't on a search's small card (tutorial.md). It must stay clear of the widest rides: the Howdah and the train on a 430 px phone.
   - **Portrait (Nov 11, Eric: rotation off on phones):** a phone held sideways (landscape, 500 px high or less, a touch screen: a computer window as short keeps the game since Dec 17) is covered by `#rotate-lock` in `index.html`; the installed app is locked by its manifest, and `main.tsx` asks `screen.orientation.lock` where a browser allows it.
   - **An upright tablet (Dec 2, Eric: "the same as mobile"):** a touch screen taller than wide is never a computer, whatever its width
     (`src/media.ts`, run over every stylesheet by `vite.config.ts` and by `useMedia`): no side menu, the phone's home and pages in their
@@ -321,9 +322,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     class="tablet-across">`, `--app-h` 768 px, the page 768 px tall, centered by a transform on `<html>` (the containing block of everything fixed; the body scrolls inside it, so a window opened down a page stays on the screen, Dec 22),
     black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)). The class waits until the page really is
     1366 px wide: the browser of a computer with touch and no mouse (a Windows tablet without its keyboard) ignores the viewport tag, so its window keeps its own size (Dec 23).
-    Home fits that frame with no scrolling (Dec 18): in the 1024 to 1279 px home everything but your pawn takes 609 px of height, so under
-    879 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A
-    1024 to 1279 px window under 879 px tall fits the same way. [2026-12-18-tablet-across-home-fits.md](../decisions/2026-12-18-tablet-across-home-fits.md).
+    Home fits that frame with no scrolling (Dec 18): in the 1024 to 1279 px home everything but your pawn takes 631 px of height, so under
+    901 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A
+    1024 to 1279 px window under 901 px tall fits the same way. [2026-12-18-tablet-across-home-fits.md](../decisions/2026-12-18-tablet-across-home-fits.md).
     Test: `test/tablet-across.test.ts`. [2026-12-08-tablet-across-laptop.md](../decisions/2026-12-08-tablet-across-laptop.md).
   - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
     Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
@@ -484,7 +485,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   docs/decisions/2026-11-01-eval-bar-off.md). `evalBarOn()` is false on every device, testers and test servers too, so
   `EvalBar` draws nothing on any board (the play, reveal, vote, final and boss screens) and every board takes the room
   a player's always has, centered, on a phone and a computer. Settings → Testing keeps its "Eval bar" row, switched off
-  and not tappable ("Off for now"); a stored `brc.evalBar` is ignored. The value is still worked out (the God King's
+  and not tappable ("Off for now"); a stored `brc.evalBar` is ignored. Outside a boss battle it searches nothing (EvalBar's `read`, Dec 23); in one the value is still worked out (the God King's
   word on how it's going reads it). Each result records it (`results.eval_bar`: 1 on, 0 off, NULL from older apps),
   from solo's post and the online `hello`: every device's reads 0 since Nov 1.
 - **The Reveal sound** (Settings → Sound, Oct 15; was the sound lab): the roulette's voice as the crowd's move is

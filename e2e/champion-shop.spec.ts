@@ -17,7 +17,7 @@ const SHOTS = process.env.CHAMPION_SHOTS;
 const shot = async (page: Page, name: string) => void (SHOTS && (await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-${name}.png` })));
 
 const buy = async (page: Page, n: number, roll: readonly string[]) => {
-  const res = await page.request.post("/api/shop/champion", { data: { request: `e2e-champion-${n}-${Date.now()}`, roll } });
+  const res = await page.request.post("/api/shop/champion", { data: { request: `e2e-champion-${n}-${Date.now()}`, roll, price: championPrice() } });
   expect(res.status(), await res.text()).toBe(200);
   return ((await res.json()) as { bought: { champion: string; chroma: string } }).bought;
 };
@@ -229,7 +229,7 @@ test("buying a champion: the window's price and coins, one charge, his opening w
   await expect(opening).toHaveCount(0);
   expect(sent.length).toBe(1);
   await expect.poll(() => champions(page)).toMatchObject({ coins: price + 5, champions: { owned: [{ champion: "ninja", chroma }], on: { champion: "ninja", chroma, colors: "primary" } } });
-  await expect(page.locator(".shop-coins")).toContainText(String(price + 5));
+  await expect(page.locator(".shop-coins")).toContainText((price + 5).toLocaleString("en-US"));
   expect(await button.boundingBox()).toEqual(place);
 
   // The odds are yours: that color is at 0% now, the only champion on sale at 100%.

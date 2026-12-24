@@ -1,5 +1,5 @@
-import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_POWERS, DASH_STALL, DEFAULT_SETTINGS, RAID_SETTINGS, TOWER_SHOP, bossClockSettings, type Settings } from "@chessroyale/core";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { BOSS_POWERS, DASH_STALL, DEFAULT_SETTINGS, RAID_SETTINGS, TOWER_SHOP, bossClockSettings, mulberry32, type Settings } from "@chessroyale/core";
 import { bulletIncrementAt, legalMoves, stallTimeline, type UciEngine } from "@chessroyale/chess";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
 import { COUNT_FROM_SECONDS } from "../src/components/Countdown.tsx";
@@ -276,6 +276,9 @@ describe("Dash's stall skit in solo (Eric, Nov 17: once a battle)", () => {
   });
 
   it("a real battle (no test switch, Boss alone's bank): his beats still come on a move that began with a short moment of his (a slap, a clock fit); Eric, Nov 18: \"his 20/30 second gag isn't firing ... I did nothing for a minute and he just stood there\"", async () => {
+    // (The same battle every run: about 1 in 600 random ones was over before a second such move came.)
+    const dice = vi.spyOn(Math, "random").mockImplementation(mulberry32(1));
+    onTestFinished(() => dice.mockRestore());
     const s = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, ...bossClockSettings({ bossMaxMoves: RAID_SETTINGS.bossMaxMoves ?? DEFAULT_SETTINGS.bossMaxMoves }), bossFixedElo: 1600, bossId: "dash", bossUnfinished: true } as Settings;
     const m = new SoloMatch([engine], "Ann", s);
     m.start();

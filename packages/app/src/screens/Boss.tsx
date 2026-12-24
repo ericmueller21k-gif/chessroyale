@@ -9,6 +9,7 @@ import { pickLine } from "../characters/boss-beats.ts";
 import { rememberBoss } from "../boss-history.ts";
 import { bannerOn, dueQueenBanner, resetBattleBanners } from "../battle-banners.ts";
 import { bossKit } from "../characters/kits.ts";
+import { notePowers } from "../champion-reacts.ts";
 import { bossMoveCues, kingSay, resetKingSpeech } from "../godKing.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { GodKingPortrait, kingSquare } from "../components/GodKing.tsx";
@@ -376,6 +377,10 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // (Moo's daze: he's drawn powered up until its `calm`, noted from the moment's start.)
   noteMooMoments(own("moo"), moments);
   const moment = momentAt(moments, now);
+  // What the champion answers on your turn (champion-reacts.ts). (Before the dock's cues of the same paint: his turn's start.)
+  useLayoutEffect(() => {
+    if (!intro && !loading) notePowers(match, boss, moments);
+  }, [moments]);
   // Each moment's line, into the boss's voice: its text box keeps it up for its time, into the crowd's turn.
   useMomentSpeech(boss, moments, now);
   const funhouse = moments.find((m) => m.kind === "funhouse") ?? null;
@@ -662,7 +667,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
       <div class={`board-area${slam ? " pw-slam" : ""}${jolt === "crash" ? " pw-crash" : jolt === "bump" ? " pw-bump" : ""}`}>
         <div class={`board-row${fun.spin === "half" ? " pw-flipping" : fun.spin ? ` pw-turning-${fun.spin}` : ""}`}>
           {bossSide}
-          <EvalBar fen={evalFen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
+          <EvalBar fen={evalFen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} read />
           <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? introHats : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!stack || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
             {/* (A floor of several: every boss's marks, each from his own part of the view with his own moments: audit 2, finding 1.) */}
             {!intro && partsOf(boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} moments={sideOf(boss) ? moments.filter((m) => !m.boss || m.boss === b.id) : moments} now={now} fen={boardFen} />)}
