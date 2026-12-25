@@ -10736,6 +10736,17 @@ body:has(.gk-command) > .dk-plus {
   width: 192px;
   height: 192px;
 }
+/* (A small phone: the locker's window is shorter on every tab, so none jumps as you switch, and the first champions show under the colors.) */
+@media (max-width: 374px) and (max-height: 700px) {
+  .locker .locker-preview {
+    height: 164px;
+    padding: 8px;
+  }
+  .locker .locker-avatar {
+    width: 128px;
+    height: 128px;
+  }
+}
 /* "Updating your look…" (Nov 30): bottom left of the preview, across from W and B, out of the flow; always there, empty when idle. */
 .locker-saving {
   position: absolute;
@@ -13528,6 +13539,14 @@ button.fd-logo {
     height: clamp(48px, calc(100cqh - 94px), 270px);
     aspect-ratio: 170 / 154;
   }
+  /* (Under a hat that reaches the top of its box the pawn is 7 px smaller about its feet, so the tip stays clear of "View profile", whose
+     line doesn't move. Dec 24.) */
+  .fd-home:not(.queueing) .fd-hero .fd-pawn-hero.tall-hat .fd-pawn-box {
+    left: calc(9.7% + 3.5px);
+    top: calc(9% + 6px);
+    width: calc(80.6% - 7px);
+    height: calc(89% - 7px);
+  }
   /*
    * A short card (a phone 640 px tall, with a mode picked, or a shorter one): the tag beside the pawn, as the card had it
    * when the room was short (Eric, Oct 18: "fits its screen, with no scrolling"). Above the head it would need ~80 px more
@@ -13548,6 +13567,12 @@ button.fd-logo {
     /* (On a narrow phone the pawn leaves your words about 120 px: your rank and its points on one line.) */
     .fd-hero .fd-pawn-hero {
       height: clamp(48px, min(100cqh - 22px, (100cqw - 208px) * 154 / 170), 130px);
+    }
+    .fd-home:not(.queueing) .fd-hero .fd-pawn-hero.tall-hat .fd-pawn-box {
+      left: 9.7%;
+      top: 9%;
+      width: 80.6%;
+      height: 89%;
     }
     .fd-home:not(.queueing) .fd-hero-id {
       order: 0;
@@ -24735,6 +24760,13 @@ button.sq-tiny {
   color: var(--fd-gold-ink);
   font: 800 12px/1.4 Archivo, system-ui, sans-serif;
   white-space: nowrap;
+}
+/* The friend's profile: Trade under Challenge and the friend button, the whole row. (Here, not in trade.css, which loads with the trade page.) */
+.pp-actions .pp-trade {
+  grid-column: 1 / -1;
+}
+.pp-trade .fr-badge {
+  margin-left: 2px;
 }
 /* The computer's live panel: friends online, above the live line. */
 .fr-panel-head {

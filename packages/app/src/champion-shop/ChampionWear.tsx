@@ -7,7 +7,7 @@ import { CHROMAS, championTradeable, ownsChampion, type ChampionColors, type Cha
 import { championWorn, championsOwned } from "../account.ts";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId } from "../characters/champion-voices.ts";
-import { CHAMPIONS } from "../characters/champions.ts";
+import { CHAMPIONS } from "../characters/champions-all.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import { renderFrame } from "../characters/sprite.ts";
 import { GodKingSprite } from "../components/GodKing.tsx";

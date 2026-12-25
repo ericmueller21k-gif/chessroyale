@@ -155,6 +155,9 @@ export function questCountdowns(a: QuestsAnswer, receivedAt: number, now = Date.
   return { daily: timeLeft(a.dailyResetAt - a.now - gone), weekly: timeLeft(a.weeklyResetAt - a.now - gone) };
 }
 
+/** How long until the day of this answer is over (ms; 0: it is), by the time gone since it came, never by the device's date. */
+export const nextDayIn = (a: QuestsAnswer, receivedAt: number, now = deviceNow()): number => Math.max(0, a.dailyResetAt - a.now - Math.max(0, now - receivedAt));
+
 /** Another of home's notices is up (the chat notice, the Welcome Crate's): the overlay doesn't open by itself over it. */
 export function otherNoticeUp(): boolean {
   const p = account().profile;
@@ -201,6 +204,37 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
       live.current = false;
     };
   }, [on]);
+  // The day turns with home still open: the new day's quests are asked for then (a few seconds after, so not every open home at once; again
+  // a minute later if that fails). A phone asleep runs no timer: back in view past the turn, they're asked for at once. Until Dec 24 the
+  // old list stayed, its countdown on 1m, until home was opened again.
+  useEffect(() => {
+    if (!on || !answer) return;
+    let over = false;
+    let asking = false;
+    const ask = () => {
+      if (asking) return;
+      asking = true;
+      clearTimeout(timer);
+      void fetchQuests()
+        .then((a) => {
+          if (over || !live.current) return;
+          setAnswer({ a, at: deviceNow() });
+          noteQuestCounts(account().profile?.user.id ?? "", a);
+        })
+        .catch(() => {
+          asking = false;
+          if (!over) timer = setTimeout(ask, 60_000);
+        });
+    };
+    const back = () => document.visibilityState === "visible" && nextDayIn(answer.a, answer.at) === 0 && ask();
+    let timer = setTimeout(ask, Math.max(60_000, nextDayIn(answer.a, answer.at)) + 1000 + Math.random() * 9000);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [on, answer]);
   // Opens it by itself, once an answer is in and the walkthrough isn't up: at most once per answer fetched.
   useEffect(() => {
     if (!answer || wait || decided.current) return;

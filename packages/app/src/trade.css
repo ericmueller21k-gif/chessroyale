@@ -5,10 +5,7 @@
 .trade-page {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 100%;
   box-sizing: border-box;
-  padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
 }
 .trade-head {
   display: grid;
@@ -285,15 +282,6 @@
 }
 
 /* "Check your trade": the app's own card (fd-sheet), over the page. */
-.trade-final-scrim {
-  z-index: 80;
-}
-.trade-final {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(92vw, 420px);
-}
 .trade-final h3 {
   margin: 2px 0 0;
   font: 800 12px Archivo, system-ui, sans-serif;
@@ -359,12 +347,4 @@
   text-align: center;
   font: 700 13px Archivo, system-ui, sans-serif;
   color: var(--fd-sub);
-}
-
-/* The friend's profile: Trade under Challenge and the friend button, the whole row. */
-.pp-actions .pp-trade {
-  grid-column: 1 / -1;
-}
-.pp-trade .fr-badge {
-  margin-left: 2px;
 }
