@@ -1,0 +1,182 @@
+From ef9959093153e1387cbfb55e5299d9ce22854b00 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 23:54:46 +0000
+Subject: [PATCH 1/2] A refused profile save changes nothing: the pawn's color
+ is checked before the name
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtKr3hkpj4iNUsJNDE
+---
+ packages/server/src/api.ts | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/packages/server/src/api.ts b/packages/server/src/api.ts
+index afcd63df7..3a12cca77 100644
+--- a/packages/server/src/api.ts
++++ b/packages/server/src/api.ts
+@@ -1042,6 +1042,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
+     const body = (await jsonBody(request)) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
+     // (A moderator's reset holds the name and icon, Dec 3: the player can't change them until a moderator lets them.)
+     if ((body.name !== undefined || body.icon !== undefined) && current.name_held) return json({ message: NAME_HELD }, 403);
++    // (Before the name, so a refused request never uses the one name change.)
++    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: SERVER_LINES.pickColor }, 400);
+     // (A name the list refuses, one with a character that doesn't show or turns the line around, or staff's words for anyone but an
+     // admin: accounts.ts checkName, text-filter.ts. "HunChess" since Nov 27; the rest since Dec 3.)
+     const staff = admins(current);
+@@ -1056,7 +1058,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
+         delete body.name;
+       }
+     }
+-    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: SERVER_LINES.pickColor }, 400);
+     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
+     // (The email choices, Dec 2: a signed-in account's, either or both.)
+     const e = body.emails;
+-- 
+2.43.0
+
+
+From 5805450ff57bded095ce59fda0768fe00995d3f3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 23:54:46 +0000
+Subject: [PATCH 2/2] The permissions table has sign-up's routes
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtKr3hkpj4iNUsJNDE
+---
+ packages/server/test/permissions-table.ts | 38 ++++++++++++++++++++---
+ packages/server/test/permissions.test.ts  | 17 ++++++++--
+ 2 files changed, 48 insertions(+), 7 deletions(-)
+
+diff --git a/packages/server/test/permissions-table.ts b/packages/server/test/permissions-table.ts
+index 0c9a8a853..05510b442 100644
+--- a/packages/server/test/permissions-table.ts
++++ b/packages/server/test/permissions-table.ts
+@@ -1,4 +1,4 @@
+-import { BUY_LINES, SERVER_LINES, TRADE_LINES } from "@chessroyale/core";
++import { BUY_LINES, SERVER_LINES, SIGN_UP_LINES, TRADE_LINES } from "@chessroyale/core";
+ import { SPEND_RETRY } from "../src/accounts.ts";
+ import { TOWER_LINES } from "../src/tower.ts";
+ 
+@@ -78,6 +78,7 @@ const none = (message: string, status = 400) => refused([...NOT_TEXT, "", "x", L
+ const badTower = TOWER_LINES.bad;
+ const towerKind = field('"solo" or "party"', refused([null, true, 5, "", "both", [], {}], 400, badTower));
+ const playerId = field("a player's id: 1 to 64 letters, digits, - or _", refused([...NOT_TEXT, "", LONG], 400, "Bad request"));
++const newPassword = field("a password long enough, not too long and not a common one", refused([...NOT_TEXT, "", "short", LONG, "password123"], 400, null));
+ const gone: Answer = [404, SERVER_LINES.partyClosed];
+ const hidden: Answer = [404, "Not found"];
+ 
+@@ -86,9 +87,22 @@ export const ROUTES: Row[] = [
+   { method: "GET", path: "/api/status", who: "anyone" },
+   { method: "GET", path: "/api/auth/config", who: "anyone" },
+   {
+-    method: "POST", path: "/api/auth/age", who: "anyone", body: { oldEnough: true },
+-    fields: { oldEnough: field("true or false", refused([null, 1, "true", "", [], {}], 400, "Answer the question.")) },
++    method: "POST", path: "/api/auth/signup", who: "anyone", body: { name: "@name", password: "a long password" },
++    fields: {
++      name: field("a username nobody has, without an @", refused([...NOT_TEXT, ""], 400, null), refused(["a@b"], 400, SIGN_UP_LINES.noAt)),
++      password: newPassword,
++      email: field("an email address, or nothing", unread([...NOT_TEXT, ""]), refused(["x", LONG], 400, SIGN_UP_LINES.badEmail)),
++    },
+   },
++  {
++    method: "POST", path: "/api/auth/password", who: "anyone", body: { who: "@email", password: "not the password" }, ok: 400,
++    fields: {
++      who: field("a username or an email address", refused([...NOT_TEXT, ""], 400, SIGN_UP_LINES.noWho)),
++      password: field("the account's password", refused([null, ""], 400, SIGN_UP_LINES.noPassword), refused([true, 5, [], ["x"], {}, LONG], 400, SIGN_UP_LINES.wrong)),
++    },
++  },
++  // (Only in the step a proven address starts, which this request isn't in: its fields are in sign-up.test.ts.)
++  { method: "POST", path: "/api/auth/claim", who: "anyone", body: { name: "@name" }, ok: 409 },
+   {
+     method: "POST", path: "/api/auth/email/start", who: "anyone", body: { email: "@email" },
+     fields: { email: field("an email address", refused([...NOT_TEXT, "", "x", LONG], 400, null)) },
+@@ -115,7 +129,7 @@ export const ROUTES: Row[] = [
+ 
+   // ---------------- Your profile and settings ----------------
+   {
+-    method: "PATCH", path: "/api/me", who: "player", body: { name: "Anna", pawn: "white", chatOn: true },
++    method: "PATCH", path: "/api/me", who: "player", body: { name: "@name", pawn: "white", chatOn: true },
+     fields: {
+       name: field("1 to 16 characters shown (longer is cut), none of the words the filter refuses", unread([null, true, 5, [], {}]), refused([""], 400, "Type a name first.")),
+       icon: field("one of the icons, or a small drawn PNG", unread([...NOT_TEXT, "", "x", LONG])),
+@@ -124,6 +138,22 @@ export const ROUTES: Row[] = [
+       emails: field("{updates, offers}, each true or false", unread([null, true, 5, "x", [], { updates: "yes", offers: 1 }])),
+     },
+   },
++  {
++    method: "POST", path: "/api/me/name", who: "player", body: { name: "@name" },
++    fields: { name: field("a username nobody has, without an @", refused([...NOT_TEXT, ""], 400, null), refused(["a@b"], 400, SIGN_UP_LINES.noAt)) },
++  },
++  {
++    // (Asked by an account without an email; the code is wrong.)
++    method: "POST", path: "/api/me/email", who: "player", body: { email: "@email", code: "000000" }, ok: 400,
++    fields: {
++      email: field("an email address", refused([...NOT_TEXT, "", "x", LONG], 400, SERVER_LINES.enterCode)),
++      code: field("the code from the email", refused([...NOT_TEXT, "", "12345", LONG], 400, null)),
++    },
++  },
++  {
++    method: "POST", path: "/api/me/password", who: "player", body: { password: "a long password" }, first: [["POST", "/api/me/name", { name: "@name" }]],
++    fields: { password: newPassword },
++  },
+   {
+     method: "POST", path: "/api/me/flag", who: "player", body: { show: true, country: "US" },
+     fields: { show: yesNo, country: field("a country code from the list", refused([...NOT_TEXT, "", "ZZ", LONG], 400, SERVER_LINES.pickCountry)) },
+diff --git a/packages/server/test/permissions.test.ts b/packages/server/test/permissions.test.ts
+index 4bba26fd0..23bd7754f 100644
+--- a/packages/server/test/permissions.test.ts
++++ b/packages/server/test/permissions.test.ts
+@@ -1,7 +1,7 @@
+ import { readFileSync, readdirSync } from "node:fs";
+ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+ import { ADMIN, BOARD_SKINS, BOSS_CRATES, GUEST_LINES, PAYMENTS, TOWER_ITEM_IDS, TUTORIAL, boardPrice, championPrice, boardItemId, guestMayCall, keyPrice, offerPrice } from "@chessroyale/core";
+-import { createSession, ensureSchema, grantReward, markAgeOk, setChatOn, signInWithIdentity } from "../src/accounts.ts";
++import { createSession, ensureSchema, grantReward, setChatOn, signInWithIdentity } from "../src/accounts.ts";
+ import { STALE_ADMIN } from "../src/admin.ts";
+ import { forgetSecrets } from "../src/api.ts";
+ import { LiveHub } from "../src/live-hub.ts";
+@@ -55,6 +55,7 @@ async function world() {
+     DB: d1,
+     LOAD_TEST: "1",
+     RESEND_API_KEY: "re_test",
++    PASSWORD_KEY: "a-test-key-0123456789-0123456789-0123",
+     ADMIN_EMAILS: "boss@example.com, boss2@example.com",
+     LIVE: { idFromName: () => "g", get: () => hub },
+     MATCHMAKER: stubs({ next: { code: "ABCDE" }, duelNext: waiting, autochessNext: waiting, cancel: {} }),
+@@ -67,7 +68,6 @@ async function world() {
+   };
+   const account = async (email: string, sessionAt = now) => {
+     const u = await signInWithIdentity(sql, null, "email", email, {}, now);
+-    await markAgeOk(sql, u.id, now);
+     await setChatOn(sql, u.id, true);
+     return { id: u.id, token: await createSession(sql, u.id, sessionAt) };
+   };
+@@ -112,8 +112,15 @@ async function world() {
+     return p;
+   };
+   type Asker = { id: string; token: string } | null;
++  /** A name nobody has: the same one each time for one player, who has one name change. */
++  const names = new Map<string, string>();
++  const newName = (me: Asker) => {
++    const name = (me && names.get(me.id)) ?? `Newby${n++}`;
++    if (me) names.set(me.id, name);
++    return name;
++  };
+   const fill = (v: unknown, me: Asker): unknown => {
+-    if (typeof v === "string" && v.startsWith("@") && v !== TOO_BIG) return v === "@me" ? me?.id : v === "@email" ? `new${n++}@example.com` : things[v.slice(1)];
++    if (typeof v === "string" && v.startsWith("@") && v !== TOO_BIG) return v === "@me" ? me?.id : v === "@email" ? `new${n++}@example.com` : v === "@name" ? newName(me) : things[v.slice(1)];
+     // (A new purchase each time: the same id again would answer the first one's.)
+     if (typeof v === "string" && v.startsWith("request-")) return `${v}-${n++}`;
+     return Array.isArray(v) || !v || typeof v !== "object" ? v : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, me)]));
+@@ -164,6 +171,10 @@ async function world() {
+   const allowed = async (r: Row) => {
+     if (r.path.startsWith("/api/1v1/games/") || r.path === "/api/1v1/judge") return ann;
+     if (r.path === "/api/autochess/game/:lobby") return (plays.uid = ann.id), ann;
++    if (r.path === "/api/me/email") {
++      const u = await signInWithIdentity(sql, null, "google", `google-${n++}`, {}, now);
++      return { id: u.id, token: await createSession(sql, u.id, now) };
++    }
+     if (r.by === "boss" || r.who === "admin") return boss;
+     return r.who === "tester" ? tess : player();
+   };
+-- 
+2.43.0
+
