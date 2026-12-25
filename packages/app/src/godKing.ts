@@ -136,7 +136,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   badMove: ["Hm. We'll recover.", "Steady… no more gifts.", "That one hurt. Regroup.", "Careful, the boss smells blood."],
   crowdCapture: ["Spoils of war!", "One less piece to worry about.", "Into the bag it goes!"],
   crowdCheck: ["Check! Make it squirm.", "Their king is running. Chase it!", "Keep the pressure on. They're cornered!"],
-  bossCapture: ["A loss, not the war.", "It bites back. Stay sharp.", "Avenge that piece!"],
+  bossCapture: ["We lost one. Go on!", "It bites back. Stay sharp.", "Avenge that piece!"],
   bossBlunder: ["The boss blundered! Pounce!", "A gift from the enemy. Take it!", "It slipped. Make it pay.", "It's reeling! Want me to finish it?", "A blunder! Find the punishing move."],
   staggered: ["My strike still rings in its ears!", "See? It stumbles.", "It reels. Strike while it's dazed!"],
   struck: ["That'll rattle it.", "That one was for our pawns!", "Feel my steel, tyrant!", "My blade has found its mark."],

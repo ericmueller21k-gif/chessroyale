@@ -58,7 +58,7 @@ export const STORM_WIZARD_LINES: ChampionLines = {
     "Ice all over, but our queen can still move!",
     "Amateur snow. It missed our queen.",
   ],
-  blizzardKing: ["All frozen! Only our king can move, for now.", "A weak storm. It couldn't even freeze our king.", "All ice. Only the king can move.", "Only the king can move. Easy now."],
+  blizzardKing: ["All frozen! Only our king can move, for now.", "A weak storm. It couldn't even freeze our king.", "The king can still walk. Gently, now.", "Only the king can move. Easy now."],
   blizzardOne: ["Only one piece can move now. Use it wisely!", "All but one are frozen, for now. Pick well.", "Just one of ours can still move!", "Only one can move. The cracked ice goes next."],
   thaw: ["The ice is cracking! More of ours can move.", "The ice is going! Back to work.", "Some are free now. The rest come next.", "Drip, drip. A few more of ours are loose.", "There goes the ice. Get moving."],
   thawed: ["The ice is gone. On your feet, all of you!", "All melted! Every piece can move again.", "That storm is over. Mine isn't!"],
