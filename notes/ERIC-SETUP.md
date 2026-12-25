@@ -36,3 +36,13 @@ before replying.** No secret values, account numbers, his home or parents' addre
 - Dec 25: his remaining steps are on the doc "Opening HunChess: your steps" (id in STATUS). Checked live: Discord alerts on, webhook answers "Bad signature" to an unsigned POST, legal pages still behind Access. Test payments Dec 13 UTC (one refunded by itself, one credited).
 - Dec 25: the letter to Illinois's Department of Revenue (is sales tax due on coins?) is drafted for him to fill in and send (doc id in STATUS). Not sent yet.
 - Dec 25: the LLC isn't in Chicago's city limits (Eric), so its amusement tax needs nothing at the opening.
+- Dec 25 (~06:40Z): Eric said he's adding `PASSWORD_KEY` in Cloudflare now (not confirmed done yet).
+
+## Left for later on purpose (Eric, Dec 25: "I just don't want to worry about inserting this here")
+The pages must show no blank for these. Don't ask him about them again until the "when" comes.
+- **HunChess LLC's postal address (a P.O. box).** Goes in two places in `packages/app/src/screens/Legal.tsx`: the privacy policy's "Who we
+  are", after "an Illinois limited liability company", and the terms' "Copyright", after "Attn: Copyright Agent". When: before the first
+  news or offers email (US and Canadian law ask for an address in those), and with the copyright agent's details below.
+- **The copyright agent's P.O. box and phone**, on the site and in the US Copyright Office's directory (an amendment, $6). When: before
+  leaning on the DMCA's protection against claims over what players draw, best once strangers are playing.
+- **Contact's postal address and phone** (some Canadian provinces' online sale rules): dropped before launch, Dec 2.
