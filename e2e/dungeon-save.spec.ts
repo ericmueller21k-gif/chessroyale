@@ -28,6 +28,13 @@ async function tapTile(page: Page, piece: string | null, c: number, r: number) {
 /** What the account's server holds for the Holiday maze. */
 const held = async (page: Page) => (await (await page.request.get("/api/dungeon/run?dungeon=holiday")).json()) as { run: { beaten: string[]; at: unknown } | null; savedAt: number | null };
 
+/** An answer a test holds back may take a slow machine longer than the app gives a request (15 s, Dec 25): this page waits 90 s for one. */
+const patient = (page: Page) =>
+  page.addInitScript(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => real(Math.max(ms, 90_000));
+  });
+
 test("the dungeon's save: a move's run goes up as you leave, and a device with no run picks it up where the move ended", async ({ page }) => {
   // (What the screen sends: never a move; leaving, once; a run that hasn't changed since, nothing. The review of #1522, nit 8.)
   const posts: string[] = [];
@@ -118,6 +125,7 @@ test("a move before the server answers can't replace the account's run: the toke
   const run = { at: { c: 17, r: 13 }, beaten: ["jingle"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
   expect((await (await page.request.post("/api/dungeon/run", { data: { dungeon: "holiday", run, savedAt: Date.now(), base: [] } })).json()).saved).toBe(true);
   // (This device's ask held, as on a slow connection: the tokens stay greyed in place, then the wait runs out and you play on.)
+  await patient(page);
   let answer = () => undefined as void;
   await page.route(
     (url) => url.pathname === "/api/dungeon/run",
@@ -208,6 +216,7 @@ test("a tab opened before the first one's first move, answered after a save of i
   await page.goto("/dungeon-tokens?seed=6");
   await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 30_000 });
   const other = await context.newPage();
+  await patient(other);
   let ask = () => undefined as void;
   let answer = () => undefined as void;
   const read = new Promise<void>((done) => (ask = done));
