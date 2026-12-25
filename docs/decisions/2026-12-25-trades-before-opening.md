@@ -3,7 +3,7 @@
 The director's calls before friend trades open to players. The switch (`TRADES.enabled`) stays off.
 
 - **A new account trades after 7 days** (`TRADES.newAccountDays`), however it signed up. The waits on an account run at once and the one that
-  ends last counts. An account that adds an email already waited 7 days; now every account does.
+  ends last counts.
 - **An account whose coins are below zero can't trade** until it earns them back. It sees the hold's line. Its friend only sees that it isn't
   Ready. The rule is read at the offer, at each confirmation and again in the move's own batch.
 - **What a beta tester gets after their starting coins stays with them.** The time comes from the grant's ledger row, so no new column. It
