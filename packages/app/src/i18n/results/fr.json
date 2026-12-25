@@ -42,7 +42,7 @@
   "results.whiteLostGame": "Votre équipe (Blancs) a perdu.",
   "results.blackLostGame": "Votre équipe (Noirs) a perdu.",
   "results.gameDrawn": "La partie est nulle.",
-  "results.unrankedFew": "Non classé : moins de {n} vrais joueurs, donc votre rang n'a pas changé.",
+  "results.unrankedFew": "Non classé : moins de {n} vrais joueurs, votre rang ne change pas.",
   "results.unrankedSolo": "Non classé : les parties solo ne comptent pas.",
   "results.dangerous": "Les plus dangereux de la partie",
   "results.stage": "Étape",

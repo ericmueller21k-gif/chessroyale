@@ -4,7 +4,7 @@
   "trades.giftTo": "Cadeau à {name}",
   "trades.giftFrom": "Un cadeau de {name}",
   "trades.never": "Lié à vous",
-  "trades.held": "Échangeable le {day}",
+  "trades.held": "Dès le {day}",
   "trades.whyBought": "Vous avez eu cet objet après un achat d'écus : vous pourrez l'échanger à partir du {day}.",
   "trades.whyTraded": "Vous avez eu cet objet lors d'un échange, ou nous vous l'avons rendu : vous pourrez l'échanger à partir du {day}.",
   "trades.whyForged": "Une forge a servi sur cet objet : vous pourrez l'échanger à partir du {day}.",

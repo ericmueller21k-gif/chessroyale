@@ -27,7 +27,7 @@
   "champions.get": "Champions holen",
   "champions.random": "Zufallschampion",
   "champions.buyAsk": "Einen Zufallschampion in einer Zufallsfarbe für {n} {n|Münze|Münzen} kaufen?",
-  "champions.noReturns": "Zufallschampions: keine Rückgabe, nicht tauschbar.",
+  "champions.noReturns": "Zufallschampions: keine Rückgabe, kein Tausch.",
   "champions.noOpening": "Prüfe deine Verbindung, lade die Seite neu und versuch es nochmal. Es wurden keine Münzen ausgegeben.",
   "champions.reload": "Lade die Seite neu, um deinen neuen Champion zu sehen.",
   "champions.noBuying": "In deinem Land kann man Champions nicht mit Münzen kaufen.",

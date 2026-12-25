@@ -81,7 +81,7 @@
   "home.roundOf": "Manche {n} sur {of}",
   "home.board1": "Plateau 1",
   "home.move": "Coup {n}",
-  "home.moveLeft": "Coup {n} · reste {left}",
+  "home.moveLeft": "C. {n} · reste {left}",
   "home.left": "reste {n}",
   "home.finalResult": "Résultat final",
   "home.botCount": "{n} bots",

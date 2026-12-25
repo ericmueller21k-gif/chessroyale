@@ -4,7 +4,7 @@
   "trades.giftTo": "Geschenk für {name}",
   "trades.giftFrom": "Ein Geschenk von {name}",
   "trades.never": "Nicht tauschbar",
-  "trades.held": "Tauschbar ab {day}",
+  "trades.held": "Tausch ab {day}",
   "trades.whyBought": "Du hast das nach einem Münzkauf bekommen, darum kannst du es erst ab {day} tauschen.",
   "trades.whyTraded": "Du hast das bei einem Tausch bekommen oder von uns zurückbekommen, darum kannst du es erst ab {day} tauschen.",
   "trades.whyForged": "Hierauf wurde eine Schmiede benutzt, darum kannst du es erst ab {day} tauschen.",

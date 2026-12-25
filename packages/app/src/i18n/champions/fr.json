@@ -27,7 +27,7 @@
   "champions.get": "Obtenir des champions",
   "champions.random": "Un champion",
   "champions.buyAsk": "Acheter un champion au hasard, dans une couleur au hasard, pour {n} {n|écu|écus} ?",
-  "champions.noReturns": "Champions au hasard : non rendus, non échangeables.",
+  "champions.noReturns": "Champions au hasard : ni retour, ni échange.",
   "champions.noOpening": "Vérifiez votre connexion, rechargez la page et réessayez. Aucun écu n'a été dépensé.",
   "champions.reload": "Rechargez pour voir votre nouveau champion.",
   "champions.noBuying": "Les champions ne peuvent pas être achetés avec des écus dans votre pays.",
