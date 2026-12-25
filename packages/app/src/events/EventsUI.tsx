@@ -1337,11 +1337,14 @@ export function PastPage({
         <h1>{t("events.past")}</h1>
         <span class="fd-head-spacer" />
       </header>
+      {past?.length === 0 ? (
+        <p class="ld-empty">{t("events.noneYet")}</p>
+      ) : (
       <div class="ev-body">
         <div class="ev-list">
           {past === null ? (
             <PageLoading />
-          ) : past.length ? (
+          ) : (
             past.map((p) => (
               <button
                 key={p.id}
@@ -1368,11 +1371,10 @@ export function PastPage({
                 </span>
               </button>
             ))
-          ) : (
-            <p class="ev-note">{t("events.noneYet")}</p>
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

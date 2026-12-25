@@ -571,7 +571,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 | Server: profiles, results, the API | `packages/server/src/accounts.ts`, `api.ts` |
 | Server: the live line | `packages/server/src/live-hub.ts`, `live.ts`, `presence.ts` |
 | What a profile works out (ranks, percentiles) | `packages/core/src/profile.ts` |
-| Styles | `packages/app/src/styles.css` (the front door's sections) |
+| Styles | `packages/app/src/styles.css` (the front door's sections); every window's ✕ and page's Back is `.fd-icon-btn`/`.fd-back`, a page's title 17 px, and the main button's color `--main`/`--main-ink` ([one look](../decisions/2026-12-24-same-parts.md)) |
 
 ## Settings
 
