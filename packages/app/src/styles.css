@@ -7836,6 +7836,11 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 700;
   line-height: 1.35;
 }
+/* (The blue windows' titles are one yellow: the shop's, Quest complete!, Item scoresheets and the streak's; Dec 24.) */
+.ff-window:is(.fg-first-done, .ss-pop, .streak-note-card) > .ff-title {
+  color: #fde047;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
 .shop-pop-title {
   margin: 0;
   font-size: 13px;
@@ -16238,11 +16243,11 @@ a.fd-row-link {
 .fd-tabs button {
   border: 0;
   border-radius: 9px;
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 48px;
+  padding: 4px 10px;
   background: transparent;
   color: var(--fd-off);
-  font: 600 13px Archivo, system-ui, sans-serif;
+  font: 600 14px Archivo, system-ui, sans-serif;
   cursor: pointer;
 }
 .fd-tabs button.on {
