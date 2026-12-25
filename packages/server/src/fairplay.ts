@@ -29,6 +29,7 @@ import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report
 import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
+import { ACCOUNT_THERE } from "./ledger.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
 import { voidEtchings } from "./scoresheets-store.ts";
 
@@ -85,9 +86,18 @@ export async function anyPooled(sql: Sql, userIds: readonly string[]): Promise<b
   return !!(await sql.first(`SELECT 1 FROM fairplay_cases WHERE status = 'pool' AND user_id IN (${ids.map(() => "?").join(", ")}) LIMIT 1`, ...ids));
 }
 
-/** A line in the case's log. */
+/** A line in the case's log: for an account that's there, or a case kept after its account went (account-data.ts); none for one gone with its case. */
 export async function logCase(sql: Sql, userId: string, action: string, by: string, reason: string | null, now: number): Promise<void> {
-  await sql.run("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, ?, ?, ?)", userId, now, action, by, reason);
+  await sql.run(
+    `INSERT INTO fairplay_log (user_id, at, action, by, reason) SELECT ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE} OR EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?)`,
+    userId,
+    now,
+    action,
+    by,
+    reason,
+    userId,
+    userId,
+  );
 }
 
 /**
@@ -105,6 +115,8 @@ export async function logCase(sql: Sql, userId: string, action: string, by: stri
  * `notice` (the person's note for the player, or the appeal's reply; only a Clear's note and an appeal's reply are emailed) or
  * APPEAL_LIFTED. So the evidence goes at its keep date, and an old appeal can't lift a new ban or email "lifted" twice (the review of
  * #1090, P1; appeals come by email since Nov 13, so only the old form's rows have one).
+ *
+ * An account deleted meanwhile (Dec 24): no new case is opened, and with none kept nothing more is written.
  *
  * `poolMode`, as a case enters the pool: the detection that pooled them, whose own rule may release them (fairplay-pool.ts); left out, a
  * person decides.
@@ -144,7 +156,7 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     else await sql.run(update.sql, ...update.params);
   } else {
     const insert = stmt(
-      "INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at, decided_at, decided_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      `INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at, decided_at, decided_by) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE}`,
       userId,
       status,
       reason,
@@ -152,10 +164,12 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       now,
       decided ? now : null,
       decided ? by : null,
+      userId,
     );
     if (owed.length) await sql.batch([insert, ...owed]);
     else await sql.run(insert.sql, ...insert.params);
   }
+  if (!(await caseOf(sql, userId))) return;
   await logCase(sql, userId, status, by, reason, now);
   // (Banned: disqualified from any Weekly Cup they're in that's running or not yet signed off, the places worked out again: events.ts.
   // Logged and left there if it fails: the ban itself stands.)
@@ -353,12 +367,13 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
   let pooled = c?.status === "pool";
   if (device && /^[A-Za-z0-9_-]{16,64}$/.test(device)) {
     await sql.run(
-      `INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES (?, ?, ?, ?)
+      `INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE}
        ON CONFLICT (device, user_id) DO UPDATE SET last_seen = excluded.last_seen WHERE fairplay_devices.last_seen < excluded.last_seen - 3600000`,
       device,
       user.id,
       now,
       now,
+      user.id,
     );
   }
   // (A resident, residents.ts: its device is recorded as anyone's, and nothing more. Evasion never bans, reviews or pools one, and it never
@@ -697,7 +712,13 @@ export async function raiseCase(sql: Sql, userId: string, status: "watch" | "rev
     await logCase(sql, userId, "note", by, reason, now);
     return false;
   }
-  await setCase(sql, userId, status, by, reason, now);
+  try {
+    await setCase(sql, userId, status, by, reason, now);
+  } catch (e) {
+    // (A case opened since the look above, two reports at once say: raised from what it is now. Dec 24.)
+    if (c || !/unique|constraint/i.test(String(e))) throw e;
+    return raiseCase(sql, userId, status, by, reason, now);
+  }
   return true;
 }
 
@@ -792,8 +813,8 @@ export async function reportPlayer(
   const n = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND at > ?", reporter.id, now - DAY))?.n ?? 0;
   if (n >= FAIRPLAY.reports.perDay) return { ok: false, message: SERVER_LINES.manyReports };
   const lines = typed ? await read() : null;
-  await sql.run(
-    "INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  const kept = await sql.first(
+    `INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE} AND ${ACCOUNT_THERE} RETURNING id`,
     reporter.id,
     target,
     why,
@@ -802,7 +823,11 @@ export async function reportPlayer(
     chat ? line!.text : null,
     chat ? line!.at : null,
     lines ? storedHeld({ ...lines, readAt: now }) : null,
+    reporter.id,
+    target,
   );
+  // (Either account deleted since the reads above: no report, so no case. Dec 24.)
+  if (!kept) return { ok: true };
   // (A real player's report of a resident is kept as any, for a person to read; it opens no case: residents.ts.)
   if (about.resident === 1) return { ok: true };
   await raiseCase(sql, target, "watch", "reports", `reported: ${why}`, now);
@@ -880,7 +905,8 @@ export async function recordFairPlay(
   const lv = FAIRPLAY.levels;
   const account = await sql.first<{ rating: number | null; resident: number | null }>("SELECT rating, resident FROM users WHERE id = ?", userId);
   // An account deleted mid-match (account-data.ts): nothing recorded.
-  if (!account) return { summary: matchSignals(match.moves, referenceStrength([], null)), verdict: { level: "none", reasons: [] }, acted: "none" };
+  const gone = (): FairRecord => ({ summary: matchSignals(match.moves, referenceStrength([], null)), verdict: { level: "none", reasons: [] }, acted: "none" });
+  if (!account) return gone();
   // (`since`: once per lobby, as recordResult's: a lobby writing its end again (a retry, a restart) records nothing more, and weighs the
   // match as its first try did, its own row left out.)
   const once = match.since !== undefined && match.lobby !== null;
@@ -903,8 +929,8 @@ export async function recordFairPlay(
   const would = resident ? wouldHave(verdict) : null;
   const added = await sql.first<{ id: number }>(
     `INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, keep_until, would)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-     ${once ? "WHERE NOT EXISTS (SELECT 1 FROM fairplay_matches WHERE user_id = ? AND lobby = ? AND played_at >= ?)" : ""} RETURNING id`,
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE}
+     ${once ? "AND NOT EXISTS (SELECT 1 FROM fairplay_matches WHERE user_id = ? AND lobby = ? AND played_at >= ?)" : ""} RETURNING id`,
     userId,
     match.lobby,
     match.mode,
@@ -917,8 +943,11 @@ export async function recordFairPlay(
     JSON.stringify(match.moves),
     now + (flagged ? FAIRPLAY.evidenceDays : FAIRPLAY.evidenceDaysUnflagged) * DAY,
     would,
+    userId,
     ...(once ? [userId, match.lobby, match.since] : []),
   );
+  // (Not written: deleted since the read above, or a retry's, below.)
+  if (!added && !(await sql.first(`SELECT 1 AS n WHERE ${ACCOUNT_THERE}`, userId))) return gone();
   // Residents (residents.ts): recorded as anyone's, and nothing more. No case opens or moves, no engine pool, no deep re-check; the new
   // account rule's pool, had it applied, is what the row would have done.
   if (resident) {

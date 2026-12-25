@@ -388,7 +388,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     card is one height in every mode, every list keeps its room, and a note is a toast over the page's bottom.
   - **Your own profile** (`screens/PlayerProfile.tsx`, from your own pawn; what a profile showed before the public one, Oct 28):
     your 1 v 1 rank's pill once you've played a ranked game (Oct 28: the rank shown everywhere), "Rating 1612" (the crowd
-    rating's number, no rank name) and "Top N%" (once `percentileMinPlayers` have ratings), your coins, Edit name & icon, locker,
+    rating's number, no rank name) and "Top N%" (once `percentileMinPlayers` have ratings; up to `percentileKeepMs` old from `percentileKeepFrom` of them), your coins, Edit name & icon, locker,
     Friends, the rating chart, stats (Crowd, Boss raid), "Boss tiers beaten" (online raids only: a solo win is the browser's word),
     recent matches, what you wear, a "1 V 1" section (your rank, tier, division and RP, or "Placement N/5", and your record), Quick
     chat, Settings; **View public profile** at its top opens yours as others see it. A bot or someone with no account gets a card

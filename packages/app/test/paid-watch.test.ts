@@ -4,7 +4,7 @@ import type { PaidAnswer } from "../src/payments.ts";
 
 /**
  * Back from Stripe's page (Dec 23; payments.ts watchPaid): asked until the payment is settled, soon and then more slowly, and at once when
- * the page is looked at again. And a Refund pressed again after no answer (refundPurchase).
+ * the page is looked at again. And a Refund or an item's Return pressed again after no answer (refundPurchase, returnShopItem).
  */
 const W = PAYMENTS.paidAsk;
 const PENDING = { status: "pending", message: "soon" };
@@ -123,4 +123,13 @@ it("a Refund with no answer, pressed again: it says so, and gets the refund made
   expect(await refundPurchase("A")).toEqual({ coins: 200, cents: 199 });
   await refundPurchase("A").catch(() => undefined);
   expect(sent.map((s) => s.body)).toEqual([{ order: "A" }, { order: "A", again: true }, { order: "A" }]);
+});
+
+it("an item's Return with no answer, pressed again: it gets the return made", async () => {
+  const { returnShopItem } = await import("../src/payments.ts");
+  answers = ["lost", { coins: 350 }, 409];
+  await returnShopItem("king-storm").catch(() => undefined);
+  expect(await returnShopItem("king-storm")).toEqual({ coins: 350 });
+  await returnShopItem("king-storm").catch(() => undefined);
+  expect(sent.map((s) => s.body)).toEqual([{ item: "king-storm" }, { item: "king-storm", again: true }, { item: "king-storm" }]);
 });

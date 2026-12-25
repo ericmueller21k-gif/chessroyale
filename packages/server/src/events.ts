@@ -280,7 +280,7 @@ export async function register(sql: Sql, user: User | null, id: string, country:
     `INSERT INTO event_entries (event_id, user_id, name, seed, registered_at, checked_in_at)
      SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM events WHERE id = ?1 AND (status = 'scheduled' OR (status = 'running' AND round < ?7)))
        AND (SELECT COUNT(*) FROM event_entries WHERE event_id = ?1 AND withdrawn_at IS NULL) < ?8
-       AND NOT ${CLASH("?9")}
+       AND NOT ${CLASH("?9")} AND EXISTS (SELECT 1 FROM users WHERE id = ?2)
      ON CONFLICT (event_id, user_id) DO UPDATE SET withdrawn_at = NULL, checked_in_at = COALESCE(excluded.checked_in_at, event_entries.checked_in_at)
        WHERE event_entries.withdrawn_at IS NOT NULL AND (SELECT status FROM events WHERE id = ?1) = 'scheduled'`,
     id,

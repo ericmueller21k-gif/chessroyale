@@ -1170,9 +1170,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const r = await refundComment(sql, current.id, b?.order, b?.comment);
       return r.ok ? json({ ok: true }) : json({ message: r.message }, 400);
     }
-    // POST /api/buy/return {item}: an item bought with coins returned for its coins (2 for life). Answers {coins}; refused, 409.
+    // POST /api/buy/return {item, again?}: an item bought with coins returned for its coins (2 for life). Answers {coins}; refused, 409.
+    // `again`: as a refund's.
     if (path === "/api/buy/return") {
-      const r = await returnItem(sql, current.id, b?.item, now);
+      const r = await returnItem(sql, current.id, b?.item, now, b?.again === true);
       return r.ok ? json({ coins: r.coins }) : json({ message: r.message }, 409);
     }
     // POST /api/buy/notice: the chargeback message seen (it shows once).
