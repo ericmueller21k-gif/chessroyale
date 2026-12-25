@@ -190,8 +190,17 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   await expect(page.getByTestId("home-tutorials")).toHaveText("Tutorial 5/5", { timeout: 30_000 });
   await crates();
   await expect(row).toBeVisible();
-  const again = page.waitForResponse("**/api/locker/open");
+  // (An item newer than the open page, an update while it's open: it says to reload, and the chest still waits.)
+  await page.route("**/api/locker/open", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { items: object[] };
+    await route.fulfill({ response, json: { ...body, items: body.items.map((i, n) => (n === 1 ? { ...i, def: "newer-than-this-page" } : i)) } });
+  }, { times: 1 });
   await open();
+  await expect(page.locator(".cox-status.error")).toHaveText("Reload to see your new item.");
+  // (Reload, where OK would be: the page loads again and the cards show by themselves.)
+  const again = page.waitForResponse("**/api/locker/open");
+  await page.getByRole("button", { name: "▶ Reload", exact: true }).click();
   await expect(page.locator(".cox-status")).toHaveText(/^1 of /);
   expect(((await (await again).json()) as { items: unknown[] }).items).toEqual(lost);
   await crates();

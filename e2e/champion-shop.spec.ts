@@ -337,17 +337,21 @@ test("a champion newer than the open page: the window says to reload, and no tap
     await r.fulfill({ response: res, json: { ...body, bought: { ...body.bought, champion: "someone-new" } } });
   });
   await buyIt.click();
+  // (Reload is in Buy's place.)
+  const again = pop.getByRole("button", { name: "Reload", exact: true });
   await expect(pop).toContainText(CHAMPION_LINES.reload);
-  await expect(buyIt).toBeDisabled();
+  await expect(buyIt).toHaveCount(0);
   await pop.getByRole("button", { name: "Cancel" }).click();
   await button.click();
   await expect(pop).toContainText(CHAMPION_LINES.reload);
-  await expect(buyIt).toBeDisabled();
+  await expect(buyIt).toHaveCount(0);
   expect(answered).toBe(1);
   expect((await champions(page)).coins).toBe(price * 2);
   // Loaded again, he's yours and Buy is back.
   await page.unroute("**/api/shop/champion");
-  await openTab();
+  await again.click();
+  await expect(pop).toHaveCount(0);
+  await page.getByRole("tab", { name: "Champions", exact: true }).click();
   await button.click();
   await expect(buyIt).toBeEnabled();
 });

@@ -103,6 +103,58 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
+  it("the server failing mid-search (an update restarts the matchmaker under the ask it's holding): asked again, the first ask too; a paused mode and a server that stays down are said", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.useFakeTimers();
+    try {
+      const down = [500, { message: "Couldn't find a match. Try again." }] as const;
+      const on = [200, { searching: true, ticket: "t-1" }] as const;
+      const { RANKED_1V1 } = await import("@chessroyale/core");
+      const run = async (answers: (readonly [number, object])[]) => {
+        const asked: string[] = [];
+        vi.stubGlobal("fetch", async (url: string) => {
+          asked.push(url);
+          const [status, body] = answers.shift() ?? down;
+          return new Response(JSON.stringify(body), { status });
+        });
+        vi.resetModules();
+        const { DuelQueue } = await import("../src/duel.ts");
+        const q = new DuelQueue();
+        void q.start();
+        await vi.advanceTimersByTimeAsync(120_000);
+        return { asked: plain(asked), state: q.state };
+      };
+      const back = await run([on, down, [502, {}], [200, { expired: true }], down, on, [200, { code: "ABCDE" }]]);
+      expect(back.asked).toEqual(["search=TAB-1", "ticket=t-1", "ticket=t-1", "ticket=t-1", "search=TAB-1", "search=TAB-1", "ticket=t-1"].map((q) => `/api/1v1/play?${q}`));
+      expect(back.state).toEqual({ kind: "found", code: "ABCDE" });
+      // (The first ask is held as every other is, the screen already searching: the same search, by its name.)
+      const first = await run([down, on, [200, { code: "ABCDE" }]]);
+      expect(first.asked).toEqual(["search=TAB-1", "search=TAB-1", "ticket=t-1"].map((q) => `/api/1v1/play?${q}`));
+      expect(first.state).toEqual({ kind: "found", code: "ABCDE" });
+      // (A 503 that says why is the server's own answer: a paused mode, ranked off.)
+      const paused = await run([on, [503, { message: "Paused." }], on]);
+      expect([paused.asked.length, paused.state.kind]).toEqual([2, "refused"]);
+      const gone = await run([on]);
+      expect([gone.asked.length, gone.state.kind]).toEqual([2 + RANKED_1V1.searchRetries, "refused"]);
+      // ("Reconnecting…" while it asks again, however many fail, until an answer comes.)
+      const answers: (readonly [number, object])[] = [on, down, down, on];
+      vi.stubGlobal("fetch", async () => {
+        const next = answers.shift();
+        return next ? new Response(JSON.stringify(next[1]), { status: next[0] }) : new Promise(() => undefined);
+      });
+      const { DuelQueue } = await import("../src/duel.ts");
+      const q = new DuelQueue();
+      void q.start();
+      for (const lost of [true, true, undefined]) {
+        await vi.advanceTimersByTimeAsync(lost ? 1500 : 2000);
+        expect([q.state.kind, (q.state as { lost?: boolean }).lost]).toEqual(["searching", lost]);
+      }
+      q.cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("no answer from the server: the search goes on, and says so until one comes (Dec 24: it looked like waiting for a player)", async () => {
     vi.stubGlobal("location", { search: "" });
     vi.useFakeTimers();

@@ -84,7 +84,7 @@ export const CHAMPION_LINES = {
   noBuying: "Champions can't be bought with coins in your country.",
   again: "A champion and color you already have rolls again, so the odds move as you collect them.",
   /** Bought, but newer than the page that's open (left open over an update): it can't be drawn until a reload. */
-  reload: "Reload the page to see your new champion.",
+  reload: "Reload to see your new champion.",
   /** The opening's file didn't come, so no buy was sent. */
   noOpening: "Check your connection, reload the page and try again. No coins were spent.",
 } as const;

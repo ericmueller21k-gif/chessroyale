@@ -16,6 +16,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Light the free starter) and chat packs (not equipped: you use every pack you own). Prices in coins (God King effects `SHOP.godKing`, 300-400; chat packs `QUICK_CHAT.packPrices`, 100-150; both since Nov 18); `SHOP_FREE` is
   on (its items are free: "Get · Free"; the "free while we test" note is gone since Nov 9). The pawn hats it used to sell are Beta crate items now (Oct 11, 2026); the shop
   is kept for God King packs and, later, things like boss and attack animations.
+- **An item newer than the open page** (an update while it's open, [2026-12-24-updates-under-open-pages.md](../decisions/2026-12-24-updates-under-open-pages.md)): a
+  crate, the Forge Crate and the Welcome Chest say "Reload to see your new item.", with Reload in Done's place; each one's reveal shows by itself after it. A champion's window has Reload in Buy's place, the capsule's in Open's.
 - **The Welcome Chest** (Dec 23, behind `TUTORIAL.live`; [2026-12-23-welcome-chest.md](../decisions/2026-12-23-welcome-chest.md)): for finishing all five tutorials, once an account ever:
   a random item a slot, never a ride, never tradeable or forged. No table: its one op, `welcome-chest:<ledger id>`, is its state. `/?chest=earned` opens it on a test server.
 - **The locker's All / Tradeable / Not tradeable row** (Dec 23): over the items, on every tab that lists items (Boards and Champions have their own choices there); not remembered.

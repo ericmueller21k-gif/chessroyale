@@ -2912,3 +2912,43 @@ test("a Welcome Crate's page in light (Dec 22): \"Possible rides\" is pale on th
   const color = await page.getByRole("heading", { name: "Possible rides" }).evaluate((el) => getComputedStyle(el).color.match(/\d+/g)!.slice(0, 3).map(Number));
   expect(Math.min(...color)).toBeGreaterThan(180);
 });
+
+test("an item newer than the open page (an update while it's open): the crate says to reload, and its reveal waits for that", { tag: "@phone-only" }, async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "opener");
+  await giveCrates(page, "winter-1", 2, 2);
+  // (The server's answer and its locker name an item this page doesn't have, as an older page sees one the update added.)
+  let real = "";
+  await page.route("**/api/locker/open", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const id = body.item.id as string;
+    real = body.item.def;
+    const newer = <T extends { id: string; def: string }>(i: T) => (i.id === id ? { ...i, def: "newer-than-this-page" } : i);
+    await route.fulfill({ response, json: { ...body, opened: undefined, item: newer(body.item), locker: { ...body.locker, items: body.locker.items.map(newer) } } });
+  });
+  await page.goto("/shop?crates");
+  await page.getByRole("button", { name: /Winter Crate/ }).first().click();
+  await page.getByRole("button", { name: /^▶ Open · 1 key/ }).click();
+  const said = page.locator(".cox-status.error");
+  await expect(said).toHaveText("Reload to see your new item.", { timeout: 15_000 });
+  // Back, to another tab and to the crates again, in the same page: they show, as they did.
+  await page.goBack();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await page.getByRole("tab", { name: "Crates", exact: true }).click();
+  await expect(page.getByRole("region", { name: "More crates" })).toBeVisible();
+  await expect(page.locator(".crate-opening")).toHaveCount(0);
+  // The next one is the same, and Reload, where Done was, loads the page again: a page that knows the item shows its reveal.
+  await page.getByRole("button", { name: /Winter Crate/ }).first().click();
+  await page.getByRole("button", { name: /^▶ Open · 1 key/ }).click();
+  await expect(said).toBeVisible({ timeout: 15_000 });
+  await page.evaluate((def) => {
+    const kept = JSON.parse(localStorage.getItem("hunchess-crate-unseen")!);
+    localStorage.setItem("hunchess-crate-unseen", JSON.stringify({ ...kept, item: { ...kept.item, def } }));
+  }, real);
+  await page.getByRole("button", { name: "▶ Reload", exact: true }).click();
+  await expect(page.locator(".reveal-card .reveal-name")).toContainText(itemDef(real)!.name, { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});

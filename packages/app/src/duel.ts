@@ -1099,6 +1099,8 @@ export class DuelQueue {
   /** Test switches, read once (the address changes as you browse): a pool of its own, each side's clock. */
   private readonly test: Record<string, string>;
   private stopped = false;
+  /** How many more times in a row a failing server is asked again. */
+  private retries: number = RANKED_1V1.searchRetries;
   private listeners = new Set<() => void>();
 
   /**
@@ -1240,6 +1242,14 @@ export class DuelQueue {
         await new Promise((r) => setTimeout(r, body.retryMs ?? 3000));
         continue;
       }
+      // (The server failed under the search, Dec 24: every update restarts the matchmaker, which holds an ask nearly all the time, the
+      // first too. Asked again, as after a dropped connection. A 503 that says why is its own answer: a paused mode, ranked off.)
+      if (res.status >= 500 && !(res.status === 503 && body.message) && this.retries > 0) {
+        this.retries--;
+        this.setLost(true);
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
       if (!res.ok) {
         const why = { ...(body.banned ? { banned: true } : {}), ...(res.status === 401 ? { signIn: true } : {}) };
         return this.set(body.message ? { kind: "refused", message: fromServer(body.message), ...why } : refusedAs("duel.noMatch", why));
@@ -1248,6 +1258,7 @@ export class DuelQueue {
         this.stopped = true;
         return this.set({ kind: "found", code: body.code, ...(body.back ? { back: true } : {}) });
       }
+      this.retries = RANKED_1V1.searchRetries;
     }
   }
 
