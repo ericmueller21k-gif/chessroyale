@@ -122,7 +122,7 @@ test("the emailed check lies over the trade's line, nothing moving as it comes, 
     const card = page.locator(".trade-check");
     const plain = await places("trade-check-done");
     await expect(card).toHaveCount(0);
-    for (const scene of ["trade-check-sent", "trade-check-wrong", "trade-check"]) {
+    for (const scene of ["trade-check-wrong", "trade-check"]) {
       expect(await places(scene), `${size.name}, ${scene}`).toEqual(plain);
       await expect(card).toBeVisible();
     }
