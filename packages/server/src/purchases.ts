@@ -1345,7 +1345,7 @@ async function missing(sql: Sql, paymentIntent: string, atStripe: OursAtStripe, 
     paymentIntent,
   );
   if (!p) return null;
-  const rows = await sql.all<{ kind: string; status: string; cents: number; stripe_ref: string | null; created_at: number }>("SELECT kind, status, cents, stripe_ref, created_at FROM refunds WHERE session_id = ?", p.session_id);
+  const rows = await sql.all<{ kind: string; status: string; cents: number; stripe_ref: string | null; created_at: number }>("SELECT kind, status, cents, stripe_ref, created_at FROM refunds WHERE session_id = ? AND kind != 'chargeback'", p.session_id);
   const never = rows.some((r) => r.kind === "unclaimed");
   const coming = rows.filter((r) =>
     r.status === "pending"
@@ -1382,7 +1382,7 @@ export async function handLine(sql: Sql, paymentIntent: string, id: string, atSt
 export async function failedLine(sql: Sql, paymentIntent: string, id: string, cents: number, atStripe: OursAtStripe, charged: number, now: number): Promise<string> {
   const m = await missing(sql, paymentIntent, atStripe, charged, now);
   if (!m && (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ? AND status = 'disputed'", paymentIntent)))
-    return `stripe: refund ${id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe`;
+    return `stripe: refund ${id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe. If the bank closes it in our favor, send its ${cents} cents by hand then`;
   if (m && !m.coming && !m.never && atStripe.some((x) => x.id === id && !x.key) && !m.rows.some((r) => r.stripe_ref === id) && m.short <= m.slack)
     return `stripe: refund ${id} failed, so its money didn't go back, and our records don't count it. Send its ${cents} cents by hand in Stripe's Dashboard, unless that's been done since`;
   if (m && m.short <= m.slack) return `stripe: refund ${id} failed. Send nothing by hand: ${m.coming ? "a refund of ours still goes by itself" : "the buyer has back all we owe"}`;
@@ -2053,10 +2053,8 @@ export async function undoChargeback(
       adminLogRow(by, user ?? DELETED, "undo chargeback", detail(plan), now, mine, cond("?", `undo:${nonce}`), reason),
       stmt("UPDATE refunds SET status = 'won' WHERE op_id = ? AND status = ?", plan.opId, `new:${nonce}`),
     ]);
-    // (Ours by its log row; a deleted account's has no op_id, and two presses there both answer what was done.)
-    const ours = user
-      ? await sql.first("SELECT 1 AS ok FROM payments_log WHERE op_id = ?", `undo:${nonce}`)
-      : await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ? AND status = 'won'", plan.opId);
+    // (Ours by its log row: an account deleted meanwhile fails the guard above, and the next pass writes the row as the deleted one's.)
+    const ours = await sql.first("SELECT 1 AS ok FROM payments_log WHERE op_id = ?", `undo:${nonce}`);
     if (!ours) continue;
     let sent = 0;
     for (const o of plan.owed) if (await sendMoney(sql, p, o.kind, o.cents, send, { since: o.pressed })) sent++;

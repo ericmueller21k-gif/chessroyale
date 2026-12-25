@@ -563,7 +563,7 @@ describe("deleting the account, and Download my data", () => {
         },
         expect.objectContaining({ session_id: "cs_test_B", status: "pending", remaining: 0, created_at: iso(T0 + 2), paid_at: null }),
       ],
-      refunds: [{ session_id: "cs_test_A", kind: "coins", cents: 0, coins: 0, stripe_ref: "re_1", status: "done", comment: "Not for me.", created_at: iso(T0 + 3) }],
+      refunds: [{ session_id: "cs_test_A", kind: "coins", cents: 0, coins: 0, stripe_ref: "re_1", status: "done", comment: "Not for me.", counted: null, hold_before: null, hold_after: null, created_at: iso(T0 + 3) }],
       // (What an admin did to its payments, PR 10: none here; payments-admin.test.ts has one.)
       adminActions: [],
       // (Its email or Google id wasn't a closed account's: closed-accounts.test.ts has one that was.)

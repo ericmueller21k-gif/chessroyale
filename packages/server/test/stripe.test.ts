@@ -4,8 +4,9 @@ import { buyKey, createGuest, createSession, ensureSchema, sessionsEndedSoFar, s
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
 import { chargeback, claimRefund, creditPurchase, orderNumber, refundCoins, retryRefunds, stuckRefunds, type SendRefund } from "../src/purchases.ts";
+import { PAY_LINES, undoOrder } from "../src/payments-admin.ts";
 import { answerBand, recordCheckout } from "./buying.ts";
-import { checkoutKey, formBody, forgetTax, isTestKey, paidSession, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
+import { checkoutKey, disputeAsker, formBody, forgetTax, isTestKey, paidSession, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -18,6 +19,7 @@ import { memoryDb } from "./memory-db.ts";
 
 const T0 = Date.UTC(2026, 11, 13, 12, 0);
 const MIN = 60_000;
+const HOUR = 60 * MIN;
 const DAY = 86_400_000;
 const KEY = "sk_test_51FakeKeyForTests";
 const WHSEC = "whsec_testSigningSecret";
@@ -63,6 +65,7 @@ interface Seen {
 function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
   const sessions = new Map<string, Record<string, unknown>>();
   const refunds: Record<string, unknown>[] = [];
+  const disputes: { id: string; payment_intent: string; status: string }[] = [];
   const byKey = new Map<string, { sent: string; body: unknown }>();
   const seen: Seen[] = [];
   let n = 0;
@@ -120,6 +123,9 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
       const pi = params.get("payment_intent");
       return reply({ object: "list", data: refunds.filter((r) => r.payment_intent === pi).reverse(), has_more: false, url: "/v1/refunds" });
     }
+    if (method === "GET" && url.pathname === "/v1/disputes") return reply({ object: "list", data: disputes.filter((d) => d.payment_intent === params.get("payment_intent")), has_more: false, url: "/v1/disputes" });
+    const dp = method === "GET" ? url.pathname.match(/^\/v1\/disputes\/([^/]+)$/) : null;
+    if (dp) return disputes.some((d) => d.id === dp[1]) ? reply(disputes.find((d) => d.id === dp[1])) : fail(404, "resource_missing", "No such dispute");
     if (method === "POST" && url.pathname === "/v1/refunds") {
       // (No amount: the rest of the charge, as Stripe does: the session's total less what's refunded and holding.)
       const pi = params.get("payment_intent");
@@ -137,6 +143,7 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
     seen,
     sessions,
     refunds,
+    disputes,
     /** The buyer paid on Stripe's page: complete and paid, a payment intent with its charge (the card's country), the tax. */
     pay(id: string, o: { country?: string; tax?: number; subtotal?: number; currency?: string } = {}) {
       const session = sessions.get(id)!;
@@ -855,7 +862,7 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     // (On a payment the bank disputes, the money is the bank's.)
     await d.hears("charge.dispute.created", { id: "dp_test_9", created: opened, status: "needs_response" }, T0 + 5 * MIN);
     await d.hears("refund.failed", { id: r.id, status: "failed", amount: 1079 }, T0 + 6 * MIN);
-    expect(d.alerts.slice(1)).toEqual([`stripe: refund ${r.id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe`]);
+    expect(d.alerts.slice(1)).toEqual([`stripe: refund ${r.id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe. If the bank closes it in our favor, send its ${r.amount} cents by hand then`]);
   });
 
   it("a payment above our price, cut off before its refund was written, then partly sent back by hand: the rest still goes (Dec 24)", async () => {
@@ -1052,6 +1059,61 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     const order = await orderNumber(id);
     expect(alerts.slice(1)).toEqual([expect.stringContaining(`disputes order ${order} again (dispute dp_test_b)`), expect.stringContaining(`disputes order ${order} again (an appeal of dispute dp_test_a)`)]);
     expect([(await rowOf(sql, id))!.status, await counts()]).toEqual(["disputed", { counted: 1, chargebacks: 1 }]);
+  });
+
+  /** A purchase of 1,100 coins paid, disputed (dp_test_a) and won, its chargeback undone by an admin. `says`: an event of a dispute, as Stripe has it now. */
+  async function undoneOne(email: string) {
+    const d = await paidUnheard(email);
+    const says = async (id: string, status: string, at: number, type = "updated", now = status) => {
+      const had = d.stripe.disputes.find((x) => x.id === id);
+      if (had) had.status = now;
+      else d.stripe.disputes.push({ id, payment_intent: d.pi, status: now });
+      return d.hears(`charge.dispute.${type}`, { id, created: opened, status }, at);
+    };
+    const undo = async (at: number) => undoOrder(d.sql, "admin:eric@example.com", d.who.id, await orderNumber(d.id), "The bank sided with us", at, disputeAsker(env, d.stripe.fetcher), refundSender(env, d.stripe.fetcher));
+    await says("dp_test_a", "needs_response", T0 + 3 * MIN, "created");
+    expect(await undo(T0 + HOUR)).toBe(PAY_LINES.stillOpen);
+    await says("dp_test_a", "won", T0 + DAY, "closed");
+    expect(d.alerts.splice(0)).toEqual([expect.stringContaining(`Find order ${await orderNumber(d.id)} on the Payments tab (/admin/payments): if it's marked disputed there, Undo chargeback gives its coins back`)]);
+    expect(await undo(T0 + DAY + MIN)).toMatch(/^Undid the chargeback .*: 1,100 coins given back/);
+    const state = async () => [(await rowOf(d.sql, d.id))!.status, await coinsOf(d.sql, d.who.id), await d.counts()];
+    expect(await state()).toEqual(["paid", 1100, { counted: 0, chargebacks: 0 }]);
+    return { ...d, says, undo, state };
+  }
+
+  it("after a chargeback is undone: a late or repeated event of the dispute we won changes nothing (Dec 25)", async () => {
+    const d = await undoneOne("ann@example.com");
+    for (const [type, status] of [["created", "needs_response"], ["updated", "under_review"], ["funds_withdrawn", "needs_response"]] as const) expect(await d.says("dp_test_a", status, T0 + 2 * DAY, type, "won")).toBe(200);
+    expect([await d.state(), d.alerts]).toEqual([["paid", 1100, { counted: 0, chargebacks: 0 }], []]);
+    // (Stripe can't be asked: nothing is guessed, and Stripe sends the event again.)
+    d.stripe.disputes.length = 0;
+    await expect(d.hears("charge.dispute.updated", { id: "dp_test_a", created: opened, status: "needs_response" }, T0 + 2 * DAY)).rejects.toThrow("resource_missing");
+    expect(await d.state()).toEqual(["paid", 1100, { counted: 0, chargebacks: 0 }]);
+  });
+
+  it("after a chargeback is undone: an appeal of it, or another dispute, is a new chargeback, told once, and can be undone too (Dec 25)", async () => {
+    for (const [id, status, type] of [["dp_test_a", "appeal_needs_response", "updated"], ["dp_test_b", "needs_response", "created"]] as const) {
+      const d = await undoneOne("ann@example.com");
+      for (let i = 0; i < 2; i++) expect(await d.says(id, status, T0 + 3 * DAY + i * MIN, type)).toBe(200);
+      expect(await d.state(), id).toEqual(["disputed", 0, { counted: 1, chargebacks: 1 }]);
+      expect(d.alerts, id).toEqual([expect.stringContaining(`(dispute ${id}) after its chargeback was undone. It's a new chargeback: 1100 coins were taken`)]);
+      expect(await d.sql.all("SELECT status, stripe_ref FROM refunds ORDER BY created_at")).toEqual([{ status: "won", stripe_ref: "dp_test_a" }, { status: "lost", stripe_ref: id }]);
+      expect(await d.undo(T0 + 4 * DAY)).toBe(PAY_LINES.stillOpen);
+      await d.says(id, "won", T0 + 5 * DAY, "closed");
+      expect(await d.undo(T0 + 5 * DAY + MIN)).toMatch(/^Undid/);
+      expect(await d.state(), id).toEqual(["paid", 1100, { counted: 0, chargebacks: 0 }]);
+    }
+  });
+
+  it("a second dispute still open, or lost: the first one won undoes nothing (Dec 25)", async () => {
+    const d = await undoneOne("ann@example.com");
+    await d.says("dp_test_b", "needs_response", T0 + 3 * DAY, "created");
+    await d.says("dp_test_c", "needs_response", T0 + 3 * DAY, "created");
+    await d.says("dp_test_b", "won", T0 + 4 * DAY, "closed");
+    expect(await d.undo(T0 + 4 * DAY)).toBe(PAY_LINES.stillOpen);
+    await d.says("dp_test_c", "lost", T0 + 4 * DAY, "closed");
+    expect(await d.undo(T0 + 5 * DAY)).toBe(PAY_LINES.lost);
+    expect(await d.state()).toEqual(["disputed", 0, { counted: 1, chargebacks: 1 }]);
   });
 
   it("charge.dispute.created: a chargeback, opened at the dispute's own time (seconds × 1000)", async () => {
