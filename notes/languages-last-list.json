@@ -1,0 +1,2357 @@
+{
+ "new": [
+  {
+   "area": "boss",
+   "key": "boss.short.tapABoard",
+   "en": "Tap a board."
+  },
+  {
+   "area": "boss",
+   "key": "boss.nth.first",
+   "en": "1st"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.strikes",
+   "en": "{champion|He|She} strikes[ the boss]!"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.clockStopped",
+   "en": "Clock stopped."
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.hurryUp",
+   "en": "Hurry up!"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.movedAgain",
+   "en": "He moved again?!"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.thinking",
+   "en": "{boss}[+ is thinking]…"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.outOfTries",
+   "en": "Out of tries."
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.pickedOf",
+   "en": "{n}/{of}[+ picked]"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.waitingOthers",
+   "en": " · Waiting for the others"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.getReady",
+   "en": "Get ready…"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.strikeCalled",
+   "en": "Strike called."
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.strikeNeeds",
+   "en": "{n}/{of} needed.[ Pick your move.]"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.takeDuel",
+   "en": "[Take one of his {count} duels.|Take a duel.]"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.pickIn",
+   "en": "Your pick is in."
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.lastBulb",
+   "en": "Your last bulb is out."
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.darkMoves",
+   "en": "The dark moves for you."
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.bulbOut",
+   "en": "Bulb out · {n} left"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.darkCost",
+   "en": "−{cost} · {n} {n|try|tries} left"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.intoDark",
+   "en": "Into the dark…"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.top3",
+   "en": "Top 3"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.asking",
+   "en": "Asking[+ the engine]…"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.staggered",
+   "en": "[Boss staggered.|Staggered.]"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.blunder",
+   "en": "[Blunder: ]{move}"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.chances",
+   "en": "[Your chances {from}% → {to}%][+|Chances ][|{from}→{to}%]"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.losesGame",
+   "en": "[Throws the game away|Loses the game]"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.takesBlow",
+   "en": "{champion|He|She} takes [the blow|it]!"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.backUp",
+   "en": "[{name}|{champion|He|She}] is back up"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.fallen",
+   "en": "[{name}|{champion|He|She}] has fallen"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.takenBack",
+   "en": "{move} [is ]taken back"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.leavesYou",
+   "en": "[{champion|He|She} leaves you ]{bolt}×{n}[+| for you]"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.powerUps",
+   "en": "power-ups"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.pickAgain",
+   "en": "Pick again"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.crowdPicksAgain",
+   "en": "[The crowd picks|Pick] again"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.answers",
+   "en": "[{name}|{champion|He|She}] answers[ the call]…"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.counting",
+   "en": "Counting[ the votes]…"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.kingPlays",
+   "en": "[{name}|{champion|He|She}] plays {move}"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.crowdPlays",
+   "en": "Crowd[ plays|:] {move}"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.watched",
+   "en": "[You watched · best |Best: ]{move}"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.calledNoScore",
+   "en": "[{n} of {of} called {champion|him|her} · ]no score"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.youCalledNoScore",
+   "en": "[You called {champion|him|her} · ]no score"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.noMove",
+   "en": "No move from you."
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.bestMove",
+   "en": "Best move"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.bestWas",
+   "en": "Best was {move}"
+  },
+  {
+   "area": "boss",
+   "key": "boss.dock.youMove",
+   "en": " · You: {move}"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderLoses.n",
+   "en": "loses your knight"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderLoses.b",
+   "en": "loses your bishop"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderLoses.r",
+   "en": "loses your rook"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderLoses.q",
+   "en": "loses your queen"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderMate",
+   "en": "allows mate"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderChances",
+   "en": "your chances {from}% → {to}%"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderAway",
+   "en": "throws the game away"
+  },
+  {
+   "area": "boss",
+   "key": "boss.chancesChange",
+   "en": "{from}% → {to}%"
+  },
+  {
+   "area": "boss",
+   "key": "boss.replyWins.n",
+   "en": "wins your knight"
+  },
+  {
+   "area": "boss",
+   "key": "boss.replyWins.b",
+   "en": "wins your bishop"
+  },
+  {
+   "area": "boss",
+   "key": "boss.replyWins.r",
+   "en": "wins your rook"
+  },
+  {
+   "area": "boss",
+   "key": "boss.replyWins.q",
+   "en": "wins your queen"
+  },
+  {
+   "area": "boss",
+   "key": "boss.replyCheckmate",
+   "en": "checkmate"
+  },
+  {
+   "area": "boss",
+   "key": "boss.replyMateIn",
+   "en": "mate in {n}"
+  },
+  {
+   "area": "boss",
+   "key": "boss.blunderMove",
+   "en": "Move {n}: {move}??"
+  },
+  {
+   "area": "boss",
+   "key": "boss.barBoss",
+   "en": "BOSS"
+  },
+  {
+   "area": "boss",
+   "key": "boss.barPhase2",
+   "en": "Phase 2"
+  },
+  {
+   "area": "boss",
+   "key": "boss.barPhase2Small",
+   "en": "phase 2"
+  },
+  {
+   "area": "boss",
+   "key": "boss.wonOf",
+   "en": "{n} of {of} won"
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.wonMark",
+   "en": "You won this board."
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.pickMove",
+   "en": "Tap the board {champion|he|she} plays on."
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.pickStrike",
+   "en": "Tap the board {champion|he|she} strikes."
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.resignNote",
+   "en": "Both games end here, and the match counts as a loss."
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.won",
+   "en": "You won both boards!"
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.draw",
+   "en": "A draw loses the match."
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.time",
+   "en": "Your clock ran out."
+  },
+  {
+   "area": "boss",
+   "key": "boss.two.left",
+   "en": "It counts as a loss."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.losePiece",
+   "en": "Lose a piece."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.castle",
+   "en": "Castle."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.samePieceTwice",
+   "en": "Move the same piece twice in a row."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.samePiece",
+   "en": "Move the same piece {n} times in a row."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.checks",
+   "en": "Give check {n} times."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.pawnCaptures",
+   "en": "Capture with a pawn twice."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.pawns",
+   "en": "Capture {n} pawns."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.rooks",
+   "en": "Capture both of their rooks."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.bishops",
+   "en": "Capture both of their bishops."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.knights",
+   "en": "Capture both of their knights."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.queen",
+   "en": "Capture their queen."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.promote",
+   "en": "Promote a pawn."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.enPassant",
+   "en": "Capture en passant."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.queenStays",
+   "en": "Win without moving your queen."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.quickWin",
+   "en": "Win in {n} moves or fewer."
+  },
+  {
+   "area": "boss",
+   "key": "boss.goal.loseQueen",
+   "en": "Lose your queen."
+  },
+  {
+   "area": "chat",
+   "key": "chat.closeChat",
+   "en": "Close chat"
+  },
+  {
+   "area": "coins",
+   "key": "coins.picked",
+   "en": "You picked {month} {year}. Is that right?"
+  },
+  {
+   "area": "coins",
+   "key": "coins.change",
+   "en": "Change"
+  },
+  {
+   "area": "common",
+   "key": "common.first",
+   "en": "#1"
+  },
+  {
+   "area": "common",
+   "key": "common.turnSoundOn",
+   "en": "Turn sound on"
+  },
+  {
+   "area": "common",
+   "key": "common.turnSoundOff",
+   "en": "Turn sound off"
+  },
+  {
+   "area": "common",
+   "key": "common.soundOn",
+   "en": "Sound on"
+  },
+  {
+   "area": "common",
+   "key": "common.soundOff",
+   "en": "Sound off"
+  },
+  {
+   "area": "common",
+   "key": "common.threat",
+   "en": "Threat {n}"
+  },
+  {
+   "area": "common",
+   "key": "common.yourProfile",
+   "en": "Your profile"
+  },
+  {
+   "area": "common",
+   "key": "common.profileOf",
+   "en": "{name}'s profile"
+  },
+  {
+   "area": "common",
+   "key": "common.difficultyLabel",
+   "en": "Difficulty"
+  },
+  {
+   "area": "crates",
+   "key": "crates.etchingNoBoards",
+   "en": "Boards never come with one."
+  },
+  {
+   "area": "crates",
+   "key": "crates.reload",
+   "en": "Reload to see your new item."
+  },
+  {
+   "area": "crates",
+   "key": "crates.fromShop",
+   "en": "From the shop"
+  },
+  {
+   "area": "crates",
+   "key": "crates.kingEffect",
+   "en": "God King effect"
+  },
+  {
+   "area": "crates",
+   "key": "crates.on",
+   "en": "On"
+  },
+  {
+   "area": "crates",
+   "key": "crates.moreKingEffects",
+   "en": "More God King effects in the {shop}"
+  },
+  {
+   "area": "crates",
+   "key": "crates.shopLink",
+   "en": "Shop ›"
+  },
+  {
+   "area": "crowd",
+   "key": "crowd.onTeam",
+   "en": "You're on {team}"
+  },
+  {
+   "area": "handbook",
+   "key": "handbook.backToTop",
+   "en": "Back to top"
+  },
+  {
+   "area": "handbook",
+   "key": "handbook.credits",
+   "en": "Credits and licenses"
+  },
+  {
+   "area": "home",
+   "key": "home.rankedEmail",
+   "en": "Confirm your email to play ranked 1 v 1."
+  },
+  {
+   "area": "home",
+   "key": "home.squadsPartyHint",
+   "en": "Bots fill the empty seats in your lobby after {s} s"
+  },
+  {
+   "area": "home",
+   "key": "home.dungeonHead",
+   "en": "DUNGEON"
+  },
+  {
+   "area": "home",
+   "key": "home.townHead",
+   "en": "TOWN"
+  },
+  {
+   "area": "ladder",
+   "key": "ladder.empty",
+   "en": "Nobody is on the ladder yet."
+  },
+  {
+   "area": "landing",
+   "key": "landing.carousel",
+   "en": "carousel"
+  },
+  {
+   "area": "landing",
+   "key": "landing.slide",
+   "en": "slide"
+  },
+  {
+   "area": "match",
+   "key": "match.outShort",
+   "en": "out"
+  },
+  {
+   "area": "match",
+   "key": "match.connected",
+   "en": "connected"
+  },
+  {
+   "area": "match",
+   "key": "match.disconnected",
+   "en": "disconnected"
+  },
+  {
+   "area": "notices",
+   "key": "notices.pageFailed",
+   "en": "HunChess couldn't load this page just now. Please try again."
+  },
+  {
+   "area": "notices",
+   "key": "notices.notSent",
+   "en": "Couldn't send the report. Try again."
+  },
+  {
+   "area": "notices",
+   "key": "notices.notSentOffline",
+   "en": "Couldn't send the report. Check your connection and try again."
+  },
+  {
+   "area": "profile",
+   "key": "profile.nameOnce",
+   "en": "You can change your name once."
+  },
+  {
+   "area": "profile",
+   "key": "profile.nameUsed",
+   "en": "You've used your one name change."
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.pencil",
+   "en": "Pencil"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.eraser",
+   "en": "Eraser"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.fill",
+   "en": "Fill"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.picker",
+   "en": "Pick a color from the drawing"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.canvas",
+   "en": "Your icon, {n} by {n} pixels"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.tools",
+   "en": "Drawing tools"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.brush",
+   "en": "Brush {n} {n|pixel|pixels}"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.undo",
+   "en": "Undo"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.clear",
+   "en": "Clear"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.color",
+   "en": "Color"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.anyColor",
+   "en": "Any color"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.customColor",
+   "en": "Custom color"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.saving",
+   "en": "Saving…"
+  },
+  {
+   "area": "profile",
+   "key": "profile.icon.save",
+   "en": "Save icon"
+  },
+  {
+   "area": "queue",
+   "key": "queue.squads",
+   "en": "Squads · 8 squads of 4"
+  },
+  {
+   "area": "scoresheets",
+   "key": "scoresheets.xpMark",
+   "en": "XP"
+  },
+  {
+   "area": "server",
+   "key": "server.buy.province",
+   "en": "Coin packs aren't sold in your province yet. You can still earn coins by playing."
+  },
+  {
+   "area": "server",
+   "key": "server.ageClosed",
+   "en": "Accounts are for players {age} and older, so we've closed this one. It will be deleted in {days} {days|day|days}. Picked the wrong birthday? Email support@hunchess.com before then."
+  },
+  {
+   "area": "server",
+   "key": "server.ageClosedToday",
+   "en": "Accounts are for players {age} and older, so we've closed this one. It will be deleted today. Picked the wrong birthday? Email support@hunchess.com before then."
+  },
+  {
+   "area": "server",
+   "key": "server.rankedEmail",
+   "en": "Confirm your email to play ranked 1 v 1."
+  },
+  {
+   "area": "server",
+   "key": "server.nameUsed",
+   "en": "You've used your one name change."
+  },
+  {
+   "area": "server",
+   "key": "server.nameTaken",
+   "en": "That username is taken. Try another."
+  },
+  {
+   "area": "server",
+   "key": "server.nameNoAt",
+   "en": "A username can't have an @ in it."
+  },
+  {
+   "area": "settings",
+   "key": "settings.password",
+   "en": "Password"
+  },
+  {
+   "area": "settings",
+   "key": "settings.passwordHas",
+   "en": "You can sign in with your username and password."
+  },
+  {
+   "area": "settings",
+   "key": "settings.passwordNone",
+   "en": "Set one to sign in with your username."
+  },
+  {
+   "area": "settings",
+   "key": "settings.passwordSet",
+   "en": "Set"
+  },
+  {
+   "area": "settings",
+   "key": "settings.passwordChange",
+   "en": "Change"
+  },
+  {
+   "area": "settings",
+   "key": "settings.passwordSetIt",
+   "en": "Set a password"
+  },
+  {
+   "area": "settings",
+   "key": "settings.passwordChangeIt",
+   "en": "Change your password"
+  },
+  {
+   "area": "settings",
+   "key": "settings.yourEmail",
+   "en": "Your email"
+  },
+  {
+   "area": "settings",
+   "key": "settings.yourEmailNone",
+   "en": "Add one to play ranked 1 v 1 and to get back in if you forget your password."
+  },
+  {
+   "area": "settings",
+   "key": "settings.yourEmailAdd",
+   "en": "Add"
+  },
+  {
+   "area": "settings",
+   "key": "settings.yourEmailTyped",
+   "en": "Not confirmed."
+  },
+  {
+   "area": "settings",
+   "key": "settings.yourEmailConfirm",
+   "en": "Confirm"
+  },
+  {
+   "area": "settings",
+   "key": "settings.showFlagInfo",
+   "en": "Your country's flag shows after your name in 1 v 1 games."
+  },
+  {
+   "area": "settings",
+   "key": "settings.pickCountry",
+   "en": "Pick a country"
+  },
+  {
+   "area": "settings",
+   "key": "settings.noVibrationPhone",
+   "en": "Not available on iPhone."
+  },
+  {
+   "area": "settings",
+   "key": "settings.noVibration",
+   "en": "Not available on this device."
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.classicKnock",
+   "en": "Classic knock"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.classicLight",
+   "en": "Classic light"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.classicDeep",
+   "en": "Classic deep"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.classicSoft",
+   "en": "Classic soft"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.woodenTap",
+   "en": "Wooden tap"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.doubleKnock",
+   "en": "Classic double knock"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.lightDouble",
+   "en": "Classic light double"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.deepDouble",
+   "en": "Classic deep double"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.softDouble",
+   "en": "Classic soft double"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.woodenKnock",
+   "en": "The wooden knock (the default)"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.higher",
+   "en": "The classic, a little higher"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.lower",
+   "en": "The classic, a little lower"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.softer",
+   "en": "The classic, softer"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.bright",
+   "en": "Short and bright"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.pieceOnPiece",
+   "en": "Piece on piece, then the board (the default)"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.pan",
+   "en": "Steel pan"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.warm",
+   "en": "Warm (the default)"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.kalimba",
+   "en": "Kalimba"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.softPluck",
+   "en": "A soft pluck"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.marimba",
+   "en": "Marimba"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.wooden",
+   "en": "Wooden"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.glockenspiel",
+   "en": "Glockenspiel"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.bell",
+   "en": "A bright bell"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.musicBox",
+   "en": "Music box"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.tinkly",
+   "en": "Tinkly"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.blip",
+   "en": "8-bit blip"
+  },
+  {
+   "area": "settings",
+   "key": "settings.hear.oldGame",
+   "en": "Like an old video game"
+  },
+  {
+   "area": "shop",
+   "key": "shop.goesToLocker",
+   "en": "What you get goes to your Locker, where you wear it."
+  },
+  {
+   "area": "shop",
+   "key": "shop.packRedrawn",
+   "en": "This pack is being redrawn."
+  },
+  {
+   "area": "shop",
+   "key": "shop.yours",
+   "en": "Yours"
+  },
+  {
+   "area": "shop",
+   "key": "shop.notOnSale",
+   "en": "Not on sale"
+  },
+  {
+   "area": "shop",
+   "key": "shop.moreLines",
+   "en": "+{n} more"
+  },
+  {
+   "area": "shop",
+   "key": "shop.freeYours",
+   "en": "Free · yours"
+  },
+  {
+   "area": "shop",
+   "key": "shop.wearingLocker",
+   "en": "Wearing · Locker ›"
+  },
+  {
+   "area": "shop",
+   "key": "shop.inLocker",
+   "en": "In your Locker ›"
+  },
+  {
+   "area": "shop",
+   "key": "shop.getFree",
+   "en": "Get · Free"
+  },
+  {
+   "area": "shop",
+   "key": "shop.buyFor",
+   "en": "Buy · {coins}"
+  },
+  {
+   "area": "shop",
+   "key": "shop.chatNote",
+   "en": "Your quick lines and emoji are one tap away in every match's chat."
+  },
+  {
+   "area": "shop",
+   "key": "shop.chatPick",
+   "en": "Choose your lines and emoji in your profile ›"
+  },
+  {
+   "area": "shop",
+   "key": "shop.kingSoon",
+   "en": "Coming later: King kill moves and more animations."
+  },
+  {
+   "area": "shop",
+   "key": "shop.packAdded",
+   "en": "Added to your quick chat: {lines}."
+  },
+  {
+   "area": "shop",
+   "key": "shop.linesFullNow",
+   "en": "Your lines are full now ({cap}/{cap})."
+  },
+  {
+   "area": "shop",
+   "key": "shop.emojiFullNow",
+   "en": "Your emoji are full now ({cap}/{cap})."
+  },
+  {
+   "area": "shop",
+   "key": "shop.linesFull",
+   "en": "Your quick chat lines are full ({cap}/{cap}), so nothing changed in your games yet."
+  },
+  {
+   "area": "shop",
+   "key": "shop.emojiFull",
+   "en": "Your quick chat emoji are full ({cap}/{cap}), so nothing changed in your games yet."
+  },
+  {
+   "area": "shop",
+   "key": "shop.packPick",
+   "en": "Pick these in your profile ›"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.title",
+   "en": "Create your account"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.signInTitle",
+   "en": "Sign in"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.codeTitle",
+   "en": "Sign in with a code"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.username",
+   "en": "Username"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.password",
+   "en": "Password ({n} or more characters)"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.email",
+   "en": "Email (optional)"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.emailWhy",
+   "en": "An email gets you back in if you forget your password."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.have",
+   "en": "I already have an account"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.none",
+   "en": "Create an account"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.who",
+   "en": "Username or email"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.forgot",
+   "en": "Forgot your password?"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.codeHow",
+   "en": "We'll email you a code to sign in with."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.usePassword",
+   "en": "Use my password"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.age",
+   "en": "By playing, you're {n} or older and agree to our"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.short",
+   "en": "Your password needs {n} or more characters."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.long",
+   "en": "Your password can have at most {n} characters."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.common",
+   "en": "Too many people use that password. Pick another."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.sameAsName",
+   "en": "Your password can't be your username."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.noName",
+   "en": "Pick a username."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.noPassword",
+   "en": "Enter your password."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.noWho",
+   "en": "Enter your username or email."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.taken",
+   "en": "That username is taken. Try another."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.noAt",
+   "en": "A username can't have an @ in it."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.badEmail",
+   "en": "That doesn't look like an email address."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.wrong",
+   "en": "That username and password don't match."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.off",
+   "en": "Usernames and passwords aren't working right now. Continue with Google or get a code by email."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.noNow",
+   "en": "Enter the password you have now."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.wrongNow",
+   "en": "That isn't the password you have now."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.tooMany",
+   "en": "Too many wrong passwords. Try again in an hour, or get a code if your account has an email."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.signAgain",
+   "en": "Sign out and sign in again first, so we know it's you."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.fromHere",
+   "en": "Too many tries from here. Wait a minute and try again."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimTitle",
+   "en": "Get back in"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimHow",
+   "en": "An account was made with this email. Type its username to get back in. If you make a new account, this email moves to it."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimNot",
+   "en": "Not your account?"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimNew",
+   "en": "Make a new account"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimEmpty",
+   "en": "Type the username."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimWrong",
+   "en": "That isn't the username on an account made with this email."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimCapped",
+   "en": "Too many wrong usernames today. Email support@hunchess.com, or make a new account."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.claimOver",
+   "en": "That took too long. Sign in again."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.pickTitle",
+   "en": "Pick your username"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.pickNote",
+   "en": "You can change it once later."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.pickFirst",
+   "en": "Pick a username to sign in with. Your name now can't be used for that."
+  },
+  {
+   "area": "signin",
+   "key": "signin.confirm.title",
+   "en": "Confirm your email"
+  },
+  {
+   "area": "signin",
+   "key": "signin.confirm.why",
+   "en": "A confirmed email gets you back in if you forget your password, and lets you play ranked 1 v 1."
+  },
+  {
+   "area": "signin",
+   "key": "signin.confirm.sent",
+   "en": "We sent you a code. Enter it here."
+  },
+  {
+   "area": "signin",
+   "key": "signin.confirm.has",
+   "en": "This account already has a confirmed email."
+  },
+  {
+   "area": "signin",
+   "key": "signin.confirm.others",
+   "en": "Another HunChess account uses that email. Sign in with it to play there, or use a different email here."
+  },
+  {
+   "area": "signin",
+   "key": "signin.card.set",
+   "en": "Set a password"
+  },
+  {
+   "area": "signin",
+   "key": "signin.card.change",
+   "en": "Set a new password"
+  },
+  {
+   "area": "signin",
+   "key": "signin.card.why",
+   "en": "You'll be signed out on your other devices."
+  },
+  {
+   "area": "signin",
+   "key": "signin.card.now",
+   "en": "The password you have now"
+  },
+  {
+   "area": "signin",
+   "key": "signin.card.next",
+   "en": "New password ({n} or more characters)"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.join",
+   "en": "Create your account to join lobby {code}"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.joinIn",
+   "en": "Sign in to join lobby {code}"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.joinCode",
+   "en": "Sign in with a code to join lobby {code}"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.agree",
+   "en": "{age} {terms} and {privacy}."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.terms",
+   "en": "Terms"
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.privacy",
+   "en": "Privacy Policy"
+  },
+  {
+   "area": "signin",
+   "key": "signin.passwordOnly",
+   "en": "Password"
+  },
+  {
+   "area": "signin",
+   "key": "signin.confirm.minutes",
+   "en": "A code works for {n} minutes."
+  },
+  {
+   "area": "signin",
+   "key": "signin.confirm.go",
+   "en": "Confirm"
+  },
+  {
+   "area": "signin",
+   "key": "signin.card.save",
+   "en": "Save password"
+  },
+  {
+   "area": "signin",
+   "key": "signin.closed.title",
+   "en": "Your account is closed"
+  },
+  {
+   "area": "signin",
+   "key": "signin.closed.code",
+   "en": "If you email us about it, send your username and this code, and never your password:"
+  },
+  {
+   "area": "signin",
+   "key": "signin.noAccount",
+   "en": "Accounts are for players {n} and older. You can still play as a guest."
+  },
+  {
+   "area": "signin",
+   "key": "signin.up.play",
+   "en": "Play"
+  },
+  {
+   "area": "signin",
+   "key": "signin.signOut",
+   "en": "Sign out"
+  },
+  {
+   "area": "squads",
+   "key": "squads.noCratesHalf",
+   "en": "No placement rewards: you played fewer than half of your moves."
+  },
+  {
+   "area": "squads",
+   "key": "squads.coins",
+   "en": "{n} coins"
+  },
+  {
+   "area": "town",
+   "key": "town.botTag",
+   "en": "(bot)"
+  },
+  {
+   "area": "town",
+   "key": "town.mythicRide",
+   "en": "Mythic ride"
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyBought",
+   "en": "You got this after buying coins, so you can trade it from {day}."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyTraded",
+   "en": "You got this in a trade or we returned it to you, so you can trade it from {day}."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyForged",
+   "en": "A forge was used on this, so you can trade it from {day}."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyGiven",
+   "en": "You got this after we gave you coins, so it can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyGivenForged",
+   "en": "You used a forge on this after we gave you coins, so it can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyRide",
+   "en": "HunChess rides can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyStarter",
+   "en": "This was a free welcome item, so it can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyCup",
+   "en": "Weekly Cup prizes can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyCrate",
+   "en": "This came from a crate whose items can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyForgeCrate",
+   "en": "Items from the Forge Crate can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.whyAdmin",
+   "en": "Admin copies can't be traded."
+  },
+  {
+   "area": "trades",
+   "key": "trades.holdNewAccount",
+   "en": "Your account is new, so you can start trading on {day}."
+  },
+  {
+   "area": "trades",
+   "key": "trades.theyNeedEmail",
+   "en": "{name} needs to confirm an email in Settings before trading."
+  },
+  {
+   "area": "trades",
+   "key": "trades.waitReady",
+   "en": "Waiting for {name} to be ready."
+  },
+  {
+   "area": "tutorials",
+   "key": "tutorials.goBack",
+   "en": "Go back"
+  }
+ ],
+ "changed": [
+  {
+   "area": "boss",
+   "key": "boss.kingTap",
+   "enBefore": "{name}: tap to summon {him}",
+   "enNow": "{name}: tap to summon {champion|him|her}",
+   "was": {
+    "de": "{name}: Tippe, um {him} zu rufen",
+    "ru": "{name}: нажми, чтобы вызвать ({him})",
+    "pt-BR": "{name}: toque para chamar {him}",
+    "fr": "{name} : touchez pour l'appeler ({him})",
+    "es": "{name}: toca para llamar a {him}"
+   }
+  },
+  {
+   "area": "champions",
+   "key": "champions.reload",
+   "enBefore": "Reload the page to see your new champion.",
+   "enNow": "Reload to see your new champion.",
+   "was": {
+    "de": "Lade die Seite neu, um deinen neuen Champion zu sehen.",
+    "ru": "Обнови страницу, чтобы увидеть нового чемпиона.",
+    "pt-BR": "Recarregue a página para ver seu novo campeão.",
+    "fr": "Rechargez la page pour voir votre nouveau champion.",
+    "es": "Recarga la página para ver tu nuevo campeón."
+   }
+  },
+  {
+   "area": "champions",
+   "key": "champions.capsuleReload",
+   "enBefore": "Your champion is in your locker. Reload the page to see it.",
+   "enNow": "Your champion is in your locker. Reload to see it.",
+   "was": {
+    "de": "Dein Champion ist in deinem Spind. Lade die Seite neu, um ihn zu sehen.",
+    "ru": "Чемпион уже в твоём гардеробе. Обнови страницу, чтобы его увидеть.",
+    "pt-BR": "Seu campeão está no seu armário. Recarregue a página para ver.",
+    "fr": "Votre champion est dans votre casier. Rechargez la page pour le voir.",
+    "es": "Tu campeón está en tu armario. Recarga la página para verlo."
+   }
+  },
+  {
+   "area": "chat",
+   "key": "chat.offAbout",
+   "enBefore": "Chat is off: no messages show, and you can't send any.",
+   "enNow": "Chat is off.",
+   "was": {
+    "de": "Der Chat ist aus: Du siehst keine Nachrichten und kannst keine senden.",
+    "ru": "Чат выключен: сообщений не видно, и отправить их нельзя.",
+    "pt-BR": "Chat desligado: você não vê nem envia mensagens.",
+    "fr": "Chat désactivé : vous ne voyez et n'envoyez aucun message.",
+    "es": "El chat está desactivado: no se ven mensajes ni puedes enviarlos."
+   }
+  },
+  {
+   "area": "chat",
+   "key": "chat.offHere",
+   "enBefore": "Chat off (no messages, on this device)",
+   "enNow": "Chat off (on this device)",
+   "was": {
+    "de": "Chat aus (keine Nachrichten auf diesem Gerät)",
+    "ru": "Без чата (нет сообщений на этом устройстве)",
+    "pt-BR": "Desligar o chat (neste aparelho)",
+    "fr": "Chat désactivé (aucun message, sur cet appareil)",
+    "es": "Chat desactivado (sin mensajes en este dispositivo)"
+   }
+  },
+  {
+   "area": "chat",
+   "key": "chat.muteAbout",
+   "enBefore": "Tap a name in the chat to mute that player. Mutes stay on this device.",
+   "enNow": "Tap a name in the chat to mute that player.",
+   "was": {
+    "de": "Tippe im Chat auf einen Namen, um den Spieler stumm zu schalten. Das gilt nur auf diesem Gerät.",
+    "ru": "Нажми на имя в чате, чтобы заглушить игрока. Это действует только на этом устройстве.",
+    "pt-BR": "Toque em um nome no chat para mutar o jogador. Vale só neste aparelho.",
+    "fr": "Touchez un nom dans le chat pour rendre ce joueur muet. Ce choix reste sur cet appareil.",
+    "es": "Toca un nombre en el chat para silenciar a ese jugador. Queda silenciado solo en este dispositivo."
+   }
+  },
+  {
+   "area": "claw",
+   "key": "claw.insert",
+   "enBefore": "Insert one boss coin",
+   "enNow": "Insert one boss token",
+   "was": {
+    "de": "Eine Bossmünze einwerfen",
+    "ru": "Брось один жетон босса",
+    "pt-BR": "Coloque 1 moeda de chefe",
+    "fr": "Insérez un jeton de boss",
+    "es": "Mete una ficha de jefe"
+   }
+  },
+  {
+   "area": "claw",
+   "key": "claw.refused",
+   "enBefore": "The claw machine couldn't take your coin.",
+   "enNow": "The claw machine couldn't take your boss token.",
+   "was": {
+    "de": "Der Greifautomat konnte deine Münze nicht nehmen.",
+    "ru": "Автомат не смог принять твой жетон.",
+    "pt-BR": "A máquina não aceitou sua moeda.",
+    "fr": "La machine n'a pas pu prendre votre jeton.",
+    "es": "La máquina de garra no pudo aceptar tu ficha."
+   }
+  },
+  {
+   "area": "crates",
+   "key": "crates.welcomeAbout",
+   "enBefore": "Two per account: Welcome Crate 1 is yours on your first visit, Welcome Crate 2 for finishing {n} games in any mode or against any boss. Both open from level {level}. Each holds one ride, any of the game's rides, each equally likely (the second never the first's), in HunChess gold and black. They and their rides can't be traded.",
+   "enNow": "Welcome Crate 1 is yours on your first visit, and Welcome Crate 2 for finishing {n} games in any mode or against any boss. The second never gives the same ride as the first.",
+   "was": {
+    "de": "Zwei pro Konto: Welcome Crate 1 beim ersten Besuch, Welcome Crate 2 nach {n} beendeten Partien, egal welcher Modus oder Boss. Beide öffnen ab Level {level}. Drin ist je ein Reittier, jedes im Spiel gleich wahrscheinlich (das zweite nie das erste), in HunChess Gold und Schwarz. Nichts davon ist tauschbar.",
+    "ru": "Два на аккаунт: Welcome Crate 1 за первый визит, Welcome Crate 2 за {n} партий в любом режиме или с любым боссом. Открываются с уровня {level}. В каждом маунт в золоте и чёрном HunChess: любой из игры, шансы равны (второй не повторит первый). Обменять кейсы и маунтов нельзя.",
+    "pt-BR": "Duas por conta: a Welcome Crate 1 na primeira visita, a 2 por terminar {n} partidas em qualquer modo ou contra qualquer chefe. Abrem a partir do nível {level}. Cada uma traz uma montaria do jogo, com chances iguais (nunca repetida), em ouro e preto HunChess. Elas e suas montarias não podem ser trocadas.",
+    "fr": "Deux par compte : la Welcome Crate 1 à votre première visite, la 2 après {n} parties terminées, dans tout mode ou contre tout boss. Ouverture dès le niveau {level}. Chacune contient une monture du jeu, toutes aussi probables (jamais deux fois la même), en HunChess or et noir. Elles et leurs montures ne s'échangent pas.",
+    "es": "Dos por cuenta: la Welcome Crate 1 es tuya en tu primera visita; la 2, por terminar {n} partidas en cualquier modo o contra cualquier jefe. Se abren desde el nivel {level}. Cada una trae una montura al azar, todas con igual probabilidad (la segunda nunca repite), en oro y negro HunChess. Nada de esto se intercambia."
+   }
+  },
+  {
+   "area": "crates",
+   "key": "crates.boostBlurb",
+   "enBefore": "{times}x coins for {minutes} minutes of play. Free to open, when you choose.",
+   "enNow": "{times}x coins for {minutes} minutes of play.",
+   "was": {
+    "de": "{times}x Münzen für {minutes} Spielminuten. Gratis öffnen, wann du willst.",
+    "ru": "{times}x монет на {minutes} мин игры. Открой бесплатно, когда захочешь.",
+    "pt-BR": "{times}x moedas por {minutes} min de jogo. Grátis, abra quando quiser.",
+    "fr": "Écus {times}x pendant {minutes} minutes de jeu. Gratuit, quand vous voulez.",
+    "es": "Monedas {times}x por {minutes} min de juego. Se abre gratis cuando quieras."
+   }
+  },
+  {
+   "area": "dungeon",
+   "key": "dungeon.outOfTokens",
+   "enBefore": "You ran out of tokens, so your run starts over from the beginning.",
+   "enNow": "You ran out of tokens, so your run starts over.",
+   "was": {
+    "de": "Deine Token sind alle, also beginnt dein Run ganz von vorn.",
+    "ru": "Жетоны закончились, поэтому забег начинается с самого начала.",
+    "pt-BR": "Suas fichas acabaram: sua jornada recomeça do início.",
+    "fr": "Vous n'avez plus de jetons : vous repartez du début.",
+    "es": "Te quedaste sin fichas, así que tu recorrido vuelve a empezar desde el principio."
+   }
+  },
+  {
+   "area": "dungeon",
+   "key": "dungeon.beatWon",
+   "enBefore": "You beat {name} and won {tokens}. Keep going!",
+   "enNow": "You beat {name} and won {tokens}.",
+   "was": {
+    "de": "Du hast {name} besiegt und gewinnst {tokens}. Weiter so!",
+    "ru": "Победа над {name}! Твоя добыча: {tokens}. Вперёд!",
+    "pt-BR": "Você venceu {name} e ganhou {tokens}. Siga em frente!",
+    "fr": "Vous avez battu {name} et gagné {tokens}. Continuez !",
+    "es": "Venciste a {name} y ganaste {tokens}. ¡Sigue así!"
+   }
+  },
+  {
+   "area": "dungeon",
+   "key": "dungeon.beat",
+   "enBefore": "You beat {name}. Keep going!",
+   "enNow": "You beat {name}.",
+   "was": {
+    "de": "Du hast {name} besiegt. Weiter so!",
+    "ru": "Победа над {name}! Вперёд!",
+    "pt-BR": "Você venceu {name}. Siga em frente!",
+    "fr": "Vous avez battu {name}. Continuez !",
+    "es": "Venciste a {name}. ¡Sigue así!"
+   }
+  },
+  {
+   "area": "events",
+   "key": "events.registered",
+   "enBefore": "You're registered. Check in now so you're paired in round 1.",
+   "enNow": "Check in now so you're paired in round 1.",
+   "was": {
+    "de": "Du bist angemeldet. Checke jetzt ein, damit du in Runde 1 dabei bist.",
+    "ru": "Ты в списке. Отметься сейчас, чтобы получить пару в 1-м туре.",
+    "pt-BR": "Você está inscrito. Faça o check-in agora para jogar a rodada 1.",
+    "fr": "Vous êtes inscrit. Confirmez maintenant pour être apparié à la ronde 1.",
+    "es": "Ya te inscribiste. Confirma ahora para tener rival en la ronda 1."
+   }
+  },
+  {
+   "area": "friends",
+   "key": "friends.showOnlineAbout",
+   "enBefore": "Your profile and your friends' lists show when you're online or in a match. Off: nobody sees it.",
+   "enNow": "Your profile and your friends' lists show when you're online or in a match.",
+   "was": {
+    "de": "Profil und Freundeslisten zeigen, ob du online oder im Match bist. Aus: Keiner sieht es.",
+    "ru": "Профиль и друзья показывают, что ты в сети или в матче. Выкл.: никому не видно.",
+    "pt-BR": "Perfil e lista de amigos mostram se você está online ou jogando. Desligado, ninguém vê.",
+    "fr": "Vos amis et votre profil le montrent, même en partie. Désactivé, personne ne le voit.",
+    "es": "Tu perfil y las listas de tus amigos muestran si estás en línea o jugando. Si no, nadie lo ve."
+   }
+  },
+  {
+   "area": "friends",
+   "key": "friends.settingsLink",
+   "enBefore": "Who can invite you, and showing when you're online: Settings ›",
+   "enNow": "Who can invite you: Settings ›",
+   "was": {
+    "de": "Wer dich einladen darf und ob man sieht, dass du online bist: Optionen ›",
+    "ru": "Кто может тебя звать и видеть, что ты в сети: Настройки ›",
+    "pt-BR": "Quem pode te convidar e ver quando você está online: Ajustes ›",
+    "fr": "Qui peut vous inviter, et votre statut en ligne : Options ›",
+    "es": "Quién puede invitarte y si se ve que estás en línea: Ajustes ›"
+   }
+  },
+  {
+   "area": "home",
+   "key": "home.lobbiesNeedAccount",
+   "enBefore": "Lobbies are online, so they need an account. It takes a few seconds with Google or your email.",
+   "enNow": "Lobbies are online, so they need an account. It takes a few seconds.",
+   "was": {
+    "de": "Lobbys sind online und brauchen ein Konto. Mit Google oder E-Mail geht das in Sekunden.",
+    "ru": "Лобби работают онлайн, поэтому нужен аккаунт. Это пара секунд через Google или почту.",
+    "pt-BR": "As salas são online, então pedem uma conta. Leva segundos com o Google ou seu email.",
+    "fr": "Les salons sont en ligne : il faut un compte. C'est rapide avec Google ou votre e-mail.",
+    "es": "Las salas son en línea y piden una cuenta. Se crea en segundos con Google o tu email."
+   }
+  },
+  {
+   "area": "home",
+   "key": "home.lobbyInfo",
+   "enBefore": "Makes a lobby and copies its link: send it to your friends. Empty seats fill with bots when you start.",
+   "enNow": "Empty seats fill with bots when you start.",
+   "was": {
+    "de": "Erstellt eine Lobby und kopiert ihren Link: Schick ihn deinen Freunden. Beim Start füllen Bots die freien Plätze.",
+    "ru": "Создаёт лобби и копирует ссылку: отправь её друзьям. При старте пустые места займут боты.",
+    "pt-BR": "Cria uma sala e copia o link para você mandar aos amigos. Ao começar, bots ocupam as vagas livres.",
+    "fr": "Crée un salon et copie son lien : envoyez-le à vos amis. Des bots prennent les places libres au départ.",
+    "es": "Crea una sala y copia su enlace: envíalo a tus amigos. Los bots llenan los asientos vacíos al empezar."
+   }
+  },
+  {
+   "area": "home",
+   "key": "home.squadsHint",
+   "enBefore": "Solo queue: bots fill any empty seat after {s} s",
+   "enNow": "Bots fill any empty seat after {s} s",
+   "was": {
+    "de": "Solo-Suche: Bots füllen freie Plätze nach {s} s",
+    "ru": "Соло: через {s} с пустые места займут боты",
+    "pt-BR": "Fila solo: bots ocupam as vagas livres após {s} s",
+    "fr": "File solo : des bots prennent les places libres après {s} s",
+    "es": "Solo: los bots llenan los asientos vacíos tras {s} s"
+   }
+  },
+  {
+   "area": "locker",
+   "key": "locker.pickBoard",
+   "enBefore": "Pick the board you play on. Only you see your choice.",
+   "enNow": "Only you see your board.",
+   "was": {
+    "de": "Wähle dein Brett. Nur du siehst diese Wahl.",
+    "ru": "Выбери доску, на которой играешь. Твой выбор видишь только ты.",
+    "pt-BR": "Escolha o tabuleiro em que você joga. Só você vê.",
+    "fr": "Choisissez votre plateau de jeu. Vous seul le voyez.",
+    "es": "Elige el tablero en el que juegas. Solo tú ves tu elección."
+   }
+  },
+  {
+   "area": "locker",
+   "key": "locker.gone",
+   "enBefore": "It's gone for good. This can't be undone.",
+   "enNow": "This can't be undone.",
+   "was": {
+    "de": "Es ist für immer weg. Das lässt sich nicht rückgängig machen.",
+    "ru": "Это навсегда. Отменить нельзя.",
+    "pt-BR": "Some para sempre. Isso não pode ser desfeito.",
+    "fr": "C'est définitif, et rien ne pourra l'annuler.",
+    "es": "Desaparecerá para siempre. No se puede deshacer."
+   }
+  },
+  {
+   "area": "match",
+   "key": "match.exitBoardBot",
+   "enBefore": "You'll leave this match and it counts as a loss. A bot plays your board on.",
+   "enNow": "It counts as a loss. A bot plays your board on.",
+   "was": {
+    "de": "Du verlässt das Match, und es zählt als Niederlage. Ein Bot spielt dein Brett weiter.",
+    "ru": "Ты выйдешь из матча, и это засчитается как поражение. На твоей доске доиграет бот.",
+    "pt-BR": "Você sai desta partida, e conta como derrota. Um bot segue no seu tabuleiro.",
+    "fr": "Partir compte comme une défaite. Un bot continue sur votre plateau.",
+    "es": "Saldrás de esta partida y cuenta como derrota. Un bot sigue en tu tablero."
+   }
+  },
+  {
+   "area": "match",
+   "key": "match.exitHome",
+   "enBefore": "You'll go home. Nothing goes on your record.",
+   "enNow": "Nothing goes on your record.",
+   "was": {
+    "de": "Du kommst zur Startseite. Nichts davon wird gezählt.",
+    "ru": "Ты вернёшься на главную. В историю ничего не запишется.",
+    "pt-BR": "Você vai para o início. Nada vai para o seu histórico.",
+    "fr": "Retour à l'accueil. Rien ne compte.",
+    "es": "Irás al inicio. No queda nada en tu historial."
+   }
+  },
+  {
+   "area": "match",
+   "key": "match.exitLoss",
+   "enBefore": "You'll leave this match and it counts as a loss.",
+   "enNow": "It counts as a loss.",
+   "was": {
+    "de": "Du verlässt das Match, und es zählt als Niederlage.",
+    "ru": "Ты выйдешь из матча, и это засчитается как поражение.",
+    "pt-BR": "Você sai desta partida, e conta como derrota.",
+    "fr": "Partir compte comme une défaite.",
+    "es": "Saldrás de esta partida y cuenta como derrota."
+   }
+  },
+  {
+   "area": "match",
+   "key": "match.exitLossBot",
+   "enBefore": "You'll leave this match and it counts as a loss. A bot takes your seat.",
+   "enNow": "It counts as a loss. A bot takes your seat.",
+   "was": {
+    "de": "Du verlässt das Match, und es zählt als Niederlage. Ein Bot übernimmt deinen Platz.",
+    "ru": "Ты выйдешь из матча, и это засчитается как поражение. Твоё место займёт бот.",
+    "pt-BR": "Você sai desta partida, e conta como derrota. Um bot fica com sua vaga.",
+    "fr": "Partir compte comme une défaite. Un bot prend votre place.",
+    "es": "Saldrás de esta partida y cuenta como derrota. Un bot ocupa tu asiento."
+   }
+  },
+  {
+   "area": "match",
+   "key": "match.exitHomeBot",
+   "enBefore": "You'll go home, and a bot takes your seat.",
+   "enNow": "A bot takes your seat.",
+   "was": {
+    "de": "Du kommst zur Startseite, und ein Bot übernimmt deinen Platz.",
+    "ru": "Ты вернёшься на главную, а твоё место займёт бот.",
+    "pt-BR": "Você vai para o início, e um bot fica com sua vaga.",
+    "fr": "Retour à l'accueil, et un bot prend votre place.",
+    "es": "Irás al inicio y un bot ocupa tu asiento."
+   }
+  },
+  {
+   "area": "match",
+   "key": "match.exitHomeFreed",
+   "enBefore": "You'll go home, and your seat is freed.",
+   "enNow": "Your seat is freed.",
+   "was": {
+    "de": "Du kommst zur Startseite, und dein Platz wird frei.",
+    "ru": "Ты вернёшься на главную, а твоё место освободится.",
+    "pt-BR": "Você vai para o início, e sua vaga fica livre.",
+    "fr": "Retour à l'accueil, et votre place est libérée.",
+    "es": "Irás al inicio y tu asiento queda libre."
+   }
+  },
+  {
+   "area": "notices",
+   "key": "notices.inCrates",
+   "enBefore": "It's in your inventory's Crates. {note}.",
+   "enNow": "{note}.",
+   "was": {
+    "de": "Sie liegt in deinem Inventar unter Kisten. {note}.",
+    "ru": "Он в инвентаре, в разделе «Кейсы». {note}.",
+    "pt-BR": "Está no seu inventário, em Caixas. {note}.",
+    "fr": "Elle est dans les Caisses de votre inventaire. {note}.",
+    "es": "Está en las Cajas de tu inventario. {note}."
+   }
+  },
+  {
+   "area": "notices",
+   "key": "notices.inCratesLevel",
+   "enBefore": "It's in your inventory's Crates: see what's inside now, and open it at level {n}. {note}.",
+   "enNow": "See what's inside now, and open it at level {n}. {note}.",
+   "was": {
+    "de": "Sie liegt in deinem Inventar unter Kisten: Schau jetzt schon rein und öffne sie ab Level {n}. {note}.",
+    "ru": "Он в инвентаре, в разделе «Кейсы»: посмотри, что внутри, а открой на уровне {n}. {note}.",
+    "pt-BR": "Está no seu inventário, em Caixas: veja agora o que tem dentro e abra no nível {n}. {note}.",
+    "fr": "Elle est dans les Caisses de votre inventaire : voyez dès maintenant ce qu'elle contient, et ouvrez-la au niveau {n}. {note}.",
+    "es": "Está en las Cajas de tu inventario: mira ya lo que trae y ábrela en el nivel {n}. {note}."
+   }
+  },
+  {
+   "area": "notices",
+   "key": "notices.bothLocked",
+   "enBefore": "The crate is under Crates and the capsule is under Champions. Both open at level {n}, and neither can be traded.",
+   "enNow": "The capsule is under Champions. Both open at level {n}, and neither can be traded.",
+   "was": {
+    "de": "Die Kiste liegt unter Kisten und die Kapsel unter Champions. Beide öffnen sich ab Level {n}, und keine lässt sich tauschen.",
+    "ru": "Кейс лежит в разделе «Кейсы», капсула — в «Чемпионах». Открыть их можно с уровня {n}, а обменять нельзя.",
+    "pt-BR": "A caixa está em Caixas e a cápsula está em Campeões. As duas abrem no nível {n}, e nenhuma pode ser trocada.",
+    "fr": "La caisse est dans Caisses et la capsule dans Champions. Les deux s'ouvrent au niveau {n}, et aucune ne peut être échangée.",
+    "es": "La caja está en Cajas y la cápsula en Campeones. Las dos se abren en el nivel {n} y ninguna se puede intercambiar."
+   }
+  },
+  {
+   "area": "notices",
+   "key": "notices.bothWhere",
+   "enBefore": "The crate is under Crates and the capsule is under Champions. Neither can be traded.",
+   "enNow": "The capsule is under Champions. Neither can be traded.",
+   "was": {
+    "de": "Die Kiste liegt unter Kisten und die Kapsel unter Champions. Keine lässt sich tauschen.",
+    "ru": "Кейс лежит в разделе «Кейсы», капсула — в «Чемпионах». Обменять их нельзя.",
+    "pt-BR": "A caixa está em Caixas e a cápsula está em Campeões. Nenhuma pode ser trocada.",
+    "fr": "La caisse est dans Caisses et la capsule dans Champions. Aucune ne peut être échangée.",
+    "es": "La caja está en Cajas y la cápsula en Campeones. Ninguna se puede intercambiar."
+   }
+  },
+  {
+   "area": "party",
+   "key": "party.squadsNeedsAccount",
+   "enBefore": "Squads is online, so it needs an account. It takes a few seconds with Google or your email.",
+   "enNow": "Squads is online, so it needs an account. It takes a few seconds.",
+   "was": {
+    "de": "Trupps ist online und braucht ein Konto. Mit Google oder deiner E-Mail dauert das nur Sekunden.",
+    "ru": "Отряды работают онлайн, поэтому нужен аккаунт. Это пара секунд через Google или почту.",
+    "pt-BR": "Times é online, então pede uma conta. Leva segundos com o Google ou seu email.",
+    "fr": "Escouades se joue en ligne : il faut un compte. C'est rapide avec Google ou votre e-mail.",
+    "es": "Squads es en línea y pide una cuenta. Se crea en segundos con Google o tu email."
+   }
+  },
+  {
+   "area": "party",
+   "key": "party.squadsAbout",
+   "enBefore": "Play Squads with up to {n} friends: you all sit in one squad, and bots fill the rest.",
+   "enNow": "Play Squads with up to {n} friends.",
+   "was": {
+    "de": "Spiel Trupps mit bis zu {n} Freunden in einem Trupp, und Bots füllen den Rest.",
+    "ru": "Зови до {n} друзей в один отряд, а пустые места займут боты.",
+    "pt-BR": "Jogue Times com até {n} amigos no mesmo time. Bots completam o resto.",
+    "fr": "Avec {n} amis au plus, vous formez une escouade. Des bots complètent.",
+    "es": "Juega Squads con hasta {n} amigos en un equipo; los bots llenan el resto."
+   }
+  },
+  {
+   "area": "profile",
+   "key": "profile.iconAbout",
+   "enBefore": "Your icon, a 48 × 48 pixel drawing (shown beside your name in places a pawn won't fit).",
+   "enNow": "Shown beside your name in places a pawn won't fit.",
+   "was": {
+    "de": "Dein Icon, eine Zeichnung mit 48 × 48 Pixeln (steht neben deinem Namen, wo kein Bauer hinpasst).",
+    "ru": "Твой значок, рисунок 48 × 48 пикселей (стоит рядом с именем там, где не помещается пешка).",
+    "pt-BR": "Seu ícone, um desenho de 48 × 48 pixels (aparece ao lado do seu nome onde um peão não cabe).",
+    "fr": "Votre icône, un dessin de 48 × 48 pixels (affichée à côté de votre nom là où un pion ne tient pas).",
+    "es": "Tu icono, un dibujo de 48 × 48 píxeles (sale junto a tu nombre donde no cabe un peón)."
+   }
+  },
+  {
+   "area": "profile",
+   "key": "profile.settingsLink",
+   "enBefore": "Settings: sound, the board, quick chat, how to play, your sign-in ›",
+   "enNow": "Settings ›",
+   "was": {
+    "de": "Optionen: Ton, Brett, Chat, Hilfe, Anmeldung ›",
+    "ru": "Настройки: звук, доска, фразы, правила ›",
+    "pt-BR": "Ajustes: som, tabuleiro, frases, ajuda e conta ›",
+    "fr": "Options : son, plateau, répliques, règles, connexion ›",
+    "es": "Ajustes: audio, tablero, frases, reglas, tu cuenta ›"
+   }
+  },
+  {
+   "area": "profile",
+   "key": "profile.chatPicksAbout",
+   "enBefore": "The lines and emoji you see in your online matches, in your order. Up to {lines} lines and {emoji} emoji.",
+   "enNow": "The lines and emoji you see in your online matches, in your order.",
+   "was": {
+    "de": "Deine Sätze und Emoji für Online-Matches, in deiner Folge. Bis {lines} Sätze und {emoji} Emoji.",
+    "ru": "Фразы и эмодзи для онлайн-матчей в твоём порядке. До {lines} фраз и {emoji} эмодзи.",
+    "pt-BR": "As frases e emojis das suas partidas online, na sua ordem: até {lines} e {emoji}.",
+    "fr": "Les phrases et emoji de vos parties en ligne, dans votre ordre. {lines} phrases et {emoji} emoji au plus.",
+    "es": "Las frases y emojis que ves en línea, en tu orden. Hasta {lines} y {emoji}."
+   }
+  },
+  {
+   "area": "profile",
+   "key": "profile.chatFull",
+   "enBefore": "{n}/{max} picked. Take one out to add another.",
+   "enNow": "Take one out to add another.",
+   "was": {
+    "de": "{n}/{max} gewählt. Nimm etwas raus, um Neues hinzuzufügen.",
+    "ru": "Выбрано {n}/{max}. Убери что-нибудь, чтобы добавить новое.",
+    "pt-BR": "{n}/{max} escolhidos. Tire um para adicionar outro.",
+    "fr": "{n}/{max} choisis. Retirez-en un pour en ajouter un autre.",
+    "es": "{n}/{max} elegidos. Quita uno para añadir otro."
+   }
+  },
+  {
+   "area": "quests",
+   "key": "quests.streakDays",
+   "enBefore": "{n}-day streak",
+   "enNow": "{n}-{n|day|day} streak",
+   "was": {
+    "de": "Serie: Tag {n}",
+    "ru": "Серия: {n}",
+    "pt-BR": "Série: {n}",
+    "fr": "Série : {n} j",
+    "es": "Racha de {n}"
+   }
+  },
+  {
+   "area": "quests",
+   "key": "quests.streakMiss",
+   "enBefore": "You can miss one day in any 7 and keep your streak. Missing a second day within 7 days, or two days in a row, starts it again.",
+   "enNow": "You can miss one day in any 7 and keep your streak. Missing a second day within 7 days starts it again.",
+   "was": {
+    "de": "In 7 Tagen darfst du einen Tag fehlen und behältst deine Serie. Fehlst du innerhalb von 7 Tagen ein zweites Mal oder zwei Tage in Folge, beginnt sie neu.",
+    "ru": "Из любых 7 дней один можно пропустить, и серия сохранится. Если за 7 дней пропустить второй день или два дня подряд, серия начнётся заново.",
+    "pt-BR": "Você pode faltar um dia a cada 7 e manter a série. Faltar um segundo dia em 7 dias, ou dois dias seguidos, recomeça do zero.",
+    "fr": "Vous pouvez manquer un jour sur 7 sans perdre votre série. Un deuxième jour manqué en 7 jours, ou deux jours de suite, la remet à zéro.",
+    "es": "Puedes faltar un día de cada 7 sin perder tu racha. Si faltas un segundo día en esos 7, o dos días seguidos, vuelve a empezar."
+   }
+  },
+  {
+   "area": "results",
+   "key": "results.scoresAbout",
+   "enBefore": "Scores compare your move with everyone who picked that turn. Close calls are re-checked with a deeper search before every cut.",
+   "enNow": "Scores compare your move with everyone who picked that turn.",
+   "was": {
+    "de": "Die Punkte vergleichen deinen Zug mit allen, die in dieser Runde gewählt haben. Knappe Fälle werden vor jedem Cut mit tieferer Suche nachgeprüft.",
+    "ru": "Оценка сравнивает твой ход со всеми, кто выбирал в этот раз. Спорные случаи перед каждым отсевом проверяются глубже.",
+    "pt-BR": "A pontuação compara seu lance com o de todos que escolheram naquela vez. Casos apertados são conferidos de novo, com uma busca mais profunda, antes de cada corte.",
+    "fr": "Les scores comparent votre coup à ceux de tous les joueurs de ce tour. Les cas serrés sont revérifiés avec une recherche plus profonde avant chaque élimination.",
+    "es": "La puntuación compara tu jugada con la de todos los que eligieron ese turno. Los casos muy parejos se revisan con más profundidad antes de cada corte."
+   }
+  },
+  {
+   "area": "scoresheets",
+   "key": "scoresheets.whichItem",
+   "enBefore": "Your {forge} is ready. Which item should it go on?",
+   "enNow": "Which item should it go on?",
+   "was": {
+    "de": "Deine {forge} ist bereit. Für welches Item?",
+    "ru": "Готово: {forge}. На какой предмет нанести гравировку?",
+    "pt-BR": "Pronta para usar: {forge}. Em qual item ela vai?",
+    "fr": "Votre {forge} est prête. Sur quel objet ?",
+    "es": "Tu {forge} está lista. ¿En qué objeto va?"
+   }
+  },
+  {
+   "area": "scoresheets",
+   "key": "scoresheets.questGot",
+   "enBefore": "Item Forger: you played {n} {n|games|games}. Here's what you got:",
+   "enNow": "Item Forger: you played {n} {n|game|games}.",
+   "was": {
+    "de": "Item-Schmied: Du hast {n} {n|Partie|Partien} gespielt. Das hast du bekommen:",
+    "ru": "Item Forger: сыграно {n} {n|партия|партии|партий}. Твоя награда:",
+    "pt-BR": "Item Forger: você jogou {n} {n|partida|partidas}. Veja o que você ganhou:",
+    "fr": "Forgeron : vous avez joué {n} {n|partie|parties}. Voici vos prix :",
+    "es": "Forjador: jugaste {n} {n|partida|partidas}. Esto es lo que recibiste:"
+   }
+  },
+  {
+   "area": "server",
+   "key": "server.trade.email",
+   "enBefore": "To trade, your account needs an email address. You can add one in Settings.",
+   "enNow": "To trade, your account needs a confirmed email. You can set one up in Settings.",
+   "was": {
+    "de": "Zum Tauschen braucht dein Konto eine E-Mail-Adresse. Du kannst sie in den Optionen hinzufügen.",
+    "ru": "Для обмена в аккаунте нужна почта. Её можно добавить в настройках.",
+    "pt-BR": "Para trocar, sua conta precisa de um endereço de email. Você pode adicionar um em Ajustes.",
+    "fr": "Pour échanger, votre compte a besoin d'une adresse e-mail. Vous pouvez en ajouter une dans Options.",
+    "es": "Para intercambiar, tu cuenta necesita un email. Puedes añadirlo en Ajustes."
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.animationsInfo",
+   "enBefore": "Each pick shows as a ghost piece on its square. When it's off, you see only names over the picked squares.",
+   "enNow": "Each pick shows as a ghost piece on its square.",
+   "was": {
+    "de": "Jede Wahl erscheint als Geisterfigur auf ihrem Feld. Ist sie aus, siehst du nur Namen über den Feldern.",
+    "ru": "Каждый выбор — фигура-призрак на своём поле. Если выключено, над полями только имена.",
+    "pt-BR": "Cada escolha aparece como peça fantasma na casa. Desligado, você vê só nomes nas casas escolhidas.",
+    "fr": "Chaque choix s'affiche en pièce fantôme sur sa case. Désactivé, seuls les noms restent sur les cases.",
+    "es": "Cada elección se ve como pieza fantasma en su casilla. Si la apagas, solo ves nombres en las casillas."
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.focusInfo",
+   "enBefore": "Turns off the scoresheet counts that pop up by a player's clock when a move adds to them. You can still tap a player's pawn to see their scoresheet.",
+   "enNow": "Turns off the scoresheet counts that pop up by a player's clock when a move adds to them.",
+   "was": {
+    "de": "Schaltet die Zähler aus, die bei der Uhr eines Spielers aufpoppen, wenn ein Zug zählt. Tippe auf den Bauern eines Spielers für seinen Spielbogen.",
+    "ru": "Убирает всплывающие у часов игрока счётчики бланка, когда ход их меняет. Бланк игрока всё равно можно открыть, нажав на его пешку.",
+    "pt-BR": "Desliga os números da planilha que surgem junto ao relógio quando um lance os soma. Você ainda vê a planilha de alguém tocando no peão dele.",
+    "fr": "Masque les compteurs de feuille de partie qui s'affichent près de l'horloge après un coup. Touchez le pion d'un joueur pour voir sa feuille.",
+    "es": "Quita los conteos de la planilla que salen junto al reloj cuando una jugada los sube. Aún puedes tocar el peón de un jugador para ver su planilla."
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.jumpNextInfo",
+   "enBefore": "On: once you've moved in Relay, you go straight to the board you play next, to study it while you wait. Off: you stay on your board until the game moves you.",
+   "enNow": "Once you've moved in Relay, you go straight to the board you play next, to study it while you wait.",
+   "was": {
+    "de": "An: Nach deinem Zug in der Staffel springst du zu deinem nächsten Brett und studierst es. Aus: Du bleibst auf deinem Brett, bis das Spiel dich versetzt.",
+    "ru": "Вкл.: сходив в Эстафете, сразу попадаешь на следующую доску, чтобы изучить её. Выкл.: остаёшься на своей, пока игра не переведёт.",
+    "pt-BR": "Ligado: após seu lance no Revezamento, você vai ao próximo tabuleiro para estudá-lo enquanto espera. Desligado: fica no seu até o jogo te mover.",
+    "fr": "Activé : votre coup joué en Relais, vous allez au plateau suivant pour l'étudier. Désactivé : vous restez là jusqu'à ce que le jeu vous déplace.",
+    "es": "Sí: tras mover en Relevos, pasas a tu próximo tablero para estudiarlo mientras esperas. No: sigues en tu tablero hasta que el juego te mueva."
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.chatInfo",
+   "enBefore": "Messages other players type. We filter hate speech and slurs, and you can report anyone by tapping their name.",
+   "enNow": "Messages other players type.",
+   "was": {
+    "de": "Nachrichten anderer Spieler. Wir filtern Hetze und Beleidigungen. Melde jemanden per Tipp auf seinen Namen.",
+    "ru": "Сообщения игроков. Мы фильтруем ненависть и оскорбления. Нажми на имя, чтобы пожаловаться.",
+    "pt-BR": "O que outros jogadores digitam. Filtramos ódio e ofensas, e você denuncia qualquer um tocando no nome.",
+    "fr": "Messages des autres joueurs. Nous filtrons la haine et les insultes. Touchez un nom pour signaler un joueur.",
+    "es": "Lo que escriben otros jugadores. Filtramos odio e insultos, y puedes reportar a cualquiera tocando su nombre."
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.quickChatInfo",
+   "enBefore": "Preset lines and emoji in online matches. Pick yours in your profile, under Quick chat and emoji. When it's off, you don't see or send any.",
+   "enNow": "Preset lines and emoji in online matches. Pick yours in your profile.",
+   "was": {
+    "de": "Feste Sätze und Emoji in Online-Matches. Wähle deine im Profil unter Kurzchat und Emoji. Ist er aus, siehst und sendest du keine.",
+    "ru": "Готовые фразы и эмодзи в онлайн-матчах. Свои выбери в профиле. Если выключено, ты их не видишь и не шлёшь.",
+    "pt-BR": "Frases prontas e emojis nas partidas online. Escolha as suas no perfil, em Frases e emoji. Desligado, você não vê nem envia.",
+    "fr": "Phrases prêtes et emoji en ligne, à choisir dans votre profil (Répliques et emoji). Désactivé, vous n'en voyez ni n'en envoyez.",
+    "es": "Frases y emojis fijos en partidas en línea. Elige los tuyos en tu perfil, en Frases y emoji. Si lo apagas, no ves ni envías ninguno."
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.signOutEverywhere",
+   "enBefore": "Sign out everywhere: every device signed in to this account ›",
+   "enNow": "Sign out everywhere ›",
+   "was": {
+    "de": "Überall abmelden: auf jedem Gerät mit diesem Konto ›",
+    "ru": "Выйти везде: со всех устройств с этим аккаунтом ›",
+    "pt-BR": "Sair de todos: cada aparelho conectado a esta conta ›",
+    "fr": "Déconnexion de tous les appareils de ce compte ›",
+    "es": "Salir en todas partes: cada dispositivo con esta cuenta ›"
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.purchases",
+   "enBefore": "Purchases: what you've bought and each order number ›",
+   "enNow": "Purchases ›",
+   "was": {
+    "de": "Käufe: was du gekauft hast, mit Bestellnummer ›",
+    "ru": "Покупки: всё купленное и номера заказов ›",
+    "pt-BR": "Compras: o que comprou e cada número de pedido ›",
+    "fr": "Achats : vos achats et leurs n° de commande ›",
+    "es": "Compras: lo que compraste y su número de pedido ›"
+   }
+  },
+  {
+   "area": "settings",
+   "key": "settings.downloadData",
+   "enBefore": "Download my data: everything we keep about your account ›",
+   "enNow": "Download my data ›",
+   "was": {
+    "de": "Meine Daten herunterladen: alles, was wir zu deinem Konto speichern ›",
+    "ru": "Скачать мои данные: всё, что мы храним о твоём аккаунте ›",
+    "pt-BR": "Baixar meus dados: tudo o que guardamos sobre sua conta ›",
+    "fr": "Télécharger mes données : tout ce que nous gardons sur votre compte ›",
+    "es": "Descargar mis datos: todo lo que guardamos de tu cuenta ›"
+   }
+  },
+  {
+   "area": "signin",
+   "key": "signin.googleFailed",
+   "enBefore": "Google sign-in didn't work. Try again, or use your email.",
+   "enNow": "Google sign-in didn't work. Please try again.",
+   "was": {
+    "de": "Die Anmeldung mit Google hat nicht geklappt. Versuch es nochmal oder nimm deine E-Mail.",
+    "ru": "Войти через Google не вышло. Попробуй ещё раз или войди по почте.",
+    "pt-BR": "Não deu para entrar com o Google. Tente de novo ou use seu email.",
+    "fr": "La connexion avec Google a échoué. Réessayez, ou utilisez votre e-mail.",
+    "es": "No se pudo entrar con Google. Inténtalo otra vez o usa tu email."
+   }
+  },
+  {
+   "area": "signin",
+   "key": "signin.trialBody1",
+   "enBefore": "To keep playing, sign up with an email address. Any address works, and a throwaway one is fine.",
+   "enNow": "To keep playing, make an account with a username and a password, or with Google. An email is optional.",
+   "was": {
+    "de": "Registrier dich zum Weiterspielen per E-Mail. Jede Adresse geht, auch eine Wegwerfadresse.",
+    "ru": "Чтобы играть дальше, зарегистрируйся по почте. Подойдёт любая, даже временная.",
+    "pt-BR": "Para seguir jogando, crie uma conta com um email. Qualquer um serve, até um descartável.",
+    "fr": "Pour continuer, inscrivez-vous avec une adresse e-mail. Toutes conviennent, même une jetable.",
+    "es": "Para seguir jugando, regístrate con un email. Sirve cualquiera, incluso uno desechable."
+   }
+  },
+  {
+   "area": "squads",
+   "key": "squads.exitHomeBot",
+   "enBefore": "You'll go home, and a bot takes your seat.",
+   "enNow": "A bot takes your seat.",
+   "was": {
+    "de": "Du kommst zur Startseite, und ein Bot übernimmt deinen Platz.",
+    "ru": "Ты вернёшься на главную, а твоё место займёт бот.",
+    "pt-BR": "Você vai para o início, e um bot fica com sua vaga.",
+    "fr": "Retour à l'accueil, et un bot prend votre place.",
+    "es": "Irás al inicio y un bot ocupa tu asiento."
+   }
+  },
+  {
+   "area": "squads",
+   "key": "squads.exitResign",
+   "enBefore": "You'll leave the lobby and it counts as a loss. A bot plays your seat for the {squad}.",
+   "enNow": "It counts as a loss. A bot plays your seat for the {squad}.",
+   "was": {
+    "de": "Du verlässt die Lobby, und es zählt als Niederlage. Ein Bot spielt für dich bei {squad} weiter.",
+    "ru": "Ты выйдешь из лобби, и это засчитается как поражение. За тебя доиграет бот, твой отряд: {squad}.",
+    "pt-BR": "Você sai da sala, e conta como derrota. Um bot joga na sua vaga pelo time {squad}.",
+    "fr": "Partir compte comme une défaite. Un bot joue votre place pour les {squad}.",
+    "es": "Saldrás de la sala y cuenta como derrota. Un bot juega en tu asiento con {squad}."
+   }
+  },
+  {
+   "area": "squads",
+   "key": "squads.botPlayingWhy",
+   "enBefore": "After {n} missed moves in a row a bot took over, so your squad isn't left short.",
+   "enNow": "After {n} missed moves in a row a bot took over.",
+   "was": {
+    "de": "Nach {n} verpassten Zügen in Folge hat ein Bot übernommen, damit deinem Trupp niemand fehlt.",
+    "ru": "После {n} пропущенных ходов подряд за тебя играет бот, чтобы отряд не остался в меньшинстве.",
+    "pt-BR": "Depois de {n} lances perdidos seguidos, um bot assumiu, para seu time não ficar com um a menos.",
+    "fr": "Après {n} coups manqués d'affilée, un bot a pris le relais pour aider votre escouade.",
+    "es": "Tras {n} jugadas seguidas sin mover, entró un bot para que tu equipo no quede con uno menos."
+   }
+  },
+  {
+   "area": "trades",
+   "key": "trades.holdEmail",
+   "enBefore": "To trade, your account needs an email address. You can add one in Settings.",
+   "enNow": "To trade, your account needs a confirmed email. You can set one up in Settings.",
+   "was": {
+    "de": "Zum Tauschen braucht dein Konto eine E-Mail-Adresse. Du kannst sie in den Optionen hinzufügen.",
+    "ru": "Для обмена в аккаунте нужна почта. Её можно добавить в настройках.",
+    "pt-BR": "Para trocar, sua conta precisa de um email. Você pode adicionar um nos Ajustes.",
+    "fr": "Pour échanger, votre compte a besoin d'une adresse e-mail. Vous pouvez en ajouter une dans les Options.",
+    "es": "Para intercambiar, tu cuenta necesita un email. Puedes añadirlo en Ajustes."
+   }
+  },
+  {
+   "area": "tutorials",
+   "key": "tutorials.tour.shopAbout",
+   "enBefore": "Open crates for new pieces and items.",
+   "enNow": "Open crates for new items.",
+   "was": {
+    "de": "Öffne Kisten für neue Figuren und Items.",
+    "ru": "Новые фигуры и предметы из кейсов.",
+    "pt-BR": "Abra caixas com peças e itens novos.",
+    "fr": "Ouvrez des caisses : pièces et objets.",
+    "es": "Abre cajas con piezas y objetos."
+   }
+  },
+  {
+   "area": "tutorials",
+   "key": "tutorials.tour.handbookAbout",
+   "enBefore": "Every rule and number, in one place. Open it any time from Settings.",
+   "enNow": "The rules, in one place. Open it any time from Settings.",
+   "was": {
+    "de": "Alle Regeln und Zahlen an einem Ort. Du findest es jederzeit in den Optionen.",
+    "ru": "Все правила и числа в одном месте. Открыть можно в любой момент из Настроек.",
+    "pt-BR": "Todas as regras e números em um só lugar. Abra quando quiser nos Ajustes.",
+    "fr": "Toutes les règles et tous les chiffres, réunis. Ouvrez-le quand vous voulez depuis les Options.",
+    "es": "Todas las reglas y números en un solo lugar. Ábrelo cuando quieras desde Ajustes."
+   }
+  }
+ ],
+ "gone": [
+  "chat/chat.offLine",
+  "chat/chat.readOnly",
+  "chat/chat.noReport",
+  "chat/chat.teamsLater",
+  "chat/chat.typeTeam",
+  "chat/chat.typeLine",
+  "coins/coins.stripe",
+  "coins/coins.tapPrice",
+  "crates/crates.pickAbout",
+  "crates/crates.insideTap",
+  "crates/crates.rideLine",
+  "crates/crates.insideTapRow",
+  "crowd/crowd.isChoosing",
+  "crowd/crowd.youWatch",
+  "crowd/crowd.youreOn",
+  "crowd/crowd.youNext",
+  "crowd/crowd.teamNext",
+  "crowd/crowd.watchNote",
+  "crowd/crowd.theGear",
+  "duel/duel.voteLine",
+  "dungeon/dungeon.throughIt",
+  "dungeon/dungeon.reachedEnd",
+  "events/events.liveRound",
+  "events/events.youPlay",
+  "events/events.watchThem",
+  "friends/friends.invitesFromAbout",
+  "friends/friends.wantsToBe",
+  "friends/friends.noSent",
+  "friends/friends.waiting",
+  "friends/friends.noBlocked",
+  "home/home.lobbyInfoBoss",
+  "home/home.joinALobby",
+  "home/home.joinASquad",
+  "home/home.upToFriends",
+  "home/home.botsNow",
+  "home/home.botLevelAbout",
+  "ladder/ladder.emptyMatches",
+  "ladder/ladder.emptyGames",
+  "match/match.exitTown",
+  "match/match.exitGameLoss",
+  "match/match.exitMatchLoss",
+  "match/match.exitLossOn",
+  "notices/notices.detailsOnly",
+  "party/party.squadsShare",
+  "queue/queue.goldRinged",
+  "queue/queue.tapAPlus",
+  "queue/queue.yourPartyInvite",
+  "results/results.crowdBeat",
+  "results/results.bossWon",
+  "results/results.bossDrawLine",
+  "results/results.leftEarly",
+  "results/results.outAtAMove",
+  "results/results.wasBest",
+  "results/results.bestWas",
+  "server/server.guestName",
+  "server/server.ageStep",
+  "server/server.tooYoung",
+  "server/server.chatReportAge",
+  "server/server.readOnly",
+  "server/server.challengeAge",
+  "server/server.alreadyPlaying",
+  "settings/settings.languageInfo",
+  "settings/settings.soundInfo",
+  "settings/settings.moveSoundInfo",
+  "settings/settings.captureSoundInfo",
+  "settings/settings.countryGuessed",
+  "settings/settings.countryPick",
+  "settings/settings.quickChat",
+  "settings/settings.installedAbout",
+  "shop/shop.intro",
+  "signin/signin.needsAccount",
+  "signin/signin.tooYoung",
+  "signin/signin.ageStep",
+  "signin/signin.signUpAsk",
+  "signin/signin.either",
+  "signin/signin.otherEmail",
+  "signin/signin.newHere",
+  "signin/signin.continue",
+  "signin/signin.iHaveOne",
+  "signin/signin.googleAgain",
+  "signin/signin.emailUpdates",
+  "signin/signin.emailOffers",
+  "signin/signin.birthMonth",
+  "signin/signin.month",
+  "signin/signin.birthYear",
+  "signin/signin.year",
+  "signin/signin.trialYoung",
+  "signin/signin.toJoinLobby",
+  "signin/signin.askAge",
+  "squads/squads.mostPicked",
+  "squads/squads.pickSame",
+  "town/town.fightThenBack",
+  "town/town.gateYoung",
+  "town/town.onlineYoung",
+  "town/town.onYourBoard",
+  "town/town.yours",
+  "town/town.rankColors",
+  "town/town.winterBoard",
+  "town/town.basicBoard",
+  "town/town.coinsLeft",
+  "town/town.chatBackgroundNote",
+  "town/town.itsInInventory"
+ ]
+}
