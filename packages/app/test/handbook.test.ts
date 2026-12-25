@@ -10,7 +10,7 @@ import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handboo
 import { OLD_FAQ_IDS, PAGE_PATHS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
 import { powersLine } from "../src/power-words.ts";
 import { COIN_WORDS, count, gamesOfPlay, price } from "../src/payments.ts";
-import { Contact, Privacy, SALES_KEEP_YEARS, Terms } from "../src/screens/Legal.tsx";
+import { Contact, Privacy, SALES_KEEP_YEARS, Terms, Updated } from "../src/screens/Legal.tsx";
 
 /**
  * The HunChess Handbook (Eric, Dec 1; docs/decisions/2026-12-01-handbook.md): Chess first first, then the live modes, bosses, fair
@@ -392,6 +392,11 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("Never send your card number or a sign-in code.");
     expect(t).toContain("HunChess is run by HunChess LLC.");
     expect(t).not.toMatch(/postal address|phone|\[/);
+  });
+
+  it("no blank or draft mark on any of them (Eric, Dec 25): what's left to add is listed in docs/launch-checklist.md", () => {
+    for (const Page of [Updated, Privacy, Terms, Contact]) expect(legal(Page)).not.toMatch(/\[|\]|\bdrafts?\b|still to come|to be decided/i);
+    expect(legal(Updated).trim()).toMatch(/^Last updated [A-Z][a-z]+ \d+, 20\d\d\.$/);
   });
 });
 

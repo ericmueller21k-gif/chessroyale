@@ -5,13 +5,13 @@ import { countryNames, exceptRegions } from "../handbook/content.ts";
 /**
  * The privacy policy, the terms of service and Contact, the HunChess Handbook's last sections (screens/Handbook.tsx; /privacy, /terms and
  * /contact open the Handbook at them, /copyright at the terms' copyright line: Eric, Dec 1; the terms' Buying coins and Contact came with
- * payments PR 11, Dec 2: docs/decisions/2026-12-02-payments-public-pages.md): drafts written from what
+ * payments PR 11, Dec 2: docs/decisions/2026-12-02-payments-public-pages.md), written from what
  * the code does; the legal calls are ours (Eric, Nov 30: no lawyer needed; docs/decisions/2026-11-30-legal-calls.md). Plain words, short
  * sections. Numbers that live in settings.ts are read from there; the cookie lifetimes are the server's (api.ts,
  * accounts.ts). A PR that changes what the game stores changes these words too.
  */
 
-/** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
+/** The contact address (core's SUPPORT_EMAIL, the ban screen's too). */
 export const CONTACT = SUPPORT_EMAIL;
 /** (The day TUTORIAL.live turns on, this becomes that day's date: the tutorials' sentence, below, shows from then. Until then only admins have their rows.) */
 export const UPDATED = "December 25, 2026";
@@ -24,74 +24,16 @@ export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
 const CHAMPIONS_GIVEN = SHOP.champions.roll.length + WELCOME_GIFT.championCapsule.length > 0;
 const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")) ?? "Offensive name or icon";
 
-/** Words still to be decided, in brackets so nobody takes them for final. */
-const Blank = ({ children }: { children: ComponentChildren }) => <span class="legal-blank">[{children}]</span>;
-
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
 /** The age for an account, and Quebec's (PLAYER_AGE, the one table the sign-up and the coin shop read). */
 const AGE = `${PLAYER_AGE.min} or older (${PLAYER_AGE.byRegion["CA-QC"]} in Quebec)`;
 
 /**
- * The draft notice, atop each legal section until the details only Eric can give are in: one line for players; for admins, the
- * list of what's still to decide too (Eric, Dec 1: an admin's things stay where admins see them, never for players).
+ * When these pages last changed, atop each legal section. No blank or draft mark shows on them (Eric, Dec 25): what's left to add, with
+ * its place and when it matters, is in docs/launch-checklist.md, "The legal pages, later".
  */
-export function Draft({ admin }: { admin: boolean }) {
-  return (
-    <aside class="legal-draft">
-      <p>
-        <strong>Draft</strong>, last updated {UPDATED}. Written from what HunChess does today; words in [brackets] are still to come.
-      </p>
-      {admin && <DraftList />}
-    </aside>
-  );
-}
-
-function DraftList() {
-  return (
-    <>
-      <h4>To decide before it's final (admins only)</h4>
-      <ol>
-        <li>
-          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box, for the privacy
-          policy (Eric). Contact gives only the email address: no postal address or phone before launch (Eric, Dec 2).
-        </li>
-        <li>
-          <strong>The contact address:</strong> {CONTACT}, one address for everything (Eric, Oct 17). It has to reach a real
-          inbox before launch: Cloudflare Email Routing, with a catch-all so replies to login@ and fairplay@ arrive too (Eric).
-        </li>
-        <li>
-          <strong>Minimum age:</strong> {PLAYER_AGE.min} everywhere and {PLAYER_AGE.byRegion["CA-QC"]} in Quebec, said under the sign-up's Play (decided Dec 24). A
-          birth month and year are asked only at the first purchase; an answer under the age closes the account, and it's deleted{" "}
-          {PLAYER_AGE.closedDays} days later. The EU's higher ages (up to 16) are for data used on consent; ours is used to run the
-          game and keep it fair, never on consent.
-        </li>
-        <li>
-          <strong>Governing law:</strong> Illinois, and its state or federal courts, no arbitration (decided Nov 30).
-        </li>
-        <li>
-          <strong>A DMCA agent:</strong> HunChess LLC, Attn: Copyright Agent; still its postal address and phone, and its registration
-          with the US Copyright Office ($6, renewed every 3 years) (Eric).
-        </li>
-        <li>
-          <strong>Real-money purchases:</strong> none sold yet. Buying coins, the refund policy, prices and Contact are written (Dec 2).
-          Before purchases open: Stripe's email receipts on. No French pages for Quebec before launch (Eric, Dec 2).
-        </li>
-        <li>
-          <strong>EU and UK players:</strong> the legal bases are below ("Why we're allowed to"); transfers under the Standard
-          Contractual Clauses. No EU or UK representative and no UK Online Safety Act assessment while HunChess isn't offered or
-          marketed there (decided Nov 30; looked at again before it is).
-        </li>
-        <li>
-          <strong>How long fair-play records are kept:</strong> as each item below says; a ban's record, with its hashed email or
-          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30). An account
-          deleted while in review or pooled keeps its hashed identities and browser identifiers until a person decides it, or{" "}
-          {FAIRPLAY.deletedKeepDays} days at most (decided Dec 2).
-        </li>
-      </ol>
-    </>
-  );
-}
+export const Updated = () => <p class="legal-updated">Last updated {UPDATED}.</p>;
 
 /** One kind of data: what it is, why we keep it, and for how long. */
 function Item({ title, what, why, kept }: { title: string; what: ComponentChildren; why: ComponentChildren; kept: ComponentChildren }) {
@@ -114,7 +56,7 @@ export function Privacy() {
     <>
       <h3>Who we are</h3>
       <p>
-        HunChess is run by HunChess LLC, an Illinois limited liability company, <Blank>postal address</Blank>. We decide how your data
+        HunChess is run by HunChess LLC, an Illinois limited liability company. We decide how your data
         is used (the "controller" under EU and UK law). Questions about your data: <Mail />.
       </p>
 
@@ -669,8 +611,7 @@ export function Terms() {
           designated agent stays named: a DMCA agent's contact must be on the site.) */}
       <h3 id="hb-copyright">Copyright</h3>
       <p>
-        Is someone using your likeness or your work? Email <Mail /> (our copyright agent: HunChess LLC, Attn: Copyright Agent,{" "}
-        <Blank>postal address</Blank>). We take down what infringes, and we close the accounts of repeat infringers.
+        Is someone using your likeness or your work? Email <Mail /> (our copyright agent: HunChess LLC, Attn: Copyright Agent). We take down what infringes, and we close the accounts of repeat infringers.
       </p>
 
       <h3>The game can change</h3>
@@ -687,7 +628,7 @@ export function Terms() {
 
       <h3>Open-source parts</h3>
       <p>
-        Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) run in your browser as separate programs under their own licenses, linked in
+        Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) run in your browser as separate programs under their own licenses, linked in{" "}
         <a href="#hb-credits">Credits and licenses</a>, below.
         Nothing here limits your rights under those licenses.
       </p>

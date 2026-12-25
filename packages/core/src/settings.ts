@@ -8586,10 +8586,11 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
 export const CRATES_TAB: { readonly background: "purple" | "blue" } = { background: "purple" };
 
 /**
- * The color fades behind the Shop, Crates, Champions and Locker tabs. Off since Dec 22 (Eric: "I may reenable them later"): the four sit on
- * the page's own color. `true` brings all four back. A crate's own page and the trade page keep theirs.
+ * The color fades behind the shop's screens: its four tabs, a crate's own page, the welcome crate, the boss pick and the trade window. Off
+ * (Eric, Dec 22: "I may reenable them later"; Dec 25: "we don't want the colorful backgrounds anymore for consistency"): they all sit on the
+ * page's own color. `true` brings them all back.
  */
-export const SHOP_TAB_COLORS: boolean = false;
+export const SHOP_COLORS: boolean = false;
 
 /**
  * Boss battle music (Eric, Nov 11: "Wire boss battle music into the game"; docs/decisions/2026-11-11-boss-music.md;
