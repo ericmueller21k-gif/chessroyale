@@ -9,5 +9,6 @@ Calls made:
 - A trade that would pass 18 asks first, and its line says the total it comes to.
 - The code has its own row and email. It never works for signing in, and a sign-in code never works here. The sender and limits are sign-in's.
 - The friend sees only "Not ready".
-- The card covers the locker's first row, which waits for it anyway, so nothing moves.
+- The card covers the locker's first row, and the locker is greyed until the code is in, so nothing moves. A short phone's page scrolls until the
+  whole card shows.
 - Each check is kept `keepDays` (400), as a trade's record is. The Payments tab lists accounts with two or more in 30 days. The list stops nobody.

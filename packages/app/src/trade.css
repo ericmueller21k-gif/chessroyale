@@ -200,10 +200,10 @@
 .trade-cell .trade-held {
   --held-h: 17px;
 }
-.trade-cell .trade-held > :not(.trade-held-line) {
+.trade-cell :is(.trade-held, .trade-off) > :not(.trade-held-line) {
   opacity: 0.38;
 }
-.trade-cell .trade-held > :is(strong, .trade-finish) {
+.trade-cell :is(.trade-held, .trade-off) > :is(strong, .trade-finish) {
   opacity: 0.75;
 }
 .trade-cell .trade-held > .locker-art {
@@ -241,7 +241,7 @@
   color: var(--fd-sub);
 }
 /* The emailed check (components/TradeCheck.tsx): over the line's own place, the locker's label and its first row, all of which keep theirs
-   (the heights add up to them: the line, the page's gap, the label, the gap, a card). */
+   (the heights add up to them: the line, the page's gap, the label, the gap, a card), less its gold line, so the next row is a row's gap away. */
 .trade-line:has(> .trade-check) {
   position: relative;
 }
@@ -250,10 +250,10 @@
   inset: 0 0 auto;
   z-index: 2;
   scroll-margin-bottom: calc(env(safe-area-inset-bottom) + 76px);
-  height: calc(2.6em + 12px + 1.2 * 12px + 12px + 96px);
+  height: calc(2.6em + 12px + 14px + 12px + 96px - 2px);
   box-sizing: border-box;
   display: grid;
-  grid-template: 1fr 44px 44px / 1fr 1fr;
+  grid-template: 1fr 44px 44px / 1.25fr 1fr;
   gap: 8px;
   padding: 8px 10px 10px;
   border-radius: 14px;
@@ -261,11 +261,16 @@
   box-shadow: 0 0 0 2px var(--fd-gold);
   --field-h: 44px;
 }
+/* (The locker's first row, all under the card, isn't drawn: its edges would show round the card's.) */
+.trade-line:has(> .trade-check) ~ .trade-locker > :nth-child(-n + 4) {
+  visibility: hidden;
+}
 .trade-check-line {
   grid-column: 1 / -1;
   align-self: center;
   margin: 0;
   color: var(--fd-text);
+  text-wrap: balance;
 }
 .trade-check-line.bad {
   color: var(--fd-danger);
@@ -280,6 +285,9 @@
   }
   .trade-check-send {
     grid-column: auto;
+  }
+  .trade-line:has(> .trade-check) ~ .trade-locker > :nth-child(5) {
+    visibility: hidden;
   }
 }
 .trade-label {

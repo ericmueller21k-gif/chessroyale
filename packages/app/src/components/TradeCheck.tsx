@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SIGN_IN, type TradeCheck } from "@chessroyale/core";
 import { t, told } from "../i18n/index.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
@@ -29,6 +29,8 @@ export function TradeCheckCard({ check, send, confirm, scene }: TradeCheckProps)
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   useKeyboardRoom(box);
+  // (On a short phone the page scrolls as the card comes, until all of it is over the bar at the foot: `scroll-margin`, trade.css.)
+  useLayoutEffect(() => box.current?.scrollIntoView({ block: "nearest", behavior: "instant" }), []);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setMsg(null);
@@ -45,8 +47,6 @@ export function TradeCheckCard({ check, send, confirm, scene }: TradeCheckProps)
     void run(async () => {
       const r = await send();
       code.sent(r.long);
-      // (On a short phone the page scrolls until the whole card is over the bar at the foot: `scroll-margin`, trade.css.)
-      box.current?.scrollIntoView({ block: "nearest" });
       if (r.kept) setMsg({ text: r.kept, good: true });
     });
   return (
@@ -62,11 +62,11 @@ export function TradeCheckCard({ check, send, confirm, scene }: TradeCheckProps)
       <p class={`trade-check-line${msg && !msg.good ? " bad" : ""}`} role="status">
         {msg?.text ?? (code.wasSent ? t("trades.checkSent", { n: SIGN_IN.codeMinutes }) : lineOf(check))}
       </p>
-      <button type="button" class="fd-btn small trade-check-send" disabled={busy || code.inGap} onClick={sendIt}>
+      <button type="button" class={`fd-btn small trade-check-send${code.wasSent ? "" : " primary"}`} disabled={busy || code.inGap} onClick={sendIt}>
         <Fit k={code.wasSent ? "signin.newCode" : "signin.emailCode"} />
       </button>
       <CodeInput code={code} class="signin-field" />
-      <button type="submit" class="fd-btn small primary" disabled={busy || !code.ready}>
+      <button type="submit" class={`fd-btn small${code.wasSent ? " primary" : ""}`} disabled={busy || !code.ready}>
         <Fit k="signin.confirm.go" />
       </button>
     </form>

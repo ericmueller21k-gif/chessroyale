@@ -110,31 +110,59 @@ test("a greyed item's reason and a friend's missing email show in the trade page
   }
 });
 
-test("the emailed check lies over the trade's line, nothing moving as it comes, asks for its code, refuses one and goes, at every key size; sent, the whole card is above the bar @phone-only", async ({ browser }) => {
+test("the emailed check lies over the trade's line, whole above the bar from the start and nothing moving: the gold button, the greyed locker and the gap under it, at every key size @phone-only", async ({ browser }) => {
   for (const size of KEY_SIZES) {
     const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
-    const places = async (scene: string) => {
+    const card = page.locator(".trade-check");
+    const send = card.locator(".trade-check-send");
+    const confirm = card.locator("button[type=submit]");
+    /** The card is whole on screen, above the bar at the foot. */
+    const clear = async (when: string) => {
+      const [box, bar] = [(await card.boundingBox())!, (await page.locator(".trade-bar").boundingBox())!];
+      expect(box.y >= 0 && box.y + box.height <= bar.y + 1, `${size.name}, ${when}: ${box.y} to ${box.y + box.height}, the bar at ${bar.y}`).toBe(true);
+      return [box.width, box.height];
+    };
+    const open = async (scene: string) => {
       await page.goto(`/?scene=${scene}`);
       await expect(page.locator(".trade-bar")).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      return page.evaluate(() => [".trade-sides", ".trade-line", ".trade-locker", ".trade-bar"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
     };
-    const card = page.locator(".trade-check");
-    const plain = await places("trade-check-done");
+    /** The page's parts, scrolled to its top (the card's coming scrolls a short phone's page). */
+    const places = () =>
+      page.evaluate(() => {
+        for (let el = document.querySelector(".trade-page"); el; el = el.parentElement) el.scrollTop = 0;
+        return [".trade-sides", ".trade-line", ".trade-locker", ".trade-bar"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+      });
+    await open("trade-check-done");
     await expect(card).toHaveCount(0);
-    for (const scene of ["trade-check-wrong", "trade-check"]) {
-      expect(await places(scene), `${size.name}, ${scene}`).toEqual(plain);
-      await expect(card).toBeVisible();
-    }
+    const plain = await places();
+    await open("trade-check-wrong");
+    await clear("a wrong code");
+    expectSameBoxes(await places(), plain, `${size.name}, a wrong code`);
+    await open("trade-check");
+    const asked = await clear("as it comes");
     await expect(card.locator(".trade-check-line")).toHaveText(`You've received ${TRADES.checkEvery} items this week. We'll email you a code to keep trading.`);
     await expect(page.locator(".trade-bar .primary")).toBeDisabled();
-    const before = (await card.boundingBox())!;
-    await card.locator(".trade-check-send").click();
+    // Every copy in the locker waits, greyed as a held one is.
+    expect(await page.locator(".trade-locker .locker-item").evaluateAll((els) => els.every((el) => (el as HTMLButtonElement).disabled && getComputedStyle(el.querySelector(".locker-art")!).opacity === "0.38"))).toBe(true);
+    // As far from the next row, its gold line counted, as one row is from another.
+    const gaps = await page.evaluate(() => {
+      const tops = [...new Set([...document.querySelectorAll(".trade-locker .trade-cell")].map((c) => c.getBoundingClientRect().top))].sort((a, b) => a - b);
+      const check = document.querySelector(".trade-check")!.getBoundingClientRect();
+      const row = document.querySelector(".trade-locker .trade-cell")!.getBoundingClientRect().height;
+      return { under: tops.find((t) => t > check.top + check.height / 2 + 1)! - (check.bottom + 2), rows: tops[1]! - tops[0]! - row };
+    });
+    expect(gaps.under, `${size.name}: the gap under the card`).toBeCloseTo(gaps.rows, 0);
+    // The gold button is the one to press: the send, then Confirm.
+    await expect(send).toHaveClass(/primary/);
+    await expect(confirm).not.toHaveClass(/primary/);
+    await send.click();
     await expect(card.locator(".trade-check-line")).toContainText("We sent a code to your email.");
-    await expect(card.locator(".trade-check-send")).toBeDisabled();
-    const [box, bar] = [(await card.boundingBox())!, (await page.locator(".trade-bar").boundingBox())!];
-    expectSameBoxes([box.width, box.height], [before.width, before.height], size.name);
-    expect(box.y >= 0 && box.y + box.height <= bar.y + 1, `${size.name}: the whole card is above the bar (${box.y + box.height} of ${bar.y})`).toBe(true);
+    await expect(send).toBeDisabled();
+    await expect(send).not.toHaveClass(/primary/);
+    await expect(confirm).toHaveClass(/primary/);
+    expectSameBoxes(await clear("sent"), asked, size.name);
+    expectSameBoxes(await places(), plain, `${size.name}, sent`);
     await page.close();
   }
 });

@@ -434,6 +434,7 @@ test("the phone's keyboard never covers the field being filled or its button: ev
     ["Confirm your email", settings(1, true), ".confirm-email", ["current-password"]],
     ["Pick your username", () => page.goto("/?scene=pick-name"), ".pick-name", ["username"]],
     ["Edit name & icon", () => page.goto("/?scene=edit-name"), ".fd-sheet", [""]],
+    ["The emailed trade check", () => page.goto("/?scene=trade-check-sent"), ".trade-check", ["one-time-code"]],
   ];
   for (const [width, height, keys] of [[440, 786, 336], [390, 664, 284], [360, 640, 260], [320, 568, 253]] as const) {
     await page.setViewportSize({ width, height });
@@ -469,9 +470,9 @@ test("the phone's keyboard never covers the field being filled or its button: ev
           )
           .toBe(true);
       }
-      // (The keyboard gone, a card is back in its place.)
+      // (The keyboard gone, a card is back in its place. A form that's part of its page stays where the page scrolled.)
       await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(0));
-      if (box !== ".signin-box" && box !== ".pick-name") expect(await form.boundingBox(), `${name}, ${width}x${height}: back in its place`).toEqual(before);
+      if (box !== ".signin-box" && box !== ".pick-name" && box !== ".trade-check") expect(await form.boundingBox(), `${name}, ${width}x${height}: back in its place`).toEqual(before);
     }
   }
 });

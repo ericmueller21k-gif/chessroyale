@@ -1425,8 +1425,13 @@ describe("the emailed check after TRADES.checkEvery items in a week (Dec 25)", (
     // Bo's page and pulse agree.
     expect((await tradePulse(sql, bo, t.id, T0))!.check).toEqual({ n: TRADES.checkEvery, full: true });
     expect((await myTrades(sql, bo, ctx())).trades[0]!.check).toEqual({ n: TRADES.checkEvery, full: true });
-    // A gift from Bo needs no code.
+    // A gift from Bo needs no code; once Ann adds an item to it, it does.
     await cancelTrade(sql, bo, t.id, T0);
+    const gift = await offered(sql, bo, ann, [cane]);
+    expect((await oneTrade(sql, bo, gift.id, T0))!.trade).not.toHaveProperty("check");
+    expect(await setOffer(sql, ann, gift.id, { version: gift.version, give: [hat], get: [cane] }, ctx())).toMatchObject({ ok: true });
+    expect((await tradePulse(sql, bo, gift.id, T0))!.check).toEqual({ n: TRADES.checkEvery, full: true });
+    await cancelTrade(sql, bo, gift.id, T0);
     await doneTrade(sql, bo, ann, [cane], []);
     expect(await owner(sql, cane)).toBe(ann);
   });
