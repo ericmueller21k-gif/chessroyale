@@ -147,7 +147,7 @@
   "chat.typeMessage": "Nachricht schreiben",
   "chat.quickPhrases": "Kurze Sätze",
   "chat.options": "Chat-Optionen",
-  "chat.offAbout": "Der Chat ist aus: Du siehst keine Nachrichten und kannst keine senden.",
+  "chat.offAbout": "Chat ist aus.",
   "chat.turnChatOn": "Chat einschalten",
   "chat.noMessages": "Noch keine Nachrichten.",
   "chat.sayHello": "Sag Hallo, während sich die Plätze füllen.",
@@ -156,9 +156,10 @@
   "chat.tapAll": "Mit T oder dem Emoji-Knopf schreibst du.",
   "chat.tapLineTeam": "Tippe auf einen Satz, um ihn deinem Team zu senden.",
   "chat.tapLine": "Tippe auf einen Satz, um ihn zu senden.",
-  "chat.offHere": "Chat aus (keine Nachrichten auf diesem Gerät)",
+  "chat.offHere": "Chat aus (auf diesem Gerät)",
   "chat.typed": "Getippter Chat (Nachrichten der Spieler)",
-  "chat.muteAbout": "Tippe im Chat auf einen Namen, um den Spieler stumm zu schalten. Das gilt nur auf diesem Gerät.",
+  "chat.muteAbout": "Tippe im Chat auf einen Namen, um den Spieler stumm zu schalten.",
   "chat.newShow": "{n} neu im Chat: Chat zeigen",
-  "chat.someone": "Jemand"
+  "chat.someone": "Jemand",
+  "chat.closeChat": "Chat schließen"
 }

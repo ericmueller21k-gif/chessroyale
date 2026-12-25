@@ -145,7 +145,7 @@
   "scoresheets.new": "Der Zähler startet in deiner nächsten Online-Partie bei 0.",
   "scoresheets.newGrand": "Sie belegt alle drei Plätze, und ihre Zähler starten in deiner nächsten Online-Partie bei 0.",
   "scoresheets.anEtching": "eine Gravur",
-  "scoresheets.whichItem": "Deine {forge} ist bereit. Für welches Item?",
+  "scoresheets.whichItem": "Auf welches Item soll sie?",
   "scoresheets.full": "{item} ist voll. Wähle eine zum Ersetzen.",
   "scoresheets.fullItem": "Dein Item ist voll. Wähle eine zum Ersetzen.",
   "scoresheets.goneOne": "Die ersetzte Gravur und ihr Zähler sind für immer weg.",
@@ -155,7 +155,7 @@
   "scoresheets.later": "Später",
   "scoresheets.replaceForge": "Diese ersetzen",
   "scoresheets.questDone": "Ziel geschafft!",
-  "scoresheets.questGot": "Item-Schmied: Du hast {n} {n|Partie|Partien} gespielt. Das hast du bekommen:",
+  "scoresheets.questGot": "Item-Schmied: Du hast {n} {n|Partie|Partien} gespielt.",
   "scoresheets.xp": "{n} XP",
   "scoresheets.aForge": "Eine Schmiede",
   "scoresheets.aForgeCrate": "Eine Forge Crate",
@@ -164,5 +164,6 @@
   "scoresheets.popCaptures": "{etching} SCHLÄGT",
   "scoresheets.popChecks": "{etching} SCHACHS",
   "scoresheets.of": "Spielbogen von {name}",
-  "scoresheets.item": "Item"
+  "scoresheets.item": "Item",
+  "scoresheets.xpMark": "XP"
 }

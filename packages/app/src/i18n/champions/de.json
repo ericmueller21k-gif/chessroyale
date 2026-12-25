@@ -41,7 +41,7 @@
   "champions.capsuleInside": "Darin steckt ein Zufallschampion in einer Zufallsfarbe.",
   "champions.capsuleNever": "Du kannst den Champion nutzen, aber nie tauschen.",
   "champions.capsuleNoOpening": "Prüfe deine Verbindung, lade die Seite neu und versuch es nochmal. Deine Kapsel ist noch zu.",
-  "champions.capsuleReload": "Dein Champion ist in deinem Spind. Lade die Seite neu, um ihn zu sehen.",
+  "champions.capsuleReload": "Dein Champion ist in deinem Spind. Lade neu, um ihn zu sehen.",
   "champions.capsuleProgress": "Fortschritt für die Welcome Champion Capsule",
   "champions.level": "Level {level}/{goal}",
   "champions.locked": "Öffnet ab Level {level}"

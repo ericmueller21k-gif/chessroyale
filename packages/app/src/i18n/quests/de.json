@@ -48,7 +48,7 @@
   "quests.progress": "Fortschritt: {name}",
   "quests.streak": "Deine Tagesserie",
   "quests.streakShort": "Tagesserie",
-  "quests.streakDays": "Serie: Tag {n}",
+  "quests.streakDays": "{n} {n|Tag|Tage} in Serie",
   "quests.streakStart": "Starte heute eine Serie",
   "quests.streakHow": "So funktioniert deine Tagesserie",
   "quests.daysPlayed": "{n} von {max} Tagen gespielt",
@@ -69,6 +69,6 @@
   "quests.streakPaysKey": "Jeder Tag bringt +{n} XP und eine Kiste. An Tag 3 jeder Woche deiner Serie kommt ein Kistenschlüssel dazu.",
   "quests.streakPaysBoth": "Jeder Tag bringt +{n} XP und eine Kiste. An Tag 3 jeder Woche deiner Serie kommt ein Kistenschlüssel dazu, an Tag 7 eine Bosskiste deiner Wahl.",
   "quests.streakFewCoins": "Eine Partie mit wenigen Münzen, etwa gegen Bots, hält deine Serie am Laufen. Ihr Schlüssel oder ihre Bosskiste kommt aber erst mit einer späteren Partie, die volle Münzen bringt.",
-  "quests.streakMiss": "In 7 Tagen darfst du einen Tag fehlen und behältst deine Serie. Fehlst du innerhalb von 7 Tagen ein zweites Mal oder zwei Tage in Folge, beginnt sie neu.",
+  "quests.streakMiss": "In 7 Tagen darfst du einen Tag fehlen und behältst deine Serie. Fehlst du innerhalb von 7 Tagen ein zweites Mal, beginnt sie neu.",
   "quests.streakTurns": "Ein neuer Tag beginnt um {time} deiner Zeit."
 }

@@ -25,6 +25,7 @@
   "crowd.coachScore": "Je näher am besten Zug, desto mehr Punkte.",
   "crowd.coachCut": "Die letzten {n} jeder Seite sind nach Zug {move} raus.",
   "crowd.oneVOneBanner": "1 V 1!",
+  "crowd.onTeam": "Dein Team: {team}",
   "crowd.onExtraTime": "{name} hat Extrazeit.",
   "crowd.sideChoosing": "{side} wählt.",
   "crowd.secsLeft": "Noch {n} s.",

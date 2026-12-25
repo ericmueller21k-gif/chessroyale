@@ -1,7 +1,7 @@
 {
   "claw.title": "Greifautomat",
   "claw.close": "Schließen",
-  "claw.insert": "Eine Bossmünze einwerfen",
+  "claw.insert": "Wirf ein Boss-Token ein",
   "claw.tapStop": "Drück STOPP, um den Greifer zu senken",
   "claw.won": "{crate} gewonnen!",
   "claw.lost": "Ganz knapp! Nochmal?",
@@ -11,5 +11,5 @@
   "claw.open": "Öffnen",
   "claw.playAgain": "Nochmal",
   "claw.tryAgain": "Nochmal",
-  "claw.refused": "Der Greifautomat konnte deine Münze nicht nehmen."
+  "claw.refused": "Der Greifautomat konnte dein Boss-Token nicht annehmen."
 }

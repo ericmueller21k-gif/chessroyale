@@ -104,9 +104,9 @@
   "squads.chip": "Zeitchip",
   "squads.aChip": "einen Zeitchip",
   "squads.chipLine": "Tippe ihn bei deinem Zug an: +{n} s für diesen Zug. Bleibt, bis er genutzt wird; höchstens {cap}.",
-  "squads.exitHomeBot": "Du kommst zur Startseite, und ein Bot übernimmt deinen Platz.",
+  "squads.exitHomeBot": "Ein Bot übernimmt deinen Platz.",
   "squads.exitStands": "Das Ergebnis deines Trupps steht. Du kommst zur Startseite.",
-  "squads.exitResign": "Du verlässt die Lobby, und es zählt als Niederlage. Ein Bot spielt für dich bei {squad} weiter.",
+  "squads.exitResign": "Es zählt als Niederlage. Ein Bot spielt für dich bei {squad} weiter.",
   "squads.suddenDeathAbout": "Sudden Death: jeder Zug in höchstens {n} s",
   "squads.suddenDeathShort": "SD",
   "squads.suddenDeath": "Sudden Death",
@@ -192,6 +192,7 @@
   "squads.bracketDrawn": "Der Turnierbaum steht",
   "squads.theVotes": "Die Abstimmungen",
   "squads.noCratesToday": "Keine Kisten: Die {n} belohnten Lobbys für heute sind verbraucht. Morgen gibt es neue.",
+  "squads.noCratesHalf": "Keine Platzierungsbelohnung: Du hast weniger als die Hälfte deiner Züge gespielt.",
   "squads.gotCrates": "{n} {n|Kiste|Kisten} für dich.",
   "squads.knockedOut": "Ausgeschieden",
   "squads.watchBracket": "Zum Turnierbaum",
@@ -241,7 +242,7 @@
   "squads.armBlack": "Schwarz · {time}, Remis gewinnt",
   "squads.armPicked": "Gewählt: {side}",
   "squads.botPlaying": "Ein Bot spielt auf deinem Platz",
-  "squads.botPlayingWhy": "Nach {n} verpassten Zügen in Folge hat ein Bot übernommen, damit deinem Trupp niemand fehlt.",
+  "squads.botPlayingWhy": "Nach {n} verpassten Zügen in Folge hat ein Bot übernommen.",
   "squads.takeSeatBack": "Platz zurückholen",
   "squads.waitingFor": "Warten auf {n} {n|Spieler|Spieler}",
   "squads.turnOrder": "Zugfolge",
@@ -330,5 +331,6 @@
   "squads.clockMoreMinutes": "Eine Uhr pro Trupp für das ganze Turnier (+{top} min pro Runde). Die ersten {free} s eines Zuges sind frei; jeder rechtzeitige Zug bringt {n} s. Bei null gilt Sudden Death: jeder Zug in höchstens {sd} s.",
   "squads.matchClockBullet": "Bullet {time} · +{n} s pro Zug · max. {max} s",
   "squads.matchClockBlitz": "Blitz {time} · +{n} s pro Zug · max. {max} s",
-  "squads.matchClockRapid": "Rapid {time} · +{n} s pro Zug · max. {max} s"
+  "squads.matchClockRapid": "Rapid {time} · +{n} s pro Zug · max. {max} s",
+  "squads.coins": "{n} Münzen"
 }

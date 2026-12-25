@@ -44,8 +44,8 @@
   "notices.dropped": "Du bist nicht mehr im Dorf",
   "notices.droppedAbout": "Du warst eine Weile weg. Komm jederzeit wieder.",
   "notices.okArrow": "▶ OK",
-  "notices.inCrates": "Sie liegt in deinem Inventar unter Kisten. {note}.",
-  "notices.inCratesLevel": "Sie liegt in deinem Inventar unter Kisten: Schau jetzt schon rein und öffne sie ab Level {n}. {note}.",
+  "notices.inCrates": "{note}.",
+  "notices.inCratesLevel": "Schau jetzt schon rein und öffne sie ab Level {n}. {note}.",
   "notices.goToInventory": "▶ Zum Inventar",
   "notices.chatOff": "Dein Chat ist aus",
   "notices.chatNote": "Ein Hinweis zu deinem Chat",
@@ -60,6 +60,7 @@
   "notices.offline": "HunChess ist gerade nicht erreichbar. Prüfe deine Verbindung und versuch es nochmal.",
   "notices.accountFailed": "HunChess konnte dein Konto gerade nicht laden. Bitte versuch es nochmal.",
   "notices.friendsFailed": "HunChess konnte deine Freunde gerade nicht laden. Bitte versuch es nochmal.",
+  "notices.pageFailed": "HunChess konnte diese Seite gerade nicht laden. Bitte versuch es nochmal.",
   "notices.trying": "Lädt…",
   "notices.chatAsk": "Chat einschalten?",
   "notices.chatAskAbout": "Im Chat schreiben andere Spieler. Wir filtern Hetze und Beleidigungen, und du kannst jeden melden, indem du auf den Namen tippst. Trotzdem siehst du vielleicht Dinge, die dir nicht gefallen: Du chattest auf eigenes Risiko. In den Optionen kannst du den Chat jederzeit ausschalten.",
@@ -100,7 +101,9 @@
   "notices.crateThanks": "Danke, dass du so früh mittestest!",
   "notices.notTradeable": "Nicht tauschbar",
   "notices.bothWaiting": "Eine Welcome Crate und eine Champion Capsule warten auf dich",
-  "notices.bothLocked": "Die Kiste liegt unter Kisten und die Kapsel unter Champions. Beide öffnen sich ab Level {n}, und keine lässt sich tauschen.",
-  "notices.bothWhere": "Die Kiste liegt unter Kisten und die Kapsel unter Champions. Keine lässt sich tauschen.",
-  "notices.noLobbyCode": "Wir haben keine Lobby mit diesem Code gefunden."
+  "notices.bothLocked": "Die Kapsel liegt unter Champions. Beide öffnen sich ab Level {n}, und keine lässt sich tauschen.",
+  "notices.bothWhere": "Die Kapsel liegt unter Champions. Keine von beiden lässt sich tauschen.",
+  "notices.noLobbyCode": "Wir haben keine Lobby mit diesem Code gefunden.",
+  "notices.notSent": "Die Meldung wurde nicht gesendet. Versuch es nochmal.",
+  "notices.notSentOffline": "Die Meldung wurde nicht gesendet. Prüfe deine Verbindung und versuch es nochmal."
 }

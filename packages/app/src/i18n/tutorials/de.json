@@ -37,13 +37,13 @@
   "tutorials.tour.friends": "Mit Freunden",
   "tutorials.tour.friendsAbout": "Lade einen Freund zu einem Match ein.",
   "tutorials.tour.shop": "Shop, Kisten",
-  "tutorials.tour.shopAbout": "Öffne Kisten für neue Figuren und Items.",
+  "tutorials.tour.shopAbout": "Öffne Kisten für neue Items.",
   "tutorials.tour.profile": "Profil",
   "tutorials.tour.profileAbout": "Dein Profil und deine Sammlung.",
   "tutorials.tour.settings": "Optionen",
   "tutorials.tour.settingsAbout": "Hier findest du Ton, Anmeldung und Hilfe.",
   "tutorials.tour.handbook": "HunChess-Handbuch",
-  "tutorials.tour.handbookAbout": "Alle Regeln und Zahlen an einem Ort. Du findest es jederzeit in den Optionen.",
+  "tutorials.tour.handbookAbout": "Alle Regeln an einem Ort. Du findest es jederzeit in den Optionen.",
   "tutorials.tour.anywhere": "Spiel überall",
   "tutorials.tour.anywhereAbout": "HunChess läuft direkt auf der Website, am Computer und am Handy, ganz ohne Download. Du kannst es auch zu deinem Startbildschirm hinzufügen.",
   "tutorials.tour.games": "{n} {n|Partie|Partien}",
@@ -53,5 +53,6 @@
   "tutorials.tour.tap": "Zum Fortfahren tippen",
   "tutorials.tour.inventory": "Zu deinem Inventar",
   "tutorials.tour.skip": "Überspringen",
-  "tutorials.tour.dontShow": "Nicht mehr anzeigen"
+  "tutorials.tour.dontShow": "Nicht mehr anzeigen",
+  "tutorials.goBack": "Zurück"
 }

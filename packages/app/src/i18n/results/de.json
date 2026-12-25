@@ -93,7 +93,7 @@
   "results.brilliants": "{n} brillante Züge:",
   "results.costMost": "Was dich am meisten gekostet hat",
   "results.everyMove": "Alle Züge ({n})",
-  "results.scoresAbout": "Die Punkte vergleichen deinen Zug mit allen, die in dieser Runde gewählt haben. Knappe Fälle werden vor jedem Cut mit tieferer Suche nachgeprüft.",
+  "results.scoresAbout": "Die Punkte vergleichen deinen Zug mit allen, die in dieser Runde gewählt haben.",
   "results.noMoveInTime": "Du hast nicht rechtzeitig gezogen.",
   "results.youPlayed": "Du hast {san} gespielt.",
   "results.hePlayed": "Er hat {san} gespielt.",

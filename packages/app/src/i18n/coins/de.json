@@ -52,6 +52,8 @@
   "coins.noPack": "Dieses Münzpaket wird nicht verkauft.",
   "coins.retry": "Das hat nicht geklappt. Versuch es nochmal.",
   "coins.band": "Bevor du Münzen kaufst: Wann bist du geboren?",
+  "coins.picked": "Du hast {month} {year} gewählt. Stimmt das?",
+  "coins.change": "Ändern",
   "coins.bandLabel": "Bevor du Münzen kaufst",
   "coins.born": "Geburtsmonat und -jahr",
   "coins.birthMonth": "Geburtsmonat",

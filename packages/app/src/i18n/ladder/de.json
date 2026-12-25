@@ -8,6 +8,7 @@
   "ladder.firsts": "1.",
   "ladder.record": "S – N",
   "ladder.list": "Rangliste der Saison {n}, {mode}",
+  "ladder.empty": "Noch ist niemand in der Rangliste.",
   "ladder.failed": "Die Rangliste wurde nicht geladen.",
   "ladder.yourPlace": "Dein Platz",
   "ladder.place": "Platz {n}",
