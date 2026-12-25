@@ -19,7 +19,7 @@ Pages an hour, a day and a week old were played against today's server, swapped 
 
 **Lane:** targeted. The crate and search changes are in the app only: no roll, odds, coins, rating or stored data. `main.tsx` makes CI run the whole suite. #1798 also edits `Crates.tsx`, in other lines.
 
-**Ran here:** typecheck; the new and changed browser tests on a phone, and four search tests nearby. All 5,598 unit tests passed before the merge with main and the search's last edit; after those, only the search, stale-page and loading-bar ones were run again. The capsule's Reload has no test of its own.
+**Ran here, on the merge with main 07493e37c:** typecheck; all the app's unit tests (4,993 passed, 4 skipped); on a phone, all of `crate-banner.spec`, the four tests above that tap Reload or meet a newer champion, the app-files tests of `install.spec`, and most of `shop.spec`'s crate tests. The capsule's Reload has no test of its own. The other packages' full unit tests are left to `check`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

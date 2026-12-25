@@ -11,13 +11,13 @@
 - Santa's and the Snowman's end page: "Boss battles with friends earn up to 30 coins a day." → "This boss fight earns up to 30 coins a day." (an existing line)
 - A profile's recent games, a drawn 50 v 50: "WIN" for its first place and "LOSS" for everyone else → "DRAW" (an existing word)
 
-**Lane:** full (scoresheets, coins). It needs a second reader.
+**Lane:** full (scoresheets, coins). The second reader: merge.
 
 **Tests** (each new check failed before its fix; none guards a rule in `docs/rules/eric.md`)
 - New: `scoresheets-count.test.ts` (drawn 50 v 50 and raid), `mode-rank-wait.test.ts` (a reward held 18 s and written 10 s later reaches the page).
 - Added to: `public-profile.test.ts` (a drawn 50 v 50 says DRAW), `xp.test.ts` (a refereed match's line and no (i)), `squads-own-moves.test.ts` (3rd and 5th place are told).
 - Changed: `squads-reward-line.test.ts`, the line's words as above.
-- Typecheck and 406 unit tests in the 17 files it touches pass. No e2e run here.
+- Typecheck and all unit tests of the server, app and core pass (9,338). No e2e run here.
 - Looked at in every key size: the Squads results, the knocked-out card and the coin strip.
 
 **An open tab during the deploy:** `refereed` is a new optional field, so an old app shows its (i) until it reloads.

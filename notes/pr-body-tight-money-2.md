@@ -1,6 +1,6 @@
 # Payments: support is told whenever a refund by hand leaves the buyer short
 
-Goes in after #1814 and before coins go on sale. **Full lane** (money). Patch: `notes/briefs/tight-money-2.patch`, on 270d10162.
+**Full lane** (money). A follow-up to #1814, to go in before coins go on sale.
 
 **What changed**
 - After a refund made by hand, the server compares what's back at Stripe with what the purchase says went back (all of the payment, when it never gave coins). If the buyer is short, support is told how much is still to send. Before, it added up our refund rows, which missed money that went back and then failed.
@@ -28,7 +28,7 @@ Goes in after #1814 and before coins go on sale. **Full lane** (money). Patch: `
 **Tests**
 - Eight new tests in `stripe.test.ts`. In the money stories, support now sometimes sends too little after a refund fails, and each time support is told to send money, the story checks that it's really missing. CI also plays seed 920016, which found the payment that was cut off.
 - Checks changed: three in `stripe.test.ts` lose "for one of ours" from the alert's words, those that name what's still to send end in "in all", and the made-up events of two more now carry the payment's amount, as Stripe's do. None removed.
-- Run by the author: 251 unit tests and 1,680 money stories on the final code, all clean.
+- Run by the author on main with this in: the whole typecheck, 252 unit tests and 840 money stories, all clean.
 - Not run: the browser specs, and nothing was tried against Stripe itself.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

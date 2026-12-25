@@ -10,7 +10,7 @@
 **Words:** none changed but that ›.
 **Left as it is:** the crate picture's "‹ Crates", from the crate room Eric approved on Dec 2.
 
-**Tests:** 1 added (`scoresheets.spec.ts`: the window is over everything, on a phone and an upright tablet; it failed before the fix). No existing check changed or removed. Run here: `public-profile`, `tutorial-kit`, `scoresheets` (84 passed), then `events`, `home-ranked`, `sizes` with Back moved (44 passed, 4 skipped), and the typecheck.
+**Tests:** 1 added (`scoresheets.spec.ts`: the window is over everything, on a phone and an upright tablet; it failed before the fix). No existing check changed or removed. Run here: `public-profile`, `tutorial-kit`, `scoresheets` (84 passed), then `events`, `home-ranked`, `sizes` with Back moved (44 passed, 4 skipped). On today's main (e1c104f65): the typecheck, the app's unit tests (4,943 passed), `scoresheets` and `public-profile` (40 passed).
 **Lane:** light (CSS and markup, and one window's place in the page).
 **Stills:** branch `stills/same-parts`: `part2-sizes`, `part2-back-sizes` at every key size; `part2-scoresheets-window` before and after.
 **Decision:** `docs/decisions/2026-12-24-same-parts-2.md`
