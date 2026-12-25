@@ -193,6 +193,24 @@ describe("under 16, and the country", () => {
   });
 });
 
+describe("provinces where packs aren't sold (PAYMENTS.buyers.notIn)", () => {
+  it("Saskatchewan and Manitoba: every Buy greyed with its line, no age asked and no checkout; the rest of Canada, and a region not known, as before", async () => {
+    const { sql } = await world();
+    const ann = await buyer(sql, "ann@example.com", "18+");
+    const line = "Coin packs aren't sold in your province yet. You can still earn coins by playing.";
+    for (const region of ["SK", "MB"]) {
+      expect((await buyStatus(sql, ann.id, "CA", T0, false, undefined, region)).packs.map((p) => p.line)).toEqual(all(line));
+      expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_sk", T0, "CA", false, undefined, region)).toEqual({ ok: false, message: line });
+      const bo = await account(sql, `bo-${region.toLowerCase()}@example.com`);
+      expect(await answerBand(sql, bo.id, "18+", "CA", T0, false, undefined, region)).toEqual({ ok: false, message: line });
+    }
+    expect(await purchases(sql)).toEqual([]);
+    // (A region is read with its country: MB elsewhere is another place.)
+    for (const [country, region] of [["CA", "ON"], ["CA", null], ["US", "MB"], ["US", "SK"]] as const) expect((await buyStatus(sql, ann.id, country, T0, false, undefined, region)).line, `${country}-${region}`).toBeNull();
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_on", T0, "CA", false, undefined, "ON")).toMatchObject({ ok: true });
+  });
+});
+
 describe("16-17: $50 a buying month", () => {
   it("at the edge: up to $50 exactly is bought, a cent over is refused with what's left, the statement holds it too", async () => {
     const { sql } = await world();
@@ -579,12 +597,12 @@ describe("PAYMENTS.live is the server's switch (Dec 3, the money review's first 
 
 describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
   const origin = "https://hunchess.com";
-  const call = async (env: object, path: string, init: RequestInit & { cookie?: string; country?: string } = {}) => {
+  const call = async (env: object, path: string, init: RequestInit & { cookie?: string; country?: string; region?: string } = {}) => {
     const headers = new Headers(init.headers);
     if (init.cookie) headers.set("cookie", init.cookie);
     const request = new Request(origin + path, { ...init, headers });
-    // (Cloudflare's own: the request's country.)
-    if (init.country) Object.defineProperty(request, "cf", { value: { country: init.country } });
+    // (Cloudflare's own: the request's country and region.)
+    if (init.country) Object.defineProperty(request, "cf", { value: { country: init.country, regionCode: init.region } });
     return (await handleAccountApi(request, env as never))!;
   };
   const asJson = { origin, "content-type": "application/json" };
@@ -600,6 +618,9 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     // (No country from Cloudflare: not sold.)
     expect(await get()).toMatchObject({ line: BUY_LINES.country, askBand: false });
     expect(await get("FR")).toMatchObject({ line: BUY_LINES.country });
+    const inCanada = async (region: string) => (await call(env, "/api/buy", { cookie, country: "CA", region })).json();
+    expect(await inCanada("SK")).toMatchObject({ line: BUY_LINES.province, askBand: false });
+    expect(await inCanada("QC")).toMatchObject({ line: null, askBand: true });
 
     const band = (body: unknown, headers: Record<string, string> = asJson, country = "US") => call(env, "/api/buy/band", { method: "POST", cookie, country, headers, body: JSON.stringify(body) });
     // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)

@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { HUNCHESS_RIDES, WEEKLY_CUP, WELCOME_CRATE_ID, neverTradeable, tradeWaiting, type TradeItem, type TradeView } from "../src/index.ts";
+import {
+  FORGE_CRATE_ID,
+  HUNCHESS_RIDES,
+  TRACKERS,
+  TRADES,
+  WEEKLY_CUP,
+  WELCOME_CRATE_ID,
+  copyHold,
+  holdLine,
+  neverTradeable,
+  tradeWaiting,
+  traderHold,
+  type TradeCopy,
+  type TradeItem,
+  type TradeView,
+  type TraderFacts,
+} from "../src/index.ts";
 
 const item = (id: string): TradeItem => ({ id, def: "santa-hat", color: "sage", blemish: 0, seed: 1 });
 /** An open trade the other person started, nothing pressed. */
@@ -51,5 +67,54 @@ describe("neverTradeable (the locker's \"Not tradeable\", Dec 18)", () => {
   });
   it("is true for the Weekly Cup chest's item", () => {
     expect(neverTradeable({ def: "santa-hat", crate: WEEKLY_CUP.chestCrate })).toBe(true);
+  });
+});
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const T0 = 1_800_000_000_000;
+
+describe("traderHold: who may trade yet", () => {
+  const settled: TraderFacts = { email: "a@example.com", createdAt: T0 - 30 * DAY, coins: 0, sessionAt: T0 - 30 * DAY, wayInAt: null, holdUntil: null };
+  const hold = (over: Partial<TraderFacts>, now = T0) => traderHold({ ...settled, ...over }, now);
+  it("a new account waits TRADES.newAccountDays from when it was made, to the day", () => {
+    const until = T0 + TRADES.newAccountDays * DAY;
+    const made = { createdAt: T0, sessionAt: T0 };
+    expect(hold(made, until - 1)).toEqual({ kind: "newAccount", until });
+    expect(hold(made, until)).toBeNull();
+    expect(holdLine({ kind: "newAccount", until: Date.UTC(2027, 0, 5) })).toBe("Your account is new, so you can start trading on Jan 5.");
+  });
+  it("waits run at once: the one that ends last is the answer, never their sum", () => {
+    // An email added on day 2 of a new account: the way-in wait ends last. A sign-in on day 6: that device's.
+    expect(hold({ createdAt: T0 - 2 * DAY, wayInAt: T0 })).toEqual({ kind: "wayIn", until: T0 + TRADES.wayInDays * DAY });
+    expect(hold({ createdAt: T0 - 6 * DAY, sessionAt: T0 })).toEqual({ kind: "newSignIn", until: T0 + TRADES.sessionHours * HOUR });
+    expect(hold({ createdAt: T0 - DAY, sessionAt: T0 - DAY, wayInAt: T0 - 9 * DAY })).toEqual({ kind: "newAccount", until: T0 + (TRADES.newAccountDays - 1) * DAY });
+  });
+  it("coins below zero: the hold's own line, with no date; at zero, none", () => {
+    expect(hold({ coins: -1 })).toEqual({ kind: "account", until: null });
+    expect(hold({ coins: 0 })).toBeNull();
+  });
+});
+
+describe("copyHold: when a copy trades, and which rule decides", () => {
+  const c = (over: Partial<TradeCopy> = {}): TradeCopy => ({ id: "c", def: "santa-hat", crate: "winter-1", createdAt: T0, gotAt: null, ...over });
+  it("each wait names its rule; the longer one counts", () => {
+    expect(copyHold(c(), [])).toEqual({ at: 0, why: null });
+    expect(copyHold(c(), [T0 - DAY])).toEqual({ at: T0 + (TRADES.boughtDays - 1) * DAY, why: "bought" });
+    expect(copyHold(c({ gotAt: T0 }), [T0 - DAY])).toEqual({ at: T0 + TRADES.receivedDays * DAY, why: "traded" });
+    expect(copyHold(c({ gotAt: T0, forgedAt: T0 }), [])).toEqual({ at: T0 + TRACKERS.forgedTradeDays * DAY, why: "forged" });
+  });
+  it("each never names its rule", () => {
+    const why = (over: Partial<TradeCopy>) => copyHold(c(over), []);
+    expect(why({ def: RIDE })).toEqual({ at: null, why: "ride" });
+    expect(why({ crate: WELCOME_CRATE_ID })).toEqual({ at: null, why: "starter" });
+    expect(why({ crate: WEEKLY_CUP.chestCrate })).toEqual({ at: null, why: "cup" });
+    expect(why({ def: "santas-sleigh", crate: "claus-1" })).toEqual({ at: null, why: "crate" });
+    expect(why({ crate: FORGE_CRATE_ID, noTrade: true })).toEqual({ at: null, why: "forgeCrate" });
+  });
+  it("what came to an account from its starting coins on never trades, opened or got in a trade; what it had before does", () => {
+    expect(copyHold(c({ createdAt: T0 - 1 }), [], T0)).toEqual({ at: 0, why: null });
+    expect(copyHold(c(), [], T0)).toEqual({ at: null, why: "given" });
+    expect(copyHold(c({ createdAt: T0 - 9 * DAY, gotAt: T0 + 1 }), [], T0)).toEqual({ at: null, why: "given" });
   });
 });

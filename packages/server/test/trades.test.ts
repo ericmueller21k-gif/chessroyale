@@ -24,6 +24,7 @@ import {
   type TradeCtx,
 } from "../src/trades.ts";
 import { equipLocker, lockerState } from "../src/locker.ts";
+import { addTester } from "../src/testers.ts";
 import { memoryDb } from "./memory-db.ts";
 
 const T0 = 1_800_000_000_000;
@@ -357,7 +358,7 @@ describe("who may trade, and which copies", () => {
     await signInWithIdentity(sql, u, "google", "g-dee", { email: "dee@example.com" }, T0 + DAY);
     expect((await sql.first<{ way_in_at: number | null }>("SELECT way_in_at FROM users WHERE id = ?", u!.id))!.way_in_at).toBe(T0 + DAY);
     expect(before === null || before === T0).toBe(true);
-    expect(traderHold({ email: "dee@example.com", sessionAt: T0 - 9 * DAY, wayInAt: T0 + DAY, holdUntil: null }, T0 + 2 * DAY)).toMatchObject({ kind: "wayIn", until: T0 + DAY + TRADES.wayInDays * DAY });
+    expect(traderHold({ email: "dee@example.com", createdAt: 0, coins: 0, sessionAt: T0 - 9 * DAY, wayInAt: T0 + DAY, holdUntil: null }, T0 + 2 * DAY)).toMatchObject({ kind: "wayIn", until: T0 + DAY + TRADES.wayInDays * DAY });
   });
 
   it("holds on copies: one got after a coin purchase waits TRADES.boughtDays; one a trade brought waits TRADES.receivedDays; the starter and admin copies never", async () => {
@@ -418,9 +419,9 @@ describe("who may trade, and which copies", () => {
     expect(readOffer({ give: Array.from({ length: TRADES.maxItems + 1 }, (_, i) => `i${i}`), get: [] })).toEqual({ line: TRADE_LINES.tooMany });
     expect(readOffer({ give: ["a"], get: ["a"] })).toEqual({ line: TRADE_LINES.changed });
     expect(readOffer({ give: [7], get: [] })).toEqual({ line: TRADE_LINES.changed });
-    expect(traderHold({ email: null, sessionAt: 0, wayInAt: null, holdUntil: null }, DAY * 10)).toEqual({ kind: "email", until: null });
-    expect(traderHold({ email: "a@b.c", sessionAt: null, wayInAt: null, holdUntil: null }, DAY * 10)).toMatchObject({ kind: "newSignIn" });
-    expect(traderHold({ email: "a@b.c", sessionAt: 0, wayInAt: null, holdUntil: null }, DAY * 10)).toBeNull();
+    expect(traderHold({ email: null, createdAt: 0, coins: 0, sessionAt: 0, wayInAt: null, holdUntil: null }, DAY * 10)).toEqual({ kind: "email", until: null });
+    expect(traderHold({ email: "a@b.c", createdAt: 0, coins: 0, sessionAt: null, wayInAt: null, holdUntil: null }, DAY * 10)).toMatchObject({ kind: "newSignIn" });
+    expect(traderHold({ email: "a@b.c", createdAt: 0, coins: 0, sessionAt: 0, wayInAt: null, holdUntil: null }, DAY * 10)).toBeNull();
     expect([crateBuyingHere("BE"), crateBuyingHere("be"), crateBuyingHere("NL"), crateBuyingHere("US"), crateBuyingHere(null)]).toEqual([false, false, true, true, true]);
   });
 });
@@ -1234,5 +1235,128 @@ describe("the hold covers trades (Eric, Nov 18: \"a 90-day hold on trading and p
     expect(await confirmTrade(racing, bo, t.id, { version: t.version }, ctx(T0 + 1))).toMatchObject({ ok: false, message: TRADE_LINES.gone, trade: { status: "canceled" } });
     expect(await owner(sql, hat)).toBe(ann);
     expect(await ledgerMismatches(sql, ann)).toEqual([]);
+  });
+});
+
+describe("coins below zero, and a new account", () => {
+  const low = (sql: Sql, id: string, coins: number) => sql.run("INSERT INTO wallets (user_id, coins) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET coins = ?2", id, coins);
+
+  it("below zero, an account can't offer, press Ready or confirm; its friend only sees it isn't Ready, and at zero it trades again", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann);
+    const t = await readyTrade(sql, ann, bo, [hat], []);
+    await low(sql, ann, -1);
+    const mine = { ok: false, status: 403, message: TRADE_LINES.accountHeld };
+    expect(await openTrade(sql, ann, bo, ctx())).toMatchObject(mine);
+    expect(await setOffer(sql, ann, t.id, { version: t.version, give: [], get: [] }, ctx())).toMatchObject(mine);
+    expect(await setReady(sql, ann, t.id, { version: t.version, ready: true }, ctx())).toMatchObject(mine);
+    expect(await confirmTrade(sql, ann, t.id, { version: t.version }, ctx())).toMatchObject(mine);
+    // Bo's page and its pulse agree: Ann isn't Ready, and nothing says why.
+    const seen = (await oneTrade(sql, bo, t.id, T0))!.trade;
+    expect(seen).toMatchObject({ status: "open", ready: { me: true, them: false }, final: false });
+    expect(seen.needsEmail).toBeUndefined();
+    expect((await tradePulse(sql, bo, t.id, T0))!.ready).toEqual(seen.ready);
+    expect(await confirmTrade(sql, bo, t.id, { version: t.version }, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.notReady });
+    // Bo may still change his side, as with any friend who isn't Ready.
+    expect(await setReady(sql, bo, t.id, { version: t.version, ready: true }, ctx())).toMatchObject({ ok: true });
+    await low(sql, ann, 0);
+    expect((await oneTrade(sql, bo, t.id, T0))!.trade.final).toBe(true);
+    await confirmTrade(sql, ann, t.id, { version: t.version }, ctx());
+    expect(await confirmTrade(sql, bo, t.id, { version: t.version }, ctx())).toMatchObject({ ok: true, done: true });
+  });
+
+  it("below zero between the last confirmation's checks and the move, either side: nothing moves", async () => {
+    for (const side of [0, 1]) {
+      const { sql, ids } = await world();
+      const [ann, bo] = ids as [string, string];
+      await befriend(sql, ann, bo);
+      const hat = await copy(sql, ann);
+      const t = await readyTrade(sql, ann, bo, [hat], []);
+      await confirmTrade(sql, ann, t.id, { version: t.version }, ctx());
+      let armed = true;
+      const racing: Sql = {
+        ...sql,
+        async batch(b) {
+          if (armed) (armed = false), await low(sql, ids[side]!, -5);
+          return sql.batch(b);
+        },
+      };
+      expect(await confirmTrade(racing, bo, t.id, { version: t.version }, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.changed, trade: { status: "open" } });
+      expect([await owner(sql, hat), await legsOf(sql, tradeOpId(t))]).toEqual([ann, 0]);
+    }
+  });
+
+  it("a new account, by email or by Google, trades TRADES.newAccountDays after it was made, once trading is open", async () => {
+    const { sql, ids } = await world();
+    const T = TRADES as { enabled: boolean };
+    T.enabled = true;
+    try {
+      const nobody = { isAdmin: () => false };
+      for (const [kind, value, extra] of [["email", "new@example.com", {}], ["google", "g-new", { email: "newer@example.com" }]] as const) {
+        const u = await signInWithIdentity(sql, null, kind, value, extra, T0);
+        await befriend(sql, u.id, ids[0]!);
+        const end = T0 + TRADES.newAccountDays * DAY;
+        const at = (now: number) => openTrade(sql, u.id, ids[0]!, ctx(now, { sessionAt: T0, ...nobody }));
+        expect(await at(end - 1), kind).toMatchObject({ ok: false, message: TRADE_LINES.newAccount(tradeDay(end)) });
+        // (Its friend may open one and make an offer; it's only not Ready.)
+        expect(await openTrade(sql, ids[0]!, u.id, ctx(end - 1, nobody)), kind).toMatchObject({ ok: true, trade: { ready: { them: false } } });
+        expect(await at(end), kind).toMatchObject({ ok: true });
+      }
+    } finally {
+      T.enabled = false;
+    }
+  });
+
+  it("a friend with no email on their account: the trade says they need one", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    await sql.run("UPDATE users SET email = NULL, google_sub = 'g-bo' WHERE id = ?", bo);
+    // (The switch is off, and an admin is known by its email here: the context says both are.)
+    expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: true, trade: { needsEmail: true, ready: { them: false } } });
+  });
+});
+
+describe("an account given starting coins", () => {
+  it("what came to it from then on never trades and says why, in the trade and in its locker; what it had before trades", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const before = await copy(sql, ann, "santa-hat", T0 - 3 * DAY);
+    await addTester(sql, "ann@example.com", 1000, "", T0 - 2 * DAY);
+    const after = await copy(sql, ann, "candy-cane", T0 - DAY);
+    const got = await copy(sql, bo, "gift-tube");
+    await doneTrade(sql, bo, ann, [got], [], T0);
+    const later = T0 + 30 * DAY;
+    const t = await openTrade(sql, ann, bo, ctx(later));
+    if (!t.ok) throw new Error(t.message);
+    const one = (await oneTrade(sql, ann, t.trade.id, later))!;
+    expect([one.holds, one.whys]).toEqual([{ [after]: null, [got]: null }, { [after]: "given", [got]: "given" }]);
+    // (Bo is offered only what trades.)
+    expect((await oneTrade(sql, bo, t.trade.id, later))!.theirs.map((i) => i.id)).toEqual([before]);
+    for (const id of [after, got]) expect(await setOffer(sql, ann, t.trade.id, { version: 1, give: [id], get: [] }, ctx(later))).toMatchObject({ ok: false, message: TRADE_LINES.neverLine });
+    expect(await setOffer(sql, bo, t.trade.id, { version: 1, give: [], get: [after] }, ctx(later))).toMatchObject({ ok: false, message: TRADE_LINES.neverLine });
+    const locker = Object.fromEntries((await lockerState(sql, ann)).items.map((i) => [i.id, i]));
+    expect([before, after, got].map((id) => locker[id]!.noTrade)).toEqual([undefined, true, true]);
+    expect(Object.keys(locker[after]!)).not.toContain("given");
+    // Off the list, its copies stay as they were; the one from before goes through.
+    await sql.run("DELETE FROM testers");
+    expect((await oneTrade(sql, ann, t.trade.id, later))!.holds).toEqual({ [after]: null, [got]: null });
+    await sql.run("UPDATE trades SET status = 'canceled'");
+    await doneTrade(sql, ann, bo, [before], [], later);
+    expect(await owner(sql, before)).toBe(bo);
+  });
+
+  it("a waiting copy comes with its rule", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann);
+    await doneTrade(sql, ann, bo, [hat], []);
+    const t = await openTrade(sql, bo, ann, ctx());
+    if (!t.ok) throw new Error(t.message);
+    expect(await oneTrade(sql, bo, t.trade.id, T0)).toMatchObject({ holds: { [hat]: T0 + TRADES.receivedDays * DAY }, whys: { [hat]: "traded" } });
   });
 });

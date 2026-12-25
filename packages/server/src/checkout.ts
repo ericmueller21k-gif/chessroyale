@@ -139,7 +139,7 @@ export async function startCheckout(
   stripe: Stripe,
   user: Pick<User, "id" | "email" | "google_sub">,
   body: { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown },
-  c: { country: string | null; paused: boolean; onSale: boolean; origin: string; now: number },
+  c: { country: string | null; region: string | null; paused: boolean; onSale: boolean; origin: string; now: number },
 ): Promise<CheckoutStart> {
   if (c.paused) return { ok: false, status: 409, message: BUY_LINES.paused };
   const pack = packOf(body.pack);
@@ -149,7 +149,7 @@ export async function startCheckout(
   if (!request) return { ok: false, status: 400, message: BUY_LINES.retry };
   const before = body.after === undefined ? null : await paidWord(sql, stripe, user.id, body.after, c.now);
   if (before) return { ok: false, status: 409, message: before, ended: true };
-  const line = checkoutLine(await buyStatus(sql, user.id, c.country, c.now, c.paused, c.onSale), pack.id);
+  const line = checkoutLine(await buyStatus(sql, user.id, c.country, c.now, c.paused, c.onSale, c.region), pack.id);
   if (line) return { ok: false, status: 409, message: line };
   let word: string | null = null;
   for (const id of await pendingCheckouts(sql, user.id)) {
@@ -160,7 +160,7 @@ export async function startCheckout(
   if (!word && body.after !== undefined) word = await paidWord(sql, stripe, user.id, body.after, c.now);
   if (word) return { ok: false, status: 409, message: word, ended: true };
   const made = await createCheckout(stripe, pack, c.origin, c.now, await checkoutKey(user.id, request, c.now));
-  const rec = await recordCheckout(sql, user, pack.id, made.id, c.now, c.country, c.paused, c.onSale);
+  const rec = await recordCheckout(sql, user, pack.id, made.id, c.now, c.country, c.paused, c.onSale, c.region);
   if (!rec.ok || !made.url) {
     // (Refused (or Stripe gave no page): this session is closed, so it can never be paid.)
     await expireSession(stripe, made.id).catch(() => undefined);

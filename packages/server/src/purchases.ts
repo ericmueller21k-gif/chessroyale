@@ -368,13 +368,14 @@ export const salesOpen = (env: { SALES_TEST?: string }): boolean => PAYMENTS.liv
  * The facts core's buyAnswer needs, from the account as stored now (never a session's view of it), the request's country, whether
  * PAUSE_PAYMENTS is on (the caller's `isPaused(env, "payments")`: this file has no env) and whether packs are on sale (`salesOpen`).
  */
-const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, onSale: boolean): BuyFacts => ({
+const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, onSale: boolean, region: string | null = null): BuyFacts => ({
   onSale,
   signedIn: !!row && !buyRefusal(row),
   paused,
   closed: row?.closed_at != null,
   barred: !!row?.barred,
   holdUntil: row?.hold_until ?? null,
+  region,
   coins: row?.coins ?? 0,
   country,
   band: isBuyBand(row?.buy_band) ? row.buy_band : null,
@@ -384,11 +385,11 @@ const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, on
 
 /**
  * May this account buy now, and if not, the exact greyed line (GET /api/buy; PR 7's coin screen renders it as it is: core's
- * BuyStatus). `country`: the request's (`request.cf.country`); unknown is not sold. `paused`: PAUSE_PAYMENTS is on (every route that
+ * BuyStatus). `country`: the request's (`request.cf.country`); unknown is not sold. `region`: its region there, unknown decides nothing. `paused`: PAUSE_PAYMENTS is on (every route that
  * answers about buying passes `isPaused(env, "payments")`). `onSale`: the switch (`salesOpen(env)`).
  */
-export async function buyStatus(sql: Sql, userId: string, country: string | null, now: number, paused = false, onSale = PAYMENTS.live): Promise<BuyStatus> {
-  return buyAnswer(factsOf(await readBuyRow(sql, userId, now), country, paused, onSale), now);
+export async function buyStatus(sql: Sql, userId: string, country: string | null, now: number, paused = false, onSale = PAYMENTS.live, region: string | null = null): Promise<BuyStatus> {
+  return buyAnswer(factsOf(await readBuyRow(sql, userId, now), country, paused, onSale, region), now);
 }
 
 /**
@@ -406,10 +407,11 @@ export async function answerBand(
   now: number,
   paused = false,
   onSale = PAYMENTS.live,
+  region: string | null = null,
 ): Promise<{ ok: true; status: BuyStatus } | { ok: false; message: string }> {
   if (!isBuyBand(answer)) return { ok: false, message: BUY_LINES.answer };
   const row = await readBuyRow(sql, userId, now);
-  const facts = factsOf(row, country, paused, onSale);
+  const facts = factsOf(row, country, paused, onSale, region);
   const status = buyAnswer(facts, now);
   if (!status.askBand || !row) return { ok: false, message: status.line ?? BUY_LINES.answered };
   const stored = await sql.first<{ ok: number }>(
@@ -421,7 +423,7 @@ export async function answerBand(
     row.buy_band_at,
   );
   if (!stored) return { ok: false, message: BUY_LINES.answered };
-  return { ok: true, status: await buyStatus(sql, userId, country, now, paused, onSale) };
+  return { ok: true, status: await buyStatus(sql, userId, country, now, paused, onSale, region) };
 }
 
 /** Taps counted while held: at most one each PAYMENTS.hold.tapGapMs an account (in this Worker instance's memory, as the API's limits). */
@@ -507,8 +509,8 @@ async function recorded(sql: Sql, userId: string, pack: CoinPack, sessionId: str
 }
 
 /** Why a checkout of `pack` is refused now (who may buy, then another checkout open), or null. */
-async function refusal(sql: Sql, userId: string, pack: CoinPack, country: string | null, now: number, paused: boolean, onSale: boolean): Promise<string | null> {
-  const line = checkoutLine(await buyStatus(sql, userId, country, now, paused, onSale), pack.id);
+async function refusal(sql: Sql, userId: string, pack: CoinPack, country: string | null, now: number, paused: boolean, onSale: boolean, region: string | null): Promise<string | null> {
+  const line = checkoutLine(await buyStatus(sql, userId, country, now, paused, onSale, region), pack.id);
   if (line) return line;
   return (await openCheckouts(sql, userId, now)).length ? BUY_LINES.open : null;
 }
@@ -534,13 +536,14 @@ export async function recordCheckout(
   // (Required since PR 8, so the typecheck makes every caller say: `isPaused(env, "payments")`.)
   paused: boolean,
   onSale = PAYMENTS.live,
+  region: string | null = null,
 ): Promise<CheckoutAnswer> {
   const pack = packOf(packId);
   if (!pack) return { ok: false, message: BUY_LINES.noPack };
   if (!SESSION_ID.test(sessionId)) throw new Error(`recordCheckout: not a session id: ${sessionId.slice(0, 40)}`);
   const had = await recorded(sql, user.id, pack, sessionId);
   if (had) return had;
-  const no = await refusal(sql, user.id, pack, country, now, paused, onSale);
+  const no = await refusal(sql, user.id, pack, country, now, paused, onSale, region);
   if (no) return { ok: false, message: no };
   // (The account as it is now: signed in, open, not held, a band that may buy and, for 16-17, the month's spend with this price under
   // the cap, its coins not below zero (Dec 3); and no checkout of its open. ?1 the account, ?2 the month's start, ?3 the open checkouts' start (both SPENT's too), ?4-?9
@@ -570,7 +573,7 @@ export async function recordCheckout(
     PAYMENTS.buyers.minorCapCents,
     ...(bar.params.length ? [barCutoff(now), ...bar.params] : []),
   );
-  return (await recorded(sql, user.id, pack, sessionId)) ?? { ok: false, message: (await refusal(sql, user.id, pack, country, now, paused, onSale)) ?? BUY_LINES.retry };
+  return (await recorded(sql, user.id, pack, sessionId)) ?? { ok: false, message: (await refusal(sql, user.id, pack, country, now, paused, onSale, region)) ?? BUY_LINES.retry };
 }
 
 /**
@@ -1031,9 +1034,10 @@ export async function fakeCheckout(
   country: string | null,
   paused: boolean,
   onSale: boolean,
+  region: string | null = null,
 ): Promise<{ ok: true; coins: number; first: boolean } | { ok: false; message: string }> {
   const session = `fake_${newId()}`;
-  const made = await recordCheckout(sql, user, packId, session, now, country, paused, onSale);
+  const made = await recordCheckout(sql, user, packId, session, now, country, paused, onSale, region);
   if (!made.ok) return made;
   const paid = await creditPurchase(sql, { id: session, paid: true, subtotalCents: made.pack.cents, taxCents: 0, currency: PAYMENTS.currency, paymentIntent: null, cardCountry: country }, now);
   if (!paid.ok) return { ok: false, message: BUY_LINES.retry };

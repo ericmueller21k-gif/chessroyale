@@ -90,6 +90,26 @@ test("two signed-in friends trade: an offer, both Ready, both confirm, each copy
   expect(await api(cy.page, "POST", "/api/trades", { with: bo.id })).toEqual({ status: 403, body: { message: TRADE_LINES.off } });
 });
 
+test("a greyed item's reason and a friend's missing email show in the trade page's own places, nothing else moving, at every key size @phone-only", async ({ browser }) => {
+  for (const size of KEY_SIZES) {
+    const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
+    const places = async (scene: string) => {
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(".trade-held .item-art svg")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      return page.evaluate(() => [".trade-sides", ".trade-line", ".trade-locker", ".trade-bar"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+    };
+    const plain = await places("trade");
+    expect(await places("trade-why"), size.name).toEqual(plain);
+    await expect(page.locator(".trade-line")).toHaveText("Maya needs to add an email address in Settings before trading.");
+    const note = page.locator(".trade-note");
+    await expect(note).toHaveText("You got this after buying coins, so you can trade it from Dec 30.");
+    const box = (await note.boundingBox())!;
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, `${size.name}: the reason is whole on screen`).toBe(true);
+    await page.close();
+  }
+});
+
 /** `from` gives `items` to `to` through the API, as the window does: open, the offer, both Ready, both confirm. */
 async function gift(from: { page: Page }, to: { page: Page; id: string }, items: string[]) {
   const open = await api(from.page, "POST", "/api/trades", { with: to.id });
@@ -274,6 +294,9 @@ test("a held item in a trade's locker: why it's held and its name are both read,
     const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
     await page.goto("/?scene=trade");
     await expect(page.locator(".trade-held .item-art svg")).toBeVisible();
+    // (It can be tapped for its reason, which a screen reader hears too.)
+    await expect(page.locator(".trade-held")).toHaveAccessibleName(/Tradeable Dec 30\. You got this after buying coins, so you can trade it from Dec 30\.$/);
+    await expect(page.locator(".trade-held")).toHaveAttribute("aria-disabled", "true");
     await page.evaluate(() => document.fonts.ready);
     const bad = await page.evaluate(({ cards, days }) => {
       const cell = document.querySelector(".trade-held")!;

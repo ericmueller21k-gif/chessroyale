@@ -574,6 +574,12 @@ function xp(src: HandbookSources): HandbookSection {
 
 /** A country's name as the terms say it, from its code (PAYMENTS.buyers.countries). */
 const COUNTRY_NAMES: Readonly<Record<string, string>> = { US: "the United States", CA: "Canada" };
+const REGION_NAMES: Readonly<Record<string, string>> = { "CA-SK": "Saskatchewan", "CA-MB": "Manitoba" };
+/** Where in those countries packs aren't sold, as the terms add it (PAYMENTS.buyers.notIn): ", except in Saskatchewan or Manitoba", or nothing. */
+export const exceptRegions = (codes: readonly string[], countries: readonly string[]) => {
+  const names = codes.filter((c) => countries.includes(c.slice(0, 2))).map((c) => REGION_NAMES[c] ?? c);
+  return names.length ? `, except in ${list(names, "or")}` : "";
+};
 export const countryNames = (codes: readonly string[]) => list(codes.map((c) => COUNTRY_NAMES[c] ?? c), "or");
 
 /**
@@ -640,9 +646,10 @@ function trades(src: HandbookSources): HandbookSection {
 
 - **Trades are final.** We can't undo a trade.
 - **Selling items for real money isn't allowed.** Anything you agree to outside HunChess is between you and the other player. We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.
-- **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Your locker shows the day on each item that's waiting.
+- **A new account can trade ${n(T.newAccountDays, "day")} after it's made.**
+- **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Each item that's waiting shows its day in the trade, and tapping it says why it waits.
 - **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address or a Google account is added to yours.
-- **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? " the Welcome Chest's items," : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
+- **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? " the Welcome Chest's items," : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, the Claus Crate's items other than Santa's Board, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
 - **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
 `,
   };

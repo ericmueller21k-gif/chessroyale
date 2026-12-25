@@ -1,4 +1,4 @@
-import { TRACKERS, TRADES } from "./settings.ts";
+import { TRACKERS, TRADES, WEEKLY_CUP } from "./settings.ts";
 import { heldAt } from "./payments.ts";
 import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, WELCOME_TEXT, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
@@ -72,30 +72,62 @@ export const neverTradeable = (copy: Pick<TradeCopy, "def" | "crate" | "noTrade"
 export type LockerCopy = ItemInstance & { noTrade?: true };
 
 /**
+ * Why a copy can't be traded now: it never trades (a HunChess `ride`, a `starter` crate's, the Weekly `cup`'s, a `crate` whose items stay, the
+ * `forgeCrate`'s, or `given` coins came before it), or it waits (`bought`: coins were bought before it came; `traded`; `forged`).
+ */
+export type CopyWhy = "ride" | "starter" | "cup" | "crate" | "forgeCrate" | "given" | "bought" | "traded" | "forged";
+
+/** When a copy may be traded (`at`: null never, 0 now) and what decides it (`why`: null where nothing does, and for an admin copy). */
+export interface CopyHold {
+  at: number | null;
+  why: CopyWhy | null;
+}
+
+/**
  * When a copy may be traded: 0 now (or any time from then), a time it waits for, or null never (an admin copy, anything core's `tradeable`
  * refuses: the Welcome Crate's ride, a HunChess ride, the Weekly Cup chest's item; a crate in TRADES.lockedCrates; a copy marked
  * `noTrade`). A copy a trade brought waits TRADES.receivedDays from then. Any other copy that came into the locker
  * at or after one of its owner's coin purchases (`paid`: each paid purchase's time) waits TRADES.boughtDays from the latest such purchase,
  * so coins bought with a card that's later disputed can't leave the game as items at once. One that came before every purchase is free.
  * A copy a forge was used on (bought with coins, maybe bought ones) waits TRACKERS.forgedTradeDays from then too, whichever wait is longer.
+ * `givenAt`: when its owner was given starting coins (the server's testers.ts; null: never). A copy that came to them from then on never
+ * trades.
  */
-export function copyTradeableAt(copy: TradeCopy, paid: readonly number[]): number | null {
+export function copyHold(copy: TradeCopy, paid: readonly number[], givenAt: number | null = null): CopyHold {
   // (Core's `tradeable`, which every path moving an item between accounts asks (Eric, Nov 6): the Welcome Crate, its HunChess rides, the
   // Weekly Cup's chest.)
-  if (isAdminCopy(copy.id) || neverTradeable(copy)) return null;
+  if (isAdminCopy(copy.id)) return { at: null, why: null };
+  if (neverTradeable(copy)) return { at: null, why: neverWhy(copy) };
+  if (givenAt !== null && Math.max(copy.createdAt, copy.gotAt ?? 0) >= givenAt) return { at: null, why: "given" };
   const forged = copy.forgedAt != null ? copy.forgedAt + TRACKERS.forgedTradeDays * DAY : 0;
-  if (copy.gotAt !== null) return Math.max(copy.gotAt + TRADES.receivedDays * DAY, forged);
   let last = -Infinity;
   for (const p of paid) if (p <= copy.createdAt && p > last) last = p;
-  return Math.max(last === -Infinity ? 0 : last + TRADES.boughtDays * DAY, forged);
+  const own: CopyHold =
+    copy.gotAt !== null ? { at: copy.gotAt + TRADES.receivedDays * DAY, why: "traded" } : last === -Infinity ? { at: 0, why: null } : { at: last + TRADES.boughtDays * DAY, why: "bought" };
+  return forged > own.at! ? { at: forged, why: "forged" } : own;
 }
+
+/** Which rule keeps a copy from ever trading (neverTradeable's), for its line. (Only the Forge Crate's copies are marked `noTrade`.) */
+function neverWhy(copy: TradeCopy): CopyWhy {
+  if (copy.noTrade) return "forgeCrate";
+  if (NEVER_CRATES.includes(copy.crate)) return "starter";
+  if (copy.crate === WEEKLY_CUP.chestCrate) return "cup";
+  return tradeable(copy.def) ? "crate" : "ride";
+}
+
+/** When a copy may be traded: copyHold's time alone. */
+export const copyTradeableAt = (copy: TradeCopy, paid: readonly number[], givenAt: number | null = null): number | null => copyHold(copy, paid, givenAt).at;
 
 /** Whether a copy may be traded at `now` (copyTradeableAt says when). */
 export const copyTradeable = (at: number | null, now: number): boolean => at !== null && at <= now;
 
-/** What the rules need to know about the person trading: the account's email, when this device signed in, when a way in was last added. */
+/** What the rules need to know about the person trading: the account's email, age and coins, when this device signed in, when a way in was last added. */
 export interface TraderFacts {
   email: string | null;
+  /** When the account was made (users.created_at). */
+  createdAt: number;
+  /** Its coins: below zero, it can't trade until they're earned back. */
+  coins: number;
   /** This request's session's sign-in time (null: none, a guest's). */
   sessionAt: number | null;
   /** When an email or Google account was last added to the account (users.way_in_at; null: never since it was made). */
@@ -106,18 +138,25 @@ export interface TraderFacts {
 
 /** Why someone can't trade yet, and until when (`until`: null where it doesn't end on its own). */
 export interface TraderHold {
-  kind: "account" | "email" | "newSignIn" | "wayIn";
+  kind: "account" | "email" | "newSignIn" | "wayIn" | "newAccount";
   until: number | null;
 }
 
-/** The first hold on someone trading, or null: the account not on hold (its line says no reason and no date, as buying's: `until` null), an email on the account, a device signed in TRADES.sessionHours, no new way in for TRADES.wayInDays. */
+/**
+ * The hold on someone trading, or null. First the ones with no end of their own: the account on hold or its coins below zero (one line, no
+ * reason and no date, as buying's: `until` null), then no email on the account. Then the waits, all counted at once, so the one that ends
+ * last is the answer: an account made TRADES.newAccountDays ago, a device signed in TRADES.sessionHours, no new way in for TRADES.wayInDays.
+ */
 export function traderHold(f: TraderFacts, now: number): TraderHold | null {
-  if (heldAt(f.holdUntil, now)) return { kind: "account", until: null };
+  if (heldAt(f.holdUntil, now) || f.coins < 0) return { kind: "account", until: null };
   if (!f.email) return { kind: "email", until: null };
-  const signedIn = f.sessionAt ?? now;
-  if (now - signedIn < TRADES.sessionHours * HOUR) return { kind: "newSignIn", until: signedIn + TRADES.sessionHours * HOUR };
-  if (f.wayInAt !== null && now - f.wayInAt < TRADES.wayInDays * DAY) return { kind: "wayIn", until: f.wayInAt + TRADES.wayInDays * DAY };
-  return null;
+  const waits = [
+    { kind: "newSignIn", until: (f.sessionAt ?? now) + TRADES.sessionHours * HOUR },
+    ...(f.wayInAt === null ? [] : [{ kind: "wayIn", until: f.wayInAt + TRADES.wayInDays * DAY } as const]),
+    { kind: "newAccount", until: f.createdAt + TRADES.newAccountDays * DAY },
+  ] as const;
+  const last = waits.reduce((a, b) => (b.until > a.until ? b : a));
+  return now < last.until ? last : null;
 }
 
 /** A day as players read it ("Dec 19"), in UTC (the app shows its own in the player's time zone where it has the time). */
@@ -132,6 +171,7 @@ export const TRADE_LINES = {
   email: "To trade, your account needs an email address. You can add one in Settings.",
   newSignIn: (day: string) => `You signed in on this device in the last ${TRADES.sessionHours / 24} days, so you can trade from it on ${day}.`,
   wayIn: (day: string) => `A new way to sign in was added to your account, so trading is paused until ${day}.`,
+  newAccount: (day: string) => `Your account is new, so you can start trading on ${day}.`,
   notFriends: "You can only trade with friends.",
   cantTrade: (name: string) => `${name} can't trade right now.`,
   accountCant: "This account can't trade.",
@@ -164,7 +204,7 @@ export function holdLine(h: TraderHold): string {
   if (h.kind === "account") return TRADE_LINES.accountHeld;
   if (h.kind === "email") return TRADE_LINES.email;
   const day = tradeDay(h.until ?? 0);
-  return h.kind === "newSignIn" ? TRADE_LINES.newSignIn(day) : TRADE_LINES.wayIn(day);
+  return TRADE_LINES[h.kind](day);
 }
 
 /** An offer as sent: the ids of the copies each side gives. */
@@ -216,6 +256,8 @@ export interface TradeView {
   give: TradeItem[];
   get: TradeItem[];
   ready: { me: boolean; them: boolean };
+  /** They can't press Ready until they add an email address. Nothing else about why they aren't Ready is ever said. */
+  needsEmail?: true;
   confirmed: { me: boolean; them: boolean };
   /** Both Ready on this version: the final list ("Trades are final") shows to both. */
   final: boolean;
@@ -235,6 +277,8 @@ export const tradeWaiting = (t: Pick<TradeView, "status" | "final" | "started" |
 
 /** A copy of yours that can't be traded now, and when it can (null: never). The app greys it with its day. */
 export type TradeHolds = Record<string, number | null>;
+/** What decides each of those copies' holds, for the line that says why. */
+export type TradeWhys = Record<string, CopyWhy>;
 
 /** An open window's cheap check (GET /api/trades/ID/pulse): read the whole trade again only when `version` or `at` moves. */
 export interface TradePulse {

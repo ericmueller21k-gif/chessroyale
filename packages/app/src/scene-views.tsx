@@ -42,7 +42,7 @@ import { ClawMachine } from "./claw/ClawMachine.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
-import { TradePage } from "./components/Trade.tsx";
+import { TradePage, heldWhy } from "./components/Trade.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
 import { ChestFrame, ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
@@ -779,6 +779,7 @@ export const VIEWS: Record<string, () => VNode> = {
   trade: () => tradeScene("trade"),
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),
+  tradeWhy: () => tradeScene("why"),
   // (Your friend request accepted, Dec 18: the toast over home, as a long name shows it; Invite greyed, nothing to invite to here.)
   friendAccepted: () => (
     <FrontFrame page="home" nav={NO_NAV}>
@@ -878,7 +879,7 @@ const TRADE_MINE: ItemInstance[] = [
   tradeItem("s8", "scarf", "yellow", 45, 18),
   tradeItem("s9", "party-hat", "emerald", 66, 19),
 ];
-function tradeScene(kind: "trade" | "final" | "gift") {
+function tradeScene(kind: "trade" | "final" | "gift" | "why") {
   const give = [TRADE_MINE[1]!, TRADE_MINE[5]!];
   const t: TradeView = {
     id: "0123456789abcdef01234567",
@@ -887,7 +888,8 @@ function tradeScene(kind: "trade" | "final" | "gift") {
     version: 4,
     give,
     get: kind === "gift" ? [] : [tradeItem("m1", "gift-tube", "red", 15, 31)],
-    ready: { me: kind === "final", them: kind !== "gift" },
+    ready: { me: kind === "final", them: kind !== "gift" && kind !== "why" },
+    ...(kind === "why" ? { needsEmail: true as const } : {}),
     confirmed: { me: false, them: kind === "final" },
     final: kind === "final",
     started: true,
@@ -898,11 +900,12 @@ function tradeScene(kind: "trade" | "final" | "gift") {
       <TradePage
         trade={t}
         holds={{ s4: TRADE_DAY }}
+        whys={{ s4: "bought" }}
         mine={TRADE_MINE}
         hold={null}
         paused={false}
         busy={false}
-        note={null}
+        note={kind === "why" ? heldWhy("s4", { s4: TRADE_DAY }, { s4: "bought" }) : null}
         cancelAsked={false}
         onToggle={noop}
         onReady={noop}

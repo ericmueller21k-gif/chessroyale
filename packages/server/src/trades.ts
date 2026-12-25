@@ -4,13 +4,14 @@ import {
   TRADE_LINES,
   adminCopies,
   copyTradeable,
-  copyTradeableAt,
+  copyHold,
   heldAt,
   holdLine,
   readOffer,
   tradeDay,
   traderHold,
   type TradeHolds,
+  type TradeWhys,
   type TradeItem,
   type TradePulse,
   type TradeView,
@@ -19,6 +20,7 @@ import {
 import type { Sql, Stmt } from "./accounts.ts";
 import { ledgerAccount, moveCopiesStatements, newId, opOutcome, type LedgerAccount } from "./ledger.ts";
 import { etchingsOn, trackersOpen, type EtchingView } from "./scoresheets-store.ts";
+import { coinsGivenAt } from "./testers.ts";
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md; the rules: core trades.ts). Two friends move locker copies to each
@@ -34,9 +36,11 @@ import { etchingsOn, trackersOpen, type EtchingView } from "./scoresheets-store.
  * duped or lost. The ledger's legs keep the daily balance check whole: each copy's sum is 0 for its giver and 1 for its receiver.
  *
  * Who may trade: friends (`friends`), each with an email on the account, on a device signed in TRADES.sessionHours, no way in added in
- * TRADES.wayInDays, buying and trading not on hold (users.hold_until, Dec 23; core traderHold); neither closed, banned or a resident. A
+ * TRADES.wayInDays, the account made TRADES.newAccountDays ago, its coins not below zero, buying and trading not on hold (users.hold_until,
+ * Dec 23; core traderHold); neither closed, banned or a resident. A
  * hold that starts ends the account's open trades (heldTradesOff), and the move checks it again. With TRADES.enabled off, only admins, on both sides.
- * Which copies: core copyTradeableAt (never an admin copy, the Welcome Crate's ride or a locked crate's; after a coin purchase, a wait).
+ * Which copies: core copyHold (never an admin copy, the Welcome Crate's ride, a locked crate's or one that came after the account was given
+ * starting coins; after a coin purchase, a wait).
  *
  * Everything ends: an open trade nobody changes for TRADES.openHours expires; a finished one's record is kept TRADES.keepDays for a
  * stolen account's case, looked into by hand (pruneTrades, the Worker's schedule). Deleting an account cancels its open trades and
@@ -106,6 +110,8 @@ interface Party {
   name: string;
   icon: string;
   email: string | null;
+  created_at: number;
+  coins: number;
   way_in_at: number | null;
   closed_at: number | null;
   hold_until: number | null;
@@ -126,6 +132,9 @@ interface TradeRow {
   created_at: number;
   updated_at: number;
   ended_at: number | null;
+  /** 1 while that person's coins are below zero: they aren't Ready, whatever they pressed (isReady). */
+  a_low: number;
+  b_low: number;
 }
 interface CopyRow {
   id: string;
@@ -146,16 +155,26 @@ interface CopyRow {
 
 const party = (sql: Sql, id: string) =>
   sql.first<Party>(
-    `SELECT u.id, u.name, u.icon, u.email, u.way_in_at, u.closed_at, u.hold_until, u.resident,
+    `SELECT u.id, u.name, u.icon, u.email, u.created_at, COALESCE((SELECT coins FROM wallets WHERE user_id = u.id), 0) AS coins, u.way_in_at, u.closed_at, u.hold_until, u.resident,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned
      FROM users u WHERE u.id = ?`,
     id,
   );
-const tradeRow = (sql: Sql, id: string) => sql.first<TradeRow>("SELECT * FROM trades WHERE id = ?", id);
+const TRADE = `SELECT t.*, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.a AND coins < 0) AS a_low, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.b AND coins < 0) AS b_low FROM trades t`;
+const tradeRow = (sql: Sql, id: string) => sql.first<TradeRow>(`${TRADE} WHERE id = ?`, id);
 const areFriends = async (sql: Sql, a: string, b: string) => !!(await sql.first("SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?", a, b));
-/** Each paid coin purchase's time, an account's (the copies' wait after a purchase: core copyTradeableAt). */
-const paidTimes = async (sql: Sql, userId: string) =>
-  (await sql.all<{ paid_at: number }>("SELECT paid_at FROM purchases WHERE user_id = ? AND paid_at IS NOT NULL", userId)).map((r) => r.paid_at);
+/** What an account's copies' holds depend on besides the copy (core copyHold): each paid coin purchase's time, and when it was given starting coins. */
+interface OwnerTimes {
+  paid: number[];
+  givenAt: number | null;
+}
+const ownerTimes = async (sql: Sql, userId: string): Promise<OwnerTimes> => {
+  const [paid, given] = await Promise.all([
+    sql.all<{ paid_at: number }>("SELECT paid_at FROM purchases WHERE user_id = ? AND paid_at IS NOT NULL", userId),
+    sql.first<{ at: number | null }>(`SELECT ${coinsGivenAt("?")} AS at`, userId),
+  ]);
+  return { paid: paid.map((r) => r.paid_at), givenAt: given?.at ?? null };
+};
 const copies = (sql: Sql, ids: readonly string[]) =>
   ids.length
     ? sql.all<CopyRow>(
@@ -166,6 +185,7 @@ const copies = (sql: Sql, ids: readonly string[]) =>
 const lockerOf = (sql: Sql, userId: string) =>
   sql.all<CopyRow>("SELECT id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at, forged_at, no_trade FROM items WHERE user_id = ?", userId);
 const asCopy = (r: CopyRow) => ({ id: r.id, def: r.def, crate: r.crate, createdAt: r.created_at, gotAt: r.got_at, forgedAt: r.forged_at, noTrade: r.no_trade === 1 });
+const holdOn = (c: CopyRow, o: OwnerTimes) => copyHold(asCopy(c), o.paid, o.givenAt);
 const asItem = (r: { id: string; def: string; color: string; color2?: string | null; blemish: number; seed: number; fischer?: number }): TradeItem => ({
   id: r.id,
   def: r.def,
@@ -180,6 +200,8 @@ const asItem = (r: { id: string; def: string; color: string; color2?: string | n
 const isOpen = (t: TradeRow, now: number) => t.status === "open" && now - t.updated_at < TRADES.openHours * HOUR;
 const sideOf = (t: TradeRow, me: string): "a" | "b" | null => (t.a === me ? "a" : t.b === me ? "b" : null);
 const other = (s: "a" | "b") => (s === "a" ? "b" : "a");
+/** Whether a side is Ready on the trade as it stands: pressed on this version, and its coins not below zero. */
+const isReady = (t: TradeRow, x: "a" | "b") => t[`${x}_ready`] === t.version && !t[`${x}_low`];
 
 /** Why this person can't trade with that one (the switch, signed in, friends, neither closed, banned or a resident), or null. */
 async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: TradeCtx): Promise<{ message: string; status: number } | null> {
@@ -191,6 +213,7 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
   if (!them || them.closed_at !== null || them.banned || them.resident) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
   // (Theirs, a hold: the same line, which never says why.)
   if (heldAt(them.hold_until, ctx.now)) return { message: TRADE_LINES.cantTrade(them.name), status: 403 };
+  // (Coins below zero aren't said of the other person: they're only never Ready, isReady.)
   if (them.id === me.id) return { message: TRADE_LINES.self, status: 400 };
   if (!TRADES.enabled && !(ctx.isAdmin(me) && ctx.isAdmin(them))) return { message: TRADE_LINES.off, status: 403 };
   // (An admin's locker holds a copy of every item and can open crates it's granted: admins trade only with each other, so nothing they
@@ -203,12 +226,12 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
 }
 
 /**
- * Someone's own hold (core traderHold). While TRADES.enabled is off, an admin skips the new device's and the new way in's waits (the email
- * and an account's hold still count), so Eric can try trades on the live site with a second admin account signed in today. Once it's on,
+ * Someone's own hold (core traderHold). While TRADES.enabled is off, an admin skips the waits: the new device's, the new way in's and the
+ * new account's (the email, an account's hold and coins below zero still count), so Eric can try trades on the live site with a second admin account signed in today. Once it's on,
  * admins wait as anyone.
  */
-const holdOf = (me: Pick<Party, "email" | "way_in_at" | "hold_until">, ctx: TradeCtx): TraderHold | null => {
-  const h = traderHold({ email: me.email, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at, holdUntil: me.hold_until }, ctx.now);
+const holdOf = (me: Pick<Party, "email" | "created_at" | "coins" | "way_in_at" | "hold_until">, ctx: TradeCtx): TraderHold | null => {
+  const h = traderHold({ email: me.email, createdAt: me.created_at, coins: me.coins, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at, holdUntil: me.hold_until }, ctx.now);
   return h && h.kind !== "email" && h.kind !== "account" && !TRADES.enabled && ctx.isAdmin(me) ? null : h;
 };
 
@@ -231,7 +254,7 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
   );
   const item = (r: (typeof rows)[number]) => asItem({ id: r.item_id, def: r.def, color: r.color, color2: r.color2, blemish: r.blemish ?? 0, seed: r.seed ?? 0, fischer: r.fischer ?? 0 });
   const open = isOpen(t, now);
-  const ready = (x: "a" | "b") => open && t[`${x}_ready`] === t.version;
+  const ready = (x: "a" | "b") => open && isReady(t, x);
   const ok = (x: "a" | "b") => (t.status === "done" ? true : open && t[`${x}_ok`] === t.version);
   return {
     id: t.id,
@@ -241,6 +264,7 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
     give: rows.filter((r) => r.from_user === me).map(item),
     get: rows.filter((r) => r.from_user !== me).map(item),
     ready: { me: ready(s), them: ready(o) },
+    ...(open && them && !them.email ? { needsEmail: true as const } : {}),
     confirmed: { me: ok(s), them: ok(o) },
     final: ready(s) && ready(o),
     started: s === "a",
@@ -249,30 +273,33 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
 }
 
 /**
- * Your copies that can't be traded now, each with when it can (null: never): the window greys them with their day. An admin's locker also
- * shows admin copies (never stored, never tradeable: the review's L4), each null here.
+ * Your copies that can't be traded now, each with when it can (null: never) and why: the window greys them with their day, and a tap says
+ * why. An admin's locker also shows admin copies (never stored, never tradeable: the review's L4), each null here.
  */
-export async function tradeHolds(sql: Sql, userId: string, now: number, admin = false): Promise<TradeHolds> {
-  const [mine, paid] = await Promise.all([lockerOf(sql, userId), paidTimes(sql, userId)]);
-  const out: TradeHolds = {};
+export async function tradeHolds(sql: Sql, userId: string, now: number, admin = false): Promise<{ holds: TradeHolds; whys: TradeWhys }> {
+  const [mine, times] = await Promise.all([lockerOf(sql, userId), ownerTimes(sql, userId)]);
+  const holds: TradeHolds = {};
+  const whys: TradeWhys = {};
   for (const c of mine) {
-    const at = copyTradeableAt(asCopy(c), paid);
-    if (!copyTradeable(at, now)) out[c.id] = at;
+    const { at, why } = holdOn(c, times);
+    if (copyTradeable(at, now)) continue;
+    holds[c.id] = at;
+    if (why) whys[c.id] = why;
   }
-  if (admin) for (const c of adminCopies(mine)) out[c.id] = null;
-  return out;
+  if (admin) for (const c of adminCopies(mine)) holds[c.id] = null;
+  return { holds, whys };
 }
 
 /** The other person's copies that can be traded now (option B's "Ask" picks from these). */
 async function tradeableOf(sql: Sql, userId: string, now: number): Promise<TradeItem[]> {
-  const [theirs, paid] = await Promise.all([lockerOf(sql, userId), paidTimes(sql, userId)]);
-  return theirs.filter((c) => copyTradeable(copyTradeableAt(asCopy(c), paid), now)).map((c) => asItem(c));
+  const [theirs, times] = await Promise.all([lockerOf(sql, userId), ownerTimes(sql, userId)]);
+  return theirs.filter((c) => copyTradeable(holdOn(c, times).at, now)).map((c) => asItem(c));
 }
 
 /** GET /api/trades: your trades still open, newest change first, and your own hold (if any). */
 export async function myTrades(sql: Sql, userId: string, ctx: TradeCtx): Promise<{ trades: TradeView[]; off: boolean; hold: TraderHold | null }> {
   const rows = await sql.all<TradeRow>(
-    "SELECT * FROM trades WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?2 ORDER BY updated_at DESC",
+    `${TRADE} WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?2 ORDER BY updated_at DESC`,
     userId,
     ctx.now - TRADES.openHours * HOUR,
   );
@@ -288,21 +315,21 @@ export async function oneTrade(
   id: string,
   now: number,
   admin = false,
-): Promise<{ trade: TradeView; holds: TradeHolds; theirs: TradeItem[]; etchings?: Record<string, EtchingView[]> } | null> {
+): Promise<{ trade: TradeView; holds: TradeHolds; whys: TradeWhys; theirs: TradeItem[]; etchings?: Record<string, EtchingView[]> } | null> {
   const t = await tradeRow(sql, id);
   const s = t && sideOf(t, userId);
   if (!t || !s) return null;
   // (Their locker only while the trade is open and you're still friends: the review's L2.)
   const show = isOpen(t, now) && (await areFriends(sql, userId, t[other(s)]));
-  const [trade, holds, theirs] = await Promise.all([view(sql, t, userId, now), tradeHolds(sql, userId, now, admin), show ? tradeableOf(sql, t[other(s)], now) : []]);
+  const [trade, mine, theirs] = await Promise.all([view(sql, t, userId, now), tradeHolds(sql, userId, now, admin), show ? tradeableOf(sql, t[other(s)], now) : []]);
   // (Scoresheets, Dec 17: the etchings on the trade's copies and on theirs you can ask for, so each shows its Scoresheet; yours come with
   // your locker. Only where scoresheets are open to you: TRACKERS.enabled, or an admin while it's off. One read.)
   const etchings = trackersOpen(admin) ? await etchingsOn(sql, [...trade.give, ...trade.get, ...theirs].map((i) => i.id)) : null;
-  return { trade, holds, theirs, ...(etchings && Object.keys(etchings).length ? { etchings } : {}) };
+  return { trade, ...mine, theirs, ...(etchings && Object.keys(etchings).length ? { etchings } : {}) };
 }
 
 /**
- * GET /api/trades/ID/pulse: an open window's cheap check (the review's L5), one row read: the version, where it stands, when it last
+ * GET /api/trades/ID/pulse: an open window's cheap check (the review's L5), one row read (and both wallets, for isReady): the version, where it stands, when it last
  * changed (`at`: any write, Ready and Confirm too) and who's Ready and confirmed. The window reads the whole trade (oneTrade) only when
  * `version` or `at` moves.
  */
@@ -312,7 +339,7 @@ export async function tradePulse(sql: Sql, userId: string, id: string, now: numb
   if (!t || !s) return null;
   const o = other(s);
   const open = isOpen(t, now);
-  const ready = (x: "a" | "b") => open && t[`${x}_ready`] === t.version;
+  const ready = (x: "a" | "b") => open && isReady(t, x);
   const ok = (x: "a" | "b") => (t.status === "done" ? true : open && t[`${x}_ok`] === t.version);
   return {
     version: t.version,
@@ -333,7 +360,7 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
   if (no) return { ok: false, ...no };
   const fresh = ctx.now - TRADES.openHours * HOUR;
   const between = "status = 'open' AND updated_at > ?3 AND ((a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1))";
-  const found = async () => sql.first<TradeRow>(`SELECT * FROM trades WHERE ${between}`, userId, friendId, fresh);
+  const found = async () => sql.first<TradeRow>(`${TRADE} WHERE ${between}`, userId, friendId, fresh);
   const have = await found();
   if (have) return { ok: true, trade: await view(sql, have, userId, ctx.now) };
   const id = newId(12);
@@ -385,7 +412,7 @@ async function openOf(sql: Sql, userId: string, id: string, ctx: TradeCtx) {
 async function checkCopies(sql: Sql, me: Party, them: Party, give: readonly string[], get: readonly string[], now: number): Promise<{ rows: CopyRow[] } | { message: string }> {
   const rows = await copies(sql, [...give, ...get]);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const paid = new Map<string, number[]>();
+  const times = new Map<string, OwnerTimes>();
   for (const [ids, owner, gone] of [
     [give, me, TRADE_LINES.notYours],
     [get, them, TRADE_LINES.notTheirs(them.name)],
@@ -393,8 +420,8 @@ async function checkCopies(sql: Sql, me: Party, them: Party, give: readonly stri
     for (const id of ids) {
       const r = byId.get(id);
       if (!r || r.user_id !== owner.id) return { message: gone };
-      if (!paid.has(owner.id)) paid.set(owner.id, await paidTimes(sql, owner.id));
-      const at = copyTradeableAt(asCopy(r), paid.get(owner.id)!);
+      if (!times.has(owner.id)) times.set(owner.id, await ownerTimes(sql, owner.id));
+      const { at } = holdOn(r, times.get(owner.id)!);
       if (at === null) return { message: TRADE_LINES.neverLine };
       if (!copyTradeable(at, now)) return { message: TRADE_LINES.heldLine(tradeDay(at)) };
     }
@@ -486,8 +513,8 @@ export async function setReady(sql: Sql, userId: string, id: string, body: unkno
 /**
  * The batch that moves every copy of a trade (version `v`, confirmed last by `side`): ledger.ts moveCopiesStatements, one op
  * `trade:<id>:<v>`, a leg out of each copy's giver and a leg into its receiver, its first leg guarded on every copy still its giver's and on
- * the trade (open, still fresh, at `v`, both Ready on `v`, the other side confirmed on `v`), the two still friends, neither closed, held nor
- * banned. With it, only if it applied: the trade marked done, and the moved copies taken out of any other open trade (which gets a new
+ * the trade (open, still fresh, at `v`, both Ready on `v`, the other side confirmed on `v`), the two still friends, neither closed, held,
+ * banned nor with coins below zero. With it, only if it applied: the trade marked done, and the moved copies taken out of any other open trade (which gets a new
  * version, so its Ready and confirmations clear).
  */
 export function moveStatements(
@@ -505,10 +532,11 @@ export function moveStatements(
       AND EXISTS (SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?)
       AND (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?)) = 2
       AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status = 'banned')
+      AND NOT EXISTS (SELECT 1 FROM wallets WHERE user_id IN (?, ?) AND coins < 0)
       AND NOT EXISTS (SELECT 1 FROM items WHERE id IN (SELECT value FROM json_each(?)) AND (no_trade = 1 OR forged_at > ?))`,
     // (Scoresheets, Dec 17: no copy marked never tradeable, and none a forge was used on in the last TRACKERS.forgedTradeDays, read in the
     // move itself, so a forge used on a copy between the confirmations' check and the move can't send it on at once.)
-    params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, now, t.a, t.b, ids, now - TRACKERS.forgedTradeDays * DAY],
+    params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, now, t.a, t.b, t.a, t.b, ids, now - TRACKERS.forgedTradeDays * DAY],
   };
   const also = (ours: { sql: string; params: unknown[] }): Stmt[] => [
     stmt(`UPDATE trades SET status = 'done', a_ok = version, b_ok = version, ended_at = ?, updated_at = ?, nonce = ? WHERE id = ? AND ${ours.sql}`, now, now, nonce, t.id, ...ours.params),
@@ -570,7 +598,7 @@ export async function confirmTrade(sql: Sql, userId: string, id: string, body: u
   if (!o.ok) return o;
   const { t, s, me, them } = o;
   if (version !== t.version) return { ok: false, message: TRADE_LINES.changed, status: 409, trade: await view(sql, t, userId, ctx.now) };
-  if (t.a_ready !== t.version || t.b_ready !== t.version) return { ok: false, message: TRADE_LINES.notReady, status: 409, trade: await view(sql, t, userId, ctx.now) };
+  if (!isReady(t, "a") || !isReady(t, "b")) return { ok: false, message: TRADE_LINES.notReady, status: 409, trade: await view(sql, t, userId, ctx.now) };
   const list = await tradeCopies(sql, t.id);
   const give = list.filter((c) => c.from_user === me.id).map((c) => c.item_id);
   const get = list.filter((c) => c.from_user !== me.id).map((c) => c.item_id);

@@ -71,6 +71,14 @@ export async function joinTester(sql: Sql, user: Pick<User, "id" | "email">, now
   });
 }
 
+/**
+ * When an account was given its starting coins, as SQL (NULL: never), read from the grant's own ledger row, so it stays true once an admin
+ * takes the address off the list. `user`: the account's id in the caller's statement. What came to the account from then on never trades
+ * (core copyHold).
+ */
+export const coinsGivenAt = (user: string): string =>
+  `(SELECT MIN(l.created_at) FROM ledger l JOIN ledger_accounts a ON a.account = l.account WHERE a.user_id = ${user} AND l.reason = '${TESTER_REASON}')`;
+
 /** Whether this account is a beta tester's, as the table has it now: one an admin removed isn't. */
 export const isTester = async (sql: Sql, uid: string): Promise<boolean> => !!(await sql.first("SELECT 1 AS yes FROM testers WHERE user_id = ? LIMIT 1", uid));
 
