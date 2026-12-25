@@ -16,7 +16,7 @@
 11. Back and Escape close the window on top first. (#1817)
 12. A page that fails to load says so and comes back by itself. (#1823)
 13. An update while you play: your search goes on, and a brand-new item says Reload. (#1822)
-14. A clock at 0:00 ends the turn right away. (#1801; what the Snowman's 20 s wait was)
+14. A boss battle ends right away when your clock hits 0:00, with friends or bots too (it could hang up to 15 or 20 s). (#1801)
 15. Under half of your Squads moves: no placement rewards, and the page says so. A drawn 50 v 50 says DRAW. (#1804, #1819)
 16. Sounds stop when you leave the app or turn Sound off. (#1812)
 17. iPhone: the beaten boss and your pawn are back on a boss battle's end page (gone since Dec 5). (#1816)
