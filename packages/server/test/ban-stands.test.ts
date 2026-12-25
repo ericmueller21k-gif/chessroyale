@@ -162,21 +162,37 @@ describe("a ban and Delete account at the same moment", () => {
   });
 
   it("the ban's file is kept, or there's no such player and no email", async () => {
-    const answers = new Set<number>();
-    for (let seed = 0; seed < 20; seed++) {
-      const { m, ann } = await world(seed % 2 ? "none" : "watch");
+    /** Plays both on a new account, as `play` orders them: what the ban answered (each outcome checked whole). */
+    const outcome = async (before: Before, play: (sql: Sql, ban: (sql: Sql) => Promise<unknown>, gone: (sql: Sql) => Promise<unknown>) => Promise<unknown>) => {
+      const { m, ann } = await world(before);
       const user = (await getUser(m.sql, ann.id))!;
       const sent: string[] = [];
-      const [r] = await inOrder(m.sql, mulberry32(seed), [
+      const r = await play(
+        m.sql,
         (sql) => decide(sql, ann.id, "ban", "admin:x", "a person is sure", T0, { mail: async (_u, kind) => void sent.push(kind) }),
         (sql) => deleteAccount(sql, user, T0),
-      ]);
-      expect(m.db.prepare("SELECT 1 FROM users WHERE id = ?").get(ann.id)).toBeUndefined();
+      );
+      expect(await getUser(m.sql, ann.id)).toBeNull();
       const now = await caseOf(m.sql, ann.id);
-      answers.add(now ? 200 : 404);
       if (now) expect([r, now.status, sent]).toEqual([{ ok: true, status: "banned" }, "banned", ["banned"]]);
       else expect([r, sent]).toEqual([{ ok: false, status: 404, message: "no such player" }, []]);
+      return now ? 200 : 404;
+    };
+    for (const before of ["none", "watch"] as const) {
+      // (Each lands just before the other is written, then in random orders.)
+      const just = (sql: Sql, first: () => Promise<unknown>): Sql => {
+        let done: Promise<unknown> | undefined;
+        return { ...sql, batch: async (list) => (await (done ??= first()), sql.batch(list)) };
+      };
+      expect(await outcome(before, (sql, ban, gone) => ban(just(sql, () => gone(sql))))).toBe(404);
+      expect(
+        await outcome(before, async (sql, ban, gone) => {
+          let r: unknown;
+          await gone(just(sql, async () => void (r = await ban(sql))));
+          return r;
+        }),
+      ).toBe(200);
+      for (let seed = 0; seed < 10; seed++) await outcome(before, async (sql, ban, gone) => (await inOrder(sql, mulberry32(seed), [ban, gone]))[0]);
     }
-    expect([...answers].sort()).toEqual([200, 404]);
   });
 });
