@@ -318,6 +318,14 @@
   gap: 10px;
   padding: 10px 0 calc(env(safe-area-inset-bottom) + 4px);
 }
+/* The page's own color behind the row, over its gutters and down to its foot: no item shows through a greyed button or between the two. */
+.trade-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 -14px -14px;
+  z-index: -1;
+  background: var(--fd-bg);
+}
 .trade-note {
   z-index: 70;
 }

@@ -167,6 +167,31 @@ test("the emailed check lies over the trade's line, whole above the bar from the
   }
 });
 
+test("nothing shows through the row of Cancel and Ready, or beside and under it, and the locker's last row scrolls clear of it: with the emailed check and without, light and dark @phone-only", async ({ browser }) => {
+  for (const [width, height, phone] of [[360, 640, true], [390, 844, true], [440, 786, true], [1366, 768, false]] as const) {
+    for (const theme of ["light", "dark"] as const) {
+      const page = await browser.newPage({ viewport: { width, height }, isMobile: phone, hasTouch: phone, colorScheme: theme });
+      for (const scene of ["trade", "trade-check"]) {
+        const at = `${width}x${height}, ${theme}, ${scene}`;
+        await page.goto(`/?scene=${scene}&theme=${theme}`);
+        const bar = page.locator(".trade-bar");
+        await expect(page.locator(".trade-locker .item-art svg").last()).toBeAttached();
+        await page.evaluate(() => document.fonts.ready);
+        const [box, column] = [(await bar.boundingBox())!, (await page.locator(".trade-page").boundingBox())!];
+        // The row, to the screen's foot: the same picture with the locker drawn and without it.
+        const row = () => page.screenshot({ clip: { x: column.x, y: box.y, width: column.width, height: height - box.y }, animations: "disabled" });
+        const drawn = await row();
+        await page.addStyleTag({ content: ".trade-locker, .trade-locker * { visibility: hidden !important; }" });
+        expect(drawn.equals(await row()), `${at}: the locker shows through`).toBe(true);
+        await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+        const last = (await page.locator(".trade-locker .trade-cell").last().boundingBox())!;
+        expect(last.y + last.height, `${at}: the last row`).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+      }
+      await page.close();
+    }
+  }
+});
+
 /** `from` gives `items` to `to` through the API, as the window does: open, the offer, both Ready, both confirm. */
 async function gift(from: { page: Page }, to: { page: Page; id: string }, items: string[]) {
   const open = await api(from.page, "POST", "/api/trades", { with: to.id });
