@@ -548,7 +548,8 @@ export function Terms() {
           played or scored.
         </li>
         {/* (Friend trades, Dec 16: once trading is open to players (TRADES.enabled), items move between friends, and a deal made outside
-            the game is the players' own. Until then, the line before it. docs/decisions/2026-12-16-friend-trades.md.) */}
+            the game is the players' own. Selling them for money isn't allowed (Eric, Dec 25). Until then, the line before it.
+            docs/decisions/2026-12-16-friend-trades.md, 2026-12-25-no-selling-items.md.) */}
         {TRADES.enabled ? (
           <>
             <li>They have no cash value. We never buy them back, sell them for money or pay anything out for them.</li>
@@ -557,8 +558,8 @@ export function Terms() {
               Trades are final, and we can't undo one.
             </li>
             <li>
-              Anything you agree to outside HunChess for a trade, such as money, is between you and the other player. We aren't part of
-              it, we can't see it, and we can't refund or reverse it.
+              Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We
+              aren't part of it, we can't see it, and we can't refund or reverse it.
             </li>
             <li>
               If someone got into your account and traded your items away, email us. We look into it, and we can put the items back and
