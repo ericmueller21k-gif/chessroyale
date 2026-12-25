@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BUY_LINES, PAYMENTS, REFUND_LINES, shopItem } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, REFUND_LINES, TRADES, shopItem } from "@chessroyale/core";
 import { buyItem, createGuest, createSession, ensureSchema, grantReward, shopState, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { esc, handleAdmin, when } from "../src/admin.ts";
@@ -402,6 +402,14 @@ describe("the page: admins only, its actions from the page only", () => {
     const two = await (await w.call("/admin/payments?refunds=2", { cookie: w.ericCookie }))!.text();
     expect(two).toContain(oldest);
     expect(two).toContain('<a href="/admin/payments#refunds">← Newer</a> · page 2 · <span class="muted">Older →</span>');
+    // The trade checks (Dec 25): an account with TRADES.checkListed of them, linked to their trades and all of its own.
+    expect(html).toContain(`No account confirmed by email ${TRADES.checkListed} times in ${TRADES.checkListDays} days.`);
+    for (let i = 1; i <= TRADES.checkListed; i++) await w.sql.run("INSERT INTO trade_checks (user_id, at, n, trade_id) VALUES (?, ?, 18, ?)", zed.id, now - i * 60_000, `trade${i}`);
+    const checked = await (await w.call("/admin/payments", { cookie: w.ericCookie }))!.text();
+    const row = checked.slice(checked.indexOf('<h2 id="checks">')).split("<tr>").find((r) => r.includes(zed.id))!;
+    expect(row).toContain(`<td>${TRADES.checkListed}</td>`);
+    expect(row).toContain('<a href="/admin/payments/trade/trade1">1</a>, <a href="/admin/payments/trade/trade2">2</a>');
+    expect(row).toContain(`<a href="/admin/payments/account/${zed.id}#trades">All their trades</a>`);
     // The fair play page has the same bar.
     const fair = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay", { headers: { cookie: w.ericCookie } }), w.env))!.text();
     expect(fair).toContain('<nav class="tabs"><b>Fair play</b><a href="/admin/payments">Payments</a><a href="/admin/events">Events</a><a href="/admin/testers">Testers</a></nav>');

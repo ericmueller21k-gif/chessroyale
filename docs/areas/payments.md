@@ -114,7 +114,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `PAYMENTS.admin.pageRows` (25) a page each with Newer and Older (greyed when there's none): Refunds (when, account, order, pack, money and
   coins, by the player or support, sent or pending, the comment), Chargebacks (when, account, order, money, 1st or 2nd among the ones that
   counted, else "not counted", and the account now: open, closed or deleted), Holds (every account ever held: the count, until when or
-  "ended", Buy taps while held), Closures (when, why, and the minute before which it can be reopened), and the latest actions. **Find** (`findAccount`): an
+  "ended", Buy taps while held), Closures (when, why, and the minute before which it can be reopened), Trade checks (Dec 25: accounts that passed
+  `TRADES.checkListed` or more emailed checks in `checkListDays`, with their trades; [shop.md](shop.md)), and the latest actions. **Find** (`findAccount`): an
   order number, a checkout session, a payment intent, a refund's or dispute's Stripe id, an email, an account id or profile link; the
   account's page has its coins (bought, earned), counts, hold, closing, every purchase (with its order number, session and payment intent),
   refunds and chargebacks, its trades (Dec 17: the newest 50, each with its page and Reverse; [shop.md](shop.md), "Reversing a trade";

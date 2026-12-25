@@ -57,6 +57,10 @@ it("the pulse: the trade is read again when a friend adds an email address, as w
   expect(pulseMoved(pulse(), shown({ needsEmail: true }), false)).toBe(true);
   expect(pulseMoved(pulse({ needsEmail: true }), shown(), false)).toBe(true);
   expect(pulseMoved(pulse({ version: 5 }), shown(), false)).toBe(true);
+  // (Your emailed check, Dec 25: one that starts, ends or counts more.)
+  const check = { n: 18, full: true };
+  expect(pulseMoved(pulse({ check }), shown({ check: { ...check } }), false)).toBe(false);
+  expect([pulseMoved(pulse({ check }), shown(), false), pulseMoved(pulse(), shown({ check }), false), pulseMoved(pulse({ check }), shown({ check: { n: 17, full: false } }), false)]).toEqual([true, true, true]);
   expect(pulseMoved(pulse({ ready: { me: false, them: true } }), shown(), false)).toBe(true);
   expect(pulseMoved(pulse({ paused: true }), shown(), false)).toBe(true);
 });

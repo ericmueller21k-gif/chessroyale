@@ -19,6 +19,8 @@ import {
   CROWD_SETTINGS,
   RAID_SETTINGS,
   RANKED_1V1,
+  SERVER_LINES,
+  TRADES,
   mulberry32,
   rankView,
   xpGrant,
@@ -45,6 +47,7 @@ import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage, heldWhy } from "./components/Trade.tsx";
+import { TradeCheckCard, type TradeCheckProps } from "./components/TradeCheck.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
 import { ChestFrame, ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
@@ -788,6 +791,10 @@ export const VIEWS: Record<string, () => VNode> = {
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),
   tradeWhy: () => tradeScene("why"),
+  tradeCheck: () => tradeScene("check"),
+  tradeCheckSent: () => tradeScene("check", 0),
+  tradeCheckWrong: () => tradeScene("check", 0, { code: "402817", bad: SERVER_LINES.wrongCode }),
+  tradeCheckDone: () => tradeScene("checked"),
   // (Your friend request accepted, Dec 18: the toast over home, as a long name shows it; Invite greyed, nothing to invite to here.)
   friendAccepted: () => (
     <FrontFrame page="home" nav={NO_NAV}>
@@ -887,9 +894,9 @@ const TRADE_MINE: ItemInstance[] = [
   tradeItem("s8", "scarf", "yellow", 45, 18),
   tradeItem("s9", "party-hat", "emerald", 66, 19),
 ];
-function tradeScene(kind: "trade" | "final" | "gift" | "why") {
+function tradeScene(kind: "trade" | "final" | "gift" | "why" | "check" | "checked", sent?: number, scene?: TradeCheckProps["scene"]) {
   const give = [TRADE_MINE[1]!, TRADE_MINE[5]!];
-  const t: TradeView = {
+  const trade: TradeView = {
     id: "0123456789abcdef01234567",
     with: { id: "maya", name: "Maya", icon: "" },
     status: "open",
@@ -906,14 +913,15 @@ function tradeScene(kind: "trade" | "final" | "gift" | "why") {
   return (
     <FrontFrame page="shop" nav={NO_NAV}>
       <TradePage
-        trade={t}
+        trade={trade}
         holds={{ s4: TRADE_DAY }}
         whys={{ s4: "bought" }}
         mine={TRADE_MINE}
         hold={null}
         paused={false}
         busy={false}
-        note={kind === "why" ? heldWhy("s4", { s4: TRADE_DAY }, { s4: "bought" }) : null}
+        check={kind === "check" && <TradeCheckCard check={{ n: TRADES.checkEvery, full: true, sent }} send={() => Promise.resolve({ long: false, kept: null })} confirm={() => Promise.resolve()} scene={scene} />}
+        note={kind === "why" ? heldWhy("s4", { s4: TRADE_DAY }, { s4: "bought" }) : kind === "checked" ? t("trades.checkDone") : null}
         cancelAsked={false}
         onToggle={noop}
         onReady={noop}
