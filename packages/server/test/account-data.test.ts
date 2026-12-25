@@ -258,6 +258,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_items: "user_id item n",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at squad peak",
   tower_shop: "user_id roll at hinted_run refreshed floor shelf",
+  trade_checks: "user_id at n trade_id",
   trade_items: "trade_id item_id from_user def color",
   trades: "id a b status version a_ready b_ready a_ok b_ok nonce created_at updated_at ended_at ended_by",
   tutorials: "user_id part started_at finished_at",

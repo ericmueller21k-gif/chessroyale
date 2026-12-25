@@ -278,6 +278,9 @@ export const ROUTES: Row[] = [
   },
   { method: "POST", path: "/api/trades/:trade/ready", who: "owner", by: "boss", body: { version: "@tradeVersion", ready: false }, others: [404, TRADE_LINES.gone], fields: { version: field("the version on screen", refused([...NOT_A_NUMBER, 1.5, 99], 409, null)) } },
   { method: "POST", path: "/api/trades/:trade/confirm", who: "owner", by: "boss", body: { version: "@tradeVersion" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { version: field("the version you see", refused([...NOT_A_NUMBER, 0, -1, 1.5, 99, TOO_BIG], 409, null)) } },
+  // (No check is due on it, so each answers that: the code itself is trades.test.ts's.)
+  { method: "POST", path: "/api/trades/:trade/code", who: "owner", by: "boss", body: {}, others: [404, TRADE_LINES.gone], ok: 409 },
+  { method: "POST", path: "/api/trades/:trade/check", who: "owner", by: "boss", body: { code: "123456" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { code: field("the emailed code", refused([5, "x"], 409, TRADE_LINES.noCheck)) } },
   { method: "POST", path: "/api/trades/:trade/cancel", who: "owner", by: "boss", body: {}, others: [404, TRADE_LINES.gone] },
 
   // ---------------- Solo games: results, XP, boss tokens, quests, the tutorials ----------------

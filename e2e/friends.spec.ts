@@ -685,7 +685,7 @@ test("50 v 50 Party: Play again on the results goes back to the party you came w
 });
 
 test("the friends page (Dec 24): requests already waiting as it opens are on top of your friends; one that comes in while it's open goes under them, moving nothing", async ({ browser }) => {
-  const tag = Date.now().toString(36).slice(-4);
+  const tag = plainTag(4, { names: ["Bo Top ", "Gwen Wommow ", "Cy Top "] });
   const [bo, ann, cy] = await Promise.all([player(browser, `Bo Top ${tag}`), player(browser, `Gwen Wommow ${tag}`), player(browser, `Cy Top ${tag}`)]);
   const ask = async (from: { page: Page }) => {
     await from.page.goto(`/profile/${bo.id}?nolanding`);

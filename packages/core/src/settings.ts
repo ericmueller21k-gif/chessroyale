@@ -5976,6 +5976,15 @@ export const TRADES = {
   noCrateBuying: ["BE"] as readonly string[],
   /** How often an open trade window asks for the other side's changes. */
   pollMs: 3000,
+  /**
+   * The emailed check (Eric, Dec 25; docs/decisions/2026-12-25-trade-check.md): an account receives this many copies in trades and gifts in
+   * `checkDays` days, then confirms with a code emailed to it before it receives more. Confirming starts the count again.
+   */
+  checkEvery: 18,
+  checkDays: 7,
+  /** The Payments tab lists the accounts that confirmed this many times or more in this many days (a list only). */
+  checkListed: 2,
+  checkListDays: 30,
 } as const;
 
 /**

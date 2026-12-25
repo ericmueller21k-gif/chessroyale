@@ -215,9 +215,14 @@ export function Privacy() {
       />
       <Item
         title="Trades"
-        what={<p>The trades you make with friends: who with, what each of you gave, and when.</p>}
-        why="to move the items between your lockers, and to look into a trade made from an account someone else got into."
-        kept={`an open trade until it's finished, canceled, or left unchanged for ${TRADES.openHours / 24} days; a finished trade's record for ${TRADES.keepDays} days.`}
+        what={
+          <p>
+            The trades you make with friends: who with, what each of you gave, and when. Also each time you confirmed by an emailed code to
+            keep trading: when, for which trade, and how many items you had received that week.
+          </p>
+        }
+        why="to move the items between your lockers, to check that it's you trading, and to look into a trade made from an account someone else got into."
+        kept={`an open trade until it's finished, canceled, or left unchanged for ${TRADES.openHours / 24} days; a finished trade's record and each confirmation for ${TRADES.keepDays} days.`}
       />
       <Item
         title="Fair play"
@@ -518,6 +523,10 @@ export function Terms() {
             <li>
               You can trade items from your locker with your friends, or give them as gifts, as <a href="#hb-trades">Trades</a> says.
               Trades are final, and we can't undo one.
+            </li>
+            <li>
+              Before a trade or a gift takes you past {TRADES.checkEvery} items received in {TRADES.checkDays} days, we email you a code to
+              enter.
             </li>
             <li>
               Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We

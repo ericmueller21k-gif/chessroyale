@@ -24,6 +24,8 @@
  *     now, and Reverse (trade-reversal.ts: every copy its taker still holds goes back to its giver, in one ledger op, logged on both
  *     accounts with the admin and why; greyed with why when nothing can go back). Each side's count is shown and asked first, with a
  *     warning when the reversal is one-sided. Why is the admins' alone: the log's `reason`, shown here, never in a data download.
+ *   - **Trade checks** (Dec 25, docs/decisions/2026-12-25-trade-check.md): the accounts that confirmed by an emailed code TRADES.checkListed
+ *     times or more in TRADES.checkListDays days, with their trades. A list only.
  */
 import { supportCodeDay } from "./support-code.ts";
 import { PAYMENTS, PLAYER_AGE, TRADES, heldAt, itemColorName, itemDef } from "@chessroyale/core";
@@ -36,6 +38,7 @@ import { cond, firstLeg, keyFor, ledgerAccount, newId, opKeys, requestId } from 
 import { nameOwner } from "./names.ts";
 import { PAY_ADMIN_LINES, adminLogRow, applySpend, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, undoChargeback, undoPlan, type Claim, type SendRefund, type UndoPlan } from "./purchases.ts";
 import type { AskDisputes } from "./stripe.ts";
+import { checkedAccounts } from "./trade-check.ts";
 import { REVERSAL_LINES, REVERSE_ACTION, copyLabel, etchingLabel, oneSided, reversalPlan, reversalReason, reverseTrade, sideTallies, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
 import { isSignedIn } from "./signed-in.ts";
 
@@ -546,8 +549,15 @@ function pager(url: URL, key: string, n: number, more: boolean): string {
 
 async function listPage(sql: Sql, url: URL, by: string, now: number): Promise<string> {
   const pg = (k: string) => Math.max(1, Math.min(10_000, Number.parseInt(url.searchParams.get(k) ?? "1", 10) || 1));
-  const [rp, cp, hp, xp] = [pg("refunds"), pg("chargebacks"), pg("holds"), pg("closures")];
-  const [refunds, chargebacks, holds, closures, log] = await Promise.all([refundList(sql, rp), chargebackList(sql, cp), holdList(sql, hp), closureList(sql, xp), recentActions(sql)]);
+  const [rp, cp, hp, xp, tp] = [pg("refunds"), pg("chargebacks"), pg("holds"), pg("closures"), pg("checks")];
+  const [refunds, chargebacks, holds, closures, checks, log] = await Promise.all([
+    refundList(sql, rp),
+    chargebackList(sql, cp),
+    holdList(sql, hp),
+    closureList(sql, xp),
+    checkedAccounts(sql, now, ...page(tp)),
+    recentActions(sql),
+  ]);
   const shown = <T>(rows: T[]) => rows.slice(0, ROWS);
   const orders = new Map<string, string>();
   for (const r of [...refunds, ...chargebacks]) if (!orders.has(r.session_id)) orders.set(r.session_id, await orderNumber(r.session_id));
@@ -570,6 +580,11 @@ async function listPage(sql: Sql, url: URL, by: string, now: number): Promise<st
     const refusal = reopenRefusal(c.closed_at, c.closed_reason, now);
     return `<tr><td>${accountLink(c.id, c.name)}</td><td>${when(c.closed_at)}</td><td>${esc(c.closed_reason ?? "")}</td><td>${refusal ? `<span class="muted">past (${when(c.closed_at + keptDays(c.closed_reason) * DAY)})</span>` : when(c.closed_at + keptDays(c.closed_reason) * DAY)}</td></tr>`;
   });
+  // (The emailed checks on trades, Dec 25: each account's checks' trades, and all its trades on its page.)
+  const checkRows = shown(checks).map(
+    (c) =>
+      `<tr><td>${accountLink(c.user_id, c.name)}</td><td>${num(c.checks)}</td><td>${when(c.latest)}</td><td class="wrap">${c.trades.map((t, i) => `<a href="/admin/payments/trade/${esc(t)}">${i + 1}</a>`).join(", ")} · <a href="/admin/payments/account/${esc(c.user_id)}#trades">All their trades</a></td></tr>`,
+  );
   const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${accountLink(l.user_id, l.name)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${whatItDid(l)}</td></tr>`);
   return `<h1>Payments</h1>
 <p class="muted">Signed in as ${esc(by.replace("admin:", ""))}. Times are UTC; money is before tax.</p>
@@ -581,6 +596,8 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <h2 id="holds">Holds</h2>${table(["Account", "Refunds and chargebacks", "Held until", "Buy taps while held"], holdRows, "Nobody has been held.")}${pager(url, "holds", hp, holds.length > ROWS)}
 <p class="muted">The ${ordinal(PAYMENTS.hold.after)} refund or chargeback starts a ${PAYMENTS.hold.days}-day hold on buying coins, and each one after it starts the ${PAYMENTS.hold.days} days again.</p>
 <h2 id="closures">Closures</h2>${table(["Account", "Closed", "Why", "Can be reopened before"], closureRows, "No account is closed.")}${pager(url, "closures", xp, closures.length > ROWS)}
+<h2 id="checks">Trade checks</h2>${table(["Account", `Checks in ${TRADES.checkListDays} days`, "Newest", "Trades that waited for one"], checkRows, `No account confirmed by email ${TRADES.checkListed} times in ${TRADES.checkListDays} days.`)}${pager(url, "checks", tp, checks.length > ROWS)}
+<p class="muted">After ${TRADES.checkEvery} items received in trades and gifts in ${TRADES.checkDays} days, an account confirms with an emailed code before it receives more. This is a list only: it stops nobody.</p>
 <h2>Recent actions</h2>${table(["When", "Account", "Action", "By", "What it did"], logRows, "No actions yet.")}`;
 }
 

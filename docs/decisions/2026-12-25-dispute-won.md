@@ -9,7 +9,7 @@ The Payments tab gains **Undo chargeback** and **Take coins**.
   has none, and sales aren't open.
 - **Other money sent by hand during the dispute keeps its share of the coins.**
 - **The hold and the closing go only if this chargeback caused them,** or if too few are left to cause one. An account
-  closed more than 90 days stays closed, as with Reopen.
+  closed more than 90 days stays closed.
 - **A deleted account's undo changes only the records.** If the buyer signed up again, the new account keeps the debt and the count. The
   card says so.
 - **If the bank takes the money back after an undo, that's a new chargeback.** Two disputes landing in the same instant can be read as one

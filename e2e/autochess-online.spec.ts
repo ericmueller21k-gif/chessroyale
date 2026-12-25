@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { pausedLine } from "@chessroyale/core";
 import { asSignedIn, test, pageAccountId } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * Casual Auto Chess between two people on the real server (docs/areas/autochess.md, "Two players"): two signed-in players find each other,
@@ -69,7 +70,7 @@ const play = (page: Page, code: string, { dropAt = 0, leaveAt = 0 }) =>
   );
 
 /** A long username (16 letters) nobody else in the run has: they're unique, whatever the case (Dec 24). */
-const own = (name: string) => `${name}${Math.random().toString(36).slice(2, 5).padEnd(3, "x")}`;
+const own = (name: string) => `${name}${plainTag(3, { names: [name] })}`;
 
 test("two players find each other and play two rounds: the same fights for both, one dropping and coming back, one leaving @phone-only", async ({ page, browser }) => {
   test.setTimeout(120_000);

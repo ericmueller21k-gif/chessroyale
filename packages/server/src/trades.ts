@@ -3,6 +3,7 @@ import {
   TRADES,
   TRADE_LINES,
   adminCopies,
+  checkLine,
   copyTradeable,
   copyHold,
   heldAt,
@@ -10,6 +11,7 @@ import {
   readOffer,
   tradeDay,
   traderHold,
+  type TradeCheck,
   type TradeHolds,
   type TradeWhys,
   type TradeItem,
@@ -21,6 +23,7 @@ import type { Sql, Stmt } from "./accounts.ts";
 import { ledgerAccount, moveCopiesStatements, newId, opOutcome, type LedgerAccount } from "./ledger.ts";
 import { etchingsOn, trackersOpen, type EtchingView } from "./scoresheets-store.ts";
 import { coinsGivenAt } from "./testers.ts";
+import { TRADE_CHECK_SCHEMA, clearHeld, codeOut, heldByCheck, offerCheck, pruneChecks, tradeChecks, withinChecks } from "./trade-check.ts";
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md; the rules: core trades.ts). Two friends move locker copies to each
@@ -40,7 +43,9 @@ import { coinsGivenAt } from "./testers.ts";
  * Dec 23; core traderHold); neither closed, banned or a resident. A
  * hold that starts ends the account's open trades (heldTradesOff), and the move checks it again. With TRADES.enabled off, only admins, on both sides.
  * Which copies: core copyHold (never an admin copy, the Welcome Crate's ride, a locked crate's or one that came after the account was given
- * starting coins; after a coin purchase, a wait).
+ * starting coins; after a coin purchase, a wait). After TRADES.checkEvery copies received in a week, an account confirms by an emailed code
+ * before a trade brings it more (trade-check.ts, Dec 25): until then its own offers with copies for it, its Ready and its confirmation are
+ * refused, it isn't Ready whatever it pressed (all the other person sees), and the move checks it again. Giving never waits.
  *
  * Everything ends: an open trade nobody changes for TRADES.openHours expires; a finished one's record is kept TRADES.keepDays for a
  * stolen account's case, looked into by hand (pruneTrades, the Worker's schedule). Deleting an account cancels its open trades and
@@ -78,6 +83,7 @@ export const TRADES_SCHEMA = [
     PRIMARY KEY (trade_id, item_id)
   )`,
   `CREATE INDEX IF NOT EXISTS trade_items_item ON trade_items (item_id)`,
+  ...TRADE_CHECK_SCHEMA,
 ];
 
 /**
@@ -138,6 +144,9 @@ interface TradeRow {
   a_no_email: number;
   b_no_email: number;
   b_low: number;
+  /** The emailed check each side has to pass before this trade brings it its copies (trade-check.ts; null: none, or the trade has ended). */
+  a_check: TradeCheck | null;
+  b_check: TradeCheck | null;
 }
 interface CopyRow {
   id: string;
@@ -165,7 +174,16 @@ const party = (sql: Sql, id: string) =>
   );
 const TRADE = `SELECT t.*, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.a AND coins < 0) AS a_low, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.b AND coins < 0) AS b_low,
   EXISTS (SELECT 1 FROM users WHERE id = t.a AND email IS NULL) AS a_no_email, EXISTS (SELECT 1 FROM users WHERE id = t.b AND email IS NULL) AS b_no_email FROM trades t`;
-const tradeRow = (sql: Sql, id: string) => sql.first<TradeRow>(`${TRADE} WHERE id = ?`, id);
+type RowRead = Omit<TradeRow, "a_check" | "b_check">;
+/** A trade row with each side's emailed check, read for an open one. */
+const withChecks = async (sql: Sql, t: RowRead, now: number): Promise<TradeRow> => {
+  const c = isOpen(t, now) ? await tradeChecks(sql, t, now) : { a: null, b: null };
+  return { ...t, a_check: c.a, b_check: c.b };
+};
+const tradeRow = async (sql: Sql, id: string, now: number): Promise<TradeRow | null> => {
+  const t = await sql.first<RowRead>(`${TRADE} WHERE id = ?`, id);
+  return t && withChecks(sql, t, now);
+};
 const areFriends = async (sql: Sql, a: string, b: string) => !!(await sql.first("SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?", a, b));
 /** What an account's copies' holds depend on besides the copy (core copyHold): each paid coin purchase's time, and when it was given starting coins. */
 interface OwnerTimes {
@@ -201,11 +219,13 @@ const asItem = (r: { id: string; def: string; color: string; color2?: string | n
 });
 
 /** Whether a trade row is still open (an open one nobody changed for TRADES.openHours has ended, whether the schedule has marked it yet or not). */
-const isOpen = (t: TradeRow, now: number) => t.status === "open" && now - t.updated_at < TRADES.openHours * HOUR;
+const isOpen = (t: Pick<TradeRow, "status" | "updated_at">, now: number) => t.status === "open" && now - t.updated_at < TRADES.openHours * HOUR;
 const sideOf = (t: TradeRow, me: string): "a" | "b" | null => (t.a === me ? "a" : t.b === me ? "b" : null);
 const other = (s: "a" | "b") => (s === "a" ? "b" : "a");
-/** Whether a side is Ready on the trade as it stands: pressed on this version, and its coins not below zero. */
-const isReady = (t: TradeRow, x: "a" | "b") => t[`${x}_ready`] === t.version && !t[`${x}_low`];
+/** Whether a side is Ready on the trade as it stands: pressed on this version, its coins not below zero, and no emailed check to pass first. */
+const isReady = (t: TradeRow, x: "a" | "b") => t[`${x}_ready`] === t.version && !t[`${x}_low`] && !t[`${x}_check`];
+/** Your own emailed check, for your pulse: never the other person's. */
+const ownCheck = (t: TradeRow, s: "a" | "b") => (t[`${s}_check`] ? { check: t[`${s}_check`]! } : {});
 /** Whether a side of an open trade has no confirmed email on its account: the one need of a friend's that's said (TradeView, TradePulse). */
 const needsEmail = (t: TradeRow, x: "a" | "b", open: boolean) => (open && t[`${x}_no_email`] ? { needsEmail: true as const } : {});
 
@@ -262,6 +282,9 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
   const open = isOpen(t, now);
   const ready = (x: "a" | "b") => open && isReady(t, x);
   const ok = (x: "a" | "b") => (t.status === "done" ? true : open && t[`${x}_ok`] === t.version);
+  // (Your own check, with the code already sent for it if it still works.)
+  const own = t[`${s}_check`];
+  const check = own ? { check: { ...own, ...(await codeOut(sql, me, now)) } } : {};
   return {
     id: t.id,
     with: { id: t[o], name: them?.name ?? "Deleted account", icon: them?.icon ?? "♟" },
@@ -271,6 +294,7 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
     get: rows.filter((r) => r.from_user !== me).map(item),
     ready: { me: ready(s), them: ready(o) },
     ...needsEmail(t, o, open),
+    ...check,
     confirmed: { me: ok(s), them: ok(o) },
     final: ready(s) && ready(o),
     started: s === "a",
@@ -304,13 +328,13 @@ async function tradeableOf(sql: Sql, userId: string, now: number): Promise<Trade
 
 /** GET /api/trades: your trades still open, newest change first, and your own hold (if any). */
 export async function myTrades(sql: Sql, userId: string, ctx: TradeCtx): Promise<{ trades: TradeView[]; off: boolean; hold: TraderHold | null }> {
-  const rows = await sql.all<TradeRow>(
+  const rows = await sql.all<RowRead>(
     `${TRADE} WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?2 ORDER BY updated_at DESC`,
     userId,
     ctx.now - TRADES.openHours * HOUR,
   );
   const trades: TradeView[] = [];
-  for (const r of rows) trades.push(await view(sql, r, userId, ctx.now));
+  for (const r of rows) trades.push(await view(sql, await withChecks(sql, r, ctx.now), userId, ctx.now));
   return { trades, ...(await myTradeHold(sql, userId, ctx)) };
 }
 
@@ -322,7 +346,7 @@ export async function oneTrade(
   now: number,
   admin = false,
 ): Promise<{ trade: TradeView; holds: TradeHolds; whys: TradeWhys; theirs: TradeItem[]; etchings?: Record<string, EtchingView[]> } | null> {
-  const t = await tradeRow(sql, id);
+  const t = await tradeRow(sql, id, now);
   const s = t && sideOf(t, userId);
   if (!t || !s) return null;
   // (Their locker only while the trade is open and you're still friends: the review's L2.)
@@ -340,7 +364,7 @@ export async function oneTrade(
  * `version` or `at` moves.
  */
 export async function tradePulse(sql: Sql, userId: string, id: string, now: number): Promise<TradePulse | null> {
-  const t = await tradeRow(sql, id);
+  const t = await tradeRow(sql, id, now);
   const s = t && sideOf(t, userId);
   if (!t || !s) return null;
   const o = other(s);
@@ -353,6 +377,7 @@ export async function tradePulse(sql: Sql, userId: string, id: string, now: numb
     at: t.updated_at,
     ready: { me: ready(s), them: ready(o) },
     ...needsEmail(t, o, open),
+    ...ownCheck(t, s),
     confirmed: { me: ok(s), them: ok(o) },
   };
 }
@@ -367,7 +392,10 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
   if (no) return { ok: false, ...no };
   const fresh = ctx.now - TRADES.openHours * HOUR;
   const between = "status = 'open' AND updated_at > ?3 AND ((a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1))";
-  const found = async () => sql.first<TradeRow>(`${TRADE} WHERE ${between}`, userId, friendId, fresh);
+  const found = async () => {
+    const t = await sql.first<RowRead>(`${TRADE} WHERE ${between}`, userId, friendId, fresh);
+    return t && withChecks(sql, t, ctx.now);
+  };
   const have = await found();
   if (have) return { ok: true, trade: await view(sql, have, userId, ctx.now) };
   const id = newId(12);
@@ -402,7 +430,7 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
 
 /** A trade that's yours and open, with both people read, or why not. */
 async function openOf(sql: Sql, userId: string, id: string, ctx: TradeCtx) {
-  const t = typeof id === "string" ? await tradeRow(sql, id) : null;
+  const t = typeof id === "string" ? await tradeRow(sql, id, ctx.now) : null;
   const s = t && sideOf(t, userId);
   if (!t || !s) return { ok: false as const, message: TRADE_LINES.gone, status: 404 };
   if (!isOpen(t, ctx.now)) return { ok: false as const, message: TRADE_LINES.gone, status: 409, trade: await view(sql, t, userId, ctx.now) };
@@ -451,6 +479,9 @@ export async function setOffer(sql: Sql, userId: string, id: string, body: unkno
   if ("line" in offer) return { ok: false, message: offer.line, status: 400, trade: await view(sql, t, userId, ctx.now) };
   const checked = await checkCopies(sql, me, them, offer.give, offer.get, ctx.now);
   if ("message" in checked) return { ok: false, message: checked.message, status: 409, trade: await view(sql, t, userId, ctx.now) };
+  // (Only your own emailed check refuses: an offer that takes the other person past theirs leaves them not Ready, and says nothing.)
+  const check = await offerCheck(sql, me.id, offer.get.length, ctx.now);
+  if (check) return { ok: false, message: checkLine(check), status: 403, trade: await view(sql, t, userId, ctx.now) };
   const byId = new Map(checked.rows.map((r) => [r.id, r]));
   const nonce = newId(9);
   const ours = "EXISTS (SELECT 1 FROM trades WHERE id = ? AND nonce = ?)";
@@ -470,7 +501,7 @@ export async function setOffer(sql: Sql, userId: string, id: string, body: unkno
       stmt(`INSERT INTO trade_items (trade_id, item_id, from_user, def, color) SELECT ?, ?, ?, ?, ? WHERE ${ours}`, t.id, item, from, byId.get(item)!.def, byId.get(item)!.color, t.id, nonce),
     ),
   ]);
-  const now = (await tradeRow(sql, t.id))!;
+  const now = (await tradeRow(sql, t.id, ctx.now))!;
   if (now.nonce !== nonce) return { ok: false, message: changedOrGone(now), status: 409, trade: await view(sql, now, userId, ctx.now) };
   return { ok: true, trade: await view(sql, now, userId, ctx.now) };
 }
@@ -504,15 +535,20 @@ export async function setReady(sql: Sql, userId: string, id: string, body: unkno
       ctx.now,
     );
     if ("message" in checked) return { ok: false, message: checked.message, status: 409, trade: await view(sql, t, userId, ctx.now) };
+    if (t[`${s}_check`]) return { ok: false, message: checkLine(t[`${s}_check`]!), status: 403, trade: await view(sql, t, userId, ctx.now) };
   }
+  // (Never Ready on a trade the emailed check holds, even one whose count another trade used up since the read above.)
+  const held = heldByCheck(s, ctx.now);
   await sql.run(
-    `UPDATE trades SET ${s}_ready = ?, ${on ? "" : "a_ok = 0, b_ok = 0, "}updated_at = ? WHERE id = ? AND status = 'open' AND version = ?`,
+    `UPDATE trades SET ${s}_ready = ?, ${on ? "" : "a_ok = 0, b_ok = 0, "}updated_at = ? WHERE id = ? AND status = 'open' AND version = ?${on ? ` AND NOT ${held.sql}` : ""}`,
     on ? t.version : 0,
     ctx.now,
     t.id,
     t.version,
+    ...(on ? held.params : []),
   );
-  const now = (await tradeRow(sql, t.id))!;
+  const now = (await tradeRow(sql, t.id, ctx.now))!;
+  if (on && now.version === t.version && now[`${s}_check`]) return { ok: false, message: checkLine(now[`${s}_check`]!), status: 403, trade: await view(sql, now, userId, ctx.now) };
   if (now.status !== "open" || now.version !== t.version) return { ok: false, message: changedOrGone(now), status: 409, trade: await view(sql, now, userId, ctx.now) };
   return { ok: true, trade: await view(sql, now, userId, ctx.now) };
 }
@@ -521,8 +557,8 @@ export async function setReady(sql: Sql, userId: string, id: string, body: unkno
  * The batch that moves every copy of a trade (version `v`, confirmed last by `side`): ledger.ts moveCopiesStatements, one op
  * `trade:<id>:<v>`, a leg out of each copy's giver and a leg into its receiver, its first leg guarded on every copy still its giver's and on
  * the trade (open, still fresh, at `v`, both Ready on `v`, the other side confirmed on `v`), the two still friends, neither closed, held,
- * banned nor with coins below zero. With it, only if it applied: the trade marked done, and the moved copies taken out of any other open trade (which gets a new
- * version, so its Ready and confirmations clear).
+ * banned nor with coins below zero, nor past their emailed check with these copies (trade-check.ts). With it, only if it applied: the trade marked done, and the moved copies taken out of any other open trade (which gets a new
+ * version, so its Ready and confirmations clear), and the trades a receiver's emailed check now holds lose their Ready (clearHeld).
  */
 export function moveStatements(
   t: Pick<TradeRow, "id" | "a" | "b" | "version">,
@@ -534,20 +570,25 @@ export function moveStatements(
 ): Stmt[] {
   const ids = JSON.stringify(moves.map((m) => m.item));
   const o = other(side);
+  const coming = new Map<string, number>();
+  for (const m of moves) coming.set(m.to, (coming.get(m.to) ?? 0) + 1);
+  const checks = withinChecks(coming, now);
   const when = {
     sql: `EXISTS (SELECT 1 FROM trades WHERE id = ? AND status = 'open' AND updated_at > ? AND version = ? AND a_ready = ? AND b_ready = ? AND ${o}_ok = ?)
       AND EXISTS (SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?)
       AND (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?)) = 2
       AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status = 'banned')
       AND NOT EXISTS (SELECT 1 FROM wallets WHERE user_id IN (?, ?) AND coins < 0)
-      AND NOT EXISTS (SELECT 1 FROM items WHERE id IN (SELECT value FROM json_each(?)) AND (no_trade = 1 OR forged_at > ?))`,
+      AND NOT EXISTS (SELECT 1 FROM items WHERE id IN (SELECT value FROM json_each(?)) AND (no_trade = 1 OR forged_at > ?))
+      AND ${checks.sql}`,
     // (Scoresheets, Dec 17: no copy marked never tradeable, and none a forge was used on in the last TRACKERS.forgedTradeDays, read in the
     // move itself, so a forge used on a copy between the confirmations' check and the move can't send it on at once.)
-    params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, now, t.a, t.b, t.a, t.b, ids, now - TRACKERS.forgedTradeDays * DAY],
+    params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, now, t.a, t.b, t.a, t.b, ids, now - TRACKERS.forgedTradeDays * DAY, ...checks.params],
   };
   const also = (ours: { sql: string; params: unknown[] }): Stmt[] => [
     stmt(`UPDATE trades SET status = 'done', a_ok = version, b_ok = version, ended_at = ?, updated_at = ?, nonce = ? WHERE id = ? AND ${ours.sql}`, now, now, nonce, t.id, ...ours.params),
     ...takeOutOfOpenTrades(ids, t.id, now, nonce, ours),
+    ...clearHeld([...coming.keys()], now, ours),
   ];
   return moveCopiesStatements({ id: tradeOpId(t), reason: "trade", source: t.id, now, when, also }, accounts, moves, nonce);
 }
@@ -594,10 +635,10 @@ export const tradeOpId = (t: Pick<TradeRow, "id" | "version">) => `trade:${t.id}
  */
 export async function confirmTrade(sql: Sql, userId: string, id: string, body: unknown, ctx: TradeCtx): Promise<TradeAnswer> {
   const done = async () => {
-    const t = (await tradeRow(sql, id))!;
+    const t = (await tradeRow(sql, id, ctx.now))!;
     return { ok: true as const, done: true, trade: await view(sql, t, userId, ctx.now) };
   };
-  const before = typeof id === "string" ? await tradeRow(sql, id) : null;
+  const before = typeof id === "string" ? await tradeRow(sql, id, ctx.now) : null;
   const version = (body as { version?: unknown } | null)?.version;
   // (A retry of a confirmation that moved the copies: the same answer.)
   if (before && sideOf(before, userId) && before.status === "done" && before.version === version) return done();
@@ -605,6 +646,7 @@ export async function confirmTrade(sql: Sql, userId: string, id: string, body: u
   if (!o.ok) return o;
   const { t, s, me, them } = o;
   if (version !== t.version) return { ok: false, message: TRADE_LINES.changed, status: 409, trade: await view(sql, t, userId, ctx.now) };
+  if (t[`${s}_check`]) return { ok: false, message: checkLine(t[`${s}_check`]!), status: 403, trade: await view(sql, t, userId, ctx.now) };
   if (!isReady(t, "a") || !isReady(t, "b")) return { ok: false, message: TRADE_LINES.notReady, status: 409, trade: await view(sql, t, userId, ctx.now) };
   const list = await tradeCopies(sql, t.id);
   const give = list.filter((c) => c.from_user === me.id).map((c) => c.item_id);
@@ -612,8 +654,9 @@ export async function confirmTrade(sql: Sql, userId: string, id: string, body: u
   const checked = await checkCopies(sql, me, them, give, get, ctx.now);
   if ("message" in checked) return moved(sql, userId, t, ctx, checked.message);
   await sql.run(`UPDATE trades SET ${s}_ok = version, updated_at = ? WHERE id = ? AND status = 'open' AND version = ? AND a_ready = version AND b_ready = version`, ctx.now, t.id, t.version);
-  const now = (await tradeRow(sql, t.id))!;
+  const now = (await tradeRow(sql, t.id, ctx.now))!;
   if (now.status === "done") return done();
+  if (now.version === t.version && now[`${s}_check`]) return { ok: false, message: checkLine(now[`${s}_check`]!), status: 403, trade: await view(sql, now, userId, ctx.now) };
   if (now.version !== t.version || now[`${s}_ok`] !== t.version) return { ok: false, message: changedOrGone(now), status: 409, trade: await view(sql, now, userId, ctx.now) };
   if (now[`${other(s)}_ok`] !== t.version) return { ok: true, trade: await view(sql, now, userId, ctx.now) };
   // (Both confirmed on this version: move the copies.)
@@ -655,16 +698,27 @@ async function moved(sql: Sql, userId: string, t: TradeRow, ctx: TradeCtx, line:
       ),
     ]);
   }
-  const now = (await tradeRow(sql, t.id))!;
-  return { ok: false, message: now.status !== "open" ? TRADE_LINES.gone : gone.length ? TRADE_LINES.moved : line === TRADE_LINES.moved ? TRADE_LINES.changed : line, status: 409, trade: await view(sql, now, userId, ctx.now) };
+  const now = (await tradeRow(sql, t.id, ctx.now))!;
+  // (Your own emailed check, come due as the copies were to move, says so; nothing else that stopped them does.)
+  const check = now[`${sideOf(t, userId)!}_check`];
+  const other = line !== TRADE_LINES.moved ? line : check ? checkLine(check) : TRADE_LINES.changed;
+  return { ok: false, message: now.status !== "open" ? TRADE_LINES.gone : gone.length ? TRADE_LINES.moved : other, status: 409, trade: await view(sql, now, userId, ctx.now) };
+}
+
+/** An open trade of yours that waits for your emailed check: the address its code goes to, or why not (POST /api/trades/ID/code and /check). */
+export async function checkWaiting(sql: Sql, userId: string, id: string, ctx: TradeCtx): Promise<{ ok: true; email: string } | Extract<TradeAnswer, { ok: false }>> {
+  const o = await openOf(sql, userId, id, ctx);
+  if (!o.ok) return o;
+  // (No hold, so its email is confirmed: core traderHold.)
+  return o.t[`${o.s}_check`] ? { ok: true, email: o.me.email! } : { ok: false, message: TRADE_LINES.noCheck, status: 409, trade: await view(sql, o.t, userId, ctx.now) };
 }
 
 /** Cancels a trade (POST /api/trades/ID/cancel): either of its people, while it's open. Answers it as it is after. */
 export async function cancelTrade(sql: Sql, userId: string, id: string, now: number): Promise<TradeAnswer> {
-  const t = typeof id === "string" ? await tradeRow(sql, id) : null;
+  const t = typeof id === "string" ? await tradeRow(sql, id, now) : null;
   if (!t || !sideOf(t, userId)) return { ok: false, message: TRADE_LINES.gone, status: 404 };
   await sql.run("UPDATE trades SET status = 'canceled', ended_at = ?, ended_by = ?, updated_at = ?, nonce = ? WHERE id = ? AND status = 'open'", now, userId, now, newId(9), t.id);
-  return { ok: true, trade: await view(sql, (await tradeRow(sql, t.id))!, userId, now) };
+  return { ok: true, trade: await view(sql, (await tradeRow(sql, t.id, now))!, userId, now) };
 }
 
 /**
@@ -679,6 +733,7 @@ export async function pruneTrades(sql: Sql, now: number): Promise<number> {
   await sql.batch([
     stmt("UPDATE trades SET status = 'expired', ended_at = updated_at + ? WHERE status = 'open' AND updated_at <= ?", TRADES.openHours * HOUR, now - TRADES.openHours * HOUR),
     stmt(`DELETE FROM trade_items WHERE trade_id IN (SELECT id FROM trades WHERE ${ENDED} AND updated_at < ?)`, old),
+    pruneChecks(now),
   ]);
   const n = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM trades WHERE ${ENDED} AND updated_at < ?`, old))?.n ?? 0;
   if (n) await sql.run(`DELETE FROM trades WHERE ${ENDED} AND updated_at < ?`, old);

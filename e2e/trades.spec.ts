@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ITEM_DEFS, TRADES, TRADE_LINES, itemName, pausedLine, tradeable } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { asServerAdmin, asSignedIn, giveItems, localSql, named, test } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, expectSameBoxes, giveItems, localSql, named, test } from "./helpers.ts";
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md) through the real server, before their screens (Eric picks them
@@ -107,6 +107,99 @@ test("a greyed item's reason and a friend's missing email show in the trade page
     const box = (await note.boundingBox())!;
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, `${size.name}: the reason is whole on screen`).toBe(true);
     await page.close();
+  }
+});
+
+test("the emailed check lies over the trade's line, whole above the bar from the start and nothing moving: the gold button, the greyed locker and the gap under it, at every key size @phone-only", async ({ browser }) => {
+  for (const size of KEY_SIZES) {
+    const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
+    // (With no `scroll-margin` to help: one kept the card over the bar in a newer Chrome, never in CI's Chrome 141.)
+    await page.addInitScript(() => {
+      const none = new CSSStyleSheet();
+      none.replaceSync("* { scroll-margin: 0 !important }");
+      document.adoptedStyleSheets = [none];
+    });
+    const card = page.locator(".trade-check");
+    const send = card.locator(".trade-check-send");
+    const confirm = card.locator("button[type=submit]");
+    /** The card is whole on screen, above the bar at the foot. */
+    const clear = async (when: string) => {
+      const [box, bar] = [(await card.boundingBox())!, (await page.locator(".trade-bar").boundingBox())!];
+      expect(box.y >= 0 && box.y + box.height <= bar.y + 1, `${size.name}, ${when}: ${box.y} to ${box.y + box.height}, the bar at ${bar.y}`).toBe(true);
+      return [box.width, box.height];
+    };
+    const open = async (scene: string) => {
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(".trade-bar")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+    };
+    /** The page's parts, scrolled to its top (the card's coming scrolls a short phone's page). */
+    const places = () =>
+      page.evaluate(() => {
+        for (let el = document.querySelector(".trade-page"); el; el = el.parentElement) el.scrollTop = 0;
+        return [".trade-sides", ".trade-line", ".trade-locker", ".trade-bar"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+      });
+    await open("trade-check-done");
+    await expect(card).toHaveCount(0);
+    const plain = await places();
+    await open("trade-check-wrong");
+    await clear("a wrong code");
+    expectSameBoxes(await places(), plain, `${size.name}, a wrong code`);
+    // Typed again, the refusal goes, as on the sign-in forms.
+    await expect(card.locator(".trade-check-line")).toHaveClass(/bad/);
+    await card.locator("input").fill("402818");
+    await expect(card.locator(".trade-check-line")).not.toHaveClass(/bad/);
+    await expect(card.locator(".trade-check-line")).toContainText("We sent a code to your email.");
+    await open("trade-check");
+    const asked = await clear("as it comes");
+    await expect(card.locator(".trade-check-line")).toHaveText(`You've received ${TRADES.checkEvery} items this week. We'll email you a code to keep trading.`);
+    await expect(page.locator(".trade-bar .primary")).toBeDisabled();
+    // Every copy in the locker waits, greyed as a held one is.
+    expect(await page.locator(".trade-locker .locker-item").evaluateAll((els) => els.every((el) => (el as HTMLButtonElement).disabled && getComputedStyle(el.querySelector(".locker-art")!).opacity === "0.38"))).toBe(true);
+    // As far from the next row, its gold line counted, as one row is from another.
+    const gaps = await page.evaluate(() => {
+      const tops = [...new Set([...document.querySelectorAll(".trade-locker .trade-cell")].map((c) => c.getBoundingClientRect().top))].sort((a, b) => a - b);
+      const check = document.querySelector(".trade-check")!.getBoundingClientRect();
+      const row = document.querySelector(".trade-locker .trade-cell")!.getBoundingClientRect().height;
+      return { under: tops.find((t) => t > check.top + check.height / 2 + 1)! - (check.bottom + 2), rows: tops[1]! - tops[0]! - row };
+    });
+    expect(gaps.under, `${size.name}: the gap under the card`).toBeCloseTo(gaps.rows, 0);
+    // The gold button is the one to press: the send, then Confirm.
+    await expect(send).toHaveClass(/primary/);
+    await expect(confirm).not.toHaveClass(/primary/);
+    await send.click();
+    await expect(card.locator(".trade-check-line")).toContainText("We sent a code to your email.");
+    await expect(send).toBeDisabled();
+    await expect(send).not.toHaveClass(/primary/);
+    await expect(confirm).toHaveClass(/primary/);
+    expectSameBoxes(await clear("sent"), asked, size.name);
+    expectSameBoxes(await places(), plain, `${size.name}, sent`);
+    await page.close();
+  }
+});
+
+test("nothing shows through the row of Cancel and Ready, or beside and under it, and the locker's last row scrolls clear of it: with the emailed check and without, light and dark @phone-only", async ({ browser }) => {
+  for (const [width, height, phone] of [[360, 640, true], [390, 844, true], [440, 786, true], [1366, 768, false]] as const) {
+    for (const theme of ["light", "dark"] as const) {
+      const page = await browser.newPage({ viewport: { width, height }, isMobile: phone, hasTouch: phone, colorScheme: theme });
+      for (const scene of ["trade", "trade-check"]) {
+        const at = `${width}x${height}, ${theme}, ${scene}`;
+        await page.goto(`/?scene=${scene}&theme=${theme}`);
+        const bar = page.locator(".trade-bar");
+        await expect(page.locator(".trade-locker .item-art svg").last()).toBeAttached();
+        await page.evaluate(() => document.fonts.ready);
+        const [box, column] = [(await bar.boundingBox())!, (await page.locator(".trade-page").boundingBox())!];
+        // The row, to the screen's foot: the same picture with the locker drawn and without it.
+        const row = () => page.screenshot({ clip: { x: column.x, y: box.y, width: column.width, height: height - box.y }, animations: "disabled" });
+        const drawn = await row();
+        await page.addStyleTag({ content: ".trade-locker, .trade-locker * { visibility: hidden !important; }" });
+        expect(drawn.equals(await row()), `${at}: the locker shows through`).toBe(true);
+        await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+        const last = (await page.locator(".trade-locker .trade-cell").last().boundingBox())!;
+        expect(last.y + last.height, `${at}: the last row`).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+      }
+      await page.close();
+    }
   }
 });
 

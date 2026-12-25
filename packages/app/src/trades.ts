@@ -1,5 +1,6 @@
 import { TRADES, tradeWaiting, type TradeHolds, type TradeItem, type TradePulse, type TradeView, type TradeWhys, type TraderHold } from "@chessroyale/core";
 import { account, api, onAccountChange, type EtchingView } from "./account.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { liveNow, onLive } from "./live.ts";
 
 /**
@@ -103,3 +104,11 @@ export const confirmTrade = (id: string, version: number) => send(`/api/trades/$
 export const cancelTrade = (id: string) => send(`/api/trades/${id}/cancel`, "POST", {});
 /** Your own hold, if any (GET /api/trades answers it): the page greys Ready and says why. */
 export const myTradeHold = () => api<{ hold: TraderHold | null; off: boolean; paused?: boolean }>("/api/trades");
+/** The emailed check (components/TradeCheck.tsx): emails the code for a trade that waits for one. `kept`: none was sent, as the newest still works. */
+export async function sendTradeCode(id: string): Promise<{ long: boolean; kept: string | null }> {
+  const r = await api<{ sent?: boolean; message?: string; long?: boolean }>(`/api/trades/${id}/code`, { method: "POST", body: "{}" });
+  return { long: r.long === true, kept: r.sent === false ? (fromServer(r.message) ?? null) : null };
+}
+/** Checks the code: right, and the account can receive items again. */
+export const confirmTradeCheck = (id: string, code: string): Promise<void> =>
+  api<{ trade: TradeView }>(`/api/trades/${id}/check`, { method: "POST", body: JSON.stringify({ code }) }).then(() => void loadTrades());

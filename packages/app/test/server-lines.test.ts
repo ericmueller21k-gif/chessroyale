@@ -161,6 +161,8 @@ const MADE: (readonly [string, string])[] = [
   ["cantTrade", core.TRADE_LINES.cantTrade("Ann")],
   ["notTheirs", core.TRADE_LINES.notTheirs("Ann")],
   ["theirTrades", core.TRADE_LINES.theyTooManyOpen("Ann")],
+  ["trade.check", core.TRADE_LINES.check(18)],
+  ["trade.checkWith", core.TRADE_LINES.checkWith(20)],
   ["towerReplace", TOWER_LINES.replace(8)],
   ["towerBusy", TOWER_LINES.busy("Ann")],
   ["towerGone", TOWER_LINES.gone("Ann")],

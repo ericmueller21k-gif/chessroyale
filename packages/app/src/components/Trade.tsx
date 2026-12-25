@@ -22,6 +22,7 @@ import {
 import { BackButton } from "./FrontDoor.tsx";
 import { Fit, FitWords, useFitRows } from "./Fit.tsx";
 import { ItemArt } from "./Items.tsx";
+import { TradeCheckLive } from "./TradeCheck.tsx";
 import { PageLayer } from "./PageLayer.tsx";
 import { colorName } from "../screens/Crates.tsx";
 import { account, refreshProfile, type EtchingView } from "../account.ts";
@@ -105,7 +106,7 @@ function Finish({ it }: { it: TradeItem | ItemInstance }) {
 }
 
 /** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in (`why`: the reason, which a tap says: `onWhy`). */
-function Cell({ it, held, why, onWhy, inTrade, onTap, disabled, etched }: { it: TradeItem | ItemInstance; held?: string | null; why?: string | null; onWhy?: (line: string) => void; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
+function Cell({ it, held, why, onWhy, inTrade, onTap, disabled, off, etched }: { it: TradeItem | ItemInstance; held?: string | null; why?: string | null; onWhy?: (line: string) => void; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** Your whole locker waits (the emailed check): greyed as a held copy is, and no tap says anything. */ off?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
   const d = itemDef(it.def);
   const finish = showsPurity(it.def) ? t("trades.finish", { color: colorName(it), purity: pureWords(it) }) : t("trades.goldBlack");
   const label = `${itemName(it)}, ${finish}${etched ? t("trades.withSheet") : ""}${held ? `. ${held}.${why ? ` ${why}` : ""}` : inTrade ? t("trades.inTrade") : ""}`;
@@ -113,11 +114,11 @@ function Cell({ it, held, why, onWhy, inTrade, onTap, disabled, etched }: { it: 
     <div class="locker-cell trade-cell">
       <button
         type="button"
-        class={`locker-item${d ? frameClass(d.tier) : ""}${held ? " trade-held" : ""}${inTrade ? " trade-in" : ""}`}
+        class={`locker-item${d ? frameClass(d.tier) : ""}${held ? " trade-held" : ""}${off ? " trade-off" : ""}${inTrade ? " trade-in" : ""}`}
         style={{ "--tier": d ? tierInfo(d.tier).color : "var(--line)" }}
         aria-label={label}
         aria-pressed={onTap ? !!inTrade : undefined}
-        disabled={why ? false : disabled || !onTap}
+        disabled={off || (why ? false : disabled || !onTap)}
         aria-disabled={why ? true : undefined}
         onClick={why ? () => onWhy?.(why) : onTap}
       >
@@ -184,6 +185,8 @@ export interface TradePageProps {
   hold: string | null;
   paused: boolean;
   busy: boolean;
+  /** The emailed check the trade waits for (components/TradeCheck.tsx), over the line under the sides and the locker's first row. */
+  check?: ComponentChildren;
   /** A refusal or a done line, floating over the page. */
   note: string | null;
   /** The etchings on every copy shown (yours, the trade's, theirs: Dec 17, scoresheets), by copy; none: {}. */
@@ -208,6 +211,8 @@ export const pulseMoved = (p: TradePulse, now: TradeView, paused: boolean): bool
   p.ready.me !== now.ready.me ||
   p.ready.them !== now.ready.them ||
   !!p.needsEmail !== !!now.needsEmail ||
+  p.check?.n !== now.check?.n ||
+  p.check?.full !== now.check?.full ||
   p.confirmed.me !== now.confirmed.me ||
   p.confirmed.them !== now.confirmed.them ||
   !!p.paused !== paused;
@@ -232,7 +237,9 @@ export function TradePage(p: TradePageProps) {
   const gift = trade.get.length === 0 && trade.give.length > 0;
   const received = trade.give.length === 0 && trade.get.length > 0;
   const full = trade.give.length >= TRADES.maxItems;
-  const stopped = !open || p.paused || !!p.hold;
+  const stopped = !open || p.paused || !!p.hold || !!p.check;
+  // (The emailed check's card is shown: only then does the locker wait for it.)
+  const waits = open && !p.paused && !p.hold && !!p.check;
   const line = pageLine(trade, p.paused, p.hold);
   const showFinal = (open && trade.final && !p.finalClosed) || trade.status === "done";
   const page = useRef<HTMLDivElement>(null);
@@ -267,13 +274,16 @@ export function TradePage(p: TradePageProps) {
           )}
         </section>
       </div>
-      <p class="trade-line">{line}</p>
+      <div class="trade-line">
+        {line}
+        {waits && p.check}
+      </div>
       <div class="trade-label">{t("trades.yourLocker")}</div>
       <div class="trade-locker">
         {p.mine.map((it) => {
           const inTrade = giving.has(it.id);
           const held = inTrade ? null : heldLabel(it.id, p.holds);
-          return <Cell key={it.id} it={it} held={held} why={held ? heldWhy(it.id, p.holds, p.whys) : null} onWhy={p.onWhy} inTrade={inTrade} etched={!!etch[it.id]?.length} disabled={stopped || p.busy || !!held || (!inTrade && full)} onTap={() => p.onToggle(it.id)} />;
+          return <Cell key={it.id} it={it} held={held} why={held ? heldWhy(it.id, p.holds, p.whys) : null} onWhy={p.onWhy} inTrade={inTrade} off={waits} etched={!!etch[it.id]?.length} disabled={stopped || p.busy || !!held || (!inTrade && full)} onTap={() => p.onToggle(it.id)} />;
         })}
         {!p.mine.length && <p class="trade-empty muted">{t("trades.lockerEmpty")}</p>}
       </div>
@@ -467,6 +477,18 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
           mine={mine}
           etchings={{ ...(account().profile?.locker?.scoresheets?.etchings ?? {}), ...(read.etchings ?? {}) }}
           hold={hold}
+          check={
+            trade.check && (
+              <TradeCheckLive
+                id={trade.id}
+                check={trade.check}
+                onDone={async () => {
+                  say(t("trades.checkDone"));
+                  await load();
+                }}
+              />
+            )
+          }
           paused={!!read.paused}
           busy={busy}
           note={note}

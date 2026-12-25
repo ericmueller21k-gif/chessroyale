@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
 import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * Making an account and signing in (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md), on a phone, against the real server: a username
@@ -34,7 +35,7 @@ async function codeFor(page: Page, email: string, code: string) {
   await localSql(page, "INSERT OR REPLACE INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?, ?, 'e2e', ?, 0, ?, ?, 1)", email, hash, at + 600_000, at, at);
 }
 
-const tag = () => `${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
+const tag = () => plainTag(8, { names: ["Kim", "Nobody", "Lee", "Max", "Sam", "Bea", "Dot", "Eve", "Tam", "Fay"] });
 const PASS = "seven green lanterns";
 const me = async (page: Page) => ((await (await page.request.get("/api/me")).json()) as { user: Record<string, unknown> }).user;
 const play = (page: Page) => page.getByRole("button", { name: "PLAY", exact: true });
@@ -434,6 +435,7 @@ test("the phone's keyboard never covers the field being filled or its button: ev
     ["Confirm your email", settings(1, true), ".confirm-email", ["current-password"]],
     ["Pick your username", () => page.goto("/?scene=pick-name"), ".pick-name", ["username"]],
     ["Edit name & icon", () => page.goto("/?scene=edit-name"), ".fd-sheet", [""]],
+    ["The emailed trade check", () => page.goto("/?scene=trade-check-sent"), ".trade-check", ["one-time-code"]],
   ];
   for (const [width, height, keys] of [[440, 786, 336], [390, 664, 284], [360, 640, 260], [320, 568, 253]] as const) {
     await page.setViewportSize({ width, height });
@@ -469,9 +471,9 @@ test("the phone's keyboard never covers the field being filled or its button: ev
           )
           .toBe(true);
       }
-      // (The keyboard gone, a card is back in its place.)
+      // (The keyboard gone, a card is back in its place. A form that's part of its page stays where the page scrolled.)
       await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(0));
-      if (box !== ".signin-box" && box !== ".pick-name") expect(await form.boundingBox(), `${name}, ${width}x${height}: back in its place`).toEqual(before);
+      if (box !== ".signin-box" && box !== ".pick-name" && box !== ".trade-check") expect(await form.boundingBox(), `${name}, ${width}x${height}: back in its place`).toEqual(before);
     }
   }
 });
