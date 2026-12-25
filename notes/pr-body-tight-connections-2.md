@@ -1,7 +1,7 @@
 # PLAY opens your own 1 v 1 from any device
 
 **What changes for players**
-- **PLAY with your 1 v 1 still going opens that game**, on any device or tab, as Auto Chess does.
+- **PLAY with your 1 v 1 still going opens that game**, on any device or tab, as Auto Chess does. It opens as your own game going on, never as an opponent just found.
 - **A Leave pressed with no connection** is taken back by coming in again, and said after all if you back out before you were let in.
 - **A Resign pressed with no connection stands**, even if you come back into that game first.
 - **A phone does less work in a match** (nothing on screen changes): the computer's scoreboard beside the board, drawn there out of sight, is now drawn only where its column shows. In a 50 v 50 and its tutorial that was 51 rows beside the 3 shown.
@@ -27,7 +27,7 @@ Decision: `docs/decisions/2026-12-24-back-into-your-1v1.md`.
 - `back-into-match.spec.ts`: new, on a computer the list is there in every frame the game's board is.
 - None in `docs/rules/eric.md` touched.
 
-**Tests:** the new unit checks failed on the old code first; all 865 unit tests in the 42 files that use this code passed. Typecheck passes in app, server and e2e. Browser tests passed on a phone (a second device going back into the game, Cancel then PLAY, the tower party) and on a computer (back into a 50 v 50 and Squads, the 50 v 50's layout, the column rule); the 50 v 50 tutorial on both. CI runs the rest.
+**Tests:** the new unit checks failed on the old code first. On this branch: all 8,696 app and server unit tests and the whole typecheck pass, and on a phone a second device going back into the game and the tower party. Before main was merged in: Cancel then PLAY on a phone; back into a 50 v 50 and Squads, the 50 v 50's layout and the column rule on a computer; the 50 v 50 tutorial on both. CI runs the rest.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
