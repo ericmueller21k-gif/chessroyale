@@ -27,7 +27,7 @@ const boxOverLight = async () => {
     now = next;
   }
   const { at, box, el } = now;
-  return box && el && el.bottom > box.top + 1 && el.top < box.bottom - 1 && el.right > box.left + 1 && el.left < box.right - 1 ? [at] : [];
+  return box && el && el.bottom > box.top + 1 && el.top < box.bottom - 1 && el.right > box.left + 1 && el.left < box.right - 1 ? [`${at}: the box ${[box.left, box.top, box.right, box.bottom].map(Math.round)}, on ${[el.left, el.top, el.right, el.bottom].map(Math.round)}`] : [];
 };
 
 test("the chest opens once with an item a slot, then the walk puts the first one on by its glow and ends", async ({ page }) => {
@@ -70,7 +70,7 @@ test("the chest opens once with an item a slot, then the walk puts the first one
     expect(await page.locator(".tut-root").count()).toBe(0);
   }).toPass({ intervals: [80], timeout: 60_000 });
   expect(seen).toEqual(["opening", "lights", "locker", "slots", "wear", "worn", "off", "keep", "find"]);
-  expect(covered).toEqual([]);
+  expect(covered, `the chest gave ${names.join(", ")}`).toEqual([]);
   await expect(page.getByTestId("chest-layer")).toHaveCount(0);
 
   // It's really on, and nothing in the chest trades: the locker's filter.
