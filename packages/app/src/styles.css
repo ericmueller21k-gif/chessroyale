@@ -4926,8 +4926,8 @@ button.history-label {
   justify-content: center;
   gap: 10px;
 }
-/* Turnstile's check (components/TurnstileCheck.tsx), only while the server has it on. It lies over the line and the main button under it and
-   takes no room; where it asks for a tap, they step aside until it has passed, so nothing moves. */
+/* Turnstile's check (components/TurnstileCheck.tsx), only while the server has it on: unseen, and it takes no room. Where it asks for a tap it
+   lies over the main button (and the age line under it), which step aside until it has passed; the line above stays, with what it says. */
 .signin-say {
   position: relative;
   display: grid;
@@ -4935,17 +4935,16 @@ button.history-label {
 .signin-turnstile {
   position: absolute;
   z-index: 1;
-  inset: -4px 0 auto;
-  height: calc(30px + var(--field-gap, 12px) + var(--field-h, 50px));
-  display: grid;
-  align-content: center;
+  inset: calc(100% + var(--field-gap, 3px)) 0 auto;
+  opacity: 0;
   pointer-events: none;
 }
 .signin-turnstile.asks {
+  opacity: 1;
   pointer-events: auto;
 }
-.signin-say:has(.asks) > .signin-line,
-.signin-say:has(.asks) + button {
+.signin-say:has(.asks) + button,
+.signin-say:has(.asks) + button + .signin-age {
   visibility: hidden;
 }
 .landing-note {

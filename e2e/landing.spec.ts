@@ -834,18 +834,23 @@ test("Play as a guest opens a pop-up first (Dec 15): it says the trial's minutes
 });
 
 
-test("Turnstile's check takes no room: unseen when it passes by itself, over Play when it asks for a tap, and a line says so when it can't run", async ({ page }) => {
-  // Cloudflare's script stood in for: it keeps what the page gave it, and the test says what happens next.
-  await page.route("https://challenges.cloudflare.com/turnstile/**", (r) =>
-    r.fulfill({
-      contentType: "text/javascript",
-      body: `window.turnstile = { render(el, o) { window.__check = o; const d = document.createElement("div"); d.style.cssText = "height:65px;background:#888"; d.hidden = true; el.append(d); window.__box = d; return "1"; }, remove() { window.__box.remove(); } };`,
-    }),
-  );
+// Cloudflare's script stood in for: it keeps what the page gave it, and the test says what happens next.
+const CHECK_SCRIPT = `window.turnstile = { render(el, o) { window.__check = o; const d = document.createElement("div"); d.style.cssText = "height:68px;background:#888"; d.hidden = true; el.append(d); window.__box = d; return "1"; }, remove() { window.__box.remove(); } };`;
+const CHECK_URL = "https://challenges.cloudflare.com/turnstile/**";
+const checkSays = (page: Page, name: string, arg?: string) => page.evaluate(([n, a]) => (window as any).__check[n!](a), [name, arg]);
+const checkAsks = async (page: Page) => {
+  await page.evaluate(() => void ((window as any).__box.hidden = false));
+  await checkSays(page, "before-interactive-callback");
+};
+const STUCK = "We couldn't check your browser. Reload the page, or continue with Google.";
+
+test("Turnstile's check takes no room: unseen when it passes by itself, over Play when it asks for a tap, never over the line, and never in the way of a password", async ({ page }) => {
+  await page.route(CHECK_URL, (r) => r.fulfill({ contentType: "text/javascript", body: CHECK_SCRIPT }));
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
   await page.goto("/");
   const box = page.locator(".signin-box");
   const play = box.getByRole("button", { name: "Play", exact: true });
+  const line = box.locator(".signin-line");
   await expect(play).toBeEnabled();
   const places = () => page.evaluate(() => [".lp-slides", ".signin-box", ".signin-box > *", ".signin-age"].flatMap((s) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height].map(Math.round); })));
   const without = await settled(page, places);
@@ -853,30 +858,69 @@ test("Turnstile's check takes no room: unseen when it passes by itself, over Pla
   await page.unroute("**/api/auth/config");
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: { ...signInOn, turnstile: "a-site-key" } }));
   await page.reload();
-  const call = (name: string, arg?: string) => page.evaluate(([n, a]) => (window as any).__check[n!](a), [name, arg]);
-  const shows = (on: boolean) => page.evaluate((v) => void ((window as any).__box.hidden = !v), on);
   await page.waitForFunction(() => (window as any).__check);
   await expect(play, "greyed until the check has passed").toBeDisabled();
   expect(await settled(page, places), "the check takes no room").toEqual(without);
 
-  await shows(true);
-  await call("before-interactive-callback");
+  await checkAsks(page);
   await expect(play, "the check is where Play was").toBeHidden();
+  await expect(line, "the line stays").toBeVisible();
   expect(await settled(page, places), "nothing moves as it asks").toEqual(without);
   const over = await page.evaluate(() => {
-    const c = (window as any).__box.getBoundingClientRect(), a = document.querySelector(".signin-age")!.getBoundingClientRect(), f = [...document.querySelectorAll(".signin-box .signin-field")].at(-1)!.getBoundingClientRect();
-    return { field: c.top - f.bottom, age: a.top - c.bottom };
+    const c = (window as any).__box.getBoundingClientRect(), a = document.querySelector(".signin-age")!.getBoundingClientRect(), l = document.querySelector(".signin-line")!.getBoundingClientRect();
+    return { line: c.top - l.bottom, age: a.bottom - c.bottom };
   });
-  expect(over.field, "clear of the last field").toBeGreaterThanOrEqual(0);
-  expect(over.age, "clear of the age line").toBeGreaterThanOrEqual(0);
+  expect(over.line, "clear of the line").toBeGreaterThanOrEqual(0);
+  expect(over.age, "over Play and the age line, no further than its links' row").toBeGreaterThanOrEqual(-6);
 
-  await call("after-interactive-callback");
-  await shows(false);
-  await call("callback", "a-token");
+  // A password signs in without it: the button stays.
+  await box.getByRole("button", { name: "I already have an account" }).click();
+  await expect(box.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.locator(".signin-turnstile")).toHaveCSS("opacity", "0");
+  await box.locator(".signin-other").click();
+  await expect(play, "and back in the sign-up it asks again").toBeHidden();
+
+  await checkSays(page, "callback", "a-token");
   await expect(play, "passed: Play is back").toBeEnabled();
 
-  await call("error-callback");
+  // A refusal, and a new check after it that asks: the refusal can still be read.
+  await page.route("**/api/auth/signup", (r) => r.fulfill({ status: 409, json: { message: SIGN_UP_LINES.taken, field: "name" } }));
+  await box.getByPlaceholder("Username").fill("Somebody");
+  await box.getByPlaceholder(/^Password/).fill("a long enough one");
+  await play.click();
+  await expect(line).toHaveText(SIGN_UP_LINES.taken);
+  await checkAsks(page);
+  await expect(play).toBeHidden();
+  await expect(line).toHaveText(SIGN_UP_LINES.taken);
+  // It can't run: that's why Play is greyed now, so that's what the line says.
+  await checkSays(page, "error-callback");
   await expect(play).toBeDisabled();
-  await expect(box.locator(".signin-line")).toHaveText("We couldn't check your browser. Reload the page, or continue with Google.");
+  await expect(line).toHaveText(STUCK);
   expect(await settled(page, places), "nothing moves for the line").toEqual(without);
+  // Cloudflare tries again by itself, and passes.
+  await checkSays(page, "callback", "a-token");
+  await expect(play).toBeEnabled();
+});
+
+test("Turnstile's check that can't run says so: a blocked script, another in its place, a browser it doesn't know, and one that never answers", { tag: "@phone-only" }, async ({ context }) => {
+  const ways: [string, (page: Page) => Promise<void>, ((page: Page) => Promise<void>)?][] = [
+    ["blocked", (p) => p.route(CHECK_URL, (r) => r.abort())],
+    ["another script", (p) => p.route(CHECK_URL, (r) => r.fulfill({ contentType: "text/javascript", body: "" }))],
+    ["not a browser it knows", (p) => p.route(CHECK_URL, (r) => r.fulfill({ contentType: "text/javascript", body: CHECK_SCRIPT })), async (p) => {
+      await p.waitForFunction(() => (window as any).__check);
+      await checkSays(p, "unsupported-callback");
+    }],
+    ["no answer", (p) => p.route(CHECK_URL, () => {})],
+  ];
+  await Promise.all(
+    ways.map(async ([way, set, then]) => {
+      const page = await context.newPage();
+      await page.route("**/api/auth/config", (r) => r.fulfill({ json: { ...signInOn, turnstile: "a-site-key" } }));
+      await set(page);
+      await page.goto("/");
+      await then?.(page);
+      await expect(page.locator(".signin-line"), way).toHaveText(STUCK, { timeout: SIGN_IN.checkWaitMs + 10_000 });
+      await expect(page.locator(".signin-box").getByRole("button", { name: "Play", exact: true }), way).toBeDisabled();
+    }),
+  );
 });

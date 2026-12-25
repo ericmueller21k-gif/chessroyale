@@ -151,9 +151,9 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
             ? "signin.up.joinCode"
             : "signin.up.codeTitle";
   const waitsForCheck = !!siteKey && !check;
-  // (A password signs in without the check.)
-  const stopped = stuck && waitsForCheck && (view === "up" || view === "code");
-  const line = (claiming?.capped ? t("signin.up.claimCapped") : msg?.text) ?? (stopped ? t("signin.up.checkStuck") : null) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
+  // (A password signs in without the check. It says so over a refusal, which nobody can act on until it has passed; never over where a code went.)
+  const stopped = stuck && waitsForCheck && (view === "up" || view === "code") && !msg?.good;
+  const line = (claiming?.capped ? t("signin.up.claimCapped") : stopped ? t("signin.up.checkStuck") : msg?.text) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
   return (
     <form
       ref={box}
@@ -255,8 +255,8 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
         </div>
       )}
       <div class="signin-say">
-        {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
-        <p class={`signin-line${claiming?.capped || (msg ? !msg.good : stopped) ? " bad" : ""}`} role="status">
+        {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} covers={view === "up" || (view === "code" && !code.ready && !code.inGap)} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
+        <p class={`signin-line${claiming?.capped || stopped || (msg && !msg.good) ? " bad" : ""}`} role="status">
           <span class={!paused && !inLine && msg?.good ? "signin-sent" : undefined} title={msg?.good ? msg.text : undefined}>
             {paused ? restLine("signin") : inLine ? t("signin.busy") : line}
           </span>

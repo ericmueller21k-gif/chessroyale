@@ -1,3 +1,4 @@
+import { SIGN_IN } from "@chessroyale/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 /**
@@ -5,8 +6,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
  * only while the server has it on (`/api/auth/config`'s `turnstile`: its public site key, once Eric adds both keys). Its script loads the
  * first time the check shows, never before. A token works once: `round` changes after each try, and the check starts again.
  * It runs unseen, and takes no room (Dec 25: its row took the opening screen's board from 228 px to 154). Only someone it asks to tap sees it,
- * over the main button until it has passed (.signin-say in styles.css), so nothing moves.
- * `onToken`'s `stuck`: it couldn't run (a blocker, or no connection to Cloudflare), so the page says why its button stays greyed.
+ * over the main button until it has passed (.signin-say in styles.css), so nothing moves; and only where `covers` says that button can't be
+ * used without it. `onToken`'s `stuck`: it can't run (a blocker, a browser it doesn't know, no answer in SIGN_IN.checkWaitMs), so the page
+ * says why its button stays greyed. An answer after that still counts.
  */
 type Turnstile = { render(el: HTMLElement, o: Record<string, unknown>): string; remove(id: string): void };
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -29,7 +31,7 @@ function load(): Promise<void> {
   return loading;
 }
 
-export function TurnstileCheck({ siteKey, onToken, round }: { siteKey: string; onToken: (token: string | null, stuck?: boolean) => void; round: number }) {
+export function TurnstileCheck({ siteKey, onToken, round, covers }: { siteKey: string; onToken: (token: string | null, stuck?: boolean) => void; round: number; covers: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [asks, setAsks] = useState(false);
   useEffect(() => {
@@ -37,33 +39,39 @@ export function TurnstileCheck({ siteKey, onToken, round }: { siteKey: string; o
     let gone = false;
     onToken(null);
     setAsks(false);
+    const says = (token: string | null, stuck = false) => {
+      if (gone) return;
+      clearTimeout(slow);
+      setAsks(false);
+      onToken(token, stuck);
+    };
+    const slow = setTimeout(() => says(null, true), SIGN_IN.checkWaitMs);
     load()
       .then(() => {
-        const t = turnstile();
-        if (gone || !box.current || !t) return;
-        id = t.render(box.current, {
+        if (gone || !box.current) return;
+        // (No `turnstile` once the script has loaded: something else came in its place, and this throws.)
+        id = turnstile()!.render(box.current, {
           sitekey: siteKey,
           size: "flexible",
           theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
           appearance: "interaction-only",
-          callback: (token: string) => {
-            setAsks(false);
-            onToken(token);
+          callback: (token: string) => says(token),
+          "before-interactive-callback": () => {
+            says(null);
+            setAsks(true);
           },
-          "before-interactive-callback": () => setAsks(true),
           "after-interactive-callback": () => setAsks(false),
           "expired-callback": () => onToken(null),
-          "error-callback": () => {
-            setAsks(false);
-            onToken(null, true);
-          },
+          "error-callback": () => says(null, true),
+          "unsupported-callback": () => says(null, true),
         });
       })
-      .catch(() => onToken(null, true));
+      .catch(() => says(null, true));
     return () => {
       gone = true;
+      clearTimeout(slow);
       if (id) turnstile()?.remove(id);
     };
   }, [siteKey, round]);
-  return <div class={`signin-turnstile${asks ? " asks" : ""}`} ref={box} />;
+  return <div class={`signin-turnstile${asks && covers ? " asks" : ""}`} ref={box} />;
 }

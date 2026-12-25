@@ -67,6 +67,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
       }
     });
   };
+  const stopped = stuck && !msg?.good;
   return (
     <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <form
@@ -103,9 +104,9 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
           <input class="signin-field" type="password" autoComplete="current-password" placeholder={t("signin.card.now")} aria-label={t("signin.card.now")} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
         )}
         <div class="signin-say">
-          {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
-          <p class={`signin-line${(msg ? !msg.good : stuck) ? " bad" : ""}`} role="status">
-            {msg?.text ?? (stuck ? t("signin.confirm.checkStuck") : null) ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
+          {siteKey && <TurnstileCheck siteKey={siteKey} round={round} covers={!code.ready && !code.inGap && !again} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
+          <p class={`signin-line${stopped || (msg && !msg.good) ? " bad" : ""}`} role="status">
+            {(stopped ? t("signin.confirm.checkStuck") : msg?.text) ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
           </p>
         </div>
         <button type="submit" class="fd-btn primary" disabled={busy || (!code.ready && !again)}>
