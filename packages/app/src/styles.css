@@ -5002,41 +5002,10 @@ button.history-label {
 .legal li + li {
   margin-top: 4px;
 }
-/* The draft notice: unmistakable at the top of both pages. */
-.legal-draft {
-  font-size: 14px;
-  line-height: 1.4;
-  border: 2px solid var(--accent);
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.legal-draft h3 {
-  margin: 2px 0 0;
-  font-size: 14px;
-}
-.legal-draft li + li {
-  margin-top: 2px;
-}
-.legal-draft h2 {
-  margin: 0;
-  letter-spacing: 0.02em;
-}
-.legal-draft p,
-.legal-draft ol {
-  color: inherit;
-}
 .legal-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.legal-blank {
-  font-weight: 700;
-  color: var(--text, inherit);
 }
 .legal-other {
   margin-top: 6px;

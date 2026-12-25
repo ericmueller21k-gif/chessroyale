@@ -523,8 +523,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   director's text for Eric, Dec 1: built around chess, team modes ranked and real chess, bosses balanced on purpose, tested hard, two engines unnamed), 1 v 1, 50 v 50, Squads, Bosses (powers, the God King, each live boss with the boss menu's own power words,
   `powersLine`), Fair play, Crates and items (every odds table: the terms promise them), XP, quests and coins, then the **Privacy
   policy** and **Terms of service** word for word (`screens/Legal.tsx`; the copyright page is one line in the terms, `#hb-copyright`;
-  Credits and licenses close the terms: three lines, Stockfish and Maia with their source and everything else one link to `/licenses/third-party.txt`, which holds every other notice). The draft notice is one line for players; its list of what's still to decide shows to
-  admins only. Ways in: Settings → HOW TO PLAY → "📖 HunChess Handbook ›" (its Back: Settings); a phone's **Chess first ⓘ** under
+  Credits and licenses close the terms: three lines, Stockfish and Maia with their source and everything else one link to `/licenses/third-party.txt`, which holds every other notice). Each legal section opens with the day it was last updated.
+  Ways in: Settings → HOW TO PLAY → "📖 HunChess Handbook ›" (its Back: Settings); a phone's **Chess first ⓘ** under
   home's wordmark (the top bar's left column, so the bar keeps its height; below 344 px the bar grows by its line), a computer's under
   the side menu's logo, and the side menu's **Handbook**, second (their Back: home); and the old addresses, which keep working
   (`handbook/route.ts`): /privacy, /terms and /copyright land on their sections, /faq#faq-<old id> on the section that took it over
