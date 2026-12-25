@@ -20,7 +20,7 @@ Nine small layout fixes: the raid's end page after a Last Stand, the Battle Towe
 
 `docs/rules/eric.md` gets one line, no rule in it changed: the quests card taking its rows as they come is Eric's own exception (Nov 26).
 
-**Tests run on my machine:** the new checks; `friends`, `claw`, `scoresheets` and `home-layout` in full on phone and computer; the raid's older computer test; the crate opening's etching test; both typechecks. CI runs on the pull request.
+**Tests run on my machine**, on main 7c9a40f71 with these commits: `boss-result`, `friends`, `claw` and `scoresheets` on the phone, 135 unit tests (friends, party line, words, handbook), both typechecks. Before that, on main dc722b351 with #1790 and #1811: `home-layout`, the two new `crowd` checks and all app unit tests. CI runs on the pull request.
 
 Decisions: `docs/decisions/2026-12-24-raid-last-stand-home.md` and `2026-12-24-small-layout-finds.md`. Stills at every key size: branch `stills/layout-fixes-20`, `4` to `12`.
 
