@@ -1,27 +1,17 @@
 {
   "signin/de.json": {
-    "signin.up.checkStuck": "Wir konnten deinen Browser nicht prüfen. Lade die Seite neu oder mach mit Google weiter.",
-    "signin.confirm.checkStuck": "Wir konnten deinen Browser nicht prüfen. Lade die Seite neu und versuch es nochmal.",
     "signin.confirm.whyTrades": "Bestätigt hilft sie, wenn du dein Passwort vergisst, und schaltet gewertetes 1 v 1 und Tausche mit Freunden frei."
   },
   "signin/ru.json": {
-    "signin.up.checkStuck": "Не удалось проверить твой браузер. Обнови страницу или войди через Google.",
-    "signin.confirm.checkStuck": "Не удалось проверить твой браузер. Обнови страницу и попробуй ещё раз.",
     "signin.confirm.whyTrades": "Подтвердишь почту — сможешь войти, забыв пароль, играть рейтинговые 1 v 1 и меняться с друзьями."
   },
   "signin/pt-BR.json": {
-    "signin.up.checkStuck": "Não conseguimos verificar seu navegador. Recarregue a página ou continue com o Google.",
-    "signin.confirm.checkStuck": "Não conseguimos verificar seu navegador. Recarregue a página e tente de novo.",
     "signin.confirm.whyTrades": "Com o email confirmado, você entra se esquecer a senha, joga 1 v 1 ranqueado e faz trocas com amigos."
   },
   "signin/fr.json": {
-    "signin.up.checkStuck": "Impossible de vérifier votre navigateur. Rechargez la page ou continuez avec Google.",
-    "signin.confirm.checkStuck": "Impossible de vérifier votre navigateur. Rechargez la page et réessayez.",
     "signin.confirm.whyTrades": "Un e-mail confirmé vous redonne accès si vous oubliez le mot de passe et ouvre le 1 v 1 classé et les échanges entre amis."
   },
   "signin/es.json": {
-    "signin.up.checkStuck": "No pudimos comprobar tu navegador. Recarga la página o continúa con Google.",
-    "signin.confirm.checkStuck": "No pudimos comprobar tu navegador. Recarga la página y vuelve a intentarlo.",
     "signin.confirm.whyTrades": "Con un email confirmado puedes entrar si olvidas la contraseña, jugar 1 v 1 clasificatorio e intercambiar con amigos."
   },
   "trades/de.json": {
