@@ -10,7 +10,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerOnSale, shopItem, shopOffersPack, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, buyCrateKey, buyShopCrate, buyShopItem, discounted, itemPrice, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
-import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
 import { play, warmCrateSounds } from "../sound.ts";
 import { BundleDrop } from "../components/BundleDrop.tsx";
@@ -18,7 +17,7 @@ import { BuyOdds } from "../components/BuyOdds.tsx";
 import { crateFacts } from "../components/buy-odds.ts";
 import { coinSalesAsked } from "../test-switches.ts";
 import { useAccount } from "./Profile.tsx";
-import { CratesPanel, LockerPanel, type LockerDemo } from "./Crates.tsx";
+import { ChampionsLoading, CratesPanel, KingEffectPreview, LockerPanel, type LockerDemo } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { GamblingWarning } from "../components/GamblingWarning.tsx";
@@ -26,10 +25,6 @@ import { CoinsPopup } from "./Coins.tsx";
 import { checkoutReturn } from "../payments.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
-/** (A component, so its words are read as it's drawn.) */
-function ChampionsLoading() {
-  return <PageLoading line={t("champions.loading")} />;
-}
 /** The Champions tab (champion-tab/ChampionsTab.tsx): its own chunk, with the champions' drawings, loaded as the tab opens. */
 const ChampionsTab = lazyGroup(() => import("../champion-tab/ChampionsTab.tsx")).screen("ChampionsTab", <ChampionsLoading />);
 
@@ -290,9 +285,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
   const tap = (id: Offer) => (offerOnSale(id) ? () => (play("menuSelect"), setPop(id)) : () => setPop("soon"));
   return (
     <>
-      <p class="muted shop-line">
-        {sale ? t("shop.introDiscount", { percent: sale }) : t("shop.intro")}
-      </p>
+      {sale && <p class="muted shop-line">{t("shop.introDiscount", { percent: sale })}</p>}
       <section class="shop-offer" data-offer="bundle" aria-label={t("shop.offerLabel")}>
         <span class="shop-offer-tab">
           <svg viewBox="0 0 20 14" aria-hidden="true">
@@ -412,11 +405,11 @@ const offerName = (offer: Offer): string => (offer === "bundle" ? t("shop.bundle
 const buyName = (offer: Offer): string => (offer === "bundle" ? t("shop.theBundle") : offer === "key" ? t("shop.aKey") : t("shop.aCrate", { crate: offerName(offer) }));
 
 /**
- * A crate buy's "bought" line (Dec 13), from what the server stored: "You bought a Winter Crate." The bundle's says each crate it gave, a
+ * A crate buy's "bought" line (Dec 13), from what the server stored: "You bought Babur's Boss Crate." (none where the title names the crate already). The bundle's says each crate it gave, a
  * Mythic Crate first: "You got 3 crate keys, a Mythic Crate and 2 Winter Crates."
  */
 function boughtLine(offer: Offer, b: CratesBought): string {
-  if (offer !== "bundle") return t("shop.bought", { what: b.crates[0] ? aCrate(b.crates[0]) : buyName(offer) });
+  if (offer !== "bundle") return cardCrate(offer) ? "" : t("shop.bought", { what: b.crates[0] ? aCrate(b.crates[0]) : buyName(offer) });
   const counts = new Map<string, number>();
   for (const id of [...b.crates].sort((x, y) => Number(y === MYTHIC_CRATE.id) - Number(x === MYTHIC_CRATE.id))) counts.set(id, (counts.get(id) ?? 0) + 1);
   const parts = [t("shop.nKeys", { n: b.keys }), ...[...counts].map(([id, n]) => (n === 1 ? aCrate(id) : t("shop.nCrates", { n, crate: crateName(id) })))];
@@ -458,7 +451,7 @@ export function CoinRows({ had, price, after, bought }: { had: number; price: nu
  * gift crate and… your coins, how many it'll take… then like your new balance, and then just like hit OK";
  * docs/decisions/2026-12-13-blue-buy-pop.md). Top to bottom: the item's name, its card's art, a line ("Buy a Winter Crate for 75
  * coins?"), your coins, its price and your coins after, its odds by rarity with the rarest item's and the full cost (BuyOdds.tsx, Dec 23), what the
- * Boss Crate or the bundle gives (core's offerLine; the key's card line), then Buy and Cancel. On a computer the odds are beside the buy. Short of coins: "You need 60 more coins.", the after row a dash and Buy grayed. Buy sends one request
+ * Boss Crate or the bundle gives (core's offerLine), then Buy and Cancel. On a computer the odds are beside the buy. Short of coins: "You need 60 more coins.", the after row a dash and Buy grayed. Buy sends one request
  * (buyCrateKey, buyShopCrate: the server buys once per tap, a retry included); while it's out both buttons are grayed, a second tap does
  * nothing, and a close asked for (Escape, a tap outside) waits for the answer. Bought: the coin count at the top drops, the line says
  * "Added to your crates." (the key: "Added to your keys.") and what you got (the bundle's roll), the rows keep the buy's numbers (your
@@ -517,8 +510,8 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
   const after = step.at === "done" ? coins : had - price;
   const card = CARDS.find((c) => c.id === offer);
   const Art = card?.Art ?? BundleArt;
-  // (A series crate's key is in its odds' "Crate and its key" row, so it needs no line of its own.)
-  const note = offer === "key" ? t("shop.lineKey") : cardCrate(offer) ? null : offerWords(offer as CrateOffer, !!profile?.admin);
+  // (A series crate's key is in its odds' "Crate and its key" row, and a key's crates are over its odds, so neither needs a line of its own.)
+  const note = offer === "key" || cardCrate(offer) ? null : offerWords(offer as CrateOffer, !!profile?.admin);
   const facts = crateFacts(offer, priceNow, PAYMENTS.live || coinSalesAsked(), !!profile?.admin);
   return (
     <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
@@ -528,7 +521,7 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
         {step.at === "done" ? (
           <>
             <strong>{step.head}</strong>
-            <span>{step.text}</span>
+            {step.text && <span>{step.text}</span>}
           </>
         ) : short && !(step.at === "refused" && step.moved) ? (
           moreCoins(price - coins)

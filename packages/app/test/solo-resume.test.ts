@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, DUNGEON_TOKENS, stackBeats, stackRowStarts, stackTapMs, RAID_SETTINGS, SOLO_ABANDON, ownMoves, type Settings } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, DUNGEON_TOKENS, stackBeats, stackRowStarts, stackTapMs, RAID_SETTINGS, SOLO_ABANDON, ownMoves, soloPartySettings, type Settings } from "@chessroyale/core";
 import { BIRDIE_BEATS, MatchRunner, birdieTurnLayout, START_FEN, chooseRush, dodgeArena, dodgeTimeline, legalMoves, lightsOutTimeline, lineSquares, powerWinShowMs, rushBeats, rushTimeline, type UciEngine } from "@chessroyale/chess";
 import { KEPT_ENDED, KEPT_NOT_LOADED, account, askForfeitFirst, forfeitKeptSolo, keptSoloOpen, loadAccount, offerKeptSolo, reofferKeptSolo, takeKeptSolo } from "../src/account.ts";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
@@ -153,6 +153,28 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     expect(r.phase.kind).toBe("results");
     expect(loadKeptSolo()).toBeNull();
     r.dispose();
+  }, 120_000);
+
+  it("bots beside you, kept from before the team's one clock (Dec 24): your clock is the team's on the rejoin, and one already empty gets one more move", async () => {
+    const m = battle({ ...ALONE, ...soloPartySettings([{ name: "Bea", rating: 1200 }], ALONE) });
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    pick(m);
+    await until(m, () => yourTurn(m) && m.moves.length === 1, "your 2nd turn");
+    setVisible("hidden");
+    const k = loadKeptSolo()!;
+    m.dispose();
+    for (const [mine, team] of [[100_000, 100_000], [0, 10_000]] as const) {
+      const old = structuredClone(k);
+      old.kept.snapshot.state.players = old.kept.snapshot.state.players.map((p) => ({ ...p, bankMs: p.isBot ? 590_000 : mine }));
+      setVisible("visible");
+      const r = resumed(old);
+      await until(r, () => yourTurn(r), "your turn, resumed");
+      expect(r.runner.state.players.map((p) => p.bankMs)).toEqual([team, team]);
+      const p = r.phase as { startsAt: number; deadline: number };
+      expect(p.deadline - p.startsAt).toBe(team + 10_000);
+      r.dispose();
+    }
   }, 120_000);
 
   it("kept with your move in: a reload before his reply never takes it back (his reply is played on the rejoin)", async () => {

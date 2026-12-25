@@ -55,7 +55,7 @@ import type { Env } from "./index.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
-/** How long a page's public part is kept (ms): while it runs, and otherwise. */
+/** How long a page's public part is kept (ms): while it runs (the list also as an event is about to start), and otherwise. */
 const PAGE_KEEP = { live: 3_000, idle: 20_000 };
 const pages = new Map<string, { at: number; v: Awaited<ReturnType<typeof pagePublic>> }>();
 let featuredKept: { at: number; v: CupFeatured | null } | null = null;
@@ -100,7 +100,8 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   const paused = isPaused(env, "events");
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "/api/events" && request.method === "GET") {
-    const keep = listKept?.v.some((e) => e.status === "running") ? PAGE_KEEP.live : PAGE_KEEP.idle;
+    // (About to start as well: a copy kept from before the start would hold everyone's countdown at 0:00, Dec 24.)
+    const keep = listKept?.v.some((e) => e.status === "running" || (e.status === "scheduled" && e.starts_at - now < PAGE_KEEP.idle)) ? PAGE_KEEP.live : PAGE_KEEP.idle;
     if (!listKept || now - listKept.at >= keep) listKept = { at: now, v: await currentEvents(sql, now) };
     const list = await eventsList(sql, me, countryFor(request, env), now, paused, listKept.v);
     return json({ ...list, events: list.events.map(counted) });

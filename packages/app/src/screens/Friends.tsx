@@ -150,7 +150,6 @@ export function FriendsScreen({
               <div key={r.id} class="fr-row">
                 <span class="fr-row-text">
                   <PlayerName name={r.name} uid={r.id} class="fr-name" />
-                  <span class="fr-status">{t("friends.wantsToBe")}</span>
                 </span>
                 <span class="fr-row-actions">
                   <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>
@@ -333,13 +332,11 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
         <h2 class="fd-label" id="fr-sent">
           {t("friends.sentHead", { n: state.sent.length })}
         </h2>
-        {!state.sent.length && <p class="fd-note fp-empty">{t("friends.noSent")}</p>}
         <div class="fr-list">
           {state.sent.map((r) => (
             <div key={r.id} class="fr-row">
               <span class="fr-row-text">
                 <PlayerName name={r.name} uid={r.id} class="fr-name" />
-                <span class="fr-status">{t("friends.waiting")}</span>
               </span>
               <span class="fr-row-actions">
                 <FdButton class="small" onClick={() => run(cancelFriendRequest(r.id))}>
@@ -354,7 +351,6 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
         <h2 class="fd-label" id="fr-blocked">
           {t("friends.blockedHead", { n: state.blocked.length })}
         </h2>
-        {!state.blocked.length && <p class="fd-note fp-empty">{t("friends.noBlocked")}</p>}
         <div class="fr-list">
           {state.blocked.map((b) => (
             <div key={b.id} class="fr-row">

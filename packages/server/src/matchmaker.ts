@@ -151,7 +151,11 @@ export class Matchmaker extends DurableObject<Env> {
     const uid = !ticketId && typeof info?.uid === "string" ? info.uid : null;
     // (Asked only when there's a game to ask about: no wait at all otherwise, so asks keep their order.)
     const open = uid && this.q.playingOf(uid) ? await this.duelOpenGame(uid) : null;
-    if (open) return { playing: open };
+    if (open) {
+      // (Unless it's the game this very search was paired into, its answer lost on the way: given again.)
+      const mine = info!.search ? this.q.pairedBy(uid!, open, info!.search as SearchId) : undefined;
+      return mine ? { code: await this.told(mine, open, { duel: true }), ticket: mine } : { playing: open };
+    }
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
   }
 

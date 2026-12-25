@@ -1,0 +1,24 @@
+/**
+ * Every champion, drawn and voiced: for the screens that show any of them (the shop's Champions tab, the locker's, an opening), each a file
+ * of its own, and for the tests. Never imported by the first load or a match, which take the one you wear (champion-load.ts).
+ */
+import { BABOON_CHAMPION } from "./champion-baboon.ts";
+import { BUNNY_CHAMPION } from "./champion-bunny.ts";
+import { GOD_QUEEN_CHAMPION } from "./champion-god-queen.ts";
+import { GOOSE_CHAMPION } from "./champion-goose.ts";
+import { NINJA_CHAMPION } from "./champion-ninja.ts";
+import { REINA_CHAMPION } from "./champion-reina.ts";
+import { STORM_WIZARD_CHAMPION } from "./champion-storm-wizard.ts";
+import type { ChampionId } from "./champion-voices.ts";
+import { godKing, type Champion } from "./champions.ts";
+
+export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
+  "god-king": godKing,
+  "storm-wizard": STORM_WIZARD_CHAMPION,
+  ninja: NINJA_CHAMPION,
+  reina: REINA_CHAMPION,
+  "god-queen": GOD_QUEEN_CHAMPION,
+  goose: GOOSE_CHAMPION,
+  bunny: BUNNY_CHAMPION,
+  baboon: BABOON_CHAMPION,
+};

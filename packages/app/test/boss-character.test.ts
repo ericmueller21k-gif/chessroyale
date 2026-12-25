@@ -3,6 +3,8 @@ import { fenAfter } from "@chessroyale/chess";
 import { beatLine, bossBeat, hash, material, mood, overBeat, pickLine, type Beat, type BeatState } from "../src/characters/boss-beats.ts";
 import { battleStarts, newVisit, notTwice } from "../src/characters/said.ts";
 import { FUNHOUSE_LINES, funhouseLine } from "../src/components/Boingo.tsx";
+import { rushPutLine } from "../src/components/DashRush.tsx";
+import { reactionLine } from "../src/components/dice-lines.ts";
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
 import { BOSS_KITS, bossKit, placeFacing, poweredKit, stagedKit, type BossKit } from "../src/characters/kits.ts";
 import { beatShot, overShots, resultFigures, showing } from "../src/components/BossCharacter.tsx";
@@ -155,6 +157,19 @@ describe("his lines", () => {
     // (The second funhouse of the battle with the same pick: the next line, the same on every device.)
     expect(funhouseLine({ key: "funhouse:2", pick: 0 })).toBe(FUNHOUSE_LINES[1]);
     expect(funhouseLine({ key: "funhouse:1", pick: 0 })).toBe(first);
+  });
+
+  it("Dash's Rush and the Dice Block's reactions: never the same line twice in a row", () => {
+    newVisit();
+    for (const off of [1, 3]) {
+      const said = Array.from({ length: 30 }, (_, i) => rushPutLine(off, `rush:put:${i}`));
+      for (let i = 1; i < said.length; i++) expect(said[i], `${off} off, piece ${i}`).not.toBe(said[i - 1]);
+      expect(rushPutLine(off, "rush:put:29")).toBe(said[29]);
+    }
+    const rolls = Array.from({ length: 60 }, (_, i) => reactionLine("frozen", `dice:${i}`, "knight"));
+    for (let i = 1; i < rolls.length; i++) expect(rolls[i], `roll ${i}`).not.toBe(rolls[i - 1]);
+    // (The piece's word always fills in.)
+    for (let i = 0; i < 60; i++) expect(reactionLine("piece", `drop:${i}`, "pawn")).not.toContain("{piece}");
   });
 
   it("are short taunts, never instructions, for every moment he reacts to", () => {

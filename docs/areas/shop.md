@@ -43,7 +43,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   version or last change moves), `POST /api/trades/ID/ready|confirm|cancel`; changes have their own burst limit
   (`CAPACITY.rateLimits.trades`). **Belgium** (`TRADES.noCrateBuying`): coins don't buy crates or crate keys there (`/api/shop/crate`,
   `/api/shop/key` answer `TRADE_LINES.noCrateBuying`; the Handbook's Crates and the terms say so).
-  **The screens** (`components/Trade.tsx`, `trade.css`, app `trades.ts`): the friend's profile has **Trade** under Challenge and the friend
+  **The screens** (`components/Trade.tsx`, `trade.css`, a chunk of their own since Dec 24; app `trades.ts`): the friend's profile has **Trade** under Challenge and the friend
   button (greyed until you're friends; shown only where trading is open to you), with the count of their trades waiting for you (core
   `tradeWaiting`); the same count joins the Friends badge (`friendsBadge`) and their row in Friends. Trade opens the trade page as a page
   layer over the profile, in the shop's frame and the Locker's gold: on a computer the middle column (the side menu and the right column
@@ -169,8 +169,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   (account.ts `buyInShop`). What each card sells: `SHOP.cardCrates` (none for HunChess yet: "Buying opens soon"). Tests: server `crate-buy.test.ts`, shop.spec "crates and the bundle".
 - **The blue buy pop-up** (Dec 13; [2026-12-13-blue-buy-pop.md](../decisions/2026-12-13-blue-buy-pop.md)): `BuyPop` and `ShopPop` are the crate screens' blue
   window (`ff-window locker-dialog`, as `RewardBox` and `TokenBox`). A buy shows the item's name, its card's art, a line in a four-line box, the rows (your coins,
-  price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; the key's card line) and ▶ Buy / ▶ Cancel
-  (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got. No
+  price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; none for the key) and ▶ Buy / ▶ Cancel
+  (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got (not for a crate its title names). No
   animation but the bundle's drop; one size through every step (shop.spec measures the crate's, the key's and the bundle's). CSS: `.shop-pop*` in styles.css.
 - **A buy's odds** (Dec 23; [2026-12-23-buy-odds.md](../decisions/2026-12-23-buy-odds.md)): under the coin rows, every random buy shows its odds by rarity (a champion's:
   its colors), the rarest item's chance, a crate's bonus item, a crate with its key in coins, and dollars only while coins are sold (`PAYMENTS.live`; tests: `?coinsales`). The facts are
@@ -213,7 +213,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `championTradeable`. Tests: server `champion-capsule.test.ts`, `e2e/champion-capsule.spec.ts`.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on
-  the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crates and crate keys with coins." Then the **special
+  the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs (a sale's line first, while one is on): the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
   Then the **cards** (2 a row on a phone, the page scrolls; on a computer 6 a row where their room is 540 px or more, a step smaller, 4 from 470, 3 from 370, else 2; each card's picture, name and price in its middle: Dec 2 and 22, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
@@ -254,7 +254,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   some quests (a win quest's crate; the weekly's crate and key: [accounts.md](accounts.md), "Quests") and Squads' placements, all of the newest series (`XP.rewardCrate`); a crate held before (the wallet's old `crates`) became a Winter
   Crate as the locker was read. A new account's first daily crate comes with a key (Dec 3, `XP.firstDailyKeys`, op `dailykey:<ledger id>`). The Crates tab shows each series crate's count and a padlock while it can't open; its Open is greyed
   without both. `?fischer=1` / `?shiny=1` only where `TEST_SWITCHES` is "1". Every 20th level's boss crate (every 10th until Nov 20) is picked in the Crates tab's
-  "Boss crate choice" (`POST /api/locker/pick`; [2026-11-09-xp-phase2-boss-pick.md](../decisions/2026-11-09-xp-phase2-boss-pick.md)).
+  "Boss crate choice" (`POST /api/locker/pick`; [2026-11-09-xp-phase2-boss-pick.md](../decisions/2026-11-09-xp-phase2-boss-pick.md)). It opens at its top, as
+  every crate's page does (Dec 24).
 - **The bonus crate opens itself** (Eric, Dec 23: "it automatically opens it right there. So there's never an opportunity for you to actually
   sell it"; [2026-12-23-bonus-crate-opens.md](../decisions/2026-12-23-bonus-crate-opens.md), over
   [2026-11-24-bonus-crate.md](../decisions/2026-11-24-bonus-crate.md); `CRATE_BONUS`, core's `bonus-crate.ts`): every series or boss crate
@@ -265,6 +266,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   card, "BONUS!" with the crate over it (`BonusStage`, no button), then `CrateOpening` plays again with that crate; the end card has a tile
   for each item. Before "BONUS!", Wear wears the item, and Done and Open another bring the bonus at once. An opening left part way
   comes back to the end card with both.
+  **Shown once, taken once (Dec 24):** a reveal that came back after a reload is cleared as it closes, so the next Open opens the next
+  crate. An open, a claw play, a boss crate bought with tokens, a level's pick and a Coin Boost Crate keep their request id while the
+  answer is lost (`postKept`, `packages/app/src/account.ts`): the next tap gets the first one's answer. Guard: `packages/app/test/kept-open.test.ts`.
   The words are `bonusOddsLine()`'s, its numbers from `bonusPool()`; while every one you hold of a crate is a bonus one from before, its page says so instead (`crates.bonusHeld`). Where `TEST_SWITCHES` is on, only when asked (`?bonus=1`, `?bonus=<crate>`, the
   "Bonus crate" box; `?bonus=0` or empty: none). **Bonus crates held from before Dec 23** stay: under their crate's id with a `bonus:` prefix, listed in
   `bonusCrates`, "You have 2 (1 bonus)", opened after the ordinary ones, and rolling no bonus.
@@ -272,6 +276,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   (head, face, eyes, neck, mouth: each piece's own lines; a mustache sits at the mouth, under a snowman's carrot).
   Every face item is tagged above or below a hat (`faceLayer` in crates.ts; Eric, Oct 30): goggles and shades are drawn
   over a hat, every other face item under it (a smiley under a pirate hat's brim). A new face item must say which.
+  A tall head item (`TALL` in Items.tsx) is drawn smaller on the snowman and the gingerbread man, so the 9-point cap never cuts it; of the bunny hood, only its ears (`hoodEars`, Dec 24).
   Weapons don't move with the piece: they're drawn where every piece's side (or shoulder) is. Your
   pawn wears your equipped items on the vote board, the cut screen and your profile; other players' looks come with
   them into a lobby; bots wear simple seeded outfits (`BOT_LOOKS`). What others see you wear is always read from your locker on the
@@ -336,7 +341,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   all Mythic, with a color, a purity and shine like every item: **Riding Chirp**, **Moon's Ride**, and (Nov 1) **Hollow's Smog** (id `hollow-bulb`; two
   colors: the smoke, always dark, and its glints; the bulb until Nov 28, redrawn as a small cloud of his board smoke:
   [2026-11-28-hollow-ride-smoke.md](../decisions/2026-11-28-hollow-ride-smoke.md)), **Brush Ride**, **Alfil's Howdah**, **Balloon Pup**, **Big Boy's Buggy**, **Boingo's Pogo**, **Paper
-  Crane**, **Candy Cane Sled**, **Giraffe Gallop**, **Puddles's Mower**, **Sawyer's Dozer**, **Rodeo Bull**, **Cheetah Shoes** (Dash's, in his crate since Nov 3:
+  Crane**, **Candy Cane Sled**, **Giraffe Gallop**, **Puddles' Mower**, **Sawyer's Dozer**, **Rodeo Bull**, **Cheetah Shoes** (Dash's, in his crate since Nov 3:
   twice as fast in the town), **The Log Roller** (Timber's), **Pen Pony** (Wrangler's, Nov 4, in his crate from the start: a pen
   knight saddled, the knight your pawn's color, only its blanket the item's color) and **Birdie's Train** (Nov 23, in his crate from the
   start: his little diesel, long and low, its body the item's color, Yellow his train's own; its moving sound his own train run, made in
@@ -528,8 +533,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     saved result, ranked game and Squads placement. Guests and bots never get one. A match room marks a player gone too long, idle or
     removed mid-match as `abandoned` (not counted); a resignation counts.
   - **The notice** (`components/WelcomeNotice.tsx`): the first's **"A Welcome Crate is waiting in your inventory"** with **Go to inventory**
-    (the shop's own page on Crates, no layer: Dec 24) beside OK (Nov 27; it waits while home's walkthrough is open; its level words only below level 5; e2e's `asSignedIn` closes it unless asked), the second's **"You earned a Welcome Crate!"**, "Thank you for being an early tester!", "It's in
-    your inventory's Crates. Not tradeable." and OK, once (`POST /api/locker/welcome/seen`), on home alone since Dec 23, never over a result.
+    (the shop's own page on Crates, no layer: Dec 24) beside OK (Nov 27; it waits while home's walkthrough is open; its level words only below level 5; e2e's `asSignedIn` closes it unless asked), the second's **"You earned a Welcome Crate!"**, "Thank you for being an early tester!", "Not
+    tradeable." and OK, once (`POST /api/locker/welcome/seen`), on home alone since Dec 23, never over a result.
   - **In the Crates tab**, first: its art (`HunchessCrateArt`: black and the logo's gold, an idle glint), **"HunChess Welcome Crate"**,
     "Thank you for being an early tester!", a **"Not tradeable"** tag and its line ("Given on your first visit", "Reach level 5 to open",
     "Finish 25 games to unlock", a guest's "Sign in to get it" / "Sign in to earn", "Ready", "Opened").

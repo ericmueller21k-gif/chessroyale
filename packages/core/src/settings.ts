@@ -4504,6 +4504,10 @@ export const FRONT_DOOR = {
    * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
    */
   apiTimeoutMs: 15_000,
+  /** A match waits this long at most for the file of the champion you wear (app champion-load.ts); then the God King stands in for him for that whole battle. */
+  championWaitMs: 10_000,
+  /** The same (ms) in an online battle whose clock already runs (a reload or a join into it), from when the rest of its screen is ready. */
+  championWaitOnlineMs: 3_000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */
@@ -5053,8 +5057,10 @@ export const SEARCH_PUZZLES = {
  * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
  * The 50 v 50 and Squads reconnect by the same rules (Dec 21, the app's link.ts), with MATCH_LINK's longer waits once a server stays down;
  * a 1 v 1's come after `quickTries` (about 30 s), your clock running (Dec 22: a server refusing everyone was asked 185 times in 5 minutes).
+ * `askMs`: a search's ask (held CAPACITY.queue.holdMs by the server) with no answer is given up and asked again: well inside
+ * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, askMs: 6_000, askMaxMs: 24_000 };
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart. */
 export const MATCH_LINK = { quickTries: 8, slowMs: 8_000 };
 
@@ -6927,7 +6933,7 @@ export const RIDE_SOUND = {
   holdMs: 120,
   rides: {
     "sawyer-dozer": { kind: "loop", rate: 1 },
-    /** Puddles's Mower: a putter (Eric, Nov 15: "the putter, the second one's good"). */
+    /** Puddles' Mower: a putter (Eric, Nov 15: "the putter, the second one's good"). */
     "puddles-mower": { kind: "loop", rate: 1 },
     /** The Candy Cane Sled's jingle bells (Eric, Nov 15: "Bells are good to go yes"): four fifths of a jingle bell is above 8 kHz,
      *  so it plays round the softening (`bright`), from a 48 kHz file. */

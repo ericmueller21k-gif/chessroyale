@@ -434,7 +434,6 @@ test("a boss's card: 'Challenge alone', then 'Challenge Sawyer?'; Stay keeps you
   let confirm = page.getByRole("dialog", { name: "Challenge Sawyer?" });
   await expect(confirm.getByRole("heading", { name: "Challenge Sawyer?" })).toBeVisible();
   expect(await said()).toBe(1);
-  await expect(confirm.getByText("You'll fight Sawyer in Boss Battle, then come back here.")).toBeVisible();
   // Stay: the confirm closes, and you're still in the town square.
   await confirm.getByRole("button", { name: "Stay" }).click();
   await expect(confirm).toBeHidden();

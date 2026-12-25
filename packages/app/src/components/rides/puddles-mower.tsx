@@ -501,7 +501,7 @@ const backView: RiderViewDraft = {
 
 export const puddlesMower: RiderDraft = {
   id: "puddles-mower",
-  name: "Puddles's Mower",
+  name: "Puddles' Mower",
   tier: "mythic",
   description: "Top speed: a brisk stroll. Puddles insists that's plenty for the lawn and for the war.",
   frame: [-8, 4, 113, 96],
