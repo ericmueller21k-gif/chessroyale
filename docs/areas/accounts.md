@@ -428,7 +428,8 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
   an account; Profile's card and Settings' ACCOUNT say why (`AccountTrouble.tsx`) with **Try again**, and for the gate **Sign in
   again** (a reload: the service worker passes the gate's redirect through). Signed out of the gate, one notice floats over the app
   (`SiteGateNotice.tsx`, `.fd-notice`), also noticed by the minute's `/api/status` poll, and it goes once a request gets through
-  (the account then loads by itself; back online after an offline failure too). Answers write in load order (`loadedBy`, the newest load
+  (the account then loads by itself; back online after an offline failure too, and, Dec 24, asked again every `FRONT_DOOR.askAgain`, 10 s
+  doubling to a minute, for as long as the page is on screen: `ask-again.ts`, which the friends, ladder, event and profile pages use too). Answers write in load order (`loadedBy`, the newest load
   that succeeded): a success writes unless a later load has already succeeded, and a failure only if it comes from the latest load with
   nothing loaded since it began. A load that stops returns a promise that waits on the latest one's (Dec 6, audit C, item 29: a stale first
   load's failure once showed a signed-in account as offline; a stale load's success still fills the account in while a Try again is out).
@@ -527,6 +528,8 @@ offered, how long each answer lasts).
   again. `api()` keeps `redirect: "manual"` (our API never redirects a script's request). Tests: `account-load.test.ts` (each failure
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,
   "your account not loading".
+- Any request to our API gets that time limit, `api()`'s or not (`guardGuestRequests`), and a tap the server didn't save says why: `sayWhy`
+  (`said.ts`), a line over the foot of any screen, where the place has no line of its own (Dec 24, [decision](../decisions/2026-12-24-comes-back-by-itself.md)).
 - Nor on the friends list (Dec 21): the account's first list is asked for a second time by itself, and both failing, the friends page says
   why with Try again (`friendsTrouble`); a list on screen asks again each `FRIENDS.refreshMs`. `friends.spec.ts`, "never stays on". `useFriends` listens in a layout
   effect, so a list that comes just as a screen is drawn shows too (Dec 23; "lands just as the page is drawn").

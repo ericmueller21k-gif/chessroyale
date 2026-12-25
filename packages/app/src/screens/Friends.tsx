@@ -13,6 +13,7 @@ import { openProfile } from "../profile-nav.ts";
 import { watchLive } from "../live.ts";
 import { useInnerStep } from "../back-steps.ts";
 import { useAccount } from "./Profile.tsx";
+import { useAskAgain } from "../ask-again.ts";
 
 /**
  * Friends (/friends; Eric, Nov 11: "We just need this friends page", docs/decisions/2026-11-11-friends-page.md): a page, with Back,
@@ -37,6 +38,7 @@ export function FriendsScreen({
   const { state, status } = useFriends(true);
   const trouble = friendsTrouble();
   const { failed: accountFailed } = useAccount();
+  useAskAgain(!!trouble && !accountFailed, loadFriends);
   const [more, setMore] = useState(false);
   // (The page's own address, back from a profile opened here too: a reload or a shared link lands on it. Its query and hash
   // stay: test switches and links, Nov 11.)

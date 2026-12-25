@@ -4494,6 +4494,14 @@ export const FRONT_DOOR = {
    */
   accountTimeoutMs: 20_000,
   /**
+   * What didn't load (your account, a page's list) is asked for again by itself this long after it failed, then twice as long each time, up
+   * to `maxMs`, each wait a little random so the players of one outage don't all come back at once (Dec 24: after an outage, home and the
+   * shop had no account until a reload).
+   */
+  askAgain: { firstMs: 10_000, maxMs: 60_000 },
+  /** Why a tap changed nothing stays over the foot of the screen this long (app said.ts). */
+  saidNoteMs: 6000,
+  /**
    * The splash waits this long for your account's load (the sign-in options, then your profile), then shows home as if offline, saying so
    * where the account shows (Dec 3, the app audit: a silent connection held the splash for up to 20 s). The load carries on to its own time
    * limit (`accountTimeoutMs`) and fills in the account if it answers.
@@ -5064,8 +5072,9 @@ export const SEARCH_PUZZLES = {
  * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
 export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, askMs: 6_000, askMaxMs: 24_000 };
-/** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart. */
-export const MATCH_LINK = { quickTries: 8, slowMs: 8_000 };
+/** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
+ * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
 
 export const RANKED_1V1 = {
   /**

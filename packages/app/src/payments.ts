@@ -1,5 +1,5 @@
 import { PAYMENTS, buyBandOf, cratesFor, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { api, newRequestId, priceNow, refreshProfile } from "./account.ts";
+import { api, having, newRequestId, priceNow, refreshProfile } from "./account.ts";
 import { locale, num, t } from "./i18n/index.ts";
 import { usd } from "./i18n/shop-parts.tsx";
 import { fromServer } from "./i18n/server-line.ts";
@@ -174,7 +174,7 @@ export function heldTapDue(now: number): boolean {
 
 // ---- The server ----
 
-export const loadBuy = () => api<BuyAnswer>("/api/buy");
+export const loadBuy = async () => having(await api<BuyAnswer>("/api/buy"), "packs");
 
 /** The heads-up's box ticked: never again on this account. */
 export const headsUpOff = () => api<{ ok: true }>("/api/buy/heads-up", { method: "POST" });
@@ -203,7 +203,7 @@ export interface PurchasesRead {
   purchases: PurchaseLine[];
   returns?: { left: number; items: { item: string; coins: number; boughtAt: number }[] };
 }
-export const loadPurchases = () => api<PurchasesRead>("/api/buy/purchases");
+export const loadPurchases = async () => having(await api<PurchasesRead>("/api/buy/purchases"), "purchases");
 
 const post = <T>(path: string, body: unknown) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
 /** The orders whose Refund got no answer, so it may have gone through: the next press says so (`again`). */

@@ -3,6 +3,7 @@ import { deviceNow } from "./device-time.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { QUESTS, type QuestsAnswer } from "@chessroyale/core";
 import { account, fetchQuests, mustSignInToPlayOnline, rerollQuestNow, setTestQuests } from "./account.ts";
+import { sayWhy } from "./said.ts";
 import { testParams } from "./test-switches.ts";
 import { popupFree, takePopup } from "./first-games.ts";
 
@@ -274,7 +275,10 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
     };
     void rerollQuestNow(id)
       .then(got)
-      .catch(() => fetchQuests().then(got))
+      .catch((e: unknown) => {
+        sayWhy(e);
+        return fetchQuests().then(got);
+      })
       .catch(() => undefined);
   }, []);
   const close = useCallback(() => {

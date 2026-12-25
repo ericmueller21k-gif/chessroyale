@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEEKLY_CUP, type CupList, type CupSummary } from "@chessroyale/core";
 import { loadAccount } from "../src/account.ts";
-import { EVENTS_QUIET_KEY, clockTime, currentEvent, markPopSeen, nextAsk, popDue, pullNow, roundStartLine, unseenEvent, yourLiveGame } from "../src/events.ts";
+import { EVENTS_QUIET_KEY, clockTime, currentEvent, eventsTrouble, fetchEventPage, markPopSeen, nextAsk, popDue, pullNow, refreshEvents, roundStartLine, unseenEvent, yourLiveGame } from "../src/events.ts";
 
 /**
  * The Weekly Cup's pop-up (Eric, Dec 3; docs/areas/events.md): it opens by itself once per event's week, on a signed-in account's
@@ -48,6 +48,30 @@ function week(id: string, startsAt: number, over: Partial<CupSummary> = {}): Cup
 function list(events: CupSummary[], over: Partial<CupList> = {}): CupList {
   return { now: NOW, events, you: {}, refusal: null, prizes: [], chest: "none", paused: false, ...over };
 }
+
+describe("the Events pages when the server can't answer (Dec 24)", () => {
+  const answers = (body: unknown, status = 200) => vi.stubGlobal("fetch", async () => Response.json(body, { status }));
+  it("the list not loading is said, never Loading for good; an answer that isn't a list is the same", async () => {
+    answers({}, 500);
+    await refreshEvents();
+    expect(eventsTrouble()).toBe("server");
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("Failed to fetch")));
+    await refreshEvents();
+    expect(eventsTrouble()).toBe("offline");
+    answers({});
+    await refreshEvents();
+    expect(eventsTrouble()).toBe("server");
+    answers(list([]));
+    await refreshEvents();
+    expect(eventsTrouble()).toBeNull();
+  });
+  it("an event there isn't (an old or mistyped link) is said, and never drawn: it took the whole app down", async () => {
+    for (const status of [404, 200]) {
+      answers({ message: "No such event." }, status);
+      await expect(fetchEventPage("wc-2020-01-05")).rejects.toMatchObject({ message: "No such event.", status: 404 });
+    }
+  });
+});
 
 describe("the Weekly Cup pop-up: once a week", () => {
   const thisWeek = week("wc-2026-12-05", NOW + 2 * DAY);

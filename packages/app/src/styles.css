@@ -24887,6 +24887,28 @@ button.sq-tiny {
 .fr-note {
   text-align: center;
 }
+/* Why your last tap changed nothing (said.ts): over the foot of any screen for a few seconds, a sheet's too; it moves nothing. */
+.said-note {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 1000;
+  width: max-content;
+  max-width: min(92vw, 380px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.said-note p {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--fd-line);
+  border-radius: 12px;
+  background: var(--fd-panel);
+  color: var(--fd-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font: 14px/1.3 Archivo, system-ui, sans-serif;
+  text-align: center;
+}
 
 /*
  * The maintenance banner (MaintenanceBanner.tsx): a slim band at the top of every screen, ✕ to hide it. The page

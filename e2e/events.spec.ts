@@ -266,6 +266,23 @@ test("the loading view (Eric, Dec 17): a held Weekly Cup page shows the logo and
   expect(await page.locator(".ev-page").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(bg);
 });
 
+test("the Events pages when the server can't answer (Dec 24): each says so with Try again, never Loading… for good, and an event that doesn't exist says so", async ({ page }) => {
+  let down = true;
+  await page.route("**/api/events**", (route) => (down ? route.fulfill({ status: 500, contentType: "text/html", body: "<h1>down</h1>" }) : route.fallback()));
+  const trouble = page.getByText("HunChess couldn't load this page just now. Please try again.");
+  for (const path of ["/events", "/events/past", "/events/wc-2020-01-01"]) {
+    down = true;
+    await page.goto(`${path}?nolanding`);
+    await expect(trouble, path).toBeVisible();
+    await expect(page.getByText("Loading…"), path).toHaveCount(0);
+    down = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(trouble, path).toHaveCount(0);
+  }
+  // (The whole app broke here, and again at every reload: the server's answer had a message and no event.)
+  await expect(page.getByText("No such event.")).toBeVisible();
+});
+
 test("no event coming (Dec 22): the pop-up's words are on one line, and the Events page says so in its middle, with Back", async ({ page }) => {
   await page.route(
     (u) => u.pathname === "/api/events",
