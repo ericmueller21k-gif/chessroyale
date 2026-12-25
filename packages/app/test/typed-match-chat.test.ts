@@ -3,12 +3,11 @@ import { GLOBAL_CHAT } from "@chessroyale/core";
 import type { ClientMessage } from "@chessroyale/chess";
 
 /** Typed chat in a match's chat (Nov 7): who types, who reads, the 5 s wait mirrored, the server's reason shown. */
-const who = vi.hoisted(() => ({ signedIn: true, young: false, on: true, heard: [] as (() => void)[], saved: Promise.resolve() as Promise<void> }));
+const who = vi.hoisted(() => ({ signedIn: true, on: true, heard: [] as (() => void)[], saved: Promise.resolve() as Promise<void> }));
 vi.mock("../src/sound.ts", () => ({ play: vi.fn() }));
 vi.mock("../src/account.ts", async (orig) => ({
   ...(await orig<typeof import("../src/account.ts")>()),
   account: () => ({ profile: { user: { id: "me", name: "Me", signedIn: who.signedIn }, chatOn: who.on } }),
-  tooYoung: () => who.young,
 }));
 vi.mock("../src/chat-on.ts", () => ({
   chatOn: () => who.on,
@@ -34,11 +33,11 @@ describe("typed chat in a match (the app's side)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
-    Object.assign(who, { signedIn: true, young: false, on: true, heard: [], saved: Promise.resolve() });
+    Object.assign(who, { signedIn: true, on: true, heard: [], saved: Promise.resolve() });
   });
   afterEach(() => vi.useRealTimers());
 
-  it("signed in, chat on, not too young: types to the team (or All), one message every 5 s; tells the server it reads typed lines", async () => {
+  it("signed in, chat on: types to the team (or All), one message every 5 s; tells the server it reads typed lines", async () => {
     const { chat, sent } = setup();
     chat.onWelcome();
     expect(sent).toEqual([{ t: "chatPrefs", typed: true }]);
@@ -80,20 +79,13 @@ describe("typed chat in a match (the app's side)", () => {
     expect(sent).toEqual([{ t: "chatPrefs", typed: true }]);
   });
 
-  it("a guest reads (with chat on) but doesn't type; a device too young the same (Dec 3, Eric: \"the underage can just read like guests\")", () => {
+  it("a guest reads (with chat on) but doesn't type", () => {
     who.signedIn = false;
     const g = setup();
     g.chat.onWelcome();
     expect(g.sent).toEqual([{ t: "chatPrefs", typed: true }]);
     expect(g.chat.mayType()).toBe(false);
     expect(g.chat.type("hi")).toBe(false);
-    who.signedIn = true;
-    who.young = true;
-    const y = setup();
-    y.chat.onWelcome();
-    expect(y.sent).toEqual([{ t: "chatPrefs", typed: true }]);
-    expect(y.chat.mayType()).toBe(false);
-    expect(y.chat.type("hi")).toBe(false);
   });
 
   it("one chat for everyone (Dec 3): the field shows for everyone; why it can't send is typeLock's", () => {
@@ -105,13 +97,6 @@ describe("typed chat in a match (the app's side)", () => {
     expect(chat.typeLock()).toBe("off");
     who.on = true;
     expect(chat.typeLock()).toBe("guest");
-    // (A device too young reads, signed in or not: its own words. With chat off, the tap that turns it on comes first.)
-    who.young = true;
-    expect(chat.typeLock()).toBe("young");
-    who.signedIn = true;
-    expect(chat.typeLock()).toBe("young");
-    who.on = false;
-    expect(chat.typeLock()).toBe("off");
   });
 
   it("typed lines show in the feed as typed", () => {

@@ -10,12 +10,14 @@ import {
   heldAt,
   inRefundWindow,
   isBuyBand,
+  minAgeIn,
   packOf,
   refundOffer,
   refundableCoins,
   shopItem,
   spendPlan,
   taxBack,
+  type AgeClosed,
   type BuyFacts,
   type BuyStatus,
   type CoinPack,
@@ -24,11 +26,13 @@ import {
   SERVER_LINES,
 } from "@chessroyale/core";
 import type { Sql, Stmt, User } from "./accounts.ts";
+import { CLOSED_FOR_AGE, ageClosed, ageReason } from "./closings.ts";
 import { SIGNED_IN } from "./friends.ts";
 import { identityHashes } from "./identity.ts";
 import { RateLimiter } from "./limits.ts";
 import { heldTradesOff } from "./trades.ts";
 import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, spendLegs, takeBackLegs, type Cond, type Leg, type LedgerAccount, type Op, type Outcome } from "./ledger.ts";
+import { isSignedIn, type WaysIn } from "./signed-in.ts";
 
 /**
  * Purchases: bought coins, stored (Nov 26; the payments design's section 2, docs/decisions/2026-11-17-payments-design.md, PR 5 of its
@@ -191,8 +195,8 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
 ];
 
 /** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
-export function buyRefusal(user: Pick<User, "email" | "google_sub">): string | null {
-  return user.email || user.google_sub ? null : BUY_LINES.guest;
+export function buyRefusal(user: WaysIn): string | null {
+  return isSignedIn(user) ? null : BUY_LINES.guest;
 }
 
 // ---------------- Who may buy (Nov 26, payments PR 6; docs/decisions/2026-11-26-who-may-buy.md) ----------------
@@ -230,14 +234,14 @@ function barSql(hashes: [string, string][], from: number): { sql: string; params
 
 /**
  * Keep a closed account's sign-in identities (`signIn`, identityHashes) in closed_identities, written `at` now, while the account is
- * closed as the batch runs (and `when` holds): by the chargeback that closes it (so a new account with the same email can't buy during
+ * closed for its chargebacks as the batch runs (and `when` holds): by the chargeback that closes it (so a new account with the same email can't buy during
  * its 90 days either) and again by its erase (account-data.ts), which refreshes `at` so the barYears count from the erase. Reopen deletes
  * them (payments-admin.ts).
  */
 export const closedIdentityRows = (signIn: [string, string][], userId: string, now: number, when: Cond = cond("1")): Stmt[] =>
   signIn.map(([kind, hash]) =>
     stmt(
-      `INSERT INTO closed_identities (kind, hash, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL) AND ${when.sql}
+      `INSERT INTO closed_identities (kind, hash, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL AND NOT ${CLOSED_FOR_AGE}) AND ${when.sql}
        ON CONFLICT (kind, hash) DO UPDATE SET at = excluded.at`,
       kind,
       hash,
@@ -333,9 +337,7 @@ export async function closedBefore(sql: Sql, u: { email: string | null; google_s
 }
 
 /** The account's buying columns as stored, with this month's spend: one read. Null: no such account. */
-interface BuyRow {
-  email: string | null;
-  google_sub: string | null;
+interface BuyRow extends WaysIn {
   closed_at: number | null;
   hold_until: number | null;
   buy_band: string | null;
@@ -348,7 +350,7 @@ interface BuyRow {
 }
 async function readBuyRow(sql: Sql, userId: string, now: number): Promise<BuyRow | null> {
   const row = await sql.first<Omit<BuyRow, "barred">>(
-    `SELECT email, google_sub, closed_at, hold_until, buy_band, buy_band_at, ${SPENT} AS spent, ${WALLET} AS coins FROM users WHERE id = ?1`,
+    `SELECT email, google_sub, pass_at, closed_at, hold_until, buy_band, buy_band_at, ${SPENT} AS spent, ${WALLET} AS coins FROM users WHERE id = ?1`,
     userId,
     buyMonthStart(now),
     openSince(now),
@@ -378,6 +380,7 @@ const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, on
   region,
   coins: row?.coins ?? 0,
   country,
+  minAge: minAgeIn(country, region),
   band: isBuyBand(row?.buy_band) ? row.buy_band : null,
   bandAt: isBuyBand(row?.buy_band) ? (row.buy_band_at ?? null) : null,
   spentCents: row?.spent ?? 0,
@@ -415,7 +418,7 @@ export async function answerBand(
   const status = buyAnswer(facts, now);
   if (!status.askBand || !row) return { ok: false, message: status.line ?? BUY_LINES.answered };
   const stored = await sql.first<{ ok: number }>(
-    `UPDATE users SET buy_band = ?1, buy_band_at = ?2 WHERE id = ?3 AND (${SIGNED_IN}) AND buy_band IS ?4 AND buy_band_at IS ?5 RETURNING 1 AS ok`,
+    `UPDATE users SET buy_band = ?1, buy_band_at = ?2 WHERE id = ?3 AND ${SIGNED_IN} AND buy_band IS ?4 AND buy_band_at IS ?5 RETURNING 1 AS ok`,
     bandAfter(facts.band, answer),
     now,
     userId,
@@ -424,6 +427,42 @@ export async function answerBand(
   );
   if (!stored) return { ok: false, message: BUY_LINES.answered };
   return { ok: true, status: await buyStatus(sql, userId, country, now, paused, onSale, region) };
+}
+
+/**
+ * The question's other answer (Dec 24; core's TOO_YOUNG): the player is under the age for an account where they are, so nothing is bought and
+ * the account closes, taken only when the question is due, as a band is. Every session ends; the answer itself isn't stored (its band is
+ * cleared, so a Reopen's next Buy asks again), only the closing's reason (closings.ts), and it's erased PLAYER_AGE.closedDays days later as
+ * Delete account erases it. The hold is long enough for a mistaken answer to be put right, and the account is used for nothing in it.
+ * docs/decisions/2026-12-24-sign-up.md. (The route tells this Worker its sessions ended: api.ts.)
+ */
+export async function closeForAge(
+  sql: Sql,
+  userId: string,
+  place: { country: string | null; region: string | null },
+  now: number,
+  paused = false,
+  onSale = PAYMENTS.live,
+): Promise<{ ok: true; closed: AgeClosed } | { ok: false; message: string }> {
+  const row = await readBuyRow(sql, userId, now);
+  const status = buyAnswer(factsOf(row, place.country, paused, onSale, place.region), now);
+  if (!status.askBand || !row) return { ok: false, message: status.line ?? BUY_LINES.answered };
+  const closed = { closed_at: now, closed_reason: ageReason(status.minAge!) };
+  await sql.batch([
+    stmt(
+      `UPDATE users SET closed_at = ?, closed_reason = ?, buy_band = NULL, buy_band_at = NULL
+       WHERE id = ? AND ${SIGNED_IN} AND closed_at IS NULL AND buy_band IS ? AND buy_band_at IS ?`,
+      closed.closed_at,
+      closed.closed_reason,
+      userId,
+      row.buy_band,
+      row.buy_band_at,
+    ),
+    stmt("DELETE FROM sessions WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL)", userId, userId),
+  ]);
+  const after = await sql.first<{ closed_at: number | null; closed_reason: string | null }>("SELECT closed_at, closed_reason FROM users WHERE id = ?", userId);
+  const told = after?.closed_at ? ageClosed({ closed_at: after.closed_at, closed_reason: after.closed_reason }, now) : null;
+  return told ? { ok: true, closed: told } : { ok: false, message: BUY_LINES.answered };
 }
 
 /** Taps counted while held: at most one each PAYMENTS.hold.tapGapMs an account (in this Worker instance's memory, as the API's limits). */
@@ -438,7 +477,7 @@ export async function heldTap(sql: Sql, userId: string, now: number): Promise<bo
   const row = await sql.first<{ hold_until: number | null }>("SELECT hold_until FROM users WHERE id = ?", userId);
   if (!row?.hold_until || now >= row.hold_until || !heldTaps.hit(userId, now).ok) return false;
   const counted = await sql.first<{ ok: number }>(
-    `UPDATE users SET held_taps = held_taps + 1 WHERE id = ? AND hold_until > ? AND closed_at IS NULL AND (${SIGNED_IN}) RETURNING 1 AS ok`,
+    `UPDATE users SET held_taps = held_taps + 1 WHERE id = ? AND hold_until > ? AND closed_at IS NULL AND ${SIGNED_IN} RETURNING 1 AS ok`,
     userId,
     now,
   );
@@ -528,7 +567,7 @@ async function refusal(sql: Sql, userId: string, pack: CoinPack, country: string
 export async function recordCheckout(
   sql: Sql,
   // (The session's account: the rule reads it as stored now, never this view of it.)
-  user: Pick<User, "id" | "email" | "google_sub">,
+  user: Pick<User, "id"> & WaysIn,
   packId: unknown,
   sessionId: string,
   now: number,
@@ -555,7 +594,7 @@ export async function recordCheckout(
     `INSERT INTO purchases (session_id, ref, user_id, pack, coins, cents, created_at)
      SELECT ?4, ?5, ?1, ?6, ?7, ?8, ?9
      WHERE EXISTS (
-       SELECT 1 FROM users WHERE id = ?1 AND (${SIGNED_IN}) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?9)
+       SELECT 1 FROM users WHERE id = ?1 AND ${SIGNED_IN} AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?9)
          AND (buy_band = '18+' OR (buy_band = '16-17' AND ${SPENT} + ?8 <= ?10)) AND ${WALLET} >= 0
      )
      AND NOT EXISTS (SELECT 1 FROM purchases WHERE user_id = ?1 AND status = 'pending' AND created_at > ?3)
@@ -625,7 +664,7 @@ const paidRow = (s: PaidSession, now: number, status: "paid" | "unclaimed", guar
 
 /** Why an account can't be credited: gone (deleted, or merged into another before Dec 14), a guest's, or closed (PR 6). Null: it can. */
 async function nobodyToCredit(sql: Sql, userId: string): Promise<NoCredit | null> {
-  const user = await sql.first<{ email: string | null; google_sub: string | null; closed_at: number | null }>("SELECT email, google_sub, closed_at FROM users WHERE id = ?", userId);
+  const user = await sql.first<WaysIn & { closed_at: number | null }>("SELECT email, google_sub, pass_at, closed_at FROM users WHERE id = ?", userId);
   return !user ? "gone" : buyRefusal(user) ? "guest" : user.closed_at !== null ? "closed" : null;
 }
 
@@ -674,7 +713,7 @@ export async function creditPurchase(sql: Sql, s: PaidSession, now: number): Pro
     now,
     when: cond(
       `EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND ref = ? AND user_id = ? AND status = 'pending' AND remaining = 0)
-       AND EXISTS (SELECT 1 FROM users WHERE id = ? AND (${SIGNED_IN}) AND closed_at IS NULL)`,
+       AND EXISTS (SELECT 1 FROM users WHERE id = ? AND ${SIGNED_IN} AND closed_at IS NULL)`,
       s.id,
       ref,
       me.user,
@@ -1028,7 +1067,7 @@ export async function purchaseList(sql: Sql, userId: string, now: number): Promi
  */
 export async function fakeCheckout(
   sql: Sql,
-  user: Pick<User, "id" | "email" | "google_sub">,
+  user: Pick<User, "id"> & WaysIn,
   packId: unknown,
   now: number,
   country: string | null,
@@ -1831,11 +1870,12 @@ export async function chargebackNoticeSeen(sql: Sql, userId: string): Promise<vo
 
 /**
  * A sign-in to a closed account (the design's section 4: "sign-in is refused (the ban's path)"; api.ts, by email and by Google): is the
- * account this email or Google account signs in to closed? (For Google, the address it brings too: the same person.)
+ * account this email or Google account (or, for a password, this id) signs in to closed, and why? Null: it isn't. (For Google, the address
+ * it brings too: the same person.)
  */
-export async function closedSignIn(sql: Sql, kind: "google" | "email", value: string, email: string | null = null): Promise<boolean> {
-  const col = kind === "google" ? "google_sub" : "email";
-  return !!(await sql.first(`SELECT 1 AS ok FROM users WHERE closed_at IS NOT NULL AND (${col} = ?1 OR (?2 IS NOT NULL AND email = ?2))`, value, kind === "google" ? email : null));
+export async function closedSignIn(sql: Sql, kind: "google" | "email" | "id", value: string, email: string | null = null): Promise<{ id: string; google_sub: string | null; pass_at: number | null; closed_at: number; closed_reason: string | null } | null> {
+  const col = kind === "google" ? "google_sub" : kind;
+  return sql.first(`SELECT id, google_sub, pass_at, closed_at, closed_reason FROM users WHERE closed_at IS NOT NULL AND (${col} = ?1 OR (?2 IS NOT NULL AND email = ?2)) LIMIT 1`, value, kind === "google" ? email : null);
 }
 
 /** A support refund's op (the email path): `claim:<ref>`, once per purchase. */

@@ -509,8 +509,7 @@ export async function endBattle(page: Page, outcome: "win" | "loss" | "draw") {
  * account is made with (before the first visit).
  */
 /**
- * Signed in with chat on (the account's switch, saved), from a page that shows PLAY, which is then loaded again. Since Dec 3 a guest or a
- * device answered too young reads a match's and a lobby's chat and sends nothing (docs/decisions/2026-12-03-guest-chat-view.md), so a
+ * Signed in with chat on (the account's switch, saved), from a page that shows PLAY, which is then loaded again. Since Dec 3 a guest reads a match's and a lobby's chat and sends nothing (docs/decisions/2026-12-03-guest-chat-view.md), so a
  * test that sends there uses a player like this.
  */
 export async function chatTyper(page: Page) {

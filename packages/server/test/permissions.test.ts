@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ADMIN, BOARD_SKINS, BOSS_CRATES, GUEST_LINES, PAYMENTS, TOWER_ITEM_IDS, TUTORIAL, boardPrice, championPrice, boardItemId, guestMayCall, keyPrice, offerPrice } from "@chessroyale/core";
-import { createSession, ensureSchema, grantReward, markAgeOk, setChatOn, signInWithIdentity } from "../src/accounts.ts";
+import { createSession, ensureSchema, grantReward, setChatOn, signInWithIdentity } from "../src/accounts.ts";
 import { STALE_ADMIN } from "../src/admin.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { LiveHub } from "../src/live-hub.ts";
@@ -55,6 +55,7 @@ async function world() {
     DB: d1,
     LOAD_TEST: "1",
     RESEND_API_KEY: "re_test",
+    PASSWORD_KEY: "a-test-key-0123456789-0123456789-0123",
     ADMIN_EMAILS: "boss@example.com, boss2@example.com",
     LIVE: { idFromName: () => "g", get: () => hub },
     MATCHMAKER: stubs({ next: { code: "ABCDE" }, duelNext: waiting, autochessNext: waiting, cancel: {} }),
@@ -67,7 +68,6 @@ async function world() {
   };
   const account = async (email: string, sessionAt = now) => {
     const u = await signInWithIdentity(sql, null, "email", email, {}, now);
-    await markAgeOk(sql, u.id, now);
     await setChatOn(sql, u.id, true);
     return { id: u.id, token: await createSession(sql, u.id, sessionAt) };
   };
@@ -112,8 +112,15 @@ async function world() {
     return p;
   };
   type Asker = { id: string; token: string } | null;
+  /** A name nobody has: the same one each time for one player, who has one name change. */
+  const names = new Map<string, string>();
+  const newName = (me: Asker) => {
+    const name = (me && names.get(me.id)) ?? `Newby${n++}`;
+    if (me) names.set(me.id, name);
+    return name;
+  };
   const fill = (v: unknown, me: Asker): unknown => {
-    if (typeof v === "string" && v.startsWith("@") && v !== TOO_BIG) return v === "@me" ? me?.id : v === "@email" ? `new${n++}@example.com` : things[v.slice(1)];
+    if (typeof v === "string" && v.startsWith("@") && v !== TOO_BIG) return v === "@me" ? me?.id : v === "@email" ? `new${n++}@example.com` : v === "@name" ? newName(me) : things[v.slice(1)];
     // (A new purchase each time: the same id again would answer the first one's.)
     if (typeof v === "string" && v.startsWith("request-")) return `${v}-${n++}`;
     return Array.isArray(v) || !v || typeof v !== "object" ? v : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, me)]));
@@ -164,6 +171,10 @@ async function world() {
   const allowed = async (r: Row) => {
     if (r.path.startsWith("/api/1v1/games/") || r.path === "/api/1v1/judge") return ann;
     if (r.path === "/api/autochess/game/:lobby") return (plays.uid = ann.id), ann;
+    if (r.path === "/api/me/email") {
+      const u = await signInWithIdentity(sql, null, "google", `google-${n++}`, {}, now);
+      return { id: u.id, token: await createSession(sql, u.id, now) };
+    }
     if (r.by === "boss" || r.who === "admin") return boss;
     return r.who === "tester" ? tess : player();
   };

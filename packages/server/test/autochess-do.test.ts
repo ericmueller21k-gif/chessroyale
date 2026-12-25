@@ -163,14 +163,11 @@ describe("the game's object", () => {
     expect(rt.a.game.phase).toBe("meet");
   });
 
-  it("a guest or a device too young sends no line; a player signed in does", async () => {
+  it("a guest sends no line; a player signed in does", async () => {
     const rt = await playing();
-    const young = rt.socket("a", { young: true, hello: true });
     const guest = rt.socket("a", { hello: true });
-    for (const ws of [young, guest]) {
-      await rt.say(rt.g, ws, { t: "say", line: 1 });
-      expect(ws.sent.at(-1)).toMatchObject({ t: "sayNo", reason: "signin" });
-    }
+    await rt.say(rt.g, guest, { t: "say", line: 1 });
+    expect(guest.sent.at(-1)).toMatchObject({ t: "sayNo", reason: "signin" });
     expect(rt.b.sent.some((m) => m.t === "said")).toBe(false);
     await rt.say(rt.g, rt.a, { t: "say", line: 1 });
     expect(rt.b.sent.at(-1)).toMatchObject({ t: "said", from: "them", line: 1 });

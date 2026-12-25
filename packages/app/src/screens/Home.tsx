@@ -43,7 +43,7 @@ import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
-import { account, limitedGuest, mustSignInToPlayOnline } from "../account.ts";
+import { account, askForEmailCode, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
 import { guestMayMeet } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
 
@@ -872,9 +872,12 @@ export function HomeScreen({
   }, [lockUntil]);
   // (A guest: PLAY greyed for every mode, its tap the sign-up prompt.)
   const guestLocked = !!mode && soloOnly;
+  // (Ranked 1 v 1 without a confirmed email, Dec 24: greyed the same way; its tap, and the line's, open the card that confirms one.)
+  const emailLocked = mode === "1v1" && !guestLocked && needsEmailForRanked();
   const play = () => {
     if (!mode || resting || lockUntil) return;
     if (guestLocked) return onSignIn();
+    if (emailLocked) return askForEmailCode("");
     if (mode === "squads") return party ? onParty() : onSquads();
     if (mode === "1v1") return onRanked1v1();
     // (Party: your party's queue screen, idle until its leader's Find match.)
@@ -899,6 +902,10 @@ export function HomeScreen({
     // (A guest, Dec 14: the line opens the sign-up prompt, as PLAY does.)
     <button type="button" class="fd-link" onClick={onSignIn}>
       {t("signin.guestMode")}
+    </button>
+  ) : emailLocked && lineMode === "1v1" ? (
+    <button type="button" class="fd-link" onClick={() => askForEmailCode("")}>
+      {t("home.rankedEmail")}
     </button>
   ) : lineMode === "squads" ? (
     <LeavesLine mode="squads" otherwise={search?.party ? t("home.squadsPartyHint", { s: fill }) : party ? t("home.queueWith", { n: SQUADS.partyMax - 1 }) : t("home.squadsHint", { s: fill })} />
@@ -958,7 +965,10 @@ export function HomeScreen({
   // (A new account goes on into its first tutorial as the walkthrough closes, and home's pop-ups wait for that too: docs/areas/tutorial.md. Not
   // over something you've opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
   const taking = useTakeIn(TUTORIAL.parts[0], !touring);
-  const tourUp = !!useTutorialOpen() || touring || taking;
+  // (Nor under "Confirm your email" or the password's card, over home after a sign-up or a sign-in: one at a time, Dec 24.)
+  const { confirming, passwording } = useAccount();
+  const carded = !!confirming || !!passwording;
+  const tourUp = !!useTutorialOpen() || touring || taking || carded;
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);
@@ -980,7 +990,7 @@ export function HomeScreen({
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
-  useHoldTutorials(queueing || !!raid || friends || party || !!bossMenu || chatSheet || quests.open || eventsOpen);
+  useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || chatSheet || quests.open || eventsOpen);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
   const finished = hasFinishedGame();
@@ -1083,7 +1093,7 @@ export function HomeScreen({
       {bossMenu && (
         <BossMenu only={bossMenu === "solo" ? pick : undefined} value={bossMenu === "solo" ? pick : chosenBoss(isAdmin())} rating={profile?.rating ?? null} difficulty={difficulty} onDifficulty={pickDifficulty} onPick={pickBoss} onClose={() => setBossMenu(null)} />
       )}
-      {/* (Your account's one-time notices, each until you close it; under the walkthrough they wait for it to close, as every pop-up here: Dec 9.) */}
+      {/* (Your account's one-time notices, each until you close it; under the walkthrough or a card they wait for it to close, as every pop-up here: Dec 9.) */}
       {!tourUp && (
         <>
           {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
@@ -1319,7 +1329,7 @@ export function HomeScreen({
       {/* (Dimmed until a mode is picked: Eric, Oct 18.) */}
       <button
         type="button"
-        class={`fd-play${guestLocked ? " guest-locked" : ""}`}
+        class={`fd-play${guestLocked || emailLocked ? " guest-locked" : ""}`}
         data-tour="play"
         disabled={searching || !mode || loading || !!resting || !!lockUntil || (mode === "classic" && type !== "solo")}
         onClick={play}

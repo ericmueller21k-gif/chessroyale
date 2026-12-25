@@ -3,7 +3,7 @@ import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
 import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
-import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
+import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, ownedItems, recordResult, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
 import { payTickets, useTowerItem } from "./tower-shop.ts";
@@ -863,15 +863,14 @@ export class Lobby extends DurableObject<Env> {
     // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger.)
     const admin = !guest && isAdmin(secrets, account);
     // Chat's sender marks (typed-chat.ts ChatSocket), set here and never from a message: a signed-in account sends (and types once its
-    // chat is on), never from a device the age gate marked too young. A socket with no `typer` mark sends nothing.
-    const young = ageAnswer(request) === "under";
-    const typer = !!account && isSignedIn(account) && !young;
+    // chat is on). A socket with no `typer` mark sends nothing.
+    const typer = isSignedIn(account);
     // (A resident (residents.ts): its sockets are refused while PAUSE_RESIDENTS is on, and its hello never wakes the engine server.)
     const resident = account?.resident === 1;
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
+    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -886,12 +885,12 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (!atTheDoor(msg)) return;
-    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; young?: boolean; resident?: boolean } | null;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; resident?: boolean } | null;
     // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsPaused(this.env)) return this.refuseResident(ws, attached.playerId);
     // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
-    // guest's socket or a device too young's sends nothing, typed or a quick line, whether or not it said hello and whatever the same
+    // guest's socket sends nothing, typed or a quick line, whether or not it said hello and whatever the same
     // seat's other sockets are. Refused here, before anything is read and before the lobby sees it, and answered on this socket alone.
     if (msg.t === "chat") {
       const no = socketRefusal(attached);
@@ -976,10 +975,10 @@ export class Lobby extends DurableObject<Env> {
       // (the outside review of Dec 3: a signed-out socket's hellos in a loop kept the container up). (Not for a resident: a lobby of
       // residents alone never asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
       if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
-      this.attach(ws, { playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      this.attach(ws, { playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
       core.keepModeSeat(result.playerId, modeSeat);
-      // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
-      // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
+      // (Is the account's chat on: read from a `typer` socket only. Another socket's hello leaves it as it was: the review of
+      // #1228, S1.)
       if (attached?.typer) core.chatTyping(result.playerId, !!joining?.chatOn);
       if (joining) {
         if (joining.owned) core.chatOwned(result.playerId, joining.owned);

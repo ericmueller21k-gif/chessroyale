@@ -2,6 +2,7 @@ import { CAPSULE_TEXT, CHAMPION_LINES, WELCOME_OPEN_XP, capsuleRoll, isChroma, m
 import type { Sql } from "./accounts.ts";
 import { championsOf } from "./champions-schema.ts";
 import { applyOp, cond, keyFor, leg, ledgerAccount, opKeys } from "./ledger.ts";
+import { signedInSql } from "./signed-in.ts";
 
 /**
  * The Welcome Champion Capsule on the server (Dec 21; core champion-capsule.ts says what it is), built as the Welcome Crate is (welcome.ts):
@@ -23,7 +24,7 @@ export const CAPSULE_SCHEMA = [
 ];
 
 /** An account that gets one, in SQL (`?`: its id): signed in with an email or Google, and no resident. (A bot has no account.) */
-const GETS_ONE = "EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL) AND COALESCE(resident, 0) <> 1)";
+const GETS_ONE = `EXISTS (SELECT 1 FROM users WHERE id = ? AND ${signedInSql()} AND COALESCE(resident, 0) <> 1)`;
 
 /**
  * Gives the account its capsule if it's due one: on every profile load, as the Welcome Crate, so accounts from before get theirs on their

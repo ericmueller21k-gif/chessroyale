@@ -68,6 +68,9 @@ const play = (page: Page, code: string, { dropAt = 0, leaveAt = 0 }) =>
     [code, dropAt, leaveAt] as const,
   );
 
+/** A long username (16 letters) nobody else in the run has: they're unique, whatever the case (Dec 24). */
+const own = (name: string) => `${name}${Math.random().toString(36).slice(2, 5).padEnd(3, "x")}`;
+
 test("two players find each other and play two rounds: the same fights for both, one dropping and coming back, one leaving @phone-only", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const other = await browser.newContext();
@@ -113,7 +116,8 @@ test("the screen: both see the same fight and result, each their own side at the
   const bob = await other.newPage();
   await comeIn(page, "ann");
   await comeIn(bob, "bob");
-  expect((await bob.request.patch("/api/me", { data: { name: "QueensideCastler" } })).status()).toBe(200);
+  const bobName = own("QueensideCast");
+  expect((await bob.request.patch("/api/me", { data: { name: bobName } })).status()).toBe(200);
   const pool = `ac-${Date.now().toString(36)}`;
   const [code] = await Promise.all([search(page, pool), search(bob, pool)]);
   await Promise.all([page.goto(`/autochess?game=${code}`), bob.goto(`/autochess?game=${code}`)]);
@@ -123,7 +127,7 @@ test("the screen: both see the same fight and result, each their own side at the
 
   // A name of 16 letters shows whole.
   const name = page.locator(".ac-opp .ac-name");
-  await expect(name).toHaveText("QueensideCastler");
+  await expect(name).toHaveText(bobName);
   expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 
   // Ann buys a piece: it is hers from the server's answer, and Bob sees a circle there, or the piece once it is revealed.
@@ -399,7 +403,8 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   const bob = await (await browser.newContext()).newPage();
   await comeIn(page, "ann");
   await comeIn(bob, "bob");
-  for (const [p, name] of [[page, "KingsideCastler1"], [bob, "QueensideCastler"]] as const) expect((await p.request.patch("/api/me", { data: { name } })).status()).toBe(200);
+  const [annName, bobName] = [own("KingsideCastl"), own("QueensideCast")];
+  for (const [p, name] of [[page, annName], [bob, bobName]] as const) expect((await p.request.patch("/api/me", { data: { name } })).status()).toBe(200);
   const [ann, his] = [await pageAccountId(page), await pageAccountId(bob)];
   expect((await page.request.post("/api/friends/request", { data: { id: his } })).status()).toBe(200);
   expect((await bob.request.post("/api/friends/answer", { data: { id: ann, accept: true } })).status()).toBe(200);
@@ -417,13 +422,13 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
 
   // Invited: the wait says who, their name whole at any width, and nothing has moved.
   await invite(page);
-  await expect(them(page)).toHaveText(/Waiting for\s*QueensideCastler(?!…)/);
+  await expect(them(page)).toHaveText(new RegExp(`Waiting for\\s*${bobName}(?!…)`));
   expect(await placesOf(page)).toEqual(chosen);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.waitForTimeout(300);
   expect(await them(page).locator("[data-fit]").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(box(bob)).toContainText("KingsideCastler1 invited you to play Auto chess", { timeout: 15_000 });
+  await expect(box(bob)).toContainText(`${annName} invited you to play Auto chess`, { timeout: 15_000 });
 
   // Accept, from a bot game that isn't over: it asks first, and Cancel keeps the invite. Then both are in the same game.
   await bob.goto(`/autochess?start&${q}`);
@@ -447,7 +452,7 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   await bob.getByRole("button", { name: "Leave", exact: true }).first().click();
   await bob.getByRole("button", { name: "Leave", exact: true }).last().click();
   await page.getByRole("button", { name: "Play again" }).click({ timeout: 15_000 });
-  await expect(them(page)).toHaveText(/Waiting for\s*QueensideCastler(?!…)/);
+  await expect(them(page)).toHaveText(new RegExp(`Waiting for\\s*${bobName}(?!…)`));
   await expect(box(bob)).toBeVisible({ timeout: 15_000 });
   await answer(bob, "Accept");
   await inGame();
@@ -473,7 +478,7 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   await invite(page);
   await expect(box(bob)).toBeVisible({ timeout: 15_000 });
   await answer(bob, "Decline");
-  await expect(them(page)).toContainText("QueensideCastler declined.", { timeout: 15_000 });
+  await expect(them(page)).toContainText(`${bobName} declined.`, { timeout: 15_000 });
   await page.getByRole("button", { name: "Invite a friend" }).click();
   await expect(page.locator(".fd-sheet").getByRole("button", { name: "Invited" })).toBeDisabled();
   await bob.goto(`/autochess?start&${q}`);
@@ -486,7 +491,7 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   expect((await cy.request.post("/api/friends/answer", { data: { id: his, accept: true } })).status()).toBe(200);
   await bob.reload();
   await bob.getByRole("button", { name: "Invite a friend" }).click();
-  await bob.locator(".fd-sheet .fr-row").filter({ hasNotText: "KingsideCastler1" }).getByRole("button", { name: "Invite", exact: true }).click({ timeout: 15_000 });
+  await bob.locator(".fd-sheet .fr-row").filter({ hasNotText: annName }).getByRole("button", { name: "Invite", exact: true }).click({ timeout: 15_000 });
   await expect(them(bob)).toContainText("Waiting for");
   const open = async () => (await (await cy.request.get("/api/friends")).json()).state.invites.length;
   await expect.poll(open).toBe(1);

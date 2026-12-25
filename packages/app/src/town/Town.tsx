@@ -119,7 +119,6 @@ import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, wh
 import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
-import { tooYoung } from "../account.ts";
 import { lookKey, loopOf, offRide } from "./you-look.ts";
 import { dressed, ride, yourLook, yourPx } from "./you-figure.ts";
 import type { ItemLook } from "@chessroyale/core";
@@ -1868,8 +1867,7 @@ export function TownScreen({
           </div>
         </div>
       </div>
-      {/* A guest's town time is up (Eric, on #542): the app's sheet over the town; Sign up is the app's own sign-in, Back goes home.
-          A device the age gate marked too young can't make an account: Sign up greyed, and why. */}
+      {/* A guest's town time is up (Eric, on #542): the app's sheet over the town; Sign up is the app's own sign-in, Back goes home. */}
       {gated && (
         <div class="fd-sheet-scrim town-gate-scrim">
           <div class="fd-sheet town-gate" role="alertdialog" aria-modal="true" aria-labelledby="town-gate-title" aria-describedby="town-gate-text">
@@ -1877,9 +1875,9 @@ export function TownScreen({
               <h2 id="town-gate-title">{t("town.gateTitle")}</h2>
             </div>
             <p class="fd-sub" id="town-gate-text">
-              {tooYoung() ? t("town.gateYoung") : t("town.gateFree")}
+              {t("town.gateFree")}
             </p>
-            <FdButton primary disabled={tooYoung()} onClick={() => (onSignIn ?? onBack)()}>
+            <FdButton primary onClick={() => (onSignIn ?? onBack)()}>
               <Fit k="town.signUp" />
             </FdButton>
             <FdButton onClick={onBack}><Fit k="town.back" /></FdButton>

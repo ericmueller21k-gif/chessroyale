@@ -10,7 +10,7 @@ import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
+import { askForEmailCode, askForPassword, limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, type Flag } from "../account.ts";
 import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
 import { sayWhy } from "../said.ts";
@@ -498,6 +498,9 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
   const [greyed] = useState(() => vibrationGreyed(hapticWay()));
   const canVibrate = greyed === null;
   const u = profile?.user;
+  const address = u?.email ?? u?.typedEmail ?? null;
+  // (An address its emails could go to: a confirmed one, or Google's.)
+  const mails = !!u?.signedIn && (!!u.email || u.google);
   // (Tests: `data-settled` once the account's answers are in (its profile and then the friends list, or why either failed; none to wait
   // for with accounts off), so the sections that wait on them are drawn: e2e/languages.spec.ts measures the page then, Dec 19. "1": all
   // came; "failed": one didn't, so a section is missing or in trouble, and the page isn't the one to compare.)
@@ -677,7 +680,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
             <div class="fd-toggle">
               <span class="fd-toggle-text">
                 <strong>{t("settings.signedIn")}</strong>
-                <span>{u.google ? `Google${u.email ? ` · ${u.email}` : ""}` : u.email}</span>
+                <span>{u.google ? `Google${u.email ? ` · ${u.email}` : ""}` : (u.email ?? u.name)}</span>
               </span>
               <button
                 type="button"
@@ -693,12 +696,22 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
             </div>
           ) : config.google || config.email ? (
             <div class="fd-panel">
-              <p class="fd-sub">{tooYoung() ? t("settings.guestDevice") : limitedGuest() ? t("signin.guestProfile") : t("settings.guestSignIn")}</p>
+              <p class="fd-sub">{limitedGuest() ? t("signin.guestProfile") : t("settings.guestSignIn")}</p>
               <SignIn google={config.google} email={config.email} next="/settings" />
             </div>
           ) : (
             <p class="fd-note">{t("settings.guestDevice")}</p>
           )}
+          {/* (The password, Dec 24: any signed-in account may have one, with its username. A guest sees it greyed.) */}
+          <div class={`fd-toggle settings-row${u.signedIn ? "" : " disabled"}`}>
+            <span class="fd-toggle-text">
+              <strong>{t("settings.password")}</strong>
+              <span>{t(u.password ? "settings.passwordHas" : "settings.passwordNone")}</span>
+            </span>
+            <button type="button" class="fd-btn small" aria-label={t(u.password ? "settings.passwordChangeIt" : "settings.passwordSetIt")} disabled={!u.signedIn || !config.passwords} onClick={() => askForPassword("settings")}>
+              <Fit k={u.password ? "settings.passwordChange" : "settings.passwordSet"} />
+            </button>
+          </div>
           {/* (Sign out everywhere, Dec 3, the accounts audit: every session of the account ends, this device's too, as after a sign-in on a
               shared computer. Nothing hidden: a guest sees it greyed and can't tap it, as a guest has no other device to sign out.) */}
           <button
@@ -721,15 +734,26 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
         </section>
       )}
       {/* (The two email boxes, Dec 2 (docs/decisions/2026-12-02-email-choices.md): a signed-in account's choices, changed here (the privacy
-          policy says so: the #1130 review's 5). Nothing hidden: a guest sees them greyed, at sign-up's defaults (the first ticked only in
-          the US). Never made: both off.) */}
+          policy says so: the #1130 review's 5). Nothing hidden: greyed and off without an email to send to, a guest's
+          included. Every new account starts with both off, Dec 24.) */}
       {config?.accounts && u && (
         <section class="fd-section">
           <h2 class="fd-label">{t("settings.email")}</h2>
-          <Toggle title={t("settings.emailUpdates")} checked={u.signedIn ? !!profile?.emails?.updates : !!config.updatesTicked} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ updates: on })}>
+          {/* (Your confirmed email, Dec 24: added here by its code, once. The way back to it after "Confirm your email" was closed.) */}
+          <div class={`fd-toggle settings-row${u.signedIn ? "" : " disabled"}`}>
+            <span class="fd-toggle-text">
+              <strong>{t("settings.yourEmail")}</strong>
+              <span class={address ? "settings-address" : undefined}>{address ?? t("settings.yourEmailNone")}</span>
+              {!u.email && u.typedEmail && <span>{t("settings.yourEmailTyped")}</span>}
+            </span>
+            <button type="button" class="fd-btn small" disabled={!u.signedIn || !!u.email || !config.email} onClick={() => askForEmailCode(u.typedEmail ?? "", false)}>
+              <Fit k={u.typedEmail && !u.email ? "settings.yourEmailConfirm" : "settings.yourEmailAdd"} />
+            </button>
+          </div>
+          <Toggle title={t("settings.emailUpdates")} checked={mails && !!profile?.emails?.updates} disabled={!mails} onChange={(on) => void saveEmailChoices({ updates: on })}>
             {t("settings.emailUpdatesInfo")}
           </Toggle>
-          <Toggle title={t("settings.emailOffers")} checked={u.signedIn && !!profile?.emails?.offers} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ offers: on })} />
+          <Toggle title={t("settings.emailOffers")} checked={mails && !!profile?.emails?.offers} disabled={!mails} onChange={(on) => void saveEmailChoices({ offers: on })} />
           <p class="fd-note">{t("settings.emailNote")}</p>
         </section>
       )}

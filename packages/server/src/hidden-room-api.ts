@@ -12,8 +12,8 @@ import { ROOM_LIMITS, type RoomBeat, type RoomLimits, type RoomView } from "./hi
  * POST /api/town/hidden {action, c, r, hidden, room?, limits?} (hidden-room.ts): a device at the Hidden Boss's room in the
  * town. `action`: "enter" (the stairs up: refused at four, with the room's line), "look" (every HIDDEN_ROOM.pollMs while in it: the
  * count, the room's people, your start), "challenge", "cancel", "leave" (the stairs down, back, the town closed), and "fill" ("Fill
- * with 3 bots": admins only, ADMIN_EMAILS, checked here and by the room). Signed-in accounts on a device the age gate didn't mark too
- * young; a guest watches the room but isn't in its count (401). The name and admin come from the account (read at most once a minute).
+ * with 3 bots": admins only, ADMIN_EMAILS, checked here and by the room). Signed-in accounts;
+ * a guest watches the room but isn't in its count (401). The name and admin come from the account (read at most once a minute).
  * An account banned for fair play can't go in or challenge (`enter`, `challenge`: 403 with `banned`, as PLAY's mayPlay answers, so
  * the app shows the ban notice): the same banCheck (the account and the device cookie), at most once a minute per account (review M1).
  *
@@ -32,7 +32,6 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 
 export const SIGN_IN_TO_CHALLENGE = "Sign in to challenge him.";
-export const CHALLENGE_AGE = "Online games are for accounts 13 and older.";
 
 /** The biggest body read. */
 const BODY_MAX = 1024;
@@ -95,13 +94,12 @@ export async function hiddenRoomResponse(
   request: Request,
   sql: Sql,
   hub: RoomHub,
-  a: { token: string | null; device: string | null; tooYoung: boolean; testSwitches: boolean; admin: (email: string | null) => boolean; paused: Pausable | null },
+  a: { token: string | null; device: string | null; testSwitches: boolean; admin: (email: string | null) => boolean; paused: Pausable | null },
   now: number,
 ): Promise<Response> {
   // (Read within the cap, body.ts: a bigger one is never held.)
   const body = await readJson(request, BODY_MAX);
   if (!body) return json({ message: "Too big." }, 413);
-  if (a.tooYoung) return json({ message: CHALLENGE_AGE }, 403);
   const id = await signedInReader(sql, a.token, now);
   if (!id) return json({ message: SIGN_IN_TO_CHALLENGE }, 401);
   const action = ACTIONS.find((x) => x === body.action);

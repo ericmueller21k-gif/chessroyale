@@ -245,7 +245,6 @@ export async function accountHunt(
   };
   async function signIn(b: Browser, email: string) {
     for (let i = 0; i < 6; i++) {
-      await call(b, "/api/auth/age", { oldEnough: true });
       const s = await call(b, "/api/auth/email/start", { email });
       if (s.status >= 500) continue;
       const v = await call(b, "/api/auth/email/verify", { email, code: codes.get(email) });

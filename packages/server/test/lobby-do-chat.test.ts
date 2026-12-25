@@ -64,16 +64,16 @@ async function lobby() {
   const record = () => store.get("lobby") as LobbyRecord;
   /**
    * A socket as the lobby marks it when it opens (lobby-do.ts `fetch`), before any hello. `marks`: a signed-in account's is `typer`; a
-   * device too young's is `young`; a guest's has neither.
+   * guest's has none.
    */
-  const open = (userId: string, marks: { typer?: true; young?: true } = { typer: true }) => {
+  const open = (userId: string, marks: { typer?: true } = { typer: true }) => {
     const ws = new FakeSocket();
     ws.serializeAttachment({ userId, guest: false, banned: false, ...marks });
     sockets.push(ws);
     return ws;
   };
   /** Someone joins on their account's socket, their device asking for `name` (`token`: back to a seat they hold, from another socket). */
-  const join = async (name: string, userId: string, marks: { typer?: true; young?: true } = { typer: true }, token?: string) => {
+  const join = async (name: string, userId: string, marks: { typer?: true } = { typer: true }, token?: string) => {
     const ws = open(userId, marks);
     await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name, device: "computer", ...(token ? { token } : {}) }));
     expect(ws.sent.some((m) => m.t === "welcome")).toBe(true);
@@ -149,7 +149,7 @@ describe("a lobby's Durable Object: chat bans", () => {
 
 /**
  * Who may send in chat is each socket's own mark, set as it opens (typed-chat.ts `socketRefusal`; Dec 3, and the review of #1228, M1 and
- * S1): a guest's socket and a device too young's send nothing, typed or a quick line, whatever the same seat's other sockets are and
+ * S1): a guest's socket sends nothing, typed or a quick line, whatever the same seat's other sockets are and
  * whether or not the socket said hello. Each refusal goes to the socket that sent, and nothing reaches the lobby.
  */
 describe("a lobby's Durable Object: who may send in chat is each socket's own", () => {
@@ -162,15 +162,11 @@ describe("a lobby's Durable Object: who may send in chat is each socket's own", 
     return id;
   };
 
-  it("a guest's socket and a device too young's send nothing, typed or a quick line, before or after turning chat on; they read", async () => {
+  it("a guest's socket sends nothing, typed or a quick line, before or after turning chat on; it reads", async () => {
     const L = await lobby();
     const a = await L.join("Ann", await chatter(L, "Ann"));
     const g = await L.join("Gus", (await createGuest(L.sql, Date.now(), "Gus")).user.id, {});
-    const k = await L.join("Kid", await chatter(L, "Kid"), { young: true });
-    for (const [ws, why] of [
-      [g, "Sign in to chat."],
-      [k, "Chat is read-only."],
-    ] as const) {
+    for (const [ws, why] of [[g, "Sign in to chat."]] as const) {
       await L.say(ws, "gg");
       await L.say(ws, "px-crown");
       await L.type(ws, "hello");
@@ -181,53 +177,50 @@ describe("a lobby's Durable Object: who may send in chat is each socket's own", 
       expect(L.told(ws)).toEqual([why, why, why, why, why]);
     }
     expect(L.heard(a)).toEqual([]);
-    // They read what a player types, as anyone with chat on.
+    // It reads what a player types, as anyone with chat on.
     await L.type(a, "hi all");
     expect(L.heard(g)).toEqual(["hi all"]);
-    expect(L.heard(k)).toEqual(["hi all"]);
   });
 
-  it("two sockets on one seat (S1): the too-young device's sends nothing whichever said hello last, and never stops the other typing", async () => {
+  it("two sockets on one seat (S1): the unmarked one sends nothing whichever said hello last, and never stops the other typing", async () => {
     vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
     const L = await lobby();
     const a = await L.join("Ann", await chatter(L, "Ann"));
     await L.send(a, { t: "chatPrefs", typed: true });
     const kid = await chatter(L, "Kid");
-    // The too-young device first, then the same account from a device that isn't (a typer's hello last).
-    const young = await L.join("Kid", kid, { young: true });
-    const other = await L.join("Kid", kid, { typer: true }, L.seat(young).token);
-    expect(L.seat(other).playerId).toBe(L.seat(young).playerId);
-    await L.type(young, "from the young socket");
-    await L.say(young, "gg");
-    expect(L.told(young)).toEqual(["Chat is read-only.", "Chat is read-only."]);
+    // The unmarked socket first, then the same account's marked one (a typer's hello last).
+    const bare = await L.join("Kid", kid, {});
+    const other = await L.join("Kid", kid, { typer: true }, L.seat(bare).token);
+    expect(L.seat(other).playerId).toBe(L.seat(bare).playerId);
+    await L.type(bare, "from the unmarked socket");
+    await L.say(bare, "gg");
+    expect(L.told(bare)).toEqual(["Sign in to chat.", "Sign in to chat."]);
     // (Its refusals are its own: the other device hears none of them, and Ann hears nothing.)
     expect(L.refused(other)).toEqual([]);
     expect(L.heard(a)).toEqual([]);
     await L.type(other, "from the other device");
     expect(L.heard(a)).toEqual(["from the other device"]);
-    // The reverse: a too-young device's hello last. It still sends nothing, and the other device still types.
-    const late = await L.join("Kid", kid, { young: true }, L.seat(young).token);
+    // The reverse: an unmarked socket's hello last. It still sends nothing, and the other device still types.
+    const late = await L.join("Kid", kid, {}, L.seat(bare).token);
     vi.advanceTimersByTime(5_000);
-    await L.type(late, "from the late young socket");
+    await L.type(late, "from the late unmarked socket");
     await L.say(late, "wow");
-    expect(L.told(late)).toEqual(["Chat is read-only.", "Chat is read-only."]);
+    expect(L.told(late)).toEqual(["Sign in to chat.", "Sign in to chat."]);
     await L.type(other, "still typing");
     expect(L.refused(other)).toEqual([]);
     expect(L.heard(a)).toEqual(["from the other device", "still typing"]);
   });
 
-  it("a socket that never said hello sends nothing (M1): a guest's or a too-young device's is told why, a typer's has no seat yet", async () => {
+  it("a socket that never said hello sends nothing (M1): a guest's is told why, a typer's has no seat yet", async () => {
     const L = await lobby();
     const a = await L.join("Ann", await chatter(L, "Ann"));
     const kid = await chatter(L, "Kid");
-    const k = L.open(kid, { young: true });
     const g = L.open(kid, {});
     const t = L.open(kid);
-    for (const ws of [k, g, t]) {
+    for (const ws of [g, t]) {
       await L.say(ws, "gg");
       await L.type(ws, "hello");
     }
-    expect(L.told(k)).toEqual(["Chat is read-only.", "Chat is read-only."]);
     expect(L.told(g)).toEqual(["Sign in to chat.", "Sign in to chat."]);
     expect(t.sent).toEqual([]);
     expect(L.heard(a)).toEqual([]);

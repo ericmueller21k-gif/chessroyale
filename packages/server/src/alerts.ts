@@ -471,7 +471,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     ...(fair ? [fair] : []),
     ...(chatWaiting ? [`💬 ${chatReportsLine(chatWaiting)} <${new URL(ALERTS.opsPage).origin}/admin/fairplay>`] : []),
     ...(cupWaiting.length ? [`**Weekly Cup:** waiting for sign-off: ${cupWaiting.map((e) => `${e.id} (over since ${central(e.ended_at ?? e.starts_at, { weekday: "short", hour: "numeric", minute: "2-digit" })} Central)`).join(", ")}. Nothing is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`] : []),
-    ...(stuck?.n ? [`**Closed accounts:** ${stuck.n} past their ${PAYMENTS.closed.keepDays} days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <${new URL(ALERTS.opsPage).origin}/admin/payments>`] : []),
+    ...(stuck?.n ? [`**Closed accounts:** ${stuck.n} past their days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <${new URL(ALERTS.opsPage).origin}/admin/payments>`] : []),
     `**Engine server:** ${h.engine.on ? "on" : "off"}, ${h.engine.searches} of ${h.engine.cap} searches today${h.engine.lastFail && now - h.engine.lastFail.at < DAY ? `, last failure ${clock(h.engine.lastFail.at)}` : ""}${h.engine.recluse.noResults || h.engine.recluse.noResultsYesterday ? `; the Hidden Boss's fights with no result (UTC days): yesterday ${h.engine.recluse.noResultsYesterday}, today so far ${h.engine.recluse.noResults}` : ""}. **Fair play's re-checks:** ${h.fairplay.searches} of ${h.fairplay.cap}.`,
     replaysLine(replays, dropped.reduce((t, d) => t + d.n, 0)),
     `<${ALERTS.opsPage}>`,

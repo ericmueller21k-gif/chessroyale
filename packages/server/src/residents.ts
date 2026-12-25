@@ -44,6 +44,7 @@ import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host
 import { applyOp, keyFor, leg, ledgerAccount } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
 import { replayList, replayQueue, replayVerdict } from "./judge-replays.ts";
+import { claimIfFree } from "./names.ts";
 
 export { RESIDENTS_PAUSED };
 
@@ -287,6 +288,7 @@ export async function residentAccount(
   const made = await sql.first<{ id: string; resident: number | null }>("SELECT id, resident FROM users WHERE email = ?", email);
   if (!made || made.resident !== 1) return { error: "that address belongs to an account that isn't a resident", status: 409 };
   if (made.id !== id) return { user: (await getUser(sql, made.id))!, created: false, seeded: [] };
+  await claimIfFree(sql, clean, id, now);
   const l = look && typeof look === "object" ? (look as { pawn?: unknown; icon?: unknown }) : {};
   const user = l.pawn !== undefined || l.icon !== undefined ? await updateProfile(sql, id, { pawn: l.pawn, icon: l.icon }) : (await getUser(sql, id))!;
   const seeded = await seedLocker(sql, id, now, rng);

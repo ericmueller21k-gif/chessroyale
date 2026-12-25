@@ -25,6 +25,7 @@ import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
 import { liveHub } from "./live-hub.ts";
 import { dataActions } from "./payments-admin.ts";
 import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
+import { isSignedIn } from "./signed-in.ts";
 
 export interface AdminEnv extends AccountEnv {
   /**
@@ -628,18 +629,18 @@ export interface CaseDetail {
  * town chat line (the words are for a moderator to read; the reviewer leaves those cases to a person anyway).
  */
 export async function caseDetail(sql: Sql, userId: string, opts: { email: boolean; lines?: boolean; limit?: number; now?: number } = { email: false }): Promise<CaseDetail | null> {
-  const found = await sql.first<{ id: string; name: string; created_at: number; email: string | null; google_sub: string | null; resident: number | null; duel_rating: number | null }>(
-    "SELECT u.id, u.name, u.created_at, u.email, u.google_sub, u.resident, r.rating AS duel_rating FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.id = ?",
+  const found = await sql.first<{ id: string; name: string; created_at: number; email: string | null; google_sub: string | null; pass_at: number | null; resident: number | null; duel_rating: number | null }>(
+    "SELECT u.id, u.name, u.created_at, u.email, u.google_sub, u.pass_at, u.resident, r.rating AS duel_rating FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.id = ?",
     userId,
   );
   // A deleted account whose fair-play file outlives it (banned or in review; account-data.ts): its case, log and
   // device markers, under its old id.
   const kept = found ? null : await caseOf(sql, userId);
   if (!found && !kept) return null;
-  const u = found ?? { id: userId, name: DELETED_NAME, created_at: null, email: null, google_sub: null };
+  const u = found ?? { id: userId, name: DELETED_NAME, created_at: null, email: null, google_sub: null, pass_at: null };
   const online = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM results WHERE user_id = ? AND online = 1", userId))?.n ?? 0;
-  const reports = await sql.all<{ at: number; reason: string; match: string | null; line: string | null; line_at: number | null; lines: string | null; id: string; name: string; email: string | null; google_sub: string | null }>(
-    `SELECT r.at, r.reason, r.match, r.line, r.line_at, r.lines, u.id, u.name, u.email, u.google_sub FROM reports r JOIN users u ON u.id = r.reporter
+  const reports = await sql.all<{ at: number; reason: string; match: string | null; line: string | null; line_at: number | null; lines: string | null; id: string; name: string; email: string | null; google_sub: string | null; pass_at: number | null }>(
+    `SELECT r.at, r.reason, r.match, r.line, r.line_at, r.lines, u.id, u.name, u.email, u.google_sub, u.pass_at FROM reports r JOIN users u ON u.id = r.reporter
      WHERE r.target = ? ORDER BY r.at DESC LIMIT 100`,
     userId,
   );
@@ -669,7 +670,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   const pointsBack = await pointsBackOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
   return {
-    player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: !!(u.email || u.google_sub), email: opts.email ? u.email : null, onlineMatches: online },
+    player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: isSignedIn(u), email: opts.email ? u.email : null, onlineMatches: online },
     case: theCase,
     reports: reports.map((r) => ({
       at: r.at,
@@ -677,7 +678,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
       match: r.match,
       ...(opts.lines && r.line !== null && r.line_at !== null ? { line: { text: r.line, at: r.line_at } } : {}),
       ...(opts.lines ? heldOf(r) : {}),
-      reporter: { id: r.id, name: r.name, signedIn: !!(r.email || r.google_sub) },
+      reporter: { id: r.id, name: r.name, signedIn: isSignedIn(r) },
     })),
     matches: matches.map((m) => ({
       lobby: m.lobby,
@@ -1359,7 +1360,7 @@ ${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.
   // (The games there are come first.)
   return `<p><a href="/admin/fairplay">← Fair play</a></p><h1>${esc(d.player.name)}</h1>
 ${note ? `<div class="card">${esc(note)}</div>` : ""}
-<p class="muted">${esc(d.player.id)} · ${d.player.joinedAt === null ? "the account was deleted; its fair-play file is kept" : `${d.player.signedIn ? esc(d.player.email ?? "signed in (Google)") : "guest"} · joined ${when(d.player.joinedAt)}`} · ${d.player.onlineMatches} online matches</p>
+<p class="muted">${esc(d.player.id)} · ${d.player.joinedAt === null ? "the account was deleted; its fair-play file is kept" : `${d.player.signedIn ? esc(d.player.email ?? "signed in, no email") : "guest"} · joined ${when(d.player.joinedAt)}`} · ${d.player.onlineMatches} online matches</p>
 <div class="card sum">${esc(caseLine(d, bosses.flag, [claus, present].some((h) => h?.status === "held"), now))} <a href="#decide">Decide</a></div>
 <div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}${(c.reason ?? "").length > LONG_REASON ? `<details><summary>The full reason</summary>${esc(c.reason)}</details>` : `<br>${esc(c.reason)}`}` : ""}</div>
 ${pointsBackCard(d.pointsBack)}

@@ -3,6 +3,7 @@ import type { Sql } from "./accounts.ts";
 import { capsuleState } from "./champion-capsule.ts";
 import { applyOp, cond, leg, ledgerAccount, type LedgerAccount } from "./ledger.ts";
 import { FINISHED_SQL, accountRow, orElse, resultSums } from "./reads.ts";
+import { ACCOUNT_SIGNED_IN } from "./signed-in.ts";
 
 /**
  * The HunChess Welcome Crates on the server (Eric, Nov 6; core's welcome.ts; docs/decisions/2026-11-06-welcome-crate.md): "the first
@@ -58,7 +59,6 @@ const crateRows = (sql: Sql, userId: string) =>
   );
 
 /** A signed-in account (an email or a Google account: never a guest), in SQL (`?`: its id). */
-const SIGNED_IN = "EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))";
 
 /**
  * Grants every Welcome Crate this account has earned and hasn't got (WELCOME_GIFT.milestones: the first, keyed 5, on its first visit
@@ -75,7 +75,7 @@ export async function grantWelcomeCrate(sql: Sql, userId: string, now: number, f
   const had = new Set((await crateRows(sql, userId)).map((r) => r.milestone));
   const due = WELCOME_GIFT.milestones.filter((m) => !had.has(m));
   if (!due.length) return [];
-  const games = finished ? await finished() : ((await sql.first<{ n: number }>(`SELECT ${FINISHED_GAMES_SQL} AS n WHERE ${SIGNED_IN}`, userId, userId, userId))?.n ?? null);
+  const games = finished ? await finished() : ((await sql.first<{ n: number }>(`SELECT ${FINISHED_GAMES_SQL} AS n WHERE ${ACCOUNT_SIGNED_IN}`, userId, userId, userId))?.n ?? null);
   const earned = due.filter((m) => games !== null && games >= welcomeGamesNeeded(m));
   const me = earned.length ? await ledgerAccount(sql, userId) : null;
   const granted: number[] = [];
@@ -85,7 +85,7 @@ export async function grantWelcomeCrate(sql: Sql, userId: string, now: number, f
       reason: "welcome",
       now,
       when: cond(
-        `${SIGNED_IN} AND ${FINISHED_GAMES_SQL} >= ? AND NOT EXISTS (SELECT 1 FROM welcome_crates WHERE user_id = ? AND milestone = ?)`,
+        `${ACCOUNT_SIGNED_IN} AND ${FINISHED_GAMES_SQL} >= ? AND NOT EXISTS (SELECT 1 FROM welcome_crates WHERE user_id = ? AND milestone = ?)`,
         userId,
         userId,
         userId,

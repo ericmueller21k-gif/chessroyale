@@ -3,7 +3,7 @@ import { clockLocale, t, type Key } from "../i18n/index.ts";
 import { sayWords } from "../say-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, GLOBAL_CHAT, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
-import { account, limitedGuest, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
+import { account, limitedGuest, onAccountChange, refreshChatStanding } from "../account.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { chatBlockNow, chatBlockText } from "../chat-mod.ts";
 import { TYPE_LOCK_TEXT, chatOn, onChatOn, setChatOn } from "../chat-on.ts";
@@ -18,8 +18,7 @@ import { GearIcon } from "./MatchMenu.tsx";
  * The global chat, in the computer's right column on every front-door page (home, the queue, the town and its rooms, the pages):
  * Eric's approved mockup (Nov 7, notes/briefs/assets/chat-column-*.png). "GLOBAL CHAT" with its gear (chat on or off, unmute), the
  * lines (a name in its color, the time, the words with our pixel emoji), and the band at the foot: "Send a message" and the emoji
- * button. Typed chat (CHAT_TYPED): signed-in players type; guests read; a device the age gate marked too young keeps the quick
- * chips (and gets no typed lines); chat is off until you turn it on (the one-time notice). One message every 5 s, and the server's
+ * button. Typed chat (CHAT_TYPED): signed-in players type; guests read; chat is off until you turn it on (the one-time notice). One message every 5 s, and the server's
  * cap: "Chat is busy, try again." docs/decisions/2026-11-07-typed-chat-column.md.
  */
 
@@ -60,7 +59,7 @@ function Row({ line, you, onName }: { line: GlobalLine; you: boolean; onName: (l
   );
 }
 
-/** The quick chips (CHAT_TYPED off; a device answered too young reads since Dec 3): the Lobby / Yours / Emoji tabs of before Nov 7. */
+/** The quick chips (CHAT_TYPED off): the Lobby / Yours / Emoji tabs of before Nov 7. */
 type Tab = "lobby" | "lines" | "emoji";
 const TABS: { id: Tab; label: Key }[] = [
   { id: "lobby", label: "chat.tabLobby" },
@@ -171,12 +170,11 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
     };
   }, [gear]);
   const guest = !p?.user.signedIn;
-  const young = tooYoung();
   const banned = guest ? null : chatBlockNow(now);
   useEffect(() => void (banned && refreshChatStanding()), [!!banned]);
   const busy = waitS > 0 || globalChat.sending;
   const muted = globalChat.mutedCount();
-  // (The field for everyone since Dec 3; a device answered too young reads, as a guest does. The chips only with CHAT_TYPED off.)
+  // (The field for everyone since Dec 3; a guest reads. The chips only with CHAT_TYPED off.)
   const typing = CHAT_TYPED;
   const send = async () => {
     const text = draft.trim();
@@ -187,7 +185,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
     field.current?.focus();
   };
   // Why the field can't send, in its place (the band keeps its place and size whatever the state).
-  const why = known === null ? "" : !on ? t("chat.off") : young ? TYPE_LOCK_TEXT.young : guest ? t("chat.signInRead") : banned ? chatBlockText(banned) : null;
+  const why = known === null ? "" : !on ? t("chat.off") : guest ? t("chat.signInRead") : banned ? chatBlockText(banned) : null;
 
   // (A guest where sign-in is set up has no chat, Dec 14: the panel greyed in place, any tap in it the sign-up prompt; nothing is read.)
   const locked = limitedGuest();
@@ -333,7 +331,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
             void send();
           }}
         >
-          {guest && !young && on && onSignIn ? (
+          {guest && on && onSignIn ? (
             <button type="button" class="gchat-field gchat-signin" onClick={onSignIn}>
               {t("chat.signInRead")}
             </button>

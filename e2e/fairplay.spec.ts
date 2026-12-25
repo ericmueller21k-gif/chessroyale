@@ -62,13 +62,13 @@ async function emailSignIn(page: Page, email: string, code: string) {
   const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:${code}`).digest("hex");
   await localSql(page, `INSERT OR REPLACE INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', 'e2e', ${at + 600_000}, 0, ${at}, ${at}, 1)`);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.getByRole("button", { name: "I already have an account" }).click();
+  await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
-  // (Dec 4: the landing asks the age question before it sends; "I already have an account" goes on without it, as Sign in does.)
-  await page.getByRole("button", { name: "I already have an account" }).click();
   await page.getByLabel("6-digit code").fill(code);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban line; every URL and API route answers only it; signing in again is refused with no session; a lifted ban signs in as before", async ({ page, browser }) => {
@@ -77,9 +77,8 @@ test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban 
   await page.goto("/?debug");
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   const id = await myId(page);
-  // Signed in (an email on the account, its holder old enough), home open in this tab.
+  // Signed in (an email on the account), home open in this tab.
   await asSignedIn(page, "banny");
-  await localSql(page, "UPDATE users SET age_ok_at = 1 WHERE id = ?", id);
   const { email } = (await localSql<{ email: string }>(page, "SELECT email FROM users WHERE id = ?", id))[0]!;
   await page.reload();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
@@ -131,10 +130,13 @@ test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban 
   // The account's own sign-in cookie never gets it past: a session of its own (the mark cleared) is refused, and ended.
   const token = `e2e${Date.now().toString(36)}${"x".repeat(30)}`;
   await localSql(page, "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", createHash("sha256").update(token).digest("hex"), id, Date.now(), Date.now() + 86_400_000);
+  // (From a plain page, where no late answer to the app's page can take the new cookie away; then the app is opened once, since a second
+  // load could cut the first one's ban answer off between the session's end and the browser's mark.)
+  await page.goto("/robots.txt");
+  await page.evaluate(() => localStorage.clear());
   await page.context().clearCookies();
   await page.context().addCookies([{ name: "hc_session", value: token, url: page.url() }]);
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto("/faq");
   await onlyTheBan(page);
   expect(await localSql(page, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", id)).toEqual([{ n: 0 }]);
 

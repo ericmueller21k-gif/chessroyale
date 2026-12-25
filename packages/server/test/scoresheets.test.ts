@@ -314,7 +314,7 @@ describe("counts by game: written once, a ban's take-back, the fold, a deleted c
     await sql.batch(countStatements(bo, "g", T0, { [kind]: { count: 1, moves: 0, checks: 0 } }));
     await sql.run("UPDATE etching_games SET user_id = ? WHERE user_id = ?", ann, bo);
     await sql.batch(countStatements(ann, "g", T0, { [kind]: { count: 1, moves: 0, checks: 0 } }));
-    const dl = (await accountDownload(sql, (await sql.first<{ id: string; name: string; icon: string; email: string; google_sub: null; created_at: number }>("SELECT * FROM users WHERE id = ?", ann))!, T0)) as {
+    const dl = (await accountDownload(sql, (await sql.first<{ id: string; name: string; icon: string; email: string; google_sub: null, pass_at: null; created_at: number }>("SELECT * FROM users WHERE id = ?", ann))!, T0)) as {
       scoresheets: { etchings: unknown[]; forges: unknown[]; games: unknown[] };
     };
     expect(dl.scoresheets.etchings).toHaveLength(1);

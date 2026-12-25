@@ -30,6 +30,24 @@ export class RateLimiter {
   }
 }
 
+/**
+ * What a caller's address is counted by, or null without one: an IPv4 address whole (also one written inside IPv6), and an IPv6 address by its
+ * network, its first four groups.
+ */
+export function networkOf(ip: string | null): string | null {
+  if (!ip?.includes(":")) return ip || null;
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
+  const bare = ip.replace(/%.*$/, "");
+  const text = dotted ? bare.slice(0, -dotted[0].length) + [0, 2].map((i) => (Number(dotted[i + 1]) * 256 + Number(dotted[i + 2])).toString(16)).join(":") : bare;
+  const [head, tail] = text.split("::").map((half) => (half ? half.split(":") : []));
+  const groups = (tail ? [...head!, ...Array<string>(Math.max(0, 8 - head!.length - tail.length)).fill("0"), ...tail] : head!).map((g) => parseInt(g, 16));
+  if (groups.length !== 8 || groups.some((g) => !(g >= 0 && g <= 0xffff))) return ip;
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) return [groups[6]! >> 8, groups[6]! & 255, groups[7]! >> 8, groups[7]! & 255].join(".");
+  return `${groups.slice(0, 4).map((g) => g.toString(16)).join(":")}::/64`;
+}
+/** The network a request came from, by the address Cloudflare gives it: every limit's key for a caller. */
+export const callerNetwork = (request: Request): string | null => networkOf(request.headers.get("cf-connecting-ip"));
+
 const L = CAPACITY.rateLimits;
 const perIp = new RateLimiter(L.perIp.limit, L.perIp.windowMs);
 const perUser = new RateLimiter(L.perUser.limit, L.perUser.windowMs);

@@ -486,7 +486,7 @@ describe("the player search (the friends page, Eric, Nov 11)", () => {
     for (const id of ids.slice(-8)) await sql.run("UPDATE users SET email = ? WHERE id = ?", `${id}@example.com`, id);
     for (const signIn of [false, true]) {
       const plan = (await sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${searchSql(signIn)}`, ...searchParams("pl", ids[0]!))).map((p) => p.detail).join(" | ");
-      expect(plan).toMatch(new RegExp(`SEARCH u USING INDEX ${signIn ? "users_name_signed" : "users_name"} \\(name>\\? AND name<\\?\\)`));
+      expect(plan).toMatch(new RegExp(`SEARCH u USING INDEX ${signIn ? "users_name_account" : "users_name"} \\(name>\\? AND name<\\?\\)`));
       expect(plan).not.toMatch(/SCAN u\b/);
       // (No sort after the read: LIMIT stops the range after its first rows.)
       expect(plan).not.toMatch(/TEMP B-TREE/);

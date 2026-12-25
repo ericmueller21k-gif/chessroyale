@@ -403,7 +403,7 @@ describe("review round (Nov 13): a ban at his door, a start racing a cancel or a
     const asked: string[] = [];
     const hub: RoomHub = { hiddenRoom: async (a) => (asked.push(`${a.name} ${a.action}`), new HiddenRooms().view(a.id, a.room, 0)) };
     const post = (who: { token: string }, action: RoomAction, now: number, device: string | null = null) =>
-      hiddenRoomResponse(new Request("https://hunchess.test/api/town/hidden", { method: "POST", body: JSON.stringify({ action }) }), sql, hub, { token: who.token, device, tooYoung: false, testSwitches: false, admin: () => false, paused: null }, now);
+      hiddenRoomResponse(new Request("https://hunchess.test/api/town/hidden", { method: "POST", body: JSON.stringify({ action }) }), sql, hub, { token: who.token, device, testSwitches: false, admin: () => false, paused: null }, now);
     for (const action of ["enter", "challenge"] as const) {
       const r = await post(bo, action, 2000, "device-of-bo-0001");
       expect(r.status).toBe(403);

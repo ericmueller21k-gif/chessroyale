@@ -40,6 +40,8 @@ import { PartySheet } from "./screens/SquadsParty.tsx";
 import { VoteScreen } from "./screens/Vote.tsx";
 import { ClawMachine } from "./claw/ClawMachine.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
+import { EditSheet } from "./screens/PlayerProfile.tsx";
+import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage, heldWhy } from "./components/Trade.tsx";
@@ -60,6 +62,8 @@ import type { ShownModeRank } from "./ranked.ts";
 import type { FloorPlay } from "./tower.ts";
 
 const noop = () => undefined;
+/** Whose edit sheet the name-change scenes draw (the longest name). */
+const SHEET_USER = { id: "you", name: "Knightrider12345", icon: "pawn", signedIn: true, email: null, google: false };
 /** The side menu's taps (a computer's game frame): nowhere to go in a scene. */
 const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
@@ -769,7 +773,11 @@ export const VIEWS: Record<string, () => VNode> = {
   crowdVote: () => <CrowdVoteScene />,
   claw: () => <ClawMachine onClose={noop} />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
-  trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
+  trialEnded: () => <TrialEnded onSignUp={() => undefined} onSignIn={() => undefined} />,
+  // (Dec 24: the username step of an account made with Google or a code, and the edit sheet before and after the one name change.)
+  pickName: () => <PickName />,
+  editName: () => <EditSheet user={{ ...SHEET_USER }} onClose={noop} />,
+  editNameUsed: () => <EditSheet user={{ ...SHEET_USER, nameUsed: true }} onClose={noop} />,
   // (The loading view, Dec 17: the Weekly Cup's page while it loads, held there; components/PageLoading.tsx.)
   loadingCup: () => (
     <FrontFrame page="events" nav={NO_NAV}>

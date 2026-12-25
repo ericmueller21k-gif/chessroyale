@@ -91,6 +91,8 @@
   "profile.tierNotYet": "Boss tier {n}: not yet",
   "profile.beaten": "beaten",
   "profile.nameHeld": "A moderator reset your name and icon, so you can't change them.",
+  "profile.nameOnce": "You can change your name once.",
+  "profile.nameUsed": "You've used your one name change.",
   "profile.edit": "Edit name & icon",
   "profile.yourName": "Your name",
   "profile.saveName": "Save name",

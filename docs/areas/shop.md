@@ -30,7 +30,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   second confirmation moves every copy in one batch (ledger.ts `moveCopiesStatements`, op `trade:<id>:<version>`: a leg out of the giver,
   a leg into the receiver, guarded on each copy still its giver's, the trade's version, both Ready, the other's confirmation, still friends,
   neither closed nor banned; worn copies taken off; `items.got_at` set). A copy that moved meanwhile moves nothing and is taken out of any
-  other open trade. Holds (core `traderHold`, `copyHold`; an admin skips the device, way-in and new-account waits while the switch is off): an email on the account, a device signed in `sessionHours` (72), no email or
+  other open trade. Holds (core `traderHold`, `copyHold`; an admin skips the device, way-in and new-account waits while the switch is off): a confirmed email on the account (`users.email`; one typed and not confirmed doesn't count), a device signed in `sessionHours` (72), no email or
   Google added in `wayInDays` (7, `users.way_in_at`), an account made `newAccountDays` (7) ago (these waits run at once: the one that ends last counts), coins not below zero (the hold's line; to the
   friend it's only never Ready, `isReady`; the move's batch checks both wallets: [Dec 25](../decisions/2026-12-25-trades-before-opening.md)), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
   waits `receivedDays` (7), an account on a payments hold can't trade (Dec 23: `TRADE_LINES.accountHeld`; the other player isn't told why). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
@@ -51,7 +51,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   stay), on a phone the whole screen. YOU GIVE and <NAME> GIVES side by side, each with its Ready, in fixed slots; your locker under them,
   where a tap puts a copy in or takes it out (each side adds only its own); a copy that can't go in stays in place, greyed, with "Tradeable
   <day>" or "Can't be traded" over its picture's foot, never its name (admin copies too), and a tap says why (`whys`, `heldWhy`). The line under the sides says when
-  the friend has no email or hasn't pressed Ready (`pageLine`), never another reason. Both Ready: "Check your trade" lists what each gets, "Trades are final.", Back (un-Ready)
+  the friend has no confirmed email or hasn't pressed Ready (`pageLine`), never another reason. Both Ready: "Check your trade" lists what each gets, "Trades are final.", Back (un-Ready)
   or Confirm; a gift reads "Gift to <name>" / "Ready to send" / "Send gift", and the receiver's "A gift from <name>" / "Accept gift". The page
   asks `GET /api/trades/ID/pulse` every `TRADES.pollMs` and reads the trade again only when it moved; each change tells the other's app at
   once (the live line's inbox). The Handbook's **Trades** section and the terms' lines show once `TRADES.enabled` is on (only what's live).

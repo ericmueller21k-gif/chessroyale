@@ -8,7 +8,7 @@ import { cachedUserId } from "./presence.ts";
 import { BANNED_FROM_CHAT, CHAT_NOT_ON } from "./global-chat-api.ts";
 import { TOWN_CHAT_ROOM, TOWN_INPUT_MAX, TOWN_TOO_LONG, tidyColor, townSince, type ChallengeNote, type TownLine, type TownPost, type TownSender, type TownSlice, type TownSnapshot } from "./town-chat.ts";
 import type { LiveHub } from "./live-hub.ts";
-import { TYPED_AGE } from "./typed-chat.ts";
+import { isSignedIn, type WaysIn } from "./signed-in.ts";
 
 /**
  * The town square's typed chat over HTTP (town-chat.ts is the room). Reading rides on the live line's poll
@@ -16,8 +16,8 @@ import { TYPED_AGE } from "./typed-chat.ts";
  * POST /api/town/chat {text}; a moderator takes a line out with POST /api/town/chat/remove {n}; a report of a line is
  * fair play's POST /api/report with the line's number (api.ts reads the line from the room).
  *
- * Who may: a signed-in account (an email or Google: accounts are 13 and older), always, even where signing in isn't
- * set up (local runs), and never from a device the age gate marked too young. Guests never get players' lines.
+ * Who may: a signed-in account (accounts are 13 and older), always, even where signing in isn't
+ * set up (local runs). Guests never get players' lines.
  * docs/decisions/2026-10-28-town-chat-typing.md.
  */
 
@@ -25,10 +25,6 @@ import { TYPED_AGE } from "./typed-chat.ts";
 export type TownHub = Pick<LiveHub, "townRead" | "townPost" | "townLine" | "townRemove" | "townChallenge">;
 
 export const SIGN_IN_TO_TOWN_CHAT = "Sign in to chat with other players.";
-/** A too-young device's send: every chat's words for it, which never ask a child to sign in or to change their age (Dec 3). */
-export const TOWN_CHAT_AGE = TYPED_AGE;
-/** A too-young device's report of chat (a town line, or what a player typed): it reads chat and reports none of it (the review of #1228, S3). */
-export const CHAT_REPORT_AGE = "You can't report chat on this device.";
 export const TOWN_CHAT_PAUSED = pausedLine("town-chat");
 
 /**
@@ -74,15 +70,15 @@ const forced = new Map<string, number>();
 /** The most a send's body may be (bytes): an 80-character message is far less; anything bigger never reaches the hub. */
 export const TOWN_BODY_MAX = 8192;
 
-/** Whether this user may chat in the town: signed in (an email or Google). */
-export const mayTownChat = (user: Pick<User, "email" | "google_sub"> | null) => !!(user && (user.email || user.google_sub));
+/** Whether this user may chat in the town: signed in. */
+export const mayTownChat = (user: WaysIn | null) => isSignedIn(user);
 
 /** The signed-in account behind a session token (this instance's caches, else one or two D1 reads), or null. */
 export async function signedInReader(sql: Sql, token: string | null | undefined, now: number): Promise<string | null> {
   const id = await cachedUserId(sql, token, now);
   if (!id) return null;
   if ((signed.get(id) ?? 0) > now) return id;
-  const row = await sql.first<{ email: string | null; google_sub: string | null }>("SELECT email, google_sub FROM users WHERE id = ?", id);
+  const row = await sql.first<WaysIn>("SELECT email, google_sub, pass_at FROM users WHERE id = ?", id);
   if (!mayTownChat(row)) return null;
   if (signed.size >= SIGNED_MAX) signed.delete(signed.keys().next().value!);
   signed.set(id, now + SIGNED_MS);
@@ -158,10 +154,9 @@ export async function townOpenParties(hub: Pick<TownHub, "townRead">, listing: T
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 
-/** Who's asking, as the routes need it: the account, whether this device answered "too young", and the switch. */
+/** Who's asking, as the routes need it: the account, and the switch. */
 export interface TownAsker {
   user: User;
-  tooYoung: boolean;
   paused: boolean;
   /** The test switches are on here (TEST_SWITCHES): a body's `townroom` picks the test's own room. */
   testSwitches?: boolean;
@@ -169,8 +164,6 @@ export interface TownAsker {
 
 /** Why this asker can't send or read players' lines (a response to give), or null when they may. */
 function refusal(a: TownAsker): Response | null {
-  // (A device too young first, signed in or not, as the global chat's: its words never ask a child to sign in.)
-  if (a.tooYoung) return json({ message: TOWN_CHAT_AGE }, 403);
   if (!mayTownChat(a.user)) return json({ message: SIGN_IN_TO_TOWN_CHAT }, 401);
   if (a.paused) return json({ message: TOWN_CHAT_PAUSED, paused: "town-chat" }, 503);
   return null;
@@ -239,7 +232,7 @@ export async function townPartyPoster(sql: Sql, userId: string, now: number, pau
  * A boss challenged from the town (Eric, Nov 2: the server's own lines in the town's chat, "Ann challenged Alfil!" and "Ann beat
  * Alfil!"): its battle started (POST /api/boss/solo/start {town: boss}) or that battle finished (POST /api/boss/solo/finish
  * {battle, outcome}, once: the battle is taken off in one statement first). Only for a player who may be in the town's chat
- * (signed in, not on a device marked too young, not banned or chat-banned, the chat not paused); the name is the account's (a
+ * (signed in, not banned or chat-banned, the chat not paused); the name is the account's (a
  * name the filter refuses goes out as "Player"). The room keeps the no-spam rule (one unfinished start line at a time). What the
  * server knows: the account, that this battle was started as that challenge and finished once. What it can't: who won (a solo
  * battle is played on the device; its outcome is the device's word), or that a finish wasn't a resign (the app sends none then).

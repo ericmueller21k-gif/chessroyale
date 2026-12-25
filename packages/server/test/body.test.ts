@@ -63,10 +63,10 @@ describe("a route's body is read within its cap (the town audit, S4)", () => {
     const token = await createSession(sql, user.id, Date.now());
     const never = new Proxy({}, { get: () => () => Promise.reject(new Error("the hub was asked")) }) as never;
     const routes: [string, (r: Request) => Promise<Response>, number][] = [
-      ["here", (r) => townHereResponse(r, sql, never, { token, tooYoung: false, testSwitches: false, admin: () => false }, Date.now()), 1024],
-      ["hidden", (r) => hiddenRoomResponse(r, sql, never, { token, device: null, tooYoung: false, testSwitches: false, admin: () => false, paused: null }, Date.now()), 1024],
-      ["town chat", (r) => townPostResponse(r, sql, never, { user, tooYoung: false, paused: false }, Date.now()), TOWN_BODY_MAX],
-      ["global chat", (r) => chatPostResponse(r, sql, never, { user, tooYoung: false }, Date.now()), TOWN_BODY_MAX],
+      ["here", (r) => townHereResponse(r, sql, never, { token, testSwitches: false, admin: () => false }, Date.now()), 1024],
+      ["hidden", (r) => hiddenRoomResponse(r, sql, never, { token, device: null, testSwitches: false, admin: () => false, paused: null }, Date.now()), 1024],
+      ["town chat", (r) => townPostResponse(r, sql, never, { user, paused: false }, Date.now()), TOWN_BODY_MAX],
+      ["global chat", (r) => chatPostResponse(r, sql, never, { user }, Date.now()), TOWN_BODY_MAX],
     ];
     for (const [name, route, cap] of routes) {
       const big = endless("https://hunchess.test/api", 64 * 1024, 800);

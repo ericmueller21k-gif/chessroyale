@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
+import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, RANKED_EMAIL_LINE, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves, SERVER_LINES } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -39,7 +39,7 @@ import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
-import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
+import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -55,9 +55,10 @@ import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
 import { readCapped, readJson } from "./body.ts";
 import { REGION_HINT, queueName, regionOf, type AcInvite, type SearchId } from "./queue.ts";
-import { TOO_MANY, rateLimited } from "./limits.ts";
+import { TOO_MANY, callerNetwork, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
 import { friendsOn, handleFriendsApi } from "./friends-api.ts";
+import { hasConfirmedEmail } from "./signed-in.ts";
 import { handleTradesApi } from "./trades-api.ts";
 import { pruneTrades } from "./trades.ts";
 import { foldEtchings } from "./scoresheets-store.ts";
@@ -76,6 +77,8 @@ import type { AccessEnv } from "./access.ts";
 import { SERVER_RECHECK_NODES, serverScoreAt, warmEngine, type EngineEnv } from "./engine.ts";
 import { takeEngineCall } from "./engine-calls.ts";
 import { isPaused, pausedResponse, switchStatus, type KillSwitchEnv } from "./kill-switches.ts";
+import { purgePasswordTries } from "./passwords.ts";
+import { purgeClaims } from "./typed-emails.ts";
 
 /** The most POST /api/engine/score reads (bytes): a position and up to 8 moves fit in far less; the container itself takes at most 4,096. */
 const ENGINE_SCORE_BODY_MAX = 4_096;
@@ -198,6 +201,10 @@ export default {
       await step("prune", (sql) => pruneProblems(sql, Date.now()));
       // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
       await step("codes", (sql) => purgeEmailCodes(sql, Date.now()));
+      // Wrong passwords' counts, once their hour is over (passwords.ts).
+      await step("password-tries", (sql) => purgePasswordTries(sql, Date.now()));
+      // The step that asks for a username, once its minutes are over, and its wrong usernames' counts after a day (typed-emails.ts).
+      await step("email-claims", (sql) => purgeClaims(sql, Date.now()));
       // Expired sessions (accounts.ts; the privacy policy says how long they're kept).
       await step("sessions", (sql) => purgeSessions(sql, Date.now()));
       // (Dec 2's guest 50 v 50 claims went on Dec 14 with the game they counted: the table is dropped by the schema, accounts.ts.)
@@ -222,12 +229,12 @@ export default {
       await step("conduct", (sql) => purgeConduct(sql, Date.now()));
       // Boss token drops past keeping (boss-tokens.ts: DROPS_KEEP_DAYS; the window needs one day).
       await step("tokens", (sql) => purgeTokenDrops(sql, Date.now()));
-      // Closed accounts past their PAYMENTS.closed.keepDays days, erased as Delete account erases them (account-data.ts eraseClosed), the
+      // Closed accounts past their days (closings.ts), erased as Delete account erases them (account-data.ts eraseClosed), the
       // live hub forgetting each as Delete account's route has it do.
       await step("closed", async (sql) => {
         const forget = rawEnv.LIVE ? (id: string) => liveHub(rawEnv).forgetAccount(id) : undefined;
         const { erased } = await eraseClosed(sql, Date.now(), forget, failed("closed"));
-        if (erased) console.log(`closed accounts: ${erased} erased after ${PAYMENTS.closed.keepDays} days`);
+        if (erased) console.log(`closed accounts: ${erased} erased after their days`);
       });
       // (Without the secrets nothing is sent: refunds, checkouts and fair play's mail wait for the next run.)
       const secrets = await step("secrets", () => withSecrets(rawEnv));
@@ -325,7 +332,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // Rate limits (limits.ts): a friendly 429 with when to try again.
   const wait = rateLimited(
     {
-      ip: request.headers.get("cf-connecting-ip"),
+      ip: callerNetwork(request),
       session: readCookie(request, SESSION_COOKIE),
       play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || url.pathname === "/api/autochess/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party" || url.pathname === "/api/dungeon/santa" || url.pathname === "/api/dungeon/snowman"),
       friends: request.method === "POST" && url.pathname.startsWith("/api/friends/"),
@@ -638,11 +645,11 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // in it, no floor under way, not a run's own members climbing on). Newest first, TOWER_PARTY.listMax at most. Made once per Worker
     // instance every TOWER_PARTY.listCacheMs from its copy of the town's room, never per reader (town-chat-api.ts `townOpenParties`: the
     // delta review of #835, finding 1). Only for whoever could join one (an account, signed in where signing in is set up; else none, with
-    // the words why), and none where the town shows no party lines (finding 4): on a device the age gate marked too young, and while the
-    // town's chat is paused. Joining keeps the party's own checks (accounts only, full refused with its words).
+    // the words why), and none where the town shows no party lines (finding 4): while the town's chat is
+    // paused. Joining keeps the party's own checks (accounts only, full refused with its words).
     if (url.pathname === "/api/tower/parties" && request.method === "GET") {
       const none = (message?: string) => json({ parties: [], ...(message ? { message } : {}) });
-      if (!env.LIVE || !env.DB || ageAnswer(request) === "under" || isPaused(rawEnv, "town-chat")) return none();
+      if (!env.LIVE || !env.DB || isPaused(rawEnv, "town-chat")) return none();
       const sql = d1Sql(env.DB);
       await ensureSchema(sql, env.DB);
       const now = Date.now();
@@ -817,6 +824,8 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       }
       const me = may.me;
       if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
+      // (Ranked needs a confirmed email, Dec 24: the app greys it with the same line. Nothing else asks for one.)
+      if (signInRequired(env) && !hasConfirmedEmail(me)) return json({ message: RANKED_EMAIL_LINE, confirmEmail: true }, 403);
       const sql = d1Sql(env.DB);
       // (What's asked in the same moment is one trip to the database.)
       const reads = readTogether(sql);

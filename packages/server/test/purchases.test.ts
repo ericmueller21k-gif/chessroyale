@@ -132,8 +132,10 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
     await ensureSchema(live, {});
     for (const [t, rows] of Object.entries(kept)) expect(rowsBefore(t), t).toEqual(rows);
 
+    // (The old age question's answers are gone, Dec 24, and no download has the column.)
+    expect(db.prepare("SELECT COUNT(age_ok_at) AS n FROM users").get()).toEqual({ n: 0 });
     // And it works: Ann (from before) buys a pack and spends earned coins first.
-    const ann = { id: "ann", name: "Ann", icon: "♟", email: "ann@example.com", google_sub: null, created_at: 1 } satisfies User;
+    const ann = { id: "ann", name: "Ann", icon: "♟", email: "ann@example.com", google_sub: null, pass_at: null, created_at: 1 } satisfies User;
     // (An account from before is asked the band at its first Buy, PR 6.)
     expect(await answerBand(live, "ann", "18+", "US", T0)).toMatchObject({ ok: true });
     await buy(live, ann, 200, "cs_test_after_migration", T0);

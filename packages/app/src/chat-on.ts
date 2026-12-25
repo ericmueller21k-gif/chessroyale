@@ -14,10 +14,6 @@ export const TYPE_LOCK_TEXT = {
   get guest() {
     return t("chat.signIn");
   },
-  // (A device answered too young: never an invitation to sign in or to change the age, Dec 3.)
-  get young() {
-    return t("chat.readOnly");
-  },
   get off() {
     return t("chat.turnOnType");
   },

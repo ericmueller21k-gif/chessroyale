@@ -1,7 +1,7 @@
 {
   "e2e/account-delete.spec.ts": { "phone": 3, "desktop": 0 },
   "e2e/account.spec.ts": { "phone": 96, "desktop": 0 },
-  "e2e/age-gate.spec.ts": { "phone": 9, "desktop": 0 },
+  "e2e/signup.spec.ts": { "phone": 40, "desktop": 0 },
   "e2e/alfil.spec.ts": { "phone": 103, "desktop": 11 },
   "e2e/autochess-board.spec.ts": { "phone": 301, "desktop": 91 },
   "e2e/autochess.spec.ts": { "phone": 284, "desktop": 16 },

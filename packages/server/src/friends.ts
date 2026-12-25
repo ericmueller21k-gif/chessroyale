@@ -5,6 +5,7 @@ import { readTogether } from "./reads.ts";
 import { cancelPairStatement } from "./trades.ts";
 import type { Presence } from "./live.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
+import { isSignedIn, signedInSql, type WaysIn } from "./signed-in.ts";
 
 /**
  * Friends and invites in D1 (docs/decisions/2026-10-15-friends-and-invites.md; the tables are listed in docs/areas/accounts.md for the
@@ -102,15 +103,12 @@ const friendCount = (sql: Sql, id: string) => countOf(sql, "SELECT COUNT(*) AS n
 // within PAYMENTS.closed.keepDays, after which it's erased (account-data.ts eraseClosed); until then they still count toward the caps.)
 const OPEN = "closed_at IS NULL";
 
-interface Target {
+interface Target extends WaysIn {
   id: string;
-  email: string | null;
-  google_sub: string | null;
   allow_invites: string | null;
   dnd: number | null;
 }
-const target = (sql: Sql, id: string) => sql.first<Target>(`SELECT id, email, google_sub, allow_invites, dnd FROM users WHERE id = ? AND ${OPEN}`, id);
-const signedIn = (t: Pick<Target, "email" | "google_sub">) => !!(t.email || t.google_sub);
+const target = (sql: Sql, id: string) => sql.first<Target>(`SELECT id, email, google_sub, pass_at, allow_invites, dnd FROM users WHERE id = ? AND ${OPEN}`, id);
 
 /** A row between two accounts goes in only while both are there (its two values: theirs). */
 const BOTH_THERE = `${ACCOUNT_THERE} AND ${ACCOUNT_THERE}`;
@@ -149,7 +147,7 @@ export async function sendRequest(sql: Sql, meId: string, toId: string, needSign
   if (toId === meId) return fail(FRIEND_TEXT.self);
   const t = await target(sql, toId);
   if (!t) return fail(FRIEND_TEXT.noPlayer, 404);
-  if (needSignIn && !signedIn(t)) return fail(FRIEND_TEXT.guestTarget);
+  if (needSignIn && !isSignedIn(t)) return fail(FRIEND_TEXT.guestTarget);
   if (await isBlocking(sql, meId, toId)) return fail(FRIEND_TEXT.unblockFirst);
   if (await areFriends(sql, meId, toId)) return { ok: true };
   const blockedByThem = await isBlocking(sql, toId, meId);
@@ -315,7 +313,7 @@ export async function mayInvite(sql: Sql, meId: string, toId: string, needSignIn
   if (toId === meId) return fail(FRIEND_TEXT.self);
   const t = await target(sql, toId);
   if (!t) return fail(FRIEND_TEXT.noPlayer, 404);
-  if (needSignIn && !signedIn(t)) return fail(FRIEND_TEXT.guestInvite);
+  if (needSignIn && !isSignedIn(t)) return fail(FRIEND_TEXT.guestInvite);
   if (await isBlocking(sql, meId, toId)) return fail(FRIEND_TEXT.unblockFirst);
   const setting: InviteSetting = isInviteSetting(t.allow_invites) ? t.allow_invites : "everyone";
   // (Do Not Disturb refuses as "No one" does: the same words, so it's never found out.)
@@ -430,8 +428,8 @@ export async function friendsOnline(sql: Sql, meId: string, now: number, presenc
   return presenceRows(rows, now, presenceOf);
 }
 
-/** A signed-in account: the search's filter where signing in is set up, and `users_name_signed`'s WHERE (the same text). */
-export const SIGNED_IN = "email IS NOT NULL OR google_sub IS NOT NULL";
+/** A signed-in account: the search's filter where signing in is set up, and `users_name_account`'s WHERE (the same text). */
+export const SIGNED_IN = signedInSql();
 /**
  * searchPlayers' read (exported for its test: the plan uses the name index). Ordered by the index's own order only, so LIMIT
  * stops after the first rows (a second key would sort every match first).
@@ -440,7 +438,7 @@ export const searchSql = (needSignIn: boolean) =>
   `SELECT u.id, u.name, u.icon, w.xp FROM users u LEFT JOIN wallets w ON w.user_id = u.id
    WHERE u.name >= ?1 COLLATE NOCASE AND u.name < ?2 COLLATE NOCASE AND u.id != ?3 AND u.test IS NOT 1
      AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AND u.${OPEN}
-     ${needSignIn ? `AND (${SIGNED_IN})` : ""}
+     ${needSignIn ? `AND ${SIGNED_IN}` : ""}
    ORDER BY u.name COLLATE NOCASE LIMIT ?4`;
 /** Its parameters: the range's top is the prefix and the highest character there is, so every name that starts with it sorts below. */
 export const searchParams = (prefix: string, meId: string) => [prefix, `${prefix}\u{10FFFF}`, meId, FRIENDS.searchMax] as const;
@@ -453,7 +451,7 @@ export const SEARCH_MAX_CHARS = 32;
  * Only what their profile shows anyone (id, name, icon, level), never an email. Left out: you, banned accounts (fair play's
  * `banned`), test accounts (`users.test`), and, where signing in is set up, guests (they can't be added as friends). The
  * engine pool's players show as anyone else's, never marked. One read on the `users_name` index (name, any case), or
- * `users_name_signed` where signing in is set up: a prefix is a range on it, in its order, so a search reads a few rows and
+ * `users_name_account` where signing in is set up: a prefix is a range on it, in its order, so a search reads a few rows and
  * stops, never the table or every guest named "Player". Fewer than FRIENDS.searchMinChars characters: nobody.
  */
 export async function searchPlayers(sql: Sql, meId: string, q: string, needSignIn: boolean): Promise<PlayerSearchEntry[]> {

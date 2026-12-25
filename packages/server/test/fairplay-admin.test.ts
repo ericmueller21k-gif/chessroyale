@@ -334,8 +334,8 @@ describe("emails", () => {
       return new Response("{}");
     }) as unknown as typeof fetch;
     const mail = caseMailer({ RESEND_API_KEY: "k" }, fetcher)!;
-    await mail({ id: "u", name: "Pat", icon: "♟", email: "pat@example.com", google_sub: null, created_at: 0 }, "banned", null);
-    await mail({ id: "g", name: "Guest", icon: "♟", email: null, google_sub: null, created_at: 0 }, "banned", null);
+    await mail({ id: "u", name: "Pat", icon: "♟", email: "pat@example.com", google_sub: null, pass_at: null, created_at: 0 }, "banned", null);
+    await mail({ id: "g", name: "Guest", icon: "♟", email: null, google_sub: null, pass_at: null, created_at: 0 }, "banned", null);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("https://api.resend.com/emails");
     expect(calls[0]!.body.to).toEqual(["pat@example.com"]);
@@ -492,7 +492,7 @@ describe("the case page asks before it acts, and reads top to bottom (Dec 23)", 
 
   it("Enter in any field presses no button: each form with a field starts with one that can't be pressed", async () => {
     const forms = posts(await open(everything)).filter((f) => f.includes('type="text"'));
-    expect(forms).toHaveLength(7); // Release, the appeal, the decision, the boss flag, two prizes, the chat.
+    expect(forms).toHaveLength(8); // Release, the appeal, the decision, the boss flag, two prizes, the chat, the support code.
     for (const f of forms) expect(f.match(/<button[^>]*>/)![0]).toBe("<button disabled hidden>");
   });
 

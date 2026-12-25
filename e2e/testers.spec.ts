@@ -33,7 +33,6 @@ test("an admin adds an email, that person signs up and has the coins, and their 
   const at = Date.now();
   const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:135790`).digest("hex");
   await localSql(tia, "INSERT INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?, ?, 'e2e', ?, 0, ?, ?, 1)", email, hash, at + 600_000, at, at);
-  expect((await tia.request.post("/api/auth/age", { data: { oldEnough: true } })).ok()).toBe(true);
   const signedUp = await tia.request.post("/api/auth/email/verify", { data: { email, code: "135790" } });
   expect(signedUp.status()).toBe(200);
   const answers = [await signedUp.text()];
@@ -41,6 +40,9 @@ test("an admin adds an email, that person signs up and has the coins, and their 
   const heard: Promise<string>[] = [];
   tia.on("response", (r) => void (r.url().includes("/api/") && heard.push(r.text().catch(() => ""))));
   await tia.goto("/");
+  // (An account an emailed code made picks its username first, Dec 24.)
+  await tia.getByLabel("Username", { exact: true }).fill(`Tia${Date.now().toString(36).slice(-8)}`);
+  await tia.getByRole("button", { name: "Play", exact: true }).click();
   await expect(tia.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   answers.push(...(await Promise.all(heard)), await (await tia.request.get("/api/me/data")).text());
   expect(answers.join("\n")).toContain(email);

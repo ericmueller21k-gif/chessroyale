@@ -1,4 +1,4 @@
-import { PAYMENTS, buyBandOf, cratesFor, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, buyBandOf, cratesFor, type AgeClosed, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { api, having, newRequestId, priceNow, refreshProfile } from "./account.ts";
 import { locale, num, t } from "./i18n/index.ts";
 import { usd } from "./i18n/shop-parts.tsx";
@@ -179,9 +179,10 @@ export const loadBuy = async () => having(await api<BuyAnswer>("/api/buy"), "pac
 /** The heads-up's box ticked: never again on this account. */
 export const headsUpOff = () => api<{ ok: true }>("/api/buy/heads-up", { method: "POST" });
 
-/** The band question's answer: worked out here from the birth month and year, which never leave the device; only the band is posted. */
-export const answerBuyBand = (month: number, year: number, today = new Date()) =>
-  api<BuyStatus>("/api/buy/band", { method: "POST", body: JSON.stringify({ band: buyBandOf(month, year, today) }) });
+/** The band question's answer: worked out here from the birth month and year, which never leave the device; only the band is
+ * posted. Under the age for an account (`minAge`, BuyStatus's) the server closes it, and says for how long it's kept. */
+export const answerBuyBand = (month: number, year: number, minAge: number, today = new Date()) =>
+  api<BuyStatus | { closed: AgeClosed }>("/api/buy/band", { method: "POST", body: JSON.stringify({ band: buyBandOf(month, year, today, minAge) }) });
 
 export const heldTap = () => api<{ counted: boolean }>("/api/buy/tap", { method: "POST" }).catch(() => undefined);
 

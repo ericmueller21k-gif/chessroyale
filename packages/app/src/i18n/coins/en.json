@@ -52,6 +52,8 @@
   "coins.noPack": "That coin pack isn't sold.",
   "coins.retry": "That didn't go through. Try again.",
   "coins.band": "Before you buy coins: when were you born?",
+  "coins.picked": "You picked {month} {year}. Is that right?",
+  "coins.change": "Change",
   "coins.bandLabel": "Before you buy coins",
   "coins.born": "Birth month and year",
   "coins.birthMonth": "Birth month",

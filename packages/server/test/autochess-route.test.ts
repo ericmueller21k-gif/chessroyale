@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AUTOCHESS_PVP, FRIENDS, pausedLine } from "@chessroyale/core";
-import { createSession, ensureSchema, markAgeOk, signInWithIdentity } from "../src/accounts.ts";
+import { createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { dismissInvite, removeFriend } from "../src/friends.ts";
 import { setCase } from "../src/fairplay.ts";
@@ -40,7 +40,6 @@ async function world() {
   const env = { DB: d1, LOAD_TEST: "1", RESEND_API_KEY: "re_test", ADMIN_EMAILS: "boss@example.com, cheat+alt@example.com", MATCHMAKER: { idFromName: (n: string) => n, get: () => queue }, AUTOCHESS: games };
   const account = async (email: string) => {
     const user = await signInWithIdentity(sql, null, "email", email, {}, now);
-    await markAgeOk(sql, user.id, now);
     return { id: user.id, token: await createSession(sql, user.id, now) };
   };
   const play = async (token: string | null, { ticket = "", more = {} }: { ticket?: string; more?: object } = {}) => {

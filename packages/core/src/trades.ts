@@ -169,7 +169,7 @@ export function tradeDay(t: number): string {
 export const TRADE_LINES = {
   off: "Trading isn't open yet.",
   signIn: "Sign in to trade with friends.",
-  email: "To trade, your account needs an email address. You can add one in Settings.",
+  email: "To trade, your account needs a confirmed email. You can set one up in Settings.",
   newSignIn: (day: string) => `You signed in on this device in the last ${TRADES.sessionHours / 24} days, so you can trade from it on ${day}.`,
   wayIn: (day: string) => `A new way to sign in was added to your account, so trading is paused until ${day}.`,
   newAccount: (day: string) => `Your account is new, so you can start trading on ${day}.`,
@@ -257,7 +257,7 @@ export interface TradeView {
   give: TradeItem[];
   get: TradeItem[];
   ready: { me: boolean; them: boolean };
-  /** They can't press Ready until they add an email address. Nothing else about why they aren't Ready is ever said. */
+  /** They can't press Ready until their account has a confirmed email. Nothing else about why they aren't Ready is ever said. */
   needsEmail?: true;
   confirmed: { me: boolean; them: boolean };
   /** Both Ready on this version: the final list ("Trades are final") shows to both. */
@@ -288,7 +288,7 @@ export interface TradePulse {
   /** When the trade last changed (any write: an offer, Ready, Confirm, Cancel). */
   at: number;
   ready: { me: boolean; them: boolean };
-  /** As the trade's own: they need an email address. */
+  /** As the trade's own: they need a confirmed email. */
   needsEmail?: true;
   confirmed: { me: boolean; them: boolean };
   /** PAUSE_TRADES is on: the page shows its line (the review of #1439, L4). */

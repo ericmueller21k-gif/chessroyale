@@ -1,0 +1,524 @@
+import { createHmac } from "node:crypto";
+import { expect, type Page } from "@playwright/test";
+import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
+import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
+
+/**
+ * Making an account and signing in (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md), on a phone, against the real server: a username
+ * and a password, the optional email and its code, one name change, a forgotten password, and an account closed at the coin shop's birthday
+ * question. No email service here: a code goes straight into the local database. (Every rule one by one: server sign-up.test.ts and
+ * age-closing.test.ts.)
+ */
+
+test.beforeEach(async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  // (Each test its own address, as each player has: the local server counts sign-ins by it, and every test comes from this one computer.
+  // On the real site Cloudflare writes this header itself.)
+  const part = () => 1 + Math.floor(Math.random() * 250);
+  await page.context().setExtraHTTPHeaders({ "cf-connecting-ip": `10.${part()}.${part()}.${part()}` });
+});
+
+/** The real config, as where Google and email sign-in are set up; "Email me a code" answers without an email service. */
+async function signInOn(page: Page) {
+  await page.route("**/api/auth/config", async (route) => {
+    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+    await route.fulfill({ json: { ...real, google: true, email: true, onlineNeedsSignIn: true } });
+  });
+  await page.route("**/api/auth/email/start", (route) => route.fulfill({ json: { ok: true } }));
+}
+
+/** A code for `email` in the local database, as if it had been emailed (keyed as the local server keys it: playwright.config.ts). */
+async function codeFor(page: Page, email: string, code: string) {
+  const at = Date.now();
+  const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:${code}`).digest("hex");
+  await localSql(page, "INSERT OR REPLACE INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?, ?, 'e2e', ?, 0, ?, ?, 1)", email, hash, at + 600_000, at, at);
+}
+
+const tag = () => `${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
+const PASS = "seven green lanterns";
+const me = async (page: Page) => ((await (await page.request.get("/api/me")).json()) as { user: Record<string, unknown> }).user;
+const play = (page: Page) => page.getByRole("button", { name: "PLAY", exact: true });
+
+async function signUp(page: Page, name: string, email?: string) {
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(name);
+  await page.getByLabel(SIGN_UP_LINES.password, { exact: true }).fill(PASS);
+  if (email) await page.getByLabel(SIGN_UP_LINES.email, { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+}
+const closeWelcome = async (page: Page) => {
+  const ok = page.getByRole("dialog", { name: /Welcome Crate/ }).getByRole("button", { name: "OK" });
+  await expect(ok.or(play(page)).first()).toBeVisible();
+  await ok.click({ timeout: 5000 }).catch(() => undefined);
+};
+
+test("a username and a password make an account with no email; ranked 1 v 1 asks for one; a wrong password and an unknown name answer the same; signing in again", async ({ page }) => {
+  await signInOn(page);
+  const name = `Kim${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  await expect(play(page)).toBeVisible();
+  expect(await me(page)).toMatchObject({ name, signedIn: true, email: null, password: true });
+  // Ranked 1 v 1: greyed with why, and its tap opens the card that confirms an email.
+  await pickMode(page, "1 v 1");
+  await expect(page.locator(".fd-hint")).toHaveText(RANKED_EMAIL_LINE);
+  await expect(play(page)).toHaveClass(/guest-locked/);
+  await play(page).click();
+  const card = page.getByRole("dialog", { name: "Confirm your email" });
+  const email = `kim-${tag()}@e2e.test`;
+  await card.getByLabel("Email", { exact: true }).fill(email);
+  await card.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(page, email, "424242");
+  await card.getByLabel("6-digit code").fill("424242");
+  // (An email is a way in, so adding one takes the account's password.)
+  await card.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(card.getByRole("status")).toHaveText(SIGN_UP_LINES.noNow);
+  await card.getByLabel(PASSWORD_CARD_LINES.now).fill(PASS);
+  await card.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  expect(await me(page)).toMatchObject({ name, email });
+  await expect(page.locator(".fd-hint")).not.toHaveText(RANKED_EMAIL_LINE);
+  await expect(play(page)).not.toHaveClass(/guest-locked/);
+  // Signed out from Settings; a wrong password and a name nobody has: the same line.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.goto("/");
+  await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  const signIn = async (who: string, password: string) => {
+    await page.getByLabel(SIGN_UP_LINES.who, { exact: true }).fill(who);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  for (const who of [name, `Nobody${tag()}`]) {
+    await signIn(who, "not the password");
+    await expect(page.locator(".signin-line")).toHaveText(SIGN_UP_LINES.wrong);
+  }
+  // Its name in any case, and its email.
+  await signIn(name.toUpperCase(), PASS);
+  await expect(play(page)).toBeVisible();
+  expect(await me(page)).toMatchObject({ name, signedIn: true });
+});
+
+test("an email typed at sign-up is confirmed by its code on a small card home shows, or later in Settings; a forgotten password is replaced after a code; a name changes once", async ({ page, browser }) => {
+  await signInOn(page);
+  const name = `Lee${tag()}`;
+  const email = `lee-${tag()}@e2e.test`;
+  await page.goto("/");
+  await signUp(page, name, email);
+  const card = page.getByRole("dialog", { name: "Confirm your email" });
+  await expect(card.getByLabel("Email", { exact: true })).toHaveValue(email);
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toHaveCount(0);
+  expect(await me(page), "not the account's until it's confirmed").toMatchObject({ email: null });
+  // Settings has the way back.
+  await page.goto("/settings");
+  await page.locator(".settings-row", { hasText: "Your email" }).getByRole("button", { name: "Confirm" }).click();
+  await expect(card.getByLabel("Email", { exact: true })).toHaveValue(email);
+  await card.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(page, email, "515151");
+  await card.getByLabel("6-digit code").fill("515151");
+  await card.getByLabel(PASSWORD_CARD_LINES.now).fill(PASS);
+  await card.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(page.locator(".settings-row", { hasText: "Your email" })).toContainText(email);
+  await expect(page.locator(".settings-row", { hasText: "Your email" }).getByRole("button", { name: "Add" })).toBeDisabled();
+
+  // Another browser, the password forgotten: a code signs in, and the card that sets a new one opens, with the old one not asked for.
+  const other = await (await browser.newContext()).newPage();
+  await signInOn(other);
+  await other.goto("/");
+  await other.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await other.getByRole("button", { name: "Email me a code" }).click();
+  await other.getByLabel("Email", { exact: true }).fill(email);
+  await other.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(other, email, "616161");
+  await other.getByLabel("6-digit code").fill("616161");
+  await other.getByRole("button", { name: "Sign in", exact: true }).click();
+  const set = other.getByRole("dialog", { name: PASSWORD_CARD_LINES.change });
+  await expect(set).toBeVisible();
+  await expect(set.getByLabel(PASSWORD_CARD_LINES.now)).toHaveCount(0);
+  await set.getByLabel(PASSWORD_CARD_LINES.next).fill("short");
+  await set.getByRole("button", { name: "Save password" }).click();
+  await expect(set.getByRole("status")).toHaveText(SIGN_UP_LINES.short);
+  await set.getByLabel(PASSWORD_CARD_LINES.next).fill("nine blue kettles");
+  await set.getByRole("button", { name: "Save password" }).click();
+  await expect(set).toHaveCount(0);
+  // The first browser is signed out.
+  expect(await me(page)).toMatchObject({ signedIn: false });
+
+  // One name change: said before, and the field greyed with why after.
+  await other.goto("/profile");
+  const edit = other.getByRole("button", { name: "Edit name & icon" });
+  await edit.click();
+  const sheet = other.getByRole("dialog", { name: "Edit name & icon" });
+  await expect(sheet).toContainText(NAME_CHANGE_LINES.before);
+  const next = `Max${tag()}`;
+  await sheet.getByLabel("Your name").fill(next);
+  await sheet.getByRole("button", { name: "Save name" }).click();
+  await expect.poll(async () => (await me(other)).name).toBe(next);
+  await other.reload();
+  await edit.click();
+  await expect(sheet).toContainText(NAME_CHANGE_LINES.used);
+  await expect(sheet.getByLabel("Your name")).toBeDisabled();
+  await other.context().close();
+});
+
+test("under the age at the first Buy: what was picked is asked back, Change loses nothing, a double tap can't confirm, and Yes closes the account; signing in to it says why", async ({ page }) => {
+  await signInOn(page);
+  const name = `Sam${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  await expect(play(page)).toBeVisible();
+  await page.goto("/shop");
+  await page.locator(".shop-coins-buy").click();
+  await page.locator(".coin-heads-up").getByRole("button", { name: "Continue" }).click();
+  const ask = page.locator(".coin-band");
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(0);
+  await page.locator(".coins-pack .coins-buy").first().click();
+  await expect(ask).toBeVisible();
+  const year = String(new Date().getFullYear() - 10);
+  await ask.getByLabel("Birth month", { exact: true }).selectOption("3");
+  await ask.getByLabel("Birth year", { exact: true }).selectOption(year);
+  // (Once the card has finished coming in.)
+  const place = async () => Object.values((await ask.boundingBox())!).map(Math.round);
+  await ask.evaluate((el) => Promise.allSettled([...el.getAnimations({ subtree: true }), ...(el.parentElement?.getAnimations() ?? [])].map((a) => a.finished)));
+  const size = await place();
+  // A double tap on Continue: the second lands where Yes shows, and does nothing.
+  const answers: (string | null)[] = [];
+  page.on("request", (r) => void (r.url().endsWith("/api/buy/band") && answers.push(r.postData())));
+  await ask.getByRole("button", { name: "Continue" }).dblclick();
+  await expect(ask).toContainText(`You picked March ${year}. Is that right?`);
+  expect(answers).toEqual([]);
+  expect(await place(), "the card keeps its place").toEqual(size);
+  // Change: back, with both still picked.
+  await ask.getByRole("button", { name: "Change" }).click();
+  await expect(ask.getByLabel("Birth month", { exact: true })).toHaveValue("3");
+  await expect(ask.getByLabel("Birth year", { exact: true })).toHaveValue(year);
+  expect(await me(page)).toMatchObject({ name, signedIn: true });
+  await ask.getByRole("button", { name: "Continue" }).click();
+  await ask.getByRole("button", { name: "Yes" }).click();
+  const line = ageClosedLine({ min: PLAYER_AGE.min, days: PLAYER_AGE.closedDays });
+  const closed = page.getByRole("alertdialog", { name: "Your account is closed" });
+  await expect(closed).toContainText(line);
+  // What's sent is only that they're too young: no month or year.
+  expect(answers).toEqual(['{"band":"too-young"}']);
+  await closed.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  expect(await me(page)).toMatchObject({ signedIn: false });
+  // Signing in to it: the same words. And a new account isn't made on this browser.
+  await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await page.getByLabel(SIGN_UP_LINES.who, { exact: true }).fill(name);
+  await page.getByLabel("Password", { exact: true }).fill(PASS);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(closed).toContainText(line);
+  // With the code to send us, as the account has no email.
+  await expect(closed.locator(".support-code")).toContainText(SUPPORT_CODE_LINE);
+  await expect(closed.locator(".support-code")).toContainText(/[0-9A-Z]{5}-[0-9A-Z]{5}/);
+  await closed.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: SIGN_UP_LINES.none }).click();
+  await signUp(page, `Sam${tag()}`);
+  await expect(page.locator(".signin-line")).toHaveText(`Accounts are for players ${PLAYER_AGE.min} and older. You can still play as a guest.`);
+  // Back from Google, the address's numbers alone make the line.
+  await page.goto("/?signin=closed&age=13&days=3");
+  await expect(closed).toContainText(ageClosedLine({ min: 13, days: 3 }));
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("a forgotten password with an email never confirmed: the code, then the account's username, then a new password; somebody else's guess gets nothing", async ({ page, browser }) => {
+  const name = `Bea${tag()}`;
+  const email = `${name.toLowerCase()}@example.com`;
+  await signInOn(page);
+  await page.goto("/");
+  await signUp(page, name, email);
+  await expect(play(page)).toBeVisible();
+  const id = (await me(page)).id;
+  // Settings shows the address as not confirmed, with the way to confirm it.
+  await page.getByRole("dialog", { name: "Confirm your email" }).getByRole("button", { name: "Close" }).click();
+  await page.goto("/settings");
+  await expect(page.locator(".settings-row", { hasText: "Your email" })).toContainText(`${email}Not confirmed.`);
+  // Another browser, where the password is forgotten.
+  const other = await browser.newContext(test.info().project.use);
+  const p = await other.newPage();
+  await signInOn(p);
+  await p.goto("/");
+  const box = p.locator(".landing-signin");
+  await box.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await box.getByRole("button", { name: "Email me a code" }).click();
+  await p.getByLabel("Email", { exact: true }).fill(email);
+  await box.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(p, email, "246810");
+  await p.getByLabel("6-digit code").fill("246810");
+  await box.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(p.getByRole("heading", { name: SIGN_UP_LINES.claimTitle })).toBeVisible();
+  // (Its username is never on the page.)
+  expect(await p.locator("body").innerText()).not.toContain(name);
+  await p.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill("SomebodyElse");
+  await box.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(p.locator(".signin-line")).toHaveText(SIGN_UP_LINES.claimWrong);
+  expect((await me(page)).id).toBe(id);
+  await p.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(name);
+  await box.getByRole("button", { name: "Sign in", exact: true }).click();
+  const card = p.getByRole("dialog", { name: PASSWORD_CARD_LINES.set });
+  await card.getByLabel(PASSWORD_CARD_LINES.next).fill("nine quiet harbors");
+  await card.getByRole("button", { name: "Save password" }).click();
+  await expect(card).toHaveCount(0);
+  expect(await me(p)).toMatchObject({ id, email, password: true });
+  // The browser that made it is signed out.
+  expect((await me(page)).signedIn).toBe(false);
+  await other.close();
+});
+
+test("an account from before that shares its name sets its first password: signed in long ago it signs in again first, then it picks a username, and the card is there again", async ({ page }) => {
+  await signInOn(page);
+  const [email, name] = [`old-${tag()}@e2e.test`, `Dot${tag()}`];
+  const enter = async () => {
+    await page.goto("/");
+    await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await codeFor(page, email, "717171");
+    await page.getByLabel("6-digit code").fill("717171");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  await enter();
+  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await closeWelcome(page);
+  const id = String((await me(page)).id);
+  // As one from before: a name many have, and a sign-in of an hour ago.
+  await localSql(page, "UPDATE users SET name = 'Player' WHERE id = ?", id);
+  await localSql(page, "UPDATE sessions SET created_at = ? WHERE user_id = ?", Date.now() - 3_600_000, id);
+  const card = page.getByRole("dialog", { name: PASSWORD_CARD_LINES.set });
+  const set = async () => {
+    await page.goto("/settings");
+    await page.locator(".settings-row", { hasText: "Password" }).getByRole("button").first().click();
+    await card.getByLabel(PASSWORD_CARD_LINES.next).fill(PASS);
+    await card.getByRole("button", { name: "Save password" }).click();
+  };
+  await set();
+  await expect(card.getByRole("status")).toHaveText(SIGN_UP_LINES.signAgain);
+  await card.getByRole("button", { name: "Sign out" }).click();
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  await enter();
+  await expect(play(page)).toBeVisible();
+  await set();
+  await expect(page.getByRole("heading", { name: SIGN_UP_LINES.pickTitle })).toBeVisible();
+  await expect(page.locator("#pick-line")).toHaveText(SIGN_UP_LINES.pickFirst);
+  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(`${name}2`);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await card.getByLabel(PASSWORD_CARD_LINES.next).fill(PASS);
+  await card.getByRole("button", { name: "Save password" }).click();
+  await expect(card).toHaveCount(0);
+  const now = await me(page);
+  expect(now).toMatchObject({ id, name: `${name}2`, password: true });
+  expect(now.nameUsed).toBeUndefined();
+});
+
+test("Settings' Sign out everywhere, in a browser: every browser of the account is signed out, and this one is back at the front door", async ({ page, browser }) => {
+  await signInOn(page);
+  const name = `Eve${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  await expect(play(page)).toBeVisible();
+  const other = await browser.newContext(test.info().project.use);
+  const p = await other.newPage();
+  await signInOn(p);
+  expect((await p.request.post("/api/auth/password", { data: { who: name, password: PASS } })).status()).toBe(200);
+  expect(await me(p)).toMatchObject({ name, signedIn: true });
+  await page.goto("/settings");
+  await page.getByRole("button", { name: /^Sign out everywhere/ }).click();
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  expect((await me(p)).signedIn).toBe(false);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await other.close();
+});
+
+test("a throwaway address, in the server's own runtime: a code for one makes no account and is used up, and a look-alike spelling of its domain is the same domain", async ({ page }) => {
+  const LINE = "We don't accept throwaway email addresses. Please use another email address.";
+  await signInOn(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const email = `late-${tag()}@mailinator.com`;
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  // (A code as if it was emailed before the domain was on the list. The check is the server's own: throwaway-emails.ts.)
+  await codeFor(page, email, "445566");
+  await page.getByLabel("6-digit code").fill("445566");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator(".signin-line")).toHaveText(LINE);
+  expect(await localSql(page, "SELECT id FROM users WHERE email = ?", email)).toEqual([]);
+  expect(await localSql(page, "SELECT expires_at FROM email_codes WHERE email = ?", email)).toEqual([{ expires_at: 0 }]);
+  // (A fullwidth m, which a mail service reads as an m.)
+  const alike = `alike-${tag()}@\uFF4Dailinator.com`;
+  await codeFor(page, alike, "778899");
+  const post = (path: string, data: object) => page.request.post(path, { data }).then(async (r) => [r.status(), ((await r.json()) as { message?: string }).message]);
+  expect(await post("/api/auth/email/verify", { email: alike, code: "778899" })).toEqual([400, LINE]);
+  // Nor at sign-up, before anything is made.
+  const name = `Tam${tag()}`;
+  for (const typed of [email, alike]) expect(await post("/api/auth/signup", { name, password: PASS, email: typed })).toEqual([400, LINE]);
+  expect(await localSql(page, "SELECT id FROM users WHERE email = ? OR name = ?", alike, name)).toEqual([]);
+});
+
+test("one card at a time after a sign-up with an email: Confirm your email, then the Welcome Crate; a reload in between keeps the crate; both cards fit every phone, with a long address", async ({ page }) => {
+  await signInOn(page);
+  const email = `${"w".repeat(30)}${tag()}@${"mailbox".repeat(4)}.example.com`;
+  await page.goto("/");
+  await signUp(page, `Fay${tag()}`, email);
+  const card = page.getByRole("dialog", { name: "Confirm your email" });
+  const crate = page.getByRole("dialog", { name: /Welcome Crate/ });
+  await expect(card).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(crate).toHaveCount(0);
+  // The title is whole beside the X at every phone's width (320, the narrowest).
+  const clear = (title: string) =>
+    page.getByRole("dialog", { name: title }).evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el.querySelector(".su-title")!);
+      return el.querySelector("[aria-label=Close]")!.getBoundingClientRect().left - words.getBoundingClientRect().right;
+    });
+  for (const [width, height] of [[320, 568], [360, 640], [390, 664], [440, 786]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await clear("Confirm your email"), `${width}x${height}`).toBeGreaterThanOrEqual(0);
+  }
+  await page.reload();
+  await expect(crate).toBeVisible();
+  await crate.getByRole("button", { name: "OK" }).click();
+  // Settings: the address keeps clear of its button, whole in its title.
+  for (const [width, height] of [[320, 568], [360, 640], [440, 786], [1536, 730]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/settings");
+    const row = page.locator(".settings-row", { hasText: "Your email" });
+    await expect(row.locator(".settings-address")).toHaveText(email);
+    await expect(row.getByText("Not confirmed.", { exact: true })).toBeVisible();
+    expect(await row.locator(".settings-address").evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}x${height}: whole`).toBe(true);
+    const gap = await row.evaluate((el) => el.querySelector("button")!.getBoundingClientRect().left - el.querySelector(".settings-address")!.getBoundingClientRect().right);
+    expect(gap, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}x${height}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test("the phone's keyboard never covers the field being filled or its button: every form and card with a text box, at each phone's size @phone-only", async ({ page }) => {
+  test.setTimeout(120_000);
+  // (No real keyboard here: the part of the screen it leaves, visualViewport, gets shorter, as a phone's does.)
+  await page.addInitScript(() => {
+    const left = new EventTarget();
+    let keys = 0;
+    Object.defineProperties(left, { height: { get: () => innerHeight - keys }, width: { get: () => innerWidth }, offsetTop: { get: () => 0 } });
+    Object.defineProperty(window, "visualViewport", { value: left });
+    (window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => ((keys = px), left.dispatchEvent(new Event("resize")));
+  });
+  await signInOn(page);
+  let user: object = {};
+  await page.route(/\/api\/me(\?.*)?$/, async (r) => {
+    const real = (await (await r.fetch()).json()) as { user: object };
+    await r.fulfill({ json: { ...real, user: { ...real.user, ...user } } });
+  });
+  const landing = (then: () => Promise<void>) => async () => ((user = {}), await page.goto("/"), await then());
+  const settings = (button: number, has: boolean) => async () => {
+    user = { signedIn: true, name: "Knight", password: has, typedEmail: "knight@example.com" };
+    await page.goto("/settings");
+    await page.locator(".settings-row > button").nth(button).click();
+  };
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  /** Each form: how it opens, its box, and the fields whose button must stay in view with them. */
+  const forms: [string, () => Promise<unknown>, string, string[]][] = [
+    ["Create your account", landing(async () => undefined), ".signin-box", ["username", "new-password", "email"]],
+    ["Sign in", landing(() => press(SIGN_UP_LINES.have)), ".signin-box", ["username", "current-password"]],
+    ["Set a password", settings(0, false), ".password-card", ["new-password"]],
+    ["Change your password", settings(0, true), ".password-card", ["current-password", "new-password"]],
+    ["Confirm your email", settings(1, true), ".confirm-email", ["current-password"]],
+    ["Pick your username", () => page.goto("/?scene=pick-name"), ".pick-name", ["username"]],
+    ["Edit name & icon", () => page.goto("/?scene=edit-name"), ".fd-sheet", [""]],
+  ];
+  for (const [width, height, keys] of [[440, 786, 336], [390, 664, 284], [360, 640, 260], [320, 568, 253]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [name, open, box, fields] of forms) {
+      await open();
+      const form = page.locator(box);
+      await expect(form, name).toBeVisible();
+      await form.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const before = await form.boundingBox();
+      // (Each empty field's words are whole in it.)
+      const tight = await form.locator("input:not([hidden])").evaluateAll((els) =>
+        (els as HTMLInputElement[]).flatMap((el) => {
+          const pen = document.createElement("canvas").getContext("2d")!;
+          const css = getComputedStyle(el);
+          const words = getComputedStyle(el, "::placeholder");
+          pen.font = `${words.fontWeight} ${words.fontSize} ${words.fontFamily}`;
+          return pen.measureText(el.placeholder).width > 0.97 * (el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) ? [el.placeholder] : [];
+        }),
+      );
+      expect(tight, `${name}, ${width}x${height}: cut off`).toEqual([]);
+      for (const [i, field] of fields.entries()) {
+        await form.locator(field ? `input[autocomplete="${field}"]:not([hidden])` : "input").first().focus();
+        if (!i) await page.evaluate((px) => (window as unknown as { keyboard: (px: number) => void }).keyboard(px), keys);
+        await expect
+          .poll(
+            () =>
+              form.evaluate((el, px) => {
+                const at = (e: Element) => e.getBoundingClientRect();
+                const button = el.querySelector("button[type=submit], .fd-btn.primary")!;
+                return at(document.activeElement!).top >= 0 && at(button).bottom <= innerHeight - px;
+              }, keys),
+            { message: `${name}, ${field || "name"}, ${width}x${height}` },
+          )
+          .toBe(true);
+      }
+      // (The keyboard gone, a card is back in its place.)
+      await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(0));
+      if (box !== ".signin-box" && box !== ".pick-name") expect(await form.boundingBox(), `${name}, ${width}x${height}: back in its place`).toEqual(before);
+    }
+  }
+});
+
+test("a 1 v 1 under way, on an account with no username yet: a reload and the front page both go back into the game, and the username is asked for after it", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const [a, b] = await Promise.all(["Ann Name", "Bo Name"].map(async (name) => {
+    const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await named(page, name);
+    await page.goto(`/1v1?nolanding&debug&pool=name-${test.info().project.name}-${test.info().repeatEachIndex}`);
+    return page;
+  }));
+  await expect(a!.locator(".dv-status")).toContainText(/first move/, { timeout: 60_000 });
+  // (Both have moved: a game nobody begins ends by itself.)
+  const [white, black] = (await a!.evaluate(() => (window as any).duel.snapshot().you)) === "w" ? [a!, b!] : [b!, a!];
+  for (const [p, uci, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+    await p.evaluate((m) => (window as any).duel.move(m), uci);
+    for (const q of [white, black]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+  }
+  await localSql(a!, "UPDATE users SET pick_name = 1 WHERE id = ?", await pageAccountId(a!));
+  // The game's server 2 s late, the account in long before it: every frame until the game, whether the username was asked for.
+  await a!.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer();
+    const open = Date.now() + 2000;
+    server.onMessage((m) => void setTimeout(() => ws.send(m), Math.max(0, open - Date.now())));
+  });
+  await a!.addInitScript(() => {
+    const seen = ((window as any).__asked = { frames: 0, asked: 0 });
+    const frame = () => {
+      seen.frames++;
+      if (document.querySelector(".pick-name")) seen.asked++;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  for (const how of ["a reload", "the front page"]) {
+    if (how === "a reload") await a!.reload();
+    else await a!.goto("/?nolanding&debug");
+    await expect(a!.locator(".duel-screen .hb-container"), how).toBeVisible({ timeout: 30_000 });
+    expect(await a!.evaluate(() => (window as any).__asked.asked), `${how}: frames asking for the username`).toBe(0);
+  }
+  // The game over and left: now it's asked.
+  await b!.getByRole("button", { name: "Match options" }).click();
+  await b!.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign|Leave/ }).click();
+  await b!.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
+  await expect.poll(() => a!.evaluate(() => !!(window as any).duel?.snapshot().end)).toBe(true);
+  await a!.goto("/?nolanding&debug");
+  await expect(a!.locator(".pick-name")).toBeVisible({ timeout: 20_000 });
+  for (const p of [a!, b!]) await p.context().close();
+});

@@ -8,11 +8,11 @@ import { FdButton, WORN_ORDER } from "./FrontDoor.tsx";
 import { ItemArt } from "./Items.tsx";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { FINAL_FORM } from "../characters/portraits.ts";
-import { reportPlayer, tooYoung, type PublicProfile } from "../account.ts";
+import { reportPlayer, type PublicProfile } from "../account.ts";
 import { EtchPlate } from "../scoresheets/etchings.tsx";
 import { tierWord } from "../i18n/shop-parts.tsx";
 import { globalTestRoom } from "../global-chat.ts";
-import { chatTestRoom, mayTownChat, reportChatYoung } from "../town/chat-net.ts";
+import { chatTestRoom, mayTownChat } from "../town/chat-net.ts";
 import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../public-profile.ts";
 
 /**
@@ -191,7 +191,7 @@ const REASONS: Record<(typeof FAIRPLAY.reports.reasons)[number], Key> = {
 /**
  * The report sheet: a reason, then the server's answer. `match`: the lobby's code when it's opened during a match. The chat reason
  * (FAIRPLAY.reports.typedReason: the server attaches what they typed, from its own copy) is for those who may type: greyed with why
- * for a guest or a device marked too young.
+ * for a guest.
  */
 export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<PublicProfile, "id" | "name">; match?: string; onClose: () => void; /** The tutorial's: shown as it is, its reasons sending nothing. */ demo?: boolean }) {
   const [sent, setSent] = useState<string | null>(null);
@@ -199,8 +199,7 @@ export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<Publi
   useEscape(onClose, !demo);
   const typed = FAIRPLAY.reports.typedReason;
   const mayTyped = mayTownChat();
-  // (A device answered too young, signed in or not: words that never ask a child to sign in or to change their age. The review of #1228, S3.)
-  const typedWhy = mayTyped ? null : tooYoung() ? reportChatYoung() : t("profile.reportSignIn");
+  const typedWhy = mayTyped ? null : t("profile.reportSignIn");
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" data-tut="report-sheet">

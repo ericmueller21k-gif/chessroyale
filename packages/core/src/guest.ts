@@ -66,16 +66,14 @@ export const GUEST_LINES = {
 
 /**
  * The trial-ended screen (Eric, Dec 14: "your guest trial has ended... please use an email to sign up... we don't care if you use a fake
- * email... it helps preserve the integrity of the game"). `young`: a device the age gate marked too young, which can't sign up, sees the
- * title and that line alone.
+ * email... it helps preserve the integrity of the game"; the email optional since Dec 24).
  */
 export const TRIAL_ENDED = {
   title: "Your guest trial has ended.",
   body: [
-    "To keep playing, sign up with an email address. Any address works, and a throwaway one is fine.",
+    "To keep playing, make an account with a username and a password, or with Google. An email is optional.",
     "Accounts help us keep cheaters out of HunChess, which is why guests can only try the bosses.",
   ],
-  young: "Playing on needs an account.",
 } as const;
 
 /** How long a guest's trial has left (ms, never below 0), from when it started on this device. */

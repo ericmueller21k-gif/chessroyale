@@ -21,6 +21,7 @@ import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
 import { SESSION_ACCOUNT, ensureSchema, keepGateRead, sessionEnded, sessionsEndedSoFar, sha256, type Sql, type User } from "./accounts.ts";
 import { cachedBanCheck, forgetBanCheck, keepBanCheck } from "./ban-cache.ts";
 import { endForgotten, forgetToken, keepToken } from "./presence.ts";
+import { signedInSql } from "./signed-in.ts";
 
 /** The browser's mark (the banned account's id), set with every ban answer. */
 export const BAN_COOKIE = "hc_banned";
@@ -109,7 +110,7 @@ async function sessionBanned(sql: Sql, request: Request, token: string, now: num
   // signing in always makes a new session, so the answer kept with the token holds for the token's life.)
   const ended = sessionsEndedSoFar();
   const s = await sql.first<{ user_id: string; expires_at: number; status: string | null; signed_in: number | null; closed_at: number | null } & User>(
-    `SELECT s.user_id, s.expires_at, c.status, (u.email IS NOT NULL OR u.google_sub IS NOT NULL) AS signed_in, u.closed_at, ${SESSION_ACCOUNT} FROM sessions s LEFT JOIN fairplay_cases c ON c.user_id = s.user_id LEFT JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
+    `SELECT s.user_id, s.expires_at, c.status, ${signedInSql("u.")} AS signed_in, u.closed_at, ${SESSION_ACCOUNT} FROM sessions s LEFT JOIN fairplay_cases c ON c.user_id = s.user_id LEFT JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
     await sha256(token),
   );
   // (As userFromToken reads it: no account for a session whose account is closed or gone.)

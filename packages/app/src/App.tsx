@@ -5,7 +5,7 @@ import { fromServer, loadServerWords } from "./i18n/server-line.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, PLAYER_AGE, ageClosedLine, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { useRedrawOn } from "./hooks.ts";
@@ -35,9 +35,10 @@ import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
+import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -539,8 +540,7 @@ function leftNote(how: LeftHow | null | undefined): string {
 }
 
 /**
- * Back from Google: ?signin=google (or failed; age: a device that's too young; age-google: the server asks the age question
- * before this Google account can sign in, then Google again). Read once, then tidied out of the address bar.
+ * Back from Google: ?signin=google (or claim, failed, closed, young, paused: the effect that reads it). Read once, then tidied out of the address bar.
  */
 const signinParam = new URLSearchParams(location.search).get("signin");
 
@@ -831,8 +831,8 @@ export function App() {
     setRaidOpen(false);
     setEnded({ code, why, result, how });
   };
-  // (The sign-up prompt's Sign up, Dec 2: the landing's box opens at Sign up.)
-  const [landingUp, setLandingUp] = useState(false);
+  // (Every way in's Sign in opens the landing's box at Sign in, Dec 24; anything else at Create your account.)
+  const [landingIn, setLandingIn] = useState(false);
   useEffect(
     () =>
       setSignUpRoute((up) => {
@@ -844,7 +844,7 @@ export function App() {
           m.dispose();
           setMatch(null);
         }
-        setLandingUp(up);
+        setLandingIn(!up);
         chooseGuest(false);
       }),
     [],
@@ -891,15 +891,24 @@ export function App() {
   }, [guestOut]);
   useEffect(() => {
     if (!signinParam) return;
-    if (signinParam === "age") askAgeAgain();
-    // (Google's account had no account yet, or one from before the question: the box asks, then goes to Google again. Nov 12.)
-    if (signinParam === "age-google") askAgeForGoogle(location.pathname);
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
-    if (signinParam === "closed") void loadServerWords().then(() => setSquadsNote(fromServer(BUY_LINES.closed)));
+    // (`age` and `days`: closed for its player's age, Dec 24. Numbers only: nothing in an address is ever shown as text.)
+    const q = new URLSearchParams(location.search);
+    const num = (k: string) => (/^\d{1,2}$/.test(q.get(k) ?? "") ? Number(q.get(k)) : null);
+    const [age, days] = [num("age"), num("days")];
+    if (signinParam === "closed") {
+      const line = age !== null && days !== null ? ageClosedLine({ min: age, days }) : BUY_LINES.closed;
+      void loadServerWords().then(() => showClosed(fromServer(line)));
+    }
+    // (The address Google proved was given to an account at sign-up: the box asks for its username. SignIn.tsx.)
+    if (signinParam === "claim" || signinParam === "claim-capped") {
+      askWhose({ capped: signinParam === "claim-capped" });
+      goSignUp(false);
+    }
+    if (signinParam === "young") setSquadsNote(t("signin.noAccount", { n: age ?? PLAYER_AGE.min }));
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
     if (signinParam === "paused") setSquadsNote(restLine("signin"));
-    const q = new URLSearchParams(location.search);
-    q.delete("signin");
+    for (const k of ["signin", "age", "days"]) q.delete(k);
     history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
   }, []);
   // The live line's heartbeat (and "online"), once you have an account here.
@@ -1161,6 +1170,8 @@ export function App() {
     // Already searching (1 v 1's PLAY while you browse): back to the stage, the same search.
     if (duelQueue && !duel && duelQueue.state.kind === "searching") return duelBackToStage();
     if (mustSignInToPlayOnline()) return chooseGuest(false);
+    // (No confirmed email, Dec 24: the card that confirms one, as PLAY's greyed tap opens. The server refuses too.)
+    if (needsEmailForRanked()) return askForEmailCode("");
     if (isPaused("ranked1v1")) return setError(restLine("ranked1v1"));
     duel?.dispose();
     setDuel(null);
@@ -1233,6 +1244,7 @@ export function App() {
       history.replaceState(null, "", "/");
       return chooseGuest(false);
     }
+    if (needsEmailForRanked()) return askForEmailCode("");
     duelQueue?.cancel();
     duel?.dispose();
     setDuel(null);
@@ -3279,7 +3291,7 @@ export function App() {
   const leavesKey = `${leaves}|${profile?.leaves?.dodged?.at ?? ""}`;
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
   // A guest's trial is over (Dec 14, trial.ts): this screen alone, its Sign up and Sign in opening the landing's box at their views.
-  if (trialOver) return <TrialEnded young={youngGuest()} onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
+  if (trialOver) return <TrialEnded onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
   /**
    * The code of the game you're coming back into and that isn't in yet: its screens still loading, or the server not heard from. Once it
    * has been in, never again on this page, whatever the game does next (`inGame`).
@@ -3328,6 +3340,8 @@ export function App() {
   // Coming back into a game this device was in: its own page while it's on its way, never its queue or a page with parts missing (match-wait.tsx).
   const back = keptPage(comingBack());
   if (back) return <BackPage page={back} nav={matchNav} onHome={outOfWait} />;
+  // A new account made with Google or a code picks its username before it goes in (Eric, Dec 24); never over a game under way, or one you're coming back to.
+  if (!match && !duel && !squads && profile?.user.pickName) return <PickName />;
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (
@@ -3895,9 +3909,9 @@ export function App() {
         joinCode={inviteCode}
         notice={notice}
         failed={signinParam === "failed"}
-        signUp={landingUp}
+        start={landingIn ? "in" : "up"}
         onGuest={() => {
-          setLandingUp(false);
+          setLandingIn(false);
           chooseGuest(true);
           setInviteSkipped(true);
           if (inviteCode) history.replaceState(null, "", "/");

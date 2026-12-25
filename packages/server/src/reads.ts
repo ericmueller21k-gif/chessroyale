@@ -1,6 +1,7 @@
 import { CAPACITY, WELCOME_GIFT, XP, SERVER_LINES } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { keyFor, opKeys } from "./ledger.ts";
+import { signedInSql } from "./signed-in.ts";
 
 /**
  * An account's reads for the app's load (Dec 21; docs/decisions/2026-12-21-arrival-reads.md): 1,000 players arriving at once overloaded
@@ -120,6 +121,8 @@ export interface AccountRow {
   flag_off: number | null;
   known: number;
   tester: number;
+  /** The email typed at sign-up, while it isn't confirmed (typed-emails.ts). */
+  typed_email?: string | null;
   coins: number | null;
   xp: number | null;
   crates: number | null;
@@ -145,12 +148,13 @@ export interface AccountRow {
 }
 export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> =>
   (await sql.first<AccountRow>(
-    `SELECT u.id IS NOT NULL AS known, (u.email IS NOT NULL OR u.google_sub IS NOT NULL) AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off,
+    `SELECT u.id IS NOT NULL AS known, ${signedInSql("u.")} AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off,
        w.coins, w.xp, w.crates, w.crate_keys, w.boss_picks, w.boost_crates, w.boost_minutes, w.crate_bonus, c.lines, c.emoji,
        r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at,
        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id AND t.finished_at IS NOT NULL) AS tutorials,
        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id) AS tutorials_started,
-       EXISTS (SELECT 1 FROM testers t WHERE t.user_id = me.id) AS tester
+       EXISTS (SELECT 1 FROM testers t WHERE t.user_id = me.id) AS tester,
+       (SELECT t.email FROM typed_emails t WHERE t.user_id = me.id) AS typed_email
      FROM (SELECT ? AS id) me LEFT JOIN users u ON u.id = me.id LEFT JOIN wallets w ON w.user_id = me.id LEFT JOIN chat_picks c ON c.user_id = me.id LEFT JOIN ranked_1v1 r ON r.user_id = me.id`,
     userId,
     // (The guest profile's empty database answers nothing: guest-profile.ts.)

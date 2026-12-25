@@ -3,7 +3,7 @@ import { t, type Key } from "../i18n/index.ts";
 import { Component, type ComponentChildren } from "preact";
 import { dropShell } from "../shell.ts";
 import { useEffect, useState } from "preact/hooks";
-import { limitedGuest, youngGuest } from "../account.ts";
+import { limitedGuest } from "../account.ts";
 import { openSignUp } from "../signup-prompt.ts";
 import { captureError, reportProblem, type ReportKind } from "../problems.ts";
 import { FdButton } from "./FrontDoor.tsx";
@@ -56,15 +56,13 @@ let sheet: ReportKind | null = null;
 const sheetSeen = new Set<(kind: ReportKind | null) => void>();
 /**
  * A guest where sign-in is set up sends us no report, feedback or idea (Eric, Dec 14: nothing on our servers for a guest): its ways in
- * show greyed and open the sign-up prompt (the review of #1415, M1). A device the age gate marked too young keeps its bug report.
+ * show greyed and open the sign-up prompt (the review of #1415, M1).
  */
-export const reportLocked = (): boolean => limitedGuest() && !youngGuest();
+export const reportLocked = (): boolean => limitedGuest();
 
 export function openReport(kind: ReportKind | null) {
   if (kind && reportLocked()) return void openSignUp();
-  // (A guest on a device that answered the age question "too young" types nothing to us: a bug report, its diagnostics
-  // only. The sheet opens on that kind, whichever was asked for.)
-  sheet = kind && youngGuest() ? "bug" : kind;
+  sheet = kind;
   for (const f of sheetSeen) f(sheet);
 }
 
@@ -92,7 +90,6 @@ export function ReportSheet() {
   useEscape(() => (!note.trim() || (answer && "id" in answer)) && close(), !!open);
   if (!open) return null;
   const kind = KINDS.find((k) => k.id === open)!;
-  const young = youngGuest();
   return (
     <div class="fd-sheet-scrim rp-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       {/* (Over any screen and not part of one: the back gesture closes it, and the page under it stays.) */}
@@ -115,32 +112,28 @@ export function ReportSheet() {
           </>
         ) : (
           <>
-            {!young && (
-              <>
-                <div class="fd-seg three rp-kinds" role="radiogroup" aria-label={t("notices.whatKind")}>
-                  {KINDS.map((k) => (
-                    <button
-                      type="button"
-                      role="radio"
-                      key={k.id}
-                      aria-checked={k.id === open}
-                      class={k.id === open ? "on" : ""}
-                      onClick={() => {
-                        setAnswer(null);
-                        setOpen(k.id);
-                      }}
-                    >
-                      <b aria-hidden="true">
-                        <Glyph id={k.glyph} />
-                      </b>
-                      {t(k.label)}
-                    </button>
-                  ))}
-                </div>
-                <textarea class="fp-appeal" rows={3} maxLength={500} aria-label={t(kind.placeholder)} placeholder={t(kind.placeholder)} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
-              </>
-            )}
-            <p class="fd-sub">{t(young ? "notices.detailsOnly" : kind.hint)}</p>
+            <div class="fd-seg three rp-kinds" role="radiogroup" aria-label={t("notices.whatKind")}>
+              {KINDS.map((k) => (
+                <button
+                  type="button"
+                  role="radio"
+                  key={k.id}
+                  aria-checked={k.id === open}
+                  class={k.id === open ? "on" : ""}
+                  onClick={() => {
+                    setAnswer(null);
+                    setOpen(k.id);
+                  }}
+                >
+                  <b aria-hidden="true">
+                    <Glyph id={k.glyph} />
+                  </b>
+                  {t(k.label)}
+                </button>
+              ))}
+            </div>
+            <textarea class="fp-appeal" rows={3} maxLength={500} aria-label={t(kind.placeholder)} placeholder={t(kind.placeholder)} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
+            <p class="fd-sub">{t(kind.hint)}</p>
             {answer && (
               <p class="fd-sub rp-error" role="alert">
                 {answer.error}

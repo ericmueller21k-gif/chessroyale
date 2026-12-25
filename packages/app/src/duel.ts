@@ -190,9 +190,9 @@ export interface DuelTalk {
   say(id: string): void;
   /**
    * Why your lines can't go at all, as for any chat line (MatchChat.typeLock): "off" is chat's opt-in, a tap away ("Turn on chat"); a
-   * guest or a device too young reads only. Null: they can.
+   * guest reads only. Null: they can.
    */
-  lock(): "wait" | "off" | "young" | "guest" | null;
+  lock(): "wait" | "off" | "guest" | null;
   /** Chat off on this device (the chat's own switch): no bubbles, and the buttons show grayed. */
   off(): boolean;
   /** The lines said from `since` (this device's time) to `now`, oldest first; a muted or blocked player's never. */
@@ -306,7 +306,7 @@ export class NetDuel implements DuelSession {
   /** The start's lines: the game's chat itself (its relay and rules), the lines your profile picked. */
   readonly talk: DuelTalk = {
     lines: () => this.chat.picked().lines,
-    // (As the chat's own quick lines, behind its field: a guest, a device too young or chat's opt-in off can't send them.)
+    // (As the chat's own quick lines, behind its field: a guest or chat's opt-in off can't send them.)
     canSay: (id, now) => talkLock() === null && this.chat.canSay(id, now),
     say: (id) => void (this.talk.canSay(id) && this.chat.say(id)),
     lock: talkLock,

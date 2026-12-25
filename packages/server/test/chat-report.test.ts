@@ -105,11 +105,11 @@ describe("chat report: the server's lines", () => {
     const { hub, ready } = hubWith();
     await ready();
     const env = { DB: d1, LIVE: { idFromName: () => "global", get: () => hub }, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", ADMIN_EMAILS: "mod@example.com", ...rooms };
-    const call = async (path: string, token: string | null, body?: unknown, o: { under?: boolean } = {}) =>
+    const call = async (path: string, token: string | null, body?: unknown) =>
       (await handleAccountApi(
         new Request(`https://hunchess.test${path}`, {
           method: body === undefined ? "GET" : "POST",
-          headers: { "content-type": "application/json", cookie: [token ? `hc_session=${token}` : "", o.under ? "hc_age=under" : ""].filter(Boolean).join("; ") },
+          headers: { "content-type": "application/json", cookie: [token ? `hc_session=${token}` : ""].filter(Boolean).join("; ") },
           body: body === undefined ? undefined : JSON.stringify(body),
         }),
         env as never,
@@ -118,7 +118,7 @@ describe("chat report: the server's lines", () => {
       const u = await player(sql, name);
       return { user: u, token: await createSession(sql, u.id, Date.now()) };
     };
-    const sender = (u: User): GlobalSender => ({ id: u.id, name: u.name, rating: null, icon: null, owned: [], typed: true });
+    const sender = (u: User): GlobalSender => ({ id: u.id, name: u.name, rating: null, icon: null, owned: [] });
     const stored = async (target: string) => sql.all<{ reason: string; match: string | null; lines: string | null }>("SELECT reason, match, lines FROM reports WHERE target = ? ORDER BY id", target);
     return { sql, d1, env, hub, call, signedIn, sender, stored };
   }
@@ -174,13 +174,12 @@ describe("chat report: the server's lines", () => {
     expect(page).toContain("No typed lines held");
   });
 
-  it("only someone who may type reports chat: a guest, or a device marked too young, is refused; a cheating report doesn't use up the chat one", async () => {
+  it("only someone who may type reports chat: a guest is refused; a cheating report doesn't use up the chat one", async () => {
     const { sql, call, signedIn, stored } = await setup();
     const ann = await signedIn("Ann");
     const troll = await signedIn("Troll");
     const guest = await createGuest(sql, Date.now(), "Guesty");
     expect((await call("/api/report", guest.token, { target: troll.user.id, reason: T })).status).toBe(403);
-    expect((await call("/api/report", ann.token, { target: troll.user.id, reason: T }, { under: true })).status).toBe(403);
     expect(await stored(troll.user.id)).toEqual([]);
     // In the same match: cheating first, then chat, both kept; each once.
     expect(await (await call("/api/report", ann.token, { target: troll.user.id, reason: "Cheating", match: "ABCDE" })).json()).toMatchObject({ ok: true });
@@ -383,7 +382,7 @@ describe("chat report: the server's lines", () => {
   it("the global chat's gone list survives a restart and is the newest GLOBAL_CHAT.keep; a reset's lines join it", () => {
     const c = new GlobalChat({ ...GLOBAL_CHAT, bots: false });
     const t0 = 1_800_000_000_000;
-    const a = { id: "a", name: "A", rating: null, icon: null, owned: [], typed: true };
+    const a = { id: "a", name: "A", rating: null, icon: null, owned: [] };
     const b = { ...a, id: "b", name: "B" };
     c.postText(a, "one", t0);
     c.postText(b, "two", t0 + 1);
@@ -406,7 +405,7 @@ describe("chat report: the server's lines", () => {
   it("the global chat holds typed lines for reports apart from the 50 it keeps: a busy chat doesn't push them out (S1)", () => {
     const c = new GlobalChat({ ...GLOBAL_CHAT, bots: false });
     const t0 = 1_800_000_000_000;
-    const s = (id: string) => ({ id, name: id, rating: null, icon: null, owned: [], typed: true });
+    const s = (id: string) => ({ id, name: id, rating: null, icon: null, owned: [] });
     expect(c.postText(s("troll"), "the harassing line", t0).ok).toBe(true);
     for (let i = 0; i < GLOBAL_CHAT.keep * 2; i++) c.postText(s(`p${i}`), `chatter ${i}`, t0 + 1_000 * (i + 1));
     const now = t0 + 1_000 * (GLOBAL_CHAT.keep * 2 + 1);
@@ -417,7 +416,7 @@ describe("chat report: the server's lines", () => {
   it("a flood of new accounts in the global chat, at its own cap, doesn't push out a line typed earlier in the window (delta review, Should 2)", () => {
     const c = new GlobalChat({ ...GLOBAL_CHAT, bots: false });
     const t0 = 1_800_000_000_000;
-    const s = (id: string) => ({ id, name: id, rating: null, icon: null, owned: [], typed: true });
+    const s = (id: string) => ({ id, name: id, rating: null, icon: null, owned: [] });
     expect(c.postText(s("troll"), "the harassing line", t0).ok).toBe(true);
     // 30 accounts, each every 6 s (past the 5 s gap), 5 lines a second (the chat's own cap) for 25 minutes: 7,500 lines.
     const each = GLOBAL_CHAT.capWindowMs / GLOBAL_CHAT.capCount;

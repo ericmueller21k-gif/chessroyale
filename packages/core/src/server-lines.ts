@@ -20,7 +20,6 @@ export const SERVER_LINES = {
   wrongCode: "That code didn't work. Check it, or send a new one.",
   finishCheck: "Please finish the check above, then try again.",
   codesFromHere: "Too many codes asked for from here. Wait a minute and try again.",
-  guestName: "Guests play under the default name and icon.",
   pickColor: "Pick white or black.",
   pickCountry: "Pick a country from the list.",
   nothingToChange: "Nothing to change.",

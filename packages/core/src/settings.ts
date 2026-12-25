@@ -6141,7 +6141,7 @@ export const GLOBAL_CHAT = {
 
 /**
  * Typed chat (Eric, Nov 7; docs/decisions/2026-11-07-typed-chat-column.md): players type in the global chat and in a match's and its
- * lobby's chat, under the age gate (a device answered "too young" keeps the quick chips; guests read), each player's opt-in (off by
+ * lobby's chat, signed in (guests read), each player's opt-in (off by
  * default) and the filter. **The one switch back:** false brings the quick chips back everywhere (the global chat's Lobby / Yours /
  * Emoji tabs, a match chat's phrase picks) and the server takes preset lines only, as before Nov 7.
  */
@@ -6398,20 +6398,23 @@ export const FRIEND_BOTS = {
 } as const;
 
 /**
- * The age gate (Eric, Oct 16, 2026: "13 younger is guest only. If they lie then so be it, we did our part.";
- * docs/decisions/2026-10-16-age-gate-and-real-money.md): before any sign-in, a neutral question asks for the birth
- * month and year. Old enough: sign in. Younger: guest play only, under the default name and icon, and this device can't
- * sign in. Self-declared; the birth date is never sent or stored, only the answer (age-gate.ts).
+ * Players' ages (Eric, Dec 24; before it, the age gate of Oct 16). Signing up says the rule and asks nothing; the coin shop asks a birth
+ * month and year at the first Buy, and an answer under the age closes the account, which is deleted `closedDays` days later unless support
+ * reopens it. player-age.ts; docs/decisions/2026-12-24-sign-up.md.
  */
-export const AGE_GATE = {
-  /** The youngest age that may make an account (sign in), in whole years. */
-  minAge: 13,
+export const PLAYER_AGE = {
+  /** The youngest age that may have an account, in whole years. */
+  min: 13,
+  /** Where the law sets another age: by country and region (ISO 3166-2, as Cloudflare gives them). Quebec: 14. */
+  byRegion: { "CA-QC": 14 } as Readonly<Record<string, number>>,
   /** The question's years go back this far from this year (newest first, none chosen to start with). */
   years: 100,
-  /** An "old enough" answer lets this device sign in once, within this many minutes; then it's asked again. */
-  answerMinutes: 60,
-  /** A "too young" answer stays on this device this long (400 days: the most a browser keeps a cookie). */
-  tooYoungDays: 400,
+  /** An account closed for its player's age is deleted this many days later, by the Worker's 15-minute schedule. */
+  closedDays: 7,
+  /** The question asked back ("Is that right?") takes no Yes for this long, so a double tap on Continue can't confirm. */
+  sureMs: 800,
+  /** The browser it was closed on makes no new account for this many hours. */
+  browserHours: 24,
 } as const;
 
 /**
@@ -6460,9 +6463,35 @@ export const SIGN_IN = {
   wrongPerDay: 10,
   longLength: 10,
   sendsPerIpMinute: 5,
+  /** Getting an account back by an email typed at sign-up and never confirmed (server typed-emails.ts): how long the username is asked for, and an address's wrong ones a day. */
+  claimMinutes: 10,
+  claimWrongPerDay: 10,
   /** Expired sessions deleted per run of the Worker's 15-minute schedule (accounts.ts purgeSessions; one statement). */
   sessionPurgePerRun: 5000,
 } as const;
+
+/**
+ * Passwords (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md). `min` to `max` characters of any kind. Stored as a slow salted hash with
+ * its settings beside it (server passwords.ts), so the work can be raised later: `rounds` runs of PBKDF2-HMAC-SHA-256 at `iterations`
+ * each, one feeding the next, because a Worker refuses more than 100,000 in one call. 600,000 in all is OWASP's number.
+ */
+export const PASSWORD = {
+  min: 8,
+  max: 128,
+  iterations: 100_000,
+  rounds: 6,
+  /** Wrong passwords an account may be tried with in an hour from browsers it has never signed in on; one it has keeps its own count. */
+  wrongPerHour: 20,
+  /** The same with Turnstile's check passed (where it's on), so someone else's wrong ones don't keep a player out: the most in any case. */
+  wrongPerHourChecked: 100,
+  /** A browser that signed in this long ago or less may set a new password or add an email without the password the account has, or with none. */
+  freshMinutes: 15,
+  /** The code a closed account's player emails to show it's theirs (server support-code.ts): its letters, and the days it's good. */
+  supportCode: { letters: 10, days: 7, showMinutes: 10 },
+} as const;
+
+/** How many times an account may change its name (Eric, Dec 24: "if we do it's just one per account"). */
+export const NAME_CHANGES = 1;
 
 /**
  * Guests where sign-in is set up (Eric, Dec 14: "I would limit guests to honestly just playing against the bosses"; guest.ts;
@@ -7686,7 +7715,7 @@ export const FAIRPLAY = {
      * The sheet's chat reason (Eric, Dec 3: "add a report button there with chat as an option"): the server attaches the reported
      * player's typed lines it still holds in the rooms the reporter reads (the global chat, the town's, and the match the profile was
      * opened in), never words from the reporter. At most `typedLines` of them, none older than `typedWindowMs`. Only signed-in
-     * players on a device not marked too young may use it (those who may type). docs/decisions/2026-12-03-chat-report.md.
+     * players may use it (those who may type). docs/decisions/2026-12-03-chat-report.md.
      */
     typedReason: "Something they typed in chat",
     typedLines: 10,

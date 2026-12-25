@@ -2,6 +2,7 @@ import { CHEST_TEXT, WELCOME_CHEST_ID, mulberry32, rollChest, type ItemInstance,
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, keyFor, leg, ledgerAccount, opKeys, type Cond } from "./ledger.ts";
 import { tutorialsDone } from "./tutorial.ts";
+import { ACCOUNT_SIGNED_IN } from "./signed-in.ts";
 
 /**
  * The Welcome Chest on the server (Dec 23; core welcome-chest.ts says what it is). There is no table: it waits for an account that has
@@ -12,7 +13,7 @@ import { tutorialsDone } from "./tutorial.ts";
 /** A signed-in account (an email or a Google account): a guest has no tutorials. */
 const earnedBy = (userId: string): Cond => {
   const done = tutorialsDone(userId);
-  return cond(`EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)) AND (${done.sql})`, userId, ...done.params);
+  return cond(`${ACCOUNT_SIGNED_IN} AND (${done.sql})`, userId, ...done.params);
 };
 
 const OPENED = "EXISTS (SELECT 1 FROM ledger_accounts a JOIN ledger l ON l.op_id = ? || a.account AND l.leg = 0 WHERE a.user_id = ?)";

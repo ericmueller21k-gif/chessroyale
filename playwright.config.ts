@@ -23,6 +23,8 @@ const E2E_SQL_KEY = (process.env.E2E_SQL_KEY ||= randomBytes(24).toString("hex")
  * code in the local database (age-gate.spec.ts, fairplay.spec.ts `codeFor`) hash it with the same key. (Set before the workers start.)
  */
 const E2E_SIGNIN_KEY = (process.env.E2E_SIGNIN_KEY ||= randomBytes(24).toString("hex"));
+// (The key passwords are sealed with, PASSWORD_KEY: this run's own, so sign-up works here.)
+const E2E_PASSWORD_KEY = (process.env.E2E_PASSWORD_KEY ||= randomBytes(24).toString("hex"));
 /**
  * The local server's `request.cf` is the same wherever the run is (Dec 4, docs/decisions/2026-12-04-e2e-fixed-country.md): wrangler dev
  * (Miniflare) otherwise fills it from workers.cloudflare.com/cf.json, which reports the machine's own country and continent. GitHub sent
@@ -116,7 +118,7 @@ export default defineConfig({
     // E2E_PREBUILT=1: the app is already built (CI builds it in its own step), so start wrangler at once.
     // (e2e/dev-proxy-retry.mjs first: the dev proxy sends a request again after a dropped connection, a POST too, Nov 14.)
     // (`TOWN_DOUBLED=1`: the build bakes the test plan's town too, the town twice, for `?towndouble`; a deploy's build never does.)
-    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var SALES_TEST:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var SIGNIN_KEY:" + E2E_SIGNIN_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
+    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var SALES_TEST:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var SIGNIN_KEY:" + E2E_SIGNIN_KEY + " --var PASSWORD_KEY:" + E2E_PASSWORD_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !!process.env.E2E_REUSE,
     timeout: 120_000,

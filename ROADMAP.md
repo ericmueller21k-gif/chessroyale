@@ -89,6 +89,8 @@ decisions. In this order:
    Squads, errors this hour and today, reports, the engine server's and fair play's budgets, a D1 check, Durable
    Object errors) and a script that prints a short summary from hunchess.com, "Needs attention" first
    (docs/areas/ops.md, "Health").
+   **Before launch, sign-up (Dec 24):** `PASSWORD_KEY` and both Turnstile keys are set (DEPLOY.md). Turnstile is what slows scripts making
+   accounts, now that no email is needed.
 3. **Alerts:** a cron self-check that emails Eric on spikes (errors, failures, budgets), reusing fair play's mailer
    (`fairplay-mail.ts`), plus a daily scheduled AI triage session that reads the report and the new player reports.
 4. **Kill switches and rollback:** per mode, per boss and for the shop, plus a maintenance banner, through Worker

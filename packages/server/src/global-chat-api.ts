@@ -6,7 +6,6 @@ import { readJson } from "./body.ts";
 import { isBlockedText } from "./text-filter.ts";
 import { isIconKey, linesSince, typedTooLong, type GlobalChatSnapshot, type GlobalPost, type GlobalSender } from "./global-chat.ts";
 import { TOWN_INPUT_MAX } from "./town-chat.ts";
-import { TYPED_AGE } from "./typed-chat.ts";
 import { TOWN_BODY_MAX, mayTownChat } from "./town-chat-api.ts";
 import type { LiveHub } from "./live-hub.ts";
 
@@ -36,8 +35,7 @@ export const globalRoomOf = (room: unknown, testSwitches: boolean): string | nul
   testSwitches && typeof room === "string" && /^[\w-]{1,40}$/.test(room) ? room : null;
 
 /**
- * For GET /api/live?chat=N: the lines after N, players' typed lines too, for anyone (since Dec 3 a device the age gate marked too young
- * reads them as a guest does, Eric: "the underage can just read like guests"). Asking is what tells the hub someone has the chat open.
+ * For GET /api/live?chat=N: the lines after N, players' typed lines too, for anyone. Asking is what tells the hub someone has the chat open.
  */
 export async function chatSlice(hub: ChatHub, since: number, now: number, o: { room?: string | null } = {}) {
   const key = o.room ?? "";
@@ -62,17 +60,15 @@ export async function chatIconResponse(hub: ChatHub, key: string): Promise<Respo
   return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
 }
 
-/** Who's posting, as the route needs it: the account, whether this device answered "too young", and the test switches. */
+/** Who's posting, as the route needs it: the account, and the test switches. */
 export interface ChatAsker {
   user: User;
-  tooYoung: boolean;
   testSwitches?: boolean;
 }
 
 /**
- * POST /api/chat {text | say, since?}: a signed-in player (an email or Google, always, as for the town square's chat; guests read)
- * who has chat on (the opt-in, users.chat_on) types a message (`text`), or says a preset line (`say`: the quick chips a device the
- * age gate marked too young keeps). The account's name, rating, icon and packs come from the database, never from the request; the
+ * POST /api/chat {text | say, since?}: a signed-in player (always, as for the town square's chat; guests read)
+ * who has chat on (the opt-in, users.chat_on) types a message (`text`), or says a preset line (`say`). The account's name, rating, icon and packs come from the database, never from the request; the
  * hub runs the filter on typed text and checks the line, the one-message-every-5-s limit and the server-wide cap.
  */
 export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub, a: ChatAsker, now: number): Promise<Response> {
@@ -88,8 +84,6 @@ export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub,
   // A moderator's chat ban (chat-mod.ts): reading only.
   const block = await chatBlock(sql, user.id, now);
   if (block) return json({ message: CHAT_OFF, block }, 403);
-  // A device too young reads and posts nothing (Dec 3; its words never ask a child to sign in). Before the guest's, for that reason.
-  if (a.tooYoung) return json({ message: TYPED_AGE }, 403);
   // (Guests read, always: after the bans, so a guest with a moderator's chat ban hears why.)
   if (!mayTownChat(user)) return json({ message: SIGN_IN_TO_CHAT }, 401);
   const row = await sql.first<{ name: string; icon: string | null; rating: number | null; chat_on: number | null }>("SELECT name, icon, rating, chat_on FROM users WHERE id = ?", user.id);
@@ -102,8 +96,6 @@ export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub,
     rating: typeof row?.rating === "number" ? Math.round(row.rating) : null,
     icon: row?.icon ?? null,
     owned: (await shopState(sql, user.id)).owned,
-    // (A device too young was refused above.)
-    typed: true,
   };
   const room = globalRoomOf(body.chatroom, !!a.testSwitches);
   const { post, chat } = (await hub.chatPost(sender, said, room)) as { post: GlobalPost; chat: GlobalChatSnapshot };
@@ -113,5 +105,5 @@ export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub,
   if (post.ok) return json({ ok: true, line: post.line, chat: shown, waitMs: GLOBAL_CHAT.gapMs, ...(post.delayMs > 0 ? { delayMs: post.delayMs } : {}) });
   if (post.reason === "rate") return json({ ok: false, message: post.message, retryMs: post.retryMs, chat: shown }, 429, { "retry-after": String(Math.ceil(post.retryMs / 1000)) });
   if (post.reason === "busy") return json({ ok: false, message: post.message, busy: true, chat: shown }, 503, { "retry-after": "2" });
-  return json({ ok: false, message: post.message, chat: shown }, post.reason === "typed" ? 403 : 400);
+  return json({ ok: false, message: post.message, chat: shown }, 400);
 }

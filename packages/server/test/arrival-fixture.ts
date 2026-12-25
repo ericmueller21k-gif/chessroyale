@@ -20,7 +20,7 @@ export function put(db: Db, table: string, row: Record<string, string | number |
 
 /** A signed-in account and its session cookie. */
 export async function signedIn(db: Db, id: string, name: string, email: string | null): Promise<string> {
-  put(db, "users", { id, name, email, created_at: NOW - 90 * DAY, last_seen: NOW - DAY, age_ok_at: NOW - 90 * DAY });
+  put(db, "users", { id, name, email, created_at: NOW - 90 * DAY, last_seen: NOW - DAY });
   put(db, "ledger_accounts", { user_id: id, account: `acct-${id}` });
   return `hc_session=${await createSession(db.sql, id, NOW - DAY)}`;
 }

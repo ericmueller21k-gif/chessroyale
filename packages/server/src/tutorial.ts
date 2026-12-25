@@ -1,6 +1,7 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { cond, type Cond } from "./ledger.ts";
+import { ACCOUNT_SIGNED_IN } from "./signed-in.ts";
 
 /**
  * Which of the five tutorials an account has finished (Dec 23; docs/areas/tutorial.md): one row a part, from its first start. The device says when
@@ -49,7 +50,7 @@ export const towerBegun = (started: string | null | undefined): boolean => (star
 
 /** A part starts, now by the server's clock: played again before it was ever finished, it starts over; once finished, nothing changes. */
 const startOf = (userId: string, part: TutorialPartId, now: number, onStarted: "again" | "keep"): Stmt => ({
-  sql: `INSERT INTO tutorials (user_id, part, started_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))
+  sql: `INSERT INTO tutorials (user_id, part, started_at) SELECT ?, ?, ? WHERE ${ACCOUNT_SIGNED_IN}
         ON CONFLICT (user_id, part) DO ${onStarted === "again" ? "UPDATE SET started_at = excluded.started_at WHERE finished_at IS NULL" : "NOTHING"}`,
   params: [userId, part, now, userId],
 });

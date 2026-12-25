@@ -83,18 +83,6 @@ describe("an account or its options answered without what they hold (Dec 24)", (
     await vi.advanceTimersByTimeAsync(FRONT_DOOR.askAgain.maxMs);
     expect(a.account()).toMatchObject({ failed: null, profile: { user: { id: "u" } } });
   });
-  it("the server holding \"too young\" for this device: remembered on it even when your account's read fails after it", async () => {
-    server([200]);
-    vi.resetModules();
-    const a = await import("../src/account.ts");
-    await a.loadAccount();
-    const kept: string[] = [];
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: (k: string) => void kept.push(k), removeItem: () => undefined });
-    vi.stubGlobal("fetch", async (path: string) => Response.json(path === "/api/auth/age" ? { age: "under" } : {}));
-    expect(await a.answerAge(1, 1990)).toBe("under");
-    expect(kept).toContain(a.TOO_YOUNG_KEY);
-    expect(a.account()).toMatchObject({ age: "under", profile: { user: { id: "u" } } });
-  });
   it("your account read again as {}: the one shown stays", async () => {
     server([200]);
     await loadAccount();
@@ -634,7 +622,7 @@ describe("the account's load and a solo game left (SOLO_ABANDON, Nov 22)", () =>
 });
 
 describe("Delete account", () => {
-  it("this device forgets the account too: every key the app keeps, the maze's run and its record among them (#1522's review, S2); a \"too young\" answer stays", async () => {
+  it("this device forgets the account too: every key the app keeps, the maze's run and its record among them (#1522's review, S2)", async () => {
     // (Its own keys as a page's storage has them, the methods beside them.)
     const store = Object.create({
       getItem(this: Record<string, string>, k: string) {
@@ -644,13 +632,13 @@ describe("Delete account", () => {
         delete this[k];
       },
     }) as Record<string, string>;
-    Object.assign(store, { "hunchess.tokenMaze.holiday.v1": "{}", "hunchess.tokenMaze.holiday.save.v1": "{}", "hunchess.quests.shown": "1", "hunchess-hint": "1", "brc.name": "Ann", "brc.tooYoung": "1", "other.site": "x" });
+    Object.assign(store, { "hunchess.tokenMaze.holiday.v1": "{}", "hunchess.tokenMaze.holiday.save.v1": "{}", "hunchess.quests.shown": "1", "hunchess-hint": "1", "brc.name": "Ann", "other.site": "x" });
     vi.stubGlobal("localStorage", store);
     const replace = vi.fn();
     vi.stubGlobal("location", { replace });
     vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
     await deleteMyAccount();
-    expect(Object.keys(store).sort()).toEqual(["brc.tooYoung", "other.site"]);
+    expect(Object.keys(store).sort()).toEqual(["other.site"]);
     expect(replace).toHaveBeenCalledWith("/");
   });
 });

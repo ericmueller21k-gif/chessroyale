@@ -47,7 +47,7 @@ async function markWorld() {
   const mark = (res: Response) => res.headers.getSetCookie().find((c) => c.startsWith("hc_guest="));
   /** A sign-in by an emailed code; `status`, the answer it expects (200: signed in; 403: the ban answer). */
   const byEmail = async (email: string, cookie: string, status = 200, country: string | null = "US") => {
-    await call("/api/auth/email/start", "hc_age=ok", { email }, country);
+    await call("/api/auth/email/start", "", { email }, country);
     const res = await call("/api/auth/email/verify", cookie, { email, code: codes.at(-1)! }, country);
     expect(res.status).toBe(status);
     return res;
@@ -81,19 +81,19 @@ describe("the front door's daily counts", () => {
     const tapped = await call("/api/auth/guest-start", "", {});
     expect(mark(tapped)).toBe(`hc_guest=1; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${GUEST.markDays * 86_400}`);
     // A new account by email with the mark: counted as a sign-up and as one after a guest trial; the answer clears the mark.
-    expect(mark(await byEmail("ann@example.com", "hc_age=ok; hc_guest=1"))).toBe("hc_guest=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+    expect(mark(await byEmail("ann@example.com", "hc_guest=1"))).toBe("hc_guest=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
     expect(await counts()).toEqual({ guest: 1, signup: 1, signupAfterGuest: 1 });
     // Without it: a sign-up only, and nothing to clear.
-    expect(mark(await byEmail("bo@example.com", "hc_age=ok"))).toBeUndefined();
+    expect(mark(await byEmail("bo@example.com", ""))).toBeUndefined();
     expect(await counts()).toEqual({ guest: 1, signup: 2, signupAfterGuest: 1 });
     // Google, the same: with the mark, counted twice over and cleared; without it, a sign-up only.
-    expect(mark(await byGoogle("g-cy", "hc_age=ok; hc_guest=1"))).toMatch(/^hc_guest=;.*Max-Age=0$/);
+    expect(mark(await byGoogle("g-cy", "hc_guest=1"))).toMatch(/^hc_guest=;.*Max-Age=0$/);
     expect(await counts()).toEqual({ guest: 1, signup: 3, signupAfterGuest: 2 });
-    await byGoogle("g-dee", "hc_age=ok");
+    await byGoogle("g-dee", "");
     expect(await counts()).toEqual({ guest: 1, signup: 4, signupAfterGuest: 2 });
     // Signing in to an account that exists, with the mark: nothing counted, and the mark cleared all the same. (Eve's account is made
     // without a count; a second code for Ann's address would wait out SIGN_IN.resendSeconds.)
-    await sql.run("INSERT INTO users (id, name, email, created_at, last_seen, age_ok_at) VALUES ('eve', 'Player', 'eve@example.com', 0, 0, 0)");
+    await sql.run("INSERT INTO users (id, name, email, created_at, last_seen) VALUES ('eve', 'Player', 'eve@example.com', 0, 0)");
     expect(mark(await byEmail("eve@example.com", "hc_guest=1"))).toMatch(/^hc_guest=;.*Max-Age=0$/);
     expect(mark(await byGoogle("g-cy", "hc_guest=1"))).toMatch(/^hc_guest=;.*Max-Age=0$/);
     expect(await counts()).toEqual({ guest: 1, signup: 4, signupAfterGuest: 2 });
@@ -120,7 +120,7 @@ describe("the front door's daily counts", () => {
     for (const c of none) expect(mark(await call("/api/auth/guest-start", "", {}, c))).toBeUndefined();
     expect((await counts()).guest).toBe(2 + none.length);
     // A mark set elsewhere and brought to Germany: the new account is a sign-up only (the mark isn't read there), and the mark goes.
-    expect(mark(await byEmail("gus@example.com", "hc_age=ok; hc_guest=1", 200, "DE"))).toMatch(/^hc_guest=;.*Max-Age=0$/);
+    expect(mark(await byEmail("gus@example.com", "hc_guest=1", 200, "DE"))).toMatch(/^hc_guest=;.*Max-Age=0$/);
     expect(await counts()).toMatchObject({ signup: 1, signupAfterGuest: 0 });
   });
 
@@ -131,9 +131,9 @@ describe("the front door's daily counts", () => {
       const banned = await signInWithIdentity(sql, null, "email", email, {}, Date.now());
       await setCase(sql, banned.id, "banned", "admin:test", "engine moves", Date.now());
     }
-    await byEmail("a.b+2@gmail.com", "hc_age=ok; hc_guest=1", 403);
+    await byEmail("a.b+2@gmail.com", "hc_guest=1", 403);
     google.email = "c.l.e.o@gmail.com";
-    await byGoogle("g-new-cleo", "hc_age=ok; hc_guest=1", "banned");
+    await byGoogle("g-new-cleo", "hc_guest=1", "banned");
     const evaders = await sql.all<{ id: string }>("SELECT id FROM users WHERE email = 'a.b+2@gmail.com' OR google_sub = 'g-new-cleo'");
     expect(evaders).toHaveLength(2);
     for (const e of evaders) expect(await caseOf(sql, e.id)).toMatchObject({ status: "banned", decided_by: "evasion" });

@@ -1,6 +1,7 @@
 import { Fit } from "../components/Fit.tsx";
 import { t, locale, type Key } from "../i18n/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { useKeyboardRoom } from "../keyboard-room.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
@@ -15,7 +16,7 @@ import { QuickChatPicks } from "../components/ChatPicks.tsx";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { Recent, TowerBests, Wearing } from "../components/ProfileParts.tsx";
 import { friendsBadge, useFriends } from "../friends.ts";
-import { account, failureOf, fetchProfile, limitedGuest, onAccountChange, tooYoung, updateProfile, youngGuest, type AccountFailure, type PublicProfile } from "../account.ts";
+import { account, failureOf, fetchProfile, limitedGuest, onAccountChange, updateProfile, type AccountFailure, type Profile, type PublicProfile } from "../account.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { openProfile, type ProfileTarget } from "../profile-nav.ts";
 import { nth } from "../public-profile.ts";
@@ -173,11 +174,13 @@ function Bosses({ beaten }: { beaten: number[] }) {
 
 /**
  * Your name and icon: the name you play under, and the pixel icon you draw. A name and icon a moderator reset are held (Dec 3): the
- * field and both buttons show greyed, with why (as the server's NAME_HELD says it, chat-mod.ts).
+ * field and both buttons show greyed, with why. An account changes its name once (Eric, Dec 24): the line under the field says so before,
+ * and why the field is greyed after; the icon stays free to change.
  */
-function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFirst?: boolean }) {
-  const u = account().profile?.user;
+export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () => void; drawFirst?: boolean; /** The scenes': whose sheet. */ user?: Profile["user"] }) {
+  const u = user ?? account().profile?.user;
   const held = !!u?.nameHeld;
+  const used = !!u?.nameUsed;
   const [name, setName] = useState(u?.name ?? "");
   // (Home's icon opens the sheet already drawing: straight to the picker.)
   const [drawing, setDrawing] = useState(drawFirst && !u?.nameHeld);
@@ -189,11 +192,14 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
     strokes.current = [];
   };
   const [msg, setMsg] = useState<string | null>(null);
+  const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useKeyboardRoom(box);
   if (!u) return null;
   const save = async () => {
     setBusy(true);
-    setMsg(null);
+    setBad(null);
     try {
       await updateProfile({ name: name.trim() });
       try {
@@ -203,14 +209,14 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
       }
       onClose();
     } catch (e) {
-      setMsg((e as Error).message);
+      setBad((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+      <div ref={box} class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
         <div class="fd-sheet-head">
           <h2 id="edit-title">{t("profile.edit")}</h2>
           <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={onClose}>
@@ -219,9 +225,13 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
         </div>
         <label class="fd-field">
           <span>{t("profile.yourName")}</span>
-          <input value={name} maxLength={16} disabled={held} onInput={(e) => setName(e.currentTarget.value)} />
+          <input value={name} maxLength={16} disabled={held || used} aria-describedby="edit-name-line" onInput={(e) => setName(e.currentTarget.value)} />
         </label>
-        <FdButton primary disabled={held || busy || !name.trim() || name.trim() === u.name} onClick={() => void save()}>
+        {/* (Its line is always there, two lines tall on a phone, so nothing under it moves: a refusal takes its place.) */}
+        <p id="edit-name-line" class={`edit-name-line${bad ? " bad" : ""}`} role="status">
+          {bad ?? (held ? t("profile.nameHeld") : !u.signedIn ? "" : used ? t("profile.nameUsed") : t("profile.nameOnce"))}
+        </p>
+        <FdButton primary disabled={held || used || busy || !name.trim() || name.trim() === u.name} onClick={() => void save()}>
           {t("profile.saveName")}
         </FdButton>
         <div class="fd-icon-row">
@@ -245,7 +255,7 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
             }}
           />
         )}
-        {(msg ?? held) && <p class="fd-note">{msg ?? t("profile.nameHeld")}</p>}
+        {msg && <p class="fd-note">{msg}</p>}
       </div>
     </div>
   );
@@ -443,13 +453,10 @@ function OwnProfileScreen({
         {own && <ProfileCoinLine />}
         {own && (
           <div class="fd-card-actions">
-            {/* (Not for a guest on a device that answered the age question "too young": the default name and icon stay.) */}
             {/* (A guest where sign-in is set up, Dec 14: greyed, its tap the sign-up prompt. A guest's name and icon are the defaults.) */}
-            {!youngGuest() && (
-              <FdButton primary class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setSheet("edit")}>
-                <Fit k="profile.edit" />
-              </FdButton>
-            )}
+            <FdButton primary class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setSheet("edit")}>
+              <Fit k="profile.edit" />
+            </FdButton>
             {/* (A guest where sign-in is set up: greyed like the shop's other ways in, and its tap opens the sign-up prompt. Dec 2.) */}
             {onLocker && (
               <FdButton class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={onLocker}>
@@ -475,7 +482,7 @@ function OwnProfileScreen({
       <Recent p={p} mark={own ? target.match : undefined} />
       {own ? (
         <>
-          {me && !me.user.signedIn && config && (config.google || config.email) && !tooYoung() && (
+          {me && !me.user.signedIn && config && (config.google || config.email) && (
             <section class="fd-section">
               <h2 class="fd-label">{t("profile.keepHead")}</h2>
               <div class="fd-panel">

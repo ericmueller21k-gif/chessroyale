@@ -10,6 +10,7 @@
 import { CHAT_MOD, FAIRPLAY } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import type { Sql } from "./accounts.ts";
+import { signedInSql } from "./signed-in.ts";
 
 const DAY = 86_400_000;
 
@@ -64,7 +65,8 @@ export async function decideChat(
   if (action === "ban" || action === "lift") {
     await sql.run("UPDATE chat_mod_log SET ended_at = ? WHERE user_id = ? AND action = 'ban' AND ended_at IS NULL AND (until IS NULL OR until > ?)", now, userId, now);
   }
-  if (action === "reset") await sql.run("UPDATE users SET name = 'Player', icon = '♟', name_held = ? WHERE id = ?", now, userId);
+  // (Its next name is a pick, which its one name change doesn't pay for: names.ts, Dec 24.)
+  if (action === "reset") await sql.run(`UPDATE users SET name = 'Player', icon = '♟', name_held = ?, pick_name = CASE WHEN ${signedInSql()} THEN 1 END WHERE id = ?`, now, userId);
   if (action === "release") await sql.run("UPDATE users SET name_held = NULL WHERE id = ?", userId);
   const told = action === "warn" || action === "ban";
   await sql.run(

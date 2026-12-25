@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { MONTHS, PAYMENTS, SHOP, birthYears, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { account, accountUnknown, limitedGuest } from "../account.ts";
+import { MONTHS, PAYMENTS, PLAYER_AGE, SHOP, ageClosedLine, birthYears, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { account, accountUnknown, limitedGuest, showClosed } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { CoinReveal } from "../components/CoinReveal.tsx";
@@ -51,6 +51,7 @@ import { locale, num, t } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { percent, usd } from "../i18n/shop-parts.tsx";
 import { fromServer } from "../i18n/server-line.ts";
+import { Fit } from "../components/Fit.tsx";
 import { worded } from "../lazy.tsx";
 import { useAskAgain } from "../ask-again.ts";
 
@@ -117,33 +118,52 @@ function HeadsUp({ onContinue, onNotNow }: { onContinue: () => void; onNotNow: (
   );
 }
 
+/** A month's name in the language shown (0: January). */
+const monthShown = (i: number) => new Date(2000, i, 1).toLocaleDateString(locale(), { month: "long" });
+
 /** The band question (the first Buy, and an under-18 band again after 6 months): a birth month and year; only the band leaves the device. */
-function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) => void; onCancel: () => void }) {
+function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer: (status: BuyStatus) => void; onCancel: () => void }) {
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // (What was picked is asked back, whatever it is, before it counts: Dec 24. Yes waits a moment, so a double tap can't confirm.)
+  const [sure, setSure] = useState<"no" | "wait" | "ask">("no");
+  useEffect(() => {
+    if (sure !== "wait") return;
+    const t = setTimeout(() => setSure("ask"), PLAYER_AGE.sureMs);
+    return () => clearTimeout(t);
+  }, [sure]);
+  const asked = sure !== "no";
   const answer = () => {
     setBusy(true);
     setMsg(null);
-    answerBuyBand(Number(month), Number(year))
-      .then(onAnswer)
+    answerBuyBand(Number(month), Number(year), minAge)
+      .then((r) => ("closed" in r && typeof r.closed === "object" ? (onCancel(), showClosed(fromServer(ageClosedLine(r.closed)), true)) : onAnswer(r as BuyStatus)))
       .catch((e: unknown) => setMsg((e as Error).message))
       .finally(() => setBusy(false));
   };
   return (
     <CoinDialog id="coin-band" label={t("coins.bandLabel")} onEscape={onCancel}>
-      <p>{t("coins.band")}</p>
+      {/* (Both questions keep their room, so the card and its buttons stay put.) */}
+      <div class="coin-band-ask">
+        <p class={asked ? "off" : ""} aria-hidden={asked}>
+          {t("coins.band")}
+        </p>
+        <p class={asked ? "" : "off"} aria-hidden={!asked} aria-live="polite">
+          {asked ? t("coins.picked", { month: monthShown(Number(month) - 1), year }) : ""}
+        </p>
+      </div>
       <div class="coin-born" role="group" aria-label={t("coins.born")}>
-        <select aria-label={t("coins.birthMonth")} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
+        <select aria-label={t("coins.birthMonth")} disabled={asked} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
           <option value="">{t("coins.month")}</option>
           {MONTHS.map((m, i) => (
             <option key={m} value={String(i + 1)}>
-              {new Date(2000, i, 1).toLocaleDateString(locale(), { month: "long" })}
+              {monthShown(i)}
             </option>
           ))}
         </select>
-        <select aria-label={t("coins.birthYear")} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
+        <select aria-label={t("coins.birthYear")} disabled={asked} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
           <option value="">{t("coins.year")}</option>
           {birthYears(new Date()).map((y) => (
             <option key={y} value={String(y)}>
@@ -156,11 +176,11 @@ function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) =>
         {msg ?? ""}
       </p>
       <div class="refund-card-actions">
-        <button type="button" class="fd-btn primary" disabled={busy || !month || !year} onClick={answer}>
-          {t("coins.continue")}
+        <button type="button" class="fd-btn primary" disabled={busy || !month || !year || sure === "wait"} onClick={() => (asked ? answer() : setSure("wait"))}>
+          <Fit k={asked ? "home.yes" : "coins.continue"} />
         </button>
-        <button type="button" class="fd-btn" onClick={onCancel}>
-          {t("common.cancel")}
+        <button type="button" class="fd-btn" disabled={busy} onClick={() => (asked ? (setSure("no"), setMsg(null)) : onCancel())}>
+          <Fit k={asked ? "coins.change" : "common.cancel"} />
         </button>
       </div>
     </CoinDialog>
@@ -452,6 +472,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
         {moment?.kind === "headsUp" && <HeadsUp onContinue={() => setMoment(null)} onNotNow={onClose} />}
         {moment?.kind === "band" && (
           <BandQuestion
+            minAge={status?.minAge ?? PLAYER_AGE.min}
             onCancel={() => setMoment(null)}
             onAnswer={(s) => {
               setStatus((old) => ({ ...s, headsUp: old?.headsUp ?? false }));

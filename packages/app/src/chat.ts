@@ -25,7 +25,7 @@ import {
 } from "@chessroyale/core";
 import type { ChatBlock, ChatRefusal, ClientMessage, NetChatLine } from "@chessroyale/chess";
 import { chatBlockNow, mutes, setChatBlock } from "./chat-mod.ts";
-import { account, tooYoung } from "./account.ts";
+import { account } from "./account.ts";
 import { chatOn, chatOnSaved, onChatOn } from "./chat-on.ts";
 import { chatOff, onPrefsChange, setChatOff } from "./prefs.ts";
 import { play } from "./sound.ts";
@@ -71,13 +71,12 @@ export interface ChatHost {
  * player without an account (a bot) is muted for this match only.
  */
 /** Why this device's player can't type or send a line (MatchChat.typeLock), or null: the same for any chat, a bot game's lines too. */
-export function typeLockNow(): "quick" | "wait" | "off" | "young" | "guest" | null {
+export function typeLockNow(): "quick" | "wait" | "off" | "guest" | null {
   if (!CHAT_TYPED) return "quick";
   const on = chatOn();
   // (Your account on its way: greyed, with no word of why until it's known.)
   if (on === null) return "wait";
   if (!on) return "off";
-  if (tooYoung()) return "young";
   if (!account().profile?.user.signedIn) return "guest";
   return null;
 }
@@ -105,7 +104,7 @@ export class MatchChat {
    */
   pick: "lines" | "emoji" | null = null;
   readonly typeBar = { quick: false, picker: false, draft: "" };
-  /** Why the last typed message didn't go (the server's words: the filter, the age gate), shown a moment over the field. */
+  /** Why the last typed message didn't go (the server's words: the filter), shown a moment over the field. */
   note: string | null = null;
   /** When this device last typed (local time): one typed message every GLOBAL_CHAT.gapMs, as the server holds it. */
   private typedAt = -Infinity;
@@ -197,23 +196,21 @@ export class MatchChat {
 
   // ---------------- Typed chat (Nov 7, CHAT_TYPED) ----------------
 
-  /** This device gets players' typed lines: chat on (its opt-in). A device answered too young too since Dec 3 (Eric: it reads as a guest). */
+  /** This device gets players' typed lines: chat on (its opt-in). */
   readsTyped(): boolean {
     return CHAT_TYPED && !!chatOn();
   }
 
-  /** This player types: signed in, chat on, not too young (a guest or a device too young reads). */
+  /** This player types: signed in, chat on (a guest reads). */
   mayType(): boolean {
-    return this.readsTyped() && !tooYoung() && !!account().profile?.user.signedIn;
+    return this.readsTyped() && !!account().profile?.user.signedIn;
   }
 
   /**
-   * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat", and "the
-   * underage can just read like guests"): null when they can. "off": chat's opt-in is off (a tap on the field turns it on); "young": a
-   * device answered too young, reads only; "guest": signed out, reads only. Each sees the same field, greyed with why. "quick": typed chat
+   * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat"): null when they can. "off": chat's opt-in is off (a tap on the field turns it on); "guest": signed out, reads only. Each sees the same field, greyed with why. "quick": typed chat
    * off everywhere (CHAT_TYPED), the preset lines for everyone.
    */
-  typeLock(): "quick" | "wait" | "off" | "young" | "guest" | null {
+  typeLock(): "quick" | "wait" | "off" | "guest" | null {
     return typeLockNow();
   }
 

@@ -13,7 +13,7 @@ import { SIGN_IN_FOR_FRIENDS } from "../../server/src/friends-api.ts";
 import { FRIEND_TEXT } from "../../server/src/friends.ts";
 import { BANNED_FROM_CHAT, CHAT_NOT_ON, SIGN_IN_TO_CHAT } from "../../server/src/global-chat-api.ts";
 import { CHAT_BUSY } from "../../server/src/global-chat.ts";
-import { CHALLENGE_AGE, SIGN_IN_TO_CHALLENGE } from "../../server/src/hidden-room-api.ts";
+import { SIGN_IN_TO_CHALLENGE } from "../../server/src/hidden-room-api.ts";
 import { NO_FIGHT, NOT_ENOUGH } from "../../server/src/hidden-room.ts";
 import { TOO_MANY } from "../../server/src/limits.ts";
 import { LEFT_MATCH, OTHER_ACCOUNT } from "../../server/src/lobby.ts";
@@ -27,7 +27,7 @@ import * as names from "../../server/src/text-filter.ts";
 import { THROWAWAY_LINE } from "../../server/src/throwaway-emails.ts";
 import { TOWER_SHOP_LINES } from "../../server/src/tower-shop.ts";
 import { TOWER_LINES } from "../../server/src/tower.ts";
-import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT } from "../../server/src/town-chat-api.ts";
+import { SIGN_IN_TO_TOWN_CHAT } from "../../server/src/town-chat-api.ts";
 import { TOWN_REPEAT, townWait } from "../../server/src/town-chat.ts";
 import * as typed from "../../server/src/typed-chat.ts";
 import { NO_WELCOME_CRATE } from "../../server/src/welcome.ts";
@@ -58,8 +58,6 @@ const TABLES: Record<string, Table> = {
     retry: accounts.SPEND_RETRY,
     signInToPlay: api.SIGN_IN_TO_PLAY,
     signInForQuests: api.SIGN_IN_FOR_QUESTS,
-    ageStep: core.AGE_STEP_LINE,
-    tooYoung: core.TOO_YOUNG_LINE,
     banned: core.BANNED_LINE,
     pageTooOld: core.PAGE_TOO_OLD,
     guest: core.GUEST_LINES.account,
@@ -82,6 +80,10 @@ const TABLES: Record<string, Table> = {
     updatedToo: AC_UPDATE,
     chatOffBy: CHAT_OFF,
     nameHeld: NAME_HELD,
+    rankedEmail: core.RANKED_EMAIL_LINE,
+    nameUsed: core.NAME_CHANGE_LINES.used,
+    nameTaken: core.SIGN_UP_LINES.taken,
+    nameNoAt: core.SIGN_UP_LINES.noAt,
     noBoost: NO_BOOST_CRATE,
     noForge: NO_FORGE_CRATE,
     noWelcome: NO_WELCOME_CRATE,
@@ -92,14 +94,11 @@ const TABLES: Record<string, Table> = {
     chatNotOn: CHAT_NOT_ON,
     chatSignIn: SIGN_IN_TO_CHAT,
     chatBusy: CHAT_BUSY,
-    chatReportAge: CHAT_REPORT_AGE,
     townChatSignIn: SIGN_IN_TO_TOWN_CHAT,
     saidAlready: TOWN_REPEAT,
-    readOnly: typed.TYPED_AGE,
     typeFirst: typed.TYPED_EMPTY,
     guestSend: typed.GUEST_SEND,
     typedOff: typed.TYPED_OFF,
-    challengeAge: CHALLENGE_AGE,
     challengeSignIn: SIGN_IN_TO_CHALLENGE,
     noFight: NO_FIGHT,
     notEnoughPlayers: NOT_ENOUGH,
@@ -145,6 +144,8 @@ const MADE: (readonly [string, string])[] = [
   ["priceMoved", core.priceMoved(1500)],
   ["reachRank", `${core.reachLine({ rank: "Gold" } as Parameters<typeof core.reachLine>[0])}.`],
   ["capLine", core.capLine(1250)],
+  ...[7, 1].map((days) => ["ageClosed", core.ageClosedLine({ min: 13, days })] as const),
+  ["ageClosedToday", core.ageClosedLine({ min: 13, days: 0 })],
   ["locked", core.lockedLine("leaves")],
   ["lockedMode", core.lockedLine("leaves", core.LEAVES, "crowd")],
   ["lockedMode", core.lockedLine("leaves", core.LEAVES, "squads")],

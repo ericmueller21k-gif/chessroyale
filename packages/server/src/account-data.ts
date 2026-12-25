@@ -38,6 +38,7 @@ import { rankedDownload, rankedErase } from "./ranked.ts";
 import { scoresheetsDownload, scoresheetsErase } from "./scoresheets-store.ts";
 import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
 import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
+import { PAST_KEEP, keptDays } from "./closings.ts";
 import { barCutoff, closedBefore, closedIdentityRows, countRows, purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
@@ -48,6 +49,7 @@ import { fightsDownload, fightsErase } from "./recluse-stats.ts";
 import { forgetTester } from "./testers.ts";
 import { tradeErase, tradesDownload } from "./trades.ts";
 import { counted } from "./query-count.ts";
+import { signedInSql } from "./signed-in.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -85,6 +87,31 @@ const RESULT_COLUMNS =
 const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
 
 export const ACCOUNT_STORES: AccountStore[] = [
+  {
+    // The username and the password (Dec 24; names.ts, passwords.ts): the names that are the account's (as they're compared), and when its
+    // password was set. Never the password's hash, which would only help someone guess it. Deleting: both go, and the names are free again.
+    name: "username",
+    tables: ["name_keys", "passwords"],
+    export: async (sql, u) => ({
+      names: (await sql.all<{ key: string; at: number }>("SELECT key, at FROM name_keys WHERE user_id = ? ORDER BY at", u.id)) as unknown,
+      passwordSet: (await sql.first<{ set_at: number }>("SELECT set_at FROM passwords WHERE user_id = ?", u.id)) ?? null,
+    }),
+    erase: (u) => [stmt("DELETE FROM name_keys WHERE user_id = ?", u.id), stmt("DELETE FROM passwords WHERE user_id = ?", u.id)],
+  },
+  {
+    // An email typed at sign-up and not confirmed (Dec 24; typed-emails.ts). Deleting: it goes, with the day's count of wrong usernames for it.
+    name: "unconfirmedEmail",
+    tables: ["typed_emails", "claim_tries"],
+    export: (sql, u) =>
+      sql.first(
+        "SELECT t.email, t.at, c.n AS wrong_usernames, c.since AS wrong_usernames_since FROM typed_emails t LEFT JOIN claim_tries c ON c.email = t.email WHERE t.user_id = ?",
+        u.id,
+      ),
+    erase: (u) => [
+      stmt("DELETE FROM claim_tries WHERE email = ? OR email = (SELECT email FROM typed_emails WHERE user_id = ?)", u.email, u.id),
+      stmt("DELETE FROM typed_emails WHERE user_id = ?", u.id),
+    ],
+  },
   {
     name: "signInCode",
     tables: ["email_codes"],
@@ -522,6 +549,8 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   fairplay_budget: "the deep re-check's searches per day",
   engine_usage: "the engine server's searches per day (engine.ts)",
   meta: "the schema's version",
+  email_claims: "an address someone just proved is theirs, for the 10 minutes they're asked which account gave it, before any sign-in (typed-emails.ts)",
+  password_tries: "wrong passwords this hour, by a keyed hash that names nobody (passwords.ts); gone within the hour and a quarter",
   events: "each week's Weekly Cup: its start, status and settings (events.ts)",
   event_log: "admins' actions on the Weekly Cup (an account's id in a prize decision is replaced when the account is deleted: weeklyCup's erase)",
   recluse_fights:
@@ -550,7 +579,8 @@ export async function accountDownload(sql: Sql, user: User, now: number, extra: 
   const out: Record<string, unknown> = {
     exportedAt: new Date(now).toISOString(),
     about: DOWNLOAD_ABOUT,
-    account: await sql.first("SELECT * FROM users WHERE id = ?", user.id),
+    // (Without the old age question's column, empty for everyone since Dec 24.)
+    account: await sql.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", user.id).then((u) => u && (({ age_ok_at: _, ...kept }) => kept)(u)),
     sessions: await all(sql, "SELECT created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at", user.id),
   };
   for (const s of ACCOUNT_STORES) out[s.name] = await s.export(sql, user);
@@ -559,8 +589,8 @@ export async function accountDownload(sql: Sql, user: User, now: number, extra: 
 
 /**
  * An erase that isn't the player's own Delete account (Dec 2, docs/decisions/2026-12-02-closed-accounts.md): an admin's Erase of a
- * closed or banned account (payments-admin.ts eraseAccount), or the schedule's of an account closed PAYMENTS.closed.keepDays days ago
- * (eraseClosed). The same delete path, with its own first statement: the payments_log row (`action`, `detail`: days only, never a time
+ * closed or banned account (payments-admin.ts eraseAccount), or the schedule's of an account closed its days ago (closings.ts;
+ * eraseClosed). The same delete path, with its own first statement: the payments_log row (`action`, `detail`: days only, never a time
  * of day), written only while the account still meets `guard` (SQL on its users row) and its fair-play case is as read; otherwise the
  * row's `by` is NULL, which the table refuses, so the whole batch is refused and nothing changes (a Reopen, a ban lifted or the account
  * erased meanwhile). The row then becomes the shared deleted account's with only its day, as every payments_log row of the account does
@@ -640,10 +670,10 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
 }
 
 /**
- * SQL on a users row: a guest (never signed in: no email, no Google) and not a test account, a resident or the shared `deleted` id. Its
- * first two terms are users_guest_seen's WHERE (accounts.ts), so the purge reads that index.
+ * SQL on a users row: a guest (no way in: signed-in.ts) and not a test account, a resident or the shared `deleted` id. Its
+ * first term is users_idle_guest's WHERE (accounts.ts), so the purge reads that index.
  */
-const IDLE_GUEST = `email IS NULL AND google_sub IS NULL AND COALESCE(test, 0) = 0 AND COALESCE(resident, 0) = 0 AND id <> '${DELETED_ID}'`;
+const IDLE_GUEST = `NOT ${signedInSql()} AND COALESCE(test, 0) = 0 AND COALESCE(resident, 0) = 0 AND id <> '${DELETED_ID}'`;
 
 /**
  * Idle guests erased (Dec 3, the accounts audit's issue 4: every cookieless first visit makes a guest account, and none was ever erased): a
@@ -657,7 +687,7 @@ export async function purgeIdleGuests(db: Sql, now: number, failed?: (e: unknown
   const { sql, used } = counted(db);
   const before = now - GUEST.idleDays * DAY;
   const due = await sql.all<User>(
-    `SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
+    `SELECT id, name, icon, email, google_sub, pass_at, created_at, pawn_color, resident FROM users WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
     before,
     GUEST.purgePerRun,
   );
@@ -683,9 +713,6 @@ export async function purgeIdleGuests(db: Sql, now: number, failed?: (e: unknown
   return { erased, kept };
 }
 
-const KEEP_DAYS = PAYMENTS.closed.keepDays;
-/** SQL on a users row: closed PAYMENTS.closed.keepDays days or more before ?, the moment Reopen stops (payments-admin.ts reopen's guard). */
-const PAST_KEEP = "closed_at IS NOT NULL AND closed_at <= ?";
 /**
  * A failed scheduled erase's mark (the review of #1154, S2): one payments_log row per account, its `op_id` this and the account's id,
  * its `at` the last failure. The schedule tries accounts without one first, then the ones whose last failure is oldest, so a few that
@@ -696,23 +723,23 @@ const PAST_KEEP = "closed_at IS NOT NULL AND closed_at <= ?";
 export const ERASE_FAILED_OP = "erasefail:";
 
 /** A failed scheduled erase's mark (ERASE_FAILED_OP), written or moved to `now`, while the account is still there and due. */
-const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
+const markFailed = (sql: Sql, id: string, now: number, days: number) =>
   sql.run(
     `INSERT INTO payments_log (at, by, user_id, action, detail, op_id)
      SELECT ?, 'schedule', ?, 'erase failed', ?, ? || ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND ${PAST_KEEP})
      ON CONFLICT (op_id) DO UPDATE SET at = excluded.at`,
     now,
     id,
-    `${KEEP_DAYS} days after its closing, the scheduled erase failed: nothing was erased, and it's tried again after the others due (the error is on /admin/ops)`,
+    `${days} days after its closing, the scheduled erase failed: nothing was erased, and it's tried again after the others due (the error is on /admin/ops)`,
     ERASE_FAILED_OP,
     id,
     id,
-    cutoff,
+    now,
   );
 
 /**
- * Closed accounts whose PAYMENTS.closed.keepDays days have passed (the payments design's call 5: "data kept 90 days for a Reopen, then
- * erased"), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), at most PAYMENTS.closed.erasePerRun a
+ * Closed accounts whose days have passed (closings.ts: 90 after a 2nd chargeback, the payments design's call 5: "data kept 90 days for a
+ * Reopen, then erased"; 7 for a player under the age, Dec 24), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), at most PAYMENTS.closed.erasePerRun a
  * run, each in its own batch (one transaction), so a run stays well inside D1's limits. The oldest closing first, but an account whose
  * erase failed before goes after every other one due (ERASE_FAILED_OP), so one that keeps failing never holds up the rest, in a run or
  * across runs. Each is an EraseBy "schedule": refused when the account was reopened or erased meanwhile (two runs at once erase it
@@ -721,26 +748,26 @@ const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
  * failure is passed to `failed` (logged and counted on /admin/ops) and leaves its mark; the account is tried again on a later run.
  */
 export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) => Promise<unknown>, failed?: (e: unknown) => void): Promise<{ erased: number; failed: number }> {
-  const cutoff = now - KEEP_DAYS * DAY;
-  const due = await sql.all<{ id: string }>(
-    `SELECT u.id FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id
+  const due = await sql.all<{ id: string; closed_reason: string | null }>(
+    `SELECT u.id, u.closed_reason FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id
      WHERE ${PAST_KEEP} ORDER BY COALESCE(f.at, 0), u.closed_at, u.id LIMIT ?`,
     ERASE_FAILED_OP,
-    cutoff,
+    now,
     PAYMENTS.closed.erasePerRun,
   );
   let erased = 0;
   let fails = 0;
   const forgetIt = (id: string) => forget?.(id)?.catch((e: unknown) => console.error(`closed account erased, but the live hub kept its chat lines and presence (${String(e)})`));
-  for (const { id } of due) {
+  for (const { id, closed_reason } of due) {
     const user = await getUser(sql, id);
     if (!user) continue;
+    const days = keptDays(closed_reason);
     const erasedBy: EraseBy = {
       by: "schedule",
-      why: `erased ${KEEP_DAYS} days after it was closed`,
-      guard: cond(PAST_KEEP, cutoff),
+      why: `erased ${days} days after it was closed`,
+      guard: cond(PAST_KEEP, now),
       action: "erase",
-      detail: `${KEEP_DAYS} days after its closing: erased as Delete account erases it`,
+      detail: `${days} days after its closing: erased as Delete account erases it`,
     };
     // (Refused by its guard, or its answer lost: reopened meanwhile (skipped); erased meanwhile (gone: by this batch whose answer was
     // lost, another run or an admin, so the live hub forgets it anyway, and the run whose answer came back counts it); or its fair-play
@@ -751,14 +778,14 @@ export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) =
         await deleteAccount(sql, user, now, { erasedBy });
         outcome = "erased";
       } catch (e) {
-        const row = await sql.first<{ due: number }>(`SELECT (${PAST_KEEP}) AS due FROM users WHERE id = ?`, cutoff, id);
+        const row = await sql.first<{ due: number }>(`SELECT (${PAST_KEEP}) AS due FROM users WHERE id = ?`, now, id);
         if (!row) outcome = "gone";
         else if (!row.due) outcome = "reopened";
         else if (attempt) {
           outcome = "failed";
           fails++;
           failed?.(e);
-          await markFailed(sql, id, now, cutoff).catch((m: unknown) => console.error(`a closed account's erase failed, and so did its mark (${String(m)})`));
+          await markFailed(sql, id, now, days).catch((m: unknown) => console.error(`a closed account's erase failed, and so did its mark (${String(m)})`));
         }
       }
     }

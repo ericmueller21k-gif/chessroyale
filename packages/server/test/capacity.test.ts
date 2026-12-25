@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { CAPACITY, FRONT_DOOR } from "@chessroyale/core";
 import { createGuest, ensureSchema, userFromToken, type Sql } from "../src/accounts.ts";
 import { LiveBoard, liveCounts, reportLobby, writeLastSeen, type LobbySummary } from "../src/live.ts";
-import { RateLimiter, rateLimited } from "../src/limits.ts";
+import { RateLimiter, networkOf, rateLimited } from "../src/limits.ts";
 import { cachedUserId, markSeen } from "../src/presence.ts";
 
 /** Capacity (DECISIONS.md, "Capacity: built"): the live hub's board, presence, batched last_seen, rate limits. */
@@ -218,6 +219,22 @@ describe("the schema check", () => {
 });
 
 describe("rate limits", () => {
+  it("a caller is counted by network: an IPv4 address whole, an IPv6 address by its first four groups, however it's written", () => {
+    for (const none of [null, ""]) expect(networkOf(none)).toBeNull();
+    for (const v4 of ["203.0.113.9", "::ffff:203.0.113.9", "::FFFF:cb00:7109", "0:0:0:0:0:ffff:203.0.113.9"]) expect(networkOf(v4), v4).toBe("203.0.113.9");
+    for (const one of ["2001:db8:0:7::1", "2001:0DB8:0000:0007:aaaa:bbbb:cccc:dddd", "2001:db8:0:7:1::", "2001:db8::7:1:2:3:4", "2001:db8:0:7::203.0.113.9"]) expect(networkOf(one), one).toBe("2001:db8:0:7::/64");
+    expect(networkOf("2001:db8:0:8::1")).toBe("2001:db8:0:8::/64");
+    expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(networkOf("::1")).toBe("0:0:0:0::/64");
+    // (Not an address: counted as it came.)
+    for (const odd of ["2001:db8", "x::y", "1:2:3:4:5:6:7:8:9"]) expect(networkOf(odd), odd).toBe(odd);
+  });
+
+  it("only limits.ts reads a caller's address, so every limit counts by network", () => {
+    const src = new URL("../src/", import.meta.url);
+    expect(readdirSync(src).filter((f) => f.endsWith(".ts") && readFileSync(new URL(f, src), "utf8").includes("cf-connecting-ip"))).toEqual(["limits.ts"]);
+  });
+
   it("counts per key per window and says when to try again", () => {
     const l = new RateLimiter(3, 60_000);
     expect([1, 2, 3].map(() => l.hit("a", 0).ok)).toEqual([true, true, true]);

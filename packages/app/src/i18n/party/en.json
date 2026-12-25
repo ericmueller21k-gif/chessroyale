@@ -2,7 +2,7 @@
   "party.title": "Party {code}",
   "party.squads": "Squads party",
   "party.leave": "Leave the party",
-  "party.squadsNeedsAccount": "Squads is online, so it needs an account. It takes a few seconds with Google or your email.",
+  "party.squadsNeedsAccount": "Squads is online, so it needs an account. It takes a few seconds.",
   "party.code": "Party code",
   "party.members": "Members",
   "party.nameYou": "{name} (you)",

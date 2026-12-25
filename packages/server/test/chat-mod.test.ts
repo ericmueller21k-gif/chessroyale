@@ -95,7 +95,7 @@ describe("the global chat and the profile", () => {
       chatPost: async (sender, said) => ({ post: typeof said === "string" ? chat.post(sender, said, Date.now()) : "text" in said ? chat.postText(sender, said.text, Date.now()) : chat.post(sender, said.say, Date.now()), chat: chat.snapshot(Date.now()) }),
       chatIcon: async () => null,
     };
-    const post = (u: User) => chatPostResponse(new Request("https://x/api/chat", { method: "POST", body: JSON.stringify({ say: "gg" }) }), sql, hub, { user: u, tooYoung: false }, Date.now());
+    const post = (u: User) => chatPostResponse(new Request("https://x/api/chat", { method: "POST", body: JSON.stringify({ say: "gg" }) }), sql, hub, { user: u }, Date.now());
     await decideChat(sql, troll.id, { action: "ban", days: 1, reason: "spamming" }, "admin:e", Date.now());
     const res = await post(troll);
     expect(res.status).toBe(403);
@@ -120,8 +120,8 @@ describe("the global chat and the profile", () => {
     expect((await api("PATCH", "/api/me", { name: "w".repeat(160_000) }))!.status).toBe(200);
     expect(performance.now() - t).toBeLessThan(500);
     expect((await getUser(sql, ann.id))!.name).toBe("w".repeat(16));
-    expect((await api("PATCH", "/api/me", { name: "Annie" }))!.status).toBe(200);
-    expect((await getUser(sql, ann.id))!.name).toBe("Annie");
+    // (That was the account's one name change, Dec 24.)
+    expect((await api("PATCH", "/api/me", { name: "Annie" }))!.status).toBe(409);
     await decideChat(sql, ann.id, { action: "warn", reason: "spamming" }, "admin:e", Date.now());
     expect(((await (await api("GET", "/api/me"))!.json()) as { chatMod?: unknown }).chatMod).toMatchObject({ notice: { kind: "warn" } });
     expect((await api("POST", "/api/chat/notice"))!.status).toBe(200);

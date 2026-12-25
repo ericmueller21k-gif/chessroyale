@@ -14,10 +14,10 @@
  */
 import { GUEST_LINES, OPS, SERVER_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
-import { SESSION_COOKIE, ageAnswer, isSignedIn, readCookie, signInRequired, signUpFirst, type AccountEnv, type WaitUntil } from "./api.ts";
+import { SESSION_COOKIE, isSignedIn, readCookie, signInRequired, signUpFirst, type AccountEnv, type WaitUntil } from "./api.ts";
 import { readCapped } from "./body.ts";
 import { randomCode } from "./codes.ts";
-import { RateLimiter, TOO_MANY, isSessionToken, problemLimited } from "./limits.ts";
+import { RateLimiter, TOO_MANY, callerNetwork, isSessionToken, problemLimited } from "./limits.ts";
 import { cachedUserId } from "./presence.ts";
 
 const HOUR = 3_600_000;
@@ -477,7 +477,7 @@ export async function handleProblems(request: Request, env: ProblemsEnv, waitUnt
   const kind = problemKind(body);
   if (!kind) return json({ message: "Bad request" }, 400);
   const now = Date.now();
-  const ip = request.headers.get("cf-connecting-ip");
+  const ip = callerNetwork(request);
   const token = readCookie(request, SESSION_COOKIE);
   const wait = problemLimited(kind === "errors" ? "errors" : "report", { ip, session: token }, now);
   if (wait !== null) return json({ message: TOO_MANY, retryMs: wait }, 429, { "retry-after": String(Math.ceil(wait / 1000)) });
@@ -486,19 +486,11 @@ export async function handleProblems(request: Request, env: ProblemsEnv, waitUnt
   if (!env.DB) return json({ message: SERVER_LINES.problemsOff }, 503);
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
-  // A guest on a device that answered the age question "too young" sends nothing it typed: a bug keeps its diagnostics
-  // without the note, and feedback or an idea (a note alone) isn't taken. Someone signed in there is as anywhere
-  // (docs/decisions/2026-10-16-age-gate-and-real-money.md). (A read only for such a device's reports.)
   // A guest where sign-in is set up (Eric, Dec 14: guest-gate.ts) sends only the device's errors: a report (a bug, feedback, an idea) needs
-  // an account, as every other route does. (A read only for a report from a device without a signed-in session's cookie or too young.)
-  const young = ageAnswer(request) === "under";
-  if (p.kind !== "errors" && (young || signInRequired(env))) {
+  // an account, as every other route does.
+  if (p.kind !== "errors" && signInRequired(env)) {
     const uid = isSessionToken(token) ? await cachedUserId(sql, token, now) : null;
-    if (!isSignedIn(uid ? await getUser(sql, uid) : null)) {
-      if (signInRequired(env) && !young) return signUpFirst(GUEST_LINES.account);
-      if (p.kind !== "bug") return json({ message: "Bad request" }, 400);
-      p.note = "";
-    }
+    if (!isSignedIn(uid ? await getUser(sql, uid) : null)) return signUpFirst(GUEST_LINES.account);
   }
   // The account id only if it's this session's (the app sends it only when signed in, and only with errors and bugs);
   // cached, so rarely a D1 read.

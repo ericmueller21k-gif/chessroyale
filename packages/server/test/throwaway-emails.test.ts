@@ -40,8 +40,7 @@ async function setUp(more: Record<string, unknown> = {}) {
   /** A browser that answered the age question "old enough", on a guest's session. */
   const browser = async () => {
     const jar = `hc_session=${(await createGuest(sql, Date.now())).token}`;
-    expect((await call("/api/auth/age", { oldEnough: true }, jar)).status).toBe(200);
-    return `${jar}; hc_age=ok`;
+    return `${jar}`;
   };
   return { sql, sent, call, browser };
 }
@@ -89,7 +88,7 @@ describe("throwaway email addresses (Dec 17)", () => {
     const s = await setUp();
     // An account made before the block, on a throwaway address.
     const old = (await createGuest(s.sql, Date.now(), "Olga")).user;
-    await s.sql.run("UPDATE users SET email = 'olga@yopmail.com', age_ok_at = 1 WHERE id = ?", old.id);
+    await s.sql.run("UPDATE users SET email = 'olga@yopmail.com' WHERE id = ?", old.id);
     expect(await newThrowaway(s.sql, "olga@yopmail.com")).toBe(false);
     const jar = await s.browser();
     expect((await s.call("/api/auth/email/start", { email: "olga@yopmail.com" }, jar)).status).toBe(200);
@@ -105,7 +104,7 @@ describe("throwaway email addresses (Dec 17)", () => {
     const jar = await s.browser();
     expect((await s.call("/api/auth/email/start", { email: "ann@example.com" }, jar)).status).toBe(200);
     const signedIn = await s.call("/api/auth/email/verify", { email: "ann@example.com", code: s.sent[0]!.code }, jar);
-    const annJar = `hc_session=${sessionOf(signedIn)}; hc_age=ok`;
+    const annJar = `hc_session=${sessionOf(signedIn)}`;
     const add = await s.call("/api/auth/email/start", { email: "ann@guerrillamail.com" }, annJar);
     expect([add.status, await messageOf(add)]).toEqual([400, THROWAWAY_LINE]);
     expect(s.sent).toHaveLength(1);

@@ -1,4 +1,4 @@
-import { countFunnel } from "./funnel.ts";
+import { countFunnel, funnelStmt } from "./funnel.ts";
 import { capsuleShown, openCapsule } from "./champion-capsule.ts";
 import { buyChampion, wearChampion } from "./champions.ts";
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
@@ -37,14 +37,17 @@ import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./g
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
 import { heldLines, matchLinesFrom, type ChatReportEnv } from "./chat-report.ts";
-import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
+import { SIGN_IN_TO_TOWN_CHAT, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestProfile } from "./guest-profile.ts";
 import { countCall } from "./ops.ts";
-import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
+import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closeForAge, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
+import { ageClosed } from "./closings.ts";
+import { callerNetwork } from "./limits.ts";
+import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, CROWD_LOBBY_SIZE, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, type RankMode, SERVER_LINES } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -53,33 +56,33 @@ import {
   cleanEmail,
   createGuest,
   createSession,
+  passwordSession,
+  stillSo,
   d1Sql,
   endAllSessions,
   endSession,
   ensureSchema,
   equipItem,
   takeOffBoard,
-  markAgeOk,
-  answeredSignIn,
+  getUser,
   googleLink,
   googleVouches,
-  emailChoicesOf,
+  sessionEnded,
   setEmailChoices,
+  sha256,
   profile,
   publicProfile,
   randomToken,
   recordResult,
-  resetNameAndIcon,
   setChatOn,
   setFlag,
   setChatPicks,
   shopState,
   shownPrice,
-  signInIfAnswered,
   signInWithIdentity,
   spendEmailCode,
-  forgetEmailCode,
   startEmailCode,
+  stmt,
   touchSession,
   updateProfile,
   userOfRequest,
@@ -91,6 +94,13 @@ import {
   type User,
   type BuyRefused,
 } from "./accounts.ts";
+import { accountBanned } from "./fairplay.ts";
+import { claimStatement, fillNameKeys, nameFree, opensByName, takeName } from "./names.ts";
+import { couldBePassword, giveTryBack, knownMark, mayTry, passwordIs, passwordKeys, passwordProblem, passwordStatements, tryKeys } from "./passwords.ts";
+import { claimByName, claimCapped, claimNone, claimOf, claimable, startClaim } from "./typed-emails.ts";
+import { isSignedIn } from "./signed-in.ts";
+import { foldName } from "./text-filter.ts";
+import { throwawayAddress } from "./throwaway-emails.ts";
 
 /** What the account endpoints need from the Worker's environment (secrets are optional until set). */
 export interface AccountEnv {
@@ -112,6 +122,9 @@ export interface AccountEnv {
    * email needs anyway. Never stored or sent anywhere. (The e2e's local server sets its own.)
    */
   SIGNIN_KEY?: string;
+  /** The key every password is sealed with, and the one before it while accounts move over (passwords.ts). Without the first, no passwords. */
+  PASSWORD_KEY?: string;
+  PASSWORD_KEY_OLD?: string;
   /** Cloudflare's rate limit at the edge on sign-in codes per caller's address (wrangler.jsonc `ratelimits`; SIGN_IN.sendsPerIpMinute). */
   SIGNIN_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** Turnstile on the emailed code's start (Dec 3): on only once both are set (Eric's Cloudflare account; DEPLOY.md, "Turnstile"). */
@@ -138,6 +151,8 @@ const SECRET_KEYS = [
   "ADMIN_EMAILS",
   "FAIRPLAY_REVIEW_TOKEN",
   "SIGNIN_KEY",
+  "PASSWORD_KEY",
+  "PASSWORD_KEY_OLD",
   "TURNSTILE_SECRET_KEY",
   // (Stripe's secret key and the webhook's signing secret: payments PR 8, stripe.ts. Never logged or answered.)
   "STRIPE_SECRET_KEY",
@@ -177,13 +192,6 @@ export const DEVICE_COOKIE = "hc_device";
 const STATE_COOKIE = "hc_oauth";
 const NEXT_COOKIE = "hc_next";
 /**
- * The age gate's answer on this device (docs/decisions/2026-10-16-age-gate-and-real-money.md): "ok" (old enough, for one
- * sign-in within AGE_GATE.answerMinutes) or "under" (too young, AGE_GATE.tooYoungDays, and no later answer replaces it).
- * Never the birth date: the app works the answer out and sends only that. HttpOnly, so the page can't clear it; the app
- * keeps "too young" in its storage too, and each puts the other back.
- */
-export const AGE_COOKIE = "hc_age";
-/**
  * The guest mark (Eric, Dec 14: "so we can see if guests are signing up or not"; funnel.ts): "1", set by the answer to "Play as a guest"
  * (POST /api/auth/guest-start) for GUEST.markDays, cleared by every sign-in (signInAs). A new account made while it's there also counts
  * `signupAfterGuest`, in the same batch as `signup` (accounts.ts signInOnce); an evasion account, banned as it's made, doesn't. It's an
@@ -218,44 +226,26 @@ const cookie = (name: string, value: string, maxAge: number) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 export const sessionCookie = (token: string) => cookie(SESSION_COOKIE, token, 365 * 86_400);
 
-/**
- * This device's answer to the age question (AGE_COOKIE), or null if it hasn't answered (or its "ok" has run out). An
- * "under" anywhere in the request wins: a second hc_age (set by hand for another path, which the browser sends first)
- * can't hide it.
- */
-export function ageAnswer(request: Request): "ok" | "under" | null {
-  const values = [...(request.headers.get("cookie") ?? "").matchAll(new RegExp(`(?:^|;\\s*)${AGE_COOKIE}=([^;]*)`, "g"))].map((m) => m[1]!.trim());
-  return values.includes("under") ? "under" : values.includes("ok") ? "ok" : null;
-}
-/**
- * An "old enough" answer, good for AGE_GATE.answerMinutes from now. Given again as a sign-in starts (an emailed code, a
- * trip to Google), so it can't run out halfway through one: a code lasts 10 minutes, Google's state cookie 10.
- */
-const ageOk = () => cookie(AGE_COOKIE, "ok", AGE_GATE.answerMinutes * 60);
-/**
- * The email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md), sent with the request that makes the account: the email code's
- * check (its body), or Google's start (`?emails=10`, kept in this cookie for the callback as long as the age answer lasts: account email
- * yes, offers no). A sign-in that waited for the age question sends the boxes shown with it when it goes again. HttpOnly; the account
- * keeps them (setEmailChoices), only one that never made them.
- */
-const EMAILS_COOKIE = "hc_emails";
-const emailsCookie = (v: string) => cookie(EMAILS_COOKIE, v, AGE_GATE.answerMinutes * 60);
-/** The boxes as the email code's check sends them ({updates, offers}, two booleans), as the cookie keeps them ("10"); else null. */
-const signUpChoices = (e: unknown): string | null => {
-  const c = e as { updates?: unknown; offers?: unknown } | null;
-  return c && typeof c.updates === "boolean" && typeof c.offers === "boolean" ? `${c.updates ? 1 : 0}${c.offers ? 1 : 0}` : null;
+/** Cookies of the age question sign-up asked until Dec 24, 2026: a browser that still has one is told to drop it at its next sign-in or profile. */
+const OLD_COOKIES = ["hc_age", "hc_emails"] as const;
+const dropOldCookies = (request: Request, headers: Headers) => {
+  for (const name of OLD_COOKIES) if (readCookie(request, name) !== null) headers.append("set-cookie", cookie(name, "", 0));
 };
+/** The mark a browser gets as it signs in, so wrong passwords from elsewhere never lock it out (passwords.ts knownMark). HttpOnly. */
+const KNOWN_COOKIE = "hc_known";
+/** The browser asked which account gave the address it just proved (typed-emails.ts), for SIGN_IN.claimMinutes. HttpOnly. */
+const CLAIM_COOKIE = "hc_claim";
+
 /**
- * Every sign-in step starts here (null: go ahead): a device that answered "too young" can't sign in at all, new account or not
- * (the email would be a child's), at any step. One that hasn't answered may start a sign-in (Eric, Nov 12: "log in without
- * having to select an age if you already have an account"); it finishes only into an account that has answered
- * (signInIfAnswered), else it's asked first (AGE_STEP_LINE): docs/decisions/2026-11-12-signin-without-age.md.
+ * The mark a browser gets when its account is closed for the player's age (Dec 24): the age, for PLAYER_AGE.browserHours, in which it makes
+ * no new account. Accounts there already sign in as ever. HttpOnly.
  */
-function ageRefusal(request: Request): Response | null {
-  return ageAnswer(request) === "under" ? json({ message: TOO_YOUNG_LINE, tooYoung: true }, 403) : null;
-}
-/** A sign-in that can't finish until this device answers the age question: nothing was made, moved or signed in. */
-const askAgeFirst = () => json({ message: AGE_STEP_LINE, askAge: true }, 403);
+const YOUNG_COOKIE = "hc_young";
+const youngMark = (request: Request): number | null => Number(/^\d{2}$/.exec(readCookie(request, YOUNG_COOKIE) ?? "")?.[0] ?? 0) || null;
+
+/** The code a closed account's player emails support (support-code.ts), for PASSWORD.supportCode.showMinutes: the closed card reads it, so it's the one cookie that isn't HttpOnly. */
+const SUPPORT_COOKIE = "hc_support";
+const supportCookie = (code: string) => `${SUPPORT_COOKIE}=${code}; Path=/; Secure; SameSite=Lax; Max-Age=${code ? PASSWORD.supportCode.showMinutes * 60 : 0}`;
 
 /** The key sign-in codes are hashed with (AccountEnv.SIGNIN_KEY, else RESEND_API_KEY), or null where neither is set. */
 const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
@@ -276,6 +266,11 @@ async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof 
   const body = res?.ok ? ((await res.json().catch(() => null)) as { success?: unknown; hostname?: unknown } | null) : null;
   return body?.success === true && body.hostname === host;
 }
+/** The email an account's owner gets when its password is set or changed. */
+export const PASSWORD_SET = {
+  subject: "Your HunChess password was set",
+  text: `The password of your HunChess account was just set or changed, and every other device was signed out. If you did this, there's nothing to do. If you didn't, sign in with a code by email, set a new password in Settings, and email ${SUPPORT_EMAIL}.`,
+} as const;
 export const SENDS_FROM_HERE = SERVER_LINES.codesFromHere;
 /** The email an account's owner gets when a Google account is added to it as a way to sign in (the Google callback, below). */
 export const GOOGLE_ADDED = {
@@ -296,19 +291,19 @@ export function longCodeRefused(): number {
   return longWrongs;
 }
 /**
- * Codes asked for by one caller, by their address, counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
+ * Codes, sign-ups, passwords, changes to a way in and usernames for a proven address (`what`, each its own count) asked for by one caller, by their network (limits.ts), counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
  * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
  * a local server) or the address, nothing is counted; a binding that fails lets the request through (the per-address limits still hold).
  */
-async function callerMaySend(env: AccountEnv, request: Request): Promise<boolean> {
-  const ip = request.headers.get("cf-connecting-ip");
+async function callerMaySend(env: AccountEnv, request: Request, what: "code" | "signup" | "pass" | "change" | "claim" = "code"): Promise<boolean> {
+  const ip = callerNetwork(request);
   if (!env.SIGNIN_LIMIT || !ip) return true;
-  return (await env.SIGNIN_LIMIT.limit({ key: `code:${ip}` }).catch(() => ({ success: true }))).success;
+  return (await env.SIGNIN_LIMIT.limit({ key: `${what}:${ip}` }).catch(() => ({ success: true }))).success;
 }
 
 /** Online play needs a signed-in account once a way to sign in is set up (guests play solo against bots). */
 export const signInRequired = (env: AccountEnv) => !!((env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) || env.RESEND_API_KEY);
-export const isSignedIn = (user: User | null) => !!(user && (user.email || user.google_sub));
+export { isSignedIn };
 export const SIGN_IN_TO_PLAY = "Sign in to play online. Guests can play solo against bots.";
 /**
  * A refusal a guest's app answers with the sign-up prompt (`signUp`): the guest gate's (guest-gate.ts, Dec 14: a guest where sign-in is
@@ -406,19 +401,17 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const google = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
   const email = !!env.RESEND_API_KEY;
   // (`testSwitches`: TEST_SWITCHES is on here, so the app honors its test switches for everyone: local, e2e, staging.
-  // `age`: this device's answer to the age question, once it has one. `updatesTicked`: the first email box starts ticked, only where
-  // Cloudflare places the request in the US (CAN-SPAM); everywhere else both start unticked (Canada's CASL, the EU's and UK's rules).
-  // docs/decisions/2026-12-02-email-choices.md.)
+  // `passwords`: usernames and passwords work here, as PASSWORD_KEY is set.)
   if (path === "/api/auth/config") {
-    const age = ageAnswer(request);
     return json({
       accounts: !!env.DB,
       google,
       email,
       onlineNeedsSignIn: !!env.DB && signInRequired(env),
       ...((env as AdminEnv).TEST_SWITCHES === "1" ? { testSwitches: true } : {}),
-      ...(age ? { age } : {}),
-      ...(countryOf(request) === "US" ? { updatesTicked: true } : {}),
+      ...(passwordKeys(env) ? { passwords: true } : {}),
+      // (The age the sign-up's line says: the rule where they are. player-age.ts.)
+      minAge: minAgeIn(countryOf(request), regionOf(request)),
       // (Turnstile's site key, public: the emailed code's start shows its check while it's on.)
       ...(turnstileSiteKey(env) ? { turnstile: turnstileSiteKey(env) } : {}),
     });
@@ -478,9 +471,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           }).catch(() => null)
         : null;
     // ?town=N (the town square is open): the town chat's lines after N, for anyone (a guest reads it too: Eric, on #542, "they
-    // should be able to see the chat. They just can't type in it"); a device the age gate marked too young too since Dec 3 (Eric: "the
-    // underage can just read like guests"; it was the "entered the town" lines alone from Nov 12); while its
-    // switch is off, only that it's paused. Sending stays signed-in and not too young (townPostResponse).
+    // should be able to see the chat. They just can't type in it"); while its switch is off, only that it's paused. Sending stays
+    // signed-in (townPostResponse).
     const townSince = url.searchParams.get("town");
     let town: unknown = null;
     if (townSince !== null && env.LIVE) {
@@ -507,14 +499,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/town/here" && request.method === "POST") {
     if (!env.LIVE) return json({ others: [] });
     // (Where sign-in is set up a guest never gets here: the guest gate refuses it, guest-gate.ts.)
-    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }) }, now);
+    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }) }, now);
   }
 
   // POST /api/town/hidden: a device at the Hidden Boss's room in the town (hidden-room-api.ts: the room's four, its request, the start
   // of his fight; "Fill with 3 bots" for admins only). No session lookup past the cached ones.
   if (path === "/api/town/hidden" && request.method === "POST") {
     if (!env.LIVE) return json({ message: SERVER_LINES.townOff }, 503);
-    return hiddenRoomResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, device: readCookie(request, DEVICE_COOKIE), tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), paused: isPaused(env, "raid", now) ? "raid" : isPaused(env, `boss:${HIDDEN_ROOM.boss}`, now) ? `boss:${HIDDEN_ROOM.boss}` : null }, now);
+    return hiddenRoomResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, device: readCookie(request, DEVICE_COOKIE), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), paused: isPaused(env, "raid", now) ? "raid" : isPaused(env, `boss:${HIDDEN_ROOM.boss}`, now) ? `boss:${HIDDEN_ROOM.boss}` : null }, now);
   }
 
   // GET /api/chat/icon/KEY: a drawn icon on a line in the global chat (anyone may read the chat).
@@ -545,31 +537,53 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // (The account a sign-in may join or add a way in to: a signed-in one only. Nothing of a guest's carries to an account (Eric, Dec 14:
   // docs/decisions/2026-12-14-guests-bosses-only.md): a guest session, one made where sign-in wasn't set up or from before Dec 14, signs
   // in as if signed out; signInAs ends it, and its row is left to the idle guests' purge.)
-  const joining = isSignedIn(current) ? current : null;
+  // An account takes a new way in from a browser that just signed in only (justSignedIn): elsewhere Settings asks for the password first, or
+  // for a new sign-in (notTheirs), and signing in here goes to the address's or the Google account's own account.
+  const justSignedIn = async () => {
+    const made = token ? await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token)) : null;
+    return !!made && now - made.created_at < PASSWORD.freshMinutes * 60_000;
+  };
+  const signedInHere = isSignedIn(current) ? current : null;
+  const joiner = async () => (signedInHere && (await justSignedIn()) ? signedInHere : null);
   const admin = isAdmin(env as AdminEnv, current);
 
   /**
-   * Switches the browser to `user` (a new session) and answers with `body` or a redirect. Every sign-in comes through
-   * the age gate: either this device `answered` "old enough" just before (the account keeps that its holder said so, and the
-   * answer is used up, so a sign-in into an account that hasn't answered asks again), or the account had answered already
-   * (signInIfAnswered). `choices`: the email boxes sent with the email code's check ("10"); none, Google's (its start kept them in a cookie).
+   * Whether a change to how an account is signed in to is its owner's: null, or the refusal. It takes a browser that just signed in, or
+   * the password the account has (`given`); one with none signs in again. Wrong ones are counted like a sign-in's.
    */
-  const signInAs = async (user: User, answered: boolean, redirect?: string, choices?: string | null) => {
+  const notTheirs = async (user: User, given: unknown): Promise<Response | null> => {
+    if (await justSignedIn()) return null;
+    if (!user.pass_at) return json({ message: SIGN_UP_LINES.signAgain, signAgain: true }, 403);
+    const keys = passwordKeys(env);
+    if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
+    if (!couldBePassword(given)) return json({ message: SIGN_UP_LINES.noNow, needsNow: true }, 400);
+    const tries = await tryKeys(keys, user.id, null, readCookie(request, KNOWN_COOKIE));
+    if ((await mayTry(sql, tries, now, PASSWORD.wrongPerHour)) !== "yes") return json({ message: SIGN_UP_LINES.tooMany }, 429);
+    const right = await passwordIs(sql, keys, user.id, given, true);
+    if (right === "no-key") return json({ message: SIGN_UP_LINES.off }, 503);
+    if (!right) return json({ message: SIGN_UP_LINES.wrongNow, needsNow: true }, 400);
+    await giveTryBack(sql, tries);
+    return null;
+  };
+
+  /**
+   * Switches the browser to `user` (a new session) and answers with their profile or a redirect. Every way in ends here.
+   */
+  const signInAs = async (user: User, redirect?: string, by?: { passAt: number | null }) => {
     const headers = new Headers({ "cache-control": "no-store" });
-    if (answered) {
-      await markAgeOk(sql, user.id, now);
-      headers.append("set-cookie", cookie(AGE_COOKIE, "", 0));
-      // (The email boxes: kept only by an account that never made them.)
-      const emails = emailChoicesOf(choices ?? readCookie(request, EMAILS_COOKIE));
-      if (emails) await setEmailChoices(sql, user.id, emails, true);
-      if (readCookie(request, EMAILS_COOKIE) !== null) headers.append("set-cookie", cookie(EMAILS_COOKIE, "", 0));
-    }
+    // (`by`, a sign-in by password: only while the password it was checked against is still the account's.)
+    const session = by ? await passwordSession(sql, user.id, by.passAt, now) : await createSession(sql, user.id, now);
+    if (!session) return json({ message: SIGN_UP_LINES.wrong }, 400);
+    dropOldCookies(request, headers);
+    if (readCookie(request, CLAIM_COOKIE) !== null) headers.append("set-cookie", cookie(CLAIM_COOKIE, "", 0));
+    const marks = passwordKeys(env);
+    if (marks) headers.append("set-cookie", cookie(KNOWN_COOKIE, await knownMark(marks, user.id), 400 * 86_400));
     // A new session at every sign-in, whatever account it lands on (the Dec 3 audit's issue 1): a guest's token copied off a shared
     // computer before someone signs up there ends here, so it never becomes the account's. docs/decisions/2026-12-03-new-session-at-sign-in.md.
     if (token) {
       await endForgotten(() => forgetToken(token), () => endSession(sql, token));
     }
-    headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
+    headers.append("set-cookie", sessionCookie(session));
     // (A beta tester's mark and starting coins, before the profile is read: testers.ts. Whatever fails there never stops a sign-in: the
     // next one tries again.)
     await joinTester(sql, user, now).catch((e: unknown) => console.error(`beta tester's coins not given at sign-in: ${String(e)}`));
@@ -577,11 +591,26 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // brought into the EU goes too.)
     if (readCookie(request, GUEST_COOKIE) !== null) headers.append("set-cookie", cookie(GUEST_COOKIE, "", 0));
     if (redirect) {
+      // (Back from Google: this trip's cookies are done, as after a refusal.)
+      for (const c of [STATE_COOKIE, NEXT_COOKIE]) headers.append("set-cookie", cookie(c, "", 0));
       headers.set("location", redirect);
       return new Response(null, { status: 302, headers });
     }
     headers.set("content-type", "application/json");
-    return meOrBusy(profile(sql, user, admins, leaves), headers);
+    return meOrBusy(yours(user), headers);
+  };
+  /**
+   * An account's own profile, as its app is given it after a sign-in or a change: with an admin's mark, and auto chess against people while
+   * it's open to some only (as GET /api/me's below), so an app that takes this answer for its account keeps both (Dec 24).
+   */
+  const yours = async (u: User) => {
+    let autochess: Promise<boolean> | null = null;
+    const after = (reads: Sql) => {
+      if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, u.id).then((a) => !!a.tester)).catch(() => undefined);
+      return Promise.resolve();
+    };
+    const me = await profile(sql, u, admins, { ...leaves, after });
+    return { ...me, ...(admins(u) ? { admin: true } : {}), ...((await autochess) ? { autochessOpen: true } : {}) };
   };
   // A new session's first profile. An overload as it's read: "busy", with the session's cookie, so the app asks for the account again: a
   // sign-in never costs its code for nothing, and a guest just made is never made twice.
@@ -600,6 +629,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/me" && (request.method === "GET" || request.method === "POST")) {
     const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
     if (!readCookie(request, DEVICE_COOKIE)) headers.append("set-cookie", cookie(DEVICE_COOKIE, randomToken(16), 400 * 86_400));
+    dropOldCookies(request, headers);
     // (A solo game left after SOLO_ABANDON.minMoves goes on your record as a loss before your results are read (xp.ts): the app's load
     // asks for it (`settle=1`, when no tab of this device is still playing one); any read, once it began SOLO_ABANDON.staleHours ago.
     // Never `unsent`: a finished game whose result the device still has to send. Nor, at the load, `resume`: the game the device keeps
@@ -635,64 +665,42 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const me = await profile(sql, current, admins, { ...leaves, after, country: countryOf(request) });
       return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}), ...((await autochess) ? { autochessOpen: true } : {}) }), { headers });
     }
-    // (A device that answered "too young" plays under the default name.)
-    const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
+    const g = await createGuest(sql, now, url.searchParams.get("name") ?? "Player");
     headers.append("set-cookie", sessionCookie(g.token));
     return meOrBusy(profile(sql, g.user, admins, { ...leaves, country: countryOf(request) }), headers);
   }
-  // ---- Signing in: the age question, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
+  // ---- Signing in: a username and a password, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
   // banned never reaches them (the whole device is banned: ban-gate.ts). ----
 
   // A sign-in refused for a ban (Eric, Nov 13: signInBan) ends whatever session this browser carried (the whole device is banned).
   // A closed account (`users.closed_at`, the 2nd chargeback; payments PR 9, the design's section 4) is refused sign-in too, by email and
-  // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"). Its
+  // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"), or, closed for the player's age, ageClosedLine. Its
   // sessions ended when it closed; nothing is made for it, and this browser keeps whatever it had (a guest), as the device isn't banned.
 
-  // POST /api/auth/age {oldEnough}: the age question's answer, asked before any sign-in (the app works it out from the
-  // birth month and year and sends only this; the date never leaves the device). Old enough: this device may sign in
-  // once within AGE_GATE.answerMinutes. Too young: for AGE_GATE.tooYoungDays this device can't sign in, a later answer
-  // doesn't change that, and its guest goes back to the default name and icon. From this site's own page, as JSON.
-  if (path === "/api/auth/age" && request.method === "POST") {
-    if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await jsonBody(request)) as { oldEnough?: unknown; email?: unknown; code?: unknown };
-    if (typeof b?.oldEnough !== "boolean") return json({ message: "Answer the question." }, 400);
-    if (b.oldEnough && ageAnswer(request) !== "under") return json({ age: "ok" }, 200, { "set-cookie": ageOk() });
-    // (Too young, with a sign-in by email waiting on the answer: the app sends that address and its code, and the code's record goes
-    // now instead of at the next purge: accounts.ts forgetEmailCode. The answer is the same whatever it finds.)
-    const key = codeKey(env);
-    const address = cleanEmail(b.email);
-    if (key && address && typeof b.code === "string") await forgetEmailCode(sql, address, b.code, now, key).catch((e: unknown) => console.log(`too young, code record: ${String(e)}`));
-    if (current && !isSignedIn(current)) await resetNameAndIcon(sql, current.id);
-    return json({ age: "under" }, 200, { "set-cookie": cookie(AGE_COOKIE, "under", AGE_GATE.tooYoungDays * 86_400) });
-  }
+  // (`closed`: the app says it in a card of its own, with the code for support: supportFor.)
+  const closedAnswer = async (closed: NonNullable<Awaited<ReturnType<typeof closedSignIn>>>) => {
+    const age = ageClosed(closed, now);
+    return supportFor(closed, json({ message: age ? ageClosedLine(age) : BUY_LINES.closed, closed: true }, 403));
+  };
+  /** Adds an account's support code to its closed answer, only for who just proved it's theirs (a password, a code, or Google); a ban's has none (null). */
+  const supportFor = async (who: { id: string; pass_at: number | null } | null, res: Response): Promise<Response> => {
+    const code = who && (await supportCode(env, who, now));
+    if (code || readCookie(request, SUPPORT_COOKIE) !== null) res.headers.append("set-cookie", supportCookie(code ?? ""));
+    return res;
+  };
+  const bannedAnswer = async (id: string) => supportFor(null, await banAnswer(sql, token, id));
 
-  // ---- Email: an emailed code, 6 digits or a long one (accounts.ts startEmailCode) (no email is taken from a device that answered "too young"; one that hasn't answered is asked once
-  // the code shows whose email it is, unless that account has answered). From this site's own page, as JSON (as the age question:
-  // the review of #687, minor 2). ----
-  if (path === "/api/auth/email/start" && request.method === "POST") {
-    if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    if (!email) return json({ message: SERVER_LINES.emailOff }, 503);
-    // (PAUSE_SIGNIN, Dec 3: the kill switch for every way to sign in.)
-    if (isPaused(env, "signin", now)) return pausedResponse("signin");
-    const tooYoung = ageRefusal(request);
-    if (tooYoung) return tooYoung;
-    const { email: raw, turnstile } = (await jsonBody(request)) as { email?: unknown; turnstile?: unknown };
-    const address = cleanEmail(raw);
-    if (!address) return json({ message: SERVER_LINES.notEmail }, 400);
-    // (The accounts audit's issue 3, Dec 3: a cap on codes per caller, at the edge; then Turnstile where it's on; then the address's own
-    // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
-    if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
-    if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher, url.hostname))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
-    // (A throwaway address no account has yet (Dec 17): no code, so no account or new way in by it. An account that has one keeps signing
-    // in with it. After the caller's limit and Turnstile, so nobody can ask about addresses faster than they could ask for codes.
-    // throwaway-emails.ts; docs/decisions/2026-12-17-throwaway-emails.md.)
-    if (await newThrowaway(sql, address)) return json({ message: THROWAWAY_LINE }, 400);
+  /**
+   * Emails a sign-in code to an address, by its limits (accounts.ts startEmailCode): what the page is told, the same whether or not an
+   * account has the address.
+   */
+  const mailCode = async (address: string): Promise<{ status: number; body: Record<string, unknown> }> => {
     const started = await startEmailCode(sql, address, now, codeKey(env)!);
-    if (!started.ok) return json({ message: started.message }, 429);
+    if (!started.ok) return { status: 429, body: { message: started.message } };
     // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
     // (`long`: the code is a long one, past the address's wrong codes for the day: the app's field takes it. docs/decisions/2026-12-03-long-codes.md.)
     const long = started.long ? { long: true } : {};
-    if (started.code === null) return json({ ok: true, sent: false, message: CODE_LINES.keep, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    if (started.code === null) return { status: 200, body: { ok: true, sent: false, message: CODE_LINES.keep, ...long } };
     const shown = shownCode(started.code);
     const why = started.long ? " Someone tried wrong codes for this address today, so this code is longer than usual." : "";
     const sent = await fetcher("https://api.resend.com/emails", {
@@ -706,26 +714,179 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
         html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:${started.long ? 3 : 6}px">${shown}</p><p>It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.</p>`,
       }),
     });
-    if (!sent.ok) return json({ message: SERVER_LINES.emailFailed }, 502);
-    // (An answer starts its time again, so it outlasts the code.)
-    return json({ ok: true, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    if (!sent.ok) return { status: 502, body: { message: SERVER_LINES.emailFailed } };
+    return { status: 200, body: { ok: true, ...long } };
+  };
+  /** Tells an account's owner about a change to how it's signed in to, by email if it has one. Never in the way of the change. */
+  const tellOwner = async (to: string | null | undefined, mail: { subject: string; text: string }) => {
+    if (!to || !env.RESEND_API_KEY) return;
+    const told = fetcher("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [to], subject: mail.subject, text: mail.text }),
+    }).catch((e: unknown) => console.log(`the owner's email failed (${mail.subject}): ${String(e)}`));
+    if (waitUntil) waitUntil(told);
+    else await told;
+  };
+  const isJson = /^application\/json\b/i.test(request.headers.get("content-type") ?? "");
+
+  // ---- A username and a password (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md; names.ts, passwords.ts). From this site's own page,
+  // as JSON. Without PASSWORD_KEY both refuse, and the other ways in go on. ----
+
+  // POST /api/auth/signup {name, password, email?, turnstile?}: makes the account and signs in to it. An address isn't the account's until
+  // its code comes back (POST /api/me/email): the answer never says whether someone else has it, and it gets nobody in.
+  if (path === "/api/auth/signup" && request.method === "POST") {
+    if (!isJson) return json({ message: "Send JSON." }, 415);
+    const keys = passwordKeys(env);
+    if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
+    const young = youngMark(request);
+    if (young) return json({ message: noAccountLine(young) }, 403);
+    const b = (await jsonBody(request)) as { name?: unknown; password?: unknown; email?: unknown; turnstile?: unknown };
+    const checked = checkName(typeof b.name === "string" ? b.name.slice(0, 64) : "");
+    if ("message" in checked) return json({ message: checked.message, field: "name" }, 400);
+    if (checked.name.includes("@")) return json({ message: SIGN_UP_LINES.noAt, field: "name" }, 400);
+    const typedEmail = typeof b.email === "string" && b.email.trim() ? b.email : null;
+    const address = typedEmail === null ? null : cleanEmail(typedEmail);
+    if (typedEmail !== null && !address) return json({ message: SIGN_UP_LINES.badEmail, field: "email" }, 400);
+    if (address && throwawayAddress(address)) return json({ message: THROWAWAY_LINE, field: "email" }, 400);
+    const weak = passwordProblem(b.password, checked.name, address);
+    if (weak) return json({ message: weak, field: "password" }, 400);
+    // (Whether a name is taken is no secret, as the friends page's search finds players by name, so it's told before the caller's limit
+    // counts: trying a few names never uses it up.)
+    await fillNameKeys(sql, now, env.DB);
+    if (!(await nameFree(sql, checked.name))) return json({ message: SIGN_UP_LINES.taken, field: "name" }, 409);
+    if (!(await callerMaySend(env, request, "signup"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
+    if (turnstileSiteKey(env) && !(await turnstilePassed(env, b.turnstile, fetcher, url.hostname))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
+    const id = randomToken(12);
+    try {
+      await sql.batch([
+        claimStatement(checked.name, id, now),
+        stmt("INSERT INTO users (id, name, pass_at, created_at, last_seen) VALUES (?, ?, ?, ?, ?)", id, checked.name, now, now, now),
+        ...(await passwordStatements(keys, id, b.password as string, now)),
+        // (The email typed: kept as not confirmed, until a code for it comes back. typed-emails.ts.)
+        ...(address ? [stmt("INSERT INTO typed_emails (user_id, email, at) VALUES (?, ?, ?)", id, address, now)] : []),
+        funnelStmt("signup", now),
+        ...(guestMarked(request) ? [funnelStmt("signupAfterGuest", now)] : []),
+      ]);
+    } catch (e) {
+      // (Someone took the name since it was read: nothing was made.)
+      if (!(await nameFree(sql, checked.name))) return json({ message: SIGN_UP_LINES.taken, field: "name" }, 409);
+      throw e;
+    }
+    // (The code goes out beside the sign-up, never in its way: one that couldn't be sent is asked for again from the app's card.)
+    if (address && codeKey(env) && email) {
+      const mailed = mailCode(address).catch((e: unknown) => console.log(`sign-up: the code wasn't emailed: ${String(e)}`));
+      if (waitUntil) waitUntil(mailed);
+      else await mailed;
+    }
+    return signInAs((await getUser(sql, id))!);
+  }
+
+  // POST /api/auth/password {who, password}: signs in with a username, or a confirmed email, and its password. One answer for a wrong name
+  // and a wrong password, after the same work.
+  if (path === "/api/auth/password" && request.method === "POST") {
+    if (!isJson) return json({ message: "Send JSON." }, 415);
+    const keys = passwordKeys(env);
+    if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
+    const b = (await jsonBody(request)) as { who?: unknown; password?: unknown; turnstile?: unknown };
+    const who = typeof b.who === "string" ? b.who.trim().slice(0, 254) : "";
+    if (!who) return json({ message: SIGN_UP_LINES.noWho }, 400);
+    if (!b.password) return json({ message: SIGN_UP_LINES.noPassword }, 400);
+    if (!couldBePassword(b.password)) return json({ message: SIGN_UP_LINES.wrong }, 400);
+    if (!(await callerMaySend(env, request, "pass"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
+    await fillNameKeys(sql, now, env.DB);
+    const address = cleanEmail(who);
+    const typed = address ?? foldName(who);
+    const found = await sql.first<{ id: string; pass_at: number | null }>(
+      address ? "SELECT id, pass_at FROM users WHERE email = ?" : "SELECT k.user_id AS id, u.pass_at FROM name_keys k LEFT JOIN users u ON u.id = k.user_id WHERE k.key = ?",
+      typed,
+    );
+    // (Turnstile's check, where it's on, isn't needed to sign in: passed, it allows more tries an hour. Asked of every try that brings one,
+    // so the time taken says nothing of the counts.)
+    const checked = !!turnstileSiteKey(env) && !!b.turnstile && (await turnstilePassed(env, b.turnstile, fetcher, url.hostname));
+    const tries = await tryKeys(keys, found?.id ?? null, typed, readCookie(request, KNOWN_COOKIE));
+    const may = await mayTry(sql, tries, now, checked ? PASSWORD.wrongPerHourChecked : PASSWORD.wrongPerHour);
+    if (may === "typed") return json({ message: SIGN_UP_LINES.tooMany }, 429);
+    const matched = await passwordIs(sql, keys, found?.id ?? null, b.password, may === "yes");
+    const right = may === "yes" ? matched : false;
+    if (matched === "no-key") return json({ message: SIGN_UP_LINES.off }, 503);
+    const user = right && found ? await getUser(sql, found.id) : null;
+    if (!user) return json({ message: SIGN_UP_LINES.wrong }, 400);
+    await giveTryBack(sql, tries);
+    // (Whose account it is counts as shown by its password, as by a code: only now is a ban or a closed account told.)
+    if (await accountBanned(sql, user, now)) return bannedAnswer(user.id);
+    const closed = await closedSignIn(sql, "id", user.id);
+    if (closed) return closedAnswer(closed);
+    return signInAs(user, undefined, { passAt: found!.pass_at });
+  }
+
+  // POST /api/auth/claim {name} or {none: true}: the step a proven address starts when an account gave it at sign-up and never confirmed it
+  // (typed-emails.ts): the account's username, which signs in to it and ends its old password and sessions, or a new account. One answer for
+  // every wrong username, whether anyone has it or not.
+  if (path === "/api/auth/claim" && request.method === "POST") {
+    if (!isJson) return json({ message: "Send JSON." }, 415);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
+    const over = () => json({ message: SIGN_UP_LINES.claimOver, over: true }, 409);
+    const claim = await claimOf(sql, readCookie(request, CLAIM_COOKIE), now);
+    if (!claim) return over();
+    const b = (await jsonBody(request)) as { name?: unknown; none?: unknown };
+    let user: User;
+    if (b.none === true) {
+      const [kind, value] = claim.google_sub ? (["google", claim.google_sub] as const) : (["email", claim.email] as const);
+      const closed = await closedSignIn(sql, kind, value, claim.email);
+      if (closed) return closedAnswer(closed);
+      const young = youngMark(request);
+      if (young && !(await sql.first("SELECT 1 AS x FROM users WHERE email = ? OR google_sub = ?", claim.email, claim.google_sub))) return json({ message: noAccountLine(young) }, 403);
+      const go = await claimNone(sql, claim);
+      if (!go) return over();
+      user = await signInWithIdentity(sql, null, go.kind, go.value, { ...go.extra, afterGuest: guestMarked(request) }, now);
+    } else {
+      const name = typeof b.name === "string" ? b.name.trim().slice(0, 64) : "";
+      if (!name) return json({ message: SIGN_UP_LINES.claimEmpty }, 400);
+      if (!(await callerMaySend(env, request, "claim"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
+      const got = await claimByName(sql, claim, name, now, env.DB);
+      if (got === "over") return over();
+      if (got === "capped") return json({ message: SIGN_UP_LINES.claimCapped, capped: true }, 429);
+      if (got === "wrong") return json({ message: SIGN_UP_LINES.claimWrong }, 400);
+      forgetUser(got.id);
+      user = got;
+    }
+    if (await accountBanned(sql, user, now)) return bannedAnswer(user.id);
+    return signInAs(user);
+  }
+
+  // ---- Email: an emailed code, 6 digits or a long one (accounts.ts startEmailCode): the way in for an account with an email, and the way
+  // back for a forgotten password. From this site's own page, as JSON (the review of #687, minor 2). ----
+  if (path === "/api/auth/email/start" && request.method === "POST") {
+    if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    if (!email) return json({ message: SERVER_LINES.emailOff }, 503);
+    // (PAUSE_SIGNIN, Dec 3: the kill switch for every way to sign in.)
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
+    const { email: raw, turnstile } = (await jsonBody(request)) as { email?: unknown; turnstile?: unknown };
+    const address = cleanEmail(raw);
+    if (!address) return json({ message: SERVER_LINES.notEmail }, 400);
+    // (The accounts audit's issue 3, Dec 3: a cap on codes per caller, at the edge; then Turnstile where it's on; then the address's own
+    // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
+    if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
+    if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher, url.hostname))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
+    // (A throwaway address no account has yet (Dec 17): no code, so no account or new way in by it. An account that has one keeps signing
+    // in with it. After the caller's limit and Turnstile, so nobody can ask about addresses faster than they could ask for codes.
+    // throwaway-emails.ts; docs/decisions/2026-12-17-throwaway-emails.md.)
+    if (await newThrowaway(sql, address)) return json({ message: THROWAWAY_LINE }, 400);
+    const r = await mailCode(address);
+    return json(r.body, r.status);
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const key = codeKey(env);
     if (!key) return json({ message: SERVER_LINES.emailOff }, 503);
     if (isPaused(env, "signin", now)) return pausedResponse("signin");
-    const tooYoung = ageRefusal(request);
-    if (tooYoung) return tooYoung;
-    const b = (await jsonBody(request)) as { email?: unknown; code?: unknown; emails?: unknown };
+    const b = (await jsonBody(request)) as { email?: unknown; code?: unknown };
     const address = cleanEmail(b.email);
     if (!address || typeof b.code !== "string") return json({ message: SERVER_LINES.enterCode }, 400);
-    // Whether it can finish now: this device just answered "old enough", or the account it lands on has. Read before the code is
-    // checked, so a right code is used up only by a check that signs in; one that must ask first keeps it live, and the app sends it
-    // again with the answer (no new code). The answer is the same for a wrong code either way.
-    const answered = ageAnswer(request) === "ok";
-    const finish = answered || (await answeredSignIn(sql, joining, "email", address));
-    if (!(await verifyEmailCode(sql, address, b.code, now, key, !finish))) {
+    if (!(await verifyEmailCode(sql, address, b.code, now, key))) {
       // (`long`: the live code is a long one, so the app's field takes that form; and the refusal is counted, as nothing else records a
       // wrong long code: longCodeRefused. The delta review of #1193, S1 and N2.)
       const state = await codeState(sql, address, now);
@@ -734,41 +895,47 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     }
     // A ban means you can't sign in (Eric, Nov 13): once the code shows the address is theirs, a banned account (or ban evasion:
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
-    // code can't be refused again and again). An account that exists is refused before the age question; an address new to us that's
-    // a banned account's makes its own account, banned by evasion, once it can finish (the age question first, as for any new account).
+    // code can't be refused again and again). An address new to us that's a banned account's makes its own account, banned by evasion.
     const ban = await signInBan(sql, "email", address, {}, now);
     const refuse = async (id: string) => {
       await spendEmailCode(sql, address);
-      return banAnswer(sql, token, id);
+      return bannedAnswer(id);
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
-    if (await closedSignIn(sql, "email", address)) {
+    const closed = await closedSignIn(sql, "email", address);
+    if (closed) {
       await spendEmailCode(sql, address);
-      return json({ message: BUY_LINES.closed }, 403);
+      return closedAnswer(closed);
+    }
+    const young = youngMark(request);
+    const joining = await joiner();
+    // (An account gave this address at sign-up: its username is asked for, on any browser. Making a new one is refused there: the claim's route.)
+    const claiming = !joining && (await claimable(sql, address));
+    if (young && !(joining && !joining.email) && !claiming && !(await sql.first("SELECT 1 AS x FROM users WHERE email = ?", address))) {
+      await spendEmailCode(sql, address);
+      return json({ message: noAccountLine(young) }, 403);
     }
     // (A throwaway address no account has, with a code sent before the start refused them (Dec 17): nothing is made, and the code is spent.)
     if (await newThrowaway(sql, address)) {
       await spendEmailCode(sql, address);
       return json({ message: THROWAWAY_LINE }, 400);
     }
-    if (!finish) return askAgeFirst();
-    if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, answered, now));
+    if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, now));
+    if (claiming) {
+      await spendEmailCode(sql, address);
+      const step = await startClaim(sql, address, null, now);
+      return json({ claim: true, ...((await claimCapped(sql, address, now)) ? { capped: true } : {}) }, 200, { "set-cookie": cookie(CLAIM_COOKIE, step, SIGN_IN.claimMinutes * 60) });
+    }
     const mark = { afterGuest: guestMarked(request) };
-    const user = answered ? await signInWithIdentity(sql, joining, "email", address, mark, now) : await signInIfAnswered(sql, joining, "email", address, mark, now);
-    // (The account went between the two reads: asked first, and the code's used: the finish fails and the player sends a new code.)
-    // (The email boxes, sent with this check: kept by the account it makes.)
-    return user ? signInAs(user, answered, undefined, signUpChoices(b.emails)) : askAgeFirst();
+    return signInAs(await signInWithIdentity(sql, joining, "email", address, mark, now));
   }
 
-  // ---- Google (behind the age gate too: a device that's too young goes back to the page; one that hasn't answered is asked when it
-  // comes back, unless the Google account's own account has answered) ----
+  // ---- Google ----
   const redirectUri = `${url.origin}/api/auth/google/callback`;
   if (path === "/api/auth/google/start" && request.method === "GET") {
     if (!google) return json({ message: SERVER_LINES.googleOff }, 503);
     // (PAUSE_SIGNIN: back to the page, which shows the line, as Settings and the landing grey the ways in.)
     if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=paused`, 302);
-    // (?signin=age: the app shows the friendly line to a device that's too young.)
-    if (ageRefusal(request)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=age`, 302);
     const state = randomToken(16);
     const q = new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID!,
@@ -781,18 +948,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const headers = new Headers({ location: `https://accounts.google.com/o/oauth2/v2/auth?${q}`, "cache-control": "no-store" });
     headers.append("set-cookie", cookie(STATE_COOKIE, state, 600));
     headers.append("set-cookie", cookie(NEXT_COOKIE, safeNext(url.searchParams.get("next")), 600));
-    // (An answer starts its time again, so it outlasts the trip to Google; with it, the email boxes (`?emails=10`), for the account the
-    // callback makes.)
-    if (ageAnswer(request) === "ok") headers.append("set-cookie", ageOk());
-    const choices = emailChoicesOf(url.searchParams.get("emails")) ? url.searchParams.get("emails")! : null;
-    if (ageAnswer(request) === "ok" && choices) headers.append("set-cookie", emailsCookie(choices));
     return new Response(null, { status: 302, headers });
   }
   if (path === "/api/auth/google/callback" && request.method === "GET") {
     if (!google) return json({ message: SERVER_LINES.googleOff }, 503);
     const state = url.searchParams.get("state");
     const code = url.searchParams.get("code");
-    if (!state || state !== readCookie(request, STATE_COOKIE) || !code || ageRefusal(request)) return Response.redirect(`${url.origin}/?signin=failed`, 302);
+    if (!state || state !== readCookie(request, STATE_COOKIE) || !code) return Response.redirect(`${url.origin}/?signin=failed`, 302);
     if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(readCookie(request, NEXT_COOKIE))}?signin=paused`, 302);
     const res = await fetcher("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -804,59 +966,61 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // The token came straight from Google over TLS, so its claims can be read without checking the signature.
     const claims = id_token ? (JSON.parse(atob(id_token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; email?: string; email_verified?: unknown; hd?: unknown; aud?: string }) : null;
     if (!claims?.sub || claims.aud !== env.GOOGLE_CLIENT_ID) return Response.redirect(`${url.origin}/?signin=failed`, 302);
-    const answered = ageAnswer(request) === "ok";
     // (Verified only by a real `true`, never a string "false": the review of #1244, R3. It links to an account by its address only when
     // Google is that address's authority, a Gmail address or its Workspace domain's (`hd`): accounts.ts googleVouches, R2.)
     const email = claims.email_verified === true ? (claims.email ?? null) : null;
     const extra = { email, link: googleVouches(email, claims.hd) };
     const back = `${url.origin}${safeNext(readCookie(request, NEXT_COOKIE))}`;
     // A ban means you can't sign in (Eric, Nov 13): back to the page with no session for it, this browser marked; the app's first
-    // request there shows the ban screen (ban-gate.ts). As for the emailed code: an account that exists is refused before the age
-    // question; a Google account new to us that's a banned account's (or brings its address) makes its own account, banned by evasion,
-    // once it can finish.
+    // request there shows the ban screen (ban-gate.ts). As for the emailed code: a Google account new to us that's a banned account's
+    // (or brings its address) makes its own account, banned by evasion.
     // (An email account this Google account will be linked to by its verified address, for the owner's email below: accounts.ts
     // googleLink, the outside audit of Dec 4, finding 4.)
+    const joining = await joiner();
     const linking = await googleLink(sql, joining, claims.sub, extra);
     const ban = await signInBan(sql, "google", claims.sub, extra, now, joining);
+    // (The code for support only where Google proves the account is theirs: its own Google account, or an address Google vouches for.)
+    const theirs = <T extends { google_sub: string | null }>(u: T | null) => (u && (u.google_sub === claims.sub || extra.link) ? u : null);
     const refuse = async (id: string) => {
-      const refused = await banRedirect(sql, token, id, `${back}?signin=banned`);
+      const refused = await supportFor(null, await banRedirect(sql, token, id, `${back}?signin=banned`));
       refused.headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       refused.headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return refused;
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
-    if (await closedSignIn(sql, "google", claims.sub, extra.email)) {
-      const headers = new Headers({ location: `${back}?signin=closed`, "cache-control": "no-store" });
+    const sentBack = (why: string) => {
+      const headers = new Headers({ location: `${back}?${why}`, "cache-control": "no-store" });
       headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return new Response(null, { status: 302, headers });
+    };
+    const closed = await closedSignIn(sql, "google", claims.sub, extra.email);
+    if (closed) {
+      const age = ageClosed(closed, now);
+      return supportFor(theirs(closed), sentBack(age ? `signin=closed&age=${age.min}&days=${age.days}` : "signin=closed"));
     }
-    if (ban && (answered || (await answeredSignIn(sql, joining, "google", claims.sub)))) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, answered, now));
+    const young = youngMark(request);
+    const ours = !!(await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", claims.sub));
+    // (An account gave this address at sign-up and never confirmed it: asked for its username, as after an emailed code. Only a Google
+    // account new to us, and only for an address Google vouches for today.)
+    const proven = extra.link ? cleanEmail(email) : null;
+    const claiming = !joining && !ours && proven !== null && (await claimable(sql, proven));
+    if (young && !(joining && !joining.google_sub) && !linking && !ours && !claiming) return sentBack(`signin=young&age=${young}`);
+    if (ban) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, now));
+    if (claiming) {
+      const asked = sentBack(`signin=${(await claimCapped(sql, proven, now)) ? "claim-capped" : "claim"}`);
+      asked.headers.append("set-cookie", cookie(CLAIM_COOKIE, await startClaim(sql, proven, claims.sub, now), SIGN_IN.claimMinutes * 60));
+      return asked;
+    }
     const marked = { ...extra, afterGuest: guestMarked(request) };
-    const user = ban ? null : answered ? await signInWithIdentity(sql, joining, "google", claims.sub, marked, now) : await signInIfAnswered(sql, joining, "google", claims.sub, marked, now);
-    if (!user) {
-      // Asked first (?signin=age-google): nothing was made or kept, not even who the Google account is. After the answer the app
-      // goes to Google again (one more pick of the account), and this time the callback finishes. This trip's state is spent.
-      const headers = new Headers({ location: `${back}?signin=age-google`, "cache-control": "no-store" });
-      headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
-      headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
-      return new Response(null, { status: 302, headers });
-    }
+    const user = await signInWithIdentity(sql, joining, "google", claims.sub, marked, now);
     // A Google account just added to an account that signs in by email: its owner hears of it by email, so one added on a shared computer
     // they stayed signed in on doesn't go unnoticed (the review of #1193, S3: Sign out everywhere doesn't remove it; removing a way in from
     // Settings is the follow-up).
     // (Linked from a signed-out device or a guest by its verified address too: Dec 4.)
     const owner = current?.email && !current.google_sub && user.id === current.id ? current.email : linking?.email && user.id === linking.id ? linking.email : null;
-    if (owner && env.RESEND_API_KEY) {
-      const told = fetcher("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [owner], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
-      }).catch((e: unknown) => console.log(`google added: the owner's email failed: ${String(e)}`));
-      if (waitUntil) waitUntil(told);
-      else await told;
-    }
-    return signInAs(user, answered, `${back}?signin=google`);
+    await tellOwner(owner, GOOGLE_ADDED);
+    return signInAs(user, `${back}?signin=google`);
   }
 
   // POST /api/auth/guest-start (Eric, Dec 3): "Play as a guest" on the landing page, counted for the day (funnel.ts: a number, nothing about
@@ -871,35 +1035,143 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
 
   if (!current) return json({ message: SERVER_LINES.noAccount }, 401);
 
-  // PATCH /api/me {name?, icon?, pawn?, chatOn?}. Not from a guest on a device that answered "too young": it keeps the default name and
-  // icon. (Someone signed in there, say in a tab opened before the answer, still may.) `pawn`: "white" or "black" (the default
+  // PATCH /api/me {name?, icon?, pawn?, chatOn?}. A signed-in account's name changes once (names.ts takeName). `pawn`: "white" or "black" (the default
   // pawn color, pawn-color.ts); the town's next look of you is read again then, not after its minute. `chatOn` (the chat's opt-in,
   // Nov 7) is kept for a signed-in account only: a guest's stays on its device.
   if (path === "/api/me" && request.method === "PATCH") {
-    if (ageAnswer(request) === "under" && !isSignedIn(current)) return json({ message: SERVER_LINES.guestName }, 403);
     const body = (await jsonBody(request)) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
     // (A moderator's reset holds the name and icon, Dec 3: the player can't change them until a moderator lets them.)
     if ((body.name !== undefined || body.icon !== undefined) && current.name_held) return json({ message: NAME_HELD }, 403);
+    // (Before the name, so a refused request never uses the one name change.)
+    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: SERVER_LINES.pickColor }, 400);
     // (A name the list refuses, one with a character that doesn't show or turns the line around, or staff's words for anyone but an
     // admin: accounts.ts checkName, text-filter.ts. "HunChess" since Nov 27; the rest since Dec 3.)
     const staff = admins(current);
     if (typeof body.name === "string") {
       const c = checkName(body.name.slice(0, 64), staff);
       if ("message" in c) return json({ message: c.message }, 400);
+      if (isSignedIn(current)) {
+        if (c.name.includes("@") && c.name !== current.name) return json({ message: SIGN_UP_LINES.noAt }, 400);
+        await fillNameKeys(sql, now, env.DB);
+        const no = await takeName(sql, current.id, c.name, now);
+        if (no) return json({ message: no }, 409);
+        delete body.name;
+      }
     }
-    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: SERVER_LINES.pickColor }, 400);
     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
     // (The email choices, Dec 2: a signed-in account's, either or both.)
     const e = body.emails;
     if (e && isSignedIn(current)) await setEmailChoices(sql, current.id, { ...(typeof e.updates === "boolean" ? { updates: e.updates } : {}), ...(typeof e.offers === "boolean" ? { offers: e.offers } : {}) });
     const updated = await updateProfile(sql, current.id, body, staff);
     if (body.pawn !== undefined) forgetLook(current.id);
-    return json(await profile(sql, updated, admins, leaves));
+    return json(await yours(updated));
+  }
+
+  // POST /api/me/name {name}: the username of an account that has yet to pick one (a new one from Google or an emailed code, or after a
+  // moderator's reset). It isn't its one name change.
+  if (path === "/api/me/name" && request.method === "POST") {
+    if (!isJson) return json({ message: "Send JSON." }, 415);
+    if (!isSignedIn(current)) return json({ message: SIGN_IN_TO_PLAY }, 401);
+    await fillNameKeys(sql, now, env.DB);
+    // (Or one about to set its first password whose name wouldn't sign it in: POST /api/me/password asks for this.)
+    if (current.pick_name !== 1 && (current.pass_at || (await opensByName(sql, current.name, current.id)))) return json(await yours(current));
+    const b = (await jsonBody(request)) as { name?: unknown };
+    const c = checkName(typeof b.name === "string" ? b.name.slice(0, 64) : "", admins(current));
+    if ("message" in c) return json({ message: c.message }, 400);
+    if (c.name.includes("@")) return json({ message: SIGN_UP_LINES.noAt }, 400);
+    const no = await takeName(sql, current.id, c.name, now, true);
+    if (no) return json({ message: no }, 409);
+    return json(await yours((await getUser(sql, current.id))!));
+  }
+
+  // POST /api/me/email {email, code, now?}: ties an address to the account you're on, with the code emailed to it (POST /api/auth/email/start),
+  // and the password the account has, if any (`now`), unless this browser just signed in: an address is a way in, and a borrowed phone's holder
+  // may not add theirs.
+  // It never switches to another account: an address one has already is refused, which only someone reading that mailbox can learn.
+  if (path === "/api/me/email" && request.method === "POST") {
+    if (!isJson) return json({ message: "Send JSON." }, 415);
+    const key = codeKey(env);
+    if (!key) return json({ message: SERVER_LINES.emailOff }, 503);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
+    if (!isSignedIn(current)) return json({ message: SIGN_IN_TO_PLAY }, 401);
+    if (current.email) return json({ message: CONFIRM_EMAIL_LINES.has }, 409);
+    const b = (await jsonBody(request)) as { email?: unknown; code?: unknown; now?: unknown };
+    const address = cleanEmail(b.email);
+    if (!address || typeof b.code !== "string") return json({ message: SERVER_LINES.enterCode }, 400);
+    if (current.pass_at && !(await callerMaySend(env, request, "change"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
+    const refused = await notTheirs(current, b.now);
+    if (refused) return refused;
+    if (!(await verifyEmailCode(sql, address, b.code, now, key))) {
+      const state = await codeState(sql, address, now);
+      if (state.long) longCodeRefused();
+      return json({ message: state.ended ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one.", ...(state.long ? { long: true } : {}) }, 400);
+    }
+    if (await newThrowaway(sql, address)) return json({ message: THROWAWAY_LINE }, 400);
+    const other = async () => {
+      const owner = await sql.first<{ id: string }>("SELECT id FROM users WHERE email = ?", address);
+      return !!owner && owner.id !== current.id;
+    };
+    if (await other()) return json({ message: CONFIRM_EMAIL_LINES.others }, 409);
+    const user = await signInWithIdentity(sql, current, "email", address, {}, now);
+    // (Another account got the address since: this one stays as it is.)
+    if (user.id !== current.id) return json({ message: CONFIRM_EMAIL_LINES.others }, 409);
+    // (A banned account's address: this account is banned by evasion now, as its next PLAY would have been.)
+    if (await accountBanned(sql, user, now)) return banAnswer(sql, token, user.id);
+    return json(await yours(user));
+  }
+
+  // POST /api/me/password {password, now?}: sets the account's password, or changes it, and signs out every other browser. Changing one
+  // takes the password it has (`now`), unless this browser signed in within PASSWORD.freshMinutes: that's how a forgotten one is replaced,
+  // after signing in with an emailed code. The owner hears of it by email, and trading pauses as after any new way in (trades.ts).
+  if (path === "/api/me/password" && request.method === "POST") {
+    if (!isJson) return json({ message: "Send JSON." }, 415);
+    const keys = passwordKeys(env);
+    if (!keys) return json({ message: SIGN_UP_LINES.off }, 503);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
+    if (!isSignedIn(current) || !token) return json({ message: SIGN_IN_TO_PLAY }, 401);
+    const b = (await jsonBody(request)) as { password?: unknown; now?: unknown };
+    const weak = passwordProblem(b.password, current.name, current.email);
+    if (weak) return json({ message: weak }, 400);
+    // (The first password: a browser that just signed in, and the account's name has to be one it signs in by. Told before the caller's
+    // limit counts, as neither costs a hash.)
+    if (!current.pass_at) {
+      const refused = await notTheirs(current, null);
+      if (refused) return refused;
+      await fillNameKeys(sql, now, env.DB);
+      if (!(await opensByName(sql, current.name, current.id))) return current.name_held ? json({ message: NAME_HELD }, 403) : json({ message: SIGN_UP_LINES.pickFirst, pickName: true }, 409);
+    }
+    if (!(await callerMaySend(env, request, "change"))) return json({ message: SIGN_UP_LINES.fromHere }, 429);
+    const session = await sha256(token);
+    const refused = current.pass_at ? await notTheirs(current, b.now) : null;
+    if (refused) return refused;
+    const set = await passwordStatements(keys, current.id, b.password as string, now);
+    // (Only while this browser is still signed in: its session can end between the check above and here, with the old password.)
+    const still = "id = ? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)";
+    const ended = await endForgotten(
+      () => forgetUser(current.id),
+      () =>
+        sql
+          .batch([
+            stillSo(still, current.id, session),
+            stmt("UPDATE users SET pass_at = ?, way_in_at = ? WHERE id = ?", now, now, current.id),
+            ...set,
+            stmt("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", current.id, session),
+          ])
+          .then(sessionEnded),
+    ).then(
+      () => false,
+      async (e: unknown) => {
+        if (await sql.first("SELECT 1 AS x FROM sessions WHERE token_hash = ?", session)) throw e;
+        return true;
+      },
+    );
+    if (ended) return json({ message: SIGN_IN_TO_PLAY }, 401);
+    await tellOwner(current.email, PASSWORD_SET);
+    return json(await yours((await getUser(sql, current.id))!));
   }
 
   // POST /api/me/flag {show?, country?}: the 1 v 1 flag's settings (Settings, "1 V 1"; Dec 6, docs/decisions/2026-12-06-country-flags.md):
-  // "Show my flag" and the country picked (one of core's COUNTRY_CODES). Any account's, a guest's too (its account is the device's), and
-  // never a name: a device that answered "too young" may set it. The answer is the flag as saved.
+  // "Show my flag" and the country picked (one of core's COUNTRY_CODES). Any account's, a guest's too (its account is the device's). The answer is the flag as saved.
   if (path === "/api/me/flag" && request.method === "POST") {
     const b = (await jsonBody(request)) as { show?: unknown; country?: unknown } | null;
     const show = typeof b?.show === "boolean" ? b.show : undefined;
@@ -941,6 +1213,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/me/delete {confirm: "delete"}: "Delete account" (Settings, after a confirmation). Everything personal goes
   // (account-data.ts), every session with it (signed out on every device), and the live hub forgets the account
   // (online now, its global chat lines). The app then starts afresh as a new guest.
+  /** The live hub forgets an account that's gone: its chat lines and presence. */
+  const forgetLive = async (id: string, what: "deleted" | "closed") => {
+    if (!env.LIVE) return;
+    await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
+      .forgetAccount(id)
+      .catch((e: unknown) => console.error(`account ${what}, but the live hub kept its chat lines and presence (${String(e)})`));
+  };
   if (path === "/api/me/delete" && request.method === "POST") {
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
@@ -951,11 +1230,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (stripe) for (const id of await openCheckouts(sql, current.id, now)) await expireSession(stripe, id).catch(() => undefined);
     await deleteAccount(sql, current, now);
     forgetUser(current.id);
-    if (env.LIVE) {
-      await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
-        .forgetAccount(current.id)
-        .catch((e: unknown) => console.error(`account deleted, but the live hub kept its chat lines and presence (${String(e)})`));
-    }
+    await forgetLive(current.id, "deleted");
     return json({ ok: true }, 200, { "set-cookie": cookie(SESSION_COOKIE, "", 0) });
   }
 
@@ -1111,11 +1386,27 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
   }
   // POST /api/buy/band {band}: the band question's answer ("under-16", "16-17" or "18+": the device works it out from a birth month and
-  // year, which never leave it), taken only when it's due. Answers the new BuyStatus. From this site's own page, as JSON. Not a band:
+  // year, which never leave it), taken only when it's due. Answers the new BuyStatus. "too-young" (under BuyStatus's `minAge`, Dec 24) closes the
+  // account (purchases.ts closeForAge): signed out everywhere, this browser marked, gone from the live hub, and {closed} says the age and the days. From this site's own page, as JSON. Not a band:
   // 400; refused (not due, or the account can't buy): 409 with why.
   if (path === "/api/buy/band" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await jsonBody(request)) as { band?: unknown };
+    if (b?.band === TOO_YOUNG) {
+      const stripe = stripeOf(env, fetcher);
+      const open = stripe ? await openCheckouts(sql, current.id, now) : [];
+      const c = await closeForAge(sql, current.id, { country: countryOf(request), region: regionOf(request) }, now, isPaused(env, "payments", now), onSale);
+      if (!c.ok) return json({ message: c.message }, 409);
+      sessionEnded();
+      forgetUser(current.id);
+      if (stripe) for (const id of open) await expireSession(stripe, id).catch(() => undefined);
+      await forgetLive(current.id, "closed");
+      const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
+      headers.append("set-cookie", cookie(SESSION_COOKIE, "", 0));
+      headers.append("set-cookie", cookie(KNOWN_COOKIE, "", 0));
+      headers.append("set-cookie", cookie(YOUNG_COOKIE, String(c.closed.min), PLAYER_AGE.browserHours * 3600));
+      return new Response(JSON.stringify({ closed: c.closed }), { headers });
+    }
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
     const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), onSale, regionOf(request));
     return r.ok ? json(r.status) : json({ message: r.message }, 409);
@@ -1292,12 +1583,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/report" && request.method === "POST") {
     const b = (await jsonBody(request)) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown; chatroom?: unknown };
     // A line of the town's chat (`line`: its number): the words are read from the room, never taken from the request; only
-    // someone who may chat in the town can report a line of it (a guest or a young device reads it since Dec 3 and reports none of it, as
-    // it sends none: the app greys its Report with why). A chat report (the profile sheet's typedReason) likewise: for someone who may
+    // someone who may chat in the town can report a line of it (a guest reads it since Dec 3 and reports none of it, as it sends
+    // none: the app greys its Report with why). A chat report (the profile sheet's typedReason) likewise: for someone who may
     // type, and its lines come from the rooms (chat-report.ts).
     const chatReport = b.reason === FAIRPLAY.reports.chatReason;
     const typedReport = b.reason === FAIRPLAY.reports.typedReason;
-    if ((chatReport || typedReport) && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: ageAnswer(request) === "under" ? CHAT_REPORT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
+    if ((chatReport || typedReport) && !mayTownChat(current)) return json({ message: SIGN_IN_TO_TOWN_CHAT }, 403);
     const tests = (env as AdminEnv).TEST_SWITCHES === "1";
     const hub = env.LIVE ? liveHub(env as Required<Pick<AccountEnv, "LIVE">>) : null;
     const line = chatReport && hub ? await reportedLine(hub, b.line, b.target, chatRoomOf(b.townroom, tests)) : null;
@@ -1318,20 +1609,19 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true });
   }
 
-  // POST /api/chat {text | say}: a message in the global chat (signed in, chat on; guests read; a device the age gate marked too young
-  // sends the preset lines only): global-chat-api.ts.
+  // POST /api/chat {text | say}: a message in the global chat (signed in, chat on; guests read): global-chat-api.ts.
   if (path === "/api/chat" && request.method === "POST") {
     if (!env.LIVE) return json({ message: SERVER_LINES.chatOff }, 503);
-    return chatPostResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { user: current, tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now);
+    return chatPostResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { user: current, testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now);
   }
 
-  // POST /api/town/chat {text}: a message in the town square's chat (town-chat-api.ts: signed in, old enough, not banned,
+  // POST /api/town/chat {text}: a message in the town square's chat (town-chat-api.ts: signed in, not banned,
   // not paused; the room checks the rest). POST /api/town/chat/remove {n}: a moderator takes a line out.
   if ((path === "/api/town/chat" || path === "/api/town/chat/remove") && request.method === "POST") {
     if (!env.LIVE) return json({ message: SERVER_LINES.chatOff }, 503);
     const hub = liveHub(env as Required<Pick<AccountEnv, "LIVE">>);
     if (path === "/api/town/chat/remove") return townRemoveResponse(request, hub, isAdmin(env as AdminEnv, current), now, waitUntil, (env as AdminEnv).TEST_SWITCHES === "1");
-    return townPostResponse(request, sql, hub, { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now, waitUntil);
+    return townPostResponse(request, sql, hub, { user: current, paused: isPaused(env, "town-chat", now), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now, waitUntil);
   }
 
   // Boss tokens (boss-tokens.ts). A solo boss battle: POST /api/boss/solo/start as it begins ({battle}: its id, or null when this
@@ -1344,7 +1634,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // the chat with lines nobody could mute). One it didn't count still ends the challenge, with no line (the review of #1231, S-3).
   if ((path === "/api/boss/solo/start" || path === "/api/boss/solo/finish") && request.method === "POST") {
     const b = (await jsonBody(request)) as { battle?: unknown; town?: unknown; outcome?: unknown; moves?: unknown; log?: unknown };
-    const asker = { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now) };
+    const asker = { user: current, paused: isPaused(env, "town-chat", now) };
     const note = (boss: string, n: Parameters<typeof townChallengeNote>[4]) =>
       env.LIVE ? townChallengeNote(sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), asker, boss, n, now).catch(() => null) : null;
     if (path === "/api/boss/solo/start") {

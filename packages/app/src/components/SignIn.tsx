@@ -1,12 +1,14 @@
-import { restLine } from "../rest-words.ts";
-import { t, locale } from "../i18n/index.ts";
-import { Fit } from "./Fit.tsx";
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { AGE_GATE, SIGN_IN, birthYears, cleanCode } from "@chessroyale/core";
-import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { PASSWORD, PLAYER_AGE, SIGN_IN, cleanCode, passwordLengthProblem } from "@chessroyale/core";
+import { account, askWhose, claimAccount, onAccountChange, sendEmailCode, showClosed, signInWithGoogle, signInWithPassword, signUp, verifyEmailCode } from "../account.ts";
+import { t, told, type Key } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
+import { restLine } from "../rest-words.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { useServerStatus } from "../status.ts";
+import { useKeyboardRoom } from "../keyboard-room.ts";
+import { Fit } from "./Fit.tsx";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
 const GoogleG = () => (
@@ -22,505 +24,309 @@ type SignInProps = {
   google: boolean;
   email: boolean;
   next?: string;
+  /** Back from a Google sign-in that didn't work. */
   failed?: boolean;
-  /** The box's heading where it says what signing in is for ("Sign in or sign up to join lobby CODE"); none: a plain "Sign in" (Settings, the profile). */
-  title?: string;
-  /** The view it opens at: Sign in, or Sign up (the sign-up prompt's Sign up, Dec 2). */
+  /** The lobby the account is for, in the heading ("Create your account to join lobby ABCDE"). */
+  lobby?: string;
+  /** The view it opens at: Create your account ("up", the default) or Sign in. */
   start?: "in" | "up";
-  /**
-   * Every view the same size (the landing, where the guest button sits below): the box keeps room for its tallest view, Sign in's age
-   * question with the email boxes (`Reserve`), so the question coming up moves nothing (eric.md, "nothing shifts"; the #1130 delta review).
-   */
-  steady?: boolean;
-  /**
-   * One way in (the landing, Eric, Dec 3: "why is there 2 sign in buttons"): no Sign in / Sign up switch, the heading "Sign in or sign up".
-   * Google and the emailed code already make an account for someone new. On a device that hasn't answered the age question, a tap on
-   * either asks it before anything is sent (AGE_STEP_LINE; Dec 4, the review of #1225, S5), so a too-young answer leaves us no email.
-   * "I already have an account" under the question goes on without it, as Sign in has since Nov 12; the server then asks only if the
-   * email or Google account turns out to have no account. docs/decisions/2026-12-04-landing-review-fixes.md.
-   */
-  oneWay?: boolean;
-  /**
-   * Under the ways in, inside the view (the landing's "Play as a guest", Dec 3): it shares the kept room with the age question, so the
-   * box has no empty space under the ways in and the step after moves nothing. Shown on every step, the question's and a too-young device's too.
-   */
+  /** Under the box's own rows, on every view (the landing's "Play as a guest"). */
   after?: () => ComponentChildren;
 };
 
-/**
- * The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md), shown wherever the next step can make an account: under the ways
- * in once the age question is answered (Sign up's, and Sign in's too then), and with the question a sign-in waits on (an email or Google
- * account new to us, from the Sign in view: the #1130 review's 2). The first starts ticked only in the US (the server's `updatesTicked`), the
- * second never.
- */
-const EMAIL_BOXES = { updates: "signin.emailUpdates", offers: "signin.emailOffers" } as const;
+/** Create your account; Sign in with a password; Sign in with an emailed code; whose the address just proven is (account.ts `claiming`). */
+type View = "up" | "in" | "code" | "claim";
+
+/** Whether a typed address can be one (the server decides: accounts.ts cleanEmail). */
+export const looksLikeEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
 /**
- * Signing in, wherever it's offered (Eric, Nov 12: "put a sign in already [first], and then below that... a sign up button, and
- * then... your age thing"). Sign in comes first, with no question: Google, or a 6-digit code sent to your email. Below it, Sign
- * up asks "when were you born?" before the account is made, then offers the same two ways. A sign-in the server can't finish
- * without the answer (an email or Google account with no account yet, or an account from before the question) asks it then
- * (AGE_STEP_LINE), and the answer finishes it. A device that answered "too young" gets a friendly line instead, Sign in included.
- * Both views are the same height (the question's rows wrap as the email's do), so switching moves nothing; `steady` keeps the
- * question a sign-in waits on (with the email boxes) the same height too. `next` is where Google sends you back to. See docs/decisions/2026-11-12-signin-without-age.md and 2026-10-16-age-gate-and-real-money.md.
+ * Making an account and signing in, wherever it's offered (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md): Continue with Google, or a
+ * username and a password with an optional email. "I already have an account" is the same box for signing in: a username or email and its
+ * password, Google, or a code by email, which is also the way back in for a forgotten password.
+ *
+ * Nothing shifts (eric.md): every view has the same rows, so the main button keeps its place (the director, Dec 24), and why something
+ * didn't work takes the place of the line above it. The age and the terms are right under it, so they're on screen with it.
  */
-export function SignIn(props: SignInProps) {
+export function SignIn({ google, email, next, failed, lobby, start, after }: SignInProps) {
   useRedrawOn(onAccountChange);
-  const [view, setView] = useState<"in" | "up">(props.oneWay ? "in" : (props.start ?? "in"));
-  // (The email boxes live here, so the question's and the ways in's are the same two.)
-  const [emails, setEmails] = useState<EmailChoices>(() => ({ updates: !!account().config?.updatesTicked, offers: false }));
-  const boxes = { value: emails, set: setEmails };
-  const { age, pending, inLine } = account();
-  // (One way in: the way tapped on a device that hasn't answered, held while the question shows; `skip`: "I already have an account";
-  // `asked`: the question has shown here, with the email boxes under it, so the ways in don't show them again once it's answered.)
-  const [first, setFirst] = useState<FirstWay | null>(null);
-  const [skip, setSkip] = useState(false);
-  const [asked, setAsked] = useState(false);
-  const Heading = props.title || props.oneWay ? "h2" : "h3";
-  // (`steady`: the box never gets shorter than it has been. The views on screen and the kept room take the tallest's height; with a
-  // view's `after` (the landing's guest link) the first step can be the tallest, so its height is kept for the steps after it, a
-  // too-young answer's line included.)
-  const stack = useRef<HTMLDivElement>(null);
-  const [floor, setFloor] = useState(0);
-  useLayoutEffect(() => {
-    const el = stack.current;
-    if (!props.steady || !el) return;
-    const ro = new ResizeObserver(() => setFloor((f) => Math.max(f, el.offsetHeight)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [props.steady]);
-  const young = (
-    <>
-      {(props.title || props.oneWay) && <h2 class="signin-title">{t("signin.needsAccount")}</h2>}
-      <p class="signin-young" role="status">
-        {t("signin.tooYoung", { age: AGE_GATE.minAge })}
-      </p>
-      {props.after?.()}
-    </>
-  );
-  if (age === "under" && !props.steady) return young;
-  const up = view === "up";
-  // (A sign-in waiting for the answer asks first, whichever view; Sign up asks before anything else, until it's answered; one way in
-  // asks as a way is tapped.)
-  const waiting = age === "ok" ? null : first;
-  const ask = pending || waiting ? t("signin.ageStep") : up && age !== "ok" ? t("signin.signUpAsk") : null;
-  const verb = t(up ? "common.signUp" : "common.signIn");
-  const heading = props.oneWay ? t("signin.either") : verb;
-  const title = props.title ?? heading;
-  // (The way held goes on: Google with the boxes as they are now, or the email's send.)
-  const goOn = (way: FirstWay, choices?: EmailChoices) => {
-    setFirst(null);
-    if (way.kind === "google") signInWithGoogle(props.next, choices);
-    else way.send();
-  };
-  // (One way in's links under the question: the way out it lacked (the review of #1225, S1). Google's "pick your account again" sits
-  // in the same row, so the question is no taller than the code's step and the box keeps the size Eric approved.)
-  const links = props.oneWay && (
-    <div class="signin-links">
-      {pending?.kind === "google" && <span class="muted small">{t("signin.googleAgain")}</span>}
-      {waiting && !pending && (
-        <button
-          type="button"
-          class="link-btn"
-          onClick={() => {
-            setSkip(true);
-            goOn(waiting);
-          }}
-        >
-          {t("signin.iHaveOne")}
-        </button>
-      )}
-      <button
-        type="button"
-        class="link-btn"
-        onClick={() => {
-          dropPendingSignIn();
-          setFirst(null);
-        }}
-      >
-        <Fit k={pending?.kind === "email" ? "signin.otherEmail" : "common.back"} />
-      </button>
-    </div>
-  );
-  const switchRow = (
-    <div class="signin-switch">
-      <span class="muted">{t(up ? "signin.haveAccount" : "signin.newHere")}</span>
-      <button
-        type="button"
-        class="btn btn-secondary"
-        onClick={() => {
-          dropPendingSignIn();
-          setView(up ? "in" : "up");
-        }}
-      >
-        {t(up ? "common.signIn" : "common.signUp")}
-      </button>
-    </div>
-  );
-  // (The ways in stay drawn, unseen, under the question a tapped way waits on, so the address typed is still there after the answer.)
-  const options = !(ask && !waiting) && (
-    <div key="ways" class={`signin-view${waiting ? " signin-reserve" : ""}`} aria-hidden={waiting ? "true" : undefined} inert={!!waiting}>
-      <Heading class="signin-title">{title}</Heading>
-      <SignInOptions
-        {...props}
-        verb={props.oneWay ? t("signin.continue") : verb}
-        emails={age === "ok" ? boxes : undefined}
-        boxesShown={!asked}
-        askFirst={props.oneWay && age !== "ok" && !skip ? (way) => (setAsked(true), setFirst(way)) : undefined}
-      />
-      {props.after?.()}
-      {props.steady && !props.oneWay && switchRow}
-    </div>
-  );
-  // (`steady`, the landing: the switch sits right under the view on screen, and each unseen view keeps a copy of it, so the room kept for
-  // the tallest view falls below the switch, never between the ways in and it. Dec 3, Eric: no empty space inside the sign-in.)
-  return (
-    <div class="signin-box">
-      <div class="signin-stack" ref={stack} style={floor ? { minHeight: `${floor}px` } : undefined}>
-        {age === "under" ? (
-          <div key="young" class="signin-view">
-            {young}
-          </div>
-        ) : (
-          <>
-            {ask && (
-              <div key="ask" class="signin-view">
-                {/* (The account waited for: the line in the question's place, whose room stays.) */}
-                <Heading class="signin-title">
-                  <span class="signin-stack">
-                    <span id="signin-ask" class={inLine ? "signin-reserve" : undefined}>
-                      {ask}
-                    </span>
-                    {inLine && <InLine />}
-                  </span>
-                </Heading>
-                <AgeQuestion
-                  key={pending ? pending.kind : waiting ? "first" : "up"}
-                  again={pending?.kind === "google" && !props.oneWay}
-                  emails={pending || waiting ? boxes : undefined}
-                  onOk={waiting && !pending ? () => goOn(waiting, emails) : undefined}
-                />
-                {links}
-                {props.oneWay && props.after?.()}
-                {props.steady && !props.oneWay && switchRow}
-              </div>
-            )}
-            {options}
-            {props.steady && <Reserve Heading={Heading} oneWay={props.oneWay} after={props.after} heading={title} boxes={age === "ok" && !asked} />}
-          </>
-        )}
-      </div>
-      {!props.steady && !props.oneWay && switchRow}
-    </div>
-  );
-}
-
-/** A sign-in that went through, its account waited for while the servers are busy: the loading screen's own words (account.ts `inLine`). */
-const InLine = () => <span role="status">{t("signin.busy")}</span>;
-
-/** The way in tapped on a device that hasn't answered the age question (one way in): Google, or the email's send, held until it has. */
-type FirstWay = { kind: "google" } | { kind: "email"; send: () => void };
-
-/**
- * The room the views need, in the same place as the view on screen and never seen (`steady`): Sign up's question (Sign in's height, as
- * the guard checks) and Sign in's age question for a Google account, with the email boxes and the line under them. Laid out as those
- * views are, so the box is the taller one's height at every width: Sign in's from 390 px wide (Continue in the month and year's row, the
- * boxes' words on four lines), the question's below that, where every view gets its room (measured: +15 px at 375, +73 at 360, +89 at
- * 320). Hidden from screen readers and taps; no labels, so nothing looks for them. `boxes`: the ways in show the email boxes (a device
- * that answered the question before this visit), so the code's step keeps their room too (the review of #1225, M3).
- */
-function Reserve({ Heading, oneWay, after, heading, boxes }: { Heading: "h2" | "h3"; oneWay?: boolean; after?: () => ComponentChildren; heading: string; boxes: boolean }) {
-  const none = { value: { updates: false, offers: false }, set: () => {} };
-  return (
-    <>
-      {/* (The ways in with what's under them (`after`), at their tallest: so a step that's shorter keeps the box's size from the start,
-          even on a load that opens at the question. No labels or names here, so nothing looks for it.) */}
-      {after && (
-        <div class="signin-view signin-reserve" aria-hidden="true" inert>
-          <Heading class="signin-title">{heading}</Heading>
-          {/* (As its tallest, the code's step: the code, its button, the two links and the line saying where it went.) */}
-          <div class="signin-options">
-            <button type="button" tabIndex={-1} class="btn btn-google">
-              <GoogleG /> {t("signin.google")}
-            </button>
-            <div class="signin-row">
-              <input type="text" tabIndex={-1} placeholder={t("signin.code6")} />
-              <button type="button" tabIndex={-1} class="btn btn-primary">
-                {t("signin.continue")}
-              </button>
-            </div>
-            <div class="signin-links">
-              <button type="button" tabIndex={-1} class="link-btn">
-                {t("signin.newCode")}
-              </button>
-              <button type="button" tabIndex={-1} class="link-btn">
-                {t("signin.otherEmail")}
-              </button>
-            </div>
-            {boxes && <EmailBoxes {...none} reserve />}
-            <p class="muted small signin-msg">{t("signin.codeSent", { email: "your.name@example.com", n: SIGN_IN.codeMinutes })}</p>
-          </div>
-          {after()}
-        </div>
-      )}
-      {/* (Sign up's question: never asked with one way in.) */}
-      {!oneWay && (
-        <div class="signin-view signin-reserve" aria-hidden="true" inert>
-          <Heading class="signin-title">{t("signin.signUpAsk")}</Heading>
-          <AgeQuestion again={false} reserve />
-          <ReserveSwitch />
-        </div>
-      )}
-      <div class="signin-view signin-reserve" aria-hidden="true" inert>
-        <Heading class="signin-title">{t("signin.ageStep")}</Heading>
-        <AgeQuestion again={!oneWay} reserve emails={none} />
-        {/* (One way in: the question's row of links at its widest, Google's line and Back, and what's under the ways in, as on screen.) */}
-        {oneWay && (
-          <div class="signin-links">
-            <span class="muted small">{t("signin.googleAgain")}</span>
-            <button type="button" tabIndex={-1} class="link-btn">
-              <Fit k="common.back" />
-            </button>
-          </div>
-        )}
-        {oneWay && after?.()}
-        {!oneWay && <ReserveSwitch />}
-      </div>
-    </>
-  );
-}
-
-/** The switch's room in an unseen view (its words and button, for their height; nothing to tap). */
-function ReserveSwitch() {
-  return (
-    <div class="signin-switch">
-      <span class="muted">{t("signin.haveAccount")}</span>
-      <span class="btn btn-secondary">{t("common.signIn")}</span>
-    </div>
-  );
-}
-
-/** The email boxes' choices and their setter (SignIn keeps them). */
-type Boxes = { value: EmailChoices; set: (c: EmailChoices) => void };
-
-/** The two email boxes, under whatever can make an account next (EMAIL_BOXES). */
-function EmailBoxes({ value, set, reserve }: Boxes & { reserve?: boolean }) {
-  return (
-    <div class="signin-emails">
-      <label class="signin-check">
-        <input type="checkbox" tabIndex={reserve ? -1 : undefined} checked={value.updates} onChange={(e) => set({ ...value, updates: e.currentTarget.checked })} />
-        <span>{t(EMAIL_BOXES.updates)}</span>
-      </label>
-      <label class="signin-check">
-        <input type="checkbox" tabIndex={reserve ? -1 : undefined} checked={value.offers} onChange={(e) => set({ ...value, offers: e.currentTarget.checked })} />
-        <span>{t(EMAIL_BOXES.offers)}</span>
-      </label>
-    </div>
-  );
-}
-
-/** The twelve months in the language shown, as the browser writes them. */
-const monthNames = () => Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(locale(), { month: "long" }));
-
-/**
- * The age question: a birth month and year, nothing chosen to start with and no age mentioned, so the answer can't
- * be steered (the box's heading asks it). It's checked on this device; only the answer goes to the server, and "too young"
- * sticks. `again`: a Google sign-in waits for it, and goes back to Google once it's answered. `emails`: a sign-in waits for it,
- * which may make an account: the email boxes under it, sent as that sign-in goes again. `reserve`: the unseen copy that keeps its room
- * (no labels, no note). `onOk`: an "old enough" answer reached the server (one way in: the way tapped goes on).
- */
-function AgeQuestion({ again, emails, reserve, onOk }: { again: boolean; emails?: Boxes; reserve?: boolean; onOk?: () => void }) {
-  const [month, setMonth] = useState("");
-  const [year, setYear] = useState("");
+  const [chosen, setView] = useState<View>(start ?? "up");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [address, setAddress] = useState("");
+  const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(failed ? { text: t("signin.googleFailed") } : null);
   const [busy, setBusy] = useState(false);
-  // (Back after a refused sign-in: why, until it's answered.)
-  const [msg, setMsg] = useState<string | null>(reserve ? null : account().ageNote);
-  const answer = () => {
+  const bad = (text: string) => setMsg({ text });
+  // (PAUSE_SIGNIN: every way in shows greyed, with the line. Turnstile's check, while the server has it on: its token goes with a sign-up,
+  // a password and a code's start, and each try starts a new check.)
+  const paused = useServerStatus().paused.includes("signin");
+  const { inLine, config, claiming } = account();
+  const view = claiming ? "claim" : chosen;
+  // (No key to keep passwords with on this server: their fields show greyed, and Google and the emailed code still work.)
+  const off = !!config && !config.passwords && (view === "up" || view === "in");
+  const siteKey = config?.turnstile ?? null;
+  const [check, setCheck] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  const code = useCodeField();
+  const go = (v: View) => {
+    askWhose(null);
+    setView(v);
+    setMsg(null);
+    setPassword("");
+    // (The email typed as the username comes along to the code's view.)
+    if (v === "code" && !address && looksLikeEmail(name)) setAddress(name.trim());
+  };
+  const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setMsg(null);
-    answerAge(Number(month), Number(year), emails?.value)
-      .then((age) => void (age === "ok" && onOk?.()))
-      .catch((e: unknown) => setMsg((e as Error).message))
-      .finally(() => setBusy(false));
+    try {
+      await fn();
+    } catch (e) {
+      if ((e as { closed?: boolean }).closed) return showClosed((e as Error).message);
+      if ((e as { long?: boolean }).long) code.setLong(true);
+      // (The server's line, or a code's, in the language shown where it has words.)
+      bad(told("signin", (e as Error).message));
+    } finally {
+      setBusy(false);
+    }
   };
-  const go = (
-    <button type="button" class="btn btn-primary" disabled={busy || !month || !year} onClick={answer}>
-      <Fit k="signin.continue" />
-    </button>
-  );
-  // (With the boxes, Continue joins the month and the year in one row, so the view keeps Sign in's size: eric.md, "nothing shifts".)
+  const checked = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } finally {
+      if (siteKey) setRound((r) => r + 1);
+    }
+  };
+  const send = () => {
+    if (!looksLikeEmail(address)) return bad(t("signin.up.badEmail"));
+    void run(() =>
+      checked(async () => {
+        const r = await sendEmailCode(address, check);
+        code.sent(r.long);
+        setMsg({ text: r.kept ?? t("signin.codeSent", { email: address.trim(), n: SIGN_IN.codeMinutes }), good: true });
+      }),
+    );
+  };
+  const submit = () => {
+    if (busy || paused || off) return;
+    if (view === "up") {
+      if (!name.trim()) return bad(t("signin.up.noName"));
+      const short = passwordLengthProblem(password);
+      if (short) return bad(told("signin", short));
+      if (address.trim() && !looksLikeEmail(address)) return bad(t("signin.up.badEmail"));
+      return void run(() => checked(() => signUp({ name: name.trim(), password, email: address.trim() || null, turnstile: check })));
+    }
+    if (view === "in") {
+      if (!name.trim()) return bad(t("signin.up.noWho"));
+      if (!password) return bad(t("signin.up.noPassword"));
+      return void run(() => checked(() => signInWithPassword(name.trim(), password, check)));
+    }
+    if (view === "claim") {
+      if (claiming?.capped) return;
+      if (!name.trim()) return bad(t("signin.up.claimEmpty"));
+      return void run(() => claimAccount(name.trim()));
+    }
+    void run(() => verifyEmailCode(address, code.value));
+  };
+  // (An email typed as the username is no username: the field starts empty. One typed before the code was asked for comes along.)
+  useEffect(() => {
+    if (view === "claim" && looksLikeEmail(name)) setName("");
+  }, [view]);
+  const box = useRef<HTMLFormElement>(null);
+  useKeyboardRoom(box);
+  const Heading = lobby || after ? "h2" : "h3";
+  const heading: Key =
+    view === "claim"
+      ? "signin.up.claimTitle"
+      : view === "up"
+        ? lobby
+          ? "signin.up.join"
+          : "signin.up.title"
+        : view === "in"
+          ? lobby
+            ? "signin.up.joinIn"
+            : "signin.up.signInTitle"
+          : lobby
+            ? "signin.up.joinCode"
+            : "signin.up.codeTitle";
+  const waitsForCheck = !!siteKey && !check;
+  const line = (claiming?.capped ? t("signin.up.claimCapped") : msg?.text) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
   return (
-    <div class="signin-options">
-      <div class={`signin-row signin-born${emails ? " signin-born-go" : ""}`} role={reserve ? undefined : "group"} aria-labelledby={reserve ? undefined : "signin-ask"}>
-        <select aria-label={reserve ? undefined : t("signin.birthMonth")} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
-          <option value="">{t("signin.month")}</option>
-          {monthNames().map((m, i) => (
-            <option key={m} value={String(i + 1)}>
-              {m}
-            </option>
-          ))}
-        </select>
-        <select aria-label={reserve ? undefined : t("signin.birthYear")} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
-          <option value="">{t("signin.year")}</option>
-          {birthYears(new Date()).map((y) => (
-            <option key={y} value={String(y)}>
-              {y}
-            </option>
-          ))}
-        </select>
-        {emails && go}
-      </div>
-      {!emails && go}
-      {emails && <EmailBoxes {...emails} />}
-      {again && <p class="muted small signin-msg">{t("signin.googleAgain")}</p>}
-      {msg && <p class="muted small signin-msg">{msg}</p>}
-    </div>
+    <form
+      ref={box}
+      class="signin-box"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <Heading class="signin-title">
+        <Fit k={heading} vars={{ code: lobby ?? "" }} />
+      </Heading>
+      {google && view !== "claim" && (
+        <button type="button" class="btn btn-google" disabled={paused} onClick={() => signInWithGoogle(next)}>
+          <GoogleG /> <Fit k="signin.google" />
+        </button>
+      )}
+      {view === "claim" ? (
+        <>
+          <p class={`signin-how${google ? "" : " short"}${siteKey ? " checked" : ""}`}>{t("signin.up.claimHow")}</p>
+          <input
+            key="claim"
+            class="signin-field"
+            type="text"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellcheck={false}
+            maxLength={16}
+            placeholder={t("signin.up.username")}
+            aria-label={t("signin.up.username")}
+            disabled={claiming?.capped}
+            value={name}
+            onInput={(e) => setName(e.currentTarget.value)}
+          />
+        </>
+      ) : view === "code" ? (
+        <>
+          <input key="code-email" class="signin-field" type="email" autoComplete="email" placeholder={t("signin.email")} aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+          <button type="button" class="btn btn-secondary" disabled={busy || paused || waitsForCheck || code.inGap} onClick={send}>
+            <Fit k={code.wasSent ? "signin.newCode" : "signin.emailCode"} />
+          </button>
+          <CodeInput code={code} class="signin-field" />
+        </>
+      ) : (
+        <>
+          <input
+            key="name"
+            class="signin-field"
+            type="text"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellcheck={false}
+            maxLength={view === "up" ? 16 : 254}
+            placeholder={view === "up" ? t("signin.up.username") : t("signin.up.who")}
+            aria-label={view === "up" ? t("signin.up.username") : t("signin.up.who")}
+            disabled={off}
+            value={name}
+            onInput={(e) => setName(e.currentTarget.value)}
+          />
+          <input
+            key="password"
+            class="signin-field"
+            type="password"
+            name="password"
+            autoComplete={view === "up" ? "new-password" : "current-password"}
+            placeholder={view === "up" ? t("signin.up.password", { n: PASSWORD.min }) : t("signin.passwordOnly")}
+            aria-label={view === "up" ? t("signin.up.password", { n: PASSWORD.min }) : t("signin.passwordOnly")}
+            disabled={off}
+            value={password}
+            onInput={(e) => setPassword(e.currentTarget.value)}
+          />
+          {view === "up" && email && (
+            <input key="email" class="signin-field" type="email" name="email" autoComplete="email" placeholder={t("signin.up.email")} aria-label={t("signin.up.email")} disabled={off} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+          )}
+        </>
+      )}
+      {/* (The row sign-up has its email's field in: the way back for a forgotten password, or out of another's.) */}
+      {view === "in" && email && (
+        <div class="signin-forgot">
+          <span>
+            <Fit k="signin.up.forgot" />
+          </span>
+          <button type="button" class="btn btn-secondary" disabled={paused} onClick={() => go("code")}>
+            <Fit k="signin.emailCode" />
+          </button>
+        </div>
+      )}
+      {view === "claim" && (
+        <div class="signin-forgot">
+          <span>
+            <Fit k="signin.up.claimNot" />
+          </span>
+          <button type="button" class="btn btn-secondary" disabled={busy || paused} onClick={() => void run(() => claimAccount(null))}>
+            <Fit k="signin.up.claimNew" />
+          </button>
+        </div>
+      )}
+      {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
+      <p class={`signin-line${claiming?.capped || (msg && !msg.good) ? " bad" : ""}`} role="status">
+        <span class={!paused && !inLine && msg?.good ? "signin-sent" : undefined} title={msg?.good ? msg.text : undefined}>
+          {paused ? restLine("signin") : inLine ? t("signin.busy") : line}
+        </span>
+      </p>
+      <button type="submit" class="btn btn-primary" disabled={busy || paused || off || (view === "up" && waitsForCheck) || (view === "code" && !code.ready) || (view === "claim" && !!claiming?.capped)}>
+        <Fit k={view === "up" ? "signin.up.play" : "common.signIn"} />
+      </button>
+      <p class="signin-age">
+        {rich("signin.up.agree", { terms: <a href="/terms">{t("signin.up.terms")}</a>, privacy: <a href="/privacy">{t("signin.up.privacy")}</a> }, { age: t("signin.up.age", { n: config?.minAge ?? PLAYER_AGE.min }) })}
+      </p>
+      <button type="button" class="link-btn signin-other" onClick={() => go(view === "in" ? "up" : "in")}>
+        <Fit k={view === "up" ? "signin.up.have" : view === "in" ? "signin.up.none" : "signin.up.usePassword"} />
+      </button>
+      {after?.()}
+    </form>
   );
 }
 
 /**
- * Google, or a code sent to your email (6 digits, or a long one: `long`); `verb` names the code's button ("Sign in", "Sign up" in that view, "Continue" with
- * one way in, which is both). `emails`: the age question is answered, so either may make an account: the email boxes under them (`boxesShown`;
- * not again when they were just shown with the question), sent with the code's check or the trip to Google. `askFirst`: one way in on a
- * device that hasn't answered: a tap on Google or "Email me a code" hands the way over instead of going, and the box asks first.
+ * An emailed code's field: 6 digits, or a long code (SIGN_IN.longLength characters, past an address's wrong codes for the day), typed or
+ * pasted with its dash and spaces. What's typed reads as long once it has a letter or more than 6 characters, whatever the server said
+ * (the delta review of #1193, S1: a stranger's wrong codes can turn the owner's next code long while the field is open).
  */
-function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, askFirst }: SignInProps & { verb: string; emails?: Boxes; boxesShown: boolean; askFirst?: (way: FirstWay) => void }) {
-  // (A sign-in that waited for the age answer and didn't finish: why, with its address back in the box.)
-  const [note] = useState(takeSignInNote);
-  const [address, setAddress] = useState(note?.email ?? "");
-  const [code, setCode] = useState("");
-  const [codeSent, setCodeSent] = useState(false);
-  // (The emailed code is a long one: the server makes those past the address's wrong codes for the day, and says so as it sends one or
-  // refuses a check. The field takes either form whatever it said (the delta review of #1193, S1: a stranger's wrong codes can turn the
-  // owner's next code long while the 6-digit field is open): what's typed or pasted is read as long once it has a letter or more than 6
-  // characters without the dash and spaces, and Sign in takes 6 digits or a long code's length. Typed or pasted, dash and all.)
+export function useCodeField(sent = false) {
+  const [value, setValue] = useState("");
   const [long, setLong] = useState(false);
-  const codeName = long ? t("signin.codeLong", { n: SIGN_IN.longLength }) : t("signin.code6");
-  const readsLong = (typed: string) => long || /[a-z]/i.test(typed) || typed.replace(/[\s-]/g, "").length > 6;
-  const codeReady = /^\d{6}$/.test(code) || code.length === SIGN_IN.longLength;
-  // ("Send a new code" shows greyed for SIGN_IN.resendSeconds after a send, as the server refuses one sooner: eric.md, "nothing hidden".)
-  const [sentAt, setSentAt] = useState<number | null>(null);
+  // ("Send a new code" shows greyed for SIGN_IN.resendSeconds after a send, as the server refuses one sooner.)
+  const [sentAt, setSentAt] = useState<number | null>(sent ? Date.now() : null);
   const [, tick] = useState(0);
   const resendMs = SIGN_IN.resendSeconds * 1000;
-  const inGap = sentAt !== null && Date.now() - sentAt < resendMs;
   useEffect(() => {
     if (sentAt === null) return;
     const t = setTimeout(() => tick((n) => n + 1), Math.max(0, sentAt + resendMs - Date.now()) + 50);
     return () => clearTimeout(t);
   }, [sentAt]);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(note?.message ?? (failed ? t("signin.googleFailed") : null));
-  // (PAUSE_SIGNIN, Dec 3: the ways in show greyed with the line, nothing hidden. Turnstile's check, while the server has it on: its
-  // token goes with the code's start, and each try starts a new check.)
-  const paused = useServerStatus().paused.includes("signin");
-  const { inLine } = account();
-  const siteKey = account().config?.turnstile ?? null;
-  const [check, setCheck] = useState<string | null>(null);
-  const [round, setRound] = useState(0);
-  // (`fn` may answer the line to show: the server's, when it sent nothing new; else `ok`. The last line keeps its room, unseen, while busy.)
-  const run = async (fn: () => Promise<string | void>, ok?: string) => {
-    setBusy(true);
-    try {
-      setMsg((await fn()) || ok || null);
-    } catch (e) {
-      setMsg((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  return {
+    value,
+    long,
+    setLong,
+    wasSent: sentAt !== null,
+    inGap: sentAt !== null && Date.now() - sentAt < resendMs,
+    ready: /^\d{6}$/.test(value) || value.length === SIGN_IN.longLength,
+    /** A code is on its way (a new one empties the field). */
+    sent: (isLong: boolean) => {
+      setLong(isLong);
+      setValue("");
+      setSentAt(Date.now());
+    },
+    typed: (raw: string) => {
+      const clean = cleanCode(raw, long || /[a-z]/i.test(raw) || raw.replace(/[\s-]/g, "").length > 6);
+      setValue(clean);
+      return clean;
+    },
   };
-  // (Email me a code, and the code view's Send a new code: the same request. A new code empties the field.)
-  const send = () =>
-    void run(async () => {
-      try {
-        const sent = await sendEmailCode(address, check);
-        setLong(sent.long);
-        setCode("");
-        setCodeSent(true);
-        setSentAt(Date.now());
-        return sent.kept ?? undefined;
-      } finally {
-        if (siteKey) setRound((r) => r + 1);
-      }
-    }, t("signin.codeSent", { email: address, n: SIGN_IN.codeMinutes }));
-  const sendBlocked = busy || paused || (!!siteKey && !check);
+}
+
+/** The code's field, greyed until a code has been sent. */
+export function CodeInput({ code, class: cls }: { code: ReturnType<typeof useCodeField>; class?: string }) {
+  const label = code.long ? t("signin.codeLong", { n: SIGN_IN.longLength }) : t("signin.code6");
   return (
-    <div class="signin-options">
-      {google && (
-        <button type="button" class="btn btn-google" disabled={paused} onClick={() => (askFirst ? askFirst({ kind: "google" }) : signInWithGoogle(next, emails?.value))}>
-          <GoogleG /> {t("signin.google")}
-        </button>
-      )}
-      {/* (Above both of the email's views, so a new code can be sent from the code view too and switching views moves nothing.) */}
-      {email && siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
-      {email &&
-        (codeSent ? (
-          <>
-            <div class="signin-row">
-              <input
-                inputMode={long || code.length > 6 || /\D/.test(code) ? "text" : "numeric"}
-                autoComplete="one-time-code"
-                autoCapitalize={long ? "characters" : undefined}
-                spellcheck={false}
-                placeholder={codeName}
-                aria-label={codeName}
-                value={code}
-                onInput={(e) => {
-                  // (Cleaned as the server reads it; set on the field too, as a character left out changes nothing to redraw.)
-                  const clean = cleanCode(e.currentTarget.value, readsLong(e.currentTarget.value));
-                  e.currentTarget.value = clean;
-                  setCode(clean);
-                }}
-              />
-              <button
-                type="button"
-                class="btn btn-primary"
-                disabled={busy || paused || !codeReady}
-                onClick={() =>
-                  void run(async () => {
-                    try {
-                      await verifyEmailCode(address, code, emails?.value);
-                    } catch (e) {
-                      if ((e as { long?: boolean }).long) setLong(true);
-                      throw e;
-                    }
-                  })
-                }
-              >
-                {verb}
-              </button>
-            </div>
-            <div class="signin-links">
-              <button type="button" class="link-btn" disabled={sendBlocked || inGap} onClick={send}>
-                {t("signin.newCode")}
-              </button>
-              <button type="button" class="link-btn" onClick={() => (setCodeSent(false), setCode(""), setMsg(null))}>
-                {t("signin.otherEmail")}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div class="signin-row signin-email">
-              <input type="email" autoComplete="email" placeholder="you@example.com" aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
-              <button
-                type="button"
-                class="btn btn-secondary"
-                disabled={sendBlocked || !address.includes("@")}
-                onClick={() => (askFirst ? askFirst({ kind: "email", send }) : send())}
-              >
-                {t("signin.emailCode")}
-              </button>
-            </div>
-          </>
-        ))}
-      {paused && <p class="muted small signin-msg">{restLine("signin")}</p>}
-      {emails && boxesShown && <EmailBoxes {...emails} />}
-      {(msg || inLine) && (
-        <p class="muted small signin-msg signin-stack">
-          {msg && <span class={busy || inLine ? "signin-reserve" : undefined}>{msg}</span>}
-          {inLine && <InLine />}
-        </p>
-      )}
-    </div>
+    <input
+      key="code"
+      class={cls}
+      type="text"
+      inputMode={code.long || code.value.length > 6 || /\D/.test(code.value) ? "text" : "numeric"}
+      autoComplete="one-time-code"
+      autoCapitalize={code.long ? "characters" : undefined}
+      spellcheck={false}
+      disabled={!code.wasSent}
+      placeholder={label}
+      aria-label={label}
+      value={code.value}
+      // (Set on the field too, as a character left out changes nothing to redraw.)
+      onInput={(e) => (e.currentTarget.value = code.typed(e.currentTarget.value))}
+    />
   );
 }

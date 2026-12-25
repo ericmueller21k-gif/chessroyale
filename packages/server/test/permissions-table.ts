@@ -1,4 +1,4 @@
-import { BUY_LINES, SERVER_LINES, TRADE_LINES } from "@chessroyale/core";
+import { BUY_LINES, SERVER_LINES, SIGN_UP_LINES, TRADE_LINES } from "@chessroyale/core";
 import { SPEND_RETRY } from "../src/accounts.ts";
 import { TOWER_LINES } from "../src/tower.ts";
 
@@ -78,6 +78,7 @@ const none = (message: string, status = 400) => refused([...NOT_TEXT, "", "x", L
 const badTower = TOWER_LINES.bad;
 const towerKind = field('"solo" or "party"', refused([null, true, 5, "", "both", [], {}], 400, badTower));
 const playerId = field("a player's id: 1 to 64 letters, digits, - or _", refused([...NOT_TEXT, "", LONG], 400, "Bad request"));
+const newPassword = field("a password long enough, not too long and not a common one", refused([...NOT_TEXT, "", "short", LONG, "password123"], 400, null));
 const gone: Answer = [404, SERVER_LINES.partyClosed];
 const hidden: Answer = [404, "Not found"];
 
@@ -86,9 +87,22 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/status", who: "anyone" },
   { method: "GET", path: "/api/auth/config", who: "anyone" },
   {
-    method: "POST", path: "/api/auth/age", who: "anyone", body: { oldEnough: true },
-    fields: { oldEnough: field("true or false", refused([null, 1, "true", "", [], {}], 400, "Answer the question.")) },
+    method: "POST", path: "/api/auth/signup", who: "anyone", body: { name: "@name", password: "a long password" },
+    fields: {
+      name: field("a username nobody has, without an @", refused([...NOT_TEXT, ""], 400, null), refused(["a@b"], 400, SIGN_UP_LINES.noAt)),
+      password: newPassword,
+      email: field("an email address, or nothing", unread([...NOT_TEXT, ""]), refused(["x", LONG], 400, SIGN_UP_LINES.badEmail)),
+    },
   },
+  {
+    method: "POST", path: "/api/auth/password", who: "anyone", body: { who: "@email", password: "not the password" }, ok: 400,
+    fields: {
+      who: field("a username or an email address", refused([...NOT_TEXT, ""], 400, SIGN_UP_LINES.noWho)),
+      password: field("the account's password", refused([null, ""], 400, SIGN_UP_LINES.noPassword), refused([true, 5, [], ["x"], {}, LONG], 400, SIGN_UP_LINES.wrong)),
+    },
+  },
+  // (Only in the step a proven address starts, which this request isn't in: its fields are in sign-up.test.ts.)
+  { method: "POST", path: "/api/auth/claim", who: "anyone", body: { name: "@name" }, ok: 409 },
   {
     method: "POST", path: "/api/auth/email/start", who: "anyone", body: { email: "@email" },
     fields: { email: field("an email address", refused([...NOT_TEXT, "", "x", LONG], 400, null)) },
@@ -115,7 +129,7 @@ export const ROUTES: Row[] = [
 
   // ---------------- Your profile and settings ----------------
   {
-    method: "PATCH", path: "/api/me", who: "player", body: { name: "Anna", pawn: "white", chatOn: true },
+    method: "PATCH", path: "/api/me", who: "player", body: { name: "@name", pawn: "white", chatOn: true },
     fields: {
       name: field("1 to 16 characters shown (longer is cut), none of the words the filter refuses", unread([null, true, 5, [], {}]), refused([""], 400, "Type a name first.")),
       icon: field("one of the icons, or a small drawn PNG", unread([...NOT_TEXT, "", "x", LONG])),
@@ -123,6 +137,22 @@ export const ROUTES: Row[] = [
       chatOn: yesNo,
       emails: field("{updates, offers}, each true or false", unread([null, true, 5, "x", [], { updates: "yes", offers: 1 }])),
     },
+  },
+  {
+    method: "POST", path: "/api/me/name", who: "player", body: { name: "@name" },
+    fields: { name: field("a username nobody has, without an @", refused([...NOT_TEXT, ""], 400, null), refused(["a@b"], 400, SIGN_UP_LINES.noAt)) },
+  },
+  {
+    // (Asked by an account without an email; the code is wrong.)
+    method: "POST", path: "/api/me/email", who: "player", body: { email: "@email", code: "000000" }, ok: 400,
+    fields: {
+      email: field("an email address", refused([...NOT_TEXT, "", "x", LONG], 400, SERVER_LINES.enterCode)),
+      code: field("the code from the email", refused([...NOT_TEXT, "", "12345", LONG], 400, null)),
+    },
+  },
+  {
+    method: "POST", path: "/api/me/password", who: "player", body: { password: "a long password" }, first: [["POST", "/api/me/name", { name: "@name" }]],
+    fields: { password: newPassword },
   },
   {
     method: "POST", path: "/api/me/flag", who: "player", body: { show: true, country: "US" },
