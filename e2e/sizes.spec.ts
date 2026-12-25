@@ -192,6 +192,22 @@ test("the end pages' words whole and clear on a phone, the ended trial and the l
     expect(gap, `${width} px: the line under the gear's foot`).toBeGreaterThanOrEqual(5);
   }
 
+  // (Dec 24: the Squads page's longest place, its letters counted as the page counts them. The gear lay over its "8".)
+  await phone.goto("/?scene=squads");
+  await expect(phone.getByTestId("es-title")).toHaveText(/ of 8$/, { timeout: 20_000 });
+  for (const [width, height] of sizes) {
+    await phone.setViewportSize({ width, height });
+    const gap = await phone.evaluate(() => {
+      const title = document.querySelector<HTMLElement>('[data-testid="es-title"]')!;
+      title.textContent = "3rd–4th of 8";
+      title.style.setProperty("--es-n", "12");
+      const words = document.createRange();
+      words.selectNodeContents(title);
+      return document.querySelector(".mm-more")!.getBoundingClientRect().left - words.getBoundingClientRect().right;
+    });
+    expect(gap, `${width} px: "3rd–4th of 8" clear of the gear`).toBeGreaterThanOrEqual(8);
+  }
+
   const across = await open(1024, 768);
   await across.goto("/?scene=trial-ended");
   await expect(across.locator(".trial-card")).toBeVisible({ timeout: 20_000 });

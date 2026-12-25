@@ -302,6 +302,9 @@ test("typed chat in a 1 v 1 (Eric, Nov 25: \"i said hello, it never appeared, tw
   expect((await a.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
   await meet(a, b, poolName());
   const field = (p: Page) => p.locator(".dv-chat").getByRole("textbox", { name: "Send a message" });
+  // (Its header is its own: "Chat" and the ⋯ inside its box. A battle panel's rules put the ⋯ over Match options, Dec 24.)
+  await expect(a.locator(".dv-chat .qhead-title")).toBeVisible();
+  expect(await a.locator(".dv-chat").evaluate((c) => c.querySelector(".qhead-btn")!.getBoundingClientRect().top >= c.getBoundingClientRect().top), "the chat's ⋯ inside its box").toBe(true);
   await field(a).fill("hello");
   await field(a).press("Enter");
   await expect(a.locator(".dv-chat .qline.you", { hasText: "hello" })).toBeVisible();

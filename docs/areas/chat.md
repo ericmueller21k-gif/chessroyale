@@ -39,12 +39,19 @@ Lane: `social`.
   scoreboard in the same box and "‹ Back" returns to it (`KeptBox` / `CrowdBox`, `components/QuickChat.tsx`: one element
   for the whole match). The Team / All switch sits in that header beside Back, so both labels fit whole down to 320 px
   (`e2e/panel.spec.ts`). The tab has no rows of buttons (Eric, Nov 1): "T" (Quick phrases, or the field) and the drawn emoji button
-  in its header, left of "⋯", open the picks over the feed's foot; a send, the button again or a tap elsewhere closes them
+  in its header, left of "⋯", open the picks under the feed, which ends above them (Dec 24); a send, the button again or a tap elsewhere closes them
   (`e2e/chat.spec.ts`). Solo's 50 v 50 has chat too (Nov 1): `SoloLobbyChat` carries on into the match with teams, and the
   bots chat as online plus, now and then, a teammate's everyday pick (`QUICK_CHAT.botChatter*`), never on the cut screen
   (docs/decisions/2026-11-01-crowd-steady-box.md). Elsewhere (a
   computer, a raid, Classic) a phone's space under the board is split between the scoreboard and chat, one view at a
   time, never an empty box.
+- **A battle panel's Chat tab (Dec 24)** has no title of its own, and its ⋯ stands on the tabs' row: styles.css, `.bp-chat`. A 1 v 1's chat is
+  `qchat-full` too and keeps its header, so a rule for the panel starts with `.bp-chat` (its ⋯ once lay over the 1 v 1's Match options).
+  Its open quick lines scroll, its emoji are one row (four across at 205 px or less, scrolling), and the typing row stays at the panel's
+  foot. A minimum height goes on `.qfeed-wrap`, never on `.qfeed`, which is absolute: the messages lay over the lines and took their taps.
+- **A narrow typing row on a touch screen (Dec 24):** the quick lines, the emoji and Send are always there, narrower on a row of 230 px or
+  less. At 210 px or less Send is an arrow, still named Send (styles.css, the touch rules). Guard: `e2e/boss-dock.spec.ts`, "a battle with
+  others on a phone".
 - **Nothing of chat over or above the board** (Eric, Nov 4: "delete it, chat stays in the chat box below, not above the
   board, never approved that"; docs/decisions/2026-11-04-crowd-votes-afk.md). The new-message bubble (the newest line
   for a moment under the top bar while chat was hidden), its two switches (Settings' "New-message bubble", the chat
