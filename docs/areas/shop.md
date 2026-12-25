@@ -22,8 +22,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
   core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
   [2026-12-16-friend-trades-screens.md](../decisions/2026-12-16-friend-trades-screens.md)):
-  two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still has to accept it). Any money is between
-  them, off our site. Kept on the server (`trades`, `trade_items`), so it works whether the friend is online or not: up to `maxItems` (6)
+  two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still has to accept it). Selling items for
+  money isn't allowed ([Dec 25](../decisions/2026-12-25-no-selling-items.md)). Kept on the server (`trades`, `trade_items`), so it works whether the friend is online or not: up to `maxItems` (6)
   a side; every change makes a new version and clears both Ready and both confirmations; both Ready, each confirms that version, and the
   second confirmation moves every copy in one batch (ledger.ts `moveCopiesStatements`, op `trade:<id>:<version>`: a leg out of the giver,
   a leg into the receiver, guarded on each copy still its giver's, the trade's version, both Ready, the other's confirmation, still friends,
