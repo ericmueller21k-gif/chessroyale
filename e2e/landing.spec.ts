@@ -924,3 +924,59 @@ test("Turnstile's check that can't run says so: a blocked script, another in its
     }),
   );
 });
+
+test("Turnstile's check beside a code or a password: shown once a refusal makes it matter, and what was refused is never lost", { tag: "@phone-only" }, async ({ page }) => {
+  await page.clock.install();
+  await page.route(CHECK_URL, (r) => r.fulfill({ contentType: "text/javascript", body: CHECK_SCRIPT }));
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: { ...signInOn, turnstile: "a-site-key" } }));
+  await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { sent: true } }));
+  await page.route("**/api/auth/email/verify", (r) => r.fulfill({ status: 400, json: { message: "That code didn't work. Check it, or send a new one." } }));
+  await page.route("**/api/auth/password", (r) => r.fulfill({ status: 401, json: { message: SIGN_UP_LINES.wrong } }));
+  await page.goto("/");
+  const box = page.locator(".signin-box");
+  const line = box.locator(".signin-line");
+  const check = page.locator(".signin-turnstile");
+  const signIn = box.getByRole("button", { name: "Sign in", exact: true });
+  const later = (ms: number) => page.clock.fastForward(ms);
+  await page.waitForFunction(() => (window as any).__check);
+
+  // A password: nothing in its way until one is refused, as passing the check allows more tries an hour.
+  await box.getByRole("button", { name: "I already have an account" }).click();
+  await checkAsks(page);
+  await expect(signIn).toBeVisible();
+  await box.locator("input").nth(0).fill("Somebody");
+  await box.locator("input").nth(1).fill("not the right one");
+  await signIn.click();
+  await expect(line).toHaveText(SIGN_UP_LINES.wrong);
+  await checkAsks(page);
+  await expect(check).toHaveCSS("opacity", "1");
+  await expect(line).toHaveText(SIGN_UP_LINES.wrong);
+  await checkSays(page, "callback", "a-token");
+  await expect(signIn).toBeVisible();
+
+  // A code: sent, typed, refused. A new one needs the check, so it shows, under the refusal.
+  await box.getByRole("button", { name: "Email me a code" }).click();
+  await box.locator('input[type="email"]').fill("somebody@example.com");
+  await box.getByRole("button", { name: "Email me a code" }).click();
+  await expect(line).toContainText("somebody@example.com");
+  await later(SIGN_IN.resendSeconds * 1000 + 1000);
+  // (Its check can't run, and the code never came: said once a new one could be asked for.)
+  await checkSays(page, "error-callback");
+  await expect(line).toHaveText(STUCK);
+  const code = box.locator('input[autocomplete="one-time-code"]');
+  await code.fill("123456");
+  await signIn.click();
+  await expect(line, "the code's own refusal, though the check is stuck").toHaveText("That code didn't work. Check it, or send a new one.");
+  await checkAsks(page);
+  await expect(check).toHaveCSS("opacity", "1");
+  await expect(line).toHaveText("That code didn't work. Check it, or send a new one.");
+
+  // Tapped, and then nothing: back in the sign-up it's said after the same wait as the first time.
+  await box.locator(".signin-other").click();
+  await box.locator(".signin-other").click();
+  await expect(box.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await checkSays(page, "after-interactive-callback");
+  await expect(line).not.toHaveText(STUCK);
+  await later(SIGN_IN.checkWaitMs + 1000);
+  await expect(line).toHaveText(STUCK);
+});

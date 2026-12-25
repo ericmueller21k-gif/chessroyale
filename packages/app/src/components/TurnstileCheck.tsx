@@ -31,6 +31,17 @@ function load(): Promise<void> {
   return loading;
 }
 
+/** The line in a sign-in box. `own`: a refusal of the code or the password typed, which the check has no part in. */
+export type SignInMsg = { text: string; good?: boolean; own?: boolean } | null;
+/**
+ * Where a code is emailed, only sending one needs the check. So it may cover the main button while a new code is what would help (none typed,
+ * or the one typed was refused), and "it can't run" is said where that's why none can be sent, never in place of what a code's refusal says.
+ */
+export const codeCheck = (code: { inGap: boolean; ready: boolean }, msg: SignInMsg) => ({
+  covers: !code.inGap && (!code.ready || (!!msg && !msg.good)),
+  said: !code.inGap && !msg?.own,
+});
+
 export function TurnstileCheck({ siteKey, onToken, round, covers }: { siteKey: string; onToken: (token: string | null, stuck?: boolean) => void; round: number; covers: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [asks, setAsks] = useState(false);
@@ -45,7 +56,12 @@ export function TurnstileCheck({ siteKey, onToken, round, covers }: { siteKey: s
       setAsks(false);
       onToken(token, stuck);
     };
-    const slow = setTimeout(() => says(null, true), SIGN_IN.checkWaitMs);
+    let slow: ReturnType<typeof setTimeout>;
+    const waits = () => {
+      clearTimeout(slow);
+      slow = setTimeout(() => says(null, true), SIGN_IN.checkWaitMs);
+    };
+    waits();
     load()
       .then(() => {
         if (gone || !box.current) return;
@@ -60,8 +76,15 @@ export function TurnstileCheck({ siteKey, onToken, round, covers }: { siteKey: s
             says(null);
             setAsks(true);
           },
-          "after-interactive-callback": () => setAsks(false),
-          "expired-callback": () => onToken(null),
+          // (Tapped, or its token ran out: an answer follows, and is waited for as the first one is.)
+          "after-interactive-callback": () => {
+            says(null);
+            waits();
+          },
+          "expired-callback": () => {
+            says(null);
+            waits();
+          },
           "error-callback": () => says(null, true),
           "unsupported-callback": () => says(null, true),
         });

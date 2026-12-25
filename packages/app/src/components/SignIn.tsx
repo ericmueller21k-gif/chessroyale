@@ -9,7 +9,7 @@ import { useRedrawOn } from "../hooks.ts";
 import { useServerStatus } from "../status.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
 import { Fit } from "./Fit.tsx";
-import { TurnstileCheck } from "./TurnstileCheck.tsx";
+import { TurnstileCheck, codeCheck, type SignInMsg } from "./TurnstileCheck.tsx";
 
 const GoogleG = () => (
   <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
@@ -54,7 +54,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [address, setAddress] = useState("");
-  const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(failed ? { text: t("signin.googleFailed") } : null);
+  const [msg, setMsg] = useState<SignInMsg>(failed ? { text: t("signin.googleFailed") } : null);
   const [busy, setBusy] = useState(false);
   const bad = (text: string) => setMsg({ text });
   // (PAUSE_SIGNIN: every way in shows greyed, with the line. Turnstile's check, while the server has it on: its token goes with a sign-up,
@@ -77,7 +77,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
     // (The email typed as the username comes along to the code's view.)
     if (v === "code" && !address && looksLikeEmail(name)) setAddress(name.trim());
   };
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, own = false) => {
     setBusy(true);
     setMsg(null);
     try {
@@ -86,7 +86,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
       if ((e as { closed?: boolean }).closed) return showClosed((e as Error).message);
       if ((e as { long?: boolean }).long) code.setLong(true);
       // (The server's line, or a code's, in the language shown where it has words.)
-      bad(told("signin", (e as Error).message));
+      setMsg({ text: told("signin", (e as Error).message), own });
     } finally {
       setBusy(false);
     }
@@ -127,7 +127,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
       if (!name.trim()) return bad(t("signin.up.claimEmpty"));
       return void run(() => claimAccount(name.trim()));
     }
-    void run(() => verifyEmailCode(address, code.value));
+    void run(() => verifyEmailCode(address, code.value), true);
   };
   // (An email typed as the username is no username: the field starts empty. One typed before the code was asked for comes along.)
   useEffect(() => {
@@ -151,8 +151,11 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
             ? "signin.up.joinCode"
             : "signin.up.codeTitle";
   const waitsForCheck = !!siteKey && !check;
-  // (A password signs in without the check. It says so over a refusal, which nobody can act on until it has passed; never over where a code went.)
-  const stopped = stuck && waitsForCheck && (view === "up" || view === "code") && !msg?.good;
+  // (A password signs in without the check, but passing it allows more wrong tries an hour (server api.ts), so it shows once one is refused.)
+  const forCode = codeCheck(code, msg);
+  const covers = view === "up" || (view === "code" ? forCode.covers : !!msg && !msg.good);
+  // (It says so over a refused sign-up too: nothing can be tried again until it has passed.)
+  const stopped = stuck && waitsForCheck && (view === "up" || (view === "code" && forCode.said));
   const line = (claiming?.capped ? t("signin.up.claimCapped") : stopped ? t("signin.up.checkStuck") : msg?.text) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
   return (
     <form
@@ -255,7 +258,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
         </div>
       )}
       <div class="signin-say">
-        {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} covers={view === "up" || (view === "code" && !code.ready && !code.inGap)} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
+        {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} covers={covers} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
         <p class={`signin-line${claiming?.capped || stopped || (msg && !msg.good) ? " bad" : ""}`} role="status">
           <span class={!paused && !inLine && msg?.good ? "signin-sent" : undefined} title={msg?.good ? msg.text : undefined}>
             {paused ? restLine("signin") : inLine ? t("signin.busy") : line}
