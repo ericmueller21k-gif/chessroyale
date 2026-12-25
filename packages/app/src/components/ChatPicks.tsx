@@ -174,7 +174,7 @@ function PickBlock({
   return (
     <div class={`fd-panel qp-block qp-${kind}`}>
       <div class="qp-head">
-        <h3>{t(k.title)}</h3>
+        <h3><Fit k={k.title} /></h3>
         <span class={`qp-count${picked.length >= cap ? " full" : ""}`} aria-label={t("profile.chatPicked", { n: picked.length, max: cap })}>
           {picked.length}/{cap}
         </span>

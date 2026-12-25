@@ -11,7 +11,7 @@
   "shop.offerLabel": "Sonderangebot: Paket aus Kisten und Schlüsseln",
   "shop.specialOffer": "SONDERANGEBOT",
   "shop.bundle": "Kisten + Schlüssel",
-  "shop.bundleHas": "3 Schlüssel + 3 Kisten",
+  "shop.bundleHas": "3 Schlüssel + 3 Zufallskisten",
   "shop.bundleMythic": "Mit Chance auf eine {crate} Mythic Crate.",
   "shop.key": "Schlüssel",
   "shop.lineBoss": "Kiste eines Zufallsbosses. Ohne Schlüssel.",

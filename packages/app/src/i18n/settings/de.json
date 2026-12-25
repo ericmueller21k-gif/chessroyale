@@ -30,7 +30,7 @@
   "settings.premoves": "Vorauszüge",
   "settings.premovesInfo": "Zieh schon im Zug der Gegenseite, und der Zug wird gespielt, sobald du dran bist. Am Handy geht ein Zug (Tippen bricht ab), am Computer mehrere (Rechtsklick bricht ab).",
   "settings.marks": "Pfeile & Markierungen",
-  "settings.marksInfo": "Ziehen mit der rechten Maustaste zeichnet einen Pfeil, Rechtsklick färbt ein Feld (Strg, Alt oder Shift für andere Farben). Linksklick löscht sie. Nur du siehst sie.",
+  "settings.marksInfo": "Mit der Maus: rechts ziehen zeichnet einen Pfeil, Rechtsklick färbt ein Feld (Strg, Alt, Shift: andere Farben). Linksklick löscht sie. Nur du siehst sie.",
   "settings.duel": "1 V 1",
   "settings.showFlag": "Meine Flagge",
   "settings.country": "Land",

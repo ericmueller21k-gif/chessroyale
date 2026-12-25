@@ -32,7 +32,7 @@
   "trades.readyToSend": "Pronto para enviar",
   "trades.done": "Troca concluída.",
   "trades.gone": "Esta troca acabou.",
-  "trades.how": "Toque nos seus itens para colocar ou tirar. Se um de vocês mudar algo, os dois tocam em Pronto de novo.",
+  "trades.how": "Toque nos itens para colocar ou tirar. Se algo mudar, os dois tocam em Pronto de novo.",
   "trades.youGive": "Você dá",
   "trades.youGiveHead": "VOCÊ DÁ",
   "trades.gives": "{name} dá",
