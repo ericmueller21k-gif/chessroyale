@@ -3,7 +3,7 @@ import { Chess, type Move, type Square } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { creaseMarks, marksStop } from "@chessroyale/chess";
 import { test, bossAloneFromHome, createLobbyFromHome, submitMove, matchScreens } from "./helpers.ts";
-import { chooseMove, engineMove, phase, quiet, submit, tap, yourMove } from "./boss-battle.ts";
+import { chooseMove, engineMove, goesOn, phase, quiet, submit, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { FOLIO_LINES } from "../packages/app/src/characters/folio-lines.ts";
 
@@ -34,7 +34,7 @@ const state = (p: Page) =>
  * mate at once while another doesn't). None quiet: a capture or a check, whatever is allowed (quiet).
  */
 const calm = (fen: string, allowed: string[] | null, keep: (mv: string) => boolean = () => true): string => {
-  const still = (m: Move) => !m.captured && !m.promotion && !m.san.includes("+");
+  const still = (m: Move) => !m.captured && !m.promotion && !/[+#]/.test(m.san);
   return chooseMove(fen, { allowed, keep: (mv, m) => still(m) && keep(mv) }) ?? chooseMove(fen, { allowed, keep: (_, m) => still(m) }) ?? quiet(fen, allowed);
 };
 
@@ -129,8 +129,10 @@ test("Folio's Draft: the ink mark and its line, DRAFT and its line, a count of y
       expect(left).toBe(mark.until - s.boss.crowdMoves);
       counts.set(mark.square, [...(counts.get(mark.square) ?? []), left]);
     }
-    // A move that leaves its attack standing (not the piece, not the line, not the attacker).
+    // A move that leaves its attack standing (not the piece, not the line, not the attacker), and the battle going (the engine's best
+    // mated Folio before a fold: CI, Dec 25).
     const keeps = (mv: string) => {
+      if (!goesOn(s.fen, mv)) return false;
       if (!mark) return true;
       try {
         const c = new Chess(s.fen);
@@ -211,8 +213,8 @@ test("Folio's Crease: its pencil line with the warning ('Watch the fold.' once),
       expect(m.crease).toBe("");
       break;
     }
-    // The engine's best allowed move, else a quiet one: a careless crowd was mated before the crease lifted now and then (CI, Oct 27).
-    await submit(page, await engineMove(page, { wait: false }).catch(() => calm(s.fen, s.allowed)), s.fen);
+    // The engine's best allowed move, else a quiet one: a careless crowd was mated before the crease lifted now and then (CI, Oct 27). Never a mate of its own.
+    await submit(page, await engineMove(page, { wait: false, keep: (mv) => goesOn(s.fen, mv) }).catch(() => calm(s.fen, s.allowed)), s.fen);
   }
   expect(line).not.toBeNull();
   expect(first).toBe(BOSS_POWERS.creaseTurns);
