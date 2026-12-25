@@ -240,6 +240,48 @@
   font: 600 13px/1.3 Archivo, system-ui, sans-serif;
   color: var(--fd-sub);
 }
+/* The emailed check (components/TradeCheck.tsx): over the line's own place, the locker's label and its first row, all of which keep theirs
+   (the heights add up to them: the line, the page's gap, the label, the gap, a card). */
+.trade-line:has(> .trade-check) {
+  position: relative;
+}
+.trade-check {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  scroll-margin-bottom: calc(env(safe-area-inset-bottom) + 76px);
+  height: calc(2.6em + 12px + 1.2 * 12px + 12px + 96px);
+  box-sizing: border-box;
+  display: grid;
+  grid-template: 1fr 44px 44px / 1fr 1fr;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-radius: 14px;
+  background: var(--fd-panel);
+  box-shadow: 0 0 0 2px var(--fd-gold);
+  --field-h: 44px;
+}
+.trade-check-line {
+  grid-column: 1 / -1;
+  align-self: center;
+  margin: 0;
+  color: var(--fd-text);
+}
+.trade-check-line.bad {
+  color: var(--fd-danger);
+}
+.trade-check-send {
+  grid-column: 1 / -1;
+}
+@media (min-width: 900px) {
+  .trade-check {
+    grid-template: 1fr 44px / 1.2fr 1fr 1fr;
+    padding: 14px;
+  }
+  .trade-check-send {
+    grid-column: auto;
+  }
+}
 .trade-label {
   font: 800 12px Archivo, system-ui, sans-serif;
   letter-spacing: 0.06em;
@@ -261,6 +303,8 @@
 .trade-bar {
   position: sticky;
   bottom: 0;
+  /* (Over the emailed check's card on a short phone, as over the locker.) */
+  z-index: 3;
   display: grid;
   grid-template-columns: 1fr 1.4fr;
   gap: 10px;

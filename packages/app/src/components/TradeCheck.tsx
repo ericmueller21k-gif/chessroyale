@@ -1,0 +1,79 @@
+import { useRef, useState } from "preact/hooks";
+import { SIGN_IN, type TradeCheck } from "@chessroyale/core";
+import { t, told } from "../i18n/index.ts";
+import { useKeyboardRoom } from "../keyboard-room.ts";
+import { confirmTradeCheck, sendTradeCode } from "../trades.ts";
+import { Fit } from "./Fit.tsx";
+import { CodeInput, useCodeField } from "./SignIn.tsx";
+
+/**
+ * The emailed check in the trade window (Eric, Dec 25; docs/decisions/2026-12-25-trade-check.md): after TRADES.checkEvery items in a week, a
+ * code sent to the account's email lets it receive more. It lies over the line under the sides and your locker's first row, which wait for
+ * it, so nothing in the window moves. The code's field and its buttons work as the sign-in code's (SignIn.tsx).
+ */
+
+const lineOf = (c: TradeCheck) => t(c.full ? "trades.checkFull" : "trades.checkWith", { n: c.n });
+
+export interface TradeCheckProps {
+  check: TradeCheck;
+  /** Emails the code: whether it's a long one, and the server's line where the newest code still works and none was sent. */
+  send: () => Promise<{ long: boolean; kept: string | null }>;
+  confirm: (code: string) => Promise<void>;
+  /** The sizes page's scenes: a code already sent, the code typed, a refusal showing. */
+  scene?: { sent?: boolean; code?: string; bad?: string };
+}
+
+export function TradeCheckCard({ check, send, confirm, scene }: TradeCheckProps) {
+  const code = useCodeField(!!scene?.sent, scene?.code);
+  const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(scene?.bad ? { text: scene.bad } : null);
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLFormElement>(null);
+  useKeyboardRoom(box);
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+    } catch (e) {
+      if ((e as { long?: boolean }).long) code.setLong(true);
+      setMsg({ text: told("signin", (e as Error).message) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const sendIt = () =>
+    void run(async () => {
+      const r = await send();
+      code.sent(r.long);
+      // (On a short phone the page scrolls until the whole card is over the bar at the foot: `scroll-margin`, trade.css.)
+      box.current?.scrollIntoView({ block: "nearest" });
+      if (r.kept) setMsg({ text: r.kept, good: true });
+    });
+  return (
+    <form
+      ref={box}
+      class="trade-check"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (code.ready && !busy) void run(() => confirm(code.value));
+      }}
+    >
+      <p class={`trade-check-line${msg && !msg.good ? " bad" : ""}`} role="status">
+        {msg?.text ?? (code.wasSent ? t("trades.checkSent", { n: SIGN_IN.codeMinutes }) : lineOf(check))}
+      </p>
+      <button type="button" class="fd-btn small trade-check-send" disabled={busy || code.inGap} onClick={sendIt}>
+        <Fit k={code.wasSent ? "signin.newCode" : "signin.emailCode"} />
+      </button>
+      <CodeInput code={code} class="signin-field" />
+      <button type="submit" class="fd-btn small primary" disabled={busy || !code.ready}>
+        <Fit k="signin.confirm.go" />
+      </button>
+    </form>
+  );
+}
+
+/** The card on a real trade. `onDone`: the check is passed. */
+export const TradeCheckLive = ({ id, check, onDone }: { id: string; check: TradeCheck; onDone: () => Promise<void> }) => (
+  <TradeCheckCard check={check} send={() => sendTradeCode(id)} confirm={(code) => confirmTradeCheck(id, code).then(onDone)} />
+);

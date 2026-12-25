@@ -198,7 +198,33 @@ export const TRADE_LINES = {
   finalTitle: "Trades are final.",
   final: "Once you both confirm, the items move to their new lockers and we can't undo it. Anything you agreed to outside HunChess is between the two of you.",
   noCrateBuying: "Crates and crate keys can't be bought with coins in your country.",
+  /** The emailed check (TRADES.checkEvery): the count is used, or this trade would go past it. */
+  check: (n: number) => `You've received ${n} items this week. We'll email you a code to keep trading.`,
+  checkWith: (n: number) => `This trade takes you to ${n} items this week. We'll email you a code to keep trading.`,
+  noCheck: "This trade doesn't need a code.",
 } as const;
+
+/**
+ * The emailed check a trade waits for (view, `check`): `n`, the copies its receiver got in the last TRADES.checkDays days, with this trade's
+ * where the count isn't used yet (`full` false).
+ */
+export interface TradeCheck {
+  n: number;
+  full: boolean;
+}
+
+/**
+ * The check someone has to pass before a trade brings them `coming` copies, or null. `since`: the copies trades and gifts brought them in
+ * the last TRADES.checkDays days and since they last confirmed; `week`: all of those days'. Giving never needs one.
+ */
+export function checkNeeded(since: number, week: number, coming: number): TradeCheck | null {
+  if (!coming || since + coming <= TRADES.checkEvery) return null;
+  const full = since >= TRADES.checkEvery;
+  return { n: full ? week : week + coming, full };
+}
+
+/** The check's line. */
+export const checkLine = (c: TradeCheck): string => (c.full ? TRADE_LINES.check(c.n) : TRADE_LINES.checkWith(c.n));
 
 /** A hold's line, its day in UTC (the server's refusals). */
 export function holdLine(h: TraderHold): string {
@@ -259,6 +285,8 @@ export interface TradeView {
   ready: { me: boolean; them: boolean };
   /** They can't press Ready until their account has a confirmed email. Nothing else about why they aren't Ready is ever said. */
   needsEmail?: true;
+  /** You confirm by email before this trade brings you its items (TRADES.checkEvery). Only ever yours: the other person sees "Not ready". */
+  check?: TradeCheck;
   confirmed: { me: boolean; them: boolean };
   /** Both Ready on this version: the final list ("Trades are final") shows to both. */
   final: boolean;
@@ -290,6 +318,8 @@ export interface TradePulse {
   ready: { me: boolean; them: boolean };
   /** As the trade's own: they need a confirmed email. */
   needsEmail?: true;
+  /** As the trade's own: your emailed check. */
+  check?: TradeCheck;
   confirmed: { me: boolean; them: boolean };
   /** PAUSE_TRADES is on: the page shows its line (the review of #1439, L4). */
   paused?: boolean;

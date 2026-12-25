@@ -21,6 +21,7 @@ import {
 import { BackButton } from "./FrontDoor.tsx";
 import { Fit, FitWords, useFitRows } from "./Fit.tsx";
 import { ItemArt } from "./Items.tsx";
+import { TradeCheckLive } from "./TradeCheck.tsx";
 import { PageLayer } from "./PageLayer.tsx";
 import { colorName } from "../screens/Crates.tsx";
 import { account, refreshProfile, type EtchingView } from "../account.ts";
@@ -183,6 +184,8 @@ export interface TradePageProps {
   hold: string | null;
   paused: boolean;
   busy: boolean;
+  /** The emailed check the trade waits for (components/TradeCheck.tsx), over the line under the sides and the locker's first row. */
+  check?: ComponentChildren;
   /** A refusal or a done line, floating over the page. */
   note: string | null;
   /** The etchings on every copy shown (yours, the trade's, theirs: Dec 17, scoresheets), by copy; none: {}. */
@@ -207,6 +210,8 @@ export const pulseMoved = (p: TradePulse, now: TradeView, paused: boolean): bool
   p.ready.me !== now.ready.me ||
   p.ready.them !== now.ready.them ||
   !!p.needsEmail !== !!now.needsEmail ||
+  p.check?.n !== now.check?.n ||
+  p.check?.full !== now.check?.full ||
   p.confirmed.me !== now.confirmed.me ||
   p.confirmed.them !== now.confirmed.them ||
   !!p.paused !== paused;
@@ -231,7 +236,7 @@ export function TradePage(p: TradePageProps) {
   const gift = trade.get.length === 0 && trade.give.length > 0;
   const received = trade.give.length === 0 && trade.get.length > 0;
   const full = trade.give.length >= TRADES.maxItems;
-  const stopped = !open || p.paused || !!p.hold;
+  const stopped = !open || p.paused || !!p.hold || !!p.check;
   const line = pageLine(trade, p.paused, p.hold);
   const showFinal = (open && trade.final && !p.finalClosed) || trade.status === "done";
   const page = useRef<HTMLDivElement>(null);
@@ -266,7 +271,10 @@ export function TradePage(p: TradePageProps) {
           )}
         </section>
       </div>
-      <p class="trade-line">{line}</p>
+      <div class="trade-line">
+        {line}
+        {open && !p.paused && !p.hold && p.check}
+      </div>
       <div class="trade-label">{t("trades.yourLocker")}</div>
       <div class="trade-locker">
         {p.mine.map((it) => {
@@ -466,6 +474,18 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
           mine={mine}
           etchings={{ ...(account().profile?.locker?.scoresheets?.etchings ?? {}), ...(read.etchings ?? {}) }}
           hold={hold}
+          check={
+            trade.check && (
+              <TradeCheckLive
+                id={trade.id}
+                check={trade.check}
+                onDone={async () => {
+                  say(t("trades.checkDone"));
+                  await load();
+                }}
+              />
+            )
+          }
           paused={!!read.paused}
           busy={busy}
           note={note}
