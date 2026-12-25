@@ -278,3 +278,27 @@ describe("Resume's tap, carried across that reload (solo-kept.ts noteResuming; m
     expect((await kept()).takeCarriedResume("g1", 1_001_000)).toBe(false);
   });
 });
+
+describe("a part asked for ahead of time that didn't load", () => {
+  it("is asked for once more at once, so Safari lets the failed one go and the next page load can have it; a file that isn't one isn't", async () => {
+    tab();
+    class Link {
+      constructor(
+        readonly rel: string,
+        readonly href: string,
+      ) {}
+    }
+    const heard: ((e: unknown) => void)[] = [];
+    const fetched = vi.fn(() => Promise.reject(new TypeError("Load failed")));
+    vi.stubGlobal("HTMLLinkElement", Link);
+    vi.stubGlobal("addEventListener", (type: string, f: (e: unknown) => void) => type === "error" && heard.push(f));
+    vi.stubGlobal("fetch", fetched);
+    (await stale()).watchStaleChunks();
+    const fail = (target: unknown) => heard.forEach((f) => f({ target }));
+    fail(new Link("icon", "https://x.test/icons/icon.svg"));
+    fail({ rel: "modulepreload", href: "https://x.test/assets/a.js" });
+    expect(fetched).not.toHaveBeenCalled();
+    fail(new Link("modulepreload", "https://x.test/assets/Colosseum-abc.js"));
+    expect(fetched.mock.calls).toEqual([["https://x.test/assets/Colosseum-abc.js", { cache: "reload" }]]);
+  });
+});

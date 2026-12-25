@@ -102,7 +102,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     too); a promoted pawn fades and its new piece appears; a new way up or turn of the board, or `animate={false}`,
     puts every piece straight on its square.
   - **Its size:** a whole multiple of 8 device pixels (crisp squares), up to 8 device pixels smaller than the wrap,
-    measured without transforms (a board in a turning or jolting row keeps its size) and written on the wrap as
+    never stretched to its row's height (Safari would keep it as the window shrinks, Dec 24), measured without transforms (a board in a turning or jolting row keeps its size) and written on the wrap as
     `--board-width` (read as `--board-size`, styles.css): **everything drawn over the squares sizes and places itself
     in eighths of `--board-size`**, never in % of the wrap.
   - **How big a screen makes it on a computer** (Eric, Oct 29: "the way that they do the large chessboard" on chess.com;

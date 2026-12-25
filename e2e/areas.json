@@ -72,6 +72,7 @@
     "packages/app/src/lazy.tsx",
     "packages/app/src/media.ts",
     "packages/app/src/tablet-across.ts",
+    "packages/app/src/zoom-rects.ts",
     "packages/app/src/lazy-game.ts",
     "packages/app/src/match-load.ts",
     "packages/app/src/shell.ts",

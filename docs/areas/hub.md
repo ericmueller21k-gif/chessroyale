@@ -305,7 +305,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     560 px column, a game's screens at the full width. A tablet on its side takes the laptop's layout (below). The phone's pages are zoomed up
     (Dec 2, Eric: "the same as mobile", just bigger, "not edge to edge"; `styles.css`, `--tz`): the front door's column (every page and
     its pop-ups), sign-in and the end screens with no board, to about 75% of the window's width (1.37 at 1024 × 1366), less where the
-    height is the limit; `vw` and the app's height are divided back by the zoom inside. Check: `landing.spec.ts`, "demo loop", at 1024 × 1366.
+    height is the limit; the window's size (`--win-w`, `--win-h`, in px) is divided back by the zoom inside. For Safari (Dec 24) a length in
+    `tan(atan2())` goes through `--len-a` or `--len-b`, and `zoom-rects.ts` gives a zoomed box as it's drawn. Check: `landing.spec.ts`, "demo loop", at 1024 × 1366.
     [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md).
   - **A tablet on its side (Dec 8, Eric, Dec 7: at 1024 × 768 the bosses were "just no good"; "reuse the same dimensions that we do for a
     normal laptop"):** the laptop's layout, scaled to fit. A touch screen with no hover (`pointer: coarse`, `hover: none`), wider than tall,

@@ -186,6 +186,13 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   layout that keeps a placement (a line's bubble) re-checks every condition that placed it, not a looser one. Test it with the thing
   placed while the screen is still moving (an entrance, a crouch), then measured once it settles.
 
+- **A browser we never ran** (Dec 24, [story](../docs/decisions/2026-12-24-safari.md)):
+  Safari drops what it doesn't know without a word, and Chromium's emulated iPhone isn't Safari. A CSS or canvas feature new to the code is
+  looked up for Safari first. Known so far: a canvas has no `filter`; `user-select` needs its `-webkit-` name; a `vw`, `dvh` or `cqw` in
+  `atan2()` is 0 (`--len-a`); a font's height goes in its file; a failed preload stays failed after a reload (`stale.ts`); a square box in a
+  flex row keeps its old height when the window shrinks (`align-self`). `safari-css.test.ts` guards the styles. Ubuntu's `webkit2gtk-driver` runs the
+  game in WebKit without GitHub's machines.
+
 ## Performance: nothing may grow with the match
 
 - **Uploads that waited for the GPU, and an atlas that never gave room back** (Nov 11, [story](../docs/history/lessons.md#uploads-that-waited-for-the-gpu-and-an-atlas-that-never-gave-room-back-nov-11-2026)):
