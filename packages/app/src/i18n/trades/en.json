@@ -53,5 +53,9 @@
   "trades.acceptGift": "Accept gift",
   "trades.sendGift": "Send gift",
   "trades.confirm": "Confirm trade",
-  "trades.tooMany": "A trade holds up to {n} {n|items|items} on each side."
+  "trades.tooMany": "A trade holds up to {n} {n|items|items} on each side.",
+  "trades.checkFull": "You've received {n} {n|item|items} this week. We'll email you a code to keep trading.",
+  "trades.checkWith": "This trade takes you to {n} {n|item|items} this week. We'll email you a code to keep trading.",
+  "trades.checkSent": "We sent a code to your email. It works for {n} {n|minute|minutes}.",
+  "trades.checkDone": "Thanks, you can keep trading."
 }

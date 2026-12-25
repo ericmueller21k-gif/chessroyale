@@ -48,6 +48,7 @@ import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 import { fightsDownload, fightsErase } from "./recluse-stats.ts";
 import { forgetTester } from "./testers.ts";
 import { tradeErase, tradesDownload } from "./trades.ts";
+import { checksDownload, checksErase } from "./trade-check.ts";
 import { counted } from "./query-count.ts";
 import { signedInSql } from "./signed-in.ts";
 
@@ -201,6 +202,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
     tables: ["trades", "trade_items"],
     export: (sql, u) => tradesDownload(sql, u.id),
     erase: (u, { now }) => tradeErase(u.id, now, DELETED_ID),
+  },
+  {
+    // The emailed checks passed before trades could bring more items (trade-check.ts, Dec 25): when, and how many items came that week.
+    // Deleting: they go, with their newest code's record.
+    name: "tradeChecks",
+    tables: ["trade_checks"],
+    export: checksDownload,
+    erase: (u) => checksErase(u),
   },
   {
     // Boss tokens (boss-tokens.ts): how many of each boss's tokens the player has, the tokens their battles dropped (when, and

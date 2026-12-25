@@ -481,9 +481,11 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
       expect(s).toContain(`pauses for ${TRADES.wayInDays} days`);
       expect(s).toContain(`A new account can trade ${TRADES.newAccountDays} days after it's made.`);
       expect(s).toContain("the Claus Crate's items other than Santa's Board");
+      expect(s).toContain(`You can receive ${TRADES.checkEvery} items in ${TRADES.checkDays} days before we check that it's you. If a trade or a gift would take you past that, we email you a code to enter first.`);
       const t = legal(Terms);
       expect(t).not.toContain("can't be sold, traded or exchanged");
       expect(t).toContain("Trades are final, and we can't undo one.");
+      expect(t).toContain(`Before a trade or a gift takes you past ${TRADES.checkEvery} items received in ${TRADES.checkDays} days, we email you a code to enter.`);
       expect(t).toContain("Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We aren't part of it, we can't see it, and we can't refund or reverse it.");
     } finally {
       T.enabled = false;

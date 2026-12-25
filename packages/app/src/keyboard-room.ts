@@ -8,7 +8,7 @@ const ROOM = 8;
 const SETTLE = 120;
 
 /** What scrolls round an element: a box of its own, else the page; null for a card over the page, which never scrolls the page behind it. */
-function roomRound(el: Element): Element | null {
+export function roomRound(el: Element): Element | null {
   for (let at: Element | null = el; at; at = at.parentElement) {
     const css = getComputedStyle(at);
     if (at.scrollHeight > at.clientHeight && /auto|scroll/.test(css.overflowY)) return at;

@@ -47,7 +47,7 @@ import { callerNetwork } from "./limits.ts";
 import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -81,7 +81,6 @@ import {
   shownPrice,
   signInWithIdentity,
   spendEmailCode,
-  startEmailCode,
   stmt,
   touchSession,
   updateProfile,
@@ -99,6 +98,7 @@ import { claimStatement, fillNameKeys, nameFree, opensByName, takeName } from ".
 import { couldBePassword, giveTryBack, knownMark, mayTry, passwordIs, passwordKeys, passwordProblem, passwordStatements, tryKeys } from "./passwords.ts";
 import { claimByName, claimCapped, claimNone, claimOf, claimable, startClaim } from "./typed-emails.ts";
 import { isSignedIn } from "./signed-in.ts";
+import { bigCode, codeKey, mailCode } from "./code-mail.ts";
 import { foldName } from "./text-filter.ts";
 import { throwawayAddress } from "./throwaway-emails.ts";
 
@@ -247,8 +247,6 @@ const youngMark = (request: Request): number | null => Number(/^\d{2}$/.exec(rea
 const SUPPORT_COOKIE = "hc_support";
 const supportCookie = (code: string) => `${SUPPORT_COOKIE}=${code}; Path=/; Secure; SameSite=Lax; Max-Age=${code ? PASSWORD.supportCode.showMinutes * 60 : 0}`;
 
-/** The key sign-in codes are hashed with (AccountEnv.SIGNIN_KEY, else RESEND_API_KEY), or null where neither is set. */
-const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
 /** Turnstile's site key where the check is on (both of its keys set), else null. */
 export const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
 export const TURNSTILE_LINE = SERVER_LINES.finishCheck;
@@ -295,7 +293,7 @@ export function longCodeRefused(): number {
  * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
  * a local server) or the address, nothing is counted; a binding that fails lets the request through (the per-address limits still hold).
  */
-async function callerMaySend(env: AccountEnv, request: Request, what: "code" | "signup" | "pass" | "change" | "claim" = "code"): Promise<boolean> {
+export async function callerMaySend(env: AccountEnv, request: Request, what: "code" | "signup" | "pass" | "change" | "claim" = "code"): Promise<boolean> {
   const ip = callerNetwork(request);
   if (!env.SIGNIN_LIMIT || !ip) return true;
   return (await env.SIGNIN_LIMIT.limit({ key: `${what}:${ip}` }).catch(() => ({ success: true }))).success;
@@ -694,29 +692,17 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
    * Emails a sign-in code to an address, by its limits (accounts.ts startEmailCode): what the page is told, the same whether or not an
    * account has the address.
    */
-  const mailCode = async (address: string): Promise<{ status: number; body: Record<string, unknown> }> => {
-    const started = await startEmailCode(sql, address, now, codeKey(env)!);
-    if (!started.ok) return { status: 429, body: { message: started.message } };
-    // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
-    // (`long`: the code is a long one, past the address's wrong codes for the day: the app's field takes it. docs/decisions/2026-12-03-long-codes.md.)
-    const long = started.long ? { long: true } : {};
-    if (started.code === null) return { status: 200, body: { ok: true, sent: false, message: CODE_LINES.keep, ...long } };
-    const shown = shownCode(started.code);
-    const why = started.long ? " Someone tried wrong codes for this address today, so this code is longer than usual." : "";
-    const sent = await fetcher("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>",
-        to: [address],
-        subject: `${shown} is your HunChess code`,
-        text: `Your HunChess sign-in code is ${shown}. It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.`,
-        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:${started.long ? 3 : 6}px">${shown}</p><p>It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.</p>`,
+  const mailSignInCode = (address: string) =>
+    mailCode(sql, env, fetcher, {
+      to: address,
+      row: address,
+      now,
+      words: (c) => ({
+        subject: `${c.shown} is your HunChess code`,
+        text: `Your HunChess sign-in code is ${c.shown}. It works for ${SIGN_IN.codeMinutes} minutes.${c.why} If you didn't ask for it, ignore this email.`,
+        html: `<p>Your HunChess sign-in code is</p>${bigCode(c)}<p>It works for ${SIGN_IN.codeMinutes} minutes.${c.why} If you didn't ask for it, ignore this email.</p>`,
       }),
     });
-    if (!sent.ok) return { status: 502, body: { message: SERVER_LINES.emailFailed } };
-    return { status: 200, body: { ok: true, ...long } };
-  };
   /** Tells an account's owner about a change to how it's signed in to, by email if it has one. Never in the way of the change. */
   const tellOwner = async (to: string | null | undefined, mail: { subject: string; text: string }) => {
     if (!to || !env.RESEND_API_KEY) return;
@@ -776,7 +762,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     }
     // (The code goes out beside the sign-up, never in its way: one that couldn't be sent is asked for again from the app's card.)
     if (address && codeKey(env) && email) {
-      const mailed = mailCode(address).catch((e: unknown) => console.log(`sign-up: the code wasn't emailed: ${String(e)}`));
+      const mailed = mailSignInCode(address).catch((e: unknown) => console.log(`sign-up: the code wasn't emailed: ${String(e)}`));
       if (waitUntil) waitUntil(mailed);
       else await mailed;
     }
@@ -875,7 +861,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // in with it. After the caller's limit and Turnstile, so nobody can ask about addresses faster than they could ask for codes.
     // throwaway-emails.ts; docs/decisions/2026-12-17-throwaway-emails.md.)
     if (await newThrowaway(sql, address)) return json({ message: THROWAWAY_LINE }, 400);
-    const r = await mailCode(address);
+    const r = await mailSignInCode(address);
     return json(r.body, r.status);
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {

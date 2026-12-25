@@ -6,6 +6,8 @@ import {
   TRADES,
   WEEKLY_CUP,
   WELCOME_CRATE_ID,
+  checkLine,
+  checkNeeded,
   copyHold,
   holdLine,
   neverTradeable,
@@ -119,5 +121,22 @@ describe("copyHold: when a copy trades, and which rule decides", () => {
     // A forge used from then on, on a copy from before.
     expect(copyHold(c({ createdAt: T0 - 9 * DAY, forgedAt: T0 }), [], T0)).toEqual({ at: null, why: "givenForged" });
     expect(copyHold(c({ createdAt: T0 - 9 * DAY, forgedAt: T0 - 1 }), [], T0)).toMatchObject({ why: "forged" });
+  });
+});
+
+describe("checkNeeded: the emailed check after TRADES.checkEvery copies in a week (Dec 25)", () => {
+  const E = TRADES.checkEvery;
+  it("only a trade that brings copies past the count needs one; its line says the week's count, with this trade's until the count is used", () => {
+    expect(checkNeeded(E, E, 0)).toBeNull();
+    expect(checkNeeded(E - 2, E - 2, 2)).toBeNull();
+    expect(checkNeeded(E - 1, E - 1, 2)).toEqual({ n: E + 1, full: false });
+    expect(checkNeeded(E, E, 1)).toEqual({ n: E, full: true });
+    // After a check passed that week: the count since, and the whole week's in the line.
+    expect(checkNeeded(1, E + 1, 1)).toBeNull();
+    expect(checkNeeded(E, 2 * E, 1)).toEqual({ n: 2 * E, full: true });
+    expect([checkLine({ n: 18, full: true }), checkLine({ n: 20, full: false })]).toEqual([
+      "You've received 18 items this week. We'll email you a code to keep trading.",
+      "This trade takes you to 20 items this week. We'll email you a code to keep trading.",
+    ]);
   });
 });
