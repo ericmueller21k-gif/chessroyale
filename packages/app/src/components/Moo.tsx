@@ -3,6 +3,7 @@ import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect } from "preact/hooks";
 import { MOO_BEATS, POWER_FX, fullMoonLeadMs } from "@chessroyale/chess";
 import { MOO_CINEMATIC } from "@chessroyale/core";
+import { drawAhead } from "../characters/drawn.ts";
 import { MOO_LINES } from "../characters/moo.ts";
 import type { Character, Frame } from "../characters/sprite.ts";
 import { noteCalm, noteSwap, rejoinedAt, resetMoo } from "../characters/moo-state.ts";
@@ -260,7 +261,6 @@ function MoonPhase({ boss }: { boss: BossView }) {
 
 // ---------------- Drawn ahead ----------------
 
-let warmed = false;
 /** A frame with an aura or a moon glow of its own: made the first time any frame uses it, 5 to 20 ms of work each. */
 const heavy = (f: Frame) => f.layers.some((l) => l.part.startsWith("aura") || l.part.startsWith("mglow"));
 /** How long between one such frame and the next, drawn ahead (a hundred and fifty of them together would stall a phone for seconds). */
@@ -276,8 +276,7 @@ function drip(ch: Character, frames: readonly Frame[], i = 0): void {
  */
 export function prewarmMoo(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed) return;
-  warmed = true;
+  if (!kit || !drawAhead("moo")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   const twins = Object.keys(kit.ch.anims).filter((a) => a.startsWith("p_"));
   const all = [...frames("moonbeam"), ...frames("toSit"), ...frames("sit"), ...frames("toHug"), ...frames("dazed"), ...frames("fullMoon"), ...frames("powerIdle"), ...frames("flurry"), ...twins.flatMap(frames)];

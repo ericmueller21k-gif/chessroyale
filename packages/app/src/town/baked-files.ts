@@ -7,7 +7,7 @@
  * No town code here: the main bundle holds it.
  */
 import { TOWN_PICTURES } from "@chessroyale/core";
-import { workerNever } from "../install.ts";
+import { whenNoWorker } from "../install.ts";
 import { BAKED_NAME, TOWN_PICTURES_DIR, manifestFrom, type TownKind, type TownManifest } from "./manifest.ts";
 
 declare const __TOWN_PICTURES__: string | undefined;
@@ -94,20 +94,22 @@ export async function bakedManifest(o: FileAsk = {}, named: string | null = TOWN
 /**
  * Once the service worker answers this page's requests, so it keeps what home fetches (the review of phase 1b, S4: on a first visit
  * the worker takes over only after its own files are in, and a file fetched before that passed it by). At once where the page has one
- * already, or will have none (`workerNever`: the dev server, a browser without, a registration that failed), or `signal` stops the wait.
+ * already, or will have none (`whenNoWorker`: the dev server, a browser without, a registration that failed), or `signal` stops the wait.
  */
 function workerAnswers(signal: AbortSignal): Promise<void> {
   const sw = typeof navigator === "undefined" ? undefined : (navigator as Partial<Navigator>).serviceWorker;
   if (!sw || sw.controller || signal.aborted) return Promise.resolve();
   return new Promise((go) => {
+    let off = () => {};
     const done = () => {
+      off();
       sw.removeEventListener("controllerchange", done);
       signal.removeEventListener("abort", done);
       go();
     };
     sw.addEventListener("controllerchange", done);
     signal.addEventListener("abort", done);
-    void workerNever.then(done);
+    off = whenNoWorker(done);
   });
 }
 

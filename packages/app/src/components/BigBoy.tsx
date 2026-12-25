@@ -4,6 +4,7 @@ import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect } from "preact/hooks";
 import { BLOCK, BOUNCE, POWER_FX, SNACK, STACK, TOPPLE, pieceAt, withPiece, withoutPiece } from "@chessroyale/chess";
 import type { BounceResult } from "@chessroyale/core";
+import { drawAhead } from "../characters/drawn.ts";
 import { bounceShape, TOSS } from "../characters/bigboy.ts";
 import { bossKit } from "../characters/kits.ts";
 import { pickLine } from "../characters/boss-beats.ts";
@@ -318,7 +319,6 @@ export function SnackTime({ boss, since, now, orientation }: { boss: BossView; s
 
 // ---------------- Drawn ahead ----------------
 
-const warmed = new Set<string>();
 /**
  * His powers' frames drawn ahead, a slice each animation frame (prewarm), from when his battle shows: the snack first
  * (it plays a few seconds in), then the toss, the toy block and his tower, then the bounce and its crash, so none of them stalls
@@ -326,8 +326,7 @@ const warmed = new Set<string>();
  */
 export function prewarmBigBoy(name: string, look?: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed.has(`${name}:${look ?? ""}`)) return;
-  warmed.add(`${name}:${look ?? ""}`);
+  if (!kit || !drawAhead(`${name}:${look ?? ""}`)) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("snack"), ...frames("toss"), ...frames("bigBounce")], look);
   const fx = (n: keyof typeof EFFECTS) => Object.entries(EFFECTS[n].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const));
