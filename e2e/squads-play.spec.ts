@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { BOARD_SEL, expectCoordsInSquares, named, pagesSeen, soundOff, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, expectCoordsInSquares, named, pagesSeen, settled, soundOff, test, watchFor } from "./helpers.ts";
 
 /**
  * Squads played through its screens, on the real server (wrangler dev, SQUADS_TEST on) with its bots: test lobbies
@@ -735,7 +735,8 @@ test("your party's connection down (Dec 24): PLAY goes gray and says so, the car
   await expect(button).toHaveText("PLAY · 1 player");
   await expect(button).toBeEnabled({ timeout: 15_000 });
   const card = () => page.locator(".sq-party").boundingBox();
-  const size = await card();
+  // (Once its slide in is over: both measures were taken mid-slide, 1.3 px apart. CI, Dec 25.)
+  const size = await settled(page, card);
   await context.setOffline(true);
   await expect(button).toHaveText("Connecting…");
   await expect(button).toBeDisabled();
