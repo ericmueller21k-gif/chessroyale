@@ -34,7 +34,7 @@ it("the page's line: your own hold first, then what your friend has to do, then 
   expect(pageLine(trade(), false, null)).toBe(how);
   expect(pageLine(trade({ ready: { me: false, them: true } }), false, null)).toBe(how);
   expect(pageLine(trade({ ready: { me: true, them: false } }), false, null)).toBe("Waiting for Maya to be ready.");
-  expect(pageLine(trade({ needsEmail: true }), false, null)).toBe("Maya needs to add an email address in Settings before trading.");
+  expect(pageLine(trade({ needsEmail: true }), false, null)).toBe("Maya needs to confirm an email in Settings before trading.");
   expect(pageLine(trade({ needsEmail: true }), false, "Your hold.")).toBe("Your hold.");
   expect(pageLine(trade({ needsEmail: true, status: "canceled" }), false, "Your hold.")).toBe("This trade has ended.");
 });

@@ -1,5 +1,5 @@
 import { SIGN_IN } from "@chessroyale/core";
-import { getUser, keptIdentities, randomToken, sessionEnded, sha256, stillSo, stmt, typedGone, type SignInExtra, type Sql, type User } from "./accounts.ts";
+import { getUser, guardRefused, keptIdentities, randomToken, sessionEnded, sha256, stillSo, stmt, typedGone, type SignInExtra, type Sql, type User } from "./accounts.ts";
 import { fillNameKeys } from "./names.ts";
 import { restoreCounts } from "./purchases.ts";
 import { passwordOnlySql } from "./signed-in.ts";
@@ -91,8 +91,8 @@ export async function claimByName(sql: Sql, claim: EmailClaim, name: string, now
       stmt("DELETE FROM claim_tries WHERE email = ?", claim.email),
     ]);
   } catch (e) {
-    // (Someone has the address now, or the step was used in another tab: nothing changed. Anything else is a real error.)
-    if ((await claimable(sql, claim.email)) && (await sql.first("SELECT 1 AS x FROM email_claims WHERE token_hash = ?", claim.token_hash))) throw e;
+    // (The account changed or went, someone has the address now, or the step was used in another tab: nothing changed. Anything else is a real error.)
+    if (!guardRefused(e) && (await claimable(sql, claim.email)) && (await sql.first("SELECT 1 AS x FROM email_claims WHERE token_hash = ?", claim.token_hash))) throw e;
     return "over";
   } finally {
     sessionEnded();

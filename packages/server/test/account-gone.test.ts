@@ -53,6 +53,13 @@ async function claiming({ m, ann }: World) {
   step.token = await startClaim(m.sql, "ann2@example.com", null, T0);
 }
 
+/** And Bob's the same, the address typed there too: the account that goes isn't the last one it could open. */
+async function claimingBoth(w: World) {
+  await claiming(w);
+  await w.m.sql.run("UPDATE users SET email = NULL, pass_at = 1 WHERE id = ?", w.bob.id);
+  await w.m.sql.run("INSERT INTO typed_emails (user_id, email, at) VALUES (?, 'ann2@example.com', 1)", w.bob.id);
+}
+
 /** Each write, and the table a run with nobody deleted fills. */
 const WRITES: [name: string, table: string, run: (sql: Sql, w: World) => Promise<unknown>, before?: (w: World) => Promise<unknown>][] = [
   ["a Weekly Cup sign-up", "event_entries", (sql, w) => register(sql, w.ann, CUP, "US", T0), (w) => ensureEvents(w.m.sql, T0)],
@@ -74,6 +81,11 @@ const WRITES: [name: string, table: string, run: (sql: Sql, w: World) => Promise
   ["a name for an account of ours", "name_keys", (sql, w) => claimIfFree(sql, "Annie", w.ann.id, T0), (w) => fillNameKeys(w.m.sql, T0)],
   ["the usernames of accounts from before, filled in", "name_keys", (sql) => (forgetFilled(), fillNameKeys(sql, T0))],
   ["the way back in by an email typed at sign-up", "users", async (sql, w) => claimByName(sql, (await claimOf(w.m.sql, step.token, T0 + 1))!, "Ann", T0 + 1), claiming],
+  ["the way back in, the address typed on a second account too", "users", async (sql, w) => {
+    const got = await claimByName(sql, (await claimOf(w.m.sql, step.token, T0 + 1))!, "Ann", T0 + 1);
+    // (Hers, or an answer: never an error.)
+    expect([w.ann.id, "wrong", "over"]).toContain(typeof got === "string" ? got : got.id);
+  }, claimingBoth],
   ["a bug report", "ops_reports", (sql, w) => saveReport(sql, { kind: "bug", note: "stuck", where: "home", trail: [], recent: [], diag: { device: "phone", version: "1", account: w.ann.id } } as never, w.ann.id, T0)],
 ];
 

@@ -101,7 +101,7 @@ test("a greyed item's reason and a friend's missing email show in the trade page
     };
     const plain = await places("trade");
     expect(await places("trade-why"), size.name).toEqual(plain);
-    await expect(page.locator(".trade-line")).toHaveText("Maya needs to add an email address in Settings before trading.");
+    await expect(page.locator(".trade-line")).toHaveText("Maya needs to confirm an email in Settings before trading.");
     const note = page.locator(".trade-note");
     await expect(note).toHaveText("You got this after buying coins, so you can trade it from Dec 30.");
     const box = (await note.boundingBox())!;

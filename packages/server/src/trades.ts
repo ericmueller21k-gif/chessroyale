@@ -134,7 +134,7 @@ interface TradeRow {
   ended_at: number | null;
   /** 1 while that person's coins are below zero: they aren't Ready, whatever they pressed (isReady). */
   a_low: number;
-  /** 1 while that person's account has no email address (needsEmail). */
+  /** 1 while that person's account has no confirmed email (needsEmail). */
   a_no_email: number;
   b_no_email: number;
   b_low: number;
@@ -206,7 +206,7 @@ const sideOf = (t: TradeRow, me: string): "a" | "b" | null => (t.a === me ? "a" 
 const other = (s: "a" | "b") => (s === "a" ? "b" : "a");
 /** Whether a side is Ready on the trade as it stands: pressed on this version, and its coins not below zero. */
 const isReady = (t: TradeRow, x: "a" | "b") => t[`${x}_ready`] === t.version && !t[`${x}_low`];
-/** Whether a side of an open trade has no email address on its account: the one need of a friend's that's said (TradeView, TradePulse). */
+/** Whether a side of an open trade has no confirmed email on its account: the one need of a friend's that's said (TradeView, TradePulse). */
 const needsEmail = (t: TradeRow, x: "a" | "b", open: boolean) => (open && t[`${x}_no_email`] ? { needsEmail: true as const } : {});
 
 /** Why this person can't trade with that one (the switch, signed in, friends, neither closed, banned or a resident), or null. */

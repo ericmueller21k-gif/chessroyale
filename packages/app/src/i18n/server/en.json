@@ -126,7 +126,7 @@
   "server.refund.guest": "Sign in to see your purchases.",
   "server.trade.off": "Trading isn't open yet.",
   "server.trade.signIn": "Sign in to trade with friends.",
-  "server.trade.email": "To trade, your account needs an email address. You can add one in Settings.",
+  "server.trade.email": "To trade, your account needs a confirmed email. You can set one up in Settings.",
   "server.trade.notFriends": "You can only trade with friends.",
   "server.trade.accountCant": "This account can't trade.",
   "server.trade.accountHeld": "Trading isn't available on this account.",
