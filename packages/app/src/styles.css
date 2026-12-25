@@ -4904,11 +4904,6 @@ button.history-label {
   font-size: 13px;
   line-height: 16px;
 }
-/* (And Turnstile's, where it's on: this view has no check.) */
-.signin-how.checked {
-  padding-bottom: calc(65px + var(--field-gap));
-  box-sizing: content-box;
-}
 .signin-title {
   margin: 0;
   font-size: 16px;
@@ -4931,10 +4926,27 @@ button.history-label {
   justify-content: center;
   gap: 10px;
 }
-/* Turnstile's check over the emailed code's start (components/TurnstileCheck.tsx), only while the server has it on: its room kept from the
-   first frame, so the check arriving moves nothing. */
+/* Turnstile's check (components/TurnstileCheck.tsx), only while the server has it on. It lies over the line and the main button under it and
+   takes no room; where it asks for a tap, they step aside until it has passed, so nothing moves. */
+.signin-say {
+  position: relative;
+  display: grid;
+}
 .signin-turnstile {
-  min-height: 65px;
+  position: absolute;
+  z-index: 1;
+  inset: -4px 0 auto;
+  height: calc(30px + var(--field-gap, 12px) + var(--field-h, 50px));
+  display: grid;
+  align-content: center;
+  pointer-events: none;
+}
+.signin-turnstile.asks {
+  pointer-events: auto;
+}
+.signin-say:has(.asks) > .signin-line,
+.signin-say:has(.asks) + button {
+  visibility: hidden;
 }
 .landing-note {
   margin: -4px 0 0;
@@ -36863,18 +36875,14 @@ body:has(.lp) {
   color: var(--lp-gold-link, var(--lp-gold));
 }
 /* A phone or a small tablet (Eric, Dec 24): the slides as big as leaves Play, the age and terms under it and "I already have an account" in the
-   window without scrolling (`--lp-rest`: everything else down to that link's foot), never under 104 px
-   (64 on a short window with Turnstile's check in the box). Short windows have closer rows too. */
+   window without scrolling (`--lp-rest`: everything else down to that link's foot), never under 104 px. Short windows have closer rows too. */
 @media (max-width: 899.98px) {
   .lp {
     --lp-rest: 630px;
   }
   .lp-slides {
-    width: min(100%, max(var(--lp-least, 104px), var(--app-h) - var(--lp-rest)));
+    width: min(100%, max(104px, var(--app-h) - var(--lp-rest)));
     justify-self: center;
-  }
-  .lp:has(.signin-turnstile, .signin-how.checked) {
-    --lp-rest: 704px;
   }
 }
 /* A phone's window (Eric, Dec 25: "This board looks like, this looks too small"): the mode's name and the dots share one row, and its sentence
@@ -36882,9 +36890,6 @@ body:has(.lp) {
 @media (max-width: 899.98px) and (max-height: 899.98px) {
   .lp {
     --lp-rest: 558px;
-  }
-  .lp:has(.signin-turnstile, .signin-how.checked) {
-    --lp-rest: 632px;
   }
   .lp-carousel {
     grid-template-columns: 1fr auto auto 1fr;
@@ -36917,18 +36922,11 @@ body:has(.lp) {
   .lp {
     --lp-rest: 574px;
   }
-  .lp:has(.signin-turnstile, .signin-how.checked) {
-    --lp-rest: 647px;
-  }
 }
 @media (max-width: 899.98px) and (max-height: 760px) {
   .lp {
     --lp-rest: 504px;
     gap: 8px;
-  }
-  .lp:has(.signin-turnstile, .signin-how.checked) {
-    --lp-rest: 557px;
-    --lp-least: 64px;
   }
   .lp-logo {
     margin-top: 0;
@@ -36939,9 +36937,6 @@ body:has(.lp) {
   .lp .signin-box {
     --field-h: 44px;
     --field-gap: 7px;
-  }
-  .lp .signin-box:has(.signin-turnstile, .signin-how.checked) {
-    --field-h: 40px;
   }
 }
 /* A computer, 1024 px and up (Eric's pick of the layouts, Dec 3): everything in the window, no page scroll, down to the height it all

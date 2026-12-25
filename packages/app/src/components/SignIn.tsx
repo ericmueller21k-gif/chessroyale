@@ -66,6 +66,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
   const off = !!config && !config.passwords && (view === "up" || view === "in");
   const siteKey = config?.turnstile ?? null;
   const [check, setCheck] = useState<string | null>(null);
+  const [stuck, setStuck] = useState(false);
   const [round, setRound] = useState(0);
   const code = useCodeField();
   const go = (v: View) => {
@@ -150,7 +151,9 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
             ? "signin.up.joinCode"
             : "signin.up.codeTitle";
   const waitsForCheck = !!siteKey && !check;
-  const line = (claiming?.capped ? t("signin.up.claimCapped") : msg?.text) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
+  // (A password signs in without the check.)
+  const stopped = stuck && waitsForCheck && (view === "up" || view === "code");
+  const line = (claiming?.capped ? t("signin.up.claimCapped") : msg?.text) ?? (stopped ? t("signin.up.checkStuck") : null) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
   return (
     <form
       ref={box}
@@ -171,7 +174,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
       )}
       {view === "claim" ? (
         <>
-          <p class={`signin-how${google ? "" : " short"}${siteKey ? " checked" : ""}`}>{t("signin.up.claimHow")}</p>
+          <p class={`signin-how${google ? "" : " short"}`}>{t("signin.up.claimHow")}</p>
           <input
             key="claim"
             class="signin-field"
@@ -251,12 +254,14 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
           </button>
         </div>
       )}
-      {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
-      <p class={`signin-line${claiming?.capped || (msg && !msg.good) ? " bad" : ""}`} role="status">
-        <span class={!paused && !inLine && msg?.good ? "signin-sent" : undefined} title={msg?.good ? msg.text : undefined}>
-          {paused ? restLine("signin") : inLine ? t("signin.busy") : line}
-        </span>
-      </p>
+      <div class="signin-say">
+        {siteKey && view !== "claim" && <TurnstileCheck siteKey={siteKey} round={round} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
+        <p class={`signin-line${claiming?.capped || (msg ? !msg.good : stopped) ? " bad" : ""}`} role="status">
+          <span class={!paused && !inLine && msg?.good ? "signin-sent" : undefined} title={msg?.good ? msg.text : undefined}>
+            {paused ? restLine("signin") : inLine ? t("signin.busy") : line}
+          </span>
+        </p>
+      </div>
       <button type="submit" class="btn btn-primary" disabled={busy || paused || off || (view === "up" && waitsForCheck) || (view === "code" && !code.ready) || (view === "claim" && !!claiming?.capped)}>
         <Fit k={view === "up" ? "signin.up.play" : "common.signIn"} />
       </button>

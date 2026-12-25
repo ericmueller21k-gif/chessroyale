@@ -29,6 +29,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
   /** This browser signed in too long ago for an account with no password: the button signs out instead. */
   const [again, setAgain] = useState(false);
   const [check, setCheck] = useState<string | null>(null);
+  const [stuck, setStuck] = useState(false);
   const [round, setRound] = useState(0);
   const siteKey = account().config?.turnstile ?? null;
   const code = useCodeField(was);
@@ -101,10 +102,12 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         {ask && (
           <input class="signin-field" type="password" autoComplete="current-password" placeholder={t("signin.card.now")} aria-label={t("signin.card.now")} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
         )}
-        {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
-        <p class={`signin-line${msg && !msg.good ? " bad" : ""}`} role="status">
-          {msg?.text ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
-        </p>
+        <div class="signin-say">
+          {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
+          <p class={`signin-line${(msg ? !msg.good : stuck) ? " bad" : ""}`} role="status">
+            {msg?.text ?? (stuck ? t("signin.confirm.checkStuck") : null) ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
+          </p>
+        </div>
         <button type="submit" class="fd-btn primary" disabled={busy || (!code.ready && !again)}>
           <Fit k={again ? "signin.signOut" : "signin.confirm.go"} />
         </button>

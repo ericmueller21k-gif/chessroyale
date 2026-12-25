@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test, readsProfile } from "./helpers.ts";
+import { test, readsProfile, settled } from "./helpers.ts";
 import { asSignedIn, openSoloBoss, pickMode, playAsGuest, submitMove } from "./helpers.ts";
 import { FRONT_DOOR, GUEST, GUEST_LINES, SIGN_IN, SIGN_UP_LINES, SIGN_UP_PROMPT, TRIAL_ENDED, guestBosses, guestMayCall, playableBosses } from "@chessroyale/core";
 import { CHESS_FIRST } from "../packages/app/src/handbook/chess-first.ts";
@@ -833,3 +833,50 @@ test("Play as a guest opens a pop-up first (Dec 15): it says the trial's minutes
   await expect.poll(() => sent).toEqual(["POST"]);
 });
 
+
+test("Turnstile's check takes no room: unseen when it passes by itself, over Play when it asks for a tap, and a line says so when it can't run", async ({ page }) => {
+  // Cloudflare's script stood in for: it keeps what the page gave it, and the test says what happens next.
+  await page.route("https://challenges.cloudflare.com/turnstile/**", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: `window.turnstile = { render(el, o) { window.__check = o; const d = document.createElement("div"); d.style.cssText = "height:65px;background:#888"; d.hidden = true; el.append(d); window.__box = d; return "1"; }, remove() { window.__box.remove(); } };`,
+    }),
+  );
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  await page.goto("/");
+  const box = page.locator(".signin-box");
+  const play = box.getByRole("button", { name: "Play", exact: true });
+  await expect(play).toBeEnabled();
+  const places = () => page.evaluate(() => [".lp-slides", ".signin-box", ".signin-box > *", ".signin-age"].flatMap((s) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height].map(Math.round); })));
+  const without = await settled(page, places);
+
+  await page.unroute("**/api/auth/config");
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: { ...signInOn, turnstile: "a-site-key" } }));
+  await page.reload();
+  const call = (name: string, arg?: string) => page.evaluate(([n, a]) => (window as any).__check[n!](a), [name, arg]);
+  const shows = (on: boolean) => page.evaluate((v) => void ((window as any).__box.hidden = !v), on);
+  await page.waitForFunction(() => (window as any).__check);
+  await expect(play, "greyed until the check has passed").toBeDisabled();
+  expect(await settled(page, places), "the check takes no room").toEqual(without);
+
+  await shows(true);
+  await call("before-interactive-callback");
+  await expect(play, "the check is where Play was").toBeHidden();
+  expect(await settled(page, places), "nothing moves as it asks").toEqual(without);
+  const over = await page.evaluate(() => {
+    const c = (window as any).__box.getBoundingClientRect(), a = document.querySelector(".signin-age")!.getBoundingClientRect(), f = [...document.querySelectorAll(".signin-box .signin-field")].at(-1)!.getBoundingClientRect();
+    return { field: c.top - f.bottom, age: a.top - c.bottom };
+  });
+  expect(over.field, "clear of the last field").toBeGreaterThanOrEqual(0);
+  expect(over.age, "clear of the age line").toBeGreaterThanOrEqual(0);
+
+  await call("after-interactive-callback");
+  await shows(false);
+  await call("callback", "a-token");
+  await expect(play, "passed: Play is back").toBeEnabled();
+
+  await call("error-callback");
+  await expect(play).toBeDisabled();
+  await expect(box.locator(".signin-line")).toHaveText("We couldn't check your browser. Reload the page, or continue with Google.");
+  expect(await settled(page, places), "nothing moves for the line").toEqual(without);
+});

@@ -1,9 +1,12 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 /**
- * Cloudflare Turnstile's check over the emailed code's start (Dec 3, the accounts audit; docs/decisions/2026-12-03-signin-codes.md), shown
+ * Cloudflare Turnstile's check before an account is made or a code is sent (Dec 3; docs/decisions/2026-12-03-signin-codes.md), there
  * only while the server has it on (`/api/auth/config`'s `turnstile`: its public site key, once Eric adds both keys). Its script loads the
  * first time the check shows, never before. A token works once: `round` changes after each try, and the check starts again.
+ * It runs unseen, and takes no room (Dec 25: its row took the opening screen's board from 228 px to 154). Only someone it asks to tap sees it,
+ * over the main button until it has passed (.signin-say in styles.css), so nothing moves.
+ * `onToken`'s `stuck`: it couldn't run (a blocker, or no connection to Cloudflare), so the page says why its button stays greyed.
  */
 type Turnstile = { render(el: HTMLElement, o: Record<string, unknown>): string; remove(id: string): void };
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -26,12 +29,14 @@ function load(): Promise<void> {
   return loading;
 }
 
-export function TurnstileCheck({ siteKey, onToken, round }: { siteKey: string; onToken: (token: string | null) => void; round: number }) {
+export function TurnstileCheck({ siteKey, onToken, round }: { siteKey: string; onToken: (token: string | null, stuck?: boolean) => void; round: number }) {
   const box = useRef<HTMLDivElement>(null);
+  const [asks, setAsks] = useState(false);
   useEffect(() => {
     let id: string | null = null;
     let gone = false;
     onToken(null);
+    setAsks(false);
     load()
       .then(() => {
         const t = turnstile();
@@ -39,17 +44,26 @@ export function TurnstileCheck({ siteKey, onToken, round }: { siteKey: string; o
         id = t.render(box.current, {
           sitekey: siteKey,
           size: "flexible",
-          callback: (token: string) => onToken(token),
+          theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
+          appearance: "interaction-only",
+          callback: (token: string) => {
+            setAsks(false);
+            onToken(token);
+          },
+          "before-interactive-callback": () => setAsks(true),
+          "after-interactive-callback": () => setAsks(false),
           "expired-callback": () => onToken(null),
-          "error-callback": () => onToken(null),
+          "error-callback": () => {
+            setAsks(false);
+            onToken(null, true);
+          },
         });
       })
-      .catch(() => onToken(null));
+      .catch(() => onToken(null, true));
     return () => {
       gone = true;
       if (id) turnstile()?.remove(id);
     };
   }, [siteKey, round]);
-  // (Its room is kept from the first frame, so the check arriving moves nothing: .signin-turnstile in styles.css.)
-  return <div class="signin-turnstile" ref={box} />;
+  return <div class={`signin-turnstile${asks ? " asks" : ""}`} ref={box} />;
 }
