@@ -1043,7 +1043,8 @@ export function TownScreen({
     () =>
       onPartyFloor((f) => {
         const at = insideNow.current;
-        if (at?.room.def.home === "tower" && flow.current === "town") {
+        // (Not on your way out: kept then, your own next START went up to it. Dec 25.)
+        if (at?.room.def.home === "tower" && flow.current === "town" && !leaving.current && !outNext.current) {
           partyNext.current = f;
           setLobbyUp(null);
           if (at.room.def.part === "top") return void goThrough("top");
