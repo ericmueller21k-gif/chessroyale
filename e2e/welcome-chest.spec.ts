@@ -8,12 +8,25 @@ import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
  */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step", { timeout: 500 });
 
-/** The step whose lit items, item or pawn the narrator's box stands on, once its line is up and nothing scrolls. */
-const boxOverLight = () => {
-  const box = document.querySelector(".tut-box.on")?.getBoundingClientRect();
-  const at = document.querySelector<HTMLElement>(".tut-root[data-step]")?.dataset.step ?? "";
-  const lit = { locker: "locker-items", slots: "locker-tabs", wear: "locker-pick", worn: "locker-pawn", off: "locker-pick", keep: "locker-never", find: "shop-locker" }[at];
-  const el = lit && document.querySelector(`.tut-stage [data-tut="${lit}"]`)?.getBoundingClientRect();
+/**
+ * The step whose lit items, item or pawn the narrator's box stands on, once its line is up and nothing moves: the locker glides to what a
+ * step is about as the line comes in, and he takes his place as it stops (so both hold still for 300 ms, or 3 s have gone).
+ */
+const boxOverLight = async () => {
+  const read = () => {
+    const at = document.querySelector<HTMLElement>(".tut-root[data-step]")?.dataset.step ?? "";
+    const lit = { locker: "locker-items", slots: "locker-tabs", wear: "locker-pick", worn: "locker-pawn", off: "locker-pick", keep: "locker-never", find: "shop-locker" }[at];
+    return { at, box: document.querySelector(".tut-box.on")?.getBoundingClientRect(), el: lit && document.querySelector(`.tut-stage [data-tut="${lit}"]`)?.getBoundingClientRect() };
+  };
+  let now = read();
+  const end = performance.now() + 3000;
+  for (let since = performance.now(); now.box && now.el && performance.now() - since < 300 && performance.now() < end; ) {
+    await new Promise((r) => requestAnimationFrame(r));
+    const next = read();
+    if (JSON.stringify(next) !== JSON.stringify(now)) since = performance.now();
+    now = next;
+  }
+  const { at, box, el } = now;
   return box && el && el.bottom > box.top + 1 && el.top < box.bottom - 1 && el.right > box.left + 1 && el.left < box.right - 1 ? [at] : [];
 };
 
