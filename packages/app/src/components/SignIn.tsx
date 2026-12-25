@@ -120,7 +120,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
     if (view === "in") {
       if (!name.trim()) return bad(t("signin.up.noWho"));
       if (!password) return bad(t("signin.up.noPassword"));
-      return void run(() => checked(() => signInWithPassword(name.trim(), password, check)));
+      return void run(() => checked(() => signInWithPassword(name.trim(), password, check)), true);
     }
     if (view === "claim") {
       if (claiming?.capped) return;
@@ -151,9 +151,9 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
             ? "signin.up.joinCode"
             : "signin.up.codeTitle";
   const waitsForCheck = !!siteKey && !check;
-  // (A password signs in without the check, but passing it allows more wrong tries an hour (server api.ts), so it shows once one is refused.)
+  // (A password signs in without the check, but passing it allows more wrong tries an hour (server api.ts), so it shows once one is refused, until they type again.)
   const forCode = codeCheck(code, msg);
-  const covers = view === "up" || (view === "code" ? forCode.covers : !!msg && !msg.good);
+  const covers = view === "up" || (view === "code" ? forCode.covers : !!msg?.own);
   // (It says so over a refused sign-up too: nothing can be tried again until it has passed.)
   const stopped = stuck && waitsForCheck && (view === "up" || (view === "code" && forCode.said));
   const line = (claiming?.capped ? t("signin.up.claimCapped") : stopped ? t("signin.up.checkStuck") : msg?.text) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
@@ -162,6 +162,8 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
       ref={box}
       class="signin-box"
       noValidate
+      // (Typed again after a refused password or code: the refusal goes, and with it the check over the button.)
+      onInput={() => (view === "in" || view === "code") && msg && !msg.good && setMsg(null)}
       onSubmit={(e) => {
         e.preventDefault();
         submit();

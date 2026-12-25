@@ -944,6 +944,9 @@ test("Turnstile's check beside a code or a password: shown once a refusal makes 
   await box.getByRole("button", { name: "I already have an account" }).click();
   await checkAsks(page);
   await expect(signIn).toBeVisible();
+  await signIn.click();
+  await expect(line, "nothing typed: no refusal of a password").toHaveText("Enter your username or email.");
+  await expect(signIn).toBeVisible();
   await box.locator("input").nth(0).fill("Somebody");
   await box.locator("input").nth(1).fill("not the right one");
   await signIn.click();
@@ -951,8 +954,13 @@ test("Turnstile's check beside a code or a password: shown once a refusal makes 
   await checkAsks(page);
   await expect(check).toHaveCSS("opacity", "1");
   await expect(line).toHaveText(SIGN_UP_LINES.wrong);
+  await box.locator("input").nth(1).fill("the right one");
+  await expect(signIn, "typed again: the button is back, though the check still asks").toBeVisible();
+  await expect(line).not.toHaveText(SIGN_UP_LINES.wrong);
   await checkSays(page, "callback", "a-token");
-  await expect(signIn).toBeVisible();
+  // (Cloudflare says the tap is over right after its answer, or just before it: either way the answer counts.)
+  await checkSays(page, "after-interactive-callback");
+  await later(SIGN_IN.checkWaitMs + 1000);
 
   // A code: sent, typed, refused. A new one needs the check, so it shows, under the refusal.
   await box.getByRole("button", { name: "Email me a code" }).click();
@@ -970,6 +978,9 @@ test("Turnstile's check beside a code or a password: shown once a refusal makes 
   await checkAsks(page);
   await expect(check).toHaveCSS("opacity", "1");
   await expect(line).toHaveText("That code didn't work. Check it, or send a new one.");
+
+  await code.fill("654321");
+  await expect(signIn, "a corrected code works without the check").toBeVisible();
 
   // Tapped, and then nothing: back in the sign-up it's said after the same wait as the first time.
   await box.locator(".signin-other").click();

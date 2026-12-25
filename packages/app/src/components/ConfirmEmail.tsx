@@ -78,6 +78,8 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         aria-modal="true"
         aria-labelledby="ce-title"
         noValidate
+        // (Typed again after a refusal: it goes, and with it the check over the button. "Sign in again" stays.)
+        onInput={() => msg && !msg.good && !again && setMsg(null)}
         onSubmit={(e) => {
           e.preventDefault();
           if (again) {
@@ -105,7 +107,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
           <input class="signin-field" type="password" autoComplete="current-password" placeholder={t("signin.card.now")} aria-label={t("signin.card.now")} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
         )}
         <div class="signin-say">
-          {siteKey && <TurnstileCheck siteKey={siteKey} round={round} covers={forCode.covers && !again} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
+          {siteKey && <TurnstileCheck siteKey={siteKey} round={round} covers={forCode.covers && !again && !(code.ready && ask && !now)} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
           <p class={`signin-line${stopped || (msg && !msg.good) ? " bad" : ""}`} role="status">
             {(stopped ? t("signin.confirm.checkStuck") : msg?.text) ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
           </p>

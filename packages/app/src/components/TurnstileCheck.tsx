@@ -35,7 +35,7 @@ function load(): Promise<void> {
 export type SignInMsg = { text: string; good?: boolean; own?: boolean } | null;
 /**
  * Where a code is emailed, only sending one needs the check. So it may cover the main button while a new code is what would help (none typed,
- * or the one typed was refused), and "it can't run" is said where that's why none can be sent, never in place of what a code's refusal says.
+ * or the one typed was refused, until they type again), and "it can't run" is said where that's why none can be sent, never in place of what a code's refusal says.
  */
 export const codeCheck = (code: { inGap: boolean; ready: boolean }, msg: SignInMsg) => ({
   covers: !code.inGap && (!code.ready || (!!msg && !msg.good)),
@@ -48,11 +48,13 @@ export function TurnstileCheck({ siteKey, onToken, round, covers }: { siteKey: s
   useEffect(() => {
     let id: string | null = null;
     let gone = false;
+    let passed = false;
     onToken(null);
     setAsks(false);
     const says = (token: string | null, stuck = false) => {
       if (gone) return;
       clearTimeout(slow);
+      passed = !!token;
       setAsks(false);
       onToken(token, stuck);
     };
@@ -76,10 +78,10 @@ export function TurnstileCheck({ siteKey, onToken, round, covers }: { siteKey: s
             says(null);
             setAsks(true);
           },
-          // (Tapped, or its token ran out: an answer follows, and is waited for as the first one is.)
+          // (Tapped, or its token ran out: an answer follows, and is waited for as the first one is. After a tap it may have come already.)
           "after-interactive-callback": () => {
-            says(null);
-            waits();
+            setAsks(false);
+            if (!passed) waits();
           },
           "expired-callback": () => {
             says(null);
