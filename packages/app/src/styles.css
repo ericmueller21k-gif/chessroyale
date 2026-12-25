@@ -9500,7 +9500,7 @@ body:has(.gk-command) > .dk-plus {
   z-index: -1;
   pointer-events: none;
 }
-/* (The four tabs while their colors are off, SHOP_TAB_COLORS: the page's own color. Eric, Dec 22.) */
+/* (The four tabs while their colors are off, SHOP_COLORS: the page's own color. Eric, Dec 22.) */
 .crates-bg-plain::before {
   background: var(--fd-bg);
 }
@@ -9631,7 +9631,7 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (Not on a crate's own page: its heading is on the dark card, Dec 22.) */
 :root[data-theme="light"] .crates-bg-purple:not(.crate-room) .ff-title,
-:root[data-theme="light"] .crates-bg-plain .ff-title {
+:root[data-theme="light"] .crates-bg-plain:not(.crate-room) .ff-title {
   color: #4a2fb0;
 }
 .crates-bg-blue .ff-title {
@@ -36864,8 +36864,7 @@ body:has(.lp) {
 }
 /* A phone or a small tablet (Eric, Dec 24): the slides as big as leaves Play, the age and terms under it and "I already have an account" in the
    window without scrolling (`--lp-rest`: everything else down to that link's foot), never under 104 px
-   (64 on a short window with Turnstile's check in the box). Short windows have closer rows
-   too, and the caption is the mode's name alone. */
+   (64 on a short window with Turnstile's check in the box). Short windows have closer rows too. */
 @media (max-width: 899.98px) {
   .lp {
     --lp-rest: 630px;
@@ -36878,23 +36877,32 @@ body:has(.lp) {
     --lp-rest: 704px;
   }
 }
-@media (max-width: 899.98px) and (max-height: 760px) {
+/* A phone's window (Eric, Dec 25: "This board looks like, this looks too small"): the mode's name and the dots share one row, and its sentence
+   is for screen readers alone, so the slide has their room. The name's place is the longest name's: the dots never move. */
+@media (max-width: 899.98px) and (max-height: 899.98px) {
   .lp {
-    --lp-rest: 522px;
-    gap: 8px;
+    --lp-rest: 558px;
   }
   .lp:has(.signin-turnstile, .signin-how.checked) {
-    --lp-rest: 576px;
-    --lp-least: 64px;
+    --lp-rest: 632px;
   }
-  .lp-logo {
-    margin-top: 0;
+  .lp-carousel {
+    grid-template-columns: 1fr auto auto 1fr;
+    align-items: center;
+    row-gap: 6px;
   }
-  .lp-logo .fd-logo {
-    font-size: 36px;
+  .lp-slides {
+    grid-column: 1 / -1;
+  }
+  .lp-blurbs {
+    grid-area: 2 / 2;
+  }
+  .lp-dots {
+    grid-area: 2 / 3;
   }
   .lp-dot {
-    height: 28px;
+    width: 32px;
+    margin-block: -7px; /* (Still 44 px tall to tap, in a row 30 px tall.) */
   }
   .lp-words {
     position: absolute;
@@ -36902,6 +36910,31 @@ body:has(.lp) {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+/* (A narrower one: the age and terms take two lines.) */
+@media (max-width: 424.98px) and (max-height: 899.98px) {
+  .lp {
+    --lp-rest: 574px;
+  }
+  .lp:has(.signin-turnstile, .signin-how.checked) {
+    --lp-rest: 647px;
+  }
+}
+@media (max-width: 899.98px) and (max-height: 760px) {
+  .lp {
+    --lp-rest: 504px;
+    gap: 8px;
+  }
+  .lp:has(.signin-turnstile, .signin-how.checked) {
+    --lp-rest: 557px;
+    --lp-least: 64px;
+  }
+  .lp-logo {
+    margin-top: 0;
+  }
+  .lp-logo .fd-logo {
+    font-size: 36px;
   }
   .lp .signin-box {
     --field-h: 44px;

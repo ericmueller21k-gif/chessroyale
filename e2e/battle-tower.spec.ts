@@ -316,15 +316,23 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   const [d4, d5] = (await page.evaluate(() => [[4, 0], [5, 0]].map((sq) => (window as any).__shopAt?.("square", sq) ?? null))) as { x: number; y: number }[];
   expect(Math.abs(arrow.x - (d4!.x + d5!.x) / 2), "the arrow under the elevator's middle").toBeLessThanOrEqual(3);
   expect(arrow.y, "the arrow on the floor in front of it").toBeGreaterThan(d4!.y);
+  // (Watched until it has been seen dim and bright, not for a set time: it's bright for a sixth of each second, and a machine drawing a few
+  // frames a second missed that in 1.6 s, 0.942 at the most, Dec 25.)
   const blinks = await page.evaluate(
     () =>
       new Promise<number[]>((ok) => {
         const out: number[] = [];
         const t0 = performance.now();
-        const f = () => (out.push((window as any).__towerFloor?.()?.arrow?.a ?? -1), performance.now() - t0 < 1600 ? requestAnimationFrame(f) : ok(out));
+        const f = () => {
+          out.push((window as any).__towerFloor?.()?.arrow?.a ?? -1);
+          const seen = Math.min(...out) < 0.6 && Math.max(...out) > 0.95;
+          if (seen || performance.now() - t0 > 20_000) ok(out);
+          else requestAnimationFrame(f);
+        };
         requestAnimationFrame(f);
       }),
   );
+  expect(Math.min(...blinks), "the arrow is there throughout").toBeGreaterThan(0);
   expect(Math.min(...blinks), "the arrow dims").toBeLessThan(0.6);
   expect(Math.max(...blinks), "and comes back").toBeGreaterThan(0.95);
   await still(page, "back-elevator-open");
