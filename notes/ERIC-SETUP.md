@@ -33,3 +33,4 @@ before replying.** No secret values, account numbers, his home or parents' addre
 
 - Dec 13: Eric added the Stripe test-mode webhook (event destination, 7 events, snapshot payloads) to https://hunchess.com/api/stripe/webhook, saved STRIPE_WEBHOOK_SECRET as a Worker secret, and made the Access app "Stripe webhook" (Bypass, Everyone) for that path. Checked: an unsigned POST gets our 400 "Bad signature"; the rest of the site still asks for login.
 - Dec 13: in the Stripe sandbox Google Pay was off by default; Eric turned it on (Link to be turned off). Go-live list: set the live account's payment methods the same (Google Pay and Apple Pay on, Link off, the rest off).
+- Dec 25: his remaining steps are on the doc "Opening HunChess: your steps" (id in STATUS). Checked live: Discord alerts on, webhook answers "Bad signature" to an unsigned POST, legal pages still behind Access. Test payments Dec 13 UTC (one refunded by itself, one credited).
