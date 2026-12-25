@@ -19,12 +19,13 @@ export interface TradeCheckProps {
   /** Emails the code: whether it's a long one, and the server's line where the newest code still works and none was sent. */
   send: () => Promise<{ long: boolean; kept: string | null }>;
   confirm: (code: string) => Promise<void>;
-  /** The sizes page's scenes: a code already sent, the code typed, a refusal showing. */
-  scene?: { sent?: boolean; code?: string; bad?: string };
+  /** The sizes page's scenes: the code typed, a refusal showing. */
+  scene?: { code?: string; bad?: string };
 }
 
 export function TradeCheckCard({ check, send, confirm, scene }: TradeCheckProps) {
-  const code = useCodeField(!!scene?.sent, scene?.code);
+  // (A code sent before the card came, still working: it opens ready for it.)
+  const code = useCodeField(check.sent ?? false, scene?.code, !!check.long);
   const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(scene?.bad ? { text: scene.bad } : null);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLFormElement>(null);

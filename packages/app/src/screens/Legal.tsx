@@ -525,8 +525,8 @@ export function Terms() {
               Trades are final, and we can't undo one.
             </li>
             <li>
-              After you receive {TRADES.checkEvery} items in trades and gifts in {TRADES.checkDays} days, we email you a code to enter before
-              you can receive more.
+              Before a trade or a gift takes you past {TRADES.checkEvery} items received in {TRADES.checkDays} days, we email you a code to
+              enter.
             </li>
             <li>
               Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We

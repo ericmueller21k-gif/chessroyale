@@ -276,11 +276,11 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
  * pasted with its dash and spaces. What's typed reads as long once it has a letter or more than 6 characters, whatever the server said
  * (the delta review of #1193, S1: a stranger's wrong codes can turn the owner's next code long while the field is open).
  */
-export function useCodeField(sent = false, first = "") {
+export function useCodeField(sent: boolean | number = false, first = "", isLong = false) {
   const [value, setValue] = useState(first);
-  const [long, setLong] = useState(false);
+  const [long, setLong] = useState(isLong);
   // ("Send a new code" shows greyed for SIGN_IN.resendSeconds after a send, as the server refuses one sooner.)
-  const [sentAt, setSentAt] = useState<number | null>(sent ? Date.now() : null);
+  const [sentAt, setSentAt] = useState<number | null>(sent === false ? null : Date.now() - Number(sent === true ? 0 : sent));
   const [, tick] = useState(0);
   const resendMs = SIGN_IN.resendSeconds * 1000;
   useEffect(() => {

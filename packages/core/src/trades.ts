@@ -206,11 +206,14 @@ export const TRADE_LINES = {
 
 /**
  * The emailed check a trade waits for (view, `check`): `n`, the copies its receiver got in the last TRADES.checkDays days, with this trade's
- * where the count isn't used yet (`full` false).
+ * where the count isn't used yet (`full` false). `sent`: a code already emailed still works, and how long ago it was sent (ms); `long`: it's
+ * a long one. Both only on a trade's view (TradeView), so the card opens where it was left.
  */
 export interface TradeCheck {
   n: number;
   full: boolean;
+  sent?: number;
+  long?: true;
 }
 
 /**

@@ -71,8 +71,47 @@ export function withinChecks(coming: ReadonlyMap<string, number>, now: number): 
   };
 }
 
+/**
+ * Whether the emailed check holds a `trades` row for its side `x` (SQL in a statement over `trades`): the trade brings them copies, and with
+ * those the ones received since their count began go past TRADES.checkEvery.
+ */
+export function heldByCheck(x: "a" | "b", now: number): { sql: string; params: unknown[] } {
+  const coming = `(SELECT COUNT(*) FROM trade_items i WHERE i.trade_id = trades.id AND i.from_user <> trades.${x})`;
+  return { sql: `(${coming} > 0 AND ${received(`trades.${x}`, countFrom(`trades.${x}`, "?"))} + ${coming} > ?)`, params: [weekStart(now), TRADES.checkEvery] };
+}
+
+/**
+ * After a move (its own batch, `ours`): each open trade the check now holds for one of `receivers` loses their Ready, and both confirmations
+ * as when anyone takes Ready back. So passing the check in one trade never goes on with another by what was pressed before it.
+ */
+export const clearHeld = (receivers: readonly string[], now: number, ours: { sql: string; params: unknown[] }): Stmt[] =>
+  (["a", "b"] as const).map((x) => {
+    const held = heldByCheck(x, now);
+    return stmt(
+      `UPDATE trades SET ${x}_ready = 0, a_ok = 0, b_ok = 0 WHERE status = 'open' AND ${x} IN (SELECT value FROM json_each(?)) AND ${x}_ready > 0 AND ${held.sql} AND ${ours.sql}`,
+      JSON.stringify(receivers),
+      ...held.params,
+      ...ours.params,
+    );
+  });
+
 /** The code's row in email_codes: its own purpose, never an address (a space), so a sign-in code and this one never work for each other. */
-export const checkCodeRow = (email: string): string => `trade check ${email}`;
+const CODE_ROW = "trade check ";
+export const checkCodeRow = (email: string): string => CODE_ROW + email;
+
+/** The code already emailed for a user's check, if it still works: how long ago it was sent, and whether it's a long one. */
+export async function codeOut(sql: Sql, userId: string, now: number): Promise<Pick<TradeCheck, "sent" | "long">> {
+  const c = await sql.first<{ sent_at: number; code_long: number | null }>(
+    "SELECT sent_at, code_long FROM email_codes WHERE email = (SELECT ? || email FROM users WHERE id = ?) AND code_seed IS NOT NULL AND expires_at >= ?",
+    CODE_ROW,
+    userId,
+    now,
+  );
+  return c ? { sent: Math.max(0, now - c.sent_at), ...(c.code_long === 1 ? { long: true as const } : {}) } : {};
+}
+
+/** Whether an account has a password (its check's email says to change it, or not: code-mail.ts checkMail). */
+export const hasPassword = async (sql: Sql, userId: string): Promise<boolean> => !!(await sql.first("SELECT 1 FROM passwords WHERE user_id = ?", userId));
 
 /** The copies trades and gifts brought an account in the last TRADES.checkDays days. */
 export const receivedThisWeek = async (sql: Sql, userId: string, now: number): Promise<number> =>
@@ -108,8 +147,9 @@ export interface CheckedRow {
 export async function checkedAccounts(sql: Sql, now: number, limit: number, offset: number): Promise<CheckedRow[]> {
   const since = now - TRADES.checkListDays * DAY;
   const rows = await sql.all<Omit<CheckedRow, "trades">>(
+    // (`+`: read by the index on `at`, those days' rows only, never every check kept in the primary key's order.)
     `SELECT c.user_id, u.name, COUNT(*) AS checks, MAX(c.at) AS latest FROM trade_checks c LEFT JOIN users u ON u.id = c.user_id
-     WHERE c.at > ? GROUP BY c.user_id HAVING COUNT(*) >= ? ORDER BY latest DESC, c.user_id LIMIT ? OFFSET ?`,
+     WHERE c.at > ? GROUP BY +c.user_id HAVING COUNT(*) >= ? ORDER BY latest DESC, c.user_id LIMIT ? OFFSET ?`,
     since,
     TRADES.checkListed,
     limit,

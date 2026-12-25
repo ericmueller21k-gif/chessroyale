@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { HUNCHESS_RIDES, PAYMENTS, TRADES, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, copyTradeableAt, crateBuyingHere, readOffer, traderHold, tradeDay } from "@chessroyale/core";
+import { HUNCHESS_RIDES, PAYMENTS, SIGN_IN, SUPPORT_EMAIL, TRADES, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, copyTradeableAt, crateBuyingHere, readOffer, traderHold, tradeDay } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, equipItem, getUser, shopState, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { rateLimited } from "../src/limits.ts";
@@ -25,7 +25,8 @@ import {
   type TradeCtx,
 } from "../src/trades.ts";
 import { handleTradesApi } from "../src/trades-api.ts";
-import { checkPassed, checkedAccounts } from "../src/trade-check.ts";
+import { checkMail } from "../src/code-mail.ts";
+import { checkPassed, checkedAccounts, hasPassword } from "../src/trade-check.ts";
 import { equipLocker, lockerState } from "../src/locker.ts";
 import { addTester } from "../src/testers.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -1472,11 +1473,65 @@ describe("the emailed check after TRADES.checkEvery items in a week (Dec 25)", (
           return sql.batch(b);
         },
       };
-      expect(await confirmTrade(racing, bo, t.id, { version: t.version }, ctx()), race).toMatchObject({ ok: false, message: TRADE_LINES.changed, trade: { status: "open" } });
+      expect(await confirmTrade(racing, bo, t.id, { version: t.version }, ctx()), race).toMatchObject({ ok: false, message: race === "trade" ? TRADE_LINES.check(TRADES.checkEvery) : TRADE_LINES.changed, trade: { status: "open" } });
       expect([await owner(sql, hat), await legsOf(sql, tradeOpId(t))], race).toEqual([cy, 0]);
       // (The same confirmation once the check is behind it goes through.)
       if (race === "check") expect(await confirmTrade(sql, bo, t.id, { version: t.version }, ctx(T0 + 1))).toMatchObject({ ok: true, done: true });
     }
+  });
+
+  it("a trade the check holds loses the receiver's Ready, so passing it in another trade never goes on with this one", async () => {
+    const { sql, ann, bo, cy } = await three();
+    await give(sql, ann, bo, TRADES.checkEvery - TRADES.maxItems);
+    const hat = await copy(sql, cy);
+    const t = await readyTrade(sql, cy, bo, [hat], []);
+    await confirmTrade(sql, cy, t.id, { version: t.version }, ctx());
+    // Bo's count is used in a trade with Ann: this one waits, his Ready gone, and Cy's confirmation with it.
+    await give(sql, ann, bo, TRADES.maxItems);
+    const row = () => sql.first("SELECT status, version, a_ready, b_ready, a_ok, b_ok FROM trades WHERE id = ?", t.id);
+    const waiting = { status: "open", version: t.version, a_ready: t.version, b_ready: 0, a_ok: 0, b_ok: 0 };
+    expect(await row()).toEqual(waiting);
+    // He passes the check in another trade: nothing here moves, and Confirm asks for Ready again.
+    await checkPassed(sql, bo, "another-trade", T0 + 1);
+    expect(await row()).toEqual(waiting);
+    expect((await oneTrade(sql, cy, t.id, T0 + 2))!.trade).toMatchObject({ ready: { me: true, them: false }, confirmed: { me: false, them: false }, final: false });
+    for (const who of [cy, bo]) expect(await confirmTrade(sql, who, t.id, { version: t.version }, ctx(T0 + 2))).toMatchObject({ ok: false, message: TRADE_LINES.notReady });
+    expect(await owner(sql, hat)).toBe(cy);
+    // Pressed again, it goes through.
+    await bothReady(sql, cy, bo, t.id, T0 + 2);
+    await confirmTrade(sql, cy, t.id, { version: t.version }, ctx(T0 + 2));
+    expect(await confirmTrade(sql, bo, t.id, { version: t.version }, ctx(T0 + 2))).toMatchObject({ ok: true, done: true });
+  });
+
+  it("another trade using the count as Ready is written: not Ready, with the check's line; a trade that brings nothing, and one within the count, keep theirs", async () => {
+    const { sql, ann, bo, cy } = await three();
+    await give(sql, ann, bo, TRADES.checkEvery - TRADES.maxItems - 1);
+    const six: string[] = [];
+    for (const _ of SIX) six.push(await copy(sql, ann));
+    const first = await readyTrade(sql, ann, bo, six, []);
+    await confirmTrade(sql, ann, first.id, { version: first.version }, ctx());
+    const [hat, scarf] = [await copy(sql, cy), await copy(sql, cy)];
+    const t = await offered(sql, cy, bo, [hat, scarf]);
+    let armed = true;
+    const racing: Sql = {
+      ...sql,
+      async run(q, ...p) {
+        if (armed && q.includes("b_ready = ?")) (armed = false), await confirmTrade(sql, bo, first.id, { version: first.version }, ctx());
+        return sql.run(q, ...p);
+      },
+    };
+    expect(await setReady(racing, bo, t.id, { version: t.version, ready: true }, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.checkWith(TRADES.checkEvery + 1), trade: { ready: { me: false } } });
+    expect(armed).toBe(false);
+    expect(await sql.first("SELECT b_ready FROM trades WHERE id = ?", t.id)).toEqual({ b_ready: 0 });
+    // One item is within the count; a gift from Bo brings him nothing. The count's last use holds only the first.
+    await cancelTrade(sql, cy, t.id, T0);
+    const one = await readyTrade(sql, cy, bo, [hat], []);
+    const gone = await copy(sql, bo, "candy-cane");
+    const gift = await readyTrade(sql, bo, ann, [gone], []);
+    expect((await oneTrade(sql, bo, one.id, T0))!.trade.final).toBe(true);
+    await confirmTrade(sql, cy, one.id, { version: one.version }, ctx());
+    expect(await confirmTrade(sql, bo, one.id, { version: one.version }, ctx())).toMatchObject({ ok: true, done: true });
+    expect((await oneTrade(sql, bo, gift.id, T0))!.trade.final).toBe(true);
   });
 
   it("a swap at the edge: each side's own count, in the batch too", async () => {
@@ -1534,8 +1589,22 @@ describe("the emailed check after TRADES.checkEvery items in a week (Dec 25)", (
       const mail = mails[0]!;
       expect([mail.to, mail.subject]).toEqual([["bo@example.com"], "Is this you trading?"]);
       expect(mail.text).toContain(`${TRADES.checkEvery} items came to your HunChess account in trades and gifts this week.`);
-      expect(mail.text).toContain("If this isn't you, don't enter the code or give it to anyone. Change your password in Settings and email");
+      // (Bo has no password, as an account made with Google: nothing tells him to change one.)
+      expect(mail.text).toContain(`If this isn't you, don't enter the code or give it to anyone. Email ${SUPPORT_EMAIL} and we'll help you secure your account.`);
+      expect(checkMail(18, true)({ shown: "123 456", long: false, why: "" }).text).toContain(`Change your password in Settings and email ${SUPPORT_EMAIL}.`);
+      expect(await hasPassword(sql, bo)).toBe(false);
+      await sql.run("INSERT INTO passwords (user_id, hash, key_id, set_at) VALUES (?, 'x', 'x', ?)", ann, T0);
+      expect(await hasPassword(sql, ann)).toBe(true);
       expect(mail.html).toContain("Is this you trading?");
+      // The card opens where it was left while that code works; neither the pulse nor Ann's trade says one is out.
+      const seen = async (who: string, now: number) => (await oneTrade(sql, who, t.id, now))!.trade.check;
+      expect(await seen(bo, T0 + 5_000)).toEqual({ n: TRADES.checkEvery, full: true, sent: 5_000 });
+      expect(await seen(ann, T0 + 5_000)).toBeUndefined();
+      expect((await tradePulse(sql, bo, t.id, T0 + 5_000))!.check).toEqual({ n: TRADES.checkEvery, full: true });
+      expect(await seen(bo, T0 + SIGN_IN.codeMinutes * 60_000 + 1)).toEqual({ n: TRADES.checkEvery, full: true });
+      await sql.run("UPDATE email_codes SET code_long = 1");
+      expect(await seen(bo, T0)).toEqual({ n: TRADES.checkEvery, full: true, sent: 0, long: true });
+      await sql.run("UPDATE email_codes SET code_long = 0");
       // Sign-in's limit: a second one right away is refused.
       expect((await post("bo", `${at}/code`)).status).toBe(429);
 
@@ -1572,6 +1641,12 @@ describe("the emailed check after TRADES.checkEvery items in a week (Dec 25)", (
     await checkPassed(sql, bo, "trade-2", T0 + DAY);
     expect(await checkedAccounts(sql, T0 + DAY, 10, 0)).toEqual([{ user_id: bo, name: "Bo", checks: 2, latest: T0 + DAY, trades: ["trade-2", "trade-1"] }]);
     expect(await checkedAccounts(sql, T0 + TRADES.checkListDays * DAY, 10, 0)).toEqual([]);
+    // Only those days' checks are read, by their time.
+    const asked: string[] = [];
+    await checkedAccounts({ ...sql, all: (q, ...p) => (asked.push(q), sql.all(q, ...p)) }, T0 + DAY, 10, 0);
+    const plan = async (q: string, n: number) => (await sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${q}`, ...Array(n).fill(0))).map((r) => r.detail).join(" | ");
+    expect(await plan(asked[0]!, 4)).toMatch(/SEARCH c USING INDEX trade_checks_at \(at>\?\)/);
+    expect((await Promise.all(asked.map((q, i) => plan(q, i ? 2 : 4)))).join(" | ")).not.toMatch(/SCAN (c|trade_checks)\b/);
     expect((await accountDownload(sql, (await getUser(sql, bo))!, T0 + DAY)).tradeChecks).toMatchObject({ passed: [T0, T0 + DAY].map((at) => ({ at: new Date(at).toISOString(), items: 0 })) });
     await deleteAccount(sql, (await getUser(sql, bo))!, T0 + DAY);
     expect(await sql.all("SELECT user_id FROM trade_checks")).toEqual([{ user_id: ann }]);

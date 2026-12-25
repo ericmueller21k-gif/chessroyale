@@ -791,9 +791,9 @@ export const VIEWS: Record<string, () => VNode> = {
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),
   tradeWhy: () => tradeScene("why"),
-  tradeCheck: () => tradeScene("check", {}),
-  tradeCheckSent: () => tradeScene("check", { sent: true }),
-  tradeCheckWrong: () => tradeScene("check", { sent: true, code: "402817", bad: SERVER_LINES.wrongCode }),
+  tradeCheck: () => tradeScene("check"),
+  tradeCheckSent: () => tradeScene("check", 0),
+  tradeCheckWrong: () => tradeScene("check", 0, { code: "402817", bad: SERVER_LINES.wrongCode }),
   tradeCheckDone: () => tradeScene("checked"),
   // (Your friend request accepted, Dec 18: the toast over home, as a long name shows it; Invite greyed, nothing to invite to here.)
   friendAccepted: () => (
@@ -894,7 +894,7 @@ const TRADE_MINE: ItemInstance[] = [
   tradeItem("s8", "scarf", "yellow", 45, 18),
   tradeItem("s9", "party-hat", "emerald", 66, 19),
 ];
-function tradeScene(kind: "trade" | "final" | "gift" | "why" | "check" | "checked", check?: TradeCheckProps["scene"]) {
+function tradeScene(kind: "trade" | "final" | "gift" | "why" | "check" | "checked", sent?: number, scene?: TradeCheckProps["scene"]) {
   const give = [TRADE_MINE[1]!, TRADE_MINE[5]!];
   const trade: TradeView = {
     id: "0123456789abcdef01234567",
@@ -920,7 +920,7 @@ function tradeScene(kind: "trade" | "final" | "gift" | "why" | "check" | "checke
         hold={null}
         paused={false}
         busy={false}
-        check={check && <TradeCheckCard check={{ n: TRADES.checkEvery, full: true }} send={() => Promise.resolve({ long: false, kept: null })} confirm={() => Promise.resolve()} scene={check} />}
+        check={kind === "check" && <TradeCheckCard check={{ n: TRADES.checkEvery, full: true, sent }} send={() => Promise.resolve({ long: false, kept: null })} confirm={() => Promise.resolve()} scene={scene} />}
         note={kind === "why" ? heldWhy("s4", { s4: TRADE_DAY }, { s4: "bought" }) : kind === "checked" ? t("trades.checkDone") : null}
         cancelAsked={false}
         onToggle={noop}

@@ -6,7 +6,7 @@ import { isPaused } from "./kill-switches.ts";
 import { liveHub } from "./live-hub.ts";
 import { pausedLine } from "@chessroyale/core";
 import { checkMail, codeKey, mailCode } from "./code-mail.ts";
-import { checkCodeRow, checkPassed, receivedThisWeek } from "./trade-check.ts";
+import { checkCodeRow, checkPassed, hasPassword, receivedThisWeek } from "./trade-check.ts";
 import { cancelTrade, checkWaiting, confirmTrade, myTrades, oneTrade, openTrade, setOffer, setReady, tradePulse, type TradeAnswer, type TradeCtx } from "./trades.ts";
 
 /**
@@ -87,7 +87,7 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
     if (action === "code") {
       if (!key || !env.RESEND_API_KEY) return json({ message: SERVER_LINES.emailOff }, 503);
       if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
-      const sent = await mailCode(sql, env, fetcher, { to: waiting.email, row, now, words: checkMail(await receivedThisWeek(sql, me.id, now)) });
+      const sent = await mailCode(sql, env, fetcher, { to: waiting.email, row, now, words: checkMail(await receivedThisWeek(sql, me.id, now), await hasPassword(sql, me.id)) });
       return json(sent.body, sent.status);
     }
     if (!key) return json({ message: SERVER_LINES.emailOff }, 503);

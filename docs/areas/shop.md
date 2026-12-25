@@ -46,7 +46,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `/api/shop/key` answer `TRADE_LINES.noCrateBuying`; the Handbook's Crates and the terms say so).
   **The emailed check** (Dec 25, [2026-12-25-trade-check.md](../decisions/2026-12-25-trade-check.md); core `checkNeeded`, server `trade-check.ts`): after `checkEvery` (18) copies received in `checkDays` (7),
   counted from the ledger since the last check passed (a reversed one doesn't count), an account enters a code emailed to it before a trade brings it more. Asked at its offer, Ready, confirmation and in the move's
-  batch; giving never waits, and the friend sees only Not ready. `POST /api/trades/ID/code|check` (`code-mail.ts`, sign-in's sender and limits, its own `email_codes` row); the card is `components/TradeCheck.tsx`
+  batch; giving never waits, and the friend sees only Not ready. A move that uses the count up clears the receiver's Ready, and both confirmations, on their other trades it now holds (`clearHeld`); `check.sent` says a code already out still works (the card opens on it). `POST /api/trades/ID/code|check` (`code-mail.ts`, sign-in's sender and limits, its own `email_codes` row); the card is `components/TradeCheck.tsx`
   (scenes `trade-check`, `-sent`, `-wrong`, `-done`); `trade_checks` keeps each one, and the Payments tab lists accounts with `checkListed` (2) in `checkListDays` (30).
   **The screens** (`components/Trade.tsx`, `trade.css`, a chunk of their own since Dec 24; app `trades.ts`): the friend's profile has **Trade** under Challenge and the friend
   button (greyed until you're friends; shown only where trading is open to you), with the count of their trades waiting for you (core

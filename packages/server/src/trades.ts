@@ -23,7 +23,7 @@ import type { Sql, Stmt } from "./accounts.ts";
 import { ledgerAccount, moveCopiesStatements, newId, opOutcome, type LedgerAccount } from "./ledger.ts";
 import { etchingsOn, trackersOpen, type EtchingView } from "./scoresheets-store.ts";
 import { coinsGivenAt } from "./testers.ts";
-import { TRADE_CHECK_SCHEMA, offerCheck, pruneChecks, tradeChecks, withinChecks } from "./trade-check.ts";
+import { TRADE_CHECK_SCHEMA, clearHeld, codeOut, heldByCheck, offerCheck, pruneChecks, tradeChecks, withinChecks } from "./trade-check.ts";
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md; the rules: core trades.ts). Two friends move locker copies to each
@@ -224,7 +224,7 @@ const sideOf = (t: TradeRow, me: string): "a" | "b" | null => (t.a === me ? "a" 
 const other = (s: "a" | "b") => (s === "a" ? "b" : "a");
 /** Whether a side is Ready on the trade as it stands: pressed on this version, its coins not below zero, and no emailed check to pass first. */
 const isReady = (t: TradeRow, x: "a" | "b") => t[`${x}_ready`] === t.version && !t[`${x}_low`] && !t[`${x}_check`];
-/** Your own emailed check, for your view of a trade: never the other person's. */
+/** Your own emailed check, for your pulse: never the other person's. */
 const ownCheck = (t: TradeRow, s: "a" | "b") => (t[`${s}_check`] ? { check: t[`${s}_check`]! } : {});
 /** Whether a side of an open trade has no confirmed email on its account: the one need of a friend's that's said (TradeView, TradePulse). */
 const needsEmail = (t: TradeRow, x: "a" | "b", open: boolean) => (open && t[`${x}_no_email`] ? { needsEmail: true as const } : {});
@@ -282,6 +282,9 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
   const open = isOpen(t, now);
   const ready = (x: "a" | "b") => open && isReady(t, x);
   const ok = (x: "a" | "b") => (t.status === "done" ? true : open && t[`${x}_ok`] === t.version);
+  // (Your own check, with the code already sent for it if it still works.)
+  const own = t[`${s}_check`];
+  const check = own ? { check: { ...own, ...(await codeOut(sql, me, now)) } } : {};
   return {
     id: t.id,
     with: { id: t[o], name: them?.name ?? "Deleted account", icon: them?.icon ?? "♟" },
@@ -291,7 +294,7 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
     get: rows.filter((r) => r.from_user !== me).map(item),
     ready: { me: ready(s), them: ready(o) },
     ...needsEmail(t, o, open),
-    ...ownCheck(t, s),
+    ...check,
     confirmed: { me: ok(s), them: ok(o) },
     final: ready(s) && ready(o),
     started: s === "a",
@@ -534,14 +537,18 @@ export async function setReady(sql: Sql, userId: string, id: string, body: unkno
     if ("message" in checked) return { ok: false, message: checked.message, status: 409, trade: await view(sql, t, userId, ctx.now) };
     if (t[`${s}_check`]) return { ok: false, message: checkLine(t[`${s}_check`]!), status: 403, trade: await view(sql, t, userId, ctx.now) };
   }
+  // (Never Ready on a trade the emailed check holds, even one whose count another trade used up since the read above.)
+  const held = heldByCheck(s, ctx.now);
   await sql.run(
-    `UPDATE trades SET ${s}_ready = ?, ${on ? "" : "a_ok = 0, b_ok = 0, "}updated_at = ? WHERE id = ? AND status = 'open' AND version = ?`,
+    `UPDATE trades SET ${s}_ready = ?, ${on ? "" : "a_ok = 0, b_ok = 0, "}updated_at = ? WHERE id = ? AND status = 'open' AND version = ?${on ? ` AND NOT ${held.sql}` : ""}`,
     on ? t.version : 0,
     ctx.now,
     t.id,
     t.version,
+    ...(on ? held.params : []),
   );
   const now = (await tradeRow(sql, t.id, ctx.now))!;
+  if (on && now.version === t.version && now[`${s}_check`]) return { ok: false, message: checkLine(now[`${s}_check`]!), status: 403, trade: await view(sql, now, userId, ctx.now) };
   if (now.status !== "open" || now.version !== t.version) return { ok: false, message: changedOrGone(now), status: 409, trade: await view(sql, now, userId, ctx.now) };
   return { ok: true, trade: await view(sql, now, userId, ctx.now) };
 }
@@ -551,7 +558,7 @@ export async function setReady(sql: Sql, userId: string, id: string, body: unkno
  * `trade:<id>:<v>`, a leg out of each copy's giver and a leg into its receiver, its first leg guarded on every copy still its giver's and on
  * the trade (open, still fresh, at `v`, both Ready on `v`, the other side confirmed on `v`), the two still friends, neither closed, held,
  * banned nor with coins below zero, nor past their emailed check with these copies (trade-check.ts). With it, only if it applied: the trade marked done, and the moved copies taken out of any other open trade (which gets a new
- * version, so its Ready and confirmations clear).
+ * version, so its Ready and confirmations clear), and the trades a receiver's emailed check now holds lose their Ready (clearHeld).
  */
 export function moveStatements(
   t: Pick<TradeRow, "id" | "a" | "b" | "version">,
@@ -581,6 +588,7 @@ export function moveStatements(
   const also = (ours: { sql: string; params: unknown[] }): Stmt[] => [
     stmt(`UPDATE trades SET status = 'done', a_ok = version, b_ok = version, ended_at = ?, updated_at = ?, nonce = ? WHERE id = ? AND ${ours.sql}`, now, now, nonce, t.id, ...ours.params),
     ...takeOutOfOpenTrades(ids, t.id, now, nonce, ours),
+    ...clearHeld([...coming.keys()], now, ours),
   ];
   return moveCopiesStatements({ id: tradeOpId(t), reason: "trade", source: t.id, now, when, also }, accounts, moves, nonce);
 }
@@ -648,6 +656,7 @@ export async function confirmTrade(sql: Sql, userId: string, id: string, body: u
   await sql.run(`UPDATE trades SET ${s}_ok = version, updated_at = ? WHERE id = ? AND status = 'open' AND version = ? AND a_ready = version AND b_ready = version`, ctx.now, t.id, t.version);
   const now = (await tradeRow(sql, t.id, ctx.now))!;
   if (now.status === "done") return done();
+  if (now.version === t.version && now[`${s}_check`]) return { ok: false, message: checkLine(now[`${s}_check`]!), status: 403, trade: await view(sql, now, userId, ctx.now) };
   if (now.version !== t.version || now[`${s}_ok`] !== t.version) return { ok: false, message: changedOrGone(now), status: 409, trade: await view(sql, now, userId, ctx.now) };
   if (now[`${other(s)}_ok`] !== t.version) return { ok: true, trade: await view(sql, now, userId, ctx.now) };
   // (Both confirmed on this version: move the copies.)
@@ -690,7 +699,10 @@ async function moved(sql: Sql, userId: string, t: TradeRow, ctx: TradeCtx, line:
     ]);
   }
   const now = (await tradeRow(sql, t.id, ctx.now))!;
-  return { ok: false, message: now.status !== "open" ? TRADE_LINES.gone : gone.length ? TRADE_LINES.moved : line === TRADE_LINES.moved ? TRADE_LINES.changed : line, status: 409, trade: await view(sql, now, userId, ctx.now) };
+  // (Your own emailed check, come due as the copies were to move, says so; nothing else that stopped them does.)
+  const check = now[`${sideOf(t, userId)!}_check`];
+  const other = line !== TRADE_LINES.moved ? line : check ? checkLine(check) : TRADE_LINES.changed;
+  return { ok: false, message: now.status !== "open" ? TRADE_LINES.gone : gone.length ? TRADE_LINES.moved : other, status: 409, trade: await view(sql, now, userId, ctx.now) };
 }
 
 /** An open trade of yours that waits for your emailed check: the address its code goes to, or why not (POST /api/trades/ID/code and /check). */

@@ -46,13 +46,13 @@ export async function mailCode(
 /** The code in an email's HTML: big, spaced for its length. */
 export const bigCode = (c: CodeWords): string => `<p style="font-size:28px;font-weight:800;letter-spacing:${c.long ? 3 : 6}px">${c.shown}</p>`;
 
-/** The trade check's email (`n`: the copies received this week). */
+/** The trade check's email (`n`: the copies received this week). `password`: the account has one to change (one that signs in with Google may not). */
 export const checkMail =
-  (n: number) =>
+  (n: number, password: boolean) =>
   (c: CodeWords): { subject: string; text: string; html: string } => {
     const came = `${n} ${n === 1 ? "item" : "items"} came to your HunChess account in trades and gifts this week. To keep trading, enter this code in the trade:`;
     const lasts = `It works for ${SIGN_IN.codeMinutes} minutes.${c.why}`;
-    const notYou = `If this isn't you, don't enter the code or give it to anyone. Change your password in Settings and email ${SUPPORT_EMAIL}.`;
+    const notYou = `If this isn't you, don't enter the code or give it to anyone. ${password ? `Change your password in Settings and email ${SUPPORT_EMAIL}.` : `Email ${SUPPORT_EMAIL} and we'll help you secure your account.`}`;
     return {
       subject: "Is this you trading?",
       text: `Is this you trading?\n\n${came} ${c.shown}\n\n${lasts}\n\n${notYou}`,

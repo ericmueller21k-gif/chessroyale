@@ -11,4 +11,7 @@ Calls made:
 - The friend sees only "Not ready".
 - The card covers the locker's first row, and the locker is greyed until the code is in, so nothing moves. A short phone's page scrolls until the
   whole card shows.
+- While a check holds a trade, the receiver's Ready on it is cleared, and both confirmations. Passing the check in one trade never finishes
+  another by what was pressed before.
+- A code already sent that still works is said to its owner only, so the card opens ready for it.
 - Each check is kept `keepDays` (400), as a trade's record is. The Payments tab lists accounts with two or more in 30 days. The list stops nobody.
