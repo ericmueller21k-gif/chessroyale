@@ -1807,6 +1807,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   **Turnstile's check takes no room**: built and tested here, waits as `notes/briefs/turnstile-room.patch.md` until #1837 is in, then its own PR (sign-in: a
   quick independent read). **Trade check**: built on `claude/trade-check-in`, pictures sent to Eric 19:00Z; its author makes Cancel/Ready's row solid, then a
   fresh helper reviews it (`notes/briefs/trade-check-in-review.md`), then PR. Languages helper at work.
+- **Dec 25, 19:35Z.** #1837 merged (72739d0a7) and LIVE (plain backgrounds, bigger board). **Turnstile is ON** (Eric added both keys; public key 24 letters; its
+  secret half is proved only by a real sign-up or an emailed code going through). **#1838** (the check takes no room; full run; delta read by the
+  reviewer session_01JuCWRvEh2vUyitgULgMNtb) waits for green. Trade check: review found no blocker; its author fixes five small findings, then a delta read,
+  then PR with `full-e2e`. The setup page names the `Scripts` token (Client ID 52123888…) and says where Turnstile's two codes come from.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).

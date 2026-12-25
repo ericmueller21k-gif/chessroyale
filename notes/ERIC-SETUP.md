@@ -49,3 +49,5 @@ The pages must show no blank for these. Don't ask him about them again until the
 - **The copyright agent's P.O. box and phone**, on the site and in the US Copyright Office's directory (an amendment, $6). When: before
   leaning on the DMCA's protection against claims over what players draw, best once strangers are playing.
 - **Contact's postal address and phone** (some Canadian provinces' online sale rules): dropped before launch, Dec 2.
+- Dec 25 (19:16Z): **Turnstile is ON** on the live site. Eric had first pasted the names as the values (our page never said Cloudflare makes the two codes;
+  it does now). Both are saved as Secrets, which works. Ticked. Still to prove: one real sign-up or emailed code getting through.
