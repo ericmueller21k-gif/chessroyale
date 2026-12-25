@@ -7,7 +7,7 @@ import { aCrate, listed, offerWords, percent, wordsOf } from "../i18n/shop-parts
 import { Fit } from "../components/Fit.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerOnSale, shopItem, shopOffersPack, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerOnSale, shopItem, shopOffersPack, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, accountUnknown, buyCrateKey, buyShopCrate, buyShopItem, discounted, itemPrice, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -109,8 +109,8 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
       </div>
       {/* (The Shop's and the Locker's own backgrounds, the Crates tab's soft fade and checks in their own colors (Eric, Dec 13: mint to
           peach for the Shop, sunrise gold for the Locker; "we'll give it a whirl"; the Champions tab, rose to blue). The Crates tab paints its own.
-          All four are plain since Dec 22: SHOP_TAB_COLORS.) */}
-      {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${!SHOP_TAB_COLORS ? "plain" : area === "shop" ? "mint" : area === "champions" ? "rose" : "gold"}`} aria-hidden="true" />}
+          All four are plain since Dec 22: SHOP_COLORS.) */}
+      {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${!SHOP_COLORS ? "plain" : area === "shop" ? "mint" : area === "champions" ? "rose" : "gold"}`} aria-hidden="true" />}
       {/* (The shop resting, a kill switch: the shop and crates say so; your locker stays.) */}
       {area !== "locker" && isPaused("shop") ? (
         <p class="shop-note">{t("shop.resting")}</p>

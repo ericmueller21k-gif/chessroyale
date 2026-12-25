@@ -357,8 +357,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   links go, its results stay under `deleted`, a fair-play file only if banned or in review), at most `GUEST.purgePerRun` (100) a run, each
   batch refused by its guard if the guest came back meanwhile. A new account is called "Player" until its owner picks
   a name (never a Google name or the start of an email).
-- **The privacy policy, terms and copyright page** (`/privacy`, `/terms`, `/copyright`, `screens/Legal.tsx`) are drafts
-  written from the code, with the decisions still to make at the top. They list every kind of personal data the game keeps, why and for how long:
+- **The privacy policy, terms and copyright page** (`/privacy`, `/terms`, `/copyright`, `screens/Legal.tsx`) are written
+  from the code; no blank or draft mark shows on them, and what's left to add is in docs/launch-checklist.md, "The legal pages, later" (Dec 25). They list every kind of personal data the game keeps, why and for how long:
   a PR that stores something new, or keeps it for a different time, changes the policy in the same PR. Linked from the
   landing page's footer and the Handbook.
 - **Friends and invites** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md)): signed-in accounts only where signing in is

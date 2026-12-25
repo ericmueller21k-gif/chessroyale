@@ -17,6 +17,7 @@ import {
   type TradeView,
   type TradeWhys,
   type TraderHold,
+  SHOP_COLORS,
 } from "@chessroyale/core";
 import { BackButton } from "./FrontDoor.tsx";
 import { Fit, FitWords, useFitRows } from "./Fit.tsx";
@@ -238,7 +239,7 @@ export function TradePage(p: TradePageProps) {
   useFitRows(page, [...trade.give, ...trade.get, ...p.mine].map((it) => it.id).join());
   return (
     <div class="screen shop trade-page" ref={page}>
-      <div class="area-backdrop crates-backdrop crates-bg-gold" aria-hidden="true" />
+      <div class={`area-backdrop crates-backdrop crates-bg-${SHOP_COLORS ? "gold" : "plain"}`} aria-hidden="true" />
       <div class="trade-head">
         <BackButton onClick={p.onBack} />
         <h1>{gift ? t("trades.giftTo", { name }) : received ? t("trades.giftFrom", { name }) : t("trades.with", { name })}</h1>
@@ -442,7 +443,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
       <PageLayer label={t("trades.trade")} testid="trade-layer" inColumn={framed} onClose={onClose}>
         <Frame framed={framed}>
           <div class="screen shop trade-page">
-            <div class="area-backdrop crates-backdrop crates-bg-gold" aria-hidden="true" />
+            <div class={`area-backdrop crates-backdrop crates-bg-${SHOP_COLORS ? "gold" : "plain"}`} aria-hidden="true" />
             <div class="trade-head">
               <BackButton onClick={onClose} />
               <h1>{t("trades.trade")}</h1>

@@ -6,9 +6,8 @@ import { BackButton } from "../components/FrontDoor.tsx";
 import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
 import { handbookTarget, pageOf } from "../handbook/route.ts";
 import type { Block, Inline } from "../handbook/markdown.ts";
-import { useAccount } from "./Profile.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
-import { Contact, Draft, Privacy, Terms } from "./Legal.tsx";
+import { Contact, Privacy, Terms, Updated } from "./Legal.tsx";
 
 /**
  * The HunChess Handbook (Eric, Dec 1; it replaced the FAQ and the legal pages): Chess first, each live mode, bosses, fair play, crates,
@@ -226,7 +225,6 @@ function BackToTop() {
 
 export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => void; backLabel?: string }) {
   const page = useMemo(() => handbookPage(), []);
-  const admin = !!useAccount().profile?.admin;
   // Opens at the section its address names (a heading, an old FAQ link, /privacy, /terms, /copyright, /refunds, /prices, /contact), else at the top.
   useLayoutEffect(() => {
     const id = handbookTarget(location.pathname, location.hash, (x) => !!document.getElementById(anchor(x)));
@@ -281,13 +279,13 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
       {/* The privacy policy and the terms, word for word (screens/Legal.tsx); the credits close the terms. */}
       <section class="faq-section legal" aria-labelledby={anchor("privacy")} onClick={onLegalClick}>
         {sectionHead("privacy", t("handbook.privacy"), own)}
-        <Draft admin={admin} />
+        <Updated />
         <Privacy />
         {toContents}
       </section>
       <section class="faq-section legal" aria-labelledby={anchor("terms")} onClick={onLegalClick}>
         {sectionHead("terms", t("handbook.terms"), own + 1)}
-        <Draft admin={admin} />
+        <Updated />
         <Terms />
         <h3 id={anchor("credits")} class="faq-h3">
           {t("handbook.credits")}
@@ -299,7 +297,7 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
       </section>
       <section class="faq-section legal" aria-labelledby={anchor("contact")} onClick={onLegalClick}>
         {sectionHead("contact", t("handbook.contact"), own + 2)}
-        <Draft admin={false} />
+        <Updated />
         <Contact />
         {toContents}
       </section>
