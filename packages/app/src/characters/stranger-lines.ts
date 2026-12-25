@@ -20,9 +20,9 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
   smug: ["Back home, children play better.", "This is the strength of your world?", "Smaller than I feared."],
   rattled: ["Wait. That was real skill.", "So this world has teeth after all.", "My path is blurring. Why?"],
   power: ["Fire, then ice.", "Burn, and freeze.", "Ice first. The fire follows.", "Fire, then ice, and then nothing."],
-  powerHit: ["Frozen. Then gone.", "Hold still.", "The ring closes around you."],
+  powerHit: ["Frozen. Then gone.", "You can't outrun it.", "The ring closes around you."],
   ultimateWarn: ["Enough. Let me show you my world.", "You've earned a look at my world.", "Now you'll see where I come from."],
-  ultimate: ["Twin blades. One end.", "Two blades. Stand still.", "This ends it.", "Let my blades carry you home."],
+  ultimate: ["Both blades are for you.", "Two blades. Stand still.", "This ends it.", "Let my blades carry you home."],
   victory: ["Not you, then. I'll keep looking.", "Still not the one I came for.", "You were only a step toward home."],
   defeat: ["So the strength I felt was you.", "Hm. This world isn't so small after all.", "Strange. I wasn't meant to lose here."],
 };

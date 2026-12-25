@@ -1559,11 +1559,11 @@ export const MOO_PORTRAIT = { x: OX + 1, y: OY + 3, w: 44, h: 44 } as const;
  * Full Moon over. How often a moment speaks: MOO_CHANCE; a power's moment always has its line.
  */
 export const MOO_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonly string[]>> = {
-  entrance: ["Hi! I'm Moo, best friend. (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Moo, look! Little horses! (Moooo… {sparkle})"],
+  entrance: ["This is Moo, my best friend! (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Moo, look! Little horses! (Moooo… {sparkle})"],
   move: ["Ooh, good one, Moo!", "(Moo.)", "Easy does it, buddy.", "(Moo. {pawn})"],
   capture: ["We got one! (MOO! {sparkle})", "Sorry, little piece! (Moo.)", "(Moo! {heart})"],
   hurt: ["Hey! That one was ours! (Moo. {anger})", "Moo! Are you okay?! (…moo.)", "(MOO! {anger})"],
-  strike: ["Moonlight, coming down!", "(Moo! {sparkle})", "Sunbeam, for you! (Moo!)"],
+  strike: ["Moonlight, coming down!", "(Moo! {sparkle})", "Starlight, for you! (Moo!)"],
   power: ["Moonbeam! Stay right there, please.", "A little moonlight for you!", "Shhh. That one's napping. (Moo. {zzz})", "A little moon glow! (Moo. {moon})"],
   wax: ["Getting fuller! Feel it? (Mooo…)", "Half a moon! Halfway there! (Moo! {moon})", "Almost full! (Moo moo! {sparkle})"],
   thinking: ["Hmm… which one, Moo? (Moo. {pawn})", "Moo's chewing on it. (Moo. {grass})", "Hmm, hmm… (Moo? {question})"],

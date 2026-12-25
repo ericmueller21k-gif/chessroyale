@@ -5,7 +5,8 @@ import { deleteAccount, eraseClosed } from "../src/account-data.ts";
 import { handleStripeWebhook, returnCheck, startCheckout, sweepCheckouts } from "../src/checkout.ts";
 import { ledgerCheck } from "../src/ledger.ts";
 import { eraseAccount, liftHold, refundAll, refundOrder, reopen } from "../src/payments-admin.ts";
-import { answerBand, closedSignIn, orderNumber, refundCoins, retryRefunds, returnItem } from "../src/purchases.ts";
+import { closedSignIn, orderNumber, refundCoins, retryRefunds, returnItem } from "../src/purchases.ts";
+import { answerBand } from "./buying.ts";
 import { forgetTax, refundSender, signPayload, stripeClient } from "../src/stripe.ts";
 import { memoryDb } from "./memory-db.ts";
 import { Fault, STORY_MS, seedCrypto, seeded, seeds, Turns, type Rng } from "./story.ts";
@@ -305,7 +306,7 @@ class World {
   buy = async (u: User, pack: { id: string; cents: number }) => {
     // (The age question, answered as it comes up: someone back with a debt is asked once it's paid.)
     await answerBand(this.raw, u.id, "18+", "US", this.now);
-    return startCheckout(this.sql, this.client, u, { pack: pack.id, cents: pack.cents, request: `story-request-${++this.request}` }, { country: "US", paused: this.paused.on, onSale: true, origin: "https://hunchess.com", now: this.now });
+    return startCheckout(this.sql, this.client, u, { pack: pack.id, cents: pack.cents, request: `story-request-${++this.request}` }, { country: "US", region: null, paused: this.paused.on, onSale: true, origin: "https://hunchess.com", now: this.now });
   };
   async signIn(email: string): Promise<User | null> {
     if (await closedSignIn(this.sql, "email", email)) return null;

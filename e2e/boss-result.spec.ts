@@ -305,11 +305,15 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
     }
 });
 
+/** Home has read the quests, and this device keeps their counts: an end page shows the ones that went up since, so left sooner, it shows none. */
+const questsRead = (page: Page) => expect.poll(() => page.evaluate(() => localStorage.getItem("hunchess.quests.shown")), { message: "home's quests, read", timeout: 20_000 }).not.toBeNull();
+
 test("a raid's end page on a computer after a Last Stand, two quests done (Dec 24): Home is whole in the window with no scroll, and the boss keeps his size", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's layout");
   test.setTimeout(120_000);
   await page.goto("/");
   await asSignedIn(page);
+  await questsRead(page);
   await page.route("**/api/quests", async (route) => {
     const answer = await route.fetch();
     const json = await answer.json();
@@ -340,6 +344,7 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to 
   test.setTimeout(180_000);
   await page.goto("/");
   await asSignedIn(page);
+  await questsRead(page);
   await page.route("**/api/quests", async (route) => {
     const answer = await route.fetch();
     const json = await answer.json();

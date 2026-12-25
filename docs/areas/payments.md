@@ -189,7 +189,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   columns they set, so a new write in purchases.ts needs that rule checked by hand.
 - **Who may buy** (PR 6; core's `buyAnswer` is the whole rule, pure; the numbers in `PAYMENTS.buyers` and `PAYMENTS.hold`, every line
   a player can see in core's `BUY_LINES`): signed in; buying not paused; 16 or older by the age band; 16-17 at most $50 a buying
-  month; in the US or Canada; not held; not closed; not a closed account's email or Google id (`barred`, Dec 2). **`GET /api/buy`** (`buyStatus`, the one answer PR 7 renders): `line` (every
+  month; in the US or Canada, less two provinces; not held; not closed; not a closed account's email or Google id (`barred`, Dec 2). **`GET /api/buy`** (`buyStatus`, the one answer PR 7 renders): `line` (every
   Buy's greyed line, or null), `askBand` (a Buy asks the band question first; every pack tappable then), `held` (the line is a hold's:
   taps are counted), `leftCents` (16-17's money left this month, else null) and each pack with its own `line` (the account's, or the
   cap's when its price no longer fits, or null). The
@@ -204,7 +204,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
      reason, no date; a barred account's taps aren't counted);
   5. outside the US and Canada (`request.cf.country`; unknown: not sold): "Coin packs aren't sold in your country yet. You can still
      earn coins by playing.";
-  5b. the wallet below zero (Dec 3, the money review's issue 3; [2026-12-03-below-zero.md](../decisions/2026-12-03-below-zero.md)):
+  5a. a province in `PAYMENTS.buyers.notIn` (Dec 25: Saskatchewan and Manitoba, by `request.cf.regionCode`; a region not known: sold, as its country is;
+     [why](../decisions/2026-12-25-sales-tax.md)): "Coin packs aren't sold in your province yet. You can still earn coins by playing.";
+  5b. the wallet below zero (Dec 3, which also stops trading since Dec 25: [shop.md](shop.md); the money review's issue 3; [2026-12-03-below-zero.md](../decisions/2026-12-03-below-zero.md)):
      "You spent coins that were refunded or charged back, so your balance is below zero. Earn it back to buy again." (`BUY_LINES.belowZero`; the
      checkout's statement holds it too). A pack bought there would first pay the debt, so its card's 520 coins wouldn't be what it gave;
   6. the band question due (never answered, or an under-18 band 6 months after its answer): no line, `askBand`;

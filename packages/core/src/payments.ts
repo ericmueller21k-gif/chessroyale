@@ -165,6 +165,8 @@ export const BUY_LINES = {
   paused: pausedLine("payments"),
   young: `Buying coins is for players ${PAYMENTS.buyers.minAge} and older.`,
   country: "Coin packs aren't sold in your country yet. You can still earn coins by playing.",
+  /** In a province where packs aren't sold (PAYMENTS.buyers.notIn). */
+  province: "Coin packs aren't sold in your province yet. You can still earn coins by playing.",
   /**
    * The wallet below zero (Dec 3, the money review's issue 3: a chargeback took back coins already spent): a pack bought now would
    * first pay that back, so Buy is greyed until coins earned by playing have. It says why the count is below zero, on whichever account of
@@ -231,6 +233,8 @@ export interface BuyFacts {
   barred: boolean;
   /** `users.hold_until`: held while now is before it. */
   holdUntil: number | null;
+  /** The request's region in its country (`request.cf.regionCode`, "SK"), or null: not known, so the country alone decides. */
+  region: string | null;
   /** The wallet's coins: below zero after a chargeback took back coins already spent (Dec 3: no Buy until they're paid back). */
   coins: number;
   /** The request's country (`request.cf.country`, two capital letters), or null: unknown, so not sold. */
@@ -295,9 +299,11 @@ export function buyAnswer(f: BuyFacts, now: number): BuyStatus {
             ? BUY_LINES.held
             : !f.country || !PAYMENTS.buyers.countries.includes(f.country)
               ? BUY_LINES.country
-              : f.coins < 0
-                ? BUY_LINES.belowZero
-                : null;
+              : PAYMENTS.buyers.notIn.includes(`${f.country}-${f.region}`)
+                ? BUY_LINES.province
+                : f.coins < 0
+                  ? BUY_LINES.belowZero
+                  : null;
   const askBand = !account && bandDue(f.band, f.bandAt, now);
   const line = account ?? (!askBand && f.band === "under-16" ? BUY_LINES.young : null);
   const leftCents = !line && !askBand && f.band === "16-17" ? Math.max(0, PAYMENTS.buyers.minorCapCents - f.spentCents) : null;

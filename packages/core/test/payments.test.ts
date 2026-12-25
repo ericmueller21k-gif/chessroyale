@@ -251,7 +251,7 @@ describe("who may buy: the month, the lines, the rule", () => {
   });
 
   const now = Date.UTC(2026, 10, 26, 12);
-  const adult: BuyFacts = { onSale: true, signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, coins: 0, country: "US", minAge: 13, band: "18+", bandAt: now - DAY, spentCents: 0 };
+  const adult: BuyFacts = { onSale: true, signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, coins: 0, country: "US", region: null, minAge: 13, band: "18+", bandAt: now - DAY, spentCents: 0 };
   const lines = (s: BuyStatus) => s.packs.map((p) => p.line);
   const all = (line: string | null) => PAYMENTS.packs.map(() => line);
 

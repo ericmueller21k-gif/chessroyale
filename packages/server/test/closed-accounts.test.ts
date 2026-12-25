@@ -9,7 +9,8 @@ import { forgetLadderTops, ladderTop } from "../src/ladder.ts";
 import { forgetTopPlaces, rankedSummary } from "../src/ranked-schema.ts";
 import { rankedDownload } from "../src/ranked.ts";
 import { PAY_LINES, eraseAccount, handlePaymentsAdmin, reopen } from "../src/payments-admin.ts";
-import { answerBand, buyStatus, chargeback, closedBefore, creditPurchase, orderNumber, recordCheckout } from "../src/purchases.ts";
+import { chargeback, closedBefore, creditPurchase, orderNumber } from "../src/purchases.ts";
+import { answerBand, buyStatus, recordCheckout } from "./buying.ts";
 import { commitPartyFloor, preparePartyFloor, towerState } from "../src/tower.ts";
 import { memoryDb } from "./memory-db.ts";
 

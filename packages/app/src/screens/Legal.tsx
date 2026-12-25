@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SIGN_IN, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
-import { countryNames } from "../handbook/content.ts";
+import { countryNames, exceptRegions } from "../handbook/content.ts";
 
 /**
  * The privacy policy, the terms of service and Contact, the HunChess Handbook's last sections (screens/Handbook.tsx; /privacy, /terms and
@@ -611,7 +611,8 @@ export function Terms() {
           <a href="#hb-prices">Coins and prices</a>, and the <a href="#hb-refunds">refund policy</a> is part of these terms.
         </li>
         <li>
-          To buy coins, you must be signed in, {PAYMENTS.buyers.minAge} or older, and in {countryNames(PAYMENTS.buyers.countries)}. If
+          To buy coins, you must be signed in, {PAYMENTS.buyers.minAge} or older, and in {countryNames(PAYMENTS.buyers.countries)}
+          {exceptRegions(PAYMENTS.buyers.notIn, PAYMENTS.buyers.countries)}. If
           you're {PAYMENTS.buyers.minAge} or {PAYMENTS.buyers.adultAge - 1}, you can spend up to {dollars(PAYMENTS.buyers.minorCapCents)}{" "}
           before tax in each month, which starts at {XP.dayStartUtcHour}:00 UTC on the 1st. The first time you buy, we ask your birth month and year and keep only which of these
           groups you're in (if you're too young for an account, we close it), and we ask again every {PAYMENTS.buyers.askAgainMonths} months until you're {PAYMENTS.buyers.adultAge}.

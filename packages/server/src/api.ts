@@ -1382,7 +1382,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/buy/fake" && request.method === "POST") {
     if (checkoutKind(env as AdminEnv) !== "stand-in") return json({ message: "Not found" }, 404);
     const b = (await jsonBody(request)) as { pack?: unknown };
-    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv));
+    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv), regionOf(request));
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
   }
   // POST /api/buy/band {band}: the band question's answer ("under-16", "16-17" or "18+": the device works it out from a birth month and
@@ -1422,7 +1422,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!stripe) return json({ message: BUY_LINES.noCheckout }, 503);
     const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown };
     try {
-      const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now });
+      const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), region: regionOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now });
       return r.ok ? json({ url: r.url, session: r.session }) : json({ message: r.message, ...(r.reload ? { reload: true } : {}), ...(r.ended ? { ended: true } : {}) }, r.status);
     } catch (e) {
       if (!(e instanceof StripeError)) throw e;

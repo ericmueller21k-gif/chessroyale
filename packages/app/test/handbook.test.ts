@@ -336,7 +336,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
   it("the terms' Buying coins: who may buy, the monthly limit, the band asked again, chargebacks never contested, closing and the keep, every number from PAYMENTS", () => {
     const t = legal(Terms);
     const B = P.buyers;
-    expect(t).toContain(`To buy coins, you must be signed in, ${B.minAge} or older, and in the United States or Canada.`);
+    expect(t).toContain(`To buy coins, you must be signed in, ${B.minAge} or older, and in the United States or Canada, except in Saskatchewan or Manitoba.`);
     expect(t).toContain(`If you're ${B.minAge} or ${B.adultAge - 1}, you can spend up to ${dollars(B.minorCapCents)} before tax in each month, which starts at ${XP.dayStartUtcHour}:00 UTC on the 1st.`);
     expect(t).toContain(`we ask again every ${B.askAgainMonths} months until you're ${B.adultAge}.`);
     expect(t).toContain("We never contest a chargeback.");
@@ -474,6 +474,8 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
       expect(s).toContain(`again after ${TRADES.receivedDays} days`);
       expect(s).toContain(`${TRADES.sessionHours / 24} days after you sign in on it`);
       expect(s).toContain(`pauses for ${TRADES.wayInDays} days`);
+      expect(s).toContain(`A new account can trade ${TRADES.newAccountDays} days after it's made.`);
+      expect(s).toContain("the Claus Crate's items other than Santa's Board");
       const t = legal(Terms);
       expect(t).not.toContain("can't be sold, traded or exchanged");
       expect(t).toContain("Trades are final, and we can't undo one.");

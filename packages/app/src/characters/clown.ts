@@ -659,7 +659,7 @@ export const CLOWN_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonl
   entrance: ["Honk honk! Showtime!", "Step right up!", "Who ordered a clown?"],
   move: ["Boing!", "Hee hee!", "Your turn, chumps!", "Watch my feet!"],
   capture: ["Mine now! Honk!", "Into the hat it goes!", "Snatched it! Hee hee!", "Whoopsie! For me!"],
-  check: ["Honk! Check!", "Knock knock!", "Peekaboo, king!"],
+  check: ["Honk! Check!", "Knock knock!", "Yoo-hoo, king!"],
   hurt: ["Hey! That was mine!", "Ow! My nose!", "No fair!"],
   thinking: ["Eeny, meeny…", "Hmm, hmm, hmm…", "Spin the wheel…"],
   smug: ["Too easy!", "Is this chess or a circus?", "Boingo's on a roll!"],

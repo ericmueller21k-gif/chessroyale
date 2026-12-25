@@ -90,6 +90,7 @@
   "server.buy.paused": "Buying is paused for a moment.",
   "server.buy.young": "Buying coins is for players {age} and older.",
   "server.buy.country": "Coin packs aren't sold in your country yet. You can still earn coins by playing.",
+  "server.buy.province": "Coin packs aren't sold in your province yet. You can still earn coins by playing.",
   "server.buy.belowZero": "You spent coins that were refunded or charged back, so your balance is below zero. Earn it back to buy again.",
   "server.buy.held": "Purchasing isn't available on this account.",
   "server.buy.closed": "This account is closed. Questions: support@hunchess.com",

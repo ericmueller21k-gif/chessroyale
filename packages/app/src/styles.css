@@ -26604,10 +26604,13 @@ button.sq-tiny {
        (133 with room for other fonts) + `--es-b` × the scale, `--es-b` growing 44 a quest row (the Item scoresheets line counts as one):
        below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line). Nor
        more than the laptop's 0.92 times the column's width over its 340 px (`--es-wide`): in a 320 px column "+18 RP" ran past the edge.) */
-    --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
+    --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h) * var(--dv-k), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
     --len-a: calc(100cqw / var(--dv-k));
     --es-wide: calc(0.92px * tan(atan2(var(--len-a), 340px)));
-    --es-fit: max(0.55px, calc(((100cqh - 84px) / var(--dv-k) - 133px) / var(--es-b)));
+    /* (Safari, Dec 25: inside the panel's zoom it reads a `dvh` or `cqh` from outside it divided by the zoom. The height goes through
+       `--len-b`; the window's is times `--dv-k` above, which is over 1 only where the 768 px cap holds anyway.) */
+    --len-b: 100cqh;
+    --es-fit: max(0.55px, calc(((var(--len-b) - 84px) / var(--dv-k) - 133px) / var(--es-b)));
     --es-b: calc(372 + 44 * max(1, var(--es-rows, 1) + var(--es-foot, 0)));
   }
   .screen.game.dv-ended .dv-box > .dv-end-col:has(.es-q:nth-child(2 of .es-q)) {

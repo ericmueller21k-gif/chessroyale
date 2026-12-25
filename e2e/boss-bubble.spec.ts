@@ -37,13 +37,15 @@ for (const name of BOSSES) {
     const r = await page.evaluate(async (text) => {
       const say = (globalThis as { sayBoss?: (t: string) => boolean }).sayBoss;
       if (!say) return { missing: true };
+      // (The bubble up before it: Timber's longest line is one of his hellos, so that one can hold the same words, and it's on its way out.)
+      const before = document.querySelector(".bc-bar-bubble");
       say(text);
       // (Waits until the line is up, typed out and laid out.)
       const until = performance.now() + 4000;
       let el: HTMLElement | null = null;
       while (performance.now() < until) {
         el = document.querySelector<HTMLElement>(".bc-bar-bubble");
-        if (el && el.getAttribute("aria-label") === text) break;
+        if (el && el !== before && el.getAttribute("aria-label") === text) break;
         await new Promise((r) => requestAnimationFrame(() => r(null)));
       }
       await document.fonts.ready;

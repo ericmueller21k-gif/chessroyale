@@ -4,7 +4,8 @@ import { NOT_ON_SALE, SPEND_RETRY, buyShopCrates, createGuest, ensureSchema, gra
 import { openCrate } from "../src/locker.ts";
 import { openBossCrate } from "../src/boss-tokens.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
-import { answerBand, coinSplit, creditPurchase, recordCheckout } from "../src/purchases.ts";
+import { coinSplit, creditPurchase } from "../src/purchases.ts";
+import { answerBand, recordCheckout } from "./buying.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**

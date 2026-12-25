@@ -1133,7 +1133,9 @@
   --rd-hop: 1.13;
   /* (His box, `--rd-bw` about his feet, keeps inside the row as well as his drawing: the second fit is for a boss drawn less than half his box
      left of his feet (Hollow, Dec 5: his box 0.25 px past the gutter at 390 once your pawn's hop took its room).) */
-  --len-a: 100cqw;
+  /* (Safari hands a registered length over times the page's zoom, a computer's column here (Dec 25): `--len-b` over 1px is that zoom, 1 elsewhere.) */
+  --len-b: 1px;
+  --len-a: calc(100cqw / tan(atan2(var(--len-b), 1px)));
   --rd-k: min(
     var(--rd-kmax),
     tan(atan2(var(--len-a) - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px)),
@@ -1495,13 +1497,15 @@
      touching the next row's).) */
   .dv-end-col .es-q-pic {
     --len-a: var(--es-u);
-    zoom: tan(atan2(var(--len-a), 1px));
+    --len-b: 1px;
+    zoom: tan(atan2(var(--len-a), var(--len-b)));
   }
   /* (So are the Item scoresheets line at the quest box's foot, which took a row's place but kept its 38 px, out of the card on a short
      column, and the row of links under Home: the column's height then fits its content at every scale, styles.css `--es-b`.) */
   .dv-end-col .ss-end-line {
     --len-a: var(--es-u);
-    zoom: tan(atan2(var(--len-a), 1px));
+    --len-b: 1px;
+    zoom: tan(atan2(var(--len-a), var(--len-b)));
   }
   .dv-end-col .dv-end-links,
   .dv-end-col .dv-end-link {
@@ -1519,7 +1523,8 @@
     width: calc(100% - 6px);
     margin: 0 4px 0 2px;
     --len-a: var(--es-u);
-    zoom: tan(atan2(var(--len-a), 1px));
+    --len-b: 1px;
+    zoom: tan(atan2(var(--len-a), var(--len-b)));
   }
   .dv-end-col .es-cs-text {
     row-gap: 2px;

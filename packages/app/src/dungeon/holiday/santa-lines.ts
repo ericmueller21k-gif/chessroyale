@@ -82,7 +82,7 @@ export const SANTA_MISSING_LINES = {
 export const SANTA_ARRIVAL: readonly string[] = [
   "The storm turns most people back. I let it, because I don't care for visitors.",
   "I have watched chess played in every home in the world, for longer than anyone has kept count.",
-  "Nobody has ever walked back down this path with a win. Come closer and find out why.",
+  "Very few walk back down this path with a win. Come closer and find out why.",
 ];
 
 /**

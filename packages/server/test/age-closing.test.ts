@@ -6,7 +6,8 @@ import { handleAccountApi } from "../src/api.ts";
 import { friendsState, searchPlayers } from "../src/friends.ts";
 import { claimIfFree } from "../src/names.ts";
 import { PAY_LINES, eraseAccount, findAccount, reopen } from "../src/payments-admin.ts";
-import { answerBand, buyStatus, chargeback, closedBefore, creditPurchase, recordCheckout } from "../src/purchases.ts";
+import { chargeback, closedBefore, creditPurchase } from "../src/purchases.ts";
+import { answerBand, buyStatus, recordCheckout } from "./buying.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**

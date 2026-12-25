@@ -14,7 +14,7 @@ export const KING_POWER_LINES: PowerLines = {
   pie: ["Is that custard? On my good cape?"],
   spin: ["Which way is up? Never mind. Fight!"],
   // Grex
-  spark: ["Who gave the lizard fireworks?"],
+  spark: ["Who gave the giraffe fireworks?"],
   fireproof: ["Fireproof? That is hardly fair."],
   // Hollow
   dark: ["I'm not afraid of the dark. Much."],
