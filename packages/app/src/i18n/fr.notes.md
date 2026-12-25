@@ -40,7 +40,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | Auto chess | Auto chess | the genre's name in French too |
 | 1 v 1 | 1 V 1 / 1 v 1 | unchanged |
 | board | plateau | shorter than "échiquier" |
-| email | mail | |
+| email | e-mail | |
 | square | case | |
 | piece | pièce | |
 | pawn | pion | |
@@ -61,8 +61,113 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | sign in / sign out | se connecter / se déconnecter | |
 | report (a player) | signaler | |
 | tap | touchez | |
-| On / Off | Activé / Désactivé | |
+| On / Off | Activé / Désactivé | Oui / Non on the match menu's small switches |
 | Light / Dark (theme) | Clair / Sombre | the usual French labels for a theme |
+
+## Glossary, Dec 24: every other screen
+
+Typography: a no-break space (U+00A0) before `: ; ? ! »` and after `«`; the straight apostrophe `'`. The narrow no-break space (U+202F) isn't
+in the fonts.
+
+**Money and things**
+
+| English | French | Note |
+| --- | --- | --- |
+| coins | écus | "pièces" are the chess pieces, and "jetons" are tokens |
+| gold (Auto chess) | or | |
+| token | jeton | boss token = jeton de boss |
+| key, crate key | clé, clé de caisse | |
+| boss crate | caisse de boss | the crates' own names stay English |
+| odds | chances | |
+| Locker | Casier | |
+| inventory | inventaire | |
+| ride | monture | a rider with no boss = monture sans boss |
+| etching | gravure | |
+| not tradeable | lié à vous | "Non échangeable" ran wider than "Not tradeable" |
+| forge | forge | |
+| trade | échange | |
+| purity | pureté | |
+| board (a skin), slots | Plateau, Tête, Face, Skin, Arme, Selle, Tenue | the Locker's tab for boards is "Damier"; a ride is a "monture" in every sentence |
+| Common to Transcendent | Commun, Inhabituel, Rare, Épique, Légendaire, Mythique, Transcendant | rarities; "Peu commun" ran wider than "Uncommon" |
+| Forge tiers | Argent, Or, Platine, Transcendant | |
+
+**Ranks:** Placement, Bois, Argent, Or, Parangon, Illustre, Sublime, Radieux, Nacré, Transcendant. RP and Elo stay.
+**Difficulty:** Très facile, Facile, Moyen, Difficile, Très difficile.
+
+**A match**
+
+| English | French | Note |
+| --- | --- | --- |
+| match, game | partie | |
+| round | manche | the Weekly Cup's: ronde, the tournament word |
+| stage | étape | |
+| out | éliminé | |
+| a cut, the cut line | élimination, seuil | |
+| power-up | joker | |
+| spectate | regarder | |
+| leave (counted against you) | départ | |
+| resign | abandonner | "Vous abandonnez" heads the end page |
+| Victory!, Defeat | Victoire, Perdu | "Défaite" ran wider; it stays in sentences |
+| a draw | nulle | |
+| White, Black | les Blancs, les Noirs | |
+| blunder, brilliant | gaffe, brillant | |
+| loss per move | perte par coup | "Points perdus par coup" heads the end page's table, whose columns share one width |
+| bank (of time) | réserve | |
+| extra time | temps bonus | |
+| streak | série | |
+| check in, register | confirmer, s'inscrire | |
+| bye | exempt | |
+| standings, leaderboard | classement | |
+| mute | rendre muet | undone: réactiver |
+| coin toss | tirage au sort | |
+
+**Squads:** Relais, Duos, Vote d'équipe, Mercenaires. Same-move token = jeton Même coup; Time chip = jeton Temps; jeton Stockfish; shield =
+bouclier; block = blocage; sudden death = mort subite; bracket = tableau. The squads: Tours, Preux, Fous, Dames, Rois, Pions, Forts, Trônes
+(Cavaliers, Remparts and Couronnes ran wider than Knights, Towers and Crowns).
+
+**Auto chess:** HP = PV; bench = banc; reroll = relancer; lock in = valider; planning = préparation.
+
+**Places:** Holiday Dungeon = Donjon des fêtes; The Colosseum = Le Colisée; claw machine = machine à pince; the town square = la grand-place. A
+boss's building is its kind, then the boss: Cirque de Babur, Galerie de Smudgy. minion = sbire, sidekick = acolyte.
+
+**The Battle Tower:** floor = étage; run, climb = montée; clerk = guichetier; life = vie; Loss {last} = la défaite nº {last}. Its items: Bloc Dé,
+Temps bonus, Longue-vue, Purification, Chut, Pion bonus, Départ lent, Frappe bonus, Barrage, Gel, Berceuse, Boss endormis, Paire de pions,
+Second baroud, Fou de renfort, Cavalier du retour, Boule de cristal, Tour de réserve, Vie bonus, Retour de la dame.
+
+**Boss powers**
+
+| English | French |
+| --- | --- |
+| strike, Last Stand | Frappe, Baroud |
+| ultimate, rage | ultime, rage |
+| Funhouse, Big Top Tower, toy block | Foire, Tour chapiteau, cube |
+| PIE!, Splat | TARTE !, Paf ! |
+| Big Bounce | Grand bond |
+| freeze, thaw, Super Freeze | gel, dégel, Super gel |
+| burnt, charred | brûlé, noirci |
+| Roman Candle | Chandelle romaine |
+| Lights Out (darkness) | Extinction (ténèbres) |
+| Board Saw, saw cut | Grande scie, coup de scie |
+| pull, showdown | traction, duel |
+| tusks, Mammoth Slam | défenses, Coup de mammouth |
+| leapfrog, bounce, Double hop | saute-mouton, rebond, Double saut |
+| Carrot Patch | Potager |
+| Repaint | Coup de pinceau |
+| Full Moon, Watering, Hoops | Pleine lune, Arrosage, Cerceaux |
+| draft, folded, Crease, revision | ébauche, plié, Pli, correction |
+| Gnaw | Grignotage |
+| Time Scramble, Scramble Rush | Zeitnot, Grand rangement |
+| Gold Plate, dough | Plaqué or, pâte |
+| The Fall | la Chute |
+| Storm of Two Worlds, Gravity Well, Soul Blade | Tempête des deux mondes, Puits de gravité, Lame d'âme |
+| snowball, Avalanche | boule de neige, Avalanche |
+| Scatter shot, Beam, Shields, Rapid fire, Lock-on Shot, Dodge | Tir dispersé, Rayon, Boucliers, Tir rapide, Tir verrouillé, Esquive |
+
+A piece's name arrives in `{piece}` and may be masculine or feminine (le cavalier, la dame), so a sentence never gives it an article or an
+adjective: "Votre {piece} gèle", "Gel : {piece}". Chub & Chirp are two, so their verbs are plural.
+
+**The server's lines:** a refusal says what happened, then what to do ("Réessayez."). checkout = paiement; charged back = contesté auprès de
+la banque; "isn't set up" = "n'est pas en place".
 
 ## Once left out, now in (Dec 18)
 
@@ -98,7 +203,6 @@ screen-reader label, and `queue.leaveParty` the party's back arrow's.
 - `queue.tapToInvite`: "invite friends" became "inviter".
 - `queue.classic`: "Classique ({size})" in place of "{size} players".
 - `queue.exitKeep`, `queue.exitLeave`: "Garder ma place" and "Quitter la file", without "Exit," in front.
-- `queue.invited`: "Invités: {names}" without the space French puts before a colon, to fit.
 
 ## How it was checked
 
@@ -108,3 +212,8 @@ no scene to open yet, so its strings are checked by character count only.
 
 Dec 18, with the keys once left out: the guard as it changed that day (no box bigger than its English, nothing reaching out of its box)
 passed for French at every key size. The queue still has no screen the guard opens; its buttons are `Fit` labels.
+
+Dec 24, every other screen: the five guard specs in French at every key size, and stills of a 50 v 50, a boss battle, Squads' votes, the
+Colosseum, Chess Town with a shop, and sign-in up to the birth date. What the guard still reports can't be fixed here: a word whose
+neighbor is shorter than the English one ("Or III", "7e", "Niv. 1/5"), "Game played" in the test scenes, the landing page's "Escouades"
+chip, "Épique" and the color names, and one or two pixels on "Ginger gagne", "Vous abandonnez" and the Locker's tabs.
