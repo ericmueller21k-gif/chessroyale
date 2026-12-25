@@ -1,4 +1,4 @@
-import { useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { ChatText } from "../chat-emoji.tsx";
 import { medalOf, type Standing } from "../game.ts";
 import type { ChatFloat } from "../chat.ts";
@@ -189,6 +189,13 @@ export function RaceTower({
   const head = useRef<HTMLDivElement>(null);
   const fits = lang() === "en" ? undefined : "";
   useFitLines(head, `${lang()} ${mini} ${bank} ${avg}`, 6);
+  // (Nothing slides until the list has been painted once: its first height comes before its box is measured (MiniTower), and it opened
+  // from one row over half a second, Dec 24. Two frames, as the box's first measures land inside the first.)
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = list.current!;
+    requestAnimationFrame(() => requestAnimationFrame(() => (el.dataset.painted = "")));
+  }, []);
   // (Your row with its real place in this list: Eric, Dec 2.)
   const mine = pin ? standings.map((s, i) => ({ ...s, rank: i + 1 })).find((s) => s.isYou) : undefined;
 
@@ -215,7 +222,7 @@ export function RaceTower({
         </div>
       )}
       <div class={pin ? "tower-scroll" : "tower-list"}>
-        <div class="tower-rows" style={{ height: `${y}px` }}>
+        <div class="tower-rows" ref={list} style={{ height: `${y}px` }}>
           {gaps.map((g) => (
             <div key={`gap${g}`} class="tower-gap" style={{ transform: `translateY(${g}px)` }}>
               ⋯

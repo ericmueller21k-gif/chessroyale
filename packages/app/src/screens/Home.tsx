@@ -1,5 +1,5 @@
 import { restLine } from "../rest-words.ts";
-import { Fit } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { asEnglish, lang, t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
@@ -998,8 +998,11 @@ export function HomeScreen({
   const questsLabel = t(questsOn === false ? "menu.questsSignIn" : "home.quests");
   // The day streak (Dec 4; StreakTrack.tsx): in the Quests pop-up, and its flame and day count on the Quests entry.
   const streak = yourStreak(profile?.streak);
+  // (A long name in smaller text, never cut: on the small card beside the queue it was "Gwendolyn Moo…", Dec 24.)
+  const heroCard = useRef<HTMLElement>(null);
+  useFitLines(heroCard, `${name} ${queueing} ${side}`);
   const hero = (
-    <section class="fd-hero" aria-label={t("common.you")}>
+    <section class="fd-hero" ref={heroCard} aria-label={t("common.you")}>
       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
           pawn comes first here, as the queue's small card has it beside the pawn.) */}
       <div class="fd-hero-in">
@@ -1018,7 +1021,7 @@ export function HomeScreen({
         </span>
         <div class="fd-hero-text">
           <button type="button" class="fd-hero-namebtn" aria-label={t("home.viewYourProfile")} onClick={onName}>
-            <span class={name.length > 10 ? "fd-hero-name long" : "fd-hero-name"}>{name}</span>
+            <span class={name.length > 10 ? "fd-hero-name long" : "fd-hero-name"} data-fit={queueing || undefined}>{name}</span>
             <span class="fd-hero-sub">
               {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
               {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">

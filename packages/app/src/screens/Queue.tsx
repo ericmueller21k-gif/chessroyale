@@ -1,5 +1,5 @@
 import { Component } from "preact";
-import { t } from "../i18n/index.ts";
+import { lang, t } from "../i18n/index.ts";
 import { Fit, useFitLines } from "../components/Fit.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
@@ -322,15 +322,18 @@ export function QueueScreen({
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
   // filled) or a member's greyed "Waiting for <leader>" (never hidden). Under it, greyed, that party matches aren't ranked
   // (CROWD_PARTY.ranked: the fix round of #747, M3), on every one of its screens, so nothing moves.
+  // (A long name in smaller text, never cut: "Waiting for Gwendolyn Moo…", Dec 24.)
+  const partyButtons = useRef<HTMLDivElement>(null);
+  useFitLines(partyButtons, `${lang()} ${party?.leaderName} ${party?.leading}`);
   const partyRow = party && (
     <div class="fd-party-actions">
-      <div class="fd-party-row">
+      <div class="fd-party-row" ref={partyButtons}>
         <FdButton class="fd-party-leave" onClick={party.onLeave}>
           <Fit k="queue.leave" />
         </FdButton>
         {!party.leading ? (
           <FdButton class="fd-party-go" disabled>
-            {t("queue.waitingFor", { name: party.leaderName })}
+            <span class="fd-party-wait" data-fit>{t("queue.waitingFor", { name: party.leaderName })}</span>
           </FdButton>
         ) : idle ? (
           <FdButton primary class="fd-party-go" onClick={party.onFind}>
@@ -424,10 +427,12 @@ function partyTitle(p: QueueParty): string {
   return t("queue.partyCount", { party: p.leading ? t("queue.yourParty") : t("queue.theirParty", { name: p.leaderName }), n, max: CROWD_PARTY_MAX });
 }
 /** A computer's card sub line: who's in with you, who's invited. */
-function partySub(p: QueueParty): string {
+export function partySub(p: QueueParty): string {
   const { friends, invited } = partyNames(p);
-  if (!friends.length && !invited.length) return t("queue.justYou");
-  return [friends.length ? t("queue.with", { names: friends.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
+  // (A member's names the leader first: in a party of two it said "Just you", Dec 24.)
+  const others = [...(p.leading ? [] : p.slots.flatMap((x) => (x.kind === "friend" && x.lead ? [x.name] : []))), ...friends];
+  if (!others.length && !invited.length) return t("queue.justYou");
+  return [others.length ? t("queue.with", { names: others.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
 }
 /**
  * A phone's one line under the grid: who's in and who's invited (leading, Find match says the rest); a member's starts with who

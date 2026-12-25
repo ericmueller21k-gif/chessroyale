@@ -92,8 +92,8 @@ export function EndHeadline({ title, en, line, lineEn = line, tone, plain = fals
 
 // ---- The bosses, 1-2-1 ----
 
-/** The lineup's box (px): its size, its row's height with your pawn, the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
-const LINEUP = { w: 220, h: 104, row: 108, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
+/** The lineup's box (px): its size, its row's height with your pawn, what the gap and your pawn add to its width (end-screen.css), the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
+const LINEUP = { w: 220, h: 104, row: 108, you: 92, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
 const overOf = (result: EndTone) => (result === "win" ? "crowd" : result === "loss" ? "boss" : "draw");
 
 type Box = { top: number; bottom: number; left: number; right: number };
@@ -191,10 +191,11 @@ const MIN_DUO_PX = 65;
 export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly string[]; result: EndTone; hopAt: number; side?: "w" | "b" }) {
   const room = lineupRoom(names, result);
   const tall = LINEUP.row + room.top + room.bottom;
+  const wide = LINEUP.w + room.left + room.right + LINEUP.you;
   // (A climb's end on a phone, Dec 24: smaller by what its row of beaten bosses needs to stand whole above the button.)
-  const row = usePhoneRoom(".tw-climb-bosses", (el, h) => (el.style.zoom = h === null ? "" : String(Math.min(1, Math.max(MIN_DUO_PX, h) / tall))), [tall]);
+  const row = usePhoneRoom(".tw-climb-bosses", (el, h) => el.style.setProperty("--es-tall", h === null ? "1" : String(Math.max(MIN_DUO_PX, h) / tall)), [tall]);
   return (
-    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--duo-w": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
       <BossLineup names={names} result={result} room={room} />
       <EndPawn hopAt={hopAt} side={side} />
     </div>

@@ -305,6 +305,37 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
     }
 });
 
+test("a raid's end page on a computer after a Last Stand, two quests done (Dec 24): Home is whole in the window with no scroll, and the boss keeps his size", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's layout");
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await asSignedIn(page);
+  await page.route("**/api/quests", async (route) => {
+    const answer = await route.fetch();
+    const json = await answer.json();
+    for (const q of json.quests.slice(0, 2)) q.progress = Math.min(q.target, q.progress + 1);
+    await route.fulfill({ response: answer, json });
+  });
+  for (const boss of ["gingerbread", "stranger"])
+    for (const [width, height] of [[1280, 600], [1366, 768], [1536, 730], [1886, 959]] as const)
+      for (const chat of ["", "&chat"]) {
+        const at = `${boss}${chat} at ${width} × ${height}`;
+        await page.setViewportSize({ width, height });
+        await page.goto(`/?scene=raid&stand&boss=${boss}${chat}`);
+        await expect(page.locator(".results-top > .ls-card"), at).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByTestId("es-q"), at).toHaveCount(2, { timeout: 20_000 });
+        const m = await page.evaluate(() => {
+          const top = document.querySelector(".results-top")!;
+          const home = [...top.querySelectorAll(".actions .btn")].map((b) => b.getBoundingClientRect().bottom);
+          return { home: Math.max(...home), chat: top.querySelector(".qchat-page")?.getBoundingClientRect().top ?? Infinity, boss: top.querySelector(".results-duo .boss-char")!.getBoundingClientRect().height };
+        });
+        expect(m.home, `${at}: Home's foot`).toBeLessThanOrEqual(Math.min(height, m.chat));
+        if (!chat) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${at}: no scroll`).toBeLessThanOrEqual(1);
+        // (He and your pawn shrink only with the whole column: his least height is a share of the window's.)
+        expect(m.boss, `${at}: his height`).toBeGreaterThan(height * (boss === "stranger" ? 0.2 : 0.11));
+      }
+});
+
 test("a phone's end pages with two quests done (Dec 24): Play again, or Back to the tower, whole on the screen with no scroll at 440 × 786, 390 × 664 and 360 × 640; no box over another", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/");
@@ -346,4 +377,25 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to 
         expect(over, `${at}: boxes over each other`).toEqual([]);
       }
     }
+});
+
+test("the Battle Tower's end pages on the narrowest phones (Dec 24: your pawn stood 20 to 25 px past the edge at 320 px): nothing past either side, no sideways scroll; at 360 px the figures keep their size", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  for (const [width, height] of [[320, 568], [340, 640], [360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const scene of ["tower-floor", "tower-loss-dough", "tower-win-ginger", "tower-party"]) {
+      const at = `${scene} at ${width} × ${height}`;
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(".es-duo .es-pawn"), at).toBeVisible({ timeout: 20_000 });
+      const seen = await page.locator(".es-duo").evaluate((row) => {
+        const you = row.querySelector(".es-pawn")!.getBoundingClientRect();
+        return { left: row.querySelector(".es-lineup")!.getBoundingClientRect().left, right: you.right, sideways: document.scrollingElement!.scrollWidth - innerWidth, size: you.width / 70 };
+      });
+      expect(seen.left, `${at}: ${JSON.stringify(seen)}`).toBeGreaterThanOrEqual(0);
+      expect(seen.right, `${at}: ${JSON.stringify(seen)}`).toBeLessThanOrEqual(width - 13);
+      expect(seen.sideways, at).toBeLessThanOrEqual(0);
+      // (Only the px that are missing: 292 of 317 at 320 px, with three bosses.)
+      expect(seen.size, `${at}: your pawn's size`).toBeGreaterThan(width === 360 ? 0.99 : 0.91);
+    }
+  }
 });

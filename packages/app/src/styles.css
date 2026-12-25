@@ -1695,6 +1695,11 @@ p {
   background-color: #101216;
   z-index: 1;
 }
+/* (Its first frames: RaceTower sets `data-painted`.) */
+.tower-rows:not([data-painted]),
+.tower-rows:not([data-painted]) > .tower-row {
+  transition: none;
+}
 .tower-row:nth-child(odd) {
   background-image: linear-gradient(rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.025));
 }
@@ -24755,6 +24760,10 @@ button.sq-tiny {
   text-overflow: ellipsis;
   text-align: left;
 }
+/* (A fitted name is as wide as its row anyway; the cap would hide from Fit.tsx that it's too long.) */
+.fr-row-text .fr-name[data-fit] {
+  max-width: none;
+}
 .fr-status {
   font-size: 12.5px;
   color: var(--fd-muted);
@@ -34664,6 +34673,11 @@ body.cs-on .mm-scrim {
   flex: none;
   min-width: 110px;
 }
+.fd-party-wait {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .fd-party-go {
   flex: 1;
   min-width: 0;
@@ -34677,6 +34691,9 @@ body.cs-on .mm-scrim {
   }
   .fd-party-leave {
     min-width: 84px;
+  }
+  .fd-party-row .fd-party-go {
+    padding-inline: 3px;
   }
 }
 .fd-party-note {
