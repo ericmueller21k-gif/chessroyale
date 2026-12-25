@@ -44,7 +44,7 @@ I can't see the dashboards, so some of these may be done already.
 2. In Stripe, turn on email receipts for successful payments and refunds.
 3. In Stripe's payment methods, turn off Link, Klarna and bank payments. Leave cards, Apple Pay and Google Pay on.
 4. In Stripe Tax, turn tax on if you decide to collect it. The game adds tax only while it's active there.
-5. In Stripe's live mode, add a webhook to `https://hunchess.com/api/stripe/webhook` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`, `refund.failed` and `refund.updated`.
+5. In Stripe's live mode, add a webhook to `https://hunchess.com/api/stripe/webhook` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.funds_withdrawn`, `charge.dispute.closed`, `refund.failed` and `refund.updated`.
 6. In Cloudflare Access, let `/api/stripe/webhook`, `/refunds`, `/prices` and `/contact` through, if the site is still private then.
 7. In the Worker's variables, check that `TEST_SWITCHES` and `SALES_TEST` aren't set.
 8. Last, after the test sales are settled, replace `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with the live ones. A session then sets `PAYMENTS.live` after your OK.

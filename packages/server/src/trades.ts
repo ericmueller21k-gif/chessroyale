@@ -343,7 +343,8 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
      WHERE NOT EXISTS (SELECT 1 FROM trades WHERE ${between})
        AND (SELECT COUNT(*) FROM trades WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?3) < ?7
        AND (SELECT COUNT(*) FROM trades WHERE (a = ?2 OR b = ?2) AND status = 'open' AND updated_at > ?3) < ?7
-       AND NOT EXISTS (SELECT 1 FROM users WHERE id IN (?1, ?2) AND hold_until > ?6)`,
+       AND (SELECT COUNT(*) FROM users WHERE id IN (?1, ?2) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?6)) = 2
+       AND EXISTS (SELECT 1 FROM friends WHERE user_id = ?1 AND friend_id = ?2)`,
     userId,
     friendId,
     fresh,
@@ -354,7 +355,8 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
   );
   const t = await found();
   if (!t) {
-    // (A hold that started since the check above.)
+    // (Since the check above, a hold started, an account went or the two stopped being friends: Dec 24, each ends a pair's open trades, so
+    // none opens after it either.)
     const late = await refusal(sql, await party(sql, userId), await party(sql, friendId), ctx);
     if (late) return { ok: false, ...late };
     // (Who's full: you, or them (the review's L3: both sides' open trades count).)

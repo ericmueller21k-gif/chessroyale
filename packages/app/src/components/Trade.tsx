@@ -301,7 +301,7 @@ function FinalSheet(p: TradePageProps & { gift: boolean; received: boolean }) {
               <button type="button" class="fd-btn" onClick={() => (p.onFinalBack ? p.onFinalBack() : p.onReady(false))}>
                 {t("common.back")}
               </button>
-              <button type="button" class="fd-btn primary" disabled={p.busy || trade.confirmed.me || p.paused || !!p.hold} onClick={p.onConfirm}>
+              <button type="button" class="fd-btn primary" disabled={p.busy || (trade.confirmed.me && !trade.confirmed.them) || p.paused || !!p.hold} onClick={p.onConfirm}>
                 {p.received ? t("trades.acceptGift") : p.gift ? t("trades.sendGift") : t("trades.confirm")}
               </button>
             </>
