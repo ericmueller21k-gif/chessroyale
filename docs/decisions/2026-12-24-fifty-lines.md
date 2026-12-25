@@ -1,8 +1,9 @@
 # Fifty rewritten lines (Dec 24, 2026)
 
-Eric, asked "Should I put in all 50": "Yea fine to all". All 50 suggestions from the read-through of every spoken line are in as he saw
-them: 96 lines that were wrong for the speaker, British, a joke two characters shared, a repeat in one battle, or read like AI.
+Eric, asked "Should I put in all 50": "Yea fine to all". They're in, 94 of their 96 lines in the words he saw.
 
-**Call made:** Moo's greeting and Timber's "Measure twice…" are also said on the boss select stage, so both copies changed. The game skips
-a line already said by its exact words, so two versions could both be heard. Two questions, on Big Boy's repeats and Alfil's fusion lines,
-are still open, so those lines are unchanged.
+- **Two wait for Eric**, at their old words: the God King's "A loss, not the war." and the Storm Wizard's "All ice. Only the king can move."
+  Their new lines are too long for `champions.test.ts` (each champion's line stays close to the God King's length).
+- **Copies changed too,** so nobody hears two versions: Moo's and Timber's greetings on the select stage, Moo's in its building, and Babur's
+  "Another masterpiece." on the stage.
+- Three lines changed place in their lists for that same check. Lines are picked at random.
