@@ -706,6 +706,8 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 - Measure false bans before switching anything on: simulate every threshold change (catch rates per cheater type
   within 1, 2 and 5 matches; false flags and bans per 1,000 honest players at every strength).
 - Borderline cases go to review (a person), not a ban. A false ban of an honest player is the worst outcome.
+- Only a person changes a banned case, and a ban stands whatever arrives at the same moment: change a case through `setCase` or `raiseCase`
+  only. A row that goes with a case is written in `setCase`'s batch, and a decision made from an earlier read passes that case (Dec 24, `ban-stands.test.ts`, [2026-12-24-a-ban-stands.md](../decisions/2026-12-24-a-ban-stands.md)).
 - No invasive fingerprinting; admin emails live in a Worker variable or secret, never in the repo.
 - A ban means you can't sign in (Eric's rule: `docs/rules/eric.md`): a new way to sign in, or a new route outside the Worker's
   `route()`, goes through `signInBan` or the ban gate in the same PR.

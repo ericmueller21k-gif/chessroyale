@@ -1294,7 +1294,7 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
  */
 async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
-  if (pool.lockedAt !== null) return "none";
+  if (!pool || pool.lockedAt !== null) return "none";
   const pricing = { n: 0 };
   // (Every pool game since the pooling, however old: the release mustn't need ten solid games within 30 days (the delta review's D1); the
   // lock still reads only the last `windowDays` of them, in poolRead.)
@@ -1302,13 +1302,12 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
   const rating = pool.snap?.rating ?? games.at(-1)?.rating ?? null;
   const read = poolRead(games, rating, now, { again: pool.again, locked: false, mode: pool.mode }, pricing.n);
   if (read.action === "lock" && (await lockPool(sql, userId, now))) {
-    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ?", read.why, now, userId);
+    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ? AND status = 'pool'", read.why, now, userId);
     await logCase(sql, userId, "locked", "anticheat", `${read.why} (a person reviews them for a ban)`, now);
     return "lock";
   }
   if (read.action === "release") {
-    await setCase(sql, userId, "watch", "anticheat", read.why, now);
-    return "release";
+    return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
   }
   return "none";
 }

@@ -128,6 +128,12 @@ export interface Stmt {
 }
 export const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 
+/**
+ * Whether a batch was refused by its guard: a statement that writes a NULL into meta.value, which it can't hold, unless what the batch rests
+ * on is still so. Nothing of the batch was written.
+ */
+export const guardRefused = (e: unknown): boolean => /NOT NULL constraint failed: meta\.value/.test(String(e));
+
 /** The SQL interface over a D1 binding. */
 export function d1Sql(db: D1Database): Sql {
   return {
@@ -561,10 +567,8 @@ const latestResults = (sql: Sql, userId: string) =>
     userId,
   );
 
-/** Sets an account's ranking rating from its results again (after results are held or released by fair play). */
-export async function refreshRating(sql: Sql, userId: string): Promise<void> {
-  await sql.run(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId);
-}
+/** The write that sets an account's ranking rating from its results again (after results are held or released by fair play). */
+export const ratingAgain = (userId: string): Stmt => stmt(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId);
 
 const ready = new WeakSet<object>();
 /** The schema run on its way for each database, and when it started (ensureSchema). */
