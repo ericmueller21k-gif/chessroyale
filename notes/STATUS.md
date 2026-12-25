@@ -1802,6 +1802,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1836 (no blanks on the legal pages, light lane)**: run going, merge when clean.
 - **Trade check-in started:** session_01JuCWRs1ic9CAtvob3dcFb1, branch claude/trade-check-in; its mockup goes to Eric before merging, then an independent review.
 - **Languages started 18:19Z:** ONE helper for all five, session_01JuCWRtnGXsfP9u5UEav24e, branch claude/languages-in (brief languages-last.md, list languages-last-list.json: 296 new texts, 59 reworded, 102 gone). One PR, light lane. Both helper slots are taken (with trade check-in). Once it's in, every new English text needs its five translations: tell any helper then at work.
+- **Dec 25, 19:05Z.** No blanks (#1836) merged and live. **#1837** (Eric's message 81): shop colors off everywhere behind `SHOP_COLORS`, bigger board on a
+  phone's opening screen; it also carries the fix for main's red run on 3462bfee8 (battle-tower.spec.ts:329 sampled the blinking arrow too short a time).
+  **Turnstile's check takes no room**: built and tested here, waits as `notes/briefs/turnstile-room.patch.md` until #1837 is in, then its own PR (sign-in: a
+  quick independent read). **Trade check**: built on `claude/trade-check-in`, pictures sent to Eric 19:00Z; its author makes Cancel/Ready's row solid, then a
+  fresh helper reviews it (`notes/briefs/trade-check-in-review.md`), then PR. Languages helper at work.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
