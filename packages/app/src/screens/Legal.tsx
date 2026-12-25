@@ -619,7 +619,7 @@ export function Terms() {
 
       <h3>Open-source parts</h3>
       <p>
-        Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) run in your browser as separate programs under their own licenses, linked in
+        Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) run in your browser as separate programs under their own licenses, linked in{" "}
         <a href="#hb-credits">Credits and licenses</a>, below.
         Nothing here limits your rights under those licenses.
       </p>
