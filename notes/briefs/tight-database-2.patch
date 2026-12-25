@@ -1,7 +1,7 @@
 From d7a34eacf748fef31a7fa251ecfa0b1dc1295a82 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 23:08:25 +0000
-Subject: [PATCH 1/2] A ban stands whatever arrives at the same moment
+Subject: [PATCH 1/3] A ban stands whatever arrives at the same moment
 
 Claude-Session: https://claude.ai/code/session_01JuCWRsu6mD2mCozdCymw8S
 ---
@@ -436,7 +436,7 @@ index 000000000..f2f22a1d7
 From c28ad3a6d5fc26e4483d76d3304e97a6bce0e012 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 00:00:18 +0000
-Subject: [PATCH 2/2] A case and the rows that go with it are written together
+Subject: [PATCH 2/3] A case and the rows that go with it are written together
 
 Claude-Session: https://claude.ai/code/session_01JuCWRsu6mD2mCozdCymw8S
 ---
@@ -1187,6 +1187,159 @@ index c3c8c82ba..40fb79b90 100644
    it("the release reads every pool game since the pooling: ten solid games four days apart release (the delta review's D1)", async () => {
      // (36 days from the first to the last: before, the release read only the last 30 days, so a player who plays this rarely never got out.)
      const s = await pooled(T0);
+-- 
+2.43.0
+
+
+From 722e6cd85894de91f945f1d2f9c8670d2bfc3fde Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 00:35:15 +0000
+Subject: [PATCH 3/3] A sign-in added at the same moment is kept with the case
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsu6mD2mCozdCymw8S
+---
+ packages/server/src/account-data.ts     |  5 ++--
+ packages/server/src/accounts.ts         |  6 ++++
+ packages/server/src/fairplay.ts         | 12 ++++++--
+ packages/server/test/ban-stands.test.ts | 40 +++++++++++++++++++++++++
+ 4 files changed, 58 insertions(+), 5 deletions(-)
+
+diff --git a/packages/server/src/account-data.ts b/packages/server/src/account-data.ts
+index 3d096edf6..0a8cab7d0 100644
+--- a/packages/server/src/account-data.ts
++++ b/packages/server/src/account-data.ts
+@@ -31,7 +31,7 @@
+  * known gaps).
+  */
+ import { GUEST, PAYMENTS } from "@chessroyale/core";
+-import { DELETED_ID, getUser, identityHashes, sessionEnded, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
++import { DELETED_ID, getUser, guardRefused, identityHashes, sessionEnded, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+ import { caseOf } from "./fairplay.ts";
+ import { socialDeletes } from "./friends.ts";
+ import { rankedDownload, rankedErase } from "./ranked.ts";
+@@ -631,7 +631,8 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
+   try {
+     await sql.batch(writes);
+   } catch (err) {
+-    if (e || kept((await caseOf(sql, user.id))?.status ?? null) === keepFairPlay) throw err;
++    // (Refused by `same`: read again. By the caller's own guard, with the file as read: the caller's to handle.)
++    if (e || !guardRefused(err) || (opts.guard && kept((await caseOf(sql, user.id))?.status ?? null) === keepFairPlay)) throw err;
+     return deleteAccount(sql, user, now, opts);
+   }
+   sessionEnded();
+diff --git a/packages/server/src/accounts.ts b/packages/server/src/accounts.ts
+index 679b160b1..15c7d0c44 100644
+--- a/packages/server/src/accounts.ts
++++ b/packages/server/src/accounts.ts
+@@ -128,6 +128,12 @@ export interface Stmt {
+ }
+ export const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
+ 
++/**
++ * Whether a batch was refused by its guard: a statement that writes a NULL into meta.value, which it can't hold, unless what the batch rests
++ * on is still so. Nothing of the batch was written.
++ */
++export const guardRefused = (e: unknown): boolean => /NOT NULL constraint failed: meta\.value/.test(String(e));
++
+ /** The SQL interface over a D1 binding. */
+ export function d1Sql(db: D1Database): Sql {
+   return {
+diff --git a/packages/server/src/fairplay.ts b/packages/server/src/fairplay.ts
+index b4b0ae744..0fb1b4b0c 100644
+--- a/packages/server/src/fairplay.ts
++++ b/packages/server/src/fairplay.ts
+@@ -23,7 +23,7 @@
+  */
+ import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION, SERVER_LINES } from "@chessroyale/core";
+ import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
+-import { getUser, googleLink, identityHashes, markAgeOk, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
++import { getUser, googleLink, guardRefused, identityHashes, markAgeOk, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
+ import { forgetBanChecks } from "./ban-cache.ts";
+ import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
+ import { disqualifyBanned } from "./events.ts";
+@@ -152,6 +152,12 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+       ? stmt(`INSERT INTO meta (key, value) SELECT '${CASE_GUARD}', NULL WHERE NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ? AND status = ? AND updated_at = ?)`, userId, before.status, before.updated_at)
+       : stmt(`INSERT INTO meta (key, value) SELECT '${CASE_GUARD}', NULL WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?) OR NOT ${ACCOUNT_THERE}`, userId, userId),
+   ];
++  // (Their sign-ins too, where they're kept below: one added since the read is kept with the rest.)
++  const keeps = status === "banned" || status === "pool";
++  if (user && keeps)
++    writes.push(
++      stmt(`INSERT INTO meta (key, value) SELECT '${CASE_GUARD}', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = ? AND email IS ? AND google_sub IS ?)`, userId, user.email, user.google_sub),
++    );
+   if (left === "banned") writes.push(...closeAppeals(userId, by, why, notice || APPEAL_LIFTED, now));
+   writes.push(
+     before
+@@ -205,7 +211,7 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+   else if (held(status) && !held(before?.status))
+     writes.push(stmt("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1 AND played_at >= ?", userId, now - FAIRPLAY.holdBackDays * DAY), ratingAgain(userId));
+   else if (held(before?.status) && !held(status)) writes.push(stmt("UPDATE results SET held = 0 WHERE user_id = ? AND held = 1", userId), ratingAgain(userId));
+-  if (status === "banned" || status === "pool") {
++  if (keeps) {
+     // Banned or pooled: their sign-in identities are kept, so a new account made with them is banned too, or (pooled, Fable 1.4) watched
+     // as linked (banCheck).
+     for (const [kind, hash] of user ? await identityHashes(user) : [])
+@@ -221,7 +227,7 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by:
+   try {
+     await sql.batch(writes);
+   } catch (e) {
+-    if (!/NOT NULL constraint failed: meta\.value/.test(String(e))) throw e;
++    if (!guardRefused(e)) throw e;
+     return setCase(sql, userId, status, by, reason, now, notice, poolMode, seen);
+   }
+   // (Banned or lifted here: this instance's ban gate reads the case again on the account's next request, ban-cache.ts.)
+diff --git a/packages/server/test/ban-stands.test.ts b/packages/server/test/ban-stands.test.ts
+index 5754426a1..0a3afe1af 100644
+--- a/packages/server/test/ban-stands.test.ts
++++ b/packages/server/test/ban-stands.test.ts
+@@ -120,7 +120,47 @@ describe("two writes to one case at the same moment end as one after the other",
+   });
+ });
+ 
++describe("a sign-in added at the same moment as a ban or the pool", () => {
++  it.each([["ban", "watch"], ["ban", "review"], ["pool", "watch"]] as const)("a %s, the case %s before: every sign-in is kept", async (to, before) => {
++    const w = await world(before);
++    const user = (await getUser(w.m.sql, w.ann.id))!;
++    const putBack = restorer(w.m.db);
++    const keep = (sql: Sql) => (to === "ban" ? setCase(sql, w.ann.id, "banned", "admin:x", "a person is sure", T0) : setCase(sql, w.ann.id, "pool", "detection", "why", T0, null, "crowd"));
++    const signIn = (sql: Sql) => signInWithIdentity(sql, user, "google", "g-ann", {}, T0);
++    const kept = async () => (await w.m.sql.all<{ kind: string }>("SELECT kind FROM fairplay_identities WHERE user_id = ? ORDER BY kind", w.ann.id)).map((r) => r.kind);
++    // (Just before the case is written, then in random orders.)
++    let added: Promise<unknown> | undefined;
++    await keep({ ...w.m.sql, batch: async (list) => (await (added ??= signIn(w.m.sql)), w.m.sql.batch(list)) });
++    expect(await kept()).toEqual(["email", "google"]);
++    let missed = 0;
++    for (let seed = 0; seed < ORDERS; seed++) {
++      putBack();
++      const answers = await inOrder(w.m.sql, mulberry32(seed), [keep, signIn]);
++      expect(answers.filter((a) => typeof a === "string" && a.startsWith("threw"))).toEqual([]);
++      if ((await kept()).join() !== "email,google") missed++;
++    }
++    expect(missed).toBe(0);
++  });
++});
++
+ describe("a ban and Delete account at the same moment", () => {
++  it("the case changing twice as the account is deleted: deleted all the same", async () => {
++    const { m, ann } = await world("review");
++    const user = (await getUser(m.sql, ann.id))!;
++    // (Out of review as the deletion is about to be written, and back in before it reads the case again.)
++    let batches = 0;
++    const between: Sql = {
++      ...m.sql,
++      batch: async (list) => {
++        const first = !batches++;
++        if (first) await setCase(m.sql, ann.id, "watch", "admin:x", "nothing in it", T0);
++        await m.sql.batch(list).finally(() => (first ? setCase(m.sql, ann.id, "review", "admin:x", "a closer look", T0 + 1) : undefined));
++      },
++    };
++    expect(await deleteAccount(between, user, T0 + 2)).toEqual({ keptFairPlay: true });
++    expect([await getUser(m.sql, ann.id), (await caseOf(m.sql, ann.id))?.status]).toEqual([null, "review"]);
++  });
++
+   it("the ban's file is kept, or there's no such player and no email", async () => {
+     const answers = new Set<number>();
+     for (let seed = 0; seed < 20; seed++) {
 -- 
 2.43.0
 
