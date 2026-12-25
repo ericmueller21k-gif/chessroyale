@@ -318,7 +318,8 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to 
   // (An online raid with its chat; a boss battle with a Last Stand; a tower climb's end; the 50 v 50's podium, whose quests are lower down.
   // The numbers: the boss's least height at each size. He and your pawn give up room last, after the gaps, the coin strip and the quests:
   // full size is 230 and 198 px for the Stranger, 137 for Gingerbread. The first try drew them at 116, 51 and 51 in the raid.)
-  for (const [scene, name, tall] of [["raid&boss=stranger&chat", "Play again", [200, 100, 80]], ["boss-win-stand", "Play again", [137, 85, 64]], ["boss-win", "Play again", [137, 137, 88]], ["tower-climb-over", "Back to the Battle Tower", null], ["crowd-ranked", "Play again", null]] as const)
+  // (The raid at 360 × 640 is 54, the least he may be there: with a line off the page since #1811, Home fits whole and comes first, bosses.md.)
+  for (const [scene, name, tall] of [["raid&boss=stranger&chat", "Play again", [200, 100, 54]], ["boss-win-stand", "Play again", [137, 85, 64]], ["boss-win", "Play again", [137, 137, 88]], ["tower-climb-over", "Back to the Battle Tower", null], ["crowd-ranked", "Play again", null]] as const)
     for (const [i, [width, height]] of ([[440, 786], [390, 664], [360, 640]] as const).entries()) {
       const at = `${scene} at ${width} × ${height}`;
       await page.setViewportSize({ width, height });
