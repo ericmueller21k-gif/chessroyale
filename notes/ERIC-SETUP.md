@@ -35,3 +35,4 @@ before replying.** No secret values, account numbers, his home or parents' addre
 - Dec 13: in the Stripe sandbox Google Pay was off by default; Eric turned it on (Link to be turned off). Go-live list: set the live account's payment methods the same (Google Pay and Apple Pay on, Link off, the rest off).
 - Dec 25: his remaining steps are on the doc "Opening HunChess: your steps" (id in STATUS). Checked live: Discord alerts on, webhook answers "Bad signature" to an unsigned POST, legal pages still behind Access. Test payments Dec 13 UTC (one refunded by itself, one credited).
 - Dec 25: the letter to Illinois's Department of Revenue (is sales tax due on coins?) is drafted for him to fill in and send (doc id in STATUS). Not sent yet.
+- Dec 25: the LLC isn't in Chicago's city limits (Eric), so its amusement tax needs nothing at the opening.
