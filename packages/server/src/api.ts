@@ -304,7 +304,7 @@ async function callerMaySend(env: AccountEnv, request: Request, what: "code" | "
 /** Online play needs a signed-in account once a way to sign in is set up (guests play solo against bots). */
 export const signInRequired = (env: AccountEnv) => !!((env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) || env.RESEND_API_KEY);
 export { isSignedIn };
-export const SIGN_IN_TO_PLAY = "Sign in to play online. Guests can play solo against bots.";
+export const SIGN_IN_TO_PLAY = "Sign in to play online. Guests can only play the bosses.";
 /**
  * A refusal a guest's app answers with the sign-up prompt (`signUp`): the guest gate's (guest-gate.ts, Dec 14: a guest where sign-in is
  * set up reaches only the routes core's guestMayCall names).

@@ -37,6 +37,13 @@ async function frontDoor(page: Page, form: "up" | "in" | "code" | "claim" | "clo
   await box.locator('button[type="submit"]').click();
   await expect(box.locator(".signin-how")).toBeVisible();
 }
+/** Settings as a computer's browser (or an Android phone's) shows it: the guard's pages say they're an iPhone, whose Install note is another text. */
+async function settingsNotIphone(page: Page) {
+  await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36" }));
+  await page.reload();
+  await expect(page.locator(".install-text .share-icon")).toHaveCount(0);
+  await expect(page.locator(".install-text")).toBeVisible();
+}
 /** Settings as a signed-in account's, with one of its sign-in cards open. */
 async function accountCard(page: Page, row: "Password" | "Email", card: string) {
   await page.route(/\/api\/me(\?.*)?$/, async (r) => {
@@ -51,6 +58,7 @@ async function accountCard(page: Page, row: "Password" | "Email", card: string) 
 
 measureScreens([
   { path: "/settings", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]" },
+  { path: "/settings", name: "/settings in a browser that isn't an iPhone's", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]", open: settingsNotIphone },
   { path: "/handbook", ready: ".fd-faq .faq-toc" },
   { path: "/friends", ready: "#fp-offline" },
   { path: "/?nolanding", ready: ".fd-home" },

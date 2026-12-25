@@ -81,7 +81,7 @@
   "settings.addToHome": "Adicionar à Tela de Início",
   "settings.iosHow": "No Safari: {icon} {share} e {add}. Abre em tela cheia.",
   "settings.installAbout": "Ele ganha janela e ícone próprios, sem as barras do navegador.",
-  "settings.installHow": "Para instalar, abra o HunChess no Chrome ou no Edge. No Safari de um Mac, escolha Arquivo e depois Adicionar ao Dock.",
+  "settings.installHow": "Para instalar, use o Chrome ou o Edge. No Safari do Mac, escolha Arquivo e Adicionar ao Dock.",
   "settings.deleteFailed": "Não deu para excluir sua conta. Tente de novo.",
   "settings.downloadData": "Baixar meus dados ›",
   "settings.deleteAccount": "Excluir conta ›",

@@ -81,7 +81,7 @@
   "settings.addToHome": "На экран «Домой»",
   "settings.iosHow": "В Safari: {icon} {share}, потом {add}. Откроется на весь экран.",
   "settings.installAbout": "У игры будет своё окно и значок, без панелей браузера.",
-  "settings.installHow": "Чтобы установить, открой HunChess в Chrome или Edge. В Safari на Mac выбери «Файл», затем «Добавить в Dock».",
+  "settings.installHow": "Установить можно в Chrome или Edge. В Safari на Mac: «Файл», «Добавить в Dock».",
   "settings.deleteFailed": "Аккаунт не удалился. Попробуй ещё раз.",
   "settings.downloadData": "Скачать мои данные ›",
   "settings.deleteAccount": "Удалить аккаунт ›",

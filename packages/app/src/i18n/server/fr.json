@@ -196,7 +196,7 @@
   "server.climb.needTwo": "Un groupe monte à deux ou plus. Invitez un ami, ou ouvrez le groupe à la ville.",
   "server.climb.reading": "Lecture de la montée de chacun…",
   "server.climb.signIn": "Connectez-vous pour monter en groupe.",
-  "server.signInToPlay": "Connectez-vous pour jouer en ligne. Les invités peuvent jouer en solo contre des bots.",
+  "server.signInToPlay": "Connectez-vous pour jouer en ligne. Les invités ne peuvent affronter que les boss.",
   "server.signInForQuests": "Connectez-vous pour les quêtes.",
   "server.banned": "Votre compte a été banni. Pour en savoir plus, écrivez à support@hunchess.com.",
   "server.pageTooOld": "Cette page n'est plus à jour : rien ne vous a été débité. Rechargez-la, puis achetez de nouveau.",

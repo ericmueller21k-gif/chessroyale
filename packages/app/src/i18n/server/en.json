@@ -196,7 +196,7 @@
   "server.climb.needTwo": "A party climbs with two or more. Invite a friend, or open the party to the town.",
   "server.climb.reading": "Reading everyone's climbs…",
   "server.climb.signIn": "Sign in to climb with a party.",
-  "server.signInToPlay": "Sign in to play online. Guests can play solo against bots.",
+  "server.signInToPlay": "Sign in to play online. Guests can only play the bosses.",
   "server.signInForQuests": "Sign in for quests.",
   "server.banned": "Your account has been banned. For more information, email support@hunchess.com.",
   "server.pageTooOld": "This page is out of date, so you weren't charged. Reload it, then buy again.",
