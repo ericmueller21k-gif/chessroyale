@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { N, forEachSquare, newPt, newView, pickSquare, proj, rowsInView, setView, tableLift, wrapF, wrapI, type TableLift } from "../src/town/camera.ts";
+import { N, forEachSquare, keepSeen, newPt, newView, pickSquare, proj, rowsInView, setView, tableLift, wrapF, wrapI, type TableLift } from "../src/town/camera.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 import { TABLE_BOARD } from "../src/town/houses/park.ts";
+import { SHOP_PAWNSHOP_CAM, SHOP_PAWNSHOP_LAYOUT, SHOP_PAWNSHOP_N } from "../src/town/shops/pawnshop-art.ts";
+import { SHOP_RECLUSE_CAM, SHOP_RECLUSE_LAYOUT, SHOP_RECLUSE_N } from "../src/town/shops/recluse-art.ts";
+import { makeRoom, walkable as inRoom } from "../src/town/shops/room.ts";
+import { SHOP_TOWER_CAM, SHOP_TOWER_LAYOUT, SHOP_TOWER_N } from "../src/town/shops/tower-art.ts";
+import { SHOP_TOWER_FLOOR_CAM, SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N } from "../src/town/shops/tower-floor-art.ts";
+import { SHOP_ZEBRA_BACK_CAM as DOUGH, SHOP_ZEBRA_BACK_LAYOUT, SHOP_ZEBRA_BACK_MARKS, SHOP_ZEBRA_BACK_N } from "../src/town/shops/zebra-art.ts";
 import { HOMES, START, ease, findPath, walkable } from "../src/town/world.ts";
 
 /** The town square's camera (src/town/camera.ts): pure projection math, on a phone's box and a computer's. */
@@ -169,6 +175,33 @@ describe("town square walking", () => {
         expect(ease(0, f, l, a)).toBe(0);
         expect(ease(1, f, l, a)).toBeCloseTo(1, 9);
       }
+    }
+  });
+
+  // (Dec 24: on a computer, the front row of the tower's lobby was drawn 100 px under the screen's edge, you on it.)
+  it.each([
+    ["the tower's lobby", SHOP_TOWER_LAYOUT, SHOP_TOWER_N, SHOP_TOWER_CAM],
+    ["a tower floor", SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_CAM],
+    ["the shop", SHOP_PAWNSHOP_LAYOUT, SHOP_PAWNSHOP_N, SHOP_PAWNSHOP_CAM],
+    ["the walk-up's top room", SHOP_RECLUSE_LAYOUT, SHOP_RECLUSE_N, SHOP_RECLUSE_CAM],
+    ["Don Dough's room", SHOP_ZEBRA_BACK_LAYOUT, SHOP_ZEBRA_BACK_N, { x: SHOP_ZEBRA_BACK_MARKS.table[0] - DOUGH.west, y: SHOP_ZEBRA_BACK_MARKS.table[1] + DOUGH.south }],
+  ] as const)("a room's fixed camera (%s) moves only as far as keeps you on screen, on every square and every size", (_, layout, n, cam) => {
+    const room = makeRoom(layout, [], n);
+    const p = newPt();
+    const to = { x: 0, y: 0 };
+    for (const [W, H] of [[360, 588], [390, 612], [390, 792], [768, 972], [1024, 716], [900, 700], [768, 800], [1100, 1080]] as const) {
+      const v = newView();
+      setView(v, W, H, 0);
+      for (let r = 0; r < n; r++)
+        for (let c = 0; c < n; c++) {
+          if (!inRoom(room, c, r)) continue;
+          const where = `${c},${r} at ${W} x ${H}`;
+          keepSeen(v, cam.x, cam.y, c, r, to);
+          expect(proj(v, c - to.x, to.y - r, 0, p), where).toBe(true);
+          expect(p.y, `your foot, ${where}`).toBeLessThanOrEqual(H - 7);
+          expect(Math.min(p.x, W - p.x), `your sides, ${where}`).toBeGreaterThan(0.38 * p.k);
+          if (proj(v, c - cam.x, cam.y - r, 0, p) && p.y < H - 8 && Math.min(p.x, W - p.x) > 0.4 * p.k) expect(to, `it stays put, ${where}`).toEqual({ x: cam.x, y: cam.y });
+        }
     }
   });
 });

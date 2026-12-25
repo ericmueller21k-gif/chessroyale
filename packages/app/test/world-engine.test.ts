@@ -773,8 +773,8 @@ describe("Chess Town as a world", async () => {
     });
     expect(n).toBeGreaterThan(20);
     expect(pictured).toBeGreaterThan(0);
-    // The hedges and the Colosseum's ring and portal stay, whatever side they're on.
-    art.boxes.forEach((b, i) => expect(!!w.blocks[i]!.stays, b.kind).toBe(b.kind === "hedge" || b.kind === "ring" || b.kind === "portal"));
+    // Only the hedges stay, whatever side they're on: the Colosseum is left out between the camera and you as any building (Dec 24).
+    art.boxes.forEach((b, i) => expect(!!w.blocks[i]!.stays, b.kind).toBe(b.kind === "hedge"));
   });
 
   it("the ground is the plan's: a kind a square, five kinds, lighter under snow", () => {

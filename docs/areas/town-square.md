@@ -181,7 +181,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   hook `__townPick(x, y)` (its key, where you'd walk, the card). Tests: `packages/app/test/town-door-tap.test.ts`,
   `town-world.test.ts`, `e2e/town-street.spec.ts` ("Alfil's Pyramid"). [2026-11-12-town-door-tap.md](../decisions/2026-11-12-town-door-tap.md).
 - **Cards** (the prototype's, inside the world's box, over the boss's head or above the home's name, placed every frame;
-  a tap anywhere else, or Escape, closes one). **Every card is dark** (Eric's mockup, Oct 28: "dark card" with a "thin warm-gold
+  a tap anywhere else, or Escape, closes one; a card whose place is off the screen is hidden and takes no tap, Dec 24). **Every card is dark** (Eric's mockup, Oct 28: "dark card" with a "thin warm-gold
   border"): `#20212a`, a 1.5 px `#d9bb8c` border, rounded corners, a tail with the same border pointing at what it's about, white
   words, gold primary buttons (a gradient, dark words), plain buttons dark gray with white words, greyed ones dimmer and flat,
   "Coming soon" gray; every word on it 4.5:1 or better (`town.css`, `.town-card`; the chat's menu keeps the light `.town-btn`).
@@ -847,7 +847,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   own; in today's town beside its door): his card is his name, a line row kept two lines high and **Talk** ("the boss is inside", one of
   `ZEBRA_OUTSIDE_LINES` at random). Front room (`shops/zebra-art.ts`): a tapped guard and the counter zebra's Talk say he's in the back
   (`ZEBRA_BACK_LINES`, at random, in a bubble); the guards' `watch` follows you. **The door between rooms** (`ShopPlace.door`,
-  `Room.pass`; "Go in" / "Go out front"; Town.tsx `goThrough`) leads to the dim back room (`BACK_ROOMS`, its own fixed camera): the chatter,
+  `Room.pass`; "Go in" / "Go out front"; Town.tsx `goThrough`) leads to the dim back room (`BACK_ROOMS`, its own fixed camera; a fixed camera moves only as far as keeps your pawn on screen, `camera.ts keepSeen`, Dec 24): the chatter,
   Don's card: **Challenge** alone (Nov 11, docs/decisions/2026-11-11-bakery-challenge.md). It plays his beat (the crew stand, draw and
   aim at you, each turned to your side, his roll at your angle, `aimAt`, following you as you move), then the walk-out (`WalkOut`: four
   goons pick up the set kept before his table, `ZEBRA_BACK_SET`, and carry it out, Don and you following; no taps), then
