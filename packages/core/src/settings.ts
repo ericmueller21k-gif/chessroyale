@@ -4494,6 +4494,14 @@ export const FRONT_DOOR = {
    */
   accountTimeoutMs: 20_000,
   /**
+   * What didn't load (your account, a page's list) is asked for again by itself this long after it failed, then twice as long each time, up
+   * to `maxMs`, each wait a little random so the players of one outage don't all come back at once (Dec 24: after an outage, home and the
+   * shop had no account until a reload).
+   */
+  askAgain: { firstMs: 10_000, maxMs: 60_000 },
+  /** Why a tap changed nothing stays over the foot of the screen this long (app said.ts). */
+  saidNoteMs: 6000,
+  /**
    * The splash waits this long for your account's load (the sign-in options, then your profile), then shows home as if offline, saying so
    * where the account shows (Dec 3, the app audit: a silent connection held the splash for up to 20 s). The load carries on to its own time
    * limit (`accountTimeoutMs`) and fills in the account if it answers.
@@ -4504,6 +4512,10 @@ export const FRONT_DOOR = {
    * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
    */
   apiTimeoutMs: 15_000,
+  /** A match waits this long at most for the file of the champion you wear (app champion-load.ts); then the God King stands in for him for that whole battle. */
+  championWaitMs: 10_000,
+  /** The same (ms) in an online battle whose clock already runs (a reload or a join into it), from when the rest of its screen is ready. */
+  championWaitOnlineMs: 3_000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */
@@ -4512,6 +4524,9 @@ export const FRONT_DOOR = {
   waitSamples: 20,
   /** Players with a rating needed before a profile shows its percentile ("Top 18%"). */
   percentileMinPlayers: 10,
+  /** From this many rated players, the server keeps everyone's ratings this long for it (accounts.ts ratedPlayers). */
+  percentileKeepFrom: 1_000,
+  percentileKeepMs: 10 * 60_000,
   /**
    * Home's Boss raid card (Eric, Oct 16): its still portrait moves on to the next playable boss this often (never the
    * Hidden Boss), with a fade of `bossCardFadeMs` (none under reduced motion). Test switch `?cardMs=` (ms) for a quicker
@@ -5053,10 +5068,13 @@ export const SEARCH_PUZZLES = {
  * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
  * The 50 v 50 and Squads reconnect by the same rules (Dec 21, the app's link.ts), with MATCH_LINK's longer waits once a server stays down;
  * a 1 v 1's come after `quickTries` (about 30 s), your clock running (Dec 22: a server refusing everyone was asked 185 times in 5 minutes).
+ * `askMs`: a search's ask (held CAPACITY.queue.holdMs by the server) with no answer is given up and asked again: well inside
+ * RANKED_1V1.joinSeconds, as its opponent may be found and waiting. Each one in a row waits twice as long, at most `askMaxMs`.
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000 };
-/** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart. */
-export const MATCH_LINK = { quickTries: 8, slowMs: 8_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000, askMs: 6_000, askMaxMs: 24_000 };
+/** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
+ * `lateMs`: a party's first connection still not made says "Connecting…" from then on. */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
 
 export const RANKED_1V1 = {
   /**
@@ -5112,6 +5130,8 @@ export const RANKED_1V1 = {
   recordRetryHours: 24,
   /** In the queue: after this long, PLAY's search says "Expanding the search…"; a town table's offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
+  /** A search the server fails under (an update restarts it) asks again this many times in a row, 2 s apart, before it says there's no match. */
+  searchRetries: 10,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within
    * `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of their two deviations, at most
@@ -6954,7 +6974,7 @@ export const RIDE_SOUND = {
   holdMs: 120,
   rides: {
     "sawyer-dozer": { kind: "loop", rate: 1 },
-    /** Puddles's Mower: a putter (Eric, Nov 15: "the putter, the second one's good"). */
+    /** Puddles' Mower: a putter (Eric, Nov 15: "the putter, the second one's good"). */
     "puddles-mower": { kind: "loop", rate: 1 },
     /** The Candy Cane Sled's jingle bells (Eric, Nov 15: "Bells are good to go yes"): four fifths of a jingle bell is above 8 kHz,
      *  so it plays round the softening (`bright`), from a 48 kHz file. */
@@ -7131,7 +7151,8 @@ export const BOSS_TOKENS = {
  *     ("Daily limit"; Dec 23, docs/decisions/2026-12-23-pvp-pay.md). Its win keeps the friends' rule above.
  *   - The result screen's XP box: the bar fills from the old XP to the new over `fillMs` (by how much it gains, between the two),
  *     each part appearing in turn; a level-up fills to the end, pops "Level N!" for `levelUpMs`, and carries on from empty. Online,
- *     the screen asks the server for its game's XP at `asksMs` after the results (the room may still be writing them).
+ *     the screen asks the server for its game's XP after each of `asksMs`, one after another (the room may still be writing it). Together
+ *     they outlast a Squads reward's hold (SQUADS_LOBBY.fairHoldMs) and 10 s for the held ones to be written one by one (Dec 24).
  *   - `testMax`: the most XP the test switch `?xp=` sets (test servers and admins only).
  *
  * Phase 2 (Eric, Nov 9: "go with phase two"; the design's sections 2 and 4; docs/decisions/2026-11-09-xp-phase2-*.md):
@@ -7163,7 +7184,7 @@ export const XP = {
   dayStartUtcHour: 8,
   fillMs: { min: 1500, max: 2500 },
   levelUpMs: 700,
-  asksMs: [700, 1500, 3000, 6000, 10_000],
+  asksMs: [700, 1500, 3000, 6000, 10_000, 10_000],
   testMax: 100_000,
   dailyBonus: 200,
   dailyMinMoves: 15,

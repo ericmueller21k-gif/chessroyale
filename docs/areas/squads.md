@@ -397,7 +397,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   `leave` (their socket closes) and queue again.
 - **Who's watching** (Eric, Oct 14; DECISIONS.md, "Squads: jump to my next board, and who's watching"). Each screen
   sends `view` (the match and board it shows full size, or none) only when that changes, and again after a reconnect.
-  A dropped connection says "Reconnecting…" in the status line (`link.ts`, shared with every match, Dec 21), and a choice, lock or vote the server missed goes again.
+  A dropped connection says "Reconnecting…" in the status line (`link.ts`, shared with every match, Dec 21), and a choice, lock or vote the server missed goes again, a Leave too (`partingWord`, Dec 24; a party's socket is watched the same way).
   The lobby keeps each person's board in the record (`views`; a view naming no board here counts as none). Each screen
   hears only about the board it shows: `viewers` with the people showing it now (people only: bots never send `view`;
   you among them), when that changes, and whole (`full`) when it has just moved there. At once if the last round went
@@ -417,7 +417,9 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   fee and a mark (mode "squads"); the teammates keep the squad's.
 - **Placements and rewards**. When the bracket decides a squad's placement, each person on it gets a results
   row (mode "squads", placement 1, 2, 3 or 5 of 8 squads) if signed in, and `SQUADS_LOBBY.rewards` (crates of the newest series
-  since Nov 9, each opened with a crate key) if still playing their seat. **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):
+  since Nov 9, each opened with a crate key) if still playing their seat and they played at least half of its turns (`turns`:
+  theirs, a bot's and missed ones; else "No placement rewards: you played fewer than half of your moves.", at every place; `underHalf`). The placement's coins follow the
+  same rule. XP, coins, quests and streak count only their own moves (Dec 24: [2026-12-24-squads-own-moves.md](../decisions/2026-12-24-squads-own-moves.md)). **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):
   the lobby's play coins and its placement's bonus (`PLAY_COINS.bonus.squads`: 40, 25, 15, 5; never the win's 15 too), paid with its
   XP in `writeReward` (keys `coins:squads:<code>:<made>:<ledger id>`, `coinsbonus:…`); the end screens show them in the coin strip under
   the XP box (Nov 25: [2026-11-25-coin-strip.md](../decisions/2026-11-25-coin-strip.md)); `squadsRewardLine` says only the crates. The "placed" message's `coins` stays 0 (for apps from before). Nothing in

@@ -130,7 +130,7 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await coinsOf(sql, ann.id)).toBe(50);
     expect(await rowOf(sql, "cs_test_ann_1")).toEqual({ remaining: 0, status: "refunded", refunded_cents: 199 });
     // The money: the price and its whole tax, keyed by the session and the kind; nothing that names the ledger.
-    expect(m.calls).toEqual([{ session: "cs_test_ann_1", paymentIntent: "pi_cs_test_ann_1", cents: 211, key: "cs_test_ann_1:coins" }]);
+    expect(m.calls).toEqual([{ session: "cs_test_ann_1", paymentIntent: "pi_cs_test_ann_1", cents: 211, key: "cs_test_ann_1:coins", paid: 211 }]);
     const ref = (await sql.first<{ ref: string }>("SELECT ref FROM purchases WHERE session_id = 'cs_test_ann_1'"))!.ref;
     expect(JSON.stringify(m.calls)).not.toContain(ref);
     expect(db.prepare("SELECT op_id, kind, cents, coins, stripe_ref, status, comment FROM refunds").all()).toEqual([
@@ -232,7 +232,7 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await refundCoins(giveBack, jo.id, b, T0 + 3, m2.send)).toEqual({ ok: true, coins: 520, cents: 499, sent: true });
     expect(await rowOf(sql, "cs_test_jo_1")).toEqual({ remaining: 0, status: "refunded", refunded_cents: 499 });
     expect(await coinsOf(sql, jo.id)).toBe(0);
-    expect(m2.calls).toEqual([{ session: "cs_test_jo_1", paymentIntent: "pi_cs_test_jo_1", cents: 511, key: "cs_test_jo_1:coins" }]);
+    expect(m2.calls).toEqual([{ session: "cs_test_jo_1", paymentIntent: "pi_cs_test_jo_1", cents: 511, key: "cs_test_jo_1:coins", paid: 511 }]);
     expect(await ledgerMismatches(sql, jo.id)).toEqual([]);
   });
 
@@ -318,6 +318,23 @@ describe("the refund message's comment", () => {
 });
 
 describe("item returns: 2 in all, for life, each for its coins back where they came from", () => {
+  it("pressed again after no answer: the return already made, its coins once; with none made, or without `again`, not owned as before", async () => {
+    const { sql } = await world();
+    const pa = await signedIn(sql, "pa@example.com");
+    await earn(sql, pa.id, 3000);
+    expect(await returnItem(sql, pa.id, STORM, T0, true)).toEqual({ ok: false, message: REFUND_LINES.notOwned });
+    expect(await buyItem(sql, pa.id, STORM, T0 + 1)).toMatchObject({ ok: true });
+    // (Pressed again when the first never arrived: returned now.)
+    expect(await returnItem(sql, pa.id, STORM, T0 + 2, true)).toEqual({ ok: true, coins: price(STORM) });
+    const coins = await coinsOf(sql, pa.id);
+    expect(await returnItem(sql, pa.id, STORM, T0 + 3, true)).toEqual({ ok: true, coins: price(STORM) });
+    expect(await returnItem(sql, pa.id, STORM, T0 + 4)).toEqual({ ok: false, message: REFUND_LINES.notOwned });
+    expect(await returnItem(sql, pa.id, EMERALD, T0 + 4, true)).toEqual({ ok: false, message: REFUND_LINES.notOwned });
+    expect(await coinsOf(sql, pa.id)).toBe(coins);
+    expect(await itemReturns(sql, pa.id)).toEqual({ left: 1, items: [] });
+    expect(await ledgerMismatches(sql, pa.id)).toEqual([]);
+  });
+
   it("an item bought with a purchase's coins: gone (taken off if worn), its coins back into that purchase (refundable again), 1 of 2 used", async () => {
     const { sql, db } = await world();
     const ka = await signedIn(sql, "ka@example.com");
@@ -975,7 +992,7 @@ describe("the email path: support refunds a purchase in full by the order number
     expect(await claimRefund(sql, typed, T0 + 30 * DAY, m.send)).toEqual({ ok: true, coins: 520, cents: 499, sent: true });
     expect(await coinsOf(sql, sue.id)).toBe(-price(STORM));
     expect(await rowOf(sql, "cs_test_sue_1")).toEqual({ remaining: 0, status: "refunded", refunded_cents: 499 });
-    expect(m.calls).toEqual([{ session: "cs_test_sue_1", paymentIntent: "pi_cs_test_sue_1", cents: 511, key: "cs_test_sue_1:claim" }]);
+    expect(m.calls).toEqual([{ session: "cs_test_sue_1", paymentIntent: "pi_cs_test_sue_1", cents: 511, key: "cs_test_sue_1:claim", paid: 511 }]);
     expect(await countsOf(sql, sue.id)).toMatchObject({ refund_count: 1, chargebacks: 0 });
     expect((await shopState(sql, sue.id)).owned).toContain(STORM);
     expect(await ledgerMismatches(sql, sue.id)).toEqual([]);

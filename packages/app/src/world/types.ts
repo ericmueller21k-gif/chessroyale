@@ -95,7 +95,7 @@ export interface Block {
   fill?: boolean;
   fillColor?: Color;
   plain?: Color;
-  /** Never left out on the near side (a low hedge you see over; a great ring you never stand behind). */
+  /** Never left out on the near side (a low hedge you see over). */
   stays?: boolean;
   /** Snow lies on its walls' tops while it snows (a town wall, the Colosseum's ring): where a wall's texel has clear above it. */
   caps?: boolean;

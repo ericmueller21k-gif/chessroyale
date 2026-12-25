@@ -1,5 +1,5 @@
 import { PAYMENTS, type CoinPack } from "@chessroyale/core";
-import type { PaidSession, SendRefund } from "./purchases.ts";
+import type { OursAtStripe, PaidSession, SendRefund } from "./purchases.ts";
 
 /**
  * Stripe, the money (payments PR 8, Dec 13; the design's section 1, docs/decisions/2026-11-17-payments-design.md; the flows that use it:
@@ -182,6 +182,10 @@ export async function createCheckout(stripe: Stripe, pack: CoinPack, origin: str
 export const readSession = (stripe: Stripe, id: string) =>
   stripe.call<CheckoutSession>("GET", `/v1/checkout/sessions/${encodeURIComponent(id)}`, { expand: ["payment_intent.latest_charge"] });
 
+/** The Checkout Session a payment intent was paid through (its id), or null. */
+export const sessionOf = async (stripe: Stripe, paymentIntent: string): Promise<string | null> =>
+  (await stripe.call<{ data?: { id: string }[] }>("GET", "/v1/checkout/sessions", { payment_intent: paymentIntent, limit: 1 })).data?.[0]?.id ?? null;
+
 /**
  * An open Checkout Session closed at Stripe (POST …/expire), so it can't be paid any more. Refused (it isn't open: paid meanwhile, or
  * expired already): the session as it is now, read again, so the caller credits one paid and marks one expired.
@@ -229,6 +233,8 @@ export const listRefunds = async (stripe: Stripe, paymentIntent: string): Promis
 
 /** A refund that hasn't failed (failed and canceled ones moved no money). */
 const live = (r: StripeRefund) => r.status !== "failed" && r.status !== "canceled";
+/** A payment's refunds, as purchases.ts reads them. */
+export const atStripe = (all: readonly StripeRefund[]): OursAtStripe => all.map((r) => ({ key: r.metadata?.key || null, id: r.id, live: live(r), amount: r.amount }));
 
 /**
  * The refund seam's real call (PR 9's SendRefund; Stripe's Refund API): POST /v1/refunds with the payment intent, the amount (tax back in
@@ -237,7 +243,8 @@ const live = (r: StripeRefund) => r.status !== "failed" && r.status !== "cancele
  * 3): first the payment intent's refunds are listed, and one already made with this `key` is the answer. So is one **sent by hand**
  * (PR 8's review, S1): a refund made in Stripe's Dashboard (no key) at or after this one was pressed (`since`), the oldest such, that
  * none of our rows holds yet (`known`): support sent this one's money, and nothing is posted (the webhook's dashboardRefund settles
- * it the same way). A purchase with no payment intent can't be refunded here (it stays pending for support).
+ * it the same way); never for a `whole` one, which sends whatever is left. A purchase with no payment intent can't be refunded here (it
+ * stays pending for support).
  */
 export const stripeRefunds =
   (stripe: Stripe): SendRefund =>
@@ -247,9 +254,17 @@ export const stripeRefunds =
     const had = all.find((x) => x.metadata?.key === r.key && live(x));
     if (had) return { ok: true, ref: had.id };
     const since = r.since === undefined ? null : Math.floor(r.since / 1000);
-    const byHand = since === null ? undefined : [...all].reverse().find((x) => !x.metadata?.key && live(x) && x.created >= since && !r.known?.includes(x.id));
+    const byHand = since === null || r.whole ? undefined : [...all].reverse().find((x) => !x.metadata?.key && live(x) && x.created >= since && !r.known?.includes(x.id));
     if (byHand) return { ok: true, ref: byHand.id };
-    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.whole ? undefined : r.cents, metadata: { key: r.key } }, r.key);
+    // (Support may have sent more by hand than we knew of: only what's left of the payment, or nothing when it's all back. A `whole` one's
+    // amount is Stripe's to know, not our price: it's asked for whatever is left, and Stripe says when nothing is.)
+    const left = r.paid - all.reduce((n, x) => n + (live(x) ? x.amount : 0), 0);
+    if (!r.whole && left <= 0) return { ok: false, back: true };
+    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.whole ? undefined : Math.min(r.cents, left), metadata: { key: r.key } }, r.key).catch((e: unknown) => {
+      if (e instanceof StripeError && e.code === "charge_already_refunded") return null;
+      throw e;
+    });
+    if (!made) return { ok: false, back: true };
     return live(made) ? { ok: true, ref: made.id } : { ok: false };
   };
 

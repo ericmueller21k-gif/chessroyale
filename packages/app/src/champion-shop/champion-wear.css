@@ -111,16 +111,8 @@
 .champ-color i.original {
   background: linear-gradient(135deg, #f2f2f6 50%, #3a3d52 50%);
 }
-/* (A small phone: the locker's window is shorter on every tab, so none jumps as you switch, and the first champions show under the colors. Named through `.locker`, as styles.css may load after this file.) */
+/* (A small phone: the locker's window is shorter there on every tab, styles.css `.locker-preview`.) */
 @media (max-width: 374px) and (max-height: 700px) {
-  .locker .locker-preview {
-    height: 164px;
-    padding: 8px;
-  }
-  .locker .locker-avatar {
-    width: 128px;
-    height: 128px;
-  }
   .locker-champion {
     width: 90px;
     height: 90px;

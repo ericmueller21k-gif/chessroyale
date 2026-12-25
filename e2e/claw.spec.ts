@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { bossCrateOf, clawWins, mulberry32 } from "@chessroyale/core";
-import { asServerAdmin, tapInTown, test } from "./helpers.ts";
+import { BOSS_CRATES, bossCrateOf, clawWins, mulberry32 } from "@chessroyale/core";
+import { asServerAdmin, asSignedIn, localSql, pageAccountId, tapInTown, test } from "./helpers.ts";
 
 /**
  * Boingo's claw machine (Nov 6; docs/decisions/2026-11-06-claw-machine.md and -boingo-home.md), on a phone and a computer: the machine
@@ -224,4 +224,41 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
   await page.keyboard.up("ArrowDown");
   await expect.poll(async () => (await cam(page))?.claw).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test("the claw's token row (Dec 24): the tokens you hold come first, in the crates' order, and keep their place as you spend them; a mouse's wheel moves the row", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await asSignedIn(page);
+  const id = await pageAccountId(page);
+  for (const boss of ["clown", "gardener"]) await localSql(page, "INSERT INTO boss_tokens (user_id, boss, n) VALUES (?, ?, 1)", id, boss);
+  await page.goto(`/town?sky=day&clawSeed=${seedFor(false)}`);
+  await intoFunhouse(page);
+  for (const sq of [[14, 16], [18, 10], [19, 7]] as const) await walkTo(page, sq);
+  await expect.poll(async () => (await cam(page))?.claw).toBe(1);
+  await page.waitForTimeout(300);
+  const slot = (await shopAt(page, "slot"))!;
+  await page.mouse.click(slot.x, slot.y);
+  const machine = page.locator(".claw-machine");
+  const row = machine.locator(".claw-picker");
+  const order = () => row.locator(".claw-token").evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.boss!));
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  const crates: string[] = BOSS_CRATES.map((c) => c.boss);
+  const first: string[] = crates.filter((b) => b === "clown" || b === "gardener");
+  const shown = await order();
+  expect(shown.slice(0, 2)).toEqual(first);
+  expect(shown.slice(2), "the others after them, as the crates are listed").toEqual(crates.filter((b) => shown.includes(b) && !first.includes(b)));
+  if (test.info().project.name === "desktop") {
+    // (Over a greyed token, as the first ones past yours are.)
+    await row.locator(".claw-token").nth(2).hover({ force: true });
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => row.evaluate((r) => r.scrollLeft)).toBeGreaterThan(100);
+  }
+  // Spent: "× 0", in the same place.
+  await row.locator(".claw-token").first().click();
+  await expect(machine).toHaveAttribute("data-stage", "roam", { timeout: 10_000 });
+  await stopAfter(page, Date.now(), 300);
+  await machine.getByRole("button", { name: "Try again" }).click({ timeout: 20_000 });
+  await expect(row.locator(".claw-token").first()).toHaveAttribute("data-count", "0");
+  expect(await order()).toEqual(shown);
 });

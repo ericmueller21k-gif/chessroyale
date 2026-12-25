@@ -37,7 +37,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
     file.current = loadOpening();
     return () => void (gone.current = true);
   }, []);
-  /** Bought one this page can't draw: Buy stays greyed until the page is loaded again, so no tap pays for another unseen. */
+  /** Bought one this page can't draw: Buy is Reload until the page is loaded again, so no tap pays for another unseen. */
   const reload = reloadLine() && t("champions.reload");
   const short = !reload && !busy && coins < price;
   const buy = async () => {
@@ -80,11 +80,11 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
       <BuyOdds {...championFacts(championsOwned(), championRoll(), price, PAYMENTS.live || coinSalesAsked())} />
       <span class="shop-pop-note">{t("champions.noReturns")}</span>
       <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" autoFocus={!short && !reload} disabled={!!busy || short || !!reload} onClick={() => void buy()}>
+        <button type="button" class="ff-button small" autoFocus={!short} disabled={!!busy || short} onClick={() => (reload ? location.reload() : void buy())}>
           <Go />
-          <Fit k="shop.buy" />
+          <Fit k={reload ? "notices.reload" : "shop.buy"} />
         </button>
-        <button type="button" class="ff-button small" autoFocus={short || !!reload} disabled={busy === "buy"} onClick={onClose}>
+        <button type="button" class="ff-button small" autoFocus={short} disabled={busy === "buy"} onClick={onClose}>
           <Go />
           <Fit k="common.cancel" />
         </button>

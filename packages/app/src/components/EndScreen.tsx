@@ -9,6 +9,7 @@ import { bossKit, placeFacing } from "../characters/kits.ts";
 import { overShots, resultFigures } from "./BossCharacter.tsx";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { pawnLook } from "../looks.ts";
+import { usePhoneRoom } from "./phone-room.ts";
 import { questRowsBy, questsForYou, questsMovedBy, type QuestMoved } from "../quests.ts";
 import { markXpFilled, xpFilled } from "../xp.ts";
 import { SpriteAnim } from "./BossEffect.tsx";
@@ -91,8 +92,8 @@ export function EndHeadline({ title, en, line, lineEn = line, tone, plain = fals
 
 // ---- The bosses, 1-2-1 ----
 
-/** The lineup's box (px): its size, its row's height with your pawn, the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
-const LINEUP = { w: 220, h: 104, row: 108, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
+/** The lineup's box (px): its size, its row's height with your pawn, what the gap and your pawn add to its width (end-screen.css), the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
+const LINEUP = { w: 220, h: 104, row: 108, you: 92, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
 const overOf = (result: EndTone) => (result === "win" ? "crowd" : result === "loss" ? "boss" : "draw");
 
 type Box = { top: number; bottom: number; left: number; right: number };
@@ -182,12 +183,19 @@ export function BossLineup({ names, result, room = lineupRoom(names, result) }: 
   );
 }
 
+/** The row is never drawn less tall than this for a climb's end (px). */
+const MIN_DUO_PX = 65;
+
 /** The bosses and your pawn in one row, the pawn facing them. `hopAt`: when a level was reached (its hop and ring). The row's height grows by
  *  the room the bosses' end beats take over and under the lineup. */
 export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly string[]; result: EndTone; hopAt: number; side?: "w" | "b" }) {
   const room = lineupRoom(names, result);
+  const tall = LINEUP.row + room.top + room.bottom;
+  const wide = LINEUP.w + room.left + room.right + LINEUP.you;
+  // (A climb's end on a phone, Dec 24: smaller by what its row of beaten bosses needs to stand whole above the button.)
+  const row = usePhoneRoom(".tw-climb-bosses", (el, h) => el.style.setProperty("--es-tall", h === null ? "1" : String(Math.max(MIN_DUO_PX, h) / tall)), [tall]);
   return (
-    <div class={`es-duo es-is-${result}`} style={{ height: `${LINEUP.row + room.top + room.bottom}px`, paddingBottom: `${room.bottom}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--duo-w": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
       <BossLineup names={names} result={result} room={room} />
       <EndPawn hopAt={hopAt} side={side} />
     </div>
@@ -340,7 +348,7 @@ function QuestRows({ moves, box, line, day = false, foot }: { moves: readonly (Q
           const lit = m.moved !== false;
           const done = !lit && m.quest.progress >= m.quest.target;
           return (
-          <div class={`es-q${day && lit ? " es-q-lit" : ""}${done ? " es-q-done es-q-still" : ""}`} key={m.quest.id} data-from={m.from} data-to={m.quest.progress} data-target={m.quest.target} data-moved={lit ? "1" : "0"} data-testid="es-q">
+          <div class={`es-q${m.quest.target >= 10 ? " es-q-ten" : ""}${day && lit ? " es-q-lit" : ""}${done ? " es-q-done es-q-still" : ""}`} key={m.quest.id} data-from={m.from} data-to={m.quest.progress} data-target={m.quest.target} data-moved={lit ? "1" : "0"} data-testid="es-q">
             <span class="es-q-pic">
               <QuestPicture icon={m.quest.icon} />
             </span>

@@ -141,8 +141,9 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 - **The grant also unlocks the board keeper's three winter boards** (Dec 19; [shop.md](shop.md), "The winter boards"): `clausCrateWon` (one read of
   the grant's ledger op) answers the profile's `beatSanta` and `buyItem`'s check. A held win unlocks them once a person releases it; an admin's
   test win never does, as it never grants the crate.
-- **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token (`soloPayRoom`: a party
-  lobby), since its prize is the crate.
+- **Everything else is a boss battle's**: the result row, XP and the welcome crate. It pays no boss token, since its prize is the crate,
+  and its coins come from the day's 30 (`soloPayRoom` "room": "This boss fight earns up to 30 coins a day.", with no (i), as our server plays
+  the boss: `PlayCoins.refereed`; the Snowman's match too).
 - **The account's data**: a hold and the last day's started matches are in the download (`account-data.ts`, the store
   `santaPrize`) and go with the account. A win saved after the account is gone settles nothing.
 

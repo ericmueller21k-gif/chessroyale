@@ -36,12 +36,19 @@ Lane: `social`.
   scoreboard in the same box and "‹ Back" returns to it (`KeptBox` / `CrowdBox`, `components/QuickChat.tsx`: one element
   for the whole match). The Team / All switch sits in that header beside Back, so both labels fit whole down to 320 px
   (`e2e/panel.spec.ts`). The tab has no rows of buttons (Eric, Nov 1): "T" (Quick phrases, or the field) and the drawn emoji button
-  in its header, left of "⋯", open the picks over the feed's foot; a send, the button again or a tap elsewhere closes them
+  in its header, left of "⋯", open the picks under the feed, which ends above them (Dec 24); a send, the button again or a tap elsewhere closes them
   (`e2e/chat.spec.ts`). Solo's 50 v 50 has chat too (Nov 1): `SoloLobbyChat` carries on into the match with teams, and the
   bots chat as online plus, now and then, a teammate's everyday pick (`QUICK_CHAT.botChatter*`), never on the cut screen
   (docs/decisions/2026-11-01-crowd-steady-box.md). Elsewhere (a
   computer, a raid, Classic) a phone's space under the board is split between the scoreboard and chat, one view at a
   time, never an empty box.
+- **A battle panel's Chat tab (Dec 24)** has no title of its own, and its ⋯ stands on the tabs' row: styles.css, `.bp-chat`. A 1 v 1's chat is
+  `qchat-full` too and keeps its header, so a rule for the panel starts with `.bp-chat` (its ⋯ once lay over the 1 v 1's Match options).
+  Its open quick lines scroll, its emoji are one row (four across at 205 px or less, scrolling), and the typing row stays at the panel's
+  foot. A minimum height goes on `.qfeed-wrap`, never on `.qfeed`, which is absolute: the messages lay over the lines and took their taps.
+- **A narrow typing row on a touch screen (Dec 24):** the quick lines, the emoji and Send are always there, narrower on a row of 230 px or
+  less. At 210 px or less Send is an arrow, still named Send (styles.css, the touch rules). Guard: `e2e/boss-dock.spec.ts`, "a battle with
+  others on a phone".
 - **Nothing of chat over or above the board** (Eric, Nov 4: "delete it, chat stays in the chat box below, not above the
   board, never approved that"; docs/decisions/2026-11-04-crowd-votes-afk.md). The new-message bubble (the newest line
   for a moment under the top bar while chat was hidden), its two switches (Settings' "New-message bubble", the chat
@@ -50,6 +57,7 @@ Lane: `social`.
   Chat tab counts what's new. e2e `chat.spec.ts` watches that nothing of a new line shows outside the box.
 - **A message is read whole** (Dec 24): wherever a match's, a lobby's (a phone's too, and the queue's) or an end page's feed scrolls it wraps, the feed keeping its size; a phone's split feed (`.qfeed.fit`) keeps one row a line. The match's
   and the global chat's fields stop at the server's limit (`GLOBAL_CHAT.maxChars`, counted as the server does: `cutTownText`), an emoji code that won't fit left out.
+- **"Turn on chat?"** (`ChatOptIn.tsx`) opens over the phone's chat sheet too (Dec 24: it opened behind it, and the tap did nothing).
 - **Until the account is known** (`accountUnknown`: past the 4 s the splash waits too, until the load answers or fails) `chatOn()` (chat-on.ts) is null, neither on nor off: the global chat keeps its box with no words, its field and switches greyed (Dec 24; it said "Chat is off").
 - **The town square's chat log** is its own thing (a fading log in the top left of `/town`: the bosses' and kids' chatter,
   and signed-in players' typed messages, below): its look in [town-square.md](town-square.md), "The chat log". Since Nov 12 the

@@ -555,9 +555,10 @@ export class DuelCore {
    * connected to it and weren't yet told of it (pressed before the code reached them): then called off, nobody's dodge. Told of it and
    * never connected is a dodge, as a no-show is (Dec 3, the ranked audit's issue 2: a player who read the pairing elsewhere, a watcher's
    * view or the town's table, and cancelled without connecting left for free, as often as they liked).
+   * For a player who is in the game now (another device of theirs) it says nothing: leaving is theirs to say there (Dec 24).
    */
   cancelled(c: Color) {
-    if (this.end) return;
+    if (this.end || this.here(c)) return;
     if (!this.r.game && !this.r.seen?.[c] && !this.r.delivered?.[c]) this.r.excused = true;
     this.message(c, { t: "resign" });
   }

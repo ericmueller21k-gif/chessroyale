@@ -6,7 +6,10 @@ import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
+import { deviceNow } from "./device-time.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
+import { askAgain } from "./ask-again.ts";
+import { sayWhy } from "./said.ts";
 import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
@@ -55,6 +58,8 @@ export interface Profile {
   squadsRank?: ModeSummary | null;
   /** Each mode's leave rules (its own marks lock it alone): null while its rank isn't recorded or the rules rest; missing from an older server. */
   modeLeaves?: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
+  /** The server's time as it answered, with a lockout only: onThisClock reads it once and takes it off. */
+  now?: number;
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
@@ -206,7 +211,15 @@ const showPicks = (w: NonNullable<typeof lookWanted>) => {
   picked.add(l);
   return l;
 };
+/** A profile just answered, its lockouts' ends on this device's clock: a phone set ahead opened PLAY early, one behind counted too long (Dec 24). */
+function onThisClock({ now, ...p }: Profile): Profile {
+  if (now === undefined) return p;
+  const ahead = deviceNow() - now;
+  const here = (l: RankedLeaves | null | undefined) => (l?.lockedUntil ? { ...l, lockedUntil: l.lockedUntil + ahead } : (l ?? null));
+  return { ...p, leaves: here(p.leaves), ...(p.modeLeaves ? { modeLeaves: { crowd: here(p.modeLeaves.crowd), squads: here(p.modeLeaves.squads) } } : {}) };
+}
 const set = (patch: Partial<AccountState>) => {
+  if (patch.profile?.now !== undefined) patch = { ...patch, profile: onThisClock(patch.profile) };
   if (patch.profile && chatWanted && patch.profile.user?.id === chatWanted.user) patch = { ...patch, profile: { ...patch.profile, chatOn: chatWanted.on } };
   if (patch.profile?.locker && lookWanted && patch.profile.user?.id === lookWanted.user && !picked.has(patch.profile.locker)) {
     lookWanted.base = patch.profile.locker;
@@ -299,8 +312,18 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
   // server error is), never `{}` taken for the answer. A profile with no `user` threw on every screen that reads it (Nov 11,
   // timber.spec on main: "Cannot read properties of undefined (reading 'signedIn')").
-  if (!read || typeof read !== "object") throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+  if (!read || typeof read !== "object") throw badAnswer();
   return read;
+}
+
+export const badAnswer = () => Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+/**
+ * An answer with what the screen is about to read, or a failure like the server's own (Dec 24: an answer without it broke the whole app,
+ * on home and a player's profile, and again at every reload). `key`: a part every such answer has.
+ */
+export function having<T extends object>(answer: T, key: keyof T): T {
+  if (answer[key] === undefined || answer[key] === null) throw badAnswer();
+  return answer;
 }
 
 /**
@@ -324,6 +347,9 @@ export async function postFor<T extends object>(path: string): Promise<{ res: Re
  * that fetch on their own too (the tower, friends, Squads, 1 v 1): a request to any other `/api/` route is answered here, unsent, as the
  * server's guest gate would answer it (403, the sign-up line, `signUp`). Anyone else's requests go as ever. (A lobby's WebSocket isn't a
  * fetch: only the locked ways to play open one, and the gate refuses it.)
+ *
+ * And no request to our API is waited on for good (Dec 24): one whose caller set no limit is given up after FRONT_DOOR.apiTimeoutMs, as no
+ * answer. `api()` had its own, but PLAY, parties, the tower and the chats ask on their own. (An admin's page may take longer.)
  */
 export function guardGuestRequests(): void {
   const real = globalThis.fetch.bind(globalThis);
@@ -337,7 +363,8 @@ export function guardGuestRequests(): void {
       if (url.origin === new URL(here).origin && url.pathname.startsWith("/api/") && !guestMayCall(method, url.pathname))
         return Promise.resolve(new Response(JSON.stringify({ message: GUEST_LINES.account, signUp: true }), { status: 403, headers: { "content-type": "application/json" } }));
     }
-    return real(input, init);
+    const ours = typeof input === "string" && input.startsWith("/api/") && !input.startsWith("/api/admin/");
+    return real(input, ours && !init?.signal && typeof AbortSignal.timeout === "function" ? { ...init, signal: AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) } : init);
   };
 }
 
@@ -377,6 +404,31 @@ async function postOnce<T>(path: string, body: object, request = newRequestId())
 const ACTION_RETRY_MS = 800;
 
 /**
+ * Whether an action's answer never came (none, the site's gate, the server's own error, one cut off on the way): it may have gone through.
+ * Only our server's refusal, a 4xx, says nothing did.
+ */
+const answerLost = (e: unknown): boolean => {
+  const { status } = e as { status?: number };
+  return status === undefined || status < 400 || status >= 500;
+};
+/**
+ * postOnce for an action that takes something of yours (a crate opened, a token played), its id kept in `asked` for `what` while its
+ * answer is lost, as a coin buy's is (sendBuy): the next tap asks about the same one and shows what it gave, never spending another.
+ */
+async function postKept<T>(what: string, path: string, body: object): Promise<T> {
+  const request = asked.get(what) ?? newRequestId();
+  asked.set(what, request);
+  try {
+    const r = await postOnce<T>(path, body, request);
+    asked.delete(what);
+    return r;
+  } catch (e) {
+    if (!answerLost(e)) asked.delete(what);
+    throw e;
+  }
+}
+
+/**
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
  * error): one hiccup shouldn't cost the page its account. A refusal (a 4xx) isn't asked again. While the servers are busy
  * it's asked again and again, for CAPACITY.overload.retry.accountMs; `waiting` is told at each busy answer and as it's asked again, and
@@ -388,7 +440,7 @@ async function profileFrom(request: () => { path: string; method: "GET" | "POST"
   for (let busy = 0; ; ) {
     try {
       const { path, method } = request();
-      return await ask<Profile>(path, { ...inTime(), method });
+      return having(await ask<Profile>(path, { ...inTime(), method }), "user");
     } catch (e) {
       if (isBusy(e)) {
         if (Date.now() >= until || !waiting()) throw e;
@@ -442,7 +494,8 @@ function dropOldAgeAnswer(): void {
     // No storage: nothing kept.
   }
 }
-async function runLoad(name?: string): Promise<void> {
+/** `byItself`: asked again after a failure with nobody waiting on it (`comeBack`): busy servers are asked once, not stood in line for. */
+async function runLoad(name?: string, byItself = false): Promise<void> {
   lastName = name;
   retryOnReturn();
   let config: NonNullable<AccountState["config"]> | null = null;
@@ -453,10 +506,11 @@ async function runLoad(name?: string): Promise<void> {
   followOtherTabs();
   let asked = meRequest(name);
   const load = ++loads;
+  loadsOut++;
   // (The servers busy: the splash stays up and its line says so, until the account is in; never home without it.)
   let busy = false;
   const waiting = () => {
-    if (load !== loads) return false;
+    if (load !== loads || byItself) return false;
     busy = true;
     loadStep("busy");
     return true;
@@ -473,20 +527,23 @@ async function runLoad(name?: string): Promise<void> {
     loadStep("last");
   }, FRONT_DOOR.splashWaitMs);
   try {
-    config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
+    config = having(await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime()), "accounts");
     // (Answers write in load order: a success unless a later load has already succeeded, a failure only from the latest load with
     // nothing loaded since it began. Audit pass 3, item 29: a stale first load's failure once put "offline" over a sign-in that had
     // loaded since. A stale load's success still fills the account in while a Try again is out.)
     if (load < loadedBy) return latestLoad;
-    // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
-    const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
+    // (The splash gave up meanwhile, or this is a load after one that failed: the options go up with the profile below, so home doesn't go
+    // back to the splash until it's in.)
+    const gaveUpOnIt = !!state.failed && state.config?.accounts === false;
     if (!gaveUpOnIt) set({ config });
-    if (!config.accounts) return void ((loadedBy = load), (splashGaveUp = false), set({ config, failed: null }), loadStep("last"));
+    if (!config.accounts) return void ((loadedBy = load), (splashGaveUp = false), comeBack?.(), (comeBack = null), set({ config, failed: null }), loadStep("last"));
     if (!busy) loadStep("account");
     const { soloOpen, ...profile } = await me;
     if (load < loadedBy) return latestLoad;
     loadedBy = load;
     splashGaveUp = false;
+    comeBack?.();
+    comeBack = null;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
     set({ config, profile, failed: null, soloKept: keptOnLoad(asked.kept, profile.user.id, soloOpen) });
     // (A board picked while it loaded: saved now. A failure shows the account's board again: saveBoard.)
@@ -501,13 +558,21 @@ async function runLoad(name?: string): Promise<void> {
     splashGaveUp = false;
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
+    // (Asked again by itself until it loads: the shop and home had no account for good. Not past the site's gate, which needs its sign-in,
+    // nor while another load is out: a Try again waiting in line would lose its place.)
+    comeBack ??= askAgain(() => (!loadsOut && state.failed && state.failed !== "gate" ? (latestLoad = runLoad(lastName, true)) : undefined));
   } finally {
+    loadsOut--;
     clearTimeout(splash);
   }
 }
 let lastName: string | undefined;
+/** Stops the asking again after a load that failed (null: none on). */
+let comeBack: (() => void) | null = null;
 /** Account loads started (loadAccount): the splash's give-up is only its own load's. */
 let loads = 0;
+/** How many of them are still out. */
+let loadsOut = 0;
 /** The newest load that succeeded: an older load's answer never writes over it (audit pass 3, item 29). */
 let loadedBy = 0;
 /** The splash has given up on the first load, which is still out (or the Try again after it): `failed` says offline, and the account may yet come. */
@@ -613,7 +678,7 @@ export function reofferKeptSolo(): void {
 export async function keptSoloOpen(k: KeptSolo): Promise<boolean> {
   if (keptEnded(k)) return false;
   try {
-    const p = await api<Profile>(meUrl(new URLSearchParams({ resume: k.game })));
+    const p = await readMe(new URLSearchParams({ resume: k.game }));
     const { soloOpen, ...profile } = p;
     set({ profile });
     if (soloOpen === false) dropKept(k.game);
@@ -656,7 +721,7 @@ async function forfeit(card: KeptSolo): Promise<Key | null> {
   if (k.dungeon) keptFightLost(k.dungeon.minion);
   try {
     await api("/api/xp/solo/forfeit", { method: "POST", body: JSON.stringify({ game: k.game, real: k.facts }) });
-    if (state.profile) set({ profile: await api<Profile>(meUrl()) });
+    if (state.profile) set({ profile: await readMe() });
   } catch {
     // (Recorded as left at the next load or start instead.)
   }
@@ -704,7 +769,7 @@ export async function refreshChatStanding(now = Date.now()): Promise<void> {
   if (!state.profile || now - chatReadAt < CHAT_MOD.recheckMs) return;
   chatReadAt = now;
   try {
-    set({ profile: await api<Profile>(meUrl()) });
+    set({ profile: await readMe() });
   } catch {
     // Offline: as it was.
   }
@@ -737,6 +802,7 @@ export async function setPawnColor(c: PawnColor): Promise<void> {
     set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ pawn: c }) }) });
   } catch (e) {
     set({ profile: p });
+    lookFailed();
     throw e;
   }
 }
@@ -745,9 +811,13 @@ export async function setPawnColor(c: PawnColor): Promise<void> {
 // (Its saves one at a time, in the order tapped: two at once could reach the server's database in either order.)
 let chatSaves: Promise<unknown> = Promise.resolve();
 let chatAsked = 0;
+/** While saves are in flight: how many, and the switch as the server last had it (as saveFlag's). */
+let chatPending = 0;
+let chatStored: boolean | undefined;
 export async function updateChatOn(on: boolean): Promise<void> {
   const p = state.profile;
   const n = ++chatAsked;
+  if (!chatPending++) chatStored = p?.chatOn;
   // (Shown at once and kept until its save is answered: chatWanted; the server's answer to the last tap then stands.)
   if (p) {
     chatWanted = { user: p.user.id, on };
@@ -757,11 +827,18 @@ export async function updateChatOn(on: boolean): Promise<void> {
   chatSaves = save.catch(() => undefined);
   try {
     const answer = await save;
+    chatStored = answer.chatOn;
     if (n === chatAsked) chatWanted = null;
     set({ profile: answer });
   } catch (e) {
-    if (n === chatAsked) chatWanted = null;
+    if (n === chatAsked) {
+      chatWanted = null;
+      // (Not saved: back to what the server has. Until Dec 24 the switch stayed on, and every message was refused.)
+      if (p && state.profile?.user.id === p.user.id) set({ profile: { ...state.profile, chatOn: chatStored } });
+    }
     throw e;
+  } finally {
+    chatPending--;
   }
 }
 
@@ -808,7 +885,7 @@ let landed = 0;
 /** Your account again after a buy that got no answer, or was short of coins: asked again if another went through meanwhile. */
 async function readAfterBuy(): Promise<void> {
   const [n, by] = [landed, state.profile?.user.id];
-  const profile = await api<Profile>(meUrl());
+  const profile = await readMe();
   if (by !== state.profile?.user.id) return;
   if (n !== landed) return readAfterBuy();
   set({ profile });
@@ -1074,7 +1151,7 @@ async function sendForgeBuy(price: number): Promise<ForgeView> {
     return r.forge;
   } catch (e) {
     const status = (e as { status?: number }).status;
-    const lost = status === undefined || status < 400 || status >= 500;
+    const lost = answerLost(e);
     // (Another price keeps its id, as sendBuy's does.)
     if (!lost && !notePrice("forge", e)) asked.delete("forge");
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
@@ -1166,11 +1243,11 @@ export const tokenCount = (boss: string): { tokens: number; keys: number } => {
 
 /**
  * Buys a boss's crate inside its shop (`way`: 3 of its tokens, or a token and a crate key) into your inventory, unopened (Nov 2: the
- * Crates tab opens it, `openCrate`), on the server, in one transaction (server/boss-tokens.ts), once (postOnce). Your locker comes back
+ * Crates tab opens it, `openCrate`), on the server, in one transaction (server/boss-tokens.ts), once (postKept). Your locker comes back
  * with it. Throws the server's message (not enough, the shop resting).
  */
 export async function buyBossCrateOnServer(crate: string, way: "tokens" | "key"): Promise<void> {
-  const r = await postOnce<{ crate: string; locker: Locker }>("/api/shop/boss-crate", { crate, way });
+  const r = await postKept<{ crate: string; locker: Locker }>(`boss-crate:${crate}:${way}`, "/api/shop/boss-crate", { crate, way });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
 }
 
@@ -1184,29 +1261,19 @@ export interface ClawAnswer {
 
 /**
  * Boingo's claw machine (Nov 6): one of `boss`'s tokens in, and the server decides at once whether it won that boss's crate (one
- * transaction: server/claw.ts). `request`: this play's own id, made once per coin, so asking again after a hiccup (no answer, or the
- * server's own error) answers the same play and never spends a second token. Your locker comes back with it. `seed`: the e2e's hook
+ * transaction: server/claw.ts), once (postKept: after an answer that never came, the boss's next coin answers the same play and never spends
+ * a second token). Your locker comes back with it. `seed`: the e2e's hook
  * (`?clawSeed=`), which the server honors only where TEST_SWITCHES is on. Throws the server's message (no token, a guest, resting).
  */
-export async function playClawOnServer(boss: string, request: string, seed?: number): Promise<ClawAnswer> {
-  const body = JSON.stringify({ boss, request, ...(seed !== undefined ? { seed } : {}) });
-  const ask = () => api<ClawAnswer & { locker: Locker }>("/api/shop/claw", { method: "POST", body });
-  let r: ClawAnswer & { locker: Locker };
-  try {
-    r = await ask();
-  } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status !== undefined && status < 500) throw e;
-    await new Promise((done) => setTimeout(done, 800));
-    r = await ask();
-  }
+export async function playClawOnServer(boss: string, seed?: number): Promise<ClawAnswer> {
+  const r = await postKept<ClawAnswer & { locker: Locker }>(`claw:${boss}`, "/api/shop/claw", { boss, ...(seed !== undefined ? { seed } : {}) });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return { won: r.won === true, ...(r.won === true && r.crate ? { crate: r.crate } : {}), boss: r.boss, ...(r.again ? { again: true } : {}) };
 }
 
 /**
  * A buy whose answer never came (the delta review of #1218, D1), by what it buys ("key", or a crate offer: "boss", "gift", "beta",
- * "bundle"): its request id, kept here rather than in the pop-up, so the next buy of the same thing asks about the same one after a
+ * "bundle"), and an open's, a claw play's and the like (postKept): its request id, kept here rather than in the pop-up, so the next buy of the same thing asks about the same one after a
  * close, a reopen or leaving the Shop, and the server answers it without buying another. Cleared once the server answers, bought or
  * refused; a refusal for another price keeps it (sendBuy). Each thing keeps its own, so a lost Winter Crate buy is never answered as a Beta Crate tap. The ops are `key:<ledger id>:
  * <request>`, `crate:…` and `bundle:…`, so a kept id can't touch another account after a sign-out.
@@ -1263,7 +1330,7 @@ async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: strin
     // The shop resting (503, pausedLine) counts as lost, so its id is kept: nothing is recorded under it either, and the next tap buys
     // once. Keep it that way: a new id there gains nothing. So does another price: this buy's first try may still be running on the version
     // before, at the price shown, and the next Buy is then answered as that one, never charged again.)
-    const lost = status === undefined || status < 400 || status >= 500;
+    const lost = answerLost(e);
     if (!notePrice(what, e) && !lost) asked.delete(what);
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     if (!lost) throw e;
@@ -1395,7 +1462,7 @@ export async function onlineBattleToken(code: string): Promise<string | null> {
 
 /** Your profile again (after a token dropped: its count in your locker). */
 export async function refreshProfile(): Promise<void> {
-  if (hasAccount()) set({ profile: await api<Profile>(meUrl()) });
+  if (hasAccount()) set({ profile: await readMe() });
 }
 
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */
@@ -1408,25 +1475,25 @@ export type Opened = OpenedCrate & { opened?: OpenedCrate & { crate: string } };
 export type OpenedEtching = { etching: string; tier: EtchTier };
 
 /**
- * Opens a crate on the server, once (postOnce: a retry answers the same items). `force`: the test switches (?fischer=1,
+ * Opens a crate on the server, once (postKept: a retry, or the next Open after a lost answer, answers the same items). `force`: the test switches (?fischer=1,
  * ?shiny=1, ?bonus=1 or ?bonus=<crate>), honored only for those allowed them (test-switches.ts; the server checks too). The locker it
  * answers (both items in it, with a bonus crate) is yours at once.
  */
 export async function openCrate(crate: string, force: OpenForce = {}): Promise<Opened> {
-  const r = await postOnce<Opened & { locker: Locker }>("/api/locker/open", { crate, ...force });
+  const r = await postKept<Opened & { locker: Locker }>(`open:${crate}`, "/api/locker/open", { crate, ...force });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return { roll: r.roll, item: r.item, ...(r.opened ? { opened: r.opened } : {}), ...(r.etching ? { etching: r.etching } : {}) };
 }
 
-/** Opens a Coin Boost Crate you hold (Nov 26; free, no key: COIN_BOOST.minutes of boost on), once (postOnce). Your locker comes back. */
+/** Opens a Coin Boost Crate you hold (Nov 26; free, no key: COIN_BOOST.minutes of boost on), once (postKept). Your locker comes back. */
 export async function openBoostCrate(): Promise<void> {
-  const r = await postOnce<{ locker: Locker }>("/api/locker/boost", {});
+  const r = await postKept<{ locker: Locker }>("boost", "/api/locker/boost", {});
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
 }
 
 /** Picks a level's boss crate (Nov 9): into your boss crates, unopened. Answers the crate's id. */
 export async function pickBossCrate(crate: string): Promise<string> {
-  const r = await postOnce<{ crate: string; locker: Locker }>("/api/locker/pick", { crate });
+  const r = await postKept<{ crate: string; locker: Locker }>(`pick:${crate}`, "/api/locker/pick", { crate });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return r.crate;
 }
@@ -1475,6 +1542,13 @@ export function equipLockerItem(slot: WornSlot, item: string | null): Promise<vo
   return (lookSaving ??= saveLook(p.user.id).finally(() => (lookSaving = null)));
 }
 
+/** The locker's line says the last pick wasn't saved, for LOCKER_SAVE.failNoteMs. */
+function lookFailed(): void {
+  clearTimeout(lookFailClear);
+  set({ lookSave: "failed" });
+  lookFailClear = setTimeout(() => state.lookSave === "failed" && set({ lookSave: null }), LOCKER_SAVE.failNoteMs);
+}
+
 async function saveLook(user: string): Promise<void> {
   try {
     for (let next = Object.keys(lookUnsent)[0] as WornSlot | undefined; next; next = Object.keys(lookUnsent)[0] as WornSlot | undefined) {
@@ -1492,8 +1566,8 @@ async function saveLook(user: string): Promise<void> {
     const base = lookWanted?.base;
     lookWanted = null;
     lookUnsent = {};
-    if (state.profile?.user.id === user && base) set({ profile: { ...state.profile, locker: base }, lookSave: "failed" });
-    lookFailClear = setTimeout(() => state.lookSave === "failed" && set({ lookSave: null }), LOCKER_SAVE.failNoteMs);
+    if (state.profile?.user.id === user && base) set({ profile: { ...state.profile, locker: base } });
+    lookFailed();
     throw e;
   }
 }
@@ -1550,7 +1624,9 @@ export async function saveFlag(patch: { show?: boolean; country?: string }): Pro
   set({ profile: { ...p, flag: { ...p.flag, ...patch } } });
   const save = flagSaves.then(() => api<{ flag: Flag }>("/api/me/flag", { method: "POST", body: JSON.stringify(patch) }));
   flagSaves = save.catch(() => undefined);
-  const flag = await save.then((a) => a.flag).catch(() => null);
+  const flag = await save
+    .then((a) => a.flag)
+    .catch((e: unknown) => (sayWhy(e), null));
   flagPending--;
   if (flag) flagStored = flag;
   const now = state.profile;
@@ -1565,8 +1641,9 @@ export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> 
   if (!p?.user.signedIn) return;
   try {
     set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ emails: c }) }) });
-  } catch {
+  } catch (e) {
     if (state.profile === p) set({ profile: { ...p } });
+    sayWhy(e);
   }
 }
 
@@ -1765,7 +1842,7 @@ export async function recordSoloResult(r: {
   }
   if (r.game) answered(r.game, true);
   try {
-    set({ profile: await api<Profile>(meUrl()) });
+    set({ profile: await readMe() });
   } catch {
     // The profile as it was.
   }
@@ -1926,6 +2003,8 @@ function meUrl(q = new URLSearchParams()): string {
   if (unsent) q.set("unsent", unsent);
   return `/api/me${q.size ? `?${q}` : ""}`;
 }
+/** Your profile read again (after a buy, a game's end): thrown, never shown, when the answer has no account in it. */
+const readMe = async (q?: URLSearchParams) => having(await api<Profile>(meUrl(q)), "user");
 /**
  * Sends a kept result again (`resent`: no time XP for it, as the server's clock ran on after the game: server api.ts); its game's row
  * is then taken off as usual, and a game recorded already writes nothing. Kept again on the same failures as the first post
@@ -1960,7 +2039,7 @@ export async function onlineGameXp(code: string): Promise<{ xp: XpGrant | null; 
 /** The test switch ?xp=<n> (test servers only, since Nov 9: review of #574 M1): sets your XP, then your profile again. */
 export async function setTestXp(xp: number): Promise<void> {
   await api("/api/xp/test", { method: "POST", body: JSON.stringify({ xp }) });
-  set({ profile: await api<Profile>(meUrl()) });
+  set({ profile: await readMe() });
 }
 
 /** A tutorial a new account has been taken into: none of it waits any more. */
@@ -1975,12 +2054,13 @@ export function noteTutorials(tutorials: TutorialPartId[]): void {
 
 /** Your quests (Nov 9, phase 3; the server deals the day's on the day's first read: server/quests.ts). */
 export async function fetchQuests(): Promise<QuestsAnswer> {
-  return api<QuestsAnswer>("/api/quests");
+  return having(await api<QuestsAnswer>("/api/quests"), "quests");
 }
 
 /** Today's free reroll of a daily quest: your quests after it (a refusal throws its message). */
 export async function rerollQuestNow(quest: string): Promise<QuestsAnswer> {
-  return (await api<{ quests: QuestsAnswer }>("/api/quests/reroll", { method: "POST", body: JSON.stringify({ quest }) })).quests;
+  const { quests } = having(await api<{ quests: QuestsAnswer }>("/api/quests/reroll", { method: "POST", body: JSON.stringify({ quest }) }), "quests");
+  return having(quests, "quests");
 }
 
 /** The test switch ?quests=<kind>[:<progress>[:<drop>]],… (test servers only): your quests set to these (the drop: none | boost | bonus). */
@@ -2076,7 +2156,7 @@ export async function reportPlayer(target: string, reason: string, match?: strin
 export async function fetchProfile(id: string): Promise<PublicProfile> {
   // (A guest's own page where sign-in is set up, Dec 14: made here, with nothing asked. A guest has nothing stored to show.)
   if (limitedGuest() && state.profile && id === state.profile.user.id) return guestPublicProfile(state.profile);
-  return api<PublicProfile>(`/api/profile/${encodeURIComponent(id)}`);
+  return having(await api<PublicProfile>(`/api/profile/${encodeURIComponent(id)}`), "id");
 }
 
 /** A guest's own profile page: the empty one every new account starts with (no games, no rank, level 1), in this device's look. */

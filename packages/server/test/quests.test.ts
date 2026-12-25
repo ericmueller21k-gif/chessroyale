@@ -49,6 +49,59 @@ const progress = async (sql: Sql, id: string, now = T0) => Object.fromEntries((a
 const set = (sql: Sql, id: string, list: [string, number?][], now = T0) => setTestQuests(sql, id, list.map(([kind, p]) => ({ kind, progress: p ?? 0 })), now);
 
 describe("dealing: lazily, from a seed, on the day's first read", () => {
+  it("a game that ended before the day turned, paid after it, never deals the old day again: the list stays, a quest done since the turn too (Dec 24)", async () => {
+    // (New Year's Day 2027, 08:00 UTC. Ten accounts, as the deal is seeded by the account.)
+    const turn = Date.UTC(2027, 0, 1, 8);
+    for (let i = 0; i < 10; i++) {
+      const { sql } = await world();
+      const ann = await fixedAccount(sql, `late-${i}`, "ann@example.com", turn - 9 * DAY);
+      await questsAnswer(sql, ann.id, turn - 60 * MIN);
+      await questsAnswer(sql, ann.id, turn + 1000);
+      for (const k of [1, 2, 3]) await grantXp(sql, ann.id, game(`squads:new:${k}`, "squads", { won: true }, { now: turn + 2000 + k }));
+      const list = async (now: number) => (await quests(sql, ann.id, now)).map((q) => q.id);
+      const before = await list(turn + 5000);
+      await grantXp(sql, ann.id, game("squads:old:1", "squads", {}, { now: turn - 1000 }));
+      expect(await list(turn + 20_000)).toEqual(before);
+    }
+  });
+
+  it("two deals at the same moment: one goes in, the other reads again (Dec 24)", async () => {
+    const turn = Date.UTC(2027, 0, 1, 8);
+    for (let i = 0; i < 10; i++)
+      for (const [first, second] of [[turn - 1000, turn + 1000], [turn + 1000, turn - 1000]] as const) {
+        const { sql } = await world();
+        const ann = await fixedAccount(sql, `both-${i}`, "ann@example.com", turn - 9 * DAY);
+        await questsAnswer(sql, ann.id, turn - 2 * DAY + MIN);
+        let batches = 0;
+        const racing: Sql = {
+          run: (q, ...p) => sql.run(q, ...p),
+          first: (q, ...p) => sql.first(q, ...p),
+          all: (q, ...p) => sql.all(q, ...p),
+          batch: async (statements) => {
+            if (!batches++) await ensureQuests(sql, ann.id, first);
+            await sql.batch(statements);
+          },
+        };
+        await questsAnswer(racing, ann.id, second);
+        const rows = await sql.all<{ kind: string }>("SELECT kind FROM quests WHERE user_id = ? AND period = 'daily' AND done_at IS NULL", ann.id);
+        expect(rows).toHaveLength(QUESTS.maxDailies);
+        expect(new Set(rows.map((r) => r.kind)).size).toBe(rows.length);
+        expect(await sql.all("SELECT id FROM quests WHERE user_id = ? AND period = 'weekly'", ann.id)).toHaveLength(1);
+        // The new day is the one that stands, whichever came first, and it's dealt: another read changes nothing.
+        expect(await sql.first("SELECT day, week FROM quest_days WHERE user_id = ?", ann.id)).toEqual({ day: turn, week: questWeekStart(turn) });
+        const before = (await quests(sql, ann.id, turn + 2000)).map((q) => q.id);
+        expect((await quests(sql, ann.id, turn + 3000)).map((q) => q.id)).toEqual(before);
+      }
+  });
+
+  it("an account deleted as its day is dealt: nothing goes in, and the deal ends (Dec 24)", async () => {
+    const { sql } = await world();
+    let batches = 0;
+    await ensureQuests({ ...sql, batch: (statements) => (batches++, sql.batch(statements)) }, "gone", T0);
+    expect(batches).toBe(1);
+    expect(await sql.all("SELECT id FROM quests WHERE user_id = 'gone'")).toEqual([]);
+  });
+
   it("a new account's first read deals 2 dailies and the weekly; the next read deals nothing more; the dailies differ", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");

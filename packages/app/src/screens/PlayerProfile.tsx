@@ -5,7 +5,7 @@ import { useKeyboardRoom } from "../keyboard-room.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
-import { useRedrawOn } from "../hooks.ts";
+import { useEscape, useRedrawOn } from "../hooks.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -184,6 +184,13 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
   const [name, setName] = useState(u?.name ?? "");
   // (Home's icon opens the sheet already drawing: straight to the picker.)
   const [drawing, setDrawing] = useState(drawFirst && !u?.nameHeld);
+  // (Escape does nothing over a name or a drawing you haven't saved. The ✕ and a tap outside close it.)
+  const strokes = useRef<Uint32Array[]>([]);
+  useEscape(() => name === (u?.name ?? "") && !strokes.current.length && onClose());
+  const endDrawing = () => {
+    setDrawing(false);
+    strokes.current = [];
+  };
   const [msg, setMsg] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -239,10 +246,11 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
         {drawing && (
           <IconEditor
             initial={u.icon}
-            onCancel={() => setDrawing(false)}
+            strokes={strokes}
+            onCancel={endDrawing}
             onSave={async (png) => {
               await updateProfile({ icon: png });
-              setDrawing(false);
+              endDrawing();
               setMsg(t("profile.iconSaved"));
             }}
           />

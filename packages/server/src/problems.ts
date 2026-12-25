@@ -422,18 +422,22 @@ const reportsWritten = new RateLimiter(OPS.store.maxReportsPerMinute, 60_000);
 export async function saveReport(sql: Sql, p: Report, account: string | null, now: number): Promise<string | null> {
   const bug = p.kind === "bug";
   const diag = bug ? JSON.stringify({ where: p.where, trail: p.trail, recent: p.recent, device: p.diag.device, version: p.diag.version, account }) : "{}";
+  // (The account only while it's there: a report that crossed its deletion is kept, naming nobody. Dec 24.)
+  const there = "(SELECT id FROM users WHERE id = ?)";
+  const named = bug ? account : null;
   for (let i = 0; ; i++) {
     try {
       const row = await sql.first<{ id: string }>(
-        `INSERT INTO ops_reports (id, at, kind, account, version, note, diag) SELECT ?, ?, ?, ?, ?, ?, ?
+        `INSERT INTO ops_reports (id, at, kind, account, version, note, diag) SELECT ?, ?, ?, ${there}, ?, ?, ${named ? `json_set(?, '$.account', ${there})` : "?"}
          WHERE (SELECT COUNT(*) FROM ops_reports WHERE at > ?) < ? RETURNING id`,
         randomCode(6),
         now,
         p.kind,
-        bug ? account : null,
+        named,
         bug ? p.diag.version : "",
         p.note,
         diag,
+        ...(named ? [named] : []),
         now - DAY,
         OPS.store.maxReportsPerDay,
       );

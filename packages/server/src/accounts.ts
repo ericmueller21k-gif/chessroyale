@@ -74,7 +74,7 @@ import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
 import { TUTORIAL_SCHEMA, finishedParts, partsWaiting, towerBegun } from "./tutorial.ts";
-import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
+import { ACCOUNT_THERE, LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
@@ -129,6 +129,12 @@ export interface Stmt {
   params: unknown[];
 }
 export const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
+
+/**
+ * Whether a batch was refused by its guard: a statement that writes a NULL into meta.value, which it can't hold, unless what the batch rests
+ * on is still so. Nothing of the batch was written.
+ */
+export const guardRefused = (e: unknown): boolean => /NOT NULL constraint failed: meta\.value/.test(String(e));
 
 /** The SQL interface over a D1 binding. */
 export function d1Sql(db: D1Database): Sql {
@@ -568,10 +574,8 @@ const latestResults = (sql: Sql, userId: string) =>
     userId,
   );
 
-/** Sets an account's ranking rating from its results again (after results are held or released by fair play). */
-export async function refreshRating(sql: Sql, userId: string): Promise<void> {
-  await sql.run(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId);
-}
+/** The write that sets an account's ranking rating from its results again (after results are held or released by fair play). */
+export const ratingAgain = (userId: string): Stmt => stmt(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId);
 
 const ready = new WeakSet<object>();
 /** The schema run on its way for each database, and when it started (ensureSchema). */
@@ -833,7 +837,8 @@ export async function createGuest(sql: Sql, now: number, name = "Player"): Promi
   return { user: { id, name: called, icon: "♟", email: null, google_sub: null, pass_at: null, created_at: now, pawn_color: null, resident: null, name_held: null, pick_name: null, name_changed_at: null }, token };
 }
 
-const sessionInsert = (hash: string, userId: string, now: number) => stmt("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hash, userId, now, now + SESSION_DAYS * DAY);
+const sessionInsert = (hash: string, userId: string, now: number) =>
+  stmt(`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE}`, hash, userId, now, now + SESSION_DAYS * DAY, userId);
 export async function createSession(sql: Sql, userId: string, now: number): Promise<string> {
   const token = randomToken();
   await sql.batch([sessionInsert(await sha256(token), userId, now)]);
@@ -1592,6 +1597,8 @@ export interface Profile {
    * picked. A mode's null while its rank isn't recorded or PAUSE_LEAVE_PENALTIES rests the rules. No delayed queue in these modes.
    */
   modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
+  /** The server's time as it answered, sent with a lockout only: the app counts it down on its own clock, right or wrong. */
+  now?: number;
   /** The tutorials finished, of the five, in their order (Dec 23; tutorial.ts). */
   tutorials: TutorialPartId[];
   /** A new account's: the tutorials it's still to be taken into by itself (tutorial.ts partsWaiting). Missing: none. */
@@ -1714,6 +1721,7 @@ export async function profile(
     crowdRank,
     squadsRank,
     modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
+    ...([leaves, crowdLeaves, squadsLeaves].some((l) => l?.lockedUntil) ? { now } : {}),
     beatSanta,
     tutorials: finishedParts(account.tutorials),
     ...(waiting.length ? { tutorialsWaiting: waiting } : {}),
@@ -1912,6 +1920,26 @@ function wornEtchings(l: LockerState): { etchings?: Partial<Record<ItemSlot, Etc
   return Object.keys(out).length ? { etchings: out } : {};
 }
 
+interface Rated {
+  at: number;
+  total: number;
+  ratings: { rating: number; n: number }[];
+}
+/**
+ * How many players have each rating, for "Top N%": the count reads every rated account, so from FRONT_DOOR.percentileKeepFrom players it's
+ * kept percentileKeepMs in this Worker (as ladder.ts keeps its tops), not read for each profile opened. Fewer: read each time.
+ */
+let ratedKept: Rated | null = null;
+async function ratedPlayers(sql: Sql, now: number): Promise<Rated> {
+  if (ratedKept && now >= ratedKept.at && now - ratedKept.at < FRONT_DOOR.percentileKeepMs) return ratedKept;
+  const ratings = await sql.all<{ rating: number; n: number }>(
+    `SELECT rating, COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")} GROUP BY rating`,
+  );
+  const read = { at: now, total: ratings.reduce((n, r) => n + r.n, 0), ratings };
+  ratedKept = read.total >= FRONT_DOOR.percentileKeepFrom ? read : null;
+  return read;
+}
+
 export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
   const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null; test_ladder: number | null }>(
@@ -1934,9 +1962,10 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
     // a closed account has no profile, so its own isn't shown.)
     const pooled = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "pool";
     const self = pooled || u.test === 1 ? 1 : 0;
-    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
+    const all = await ratedPlayers(sql, now);
+    const total = all.total + self;
     if (total >= FRONT_DOOR.percentileMinPlayers) {
-      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
+      const above = all.ratings.reduce((n, r) => (r.rating > rating ? n + r.n : n), 0);
       top = topPercent(above + 1, total);
     }
   }
@@ -2044,11 +2073,12 @@ function storedChatPicks(row: { lines: string | null; emoji: string | null }): S
   return { lines: list(row.lines), emoji: list(row.emoji) };
 }
 
-async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids: readonly string[] | null): Promise<void> {
-  const v = ids === null ? null : JSON.stringify(ids);
-  await sql.run("INSERT OR IGNORE INTO chat_picks (user_id) VALUES (?)", userId);
-  await sql.run(`UPDATE chat_picks SET ${kind === "lines" ? "lines" : "emoji"} = ? WHERE user_id = ?`, v, userId);
-}
+/** The writes that store a kind's picks (null: the defaults), in one batch; with `when`, only while it holds (a pack's buy, below). */
+const chatPickStatements = (userId: string, kind: ChatPickKind, ids: readonly string[] | null, when: Cond = cond("1")): Stmt[] => [
+  stmt(`INSERT OR IGNORE INTO chat_picks (user_id) SELECT ? WHERE ${ACCOUNT_THERE} AND (${when.sql})`, userId, userId, ...when.params),
+  stmt(`UPDATE chat_picks SET ${kind === "lines" ? "lines" : "emoji"} = ? WHERE user_id = ? AND (${when.sql})`, ids === null ? null : JSON.stringify(ids), userId, ...when.params),
+];
+const storeChatPicks = (sql: Sql, userId: string, kind: ChatPickKind, ids: readonly string[] | null) => sql.batch(chatPickStatements(userId, kind, ids));
 
 /**
  * Quick chat: the lines and/or emoji a player picked in their profile, in their order. Each is cleaned (known lines
@@ -2119,6 +2149,10 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // and the coins are there, checked in that same transaction; then the item goes in and the coins come off. Two taps on one item pay
   // once (the second is the same op); two items at once can't go below zero. The coins: earned first, then bought (Nov 26,
   // purchases.ts applySpend: planned from a fresh read, guarded on it, planned again once if something changed meanwhile).
+  // A chat pack's lines go into any empty slots of the player's quick chat, in the buy's own transaction (the rest they pick in their profile).
+  const pack = item.slot === "chat" ? item.look.pack : undefined;
+  const lines = pack ? chatPicksAfterGetting(state.chat, pack) : null;
+  const kind: ChatPickKind = pack && chatPack(pack)?.kind === "emoji" ? "emoji" : "lines";
   const me = await ledgerAccount(sql, userId);
   // (Its op: `shop:<ledger id>:<item>`, then `…:r<n>` once it has been returned n times (an item return, PR 9), so it can be bought again.)
   const returned = me ? await itemReturned(sql, me.account, item.id) : 0;
@@ -2129,18 +2163,13 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
         now,
         when: cond(`NOT EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?) AND (${spend.when.sql})`, userId, item.id, ...spend.when.params),
         legs: [leg.shopItem(userId, item.id, now), ...spend.legs],
+        ...(lines?.added.length ? { also: (ours: Cond) => chatPickStatements(userId, kind, lines.picks[kind], ours) } : {}),
       }))
     : "refused";
   // Owned: bought now, or by another buy since (this one refused, changing nothing): a no-op success, as above. Not owned: short of
   // coins, or refused twice by changes meanwhile.
   if (done !== "applied" && !(await sql.first("SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?", userId, item.id)))
     return done === "refused" ? { ok: false, message: SPEND_RETRY } : board ? { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) } : { ok: false, message: SERVER_LINES.notEnoughCoins };
-  // A chat pack's lines go into any empty slots of the player's quick chat (the rest they pick in their profile).
-  if (item.slot === "chat" && item.look.pack) {
-    const { picks, added } = chatPicksAfterGetting(state.chat, item.look.pack);
-    const kind: ChatPickKind = chatPack(item.look.pack)?.kind === "emoji" ? "emoji" : "lines";
-    if (added.length) await storeChatPicks(sql, userId, kind, picks[kind]);
-  }
   return { ok: true, shop: await shopState(sql, userId, admin) };
 }
 
@@ -2283,9 +2312,9 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
   // bought again. A starter, and an effect an admin wears, are theirs with no `inventory` row.)
   const always = item.starter || (admin && wornFromLocker(item));
   const worn = await sql.first(
-    `INSERT INTO equipped (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${always ? "1" : "EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)"}
+    `INSERT INTO equipped (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${always ? ACCOUNT_THERE : "EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)"}
      ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id`,
-    ...[userId, item.slot, item.id, ...(always ? [] : [userId, item.id])],
+    ...[userId, item.slot, item.id, ...(always ? [userId] : [userId, item.id])],
   );
   if (!worn) return { ok: false, message: SERVER_LINES.getFirst };
   return { ok: true, shop: await shopState(sql, userId, admin) };

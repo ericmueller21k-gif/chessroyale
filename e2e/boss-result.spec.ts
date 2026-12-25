@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test, bossAloneFromHome, endGaps, submitMove, expectSameBoxes } from "./helpers.ts";
+import { asSignedIn, test, bossAloneFromHome, endGaps, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Eric, Nov 7: a boss battle's result screen has no trophy or skull above its title, its title in the God King's pixel type,
@@ -269,13 +269,18 @@ test("the Hidden Boss's loss on a 360 × 640 phone: his row as short as another 
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
   const page = await ctx.newPage();
-  await page.goto("/?scene=boss-loss&boss=recluse");
-  await expect(page.locator(".results-duo .ch-recluse")).toHaveCount(1, { timeout: 30_000 });
-  const m = await page.evaluate(() => {
+  const measure = () => page.evaluate(() => {
     const home = [...document.querySelectorAll("button, a")].find((b) => /^\s*Home\s*$/.test(b.textContent ?? ""))!.getBoundingClientRect();
     return { row: document.querySelector(".results-duo")!.getBoundingClientRect().height, home: home.bottom, vh: innerHeight };
   });
-  expect(m.row, "his row's height").toBeLessThan(130);
+  await page.goto("/?scene=boss-loss&boss=gingerbread");
+  await expect(page.locator(".results-duo .ch-gingerbread")).toHaveCount(1, { timeout: 30_000 });
+  const ginger = (await measure()).row;
+  await page.goto("/?scene=boss-loss&boss=recluse");
+  await expect(page.locator(".results-duo .ch-recluse")).toHaveCount(1, { timeout: 30_000 });
+  const m = await measure();
+  // (Was under 130 px, while every boss was drawn at one small height there. Since Dec 24 they take all the room Home leaves them.)
+  expect(m.row, "his row's height, beside Gingerbread's").toBeLessThanOrEqual(ginger + 1);
   expect(m.home, "Home's bottom inside the screen").toBeLessThanOrEqual(m.vh);
   await ctx.close();
 });
@@ -298,4 +303,99 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
       const over = (await page.locator(".results-top").getByRole("button", { name: "Home", exact: true }).boundingBox())!;
       expect(over.y + over.height, `${boss} online at ${width} × ${height}: Home's foot`).toBeLessThanOrEqual(Math.min(height, chat.y));
     }
+});
+
+test("a raid's end page on a computer after a Last Stand, two quests done (Dec 24): Home is whole in the window with no scroll, and the boss keeps his size", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's layout");
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await asSignedIn(page);
+  await page.route("**/api/quests", async (route) => {
+    const answer = await route.fetch();
+    const json = await answer.json();
+    for (const q of json.quests.slice(0, 2)) q.progress = Math.min(q.target, q.progress + 1);
+    await route.fulfill({ response: answer, json });
+  });
+  for (const boss of ["gingerbread", "stranger"])
+    for (const [width, height] of [[1280, 600], [1366, 768], [1536, 730], [1886, 959]] as const)
+      for (const chat of ["", "&chat"]) {
+        const at = `${boss}${chat} at ${width} × ${height}`;
+        await page.setViewportSize({ width, height });
+        await page.goto(`/?scene=raid&stand&boss=${boss}${chat}`);
+        await expect(page.locator(".results-top > .ls-card"), at).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByTestId("es-q"), at).toHaveCount(2, { timeout: 20_000 });
+        const m = await page.evaluate(() => {
+          const top = document.querySelector(".results-top")!;
+          const home = [...top.querySelectorAll(".actions .btn")].map((b) => b.getBoundingClientRect().bottom);
+          return { home: Math.max(...home), chat: top.querySelector(".qchat-page")?.getBoundingClientRect().top ?? Infinity, boss: top.querySelector(".results-duo .boss-char")!.getBoundingClientRect().height };
+        });
+        expect(m.home, `${at}: Home's foot`).toBeLessThanOrEqual(Math.min(height, m.chat));
+        if (!chat) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${at}: no scroll`).toBeLessThanOrEqual(1);
+        // (He and your pawn shrink only with the whole column: his least height is a share of the window's.)
+        expect(m.boss, `${at}: his height`).toBeGreaterThan(height * (boss === "stranger" ? 0.2 : 0.11));
+      }
+});
+
+test("a phone's end pages with two quests done (Dec 24): Play again, or Back to the tower, whole on the screen with no scroll at 440 × 786, 390 × 664 and 360 × 640; no box over another", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  await asSignedIn(page);
+  await page.route("**/api/quests", async (route) => {
+    const answer = await route.fetch();
+    const json = await answer.json();
+    for (const q of json.quests.slice(0, 2)) q.progress = Math.min(q.target, q.progress + 1);
+    await route.fulfill({ response: answer, json });
+  });
+  // (An online raid with its chat; a boss battle with a Last Stand; a tower climb's end; the 50 v 50's podium, whose quests are lower down.
+  // The numbers: the boss's least height at each size. He and your pawn give up room last, after the gaps, the coin strip and the quests:
+  // full size is 230 and 198 px for the Stranger, 137 for Gingerbread. The first try drew them at 116, 51 and 51 in the raid.)
+  // (The raid at 360 × 640 is 54, the least he may be there: with a line off the page since #1811, Home fits whole and comes first, bosses.md.)
+  for (const [scene, name, tall] of [["raid&boss=stranger&chat", "Play again", [200, 100, 54]], ["boss-win-stand", "Play again", [137, 85, 64]], ["boss-win", "Play again", [137, 137, 88]], ["tower-climb-over", "Back to the Battle Tower", null], ["crowd-ranked", "Play again", null]] as const)
+    for (const [i, [width, height]] of ([[440, 786], [390, 664], [360, 640]] as const).entries()) {
+      const at = `${scene} at ${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto(`/?scene=${scene}`);
+      const boss = page.locator(".results-duo .boss-char.place-results");
+      const first = tall && (await boss.boundingBox())!.height;
+      await expect(page.getByTestId("es-q"), at).toHaveCount(2, { timeout: 20_000 });
+      if (tall) {
+        const now = (await boss.boundingBox())!.height;
+        expect(now, `${at}: his size`).toBeGreaterThanOrEqual(tall[i]!);
+        expect(Math.abs(now - first!), `${at}: his size as the quests come`).toBeLessThanOrEqual(0.5);
+      }
+      const button = page.getByRole("button", { name, exact: true }).first();
+      const box = (await button.boundingBox())!;
+      expect(box.y + box.height, `${at}: ${name}'s foot`).toBeLessThanOrEqual(height);
+      if (scene === "tower-climb-over") {
+        const faces = (await page.getByTestId("tw-climb-bosses").boundingBox())!;
+        expect(faces.y + faces.height, `${at}: the row of beaten bosses above the button`).toBeLessThanOrEqual(box.y);
+      } else {
+        const over = await page.evaluate(() => {
+          const boxes = [...document.querySelectorAll(".results-top .es-coin-strip, .results-top .es-quests, .results-top .ls-card, .results-top .actions")].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+          return boxes.slice(1).map((b, i) => Math.round(b.top - boxes[i]!.bottom)).filter((gap) => gap < 0);
+        });
+        expect(over, `${at}: boxes over each other`).toEqual([]);
+      }
+    }
+});
+
+test("the Battle Tower's end pages on the narrowest phones (Dec 24: your pawn stood 20 to 25 px past the edge at 320 px): nothing past either side, no sideways scroll; at 360 px the figures keep their size", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  for (const [width, height] of [[320, 568], [340, 640], [360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const scene of ["tower-floor", "tower-loss-dough", "tower-win-ginger", "tower-party"]) {
+      const at = `${scene} at ${width} × ${height}`;
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(".es-duo .es-pawn"), at).toBeVisible({ timeout: 20_000 });
+      const seen = await page.locator(".es-duo").evaluate((row) => {
+        const you = row.querySelector(".es-pawn")!.getBoundingClientRect();
+        return { left: row.querySelector(".es-lineup")!.getBoundingClientRect().left, right: you.right, sideways: document.scrollingElement!.scrollWidth - innerWidth, size: you.width / 70 };
+      });
+      expect(seen.left, `${at}: ${JSON.stringify(seen)}`).toBeGreaterThanOrEqual(0);
+      expect(seen.right, `${at}: ${JSON.stringify(seen)}`).toBeLessThanOrEqual(width - 13);
+      expect(seen.sideways, at).toBeLessThanOrEqual(0);
+      // (Only the px that are missing: 292 of 317 at 320 px, with three bosses.)
+      expect(seen.size, `${at}: your pawn's size`).toBeGreaterThan(width === 360 ? 0.99 : 0.91);
+    }
+  }
 });

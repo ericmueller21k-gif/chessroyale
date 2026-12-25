@@ -6,6 +6,7 @@ import { ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_POWERS, HOPPER_NAME } from "@chessroyale/core";
 import { HOPPER_BEATS, POWER_FX, TURF_HOLDS, pieceAt, turfCount, turfSquare, withPiece, withoutPiece, type TurfHold, type TurfView } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { bossKit } from "../characters/kits.ts";
 import { EFFECTS, cueAt } from "../characters/power-art.ts";
 import { renderFrame } from "../characters/sprite.ts";
@@ -705,12 +706,10 @@ const MOMENTS: Record<"hop" | "pawnBounce" | "turfHop" | "doubleHop" | "carrots"
   carrotWin: { order: 4, kit: "ultimateHit", line: (kit, m) => raceLine("carrotsAll", kit, m.key), priority: () => CRITICAL, view: winMoment },
 };
 
-let warmed = false;
 /** Their hop, cast and race drawn ahead as the battle starts, and the carrots' frames. */
 export function prewarmHopper(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed) return;
-  warmed = true;
+  if (!kit || !drawAhead("hopper")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("leapfrog"), ...frames("carrotPatch"), ...frames("raceWon"), ...frames("raceLost")]);
   for (const fx of ["carrotPatch", "carrotFly"] as const) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));

@@ -22,8 +22,9 @@ import {
   SERVER_LINES,
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
-import { cond, leg, ledgerAccount, newId as ledgerId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
+import { ACCOUNT_THERE, cond, leg, ledgerAccount, newId as ledgerId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 import { questDropLegs } from "./coin-boost.ts";
+import { readTogether } from "./reads.ts";
 
 /**
  * Quests (Eric, Nov 9; XP phase 3; QUESTS in settings.ts, core's quests.ts; docs/decisions/2026-11-09-quests-*.md). Decided by the
@@ -121,13 +122,16 @@ interface QuestRow {
   done_at: number | null;
   rerolled_day: number | null;
   n: number;
+  /** The day and week last dealt, as this list was read. */
+  day: number | null;
+  week: number | null;
 }
 
 /** An account's quests with their progress, the dailies (oldest first) then the weekly. */
 const rowsOf = (sql: Sql, userId: string) =>
   sql.all<QuestRow>(
-    `SELECT q.id, q.period, q.kind, q.target, q.assigned_at, q.slot, q.done_at, q.rerolled_day, (SELECT COUNT(*) FROM quest_progress p WHERE p.quest_id = q.id) AS n
-     FROM quests q WHERE q.user_id = ? ORDER BY q.period = 'weekly', q.period <> 'once', q.assigned_at, q.slot`,
+    `SELECT q.id, q.period, q.kind, q.target, q.assigned_at, q.slot, q.done_at, q.rerolled_day, (SELECT COUNT(*) FROM quest_progress p WHERE p.quest_id = q.id) AS n, d.day, d.week
+     FROM quests q LEFT JOIN quest_days d ON d.user_id = q.user_id WHERE q.user_id = ? ORDER BY q.period = 'weekly', q.period <> 'once', q.assigned_at, q.slot`,
     userId,
   );
 
@@ -183,35 +187,56 @@ const insertQuest = (userId: string, period: "daily" | "weekly", def: QuestDef, 
  * off, so anything that reads it as a time still can.
  */
 const HELD = xpDayStart(Date.UTC(9000, 0, 1, 12));
-/** Whether the account's quests are dealt for this XP day and week (or held by the test switch). */
-const dealt = (at: { day: number; week: number } | null, day: number, week: number): boolean => !!at && (at.day === HELD || (at.day === day && at.week === week));
+/**
+ * Whether the account's quests are dealt for this XP day and week, or a later one's (or held by the test switch). Later: a game that ended
+ * before the day turned can be paid after it, stamped with its own time, once home has dealt the new day. Until Dec 24 that dealt the old
+ * day again, and the next read the new one: a quest finished since the turn left the list and another was dealt.
+ */
+const dealt = (at: { day: number; week: number } | null, day: number, week: number): boolean => !!at && (at.day === HELD || (at.day >= day && at.week >= week));
 
 /**
  * Deals the day's dailies and the week's weekly if not yet (the first read of the XP day or week). Nothing to do for the day's
  * other reads: one read. An account that doesn't exist (deleted) gets nothing. `read`: its day and quests, read just now by the caller.
+ * Answers the quests as read after a deal (null: nothing to deal, nothing read).
  */
-export async function ensureQuests(sql: Sql, userId: string, now: number, read?: { at: { day: number; week: number } | null; held: QuestRow[] }): Promise<void> {
+export async function ensureQuests(sql: Sql, userId: string, now: number, read?: { at: { day: number; week: number } | null; held: QuestRow[] }): Promise<QuestRow[] | null> {
   const day = xpDayStart(now);
   const week = questWeekStart(now);
-  const at = read ? read.at : await sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId);
-  if (dealt(at, day, week)) return;
-  const held = read?.held ?? (await rowsOf(sql, userId));
+  let at = read ? read.at : await sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId);
+  if (dealt(at, day, week)) return null;
+  let held = read?.held ?? (await rowsOf(sql, userId));
+  // (Two deals at the same moment: the one whose claim finds another day than it read puts nothing in, and reads again, Dec 24. Nothing
+  // new to read: the account is gone.)
+  for (let tries = 0; tries < 4 && !dealt(at, day, week); tries++) {
+    await sql.batch(dealOf(userId, day, week, at, held));
+    held = await rowsOf(sql, userId);
+    const [q] = held;
+    const since = q && q.day !== null && q.week !== null ? { day: q.day, week: q.week } : null;
+    if (since?.day === at?.day && since?.week === at?.week) break;
+    at = since;
+  }
+  return held;
+}
+
+/** One deal's statements, from the day and week last dealt (`at`) and the quests held, as just read: they go in only if `at` still stands. */
+function dealOf(userId: string, day: number, week: number, at: { day: number; week: number } | null, held: readonly QuestRow[]): Stmt[] {
   const nonce = newId();
   const ours = cond("EXISTS (SELECT 1 FROM quest_days WHERE user_id = ? AND nonce = ?)", userId, nonce);
   const out: Stmt[] = [
-    // (The claim: this attempt's nonce goes in only if this day or week isn't dealt yet; the rest checks it. Never over the test
-    // switch's hold: one set between this attempt's read above and this batch (a test reads its quests while the app sets them) keeps
-    // its row, so nothing of this deal goes in.)
+    // (The claim: this attempt's nonce goes in only while the day and week are the ones it read (none: no row yet); the rest checks it. So
+    // never over the test switch's hold either: one set between the read and this batch (a test reads its quests while the app sets
+    // them) keeps its row, and nothing of this deal goes in.)
     stmt(
       `INSERT INTO quest_days (user_id, day, week, reroll_day, nonce) SELECT ?, ?, ?, NULL, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
        ON CONFLICT (user_id) DO UPDATE SET day = excluded.day, week = excluded.week, nonce = excluded.nonce
-       WHERE (quest_days.day <> excluded.day OR quest_days.week <> excluded.week) AND quest_days.day <> ?`,
+       WHERE quest_days.day = ? AND quest_days.week = ?`,
       userId,
       day,
       week,
       nonce,
       userId,
-      HELD,
+      at?.day ?? null,
+      at?.week ?? null,
     ),
   ];
   const drop = (ids: string[]) =>
@@ -239,7 +264,7 @@ export async function ensureQuests(sql: Sql, userId: string, now: number, read?:
       if (def) out.push(insertQuest(userId, "weekly", def, week, 0, ours));
     }
   }
-  await sql.batch(out);
+  return out;
 }
 
 /** A quest's picture: a boss quest's is a live boss's portrait, the same one for the quest (from its id). */
@@ -276,16 +301,18 @@ const view = (q: QuestRow, def: QuestDef, day: number): QuestView => ({
  * scoresheets are open to you (TRACKERS.enabled, or an admin while it's off): the Item Forger is dealt if you've never had it (Dec 17).
  */
 export async function questsAnswer(sql: Sql, userId: string, now: number, paused = false, forger = false): Promise<QuestsAnswer> {
-  // (The day's check and the quests at once, Nov 10: each D1 read is a round trip. Read again only after a new day's deal.)
   const day = xpDayStart(now);
-  const [at, held] = await Promise.all([sql.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId), rowsOf(sql, userId)]);
+  // (The day's check and the quests in one trip, Nov 10 and Dec 24: the quests are the ones that day's deal left, never older. Read again
+  // only after a new day's deal.)
+  const reads = readTogether(sql);
+  const [at, held] = await Promise.all([reads.first<{ day: number; week: number }>("SELECT day, week FROM quest_days WHERE user_id = ?", userId), rowsOf(reads, userId)]);
   let rows = held;
   const newDay = !dealt(at, day, questWeekStart(now));
-  if (newDay) await ensureQuests(sql, userId, now, { at, held });
   // (The Item Forger, once per account, ever: its row stays when it's done, so this runs only until it's dealt.)
   const deal = forger && !held.some((q) => q.kind === QUESTS.forger.id);
   if (deal) await sql.batch([await dealForger(userId, now)]);
-  if (newDay || deal) rows = await rowsOf(sql, userId);
+  if (newDay) rows = (await ensureQuests(sql, userId, now, { at, held })) ?? held;
+  else if (deal) rows = await rowsOf(sql, userId);
   return {
     quests: rows.flatMap((q) => {
       const def = questDef(q.kind);
@@ -311,9 +338,8 @@ export const NO_REROLL = SERVER_LINES.noSwap;
  */
 export async function rerollQuest(sql: Sql, userId: string, questId: unknown, now: number): Promise<{ ok: true } | { ok: false; message: string }> {
   if (typeof questId !== "string" || !QUEST_ID.test(questId)) return { ok: false, message: NO_REROLL };
-  await ensureQuests(sql, userId, now);
+  const rows = (await ensureQuests(sql, userId, now)) ?? (await rowsOf(sql, userId));
   const day = xpDayStart(now);
-  const rows = await rowsOf(sql, userId);
   const q = rows.find((r) => r.id === questId);
   if (!q || !canReroll(q, day)) return { ok: false, message: NO_REROLL };
   const [def] = pickQuests(QUESTS.daily, rows.map((r) => r.kind), 1, `${userId}:${day}:reroll:${q.id}`);
@@ -354,11 +380,10 @@ export async function questStatements(
   game: { key: string; now: number; quest: QuestGame; winOp: string; timeOp?: string },
   opStatements: (op: Op) => Stmt[],
 ): Promise<Stmt[]> {
-  await ensureQuests(sql, me.user, game.now);
-  const rows = (await rowsOf(sql, me.user)).filter((q) => q.done_at === null);
+  const rows = ((await ensureQuests(sql, me.user, game.now)) ?? (await rowsOf(sql, me.user))).filter((q) => q.done_at === null);
   const attempt = newId();
   const out: Stmt[] = [
-    stmt("INSERT INTO quest_games (user_id, game, attempt, at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, game) DO NOTHING", me.user, game.key, attempt, game.now),
+    stmt(`INSERT INTO quest_games (user_id, game, attempt, at) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE} ON CONFLICT (user_id, game) DO NOTHING`, me.user, game.key, attempt, game.now, me.user),
   ];
   const ops: Op[] = [];
   for (const q of rows) {

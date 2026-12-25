@@ -186,6 +186,13 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   layout that keeps a placement (a line's bubble) re-checks every condition that placed it, not a looser one. Test it with the thing
   placed while the screen is still moving (an entrance, a crouch), then measured once it settles.
 
+- **A browser we never ran** (Dec 24, [story](../docs/decisions/2026-12-24-safari.md)):
+  Safari drops what it doesn't know without a word, and Chromium's emulated iPhone isn't Safari. A CSS or canvas feature new to the code is
+  looked up for Safari first. Known so far: a canvas has no `filter`; `user-select` needs its `-webkit-` name; a `vw`, `dvh` or `cqw` in
+  `atan2()` is 0 (`--len-a`); a font's height goes in its file; a failed preload stays failed after a reload (`stale.ts`); a square box in a
+  flex row keeps its old height when the window shrinks (`align-self`). `safari-css.test.ts` guards the styles. Ubuntu's `webkit2gtk-driver` runs the
+  game in WebKit without GitHub's machines.
+
 ## Performance: nothing may grow with the match
 
 - **Uploads that waited for the GPU, and an atlas that never gave room back** (Nov 11, [story](../docs/history/lessons.md#uploads-that-waited-for-the-gpu-and-an-atlas-that-never-gave-room-back-nov-11-2026)):
@@ -226,6 +233,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     `npm run perf:boss -- <dir> <boss> phone 4`: the long tasks and slow frames in the first row.
   - Boss sounds are made ahead in the sound worker (`sound-worker.ts`, Oct 14), never on the page: a new boss's sounds
     go in `MAKE` in `sound.ts` and `characters/boss-sounds.ts`.
+  - A sound laid ahead on the audio clock, or a long one, goes through `gameBus()` or `play`: they go quiet with the Sound switch and a
+    hidden page (`levelGame`, Dec 24, [note](../docs/decisions/2026-12-24-sounds-stop.md)). A check as it starts isn't enough.
   - Big Boy's perf check (`e2e/perf.spec.ts`) sat near its budget on a slowed phone (8 to 16% dropped against 15%)
     until Maia's loading step took her load out of his intro (Oct 14) and the boss screen stopped drawing its still
     parts every frame (Oct 15, DECISIONS.md, "The boss screen draws only what changed"): 1 to 2% on a quiet machine
@@ -330,6 +339,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     restarted by one request holds the new version up to 5 minutes.
   - A test that waits on the browser's own machinery (a worker taking over) logs the browser's view of it: each worker version's running
     status from CDP's `ServiceWorker` domain. The page's open requests showed nothing, because the request that did it came and went.
+- **Nothing holds the logo but what gives up by itself** (Dec 24, [story](../docs/history/lessons.md#the-logo-that-waited-for-an-account-dec-24-2026)):
+  a wait before home shows ends on failure and silence as well as on success. Test each one with `/api` blocked and with `/api` never answering,
+  and with this device's older notes gone.
 
 ## Tests
 
@@ -762,7 +774,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   reads where the thing is drawn on the screen, not the state that's meant to drive it.
 - **One dropped request never leaves a screen on "Loading…"** (Dec 21, [story](../docs/history/lessons.md#the-friends-page-stayed-on-loading-dec-21-2026)):
   whatever a screen waits on goes through `api()` (its time limit), is asked again once by itself when it fails on the way, and then the screen says why
-  with Try again (`AccountTrouble`). A test drops the first request (`route.abort`) and fails the next ones.
+  with Try again (`AccountTrouble`), and comes right by itself when the server's back (`useAskAgain`, Dec 24). A tap that wasn't saved says
+  so (`sayWhy`), never `.catch(() => undefined)`. A test drops the first request (`route.abort`) and fails the next ones.
 - **What starts a moment on the server's clock waits until the screen can draw it** (Dec 21, [story](../docs/history/lessons.md#the-versus-moment-ran-out-behind-the-loading-screen-dec-21-2026)):
   a request whose answer can start a timed moment (a queue's ask that meets a waiting opponent, a join) goes out once the screen that shows
   the moment has loaded (its lazy chunk: `game.preload()`), or the moment runs out behind the loading screen on a slow phone. A test of
@@ -772,6 +785,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
 - **What the player is waiting for never waits for an engine's answer that can't change it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-clock-ran-out-then-20-seconds-of-nothing-dec-22-2026)):
   a turn with no move in it is ended, not scored. A test of a timed ending runs with the engine silent too (`hold.on`), not only with one that answers at once.
+  The same loss on every path (Dec 24, [story](../docs/decisions/2026-12-24-dead-time.md)): solo, party and refereed match each get that test.
+- **A copy kept for speed never outlives a moment a countdown points at** (Dec 24, the same story): near the moment it's kept as briefly as while it runs.
 - **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
   a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.
 - **A limit in a boss's rules is held by the shared code, and its test plays past it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-two-avalanches-were-six-dec-22-2026)):
@@ -800,3 +815,15 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   something during a turn is sent with `remember` false and sent again after the turn, never kept in its place.
 - **A new key is a new canvas, so it's drawn again** (Dec 24, [story](../docs/history/lessons.md#the-woodpecker-that-left-after-his-first-peck-dec-24-2026)):
   the effect that draws a canvas depends on whatever its `key` does. A test of a drawn figure reads its pixels, after the moment that changes it.
+- **An update lands under every open page** (Dec 24, [story](../docs/decisions/2026-12-24-updates-under-open-pages.md)):
+  an ask the server holds open treats a server error as a dropped connection and asks again, with an end. An id the server sends (an item, a
+  champion, a crate) may be newer than the page: look it up before drawing it, and say to reload if it isn't there.
+- **Finding nothing is an answer to keep, and art is drawn ahead for the next moment only** (Dec 24, [story](../docs/decisions/2026-12-24-no-place-searched-once.md)):
+  what's looked for on a timer remembers that it found nothing, with all it read, until that changes. Count the frames a warm-up draws: only what the next
+  moment can show. A change to a boss's figure, words or warm-up runs his `@perf` test, before and after: CI never does.
+- **What shows is in its place already** (Dec 24, [story](../docs/decisions/2026-12-24-card-in-place.md#the-story)):
+  a thing placed by a frame loop is placed in a layout effect as it opens too. An effect can run before the next frame (after 35 ms), so nothing may
+  count on a frame having been drawn. To see such a fault, slow the browser (`Emulation.setCPUThrottlingRate`, 3); a busy machine didn't show it.
+- **What's kept to save time needs a time to go** (Dec 24, [story](../docs/decisions/2026-12-24-long-evening.md)):
+  a `WeakMap` keyed by something the module keeps (a boss's frame, a part) never lets go. A boss's drawings go in `drawings()` (`characters/drawn.ts`).
+  A wait that may never end is given a way to stop waiting. Check a new store with many different ones on one page (`e2e/long-play.spec.ts`), not one twice.

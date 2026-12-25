@@ -45,7 +45,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   [2026-12-24-layout-fixes-12.md](../decisions/2026-12-24-layout-fixes-12.md)). The
   column: the power-ups row (the phone's `powerInBox`, in every phase: Play, `WatchScreen`, the reveal's `LockedPowerRow`) with the gear at
   its right end, the vote box's skeleton, the status box (always: `SlotIdle`'s "Your move." on your own pick), one 250 px slot; then the
-  chat to the board's foot. The scoreboard's table and the chat end on the board's lines (`board-foot.ts`: measured only in the computer's frame, every read before its writes; Dec 11). The scoreboard's rows scroll inside its table, never the column, and only when the player scrolls them; your row is pinned under its header, over row 1, with your real place, and stays in its place in the list too (Dec 3, [2026-12-03-crowd-standings-scroll.md](../decisions/2026-12-03-crowd-standings-scroll.md): RaceTower `pin`). The opening vote is the same
+  chat to the board's foot. The scoreboard beside the board is drawn only in a window with its column (1100 px; `SideTower`, Dec 24): a phone draws its own list alone, in the tutorial too. The scoreboard's table and the chat end on the board's lines (`board-foot.ts`: measured only in the computer's frame, every read before its writes; Dec 11). The scoreboard's rows scroll inside its table, never the column, and only when the player scrolls them; your row is pinned under its header, over row 1, with your real place, and stays in its place in the list too (Dec 3, [2026-12-03-crowd-standings-scroll.md](../decisions/2026-12-03-crowd-standings-scroll.md): RaceTower `pin`). The opening vote is the same
   frame (`cf-vote`: Vote.tsx `frame`, the match): its title the top row; its line that says what to do on the column's first line beside
   the gear (one line, from the column's left edge: every line it can say fits 236 px, the 280 column's); the cards filling the slot; then
   the game's chat (`UnderBoard`, the same component and place; chat is open from the lobby on), so the board, the scoreboard and the chat
@@ -124,7 +124,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   reveal message's `brilliant`). The
   standings carry `streak` from `streakFrom` (`NetStanding.streak`), and the scoreboard draws our own fire as a badge on the
   rank square's corner, never in the name's cell, so a name keeps all its room (`components/StreakFire.tsx`, in `RaceTower`'s `.t-pos`: orange, red from 2 more, a white-blue core from 4 more; a flicker, still under reduced
-  motion; from 10 in a row a size smaller, `.two`, to clear the rank). With one a side left (`oneEach` in game.ts) the top bar shows no place and no "picked" count, and the board's line says "Black is choosing" with no count of votes. A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
+  motion; from 10 in a row a size smaller, `.two`, to clear the rank). With one a side left (`oneEach` in game.ts) the top bar shows no place and no "picked" count, and the status box says "Black is choosing." with no count of votes. A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
   streak bonus" under your score, and "counted in full · gave up a piece" after the allowance.
   Test switches (solo): `?streaks=1` (every seat on a streak, 3 to 9), `?shoutout=1` (your first pick gets a shoutout).
 - **A raid's scoring** (Eric, Oct 25: "Raids should use the 50 v 50 math"; docs/decisions/2026-10-25-raid-scoring.md;
@@ -399,7 +399,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   first turn (`OneVOneBanner`, Crowd.tsx; the boss battles' `FightBanner`); the cut screen out (`CutOut`, mockup `crowd-cut`): your
   place and the gap to your team's last one through, "Why was I cut?", a fixed still-in box (each side's count and names, the stages
   to come: `stagesAhead` / `stagesLine`), and at its foot **Spectate** and **Leave the match**, side by side, always both, sticky at the
-  bottom, in the same place every cut. Spectating is the watch screen ("you're watching", no premoves): online the server sends a cut
+  bottom, in the same place every cut. Spectating is the watch screen ("You're watching.", no premoves): online the server sends a cut
   player the watching rounds, tallies and reveals (`LobbyCore.spectatorsWatch`), and not tapping either spectates once the break
   ends; solo plays on before you once you tap Spectate (`watchesToEnd`), else the rest is played out at once to your result, as
   before (unit `packages/app/test/solo-cut-out.test.ts`). The results (`components/Podium.tsx`, mockup `crowd-podium`): the
@@ -428,7 +428,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
 | Screens | `packages/app/src/screens/` (`Play`, `Crowd`, `Reveal`, `StageBreak`, `Final`, `Results`, `Hud`, `Spectate`) |
 | The board and its overlays | `components/Board.tsx` (the board itself: [board.md](board.md)), `CrowdGhosts.tsx`, `EvalBar.tsx`, `Breakdown.tsx`, `Gavel.tsx`, `ShadeMoves.tsx`, `NameTags.tsx` (the reveal's names, apart and on the board) |
 | Online lobby flow | `packages/server/src/lobby.ts` (pure), `lobby-do.ts` (the Durable Object) |
-| The players' list | `components/RaceTower.tsx`, `MiniTower.tsx`. Dark in both themes, except the small list by the board (`.mini-tower`), white in the light one: a color for a name there needs its light twin (styles.css; `e2e/panel.spec.ts`, 4.5 to 1). The ✓ keeps its room, picked or not, and a long name is drawn smaller to fit the rest, in CSS from its width in ems (`nameEms`; no row is measured; Dec 23) |
+| The players' list | `components/RaceTower.tsx`, `MiniTower.tsx`. Its height and rows slide only once it has been painted (`data-painted`, Dec 24). Dark in both themes, except the small list by the board (`.mini-tower`), white in the light one: a color for a name there needs its light twin (styles.css; `e2e/panel.spec.ts`, 4.5 to 1). The ✓ keeps its room, picked or not, and a long name is drawn smaller to fit the rest, in CSS from its width in ems (`nameEms`; no row is measured; Dec 23) |
 | Resigning and leaving | `components/MatchMenu.tsx` (the gear and its list, the confirms), `match-exit.ts` (what it offers, its words), `SoloMatch.resign`, `NetMatch.resign`, `LobbyCore.resign` (`lobby.ts`), `runner.handOver` / `retire` / `withdraw` |
 
 ## Settings

@@ -1,5 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useLayoutEffect } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { FdButton } from "./FrontDoor.tsx";
 import { closeSignUp, goSignUp, useSignUpPrompt } from "../signup-prompt.ts";
 
@@ -19,6 +20,8 @@ export function SignUpPrompt() {
   if (!open) return null;
   return (
     <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && closeSignUp()}>
+      {/* (Over any screen and not part of one: the back gesture closes it, and the page under it stays.) */}
+      <BackStep onClose={closeSignUp} />
       <div class="fd-sheet su-card" role="dialog" aria-modal="true" aria-labelledby="su-title" aria-describedby="su-body">
         <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={closeSignUp}>
           ✕

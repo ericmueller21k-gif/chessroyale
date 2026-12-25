@@ -2,6 +2,8 @@
 // tablet held sideways lays the page out at the laptop's width (tablet-across.ts; Eric, Dec 7), asking through it.
 import { SIZES_PATH, sizesFrame } from "./sizes/device.ts";
 import "./tablet-across.ts";
+// (Safari's boxes in a zoomed page, before anything measures one.)
+import "./zoom-rects.ts";
 import { render } from "preact";
 import { checkBan, isBanned, watchBans } from "./ban.ts";
 import "./board/pieces.css";
@@ -15,6 +17,7 @@ import { TutorialLayer } from "./tutorial/Layer.tsx";
 import { WelcomeChestLayer } from "./welcome-chest/Layer.tsx";
 import { ClosedCard } from "./components/ClosedCard.tsx";
 import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
+import { SaidNote } from "./components/SaidNote.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
@@ -33,8 +36,9 @@ import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
 import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
+import { askChampion, championFile } from "./champion-load.ts";
 import { setAccountChampion } from "./champion-on.ts";
-import { account, accountBoardColors, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
+import { account, accountBoardColors, accountUnknown, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
@@ -98,8 +102,13 @@ applyBoardColors();
   onAccountChange(followBoard);
   followBoard();
 }
-// The champion on your account (the Shop's, Dec 21), in the God King's place in your battles.
-onAccountChange(() => setAccountChampion(championWorn()));
+// The champion on your account (the Shop's, Dec 21), in the God King's place in your battles: his file is asked for at once.
+onAccountChange(() => {
+  // (Until it answers, the one this device last had on: champion-on.ts.)
+  if (!accountUnknown()) setAccountChampion(championWorn());
+  askChampion();
+});
+askChampion();
 // A tester's ?bannerplus= (test-switches.ts): the banners' extra for the games on this device.
 setBannerPlusSource(bannerPlusAsked);
 // Browsers allow sound only after a tap. iPhones don't count every event as one (a pointerdown alone isn't
@@ -136,6 +145,8 @@ function Root() {
       {/* (A tutorial, over any screen: tutorial/, Dec 23.) */}
       <WelcomeChestLayer />
       <TutorialLayer />
+      {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
+      <SaidNote />
     </ErrorBoundary>
   );
 }
@@ -163,6 +174,8 @@ if (location.pathname === "/chandy") {
  * count here, its screen alone; otherwise the app, as if the switch weren't there.
  */
 async function openApp() {
+  // (The app's own styles didn't load: index.html says so and loads the page again, so nothing is drawn without them. Dec 24.)
+  if ((window as { hcLoadFailed?: boolean }).hcLoadFailed) return;
   const asked = new URLSearchParams(location.search);
   // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
   await loadLang(matchLang(asked.get("lang")) ?? chosenLang());
@@ -183,7 +196,7 @@ async function openScene(view: NonNullable<Scene["view"]>, app: HTMLElement, hel
   await loadAccount().catch(() => undefined);
   if (!testSwitchesAllowed()) return render(<Top />, app);
   held();
-  const [{ SceneRoot }] = await Promise.all([import("./scene-views.tsx"), loadAllWords()]);
+  const [{ SceneRoot }] = await Promise.all([import("./scene-views.tsx"), loadAllWords(), championFile.load()]);
   render(
     <ErrorBoundary>
       <SceneRoot view={view} />

@@ -773,8 +773,8 @@ describe("Chess Town as a world", async () => {
     });
     expect(n).toBeGreaterThan(20);
     expect(pictured).toBeGreaterThan(0);
-    // The hedges and the Colosseum's ring and portal stay, whatever side they're on.
-    art.boxes.forEach((b, i) => expect(!!w.blocks[i]!.stays, b.kind).toBe(b.kind === "hedge" || b.kind === "ring" || b.kind === "portal"));
+    // Only the hedges stay, whatever side they're on: the Colosseum is left out between the camera and you as any building (Dec 24).
+    art.boxes.forEach((b, i) => expect(!!w.blocks[i]!.stays, b.kind).toBe(b.kind === "hedge"));
   });
 
   it("the ground is the plan's: a kind a square, five kinds, lighter under snow", () => {
@@ -829,5 +829,31 @@ describe("the world engine: the unpack settings Three.js reads back before each 
     expect(set).toEqual([[0x0cf2, 638], [0x806e, 150], [0x0cf2, 0], [0x0cf5, 1]]);
     expect(gl.getParameter(0x0cf5)).toBe(4);
     expect(asked).toEqual([0x0cf5]);
+  });
+});
+
+describe("waiting for the shaders (Dec 24)", async () => {
+  const { programsReady } = await import("../src/world/engine.ts");
+  /** A renderer with two programs, linked once `linked` says so; let go, it knows nothing about them (as Three.js's `dispose` leaves it). */
+  const renderer = (linked: () => boolean) => {
+    const known = new Map<object, object>([{}, {}].map((m) => [m, { currentProgram: { isReady: linked } }]));
+    const r = { compile: () => new Set(known.keys()), extensions: { has: () => true }, properties: { get: (m: object) => known.get(m) ?? {} } };
+    return { r: r as unknown as Parameters<typeof programsReady>[0], dispose: () => known.clear() };
+  };
+  const [scene, camera] = [{} as never, {} as never];
+
+  it("ends once every program is linked", async () => {
+    let asked = 0;
+    await programsReady(renderer(() => ++asked > 5).r, scene, camera, () => false);
+    expect(asked).toBeGreaterThan(5);
+  });
+
+  it("ends quietly when the engine is let go meanwhile (the town left as it loads)", async () => {
+    const { r, dispose } = renderer(() => false);
+    let gone = false;
+    const wait = programsReady(r, scene, camera, () => gone);
+    gone = true;
+    dispose();
+    await expect(wait).resolves.toBeUndefined();
   });
 });

@@ -174,10 +174,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
     !left
       ? ""
       : resigned
-        ? [afk && t("results.missedMoves", { n: left.misses ?? 0 }), t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }), match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn")].filter(Boolean).join(" ")
-        : t("results.leftEarly");
-  // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
-  // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
+        ? [afk && t("results.missedMoves", { n: left.misses ?? 0 }), t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }), afk && match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn")].filter(Boolean).join(" ")
+        : "";
+  // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): his win's way (on
+  // time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
   const bossWords = !boss || pair
     ? null
     : noResult
@@ -188,13 +188,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
           : t("results.wonSome", { boss: bossIn(boss.name, true), n: simul.won, of: simul.of })
         : bossResult === "boss" && (onTime || byCarrots || byBlackout)
           ? t(onTime ? "results.bossWonTime" : byCarrots ? "results.bossWonCarrots" : "results.bossWonBulbs", { boss: bossIn(boss.name, true) })
-          : !alone
-            ? bossResult === "crowd"
-              ? t("results.crowdBeat", { boss: bossIn(boss.name) })
-              : bossResult === "boss"
-                ? t("results.bossWon", { boss: bossIn(boss.name, true) })
-                : t("results.bossDrawLine", { boss: bossIn(boss.name) })
-            : null;
+          : null;
   // (The middle of the rewards: a tower floor's bosses 1-2-1 and your pawn; another boss battle's boss and your pawn (ResultDuo); the
   // 50 v 50's podium; Classic's trophy.)
   const middle = (hopAt: number) =>
@@ -281,10 +275,27 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
     </div>
   );
   const overChat = !!bossResult && !!chatOf(match);
+  // Whether it counted for your ranking, in words (the rule: RANKING in settings.ts).
+  const counted = (
+    <>
+      {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24.) */}
+      {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
+      {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{t(match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE)}</p>}
+      {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !oneSeat(match) && (
+        <p class="results-unranked">
+          {match.partied
+            ? t(PARTIED_LINE)
+            : match.serverPaced
+              ? t("results.unrankedFew", { n: rankedMinHumans(match.settings.lobbySize) })
+              : t("results.unrankedSolo")}
+        </p>
+      )}
+    </>
+  );
   // (A Battle Tower floor: its own button, Back to the tower, with the climb's summary once it's over.)
   const bossActions = tower ? <TowerResult end={tower} onBack={onHome} /> : actions;
   return (
-    <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""} es-screen`}>
+    <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""}${overChat ? " es-over-chat" : ""} es-screen`}>
       {/* (The top part: a box of its own only on a computer, where a boss battle's review sits beside it.) */}
       <div class="results-top">
         {!(bossResult && sidebar) && (
@@ -295,7 +306,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         <EndHeadline title={title} en={asEnglish(titled)} line={lined()} lineEn={tower ? tower.lineEn : asEnglish(lined)} tone={tone} />
         {left ? (
           // (Your place when you left; the match went on without you, or, solo, stopped there.)
-          !alone && (
+          !alone && resigned && (
             <p class="muted left-line" data-en-rows={enRows(leftWords)}>
               <span>{leftWords()}</span>
             </p>
@@ -330,9 +341,11 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}
         {/* (Match challenges, Dec 18: each one done or not, and the pieces they earned.) */}
         {bossResult && match.challenges?.result && <ChallengeResultCard list={match.challenges.list} result={match.challenges.result} />}
-        {/* You resigned: a loss on your record (a boss battle says nothing of the record: its counts just move, Eric, Nov 7). */}
-        {resigned && !bossResult && <p class="team-result bad">{t("results.countsLoss")}</p>}
-        {team && !bossResult && !left && !practice && (
+        {/* Removed for being away: a loss on your record (resigning, the confirm has just said so; a boss battle says nothing of the record: its
+            counts just move, Eric, Nov 7). */}
+        {afk && !bossResult && <p class="team-result bad">{t("results.countsLoss")}</p>}
+        {/* (Out at a cut, the headline is where you went out, so this says how the game ended: with you still in, the headline does.) */}
+        {team && !bossResult && !left && !practice && outAt !== null && (
           <p class={`team-result ${gameWinner === team ? "good" : gameWinner ? "bad" : ""}`}>
             {gameWinner === team
               ? t(team === "w" ? "results.whiteWonGame" : "results.blackWonGame")
@@ -341,21 +354,11 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
                 : t("results.gameDrawn")}
           </p>
         )}
-        {/* Whether it counted for your ranking, in words (the rule: RANKING in settings.ts). */}
-        {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24.) */}
-        {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
-        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{t(match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE)}</p>}
-        {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !oneSeat(match) && (
-          <p class="results-unranked">
-            {match.partied
-              ? t(PARTIED_LINE)
-              : match.serverPaced
-                ? t("results.unrankedFew", { n: rankedMinHumans(match.settings.lobbySize) })
-                : t("results.unrankedSolo")}
-          </p>
-        )}
+        {(!overChat || sidebar) && counted}
         {/* (An online raid's buttons, above its chat: under it they were past a computer window's bottom, Dec 22. A tower party's too, Dec 24.) */}
         {overChat && bossActions}
+        {/* (On a phone that line stands under them, so both are on the screen with every reward: end-screen.css, `.es-over-chat`.) */}
+        {overChat && !sidebar && counted}
         {/* Online: quick chat, for the GGs. */}
         <ChatSection match={match} />
         {/* (Boss alone: you'd be the whole list. A boss battle's has no ratings: they count every move, so yours would differ from the

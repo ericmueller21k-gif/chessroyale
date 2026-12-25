@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { MONTHS, PAYMENTS, PLAYER_AGE, SHOP, ageClosedLine, birthYears, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { account, limitedGuest, showClosed } from "../account.ts";
+import { account, accountUnknown, limitedGuest, showClosed } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { CoinReveal } from "../components/CoinReveal.tsx";
@@ -53,6 +53,7 @@ import { percent, usd } from "../i18n/shop-parts.tsx";
 import { fromServer } from "../i18n/server-line.ts";
 import { Fit } from "../components/Fit.tsx";
 import { worded } from "../lazy.tsx";
+import { useAskAgain } from "../ask-again.ts";
 
 /**
  * The coin pop-up's moments (the heads-up, the band question, the checkout, the first purchase's pop-up): the app's normal card, as the
@@ -272,7 +273,7 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
   };
   return (
     <CoinDialog id="coin-checkout" title={t("coins.checkoutTitle")} label={t("coins.checkoutTitle")} onEscape={onCancel}>
-      <p>{test ? t("coins.testCard") : t("coins.stripe")}</p>
+      {test && <p>{t("coins.testCard")}</p>}
       <p class="coin-checkout-pack">
         <Coin size={24} /> {t("coins.packFor", { coins: num(pack.coins), price: usd(pack.cents) })}
       </p>
@@ -316,6 +317,8 @@ type Moment =
 export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => void; onHandbook?: (section: string) => void; returned?: string | null }) {
   const { profile, config } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
+  // (Not known while the account hasn't loaded: never "0". Dec 24.)
+  const count = profile || (!accountUnknown() && !account().failed) ? num(coins) : "…";
   const [status, setStatus] = useState<BuyAnswer | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -325,15 +328,17 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
   // and the server's "No account on this device yet." stood in the line box for good, with no heads-up. "Loading…" shows until then.
   // (The account's load ended without one, as offline: asked anyway, so the line says why; asked again if the account comes in after.)
   const user = profile?.user.id;
+  const [asks, setAsks] = useState(0);
+  useAskAgain(!!failed && !status, () => setAsks((n) => n + 1));
   const ask = !!user || (!!config && !config.accounts);
   useEffect(() => {
     if (!ask) return;
     let live = true;
-    setFailed(null);
     loadBuy()
       .then((s) => {
         if (!live) return;
         setStatus(s);
+        setFailed(null);
         // (Not on the way back from Stripe's page: the heads-up came before that Buy. Not where nothing can be bought: the line says why.)
         if (s.headsUp && !returned && !s.line) setMoment({ kind: "headsUp" });
       })
@@ -341,7 +346,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
     return () => {
       live = false;
     };
-  }, [ask, user]);
+  }, [ask, user, asks]);
   // Back from Stripe's page (PR 8): the server credits this account's checkout from Stripe's word and says how it went; still being
   // confirmed, it's asked again until it's settled (payments.ts watchPaid). Left without paying: says no money was taken.
   useEffect(() => {
@@ -386,9 +391,9 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
     }
   };
   const close = () => (play("menuClose"), onClose());
-  // (What a tap said, else the account's line, else the 16-17 band's money left this month, else how to buy: never empty.)
-  // (Stripe's test key, admins only while packs aren't on sale: "Test mode: no real money." in place of "Tap a price to buy.")
-  const lead = failed ?? note ?? fromServer(status?.line) ?? (status?.leftCents != null ? t("coins.monthlyLimit", { age: PAYMENTS.buyers.adultAge, left: usd(Math.max(0, status.leftCents), true) }) : status ? (status.testMode ? t("coins.testMode") : t("coins.tapPrice")) : t("common.loading"));
+  // (What a tap said, else the account's line, else the 16-17 band's money left this month, else nothing: its box keeps its room.)
+  // (Stripe's test key, admins only while packs aren't on sale: "Test mode: no real money.")
+  const lead = failed ?? note ?? fromServer(status?.line) ?? (status?.leftCents != null ? t("coins.monthlyLimit", { age: PAYMENTS.buyers.adultAge, left: usd(Math.max(0, status.leftCents), true) }) : status ? (status.testMode ? t("coins.testMode") : "") : t("common.loading"));
   const rows = packRows(status);
   // (Best value and the chips from the packs on sale: the server's once it answers, so a pack it doesn't sell is never Best value.)
   const sold = status ? status.packs : PAYMENTS.packs;
@@ -404,8 +409,8 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             </button>
           </div>
           <div class="coins-balance">
-            <span class="coins-count" aria-label={t("coins.count", { n: num(coins) })}>
-              <Coin size={40} /> {num(coins)}
+            <span class="coins-count" aria-label={t("coins.count", { n: count })}>
+              <Coin size={40} /> {count}
             </span>
             <p class="coins-earn">{earnLine()}</p>
           </div>
@@ -560,16 +565,8 @@ function Purchases({ onClose }: { onClose: () => void }) {
       (d) => (setData(d), setFailed(null)),
       (e: unknown) => setFailed((e as Error).message),
     );
-  useEffect(() => {
-    let live = true;
-    loadPurchases().then(
-      (d) => live && setData(d),
-      (e: unknown) => live && setFailed((e as Error).message),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  useEffect(() => void load(), []);
+  useAskAgain(!!failed && !data, load);
   const returns = data?.returns ?? { left: 0, items: [] };
   // (The sheet's Escape is heard first: with a moment over it, it closes the moment, never the sheet under it.)
   const close = () => (moment ? setMoment(null) : onClose());
@@ -579,7 +576,12 @@ function Purchases({ onClose }: { onClose: () => void }) {
       {/* (The same words always: a refund's outcome is its message, a return's the returns' count, so nothing above the list moves.) */}
       <p class="purchases-note">{t("coins.refunds")}</p>
       {failed ? (
-        <p class="fd-error">{failed}</p>
+        <div class="purchases-empty">
+          <p class="fd-error">{failed}</p>
+          <button type="button" class="fd-btn small" onClick={() => void load()}>
+            {t("common.tryAgainButton")}
+          </button>
+        </div>
       ) : !data ? (
         <p class="fd-note purchases-empty">{t("common.loading")}</p>
       ) : data.purchases.length === 0 ? (

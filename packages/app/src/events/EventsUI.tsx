@@ -27,7 +27,9 @@ import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { Coin as CoinIcon } from "../components/Coin.tsx";
 import { ItemArt } from "../components/Items.tsx";
-import { account, api } from "../account.ts";
+import { account, api, failureOf, type AccountFailure } from "../account.ts";
+import { AccountTrouble, PAGE_TROUBLE } from "../components/AccountTrouble.tsx";
+import { useAskAgain } from "../ask-again.ts";
 import {
   chipState,
   clockTime,
@@ -35,6 +37,7 @@ import {
   cupLine,
   currentEvent,
   eventAction,
+  eventsTrouble,
   fetchEventPage,
   fetchPast,
   localStart,
@@ -47,6 +50,7 @@ import {
   seenPrizes,
   serverNow,
   shortLeft,
+  startsNow,
   type EventAction,
 } from "../events.ts";
 import "./events.css";
@@ -399,13 +403,8 @@ export function EventsPopup({
             {t("events.name")}
           </h2>
           <span class="qo-when">
-            {!ev
-              ? t("events.everySaturday")
-              : live
-                ? t("events.liveRound", { n: ev.round, of: ev.rounds ?? WEEKLY_CUP.rounds })
-                : ev.note
-                  ? cupLine(ev.note)
-                  : localStart(ev.startsAt)}
+            {/* (Its day in every state: the box under it says it's live, or why it was called off.) */}
+            {ev ? localStart(ev.startsAt) : t("events.everySaturday")}
           </span>
         </header>
         <div class="ev-swap">
@@ -422,11 +421,6 @@ export function EventsPopup({
                 <strong>
                   {t("events.round", { n: ev!.round, of: ev!.rounds ?? WEEKLY_CUP.rounds })}
                 </strong>
-                <span>
-                  {signed
-                    ? t("events.youPlay")
-                    : t("events.watchThem")}
-                </span>
               </div>
             ) : ev && ev.status === "scheduled" ? (
               <>
@@ -786,8 +780,19 @@ function waitLine(
     : t("events.allOverNext", { round: ev.round + 1, n: next });
 }
 
-/** The Weekly Cup's page while it loads (its own, or the list that says which event is on): its head, and the loading view under it. */
+/** Why a Weekly Cup page didn't load, with Try again, in the page's middle. */
+const EventTrouble = ({ failed, onRetry }: { failed: AccountFailure; onRetry: () => Promise<unknown> }) => (
+  <div class="ld-empty">
+    <AccountTrouble failed={failed} onRetry={onRetry} lines={PAGE_TROUBLE} />
+  </div>
+);
+
+/**
+ * The Weekly Cup's page while it loads (its own, or the list that says which event is on): its head, and the loading view under it, or why
+ * the list didn't load.
+ */
 export function EventLoading({ onBack }: { onBack: () => void }) {
+  const trouble = eventsTrouble();
   // (`ev-event`: its head as the event's, the name left to the hero on a computer, so nothing in it moves when the page comes.)
   return (
     <div class="fd-page ld ev-page ev-event">
@@ -796,7 +801,7 @@ export function EventLoading({ onBack }: { onBack: () => void }) {
         <h1>{t("events.name")}</h1>
         <span class="fd-head-spacer" />
       </header>
-      <PageLoading />
+      {trouble ? <EventTrouble failed={trouble} onRetry={refreshEvents} /> : <PageLoading />}
     </div>
   );
 }
@@ -838,7 +843,7 @@ export function EventPage({
   onRules?: () => void;
 }) {
   const [page, setPage] = useState<CupPage | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ why: AccountFailure; none?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [tab, setTab] = useState<"standings" | "games">("standings");
@@ -846,15 +851,19 @@ export function EventPage({
   const load = async () => {
     try {
       setPage(await fetchEventPage(id));
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setFailed(null);
+    } catch (e) {
+      // (No such event, an old or mistyped link: the server's line, and nothing to try again.)
+      setFailed({ why: failureOf(e), ...((e as { status?: number }).status === 404 ? { none: (e as Error).message } : {}) });
     }
   };
+  useAskAgain(!page && !!failed && !failed.none, load);
   useEffect(() => {
     void load();
   }, [id]);
   const running = page?.event.status === "running";
+  // (Asked as often in its last seconds, so the countdown's 0:00 turns into round 1.)
+  const often = running || (!!page && startsNow(page.event, now));
   const near = page
     ? page.event.status === "scheduled" &&
       page.event.startsAt - serverNow() < 3_600_000
@@ -862,14 +871,14 @@ export function EventPage({
   useEffect(() => {
     const t = setInterval(
       () => void load(),
-      running
+      often
         ? WEEKLY_CUP.pollLiveMs
         : near
           ? WEEKLY_CUP.pollLiveMs * 2
           : WEEKLY_CUP.pollIdleMs,
     );
     return () => clearInterval(t);
-  }, [id, running, near]);
+  }, [id, often, near]);
   // (A refusal's note floats over the page, pushing nothing (Eric, Nov 16), and goes after a few seconds.)
   useEffect(() => {
     if (!note) return;
@@ -895,13 +904,7 @@ export function EventPage({
     return (
       <div class="fd-page ld ev-page">
         {head}
-        <div class="ev-body">
-          <section class="ev-hero">
-            <button type="button" class="fd-btn" onClick={() => void load()}>
-              <Fit k="common.retry" />
-            </button>
-          </section>
-        </div>
+        {failed!.none ? <p class="ld-empty">{failed!.none}</p> : <EventTrouble failed={failed!.why} onRetry={load} />}
       </div>
     );
   const ev = page.event;
@@ -1325,11 +1328,10 @@ export function PastPage({
   onOpen: (id: string) => void;
 }) {
   const [past, setPast] = useState<CupPast[] | null>(null);
-  useEffect(() => {
-    void fetchPast()
-      .then(setPast)
-      .catch(() => setPast([]));
-  }, []);
+  const [failed, setFailed] = useState<AccountFailure | null>(null);
+  const load = () => fetchPast().then(setPast, (e: unknown) => setFailed(failureOf(e)));
+  useEffect(() => void load(), []);
+  useAskAgain(!past && !!failed, load);
   return (
     <div class="fd-page ld ev-page">
       <header class="fd-page-head ld-head">
@@ -1337,11 +1339,14 @@ export function PastPage({
         <h1>{t("events.past")}</h1>
         <span class="fd-head-spacer" />
       </header>
+      {past?.length === 0 ? (
+        <p class="ld-empty">{t("events.noneYet")}</p>
+      ) : (
       <div class="ev-body">
         <div class="ev-list">
           {past === null ? (
-            <PageLoading />
-          ) : past.length ? (
+            failed ? <EventTrouble failed={failed} onRetry={load} /> : <PageLoading />
+          ) : (
             past.map((p) => (
               <button
                 key={p.id}
@@ -1368,11 +1373,10 @@ export function PastPage({
                 </span>
               </button>
             ))
-          ) : (
-            <p class="ev-note">{t("events.noneYet")}</p>
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { openWelcomeChest } from "../account.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
-import { ColorsAndPurity, NotTradeable, ROOM_TINT, Reveal, RoomStage, byTierThenName, openTap, pct, usePeek, type PeekItem } from "../screens/Crates.tsx";
+import { ColorsAndPurity, NotTradeable, ROOM_TINT, ReloadGo, Reveal, RoomStage, byTierThenName, openTap, pct, usePeek, type PeekItem } from "../screens/Crates.tsx";
 import { t } from "../i18n/index.ts";
 import { slotWord, wordsOf } from "../i18n/shop-parts.tsx";
 import { useAccount } from "../screens/Profile.tsx";
@@ -15,7 +15,7 @@ import { showChest } from "../tutorial/ChestButton.tsx";
 import { openTutorial } from "../tutorial/open.ts";
 import { WelcomeChestArt } from "./ChestArt.tsx";
 import { keepGot } from "./got.ts";
-import { chestOpened, chestRefused, chestWaits, setChestUnseen } from "./unseen.ts";
+import { chestOpened, chestRefused, chestReloads, chestWaits, setChestUnseen } from "./unseen.ts";
 
 /**
  * The Welcome Chest's page and opening (Eric, Dec 23; docs/decisions/2026-12-23-welcome-chest.md), built of the crates' own parts: the crate
@@ -23,7 +23,8 @@ import { chestOpened, chestRefused, chestWaits, setChestUnseen } from "./unseen.
  * (tutorial/chest) starts after the last card.
  */
 export function ChestPageLayer({ onClose }: { onClose: () => void }) {
-  const [opening, setOpening] = useState(false);
+  // (Back by its Reload button: straight to its cards.)
+  const [opening, setOpening] = useState(chestReloads);
   const walk = () => {
     openTutorial("chest");
     showChest(false);
@@ -81,9 +82,7 @@ export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => voi
         {!ready && <span class="crate-open-why">{chestOpened() ? t("tutorials.chestOpened") : t("crates.chestLocked")}</span>}
       </button>
       <section class="crate-inside" aria-label={t("crates.inside")}>
-        <h3 class="crate-inside-head">
-          {t("crates.inside")} <span>{t("crates.insideTapRow")}</span>
-        </h3>
+        <h3 class="crate-inside-head">{t("crates.inside")}</h3>
         {CHEST_SLOTS.map((s) => (
           <SlotRow key={s.slot} slot={s} onPeek={openPeek} />
         ))}
@@ -142,6 +141,8 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
     openWelcomeChest(testParams().get("chest") === "earned" ? { earned: true } : {})
       .then((got) => {
         if (!live) return;
+        // (An item newer than this page, an update while it's open: the chest waits for the page loaded again. Dec 24.)
+        if (got.some((i) => !itemDef(i.def))) return setChestUnseen("reload"), setError(t("crates.reload"));
         setChestUnseen(false);
         // (Opened before, on another device, and every item since deleted: nothing to show.)
         if (!got.length) return onRefused?.();
@@ -169,9 +170,13 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
           {it && <Reveal key={it.id} item={it} noTrade only={t(last ? "crates.toLocker" : "crates.next")} onAgain={onDone} onClose={() => (last ? onDone() : setAt(at + 1))} />}
           {error && (
             <div class="reveal-actions">
-              <button type="button" class="ff-button small" onClick={onRefused}>
-                {t("crates.okGo")}
-              </button>
+              {error === t("crates.reload") ? (
+                <ReloadGo cls="small" />
+              ) : (
+                <button type="button" class="ff-button small" onClick={onRefused}>
+                  {t("crates.okGo")}
+                </button>
+              )}
             </div>
           )}
         </div>

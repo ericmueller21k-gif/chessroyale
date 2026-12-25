@@ -21,4 +21,8 @@ describe("Squads: the placement's reward line", () => {
     expect(squadsRewardLine({ crates: 0, why: "daily" }, false)).toBe(noReward("daily"));
     expect(squadsRewardLine({ crates: 1 }, true)).toBe("Test lobby: no rewards.");
   });
+
+  it("fewer than half of your moves played: one line for the crates and the coins", () => {
+    expect(squadsRewardLine({ crates: 0, underHalf: true }, false)).toBe("No placement rewards: you played fewer than half of your moves.");
+  });
 });

@@ -9,6 +9,7 @@ import { pawnLook } from "../looks.ts";
 import { BossCharacter, bossStage, resultFigures } from "./BossCharacter.tsx";
 import { YourPawn } from "./BossDock.tsx";
 import { SpriteAnim } from "./BossEffect.tsx";
+import { pxOf, usePhoneRoom } from "./phone-room.ts";
 
 /**
  * A boss battle's result (Eric, Nov 9: "get rid of the king in the victory and defeat screen entirely … it always shows our pawn
@@ -27,6 +28,9 @@ import { SpriteAnim } from "./BossEffect.tsx";
 const ATTACK_DELAY_MS = 250;
 /** How long it plays here: from his landing to his laugh's end. */
 export const RESULT_ATTACK_MS = KING_ATTACK.leaveAt - KING_ATTACK.landAt;
+
+/** His body and the rows under his feet are never drawn less tall than this on a phone (px; Dec 6, a 640 px tall window's). */
+const MIN_BODY_PX = 54;
 
 export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; result: "crowd" | "boss" | "draw"; hopAt?: number }) {
   const boss = match.boss!;
@@ -70,19 +74,38 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   // 16 px gutter as it does his figure. Dec 6: Hollow's, Big Boy's, Grex's, Smudgy's, Timber's and Wrangler's painted up to the screen's edge.)
   const hit = ka && ch ? drawnBox(`${boss.name}|attack|${ch.w}x${ch.h}${reads ? "|turned" : ""}`, ch, ka.anim) : null;
   const hitBack = hit && ch ? (mirrored && !reads ? hit.right - ch.foot[0] : ch.foot[0] - hit.left) : 0;
+  const below = kit ? kit.ch.h - kit.ch.foot[1] : 0;
+  const top = kit ? drawnBox(`${boss.name}|${kit.ch.id}`, kit.ch, kit.anims.idle ?? "idle").top : 0;
+  const body = kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70;
+  // (The Hidden Boss's box keeps his frame's empty rows over his head and is at least 172 px at 1.25: end-screen.css, `.ch-recluse`.)
+  const feet = kit?.ch.foot[1] ?? 70;
+  const rows = kit?.ch.id.startsWith("recluse") ? Math.max(172 / 1.25, feet) : feet - top;
+  // (On a phone, his scale at most what the room for the row allows: `--rd-kh`, end-screen.css.)
+  const row = usePhoneRoom(
+    ".actions .btn-primary",
+    (el, room) => {
+      if (room === null) return void el.style.removeProperty("--rd-kh");
+      const his = room - pxOf(el.querySelector(".boss-char")!, "margin-top");
+      // (The row's foot keeps his frame's rows under his feet, less the gap under it: end-screen.css.)
+      const k = Math.min(his / rows, (his + pxOf(el, "--es-gap")) / (rows + below));
+      el.style.setProperty("--rd-kh", String(Math.max(MIN_BODY_PX / (body + below), k)));
+    },
+    [rows, below, body],
+  );
   // (`--rd-bh`: his body's height from his head to his feet, his frame's px: your pawn is drawn at 3/4 of it, Eric, Dec 5.)
   // (The row's room: the XP bar's width, a container its places are worked out in. Eric, Dec 5: docs/decisions/2026-12-05-boss-room-every-size.md.)
   return (
     <div class="rd-room">
       <div
+        ref={row}
         class={`results-duo rd-is-${result}${attacking ? " rd-attacking" : ""}`}
         data-attack={ka ? stage : undefined}
-        style={{ "--rd-below": kit ? kit.ch.h - kit.ch.foot[1] : 0, "--rd-reach": reach, "--rd-l": Math.max(back, hitBack), "--rd-bh": kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70 }}
+        style={{ "--rd-below": below, "--rd-reach": reach, "--rd-l": Math.max(back, hitBack), "--rd-bh": body }}
       >
         {/* (`--rd-below`: his frame's rows under his feet, which hang under his box; the end screen keeps room for them under the row.) */}
         {/* (`--rd-top`: the first drawn row of his idle in his frame: the end screen's box starts at his head, not at the frame's empty top,
             Nov 25. His frame stays anchored at his feet.) */}
-        <div class="rd-boss" style={{ "--rd-top": kit ? drawnBox(`${boss.name}|${kit.ch.id}`, kit.ch, kit.anims.idle ?? "idle").top : 0 }}>
+        <div class="rd-boss" style={{ "--rd-top": top }}>
           <BossCharacter match={match} place="results" />
           {attacking && (
             <span

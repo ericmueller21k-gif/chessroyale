@@ -618,7 +618,7 @@ describe("rides (Oct 31)", () => {
       ["folio-crane", "Paper Crane", "mythic"],
       ["ginger-sled", "Candy Cane Sled", "mythic"],
       ["jefferson-giraffe", "Giraffe Gallop", "mythic"],
-      ["puddles-mower", "Puddles's Mower", "mythic"],
+      ["puddles-mower", "Puddles' Mower", "mythic"],
       ["sawyer-dozer", "Sawyer's Dozer", "mythic"],
       ["rodeo-bull", "Rodeo Bull", "mythic"],
       ["cheetah-shoes", "Cheetah Shoes", "mythic"],

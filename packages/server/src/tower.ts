@@ -3,7 +3,7 @@ import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
 import { readTogether } from "./reads.ts";
-import { applyOp, cond, ledgerAccount, leg, newId, zeroItemStatements, zeroStatements, type Cond } from "./ledger.ts";
+import { ACCOUNT_THERE, applyOp, cond, ledgerAccount, leg, newId, zeroItemStatements, zeroStatements, type Cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
 import {
   buyTowerItem,
@@ -269,13 +269,8 @@ export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> 
  */
 export async function unlockBoss(sql: Sql, userId: string, boss: string, now: number): Promise<void> {
   // (Only for an account that still exists, the review's N1: a deletion between a settle's check and this write leaves no row behind.)
-  await sql.run(
-    "INSERT INTO boss_unlocks (user_id, boss, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) ON CONFLICT (user_id, boss) DO NOTHING",
-    userId,
-    boss,
-    now,
-    userId,
-  );
+  const { sql: write, params } = unlockStmt(userId, boss, now);
+  await sql.run(write, ...params);
 }
 /** An admin's test switch off (santa-unlock.ts): the boss locked again for this account. Never a win's path. */
 export async function lockBoss(sql: Sql, userId: string, boss: string): Promise<void> {
@@ -302,7 +297,7 @@ export const pendingFarewells = (rows: readonly string[]): string[] =>
 export async function seenFarewell(sql: Sql, userId: string, boss: unknown, now: number): Promise<{ farewell: string[] }> {
   const rows = await unlockRows(sql, userId);
   if (typeof boss === "string" && pendingFarewells(rows).includes(boss)) {
-    await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, ?, ?) ON CONFLICT (user_id, boss) DO NOTHING", userId, FAREWELL + boss, now);
+    await sql.batch([unlockStmt(userId, FAREWELL + boss, now)]);
     return { farewell: pendingFarewells([...rows, FAREWELL + boss]) };
   }
   return { farewell: pendingFarewells(rows) };
@@ -313,7 +308,9 @@ export async function seenFarewell(sql: Sql, userId: string, boss: unknown, now:
  * retry or a second win of his floor changes nothing).
  */
 const unlockStmts = (userId: string, floor: number, bosses: readonly string[], now: number): Stmt[] =>
-  floorUnlocks(floor, bosses).map((boss) => stmt("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, ?, ?) ON CONFLICT (user_id, boss) DO NOTHING", userId, boss, now));
+  floorUnlocks(floor, bosses).map((boss) => unlockStmt(userId, boss, now));
+const unlockStmt = (userId: string, boss: string, now: number): Stmt =>
+  stmt(`INSERT INTO boss_unlocks (user_id, boss, at) SELECT ?, ?, ? WHERE ${ACCOUNT_THERE} ON CONFLICT (user_id, boss) DO NOTHING`, userId, boss, now, userId);
 
 /** GET /api/tower: your open runs, your best floors (0: none won yet) and the bosses you've unlocked (towerUnlocks). */
 export interface TowerState {
@@ -682,7 +679,7 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
     towerFold(gone, userId, open?.id ?? null),
     stmt(`DELETE FROM tower_runs WHERE ${gone}`, userId, open?.id ?? null),
     stmt(
-      `INSERT INTO tower_runs (${RUN_COLUMNS}) VALUES (?, ${open ? `(SELECT ? WHERE NOT ${floorUnderWaySql("?")})` : "?"}, 'solo', ?, 1, ?, NULL, NULL, NULL, 'open', ?, ?)`,
+      `INSERT INTO tower_runs (${RUN_COLUMNS}) SELECT ?, ${open ? `(SELECT ? WHERE NOT ${floorUnderWaySql("?")})` : "?"}, 'solo', ?, 1, ?, NULL, NULL, NULL, 'open', ?, ? WHERE ${ACCOUNT_THERE}`,
       id,
       userId,
       ...(open ? [userId, userId] : []),
@@ -690,6 +687,7 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
       metOf(run),
       now,
       now,
+      userId,
     ),
   ];
   const held = async (): Promise<TowerAnswer | null> => {
@@ -707,10 +705,15 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
     // began since the look above, or a party floor on the climb it ends: refused the same way, and told so.)
     const raced = (open ? await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone) : null) ?? (await held());
     if (raced) return raced;
+    // (The run that refused this one went with your account, deleted meanwhile.)
+    if (!(await sql.first(`SELECT 1 AS ok WHERE ${ACCOUNT_THERE}`, userId))) return { status: 404, body: { message: TOWER_LINES.noRun } };
     throw e;
   }
   const row = await sql.first<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE id = ?`, id);
-  return { status: 200, body: { run: viewOf(row!, opts.pool) } };
+  // (Replaced already by another start of yours, a double tap's or another device's: that run stands, asked about as above. Or your account
+  // was deleted meanwhile: no run was made.)
+  if (!row) return (await held()) ?? { status: 404, body: { message: TOWER_LINES.noRun } };
+  return { status: 200, body: { run: viewOf(row, opts.pool) } };
 }
 
 /**

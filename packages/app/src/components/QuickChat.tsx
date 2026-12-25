@@ -27,7 +27,7 @@ import { media } from "../media";
  */
 
 /** The computer's frame: the leaderboard moves to the side, and chat gets the column beside the board. */
-const WIDE = "(min-width: 1100px) and (min-height: 600px)";
+export const WIDE = "(min-width: 1100px) and (min-height: 600px)";
 /** Big screens (900 px+): phrases wrap in their groups instead of scrolling in a row. */
 const ROOMY = "(min-width: 900px) and (min-height: 600px)";
 /** The phone's locked screen (styles.css: one screen, the middle box and the scoreboard under it). */
@@ -123,9 +123,17 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
     const el = box.current;
     if (el && scroll) el.scrollTop = el.scrollHeight;
   }, [newest, scroll, !!hint, muted.length]);
+  // (And as the field, the lines or the emoji open under it and take some of its room.)
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !scroll) return;
+    const ro = new ResizeObserver(() => void (el.scrollTop = el.scrollHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scroll]);
   const rows = lines.map((l) => <ChatRow key={l.n} people={people} chat={chat} line={l} teams={teams} onName={onName} tight={!scroll} />);
   const notes = [
-    lines.length === 0 && (
+    lines.length === 0 && !!empty && (
       <p key="empty" class="qfeed-empty">
         {empty}
       </p>
@@ -161,8 +169,8 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
 
 
 /**
- * Typing (Nov 7, CHAT_TYPED): the field, our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it over
- * the feed's foot with "T" or the emoji button (`focus`: it takes the keyboard at once); elsewhere it sits where the buttons were. To your
+ * Typing (Nov 7, CHAT_TYPED): the field, our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it under
+ * the feed with "T" or the emoji button (`focus`: it takes the keyboard at once); elsewhere it sits where the buttons were. To your
  * team, or everyone with All. Since Dec 3 it's everyone's chat: a guest, or a player with chat's opt-in
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
@@ -295,8 +303,12 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         }}>
           <EmojiIcon />
         </button>
-        <button type="submit" class="qtype-send" data-en={lang() === "en" ? undefined : inEnglish("chat.send")} disabled={shut || !draft.trim()}>
+        <button type="submit" class="qtype-send" aria-label={t("chat.send")} data-en={lang() === "en" ? undefined : inEnglish("chat.send")} disabled={shut || !draft.trim()}>
           <Fit k="chat.send" />
+          {/* (On the narrowest rows an arrow alone, as the install card's: styles.css.) */}
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20V5M6 11l6-6 6 6" />
+          </svg>
         </button>
       </form>
       {turnOn.notice}
@@ -610,8 +622,8 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
           </button>
         )}
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
+        {/* (A boss battle's Chat tab says Chat already: its header is the ⋯ alone, on the tabs' row: styles.css, `.bp-chat`, Dec 24.) */}
         {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{t(lobby ? "chat.lobby" : "chat.chat")}</span>}
-        {lobby && !chat.off && <span class="qhead-sub">{t("chat.teamsLater")}</span>}
         {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />
         {tab && (typing ? pickButton("lines", t("chat.typeMessage"), "T") : pickButton("lines", t("chat.quickPhrases"), "T"))}
@@ -659,7 +671,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
                 setMenu(id);
               }}
               hint={hint}
-              empty={t(lock ? "chat.noMessages" : lobby ? "chat.sayHello" : typing ? (tab ? "chat.tapT" : teams ? "chat.typeTeam" : "chat.typeLine") : tab ? (teams ? "chat.tapTeam" : "chat.tapAll") : teams ? "chat.tapLineTeam" : "chat.tapLine")}
+              empty={!lock && !lobby && typing && !tab ? "" : t(lock ? "chat.noMessages" : lobby ? "chat.sayHello" : typing ? "chat.tapT" : tab ? (teams ? "chat.tapTeam" : "chat.tapAll") : teams ? "chat.tapLineTeam" : "chat.tapLine")}
             />
           </div>
           {tab ? (

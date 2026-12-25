@@ -21,7 +21,7 @@ import { checkSoloLog } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { accountRow, stockRows } from "./reads.ts";
 import { bonusOf, bonusOpening, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type Opening } from "./locker.ts";
-import { applyOp, bonusAsset, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
+import { ACCOUNT_THERE, applyOp, bonusAsset, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
 import { ACCOUNT_SIGNED_IN, signedInSql } from "./signed-in.ts";
 
 /**
@@ -151,10 +151,11 @@ export async function startSoloBattle(sql: Sql, userId: string, now: number, sig
   if (signedInOnly && !(await sql.first(`SELECT 1 AS x WHERE ${ACCOUNT_SIGNED_IN}`, userId))) return null;
   const id = randomHex(9);
   await sql.run(
-    "INSERT INTO solo_battles (user_id, id, started_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET id = excluded.id, started_at = excluded.started_at",
+    `INSERT INTO solo_battles (user_id, id, started_at) SELECT ?, ?, ? WHERE ${ACCOUNT_THERE} ON CONFLICT (user_id) DO UPDATE SET id = excluded.id, started_at = excluded.started_at`,
     userId,
     id,
     now,
+    userId,
   );
   return id;
 }

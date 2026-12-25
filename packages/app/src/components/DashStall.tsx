@@ -3,6 +3,7 @@ import { createPortal } from "preact/compat";
 import { DASH_STALL, DASH_TAP } from "@chessroyale/core";
 import { applyMove, passTurn, stallTimeline } from "@chessroyale/chess";
 import { hash } from "../characters/boss-beats.ts";
+import { drawAhead } from "../characters/drawn.ts";
 import { notTwice } from "../characters/said.ts";
 import { DASH_FIGURE } from "../characters/dash-figure.ts";
 import { DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../characters/dash-lines.ts";
@@ -219,15 +220,13 @@ function placeLie(el: HTMLElement, say: HTMLElement | null) {
  * him"), his figure and its usual box away. Drawn beside the match's screens, so a move going in (its screen changing) doesn't cut
  * him off. A reconnect mid-tap: he's lying.
  */
-let lieWarmed = false;
 /**
  * His lying figure's frames made and drawn ahead, a slice at a time, as his battle shows (main, Nov 26: made the first time he lay
  * down, they held the screen a quarter second on a fast computer and about a second on a slow runner, so a move made the moment he
  * started went in after he was down and got no joke).
  */
 function prewarmLie() {
-  if (lieWarmed || typeof window === "undefined") return;
-  lieWarmed = true;
+  if (typeof window === "undefined" || !drawAhead("dash-lie")) return;
   const anims = Object.values(DASH_LIE.anims);
   prewarmAnims(anims, () => prewarmSprite(DASH_LIE, anims.flatMap((a) => a.frames)));
 }

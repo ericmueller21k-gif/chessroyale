@@ -200,7 +200,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   such a game can't be checked, so it pays a little (core `SOLO_COIN_LINES`, `soloCoinInfo`; `CoinStrip.tsx` `SoloCoinInfo`). 0 turns it
   off: the coins answer `none` with the kind and the strip's Dec 3 lines ("Games on your device don't earn coins.", …), with the (i)
   in its "don't earn coins" form (so does a row saved Dec 3 to 5). A game that paid none with the day not full (under a counted
-  minute) says "This game was too short to earn coins.", with no (i).
+  minute) says "This game was too short to earn coins.", with no (i), and Santa's and the Snowman's matches have none (`refereed`).
   XP, the daily reward and quests as before. `tokensPerDay` is 0 and only 0 is built (`satisfies 0` in boss-tokens.ts fails the typecheck
   on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so
@@ -245,7 +245,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Quests** (Nov 9, phase 3; `server/quests.ts`, the rules in core's `quests.ts`, the numbers and pool `QUESTS` in settings.ts; decisions
   `2026-11-09-quests-*.md`): 2 dailies a day and a weekly a week, dealt lazily on the day's first read (GET /api/quests or a game's XP grant)
   from a seed of the account and the day, once (`quest_days`' nonce claim). Unfinished dailies carry over, topped up to 3 at most; the weekly
-  resets on Mondays (08:00 UTC). One free reroll a day per daily (POST /api/quests/reroll; Nov 10): the replacement keeps the slot and is marked `quests.rerolled_day`, so it can't be rerolled again that day; two tabs reroll a quest once. Progress (`quest_progress`, one row per quest per game, only from the attempt that first counted the game:
+  resets on Mondays (08:00 UTC). A game paid after the day turned never deals the old day again, and home left open reads the new day's quests by itself ([Dec 24](../decisions/2026-12-24-days-turn.md)). One free reroll a day per daily (POST /api/quests/reroll; Nov 10): the replacement keeps the slot and is marked `quests.rerolled_day`, so it can't be rerolled again that day; two tabs reroll a quest once. Progress (`quest_progress`, one row per quest per game, only from the attempt that first counted the game:
   `quest_games`) and
   completion (op `quest:<kind>:<quest id>:<ledger id>`: 300 XP a daily, some a Winter Crate; the weekly 1,500 XP, a crate and a key) go in the
   game's own XP batch, only for a counted game (online by the room's facts; solo only "finish games" quests and, for a solo Boss Battle (the result's `mode: "boss"`, quest mode `soloBoss`, Nov 10), the boss quests (with solo's party's bots, `party`, quest mode `soloParty`, Dec 17: never "bossWin"), with 3 of the server's minutes and only while its time XP is paid (not past the day's solo minutes); a
@@ -364,7 +364,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Friends and invites** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md)): signed-in accounts only where signing in is
   set up. Add a friend from their profile (any name opens it); they accept or decline. Invite anyone to your private
   lobby or Squads party (and a friend, by a member, to your 50 v 50 party: [hub.md](hub.md)), as their setting allows (everyone, the default; friends only; no one); an invite lasts
-  `FRIENDS.inviteMinutes`. Block ends a friendship and keeps the other's requests (kept unseen), invites (refused with
+  `FRIENDS.inviteMinutes` (by the server's clock: `now` in the answer, Dec 24). Block ends a friendship and keeps the other's requests (kept unseen), invites (refused with
   the same words as a setting) and chat lines (hidden in the app) away. "Show when I'm online" off hides online and
   last seen on your profile and in friends' lists, for everyone, and others get only the day of your recent matches. Not while banned (requests and invites). Switched off
   for everyone by the Worker variable `PAUSE_FRIENDS` ("1"). The screens are on [hub.md](hub.md).
@@ -409,7 +409,8 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
   an account; Profile's card and Settings' ACCOUNT say why (`AccountTrouble.tsx`) with **Try again**, and for the gate **Sign in
   again** (a reload: the service worker passes the gate's redirect through). Signed out of the gate, one notice floats over the app
   (`SiteGateNotice.tsx`, `.fd-notice`), also noticed by the minute's `/api/status` poll, and it goes once a request gets through
-  (the account then loads by itself; back online after an offline failure too). Answers write in load order (`loadedBy`, the newest load
+  (the account then loads by itself; back online after an offline failure too, and, Dec 24, asked again every `FRONT_DOOR.askAgain`, 10 s
+  doubling to a minute, for as long as the page is on screen: `ask-again.ts`, which the friends, ladder, event and profile pages use too). Answers write in load order (`loadedBy`, the newest load
   that succeeded): a success writes unless a later load has already succeeded, and a failure only if it comes from the latest load with
   nothing loaded since it began. A load that stops returns a promise that waits on the latest one's (Dec 6, audit C, item 29: a stale first
   load's failure once showed a signed-in account as offline; a stale load's success still fills the account in while a Try again is out).
@@ -477,12 +478,19 @@ Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIE
 
 ## Rules for this area
 
+- Every `/api/*` route and admin page has a row in `packages/server/test/permissions-table.ts` (who may use it, what each field may
+  hold) and is tested from it; a route without a row fails `permissions.test.ts`. The rooms' messages: `permissions-messages.test.ts`.
 - Secrets never in the repo or in output; Eric does sign-ups and purchases.
 - A profile others can see never shows an email, a sign-in method or anything not on the approved list.
 - Every way to sign in is refused for a banned account (`signInBan`, once the identity is proven; Eric,
   Nov 13), and every request passes the Worker's ban gate first.
 - Every way to sign in refuses a closed account (`closedAnswer`), and a new one asks "signed in?" only through `signed-in.ts` (its guard test).
 - A password or its hash is read in `passwords.ts` and nowhere else.
+- A new insert that names an account asks that it's still there (`ACCOUNT_THERE`, ledger.ts): a request or a room can cross its deletion.
+  Add it to `account-gone.test.ts`, which deletes the account before each of the write's database calls.
+  The account hunt (`account-hunt.test.ts`: random play with a tally beside it; `ACCOUNT_HUNT=0:300` for more) fails on a row left behind.
+  A query over everyone's rows is kept or names its index (`account-scale.test.ts`).
+  [2026-12-24-account-hunt.md](../decisions/2026-12-24-account-hunt.md).
 - A new table goes in `ACCOUNT_STORES` (`account-data.ts`: its part of the download, and what deleting does to it)
   with its line in the privacy policy, or in `NO_ACCOUNT_DATA` with why it holds nothing about anyone, in the same PR.
 - The app's `api()` (`account.ts`) never takes an answer it couldn't read for one: a 2xx that isn't a JSON object fails like a server
@@ -492,6 +500,8 @@ Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIE
   again. `api()` keeps `redirect: "manual"` (our API never redirects a script's request). Tests: `account-load.test.ts` (each failure
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,
   "your account not loading".
+- Any request to our API gets that time limit, `api()`'s or not (`guardGuestRequests`), and a tap the server didn't save says why: `sayWhy`
+  (`said.ts`), a line over the foot of any screen, where the place has no line of its own (Dec 24, [decision](../decisions/2026-12-24-comes-back-by-itself.md)).
 - Nor on the friends list (Dec 21): the account's first list is asked for a second time by itself, and both failing, the friends page says
   why with Try again (`friendsTrouble`); a list on screen asks again each `FRIENDS.refreshMs`. `friends.spec.ts`, "never stays on". `useFriends` listens in a layout
   effect, so a list that comes just as a screen is drawn shows too (Dec 23; "lands just as the page is drawn").

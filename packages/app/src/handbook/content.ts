@@ -40,10 +40,13 @@ import {
   BOSS_ROSTER,
   CRATES,
   CRATE_BONUS,
+  WELCOME_CRATE,
+  forgeCrateItems,
   MYTHIC_CRATE,
   BUY_LINES,
   PAYMENTS,
   dollars,
+  CLAUS_CRATE_ODDS,
   CLAW,
   keyPrice,
   offerLine,
@@ -69,7 +72,6 @@ import {
   MODE_RANKS,
   PLAY_COINS,
   PURITY_BANDS,
-  PURITY_LOOK,
   QUESTS,
   RAID_SETTINGS,
   RANKED_1V1,
@@ -129,6 +131,8 @@ export interface HandbookSources {
   bossCratePrice: typeof BOSS_CRATE_PRICE;
   /** Boingo's claw machine: one play's chance at its boss's crate (CLAW.winChance; the terms promise every crate's odds here, Dec 3). */
   clawWinChance: number;
+  /** The crates won, never sold (Dec 24: the terms' promise again): what the Welcome and Forge Crates choose from, and the Claus Crate's Legendary share. */
+  wonCrates: { welcome: number; forge: number; clausLegendary: number };
   xp: typeof XP;
   playCoins: typeof PLAY_COINS;
   quests: typeof QUESTS;
@@ -176,6 +180,11 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   itemTiers: TIERS,
   bossCratePrice: BOSS_CRATE_PRICE,
   clawWinChance: CLAW.winChance,
+  wonCrates: {
+    welcome: WELCOME_CRATE.items.length,
+    forge: forgeCrateItems().length,
+    clausLegendary: CLAUS_CRATE_ODDS.legendary / Object.values(CLAUS_CRATE_ODDS).reduce((sum, w) => sum + w, 0),
+  },
   xp: XP,
   playCoins: PLAY_COINS,
   quests: QUESTS,
@@ -241,13 +250,12 @@ ${A.points.map((p) => `- ${p}`).join("\n")}
 ${R.lead}
 
 ${R.points.map((p) => `- ${p}`).join("\n")}
-
-See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,
   };
 }
 
 /** A vote's options in the game's own words: "**Strong**: the best of your team's top 3 picks is played. …". */
+const voteLabels = (v: PregameVote | undefined) => `${list((v?.options ?? []).map((o) => `**${o.label}**`), "or")}.`;
 const voteWords = (v: PregameVote | undefined) => (v?.options ?? []).map((o) => `**${o.label}**${o.blurb ? `: ${o.blurb.charAt(0).toLowerCase()}${o.blurb.slice(1)}` : ""}.`).join(" ");
 const voteDefault = (v: PregameVote | undefined) => v?.options[v.defaultOption]?.label ?? "";
 
@@ -267,14 +275,14 @@ function ranked(src: HandbookSources): HandbookSection {
     body: `
 **1 v 1 is normal chess against one opponent, for rank.** You're matched with someone near your strength. The queue also includes computer practice players we run. They can move your rank like any opponent, and they appear on the ladder.
 
-- **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}. A ${num(R.countdownMs / 1000)}-second countdown follows, and while it counts you can send your opponent one of your quick lines from your pawn.
-- **Ranks go from ${tiers[0]} up to ${tiers.at(-1)}**, with ${n(R.divisions, "division")} each, and ${list(tops)} above them. Your first ${n(R.placements.games, "game")} place you.
+- **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}.
+- **Your first ${n(R.placements.games, "game")} place you.** Each rank up to ${tiers.at(-1)} has ${n(R.divisions, "division")}.
 - **This is Season ${src.season}.** It has no end date yet, and your rank stays where it is while you're away.
 
 !emblems ${[...R.tiers.map((t) => emblemId(t.name, R.divisions)), ...tops.map((t) => emblemId(t, null))].join(" ")}
 
-- **Rank you can win from one person is limited.** Only your first ${n(R.pair.gamesPerDay, "game")} a day against the same person are ranked, and together they can't earn you more than ${num(R.pair.pointsPerDay)} RP.
-- **New accounts move your rank less.** Once you've played ${n(R.newAccounts.games, "ranked game")}, a game against an account with fewer moves your rank half as much, win or lose. Games against such accounts can earn you at most ${num(R.newAccounts.pointsPerDay)} RP a day, counting what you lose to them.
+- **Only your first ${n(R.pair.gamesPerDay, "game")} a day against the same person are ranked,** and together they can't earn you more than ${num(R.pair.pointsPerDay)} RP.
+- **Once you've played ${n(R.newAccounts.games, "ranked game")}, a game against an account with fewer moves your rank half as much,** win or lose. Games against such accounts can earn you at most ${num(R.newAccounts.pointsPerDay)} RP a day, counting what you lose to them.
 - **Leaving early costs rank points.** Leaving before the game starts is a dodge: ${num(first)} RP, then ${num(again)} RP and a lockout of up to ${lockoutWords(Math.max(...locks))}. Quitting in the first moves costs ${n(L.leaveRp, "RP", "RP")} on top of the loss.
 - **If your connection drops,** reopen the app to get back in.
 `,
@@ -290,8 +298,8 @@ function crowd(src: HandbookSources): HandbookSection {
   const mid = C.crowdMidgame;
   const timeKeep = mid ? C.crowdCuts?.[mid.timeAfterCut - 1]?.keep : undefined;
   const midLines = mid
-    ? `- **Two more votes come during the game, and only the players still in vote.** After the first cut you choose to play on, start over from a random opening, or start over from the beginning. Starting over makes the game longer, and everyone keeps their score.
-- **When ${num(timeKeep ?? 4)} are left on each side, you vote on the time:** keep it the same, double it, or give each player ${num(mid.extraTimes)} extra ${num(mid.extraSeconds)}-second periods, which start by themselves when their time runs out.
+    ? `- **Two more votes come during the game, and only the players still in vote.** After the first cut you choose to play on, start over from a random opening, or start over from the beginning. Everyone keeps their score.
+- **When ${num(timeKeep ?? 4)} are left on each side, you vote on the time:** keep it the same, double it, or give each player ${num(mid.extraTimes)} extra ${num(mid.extraSeconds)}-second periods for when their time runs out.
 `
     : "";
   return {
@@ -301,14 +309,14 @@ function crowd(src: HandbookSources): HandbookSection {
 **${num(C.lobbySize)} players play one game as two teams of ${num(team)}.** On your team's turn, everyone on it picks a move.
 
 Three votes come before move 1:
-${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteWords(vote(id))} No vote means ${voteDefault(vote(id))}.`).join("\n")}
+${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${id === "speed" ? voteLabels(vote(id)) : voteWords(vote(id))} No vote means ${voteDefault(vote(id))}.`).join("\n")}
 
-- **The closer your pick is to the best move, the more you score.** Not picking counts as a miss, and a miss scores the same as your team's worst pick.${C.crowdMisses ? ` If you miss more than ${n(C.crowdMisses.allowed, "move")} in a game, you're removed for being away, and it counts as a loss.` : ""}
-- **If nobody on your team picks in time, a move is played for the team.** The first ${n(src.timeout.safeAllowed, "time")} in a game it's a weaker move that won't give a piece away, and after that it's a random move, so it always pays to pick.
+- **The closer your pick is to the best move, the more you score.** Not picking scores the same as your team's worst pick.${C.crowdMisses ? ` If you miss more than ${n(C.crowdMisses.allowed, "move")} in a game, you're removed, and it counts as a loss.` : ""}
+- **If nobody on your team picks in time, a move is played for the team.** The first ${n(src.timeout.safeAllowed, "time")} in a game it's a weaker move that won't give a piece away, and after that it's a random move.
 - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
 ${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
-- **You can play** in the solo queue, in a party with up to ${n(src.crowdPartyMax - 1, "friend")}, or against bots.
-- **Online 50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Where you finish and how well you pick, compared with the other people in the match outside your party, move it. Bots don't count, and your first ${n(src.modeRanks.crowd.placements, "match", "matches")} place you.
+- **You can bring up to ${n(src.crowdPartyMax - 1, "friend")},** or play against bots.
+- **Online 50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Where you finish and how well you pick, compared with the other people in the match outside your party, move it. Your first ${n(src.modeRanks.crowd.placements, "match", "matches")} place you.
 - **Leaving a match early** puts you in the lowest place still open and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and 50 v 50 is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };
@@ -324,12 +332,12 @@ function squads(src: HandbookSources): HandbookSection {
     body: `
 **${num(Q.squadCount)} squads of ${num(Q.squadSize)} play a knockout.** Come alone or with up to ${n(Q.partyMax - 1, "friend")}, and bots fill any empty seats.
 
-- **Round 1 is Relay, on ${n(Q.boards.relay, "board")}.** Your squad takes turns in a fixed order, and you need to win ${num(Math.ceil((Q.boards.relay + 1) / 2))} of the ${num(Q.boards.relay)} boards.
+- **Round 1 is Relay, on ${n(Q.boards.relay, "board")}.** Your squad takes turns in a fixed order, and you need to win ${num(Math.ceil((Q.boards.relay + 1) / 2))}.
 - **Round 2 is Pairs, on ${n(Q.boards.pairs, "board")}.** You and a partner both pick, and a coin decides whose move is played. To play a move for sure, both pick it and spend one of your squad's ${n(Q.tokens.perMatch, "same-move token")}.
 - **The final is a team vote on one board.** Your whole squad picks, and the most-picked move is played.
 - **Each squad has one clock for the whole tournament,** voted before round 1: ${clocks}.
-- **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move, so it always pays to play your own.
-- **Squads has a rank of its own,** on the same tiers as 1 v 1. Only your squad's place counts, compared with the other squads that have people in them, so your rank moves once the squads around you are placed. Your first ${n(src.modeRanks.squads.placements, "match", "matches")} place you.
+- **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move.
+- **Squads has a rank of its own,** on the same tiers as 1 v 1. Only your squad's place counts, compared with the other squads that have people in them. Your first ${n(src.modeRanks.squads.placements, "match", "matches")} place you.
 - **Leaving after the bracket starts** counts as the lowest place your squad could still finish and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and Squads is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };
@@ -344,22 +352,18 @@ function weeklyCup(): HandbookSection {
   const C = WEEKLY_CUP;
   const place = (i: number) => `${i}${i % 10 === 1 && i % 100 !== 11 ? "st" : i % 10 === 2 && i % 100 !== 12 ? "nd" : i % 10 === 3 && i % 100 !== 13 ? "rd" : "th"}`;
   const prizes = C.prizes.map((c, i) => `${place(i + 1)} ${num(c)}`).join(", ");
-  // (The break, then the wait to a whole minute at least roundStartSeconds on: about 3 minutes.)
-  const nextRoundMinutes = Math.max(1, Math.round((C.breakMs + C.roundStartSeconds * 1000 + 30_000) / 60_000));
   return {
     id: "weekly-cup",
     title: C.name,
     body: `
-**The ${C.name} is a free tournament every Saturday at 2:00 PM New York time.** The Events card on home shows it in your own time.
+**The ${C.name} is a free tournament every Saturday at 2:00 PM New York time.**
 
 - **It's ${n(C.rounds, "round")} of Blitz 3+2.** Each round pairs you with someone on the same score, and a win is 1 point and a draw ½. More players add a round or two.
 - **Sign up any time in the week before.** Check in during the last ${n(C.checkInMinutes, "minute")}, or join late until round ${num(C.lateJoinThrough)} begins.
-- **Each round starts at a set time,** about ${n(nextRoundMinutes, "minute")} after the last game of the round before ends. The event's page shows it.
 - **If you don't move in your first ${n(C.firstMoveSeconds, "second")}, you lose that game** and sit out until you tap I'm back.
 - **You can offer a draw from move ${num(C.drawFromMove)}.** A game can still end in a draw sooner by repetition, stalemate or too little material to mate.
 - **Your games earn XP and coins as usual,** and they don't change your rank.
 - **The top ${num(C.prizes.length)} win coins:** ${prizes}. With fewer players fewer places are paid, one for every ${num(C.paidPer)} who check in. 1st also wins a secret chest, once per account.
-- **Prizes are paid once we've checked the results for fair play.** A player found cheating is disqualified and the places move up.
 - **To enter you need an account in the US or Canada** that's at least ${n(C.minAccountDays, "day")} old with ${n(C.minRatedGames, "ranked 1 v 1 game")}. Each person plays on one account.
 
 ### Weekly Cup rules {#weekly-cup-rules}
@@ -384,9 +388,9 @@ This section is the ${C.name}'s official rules. Along with everything above:
 /** The quiet around a boss's ultimate, in a player's words (BOSS_POWERS.ultQuiet): a line of the Powers list, or none when it's off. */
 function quietLine(q: UltQuietSettings): string {
   if (!q.on) return "";
-  const when = [...(q.before > 0 ? ["on the turn it warns you its ultimate is coming"] : []), "while the ultimate lasts", ...(q.after > 0 ? [q.after === 1 ? "on the turn after it ends" : `for ${n(q.after, "turn")} after it ends`] : [])];
-  const list = when.length > 1 ? `${when.slice(0, -1).join(", ")} or ${when.at(-1)}` : when[0]!;
-  return `- A boss uses none of its other powers ${list}.${q.floorWide ? " When several bosses share a Battle Tower floor, the others wait at those times too." : ""}\n`;
+  const from = q.before > 0 ? "its ultimate's warning" : "the start of its ultimate";
+  const to = q.after > 0 ? (q.after === 1 ? "the turn after it ends" : `${n(q.after, "turn")} after it ends`) : "its end";
+  return `- A boss uses no other power from ${from} through ${to}.${q.floorWide ? " On a Battle Tower floor, the other bosses wait too." : ""}\n`;
 }
 
 function bosses(src: HandbookSources): HandbookSection {
@@ -398,7 +402,9 @@ function bosses(src: HandbookSources): HandbookSection {
     id: "bosses",
     title: "Bosses",
     body: `
-**Pick a boss and a difficulty, then tap START.** You play every move on a ${clock} clock. You can bring up to ${n(src.soloParty.bots, "bot")} to fight with you and set how strong each one is. To play with friends, use the Battle Tower in Chess Town.
+**You fight a boss on a ${clock} clock.** You can bring up to ${n(src.soloParty.bots, "bot")}. To play with friends, use the Battle Tower in Chess Town.
+
+**Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
 
 ### Powers {#powers}
 - Each boss uses a passive power every few turns, and its ultimate when its rage meter fills. The meter fills faster when the boss loses pieces.
@@ -412,20 +418,15 @@ He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax,
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
-${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday Dungeon" : "the Battle Tower"} to unlock him.${b.id === "stranger" ? " From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real.\n  - From floor 20 he also brings two ultimates each battle, one after the other. On floor 20 it's Gravity Well, which pulls pieces toward the middle, and then Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - From floor 30 Soul Blade comes first, and then his storm or Gravity Well.\n  - In Boss Battle he brings an ultimate for each of his floors you've won: his storm for floor 10, Gravity Well for floor 20 and Soul Blade for floor 30. He uses each one once a battle, in a random order." : ""}`).join("\n")}
+${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday Dungeon" : "the Battle Tower"} to unlock him.${b.id === "stranger" ? "\n  - From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real. He also brings two ultimates each battle, from his storm, Gravity Well, which pulls pieces toward the middle, and Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - In Boss Battle he brings his storm once you've won floor 10, Gravity Well after floor 20 and Soul Blade after floor 30." : ""}`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
-Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb. When it ends, they're gone. The first time you visit him in a climb that has won a floor, he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started. He buys and sells only while you're on a climb. His counter shows three items, and new ones come in after every floor. When you buy one, he puts a new item in its place. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
-
-On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}. From your ninth move on, a best move is a move that's clearly better than every other one.
-
-You can hold three items, and everything you hold comes with you into every floor. The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor. Between floors, the seal will buy back anything you hold for half of what you paid.
-
-You use other items, like Freeze, Hush or Extra Time, from your God King's menu on your turn. Using one doesn't use your move. The Crystal Ball shows you the three best moves for that turn, and no move made on that turn earns a best-move ticket. A few, like Slow Start, work from the moment the floor begins. An Extra Life is used as you buy it and gives your climb one more life.
-
-You roll the Dice Block once a floor: on your turn, tap your God King and pick Roll. It comes up as a piece for your side or as one of the bosses' powers working against them, and the game picks every square and target. Rolling doesn't use your move.
-
-**Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
+- Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb, and he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started.
+- On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}.
+- His counter shows three items. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
+- You can hold three items. Between floors, the seal will buy back anything you hold for half of what you paid.
+- The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square. An item whose moment never comes stays with you for the next floor.
+- You use other items from your God King's menu on your turn, and using one doesn't use your move. No move made on a Crystal Ball's turn earns a best-move ticket. You can roll the Dice Block once a floor.
 `,
   };
 }
@@ -437,11 +438,11 @@ function fairPlay(src: HandbookSources): HandbookSection {
     title: "Fair play",
     body: `
 - **Help from an engine, another device or another person is cheating.** We look for it in several ways and don't say how.
-- **An account under review is held off the rankings.** A person decides the close calls, and you can appeal a ban at ${SUPPORT_EMAIL}.
+- **An account under review is held off the rankings.** You can appeal a ban at ${SUPPORT_EMAIL}.
 - **To report a player, tap their name.** A report alone never bans anyone.
 - **Chat is off until you turn it on.** Slurs, swearing, links and contact details are blocked.
-- **If you stream, turn on Do Not Disturb (Streamer mode) in Settings.** Invites and friend requests stop reaching you, and the code of your lobby or party shows as dots until you tap it.
-- **To leave a match, resign from the gear.** Online, a bot takes your seat and it counts as a loss. If you come back within ${n(Math.round(src.leaving.awayMs / 60_000), "minute")}, your seat is still yours.
+- **If you stream, turn on Do Not Disturb (Streamer mode) in Settings.** It stops invites and friend requests, and hides your lobby and party codes.
+- **To leave a match, resign from the gear.** Online, a bot takes your seat and it counts as a loss. If your connection drops in a team match, you have ${n(Math.round(src.leaving.awayMs / 60_000), "minute")} to come back to your seat.
 `,
   };
 }
@@ -510,19 +511,20 @@ function crates(src: HandbookSources): HandbookSection {
   // (Its own odds only where they aren't the Shop's, said just above.)
   const same = C.capsule.join() === C.roll.join();
   const champion = sold + (C.capsule.length ? `
-- **Every account gets one free Welcome Champion Capsule.** It holds a random champion${same ? " with the same odds" : ""}.${sold ? "" : ` ${fights}`} You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too, and you can never trade the champion.${same ? "" : rolls(C.capsule, "The capsule holds", "Its champion's")}` : "");
+- **Every account gets one free Welcome Champion Capsule.** It holds a random champion${same ? " with the same odds" : ""}.${sold ? "" : ` ${fights}`} You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too${sold ? "" : ", and you can never trade the champion"}.${same ? "" : rolls(C.capsule, "The capsule holds", "Its champion's")}` : "");
   return {
     id: "crates",
     title: "Crates and items",
     body: `
-**Everything here is cosmetic.** Items dress your pawn. Only coins can be bought with real money (see [Coins and prices](#prices)).
+**Everything here is cosmetic.** Items dress your pawn.
 
-- **Each crate opens with one key, except a boss's crate, which needs none.** You earn crates and keys as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells both for coins.
-- **The Shop sells crates for coins.** ${series}, and each opens with a key. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine} In Belgium, the Shop doesn't sell crates or crate keys for coins.
+- **Each crate opens with one key.** A boss's crate and the Welcome, Forge and Claus Crates need none. You earn crates and keys as you play (see [XP, quests and coins](#xp)).
+- **The Shop sells crates for coins.** ${series}. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine} In Belgium, the Shop doesn't sell crates or crate keys for coins.
 - **The Crate + Key Bundle costs ${n(S.bundle, "coin")}.** ${S.bundleLine}${champion}
 - **Boss battles that earn full coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
-- **Each item rolls a tier, a color and a purity.** ${purityLookWords()} Our server opens every crate.
+- **The Welcome Crate** gives one of ${n(src.wonCrates.welcome, "ride")} and **the Forge Crate** one of ${src.wonCrates.forge} Legendary and Mythic items, each equally likely. **The Claus Crate** gives a Legendary item ${pct(src.wonCrates.clausLegendary, 0)} of the time and a Mythic one ${pct(1 - src.wonCrates.clausLegendary, 0)}.
+- **Each item rolls a tier, a color and a purity.** Our server opens every crate.
 
 | Box | ${src.crates.map((c) => c.name).join(" | ")} | Boss crates |
 |${columns.map(() => "---|").join("")}---|
@@ -557,16 +559,15 @@ function xp(src: HandbookSources): HandbookSection {
     title: "XP, quests and coins",
     body: `
 - **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds up to ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
-- **Guests can try the first ${num(GUEST.bosses)} bosses for ${num(GUEST.trialMinutes)} minutes.** Signing up is free, any email address works, and it opens everything else, including XP.
-- **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}, so that crate opens.` : ""}
-- **Play a game every day to build a day streak.** It counts when you make at least ${num(X.dailyMinMoves)} moves of your own, and a game against bots or a boss on your own must also last a little while.
-- **Day 3 of each week of your streak adds a crate key,** and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak. Missing a second day within 7 days, or two days in a row, starts it again.
+- **Guests can try the first ${num(GUEST.bosses)} bosses for ${num(GUEST.trialMinutes)} minutes.** Signing up is free and opens everything else, including XP.
+- **Your first game each day with ${num(X.dailyMinMoves)} or more moves of your own** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}.` : ""}
+- **Play one of those every day to build a day streak.** Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
-- **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
+- **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest**, and can reroll each daily once a day for free.
 - **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
-- **Games against bots, boss battles you fight alone or with bots and Battle Tower floors earn XP, your daily crate and up to ${num(SOLO_PAY.coinsPerDay)} coins a day, but no boss tokens.** The same goes for boss raids nobody else joins, and all of these games share those ${num(SOLO_PAY.coinsPerDay)} coins.
-- **A level you reach in one of these games** gives its rewards in a later game that earns full coins, like a 50 v 50 or a 1 v 1. Each of those games gives the rewards of up to ${num(SOLO_PAY.waitingPerGame)} of these levels. A streak day's key or boss crate waits the same way.
-- **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
+- **Games against bots, boss battles you fight alone or with bots and Battle Tower floors earn XP, your daily crate and up to ${num(SOLO_PAY.coinsPerDay)} coins a day, but no boss tokens.** The same goes for boss raids nobody else joins.
+- **A level you reach in one of these games** gives its rewards in a later game that earns full coins, like a 50 v 50 or a 1 v 1.
+- **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific in winter and 1 AM in summer.
 `,
   };
 }
@@ -592,7 +593,7 @@ ${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when 
 ${rows}
 
 - **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
-- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crates cost ${count(Math.min(src.shopCrates.winter, src.shopCrates.beta, src.shopCrates.boss))} to ${n(Math.max(src.shopCrates.winter, src.shopCrates.beta, src.shopCrates.boss), "coin")}, and the Crate + Key Bundle ${n(src.shopCrates.bundle, "coin")} (see [Crates and items](#crates)). Coin packs are the only thing sold for real money.
+- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crate prices are in [Crates and items](#crates). Coin packs are the only thing sold for real money.
 - **${COIN_WORDS.headsUp}** Please don't spend money you can't afford to lose.
 - **Who can buy coins** is in the [terms](#buying).
 `,
@@ -617,7 +618,6 @@ function refunds(src: HandbookSources): HandbookSection {
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
 - **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crates, crate keys and random champions" : "Crates and crate keys"} can't be returned.
-- **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.
 - **After a ${nth(H.after)} refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${n(H.days, "day")},** and each one after that starts the ${n(H.days, "day")} again. The game gives no reason, and Buy just says "${BUY_LINES.held}" You can still earn and spend coins, and we still refund by email.
@@ -639,7 +639,7 @@ function trades(src: HandbookSources): HandbookSection {
 **You can trade items with your friends, or give them as gifts.** Open a friend's profile and tap Trade. Each of you puts in up to ${n(T.maxItems, "item")} from your own locker and presses Ready, and if either of you changes anything, you both press Ready again. Then you both see exactly what each of you gets, and the items move once you both confirm. To give a gift, leave your friend's side empty. Your friend still has to accept it.
 
 - **Trades are final.** We can't undo a trade.
-- **Anything you agree to outside HunChess, such as money, is between you and the other player.** We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.
+- **Selling items for real money isn't allowed.** Anything you agree to outside HunChess is between you and the other player. We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.
 - **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Your locker shows the day on each item that's waiting.
 - **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address, a Google account or a new password is added to yours.
 - **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? " the Welcome Chest's items," : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
@@ -698,7 +698,7 @@ export const LEGAL_SECTIONS = [
 ] as const;
 
 /** The line under the title. */
-export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules. Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
+export const HANDBOOK_INTRO = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
 
 export interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];
@@ -719,12 +719,4 @@ export const handbookAnchors = (page: HandbookPage) => [...page.sections.flatMap
 export function handbookPlainText(src: HandbookSources = HANDBOOK_DEFAULTS): string {
   const page = handbookPage(src);
   return page.sections.map((s) => `${s.title.toUpperCase()}\n\n${plainText(s.blocks)}`).join("\n\n\n") + `\n\n\nCREDITS AND LICENSES\n\n${plainText(page.credits)}\n`;
-}
-
-/** What each purity looks like, in the players' words (core's `purityLook`, PURITY_LOOK in settings.ts). */
-export function purityLookWords(look: { blemishes: boolean } = PURITY_LOOK): string {
-  const top = `An item with ${num(90)}% purity or more shines, and one from ${num(PURITY_LOOK.sparkleFrom)}% sparkles.`;
-  return look.blemishes
-    ? `${top} Below ${num(PURITY_LOOK.cleanFrom)}% an item has a few dark blotches, more the lower it goes, and an item at exactly 0% is a shade darker all over.`
-    : `${top} An item at exactly 0% is covered in polka dots.`;
 }

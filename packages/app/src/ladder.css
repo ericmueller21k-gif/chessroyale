@@ -12,7 +12,8 @@
   height: var(--app-h);
   min-height: 0;
   gap: 10px;
-  padding-top: calc(env(safe-area-inset-top) + 10px);
+  /* (Back sits where every page's does, .fd-page's 20 and 18 px, and doesn't jump from page to page; the list keeps its width. Dec 24.) */
+  padding-top: calc(env(safe-area-inset-top) + 20px);
   padding-bottom: calc(env(safe-area-inset-bottom) + 10px);
   padding-inline: calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right));
   overflow: hidden;
@@ -20,13 +21,12 @@
 .ld-head {
   height: 44px;
   flex: none;
+  margin-inline: 6px;
 }
 .fd-page.ld .ld-head h1 {
   flex: 1;
   color: var(--fd-text);
   text-align: center;
-  font-size: 19px;
-  font-weight: 800;
 }
 
 /* The season and how many are ranked. */
@@ -414,13 +414,17 @@
 /* A computer: the page in the frame's center column, games and streak as columns of their own. */
 @media (min-width: 1024px) {
   .fd-root.framed .fd-page.ld {
-    padding: 24px 28px 20px;
+    padding: 28px 28px 20px;
     gap: 12px;
+  }
+  .ld-head {
+    margin-inline: 0;
   }
   .fd-page.ld {
     --ld-row: 62px;
   }
-  .fd-page.ld .ld-head h1 {
+  /* (Not the Events pages', which hold nothing left-set under it: theirs is every other page's, centered. Dec 24.) */
+  .fd-page.ld:not(.ev-page) .ld-head h1 {
     text-align: left;
     padding-left: 6px;
     font-size: 22px;

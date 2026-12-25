@@ -55,11 +55,11 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   ... we don't want the blue there"). The coin pop-up's own moments (PR 7) keep `CoinDialog`, the same plain card.
 - **Item returns** (PR 9; Eric, Dec 2: "we'll just give everyone 2"; `returnItem`, `itemReturns`): Purchases lists the coin shop items you
   bought with coins and still have (never one got free, a starter or an admin's copy) and how many returns are left
-  (`PAYMENTS.itemReturns`, 2 for life, no time limit). **`POST /api/buy/return`** {item}: one op `return:<buy op>` takes the item (and off
+  (`PAYMENTS.itemReturns`, 2 for life, no time limit). **`POST /api/buy/return`** {item, again?} (`again`: pressed again after no answer, the return already made is answered, as a refund's): one op `return:<buy op>` takes the item (and off
   if worn) and gives its price back where it came from (each purchase it drew on still `paid` gets its share; the rest is earned), guarded
   on the count in its statement. A returned item can be bought again: its buy op is `shop:<ledger id>:<item>:r<n>` (`shopOpId`). Returns
   move no money, so they don't count toward the hold.
-- **Chargebacks** (PR 9; `chargeback`, from the webhook's `charge.dispute.created` by payment intent, `opened` its `created` × 1000; one
+- **Chargebacks** (PR 9; `chargeback`, from the webhook once a dispute is real, by payment intent, `opened` when it became one (ms); one
   that closes the account has the live hub forget it and its open checkouts closed): never fought. Every coin of the purchase not
   refunded already comes back off the wallet (it can go below zero: earned coins pay it back first), its unspent coins to 0, `disputed`,
   `chargebacks` + 1 and the hold's count, in one batch keyed by its refunds row (`chargeback:<ref>`, once). Its one-time message shows on
@@ -164,8 +164,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `v1`, constant time, 300 s), then `checkout.session.completed` (the session read from Stripe and credited), `.expired`, `charge.refunded`
   (a **Dashboard refund**, ours carrying metadata `key` skipped: `dashboardRefund`, once by Stripe's id, the coins back in proportion, all
   of them when in full, one count; one that sends the money of our own pending or failed refund **settles that refund** instead, and the
-  retry's list-first takes it as ours too, so nothing is booked or sent twice), `charge.dispute.created`; a dispute closed won and a failed
-  refund alert ops. A paid session whose amount or currency isn't ours is `unclaimed` and refunded whole. The 15-minute schedule
+  retry's list-first takes it as ours too, so nothing is booked or sent twice; the whole payment back, one of ours still pending is void; another amount than what we say went back (counted from the refunds holding at Stripe, never from our rows): ops is told what's still to send, which takes no coins and no count, or that too much went, so Refund in full must take the rest of the coins: `handLine`; ours never asks Stripe for more than is left of the payment, and is void when it's all back; a payment never credited goes back whole whatever Stripe took, so there what Stripe took says when it's all back, never our price; one that failed and is sent again settles its own row), `charge.dispute.created` / `updated` / `funds_withdrawn` / `closed`
+  (`heardDispute`: a **bank's inquiry**, status `warning_…`, takes and counts nothing, and ops is told once with its due day and once when it's over, each a `payments_log` row; once it's a real dispute, whichever event says so, it's a chargeback, once per purchase: a second dispute or an appeal takes nothing and tells ops; `prevented` takes and counts nothing and tells ops, as Stripe's docs don't say whether its money goes back)
+  (a refund or a dispute first reads a payment we haven't heard of: `knowPayment`); a dispute closed won and a failed refund alert ops. A paid session whose amount or currency isn't ours is `unclaimed` and refunded whole. The 15-minute schedule
   sweeps pending checkouts past their minutes (`sweepCheckouts`). Delete account expires its open sessions first.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
@@ -356,6 +357,8 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   a return check at once), the return check without the webhook and only for the owner; a wrong currency or amount (refunded whole); a
   card from abroad refunded at once; the sweep; refunds' call shape and never twice; Dashboard refunds, and one sent by hand for a pending
   or failed refund of ours settling it (the webhook, and the retry posting nothing); a dispute; the admin-only gate through the API.
+- `packages/server/test/money-stories.test.ts` (Dec 24): all of it as random stories beside a small model, one step at a time and at once with failing calls;
+  `STORY_SEEDS=2000 STORY_FROM=1` runs more ([2026-12-24-money-and-trade-stories.md](../decisions/2026-12-24-money-and-trade-stories.md)).
 - `packages/server/test/purchases.test.ts`: the migration on a copy of the schema from before (`test/fixtures/schema-2026-11-26.json`),
   the checkout (never a guest's; the stored pack), the credit (once, at once, every refusal; a guest's kept as unclaimed), earned first
   across several purchases, the guarded races (a spend meanwhile, coins earned meanwhile, a give-back to an older purchase meanwhile,
@@ -482,10 +485,10 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   The country is Cloudflare's (`request.cf.country`): check that `wrangler dev` (the e2e's server) gives one, else every pack says
   "not sold in your country" there.
 - **Left from PR 8 (Stripe; the call: [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md)):** a dispute closed won
-  (the buyer withdrew it: give the coins back, and it doesn't count) and `refund.failed` (give the coins back to the purchase) only alert
+  (the buyer withdrew it: give the coins back, and it doesn't count) and `refund.failed` (the alert says how much to send by hand, or to send nothing when nothing is missing or ours still goes by itself) only alert
   ops so far; support does them by hand. A chargeback's row keeps our pre-tax money, never Stripe's `dispute.amount` (with tax), so every
   refunds row's `cents` is before tax. Closing an account or starting a hold doesn't expire its open checkout (one paid then is still
-  credited, as the design has it: the hold stops new checkouts). Before players: the webhook endpoint, its secret and the Access bypass
+  credited, as the design has it: the hold stops new checkouts). Before players: the webhook endpoint (Eric ticks its events: the audit's list in `reports/payments-audit-2026-12-23.md`, step 5, **and `charge.dispute.updated` and `charge.dispute.funds_withdrawn`**, which say an inquiry became a dispute), its secret and the Access bypass
   (Eric's); then, **while the test key is still in**, the test sales settled: every `cs_test_` purchase refunded (the Payments tab's Refund
   everything for each admin) and none pending, checkout or refund (the live key can't reach them: its API answers 404 and the sweep and
   retry would alert forever); they stay as records, told apart by their `cs_test_` ids. Then the live key, then PR 12.

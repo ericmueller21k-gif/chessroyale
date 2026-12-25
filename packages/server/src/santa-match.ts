@@ -1,6 +1,7 @@
 import { FAIRPLAY, SANTA_MATCH, santaMatchSettings, type Settings } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { caseOf, logCase, raiseCase, type FairRecord } from "./fairplay.ts";
+import { ACCOUNT_THERE } from "./ledger.ts";
 import { clausCrateWon, grantClausCrate } from "./locker.ts";
 import { unlockBoss } from "./tower.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -177,7 +178,7 @@ export async function settleWin(
   if (!why && w.noRun && !(await k.won(sql, w.userId))) {
     // (One already waiting stays as it is: this save tried again, or another win. A flagged win's hold gives way, as to any later clean win.)
     const waits = await sql.first<{ user_id: string }>(
-      `INSERT INTO ${k.table} (user_id, match_id, held_at, why, status, run_at) VALUES (?, ?, ?, ?, 'waiting', ?)
+      `INSERT INTO ${k.table} (user_id, match_id, held_at, why, status, run_at) SELECT ?, ?, ?, ?, 'waiting', ? WHERE ${ACCOUNT_THERE}
        ON CONFLICT (user_id) DO UPDATE SET match_id = excluded.match_id, held_at = excluded.held_at, why = excluded.why, status = 'waiting', run_at = excluded.run_at, decided_at = NULL, decided_by = NULL WHERE status != 'waiting'
        RETURNING user_id`,
       w.userId,
@@ -185,7 +186,9 @@ export async function settleWin(
       w.at,
       NO_RUN,
       w.noRun.runAt,
+      w.userId,
     );
+    if (!waits && !(await holdOf(k, sql, w.userId))) return "gone";
     if (waits && (await openCase(sql, w.userId))) await logCase(sql, w.userId, "note", k.source, `${cap(k.prize)} won cleanly (${k.match} ${w.matchId}), waiting: ${NO_RUN}`, w.at);
     return "waiting";
   }
@@ -208,13 +211,15 @@ export async function settleWin(
     return "had";
   }
   const added = await sql.first<{ user_id: string }>(
-    `INSERT INTO ${k.table} (user_id, match_id, held_at, why) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING RETURNING user_id`,
+    `INSERT INTO ${k.table} (user_id, match_id, held_at, why) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE} ON CONFLICT (user_id) DO NOTHING RETURNING user_id`,
     w.userId,
     w.matchId,
     w.at,
     why,
+    w.userId,
   );
   const hold = added ? null : await holdOf(k, sql, w.userId);
+  if (!added && !hold) return "gone";
   // (A hold closed without the prize, or one waiting for its run, and now another flagged win: held, for this match.)
   const again = hold?.status === "void" || hold?.status === "waiting";
   if (again) await sql.run(`UPDATE ${k.table} SET match_id = ?, held_at = ?, why = ?, status = 'held', decided_at = NULL, decided_by = NULL WHERE user_id = ? AND status IN ('void', 'waiting')`, w.matchId, w.at, why, w.userId);
@@ -362,7 +367,7 @@ async function claimMatch(m: RefereedMatch, l: SantaLimits, userId: string, now:
     l.sql.first<{ id: number }>(
       `INSERT INTO ${t} (user_id, lobby, at) SELECT ?, '', ?
        WHERE (SELECT COUNT(*) FROM ${t} WHERE user_id = ? AND at > ?) < ?
-         AND (SELECT COUNT(*) FROM ${t} WHERE user_id = ? AND over_at IS NULL) < ?
+         AND (SELECT COUNT(*) FROM ${t} WHERE user_id = ? AND over_at IS NULL) < ? AND ${ACCOUNT_THERE}
        RETURNING rowid AS id`,
       userId,
       now,
@@ -371,6 +376,7 @@ async function claimMatch(m: RefereedMatch, l: SantaLimits, userId: string, now:
       m.perDay,
       userId,
       m.atOnce,
+      userId,
     );
   await l.sql.run(`DELETE FROM ${t} WHERE user_id = ? AND at <= ? AND over_at IS NOT NULL`, userId, now - DAY_MS);
   const first = await claim();

@@ -1,9 +1,10 @@
 import { restLine } from "../rest-words.ts";
+import { useFitLines } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { AccountTrouble, FRIENDS_TROUBLE } from "../components/AccountTrouble.tsx";
-import { FRIENDS, type FriendEntry, type PlayerSearchEntry } from "@chessroyale/core";
+import { FRIENDS, type FriendEntry, type FriendRequestEntry, type PlayerSearchEntry } from "@chessroyale/core";
 import { FdButton, BackButton } from "../components/FrontDoor.tsx";
 import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
@@ -13,6 +14,7 @@ import { openProfile } from "../profile-nav.ts";
 import { watchLive } from "../live.ts";
 import { useInnerStep } from "../back-steps.ts";
 import { useAccount } from "./Profile.tsx";
+import { useAskAgain } from "../ask-again.ts";
 
 /**
  * Friends (/friends; Eric, Nov 11: "We just need this friends page", docs/decisions/2026-11-11-friends-page.md): a page, with Back,
@@ -37,6 +39,7 @@ export function FriendsScreen({
   const { state, status } = useFriends(true);
   const trouble = friendsTrouble();
   const { failed: accountFailed } = useAccount();
+  useAskAgain(!!trouble && !accountFailed, loadFriends);
   const [more, setMore] = useState(false);
   // (The page's own address, back from a profile opened here too: a reload or a shared link lands on it. Its query and hash
   // stay: test switches and links, Nov 11.)
@@ -55,6 +58,9 @@ export function FriendsScreen({
     p.catch((e: Error) => setNote(e.message));
   };
   const on = status === "on" && !!state;
+  // (The requests already waiting as the list is first drawn here go on top, with it: under eight friends they were off the screen, Dec 24.)
+  const waiting = useRef<ReadonlySet<string> | null>(null);
+  if (on) waiting.current ??= new Set(state.requests.map((r) => r.id));
   if (more && on) return <SentAndBlocked onBack={() => setMore(false)} run={run} note={note} />;
   const invites = on ? openInvites() : [];
   const { online, offline } = friendGroups(state?.friends ?? []);
@@ -99,6 +105,7 @@ export function FriendsScreen({
       ))}
       {on && (
         <>
+          <Requests id="fr-requests" list={state.requests.filter((r) => waiting.current!.has(r.id))} run={run} />
           <section class="fd-section" aria-labelledby="fp-online">
             <h2 class="fd-label" id="fp-online">
               {t("friends.onlineHead", { n: online.length })}
@@ -127,7 +134,7 @@ export function FriendsScreen({
           </section>
         </>
       )}
-      {/* (Invites and requests under the lists, Nov 11: they arrive after the lists' placeholders, so nothing above them moves.) */}
+      {/* (Invites, and requests that come in while the page is open, under the lists, Nov 11: nothing above them moves as they arrive.) */}
       {!!invites.length && (
         <section class="fd-section" aria-labelledby="fr-invites">
           <h2 class="fd-label" id="fr-invites">
@@ -140,31 +147,7 @@ export function FriendsScreen({
           </div>
         </section>
       )}
-      {on && !!state.requests.length && (
-        <section class="fd-section" aria-labelledby="fr-requests">
-          <h2 class="fd-label" id="fr-requests">
-            {t("friends.requestsHead")}
-          </h2>
-          <div class="fr-list">
-            {state.requests.map((r) => (
-              <div key={r.id} class="fr-row">
-                <span class="fr-row-text">
-                  <PlayerName name={r.name} uid={r.id} class="fr-name" />
-                  <span class="fr-status">{t("friends.wantsToBe")}</span>
-                </span>
-                <span class="fr-row-actions">
-                  <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>
-                    {t("common.accept")}
-                  </FdButton>
-                  <FdButton class="small" onClick={() => run(answerFriend(r.id, false))}>
-                    {t("common.decline")}
-                  </FdButton>
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {on && <Requests id="fr-requests-new" list={state.requests.filter((r) => !waiting.current!.has(r.id))} run={run} />}
       <div class="fp-foot">
         <button type="button" class="fd-row-link" disabled={!on} onClick={() => setMore(true)}>
           {t("friends.sentAndBlockedLink")}
@@ -174,6 +157,38 @@ export function FriendsScreen({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Friend requests to you, each with Accept and Decline (none: nothing). */
+function Requests({ id, list, run }: { id: string; list: readonly FriendRequestEntry[]; run: (p: Promise<unknown>) => void }) {
+  // (A long name in smaller text, beside Accept and Decline on a small phone.)
+  const rows = useRef<HTMLElement>(null);
+  useFitLines(rows, list.map((r) => r.name).join("\n"));
+  if (!list.length) return null;
+  return (
+    <section class="fd-section" ref={rows} aria-labelledby={id}>
+      <h2 class="fd-label" id={id}>
+        {t("friends.requestsHead")}
+      </h2>
+      <div class="fr-list">
+        {list.map((r) => (
+          <div key={r.id} class="fr-row">
+            <span class="fr-row-text">
+              <PlayerName name={r.name} uid={r.id} class="fr-name" fit />
+            </span>
+            <span class="fr-row-actions">
+              <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>
+                {t("common.accept")}
+              </FdButton>
+              <FdButton class="small" onClick={() => run(answerFriend(r.id, false))}>
+                {t("common.decline")}
+              </FdButton>
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -333,13 +348,11 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
         <h2 class="fd-label" id="fr-sent">
           {t("friends.sentHead", { n: state.sent.length })}
         </h2>
-        {!state.sent.length && <p class="fd-note fp-empty">{t("friends.noSent")}</p>}
         <div class="fr-list">
           {state.sent.map((r) => (
             <div key={r.id} class="fr-row">
               <span class="fr-row-text">
                 <PlayerName name={r.name} uid={r.id} class="fr-name" />
-                <span class="fr-status">{t("friends.waiting")}</span>
               </span>
               <span class="fr-row-actions">
                 <FdButton class="small" onClick={() => run(cancelFriendRequest(r.id))}>
@@ -354,7 +367,6 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
         <h2 class="fd-label" id="fr-blocked">
           {t("friends.blockedHead", { n: state.blocked.length })}
         </h2>
-        {!state.blocked.length && <p class="fd-note fp-empty">{t("friends.noBlocked")}</p>}
         <div class="fr-list">
           {state.blocked.map((b) => (
             <div key={b.id} class="fr-row">

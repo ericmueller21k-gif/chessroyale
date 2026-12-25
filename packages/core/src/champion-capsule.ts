@@ -32,10 +32,10 @@ export const CAPSULE_TEXT = {
   lost: "We couldn't reach the server. Tap Open to try again.",
   busy: "Something went wrong. Please try again.",
   /** Opened, and the champion it gave is newer than what the server knows. */
-  reload: "Your champion is in your locker. Reload the page to see it.",
+  reload: "Your champion is in your locker. Reload to see it.",
   none: "You have no Welcome Champion Capsule to open.",
   /** The first Welcome Crate's notice, when a capsule came with it: its title, and its line below the level they open at and from it. */
   waiting: "A Welcome Crate and a Champion Capsule are waiting for you",
-  whereLocked: `The crate is under Crates and the capsule is under Champions. Both open at level\u00a0${WELCOME_GIFT.openLevel}, and neither can be traded.`,
-  where: "The crate is under Crates and the capsule is under Champions. Neither can be traded.",
+  whereLocked: `The capsule is under Champions. Both open at level\u00a0${WELCOME_GIFT.openLevel}, and neither can be traded.`,
+  where: "The capsule is under Champions. Neither can be traded.",
 } as const;

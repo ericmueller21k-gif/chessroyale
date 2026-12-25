@@ -232,10 +232,11 @@ test.describe("never waiting for good, no service worker (a first visit, before 
         if (kind === "css") expect(loads, "no reload").toBe(1);
       });
 
-  // (Dec 24, seen live seconds after a deploy: a file's name answered with the app's page. Both stayed on their line until a tap. The third is
-  // the second in a browser that keeps a failed file, Safari and CI's: the page loads again once, at the address it was on.)
+  // (Dec 24, seen live seconds after a deploy: a file's name answered with the app's page. Both stayed on their line until a tap. The app's
+  // styles, Dec 24: it was drawn without them, and stayed so. The last is a screen's file in a browser that keeps a failed file, Safari and CI's: the page loads again once, at the address it was on.)
   for (const { name, file, says, kept, loads } of [
     { name: "the app's script", file: /\/assets\/index-[^/]*\.js$/, says: "Couldn't load the game.", kept: false, loads: [2, 2] },
+    { name: "the app's styles", file: /\/assets\/index-[^/]*\.css$/, says: "Couldn't load the game.", kept: false, loads: [2, 2] },
     { name: "a screen's file", file: /\/assets\/Handbook-[^/]*\.js/, says: "This screen didn't load", kept: false, loads: [1, 2] },
     { name: "a screen's file, in a browser that keeps a failed one,", file: /\/assets\/Handbook-[^/]*\.js/, says: "This screen didn't load", kept: true, loads: [2, 2] },
   ])
@@ -246,7 +247,7 @@ test.describe("never waiting for good, no service worker (a first visit, before 
         page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && seen++));
         await page.route(file, (r) => {
           first ||= Date.now();
-          return back && Date.now() - first > 3_000 && !(kept && seen === 1) ? r.continue() : r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>HunChess</title>" });
+          return back && Date.now() - first > 3_000 && !(kept && seen === 1) ? r.continue() : r.fulfill({ status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff" }, body: "<!doctype html><title>HunChess</title>" });
         });
         await page.goto("/privacy");
         await expect(page.getByText(says)).toBeVisible({ timeout: 30_000 });

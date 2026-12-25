@@ -3,6 +3,7 @@ import { listed } from "../i18n/list.ts";
 import { capital, countWord, pieceWord, piecesWord, ultimate } from "../boss-words.ts";
 import type { JSX } from "preact";
 import { SUPER_FREEZE_BEATS, bannerLeadMs, pieceAt, powerFxMs, sideToMove, superBox, superFreezeLeadMs } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { EFFECTS, animLength } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
 import { MOO_CINEMATIC } from "@chessroyale/core";
@@ -199,23 +200,19 @@ export function SuperMeter({ boss }: { boss: BossView }) {
   );
 }
 
-let warmed = false;
 /** His ice's frames drawn ahead (its crack, thin ice and thaw too), a slice a frame, as his battle starts. */
 export function prewarmGinger(): void {
-  if (warmed) return;
-  warmed = true;
+  if (!drawAhead("ginger")) return;
   prewarm("iceOverlay", Object.entries(EFFECTS.iceOverlay.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
 }
 
-let superWarmed = false;
 /**
  * His Super Freeze drawn ahead, a slice a frame, once his meter is half full: his cast's frames (the charge, the held charge, the
  * blast), then the ice block's (grow, hold, settle). Its first showing is then no stall on a phone (LESSONS: "A stall the first
  * time an effect shows").
  */
 export function prewarmSuperIce(): void {
-  if (superWarmed) return;
-  superWarmed = true;
+  if (!drawAhead("superIce")) return;
   prewarmSprite(GINGER_BATTLE, GINGER_BATTLE.anims.superFreeze!.frames, undefined, () =>
     prewarm("superIce", Object.entries(EFFECTS.superIce.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const))),
   );

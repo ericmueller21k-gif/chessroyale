@@ -352,7 +352,7 @@ export async function weighPlayer(sql: Sql, userId: string, now: number, residen
   }
   await sql.batch([
     {
-      sql: `INSERT INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at) VALUES (?1, 'flagged', ?2, ?3, ?4, ?4)
+      sql: `INSERT INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at) SELECT ?1, 'flagged', ?2, ?3, ?4, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1)
      ON CONFLICT (user_id) DO UPDATE SET status = 'flagged', reasons = excluded.reasons, numbers = excluded.numbers, updated_at = excluded.updated_at,
        flagged_at = CASE WHEN fairplay_boss_flags.status = 'flagged' THEN fairplay_boss_flags.flagged_at ELSE excluded.flagged_at END`,
       params: [userId, JSON.stringify(verdict.reasons), JSON.stringify(verdict.numbers), now],

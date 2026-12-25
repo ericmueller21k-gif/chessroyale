@@ -9,6 +9,7 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { NO_ROWS, cameBack, firstLadderMode, keptLadder, ladderModeOf, loadLadder, openFromLadder, placeText, placementLine, recordLine, showLadderMode, totalLine, winPct } from "../ladder.ts";
 import { MODES, chosenHomeMode } from "./Home.tsx";
 import { worded } from "../lazy.tsx";
+import { useAskAgain } from "../ask-again.ts";
 import "../ladder.css";
 
 /**
@@ -37,12 +38,13 @@ function LadderPage({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => 
   useEffect(() => {
     if (answer && answer.mode === mode) return;
     let live = true;
-    setFailed(false);
     loadLadder(mode)
       .then((a) => live && setAnswer(a))
       .catch((e: unknown) => {
         if (!live) return;
         setFailed(true);
+        // (Asked again by itself: said once.)
+        if (failed) return;
         // (A mode's ladder while its rank rests answers 404 with its reason.)
         if (e instanceof Error && e.message && e.message !== NO_ROWS) setNote(e.message);
       });
@@ -50,6 +52,7 @@ function LadderPage({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => 
       live = false;
     };
   }, [asks, mode]);
+  useAskAgain(failed, () => setAsks((n) => n + 1));
   const pick = (m: LadderMode) => {
     if (m === mode) return;
     showLadderMode(m);
@@ -58,6 +61,7 @@ function LadderPage({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => 
     setAnswer(keptLadder(m));
     // (A note from the mode left behind (a resting mode's reason) isn't this one's: #1258's review, N5.)
     setNote(null);
+    setFailed(false);
     setMode(m);
   };
   const modeName = t(MODES.find((m) => ladderModeOf(m.id) === mode)!.label);
@@ -126,12 +130,12 @@ function LadderPage({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => 
               </div>
             ))
           ) : (
-            <p class="ld-empty">{t(places ? "ladder.emptyMatches" : "ladder.emptyGames", { mode: modeName })}</p>
+            <p class="ld-empty">{t("ladder.empty")}</p>
           )
         ) : failed ? (
           <div class="ld-empty">
             <p>{t("ladder.failed")}</p>
-            <button type="button" class="fd-btn" onClick={() => setAsks((n) => n + 1)}>
+            <button type="button" class="fd-btn" onClick={() => (setFailed(false), setAsks((n) => n + 1))}>
               {t("common.retry")}
             </button>
           </div>

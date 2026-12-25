@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { asAdmin, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
+import { asAdmin, asSignedIn, bossAloneFromHome, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
 
@@ -75,8 +75,8 @@ test("home: the live line comes from the server, the RANKED row changes the line
   // solo queue or a party, picked in the panel in the Matchmaking row's place.
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).getByRole("radio")).toHaveText([/^50 v 50/, /^1 v 1/, /^Squads/]);
   await page.getByRole("radio", { name: /Squads/ }).click();
-  await expect(page.locator(".fd-hint")).toHaveText(/^Solo queue: bots fill any empty seat after \d+ s$/);
-  await expect(page.getByRole("radiogroup", { name: "Squads" }).getByRole("radio")).toHaveText(["Solo queuejoin a squad", "Partyup to 3 friends", "BotsSoon"]);
+  await expect(page.locator(".fd-hint")).toHaveText(/^Bots fill any empty seat after \d+ s$/);
+  await expect(page.getByRole("radiogroup", { name: "Squads" }).getByRole("radio")).toHaveText(["Solo queue", "Party", "BotsSoon"]);
   await expect(page.getByRole("radio", { name: /^Solo queue/ })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("radiogroup", { name: "Matchmaking" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeEnabled();
@@ -108,15 +108,15 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   await switchesOff(page);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  // (Friends and Account show once accounts are on, Friends right after Quick chat; the order is the same either way.)
+  // (Friends and Account show once accounts are on, Friends right after Chat; the order is the same either way.)
   const labels = async () => (await page.locator(".fd-settings .fd-label").allTextContents()).filter((l) => l !== "ACCOUNT" && l !== "FRIENDS");
   // (SQUADS, Nov 5: Quick board jump, always there, after the board's choices.)
-  // (CHAT, Nov 7: the chat's opt-in, before Quick chat.)
+  // (CHAT, Nov 7: the chat's opt-in, then Quick chat under the same heading since Dec 24.)
   // (THE APP, Nov 20, Eric: "in the settings ... somewhere near the top": installing the app, first.)
   // (EMAIL, Dec 2: shown to a guest too, greyed, once the page knows who's there; "nothing hidden". The first look could come before that.)
   // (1 V 1, Dec 6: Show my flag and Country, after the board's choices.)
   // (LANGUAGE, Dec 18: the game's language, right after the app; docs/areas/languages.md.)
-  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL"]);
+  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "HOW TO PLAY", "HELP", "EMAIL"]);
   // Gone (Eric, Oct 15): practice mode and the eval bar for players, the pre-game votes' and Classic's opening moves'
   // switches, the sound lab (its choice is the Reveal sound picker).
   await expect(page.getByRole("switch", { name: /Practice mode|Eval bar|Pre-game votes/ })).toHaveCount(0);
@@ -139,7 +139,7 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   await page.reload();
   // (EMAIL, Dec 2: the two email choices, before Testing.)
   // (TUTORIALS, Dec 23: at the bottom for good, an admin's alone until TUTORIAL.live; the player above has none.)
-  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TUTORIALS", "TESTING"]);
+  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TUTORIALS", "TESTING"]);
   const practice = page.getByRole("switch", { name: /Practice mode/ });
   await expect(practice).not.toBeChecked();
   await expect(page.getByRole("switch", { name: /Eval bar/ })).not.toBeChecked();
@@ -253,4 +253,123 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
   // The column's live line under FRIENDS (its "Playing now" list went, Nov 7): online and the games played today (Eric, Nov 28).
   await expect(panel.locator(".rc-online")).toHaveText(/^(\d{1,3}(,\d{3})* games played today|You can start a game any time)$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
+test("a window over a page is the first thing Escape and Back close: the page under it stays (Dec 24, the tapper)", async ({ page, isMobile }) => {
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "windows");
+  await page.goto("/?nolanding");
+  const feedback = page.getByRole("dialog", { name: "We'd love your feedback" });
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/settings/);
+  const report = page.getByRole("button", { name: /feedback/i }).first();
+  await report.click();
+  await expect(feedback).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(feedback).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings/);
+  await report.click();
+  await expect(feedback).toBeVisible();
+  await page.goBack();
+  await expect(feedback).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings/);
+  // (Closed by its ✕, its step goes with it: the next Back is the page's. What's typed is never lost to Escape.)
+  await report.click();
+  await feedback.getByRole("textbox").fill("The board froze");
+  await page.keyboard.press("Escape");
+  await expect(feedback.getByRole("textbox")).toHaveValue("The board froze");
+  await feedback.getByRole("button", { name: "Close" }).click();
+  await expect(feedback).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+
+  await page.goto("/profile?nolanding");
+  const edit = page.getByRole("dialog", { name: "Edit name & icon" });
+  await page.getByRole("button", { name: "Edit name & icon" }).click();
+  await expect(edit).toBeVisible();
+  // (An unsaved name or drawing is never lost to Escape.)
+  const name = edit.getByLabel("Your name");
+  const was = await name.inputValue();
+  await name.fill(`${was}x`);
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveValue(`${was}x`);
+  await name.fill(was);
+  await edit.getByRole("button", { name: "Edit your icon" }).click();
+  await edit.locator(".icon-canvas").click();
+  await page.keyboard.press("Escape");
+  await expect(edit.locator(".icon-canvas")).toBeVisible();
+  await edit.getByRole("button", { name: "Undo" }).click();
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+
+  if (isMobile) return;
+  // The right column's chat outlives the page beside it.
+  await page.goto("/?nolanding");
+  await page.getByRole("button", { name: "Events", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/events/);
+  await page.getByRole("button", { name: "Turn on chat" }).click();
+  const ask = page.getByRole("dialog", { name: "Turn on chat?" });
+  await expect(ask).toBeVisible();
+  await page.goBack();
+  await expect(ask).toHaveCount(0);
+  await expect(page).toHaveURL(/\/events/);
+});
+
+test("Back in a lobby, on Auto chess's page or in the Colosseum moves nothing, its address included: a reload comes back to it (Dec 24, the tapper)", async ({ page, isMobile }) => {
+  const path = () => page.evaluate(() => location.pathname);
+  // (Not `goBack`, which waits for an address the app has already put back.)
+  const back = () => page.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "address");
+  await page.goto("/?nolanding");
+  const settings = page.getByRole("button", { name: "Settings", exact: true }).first();
+  // (A computer's side menu opens both with Settings the step under them. A phone's lobby opens from Friends, over home.)
+  if (!isMobile) {
+    const menu = page.getByRole("navigation", { name: "Menu" });
+    await settings.click();
+    await menu.getByRole("button", { name: "Main menu", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
+    await expect(page).toHaveURL(/\/autochess\?.*start/);
+    await back();
+    await expect(page).toHaveURL(/\/autochess\?.*start/);
+    await page.goto("/?nolanding");
+    await settings.click();
+    await expect(page).toHaveURL(/\/settings/);
+  }
+  await openPlayWithFriends(page);
+  await page.getByRole("button", { name: "Get friend code" }).click();
+  await expect.poll(path).toMatch(/^\/lobby\/[A-Z2-9]{5}$/);
+  const lobby = await path();
+  await expect(page.locator(".screen.lobby")).toBeVisible();
+  await back();
+  expect(await path()).toBe(lobby);
+  await page.reload();
+  await expect(page.locator(".screen.lobby")).toBeVisible();
+  expect(await path()).toBe(lobby);
+
+  // The Colosseum (another page's step put under it: its own way in is the town's gate).
+  await page.goto("/colosseum");
+  await expect(page.getByRole("button", { name: "Match options" })).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => (history.replaceState(null, "", "/settings"), history.pushState(null, "", "/colosseum")));
+  await back();
+  expect(await path()).toBe("/colosseum");
+});
+
+test("a profile opened from the match's leaderboard: Escape is the profile's, and the leaderboard is still open under it (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await page.goto("/?debug&clock=60&boss=gingerbread&nolanding");
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind), { timeout: 60_000 }).toBe("play");
+  const board = page.getByRole("dialog", { name: "Leaderboard" });
+  await page.getByRole("button", { name: "Show the leaderboard" }).first().click();
+  await expect(board).toBeVisible();
+  await board.locator(".player-name").first().click();
+  const profile = page.locator(".fd-overlay");
+  await expect(profile).toBeVisible();
+  await page.keyboard.press("Escape");
+  await profile.getByRole("button", { name: "Back", exact: true }).first().click();
+  await expect(profile).toHaveCount(0);
+  await expect(board).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(board).toHaveCount(0);
 });

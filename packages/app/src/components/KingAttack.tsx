@@ -1,6 +1,7 @@
 import { useContext, useLayoutEffect, useMemo } from "preact/hooks";
 import { BoardTurn, viewSquare } from "../board-view.ts";
 import { KING_ATTACK, kingAttackHits, lastStandHits, mateAttackDue } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { bossKit, bossKitOf, kingAttacks, liveKingAttack, type KingAttackKit } from "../characters/kits.ts";
 import { partSize } from "../characters/sprite.ts";
 import { turned } from "../characters/sprite-kit.ts";
@@ -42,13 +43,10 @@ export function kingAttackBeat(t: number): { hit: number; lit: boolean; dim: num
  * drop-in frame paints new parts (about 80 ms on a computer), which would stall a phone the first time it shows. Once
  * per battle's lights (Hollow's bulbs: a new battle's colors are new frames).
  */
-const warmed = new Set<string>();
 export function prewarmKingAttack(name: string): void {
   const kit = bossKit(name);
   const ka = kit?.kingAttack;
-  const key = `${name}:${lightsId()}`;
-  if (!ka || warmed.has(key)) return;
-  warmed.add(key);
+  if (!ka || !drawAhead(`king:${name}:${lightsId()}`)) return;
   // (Each one he can draw: Chandy's at each rifle stage, Armored Birdie's. Moo's in his Full Moon is drawn ahead by Moo.tsx, its glow
   // a frame at a time.)
   for (const at of kingAttacks(kit!)) {

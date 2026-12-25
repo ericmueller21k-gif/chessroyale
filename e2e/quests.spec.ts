@@ -229,6 +229,61 @@ test("the streak is read again as the pop-up opens: played yesterday and left op
   await expect(d.locator(".qo-step.done")).toHaveCount(3);
 });
 
+/** Home open, the server's answer with 90 s of its day left, on a device whose clock is 3 hours ahead; from `turn()` on, the next day's. */
+async function homeBeforeTheTurn(page: Page) {
+  await page.clock.install({ time: Date.now() + 3 * 3_600_000 });
+  let turned = false;
+  let asked = 0;
+  await page.route(/\/api\/quests$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    asked++;
+    const res = await route.fetch();
+    const a = (await res.json()) as Answer & { now: number };
+    const quests = turned ? a.quests.map((q) => (q.name === "Squad Up" ? { ...q, name: "Fresh Today", progress: 0 } : q)) : a.quests;
+    await route.fulfill({ response: res, json: { ...a, quests, dailyResetAt: a.now + (turned ? 24 * 3_600_000 : 90_000) } });
+  });
+  const d = dialog(page);
+  await homeWith(page, "squad-up:1,fifty-fifty,regular:3", ["Squad Up", "Fifty-Fifty", "Regular"]);
+  await page.goto("/");
+  await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
+  await entry(page).click();
+  await expect(d).toContainText("Squad Up");
+  await expect(d).toContainText("2m");
+  return { d, before: asked, asked: () => asked, turn: () => (turned = true) };
+}
+
+test("the day turns with home left open: the new day's quests come by themselves, and the countdown starts over (Dec 24)", async ({ page }) => {
+  const { d, before, asked, turn } = await homeBeforeTheTurn(page);
+  turn();
+  await page.clock.fastForward(80_000);
+  expect(asked()).toBe(before);
+  await page.clock.fastForward(25_000);
+  await expect(d).toContainText("Fresh Today");
+  await expect(d).toContainText(/2[34]h/);
+  expect(asked()).toBe(before + 1);
+});
+
+test("the day turns while the phone sleeps with home open: back in view, the new day's quests come at once (Dec 24)", async ({ page }) => {
+  const { d, before, asked, turn } = await homeBeforeTheTurn(page);
+  const back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  // (Back before the turn: nothing to ask.)
+  await back();
+  await page.waitForTimeout(300);
+  expect(asked()).toBe(before);
+  // (Asleep past the turn: the clock moves on and no timer runs.)
+  turn();
+  await page.clock.setSystemTime(Date.now() + 11 * 3_600_000);
+  await page.waitForTimeout(300);
+  expect(asked(), "the timer hasn't run").toBe(before);
+  await back();
+  await expect(d).toContainText("Fresh Today");
+  await expect(d).toContainText(/2[34]h/);
+  // (Looked at again the same day: not asked again.)
+  await back();
+  await page.waitForTimeout(300);
+  expect(asked()).toBe(before + 1);
+});
+
 test.describe("the day's first home visit", () => {
   test.use({ questsSeen: false });
 
@@ -365,6 +420,8 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
   const rows = page.getByTestId("es-q");
   await expect(rows.locator(".es-q-text strong")).toHaveText(["Warm Up", "Regular"]);
   await expect(rows.locator(".es-q-count")).toHaveText(["3/3 ✓", "10/10 ✓"]);
+  // (Each on one line: the weekly's check stood alone under its count, Dec 24.)
+  expect(await rows.locator(".es-q-count").evaluateAll((all) => all.map((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size; }))).toEqual([1, 1]);
   await expect(rows.locator(".es-q-reward")).toHaveText(["+300 XP", "+1,500 XP"]);
   await expect(rows.nth(0)).toHaveClass(/es-q-done/);
   await expect(rows.nth(1)).toHaveClass(/es-q-done/);
@@ -372,6 +429,16 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Quest done: Regular · +1 Winter Crate · +1 crate key");
   await expect(toast).not.toContainText("Warm Up");
+  // (A third prize, as a Coin Boost Crate's drop adds, stays inside the card: three ran 18 px over its right edge, Dec 24.)
+  const inside = await toast.evaluate((card) => {
+    const art = card.querySelector(".reward-art")!;
+    const third = art.appendChild(art.firstElementChild!.cloneNode(true)) as HTMLElement;
+    const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+    const past = [art, ...card.querySelectorAll("button")].map((e) => Math.round(e.getBoundingClientRect().right - edge));
+    third.remove();
+    return past;
+  });
+  for (const past of inside) expect(past, "px past the card's inside").toBeLessThanOrEqual(0);
   if (SHOTS) {
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${SHOTS}/quests-toast-${testInfo.project.name}.png` });

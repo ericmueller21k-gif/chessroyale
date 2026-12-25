@@ -424,8 +424,8 @@ function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /**
         placement,
         moves: sampleMoves(),
         boss,
-        // (`&chat` in the address: an online raid's, whose page has the chat too, Dec 22.)
-        ...(raid && new URLSearchParams(location.search).has("chat") ? { chat: sceneChat() } : {}),
+        // (`&chat` in the address: an online raid's, whose page has the chat too, Dec 22, and why it didn't count, Dec 24.)
+        ...(raid && new URLSearchParams(location.search).has("chat") ? { chat: sceneChat(), serverPaced: true, ranked: false } : {}),
         phase: { kind: "results", placement, winner: raid ? CROWD_NAMES[1]! : youName(), youWon: won, bossResult: won ? "crowd" : "boss" },
       },
       standings,
@@ -688,7 +688,7 @@ export const VIEWS: Record<string, () => VNode> = {
   ),
   raid: () => (
     <GameFrame nav={NO_NAV}>
-      <BossScene end="raid" />
+      <BossScene end="raid" stand={new URLSearchParams(location.search).has("stand")} />
     </GameFrame>
   ),
   towerFloor: () => (

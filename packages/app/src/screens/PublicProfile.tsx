@@ -6,7 +6,7 @@ import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/c
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { BossArt } from "../components/BossPortrait.tsx";
 import { FriendsBadge, InviteButton, useProfileActions } from "../components/Friends.tsx";
-import { TradeLayer } from "../components/Trade.tsx";
+import { lazyGroup } from "../lazy.tsx";
 import { onTradesChange, openTradeWith, tradesWaiting, tradingOn } from "../trades.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { ItemArt } from "../components/Items.tsx";
@@ -14,7 +14,9 @@ import { Recent, RecluseForms, ReportSheet, TowerBests, WearingRows } from "../c
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { SELECT_TINT } from "../characters/boss-select.ts";
-import { account, fetchProfile, onAccountChange, type PublicProfile } from "../account.ts";
+import { account, failureOf, fetchProfile, onAccountChange, type AccountFailure, type PublicProfile } from "../account.ts";
+import { AccountTrouble, PAGE_TROUBLE } from "../components/AccountTrouble.tsx";
+import { useAskAgain } from "../ask-again.ts";
 import type { ProfileTarget } from "../profile-nav.ts";
 import { yourRankShown } from "../ranked.ts";
 import { pgnHref } from "../pgn-download.ts";
@@ -42,6 +44,10 @@ import { Flame } from "../components/StreakFire.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { legacyIconGlyph } from "../glyph-art.ts";
 import "../public-profile.css";
+
+/** The trade page: its own chunk, asked for with the trade itself (Dec 24). */
+const trades = lazyGroup(() => import("../components/Trade.tsx"), ["trades", "crates", "locker", "scoresheets"]);
+const TradeLayer = trades.screen("TradeLayer", "over");
 
 /**
  * The public profile (docs/decisions/2026-10-28-public-profile.md; Eric's mockup, Oct 28): the one page everyone has, the same
@@ -518,21 +524,24 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
   const uid = target.uid ?? (target.you ? me?.user.id : undefined);
   const own = !!me && uid === me.user.id;
   const [fetched, setFetched] = useState<PublicProfile | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ why: AccountFailure; none?: string } | null>(null);
+  const [asks, setAsks] = useState(0);
   const [sheet, setSheet] = useState<null | "report" | "matches" | "cosmetics">(null);
   // Yours reloads when your account changes (a new name or icon, something new to wear).
   const version = own ? `${me?.user.name}|${me?.user.icon}|${JSON.stringify(me?.locker?.look ?? {})}` : "";
   useEffect(() => {
     if (!uid) return;
     let live = true;
-    setError(null);
     fetchProfile(uid)
-      .then((x) => live && setFetched(x))
-      .catch((e: Error) => live && setError(e.message));
+      .then((x) => live && (setFetched(x), setError(null)))
+      // (Refused, no such player say: the server's line, and nothing to try again.)
+      .catch((e: Error & { status?: number }) => live && setError({ why: failureOf(e), ...(e.status && e.status < 500 ? { none: e.message } : {}) }));
     return () => {
       live = false;
     };
-  }, [uid, version]);
+  }, [uid, version, asks]);
+  const again = async () => setAsks((n) => n + 1);
+  useAskAgain(!!error && !error.none, again);
   const p = fetched && fetched.id === uid ? fetched : null;
   const loading = !p;
   const act = useProfileActions(uid ?? "", p?.name ?? target.name);
@@ -564,6 +573,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
     const framed = !!button.closest(".fd-root.framed") && matchMedia("(min-width: 1024px)").matches;
     setTrading(true);
     try {
+      void trades.preload();
       const r = await openTradeWith(uid);
       setTrade({ id: r.trade.id, framed });
     } catch (e) {
@@ -588,7 +598,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
           ? { label: t("profile.acceptFriend"), go: act.accept }
           : { label: t("profile.addFriend"), go: act.add };
   const sk = loading && !name ? " sk" : "";
-  const note = loading ? error : act.note;
+  const note = loading ? error?.none : act.note;
 
   return (
     <div ref={root} class={`fd-page pp${wide ? " pp-wide" : ""}${loading ? " pp-loading" : ""}${loading && error ? " pp-failed" : ""}`} aria-busy={loading && !error}>
@@ -682,6 +692,13 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
         <p key={note ?? "blocked"} class="fd-note fr-note pp-note" role="status">
           {note ?? t("profile.youBlocked", { name })}
         </p>
+      )}
+
+      {/* (It didn't load: why and Try again, in the same place, until it does. Dec 24: the note went after 6 s and left gray boxes for good.) */}
+      {loading && error && !error.none && (
+        <div class="pp-note">
+          <AccountTrouble failed={error.why} onRetry={again} lines={PAGE_TROUBLE} />
+        </div>
       )}
 
       {trade && <TradeLayer id={trade.id} framed={trade.framed} onClose={() => setTrade(null)} />}

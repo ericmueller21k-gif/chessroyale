@@ -1,3 +1,4 @@
+import { championFile } from "./champion-load.ts";
 import type { Area } from "./i18n/index.ts";
 import { lazyGroup } from "./lazy.tsx";
 
@@ -24,3 +25,13 @@ export const game = lazyGroup(
       }),
   GAME_WORDS,
 );
+
+/**
+ * The 1 v 1 search starts once its stage can be drawn (Dec 21, docs/decisions/2026-12-21-duel-search-after-stage.md): the stage is in the
+ * match's chunk, and a search sent before it loaded could meet a waiting opponent at once, so the versus moment (2.5 s, the server's
+ * clock) ran out behind the plain loading screen and the game opened on the vote. (A chunk that won't load: the search starts anyway, as
+ * before; its screen says so with Try again.)
+ */
+export const searchOnceDrawn = (q: { start(): void }) => void game.preload().then(() => q.start());
+/** A battle's screens before it starts: a boss's (`boss`) with your champion too (champion-load.ts). */
+export const battleScreens = (boss: boolean) => (boss ? Promise.all([game.preload(), championFile.load()]).then(([m]) => m) : game.preload());

@@ -3,7 +3,7 @@ import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
-import { account, api, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
+import { account, api, badAnswer, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 import { onTradesChange, tradesWaiting } from "./trades.ts";
 
@@ -185,8 +185,18 @@ function apply(next: FriendsState) {
   emit();
 }
 
+/** An answer that's none of the three is a failure like the server's own, never "sign in". */
+function known(a: FriendsAnswer): FriendsAnswer {
+  if ("state" in a || "off" in a || "signIn" in a) return a;
+  throw badAnswer();
+}
+
 function takeAnswer(a: FriendsAnswer) {
-  if ("state" in a) return apply(a.state);
+  if ("state" in a) {
+    // (The invites' ends on this device's clock: on a phone set 10 minutes ahead no invite ever showed, Dec 24.)
+    const ahead = a.now === undefined ? 0 : deviceNow() - a.now;
+    return apply(ahead ? { ...a.state, invites: a.state.invites.map((i) => ({ ...i, expiresAt: i.expiresAt + ahead })) } : a.state);
+  }
   state = null;
   blockedIds = new Set();
   status = "off" in a ? "off" : "signIn";
@@ -221,7 +231,7 @@ export async function loadFriends(): Promise<void> {
   const asked = forAccount;
   const since = acted;
   try {
-    const ask = () => api<FriendsAnswer>("/api/friends");
+    const ask = () => api<FriendsAnswer>("/api/friends").then(known);
     const answer = await ask().catch(async (e: { status?: number }) => {
       // (Busy servers were already asked a few times, spaced out, by `api`: never again right after.)
       if (status !== "unknown" || isBusy(e) || (e.status !== undefined && e.status < 500)) throw e;
@@ -325,15 +335,7 @@ onLive(() => {
 
 async function act(action: string, body: object): Promise<void> {
   acted++;
-  const res = await fetch(`/api/friends/${action}`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const answer = (await res.json().catch(() => ({}))) as FriendsAnswer & { message?: string };
-  if (!res.ok) throw new Error(fromServer(answer.message) ?? t("common.failedCode", { code: res.status }));
-  takeAnswer(answer);
+  takeAnswer(known(await api<FriendsAnswer>(`/api/friends/${action}`, { method: "POST", body: JSON.stringify(body) })));
 }
 
 export const addFriend = (id: string) => act("request", { id });
@@ -361,10 +363,9 @@ export const keepSearch = (q: string) => void (searchKept = q);
  * server's line when it refuses (too many searches, signed out, friends off).
  */
 export async function findPlayers(q: string, signal?: AbortSignal): Promise<PlayerSearchEntry[]> {
-  const res = await fetch(`/api/friends/search?q=${encodeURIComponent(q)}`, { credentials: "same-origin", signal });
-  const body = (await res.json().catch(() => ({}))) as { players?: PlayerSearchEntry[]; message?: string; off?: true; signIn?: true };
+  const body = await api<{ players?: PlayerSearchEntry[]; off?: true; signIn?: true }>(`/api/friends/search?q=${encodeURIComponent(q)}`, { signal });
   if (body.players) return body.players;
-  throw new Error(fromServer(body.message) ?? t(body.signIn ? "friends.findSignIn" : "friends.searchOff"));
+  throw new Error(t(body.signIn ? "friends.findSignIn" : "friends.searchOff"));
 }
 
 // ---------------- Inviting, and joining an invite ----------------

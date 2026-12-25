@@ -151,8 +151,18 @@ test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest com
   // The Forge Crate under Ready to open: no spin, its one item straight on the reveal card, not tradeable.
   await page.goto("/shop?nolanding");
   await page.getByRole("tab", { name: "Crates", exact: true }).click();
+  // (An item newer than the open page first, an update while it's open: it says so, and Reload brings its card back by itself.)
+  await page.route("**/api/locker/open", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await page.evaluate((def) => sessionStorage.setItem("real", def), body.item.def as string);
+    await route.fulfill({ response, json: { ...body, item: { ...body.item, def: "newer-than-this-page" } } });
+  }, { times: 1 });
   await page.locator(`.forge-crate-row[data-crate="${FORGE_CRATE_ID}"]`).click();
   const open = page.getByTestId("forge-crate-open");
+  await expect(open.locator("xpath=..").locator(".cox-status.error")).toHaveText("Reload to see your new item.", { timeout: 15_000 });
+  await page.evaluate(() => localStorage.setItem("hunchess-crate-unseen", localStorage.getItem("hunchess-crate-unseen")!.replace("newer-than-this-page", sessionStorage.getItem("real")!)));
+  await open.getByRole("button", { name: "▶ Reload", exact: true }).click();
   await expect(open.locator(".reveal-card")).toBeVisible({ timeout: 20_000 });
   await expect(open.locator(".not-tradeable")).toBeVisible();
   await expect(open.locator(".reveal-desc")).toHaveText("From your Forge Crate. You can forge it at the blacksmith.");
@@ -195,6 +205,35 @@ async function tapMove(page: Page, uci: string) {
   };
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await page.mouse.click(at(sq).x, at(sq).y);
 }
+
+test("an etching's name is whole (Dec 24) in the end page's window and on an item's card: never under 11 px, in at most two rows, \"In game\" under it, and its row is as tall as before", async ({ page }) => {
+  const sizes = test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[320, 568], [360, 640], [390, 844]];
+  for (const [width, height] of sizes as [number, number][])
+    for (const scene of ["scoresheet-end-open", "scoresheet-card"]) {
+      const at = `${scene} at ${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.getByTestId("etch-row").first(), at).toBeVisible({ timeout: 20_000 });
+      await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(r))));
+      const rows = await page.locator(".ss-row:not(.ss-row-grand)").evaluateAll((all) =>
+        all.map((row) => {
+          const name = row.querySelector<HTMLElement>(".ss-row-name")!;
+          const own = row.querySelector(".ss-own")?.getBoundingClientRect();
+          const words = document.createRange();
+          words.selectNodeContents(name);
+          const [w, box] = [words.getBoundingClientRect(), name.getBoundingClientRect()];
+          return { name: name.textContent, past: Math.max(w.right - box.right, w.bottom - box.bottom - 2), px: parseFloat(getComputedStyle(name).fontSize), under: own ? own.top - box.bottom : 0, tall: (row as HTMLElement).offsetHeight };
+        }),
+      );
+      expect(rows.length, at).toBeGreaterThan(2);
+      for (const r of rows) {
+        expect(r.past, `${at}: "${r.name}" whole`).toBeLessThanOrEqual(0.5);
+        expect(r.px, `${at}: "${r.name}"`).toBeGreaterThanOrEqual(11);
+        expect(r.under, `${at}: "In game" under "${r.name}"`).toBeGreaterThanOrEqual(-0.5);
+        expect(r.tall, `${at}: "${r.name}"'s row`).toBeLessThanOrEqual(22);
+      }
+    }
+});
 
 test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both players; Focus mode hides the pops; a tap on their pawn shows the etching", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
@@ -281,5 +320,30 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
     expect(contrast, `its contrast in ${theme}`).toBeGreaterThan(4.5);
+  }
+});
+
+// (Dec 24: the window opened inside the quest box's own layer, so the end page's board, its gear and Download PGN drew over it.)
+test("the end page's Item scoresheets window is over everything on the page, on a phone and an upright tablet", async ({ page }) => {
+  for (const [width, height] of [[390, 844], [768, 1024]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?scene=scoresheet-end");
+    await page.getByTestId("scoresheets-line").click({ timeout: 20_000 });
+    const pop = page.getByTestId("scoresheets-popup");
+    await expect(pop).toBeVisible();
+    // What's on top at the window's own points, and at the board's and the gear's middles: the window or its dim, never the page.
+    const under = await pop.evaluate((d) => {
+      const back = d.parentElement!;
+      const r = d.getBoundingClientRect();
+      const points = [0.1, 0.5, 0.9].flatMap((x) => [0.05, 0.5, 0.95].map((y) => [r.x + r.width * x, r.y + r.height * y] as const));
+      for (const e of document.querySelectorAll(".board-area, .es-gear, .mm-btn")) {
+        const b = e.getBoundingClientRect();
+        if (b.width && b.y < innerHeight) points.push([b.x + b.width / 2, Math.min(b.y + b.height / 2, innerHeight - 2)]);
+      }
+      return points.filter(([x, y]) => !back.contains(document.elementFromPoint(x, y))).map(([x, y]) => `${Math.round(x)},${Math.round(y)}: ${document.elementFromPoint(x, y)?.className}`);
+    });
+    expect(under, `${width} x ${height}`).toEqual([]);
+    await pop.getByRole("button", { name: "Close" }).click();
+    await expect(pop).toHaveCount(0);
   }
 });

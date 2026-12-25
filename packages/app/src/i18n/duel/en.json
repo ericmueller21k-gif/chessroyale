@@ -39,7 +39,6 @@
   "duel.roundBoard": "Round {round} · Board {board}",
   "duel.testWin": "Win this game (test ladder)",
   "duel.testLose": "Lose this game (test ladder)",
-  "duel.voteLine": "Drag your pawn: Bullet, Blitz or Rapid",
   "duel.yourFirstMove": "Your first move: {s} s",
   "duel.yourMove": "Your move",
   "duel.theirMove": "Their move",

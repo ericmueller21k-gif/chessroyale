@@ -28,9 +28,6 @@ export type PlayAnswer =
 /** `delayMs`: ranked's delayed queue (L1): how long until this ticket can be paired (missing: it can be now). */
 export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string } | { ended: InviteEnd };
 
-/** The Worker's answer to a search while the account's last ranked game is still open (Dec 3, the ranked audit's issue 4). */
-export const ALREADY_PLAYING = "You're already in a 1 v 1 game. Finish it before you start another one.";
-
 /** Ranked's leave rules read again as a ticket asks (L1; queue.ts restrict): the asking account, a lockout, the delayed queue's time. */
 export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
 
@@ -151,7 +148,14 @@ export class Matchmaker extends DurableObject<Env> {
     const uid = !ticketId && typeof info?.uid === "string" ? info.uid : null;
     // (Asked only when there's a game to ask about: no wait at all otherwise, so asks keep their order.)
     const open = uid && this.q.playingOf(uid) ? await this.duelOpenGame(uid) : null;
-    if (open) return { playing: open };
+    if (open) {
+      // (Unless it's the game this very search was paired into, its answer lost on the way: given again.)
+      const mine = info!.search ? this.q.pairedBy(uid!, open, info!.search as SearchId) : undefined;
+      if (mine) return { code: await this.told(mine, open, { duel: true }), ticket: mine };
+      this.q.joinPlaying(uid!, open, info!.search as SearchId | undefined);
+      await this.tellGame(uid!, open);
+      return { playing: open };
+    }
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
   }
 
@@ -312,14 +316,16 @@ export class Matchmaker extends DurableObject<Env> {
    */
   private async told(ticketId: string, code: string, opts: PlayOptions): Promise<string> {
     const d = opts.duel ? this.q.deliver(ticketId) : null;
-    if (d?.uid) {
-      try {
-        await this.env.DUELS.get(this.env.DUELS.idFromName(d.code)).delivered(d.uid);
-      } catch {
-        countCall("mm.toldFailed");
-      }
-    }
+    if (d?.uid) await this.tellGame(d.uid, d.code);
     return code;
+  }
+
+  private async tellGame(uid: string, code: string): Promise<void> {
+    try {
+      await this.env.DUELS.get(this.env.DUELS.idFromName(code)).delivered(uid);
+    } catch {
+      countCall("mm.toldFailed");
+    }
   }
 
   /**

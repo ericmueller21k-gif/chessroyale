@@ -246,7 +246,6 @@
   "server.leftMatch": "You left that match.",
   "server.otherSeat": "That seat belongs to another account.",
   "server.kicked": "You were removed from the party.",
-  "server.alreadyPlaying": "You're already in a 1 v 1 game. Finish it before you start another one.",
   "server.snowmanWall": "Break the wall of ice before you face the Abominable Snowman.",
   "server.throwaway": "We don't accept throwaway email addresses. Please use another email address.",
   "server.chatNotAllowed": "That message isn't allowed.",

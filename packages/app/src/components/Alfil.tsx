@@ -2,6 +2,7 @@ import { t as say } from "../i18n/index.ts";
 import { dockSay } from "../dock-lines.ts";
 import { ultimate } from "../boss-words.ts";
 import { ALFIL_BEATS, POWER_FX, landedEarlyMs, withPiece, withoutPiece } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { bossKit } from "../characters/kits.ts";
 import { EFFECTS } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
@@ -287,12 +288,10 @@ function slamShadows(boss: BossView, moments: readonly Moment[], now: number, ap
   return out;
 }
 
-let warmed = false;
 /** His cast, fusion and Slam drawn ahead as his battle starts (the Slam is big), and the shadows' frames. */
 export function prewarmAlfil(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed) return;
-  warmed = true;
+  if (!kit || !drawAhead("alfil")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("tusksCast"), ...frames("tusksFuse"), ...frames("mammothSlam")]);
   prewarm("fireShadow", Object.entries(EFFECTS.fireShadow.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));

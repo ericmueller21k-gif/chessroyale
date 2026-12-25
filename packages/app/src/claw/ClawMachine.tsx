@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { useEffect, useLayoutEffect, useReducer, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { BOSS_CRATES, CLAW, adminFirst, bossCrateDef, tokenBossName, type BossCrateDef } from "@chessroyale/core";
 import { grantTestItems, playClawOnServer } from "../account.ts";
 import { Fit } from "../components/Fit.tsx";
@@ -88,12 +88,17 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
   const pick = (boss: string) => {
     const request = newRequestId();
     dispatch({ kind: "pick", boss, request });
-    playClawOnServer(boss, request, testSeed())
+    playClawOnServer(boss, testSeed())
       .then((answer) => dispatch({ kind: "answer", answer }))
       .catch((e: unknown) => dispatch({ kind: "refused", message: e instanceof Error ? e.message : t("claw.refused") }));
   };
 
-  const list = offered(admin, tokens);
+  // (The tokens you hold come first (Dec 24: someone with only Boingo's had them out of sight, past five "× 0"), in the crates' own order
+  // among themselves. Decided once, as the machine opens, so nothing moves as you spend one.)
+  const held = useRef<ReadonlySet<string> | null>(null);
+  if (!held.current && profile?.locker) held.current = new Set(Object.keys(tokens).filter((b) => tokens[b]! > 0));
+  const last = (c: BossCrateDef) => (held.current?.has(c.boss) ? 0 : 1);
+  const list = offered(admin, tokens).sort((a, b) => last(a) - last(b));
   const total = list.reduce((n, c) => n + (tokens[c.boss] ?? 0), 0);
   const won = s.answer?.won === true && s.answer.crate ? bossCrateDef(s.answer.crate) : undefined;
 
@@ -124,7 +129,8 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
           {s.stage === "insert" && (
             <>
               {total === 0 && <p class="claw-none">{t("claw.noTokens")}</p>}
-              <div class="claw-picker">
+              {/* (A mouse's wheel moves the row sideways; a trackpad's own sideways scroll is as it was.) */}
+              <div class="claw-picker" onWheel={(e) => !e.deltaX && (e.currentTarget.scrollLeft += e.deltaY)}>
                 {list.map((c) => {
                   const n = tokens[c.boss] ?? 0;
                   return (

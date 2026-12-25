@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { bossKit } from "../characters/kits.ts";
+import { drawings } from "../characters/drawn.ts";
 import { SQUARE } from "../characters/effects.ts";
 import { EFFECTS, animLength, type EffectName } from "../characters/power-art.ts";
 import { partSteps, renderFrame, type Anim, type Character, type Frame } from "../characters/sprite.ts";
@@ -65,7 +66,7 @@ export function spriteFrameAt(ch: Character, anim: string, then: string | undefi
  * Each frame's pixels, made once per look (Hollow's bulbs out) and per recolor from the battle (Hollow's lights:
  * `ch.swap`); a new battle's lights replace the last one's.
  */
-const images = new WeakMap<Frame, Map<string, ImageData>>();
+const images = drawings<Frame, Map<string, ImageData>>();
 export function frameImage(ch: Character, frame: Frame, look = ""): ImageData {
   const swap = ch.swap?.() ?? null;
   let byLook = images.get(frame);
@@ -82,7 +83,7 @@ export function frameImage(ch: Character, frame: Frame, look = ""): ImageData {
   return img;
 }
 /** A frame as a little canvas of its own (made once, and again for a new battle's lights), for drawImage. */
-const canvases = new WeakMap<Frame, { id: string; canvas: HTMLCanvasElement }>();
+const canvases = drawings<Frame, { id: string; canvas: HTMLCanvasElement }>();
 function frameCanvas(ch: Character, frame: Frame): HTMLCanvasElement {
   const id = ch.swap?.()?.id ?? "";
   let c = canvases.get(frame);

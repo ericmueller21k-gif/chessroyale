@@ -2,6 +2,7 @@ import { t as say } from "../i18n/index.ts";
 import { capital, countWord, pieceWord, ultimate } from "../boss-words.ts";
 import { DRAG, PULL, SHOWDOWN, pieceAt, withPiece, withoutPiece } from "@chessroyale/chess";
 import type { LassoDrag, LongPull, ShowdownResult } from "@chessroyale/core";
+import { drawAhead } from "../characters/drawn.ts";
 import { CATCH_AT, HAUL_FISTS, PIG, PIG_LEAP } from "../characters/pig.ts";
 import { bossKit, facingOf } from "../characters/kits.ts";
 import { mirrorFor, toward, type ArtFacing, type Facing } from "../characters/sprite-kit.ts";
@@ -391,7 +392,6 @@ function Duels({ sd, orientation }: { sd: ShowdownResult; orientation: Orientati
 
 // ---------------- Drawn ahead ----------------
 
-const warmed = new Set<string>();
 /**
  * His moments' frames drawn ahead, a slice each animation frame (prewarm), from when his battle shows: the leap and the
  * lasso first (his long pull comes a move in), then the wind-up, the haul and the taunt, so none stalls a slow phone the
@@ -399,8 +399,7 @@ const warmed = new Set<string>();
  */
 export function prewarmPig(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed.has(name)) return;
-  warmed.add(name);
+  if (!kit || !drawAhead(name)) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("leap"), ...frames("lasso"), ...frames("taunt"), ...frames("windup"), ...frames("haul")]);
 }

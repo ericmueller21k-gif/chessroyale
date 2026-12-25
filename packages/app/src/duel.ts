@@ -39,7 +39,7 @@ import { ownEngine, pauseEngines } from "./engine.ts";
 import { judgeDuel } from "./duel-judge.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
 import { MaiaGate } from "./maia-gate.ts";
-import { MatchLink } from "./link.ts";
+import { MatchLink, ServerClock, partingWord } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
@@ -118,6 +118,8 @@ export interface DuelSnapshot {
   pending?: { move: string; at: number };
   /** The game's socket dropped and is being reconnected (a game against a person). */
   reconnecting?: boolean;
+  /** Opened at its own address, and the server hasn't answered yet: nobody was just found (it may be long over). */
+  back?: boolean;
 }
 
 /**
@@ -245,12 +247,16 @@ export class NetDuel implements DuelSession {
    * your running clock stay the server's until its answer. Sent again after a reconnect while the game still waits for that ply.
    */
   private pendingMove: { uci: string; ply: number; fen: string; at: number } | null = null;
+  /** Your vote's pick until the server shows it back: shown over the server's word, and sent again after a reconnect. */
+  private myPick: DuelZone | null = null;
+  /** Resign, or a draw's offer or answer (at this ply), until the server's game shows it: sent again after a reconnect, if it still applies. */
+  private asked: { t: "resign" } | { t: "draw" | "drawNo"; ply: number; answer: boolean } | null = null;
   /** The socket to the server: reconnected when it drops ("Reconnecting…"), pinged while linked (link.ts). */
   private readonly link = new MatchLink({
     label: "1v1",
-    url: () => `${wsBase()}/api/1v1/game/${this.code}/ws${this.watch ? "?watch=1" : ""}`,
+    url: () => this.url,
     opened: () => {
-      this.offsetAt = null;
+      this.clock.fresh();
       this.send({ t: "hello", v: DUEL_PROTOCOL });
     },
     message: (data) => this.onMessage(JSON.parse(data) as DuelServerMessage),
@@ -271,13 +277,10 @@ export class NetDuel implements DuelSession {
     visibility: () => this.notePageSwitch(),
     quickTries: DUEL_LINK.quickTries,
   });
-  /**
-   * The server's clock minus this device's (ms). Each message gives a sample, short by however long it took to
-   * arrive, so the largest sample (the quickest message) is kept; a fresh connection, or one older than OFFSET_KEEP_MS,
-   * starts over.
-   */
-  private offset = 0;
-  private offsetAt: number | null = null;
+  private readonly clock = new ServerClock();
+  private get url(): string {
+    return `${wsBase()}/api/1v1/game/${this.code}/ws${this.watch ? "?watch=1" : ""}`;
+  }
   private listeners = new Set<() => void>();
 
   readonly chat = new MatchChat({
@@ -318,6 +321,8 @@ export class NetDuel implements DuelSession {
   constructor(
     readonly code: string,
     readonly watch = false,
+    /** Opened at its own address (a reload, the app opened again), not found by a search just now. */
+    readonly back = false,
   ) {}
 
   subscribe(fn: () => void): () => void {
@@ -330,7 +335,7 @@ export class NetDuel implements DuelSession {
   }
 
   private local(t: number): number {
-    return t - this.offset;
+    return t - this.clock.offset;
   }
 
   connect() {
@@ -381,6 +386,7 @@ export class NetDuel implements DuelSession {
     // (Left an aborted game before its outcome came, e.g. Abort then Home at once: a dodge may still be on its way to being recorded,
     // so your profile, home's note and line, is read again a moment later.)
     if (!this.watch && this.view?.end?.result === "aborted" && !this.outcome) setTimeout(() => void refreshProfile().catch(() => undefined), 2000);
+    if (this.asked?.t === "resign" && !this.link.open && !this.link.closed) partingWord(this.url, { t: "hello", v: DUEL_PROTOCOL }, this.asked);
     this.chat.dispose();
     this.link.dispose();
   }
@@ -405,18 +411,8 @@ export class NetDuel implements DuelSession {
     };
   }
 
-  /** One message's clock sample: kept if it's the quickest yet (the largest), or the kept one has grown old. */
-  private sampleOffset(serverNow: number) {
-    const now = Date.now();
-    const sample = serverNow - now;
-    if (this.offsetAt === null || sample > this.offset || now - this.offsetAt > OFFSET_KEEP_MS) {
-      this.offset = sample;
-      this.offsetAt = now;
-    }
-  }
-
   private onMessage(msg: DuelServerMessage) {
-    if (typeof msg.now === "number") this.sampleOffset(msg.now);
+    if (typeof msg.now === "number") this.clock.heard(msg.now, Date.now());
     switch (msg.t) {
       case "welcome":
         this.you = msg.you;
@@ -425,6 +421,7 @@ export class NetDuel implements DuelSession {
         this.keepSeat();
         this.link.welcomed();
         this.chat.onWelcome();
+        this.askAgain();
         // Back after a dropped socket with your move unanswered: sent again if the game is still waiting for it (the
         // server never plays a ply twice); dropped (below) if it was played meanwhile, or the game moved on.
         if (this.pendingMove && this.due(this.pendingMove)) this.sendMove();
@@ -496,7 +493,33 @@ export class NetDuel implements DuelSession {
     }
     // (Your waiting move's ply answered, or the game moved on without it (a refusal, its end, a sync): no longer waiting.)
     if (this.pendingMove && !this.due(this.pendingMove)) this.pendingMove = null;
+    this.keepPick();
+    if (this.asked && !this.stands(this.asked)) this.asked = null;
     this.emit();
+  }
+
+  /** Your pick over a word of the server's from before it had it; forgotten once the server shows it, or the vote is over. */
+  private keepPick() {
+    const v = this.view;
+    if (!v || !this.myPick) return;
+    if (v.end || v.control || v.picks[this.you] === this.myPick) this.myPick = null;
+    else this.view = { ...v, picks: { ...v.picks, [this.you]: this.myPick } };
+  }
+
+  /** Whether what you asked for still applies to the server's game: not yet done, and nothing has moved on from it. */
+  private stands(a: NonNullable<NetDuel["asked"]>): boolean {
+    const v = this.view;
+    if (!v || v.end) return false;
+    if (a.t === "resign") return true;
+    if (v.moves.length !== a.ply) return false;
+    return a.answer ? v.drawOffer === other(this.you) : v.drawOffer === null && v.canOffer[this.you];
+  }
+
+  /** Welcomed back: what you pressed as the connection dropped, again (your move goes after it: the welcome). */
+  private askAgain() {
+    const v = this.view!;
+    if (this.myPick && v.phase === "vote" && v.picks[this.you] !== this.myPick) this.send({ t: "pick", zone: this.myPick });
+    if (this.asked && this.stands(this.asked)) this.send({ t: this.asked.t });
   }
 
   /** Whether the server's game still waits for your move at this ply. */
@@ -552,6 +575,7 @@ export class NetDuel implements DuelSession {
       ...(p ? { pending: { move: p.uci, at: p.at } } : {}),
       // (Only once the game is on screen: before the first welcome the stage shows, waiting.)
       ...(v && this.link.down ? { reconnecting: true } : {}),
+      ...(!v && this.back ? { back: true } : {}),
     };
   }
 
@@ -559,6 +583,7 @@ export class NetDuel implements DuelSession {
     const v = this.view;
     if (!v || this.snapshot().phase !== "vote") return;
     // (Shown at once; the server's "picks" confirms it.)
+    this.myPick = zone;
     this.view = { ...v, picks: { ...v.picks, [this.you]: zone } };
     this.send({ t: "pick", zone });
     this.emit();
@@ -593,15 +618,24 @@ export class NetDuel implements DuelSession {
 
   resign() {
     forgetDuel(this.code);
-    this.send({ t: "resign" });
+    this.asked = { t: "resign" };
+    this.send(this.asked);
+    this.link.ping();
   }
 
   draw() {
-    this.send({ t: "draw" });
+    this.askDraw("draw");
   }
 
   drawNo() {
-    this.send({ t: "drawNo" });
+    this.askDraw("drawNo");
+  }
+
+  private askDraw(t: "draw" | "drawNo") {
+    const v = this.view;
+    if (this.asked?.t !== "resign") this.asked = v && { t, ply: v.moves.length, answer: v.drawOffer === other(this.you) };
+    this.send({ t });
+    this.link.ping();
   }
 
   testEnd(win: boolean) {
@@ -633,9 +667,6 @@ export function forgetDuel(code?: string): void {
 
 /** A seat as the screens show it: the test ladder's bot (TEST_LADDER.botId, no account) with no profile behind its name. */
 const seatOf = (p: DuelSide): DuelSide => (p.uid === TEST_LADDER.botId ? { ...p, uid: null } : { ...p });
-
-/** A kept clock sample is replaced by a slower one after this long (the two clocks drift a little). */
-export const OFFSET_KEEP_MS = 5 * 60_000;
 
 /** Reloads the page for a new app, unless it did so in the last minute (then false: a loop helps nobody). */
 export function reloadOnce(): boolean {
@@ -993,7 +1024,8 @@ export interface TownBotGame {
 
 export type DuelQueueState =
   /** `delayUntil`: ranked's delayed queue (L1): the server pairs this search from then on (missing: now). */
-  | { kind: "searching"; since: number; delayUntil?: number }
+  /** `lost`: the last ask got no answer (offline, the server silent): the search goes on, and the stage says "Reconnecting…" till one does. */
+  | { kind: "searching"; since: number; delayUntil?: number; lost?: boolean }
   /** Refused: resting (the kill switch), signing in needed, banned, or an error; `message` says so. `ended`: a friend's invite came to nothing. */
   | { kind: "refused"; message: string; ended?: InviteEnd; banned?: boolean; signIn?: boolean }
   /** `back`: Auto chess's game you were already in. */
@@ -1067,6 +1099,8 @@ export class DuelQueue {
   /** Test switches, read once (the address changes as you browse): a pool of its own, each side's clock. */
   private readonly test: Record<string, string>;
   private stopped = false;
+  /** How many more times in a row a failing server is asked again. */
+  private retries: number = RANKED_1V1.searchRetries;
   private listeners = new Set<() => void>();
 
   /**
@@ -1127,6 +1161,12 @@ export class DuelQueue {
     return s ? `?${s}` : "";
   }
 
+  private setLost(lost: boolean) {
+    if (this.stopped || this.state.kind !== "searching" || !!this.state.lost === lost) return;
+    const { lost: _, ...s } = this.state;
+    this.set(lost ? { ...s, lost } : s);
+  }
+
   /** Saved for a reload, after every ask. */
   private save() {
     if (this.stopped || this.state.kind !== "searching" || this.game !== "1v1") return;
@@ -1135,15 +1175,10 @@ export class DuelQueue {
 
   async start() {
     this.save();
+    let limit = DUEL_LINK.askMs;
     while (!this.stopped) {
       let res: Response;
-      try {
-        res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST" });
-      } catch {
-        await new Promise((r) => setTimeout(r, 2000));
-        continue;
-      }
-      const body = (await res.json().catch(() => ({}))) as {
+      let body: {
         code?: string;
         ticket?: string;
         searching?: boolean;
@@ -1157,6 +1192,27 @@ export class DuelQueue {
         back?: boolean;
         ended?: InviteEnd;
       };
+      // (An ask lost on a change of network can hang for minutes, its opponent found and waiting: given up at `limit` and asked again at
+      // once, each time with twice as long, so a slow server's answer still gets through. A canceled search's ask is waited for: its
+      // ticket is canceled too, below.)
+      const ask = new AbortController();
+      const timer = setTimeout(() => this.stopped || ask.abort(), limit);
+      try {
+        res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST", signal: ask.signal });
+        body = await res.json().catch((e: unknown) => {
+          if (ask.signal.aborted) throw e;
+          return {};
+        });
+        limit = DUEL_LINK.askMs;
+      } catch {
+        this.setLost(true);
+        if (ask.signal.aborted) limit = Math.min(limit * 2, DUEL_LINK.askMaxMs);
+        else await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      } finally {
+        clearTimeout(timer);
+      }
+      this.setLost(false);
       if (this.stopped) {
         // Cancelled while this ask was out, before any ticket was known (the first ask): the server made one, so it's
         // told now; otherwise that ticket would wait in the queue to be paired with someone who has gone.
@@ -1186,6 +1242,14 @@ export class DuelQueue {
         await new Promise((r) => setTimeout(r, body.retryMs ?? 3000));
         continue;
       }
+      // (The server failed under the search, Dec 24: every update restarts the matchmaker, which holds an ask nearly all the time, the
+      // first too. Asked again, as after a dropped connection. A 503 that says why is its own answer: a paused mode, ranked off.)
+      if (res.status >= 500 && !(res.status === 503 && body.message) && this.retries > 0) {
+        this.retries--;
+        this.setLost(true);
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
       if (!res.ok) {
         const why = { ...(body.banned ? { banned: true } : {}), ...(res.status === 401 ? { signIn: true } : {}) };
         return this.set(body.message ? { kind: "refused", message: fromServer(body.message), ...why } : refusedAs("duel.noMatch", why));
@@ -1194,6 +1258,7 @@ export class DuelQueue {
         this.stopped = true;
         return this.set({ kind: "found", code: body.code, ...(body.back ? { back: true } : {}) });
       }
+      this.retries = RANKED_1V1.searchRetries;
     }
   }
 

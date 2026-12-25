@@ -476,12 +476,11 @@ test("the header's chat icon cycles always on, new messages only, off (both bubb
   const radios = sheet.getByRole("radiogroup", { name: "Chat" }).getByRole("radio");
   await expect(radios).toHaveText(["Always on", "New messages", "Off"]);
   await expect(sheet.getByRole("button")).toHaveCount(1); // (its X)
-  // "Chat background", under the chat's three choices (Eric approved the name, Oct 28): a switch, off by default, with its line.
+  // "Chat background", under the chat's three choices (Eric approved the name, Oct 28): a switch, off by default.
   const sw = sheet.getByRole("switch", { name: "Chat background" });
   await expect(sw).toBeVisible();
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await expect(sw).toContainText("Off");
-  await expect(sheet.getByText("A soft tint behind the chat, always on while the chat shows.")).toBeVisible();
   const lastRadio = (await radios.nth(2).boundingBox())!;
   expect((await sw.boundingBox())!.y, "under the three choices").toBeGreaterThan(lastRadio.y + lastRadio.height - 1);
   await expect(radios.nth(0)).toHaveAttribute("aria-checked", "true");

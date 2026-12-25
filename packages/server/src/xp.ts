@@ -309,6 +309,8 @@ export interface XpGame {
    * earn coins (payLevels: SOLO_PAY.waitingPerGame a game beyond their own), and its rewards say which wait (`wait`) for the card.
    */
   soloPay?: SoloPay;
+  /** With `soloPay`: our server played its boss (a refereed match), so its coins say so (PlayCoins.refereed: no (i)). */
+  refereed?: boolean;
 }
 
 const newId = (bytes = 9) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -513,7 +515,8 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   // (The coins as the ledger has them: a refused op worked out again. A D1 failure here throws, as the batch's would (the review's M1):
   // an op refused by a race must be tried again, and the callers try the whole grant again, which pays once: every op is keyed, and
   // the XP and coins already in answer as they are.)
-  const settled: PlayCoins = coins0.none ? coins0 : await settleCoins(sql, me, plan, coinsTried);
+  const paid = coins0.none ? coins0 : await settleCoins(sql, me, plan, coinsTried);
+  const settled: PlayCoins = paid.soloPay && game.refereed ? { ...paid, refereed: true } : paid;
   // (The coin boost, Nov 26: on the coins as paid, by the game's counted minutes (solo: those XP paid). Only read when there's a boost
   // running or this game's boost is in already (a replay: it answers it), both from the first read: no read for an unboosted game.)
   // (A game on one device's word (SOLO_PAY, Dec 5) is never boosted: its small allowance is all it pays, and it spends no boost minutes.)

@@ -1,22 +1,28 @@
 import { BUY_LINES, PAYMENTS, checkoutLine, packOf } from "@chessroyale/core";
 import { sessionEnded, type Sql, type User } from "./accounts.ts";
 import { readCapped } from "./body.ts";
-import { requestId } from "./ledger.ts";
+import { cond, requestId, type Cond } from "./ledger.ts";
 import {
+  adminLogRow,
   buyStatus,
   chargeback,
   creditPurchase,
   dashboardRefund,
   expireCheckout,
   firstPurchase,
+  failedLine,
+  handLine,
+  orderNumber,
   pendingCheckouts,
   recordCheckout,
   refundUnclaimed,
   salesOpen,
   stalePending,
+  voidReturned,
   type Credit,
 } from "./purchases.ts";
 import {
+  atStripe,
   checkoutKey,
   createCheckout,
   expireSession,
@@ -25,6 +31,7 @@ import {
   listRefunds,
   paidSession,
   readSession,
+  sessionOf,
   stripeOf,
   stripeRefunds,
   verifySignature,
@@ -204,6 +211,18 @@ export async function sweepCheckouts(sql: Sql, stripe: Stripe, now: number, fail
   return n;
 }
 
+/**
+ * A refund or a dispute of a payment we haven't heard was paid (Dec 24: Stripe sends its events in any order, and one can be lost): its
+ * checkout is found at Stripe by the payment intent and applied first (applySession), so the refund or the dispute lands on it. It used to
+ * be dropped as a payment not ours, and the coins still came. A payment that isn't ours: nothing.
+ */
+async function knowPayment(sql: Sql, stripe: Stripe, pi: string, now: number): Promise<void> {
+  // (One `unclaimed` was cut off before its refund was written: applied again, so ours comes before one made by hand is booked.)
+  if (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ? AND status != 'unclaimed'", pi)) return;
+  const id = await sessionOf(stripe, pi);
+  if (id && (await sql.first("SELECT 1 AS ok FROM purchases WHERE session_id = ?", id))) await applySession(sql, stripe, await readSession(stripe, id), now);
+}
+
 /** What the webhook's handler needs besides the request: the database, Stripe's calls, the live hub's forget and ops' alert. */
 export interface WebhookDeps {
   sql: Sql | null;
@@ -221,9 +240,80 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 interface StripeEvent {
   type?: string;
   livemode?: boolean;
+  created?: number;
   data?: { object?: Record<string, unknown> };
 }
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+/** A dispute the bank has really opened (Stripe's statuses): not an inquiry (`warning_…`), won or `prevented`. */
+const REAL_DISPUTE = /^((appeal_)?(needs_response|under_review)|lost)$/;
+
+/**
+ * A `charge.dispute.*` event (Dec 24). **An inquiry** (status `warning_…`: the bank only asks about the payment, and no money has moved)
+ * takes no coins, counts nothing and closes nothing: support is told once, with the day the bank wants its answer by, and once more when
+ * it's over (`warning_closed`). Each is a payments_log row, once by its op_id; one that comes late, after the inquiry's end or a
+ * dispute, says nothing. **A real dispute** is a chargeback (purchases.ts chargeback, once per purchase), whichever event says it first:
+ * Stripe turns an inquiry into one under the same id, with no second `created` promised (docs: "transitions the inquiry to a full dispute
+ * and debits your account"), so `updated`, `funds_withdrawn` and `closed` lost count too. `opened`: a `created` event's own time; else
+ * when the money was taken (an inquiry is older than its dispute, and a refund pressed between the two came before the dispute). One the
+ * bank opens again on the same purchase takes nothing more, and support is told once. **`prevented`** takes and counts nothing, and support
+ * is told once: Stripe's docs have prevention refund some disputes and block others, and don't say which this status is.
+ */
+async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Record<string, unknown>, now: number, deps: WebhookDeps): Promise<void> {
+  const id = str(o.id) ?? "?";
+  const pi = str(o.payment_intent);
+  const status = str(o.status) ?? "";
+  const first = event.type === "charge.dispute.created";
+  if (event.type === "charge.dispute.closed" && status === "won") deps.alert?.(`stripe: dispute ${id} closed won (the buyer withdrew it): give the purchase's coins back by hand`);
+  const asks = status.startsWith("warning_");
+  const prevented = status === "prevented";
+  if (!pi || !(asks || prevented || first || REAL_DISPUTE.test(status))) return;
+  await knowPayment(sql, stripe, pi, now);
+  const p = await sql.first<{ session_id: string; user_id: string; status: string }>("SELECT session_id, user_id, status FROM purchases WHERE payment_intent = ?", pi);
+  if (!p) return;
+  const order = await orderNumber(p.session_id);
+  /** A line in the account's log, once by `op` (and only `when`): is it new, so support is told? */
+  const fresh = async (op: string, action: string, detail: string, when: Cond = cond("1")) => {
+    const row = adminLogRow("stripe", p.user_id, action, detail, now, cond(`NOT EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?) AND ${when.sql}`, op, ...when.params), cond("?", op));
+    return !!(await sql.first(`${row.sql} RETURNING 1 AS ok`, ...row.params));
+  };
+  if (prevented) {
+    if (await fresh(`prevented:${id}`, "dispute prevented", `A dispute of order ${order} was prevented.`))
+      deps.alert?.(`stripe: dispute ${id} of order ${order} was prevented. ${p.status === "disputed" ? "It took nothing more: the order's coins were taken by an earlier dispute" : "No coins were taken and nothing was counted"}. Look in Stripe whether the buyer got the money back, and don't send it twice`);
+    return;
+  }
+  if (asks) {
+    const open = cond("EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status != 'disputed') AND NOT EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?)", p.session_id, `inquiry-over:${id}`);
+    if (status === "warning_closed") {
+      if (await fresh(`inquiry-over:${id}`, "bank inquiry over", `The bank's question about order ${order} is over.`, open))
+        deps.alert?.(`stripe: the bank's inquiry ${id} about order ${order} is over with no dispute: nothing to do`);
+      return;
+    }
+    const due = (o.evidence_details as { due_by?: number | null } | undefined)?.due_by;
+    const by = due ? new Date(due * 1000).toISOString().slice(0, 10) : null;
+    const told = await fresh(`inquiry:${id}`, "bank inquiry", `The bank asked about order ${order}.${by ? ` It wants an answer by ${by}.` : ""}`, open);
+    // (Under review: it has its answer already.)
+    if (told && status === "warning_needs_response")
+      deps.alert?.(`stripe: the bank asks about order ${order} (inquiry ${id}). No coins were taken. ${by ? `Answer it in Stripe's Dashboard by ${by}, or` : "The bank takes no answer, but you can"} refund the whole payment there, or it may become a chargeback`);
+    return;
+  }
+  const seconds = (v: unknown) => (typeof v === "number" ? v * 1000 : null);
+  const taken = (Array.isArray(o.balance_transactions) ? (o.balance_transactions as { created?: number }[]) : []).flatMap((t) => seconds(t.created) ?? []);
+  const asked = !!(await sql.first("SELECT 1 AS ok FROM payments_log WHERE op_id = ?", `inquiry:${id}`));
+  const opened = (!first && taken.length ? Math.min(...taken) : seconds(asked ? event.created : o.created)) ?? now;
+  const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), opened);
+  if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
+  if (done.ok && "closed" in done && done.closed) {
+    sessionEnded();
+    await deps.forget?.(p.user_id);
+    for (const s of await pendingCheckouts(sql, p.user_id)) await closeCheckout(sql, stripe, s, now).catch(() => undefined);
+  }
+  // (A chargeback is once per purchase, so one the bank opens again takes nothing: another dispute, or an appeal of this one.)
+  const another = await sql.first("SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = 'chargeback' AND stripe_ref != ?", p.session_id, id);
+  const appeal = status.startsWith("appeal_");
+  if ((another || appeal) && (await fresh(`${appeal ? "appeal" : "again"}:${id}`, "disputed again", `Order ${order} was disputed again.`)))
+    deps.alert?.(`stripe: the bank disputes order ${order} again (${appeal ? "an appeal of dispute" : "dispute"} ${id}). Its coins were taken the first time: if you gave them back since, take them again by hand`);
+}
 
 /**
  * POST /api/stripe/webhook (Stripe's servers; Cloudflare Access must let this one path through). The signature first (stripe.ts
@@ -235,10 +325,13 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  *   - `checkout.session.completed` / `async_payment_succeeded`: the session read from Stripe and settled (applySession).
  *   - `checkout.session.expired`: the row marked expired (a paid one is never undone).
  *   - `charge.refunded`: each refund of the payment intent that isn't ours (no metadata `key`) recorded as a Dashboard refund, or, when it
- *     sends one of our own refunds' money by hand (pending, or failed at Stripe), that refund of ours settled with it (dashboardRefund).
- *   - `charge.dispute.created`: a chargeback (purchases.ts chargeback, `opened` = the dispute's `created` in milliseconds); one that
- *     closes the account has the live hub forget it and closes its open checkouts.
- *   - `charge.dispute.closed` won, `refund.failed`: ops is alerted (support gives the coins back by hand: not built).
+ *     sends one of our own refunds' money by hand (pending, or failed at Stripe), that refund of ours settled with it (dashboardRefund). Once the
+ *     whole payment is back, one of ours still pending is void (voidReturned).
+ *   - `charge.dispute.created` / `updated` / `funds_withdrawn` / `closed`: a real dispute is a chargeback (one that closes the account has
+ *     the live hub forget it and closes its open checkouts); an inquiry only tells support (heardDispute). Closed won: ops is alerted
+ *     (support gives the coins back by hand: not built).
+ *   - A refund (one that failed too) or a dispute before we've heard the payment went through: the payment first (knowPayment).
+ *   - `refund.failed`: ops is told how much of it to send by hand, or to send nothing (failedLine).
  */
 export async function handleStripeWebhook(request: Request, env: StripeEnv, deps: WebhookDeps): Promise<Response> {
   const stripe = stripeOf(env, deps.fetcher);
@@ -272,45 +365,43 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
     }
     case "charge.refunded": {
       const pi = str(o.payment_intent);
+      if (pi) await knowPayment(sql, stripe, pi, now);
       if (!pi || !(await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ?", pi))) break;
       const all = await listRefunds(stripe, pi);
-      const live = (r: { status: string | null }) => r.status !== "failed" && r.status !== "canceled";
-      const ours = all.flatMap((r) => (r.metadata?.key ? [{ key: r.metadata.key, id: r.id, live: live(r) }] : []));
+      const known = atStripe(all);
+      let hand: string | null = null;
       // (The oldest first (Stripe lists the newest first), so a refund sent by hand for one of ours settles the oldest owed.)
-      for (const r of [...all].reverse()) {
-        if (r.metadata?.key || !live(r)) continue;
-        const done = await dashboardRefund(sql, pi, { id: r.id, amount: r.amount, created: r.created }, now, ours);
+      for (const [i, r] of [...all.entries()].reverse()) {
+        if (known[i]!.key || !known[i]!.live) continue;
+        const done = await dashboardRefund(sql, pi, { id: r.id, amount: r.amount, created: r.created }, now, known);
         if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a Dashboard refund changed twice while it was recorded");
-        // (Sent by hand for one of ours, but not its amount: support settles the difference.)
-        if (done.ok && "settled" in done && done.money !== r.amount)
-          deps.alert?.(`stripe: refund ${r.id} made by hand sent ${r.amount} cents for one of ours that was to send ${done.money}: settle the difference by hand`);
+        hand = r.id;
       }
+      // (What Stripe took, and what holds there now: the event's `refunded` may be older than a refund that failed since.)
+      const charged = typeof o.amount === "number" ? o.amount : 0;
+      await voidReturned(sql, pi, known.reduce((n, r) => n + (r.live ? r.amount : 0), 0), charged, known);
+      // (Sent by hand for one of ours, but not its amount, whether settled here or by the retry: support is told what's left.)
+      const line = hand && (await handLine(sql, pi, hand, known, charged, now));
+      if (line) deps.alert?.(line);
       break;
     }
-    case "charge.dispute.created": {
-      const pi = str(o.payment_intent);
-      const created = typeof o.created === "number" ? o.created * 1000 : now;
-      if (!pi) break;
-      const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), created);
-      if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
-      if (done.ok && "closed" in done && done.closed) {
-        sessionEnded();
-        const who = await sql.first<{ user_id: string }>("SELECT user_id FROM purchases WHERE payment_intent = ?", pi);
-        if (who) {
-          await deps.forget?.(who.user_id);
-          for (const id of await pendingCheckouts(sql, who.user_id)) await closeCheckout(sql, stripe, id, now).catch(() => undefined);
-        }
-      }
-      break;
-    }
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.funds_withdrawn":
     case "charge.dispute.closed":
-      if (o.status === "won") deps.alert?.(`stripe: dispute ${str(o.id) ?? "?"} closed won (the buyer withdrew it): give the purchase's coins back by hand`);
+      await heardDispute(sql, stripe, event, o, now, deps);
       break;
     case "refund.failed":
     case "refund.updated":
     case "charge.refund.updated":
-      if (o.status === "failed")
-        deps.alert?.(`stripe: refund ${str(o.id) ?? "?"} failed, so its money didn't go back (any coins it took stay taken): refund it by hand in Stripe's Dashboard, which settles ours`);
+      if (o.status === "failed") {
+        const pi = str(o.payment_intent) ?? "";
+        if (pi) await knowPayment(sql, stripe, pi, now);
+        // (What Stripe took: a refund's event doesn't say.)
+        const id = pi && (await sessionOf(stripe, pi));
+        const took = id ? paidSession(await readSession(stripe, id)) : null;
+        deps.alert?.(await failedLine(sql, pi, str(o.id) ?? "?", typeof o.amount === "number" ? o.amount : 0, pi ? atStripe(await listRefunds(stripe, pi)) : [], took ? took.subtotalCents + took.taxCents : Infinity, now));
+      }
       break;
     default:
       break;

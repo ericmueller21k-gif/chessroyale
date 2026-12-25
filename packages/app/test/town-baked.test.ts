@@ -772,9 +772,20 @@ describe("fetching the baked files (town/baked-files.ts)", () => {
     (await import("../src/town/baked-files.ts")).fetchTownAhead("player");
     await wait(60);
     expect(asked.length).toBe(3);
-    // (No worker to come, install.ts `workerNever`: a browser without one, or its registration failed.)
+    // (Home closed while it waits, on a page the worker never answers: nothing is left waiting, which would hold the closed home. Dec 24.)
     vi.resetModules();
-    vi.doMock("../src/install.ts", () => ({ workerNever: Promise.resolve() }));
+    const held = new Set<() => void>();
+    vi.doMock("../src/install.ts", () => ({ whenNoWorker: (f: () => void) => (held.add(f), () => void held.delete(f)) }));
+    sw.controller = null;
+    const close = (await import("../src/town/baked-files.ts")).fetchTownAhead("player");
+    await wait(60);
+    expect([held.size, on.size], "waiting").toEqual([1, 1]);
+    close();
+    await wait(10);
+    expect([held.size, on.size], "closed: let go").toEqual([0, 0]);
+    // (No worker to come, install.ts `whenNoWorker`: a browser without one, or its registration failed.)
+    vi.resetModules();
+    vi.doMock("../src/install.ts", () => ({ whenNoWorker: (f: () => void) => (f(), () => {}) }));
     sw.controller = null;
     asked.length = 0;
     (await import("../src/town/baked-files.ts")).fetchTownAhead("player");

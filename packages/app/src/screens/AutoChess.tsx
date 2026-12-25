@@ -607,6 +607,12 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
     void q.start();
     redraw((n) => n + 1);
   };
+  // (Back moves only the address while this page is up: its own goes back, so a reload still comes back to the game. App.tsx's onPop.)
+  useEffect(() => {
+    const put = () => location.pathname !== "/autochess" && (online.current ? address("game", online.current.code) : address("start"));
+    addEventListener("popstate", put);
+    return () => removeEventListener("popstate", put);
+  }, []);
   useEffect(() => {
     if (accept) find(accept);
     else if (code) join(code, false);
@@ -652,7 +658,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
   const s = queue.current?.state;
   const w = withWhom.current;
   const slow = Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000;
-  const step: AcStartStep = online.current ? { kind: "found", slow } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), ...(w ? { with: { words: t("friend" in w ? "autochess.waitingFor" : "autochess.joining"), name: w.name } } : {}) } : { kind: "choose", note };
+  const step: AcStartStep = online.current ? { kind: "found", slow } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), lost: s.lost, ...(w ? { with: { words: t("friend" in w ? "autochess.waitingFor" : "autochess.joining"), name: w.name } } : {}) } : { kind: "choose", note };
   const start = (
     <AutoChessStart
       step={step}

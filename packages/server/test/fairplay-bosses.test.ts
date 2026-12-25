@@ -12,6 +12,8 @@ import { onlineBossBattle } from "../src/lobby-do.ts";
 import type { LobbyRecord, PendingResult } from "../src/lobby.ts";
 import { finishTowerFloor, newTowerRun, startTowerFloor, stopTower, useFloorItem } from "../src/tower.ts";
 import { applyOp, ledgerAccount, leg } from "../src/ledger.ts";
+import { oneAfterTheOther } from "./at-once-lib.ts";
+import { deletedMeanwhile } from "./gone-lib.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
@@ -34,7 +36,8 @@ const POOL = towerPool();
 afterEach(() => void vi.useRealTimers());
 
 async function world() {
-  const { sql, d1 } = memoryDb();
+  const m = memoryDb();
+  const { sql, d1 } = m;
   await ensureSchema(sql, d1);
   const player = async (name: string): Promise<User & { cookie: string }> => {
     const g = await createGuest(sql, 1000, name);
@@ -43,7 +46,7 @@ async function world() {
     return { ...u, cookie: `hc_session=${await createSession(sql, u.id, Date.now())}` };
   };
   const battles = (id: string) => sql.all<Record<string, unknown>>("SELECT kind, battle, boss, level, floor, outcome, moves, ms, host, checked, why, strength, solid, duel, seen FROM fairplay_bosses WHERE user_id = ? ORDER BY id", id);
-  return { sql, d1, player, battles };
+  return { m, sql, d1, player, battles };
 }
 
 /** `n` judged online matches at `perf` (fair play's own rows: a strength resting on that many matches). */
@@ -186,6 +189,18 @@ describe("recording each boss battle where the server takes its result", () => {
 });
 
 describe("the schedule's check", () => {
+  it("an account deleted while it's weighed keeps no flag, the deletion before each database call in turn (Dec 24)", async () => {
+    const { left, done } = await deletedMeanwhile(async () => {
+      const w = await world();
+      const weak = await w.player("Weak");
+      await judgedAt(w.sql, weak.id, 1200, FAIRPLAY.bosses.solidMatches);
+      await floorsWon(w.sql, weak.id, 51, 25);
+      return { m: w.m, who: weak, now: T0 + DAY, run: (sql) => bossGuardRun(sql, T0 + DAY) };
+    });
+    expect(left).toEqual([]);
+    expect(await bossFlagOf(done.m.sql, done.who.id)).toMatchObject({ status: "flagged" });
+  });
+
   it("weighs the battles it hasn't read: strength filled in, an improbable climb flagged with its reasons, an ordinary one not", async () => {
     const { sql, player, battles } = await world();
     const weak = await player("Weak");
@@ -436,6 +451,15 @@ describe("the way out of the engine pool", () => {
     await done();
     expect((await poolPlayers(sql))[0]).toMatchObject({ release: "twice", poolings: 2 });
     expect(await fairPlayDigest(sql, T0 + 23 * DAY)).toContain("Engine pool: 1 <");
+  });
+
+  it("the crowd's release, and a person's Review at the same moment: in review, its rows as one after the other", async () => {
+    const { m, sql, player } = await world();
+    const pat = await player("Pat");
+    await setCase(sql, pat.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    for (let i = 1; i <= FAIRPLAY.release.lookAt; i++) await recordFairPlay(sql, pat.id, { lobby: lobbyOf("HUP", i), mode: "crowd", moves: judged(false, true) }, T0 + i * HOUR);
+    await sql.run("UPDATE fairplay_matches SET deep_done = 1");
+    await oneAfterTheOther(m, pat.id, ["review"], [(q) => relevel(q, pat.id, T0 + DAY), (q) => decide(q, pat.id, "review", "admin:x", "a closer look", T0 + DAY)], 60);
   });
 
   it("the crowd's own pooling is released on its own once it looks human (a first pooling); 1 v 1's or a person's pooling, or a second one, waits (the #1139 review's M1 and design gap)", async () => {

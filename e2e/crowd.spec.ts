@@ -412,7 +412,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   // Not tapping either is spectating: once the break ends, the live board as the team not picking sees it (the server's watching
   // rounds go to those cut too).
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [200] }).toMatch(/^(watching|scoring|reveal)$/);
-  await expect(page.locator(".opening-name")).toContainText("you're watching", { timeout: 30_000 });
+  await expect(page.locator(".opening-name")).toContainText("You're watching", { timeout: 30_000 });
   // A later cut that puts players out, watched from the sidelines: a new judgment (the doomed pawns glow before the
   // gavel lands). (Ties at the line go through, so a cut early on, when the opening allowance leaves many level, may put
   // nobody out and strike nothing: docs/decisions/2026-10-15-flaky-e2e-batch.md.)
@@ -447,7 +447,8 @@ test("cut from a bots' 50 v 50, \"Why was I cut?\" closed, then Skip to your res
   await page.getByRole("button", { name: "Skip to your result" }).click({ timeout: 60_000 });
   await expect(page.getByTestId("es-title")).toHaveText(/^Out at move \d+$/);
   await expect(page.getByTestId("es-line")).toHaveText(place);
-  await expect(page.locator(".results .left-line")).toHaveText("You left before the end. Your place stands.");
+  // (Those two say it all: no line under them.)
+  await expect(page.locator(".results .left-line")).toHaveCount(0);
 });
 
 test("a miss's words on a computer: whole on one line, above the chat (Dec 24)", async ({ page }) => {
@@ -573,12 +574,13 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
   }
   expect(await phase(page)).toBe("results");
   for (const k of ["play", "watching", "reveal", "poll", "stageBreak"]) expect(seen.has(k)).toBe(true);
-  await expect(page.locator(".team-result")).toBeVisible();
   // The headline (Dec 3, the first-hour review): out at a cut, "Out at move N" over your place; in at the end, your team's result. A gold
   // Play again between your row and the table of everyone, the only one on the page (Home is under the rewards).
   const out = await page.evaluate(() => ((window as any).match.standings().find((s: any) => s.isYou)?.outAtMove ?? null) as number | null);
   await expect(page.getByTestId("es-title")).toHaveText(out === null ? /^(Victory!|Defeat|A draw)$/ : `Out at move ${out}`);
   if (out !== null) await expect(page.getByTestId("es-line")).toHaveText(/^\d+(st|nd|rd|th) of 100$/);
+  // (How the game ended, in a line of its own only where the headline is where you went out.)
+  await expect(page.locator(".team-result")).toHaveCount(out === null ? 0 : 1);
   await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(1);
   const [yourRow, again, chart] = await Promise.all([".pod-you", ".pod-again", ".pod-chart"].map(async (sel) => (await page.locator(sel).boundingBox())!));
   expect(again!.y).toBeGreaterThanOrEqual(yourRow!.y + yourRow!.height);
@@ -805,3 +807,60 @@ async function topNames(page: Page, sizes: typeof KEY_SIZES, of: string): Promis
   }
   return bad;
 }
+
+/** Each players' list as it was painted in its first second: its height, and the height it's going to. */
+async function recordLists(page: Page) {
+  await page.addInitScript(() => {
+    const since = new Map<Element, number>();
+    const seen = ((window as any).__lists = [] as { at: number; tall: number; full: number }[]);
+    // (A message right after the frame's own work reads what that frame painted; an animation frame reads the one before.)
+    const painted = new MessageChannel();
+    painted.port1.onmessage = () => {
+      for (const e of document.querySelectorAll<HTMLElement>(".tower-rows")) {
+        if (!e.getClientRects().length) continue;
+        if (!since.has(e)) since.set(e, performance.now());
+        const at = Math.round(performance.now() - since.get(e)!);
+        if (at < 1000) seen.push({ at, tall: Math.round(e.getBoundingClientRect().height), full: Math.round(parseFloat(e.style.height)) });
+      }
+    };
+    const frame = () => {
+      painted.port2.postMessage(0);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  return async (what: string) => {
+    await expect.poll(() => page.evaluate(() => (window as any).__lists.length), { message: `${what}: a list on the screen`, timeout: 30_000 }).toBeGreaterThan(5);
+    // (Its first five frames: one row growing to its full height takes about 30.)
+    const first = await page.evaluate(() => (window as any).__lists.splice(0).slice(0, 5));
+    for (const f of first) expect(f.tall, `${what}: the list's height ${f.at} ms after it shows: ${JSON.stringify(first)}`).toBe(f.full);
+  };
+}
+
+test("a phone's players' list has its full height from its first frame (Dec 24: it opened from one row in half a second): a raid beginning, reloaded, and back from Moves", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const wholeAtOnce = await recordLists(page);
+  await page.goto("/?debug&clock=60");
+  await openBossRaid(page);
+  await page.getByRole("main").getByRole("button", { name: /^Join a Boss Battle/ }).click();
+  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+  await wholeAtOnce("the raid begins");
+  await page.reload();
+  await wholeAtOnce("after a reload");
+  const tabs = page.locator(".dk-panel").getByRole("tab");
+  await tabs.filter({ hasText: "Moves" }).click();
+  await expect(page.locator(".dk-panel .bp-tower")).toHaveCount(0);
+  await page.evaluate(() => (window as any).__lists.splice(0));
+  await tabs.filter({ hasText: "Players" }).click();
+  await wholeAtOnce("back to Players");
+});
+
+test("a phone's 50 v 50 list has its full height from its first frame (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
+  // (Room for a fourth row: before the box is measured there are three.)
+  await page.setViewportSize({ width: 440, height: 786 });
+  const wholeAtOnce = await recordLists(page);
+  await page.goto("/?debug&pace=quick&mode=crowd&clock=30&augments=0");
+  await soloFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/play|watching/);
+  await wholeAtOnce("the 50 v 50 begins");
+});

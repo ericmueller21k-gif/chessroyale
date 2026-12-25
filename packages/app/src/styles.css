@@ -1,3 +1,27 @@
+/* A length for `tan(atan2(a, b))` (a / b as a number: CSS can't divide two lengths yet) goes through one of these two, worked out in px first:
+   Safari gives 0 for a `78vw` or `100cqw` in there (Dec 24: the boss and your pawn were gone from a phone's end page). Set on the element
+   that uses it. */
+@property --len-a {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --len-b {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+/* The window's size in px, worked out on the page itself: inside a zoom, Safari leaves `100dvh` unzoomed and other browsers multiply it. */
+@property --win-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --win-h {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 :root {
   /*
    * The window's height for the page: all of it, less the bands at the top while they show (the maintenance banner,
@@ -17,6 +41,10 @@
   --line: #343946;
   --accent: #f4b740;
   --accent-text: #1a1406;
+  /* The main button (.btn-primary, the dungeon's, "Game in progress"'s): in light mode home's PLAY gold with dark words, never the brown
+     --accent (Dec 24, docs/decisions/2026-12-24-same-parts.md). */
+  --main: var(--accent);
+  --main-ink: var(--accent-text);
   --good: #4cc38a;
   --bad: #ff6b6b;
   --danger: #ff5d5d;
@@ -46,6 +74,8 @@
   --line: #d9d5cc;
   --accent: #c8860d;
   --accent-text: #ffffff;
+  --main: #f2c14e;
+  --main-ink: #1a1406;
   --good: #198754;
   --bad: #d63939;
   --danger: #d63939;
@@ -173,7 +203,7 @@ p {
 .btn {
   min-height: 50px;
   padding: 0 20px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: none;
   font: inherit;
   font-size: 17px;
@@ -192,8 +222,8 @@ p {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--main);
+  color: var(--main-ink);
 }
 
 .btn-secondary {
@@ -228,6 +258,7 @@ p {
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  -webkit-user-select: text; /* (Safari knows only this name) */
   user-select: text;
 }
 
@@ -459,25 +490,29 @@ p {
        edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
        phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
        1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
-    --tz: clamp(1, min(tan(atan2(78vw, 560px)), tan(atan2(100dvh - var(--banner-h), 1000px))), 2);
+    --win-w: 100vw;
+    --win-h: 100dvh;
+    --len-a: 78vw;
+    --len-b: calc(100dvh - var(--banner-h));
+    --tz: clamp(1, min(tan(atan2(var(--len-a), 560px)), tan(atan2(var(--len-b), 1000px))), 2);
   }
   /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
      legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
-     zoom the browser multiplies vw and dvh by it too, so the column's width and the app's height are given back divided by it: the column
+     zoom the browser multiplies px by it, so the column's width and the app's height are given back divided by it: the column
      keeps its phone width (560 px, zoomed), the page the window's height. */
   .fd-center,
   .screen.landing,
   .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
     zoom: var(--tz);
-    --app-h: calc((100dvh - var(--banner-h)) / var(--tz));
+    --app-h: calc((var(--win-h) - var(--banner-h)) / var(--tz));
   }
   /* (Sign-in, out of the front door's column: the phone's widest column too, centered.) */
   .screen.landing {
-    --col: min(calc(100vw / var(--tz)), 560px);
+    --col: min(calc(var(--win-w) / var(--tz)), 560px);
     margin-inline: auto;
   }
   .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
-    --col: calc(100vw / var(--tz));
+    --col: calc(var(--win-w) / var(--tz));
     /* (The end screen's stack 520 px, not the phone's 340, so zoomed it is about 70% of the window, as Eric asked for its card.) */
     --es-col: 520px;
   }
@@ -1402,6 +1437,11 @@ p {
   gap: 6px;
   width: 100%;
 }
+/* (Not stretched to the row's height: the board is square by itself, and Safari kept the old stretched height when the window got
+   smaller, its toolbar coming back, so the squares stood taller than wide. Dec 24.) */
+.board-row > .board-wrap {
+  align-self: flex-start;
+}
 .board-row .eval-bar ~ .board-wrap {
   width: min(calc(100% - 48px), calc(var(--app-h) - 330px));
 }
@@ -1484,6 +1524,7 @@ p {
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -1500,6 +1541,7 @@ p {
   font-size: 40px;
   font-weight: 900;
   letter-spacing: 8px;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -1652,6 +1694,11 @@ p {
   border-left: 3px solid transparent;
   background-color: #101216;
   z-index: 1;
+}
+/* (Its first frames: RaceTower sets `data-painted`.) */
+.tower-rows:not([data-painted]),
+.tower-rows:not([data-painted]) > .tower-row {
+  transition: none;
 }
 .tower-row:nth-child(odd) {
   background-image: linear-gradient(rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.025));
@@ -2033,13 +2080,18 @@ p {
   align-items: center;
   padding: 2px 4px 8px;
 }
+/* (A window's ✕ inside a game is the front door's, .fd-icon-btn: the same box, corner and mark; Dec 24.) */
 .tower-close {
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 18px;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 400 16px Archivo, system-ui, sans-serif;
+  cursor: pointer;
 }
 
 /* Computer: permanent sidebar. */
@@ -2480,6 +2532,8 @@ p {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
+  color: var(--text);
+  padding: 0;
   font-size: 18px;
   cursor: pointer;
 }
@@ -2637,11 +2691,9 @@ p {
   padding: 0;
   border: none;
   border-radius: 12px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 800;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 400 16px Archivo, system-ui, sans-serif;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -2856,9 +2908,9 @@ p {
   width: 100%;
 }
 .mm-btn.gp-resume {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-text);
+  border-color: var(--main);
+  background: var(--main);
+  color: var(--main-ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .mm-scrim,
@@ -2906,6 +2958,7 @@ p {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 22px;
   letter-spacing: 2px;
+  -webkit-user-select: all;
   user-select: all;
 }
 .rp-error {
@@ -3328,11 +3381,6 @@ button.history-label {
 }
 @media (max-width: 429px) {
   .board-area:has(.board-clock) > .opening-name:has(.clock-note.up) .pick-for {
-    display: none;
-  }
-}
-@media (max-width: 374px) {
-  .board-area:has(.board-clock) > .opening-name .on-team {
     display: none;
   }
 }
@@ -3950,6 +3998,7 @@ button.history-label {
 .history-nav > .nav-btn {
   height: 32px;
   border: none;
+  padding: 0;
   border-radius: 12px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--text);
@@ -7469,6 +7518,7 @@ body:has(.gk-command) > .dk-plus {
   background: linear-gradient(180deg, #1e3a8a, #312e81);
 }
 .btn.btn-small {
+  border-radius: 12px;
   padding: 6px 12px;
   font-size: 13px;
   min-height: 0;
@@ -7768,6 +7818,11 @@ body:has(.gk-command) > .dk-plus {
   margin: 0;
   font-weight: 700;
   line-height: 1.35;
+}
+/* (The blue windows' titles are one yellow: the shop's, Quest complete!, Item scoresheets and the streak's; Dec 24.) */
+.ff-window:is(.fg-first-done, .ss-pop, .streak-note-card) > .ff-title {
+  color: #fde047;
+  text-shadow: 2px 2px 0 #0b0b1a;
 }
 .shop-pop-title {
   margin: 0;
@@ -9073,10 +9128,6 @@ body:has(.gk-command) > .dk-plus {
 .co-spectate.on {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.co-note {
-  margin: 6px 0 0;
-  text-align: center;
-}
 
 /* ---- Crate items ---- */
 .item-art {
@@ -9792,6 +9843,20 @@ body:has(.gk-command) > .dk-plus {
   border-radius: 12px;
   background: radial-gradient(circle, rgba(253, 224, 71, 0.35) 0%, transparent 70%);
 }
+/* (Three prizes or four share the card's width: at 96 px three ran 18 px over its right edge. Dec 24.) */
+.reward-art:has(> :nth-child(3)) {
+  align-self: stretch;
+  gap: 8px;
+}
+.reward-art:has(> :nth-child(3)) > .reward-thing {
+  flex: 0 1 96px;
+  min-width: 0;
+}
+.reward-art:has(> :nth-child(3)) .reward-thing-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
 .reward-count {
   font-family: "Press Start 2P", ui-monospace, monospace;
   font-size: 12px;
@@ -9805,6 +9870,12 @@ body:has(.gk-command) > .dk-plus {
   font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
+}
+/* (320 x 568: the fullest card's second button ended 20 px under the screen, Dec 24.) */
+@media (max-height: 600px) {
+  .reward-text {
+    font-size: 13px;
+  }
 }
 .reward-kept {
   font-weight: 400;
@@ -10132,12 +10203,6 @@ body:has(.gk-command) > .dk-plus {
   line-height: 1.4;
   color: #cfd3ff;
 }
-.crate-inside-head span {
-  font-family: system-ui, sans-serif;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
 .tier-row,
 .odds-more summary,
 .odds-bonus.none {
@@ -10342,17 +10407,6 @@ body:has(.gk-command) > .dk-plus {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 2px;
-}
-.odds-tier {
-  font-size: 12px;
-  font-weight: 800;
-  color: color-mix(in srgb, var(--tier) 75%, var(--text));
-}
-/* (On the narrowest phones the English takes two rows too: a Welcome Crate's "Ride · HunChess gold & black".) */
-@media (max-width: 375px) {
-  .odds-tier > .fit {
-    white-space: normal;
-  }
 }
 .odds-pct {
   font-weight: 900;
@@ -10713,6 +10767,17 @@ body:has(.gk-command) > .dk-plus {
 .locker-avatar {
   width: 192px;
   height: 192px;
+}
+/* (A small phone: the locker's window is shorter on every tab, so none jumps as you switch, and the first champions show under the colors.) */
+@media (max-width: 374px) and (max-height: 700px) {
+  .locker .locker-preview {
+    height: 164px;
+    padding: 8px;
+  }
+  .locker .locker-avatar {
+    width: 128px;
+    height: 128px;
+  }
 }
 /* "Updating your look…" (Nov 30): bottom left of the preview, across from W and B, out of the flow; always there, empty when idle. */
 .locker-saving {
@@ -12098,17 +12163,14 @@ body:has(.gk-command) > .dk-plus {
   font-display: swap;
 }
 /* Cyrillic for Archivo and Archivo Black (docs/decisions/2026-12-18-cyrillic-font.md): Roboto Flex cut to Archivo's widths, in the same
-   families, so Russian draws at Archivo's size. The browser fetches these only when a page shows Cyrillic. The overrides give its lines
-   Archivo's height (ascent 0.878 em, descent 0.21 em, no line gap). */
+   families, so Russian draws at Archivo's size, its lines Archivo's height (in the files: Safari has no ascent-override). The browser fetches
+   these only when a page shows Cyrillic. */
 @font-face {
   font-family: "Archivo";
   src: url("/fonts/archivo-cyrillic.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
   unicode-range: U+0400-045F, U+0490-0491;
-  ascent-override: 87.8%;
-  descent-override: 21%;
-  line-gap-override: 0%;
 }
 @font-face {
   font-family: "Archivo Black";
@@ -12116,9 +12178,6 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 400;
   font-display: swap;
   unicode-range: U+0400-045F, U+0490-0491;
-  ascent-override: 87.8%;
-  descent-override: 21%;
-  line-gap-override: 0%;
 }
 :root {
   --fd-bg: #14161b;
@@ -12377,6 +12436,7 @@ button.fd-logo {
   flex: none;
   border-radius: 12px;
   border: 0;
+  padding: 0; /* (left to the browser, an iPhone's own sides could squeeze the icon) */
   background: var(--fd-panel-2);
   color: var(--fd-text);
   display: flex;
@@ -12909,7 +12969,7 @@ button.fd-logo {
 }
 /*
  * The phone's chat (Eric, Nov 11: "a chat icon" in the top bar, in place of the pawn): the global chat as a full-screen sheet over
- * home, its × a 44 px square at the top right. Home under it stays as it was (ChatSheet.tsx).
+ * home, its ✕ every window's (.fd-icon-btn) at the top right. Home under it stays as it was (ChatSheet.tsx).
  */
 .chat-sheet {
   position: fixed;
@@ -12924,22 +12984,7 @@ button.fd-logo {
   flex: none;
   display: flex;
   justify-content: flex-end;
-  min-height: 44px;
-}
-.chat-sheet-close {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: inherit;
-  font: 400 32px/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-.chat-sheet-close:focus-visible {
-  outline: 2px solid var(--fd-gold, #f5c542);
-  outline-offset: 2px;
+  padding: 6px 0; /* (Its ✕'s box clear of the chat's own gear under it.) */
 }
 .chat-sheet > .gchat {
   flex: 1 1 0;
@@ -13506,6 +13551,14 @@ button.fd-logo {
     height: clamp(48px, calc(100cqh - 94px), 270px);
     aspect-ratio: 170 / 154;
   }
+  /* (Under a hat that reaches the top of its box the pawn is 7 px smaller about its feet, so the tip stays clear of "View profile", whose
+     line doesn't move. Dec 24.) */
+  .fd-home:not(.queueing) .fd-hero .fd-pawn-hero.tall-hat .fd-pawn-box {
+    left: calc(9.7% + 3.5px);
+    top: calc(9% + 6px);
+    width: calc(80.6% - 7px);
+    height: calc(89% - 7px);
+  }
   /*
    * A short card (a phone 640 px tall, with a mode picked, or a shorter one): the tag beside the pawn, as the card had it
    * when the room was short (Eric, Oct 18: "fits its screen, with no scrolling"). Above the head it would need ~80 px more
@@ -13526,6 +13579,12 @@ button.fd-logo {
     /* (On a narrow phone the pawn leaves your words about 120 px: your rank and its points on one line.) */
     .fd-hero .fd-pawn-hero {
       height: clamp(48px, min(100cqh - 22px, (100cqw - 208px) * 154 / 170), 130px);
+    }
+    .fd-home:not(.queueing) .fd-hero .fd-pawn-hero.tall-hat .fd-pawn-box {
+      left: 9.7%;
+      top: 9%;
+      width: 80.6%;
+      height: 89%;
     }
     .fd-home:not(.queueing) .fd-hero-id {
       order: 0;
@@ -14820,6 +14879,10 @@ button.fd-logo {
     border-radius: 22px;
   }
 }
+/* "Turn on chat?" (ChatOptIn.tsx) opens from the phone's chat too, a sheet over the page: over it (Dec 24: it opened behind). */
+.fd-sheet-scrim.chat-optin-scrim {
+  z-index: 71;
+}
 /* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
    words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. The refund flow's moments are the same
    card (payments PR 9, Coins.tsx RefundCard; Eric, Dec 2: "keep our normal color scheme"). */
@@ -15043,6 +15106,7 @@ button.fd-logo {
   font-size: 17px;
   font-weight: 800;
   margin: 0;
+  color: var(--fd-text);
 }
 .fd-head-spacer {
   width: 44px;
@@ -16267,11 +16331,11 @@ a.fd-row-link {
 .fd-tabs button {
   border: 0;
   border-radius: 9px;
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 48px;
+  padding: 4px 10px;
   background: transparent;
   color: var(--fd-off);
-  font: 600 13px Archivo, system-ui, sans-serif;
+  font: 600 14px Archivo, system-ui, sans-serif;
   cursor: pointer;
 }
 .fd-tabs button.on {
@@ -17184,10 +17248,6 @@ button.fd-seat {
   :root:not(.tablet-across) .fd-wait-chat .qhead-title {
     font-size: 12px;
   }
-  :root:not(.tablet-across) .fd-wait-chat .qhead-sub {
-    margin-left: 6px;
-    text-wrap: balance;
-  }
   :root:not(.tablet-across) .fd-wait-chat .qtype {
     padding-inline: 6px;
   }
@@ -17927,16 +17987,6 @@ img.qicon {
   flex: none;
   font-size: 13px;
 }
-/* (One line in a computer's 280 px queue column: shorter words, Dec 22.) */
-.qhead-sub {
-  min-width: 0;
-  margin-left: 8px;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--qc-muted);
-  font-size: 11px;
-  line-height: 12px;
-}
 .qchat-lobby .qhead-btn {
   color: var(--qc-muted);
 }
@@ -18085,7 +18135,7 @@ img.qicon {
 }
 /* The chat tab's pickers (Eric, Nov 1): "T" for the phrases and the emoji button, left of "⋯". No rows of buttons under
    the feed (the feed has the room); a picker opens over the feed's foot, and closes on a send, its button or a tap
-   elsewhere. */
+   elsewhere. Since Dec 24 it takes its room from the feed (it lay over it and hid half the newest message), in the same box. */
 .qchat-tab {
   position: relative;
 }
@@ -18111,12 +18161,11 @@ img.qicon {
   cursor: default;
 }
 .qchat-tab .qpop {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
-  z-index: 3;
+  position: relative;
+  flex: none;
+  margin: 0 6px 6px;
   max-height: calc(100% - 34px);
+  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--qc-edge);
@@ -20230,11 +20279,6 @@ img.qicon {
   align-items: center;
   gap: 8px;
   text-align: center;
-}
-.gchat-off p {
-  /* (As wide as the chat, so a longer line in another language moves nothing.) */
-  align-self: stretch;
-  margin: 0;
 }
 .gchat-turn-on {
   border: 0;
@@ -23700,6 +23744,8 @@ button.sq-tiny {
   margin: 0;
   padding: 0;
   display: grid;
+  /* (Never wider than the buttons, however long a row's words: at 320 px they stuck out 8 px, Dec 24.) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .sq-party-members li {
@@ -23748,8 +23794,25 @@ button.sq-tiny {
   gap: 2px;
 }
 .sq-party-play {
+  flex: none;
   height: 56px;
   font-size: 20px;
+}
+/* (A very short phone, 320 x 568: the card's rows and gaps closer, so PLAY keeps its height and Leave the party is on the screen; PLAY
+   gave way to a 24 px strip, Dec 24.) */
+@media (max-width: 899px) and (max-height: 600px) {
+  .fd-sheet.sq-party {
+    gap: 8px;
+    padding-top: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .sq-party-members {
+    gap: 4px;
+  }
+  .sq-party-members li {
+    min-height: 34px;
+    font-size: 15px;
+  }
 }
 .sq-test {
   display: grid;
@@ -24776,6 +24839,10 @@ button.sq-tiny {
   text-overflow: ellipsis;
   text-align: left;
 }
+/* (A fitted name is as wide as its row anyway; the cap would hide from Fit.tsx that it's too long.) */
+.fr-row-text .fr-name[data-fit] {
+  max-width: none;
+}
 .fr-status {
   font-size: 12.5px;
   color: var(--fd-muted);
@@ -24814,6 +24881,13 @@ button.sq-tiny {
   color: var(--fd-gold-ink);
   font: 800 12px/1.4 Archivo, system-ui, sans-serif;
   white-space: nowrap;
+}
+/* The friend's profile: Trade under Challenge and the friend button, the whole row. (Here, not in trade.css, which loads with the trade page.) */
+.pp-actions .pp-trade {
+  grid-column: 1 / -1;
+}
+.pp-trade .fr-badge {
+  margin-left: 2px;
 }
 /* The computer's live panel: friends online, above the live line. */
 .fr-panel-head {
@@ -24899,6 +24973,28 @@ button.sq-tiny {
   padding: 2px 2px 0;
 }
 .fr-note {
+  text-align: center;
+}
+/* Why your last tap changed nothing (said.ts): over the foot of any screen for a few seconds, a sheet's too; it moves nothing. */
+.said-note {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 1000;
+  width: max-content;
+  max-width: min(92vw, 380px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.said-note p {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--fd-line);
+  border-radius: 12px;
+  background: var(--fd-panel);
+  color: var(--fd-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font: 14px/1.3 Archivo, system-ui, sans-serif;
   text-align: center;
 }
 
@@ -26480,7 +26576,8 @@ button.sq-tiny {
        over the laptop's 340 px (Dec 17, the ranked playtest's F01): where the board is held by the window's width (960 × 1080, 1280 × 1024)
        the column is 320 px, and the panel zoomed for the window's height had 218 to 230 px of room, its coin strip's words over each
        other.) */
-    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(100cqw, 340px))));
+    --len-a: 100cqw;
+    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(var(--len-a), 340px))));
     zoom: var(--dv-k);
     grid-row: 2;
     display: flex;
@@ -26508,7 +26605,8 @@ button.sq-tiny {
        below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line). Nor
        more than the laptop's 0.92 times the column's width over its 340 px (`--es-wide`): in a 320 px column "+18 RP" ran past the edge.) */
     --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
-    --es-wide: calc(0.92px * tan(atan2(100cqw / var(--dv-k), 340px)));
+    --len-a: calc(100cqw / var(--dv-k));
+    --es-wide: calc(0.92px * tan(atan2(var(--len-a), 340px)));
     --es-fit: max(0.55px, calc(((100cqh - 84px) / var(--dv-k) - 133px) / var(--es-b)));
     --es-b: calc(372 + 44 * max(1, var(--es-rows, 1) + var(--es-foot, 0)));
   }
@@ -29542,6 +29640,7 @@ body.mo-on .mm-scrim {
 /* The panel (a phone, left of the God King): a small switch on top when there are players to show, then the scoreboard or
    the moves in the same box. */
 .bp {
+  position: relative;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -29607,6 +29706,101 @@ body.mo-on .mm-scrim {
 }
 .bp-body > .qchat {
   border-radius: 0;
+}
+/* With chat on (finding 126, Dec 24: the messages had 8 px at 390 x 664, under a second row that said "Chat" again): the chat's ⋯ stands at
+   the end of the tabs' row, whose room for it is kept on every tab, and the typing row is as low as its buttons. (The panel's chat alone:
+   a 1 v 1's is `qchat-full` too, with its own header.) */
+.bp-chat {
+  container: bp / inline-size;
+}
+.bp-chat > .bp-tabs {
+  padding-right: 34px;
+}
+.bp-chat .qchat-full .qhead-title {
+  display: none;
+}
+.bp-chat .qchat-full > .qhead {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  height: 28px;
+  padding: 0;
+  background: none;
+}
+.bp-chat .qchat-full > .qhead > .qhead-btn {
+  width: 34px;
+  height: 28px;
+}
+.bp-chat .qchat-full .qfeed {
+  padding: 3px 8px;
+}
+.bp-chat .qchat-full .qtype {
+  padding: 2px 8px;
+}
+/* (With the quick lines or the emoji open: two messages' room where the panel has it, so the champion's words stay off the tabs. The lines
+   scroll, one row of them always in view, and the typing row stays under them: it stood 96 px past the panel. On a small phone the
+   messages give way.) */
+.bp-chat .qchat-full .qfeed-wrap {
+  flex-basis: 52px;
+  overflow: hidden;
+}
+.bp-chat .qchat-full .qtype:has(> :is(.qbuttons, .chat-emo-picker)) {
+  flex-shrink: 1000;
+  min-height: 88px;
+  gap: 0;
+}
+.bp-chat .qchat-full .qtype > * {
+  flex: none;
+}
+.bp-chat .qchat-full .qtype > .qbuttons {
+  padding-block: 3px 4px;
+}
+.bp-chat .qchat-full .qtype > .qtype-row {
+  margin-top: auto;
+}
+.bp-chat .qchat-full .qtype > :is(.qbuttons, .chat-emo-picker) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* (Small phones: closer tabs. Beside a party's pawns at 320 px the tabs take the whole row, and the ⋯ the feed's corner.) */
+@container bp (max-width: 205px) {
+  .bp-chat > .bp-tabs {
+    padding-right: 28px;
+  }
+  .bp-chat .bp-tab {
+    padding: 0 4px;
+  }
+  .bp-chat .qchat-full > .qhead > .qhead-btn {
+    width: 28px;
+  }
+  .bp-chat .qchat-full .qtype {
+    padding: 2px 6px;
+  }
+}
+@container bp (max-width: 180px) {
+  .bp-chat .bp-tab {
+    padding: 0 3px;
+    font-size: 11px;
+  }
+}
+@container bp (max-width: 150px) {
+  .bp-chat > .bp-tabs {
+    gap: 0;
+    padding-inline: 1px;
+  }
+  .bp-chat .bp-tab {
+    padding: 0 2px;
+    font-size: 10px;
+  }
+  .bp-chat .qchat-full > .qhead {
+    top: 28px;
+  }
+  .bp-chat .qchat-full .qtype {
+    padding: 2px;
+  }
 }
 
 /* Full size, over the board (a tap on the panel): from the board's top (MovePanel.tsx sets it) to the screen's foot. */
@@ -29790,6 +29984,24 @@ body.mo-on .mm-scrim {
   }
   .boss-dock.dk-strip > .win-form.gk-tool {
     left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px - 94px);
+  }
+  /* (With the panel's tabs they'd lie over the tabs or the chat's ⋯, so they stand in a column at the screen's edge: beside him where the
+     board leaves a margin, a short phone, else under him. Dec 24.) */
+  .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .gk-tool {
+    --tool-top: 104px;
+    top: var(--tool-top);
+    left: min(calc(var(--dk-left, 0px) + var(--dk-w, 100%)), calc(100% - 28px));
+  }
+  .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .engine-move.gk-tool {
+    top: calc(var(--tool-top) + 30px);
+  }
+  .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .win-form.gk-tool {
+    top: calc(var(--tool-top) + 60px);
+  }
+  @media (max-height: 700px) {
+    .screen.game > .boss-dock.dk-strip:has(.bp-tabs):not(.dk-stack):not(.dk-big) > .gk-tool {
+      --tool-top: 42px;
+    }
   }
   /* (Chub & Chirp's carrot count: at the strip's top, just left of him, or of an admin's icons.) */
   .boss-dock.dk-strip > .dk-race-below {
@@ -30046,6 +30258,10 @@ body.mo-on .mm-scrim {
   }
   .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .win-form.gk-tool {
     left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 94px);
+  }
+  /* (Left of the chat's ⋯ at the end of the panel's tabs.) */
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big):has(.bp-tabs) > .gk-tool {
+    margin-left: -36px;
   }
   .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .dk-race-below {
     right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) * var(--dk-n, 1) + 8px);
@@ -31864,6 +32080,7 @@ body.mo-on .mm-scrim {
 .welcome-bar-fill {
   display: block;
   height: 100%;
+  border-radius: 4px;
   background: #f2c14e;
   transition: width 0.3s ease-out;
 }
@@ -32111,6 +32328,10 @@ body.mo-on .mm-scrim {
   padding: 0 var(--word-pad);
   font: 700 13px Archivo, system-ui, sans-serif;
 }
+/* (Its arrow, in place of its word where the row is too narrow for it: the touch rules below.) */
+.qtype-send > svg {
+  display: none;
+}
 .qtype-quick:disabled,
 .qtype-emo:disabled,
 .qtype-send:disabled {
@@ -32123,15 +32344,21 @@ body.mo-on .mm-scrim {
   vertical-align: -0.32em;
 }
 /* (A phone's chat tab: the picker in one row of eight over the field, so both fit the box's foot.) */
-.qchat-tab .qpop .qtype .chat-emo-picker {
+:is(.qchat-tab .qpop, .bp-chat .qchat-full) .qtype .chat-emo-picker {
   align-self: stretch;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 2px;
   padding: 3px;
 }
-.qchat-tab .qpop .qtype .chat-emo-pick {
+:is(.qchat-tab .qpop, .bp-chat .qchat-full) .qtype .chat-emo-pick {
   width: auto;
   height: 32px;
+}
+/* (320 px: four in a row, wide enough to tap; the rest scroll.) */
+@container bp (max-width: 205px) {
+  .bp-chat .qchat-full .qtype .chat-emo-picker {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 /* ---- A boss battle's result (Eric, Nov 7): its title in the God King's pixel type; your pawn stands beside him ---- */
 .results .boss-title {
@@ -32246,6 +32473,12 @@ body.mo-on .mm-scrim {
   left: 0;
   translate: 0 0;
   max-width: min(220px, calc(100vw - 32px));
+}
+/* (A phone: wider, so his longest lines take fewer rows and keep off the XP lines over him. Dec 24.) */
+@media (max-width: 899px) {
+  .results-duo .boss-char .bc-bubble {
+    max-width: min(320px, calc(100vw - 90px));
+  }
 }
 .results-duo .boss-char .bc-bubble::after {
   left: 40px;
@@ -33620,10 +33853,6 @@ body.mo-on .mm-scrim {
   font-size: 17px;
   padding: 3px 14px 6px;
 }
-.bl-card .qo-when {
-  font-size: 11px;
-  padding: 2px 10px;
-}
 .bl-rows {
   display: flex;
   flex-direction: column;
@@ -34523,6 +34752,11 @@ body.cs-on .mm-scrim {
   flex: none;
   min-width: 110px;
 }
+.fd-party-wait {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .fd-party-go {
   flex: 1;
   min-width: 0;
@@ -34536,6 +34770,9 @@ body.cs-on .mm-scrim {
   }
   .fd-party-leave {
     min-width: 84px;
+  }
+  .fd-party-row .fd-party-go {
+    padding-inline: 3px;
   }
 }
 .fd-party-note {
@@ -34878,6 +35115,30 @@ body.cs-on .mm-scrim {
   font-size: 16px;
   white-space: nowrap;
 }
+/* (A short phone, Dec 24: lower steps, so Play again is on the screen at 390 x 664 and 360 x 640; it ended 35 to 41 px below.) */
+@media (max-width: 899px) and (max-height: 720px) {
+  .pod-step {
+    grid-template-rows: 42px 50px 22px 18px auto;
+  }
+  .pod-pawn {
+    width: 48px;
+    height: 48px;
+  }
+  .pod-block {
+    padding-top: 4px;
+    font-size: 22px;
+    line-height: 1.1;
+  }
+  .pod-1 .pod-block {
+    height: 58px;
+  }
+  .pod-2 .pod-block {
+    height: 44px;
+  }
+  .pod-3 .pod-block {
+    height: 30px;
+  }
+}
 .pod-chart {
   position: relative;
   height: 330px;
@@ -34903,7 +35164,7 @@ body.cs-on .mm-scrim {
   position: sticky;
   top: 0;
   z-index: 2;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   border-top: 0;
   font-size: 13px;
   font-weight: 800;
@@ -34931,8 +35192,7 @@ body.cs-on .mm-scrim {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pod-num,
-.pod-right {
+.pod-num {
   text-align: right;
 }
 .pod-dot {
@@ -36039,6 +36299,7 @@ html:has(.coins-scrim) {
 .purchase-order code {
   font-size: 12px;
   color: var(--fd-text);
+  -webkit-user-select: all;
   user-select: all;
   word-break: break-all;
 }
@@ -36984,6 +37245,57 @@ body:has(.lp) {
   .qtype-send {
     height: 40px;
     --word-pad: 12px;
+  }
+  /* (A narrow field's row, a small phone's: finding 132, Dec 24, the field was 4 px wide at 320 px and Send ran off a party's. The three
+     buttons are narrower, always there, typing or not: Eric's rule, nothing hidden.) */
+  @container (max-width: 230px) {
+    .qtype-row > * {
+      --qt-b: 40px;
+      --qt-send: 37px;
+    }
+    .qtype-row > :is(.qtype-quick, .qtype-emo, .qtype-send) {
+      width: var(--qt-b);
+      margin-left: -3px;
+    }
+    .qtype-row > .qtype-send {
+      width: var(--qt-send);
+      padding: 0 2px;
+      font-size: 12px;
+    }
+    /* (Its width is set here, so no unseen English word has to keep it in another language.) */
+    .qtype-row > .qtype-send::before {
+      content: none;
+    }
+    .qtype-row > .qtype-field::placeholder {
+      font-size: clamp(8px, calc((100cqi - 13px - 2 * var(--qt-b) - var(--qt-send)) / (var(--hint) * 1.06)), 14px);
+    }
+  }
+  /* (Narrower still, 320 px or a party's: Send is its arrow, as wide as the other two; its name is still Send.) */
+  @container (max-width: 210px) {
+    .qtype-row > * {
+      --qt-b: clamp(24px, calc((100cqi - 159px) / 8 + 26px), 40px);
+      --qt-send: var(--qt-b);
+    }
+    .qtype-row > .qtype-send {
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+    .qtype-send > .fit {
+      display: none;
+    }
+    .qtype-send > svg {
+      display: block;
+    }
+  }
+  /* (A party's at 320 px, 116 px in all: every pixel left is the field's.) */
+  @container (max-width: 125px) {
+    .qtype-row > :is(.qtype-quick, .qtype-emo, .qtype-send) {
+      margin-left: -4px;
+    }
+    .qtype-row > .qtype-field {
+      padding: 0;
+    }
   }
   .qhead,
   .qchat-lobby .qhead,

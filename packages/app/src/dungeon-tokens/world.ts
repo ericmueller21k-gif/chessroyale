@@ -409,10 +409,12 @@ async function paintPickups(): Promise<HTMLCanvasElement> {
   imgs.forEach((img, k) => {
     if (!img.naturalWidth) return;
     g.drawImage(img, k * PICK_PX, 0, PICK_PX, PICK_PX);
-    g.filter = "brightness(0.55)";
     g.drawImage(img, k * PICK_PX, PICK_PX, PICK_PX, PICK_PX);
-    g.filter = "none";
   });
+  // (Darkened by a wash over what's drawn: Safari ignores a canvas's `filter`.)
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "rgba(0, 0, 0, 0.45)";
+  g.fillRect(0, PICK_PX, cv.width, PICK_PX);
   return cv;
 }
 /** A piece to pick up: its size (tiles) and how long a whole turn takes (ms). */
@@ -809,10 +811,10 @@ export class TokenWorld {
         f.img = img;
         f.h = (sq * rv.h) / 100;
         f.w = (f.h * rv.w) / rv.h;
-        f.ax = rv.footX;
+        f.flip = rv.facing === "side" && this.facing < 0;
+        f.ax = f.flip ? 1 - rv.footX : rv.footX;
         f.ay = rv.footY;
         f.z = you.z + (step >= 0 ? (rv.lift[step]! * sq) / 100 : 0);
-        f.flip = rv.facing === "side" && this.facing < 0;
         this.shade(rd.shadow, rd.shadow, f.z, false);
         e.figure(f);
         Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: rv.moveEnds });

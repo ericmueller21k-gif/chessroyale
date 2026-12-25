@@ -65,12 +65,14 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   other block stands whole, each face with its picture, down to the screen's edge; a covered side wears its own picture, its
   opposite side's mirrored, or its own front's (`world-town.ts side`). The rule is `blocks.ts nearSide` and the shader's
   `NEAR_SIDE`; a sign and a wall's lights go with their block, a block left out isn't tapped, and its home's name isn't shown.
-  Hedges and the Colosseum's ring and portal always stand (`Block.stays`).
+  Hedges always stand (`Block.stays`); the Colosseum is left out like any building (Dec 24: with the camera turned round, it hid you).
 - **Against a row, the camera turns to face it, and stays** (with the world engine only; `Town.tsx`, where `turn.aim` is called):
   stopped on a square right against a row's building (`Town3D.buildingOn`) with the row behind the camera, the base heading turns
   half round, so the camera eases round to face the row (`streetTurnMs`) and stays that way as you step away. A row behind it on
   the other side of the street turns it again. Not during a drag's look round, not while you walk, not on a home's strip, not in a
   lane one square wide.
+- **A figure turned round is mirrored about its foot** (`engine3d.ts putFig`), so it stays on its shadow; **a boss over your own pawn is
+  see-through** (`boss-body.ts`, Dec 24, [decision](../decisions/2026-12-24-boss-see-through.md)).
 - **Every figure whole on screen** (Eric, Nov 4): a boss, a bot or a sidekick fades out before the box's foot or side would cut it
   (`engine3d.ts edgeFade`, the old renderer's rule).
 - **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's
@@ -132,7 +134,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
     shader's own measure). Their shadows fade with the fog as they do (`FLAT_FS`; Eric: yes, Dec 8).
   - *The load a step at a time under the card:* the town's art, its world, the engine, each atlas page's upload, the see-through
     check, the meshes, the light bake, the GPU's meshes, the signs and the tables, each its own task (`startTown3D`, `Engine.load`;
-    the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled (Dec 9: `compileAsync`, so
+    the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled (Dec 9; Dec 24: `programsReady`, our own `compileAsync`, whose wait ends with the engine, so
     where the GPU offers KHR_parallel_shader_compile they link side by side without blocking the card), then used once in a frame
     of its own never shown, one after another, and each program's link checked once; then one frame of the town drawn under the card
     with every label and ride frame it needs (`Town3D.warmUp`). The first frame shown costs a frame.

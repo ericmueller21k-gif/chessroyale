@@ -4,6 +4,7 @@ import { capital, pieceWord, ultimate } from "../boss-words.ts";
 import { BIRDIE_BEATS, bannerLeadMs, birdieLeadMs, pieceAt, powerFxMs, trainReaches, withPiece, withoutPiece } from "@chessroyale/chess";
 import { BIRDIE_CINEMATIC, BIRDIE_SIGN } from "@chessroyale/core";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { drawAhead } from "../characters/drawn.ts";
 import { BIRDIE_CROSSING, BIRDIE_SMASH, BIRDIE_TRAIN } from "../characters/effects/birdie.ts";
 import { birdieClearLine } from "../characters/birdie-lines.ts";
 import { noteArmor, resetBirdie } from "../characters/birdie-state.ts";
@@ -381,11 +382,9 @@ const MOMENTS: Record<"trainSignal" | "trainSmash" | "trainWin" | "birdieFall", 
 
 // ---------------- Drawn ahead ----------------
 
-let warmed = false;
 /** His train, the crossing and the smash drawn ahead, and his fall's cutscene fetched and decoded, as his battle starts. */
 export function prewarmBirdie(): void {
-  if (warmed) return;
-  warmed = true;
+  if (!drawAhead("birdie")) return;
   prewarmSprite(BIRDIE_TRAIN, BIRDIE_TRAIN.anims.ride!.frames);
   for (const [name, ch] of [["birdieCrossing", BIRDIE_CROSSING], ["birdieSmash", BIRDIE_SMASH]] as const) prewarm(name, Object.entries(ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
   prewarmBirdieFall();

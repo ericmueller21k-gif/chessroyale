@@ -1,5 +1,5 @@
 import { deviceNow } from "./device-time.ts";
-import { LEAVING, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
+import { LEAVING, MATCH_LINK, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
 import { toSan, type MoveScore } from "@chessroyale/chess";
 import {
   SQUADS_PROTOCOL,
@@ -24,7 +24,7 @@ import {
   type SquadsServerMessage,
 } from "@chessroyale/chess/squads";
 import { account, playerName } from "./account.ts";
-import { MatchLink } from "./link.ts";
+import { MatchLink, ServerClock, partingWord } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { listed } from "./i18n/list.ts";
@@ -102,7 +102,7 @@ export async function squadsQueue(onBusy: (waitSeconds: number) => void, cancell
   for (;;) {
     const res = await fetch(`/api/squads/play${q.size ? `?${q}` : ""}`, { method: "POST" }).catch(() => null);
     if (cancelled()) return null;
-    if (!res) return { error: t("common.offline") };
+    if (!res) return { error: t("notices.offline") };
     const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean };
     if (body.banned) return { banned: true };
     if (body.code) return { code: body.code };
@@ -136,7 +136,7 @@ export async function squadsTestLobby(start: "votes" | "relay" | "pairs" | "fina
     if (body.code) return { code: body.code };
     return { error: res.status === 404 ? "Test lobbies are for admins." : (body.message ?? "Couldn't make a test lobby.") };
   } catch {
-    return { error: t("common.offline") };
+    return { error: t("notices.offline") };
   }
 }
 
@@ -230,7 +230,7 @@ export class SquadsClient {
   vote: NetSquadsVote | null = null;
   readonly matches = new Map<string, LocalMatch>();
   clocks: NetTeamClock[] = [];
-  placed: { squadId: number; placement: SquadsPlacement; coins: number; crates: number; recorded: boolean; why?: "daily" } | null = null;
+  placed: { squadId: number; placement: SquadsPlacement; coins: number; crates: number; recorded: boolean; why?: "daily"; underHalf?: true } | null = null;
   results: Record<number, SquadsPlacement> | null = null;
   /** What each person wears (sent once per player: the last one seen is kept). */
   readonly looks = new Map<string, ItemLook>();
@@ -284,10 +284,10 @@ export class SquadsClient {
   /** The socket to the lobby: reconnected when it drops (link.ts). */
   private readonly link = new MatchLink({
     label: "squads",
-    url: () => `${wsBase()}/api/squads/lobby/${this.code}/ws`,
+    url: () => this.url,
     opened: () => {
-      const token = squadsSeat(this.code) ?? undefined;
-      this.send({ t: "hello", v: SQUADS_PROTOCOL, token, name: playerName(), device: device(), ...(this.party && !token ? { party: this.party } : {}), look: account().profile?.locker?.look ?? {} });
+      this.clock.fresh();
+      this.send(this.hello());
     },
     message: (data) => this.onMessage(JSON.parse(data) as SquadsServerMessage),
     // (A lobby that's gone refuses every connection.)
@@ -306,7 +306,20 @@ export class SquadsClient {
   get reconnecting(): boolean {
     return this.link.down;
   }
-  private offset = 0;
+  private readonly clock = new ServerClock();
+  private get url(): string {
+    return `${wsBase()}/api/squads/lobby/${this.code}/ws`;
+  }
+  private hello(): SquadsClientMessage & { token?: string } {
+    const token = squadsSeat(this.code) ?? undefined;
+    return { t: "hello", v: SQUADS_PROTOCOL, token, name: playerName(), device: device(), ...(this.party && !token ? { party: this.party } : {}), look: account().profile?.locker?.look ?? {} };
+  }
+  /** Leave, now, or with no connection once there is one, as this seat (link.ts). */
+  private sayLeave() {
+    const hello = this.hello();
+    if (this.link.open || this.closed || !hello.token) return this.send({ t: "leave" });
+    partingWord(this.url, hello, { t: "leave" });
+  }
   private listeners = new Set<() => void>();
   private ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -334,7 +347,7 @@ export class SquadsClient {
 
   /** Server time → this device's. */
   local(t: number): number {
-    return t - this.offset;
+    return t - this.clock.offset;
   }
 
   get me() {
@@ -473,7 +486,7 @@ export class SquadsClient {
 
   /** Leave: before the lobby fills your seat is free again; after, you go (a bot takes your seat if your squad still plays). */
   leave() {
-    this.send({ t: "leave" });
+    this.sayLeave();
     this.left = true;
     forgetSquads(this.code);
     // (No reconnecting from here on: the server closes the socket, and a new hello without the seat's token would take a
@@ -489,7 +502,7 @@ export class SquadsClient {
    * recorded ("left"), then closes the socket; with no word in LEAVING.confirmWaitMs, you're simply gone.
    */
   resign() {
-    this.send({ t: "leave" });
+    this.sayLeave();
     forgetSquads(this.code);
     this.link.end();
     this.resigning = true;
@@ -621,7 +634,7 @@ export class SquadsClient {
 
   protected onMessage(msg: SquadsServerMessage) {
     // (The clock on the screen, not `deviceNow`: in the Squads tutorial both ends run on the tutorial's. A real match never runs under one: link.ts.)
-    this.offset = msg.now - Date.now();
+    this.clock.heard(msg.now, Date.now());
     switch (msg.t) {
       case "welcome":
         this.link.welcomed();
@@ -815,7 +828,7 @@ export class SquadsClient {
         break;
       }
       case "placed":
-        this.placed = { squadId: msg.squadId, placement: msg.placement, coins: msg.coins, crates: msg.crates, recorded: msg.recorded, ...(msg.why ? { why: msg.why } : {}) };
+        this.placed = { squadId: msg.squadId, placement: msg.placement, coins: msg.coins, crates: msg.crates, recorded: msg.recorded, ...(msg.why ? { why: msg.why } : {}), ...(msg.underHalf ? { underHalf: true as const } : {}) };
         break;
       case "results":
         this.results = msg.placements;
@@ -1142,7 +1155,7 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
     if (body.banned) return { banned: true };
     return body.code ? { code: body.code } : { error: fromServer(body.message) ?? t("common.partyFailed") };
   } catch {
-    return { error: t("common.offline") };
+    return { error: t("notices.offline") };
   }
 }
 
@@ -1160,13 +1173,36 @@ export class PartyClient {
   error: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
+  /** Connected and let in: until then, and while the connection's down, its people may be out of date and nothing sent arrives. */
+  live = false;
+  /** The connection dropped, or is taking MATCH_LINK.lateMs to be made: the card says "Connecting…" (one just opening says nothing). */
+  down = false;
+  private late: ReturnType<typeof setTimeout> | undefined;
   /** The server's clock less this device's (ms), from the last message: a 50 v 50 party's invites lapse by the server's time. */
   skew = 0;
   /** A 50 v 50 party's placing handled on this page (its time). */
   private placedAt: number | null = null;
-  private ws: WebSocket | null = null;
-  private retry = 0;
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The socket to the party: found dead and made again as a match's is (link.ts). */
+  private readonly socket = new MatchLink({
+    label: "party",
+    aside: true,
+    url: () => this.url,
+    opened: () => this.send(this.hello()),
+    message: (data) => this.onMessage(JSON.parse(data) as PartyServerMessage),
+    refused: async () => {
+      if ((await partyStatus(this.code, this.kind)) !== false || this.done) return false;
+      this.error = t("notices.partyClosed");
+      this.forget();
+      this.close();
+      this.emit();
+      return true;
+    },
+    changed: () => {
+      this.live = false;
+      this.down = true;
+      this.emit();
+    },
+  });
   private listeners = new Set<() => void>();
 
   constructor(
@@ -1202,33 +1238,23 @@ export class PartyClient {
 
   connect() {
     if (this.done) return;
-    const ws = new WebSocket(`${wsBase()}/api/${this.kind}/party/${this.code}/ws`);
-    this.ws = ws;
-    let opened = false;
-    ws.onopen = () => {
-      opened = true;
-      this.send({ t: "hello", v: SQUADS_PROTOCOL, token: stored(partyKey(this.code, this.kind)) ?? undefined, name: playerName(), device: device(), ...(this.kind !== "squads" ? { look: account().profile?.locker?.look ?? {} } : {}) });
-    };
-    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as PartyServerMessage);
-    ws.onclose = () => {
-      if (this.done) return;
-      const again = () => {
-        if (!this.done) this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++) * (0.5 + Math.random() / 2)); // (Random, as link.ts: a restart doesn't bring every party back at once.)
-      };
-      if (opened) return again();
-      void partyStatus(this.code, this.kind).then((open) => {
-        if (open === false) {
-          this.error = t("notices.partyClosed");
-          this.forget();
-          this.close();
-          this.emit();
-        } else again();
-      });
-    };
+    this.socket.connect();
+    this.late = setTimeout(() => {
+      if (this.live || this.done) return;
+      this.down = true;
+      this.emit();
+    }, MATCH_LINK.lateMs);
+  }
+
+  private get url(): string {
+    return `${wsBase()}/api/${this.kind}/party/${this.code}/ws`;
+  }
+  private hello(): PartyClientMessage & { token?: string } {
+    return { t: "hello", v: SQUADS_PROTOCOL, token: stored(partyKey(this.code, this.kind)) ?? undefined, name: playerName(), device: device(), ...(this.kind !== "squads" ? { look: account().profile?.locker?.look ?? {} } : {}) };
   }
 
   private send(msg: PartyClientMessage) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    this.socket.send(msg);
   }
 
   private onMessage(msg: PartyServerMessage) {
@@ -1236,7 +1262,9 @@ export class PartyClient {
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;
-        this.retry = 0; // (Not as the socket opens: one that opens to be refused would be tried again twice a second.)
+        this.live = true;
+        this.down = false;
+        this.socket.welcomed();
         store(partyKey(this.code, this.kind), msg.token);
         store(partyCurrentKey(this.kind), this.code);
         break;
@@ -1315,21 +1343,20 @@ export class PartyClient {
 
   /** Leave the party for good (this device forgets it). */
   leave() {
-    this.send({ t: "leave" });
+    const hello = this.hello();
+    if (this.socket.open || this.done || !hello.token) this.send({ t: "leave" });
+    else partingWord(this.url, hello, { t: "leave" });
     this.forget();
     this.done = true;
+    this.socket.end();
     setTimeout(() => this.close(), 150);
   }
 
   /** Close the socket. (Off to a lobby, the party keeps you as a member: "Back to your party" reconnects.) */
   close() {
     this.done = true;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    try {
-      this.ws?.close();
-    } catch {
-      // Already closed.
-    }
+    clearTimeout(this.late);
+    this.socket.dispose();
   }
 }
 

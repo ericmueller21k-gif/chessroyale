@@ -16,7 +16,7 @@ import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
 import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
-import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
+import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { AcAccept, AcExit } from "./screens/AutoChess.tsx";
@@ -54,8 +54,8 @@ import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting, type LeaveTo } from "./
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
 import { loadKeptPair, keptPairGame } from "./two-boards-kept.ts";
-import { notePair } from "./two-boards-xp.ts";
-import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
+import type { TwoBoardMatch, TwoBoardOptions } from "./two-boards.ts";
+import { onTwoBoards, startTwoBoardMatch, testOpponents } from "./two-boards-start.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry, type RunKind } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, onTowerParty, partyMates, towerParty, type PartyFloorEntry } from "./tower-party.ts";
@@ -69,7 +69,7 @@ import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
 import { handbookPathOf, leaveLink } from "./handbook/route.ts";
-import { useMedia } from "./components/QuickChat.tsx";
+import { useMedia, WIDE } from "./components/QuickChat.tsx";
 import { LobbyChat } from "./components/LobbyChat.tsx";
 import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
@@ -103,7 +103,8 @@ import { soloFormsBeaten } from "./public-profile.ts";
 import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
-import { game } from "./lazy-game.ts";
+import { championFile, useBattleChampion } from "./champion-load.ts";
+import { battleScreens, game, searchOnceDrawn } from "./lazy-game.ts";
 import { dropPlace, reloadOnTap, setPlace, setStart, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
@@ -131,8 +132,13 @@ const SquadsScreen = game.screen("SquadsScreen");
 const DashTap = game.screen("DashTap", null);
 const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
-/** A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). */
+/**
+ * A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). Drawn only in a window
+ * with its column (styles.css, .tower-side): a phone has its own list under the board, and drew this one too, out of sight (Dec 24).
+ */
 const SideTower = worded(({ match }: { match: GameView }) => {
+  const wide = useMedia(WIDE);
+  if (!wide) return null;
   const v = towerView(match);
   return (
     <>
@@ -155,13 +161,6 @@ const PlayingOut = worded(({ stage, round, exit }: { stage: number; round: numbe
   </div>
 ), ["match"]);
 
-/**
- * The 1 v 1 search starts once its stage can be drawn (Dec 21, docs/decisions/2026-12-21-duel-search-after-stage.md): the stage is in the
- * match's chunk, and a search sent before it loaded could meet a waiting opponent at once, so the versus moment (2.5 s, the server's
- * clock) ran out behind the plain loading screen and the game opened on the vote. (A chunk that won't load: the search starts anyway, as
- * before; its screen says so with Try again.)
- */
-const searchOnceDrawn = (q: DuelQueue) => void game.preload().then(() => q.start());
 /**
  * Solo play (solo.ts: the match runner, chess.js's whole game, the boss rules): loaded as play is near, or as it starts. After the
  * bosses' art it shares with the match's screens, so it isn't one long task (match-load.ts).
@@ -1097,8 +1096,8 @@ export function App() {
    * interrupted one is never a loss. Its result's Home goes back to the search's stage; its Play again is another random boss.
    */
   const bossWaitRef = useRef(false);
-  /** Into a ranked game (from the queue, or a link to it). Found while you browse: a sound and a buzz, then the stage. */
-  const joinDuel = (code: string) => {
+  /** Into a ranked game (from the queue, or `back`: your own, from a link to it or a PLAY that opened it). Found while you browse: a sound and a buzz, then the stage. */
+  const joinDuel = (code: string, back = false) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
       nav.home();
@@ -1111,7 +1110,7 @@ export function App() {
     }
     bossWaitRef.current = false;
     setDuelAway(false);
-    const d = new NetDuel(code.toUpperCase());
+    const d = new NetDuel(code.toUpperCase(), false, back);
     setDuel((old) => {
       old?.dispose();
       return d;
@@ -1180,7 +1179,7 @@ export function App() {
     const q = new DuelQueue(resume);
     q.subscribe(() => {
       const s = q.state;
-      if (s.kind === "found") joinDuel(s.code);
+      if (s.kind === "found") joinDuel(s.code, s.back);
       else if (s.kind === "refused" && s.banned) {
         setDuelQueue(null);
         setDuelAway(false);
@@ -1256,7 +1255,7 @@ export function App() {
       if (s.kind === "found") {
         duelTown.current = seat;
         setTownSearch(null);
-        joinDuel(s.code);
+        joinDuel(s.code, s.back);
       } else if (s.kind === "refused" && s.banned) {
         setTownSearch(null);
         setDuelQueue(null);
@@ -1417,7 +1416,12 @@ export function App() {
       : { page: "home" };
   /** This draw is the front door's (no match, game, queue's stage or town over it): a back step shows a page. Set as it draws. */
   const frontDoor = useRef(false);
+  /** An online game's own address while it's on screen (null: none). */
+  const gameAddress = useRef<string | null>(null);
   frontDoor.current = false;
+  /** Home itself is on screen, nothing started or on its way: a 1 v 1 whose account came late may still take you in. Set as it draws. */
+  const homeIdle = useRef(false);
+  homeIdle.current = false;
   /** Shows a step's page (the back gesture, a page's Back): that page alone, as it was. */
   const showView = (v: FrontView) => {
     const t = profileTarget();
@@ -1478,7 +1482,6 @@ export function App() {
     rememberBossPick(id);
     bossFromTown.current = id;
     townReturn.current = stand ?? { c: -1, r: -1, facing: 1, view: 0 };
-    setExitTo("town");
     prefetchBossAlone(id, account().profile?.rating ?? null);
     setShowTown(false);
     setTownSeat(null);
@@ -1514,7 +1517,6 @@ export function App() {
   const hiddenFight = (lobby: string, pass: string, seat: number, stand: Stand | null) => {
     bossFromTown.current = null;
     townReturn.current = stand ?? { c: -1, r: -1, facing: 1, view: 0 };
-    setExitTo("town");
     setShowTown(false);
     setTownSeat(null);
     setTownStand(null);
@@ -1567,7 +1569,13 @@ export function App() {
     const onPop = () => {
       stepTaken();
       // (A page layer's own step (PageLayer.tsx: the inventory, the town's pages on a computer): back closes it, and nothing under it moves.)
-      if (layerTakesPop()) return;
+      // (In a game, only the address can have moved, a window's step taken too (one open as the game was found): the game's own goes back, or
+      // a reload would open that page and leave you out of the game. Dec 24.)
+      const keepAddress = () => {
+        const at = gameAddress.current;
+        if (at && location.pathname !== at) history.replaceState(null, "", `${at}${location.search}`);
+      };
+      if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress();
       if (townSkip.current) return void (townSkip.current = false);
       // (Watching a game from the town: back is Back to town.)
       if (watchingRef.current) {
@@ -1597,6 +1605,7 @@ export function App() {
       // At the front door (Dec 3): the step's page (front-steps.ts), or the one its address opens. In a match, a queue or a game, nothing
       // moves (as before: no page shows over a game).
       if (frontDoor.current) showViewRef.current(leftover ? { page: "home" } : (viewOfStep() ?? viewOfAddress(location.pathname)));
+      else keepAddress();
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
@@ -1631,31 +1640,36 @@ export function App() {
    * with the bar on whatever page you were on.
    */
   const duelLinkUsed = useRef(false);
+  /** The account's load failed, or the splash has given up on it (account.ts): it may still come. */
+  const noAccount = !profile && config?.accounts === false;
   const linksFollowed = useRef(false);
   useEffect(() => void (linksFollowed.current = true), []);
   useEffect(() => {
     if (duelLinkUsed.current) return;
     if (duelRejoin) {
-      // (Its player's own account only: the server lets nobody else in.)
-      if (!profile) return;
+      // (Its player's own account only: the server lets nobody else in. It didn't load: home meanwhile, never the logo for good. The waiting
+      // page stays: it has its own way home.)
+      if (!profile) return void (noAccount && !keptPage(duelRejoin.code) && setRejoining(false));
       duelLinkUsed.current = true;
-      if (leftWait.current || (duelRejoin.uid && duelRejoin.uid !== profile.user.id)) return setRejoining(false);
+      // (Home by now: only from there, with nothing started. The 1 v 1 stays kept for the next time.)
+      const goneOn = () => leftWait.current || (!rejoining && !homeIdle.current);
+      if (goneOn() || (duelRejoin.uid && duelRejoin.uid !== profile.user.id)) return setRejoining(false);
       void duelStatus(duelRejoin.code).then((st) => {
-        if (leftWait.current) return;
+        if (goneOn()) return;
         if (st) heardNow();
-        if (st?.open !== false && st?.phase !== "over") joinDuel(duelRejoin.code);
+        if (st?.open !== false && st?.phase !== "over") joinDuel(duelRejoin.code, true);
         else forgetDuel(duelRejoin.code);
         setRejoining(false);
       });
     } else if (duelLinkCode) {
       duelLinkUsed.current = true;
-      joinDuel(duelLinkCode);
+      joinDuel(duelLinkCode, true);
     } else if (profile) {
       duelLinkUsed.current = true;
       const saved = savedDuelQueue();
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
-  }, [!!profile]);
+  }, [!!profile, noAccount]);
   /** Opened at /tower: the floor kept on this device is on its way back (below). */
   const [floorBack, setFloorBack] = useState(() => location.pathname === "/tower");
   /** The online game that has been on screen on this page: coming back into it is over. */
@@ -1665,6 +1679,8 @@ export function App() {
   // The page of the online game on screen, noted for coming back into it: as this page goes away, and a second into each phase (a page
   // that goes during a cut has no board to note). match-wait.tsx.
   const gameOn = match instanceof NetMatch ? match.code : match ? (isSolo(match) && match.tower ? TOWER_PAGE : null) : (squads?.code ?? (duel instanceof NetDuel ? duel.code : null));
+  // (The address a reload comes back to it by, put back when Back moves it off: onPop.)
+  gameAddress.current = match instanceof NetMatch ? `/lobby/${match.code}` : match ? (gameOn ? "/tower" : null) : squads ? `/squads/${squads.code}` : duel instanceof NetDuel ? `/1v1/${duel.code}` : duelQueue && !duel && !duelAway && !townSearch ? "/1v1" : showColosseum ? "/colosseum" : null;
   useEffect(() => {
     if (gameOn) return keepingPage(gameOn);
   }, [gameOn, match?.phase.kind, squads?.lobby?.phase]);
@@ -2193,7 +2209,7 @@ export function App() {
     setLoading(true);
     // (Solo's code, its opening library and the match's screens, each fetched once: usually here already, play was near. One that won't
     // load says so, never a screen stuck loading: Nov 25.)
-    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
+    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), battleScreens(mode === "raid" || !!opts.waiting || !!opts.dungeon)]).catch(() => null)) ?? [];
     if (!soloCode || !engines) {
       // (A dungeon minion's fight: the maze says it, `onFight`.)
       if (start && reloadToStart()) return "load";
@@ -2283,7 +2299,7 @@ export function App() {
     resuming.current = true;
     noteResuming(k.game);
     setLoading(true);
-    const loaded = await Promise.all([keptSoloOpen(k), enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null);
+    const loaded = await Promise.all([keptSoloOpen(k), enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), battleScreens(!!k.settings.raid)]).catch(() => null);
     resuming.current = false;
     noteResuming(null);
     setLoading(false);
@@ -2357,7 +2373,7 @@ export function App() {
     unlockAudio();
     setLoading(true);
     floorStarting.current = e.kept.kind ?? "solo";
-    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
+    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), battleScreens(true)]).catch(() => null)) ?? [];
     floorStarting.current = null;
     setLoading(false);
     // (The tower says so, down in its lobby: Town.tsx `floorGo`.)
@@ -2407,15 +2423,15 @@ export function App() {
     unlockAudio();
     setLoading(true);
     // (Kept, and its game ended on the server meanwhile (another device's start): dropped there, and the match starts again.)
-    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload(), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
+    const [engines, soloCode, pair] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), battleScreens(true), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
     setLoading(false);
-    if (!soloCode || !engines) {
+    if (!soloCode || !engines || !pair) {
       if (!o.fight) setError(t(KEPT_NOT_LOADED));
       return "load";
     }
     dungeonReturn.current = !!o.fight;
     const maia = soloCode.sharedMaia();
-    const tb = new TwoBoardMatch(
+    const tb = new pair.TwoBoardMatch(
       o,
       (opp, _i, kept) => {
         const m = new soloCode.SoloMatch(engines, playerName(), {
@@ -2439,13 +2455,13 @@ export function App() {
           ...kept?.settings,
         }, false, false);
         m.shareMaia(maia);
-        return soloBoard(m);
+        return pair.soloBoard(m);
       },
       () => maia.close(),
       // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
       { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
     );
-    notePair(tb, { test: soloTestGame(practiceOn()), result: soloResult, facts: (m) => soloWatch(m).facts() });
+    pair.notePair(tb, { test: soloTestGame(practiceOn()), result: soloResult, facts: (m) => soloWatch(m).facts() });
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
     tb.start();
@@ -2480,10 +2496,15 @@ export function App() {
     if (page && dungeonReturn.current) backToDungeon({ won: !!tb?.result?.won });
     else if (!page) tb?.options.onLeave?.();
   };
+  /** Your champion is in for the boss battle on screen, or there is none: no other mode waits for him, and he stays the same until its result. */
+  const championReady = useBattleChampion(
+    (!!match?.boss && !unmet(match) && match.phase.kind !== "results") || !!twoBoards,
+    match instanceof NetMatch && !!game.loaded() && !(match.phase.kind === "boss" && match.phase.intro),
+  );
   /** The battle's screens are here for the party's floor on its way in (`floorWaits`; a reload's splash), or didn't come, which its own screen says. */
   const [floorCode, setFloorCode] = useState(true);
   /** A party's floor on its way in (Dec 24): the room you stood in stays up until its battle's first picture is here, never its lobby's page. */
-  const floorWaits = match instanceof NetMatch && !!match.towerParty && !match.error && showTown && (unmet(match) || !floorCode);
+  const floorWaits = match instanceof NetMatch && !!match.towerParty && !match.error && showTown && (unmet(match) || !floorCode || !championReady);
   /**
    * Into a Battle Tower party's floor (Nov 20; tower-party.ts enterPartyFloor, the floor room's walk-in done): its match room, joined
    * with your pass and seat as a Boss Battle party's battle, the floor's settings (towerPartySettings: its bosses, its strength, the
@@ -2706,6 +2727,7 @@ export function App() {
     if (!playNear) return;
     void enginePool().catch(() => {});
     void game.preload().then(() => setScreensIn(true));
+    void championFile.load();
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);
   const lineState = useRef(inLine);
@@ -2851,7 +2873,6 @@ export function App() {
     const back = townReturn.current;
     if (back) {
       townReturn.current = null;
-      setExitTo("home");
       setGoodbyeFrom(bossFromTown.current);
       bossFromTown.current = null;
       setTownStand(back.c >= 0 ? back : null);
@@ -3196,10 +3217,10 @@ export function App() {
   // In a match (not its lobby or results): the live line says so, for friends' lists.
   setLiveBusy((!!match && !["loading", "lobby", "results"].includes(match.phase.kind)) || (!!squads && !squadsWaiting(squads.lobby)) || (!!duel && !duel.snapshot().end));
   // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`, `startedAgain`: /1v1, a reload's search or its battle starts once the account is known.)
+  const started = !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) || loading;
   setBusy(
     () =>
-      !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) ||
-      loading || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+      started || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
   );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
@@ -3280,7 +3301,7 @@ export function App() {
     if (code ? inGame.current === code : match || duel) return null;
     if (floorBack && !match) return code;
     if (code) {
-      if (!screensIn || !isIn()) return code;
+      if (!screensIn || !championReady || !isIn()) return code;
       inGame.current = code;
       return null;
     }
@@ -3754,6 +3775,7 @@ export function App() {
   // stage, the town or a screen of its own; none adds a step.
   if (!match) {
     frontDoor.current = true;
+    homeIdle.current = !started && frontView().page === "home";
     syncStep(frontView());
   }
   if (!match && handbook) {
@@ -4066,7 +4088,7 @@ export function App() {
     } else leavingSearchFirst(() => void next(() => playNow("crowd", type)));
   };
   const screen = renderPhase(match, {
-    splash: !floorCode,
+    splash: !floorCode || !championReady,
     // (Home from a match's results, or a lobby's Leave: home itself, not the Boss raid screen it may have started from.
     // Cancel in the queue goes back to where you were.)
     leave: () => {
@@ -4141,7 +4163,7 @@ export function App() {
     return match instanceof NetMatch && match.auto && (k === "loading" || k === "lobby");
   }
 
-  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor). */ splash?: boolean }) {
+  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
     const p = match.phase;
     if (actions.splash || resumingSplash(match))
       return (

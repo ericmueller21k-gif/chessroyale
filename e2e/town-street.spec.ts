@@ -515,6 +515,9 @@ test("the Battle Tower: its door opens the lobby, the clerk's card offers Start,
     await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
     await expect(door).toBeVisible({ timeout: 10_000 });
   }).toPass({ timeout: 40_000 });
+  // (Dec 24: at the doors you were drawn under a computer's screen, by the lobby's fixed view.)
+  const under = () => page.evaluate(() => (window as unknown as { __shopRide: () => { foot: [number, number] } }).__shopRide().foot[1] - document.querySelector("canvas.town-shop-canvas")!.clientHeight);
+  await expect.poll(under, { message: "your foot on screen at the doors", timeout: 5000 }).toBeLessThan(0);
   await door.getByRole("button", { name: "Go out" }).click();
   await expect(room).toHaveCount(0, { timeout: 20_000 });
   expect(errors).toEqual([]);

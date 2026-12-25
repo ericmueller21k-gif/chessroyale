@@ -666,6 +666,17 @@ describe("account API", () => {
     expect((await shopState(sql, other.id)).chat).toEqual(defaultChatPicks());
   });
 
+  it("a chat pack's lines go on with the buy, in its own transaction: no write after it to fail", async () => {
+    const sql = memorySql();
+    await ensureSchema(sql);
+    const { user } = await createGuest(sql, 1000, "Pat");
+    await setChatPicks(sql, user.id, { lines: ["gg", "wow"] });
+    const after: string[] = [];
+    const got = await buyItem({ ...sql, run: (q, ...p) => (after.push(q), sql.run(q, ...p)) }, user.id, "chat-godking", 1100);
+    expect(got.ok && got.shop.chat.lines).toEqual(["gg", "wow", "gk-crown", "gk-stand", "gk-call", "gk-long-live"]);
+    expect(after.filter((q) => /chat_picks/.test(q))).toEqual([]);
+  });
+
   it("two crates: each opens to its own items, Fischer Random included", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
