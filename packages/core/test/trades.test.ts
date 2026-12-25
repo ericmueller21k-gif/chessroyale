@@ -116,5 +116,8 @@ describe("copyHold: when a copy trades, and which rule decides", () => {
     expect(copyHold(c({ createdAt: T0 - 1 }), [], T0)).toEqual({ at: 0, why: null });
     expect(copyHold(c(), [], T0)).toEqual({ at: null, why: "given" });
     expect(copyHold(c({ createdAt: T0 - 9 * DAY, gotAt: T0 + 1 }), [], T0)).toEqual({ at: null, why: "given" });
+    // A forge used from then on, on a copy from before.
+    expect(copyHold(c({ createdAt: T0 - 9 * DAY, forgedAt: T0 }), [], T0)).toEqual({ at: null, why: "givenForged" });
+    expect(copyHold(c({ createdAt: T0 - 9 * DAY, forgedAt: T0 - 1 }), [], T0)).toMatchObject({ why: "forged" });
   });
 });

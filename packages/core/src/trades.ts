@@ -73,9 +73,9 @@ export type LockerCopy = ItemInstance & { noTrade?: true };
 
 /**
  * Why a copy can't be traded now: it never trades (a HunChess `ride`, a `starter` crate's, the Weekly `cup`'s, a `crate` whose items stay, the
- * `forgeCrate`'s, or `given` coins came before it), or it waits (`bought`: coins were bought before it came; `traded`; `forged`).
+ * `forgeCrate`'s, or `given` coins came before it, or before a forge used on it: `givenForged`), or it waits (`bought`: coins were bought before it came; `traded`; `forged`).
  */
-export type CopyWhy = "ride" | "starter" | "cup" | "crate" | "forgeCrate" | "given" | "bought" | "traded" | "forged";
+export type CopyWhy = "ride" | "starter" | "cup" | "crate" | "forgeCrate" | "given" | "givenForged" | "bought" | "traded" | "forged";
 
 /** When a copy may be traded (`at`: null never, 0 now) and what decides it (`why`: null where nothing does, and for an admin copy). */
 export interface CopyHold {
@@ -91,7 +91,7 @@ export interface CopyHold {
  * so coins bought with a card that's later disputed can't leave the game as items at once. One that came before every purchase is free.
  * A copy a forge was used on (bought with coins, maybe bought ones) waits TRACKERS.forgedTradeDays from then too, whichever wait is longer.
  * `givenAt`: when its owner was given starting coins (the server's testers.ts; null: never). A copy that came to them from then on never
- * trades.
+ * trades, nor one they used a forge on from then on.
  */
 export function copyHold(copy: TradeCopy, paid: readonly number[], givenAt: number | null = null): CopyHold {
   // (Core's `tradeable`, which every path moving an item between accounts asks (Eric, Nov 6): the Welcome Crate, its HunChess rides, the
@@ -99,6 +99,7 @@ export function copyHold(copy: TradeCopy, paid: readonly number[], givenAt: numb
   if (isAdminCopy(copy.id)) return { at: null, why: null };
   if (neverTradeable(copy)) return { at: null, why: neverWhy(copy) };
   if (givenAt !== null && Math.max(copy.createdAt, copy.gotAt ?? 0) >= givenAt) return { at: null, why: "given" };
+  if (givenAt !== null && (copy.forgedAt ?? 0) >= givenAt) return { at: null, why: "givenForged" };
   const forged = copy.forgedAt != null ? copy.forgedAt + TRACKERS.forgedTradeDays * DAY : 0;
   let last = -Infinity;
   for (const p of paid) if (p <= copy.createdAt && p > last) last = p;
@@ -280,13 +281,15 @@ export type TradeHolds = Record<string, number | null>;
 /** What decides each of those copies' holds, for the line that says why. */
 export type TradeWhys = Record<string, CopyWhy>;
 
-/** An open window's cheap check (GET /api/trades/ID/pulse): read the whole trade again only when `version` or `at` moves. */
+/** An open window's cheap check (GET /api/trades/ID/pulse): read the whole trade again only when what it says moved. */
 export interface TradePulse {
   version: number;
   status: TradeView["status"];
   /** When the trade last changed (any write: an offer, Ready, Confirm, Cancel). */
   at: number;
   ready: { me: boolean; them: boolean };
+  /** As the trade's own: they need an email address. */
+  needsEmail?: true;
   confirmed: { me: boolean; them: boolean };
   /** PAUSE_TRADES is on: the page shows its line (the review of #1439, L4). */
   paused?: boolean;

@@ -5,17 +5,15 @@ import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { salesFor } from "../src/checkout.ts";
 import {
-  answerBand,
-  buyStatus,
   creditPurchase,
   expireCheckout,
   heldTap,
   holdCount,
   openCheckouts,
-  recordCheckout,
   salesOpen,
   type PaidSession,
 } from "../src/purchases.ts";
+import { answerBand, buyStatus, recordCheckout } from "./buying.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (Coin packs are on sale in these tests unless one turns them off: PAYMENTS.live is the server's switch, off until the design's PR 12;
@@ -618,9 +616,6 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     // (No country from Cloudflare: not sold.)
     expect(await get()).toMatchObject({ line: BUY_LINES.country, askBand: false });
     expect(await get("FR")).toMatchObject({ line: BUY_LINES.country });
-    const inCanada = async (region: string) => (await call(env, "/api/buy", { cookie, country: "CA", region })).json();
-    expect(await inCanada("SK")).toMatchObject({ line: BUY_LINES.province, askBand: false });
-    expect(await inCanada("QC")).toMatchObject({ line: null, askBand: true });
 
     const band = (body: unknown, headers: Record<string, string> = asJson, country = "US") => call(env, "/api/buy/band", { method: "POST", cookie, country, headers, body: JSON.stringify(body) });
     // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
@@ -663,6 +658,25 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     expect([gb.status, await gb.json()]).toEqual([409, { message: BUY_LINES.guest }]);
     // No session at all: nothing to answer for.
     expect((await call(env, "/api/buy", { country: "US" })).status).toBe(401);
+  });
+
+  it("a province where packs aren't sold: the answer, the band and the stand-in checkout each refuse with its line, and nothing is stored", async () => {
+    const { sql, d1 } = await world();
+    const env = { DB: d1, TEST_SWITCHES: "1" };
+    const ann = await account(sql, "ann@example.com", Date.now());
+    const from = async (region: string, path: string, body?: object) => {
+      const r = await call(env, path, { cookie: `hc_session=${ann.token}`, country: "CA", region, headers: asJson, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
+      return [r.status, await r.json()];
+    };
+    const refused = [409, { message: BUY_LINES.province }];
+    expect(await from("SK", "/api/buy")).toMatchObject([200, { line: BUY_LINES.province, askBand: false }]);
+    expect(await from("SK", "/api/buy/band", { band: "18+" })).toEqual(refused);
+    expect(await bandOf(sql, ann.id)).toEqual({ buy_band: null, buy_band_at: null });
+    // (The band answered in another province: only the province stops the checkout.)
+    expect(await from("QC", "/api/buy/band", { band: "18+" })).toMatchObject([200, { line: null }]);
+    expect(await from("SK", "/api/buy/fake", { pack: "coins-200" })).toEqual(refused);
+    expect(await purchases(sql)).toEqual([]);
+    expect(await from("QC", "/api/buy/fake", { pack: "coins-200" })).toMatchObject([200, { coins: 200 }]);
   });
 
   it("while packs aren't on sale: GET /api/buy says so on every pack, and the band isn't taken (the probe's production: TEST_SWITCHES on doesn't change it)", async () => {

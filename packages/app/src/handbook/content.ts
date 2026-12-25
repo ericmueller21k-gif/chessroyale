@@ -54,6 +54,7 @@ import {
   bonusOddsLine,
   fischerOdds,
   isPrize,
+  crateDef,
   itemDef,
   itemColor,
   BOSS_CRATES,
@@ -215,6 +216,14 @@ const n = (x: number, word: string, plural = `${word}s`) => `${num(x)} ${x === 1
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 /** "a", "a and b", "a, b and c" ("or" with `word`). */
 const list = (xs: readonly string[], word = "and") => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} ${word} ${xs.at(-1)}`);
+/** The crates whose items never trade, with the ones that do all the same (TRADES.lockedCrates, lockedCratesExcept): " the Claus Crate's items other than Santa's Board,". */
+const lockedCrateWords = () =>
+  TRADES.lockedCrates
+    .map((id) => {
+      const but = (crateDef(id)?.items ?? []).filter((def) => TRADES.lockedCratesExcept.includes(def)).map((def) => itemDef(def)?.name ?? def);
+      return ` the ${crateDef(id)?.name ?? id}'s items${but.length ? ` other than ${list(but)}` : ""},`;
+    })
+    .join("");
 const lockoutWords = (min: number) => (min >= 60 && min % 60 === 0 ? n(min / 60, "hour") : n(min, "minute"));
 
 // ---------------- The sections ----------------
@@ -649,7 +658,7 @@ function trades(src: HandbookSources): HandbookSection {
 - **A new account can trade ${n(T.newAccountDays, "day")} after it's made.**
 - **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Each item that's waiting shows its day in the trade, and tapping it says why it waits.
 - **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address or a Google account is added to yours.
-- **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? " the Welcome Chest's items," : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize, the Claus Crate's items other than Santa's Board, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
+- **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? " the Welcome Chest's items," : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize,${lockedCrateWords()} and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
 - **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
 `,
   };

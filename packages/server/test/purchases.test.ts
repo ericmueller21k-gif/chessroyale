@@ -6,7 +6,8 @@ import { PAYMENTS, shopItem, spendPlan, type SpendPlan } from "@chessroyale/core
 import { buyItem, createGuest, d1Sql, ensureSchema, grantReward, schemaParts, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, backfillLedger, cond, leg, ledgerAccount, ledgerCheck, ledgerMismatches, opStatements, spendLegs } from "../src/ledger.ts";
-import { answerBand, applySpend, coinSplit, coinState, creditOpId, creditPurchase, eraseOldSales, recordCheckout, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
+import { applySpend, coinSplit, coinState, creditOpId, creditPurchase, eraseOldSales, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
+import { answerBand, recordCheckout } from "./buying.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**

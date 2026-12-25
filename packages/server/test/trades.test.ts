@@ -8,7 +8,8 @@ import { applyOp, cond, deleteItems, ledgerAccount, ledgerCheck, ledgerMismatche
 import { REVERSAL_LINES, REVERSE_ACTION, oneSided, reversalOpId, reversalPlan, reverseTrade, sideTallies } from "../src/trade-reversal.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { block, removeFriend } from "../src/friends.ts";
-import { chargeback, refundCoins, orderNumber, creditPurchase, recordCheckout, answerBand } from "../src/purchases.ts";
+import { chargeback, refundCoins, orderNumber, creditPurchase } from "../src/purchases.ts";
+import { recordCheckout, answerBand } from "./buying.ts";
 import {
   cancelTrade,
   confirmTrade,
@@ -1309,13 +1310,19 @@ describe("coins below zero, and a new account", () => {
     }
   });
 
-  it("a friend with no email on their account: the trade says they need one", async () => {
+  it("a friend with no email on their account: the trade and its pulse say they need one, until they add it", async () => {
     const { sql, ids } = await world();
     const [ann, bo] = ids as [string, string];
     await befriend(sql, ann, bo);
     await sql.run("UPDATE users SET email = NULL, google_sub = 'g-bo' WHERE id = ?", bo);
     // (The switch is off, and an admin is known by its email here: the context says both are.)
-    expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: true, trade: { needsEmail: true, ready: { them: false } } });
+    const t = await openTrade(sql, ann, bo, ctx());
+    expect(t).toMatchObject({ ok: true, trade: { needsEmail: true, ready: { them: false } } });
+    if (!t.ok) return;
+    const said = async (who: string) => [(await oneTrade(sql, who, t.trade.id, T0))!.trade.needsEmail, (await tradePulse(sql, who, t.trade.id, T0))!.needsEmail];
+    expect([await said(ann), await said(bo)]).toEqual([[true, true], [undefined, undefined]]);
+    await sql.run("UPDATE users SET email = 'bo@example.com' WHERE id = ?", bo);
+    expect(await said(ann)).toEqual([undefined, undefined]);
   });
 });
 
@@ -1341,6 +1348,12 @@ describe("an account given starting coins", () => {
     const locker = Object.fromEntries((await lockerState(sql, ann)).items.map((i) => [i.id, i]));
     expect([before, after, got].map((id) => locker[id]!.noTrade)).toEqual([undefined, true, true]);
     expect(Object.keys(locker[after]!)).not.toContain("given");
+    // A forge used from then on on one it had before: that one never trades either.
+    await sql.run("UPDATE items SET forged_at = ? WHERE id = ?", T0 - 2 * DAY, before);
+    expect(await oneTrade(sql, ann, t.trade.id, later)).toMatchObject({ holds: { [before]: null }, whys: { [before]: "givenForged" } });
+    expect((await lockerState(sql, ann)).items.find((i) => i.id === before)!.noTrade).toBe(true);
+    await sql.run("UPDATE items SET forged_at = ? WHERE id = ?", T0 - 3 * DAY, before);
+    expect((await lockerState(sql, ann)).items.find((i) => i.id === before)!.noTrade).toBeUndefined();
     // Off the list, its copies stay as they were; the one from before goes through.
     await sql.run("DELETE FROM testers");
     expect((await oneTrade(sql, ann, t.trade.id, later))!.holds).toEqual({ [after]: null, [got]: null });

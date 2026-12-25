@@ -368,7 +368,7 @@ export const salesOpen = (env: { SALES_TEST?: string }): boolean => PAYMENTS.liv
  * The facts core's buyAnswer needs, from the account as stored now (never a session's view of it), the request's country, whether
  * PAUSE_PAYMENTS is on (the caller's `isPaused(env, "payments")`: this file has no env) and whether packs are on sale (`salesOpen`).
  */
-const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, onSale: boolean, region: string | null = null): BuyFacts => ({
+const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, onSale: boolean, region: string | null): BuyFacts => ({
   onSale,
   signedIn: !!row && !buyRefusal(row),
   paused,
@@ -385,10 +385,10 @@ const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, on
 
 /**
  * May this account buy now, and if not, the exact greyed line (GET /api/buy; PR 7's coin screen renders it as it is: core's
- * BuyStatus). `country`: the request's (`request.cf.country`); unknown is not sold. `region`: its region there, unknown decides nothing. `paused`: PAUSE_PAYMENTS is on (every route that
+ * BuyStatus). `country`: the request's (`request.cf.country`); unknown is not sold. `region`: its region there, unknown decides nothing (required here and below, as `paused` is, so the typecheck makes every caller say). `paused`: PAUSE_PAYMENTS is on (every route that
  * answers about buying passes `isPaused(env, "payments")`). `onSale`: the switch (`salesOpen(env)`).
  */
-export async function buyStatus(sql: Sql, userId: string, country: string | null, now: number, paused = false, onSale = PAYMENTS.live, region: string | null = null): Promise<BuyStatus> {
+export async function buyStatus(sql: Sql, userId: string, country: string | null, now: number, paused = false, onSale = PAYMENTS.live, region: string | null): Promise<BuyStatus> {
   return buyAnswer(factsOf(await readBuyRow(sql, userId, now), country, paused, onSale, region), now);
 }
 
@@ -407,7 +407,7 @@ export async function answerBand(
   now: number,
   paused = false,
   onSale = PAYMENTS.live,
-  region: string | null = null,
+  region: string | null,
 ): Promise<{ ok: true; status: BuyStatus } | { ok: false; message: string }> {
   if (!isBuyBand(answer)) return { ok: false, message: BUY_LINES.answer };
   const row = await readBuyRow(sql, userId, now);
@@ -536,7 +536,7 @@ export async function recordCheckout(
   // (Required since PR 8, so the typecheck makes every caller say: `isPaused(env, "payments")`.)
   paused: boolean,
   onSale = PAYMENTS.live,
-  region: string | null = null,
+  region: string | null,
 ): Promise<CheckoutAnswer> {
   const pack = packOf(packId);
   if (!pack) return { ok: false, message: BUY_LINES.noPack };
@@ -1034,7 +1034,7 @@ export async function fakeCheckout(
   country: string | null,
   paused: boolean,
   onSale: boolean,
-  region: string | null = null,
+  region: string | null,
 ): Promise<{ ok: true; coins: number; first: boolean } | { ok: false; message: string }> {
   const session = `fake_${newId()}`;
   const made = await recordCheckout(sql, user, packId, session, now, country, paused, onSale, region);

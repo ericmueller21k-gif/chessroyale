@@ -134,6 +134,9 @@ interface TradeRow {
   ended_at: number | null;
   /** 1 while that person's coins are below zero: they aren't Ready, whatever they pressed (isReady). */
   a_low: number;
+  /** 1 while that person's account has no email address (needsEmail). */
+  a_no_email: number;
+  b_no_email: number;
   b_low: number;
 }
 interface CopyRow {
@@ -160,7 +163,8 @@ const party = (sql: Sql, id: string) =>
      FROM users u WHERE u.id = ?`,
     id,
   );
-const TRADE = `SELECT t.*, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.a AND coins < 0) AS a_low, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.b AND coins < 0) AS b_low FROM trades t`;
+const TRADE = `SELECT t.*, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.a AND coins < 0) AS a_low, EXISTS (SELECT 1 FROM wallets WHERE user_id = t.b AND coins < 0) AS b_low,
+  EXISTS (SELECT 1 FROM users WHERE id = t.a AND email IS NULL) AS a_no_email, EXISTS (SELECT 1 FROM users WHERE id = t.b AND email IS NULL) AS b_no_email FROM trades t`;
 const tradeRow = (sql: Sql, id: string) => sql.first<TradeRow>(`${TRADE} WHERE id = ?`, id);
 const areFriends = async (sql: Sql, a: string, b: string) => !!(await sql.first("SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?", a, b));
 /** What an account's copies' holds depend on besides the copy (core copyHold): each paid coin purchase's time, and when it was given starting coins. */
@@ -202,6 +206,8 @@ const sideOf = (t: TradeRow, me: string): "a" | "b" | null => (t.a === me ? "a" 
 const other = (s: "a" | "b") => (s === "a" ? "b" : "a");
 /** Whether a side is Ready on the trade as it stands: pressed on this version, and its coins not below zero. */
 const isReady = (t: TradeRow, x: "a" | "b") => t[`${x}_ready`] === t.version && !t[`${x}_low`];
+/** Whether a side of an open trade has no email address on its account: the one need of a friend's that's said (TradeView, TradePulse). */
+const needsEmail = (t: TradeRow, x: "a" | "b", open: boolean) => (open && t[`${x}_no_email`] ? { needsEmail: true as const } : {});
 
 /** Why this person can't trade with that one (the switch, signed in, friends, neither closed, banned or a resident), or null. */
 async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: TradeCtx): Promise<{ message: string; status: number } | null> {
@@ -264,7 +270,7 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
     give: rows.filter((r) => r.from_user === me).map(item),
     get: rows.filter((r) => r.from_user !== me).map(item),
     ready: { me: ready(s), them: ready(o) },
-    ...(open && them && !them.email ? { needsEmail: true as const } : {}),
+    ...needsEmail(t, o, open),
     confirmed: { me: ok(s), them: ok(o) },
     final: ready(s) && ready(o),
     started: s === "a",
@@ -346,6 +352,7 @@ export async function tradePulse(sql: Sql, userId: string, id: string, now: numb
     status: t.status === "open" && !open ? "expired" : t.status,
     at: t.updated_at,
     ready: { me: ready(s), them: ready(o) },
+    ...needsEmail(t, o, open),
     confirmed: { me: ok(s), them: ok(o) },
   };
 }

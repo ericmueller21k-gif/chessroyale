@@ -13,6 +13,7 @@ import {
   type ItemInstance,
   type TradeHolds,
   type TradeItem,
+  type TradePulse,
   type TradeView,
   type TradeWhys,
   type TraderHold,
@@ -63,6 +64,7 @@ const WHY = {
   traded: "trades.whyTraded",
   forged: "trades.whyForged",
   given: "trades.whyGiven",
+  givenForged: "trades.whyGivenForged",
   ride: "trades.whyRide",
   starter: "trades.whyStarter",
   cup: "trades.whyCup",
@@ -197,6 +199,17 @@ export interface TradePageProps {
   /** The player backed out of this version's "Check your trade": it stays closed on this device even if the un-Ready was refused. */
   finalClosed?: boolean;
 }
+
+/** Whether the pulse differs from the trade on screen, so the whole trade is read again. */
+export const pulseMoved = (p: TradePulse, now: TradeView, paused: boolean): boolean =>
+  p.version !== now.version ||
+  p.status !== now.status ||
+  p.ready.me !== now.ready.me ||
+  p.ready.them !== now.ready.them ||
+  !!p.needsEmail !== !!now.needsEmail ||
+  p.confirmed.me !== now.confirmed.me ||
+  p.confirmed.them !== now.confirmed.them ||
+  !!p.paused !== paused;
 
 /** The line under the sides: how the trade ended, the pause, your own hold, what your friend has to do, or how it goes. */
 export function pageLine(trade: TradeView, paused: boolean, hold: string | null): string {
@@ -392,7 +405,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
     };
   }, [id]);
   // (The pulse: one row every TRADES.pollMs; the whole trade is read again only when it differs from what's on screen (its version, where
-  // it stands, who's Ready or confirmed). Not while the tab is hidden, nor once it's ended.)
+  // it stands, who's Ready or confirmed, a friend's missing email: pulseMoved). Not while the tab is hidden, nor once it's ended.)
   const status = read?.trade.status;
   useEffect(() => {
     if (status && status !== "open") return;
@@ -402,15 +415,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
         const p = await tradePulse(id);
         const now = shown.current;
         if (!now) return;
-        const moved =
-          p.version !== now.version ||
-          p.status !== now.status ||
-          p.ready.me !== now.ready.me ||
-          p.ready.them !== now.ready.them ||
-          p.confirmed.me !== now.confirmed.me ||
-          p.confirmed.them !== now.confirmed.them ||
-          !!p.paused !== shownPaused.current;
-        if (moved) void load();
+        if (pulseMoved(p, now, shownPaused.current)) void load();
       } catch {
         // Offline for a moment: the next pulse asks again.
       }

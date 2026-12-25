@@ -3,7 +3,8 @@ import { BUY_LINES, PAYMENTS, REFUND_LINES, keyPrice, taxBack } from "@chessroya
 import { buyKey, createGuest, createSession, ensureSchema, sessionsEndedSoFar, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
-import { answerBand, chargeback, claimRefund, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds, type SendRefund } from "../src/purchases.ts";
+import { chargeback, claimRefund, creditPurchase, orderNumber, refundCoins, retryRefunds, stuckRefunds, type SendRefund } from "../src/purchases.ts";
+import { answerBand, recordCheckout } from "./buying.ts";
 import { checkoutKey, formBody, forgetTax, isTestKey, paidSession, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -1112,13 +1113,13 @@ describe("test payments for admins only (Dec 13: PAYMENTS.live stays off; a test
     const admin = await account(sql, "eric@example.com", now);
     const player = await account(sql, "ann@example.com", now);
     const e = { DB: d1, ...env, ADMIN_EMAILS: "eric@example.com", TEST_SWITCHES: "1" };
-    const call = async (path: string, who: { token: string }, body?: unknown, over: object = {}) => {
+    const call = async (path: string, who: { token: string }, body?: unknown, over: object = {}, cf: object = { country: "US" }) => {
       const request = new Request(`${ORIGIN}${path}`, {
         method: body === undefined ? "GET" : "POST",
         body: body === undefined ? undefined : JSON.stringify(body),
         headers: { "content-type": "application/json", origin: ORIGIN, cookie: `hc_session=${who.token}` },
       });
-      Object.defineProperty(request, "cf", { value: { country: "US" } });
+      Object.defineProperty(request, "cf", { value: cf });
       const res = (await handleAccountApi(request, { ...e, ...over } as never, stripe.fetcher))!;
       return { status: res.status, body: (await res.json()) as Record<string, unknown> };
     };
@@ -1129,6 +1130,8 @@ describe("test payments for admins only (Dec 13: PAYMENTS.live stays off; a test
     expect((await call("/api/buy/band", player, { band: "18+" })).status).toBe(409);
     const pay = { pack: "coins-200", cents: 199, request: "req-api-00001" };
     expect(await call("/api/buy/checkout", player, pay)).toEqual({ status: 409, body: { message: BUY_LINES.notOnSale } });
+    // Nor is Stripe asked from a province where packs aren't sold.
+    expect(await call("/api/buy/checkout", admin, pay, {}, { country: "CA", regionCode: "SK" })).toEqual({ status: 409, body: { message: BUY_LINES.province } });
     expect(stripe.calls("POST", "/v1/checkout/sessions")).toEqual([]);
     const made = await call("/api/buy/checkout", admin, pay);
     expect(made).toMatchObject({ status: 200, body: { url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) } });
