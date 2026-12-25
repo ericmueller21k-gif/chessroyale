@@ -29,7 +29,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build -w maia-worker && (cd packages/app && npx vite build)
-      - run: npx playwright test e2e/webkit-ends.spec.ts --project phone --retries 0 --trace off --reporter=list
+      - run: npx playwright test -c playwright.webkit.config.ts e2e/webkit-ends.spec.ts --project phone --retries 0 --trace off --reporter=list
         env:
           HOME: /root
       - if: ${{ always() }}

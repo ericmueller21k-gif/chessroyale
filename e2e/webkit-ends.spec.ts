@@ -38,7 +38,7 @@ test("the end pages in WebKit and Chromium", async ({ baseURL }) => {
   for (const c of [...TOWER, ...RAID].filter((c) => !process.env.ONLY || process.env.ONLY.split(",").includes(`${c[0]}-${c[1]}`))) {
     const [a, b] = await Promise.all([look(cr, "chromium", c), look(wk, "webkit", c)]);
     const at = `${c[0]} ${c[1]}x${c[2]}`;
-    console.log("L", at, "\n   chromium", JSON.stringify(a.seen), "\n   webkit  ", JSON.stringify(b.seen));
+    console.log("L", wk.browserType().name(), wk.version(), at, "\n   chromium", JSON.stringify(a.seen), "\n   webkit  ", JSON.stringify(b.seen));
     if (b.old) console.log("L CONTROL, the old formula at 320:", "\n   chromium", JSON.stringify(a.old), "\n   webkit  ", JSON.stringify(b.old));
     for (const k of ["duo", "column"] as const) if (Math.abs((a.seen[k] ?? 0) - (b.seen[k] ?? 0)) > 0.01) bad.push(`${at}: ${k} ${a.seen[k]} / ${b.seen[k]}`);
     for (const k of ["pawn", "lineup", "boss"] as const) for (const i of [2, 3]) if (Math.abs((a.seen[k]?.[i] ?? 0) - (b.seen[k]?.[i] ?? 0)) > 2) bad.push(`${at}: ${k}'s ${i === 2 ? "width" : "height"} ${a.seen[k]?.[i]} / ${b.seen[k]?.[i]}`);
