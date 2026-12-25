@@ -40,8 +40,8 @@ export interface Row {
   body?: Record<string, unknown>;
   ok?: number;
   others?: Answer;
-  /** Whose session, when not an ordinary player's ("boss": an admin's; friend trades are the admins' alone until TRADES.enabled). */
-  by?: "boss";
+  /** Whose session, when not an ordinary player's ("boss": an admin's; "trader": an admin's until TRADES.enabled, then a player's past the waits). */
+  by?: "boss" | "trader";
   /** Sent as a form (the admin pages'). */
   form?: true;
   /** By the field's name; "?name" is in the address. */
@@ -265,23 +265,23 @@ export const ROUTES: Row[] = [
 
   // ---------------- Trades ----------------
   { method: "GET", path: "/api/trades", who: "player" },
-  { method: "POST", path: "/api/trades", who: "player", by: "boss", body: { with: "@ann" }, ok: 403, fields: { with: field("a friend's id", refused(NOT_TEXT, 400, "Bad request")) } },
-  { method: "GET", path: "/api/trades/:trade", who: "owner", by: "boss", others: [404, TRADE_LINES.gone] },
-  { method: "GET", path: "/api/trades/:trade/pulse", who: "owner", by: "boss", others: [404, TRADE_LINES.gone] },
+  { method: "POST", path: "/api/trades", who: "player", by: "trader", body: { with: "@ann" }, ok: 403, fields: { with: field("a friend's id", refused(NOT_TEXT, 400, "Bad request")) } },
+  { method: "GET", path: "/api/trades/:trade", who: "owner", by: "trader", others: [404, TRADE_LINES.gone] },
+  { method: "GET", path: "/api/trades/:trade/pulse", who: "owner", by: "trader", others: [404, TRADE_LINES.gone] },
   {
-    method: "PUT", path: "/api/trades/:trade", who: "owner", by: "boss", body: { version: "@tradeVersion", give: [], get: [] }, others: [404, TRADE_LINES.gone],
+    method: "PUT", path: "/api/trades/:trade", who: "owner", by: "trader", body: { version: "@tradeVersion", give: [], get: [] }, others: [404, TRADE_LINES.gone],
     fields: {
       give: field("a list of your copies' ids (null: none)", unread([null]), refused([true, 5, "x", {}, [5]], 400, null)),
       get: field("a list of your friend's copies' ids (null: none)", unread([null]), refused([true, 5, "x", {}, [5]], 400, null)),
       version: field("the version on screen", refused([...NOT_A_NUMBER, 1.5, 99], 409, null)),
     },
   },
-  { method: "POST", path: "/api/trades/:trade/ready", who: "owner", by: "boss", body: { version: "@tradeVersion", ready: false }, others: [404, TRADE_LINES.gone], fields: { version: field("the version on screen", refused([...NOT_A_NUMBER, 1.5, 99], 409, null)) } },
-  { method: "POST", path: "/api/trades/:trade/confirm", who: "owner", by: "boss", body: { version: "@tradeVersion" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { version: field("the version you see", refused([...NOT_A_NUMBER, 0, -1, 1.5, 99, TOO_BIG], 409, null)) } },
+  { method: "POST", path: "/api/trades/:trade/ready", who: "owner", by: "trader", body: { version: "@tradeVersion", ready: false }, others: [404, TRADE_LINES.gone], fields: { version: field("the version on screen", refused([...NOT_A_NUMBER, 1.5, 99], 409, null)) } },
+  { method: "POST", path: "/api/trades/:trade/confirm", who: "owner", by: "trader", body: { version: "@tradeVersion" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { version: field("the version you see", refused([...NOT_A_NUMBER, 0, -1, 1.5, 99, TOO_BIG], 409, null)) } },
   // (No check is due on it, so each answers that: the code itself is trades.test.ts's.)
-  { method: "POST", path: "/api/trades/:trade/code", who: "owner", by: "boss", body: {}, others: [404, TRADE_LINES.gone], ok: 409 },
-  { method: "POST", path: "/api/trades/:trade/check", who: "owner", by: "boss", body: { code: "123456" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { code: field("the emailed code", refused([5, "x"], 409, TRADE_LINES.noCheck)) } },
-  { method: "POST", path: "/api/trades/:trade/cancel", who: "owner", by: "boss", body: {}, others: [404, TRADE_LINES.gone] },
+  { method: "POST", path: "/api/trades/:trade/code", who: "owner", by: "trader", body: {}, others: [404, TRADE_LINES.gone], ok: 409 },
+  { method: "POST", path: "/api/trades/:trade/check", who: "owner", by: "trader", body: { code: "123456" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { code: field("the emailed code", refused([5, "x"], 409, TRADE_LINES.noCheck)) } },
+  { method: "POST", path: "/api/trades/:trade/cancel", who: "owner", by: "trader", body: {}, others: [404, TRADE_LINES.gone] },
 
   // ---------------- Solo games: results, XP, boss tokens, quests, the tutorials ----------------
   {

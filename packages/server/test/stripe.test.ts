@@ -13,7 +13,7 @@ import { memoryDb } from "./memory-db.ts";
 /**
  * Stripe in test mode (Dec 13, payments PR 8; stripe.ts, checkout.ts; docs/decisions/2026-12-13-stripe-test-mode.md). No Stripe key
  * here: a fake Stripe answers with recorded Stripe-shaped payloads (the API's own field names), and the webhook's events are signed as
- * Stripe signs them. PAYMENTS.live stays as it is (off): the checkout's own tests pass `onSale` as the route would for an admin with a
+ * Stripe signs them. PAYMENTS.live is set by the tests it matters to: the checkout's own tests pass `onSale` as the route would for an admin with a
  * test key.
  */
 
@@ -1255,11 +1255,16 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
   });
 });
 
-describe("test payments for admins only (Dec 13: PAYMENTS.live stays off; a test key sells to ADMIN_EMAILS)", () => {
-  afterEach(() => forgetSecrets());
+describe("test payments for admins only (Dec 13: a test key sells to ADMIN_EMAILS, whatever PAYMENTS.live says)", () => {
+  const set = PAYMENTS.live;
+  const live = (on: boolean) => void ((PAYMENTS as { live: boolean }).live = on);
+  afterEach(() => {
+    live(set);
+    forgetSecrets();
+  });
 
-  it("salesFor: live off: a test key sells to admins only, a live key to nobody; no key: the stand-in's test servers", () => {
-    expect(PAYMENTS.live).toBe(false);
+  it("salesFor: live off: a test key sells to admins only, a live key to nobody; no key: the stand-in's test servers. On: a live key to everyone, a test key still to admins only", () => {
+    live(false);
     expect(isTestKey(KEY)).toBe(true);
     expect(salesFor({ STRIPE_SECRET_KEY: KEY }, true)).toBe(true);
     expect(salesFor({ STRIPE_SECRET_KEY: KEY }, false)).toBe(false);
@@ -1267,6 +1272,11 @@ describe("test payments for admins only (Dec 13: PAYMENTS.live stays off; a test
     expect(salesFor({ STRIPE_SECRET_KEY: KEY, SALES_TEST: "1" }, false)).toBe(false);
     expect(salesFor({ SALES_TEST: "1" }, false)).toBe(true);
     expect(salesFor({}, true)).toBe(false);
+    live(true);
+    for (const admin of [true, false]) {
+      expect(salesFor({ STRIPE_SECRET_KEY: "sk_live_51RealKey" }, admin)).toBe(true);
+      expect(salesFor({ STRIPE_SECRET_KEY: KEY }, admin)).toBe(admin);
+    }
   });
 
   it("the API: an admin sees test mode and gets Stripe's page; a player sees packs not on sale and Stripe is never asked; the stand-in is gone", async () => {
@@ -1299,8 +1309,13 @@ describe("test payments for admins only (Dec 13: PAYMENTS.live stays off; a test
     const made = await call("/api/buy/checkout", admin, pay);
     expect(made).toMatchObject({ status: 200, body: { url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) } });
     expect(await call("/api/buy/checkout", admin, { ...pay, cents: 99 })).toEqual({ status: 409, body: { message: BUY_LINES.priceChanged, reload: true } });
-    // A live key with PAYMENTS.live off sells to nobody, admins included.
-    expect((await call("/api/buy", admin, undefined, { STRIPE_SECRET_KEY: "sk_live_51RealKey" })).body).toMatchObject({ line: BUY_LINES.notOnSale, testMode: false });
+    // A live key with PAYMENTS.live off sells to nobody, admins included; on, to everyone (a test key still to admins only).
+    const real = { STRIPE_SECRET_KEY: "sk_live_51RealKey" };
+    live(false);
+    for (const who of [admin, player]) expect((await call("/api/buy", who, undefined, real)).body).toMatchObject({ line: BUY_LINES.notOnSale, testMode: false });
+    live(true);
+    for (const who of [admin, player]) expect((await call("/api/buy", who, undefined, real)).body).toMatchObject({ line: null, testMode: false });
+    expect((await call("/api/buy", player)).body).toMatchObject({ line: BUY_LINES.notOnSale });
     // With a key, the stand-in checkout isn't there (TEST_SWITCHES or not).
     expect((await call("/api/buy/fake", admin, { pack: "coins-200" })).status).toBe(404);
     // No key at all: no Stripe here.

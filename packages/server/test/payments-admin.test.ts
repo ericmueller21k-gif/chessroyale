@@ -519,7 +519,7 @@ describe("the page: admins only, its actions from the page only", () => {
     const ann = await signedIn(w.sql, "ann@example.com", now - 30 * DAY);
     const bo = await signedIn(w.sql, "bo@example.com", now - 30 * DAY);
     await w.sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, 1), (?, ?, 1)", ann.id, bo.id, bo.id, ann.id);
-    // Ann's hat, from a crate, given to Bo in a trade both confirmed (both admins: TRADES.enabled is off until launch).
+    // Ann's hat, from a crate, given to Bo in a trade both confirmed (both admins, so it goes through with TRADES.enabled on or off).
     const ctx: TradeCtx = { now, sessionAt: now - 7 * DAY, isAdmin: () => true };
     /** A copy in `user`'s locker, from a crate. */
     const copyFor = async (user: string, def: string) => {

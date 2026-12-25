@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { finishTutorial, startTutorial } from "../src/tutorial.ts";
-import { CRATES, GLOBAL_CHAT, SHOP_ITEMS, championPrice, floorTickets } from "@chessroyale/core";
+import { CRATES, GLOBAL_CHAT, SHOP_FREE, SHOP_ITEMS, championPrice, floorTickets } from "@chessroyale/core";
 import {
   DELETED_ID,
   buyItem,
@@ -84,8 +84,9 @@ async function world() {
   await recordResult(sql, a.id, { mode: "boss", online: false, placement: 1, players: 20 }, T0 + 2);
   await recordResult(sql, bo.user.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "ABCDE" }, T0 + 1);
   // The shop, the locker, coins and crates.
-  await grantReward(sql, a.id, 50, 2);
   const pack = SHOP_ITEMS.find((i) => i.slot === "chat" && !i.starter)!;
+  // (50 left after the pack, free or not.)
+  await grantReward(sql, a.id, 50 + (SHOP_FREE ? 0 : pack.price), 2);
   expect((await buyItem(sql, a.id, pack.id, T0 + 3)).ok).toBe(true);
   await setChatPicks(sql, a.id, { emoji: null });
   // (A crate takes one you hold and a key since Nov 9.)

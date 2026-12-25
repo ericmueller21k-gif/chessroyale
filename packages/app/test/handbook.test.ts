@@ -23,7 +23,7 @@ const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.b
 
 describe("the Handbook's contents", () => {
   it("Chess first comes first, then the modes, bosses, fair play, crates, XP, prices and refunds; the privacy policy, the terms and Contact close it", () => {
-    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", ...(TRADES.enabled ? ["trades"] : []), "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
   it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2) and AntiCheat's two points under their own headings (Dec 3: the landing's Read more opens them), at most 410 words, and names no engine or signal", () => {
@@ -85,7 +85,11 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
   it("no engine internals: no engine names (but the credits), depths, thresholds or which device checks a move", () => {
     expect(own).not.toMatch(/Maia|Stockfish|centipawn|depth|nodes|temperature|threshold|handover|judge/i);
     // (A device is named only as cheating: another device's help. Crates are opened by our server.)
-    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual(["- Help from an engine, another device or another person is cheating."]);
+    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual([
+      "- Help from an engine, another device or another person is cheating.",
+      // (And a new device's wait to trade, once trading is open.)
+      ...(TRADES.enabled ? [expect.stringMatching(/^A device can trade \d+ days after you sign in on it, /)] : []),
+    ]);
     expect(text("crates")).toContain("Our server opens every crate.");
   });
 
@@ -308,10 +312,10 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).not.toContain("Everything in the shop is priced in coins");
     expect(t).toContain(COIN_WORDS.headsUp);
     expect(t).toContain("Prices are in US dollars, before tax.");
-    expect(P.live).toBe(false);
-    expect(t).toContain("Coin packs aren't on sale yet.");
-    const open = handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, live: true } });
-    expect(plainText(open.sections.find((s) => s.id === "prices")!.blocks)).not.toContain("on sale yet");
+    const prices = (live: boolean) => plainText(handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, live } }).sections.find((s) => s.id === "prices")!.blocks);
+    expect(prices(false)).toContain("Coin packs aren't on sale yet.");
+    expect(prices(true)).not.toContain("on sale yet");
+    expect(t).toBe(prices(P.live));
   });
 
   it("the refund policy: the days, the item returns, the pause and its line, the email path, each from the settings", () => {
@@ -464,7 +468,8 @@ describe("the Handbook's addresses (handbook/route.ts)", () => {
 describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, only once trading is open to players", () => {
   it("off (TRADES.enabled false): no Trades section and the terms' old line; on: the section, final trades, deals outside the game the players' own, every number from TRADES", () => {
     const T = TRADES as { enabled: boolean };
-    expect(T.enabled).toBe(false);
+    const set = T.enabled;
+    T.enabled = false;
     expect(handbookSections().map((s) => s.id)).not.toContain("trades");
     expect(legal(Terms)).toContain("can't be sold, traded or exchanged for money, in the game or outside it.");
     T.enabled = true;
@@ -488,7 +493,7 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
       expect(t).toContain(`Before a trade or a gift takes you past ${TRADES.checkEvery} items received in ${TRADES.checkDays} days, we email you a code to enter.`);
       expect(t).toContain("Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We aren't part of it, we can't see it, and we can't refund or reverse it.");
     } finally {
-      T.enabled = false;
+      T.enabled = set;
     }
   });
 });

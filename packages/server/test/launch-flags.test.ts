@@ -37,7 +37,11 @@ describe("launch flags", () => {
     expect(launchProblems({})).toEqual([]);
     expect(launchProblems({ OPS_ACCESS_CLIENT_ID: "ops.access" })).toEqual([]);
     expect(launchProblems({ TEST_ACCOUNTS_CLIENT_ID: "t.access", RESIDENTS_CLIENT_ID: "r.access", TEST_SWITCHES: "1", E2E_SQL: "k", OPS_ACCESS_CLIENT_ID: "t.access" })).toHaveLength(5);
-    // Today's file, launched: every token it still holds is named.
-    expect(launchProblems(wranglerConfig().vars as Vars).join("\n")).toMatch(/TEST_ACCOUNTS_CLIENT_ID[\s\S]*RESIDENTS_CLIENT_ID[\s\S]*test token/);
+    // Today's file, launched: every token it still holds is named, and only those.
+    const vars = wranglerConfig().vars as Vars;
+    expect(Object.keys(vars)).toEqual(expect.arrayContaining(["TEST_ACCOUNTS_CLIENT_ID", "RESIDENTS_CLIENT_ID", "OPS_ACCESS_CLIENT_ID"]));
+    const told = launchProblems(vars).join("\n");
+    const tokens = [vars.TEST_ACCOUNTS_CLIENT_ID, vars.RESIDENTS_CLIENT_ID];
+    expect(["TEST_ACCOUNTS_CLIENT_ID", "RESIDENTS_CLIENT_ID", "test token"].map((x) => told.includes(x))).toEqual([!!tokens[0], !!tokens[1], tokens.includes(vars.OPS_ACCESS_CLIENT_ID)]);
   });
 });

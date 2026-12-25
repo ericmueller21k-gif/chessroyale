@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { ADMIN, BOARD_SKINS, BOSS_CRATES, GUEST_LINES, PAYMENTS, TOWER_ITEM_IDS, TUTORIAL, boardPrice, championPrice, boardItemId, guestMayCall, keyPrice, offerPrice } from "@chessroyale/core";
+import { ADMIN, BOARD_SKINS, BOSS_CRATES, GUEST_LINES, PAYMENTS, TOWER_ITEM_IDS, TRADES, TUTORIAL, boardPrice, championPrice, boardItemId, guestMayCall, keyPrice, offerPrice } from "@chessroyale/core";
 import { createSession, ensureSchema, grantReward, setChatOn, signInWithIdentity } from "../src/accounts.ts";
 import { STALE_ADMIN } from "../src/admin.ts";
 import { forgetSecrets } from "../src/api.ts";
@@ -66,8 +66,8 @@ async function world() {
     AUTOCHESS: stubs({ status: (uid: string) => ({ phase: "buy", yours: uid === plays.uid }) }),
     EVENTS: stubs({}),
   };
-  const account = async (email: string, sessionAt = now) => {
-    const u = await signInWithIdentity(sql, null, "email", email, {}, now);
+  const account = async (email: string, sessionAt = now, madeAt = now) => {
+    const u = await signInWithIdentity(sql, null, "email", email, {}, madeAt);
     await setChatOn(sql, u.id, true);
     return { id: u.id, token: await createSession(sql, u.id, sessionAt) };
   };
@@ -75,10 +75,13 @@ async function world() {
   const stale = { id: boss.id, token: await createSession(sql, boss.id, now - (ADMIN.sessionHours + 1) * 3_600_000) };
   const tess = await account("tess@example.com");
   await addTester(sql, "tess@example.com", 1, "", now);
-  // The two admins' open trade, and Ann's kept 1 v 1 game.
+  // Two who may trade: the admins until TRADES.enabled, then two players past the new account's and the new device's waits.
+  const weeksAgo = now - 14 * 86_400_000;
+  const [trader, trader2] = TRADES.enabled ? [await account("tia@example.com", weeksAgo, weeksAgo), await account("tom@example.com", weeksAgo, weeksAgo)] : [boss, boss2];
+  // The two traders' open trade, and Ann's kept 1 v 1 game.
   const trade = "a".repeat(24);
-  await sql.run("INSERT INTO trades (id, a, b, status, version, nonce, created_at, updated_at) VALUES (?, ?, ?, 'open', 1, 'n', ?, ?)", trade, boss.id, boss2.id, now, now);
-  await sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, 1), (?, ?, 1)", boss.id, boss2.id, boss2.id, boss.id);
+  await sql.run("INSERT INTO trades (id, a, b, status, version, nonce, created_at, updated_at) VALUES (?, ?, ?, 'open', 1, 'n', ?, ?)", trade, trader.id, trader2.id, now, now);
+  await sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, 1), (?, ?, 1)", trader.id, trader2.id, trader2.id, trader.id);
   await sql.run("INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce) VALUES ('duel-0001', ?, ?, 'blitz', '1-0', 'resign', 'e2e4 e7e5', '', 1, 2, 'n')", ann.id, bob.id);
   const board = BOARD_SKINS.find((b) => boardPrice(b) > 0 && !b.rank && !b.unlock)!;
   const things: Record<string, unknown> = {
@@ -175,10 +178,11 @@ async function world() {
       const u = await signInWithIdentity(sql, null, "google", `google-${n++}`, {}, now);
       return { id: u.id, token: await createSession(sql, u.id, now) };
     }
+    if (r.by === "trader") return trader;
     if (r.by === "boss" || r.who === "admin") return boss;
     return r.who === "tester" ? tess : player();
   };
-  return { sql, env, things, ann, bob, cy, boss, boss2, stale, tess, player, ask, askRow, prepare, allowed };
+  return { sql, env, things, ann, bob, cy, boss, boss2, trader, trader2, stale, tess, player, ask, askRow, prepare, allowed };
 }
 
 let w: Awaited<ReturnType<typeof world>>;
@@ -343,7 +347,7 @@ describe("the same request twice counts once", () => {
   });
 
   it("a trade opened: the open one answers", async () => {
-    const [a, b] = [w.boss, w.boss2];
+    const [a, b] = [w.trader, w.trader2];
     const open = async () => (await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM trades WHERE status = 'open'"))!.n;
     await w.sql.run("UPDATE sessions SET created_at = ? WHERE user_id IN (?, ?)", now - 100 * 3_600_000, a.id, b.id);
     await w.sql.run("UPDATE trades SET status = 'canceled'");
