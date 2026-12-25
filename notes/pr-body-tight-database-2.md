@@ -16,9 +16,9 @@ Follows #1815. **Full lane** (fair play, account deletion): a second reader befo
 **Merge note:** Sign-up (#1762) conflicts in the import lines of `fairplay.ts`: keep both changes (`pooledAgain`, `ratingAgain` and `guardRefused` in, `markAgeOk` and `refreshRating` out).
 
 **Checks**
-- New: `ban-stands.test.ts` (24 tests), and one test each in `fairplay-bosses` and `fairplay-duel-detection`: each pair of writes in 60 random orders. 14 of the first 16 fail on #1815's code, the six added with the single batch fail without it, and so do the last four without the last commit.
+- New: `ban-stands.test.ts` (24 tests), and one test each in `fairplay-bosses` and `fairplay-duel-detection`: each pair of writes in 60 random orders. 14 of the first 16 fail on #1815's code, the six added with the single batch fail without it, and so do the last four without the commit on sign-ins.
 - Changed or removed checks: none.
-- Ran: typecheck, all of `packages/server` (3,350), `app`, `core`, `anticheat` and `sim` (5,748, before the last commit), and 120 account hunt seeds (also before it). No e2e run locally.
+- Ran: typecheck, all of `packages/server` (3,758) on the current main. `app`, `core`, `anticheat` and `sim` (5,748) and 120 account hunt seeds passed before the last two commits and before main was merged in. No e2e run locally.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
