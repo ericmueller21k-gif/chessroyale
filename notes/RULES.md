@@ -402,7 +402,7 @@ Paste into every helper brief, under "Before you start":
   that applies is two Opus at once. The #1602 reviewer was already running at xhigh and finishes as is. *(mine: Fable on API credits stays
   as it was, only when he asks.)*
 
-- **MANY HELPERS AT ONCE, THIS WEEK (Eric, Dec 21, ~22:50Z: "we have 2x usage and an extra reset gift from Anthropic. Go ahead and fire off all of
+- **OVER since Dec 25, ~03:09Z (Eric: "our week just reset, return to 2 helper limit at once"): two helpers at once.** It was: **many helpers at once, that week (Eric, Dec 21, ~22:50Z: "we have 2x usage and an extra reset gift from Anthropic. Go ahead and fire off all of
   these different as their own chats ... if you want to start up any more that were in the queue for anything, go ahead and start those too").**
   Lifts the two-at-once cap for this week only; Opus at high stays. *(mine: back to two when the week's usage resets or he says so; still no API-credit
   helpers; brief wave-dec21.md holds for all of them.)*
