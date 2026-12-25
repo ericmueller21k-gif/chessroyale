@@ -586,8 +586,9 @@ test("the clerk's card: its three ways and the open parties always there; Open y
 });
 
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
-async function atClerk(browser: Browser, name: string, party: boolean) {
+async function atClerk(browser: Browser, name: string, party: boolean, first?: (page: Page) => Promise<void>) {
   const ann = await player(browser, name);
+  await first?.(ann.page);
   await admin(ann);
   await intoTower(ann.page);
   const clerk = await tapRoom(ann.page, "keeper", "Clerk");
@@ -652,6 +653,8 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
       await note.getByRole("button", { name: "OK" }).click();
     } else {
       await start("Start together");
+      // (The floor is there and the walk begins, his card closed by it: before that, going out is another case, the test below.)
+      await expect(page.getByRole("dialog", { name: "Clerk", exact: true })).toBeHidden({ timeout: 20_000 });
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await expect(room(page)).toHaveCount(0, { timeout: 20_000 });
       const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
@@ -662,6 +665,24 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
     await start("Start");
     await expect.poll(async () => (await floorNow(page))?.mates ?? null, { timeout: 60_000 }).toBe(0);
   });
+
+test("Start together, then Back before the server has answered: the floor comes as you go out, and you go straight into its battle, as from the street (Dec 25) @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  let hold = false;
+  let answer: () => void = () => undefined;
+  const { page, start } = await atClerk(browser, "Ann Quick", true, (p) =>
+    p.routeWebSocket(/\/api\/tower\/party\/[^/]+\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      const held = new Promise<void>((ok) => (answer = ok));
+      server.onMessage((m) => (hold && /"placed"/.test(String(m)) ? void held.then(() => ws.send(m)) : ws.send(m)));
+    }),
+  );
+  hold = true;
+  await start("Start together");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  answer();
+  await expect.poll(() => phase(page), { timeout: 60_000 }).not.toBeNull();
+});
 
 test("a party floor's end page: Back to the tower over the chat and inside a computer's window, no word on ranking; the longest chat message whole in a feed that keeps its size, the newest line in view (Dec 24)", async ({ page }) => {
   await page.goto("/?scene=tower-party");
