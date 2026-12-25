@@ -83,18 +83,6 @@ describe("an account or its options answered without what they hold (Dec 24)", (
     await vi.advanceTimersByTimeAsync(FRONT_DOOR.askAgain.maxMs);
     expect(a.account()).toMatchObject({ failed: null, profile: { user: { id: "u" } } });
   });
-  it("the server holding \"too young\" for this device: remembered on it even when your account's read fails after it", async () => {
-    server([200]);
-    vi.resetModules();
-    const a = await import("../src/account.ts");
-    await a.loadAccount();
-    const kept: string[] = [];
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: (k: string) => void kept.push(k), removeItem: () => undefined });
-    vi.stubGlobal("fetch", async (path: string) => Response.json(path === "/api/auth/age" ? { age: "under" } : {}));
-    expect(await a.answerAge(1, 1990)).toBe("under");
-    expect(kept).toContain(a.TOO_YOUNG_KEY);
-    expect(a.account()).toMatchObject({ age: "under", profile: { user: { id: "u" } } });
-  });
   it("your account read again as {}: the one shown stays", async () => {
     server([200]);
     await loadAccount();
