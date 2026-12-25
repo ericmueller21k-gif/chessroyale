@@ -475,7 +475,10 @@ function undone(w: World, s: Sale) {
   if (!t.counted) return;
   a.count--;
   a.chargebacks--;
-  if (held(a, w.now) && (a.hold === t.hold[1] || a.count < PAYMENTS.hold.after)) a.hold = Math.min(a.hold!, Math.max(w.now, t.hold[0] ?? 0));
+  if (held(a, w.now)) {
+    if (a.count < PAYMENTS.hold.after) a.hold = w.now;
+    else if (a.hold === t.hold[1]) a.hold = Math.min(a.hold!, Math.max(w.now, t.hold[0] ?? 0));
+  }
   // (One that came just after it found the hold this one left.)
   for (const x of salesOf(w, a)) if (x.taken && t.hold[1] !== null && x.taken.hold[0] === t.hold[1]) x.taken.hold[0] = t.hold[0];
   const later = salesOf(w, a).some((x) => x.taken?.counted && x.taken.at > t.at);
@@ -1145,7 +1148,7 @@ afterAll(() => void vi.unstubAllGlobals());
 
 describe("buying coins, as random stories", () => {
   it("one thing at a time: the wallet, every purchase, its refunds, the counts, the hold and the closing are the story's after every step", async () => {
-    for (const seed of seeds(30)) {
+    for (const seed of seeds(30, 37)) {
       const w = await world(seed);
       await told(seed, w, async () => {
         await STEPS[0]![1](w);
@@ -1164,7 +1167,7 @@ describe("buying coins, as random stories", () => {
   }, STORY_MS);
 
   it("at once, with calls that fail: no coin made or lost at any moment, and in the end the money at Stripe and the coins tell one story", async () => {
-    for (const seed of seeds(30, 920016)) {
+    for (const seed of seeds(30, 91, 920016)) {
       const w = await world(seed);
       await told(seed, w, async () => {
         const users = new Map<string, User>();

@@ -347,6 +347,22 @@ describe("Undo chargeback", () => {
     }
   });
 
+  it("a refund counted between two chargebacks: undone in either order, too few are left for a hold", async () => {
+    const { sql } = await world();
+    for (const order of [[0, 1], [1, 0]]) {
+      const who = `dot${order.join("")}`;
+      const dot = await signedIn(sql, `${who}@example.com`);
+      const numbers = [await buy(sql, dot, 520, `cs_test_${who}_0`, T0), await buy(sql, dot, 520, `cs_test_${who}_1`, T0 + 1)];
+      await strikes(sql, dot.id, 1, T0 + 5 * DAY);
+      await charged(sql, `cs_test_${who}_0`, T0 + 10 * DAY);
+      await strikes(sql, dot.id, 1, T0 + 15 * DAY);
+      await charged(sql, `cs_test_${who}_1`, T0 + 20 * DAY);
+      for (const i of order) expect(await undo(sql, dot.id, numbers[i]!, T0 + 30 * DAY + i), `undone ${order.join(" ")}`).toMatch(/^Undid/);
+      const u = (await account(sql, dot.id))!;
+      expect([u.refund_count, u.chargebacks, u.hold_until! <= T0 + 30 * DAY + 1], `undone ${order.join(" ")}`).toEqual([2, 0, true]);
+    }
+  });
+
   it("a deleted account, before it or between its read and its write: only the records change, naming nobody", async () => {
     const { sql } = await world();
     const sal = await signedIn(sql, "sal@example.com");

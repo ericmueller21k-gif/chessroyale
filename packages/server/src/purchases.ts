@@ -1935,8 +1935,8 @@ interface AccountState {
  *   - **Coins:** what its refunds row says it took, and to the purchase the unspent ones its own ledger op took off it. Money sent back by
  *     hand while the purchase was disputed (a Dashboard refund, which then took no coins) keeps its share, by a Dashboard refund's own rule.
  *   - **The count:** one chargeback and one refund-or-chargeback fewer, if it counted.
- *   - **The hold:** back to where it was before, if this one set the hold that runs, or if too few are left for one. In whatever order
- *     two chargebacks are undone, the hold ends the same.
+ *   - **The hold:** over, if too few are left for one; else back to where it was before, if this one set the hold that runs. In whatever
+ *     order two chargebacks are undone, the hold ends the same.
  *   - **The closing:** open again, if this one closed the account or fewer than two are left; as Reopen, only within its days.
  *   - **The purchase:** its status before. A refund the dispute stopped (`stopped`) is owed again, or the buyer would have neither its coins nor its
  *     money; not one support has sent by hand since (dashboardRefund, voidReturned).
@@ -1978,7 +1978,10 @@ export async function undoPlan(sql: Sql, sessionId: string, now: number): Promis
   if (was && then && counted) {
     then.refund_count = Math.max(0, was.refund_count - 1);
     then.chargebacks = Math.max(0, was.chargebacks - 1);
-    if (heldAt(was.hold_until, now) && (was.hold_until === r.hold_after || then.refund_count < PAYMENTS.hold.after)) then.hold_until = Math.min(was.hold_until!, Math.max(now, r.hold_before ?? 0));
+    if (heldAt(was.hold_until, now)) {
+      if (then.refund_count < PAYMENTS.hold.after) then.hold_until = now;
+      else if (was.hold_until === r.hold_after) then.hold_until = Math.min(was.hold_until!, Math.max(now, r.hold_before ?? 0));
+    }
     if (was.closed_at !== null && was.closed_reason === "chargebacks") {
       const later = await sql.first(
         "SELECT 1 AS ok FROM refunds WHERE user_id = ? AND kind = 'chargeback' AND status = 'lost' AND COALESCE(counted, coins > 0) AND created_at > ?",
