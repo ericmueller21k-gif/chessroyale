@@ -195,7 +195,7 @@ export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly s
   // (A climb's end on a phone, Dec 24: smaller by what its row of beaten bosses needs to stand whole above the button.)
   const row = usePhoneRoom(".tw-climb-bosses", (el, h) => el.style.setProperty("--es-tall", h === null ? "1" : String(Math.max(MIN_DUO_PX, h) / tall)), [tall]);
   return (
-    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--es-wide": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--duo-w": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
       <BossLineup names={names} result={result} room={room} />
       <EndPawn hopAt={hopAt} side={side} />
     </div>
