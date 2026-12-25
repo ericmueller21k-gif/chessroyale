@@ -66,7 +66,7 @@ import {
   bonusPool,
   frameClass,
   CRATES_TAB,
-  SHOP_TAB_COLORS,
+  SHOP_COLORS,
   boostTimes,
   TRACKERS,
   FORGE_EXCLUDED_CRATES,
@@ -242,15 +242,13 @@ const TEASE_ASKED = (() => {
 })();
 
 /**
- * The Crates tab's page background (Eric, Dec 6): settings' `CRATES_TAB.background`, or `?cratesbg=blue|purple` in the address (to
- * compare the two on a phone). As the page opened.
+ * The Crates tab's and every crate page's background: plain while the shop's colors are off (`SHOP_COLORS`), else settings'
+ * `CRATES_TAB.background` (Eric, Dec 6). `?cratesbg=blue|purple` in the address shows one anyway. As the page opened.
  */
 const CRATES_BG = (() => {
   const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
-  return b === "blue" || b === "purple" ? b : CRATES_TAB.background;
+  return b === "blue" || b === "purple" ? b : SHOP_COLORS ? CRATES_TAB.background : "plain";
 })();
-/** The Crates tab's own: plain while the tabs' colors are off (`SHOP_TAB_COLORS`), unless the address names one. */
-const TAB_BG = SHOP_TAB_COLORS || (typeof location !== "undefined" && new URLSearchParams(location.search).has("cratesbg")) ? CRATES_BG : "plain";
 
 /** A crate's name with its series on a line of its own ("Beta Crate", then "Series 001"): no line ends on the " · ". */
 function CrateName({ name }: { name: string }) {
@@ -336,7 +334,7 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
   return (
     // (Dec 6, Eric's pick: the treasure shelf on the arcade card's purple, or the crate room's blue; docs/decisions/2026-12-06-crates-tab-build.md.)
-    <div class={`crates crates-tab crates-bg-${TAB_BG}`} data-bg={TAB_BG}>
+    <div class={`crates crates-tab crates-bg-${CRATES_BG}`} data-bg={CRATES_BG}>
       <CratesScore keys={locker?.keys ?? 0} minutes={locker?.boostMinutes ?? 0} levels={locker?.crateBonus ?? 0} />
       <section class="crates-section crates-ready" aria-label={t("crates.ready")}>
         {/* "Ready to open" centered, "Show unowned" at the row's right, its right edge on the crate rows' (Eric, Dec 6: "move show

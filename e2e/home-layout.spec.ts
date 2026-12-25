@@ -62,13 +62,21 @@ test("light or dark lives in Settings (Match device / Light / Dark), not on home
     await expect(page.locator(".fd-root").first()).toBeVisible();
     expect(await bg(page, ".fd-root"), path).toBe(LIGHT_GROUND);
   }
-  // (The Shop's four tabs sit on the page's own color since Dec 22, SHOP_TAB_COLORS: each had a fade of its own from Dec 13.)
+  // (The Shop's four tabs sit on the page's own color since Dec 22, SHOP_COLORS: each had a fade of its own from Dec 13.)
   await page.goto("/shop");
   for (const tab of ["Shop", "Crates", "Champions", "Locker"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     const layer = page.locator(".crates-bg-plain");
     await expect(layer, tab).toHaveCount(1);
     expect(await layer.evaluate((e) => [getComputedStyle(e, "::before").backgroundImage, getComputedStyle(e, "::before").backgroundColor]), tab).toEqual(["none", LIGHT_GROUND]);
+  }
+  // (So do a crate's own page and the trade window since Dec 25, Eric: "we don't want the colorful backgrounds anymore for consistency".)
+  for (const [path, open] of [["/shop?crates", ".crate-row"], ["/?scene=trade", null]] as const) {
+    await page.goto(path);
+    if (open) await page.locator(open).first().click();
+    const layer = page.locator(open ? ".crate-page.crates-bg-plain" : ".trade-page .crates-bg-plain");
+    await expect(layer, path).toHaveCount(1);
+    expect(await layer.evaluate((e) => [getComputedStyle(e, "::before").backgroundImage, getComputedStyle(e, "::before").backgroundColor]), path).toEqual(["none", LIGHT_GROUND]);
   }
 
   // Match device: dark again (the device), and it follows the device live.

@@ -154,6 +154,31 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
   await expect(logo).toHaveCSS("font-weight", "400");
 });
 
+/** (Eric, Dec 25, of the slide on his iPhone: "This board looks like, this looks too small". It was 156 px there.) */
+test("a phone's opening screen: the slide takes the room there is, the mode's name and the dots share a row that never moves, and the way in for someone with an account is on the first screen", { tag: "@phone-only" }, async ({ page }) => {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  for (const [w, h, least] of [[440, 786, 220], [390, 844, 260], [390, 664, 150], [360, 640, 130]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const read = () =>
+      page.evaluate(() => {
+        const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const [slide, dots, names, other] = [r(".lp-slides"), r(".lp-dots"), r(".lp-blurbs"), r(".signin-other")];
+        return { slide: Math.round(slide.width), dots: [dots.left, dots.width].map(Math.round), row: Math.abs(dots.top + dots.height / 2 - names.top - names.height / 2), apart: dots.left - names.right, foot: other.bottom, sideways: document.documentElement.scrollWidth - innerWidth };
+      });
+    const at = await read();
+    expect(at.slide, `${w}x${h}: the slide`).toBeGreaterThanOrEqual(least);
+    expect(at.row, `${w}x${h}: the name level with the dots`).toBeLessThanOrEqual(2);
+    expect(at.apart, `${w}x${h}: the name beside the dots`).toBeGreaterThanOrEqual(0);
+    expect(at.foot, `${w}x${h}: I already have an account`).toBeLessThanOrEqual(h + 1);
+    expect(at.sideways, `${w}x${h}`).toBeLessThanOrEqual(0);
+    await page.locator(".lp-dot").nth(3).click();
+    expect((await read()).dots, `${w}x${h}: a longer name moves no dot`).toEqual(at.dots);
+  }
+});
+
 test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a tap, a swipe, nothing shifting), the promises from their sources, sign-in, guests, legal pages, invite links", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough");
   test.setTimeout(90_000);
