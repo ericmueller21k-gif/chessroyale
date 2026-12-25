@@ -101,7 +101,8 @@
        page, is the laptop's panel scaled by the board's height over the laptop's (660 px): its column 340 px times that (`--dv-z`, up to
        1.6), its content zoomed by it (styles.css, `.dv-box`). The column only takes what the board leaves, so the board keeps its size and
        place. A laptop (768 px and shorter), a phone and a tablet are unchanged. `tan(atan2(a, b))` is a / b as a number. */
-    --dv-z: clamp(1, tan(atan2(var(--app-h) - 108px, 660px)), 1.6);
+    --len-a: var(--app-h);
+    --dv-z: clamp(1, tan(atan2(var(--len-a) - 108px, 660px)), 1.6);
     --scr-need: calc(var(--bd-h) + 48px + 2 * var(--gutter) + 28px + 340px * var(--dv-z));
     /* (Its column never under 320 px (Eric, Dec 13: at 900 × 700 the end page's column was thin, 280 against the laptop's 340, and its
        boxes cramped): the board gives up the width instead. In play and on the end page alike, so the board stays where the game's was.) */

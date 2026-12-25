@@ -11,6 +11,7 @@
  * palette swaps (a whole look, or one frame's flash).
  */
 
+import { drawings } from "./drawn.ts";
 import { LEAD, glassCloth, glazed } from "./stained-glass.ts";
 
 /** Rows of pixels; each character is a palette key. `.` and space are transparent. */
@@ -208,7 +209,7 @@ function ring(cells: Cells, key: string): Cells {
  * part drawn the same way in many frames is worked out once (frames are drawn as they first show, during play, and
  * redoing every part's outline for every frame made a big effect like the blizzard stutter on a phone). Read only.
  */
-const placings = new WeakMap<Part, Map<string, { cells: Cells; dx: number; dy: number }>>();
+const placings = drawings<Part, Map<string, { cells: Cells; dx: number; dy: number }>>();
 function placed(part: Part, layer: Layer, glass: ReadonlySet<string> | null = null): { cells: Cells; dx: number; dy: number } {
   let byWay = placings.get(part);
   if (!byWay) placings.set(part, (byWay = new Map()));

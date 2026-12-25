@@ -4,6 +4,7 @@ import { pieceWord, ultimate } from "../boss-words.ts";
 import { CYCLONE_SCENE, SOUL_SCENE, STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, withPiece, type Finisher } from "@chessroyale/chess";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { drawAhead } from "../characters/drawn.ts";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
 import { SOUL_HOLD, SOUL_ON_BLADE, SOUL_POSES, STRANGER, STRANGER_HOP, STRANGER_SOUNDS, WELL_HAND, alongBlade, soulPoint, soulStabPoint, swordsOf, type Pt as FramePt, type SoulSide, type SoulStab } from "../characters/stranger.ts";
 import { STRANGER_BLADE_FALL_LINES, STRANGER_BLADE_LINES, STRANGER_CYCLONE_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../characters/stranger-lines.ts";
@@ -269,15 +270,13 @@ function finisherMoment({ boss, moment, now, t, orientation }: MomentProps) {
   );
 }
 
-const warmed = { done: false };
 /**
  * His finisher's board art drawn ahead, a slice each animation frame (prewarm), from when his battle shows: his square's fire and ice
  * and a piece burning, so none of it stalls a slow phone the first time it shows (.claude/LESSONS.md: "A stall the first time an effect
  * shows"). His own figure's animations, the finishers' too, are drawn ahead with his kit's (BossCharacter).
  */
 export function prewarmStranger(): void {
-  if (warmed.done) return;
-  warmed.done = true;
+  if (!drawAhead("stranger")) return;
   const fx = (n: keyof typeof EFFECTS) => Object.entries(EFFECTS[n].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const));
   prewarm("strangerSquare", fx("strangerSquare"));
   prewarm("pieceBurn", fx("pieceBurn"));

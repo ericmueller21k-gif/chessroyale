@@ -246,7 +246,6 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
         >
           {known === null ? null : !on ? (
             <div class="gchat-off">
-              <p>{t("chat.offLine")}</p>
               <button type="button" class="gchat-turn-on" onClick={turnOn.ask}>
                 <Fit k="chat.turnOn" />
               </button>

@@ -55,7 +55,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   ... we don't want the blue there"). The coin pop-up's own moments (PR 7) keep `CoinDialog`, the same plain card.
 - **Item returns** (PR 9; Eric, Dec 2: "we'll just give everyone 2"; `returnItem`, `itemReturns`): Purchases lists the coin shop items you
   bought with coins and still have (never one got free, a starter or an admin's copy) and how many returns are left
-  (`PAYMENTS.itemReturns`, 2 for life, no time limit). **`POST /api/buy/return`** {item}: one op `return:<buy op>` takes the item (and off
+  (`PAYMENTS.itemReturns`, 2 for life, no time limit). **`POST /api/buy/return`** {item, again?} (`again`: pressed again after no answer, the return already made is answered, as a refund's): one op `return:<buy op>` takes the item (and off
   if worn) and gives its price back where it came from (each purchase it drew on still `paid` gets its share; the rest is earned), guarded
   on the count in its statement. A returned item can be bought again: its buy op is `shop:<ledger id>:<item>:r<n>` (`shopOpId`). Returns
   move no money, so they don't count toward the hold.

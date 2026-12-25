@@ -399,6 +399,16 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     expect(m.runner().matchClockEndsAt()).toBe(end);
   });
 
+  it("his clock out on a turn with no move in: that turn is in your moves for the review, before the results (Dec 24)", () => {
+    const m = snowmanMatch();
+    expect(m.toTurn()).toBe(true);
+    const fen = m.fen();
+    m.advance(m.runner().matchClockEndsAt()! - m.now() + 60_000);
+    const mine = m.inbox.filter((x) => x.t === "myMoves").at(-1) as (ServerMessage & { t: "myMoves" }) | undefined;
+    expect(results(m)).toMatchObject({ timeout: true, bossResult: "boss" });
+    expect(mine!.moves).toMatchObject([{ fen, move: null, loss: null }]);
+  });
+
   /** His scene's message: the board held for his blizzard, lost on time, until the results. */
   const scene = (m: ReturnType<typeof snowmanMatch>) => m.inbox.find((x) => x.t === "boss" && (x as { timeUp?: boolean }).timeUp) as (ServerMessage & { t: "boss"; now: number; until: number }) | undefined;
 

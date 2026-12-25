@@ -72,6 +72,9 @@ export function youNow(l: CupList | null = list): CupYou | null {
   return e && l ? (l.you[e.id] ?? null) : null;
 }
 
+/** It starts within seconds, or its time has come and the answer here is from before: ask often, so 0:00 turns into Live (Dec 24). */
+export const startsNow = (e: { status: string; startsAt: number }, now = serverNow()): boolean => e.status === "scheduled" && e.startsAt - now < WEEKLY_CUP.pollLiveMs * 4;
+
 /**
  * How soon to ask again: often while you're in a running event or its start is near, else rarely. Round 1's games open at the start, and
  * White's first move is due 30 s after the versus screen (WEEKLY_CUP.firstMoveSeconds), so an entrant asks as often from 2 minutes before
@@ -81,6 +84,7 @@ export function nextAsk(l: CupList | null, now = serverNow()): number {
   if (!l) return WEEKLY_CUP.pollIdleMs;
   const mine = l.events.filter((x) => l.you[x.id]?.registered);
   if (mine.some((x) => x.status === "running" || (x.status === "scheduled" && x.startsAt - now < 120_000))) return WEEKLY_CUP.pollLiveMs;
+  if (l.events.some((x) => startsNow(x, now))) return WEEKLY_CUP.pollLiveMs;
   if (l.events.some((x) => x.status === "scheduled" && x.startsAt - now < 3_600_000)) return WEEKLY_CUP.pollLiveMs * 4;
   return WEEKLY_CUP.pollIdleMs;
 }

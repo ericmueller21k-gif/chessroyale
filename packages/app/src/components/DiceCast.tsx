@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from "preact/hooks";
 import { DICE_BEATS, MOO_BEATS, PULL, diceHeldSquares, pieceAt, withoutPiece } from "@chessroyale/chess";
 import { diceMove, isDiceMove, type DiceMoveId, type DiceRoll } from "@chessroyale/core";
+import { drawAhead } from "../characters/drawn.ts";
 import { EFFECTS, type EffectName } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
 import { partsOf } from "../boss-side.ts";
@@ -288,15 +289,13 @@ const CAST_FX: Partial<Record<DiceMoveId, readonly EffectName[]>> = {
   flurry: ["moonbeam", "moonScorch"],
   rapidFire: ["chandyDizzy"],
 };
-const warmed = new Set<string>();
 /** The rolled move's effects made a slice a frame while the cube is weighed, tumbles and reels (seconds before the cast), once each. */
 export function usePrewarmCast(move: string | undefined) {
   useEffect(() => {
     if (!isDiceMove(move)) return;
     if (diceMove(move).hold?.kind === "frozen") prewarmGinger();
     for (const n of CAST_FX[move] ?? []) {
-      if (warmed.has(n)) continue;
-      warmed.add(n);
+      if (!drawAhead(`cast:${n}`)) continue;
       prewarm(n, Object.entries(EFFECTS[n].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
     }
   }, [move]);

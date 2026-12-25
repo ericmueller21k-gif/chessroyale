@@ -20,7 +20,7 @@ import {
   type TowerItemId,
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
-import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opOutcome, opStatements, requestId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
+import { ACCOUNT_THERE, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opOutcome, opStatements, requestId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md; the rules: core tower-shop.ts).
@@ -131,12 +131,13 @@ async function sealHint(sql: Sql, userId: string, now: number): Promise<boolean>
   const run = await sql.first<{ id: string }>("SELECT id FROM tower_runs WHERE user_id = ? AND status = 'open' ORDER BY kind = 'solo' DESC, updated_at DESC LIMIT 1", userId);
   const key = run?.id ?? "none";
   return !!(await sql.first(
-    `INSERT INTO tower_shop (user_id, roll, at, hinted_run) VALUES (?, 0, ?, ?)
+    `INSERT INTO tower_shop (user_id, roll, at, hinted_run) SELECT ?, 0, ?, ? WHERE ${ACCOUNT_THERE}
      ON CONFLICT (user_id) DO UPDATE SET hinted_run = excluded.hinted_run WHERE tower_shop.hinted_run IS NULL OR tower_shop.hinted_run != excluded.hinted_run
      RETURNING user_id`,
     userId,
     now,
     key,
+    userId,
   ));
 }
 
@@ -175,13 +176,14 @@ export function ticketsOp(a: LedgerAccount, p: { fight: string; floor: number; n
 export const shopRoll = (userId: string, now: number, when?: Cond, next?: { run: string; floor: number }): Stmt =>
   stmt(
     `INSERT INTO tower_shop (user_id, roll, at, floor)
-     SELECT ?, 1, ?, MAX(?, COALESCE((SELECT MAX(floor) FROM tower_runs WHERE user_id = ? AND status = 'open' AND id IS NOT ?), 1)) WHERE ${when?.sql ?? "1"}
+     SELECT ?, 1, ?, MAX(?, COALESCE((SELECT MAX(floor) FROM tower_runs WHERE user_id = ? AND status = 'open' AND id IS NOT ?), 1)) WHERE ${ACCOUNT_THERE} AND (${when?.sql ?? "1"})
      ON CONFLICT (user_id) DO UPDATE SET roll = roll + 1, at = excluded.at, floor = excluded.floor`,
     userId,
     now,
     next?.floor ?? 1,
     userId,
     next?.run ?? null,
+    userId,
     ...(when?.params ?? []),
   );
 
@@ -608,10 +610,11 @@ export async function refreshTowerShop(sql: Sql, userId: string, now: number, bo
   const done =
     roll === 0
       ? await sql.first(
-          `INSERT INTO tower_shop (user_id, roll, at, refreshed) SELECT ?, 0, ?, 0 WHERE 1
+          `INSERT INTO tower_shop (user_id, roll, at, refreshed) SELECT ?, 0, ?, 0 WHERE ${ACCOUNT_THERE}
            ON CONFLICT (user_id) DO UPDATE SET refreshed = tower_shop.roll WHERE tower_shop.roll = 0 AND tower_shop.refreshed IS NOT tower_shop.roll RETURNING user_id`,
           userId,
           now,
+          userId,
         )
       : await sql.first("UPDATE tower_shop SET refreshed = roll WHERE user_id = ? AND roll = ? AND refreshed IS NOT roll RETURNING user_id", userId, roll);
   const shop = await towerShopState(sql, userId, opts.best, items);

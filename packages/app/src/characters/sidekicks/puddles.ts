@@ -1,5 +1,5 @@
 /**
- * Puddles's sidekick (id "sidekick-puddles"): a baby hippo, a town bot that wanders the square and plays chess at the
+ * Puddles' sidekick (id "sidekick-puddles"): a baby hippo, a town bot that wanders the square and plays chess at the
  * park's tables. No powers, never fights: a friendly, curious kid who copies the big one, so it carries ONE little green
  * watering can (brass rose and rim, like his nozzle), a few drops falling from the spout now and then, and a small sprout
  * stuck behind one ear.
@@ -17,7 +17,7 @@ import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_PALETTE = {
   k: "#1d1019", // outline
-  a: "#6c404b", // skin, grey-mauve: dark to light (Puddles's)
+  a: "#6c404b", // skin, grey-mauve: dark to light (Puddles')
   b: "#8d5762",
   c: "#aa7079",
   d: "#c88f8e",
@@ -839,7 +839,7 @@ const victory: Anim = lazyAnim(() => ({
 
 export const sidekickPuddles: Character = {
   id: "sidekick-puddles",
-  name: "Puddles's sidekick",
+  name: "Puddles' sidekick",
   w: W,
   h: H,
   foot: [29 + SHIFT, GROUND],

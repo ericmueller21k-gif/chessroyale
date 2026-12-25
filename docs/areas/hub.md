@@ -6,7 +6,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 
 - **Loading (Nov 10, [phone load 2](../decisions/2026-11-10-phone-load-2.md)):** `index.html`'s shell (home's markup, only the logo, hero
   panel and PLAY's outline visible; the splash where this device hasn't landed on home: `shell.ts`) shows before the script runs and goes as
-  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, the Handbook (with the legal text) and Auto chess are chunks (`lazy.tsx`),
+  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, the Handbook (with the legal text), Auto chess, the trade page and every champion but the God King (Dec 24, [decision](../decisions/2026-12-24-load-on-demand.md)) are chunks (`lazy.tsx`),
   preloaded when play is near; the match's (`lazy-game.ts`, with every boss's drawings, effects and powers since Nov 16's
   [bundle split](../decisions/2026-11-16-bundle-split.md)) also 1.5 s after home shows, and at once when play is next: the Bot level box,
   the queue, Play with friends, the Boss Battle screen (Nov 17, [decision](../decisions/2026-11-17-match-chunk-on-intent.md)); making a
@@ -124,7 +124,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     away says so on top (`.fd-notice`, its X); `screens/CrowdParty.tsx`) and **Bots** (you and 99 bots in your
     browser: PLAY opens **the Bot level box**, [2026-11-09-home-modes-bot-level.md](../decisions/2026-11-09-home-modes-bot-level.md):
     My level, Very easy … Very hard, Random, each with its average; OK greyed until a pick, remembered on the device, `BOT_LEVELS`;
-    `components/BotLevelBox.tsx`), each a title and a sub line, three equal buttons in the 44 px row (Bots off has no button since
+    `components/BotLevelBox.tsx`), each its title only (the line above PLAY says what each does), three equal buttons in the 44 px row (Bots off has no button since
     Nov 9; a stored "botsoff", a test's, still queues people only); Squads' **Solo queue**, **Party** ([squads.md](squads.md); Party
     opens the party sheet at once, and PLAY opens it again while Party is picked; its line "Queue with up to 3 friends") and **Bots**, greyed ("Soon") until its server part;
     for 1 v 1 (always people) your rank as the end page's row since Dec 13 (Eric: mockup B, "same component as the end screen's";
@@ -305,7 +305,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     560 px column, a game's screens at the full width. A tablet on its side takes the laptop's layout (below). The phone's pages are zoomed up
     (Dec 2, Eric: "the same as mobile", just bigger, "not edge to edge"; `styles.css`, `--tz`): the front door's column (every page and
     its pop-ups), sign-in and the end screens with no board, to about 75% of the window's width (1.37 at 1024 × 1366), less where the
-    height is the limit; `vw` and the app's height are divided back by the zoom inside. Check: `landing.spec.ts`, "demo loop", at 1024 × 1366.
+    height is the limit; the window's size (`--win-w`, `--win-h`, in px) is divided back by the zoom inside. For Safari (Dec 24) a length in
+    `tan(atan2())` goes through `--len-a` or `--len-b`, and `zoom-rects.ts` gives a zoomed box as it's drawn. Check: `landing.spec.ts`, "demo loop", at 1024 × 1366.
     [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md).
   - **A tablet on its side (Dec 8, Eric, Dec 7: at 1024 × 768 the bosses were "just no good"; "reuse the same dimensions that we do for a
     normal laptop"):** the laptop's layout, scaled to fit. A touch screen with no hover (`pointer: coarse`, `hover: none`), wider than tall,
@@ -387,7 +388,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     card is one height in every mode, every list keeps its room, and a note is a toast over the page's bottom.
   - **Your own profile** (`screens/PlayerProfile.tsx`, from your own pawn; what a profile showed before the public one, Oct 28):
     your 1 v 1 rank's pill once you've played a ranked game (Oct 28: the rank shown everywhere), "Rating 1612" (the crowd
-    rating's number, no rank name) and "Top N%" (once `percentileMinPlayers` have ratings), your coins, Edit name & icon, locker,
+    rating's number, no rank name) and "Top N%" (once `percentileMinPlayers` have ratings; up to `percentileKeepMs` old from `percentileKeepFrom` of them), your coins, Edit name & icon, locker,
     Friends, the rating chart, stats (Crowd, Boss raid), "Boss tiers beaten" (online raids only: a solo win is the browser's word),
     recent matches, what you wear, a "1 V 1" section (your rank, tier, division and RP, or "Placement N/5", and your record), Quick
     chat, Settings; **View public profile** at its top opens yours as others see it. A bot or someone with no account gets a card
@@ -461,7 +462,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   [docs/decisions/2026-10-15-settings-overhaul.md](../decisions/2026-10-15-settings-overhaul.md); as of Dec 6): THE APP (install,
   Nov 20) · THEME · SOUND (sound on or off, Music, Vibration, Move, Capture and Reveal sound) · BOARD (Board colors, Animations, Motion
   trail, Premoves, Arrows and highlights) · 1 V 1 (Show my flag, Country; Dec 6, [accounts.md](accounts.md)) · SQUADS (Quick board
-  jump) · CHAT (typed chat's opt-in) · QUICK CHAT · FRIENDS (`FriendSettings`) · HOW TO PLAY (the HunChess Handbook, with the privacy
+  jump) · CHAT (typed chat's opt-in and quick chat) · FRIENDS (`FriendSettings`) · HOW TO PLAY (the HunChess Handbook, with the privacy
   policy and terms in it since Dec 1) · HELP (the feedback sheet) · ACCOUNT · EMAIL (account and game updates; events, sponsors and offers) · **TESTING**, shown only
   to admins (`profile.admin`, ADMIN_EMAILS). Gone the same
   day: the pre-game votes' switch (always on; `?augments=0` is a test switch), Classic's
@@ -571,7 +572,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 | Server: profiles, results, the API | `packages/server/src/accounts.ts`, `api.ts` |
 | Server: the live line | `packages/server/src/live-hub.ts`, `live.ts`, `presence.ts` |
 | What a profile works out (ranks, percentiles) | `packages/core/src/profile.ts` |
-| Styles | `packages/app/src/styles.css` (the front door's sections) |
+| Styles | `packages/app/src/styles.css` (the front door's sections); every window's ✕ and page's Back is `.fd-icon-btn`/`.fd-back`, a page's title 17 px, and the main button's color `--main`/`--main-ink` ([one look](../decisions/2026-12-24-same-parts.md)) |
 
 ## Settings
 

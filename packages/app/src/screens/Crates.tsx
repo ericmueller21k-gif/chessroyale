@@ -104,8 +104,7 @@ import { warmsAhead } from "../components/item-art-cache.ts";
 import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
-import { KingEffectPreview } from "../components/Cosmetics.tsx";
-import { LockerChampion, LockerChampions } from "../champion-shop/ChampionWear.tsx";
+import { lazyGroup } from "../lazy.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { BONUS, STRIPS } from "../crate-open/timeline.ts";
@@ -120,6 +119,15 @@ import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings.tsx";
 
+/** The champions' drawings, off the first load (Dec 24): the locker's Champions tab, its list and its window, loaded as the tab opens. */
+const wearing = lazyGroup(() => import("../champion-shop/ChampionWear.tsx"));
+const LockerChampion = wearing.screen("LockerChampion", null);
+/** (A component, so its words are read as it's drawn.) */
+export const ChampionsLoading = () => <PageLoading line={t("champions.loading")} />;
+const LockerChampions = wearing.screen("LockerChampions", <ChampionsLoading />);
+/** The God King in an effect's colors (shown with GOD_KING_SHOP), the same way. */
+export const KingEffectPreview = lazyGroup(() => import("../components/Cosmetics.tsx")).screen("KingEffectPreview", null);
+
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
 // (An exclusive color, Dec 5, after every ordinary one: the rarest.)
 // (The carrot's own colors, Dec 17, by their odds among the ordinary ones: its 80% Orange with the commonest, its 10% Yellow and
@@ -133,7 +141,8 @@ const colorIndex = (c: string) => {
 };
 /** FISCHER RANDOM!'s banner (ms): 2.5 s since Oct 15, and the banners' extra since Oct 24 (bannerPlusMs). */
 const fischerBannerMs = () => 2500 + bannerPlusMs();
-export const pct = (x: number) => percent((x * 100).toFixed(x >= 0.1 ? 0 : x >= 0.01 ? 1 : 2));
+/** A chance as a crate's page shows it: "32.5%", "40%", "2.0%", "0.80%" (from 10% up, its tenth unless it's whole: Dec 24). */
+export const pct = (x: number) => percent(x >= 0.1 ? String(Number((x * 100).toFixed(1))) : (x * 100).toFixed(x >= 0.01 ? 1 : 2));
 /** A copy's purity: "91.5%". */
 const purityWord = (blemish: number) => percent(purity(blemish).toFixed(1));
 
@@ -255,22 +264,24 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   const { profile } = useAccount();
   const locker = profile?.locker;
   // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted).
-  const [resume] = useState(() => {
+  const [resume, setResume] = useState(() => {
     const u = getUnseen();
     if (!u || !anyCrate(u.crate) || (locker && !locker.items.some((i) => i.id === u.item.id))) return null;
     return u;
   });
+  // (Shown once: closed, its crate's Open opens the next one, never this reveal again. Dec 24.)
+  const resumed = () => setResume(null);
   const [open, setOpen] = useState<CrateDef | null>(() => (resume && !isWelcomeCrate(resume.crate) ? anyCrate(resume.crate)! : ((!resume && at && anyCrate(at)) || null)));
   const [direct, setDirect] = useState(!resume && !!open);
   // The Welcome Crate row open (1 or 2); an unseen one's reveal resumes on its own row.
   const [resumeRow] = useState<number | null>(() => (resume && isWelcomeCrate(resume.crate) ? welcomeResumeRow(welcomeRowsNow(profile)) : null));
   const [welcomeOpen, setWelcomeOpen] = useState<number | null>(resumeRow);
   const welcome = welcomeRowsNow(profile);
-  // A crate's page opens at its top (you may have scrolled the list down to its row: its hero and the gambling ring show first).
-  useEffect(() => {
-    if (open || welcomeOpen !== null) window.scrollTo(0, 0);
-  }, [open, welcomeOpen]);
   const [picking, setPicking] = useState(false);
+  // A crate's page, and the boss crate choice, open at their top (you may have scrolled the list down to its row).
+  useEffect(() => {
+    if (open || welcomeOpen !== null || picking) window.scrollTo(0, 0);
+  }, [open, welcomeOpen, picking]);
   const [showUnowned, setShowUnowned] = useState(readShowUnowned);
   // (The coin boost, Nov 26: its crate's dialog over the page.)
   const [boostOpen, setBoostOpen] = useState(false);
@@ -280,10 +291,10 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   useChestShown();
   const chest = chestWaits();
   if (picking) return <BossPickPage onBack={() => setPicking(false)} />;
-  if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} direct={direct} onBack={() => (setDirect(false), setOpen(null))} />;
+  if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} direct={direct} onResumed={resumed} onBack={() => (resumed(), setDirect(false), setOpen(null))} />;
   if (welcomeOpen !== null) {
     const row = welcome.find((r) => r.n === welcomeOpen)!;
-    return <WelcomePage row={row} resume={resumeRow !== null && welcomeOpen === resumeRow ? (resume ?? undefined) : undefined} onBack={() => setWelcomeOpen(null)} />;
+    return <WelcomePage row={row} resume={resumeRow !== null && welcomeOpen === resumeRow ? (resume ?? undefined) : undefined} onResumed={resumed} onBack={() => (resumed(), setWelcomeOpen(null))} />;
   }
   // The page, top to bottom (Eric, Nov 25: "refactor this page a bit"; docs/decisions/2026-11-25-crates-page-tidy.md): your keys and
   // crates; Ready to open (every crate you can open now: Welcome Crates still to open, the crates you hold, a boss crate to choose); your
@@ -629,9 +640,6 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
         <Fit k="crates.back" />
       </button>
       <h3 class="ff-title"><PickTitle picks={picks} /></h3>
-      <p class="small muted">
-        {t("crates.pickAbout", { n: XP.bossCrateEvery })}
-      </p>
       <p class="small boss-pick-said" aria-live="polite">
         {said ?? (picks ? t("crates.toChooseLine", { n: picks }) : t("crates.nextPick", { level: Math.ceil((levelNow() + 1) / XP.bossCrateEvery) * XP.bossCrateEvery }))}
       </p>
@@ -808,9 +816,7 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
     });
   return (
     <section class="crate-inside" aria-label={t("crates.inside")}>
-      <h3 class="crate-inside-head">
-        {t("crates.inside")} <span>{t("crates.insideTap")}</span>
-      </h3>
+      <h3 class="crate-inside-head">{t("crates.inside")}</h3>
       {liveStrip(crate).map(({ tier }) => {
         const spin = tier === FISCHER;
         // (A boss crate's rider tile, Dec 5: one of its riders, each equally likely.)
@@ -872,7 +878,7 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
  * Open (greyed with its reason when it can't open), what's inside by tier, the bonus crate's odds and Colors and purity, closed. With
  * everything closed it fits a phone's screen.
  */
-function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef; resume?: Unseen; direct?: boolean; onBack: () => void }) {
+function CratePage({ crate, resume, direct = false, onResumed, onBack }: { crate: CrateDef; resume?: Unseen; direct?: boolean; /** Its opening closed: `resume` has been shown. */ onResumed: () => void; onBack: () => void }) {
   // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21. `direct`, the same for this page's whole life:
   // the layer opened at it, so Back is the layer's, to the screen you came from.)
   if (!direct) useInnerStep(onBack);
@@ -958,7 +964,7 @@ function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef;
           crate={crate}
           force={boss ? {} : { fischer: forceFischer, shiny: forceShiny, ...(forceBonus ? { bonus: forceBonus } : {}) }}
           resume={resume}
-          onClose={() => setOpening(false)}
+          onClose={() => (setOpening(false), onResumed())}
         />
       )}
       <RoomStage art={boss ? <BossCrateArt crate={boss} /> : <look.Crate />} onBack={onBack} onArt={canOpen ? () => setAskOpen(true) : undefined} />
@@ -1063,7 +1069,7 @@ export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: bool
       {(TRACKERS.enabled || admin) && !FORGE_EXCLUDED_CRATES.includes(crate.id) && (
         <div class="odds-etchings" data-testid="crate-etching-odds">
           <h4 class="odds-sub">{t("crates.etchings", { chance: percent(Number((TRACKERS.crateChance * 100).toFixed(2))) })}</h4>
-          <p class="small">{etchingOdds()}</p>
+          <p class="small">{etchingOdds(crate)}</p>
         </div>
       )}
     </details>
@@ -1117,7 +1123,7 @@ const CrateOdds = memo(
  * (its row's line: "Finish 25 games to unlock", "Reach level 5 to open", "Ready", "Opened" with its ride), and every ride it can give (each equally likely), in the HunChess colorway,
  * with no purity anywhere. "▶ Open" opens a ready one (greyed until then, and once it's opened), with the Crates tab's own strip and reveal.
  */
-function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Unseen; onBack: () => void }) {
+function WelcomePage({ row, resume, onResumed, onBack }: { row: WelcomeRowView; resume?: Unseen; onResumed: () => void; onBack: () => void }) {
   // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21.)
   useInnerStep(onBack);
   const [opening, setOpening] = useState(!!resume);
@@ -1126,7 +1132,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
   return (
     <div class={`crate-page crate-room welcome-page crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": ROOM_TINT.hunchess }}>
       {peek}
-      {opening && <CrateOpening crate={WELCOME_CRATE} force={{}} resume={resume} onClose={() => setOpening(false)} />}
+      {opening && <CrateOpening crate={WELCOME_CRATE} force={{}} resume={resume} onClose={() => (setOpening(false), onResumed())} />}
       {/* (The crate room as every crate's page, Dec 2: the stage, then its name and state in its gold and black.) */}
       <div class={`welcome-crate-hero ${row.state}${welcomeHeld(row) ? " locked level-locked" : ""}`}>
         <RoomStage
@@ -1163,7 +1169,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
         {t("crates.openGo")}
       </button>
       <p class="small muted">
-        {t("crates.welcomeAbout", { n: WELCOME_GIFT.milestones[1], level: WELCOME_GIFT.openLevel })}
+        {t("crates.welcomeAbout", { n: WELCOME_GIFT.milestones[1] })}
       </p>
       <h3 class="ff-title">{t("crates.rides")}</h3>
       <div class="odds-list">
@@ -1178,7 +1184,6 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
               </span>
               <span class="odds-text">
                 <strong>{d.name}</strong>
-                <span class="odds-tier"><Fit k="crates.rideLine" /></span>
               </span>
               <span class="odds-pct">{pct(1 / WELCOME_CRATE.items.length)}</span>
             </button>
@@ -1861,7 +1866,8 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
               onClick={unlessQuiet(() => {
                 onWear?.();
                 const slot = d.slot;
-                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true));
+                // (Not saved, the connection cut: the button goes back to Wear, for another tap.)
+                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true), () => undefined);
                 play("menuSelect");
               })}
             >
@@ -2192,7 +2198,7 @@ const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%,
  * its dots and a capture ring (the stylesheet colors each from its own `data-board-colors`), so you see how it will look. Always the free
  * three (this device's pick, never sent anywhere), then every board you own: the board keeper's in his list's order, then your crate
  * boards (one each, however many copies). Tap one and every board changes at once; a bought or crate board is saved on your account, and
- * a free one tapped takes it off. Only you see your choice. "Not tradeable" under every board that never trades (core boardNeverTrades:
+ * a free one tapped takes it off. Only you see your board. "Not tradeable" under every board that never trades (core boardNeverTrades:
  * the free three and the keeper's); a crate board trades as its copy does, so nothing shows under it.
  */
 function BoardsTab() {

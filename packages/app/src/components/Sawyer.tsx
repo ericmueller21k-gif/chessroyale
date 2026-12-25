@@ -3,6 +3,7 @@ import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { BOARD_SAW, SAW_CUT, SAW_SWAP, SPLIT, bannerLeadMs, hisRanks, pieceAt, powerFxMs, sawSwapLeadMs, swapPlacement, swapSquare, withoutPiece } from "@chessroyale/chess";
 import { BOSS_POWERS, MOO_CINEMATIC, SAWYER_LOOKS, type SawCut, type SplitPawn } from "@chessroyale/core";
+import { drawAhead } from "../characters/drawn.ts";
 import { CUT, LEAP, SAWYER } from "../characters/sawyer.ts";
 import { bossKit } from "../characters/kits.ts";
 import { rejoinedAt } from "../characters/moo-state.ts";
@@ -634,7 +635,6 @@ const swapLine = (kit: ReturnType<typeof bossKit>, m: Pick<Moment, "key">): stri
 
 // ---------------- Drawn ahead ----------------
 
-const warmed = new Set<string>();
 /**
  * His powers' frames drawn ahead, a slice each animation frame (prewarm), from when his battle shows: the leap and the
  * saw for the split (after his first move), the cut's grooves and tape, then the board saw and its gap, so none of
@@ -642,8 +642,7 @@ const warmed = new Set<string>();
  */
 export function prewarmSawyer(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed.has(name)) return;
-  warmed.add(name);
+  if (!kit || !drawAhead(name)) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("leap"), ...frames("sawDown"), ...frames("rev"), ...frames("boardSaw")]);
   const fx = (n: keyof typeof EFFECTS) => Object.entries(EFFECTS[n].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const));

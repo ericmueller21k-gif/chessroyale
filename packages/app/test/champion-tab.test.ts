@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CHAMPIONS } from "../src/characters/champions.ts";
+import { CHAMPIONS } from "../src/characters/champions-all.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../src/characters/champion-voices.ts";
 import { Pictures } from "../src/champion-tab/figures.ts";
 import { FX_MS } from "../src/characters/champion-fx.tsx";

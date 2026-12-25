@@ -1499,16 +1499,21 @@ export async function itemReturns(sql: Sql, userId: string): Promise<{ left: num
  * on gets its share back while it's still `paid` (so those coins are bought, and refundable in their window, again), and the rest is
  * earned. One op, `return:<buy op>`, guarded in its statement: the item still yours, fewer than PAYMENTS.itemReturns returns used (so two
  * at once can't pass the count), and the purchases given back still paid. Taken off if worn. No time limit, no money: it doesn't count
- * toward the hold. Answers the coins back.
+ * toward the hold. Answers the coins back. `again`: pressed again after no answer, so a return already made is answered as it was, as a
+ * refund's (refundCoins).
  */
-export async function returnItem(sql: Sql, userId: string, itemId: unknown, now: number): Promise<{ ok: true; coins: number } | { ok: false; message: string }> {
+export async function returnItem(sql: Sql, userId: string, itemId: unknown, now: number, again = false): Promise<{ ok: true; coins: number } | { ok: false; message: string }> {
   const item = typeof itemId === "string" && shopItem(itemId) ? itemId : null;
   const me = item ? await ledgerAccount(sql, userId) : null;
   if (!item || !me) return { ok: false, message: REFUND_LINES.notOwned };
   for (let attempt = 0; attempt < 2; attempt++) {
     const owned = await sql.first("SELECT 1 AS ok FROM inventory WHERE user_id = ? AND item_id = ?", userId, item);
-    if (!owned) return { ok: false, message: REFUND_LINES.notOwned };
-    const buyOp = shopOpId(me.account, item, await itemReturned(sql, me.account, item));
+    const returned = await itemReturned(sql, me.account, item);
+    if (!owned) {
+      const made = again && returned ? await sql.first<{ coins: number }>("SELECT delta AS coins FROM ledger WHERE op_id = ? AND asset_kind = 'coins'", returnOpId(shopOpId(me.account, item, returned - 1))) : null;
+      return made ? { ok: true, coins: made.coins } : { ok: false, message: REFUND_LINES.notOwned };
+    }
+    const buyOp = shopOpId(me.account, item, returned);
     const legs = await sql.all<{ asset_kind: string; asset_id: string; delta: number }>("SELECT asset_kind, asset_id, delta FROM ledger WHERE op_id = ? ORDER BY leg", buyOp);
     const price = -legs.filter((l) => l.asset_kind === "coins" && l.delta < 0).reduce((n, l) => n + l.delta, 0);
     if (!price) return { ok: false, message: REFUND_LINES.notBought };

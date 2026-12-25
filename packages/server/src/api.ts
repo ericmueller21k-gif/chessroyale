@@ -44,7 +44,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, type RankMode, SERVER_LINES } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, CROWD_LOBBY_SIZE, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, type RankMode, SERVER_LINES } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -375,6 +375,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     path !== "/api/buy" &&
     !path.startsWith("/api/buy/") &&
     !path.startsWith("/api/locker") &&
+    path !== "/api/scoresheets" &&
     path !== "/api/chat" &&
     path !== "/api/chat/notice" &&
     !path.startsWith("/api/chat/icon/") &&
@@ -1169,9 +1170,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const r = await refundComment(sql, current.id, b?.order, b?.comment);
       return r.ok ? json({ ok: true }) : json({ message: r.message }, 400);
     }
-    // POST /api/buy/return {item}: an item bought with coins returned for its coins (2 for life). Answers {coins}; refused, 409.
+    // POST /api/buy/return {item, again?}: an item bought with coins returned for its coins (2 for life). Answers {coins}; refused, 409.
+    // `again`: as a refund's.
     if (path === "/api/buy/return") {
-      const r = await returnItem(sql, current.id, b?.item, now);
+      const r = await returnItem(sql, current.id, b?.item, now, b?.again === true);
       return r.ok ? json({ coins: r.coins }) : json({ message: r.message }, 409);
     }
     // POST /api/buy/notice: the chargeback message seen (it shows once).
@@ -1490,7 +1492,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as
       | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; party?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })
       | null;
-    if (!b || typeof b.placement !== "number" || typeof b.players !== "number") return json({ message: "Bad result" }, 400);
+    // (Whole numbers a match can have: 1 to the biggest lobby's players, and a place among them.)
+    const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= max;
+    if (!b || !whole(b.players, CROWD_LOBBY_SIZE) || !whole(b.placement, b.players)) return json({ message: "Bad result" }, 400);
     const timed = await endSoloGame(sql, current.id, b.game, now);
     const mode: SoloMode = b.mode === "crowd" || b.mode === "boss" ? b.mode : "classic";
     // (An app from before XP sends no moves: NULL, as for every result from before.)

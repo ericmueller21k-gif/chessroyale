@@ -6,7 +6,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 
 ## How it works today
 
-- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave?, again?, backText?, matchChallenges?, onChallenges?, keep?, fight? })` (`packages/app/src/two-boards.ts`). `opponents`
+- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave?, again?, backText?, matchChallenges?, onChallenges?, keep?, fight? })` (`packages/app/src/two-boards-start.ts`; the match itself is `two-boards.ts`, loaded with the match's screens). `opponents`
   is `[{ bossId, maia, powers?, name? }, …]`, top board first (`name`: the name the result shows, else the boss's; `nameOf`); two is the only count the layout holds (`TWO_BOARDS.boards`; the coordinator
   throws on another). The app (`App.tsx`, `startTwoBoards`, registered with `onTwoBoards`) takes the screen at once; `onResult` gets
   `{ won, end: "won" | "lost" | "draw" | "time" | "left", board, boards }` when it's over, `onLeave` runs when the player leaves its

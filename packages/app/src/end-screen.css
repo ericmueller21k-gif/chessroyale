@@ -851,12 +851,9 @@
   animation: es-bar-glow 420ms ease-out;
 }
 
-/* Every end screen's buttons (Eric, Dec 13): in light mode Play again's words are dark, as Home's are ("Play again black text"), and Home
-   is a little darker gray so it reads on the page ("the home button's a little hard to see"). Dark mode is as it was: dark words on the
-   bright gold, and Home's gray already reads on the dark page. */
-:root[data-theme="light"] .es-screen .btn-primary {
-  color: var(--text);
-}
+/* Every end screen's buttons (Eric, Dec 13): in light mode Play again's words are dark ("Play again black text"; since Dec 24 every main
+   button's: --main-ink, styles.css), and Home is a little darker gray so it reads on the page ("the home button's a little hard to see").
+   Dark mode is as it was: dark words on the bright gold, and Home's gray already reads on the dark page. */
 :root[data-theme="light"] .es-screen .btn-secondary {
   background: #d6d2c9;
 }
@@ -1127,10 +1124,11 @@
   --rd-hop: 1.13;
   /* (His box, `--rd-bw` about his feet, keeps inside the row as well as his drawing: the second fit is for a boss drawn less than half his box
      left of his feet (Hollow, Dec 5: his box 0.25 px past the gutter at 390 once your pawn's hop took its room).) */
+  --len-a: 100cqw;
   --rd-k: min(
     var(--rd-kmax),
-    tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px)),
-    tan(atan2(100cqw - var(--rd-g) - var(--rd-bw) / 2, (var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px))
+    tan(atan2(var(--len-a) - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px)),
+    tan(atan2(var(--len-a) - var(--rd-g) - var(--rd-bw) / 2, (var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px))
   );
   --rd-pk: calc(var(--rd-q) * var(--rd-k) / 68);
   --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
@@ -1397,12 +1395,14 @@
   /* (The picture at the column's scale, as its column is (Dec 17, F11: at 900 × 700 it kept 32 px in a 25 px column, over its words and
      touching the next row's).) */
   .dv-end-col .es-q-pic {
-    zoom: tan(atan2(var(--es-u), 1px));
+    --len-a: var(--es-u);
+    zoom: tan(atan2(var(--len-a), 1px));
   }
   /* (So are the Item scoresheets line at the quest box's foot, which took a row's place but kept its 38 px, out of the card on a short
      column, and the row of links under Home: the column's height then fits its content at every scale, styles.css `--es-b`.) */
   .dv-end-col .ss-end-line {
-    zoom: tan(atan2(var(--es-u), 1px));
+    --len-a: var(--es-u);
+    zoom: tan(atan2(var(--len-a), 1px));
   }
   .dv-end-col .dv-end-links,
   .dv-end-col .dv-end-link {
@@ -1419,7 +1419,8 @@
     --cs-h: 66px;
     width: calc(100% - 6px);
     margin: 0 4px 0 2px;
-    zoom: tan(atan2(var(--es-u), 1px));
+    --len-a: var(--es-u);
+    zoom: tan(atan2(var(--len-a), 1px));
   }
   .dv-end-col .es-cs-text {
     row-gap: 2px;
@@ -1526,14 +1527,15 @@
        full height"; docs/decisions/2026-11-28-boss-result-fill.md). 870: the tallest boss's stack (the Dragon's, 834 px) and the page's
        padding, so that stack fills any window; a cap of 2 keeps a 4K window sane. Set from the window, never from what's in
        the column, so nothing moves as the screen fills. `tan(atan2(a, b))` is a / b as a number: CSS can't divide two lengths yet.) */
-    zoom: clamp(0.68, tan(atan2(var(--app-h), 870px)), 2);
+    --len-a: var(--app-h);
+    zoom: clamp(0.68, tan(atan2(var(--len-a), 870px)), 2);
   }
   /* (A raid's column also has your place, its verdict and the most dangerous players, 214 px more, and Home ran up to 32 px past the window's
      bottom (Dec 22). Its list and gaps are tighter and it's scaled from its own tallest stack, the Stranger's 920 px; 24 px is the page's
      padding, which the scale leaves alone.) */
   .es-screen.boss-results > .results-top:has(> .scariest) {
     gap: 8px;
-    zoom: clamp(0.6, tan(atan2(var(--app-h) - 24px, 922px)), 2);
+    zoom: clamp(0.6, tan(atan2(var(--len-a) - 24px, 922px)), 2);
   }
   .es-screen.boss-results > .results-top > .scariest ol {
     margin-top: 4px;

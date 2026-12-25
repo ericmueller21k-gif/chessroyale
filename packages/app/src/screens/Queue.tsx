@@ -390,7 +390,7 @@ export function QueueScreen({
           <DressedPawn size="card" look={myLook} own />
           <div>
             <div class="fd-you-title">{party ? partyTitle(party) : t("queue.youreIn")}</div>
-            <div class="fd-you-sub">{party ? partySub(party) : t("queue.goldRinged")}</div>
+            {party && <div class="fd-you-sub">{partySub(party)}</div>}
             {party && <div class="fd-you-line">{partyLine(party)}</div>}
           </div>
         </div>
@@ -426,7 +426,7 @@ function partyTitle(p: QueueParty): string {
 /** A computer's card sub line: who's in with you, who's invited. */
 function partySub(p: QueueParty): string {
   const { friends, invited } = partyNames(p);
-  if (!friends.length && !invited.length) return p.idle ? t("queue.tapAPlus") : t("queue.justYou");
+  if (!friends.length && !invited.length) return t("queue.justYou");
   return [friends.length ? t("queue.with", { names: friends.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
 }
 /**
@@ -437,7 +437,7 @@ function partyLine(p: QueueParty): string {
   const { friends, invited } = partyNames(p);
   const parts = [p.leading ? "" : t("queue.leads", { name: p.leaderName }), friends.length ? friends.join(", ") : "", invited.length ? t("queue.namesInvited", { names: invited.join(", ") }) : ""].filter(Boolean);
   if (parts.length) return parts.join(" · ");
-  return p.idle && p.leading ? t("queue.yourPartyInvite") : t("queue.yourParty");
+  return t("queue.yourParty");
 }
 
 /**

@@ -26,6 +26,7 @@ import { useContext, useMemo, useState } from "preact/hooks";
 import { SLEIGH_RIDE, withPiece, withoutPiece } from "@chessroyale/chess";
 import type { RideResult, SantaHats } from "@chessroyale/core";
 import { BoardTurn } from "../../board-view.ts";
+import { drawAhead } from "../../characters/drawn.ts";
 import { SANTA } from "../../characters/santa.ts";
 import { BossMoment, SpriteAnim, artSteps, prewarmSprite } from "../../components/BossEffect.tsx";
 import { squareXY } from "../../components/GodKing.tsx";
@@ -311,15 +312,12 @@ function sleighMoment({ boss, moment, now, t, orientation, banner }: MomentProps
   );
 }
 
-const warmed = new Set<string>();
 /**
  * The ride's drawings drawn ahead, a slice a frame, once his figure is up: his pose at the reins, then the sleigh, the team and
  * the reins (each made the first time it's read: sprite.ts lazyAnim), so the ride's first frame draws nothing new.
  */
 export function prewarmSleigh(look?: string): void {
-  const key = look ?? "";
-  if (warmed.has(key)) return;
-  warmed.add(key);
+  if (!drawAhead(`sleigh:${look ?? ""}`)) return;
   const all = (ch: typeof SLEIGH) => Object.values(ch.anims).flatMap((a) => a.frames);
   prewarmSprite(SANTA, SANTA.anims.drive?.frames ?? [], look, () => prewarmSprite(SLEIGH, all(SLEIGH), undefined, () => prewarmSprite(TEAM, all(TEAM), undefined, () => prewarmSprite(REINS, all(REINS)))));
 }

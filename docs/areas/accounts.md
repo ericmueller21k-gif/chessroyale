@@ -502,6 +502,8 @@ offered, how long each answer lasts).
 
 ## Rules for this area
 
+- Every `/api/*` route and admin page has a row in `packages/server/test/permissions-table.ts` (who may use it, what each field may
+  hold) and is tested from it; a route without a row fails `permissions.test.ts`. The rooms' messages: `permissions-messages.test.ts`.
 - Secrets never in the repo or in output; Eric does sign-ups and purchases.
 - A profile others can see never shows an email, a sign-in method or anything not on the approved list.
 - Every way to sign in is refused for a banned account (`signInBan`, once the identity is proven, before the age question; Eric,
@@ -511,6 +513,11 @@ offered, how long each answer lasts).
   gate gets nothing that takes typed text or lets others reach them (the decision file's guest audit). A new way to sign in, or
   a new place to type, checks the age answer in the same PR. No account is made, and none that never answered signs in,
   without this device's answer (Nov 12).
+- A new insert that names an account asks that it's still there (`ACCOUNT_THERE`, ledger.ts): a request or a room can cross its deletion.
+  Add it to `account-gone.test.ts`, which deletes the account before each of the write's database calls.
+  The account hunt (`account-hunt.test.ts`: random play with a tally beside it; `ACCOUNT_HUNT=0:300` for more) fails on a row left behind.
+  A query over everyone's rows is kept or names its index (`account-scale.test.ts`).
+  [2026-12-24-account-hunt.md](../decisions/2026-12-24-account-hunt.md).
 - A new table goes in `ACCOUNT_STORES` (`account-data.ts`: its part of the download, and what deleting does to it)
   with its line in the privacy policy, or in `NO_ACCOUNT_DATA` with why it holds nothing about anyone, in the same PR.
 - The app's `api()` (`account.ts`) never takes an answer it couldn't read for one: a 2xx that isn't a JSON object fails like a server

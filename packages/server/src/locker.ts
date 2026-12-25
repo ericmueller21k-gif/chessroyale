@@ -31,7 +31,7 @@ import { CLAUS_OP, orElse, profileOps, stockRows, wearRows } from "./reads.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
 import { chestState } from "./welcome-chest.ts";
-import { applyOp, bonusAsset, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, opKeys, type Cond, type Leg } from "./ledger.ts";
+import { ACCOUNT_THERE, applyOp, bonusAsset, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, opKeys, type Cond, type Leg } from "./ledger.ts";
 import { etchingInsert, etchingsOf, forgeCrateOf, forgesOf, trackersOpen, type EtchingView, type ForgeCrateView, type ForgeView } from "./scoresheets-store.ts";
 import { seriesFromWallet, seriesHoldings } from "./rewards.ts";
 
@@ -446,12 +446,12 @@ export async function equipLocker(sql: Sql, userId: string, slot: unknown, itemI
  * Puts a copy on: its row in `table` (a worn slot's in `equipped_items`, or a crate board's in the shop's `equipped`). A stored copy goes on
  * only if it is still yours, checked in the statement that writes the row: checked in an earlier read, a trade or a delete landing between
  * the two left a row naming a copy that isn't yours, back on if the copy came home (the review of #1597, S1, Dec 21). An admin copy is never
- * stored, so its row goes in as it is: the caller checks first that it's an admin's. False: nothing written, the copy isn't yours (anymore).
+ * stored, so its row asks only that the account is there: the caller checks first that it's an admin's. False: nothing written, the copy isn't yours (anymore).
  */
 export async function wearCopy(sql: Sql, table: "equipped" | "equipped_items", userId: string, slot: string, itemId: string): Promise<boolean> {
   const upsert = "ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id";
   const row = isAdminCopy(itemId)
-    ? sql.first(`INSERT INTO ${table} (user_id, slot, item_id) VALUES (?, ?, ?) ${upsert}`, userId, slot, itemId)
+    ? sql.first(`INSERT INTO ${table} (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${ACCOUNT_THERE} ${upsert}`, userId, slot, itemId, userId)
     : sql.first(`INSERT INTO ${table} (user_id, slot, item_id) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM items WHERE id = ? AND user_id = ?) ${upsert}`, userId, slot, itemId, itemId, userId);
   return !!(await row);
 }

@@ -193,6 +193,8 @@ export function watchErrors() {
   addEventListener("error", (e) => {
     // (A cross-origin script's error says nothing more than this.)
     if (!e.error && e.message === "Script error.") return;
+    // (The browser's notice that boxes watched for their size settle over two frames, the boss picker's say: nothing failed. Dec 24.)
+    if (!e.error && e.message === "ResizeObserver loop completed with undelivered notifications.") return;
     captureError("error", e.error ?? e.message, e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : "");
   });
   addEventListener("unhandledrejection", (e) => captureError("rejection", e.reason));

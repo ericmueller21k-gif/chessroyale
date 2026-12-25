@@ -46,7 +46,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
   still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online, and since Dec 24 once after `FRONT_DOOR.loadAgainMs`, 5 s: a server half way through a deploy
-  can answer a file's name with the app's page; a browser that keeps the failed file then loads the page again, once a minute at most and never at `/`; the splash's "Couldn't load the game" in index.html does so too), never a reload to home with no word
+  can answer a file's name with the app's page; since Dec 24 a failed preload is asked for once more by a plain fetch, or Safari 17 and later never asks for it again, not even on a refresh; a browser that keeps the failed file then loads the page again, once a minute at most and never at `/`; the splash's "Couldn't load the game" in index.html does so too), never a reload to home with no word
   ([decision](../decisions/2026-12-03-never-wait-forever.md)). A screen whose CSS file alone fails is the same (Dec 22): the file is asked
   for once more at once, then the notice (`styled` in `stale.ts`; install.spec's "a screen whose styles alone"). Chess Town's and the Colosseum's pages do both too (Dec 22; install.spec's "won't load"). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
@@ -175,6 +175,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     fills its phone panel once, then stays (`docs/decisions/2026-11-23-perf-main-fails.md`). Chess Town's load is checked as a
     multiple of a fixed reference job timed in the same page (`townRefJob`, under 20 of them), not in seconds, since Nov 23: the
     ratio held at 4x and 2x slowing (`docs/decisions/2026-11-23-town-load-bound.md`).
+  - **The long play** (`e2e/long-play.spec.ts`, Dec 24; by hand, never in CI): `LONG_PLAY=battle LONG_ROUNDS=19 LONG_OUT=<dir> npx playwright test
+    e2e/long-play.spec.ts --project phone` goes there and back on one page and writes what each visit left (heap, pictures, elements, listeners, timers).
   - **Caches:** npm (`setup-node`) and Playwright's Chromium (headless shell only, the browser headless runs use;
     `~/.cache/ms-playwright`, keyed by Playwright's version).
   - **The same country on every runner** (Dec 4, `docs/decisions/2026-12-04-e2e-fixed-country.md`): `playwright.config.ts` sets

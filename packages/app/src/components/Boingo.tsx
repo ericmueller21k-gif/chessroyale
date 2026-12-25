@@ -2,6 +2,7 @@ import { t as say } from "../i18n/index.ts";
 import { pieceWord, ultimate } from "../boss-words.ts";
 import type { JSX } from "preact";
 import { useContext } from "preact/hooks";
+import { drawAhead } from "../characters/drawn.ts";
 import type { BossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
 import { BossFace } from "./BossCharacter.tsx";
@@ -272,11 +273,9 @@ export function pieThaw(boss: Pick<BossView, "startMove" | "crowdSide">, p: Pick
   return now < at + SLIDE_MS() ? { square: was.square, at } : null;
 }
 
-let warmed = false;
 /** The cream's frames drawn ahead (its heap, the loop and the slide), a slice a frame, as his battle starts. */
 export function prewarmBoingo(): void {
-  if (warmed) return;
-  warmed = true;
+  if (!drawAhead("boingo")) return;
   prewarm("pieFreeze", Object.entries(EFFECTS.pieFreeze.ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
 }
 

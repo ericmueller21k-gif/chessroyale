@@ -94,7 +94,7 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
 Archivo has no Cyrillic, so Russian draws in Roboto Flex cut to Archivo's widths and line height, added to the `Archivo` and
 `Archivo Black` families in `styles.css` with a Cyrillic `unicode-range` (fetched only when a page shows Cyrillic). The fonts are
 `public/fonts/archivo-cyrillic.woff2` and `archivo-black-cyrillic.woff2`, built by `scripts/build-cyrillic-font.py`. Press Start 2P and
-the banners' Inter use their own Cyrillic (`LICENSE.md` there). The service worker doesn't download any of them ahead (`LAZY_FILES`). Decision:
+the banners' Inter use their own Cyrillic (`LICENSE.md` there). The line height is in the files (Dec 24): Safari has no `ascent-override`. The service worker doesn't download any of them ahead (`LAZY_FILES`). Decision:
 [2026-12-18-cyrillic-font.md](../decisions/2026-12-18-cyrillic-font.md).
 
 ## Running the guard locally

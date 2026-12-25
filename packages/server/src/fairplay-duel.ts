@@ -28,6 +28,7 @@ import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
+import { ACCOUNT_THERE } from "./ledger.ts";
 import { counted } from "./query-count.ts";
 import { overloaded } from "./reads.ts";
 
@@ -688,7 +689,7 @@ async function trailOf(sql: Sql, userId: string): Promise<Trail> {
 /** Keeps the newest `human.anchor.games` of a trail. */
 async function saveTrail(sql: Sql, userId: string, trail: Trail): Promise<void> {
   const kept = trail.slice(-FAIRPLAY.duel.human.anchor.games);
-  await sql.run("INSERT INTO fairplay_duel_trail (user_id, trail) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET trail = excluded.trail", userId, JSON.stringify(kept));
+  await sql.run(`INSERT INTO fairplay_duel_trail (user_id, trail) SELECT ?, ? WHERE ${ACCOUNT_THERE} ON CONFLICT (user_id) DO UPDATE SET trail = excluded.trail`, userId, JSON.stringify(kept), userId);
 }
 
 /**
@@ -1154,7 +1155,8 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
       before,
     );
   }
-  await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 2 AND ended_at < ?`, before);
+  // (The index named, with its own WHERE beside ours: by itself SQLite picked the games' end times, and read a year of games every 15 minutes.)
+  await sql.run(`UPDATE ranked_1v1_games INDEXED BY ranked_1v1_games_wait SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND server_wait > 2 AND ended_at < ?`, before);
 }
 
 /**
@@ -1253,15 +1255,17 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
       `UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.t', 1), server_wait = MIN(server_wait, 2) WHERE ${c === "w" ? "white_id" : "black_id"} = ? AND server_wait > 0 AND json_extract(checked, '$.${c}.t') > 1 AND json_extract(checked, '$.${c}.want') IS NOT NULL`,
       userId,
     );
-  await sql.run(
-    `INSERT INTO fairplay_duel (user_id, level, score, verdict, at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (user_id) DO UPDATE SET level = excluded.level, score = excluded.score, verdict = excluded.verdict, at = excluded.at`,
+  const stored = await sql.first(
+    `INSERT INTO fairplay_duel (user_id, level, score, verdict, at) SELECT ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE}
+     ON CONFLICT (user_id) DO UPDATE SET level = excluded.level, score = excluded.score, verdict = excluded.verdict, at = excluded.at RETURNING user_id`,
     userId,
     verdict.level,
     verdict.score,
     JSON.stringify({ reasons: verdict.reasons, signals: verdict.signals }),
     now,
+    userId,
   );
+  if (!stored) return { verdict, acted: "none" };
   const watchOnly = (FAIRPLAY.enforcement as string) === "watch";
   // (HunChess AntiCheat, Dec 2: a review level pools them, quietly (core anticheat decide.ts), where enforcement pools; else a review.)
   const pools = (FAIRPLAY.enforcement as string) === "pool" || (FAIRPLAY.enforcement as string) === "ban";

@@ -417,10 +417,6 @@
     font-size: 22px;
   }
 }
-.ev-livebox span:last-child {
-  font-size: 13px;
-  color: #d9dbe0;
-}
 .ev-pay {
   list-style: none;
   margin: 0;

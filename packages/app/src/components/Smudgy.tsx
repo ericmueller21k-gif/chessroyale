@@ -2,6 +2,7 @@ import { t as say } from "../i18n/index.ts";
 import { dockSay } from "../dock-lines.ts";
 import { ultimate } from "../boss-words.ts";
 import { POWER_FX, SMUDGY_BEATS, pieceAt, withPiece } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { BOSS_KITS, bossKit } from "../characters/kits.ts";
 import { EFFECTS, type SquareItem } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
@@ -280,12 +281,10 @@ const MOMENTS: Record<"camouflage" | "unmask" | "rookTaken" | "repaint", MomentU
   repaint: { order: 2, kit: "ultimate", lineAt: B.repaint.stroke1At, view: repaintMoment },
 };
 
-let warmed = false;
 /** His splash, reveal and Repaint drawn ahead as his battle starts, and the paint's frames. */
 export function prewarmSmudgy(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed) return;
-  warmed = true;
+  if (!kit || !drawAhead("smudgy")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("camouflage"), ...frames("strike"), ...frames("repaint")]);
   for (const fx of ["paintSplash", "paintDrip", "brushStroke", "paintFly"] as const) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));

@@ -402,8 +402,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     scroll back. The header's **chat icon** (two speech bubbles in our own drawing: always on both green, new messages the top one green and
     the bottom gray, off both gray; named "Chat: always on", "Chat: new messages only", "Chat: off") goes to the next mode on a tap. The **gear**
     beside it opens "Town settings", a small sheet over the town (the match options' look): the chat's mode as three choices (Always on, New
-    messages, Off), under them **"Chat background"** (a switch, off by default; its line: "A soft tint behind the chat, always on while the chat
-    shows.": the tint always, the blur while you type), and under Chat **"Names"** (two choices, "Near you" and "Everyone"; "Name tags", below). On a phone (and a tablet) both icons sit at the right end of the "Town
+    messages, Off), under them **"Chat background"** (a switch, off by default: the tint always, the blur while you type), and under Chat **"Names"** (two choices, "Near you" and "Everyone"; "Name tags", below). On a phone (and a tablet) both icons sit at the right end of the "Town
     square" bar's line; on a computer (in the frame) the chat icon sits right after the title and the gear alone at the right end; never over the title. The box's place and size are the same in every mode; off takes
     it away (the box is hidden and the edge chips may use its space).
   - **A line**: "[9:41] Name: message" (this device's clock, 12-hour, no am/pm; the name bold: gold for a boss and mint for a kid,
@@ -534,7 +533,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   at 450 ms a step, so even CI's slowest frames (300 ms apart) draw each walk ([2026-11-27-rides-test-pace.md](../decisions/2026-11-27-rides-test-pace.md)).
   **Its moving sound** (Nov 14, Eric: "one continuous sound"; [2026-11-14-ride-sounds.md](../decisions/2026-11-14-ride-sounds.md)): a
   ride listed in `RIDE_SOUND.rides` (its file `/sounds/rides/<id>.wav`) sounds as your own pawn moves on it, in the town and a shop's
-  room; standing, nothing; any other ride silent; on the game's sounds (the Sound switch, a hidden page). Sawyer's Dozer, Puddles's Mower, the Candy Cane Sled's bells (Nov 15; `bright`: round the 6 kHz softening, `gameBus(true)`) and Birdie's Train (Nov 23; `synth`: no file, his own medium train run made in code, looped over its last four puffs, `BIRDIE_RIDE_LOOP`; made as the town shows, before the audio too, never on a moving frame) (`kind: "loop"`)
+  room; standing, nothing; any other ride silent; on the game's sounds (the Sound switch, a hidden page). Sawyer's Dozer, Puddles' Mower, the Candy Cane Sled's bells (Nov 15; `bright`: round the 6 kHz softening, `gameBus(true)`) and Birdie's Train (Nov 23; `synth`: no file, his own medium train run made in code, looped over its last four puffs, `BIRDIE_RIDE_LOOP`; made as the town shows, before the audio too, never on a moving frame) (`kind: "loop"`)
   loop: a hard start and stop, no fades (Nov 16, Eric: "it should be a hard start and stop ... Like boingo";
   [2026-11-16-ride-sound-hard.md](../decisions/2026-11-16-ride-sound-hard.md)): full level and speed on your first moving frame; it
   counts as moving until `holdMs` (120) after your last moving frame, then stops. Each end takes 30 ms (`DECLICK_S`, the Sound
@@ -940,7 +939,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   where one reaches over the walking keys' column, in the middle of the room above them (`cardFloor`). The small cards stay over their
   speaker. Every card's labels and short lines centered: [2026-11-20-ui-centered.md](../decisions/2026-11-20-ui-centered.md).
 - **The crate's card** (Talk): in the middle of the room, **"Babur's Boss Crate"** / **"Puddles' Boss Crate"**, the crate's picture, its
-  prizes (the boss's ride first, always: Balloon Pup; Puddles's Mower; then **"+ 24 Beta Crate items, Common to Epic"**), the price line
+  prizes (the boss's ride first, always: Balloon Pup; Puddles' Mower; then **"+ 24 Beta Crate items, Common to Epic"**), the price line
   (**"3 Babur tokens, or 1 Babur token + 1 crate key"**, `BOSS_CRATE_PRICE` in core's settings), what you have (**"You have 2 Babur tokens
   and 1 crate key."**: `bossHoldings`, your locker's, drawn again whenever your account changes) and two buttons, **"Buy with 3 Babur
   tokens"** and **"Buy with 1 Babur token + 1 crate key"**, each greyed while you can't pay that way (`canAfford`), both through
@@ -949,7 +948,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   at 13 px (Nov 12: it was the 11 px gray "Coming soon" style, and Eric missed it): **"Babur's Boss Crate is in your inventory."**, or the
   server's reason (**"You need 3 Babur tokens."**). The price line is its own class, `.shop-room-price` (Nov 12: it shared `.shop-price`
   with the Shop screen's cream price button, which won). **After a buy** (either way; Eric, Nov 12) a pop-up over the room and the card
-  (dimmed under it, never moved): **"You got Babur's Boss Crate!"** (`gotLine`), the crate's picture, "It's in your inventory.",
+  (dimmed under it, never moved): **"You got Babur's Boss Crate!"** (`gotLine`), the crate's picture,
   **Open now** and **Later** (44 px). Open now opens it with the Crates tab's own `CrateOpening` (the strip, the reveal; the same route and
   odds), in a box over the room in the app's light or dark surface; its Done (or Later, or Escape) closes it and leaves the card as it was.
   A failed buy: the row says why, no pop-up. e2e `shop.spec.ts`, "Boingo's Boss Crate bought in his Funhouse";
@@ -1297,8 +1296,7 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   default's pop, Big Boy's stools dropping, Alfil's table showing through the crumble: `hopStart`, or `hopBack` in its data) you each take a little hop back
   (`hopMs`, `hopUp`) to `clear` (you 2.2, the boss 2.6 squares from the table's middle: `Marks.youClear` / `bossClear`), so no part
   of either near the floor stands in front of a stool (a unit test measures every boss's drawing, its attack's feet and the pawn).
-- **The flow** (`nextFlow`, pure): the boss's card's **"Challenge alone"**, its confirm **"Challenge Babur?"** / "You'll fight Babur in
-  Boss Battle, then come back here." / **Fight** / Stay. Fight keeps where you stand (`standOf`), and you and the boss walk to its
+- **The flow** (`nextFlow`, pure): the boss's card's **"Challenge alone"**, its confirm **"Challenge Babur?"** / **Fight** / Stay. Fight keeps where you stand (`standOf`), and you and the boss walk to its
   door (both at `doorStepMs`, the town's walking pace, not your run) and in (the shop's zoom and fade; the room and the intro load only now: `shops/intro.ts`, and Alfil's
   art, `shops/alfil-intro-art.ts`, Big Boy's, `shops/bigboy-intro-art.ts`, Timber's, `shops/timber-intro-art.ts` with his moves, or Hollow's, `shops/hollow-intro-art.ts` with his, `characters/hollow-intro.ts`;
   `characters/timber-intro.ts`). Inside (the room in challenge mode: no cards, no walking by tap, its own framing per layout,
@@ -1576,7 +1574,7 @@ noted wherever a slice changed one.
 - `e2e/shop.spec.ts` (Nov 2, inside a shop; phone and computer): Babur's card's "Go in", inside zoomed out (+ and − switch to Close and back), a tap
   on the Shopkeeper walks you up and its card's Talk opens "Babur's Boss Crate" (the price line, Balloon Pup, what you have, both buys
   greyed with nothing to pay), the header saying "Babur's Circus", then the view dragged back to the door, "Go out" and you're outside
-  at the tent's door ("Town square" again); Puddles' greenhouse: Drizzle's crate with Puddles's Mower, and the back button takes you out.
+  at the tent's door ("Town square" again); Puddles' greenhouse: Drizzle's crate with Puddles' Mower, and the back button takes you out.
   Round 2: an admin's test grants and both buys, the counts following and the card not growing (shop.md, "Boss tokens"); since Nov 2 the
   crates bought go into the inventory and are opened there with the usual strip. Nov 2: the home card's "Go in" alone; the chat's tone
   in each room (Babur's by day outside, Puddles' by night); a drag inside follows the finger as the town's, a finger and a mouse. Unit:
@@ -1696,7 +1694,7 @@ noted wherever a slice changed one.
   a name's tap the menu's); the header's icon (never over the title, on its line: at the right end on a phone, right after the title on a computer; always on (both bubbles green), new messages
   only (the top one), off (none) with the bubbles' colors and
   the accessible names; off hiding the box and the lines that came meanwhile showing when it's on again; remembered
-  across a reload) and the gear's "Town settings" sheet (the chat's three radios, "Chat background" as a switch with its line under them, setting
+  across a reload) and the gear's "Town settings" sheet (the chat's three radios, "Chat background" as a switch under them, setting
   the mode, closed by Escape, its X and a tap outside); the typing line for a signed-in player (80 characters, the count shown whole, one every
   15 s, a try inside the wait giving the gray "Sorry, you can't send another message for N seconds." line and nothing sent to the server, your line
   back from the server as a player in a palette color, the same all visit, Enter sending and closing typing); a greyed line with the reason for a guest
