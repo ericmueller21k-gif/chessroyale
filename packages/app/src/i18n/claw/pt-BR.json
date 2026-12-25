@@ -1,0 +1,15 @@
+{
+  "claw.title": "Máquina de garra",
+  "claw.close": "Fechar",
+  "claw.insert": "Coloque 1 moeda de chefe",
+  "claw.tapStop": "Toque em PARAR para a garra descer",
+  "claw.won": "Você ganhou: {crate}!",
+  "claw.lost": "Quase! Outra vez?",
+  "claw.noTokens": "Você ainda não tem fichas de chefe.",
+  "claw.admin": "Admin: +3 de cada ficha",
+  "claw.stop": "PARAR",
+  "claw.open": "Abrir agora",
+  "claw.playAgain": "Jogar de novo",
+  "claw.tryAgain": "Tentar de novo",
+  "claw.refused": "A máquina não aceitou sua moeda."
+}
