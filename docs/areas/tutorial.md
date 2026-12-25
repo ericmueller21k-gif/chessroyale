@@ -20,6 +20,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   frames a menu that can't be seen yet. His place is held until he talks again: on his way out he fades where
   he stood, with his words. If what he goes by still changes and he's in its way, he
   moves once, and the walks below fail on it. A scene that moves the camera waits for it to rest before he talks (`town/steps.ts` `walk`).
+  A screen that places a card itself, with no animation, has it in its place as it shows (`ShopRoom.tsx` `place`).
 - **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
   fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
