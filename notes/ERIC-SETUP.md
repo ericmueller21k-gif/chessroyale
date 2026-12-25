@@ -37,7 +37,9 @@ before replying.** No secret values, account numbers, his home or parents' addre
 - Dec 25: the letter to Illinois's Department of Revenue (is sales tax due on coins?) is drafted for him to fill in and send (doc id in STATUS). Not sent yet.
 - Dec 25: the LLC isn't in Chicago's city limits (Eric), so its amusement tax needs nothing at the opening.
 - Dec 25 (18:07Z): Eric says he did his setup page's first two steps the night before, top to bottom: `PASSWORD_KEY` ("I think") and Turnstile
-  (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Next is his third, the spending alerts: not done, nor anything below it.
+  (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Checked on the live site 18:14Z: `PASSWORD_KEY` works
+  (passwords on). **Turnstile is NOT on**: the site turns it on only with both keys, so at least one is missing, misnamed or not deployed.
+  Next is his third, the spending alerts: not done, nor anything below it.
 
 ## Left for later on purpose (Eric, Dec 25: "I just don't want to worry about inserting this here")
 The pages must show no blank for these. Don't ask him about them again until the "when" comes.
