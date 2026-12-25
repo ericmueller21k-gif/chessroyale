@@ -1,6 +1,6 @@
 # The languages guard: a neighbor that didn't move (Dec 24)
 
-Waits for Eric's yes: it edits the guard of his rule (a translation may run longer, but nothing grows or moves for it). The rule stays.
+Eric said yes on Dec 25 ("Yea fine to all"): it edits the guard of his rule (a translation may run longer, but nothing grows or moves for it). The rule stays.
 
 - **A neighbor with words of its own** counts as pushed when its line, its height, or its place in the line changed (it neither starts, is
   centered nor ends where it was), or when it got narrower than its words did (squeezed). Before, its own width counted too, so "Поражение"
