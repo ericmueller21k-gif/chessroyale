@@ -233,6 +233,9 @@
   align-items: flex-end;
   gap: 22px;
   margin: 0 auto;
+  /* (Smaller by only what's missing: a phone under 340 px wide, whose window your pawn ran out of (Dec 24), or a climb's end too tall for
+     its phone: `--es-tall`, EndDuo.) */
+  zoom: min(1, var(--es-tall, 1), tan(atan2(100vw - 2 * var(--gutter, 14px), var(--es-wide, 1px))));
 }
 .es-lineup {
   position: relative;

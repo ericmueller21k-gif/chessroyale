@@ -378,3 +378,24 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to 
       }
     }
 });
+
+test("the Battle Tower's end pages on the narrowest phones (Dec 24: your pawn stood 20 to 25 px past the edge at 320 px): nothing past either side, no sideways scroll; at 360 px the figures keep their size", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  for (const [width, height] of [[320, 568], [340, 640], [360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const scene of ["tower-floor", "tower-loss-dough", "tower-win-ginger", "tower-party"]) {
+      const at = `${scene} at ${width} × ${height}`;
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(".es-duo .es-pawn"), at).toBeVisible({ timeout: 20_000 });
+      const seen = await page.locator(".es-duo").evaluate((row) => {
+        const you = row.querySelector(".es-pawn")!.getBoundingClientRect();
+        return { left: row.querySelector(".es-lineup")!.getBoundingClientRect().left, right: you.right, sideways: document.scrollingElement!.scrollWidth - innerWidth, size: you.width / 70 };
+      });
+      expect(seen.left, `${at}: ${JSON.stringify(seen)}`).toBeGreaterThanOrEqual(0);
+      expect(seen.right, `${at}: ${JSON.stringify(seen)}`).toBeLessThanOrEqual(width - 13);
+      expect(seen.sideways, at).toBeLessThanOrEqual(0);
+      // (Only the px that are missing: 292 of 317 at 320 px, with three bosses.)
+      expect(seen.size, `${at}: your pawn's size`).toBeGreaterThan(width === 360 ? 0.99 : 0.91);
+    }
+  }
+});
