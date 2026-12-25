@@ -158,6 +158,8 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
       });
       return pi;
     },
+    /** Stripe keeps a key's first answer 24 hours. */
+    forgetKeys: () => byKey.clear(),
     /** A refund made by hand in Stripe's Dashboard (no metadata key), at `at`. */
     dashboardRefund(pi: string, amount: number, at = T0) {
       const r = { id: `re_test_${++n}Dash`, object: "refund", amount, currency: "usd", status: "succeeded", created: Math.floor(at / 1000), payment_intent: pi, metadata: {} };
@@ -862,7 +864,7 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     // (On a payment the bank disputes, the money is the bank's.)
     await d.hears("charge.dispute.created", { id: "dp_test_9", created: opened, status: "needs_response" }, T0 + 5 * MIN);
     await d.hears("refund.failed", { id: r.id, status: "failed", amount: 1079 }, T0 + 6 * MIN);
-    expect(d.alerts.slice(1)).toEqual([`stripe: refund ${r.id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe. If the bank closes it in our favor, send its ${r.amount} cents by hand then`]);
+    expect(d.alerts.slice(1)).toEqual([`stripe: refund ${r.id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe. If the bank closes it in our favor, send its ${r.amount} cents by hand then, unless that's been done since`]);
   });
 
   it("a payment above our price, cut off before its refund was written, then partly sent back by hand: the rest still goes (Dec 24)", async () => {
@@ -1103,6 +1105,105 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
       expect(await d.undo(T0 + 5 * DAY + MIN)).toMatch(/^Undid/);
       expect(await d.state(), id).toEqual(["paid", 1100, { counted: 0, chargebacks: 0 }]);
     }
+  });
+
+  /**
+   * 1,100 coins ($9.99 + $0.80 tax), 550 spent. The player's Refund of the other 550 ($5.38 with tax) reaches Stripe after the bank's
+   * dispute opened, and doesn't go (`lost`: Stripe made it and its answer never came). The chargeback stops it, and then the bank closes the
+   * dispute in our favor.
+   */
+  async function stopped(lost = false) {
+    const d = await paidUnheard("ann@example.com", { tax: 80 });
+    await applySession(d.sql, d.s, await readSession(d.s, d.id), T0 + MIN);
+    await d.sql.run("UPDATE wallets SET coins = coins - 550 WHERE user_id = ?", d.who.id);
+    await d.sql.run("UPDATE purchases SET remaining = remaining - 550 WHERE user_id = ?", d.who.id);
+    const order = await orderNumber(d.id);
+    const real = refundSender(env, d.stripe.fetcher);
+    expect(await refundCoins(d.sql, d.who.id, order, T0 + 3 * MIN, async (r) => (lost && (await real(r)), { ok: false }))).toMatchObject({ ok: true, coins: 550, sent: false });
+    await d.hears("charge.dispute.created", { id: "dp_test_a", created: opened, status: "needs_response" }, T0 + HOUR);
+    expect([await coinsOf(d.sql, d.who.id), (await d.sql.first<{ status: string }>("SELECT status FROM refunds WHERE kind = 'coins'"))!.status]).toEqual([-550, "void"]);
+    const win = async (at: number) => (d.stripe.disputes.push({ id: "dp_test_a", payment_intent: d.pi, status: "won" }), await d.hears("charge.dispute.closed", { id: "dp_test_a", status: "won" }, at), d.alerts.splice(0));
+    const undo = (at: number) => undoOrder(d.sql, "admin:eric@example.com", d.who.id, order, "The bank sided with us", at, disputeAsker(env, d.stripe.fetcher), real);
+    const heard = (at: number) => d.hears("charge.refunded", { id: "ch_test_1", amount: 1079 }, at);
+    /** The money the buyer has back, the coins, and what's still owed. */
+    const end = async (at = T0 + 30 * DAY) => [d.stripe.refunds.filter((r) => r.status !== "failed").reduce((n, r) => n + Number(r.amount), 0), await coinsOf(d.sql, d.who.id), await stuckRefunds(d.sql, at), (await rowOf(d.sql, d.id))!.status];
+    return { ...d, order, win, undo, heard, end, real };
+  }
+
+  it("a refund the dispute stopped, sent by hand before the undo: its money goes once, whether we hear of it before or after the undo (Dec 25)", async () => {
+    for (const first of ["heard", "undone", "undo alone"]) {
+      const d = await stopped();
+      await d.win(T0 + DAY);
+      if (first !== "undo alone") d.stripe.dashboardRefund(d.pi, 538, T0 + DAY + HOUR);
+      if (first === "heard") await d.heard(T0 + DAY + 2 * HOUR);
+      const line = await d.undo(T0 + 2 * DAY);
+      if (first === "heard") expect(line).not.toContain("sent");
+      else expect(line).toMatch(/1 refund the dispute stopped, to be sent \(\$4\.99 before tax\)\. 1 refund sent\.$/);
+      await d.heard(T0 + 2 * DAY + HOUR);
+      expect([await d.end(), d.alerts], first).toEqual([[538, 0, 0, "part_refunded"], []]);
+    }
+  });
+
+  it("another amount by hand than the stopped refund's, during the dispute: support is told what's left, or to take the rest of the coins after the undo (Dec 25)", async () => {
+    // (Less: what's left goes by hand, and takes no coins.)
+    const less = await stopped();
+    await less.win(T0 + DAY);
+    const a = less.stripe.dashboardRefund(less.pi, 300, T0 + DAY + HOUR);
+    await less.heard(T0 + DAY + 2 * HOUR);
+    expect(less.alerts.splice(0)).toEqual([`stripe: refund ${a.id} made by hand sent too little. If the bank closes the dispute in our favor, still to send by hand, taking no more coins: 238 cents in all`]);
+    less.stripe.dashboardRefund(less.pi, 238, T0 + DAY + 3 * HOUR);
+    await less.heard(T0 + DAY + 4 * HOUR);
+    await less.undo(T0 + 2 * DAY);
+    expect([await less.end(), less.alerts]).toEqual([[538, 0, 0, "part_refunded"], []]);
+    // (The whole payment: nothing more is sent, and Refund in full takes the coins the undo gave back.)
+    const all = await stopped();
+    await all.win(T0 + DAY);
+    const b = all.stripe.dashboardRefund(all.pi, 1079, T0 + DAY + HOUR);
+    await all.heard(T0 + DAY + 2 * HOUR);
+    expect(all.alerts.splice(0)).toEqual([`stripe: refund ${b.id} made by hand sent too much, by 541 cents. Undo chargeback gives back the coins of the rest of order ${all.order}: once it's undone, Refund in full takes them`]);
+    expect(await all.undo(T0 + 2 * DAY)).not.toContain("sent");
+    expect(await claimRefund(all.sql, all.order, T0 + 2 * DAY + MIN, all.real)).toMatchObject({ ok: true, coins: 550 });
+    expect(await all.end()).toEqual([1079, -550, 0, "refunded"]);
+  });
+
+  it("the whole payment sent back by hand: no refund the dispute stopped is owed any more, and the undo says none is sent (Dec 25)", async () => {
+    // (Two of ours stopped: the refund by hand is one's money, and leaves nothing of the other's to send.)
+    const d = await paidUnheard("ann@example.com", { tax: 80 });
+    await applySession(d.sql, d.s, await readSession(d.s, d.id), T0 + MIN);
+    await d.sql.run("UPDATE wallets SET coins = coins - 550 WHERE user_id = ?", d.who.id);
+    await d.sql.run("UPDATE purchases SET remaining = remaining - 550 WHERE user_id = ?", d.who.id);
+    const order = await orderNumber(d.id);
+    const down: SendRefund = async () => ({ ok: false });
+    await refundCoins(d.sql, d.who.id, order, T0 + 3 * MIN, down);
+    await claimRefund(d.sql, order, T0 + 4 * MIN, down);
+    await d.hears("charge.dispute.created", { id: "dp_test_a", created: opened, status: "needs_response" }, T0 + HOUR);
+    d.stripe.disputes.push({ id: "dp_test_a", payment_intent: d.pi, status: "won" });
+    d.stripe.dashboardRefund(d.pi, 1079, T0 + DAY);
+    await d.hears("charge.refunded", { id: "ch_test_1", amount: 1079 }, T0 + DAY + MIN);
+    const undo = (x: typeof d, at: number) => undoOrder(x.sql, "admin:eric@example.com", x.who.id, order, "The bank sided with us", at, disputeAsker(env, x.stripe.fetcher), refundSender(env, x.stripe.fetcher));
+    expect(await undo(d, T0 + 2 * DAY)).toMatch(/^Undid (?!.*sent)/);
+    expect([d.alerts, d.stripe.refunds.length, await coinsOf(d.sql, d.who.id), await stuckRefunds(d.sql, T0 + 30 * DAY)]).toEqual([[], 1, -550, 0]);
+  });
+
+  it("a refund the dispute stopped that Stripe had made, and that fails later: the alert says the undo sends it, and its money goes once (Dec 25)", async () => {
+    const d = await stopped(true);
+    Object.assign(d.stripe.refunds[0]!, { status: "failed" });
+    const id = d.stripe.refunds[0]!.id;
+    await d.hears("refund.failed", { id, status: "failed", amount: 538 }, T0 + 2 * HOUR);
+    expect(d.alerts.splice(0)).toEqual([`stripe: refund ${id} failed, and the bank disputes its payment and has the money. Send nothing by hand: if the bank closes it in our favor, Undo chargeback sends it again`]);
+    await d.win(T0 + DAY);
+    // (Past Stripe's 24 hours, its key makes a new one.)
+    d.stripe.forgetKeys();
+    expect(await d.undo(T0 + 2 * DAY)).toMatch(/1 refund sent\.$/);
+    expect(await d.end()).toEqual([538, 0, 0, "part_refunded"]);
+    // (Inside them, Stripe answers as it did the first time, before it failed: it stays pending, the page says so, and support sends it once.)
+    const e = await stopped(true);
+    Object.assign(e.stripe.refunds[0]!, { status: "failed" });
+    await e.win(T0 + 5 * HOUR);
+    expect(await e.undo(T0 + 6 * HOUR)).toMatch(/1 refund didn't go: check it in Stripe\.$/);
+    e.stripe.dashboardRefund(e.pi, 538, T0 + 8 * DAY);
+    await e.heard(T0 + 8 * DAY + MIN);
+    expect([await e.end(), e.alerts]).toEqual([[538, 0, 0, "part_refunded"], []]);
   });
 
   it("a second dispute still open, or lost: the first one won undoes nothing (Dec 25)", async () => {

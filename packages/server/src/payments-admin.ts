@@ -157,7 +157,7 @@ const chargebacksCounted = (n: number) => plural(n, "chargeback");
 function undoSays(p: UndoPlan, name: string, now: number): string[] {
   const { was, then } = p;
   const out: string[] = [];
-  if (!was || !then) out.push(p.took ? `The account was deleted, so its ${num(p.took)} coins can't go back and nothing is taken off its count. Only the records change.` : "It took no coins and counts for no account, so only the records change.");
+  if (!was || !then) out.push(p.took ? `The account was deleted, so its ${num(p.took)} coins can't go back and nothing is taken off its count. Only the records change. If the buyer signed up again, the new account keeps the count and any debt this chargeback left.` : "It took no coins and counts for no account, so only the records change.");
   else {
     if (p.coins) out.push(`${name} gets back ${p.coins === p.took ? `the ${num(p.took)} coins it took` : `${num(p.coins)} of the ${num(p.took)} coins it took`}, so the balance goes from ${num(was.coins)} to ${num(then.coins)}.`);
     else if (!p.took) out.push("It took no coins, so none go back.");
@@ -168,7 +168,7 @@ function undoSays(p: UndoPlan, name: string, now: number): string[] {
         : "It didn't count, so the counts stay as they are.",
     );
     if (then.hold_until !== was.hold_until) out.push(then.hold_until! > now ? `The hold ends on ${day(then.hold_until!)} instead of ${day(was.hold_until!)}, as it did before this chargeback.` : "The hold ends now.");
-    if (was.closed_at !== null) out.push(then.closed_at === null ? "The account opens again, so they can sign in." : p.tooLate ? "The account stays closed: its days to reopen have passed." : "The account stays closed.");
+    if (was.closed_at !== null) out.push(then.closed_at === null ? "The account is no longer closed." : p.tooLate ? "The account stays closed: its days to reopen have passed." : "The account stays closed.");
   }
   for (const o of p.owed) out.push(`The refund of ${usd(o.cents)} before tax that the dispute stopped is sent to the buyer now.`);
   out.push(`The purchase is marked ${p.status.replace("_", " ")} again.`);
@@ -181,7 +181,7 @@ function undoDetail(p: UndoPlan, order: string, now: number): string {
   if (p.counted && then) parts.push(`${chargebacksCounted(then.chargebacks)} and ${plural(then.refund_count, "refund or chargeback", "refunds and chargebacks")} counted now`);
   if (was && then && then.hold_until !== was.hold_until) parts.push(then.hold_until! > now ? `the hold ends ${day(then.hold_until!)}` : "the hold ended");
   if (was?.closed_at != null) parts.push(then!.closed_at === null ? "the account reopened" : "the account stays closed");
-  if (p.owed.length) parts.push(`${plural(p.owed.length, "refund")} the dispute stopped sent again (${usd(p.owed.reduce((n, o) => n + o.cents, 0))} before tax)`);
+  if (p.owed.length) parts.push(`${plural(p.owed.length, "refund")} the dispute stopped, to be sent (${usd(p.owed.reduce((n, o) => n + o.cents, 0))} before tax)`);
   return `order ${order}: ${parts.join("; ")}`;
 }
 
@@ -203,7 +203,7 @@ export async function undoOrder(sql: Sql, by: string, account: string, typed: st
   if (!done) return PAY_LINES.notDisputed;
   if (done === "changed") return PAY_LINES.undoChanged;
   const unsent = done.plan.owed.length - done.sent;
-  return `Undid the chargeback of ${undoDetail(done.plan, order, now)}.${unsent ? ` ${plural(unsent, "refund")} didn't go: check it in Stripe.` : ""}`;
+  return `Undid the chargeback of ${undoDetail(done.plan, order, now)}.${unsent ? ` ${plural(unsent, "refund")} didn't go: check it in Stripe.` : done.sent ? ` ${plural(done.sent, "refund")} sent.` : ""}`;
 }
 
 /**

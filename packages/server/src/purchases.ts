@@ -192,10 +192,12 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
   { table: "payments_log", column: "reason", type: "TEXT" },
   // What a chargeback did to its account beside the coins, so it can be undone (Dec 25; undoChargeback): did it count (1 or 0), and the
   // hold's end just before and just after it. NULL: another kind of refund, or a chargeback from before the column. The two times go with
-  // the account (refundsErase), as a hold's end leads to its op's time.
+  // the account (refundsErase), as a hold's end leads to its op's time. `stopped`: 1 on a refund of ours whose money a dispute stopped, so
+  // undoing the chargeback owes it again; a `void` one without it is owed nothing (the whole payment went back by hand: voidReturned).
   { table: "refunds", column: "counted", type: "INTEGER" },
   { table: "refunds", column: "hold_before", type: "INTEGER" },
   { table: "refunds", column: "hold_after", type: "INTEGER" },
+  { table: "refunds", column: "stopped", type: "INTEGER" },
   // A deleted account's balance below zero (Dec 23): see payment_counts above. Every row from before: none.
   { table: "payment_counts", column: "debt", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "payment_counts", column: "debt_id", type: "TEXT" },
@@ -861,7 +863,7 @@ export const purchasesDownload = async (sql: Sql, userId: string) => ({
      FROM purchases WHERE user_id = ? ORDER BY created_at, session_id`,
     userId,
   ),
-  refunds: await sql.all("SELECT session_id, kind, cents, coins, stripe_ref, status, comment, counted, hold_before, hold_after, created_at FROM refunds WHERE user_id = ? ORDER BY created_at, op_id", userId),
+  refunds: await sql.all("SELECT session_id, kind, cents, coins, stripe_ref, status, comment, counted, hold_before, hold_after, stopped, created_at FROM refunds WHERE user_id = ? ORDER BY created_at, op_id", userId),
   // (What an admin did to the account's payments, PR 10: what and when, never which admin, as chat moderation's download leaves out who.
   // Never `reason` either (Dec 17): an admin's own words for why, which may say what someone else told support. The privacy policy says
   // the reasons behind moderators' decisions come from a person, by email.)
@@ -1208,9 +1210,11 @@ export const chargebackOpId = (ref: string, undone = 0) => `chargeback:${ref}${u
  */
 async function sendMoney(sql: Sql, p: Own, kind: string, cents: number, send: SendRefund, retried?: { since: number }): Promise<boolean> {
   const money = cents + taxBack(p.tax_cents, cents, p.cents);
-  const known = retried
-    ? (await sql.all<{ stripe_ref: string }>("SELECT stripe_ref FROM refunds WHERE session_id = ? AND stripe_ref IS NOT NULL", p.session_id)).map((r) => r.stripe_ref)
-    : undefined;
+  const rows = retried && (await sql.all<{ kind: string; status: string; stripe_ref: string | null }>("SELECT kind, status, stripe_ref FROM refunds WHERE session_id = ?", p.session_id));
+  // (Settled since it was picked: nothing more to send.)
+  const row = rows && rows.find((r) => r.kind === kind);
+  if (row && row.status !== "pending") return row.status === "sent";
+  const known = rows ? rows.flatMap((r) => r.stripe_ref ?? []) : undefined;
   const r: RefundMoney = { session: p.session_id, paymentIntent: p.payment_intent, cents: money, key: `${p.session_id}:${kind}`, paid: p.cents + p.tax_cents };
   if (kind === "unclaimed") r.whole = true;
   if (retried) Object.assign(r, { since: retried.since, known });
@@ -1337,53 +1341,64 @@ async function shortOf(sql: Sql, paymentIntent: string, atStripe: OursAtStripe):
  * hand refund taken for another of ours, leaves the buyer short with every row settled (Dec 24). Nor is what's `coming` missing: one of
  * ours pending that the schedule still sends (not once a refund of its key is there: Stripe answers the key with that one, failed too), or
  * sent since Stripe's list was read (its refund isn't in it). `slack`: each refund rounds its tax down, so together they may be a cent
- * less for each but the first. Null: no purchase, or a disputed one.
+ * less for each but the first. `disputed`: its chargeback stands, and the money of the refunds the dispute stopped goes with its undo (so
+ * it's `coming` too). Null: no purchase.
  */
 async function missing(sql: Sql, paymentIntent: string, atStripe: OursAtStripe, charged: number, now: number) {
   const p = await sql.first<{ session_id: string; status: string; cents: number; tax_cents: number; refunded_cents: number }>(
-    "SELECT session_id, status, cents, tax_cents, refunded_cents FROM purchases WHERE payment_intent = ? AND status != 'disputed'",
+    "SELECT session_id, status, cents, tax_cents, refunded_cents FROM purchases WHERE payment_intent = ?",
     paymentIntent,
   );
   if (!p) return null;
-  const rows = await sql.all<{ kind: string; status: string; cents: number; stripe_ref: string | null; created_at: number }>("SELECT kind, status, cents, stripe_ref, created_at FROM refunds WHERE session_id = ? AND kind != 'chargeback'", p.session_id);
+  const disputed = p.status === "disputed";
+  const rows = await sql.all<{ kind: string; status: string; cents: number; stripe_ref: string | null; created_at: number; stopped: number | null }>("SELECT kind, status, cents, stripe_ref, created_at, stopped FROM refunds WHERE session_id = ? AND kind != 'chargeback'", p.session_id);
   const never = rows.some((r) => r.kind === "unclaimed");
   const coming = rows.filter((r) =>
     r.status === "pending"
       ? r.created_at > now - PAYMENTS.refundRetryHours * 3_600_000 && !atStripe.some((x) => x.key === `${p.session_id}:${r.kind}`)
-      : r.status === "sent" && !!r.stripe_ref && !atStripe.some((x) => x.id === r.stripe_ref),
+      : r.stopped
+        ? disputed && !atStripe.some((x) => x.live && x.key === `${p.session_id}:${r.kind}`)
+        : r.status === "sent" && !!r.stripe_ref && !atStripe.some((x) => x.id === r.stripe_ref),
   );
   const back = atStripe.filter((x) => x.live);
   const sum = back.reduce((n, x) => n + x.amount, 0);
   const says = never ? charged : p.refunded_cents + taxBack(p.tax_cents, p.refunded_cents, p.cents);
   // (Ours of a payment never credited sends all that's left.)
   const short = never && coming.length ? 0 : says - sum - coming.reduce((n, r) => n + r.cents + taxBack(p.tax_cents, r.cents, p.cents), 0);
-  return { p, rows, never, coming: coming.length > 0, short, slack: never ? 0 : Math.max(0, rows.length - 1), over: never ? 0 : sum - says, back: back.length };
+  return { p, rows, never, disputed, coming: coming.length > 0, short, slack: never ? 0 : Math.max(0, rows.length - 1), over: never ? 0 : sum - says, back: back.length };
 }
 
 /**
  * Support's line when a refund made by hand (`id`: the last one) leaves another amount back at Stripe than the purchase says went, or null.
  * **Too little:** what's left goes by hand, and takes no more coins. **Too much:** coins of the purchase are still the buyer's; Refund in
- * full takes them, and sends only what's left.
+ * full takes them, and sends only what's left. While its chargeback stands, each waits for what comes first: the bank's word, the undo.
  */
 export async function handLine(sql: Sql, paymentIntent: string, id: string, atStripe: OursAtStripe, charged: number, now: number): Promise<string | null> {
   const m = await missing(sql, paymentIntent, atStripe, charged, now);
   if (!m) return null;
   const line = `stripe: refund ${id} made by hand sent`;
-  if (m.short > m.slack) return `${line} too little. Still to send by hand, taking no more coins: ${m.short} cents in all`;
-  if (m.p.status === "refunded" || m.over <= m.back) return null;
-  return `${line} too much, by ${m.over} cents. The coins of the rest of order ${await orderNumber(m.p.session_id)} weren't taken: Refund in full takes them`;
+  if (m.short > m.slack) return `${line} too little. ${m.disputed ? "If the bank closes the dispute in our favor, still" : "Still"} to send by hand, taking no more coins: ${m.short} cents in all`;
+  if ((m.disputed ? m.p.refunded_cents >= m.p.cents : m.p.status === "refunded") || m.over <= m.back) return null;
+  const order = await orderNumber(m.p.session_id);
+  if (m.disputed) return `${line} too much, by ${m.over} cents. Undo chargeback gives back the coins of the rest of order ${order}: once it's undone, Refund in full takes them`;
+  return `${line} too much, by ${m.over} cents. The coins of the rest of order ${order} weren't taken: Refund in full takes them`;
 }
 
 /**
  * Support's line when a refund failed at Stripe (`cents`, its amount): how much of it to send by hand, or that nothing is to be sent,
  * because nothing is missing, or one of ours still goes by itself (sent by hand too, the buyer would have it twice; Dec 24). Support's own
- * that no row of ours holds, as it failed before we counted it or was sent again since: only support knows which.
+ * that no row of ours holds, as it failed before we counted it or was sent again since: only support knows which. While the payment is
+ * disputed nothing can go, and the line says what will once we win: one the dispute stopped goes by itself with the undo.
  */
 export async function failedLine(sql: Sql, paymentIntent: string, id: string, cents: number, atStripe: OursAtStripe, charged: number, now: number): Promise<string> {
   const m = await missing(sql, paymentIntent, atStripe, charged, now);
-  if (!m && (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ? AND status = 'disputed'", paymentIntent)))
-    return `stripe: refund ${id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe. If the bank closes it in our favor, send its ${cents} cents by hand then`;
-  if (m && !m.coming && !m.never && atStripe.some((x) => x.id === id && !x.key) && !m.rows.some((r) => r.stripe_ref === id) && m.short <= m.slack)
+  const uncounted = !!m && !m.coming && !m.never && atStripe.some((x) => x.id === id && !x.key) && !m.rows.some((r) => r.stripe_ref === id) && m.short <= m.slack;
+  if (m?.disputed) {
+    const line = `stripe: refund ${id} failed, and the bank disputes its payment and has the money. Send nothing by hand`;
+    if (m.short <= m.slack && !uncounted) return `${line}: ${m.coming ? "if the bank closes it in our favor, Undo chargeback sends it again" : "the buyer has back all we owe"}`;
+    return `${line} before looking at the dispute in Stripe. If the bank closes it in our favor, send its ${uncounted ? cents : Math.min(cents, m.short)} cents by hand then${uncounted ? ", unless that's been done since" : ""}`;
+  }
+  if (uncounted)
     return `stripe: refund ${id} failed, so its money didn't go back, and our records don't count it. Send its ${cents} cents by hand in Stripe's Dashboard, unless that's been done since`;
   if (m && m.short <= m.slack) return `stripe: refund ${id} failed. Send nothing by hand: ${m.coming ? "a refund of ours still goes by itself" : "the buyer has back all we owe"}`;
   return `stripe: refund ${id} failed, so its money didn't go back (any coins it took stay taken): send its ${m ? Math.min(cents, m.short) : cents} cents by hand in Stripe's Dashboard`;
@@ -1402,8 +1417,8 @@ export async function failedLine(sql: Sql, paymentIntent: string, id: string, ce
  * `refunded` when in full), no coins and no count; nor does one that gives back none of the price (only tax).
  *
  * **Our own refund's money, sent by hand** (PR 8's review, S1: support answering the stuck or failed refund alert): first, our oldest
- * refund of the purchase pressed at or before this one (`created`, Stripe's seconds) whose money hasn't gone — still `pending` with no
- * refund of its key holding at Stripe, or `sent` but its refund failed there (`ours`: our refunds of the payment as Stripe has them) — is
+ * refund of the purchase pressed at or before this one (`created`, Stripe's seconds) whose money hasn't gone — still `pending`, or
+ * `stopped` by a dispute whose chargeback stands (Dec 25), with no refund of its key holding at Stripe, or `sent` but its refund failed there (`ours`: our refunds of the payment as Stripe has them) — is
  * settled with it instead: `sent`, with this refund's id. Nothing else is booked (its coins, count and `refunded_cents` were, when it
  * was pressed), and the stuck alert stops. So is one made in the Dashboard that failed at Stripe, by the one that sends it again. The
  * retry's list-first takes the same refund as ours too (stripe.ts stripeRefunds), and whichever comes first settles it, once: no refunds
@@ -1423,16 +1438,16 @@ export async function dashboardRefund(
     const p = await sql.first<Own & { user_id: string; refunded_cents: number }>(`SELECT ${OWN_COLS}, user_id, refunded_cents FROM purchases WHERE payment_intent = ?`, paymentIntent);
     if (!p || p.status === "pending" || p.status === "expired") return { ok: false, why: "unknown" };
     const mine = await sql.all<{ op_id: string; kind: string; status: string; stripe_ref: string | null; cents: number }>(
-      "SELECT op_id, kind, status, stripe_ref, cents FROM refunds WHERE session_id = ? AND kind NOT IN ('chargeback', 'unclaimed') AND status IN ('pending', 'sent') AND created_at < ? ORDER BY created_at, op_id",
+      "SELECT op_id, kind, status, stripe_ref, cents FROM refunds WHERE session_id = ? AND kind NOT IN ('chargeback', 'unclaimed') AND (status IN ('pending', 'sent') OR stopped = 1) AND created_at < ? ORDER BY created_at, op_id",
       p.session_id,
       (refund.created + 1) * 1000,
     );
     const unsent = mine.find((r) =>
-      r.status === "pending" ? !ours.some((x) => x.key === `${p.session_id}:${r.kind}` && x.live) : !!r.stripe_ref && ours.some((x) => x.id === r.stripe_ref && !x.live),
+      r.status !== "sent" ? !ours.some((x) => x.key === `${p.session_id}:${r.kind}` && x.live) : !!r.stripe_ref && ours.some((x) => x.id === r.stripe_ref && !x.live),
     );
     if (unsent) {
       const settled = await sql.first(
-        `UPDATE refunds SET status = 'sent', stripe_ref = ?, ${SETTLED_DAY} WHERE op_id = ? AND status = ? AND stripe_ref IS ? AND NOT EXISTS (SELECT 1 FROM refunds WHERE stripe_ref = ?) RETURNING 1 AS ok`,
+        `UPDATE refunds SET status = 'sent', stopped = NULL, stripe_ref = ?, ${SETTLED_DAY} WHERE op_id = ? AND status = ? AND stripe_ref IS ? AND NOT EXISTS (SELECT 1 FROM refunds WHERE stripe_ref = ?) RETURNING 1 AS ok`,
         refund.id,
         unsent.op_id,
         unsent.status,
@@ -1510,11 +1525,11 @@ export async function dashboardRefund(
  * back of it, tax included; for a payment never credited, whose amount may not be our price, all of `charged`, what Stripe took): `void`, as when
  * the bank gives the money back (chargeback). It happens when a refund made by hand reaches us after ours was pressed (Dec 24: ours stayed
  * pending, Stripe refused it on every retry, and the stuck alert came every 15 minutes with nothing left for support to send). One that
- * holds at Stripe under its own key went, and is left for the retry to mark sent.
+ * holds at Stripe under its own key went, and is left for the retry to mark sent. One a dispute stopped isn't owed any more either.
  */
 export async function voidReturned(sql: Sql, paymentIntent: string, returned: number, charged: number, ours: OursAtStripe): Promise<void> {
   await sql.run(
-    `UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE kind != 'chargeback' AND status = 'pending'
+    `UPDATE refunds SET status = 'void', stopped = NULL, ${SETTLED_DAY} WHERE kind != 'chargeback' AND (status = 'pending' OR stopped = 1)
      AND session_id = (SELECT session_id FROM purchases WHERE payment_intent = ? AND CASE WHEN kind = 'unclaimed' THEN ? ELSE cents + tax_cents <= ? END) AND session_id || ':' || kind NOT IN (SELECT value FROM json_each(?))`,
     paymentIntent,
     charged > 0 && returned >= charged ? 1 : 0,
@@ -1792,7 +1807,7 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
         ),
         disputed(p.session_id, cond(`${as} AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, p.ref, opId)),
         // (Its refund's money still pending (a failed send): void, as below.)
-        stmt(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, p.session_id, opId),
+        stmt(`UPDATE refunds SET status = 'void', stopped = 1, ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, p.session_id, opId),
       ]);
       if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) return { ok: true, taken: 0, closed: false };
       continue;
@@ -1816,7 +1831,7 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
         ),
         disputed(p.session_id, cond("1")),
         // (A refund still pending is void, as below: the bank has given the money back.)
-        stmt(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending'`, p.session_id),
+        stmt(`UPDATE refunds SET status = 'void', stopped = 1, ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending'`, p.session_id),
       ]);
       return { ok: true, taken: 0, closed: false };
     }
@@ -1857,7 +1872,7 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
       ...(legs.length ? opStatements(me, { id: opId, reason: "chargeback", now, when: mine, legs }, nonce) : []),
       disputed(p.session_id, mine),
       // (A refund still pending is void: the bank has given the money back, and Stripe refuses a refund on a disputed charge.)
-      stmt(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND ${mine.sql}`, p.session_id, ...mine.params),
+      stmt(`UPDATE refunds SET status = 'void', stopped = 1, ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND ${mine.sql}`, p.session_id, ...mine.params),
       ...(counts
         ? [
             stmt(`UPDATE users SET chargebacks = chargebacks + 1 WHERE id = ? AND ${mine.sql}`, me.user, ...mine.params),
@@ -1883,6 +1898,8 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
 export interface UndoPlan {
   session: string;
   paymentIntent: string | null;
+  /** The purchase's money sent back as the plan read it: the undo's guard. */
+  refundedCents: number;
   /** The chargeback's refunds row and its account (null: deleted since, so only the records change). */
   opId: string;
   user: string | null;
@@ -1895,7 +1912,7 @@ export interface UndoPlan {
   kept: { opId: string; coins: number }[];
   /** The purchase's status afterwards. */
   status: "paid" | "part_refunded" | "refunded" | "unclaimed";
-  /** The refunds the dispute stopped (void), whose money goes out now. */
+  /** The refunds the dispute stopped, whose money goes out now. */
   owed: { kind: string; cents: number; pressed: number }[];
   /** Whether it counted; the account as read, and as it is afterwards. */
   counted: boolean;
@@ -1918,9 +1935,11 @@ interface AccountState {
  *   - **Coins:** what its refunds row says it took, and to the purchase the unspent ones its own ledger op took off it. Money sent back by
  *     hand while the purchase was disputed (a Dashboard refund, which then took no coins) keeps its share, by a Dashboard refund's own rule.
  *   - **The count:** one chargeback and one refund-or-chargeback fewer, if it counted.
- *   - **The hold:** back to where it was before, if this one set the hold that runs, or if too few are left for one.
+ *   - **The hold:** back to where it was before, if this one set the hold that runs, or if too few are left for one. In whatever order
+ *     two chargebacks are undone, the hold ends the same.
  *   - **The closing:** open again, if this one closed the account or fewer than two are left; as Reopen, only within its days.
- *   - **The purchase:** its status before. A refund the dispute stopped is owed again: the buyer would have neither its coins nor its money.
+ *   - **The purchase:** its status before. A refund the dispute stopped (`stopped`) is owed again, or the buyer would have neither its coins nor its
+ *     money; not one support has sent by hand since (dashboardRefund, voidReturned).
  */
 export async function undoPlan(sql: Sql, sessionId: string, now: number): Promise<UndoPlan | null> {
   const p = await sql.first<Own & { user_id: string; refunded_cents: number }>(`SELECT ${OWN_COLS}, user_id, refunded_cents FROM purchases WHERE session_id = ?`, sessionId);
@@ -1929,8 +1948,8 @@ export async function undoPlan(sql: Sql, sessionId: string, now: number): Promis
     sessionId,
   );
   if (!p || p.status !== "disputed" || !r) return null;
-  const others = await sql.all<{ op_id: string; kind: string; status: string; cents: number; coins: number; created_at: number }>(
-    "SELECT op_id, kind, status, cents, coins, created_at FROM refunds WHERE session_id = ? AND kind != 'chargeback' ORDER BY created_at, op_id",
+  const others = await sql.all<{ op_id: string; kind: string; status: string; cents: number; coins: number; created_at: number; stopped: number | null }>(
+    "SELECT op_id, kind, status, cents, coins, created_at, stopped FROM refunds WHERE session_id = ? AND kind != 'chargeback' ORDER BY created_at, op_id",
     sessionId,
   );
   const was = p.ref
@@ -1975,6 +1994,7 @@ export async function undoPlan(sql: Sql, sessionId: string, now: number): Promis
   return {
     session: p.session_id,
     paymentIntent: p.payment_intent,
+    refundedCents: p.refunded_cents,
     opId: r.op_id,
     user: was ? p.user_id : null,
     took: r.coins,
@@ -1983,7 +2003,7 @@ export async function undoPlan(sql: Sql, sessionId: string, now: number): Promis
     sinceCents: since.reduce((n, o) => n + o.cents, 0),
     kept,
     status: !credited ? "unclaimed" : full ? "refunded" : others.length ? "part_refunded" : "paid",
-    owed: others.filter((o) => o.status === "void").map((o) => ({ kind: o.kind, cents: o.cents, pressed: o.created_at })),
+    owed: others.filter((o) => o.stopped).map((o) => ({ kind: o.kind, cents: o.cents, pressed: o.created_at })),
     counted,
     was,
     then,
@@ -2015,7 +2035,7 @@ export async function undoChargeback(
     const plan = await undoPlan(sql, sessionId, now);
     if (!plan) return null;
     const { was, then, user } = plan;
-    const p = (await sql.first<Own & { refunded_cents: number }>(`SELECT ${OWN_COLS}, refunded_cents FROM purchases WHERE session_id = ?`, sessionId))!;
+    const p = (await sql.first<Own>(`SELECT ${OWN_COLS} FROM purchases WHERE session_id = ?`, sessionId))!;
     const me = user ? await ledgerAccount(sql, user) : null;
     if (user && !me) continue;
     const nonce = newId(9);
@@ -2023,7 +2043,9 @@ export async function undoChargeback(
     const legs = me && p.ref ? giveBackLegs(me.user, p.ref, plan.coins, plan.unspent, p.ref) : [];
     const signIn = was?.closed_at != null && then?.closed_at === null ? await identityHashes((await sql.first<{ email: string | null; google_sub: string | null }>("SELECT email, google_sub FROM users WHERE id = ?", user))!) : [];
     const asRead = and(
-      cond("EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = 'disputed' AND ref IS ? AND refunded_cents = ?)", p.session_id, p.ref, p.refunded_cents),
+      cond("EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = 'disputed' AND ref IS ? AND refunded_cents = ?)", p.session_id, p.ref, plan.refundedCents),
+      // (Nor one of the stopped refunds sent by hand since, which leaves `refunded_cents` as it was.)
+      cond("(SELECT COUNT(*) FROM refunds WHERE session_id = ? AND stopped = 1) = ?", p.session_id, plan.owed.length),
       was ? cond("EXISTS (SELECT 1 FROM users WHERE id = ? AND refund_count = ? AND chargebacks = ? AND hold_until IS ? AND closed_at IS ?)", user, was.refund_count, was.chargebacks, was.hold_until, was.closed_at) : cond("1"),
     );
     await sql.batch([
@@ -2031,7 +2053,7 @@ export async function undoChargeback(
       ...(me && legs.length ? opStatements(me, { id: undoOpId(plan.opId), reason: "chargeback-undone", now, when: mine, legs }, nonce) : []),
       statusTo(p.session_id, plan.status, mine),
       ...plan.kept.map((k) => stmt(`UPDATE refunds SET coins = ? WHERE op_id = ? AND ${mine.sql}`, k.coins, k.opId, ...mine.params)),
-      stmt(`UPDATE refunds SET status = 'pending' WHERE session_id = ? AND kind != 'chargeback' AND status = 'void' AND ${mine.sql}`, p.session_id, ...mine.params),
+      stmt(`UPDATE refunds SET status = 'pending', stopped = NULL WHERE session_id = ? AND stopped = 1 AND ${mine.sql}`, p.session_id, ...mine.params),
       ...(then && plan.counted
         ? [
             // (Its one-time message not shown yet never is, and the next chargeback's still will be.)
@@ -2044,6 +2066,15 @@ export async function undoChargeback(
               then.closed_at,
               then.closed_at,
               user,
+              ...mine.params,
+            ),
+            // (Another chargeback that came just after this one found the hold this one left: undone later, it goes back past both.)
+            stmt(
+              `UPDATE refunds SET hold_before = c.hold_before FROM (SELECT hold_before, hold_after FROM refunds WHERE op_id = ?) c
+               WHERE refunds.user_id = ? AND refunds.kind = 'chargeback' AND refunds.op_id != ? AND refunds.hold_before = c.hold_after AND ${mine.sql}`,
+              plan.opId,
+              user,
+              plan.opId,
               ...mine.params,
             ),
             // (Open again: its email and Google id may buy again, as Reopen has it.)

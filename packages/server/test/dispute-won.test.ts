@@ -77,6 +77,16 @@ function beforeBatch(sql: Sql, then: () => Promise<unknown>): Sql {
   return { run: sql.run, first: sql.first, all: sql.all, batch: async (s) => (armed && ((armed = false), await then()), sql.batch(s)) };
 }
 
+/** `sql` with `then` run once just before undoChargeback reads the purchase again, its plan already made. */
+function betweenReads(sql: Sql, then: () => Promise<unknown>): Sql {
+  let reads = 0;
+  const first: Sql["first"] = async (q, ...p) => {
+    if (/FROM purchases WHERE session_id = \?$/.test(q) && ++reads === 3) await then();
+    return sql.first(q, ...p);
+  };
+  return { run: sql.run, first, all: sql.all, batch: sql.batch };
+}
+
 describe("Undo chargeback", () => {
   it("gives back exactly the coins it took, the unspent ones to the purchase, takes it off the count, and leaves nothing on the buyer's page", async () => {
     const { sql } = await world();
@@ -269,8 +279,9 @@ describe("Undo chargeback", () => {
       expect(await account(sql, who.id)).toMatchObject({ refund_count: 2, chargebacks: 1 });
       const m = money(works);
       const line = await undo(sql, who.id, order, T0 + 30 * DAY, m.send);
-      expect(line).toContain("1 refund the dispute stopped sent again ($4.99 before tax)");
-      expect(line.endsWith("1 refund didn't go: check it in Stripe.")).toBe(!works);
+      expect(line).toContain("1 refund the dispute stopped, to be sent ($4.99 before tax)");
+      expect(line.endsWith(works ? "1 refund sent." : "1 refund didn't go: check it in Stripe.")).toBe(true);
+      expect((await logOf(sql, who.id))[0]!.detail).toContain("1 refund the dispute stopped, to be sent ($4.99 before tax)");
       expect(m.calls.map((c) => [c.cents, c.key])).toEqual([[511, `${session}:coins`]]);
       expect(await row(sql, session)).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "coins", status: works ? "sent" : "pending" }), expect.objectContaining({ kind: "chargeback", status: "won" })]));
       // The refund itself still counts; the chargeback doesn't.
@@ -296,6 +307,44 @@ describe("Undo chargeback", () => {
     expect([await coinsOf(sql, ro.id), await purchase(sql, "cs_test_ro_1")]).toEqual([520 - keeps, { status: "part_refunded", remaining: 0 }]);
     expect(await claimRefund(sql, half, T0 + 3 * DAY, money().send)).toMatchObject({ ok: true, coins: 520 - keeps });
     expect(await coinsOf(sql, ro.id)).toBe(0);
+  });
+
+  it("a refund by hand that lands after the plan was read is seen: booked, or for the refund the dispute stopped", async () => {
+    const { sql } = await world();
+    const abe = await signedIn(sql, "abe@example.com");
+    const all = await buy(sql, abe, 520, "cs_test_abe_1");
+    await charged(sql, "cs_test_abe_1", T0 + 1);
+    const hand = (pi: string, amount: number) => () => dashboardRefund(sql, `pi_${pi}`, { id: `re_hand_${pi}`, amount, created: Math.floor((T0 + DAY) / 1000) }, T0 + DAY);
+    expect(await undo(betweenReads(sql, hand("cs_test_abe_1", 511)), abe.id, all, T0 + 2 * DAY)).toContain("0 coins given back of 520");
+    expect([await coinsOf(sql, abe.id), await purchase(sql, "cs_test_abe_1")]).toEqual([0, { status: "refunded", remaining: 0 }]);
+
+    const bea = await signedIn(sql, "bea@example.com");
+    const order = await buy(sql, bea, 520, "cs_test_bea_1");
+    await refundCoins(sql, bea.id, order, T0 + 10, money(false).send);
+    await charged(sql, "cs_test_bea_1", T0 + 20, T0 + 5);
+    const m = money();
+    expect(await undo(betweenReads(sql, hand("cs_test_bea_1", 511)), bea.id, order, T0 + 2 * DAY, m.send)).not.toContain("sent");
+    expect([m.calls, await coinsOf(sql, bea.id), (await row(sql, "cs_test_bea_1")).map((x) => `${x.kind} ${x.status}`).sort()]).toEqual([[], 0, ["chargeback won", "coins sent"]]);
+  });
+
+  it("two or three chargebacks undone in any order: the hold ends the same", async () => {
+    const { sql } = await world();
+    const orders3 = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    for (const [n, before, order] of [...[[0, 1], [1, 0]].map((o) => [2, 2, o] as const), ...orders3.flatMap((o) => [[3, 2, o] as const, [3, 3, o] as const])]) {
+      const what = `${before} counted, undone ${order.join(" ")}`;
+      const who = `cal${n}${before}${order.join("")}`;
+      const cal = await signedIn(sql, `${who}@example.com`);
+      const numbers: string[] = [];
+      for (let i = 0; i < n; i++) numbers.push(await buy(sql, cal, 520, `cs_test_${who}_${i}`, T0 + i));
+      await strikes(sql, cal.id, before, T0);
+      const first = (await account(sql, cal.id))!.hold_until;
+      for (let i = 0; i < n; i++) await charged(sql, `cs_test_${who}_${i}`, T0 + (i + 1) * 10 * DAY);
+      const at = T0 + 40 * DAY;
+      for (const i of order) expect(await undo(sql, cal.id, numbers[i]!, at + i), what).toMatch(/^Undid/);
+      const now = at + n;
+      const u = (await account(sql, cal.id))!;
+      expect([u.refund_count, u.chargebacks, (u.hold_until ?? 0) > now ? u.hold_until : null], what).toEqual([before, 0, first]);
+    }
   });
 
   it("a deleted account, before it or between its read and its write: only the records change, naming nobody", async () => {
@@ -406,7 +455,7 @@ describe("the page", () => {
       "yan gets back the 520 coins it took, so the balance goes from 0 to 520.",
       "It no longer counts: 2 chargebacks becomes 1, and 3 refunds and chargebacks becomes 2.",
       "The hold ends now.",
-      "The account opens again, so they can sign in.",
+      "The account is no longer closed.",
       "The purchase is marked paid again.",
     ];
     const html = card(await get());
@@ -424,5 +473,25 @@ describe("the page", () => {
     const list = await (await handlePaymentsAdmin(new Request("https://hunchess.test/admin/payments", { headers: { cookie: admin } }), env, undefined, ask))!.text();
     const which = [...list.split('id="chargebacks"')[1]!.split("</table>")[0]!.matchAll(/coins<\/td><td>([^<]*)<\/td>/g)].map((m) => m[1]);
     expect(which).toEqual(["undone", "1st"]);
+  });
+
+  it("a deleted account's: the card says no coins go back, and what a new account of theirs keeps", async () => {
+    const now = Date.now();
+    const { sql, d1 } = await world();
+    const eric = await signedIn(sql, "eric@example.com", now);
+    const zoe = await signedIn(sql, "zoe@example.com", now);
+    const order = await buy(sql, zoe, 520, "cs_test_zoe_1", now - 2000);
+    await buyItem(sql, zoe.id, STORM, now - 1500);
+    await charged(sql, "cs_test_zoe_1", now - 1000);
+    await deleteAccount(sql, zoe, now - 500);
+    const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
+    const html = await (await handlePaymentsAdmin(new Request(`https://hunchess.test/admin/payments/account/deleted?order=${order}`, { headers: { cookie } }), { DB: d1, ADMIN_EMAILS: "eric@example.com" }, undefined, won))!.text();
+    expect(html.replaceAll("&#39;", "'")).toContain(
+      "<li>The account was deleted, so its 520 coins can't go back and nothing is taken off its count. Only the records change. If the buyer signed up again, the new account keeps the count and any debt this chargeback left.</li>",
+    );
+    // (As it says: the undo leaves the new account's debt and count.)
+    expect(await undo(sql, "deleted", order, now)).toMatch(/^Undid/);
+    const again = await signInWithIdentity(sql, null, "email", "zoe@example.com", {}, now + 1);
+    expect([await coinsOf(sql, again.id), await account(sql, again.id)]).toEqual([-PRICE, expect.objectContaining({ refund_count: 1, chargebacks: 1 })]);
   });
 });

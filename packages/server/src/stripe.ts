@@ -265,6 +265,8 @@ export const stripeRefunds =
       throw e;
     });
     if (!made) return { ok: false, back: true };
+    // (For 24 hours Stripe answers a key as it did the first time, even when that refund has failed since: its money didn't go.)
+    if (all.some((x) => x.id === made.id && !live(x))) return { ok: false };
     return live(made) ? { ok: true, ref: made.id } : { ok: false };
   };
 

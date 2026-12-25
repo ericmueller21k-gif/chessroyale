@@ -246,7 +246,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   recluse_fighters: "fight seat user_id rating",
   recluse_fights: "id at ended_at kind test people bots rated avg_rating strength child_beaten man_beaten boards_won hearts_lost outcome how detail",
   reports: "id reporter target reason at match line line_at lines",
-  refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at counted hold_before hold_after",
+  refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at counted hold_before hold_after stopped",
   results:
     "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",
   series_crates: "user_id crate n",
