@@ -1191,3 +1191,138 @@ index 6b5f4ad95..6b4c684ef 100644
 -- 
 2.43.0
 
+From 83ad810b877268c3db46f868b083bfc20c13aa96 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 00:07:36 +0000
+Subject: [PATCH] The Battle Tower's end pages fit a 320 px phone: the bosses
+ and your pawn get smaller by what's missing
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/areas/bosses.md                          |  2 +-
+ .../2026-12-24-small-layout-finds.md          | 21 +++++++++++--------
+ e2e/boss-result.spec.ts                       | 21 +++++++++++++++++++
+ packages/app/src/components/EndScreen.tsx     |  9 ++++----
+ packages/app/src/end-screen.css               |  3 +++
+ 5 files changed, 42 insertions(+), 14 deletions(-)
+
+diff --git a/docs/areas/bosses.md b/docs/areas/bosses.md
+index 82ea68413..3365ab6d2 100644
+--- a/docs/areas/bosses.md
++++ b/docs/areas/bosses.md
+@@ -1266,7 +1266,7 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
+   strip and the quest rows get smaller (end-screen.css, by the window's height). Then the boss and your pawn, together, give up only the
+   px still missing: `components/phone-room.ts` measures them and `ResultDuo` sets `--rd-kh`. At 650 px tall or less it's Home that has to
+   fit, where the pair stays at its least size or more (`MIN_BODY_PX`). A climb's end uses the same hook for its row of bosses above the
+-  button (`EndDuo`, `MIN_DUO_PX`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
++  button (`EndDuo`, `MIN_DUO_PX`). A tower floor's row also fits a phone's width: under 340 px it's smaller by what's missing (`--es-wide`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
+   [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
+   Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
+ - **A raid with a Last Stand on a computer or a tablet across (Dec 24):** its gaps, quests and Last Stand card are tighter, and the column is
+diff --git a/docs/decisions/2026-12-24-small-layout-finds.md b/docs/decisions/2026-12-24-small-layout-finds.md
+index fbeccd294..7e4612855 100644
+--- a/docs/decisions/2026-12-24-small-layout-finds.md
++++ b/docs/decisions/2026-12-24-small-layout-finds.md
+@@ -1,15 +1,18 @@
+-# Seven small layout finds (Dec 24, 2026)
++# Eight small layout finds (Dec 24, 2026)
+ 
+-From the layout watch's list (items 139 to 143, 145) and the pictures of this batch; the director asked for each.
++From the layout watch's list (items 139 to 143, 145, 146).
+ 
+-- **The claw machine's tokens:** the ones you hold come first, among themselves in the crates' order. The order is set as the machine
+-  opens, so spending one moves nothing. A mouse's wheel moves the row. No record gave a reason for the fixed order.
+-- **An etching's name** is whole: "In game" goes under it; a long name gets smaller, then takes two rows. The row stays
+-  22 px. One exception: a long crate etching that needs two rows and "In game" makes its own row about 32 px.
+-- **"Invite friends":** the room for "Invited. The invite lasts 10 minutes." is kept from the start, so Invite moves no row.
++- **The claw machine's tokens:** the ones you hold come first, in the crates' order. Spending one
++  moves nothing. A mouse's wheel moves the row.
++- **An etching's name** is whole: "In game" goes under it; a long name gets smaller, then takes two rows. Rows stay
++  22 px, but a long crate etching that needs two rows and "In game" makes its own about 32 px.
++- **"Invite friends":** the room for "Invited. The invite lasts 10 minutes." is kept from the start.
+ - **Friend requests** already waiting as the friends page opens are on top. One that comes in later goes under the lists,
+-  as before, so nothing moves (Nov 11).
++  as before (Nov 11).
+ - **A 16-letter name** is whole on a party member's "Waiting for …" button, on your card beside a queue and on a friend
+   request, in smaller text (11 px at least).
+ - **In someone else's party of two,** the computer card said "Just you". It names the leader first now; "Just you" is for a leader alone.
+-- **A phone's players' list** has its full height from its first frame. Nothing in it slides until it has been painted once; later changes still do.
++- **A phone's players' list** has its full height from its first frame.
++- **A tower floor's bosses and your pawn** get smaller together on a phone under 340 px wide, by only what's missing.
++
++Left alone: 147, the search's small puzzle in a sideways window. A phone never shows it ("Turn your phone upright to play").
+diff --git a/e2e/boss-result.spec.ts b/e2e/boss-result.spec.ts
+index efe7f97da..af5c2b488 100644
+--- a/e2e/boss-result.spec.ts
++++ b/e2e/boss-result.spec.ts
+@@ -377,3 +377,24 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to
+       }
+     }
+ });
++
++test("the Battle Tower's end pages on the narrowest phones (Dec 24: your pawn stood 20 to 25 px past the edge at 320 px): nothing past either side, no sideways scroll; at 360 px the figures keep their size", { tag: "@phone-only" }, async ({ page }) => {
++  test.setTimeout(2 * 60_000);
++  for (const [width, height] of [[320, 568], [340, 640], [360, 640]] as const) {
++    await page.setViewportSize({ width, height });
++    for (const scene of ["tower-floor", "tower-loss-dough", "tower-win-ginger", "tower-party"]) {
++      const at = `${scene} at ${width} × ${height}`;
++      await page.goto(`/?scene=${scene}`);
++      await expect(page.locator(".es-duo .es-pawn"), at).toBeVisible({ timeout: 20_000 });
++      const seen = await page.locator(".es-duo").evaluate((row) => {
++        const you = row.querySelector(".es-pawn")!.getBoundingClientRect();
++        return { left: row.querySelector(".es-lineup")!.getBoundingClientRect().left, right: you.right, sideways: document.scrollingElement!.scrollWidth - innerWidth, size: you.width / 70 };
++      });
++      expect(seen.left, `${at}: ${JSON.stringify(seen)}`).toBeGreaterThanOrEqual(0);
++      expect(seen.right, `${at}: ${JSON.stringify(seen)}`).toBeLessThanOrEqual(width - 13);
++      expect(seen.sideways, at).toBeLessThanOrEqual(0);
++      // (Only the px that are missing: 292 of 317 at 320 px, with three bosses.)
++      expect(seen.size, `${at}: your pawn's size`).toBeGreaterThan(width === 360 ? 0.99 : 0.91);
++    }
++  }
++});
+diff --git a/packages/app/src/components/EndScreen.tsx b/packages/app/src/components/EndScreen.tsx
+index a205a9feb..e09dbe6ff 100644
+--- a/packages/app/src/components/EndScreen.tsx
++++ b/packages/app/src/components/EndScreen.tsx
+@@ -92,8 +92,8 @@ export function EndHeadline({ title, en, line, lineEn = line, tone, plain = fals
+ 
+ // ---- The bosses, 1-2-1 ----
+ 
+-/** The lineup's box (px): its size, its row's height with your pawn, the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
+-const LINEUP = { w: 220, h: 104, row: 108, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
++/** The lineup's box (px): its size, its row's height with your pawn, what the gap and your pawn add to its width (end-screen.css), the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
++const LINEUP = { w: 220, h: 104, row: 108, you: 92, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
+ const overOf = (result: EndTone) => (result === "win" ? "crowd" : result === "loss" ? "boss" : "draw");
+ 
+ type Box = { top: number; bottom: number; left: number; right: number };
+@@ -191,10 +191,11 @@ const MIN_DUO_PX = 65;
+ export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly string[]; result: EndTone; hopAt: number; side?: "w" | "b" }) {
+   const room = lineupRoom(names, result);
+   const tall = LINEUP.row + room.top + room.bottom;
++  const wide = LINEUP.w + room.left + room.right + LINEUP.you;
+   // (A climb's end on a phone, Dec 24: smaller by what its row of beaten bosses needs to stand whole above the button.)
+-  const row = usePhoneRoom(".tw-climb-bosses", (el, h) => (el.style.zoom = h === null ? "" : String(Math.min(1, Math.max(MIN_DUO_PX, h) / tall))), [tall]);
++  const row = usePhoneRoom(".tw-climb-bosses", (el, h) => el.style.setProperty("--es-tall", h === null ? "1" : String(Math.max(MIN_DUO_PX, h) / tall)), [tall]);
+   return (
+-    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
++    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--es-wide": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+       <BossLineup names={names} result={result} room={room} />
+       <EndPawn hopAt={hopAt} side={side} />
+     </div>
+diff --git a/packages/app/src/end-screen.css b/packages/app/src/end-screen.css
+index 7781ddf08..2730ed301 100644
+--- a/packages/app/src/end-screen.css
++++ b/packages/app/src/end-screen.css
+@@ -233,6 +233,9 @@
+   align-items: flex-end;
+   gap: 22px;
+   margin: 0 auto;
++  /* (Smaller by only what's missing: a phone under 340 px wide, whose window your pawn ran out of (Dec 24), or a climb's end too tall for
++     its phone: `--es-tall`, EndDuo.) */
++  zoom: min(1, var(--es-tall, 1), tan(atan2(100vw - 2 * var(--gutter, 14px), var(--es-wide, 1px))));
+ }
+ .es-lineup {
+   position: relative;
+-- 
+2.43.0
+
