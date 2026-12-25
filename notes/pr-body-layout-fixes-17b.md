@@ -4,8 +4,8 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
 
 **What players see** (phones, unless it says otherwise)
 - **End pages:** Play again, or Back to the Tower, is on the screen at 440x786, 390x664 and 360x640 with two quests done. The gaps, the
-  coin strip and the quests give up room first. The boss and your pawn come last, by only the px still missing: 95 to 100% of
-  main's size at 440x786, 54 to 100% at 390x664, bigger than main at 360x640. A lost climb's figures are main's size at 440x786, 81% at
+  coin strip and the quests give up room first. The boss and your pawn come last, by only the px still missing: main's size
+  at 440x786, 65 to 100% of it at 390x664, bigger than main at 360x640. A lost climb's figures are main's size at 440x786, 81% at
   390x664 and 61% at 360x640, so its row of beaten bosses is above the button. A plain boss battle at 360x640 keeps Home on the screen;
   elsewhere Home can still need a scroll. A boss's words are in a wider box, so his longest lines cover the XP lines less often.
 - **A raid's end page:** "Unranked: …" is under the buttons on a phone (it was above them).
@@ -32,5 +32,4 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
 **Checks changed:** `silly-fit.spec.ts`, his longest tip over the newest message: at most 0.5 px → 40 px at 320x568 only (it passed
 because no message could be read). `xp.spec.ts`, on a phone up to 720 px tall: the coin strip 80 → 66 px, one quest's card 78 → 65 px.
 `boss-result.spec.ts`, the Hidden Boss's row at 360x640: under 130 px → no taller than Gingerbread's (143 and 151 px), Home still on the screen.
-
-**Lane:** targeted. No server or protocol change.
+This PR's own check, the raid's boss at 360x640: at least 80 → 54 px. With #1811 Home fits whole there and comes first (he is 59 px). **Lane:** targeted. No server or protocol change.
