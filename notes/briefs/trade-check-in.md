@@ -19,4 +19,6 @@ says, like, hey, can you just verify this, and then you can continue to trade."
    their trades. A list only: it never stops anyone.
 6. Terms, Handbook (Trades) and privacy (the check's record, how long it's kept) say it in one short line each. `docs/areas/shop.md`, a decision note.
 
+7. The "Confirm your email" card (`signin.confirm.why`) says a confirmed email lets you play ranked 1 v 1. Once `TRADES.enabled` is on it says trades too.
+
 An independent review follows. Never write in the repo why someone would want past the check: message the director.
