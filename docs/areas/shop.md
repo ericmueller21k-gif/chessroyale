@@ -263,6 +263,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   card, "BONUS!" with the crate over it (`BonusStage`, no button), then `CrateOpening` plays again with that crate; the end card has a tile
   for each item. Before "BONUS!", Wear wears the item, and Done and Open another bring the bonus at once. An opening left part way
   comes back to the end card with both.
+  **Shown once, taken once (Dec 24):** a reveal that came back after a reload is cleared as it closes, so the next Open opens the next
+  crate. An open, a claw play, a boss crate bought with tokens, a level's pick and a Coin Boost Crate keep their request id while the
+  answer is lost (`postKept`, `packages/app/src/account.ts`): the next tap gets the first one's answer. Guard: `packages/app/test/kept-open.test.ts`.
   The words are `bonusOddsLine()`'s, its numbers from `bonusPool()`; while every one you hold of a crate is a bonus one from before, its page says so instead (`crates.bonusHeld`). Where `TEST_SWITCHES` is on, only when asked (`?bonus=1`, `?bonus=<crate>`, the
   "Bonus crate" box; `?bonus=0` or empty: none). **Bonus crates held from before Dec 23** stay: under their crate's id with a `bonus:` prefix, listed in
   `bonusCrates`, "You have 2 (1 bonus)", opened after the ordinary ones, and rolling no bonus.
