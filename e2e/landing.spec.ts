@@ -273,7 +273,7 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await expect(page.locator(".lp-foot").getByRole("link", { name: "Handbook" })).toHaveAttribute("href", "/handbook");
   await page.locator(".lp-foot").getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Privacy policy" })).toBeInViewport();
-  await expect(page.locator(".legal-draft").first()).toContainText("Draft");
+  await expect(page.locator(".legal-updated").first()).toHaveText(/^Last updated [A-Z][a-z]+ \d+, \d{4}\.$/);
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   // A guest plays only the first few bosses (Dec 14); the rest asks you to sign up. No mode is picked until you tap one (Eric, Oct 18).

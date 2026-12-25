@@ -11,8 +11,8 @@ The launch-day list, in order. Each item links to where it's done. Items marked 
 - [ ] **(Eric)** If the automated reviewer will run, set `FAIRPLAY_REVIEW_TOKEN` as a Secret of at least 16 random characters. [DEPLOY.md, "Fair play," step 2](../DEPLOY.md).
 - [ ] **(Eric)** Turn on Turnstile for sign-in codes. Make the widget for hunchess.com and www.hunchess.com, then set `TURNSTILE_SITE_KEY` (Text) and `TURNSTILE_SECRET_KEY` (Secret). Check that the email box shows the check. [DEPLOY.md, "Turnstile on sign-in codes"](../DEPLOY.md).
 - [ ] **(Eric)** Set up Cloudflare Access on the admin pages: the `HunChess admin` application for `admin/*` and `api/admin/*` on both hostnames, with the Admins and Scripts policies. Give the health path its own application, and give its AUD tag to a session for `ACCESS_AUD`. [DEPLOY.md, "The admin pages behind Cloudflare Access after launch"](../DEPLOY.md); [ROADMAP.md, "Only Eric can do"](../ROADMAP.md).
-- [ ] **(session)** Finish the legal pages. The privacy policy, the terms and the copyright page are drafts, with the decisions still to make listed at the top of each. A session makes each of those decisions and writes its reasons in `docs/decisions/`, as the standing rule of Nov 30 asks. [docs/decisions/2026-11-30-legal-calls.md](decisions/2026-11-30-legal-calls.md); [docs/areas/accounts.md, "The privacy policy, terms and copyright page"](areas/accounts.md). That rule replaces the "Eric's sign-off" lines in `ROADMAP.md`.
-- [ ] **(Eric)** Give the session what the legal pages need from you: facts such as a contact address, any sign-up or filing they call for, and the money for it. The session lists them for you with the prices.
+- [x] **(session)** Finish the legal pages. [Decided Nov 30](decisions/2026-11-30-legal-calls.md); no blank or draft mark shows on them since [Dec 25](decisions/2026-12-25-no-blanks.md).
+- [ ] **(Eric)** Later, not before launch: the postal address and the copyright agent's details, below ("The legal pages, later").
 - [ ] **(Eric)** Before coin sales open: turn on Stripe's email receipts, and set the Cloudflare Access bypasses for `/refunds`, `/prices` and `/contact`. Settle the Canada items listed there. [docs/areas/payments.md, "Before purchases open"](areas/payments.md).
 - [ ] **(Eric)** Before coin sales open: make one test-mode payment, press the browser's Back, and press Pay again. The card should say that your last payment went through, and pressing Pay once more should open a new payment page. [docs/areas/payments.md, "One open checkout at a time"](areas/payments.md).
 - [x] **(session)** Decide the loot-box rules before any crate costs real money. [Decided Dec 23: allowed, with four changes, made by Dec 24](decisions/2026-12-23-random-items-rules.md).
@@ -86,3 +86,12 @@ These are all the switches in the code that are set one way for the beta and may
 - [ ] **(session)** Send Eric one report: errors, pages, player reports, refunds, bans and budgets.
 - [ ] **(Eric)** Decide anything waiting for a person: bans, appeals and refunds on `/admin/fairplay` and `/admin/payments`.
 - [ ] **(Eric)** Check that the Cloudflare budget alerts haven't fired.
+
+## The legal pages, later
+
+Left off on purpose (Eric, Dec 25); each is added to `packages/app/src/screens/Legal.tsx` when its time comes.
+
+- [ ] **HunChess LLC's postal address (a P.O. box).** In the privacy policy's "Who we are", after "an Illinois limited liability company", and in the terms' "Copyright", after "Attn: Copyright Agent". Before the first news or offers email: US and Canadian law ask for an address in those ([Dec 2](decisions/2026-12-02-email-choices.md)).
+- [ ] **The copyright agent's P.O. box and phone,** in the terms' "Copyright" and in the US Copyright Office's directory (an amendment, $6). The law's protection from claims over players' drawings asks for the agent's address and phone on the site, so soon after strangers start playing.
+- [ ] **Contact's postal address and phone,** for some Canadian provinces' rules on online sales ([dropped before launch, Dec 2](decisions/2026-12-02-canada-later.md)).
+- [ ] **EU and UK players:** a representative there and the UK Online Safety Act's assessment, before HunChess is offered or marketed there (Nov 30).
