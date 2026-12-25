@@ -477,6 +477,15 @@ export function takeBackLegs(user: string, ref: string, coins: number, remaining
 }
 
 /**
+ * A chargeback's coins given back when it's undone (Dec 25; purchases.ts undoChargeback): `coins` onto the wallet, and `unspent` of them
+ * back to the purchase, as they were before takeBackLegs. None for an amount of 0.
+ */
+export function giveBackLegs(user: string, ref: string, coins: number, unspent: number, source: string | null = null): Leg[] {
+  if (unspent < 0 || unspent > coins) throw new Error("ledger: a give-back's unspent coins are part of its coins");
+  return coins > 0 ? [walletLeg("coins", user, coins, source), ...(unspent > 0 ? [leg.purchase(user, ref, unspent, source)] : [])] : [];
+}
+
+/**
  * Bonus crates held (given Nov 24 to Dec 23; since then a bonus crate opens on the spot and none is given to hold: core bonus-crate.ts): held where their crate is (a series crate's count in `series_crates`, a boss crate's row in
  * `boss_crates`) under their crate's id with this prefix ("bonus:winter-1", "bonus:boss-tiger"). So each is a count of its own and the
  * ledger's asset, and it closes with an erased account and shows in the account's download as every crate

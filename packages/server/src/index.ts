@@ -31,7 +31,7 @@ import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
 import { purgeReplays } from "./judge-replays.ts";
 import { eraseOldSales, retryRefunds, stuckRefunds } from "./purchases.ts";
 import { handleStripeWebhook, sweepCheckouts } from "./checkout.ts";
-import { refundSender, stripeOf } from "./stripe.ts";
+import { disputeAsker, refundSender, stripeOf } from "./stripe.ts";
 import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, duelPgnOf, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLadderTicket } from "./test-ladder.ts";
@@ -444,7 +444,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     const review = await handleAdmin(request, env, caseMailer(env), waitUntil, containerSearch(env));
     if (review) return review;
     // The Payments tab beside it (admins only): refunds, chargebacks, holds, closures, an account's payments and its actions.
-    const payments = await handlePaymentsAdmin(request, env, refundSender(env));
+    const payments = await handlePaymentsAdmin(request, env, refundSender(env), disputeAsker(env));
     if (payments) return payments;
     // The Testers tab (admins only): beta testers added by email, their starting coins (testers.ts).
     const testers = await handleTestersAdmin(request, env);

@@ -12,6 +12,9 @@
  *     when, the account) when it changed something, and does nothing a second time: Refund everything (purchases.ts refundEverything:
  *     every purchase in full, counted as one refund toward the hold), Refund in full (one purchase: support's email path), Lift hold,
  *     Reopen (a closed account within PAYMENTS.closed.keepDays days of its closing). A button that doesn't apply shows greyed with why.
+ *   - **Undo chargeback** (Dec 25, docs/decisions/2026-12-25-dispute-won.md; purchases.ts undoChargeback): for each purchase marked
+ *     disputed, what it would do, with a reason; greyed until Stripe says the bank closed the dispute in our favor (undoRefusal). And
+ *     **Take coins**: coins given by mistake taken back, with a reason. Both reasons are the admins' alone (the log's `reason`).
  *   - **Download and Erase** for a closed or banned account (Dec 2, docs/decisions/2026-12-02-closed-accounts.md; beside Reopen, and on
  *     fair play's case page): it can't sign in to Settings, so it emails support for its data. Download gives the file "Download my
  *     data" gives (support emails it to the verified owner); Erase deletes it at once as "Delete account" does (account-data.ts
@@ -31,11 +34,12 @@ import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, ide
 import { liveHub } from "./live-hub.ts";
 import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
 import { PAST_KEEP, keptDays } from "./closings.ts";
-import { cond, newId } from "./ledger.ts";
+import { cond, firstLeg, keyFor, ledgerAccount, newId, opKeys, requestId } from "./ledger.ts";
 import { nameOwner } from "./names.ts";
-import { PAY_ADMIN_LINES, adminLogRow, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
+import { PAY_ADMIN_LINES, adminLogRow, applySpend, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, undoChargeback, undoPlan, type Claim, type SendRefund, type UndoPlan } from "./purchases.ts";
+import type { AskDisputes } from "./stripe.ts";
 import { checkedAccounts } from "./trade-check.ts";
-import { REVERSAL_LINES, REVERSE_ACTION, copyLabel, etchingLabel, oneSided, reversalPlan, reverseTrade, sideTallies, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
+import { REVERSAL_LINES, REVERSE_ACTION, copyLabel, etchingLabel, oneSided, reversalPlan, reversalReason, reverseTrade, sideTallies, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
 import { isSignedIn } from "./signed-in.ts";
 
 const DAY = 86_400_000;
@@ -68,6 +72,17 @@ export const PAY_LINES = {
   codeRight: (at: number) => `That's this account's support code, shown on ${day(at)}.`,
   codeMeans: "It only shows someone can sign in to it: ask something else only the player would know before sending data to a new address.",
   eraseChanged: "Nothing was erased: the account is no longer closed or banned.",
+  why: "Write why, in at least 5 characters.",
+  notDisputed: "This purchase isn't charged back now, so there's nothing to undo.",
+  noAnswer: "Stripe didn't say how the dispute ended. Open the page again in a moment.",
+  stillOpen: "The bank hasn't decided yet. This works once it closes the dispute in our favor.",
+  lost: "The bank decided for the buyer and has the money, so the coins stay taken.",
+  noneWon: "Stripe shows no dispute of this payment that closed in our favor.",
+  undoChanged: "Nothing was undone, because something changed after the page was read. Look at it again.",
+  badCoins: "Type how many coins to take, 1 or more.",
+  stale: "Open the account's page again and press Take coins there.",
+  tookAlready: "Those coins were taken already.",
+  tooFew: (has: number, n: number) => `Nothing was taken. The account has ${num(has)} coins, so taking ${num(n)} would put it below zero.`,
   eraseFailed: "Nothing was erased: the erase failed twice. Try again; the error is in the Worker's logs.",
 } as const;
 
@@ -125,6 +140,100 @@ export async function liftHold(sql: Sql, by: string, userId: string, now: number
   return done
     ? `Hold lifted (it ran until ${when(u.hold_until)} UTC). The count stays at ${num(u.refund_count)}, so their next refund or chargeback starts a new hold.`
     : PAY_LINES.notHeld;
+}
+
+/**
+ * Why a chargeback can't be undone now, by its payment's disputes as Stripe has them (null: Stripe didn't answer), or null: it can. Only
+ * once one closed won and none is open or lost: until then the bank holds the money, so coins given back would be coins nobody paid for.
+ * An inquiry (`warning_…`) or a prevented dispute took no coins here, so it doesn't stand in the way.
+ */
+export function undoRefusal(disputes: { status: string }[] | null): string | null {
+  if (!disputes) return PAY_LINES.noAnswer;
+  const real = disputes.map((d) => d.status).filter((s) => s !== "prevented" && !s.startsWith("warning_"));
+  if (real.includes("lost")) return PAY_LINES.lost;
+  if (real.some((s) => s !== "won")) return PAY_LINES.stillOpen;
+  return real.length ? null : PAY_LINES.noneWon;
+}
+
+const chargebacksCounted = (n: number) => plural(n, "chargeback");
+/** What Undo chargeback does, a sentence each: the page's preview and its confirm. */
+function undoSays(p: UndoPlan, name: string, now: number): string[] {
+  const { was, then } = p;
+  const out: string[] = [];
+  if (!was || !then) out.push(p.took ? `The account was deleted, so its ${num(p.took)} coins can't go back and nothing is taken off its count. Only the records change. If the buyer signed up again, the new account keeps the count and any debt this chargeback left.` : "It took no coins and counts for no account, so only the records change.");
+  else {
+    if (p.coins) out.push(`${name} gets back ${p.coins === p.took ? `the ${num(p.took)} coins it took` : `${num(p.coins)} of the ${num(p.took)} coins it took`}, so the balance goes from ${num(was.coins)} to ${num(then.coins)}.`);
+    else if (!p.took) out.push("It took no coins, so none go back.");
+    if (p.sinceCents) out.push(`${usd(p.sinceCents)} was sent back by hand since, so ${p.coins ? "the other" : "the"} ${num(p.took - p.coins)} coins stay taken.`);
+    out.push(
+      p.counted
+        ? `It no longer counts: ${chargebacksCounted(was.chargebacks)} becomes ${num(then.chargebacks)}, and ${plural(was.refund_count, "refund or chargeback", "refunds and chargebacks")} becomes ${num(then.refund_count)}.`
+        : "It didn't count, so the counts stay as they are.",
+    );
+    if (then.hold_until !== was.hold_until) out.push(then.hold_until! > now ? `The hold ends on ${day(then.hold_until!)} instead of ${day(was.hold_until!)}, as it did before this chargeback.` : "The hold ends now.");
+    if (was.closed_at !== null) out.push(then.closed_at === null ? "The account is no longer closed." : p.tooLate ? "The account stays closed: its days to reopen have passed." : "The account stays closed.");
+  }
+  for (const o of p.owed) out.push(`The refund of ${usd(o.cents)} before tax that the dispute stopped is sent to the buyer now.`);
+  out.push(`The purchase is marked ${p.status.replace("_", " ")} again.`);
+  return out;
+}
+/** What it did, for the log: days only, never a time of day. */
+function undoDetail(p: UndoPlan, order: string, now: number): string {
+  const { was, then } = p;
+  const parts = [was ? `${plural(p.coins, "coin")} given back${p.coins < p.took ? ` of ${num(p.took)}` : ""}` : "the account was deleted, so no coins went back"];
+  if (p.counted && then) parts.push(`${chargebacksCounted(then.chargebacks)} and ${plural(then.refund_count, "refund or chargeback", "refunds and chargebacks")} counted now`);
+  if (was && then && then.hold_until !== was.hold_until) parts.push(then.hold_until! > now ? `the hold ends ${day(then.hold_until!)}` : "the hold ended");
+  if (was?.closed_at != null) parts.push(then!.closed_at === null ? "the account reopened" : "the account stays closed");
+  if (p.owed.length) parts.push(`${plural(p.owed.length, "refund")} the dispute stopped, to be sent (${usd(p.owed.reduce((n, o) => n + o.cents, 0))} before tax)`);
+  return `order ${order}: ${parts.join("; ")}`;
+}
+
+/**
+ * Undo chargeback (the page's POST): the order must be this account's, Stripe must say now that its dispute closed in our favor
+ * (undoRefusal), and a reason is required. Then purchases.ts undoChargeback, once. Answers what happened, as the page says it.
+ */
+export async function undoOrder(sql: Sql, by: string, account: string, typed: string, why: unknown, now: number, ask: AskDisputes, send: SendRefund = standInRefund): Promise<string> {
+  const found = await findOrder(sql, typed);
+  if (!found) return PAY_LINES.noOrder;
+  if (found.userId !== account) return PAY_LINES.notThis;
+  const reason = reversalReason(why);
+  if (!reason) return PAY_LINES.why;
+  if (!(await undoPlan(sql, found.sessionId, now))) return PAY_LINES.notDisputed;
+  const refusal = undoRefusal(found.paymentIntent ? await ask(found.paymentIntent) : null);
+  if (refusal) return refusal;
+  const order = cleanOrder(typed)!;
+  const done = await undoChargeback(sql, found.sessionId, by, (p) => undoDetail(p, order, now), reason, now, send);
+  if (!done) return PAY_LINES.notDisputed;
+  if (done === "changed") return PAY_LINES.undoChanged;
+  const unsent = done.plan.owed.length - done.sent;
+  return `Undid the chargeback of ${undoDetail(done.plan, order, now)}.${unsent ? ` ${plural(unsent, "refund")} didn't go: check it in Stripe.` : done.sent ? ` ${plural(done.sent, "refund")} sent.` : ""}`;
+}
+
+/**
+ * Take coins (Dec 25): `coins` given to an account by mistake taken back, with a reason, once per form (`request`). It spends as any spend
+ * does, earned coins first, so it takes exactly that many or, when the account has fewer, none.
+ */
+export async function takeCoins(sql: Sql, by: string, userId: string, form: { request: unknown; coins: unknown; reason: unknown }, now: number): Promise<string> {
+  const request = requestId(form.request);
+  if (!request) return PAY_LINES.stale;
+  const n = /^[0-9]{1,9}$/.test(String(form.coins ?? "").trim()) ? Number(form.coins) : 0;
+  if (n < 1) return PAY_LINES.badCoins;
+  const reason = reversalReason(form.reason);
+  if (!reason) return PAY_LINES.why;
+  const me = userId === DELETED_ID ? null : await ledgerAccount(sql, userId);
+  if (!me) return PAY_LINES.dataGone;
+  const id = keyFor(opKeys.request("admin-take", request), me);
+  if (await firstLeg(sql, id)) return PAY_LINES.tookAlready;
+  const done = await applySpend(sql, me, n, (spend) => ({
+    id,
+    reason: "admin-take",
+    now,
+    when: spend.when,
+    legs: spend.legs,
+    also: (ours) => [adminLogRow(by, userId, "take coins", `${plural(n, "coin")} taken`, now, ours, undefined, reason)],
+  }));
+  if (done === "short") return PAY_LINES.tooFew((await coinSplit(sql, userId)).coins, n);
+  return done === "applied" ? `Took ${plural(n, "coin")}. The account has ${num((await coinSplit(sql, userId)).coins)} now.` : done === "replay" ? PAY_LINES.tookAlready : PAY_LINES.undoChanged;
 }
 
 /** Why a closed account can't be reopened now (not closed; or closed its days ago: closings.ts), or null: it can. */
@@ -354,6 +463,7 @@ interface ChargebackRow {
   user_id: string;
   cents: number;
   coins: number;
+  status: string;
   created_at: number;
   name: string | null;
   closed_at: number | null;
@@ -393,15 +503,16 @@ const refundList = (sql: Sql, n: number) =>
      WHERE r.kind != 'chargeback' ORDER BY r.created_at DESC, r.op_id DESC LIMIT ? OFFSET ?`,
     ...page(n),
   );
+/** SQL on a refunds row `r`: a chargeback that counts now (`counted`; a row from before it was kept: one that took coins), not undone. */
+const COUNTS = (r: string) => `(${r}.status != 'won' AND COALESCE(${r}.counted, ${r}.coins > 0))`;
 /**
- * Chargebacks, each with which of its account's it was (`nth`: 1st, 2nd; among those that counted, which took coins back: a counted one
- * always does, as it takes every coin not refunded before; a dispute on a purchase refunded in full, or one never credited, takes none and
- * doesn't count), and the account's state now.
+ * Chargebacks, each with which of its account's it was (`nth`: 1st, 2nd; among those that count: not a dispute on a purchase refunded in
+ * full or never credited, nor one undone), and the account's state now.
  */
 const chargebackList = (sql: Sql, n: number) =>
   sql.all<ChargebackRow>(
-    `SELECT r.session_id, r.user_id, r.cents, r.coins, r.created_at, u.name, u.closed_at,
-       CASE WHEN r.coins > 0 THEN (SELECT COUNT(*) FROM refunds c WHERE c.user_id = r.user_id AND c.kind = 'chargeback' AND c.coins > 0
+    `SELECT r.session_id, r.user_id, r.cents, r.coins, r.status, r.created_at, u.name, u.closed_at,
+       CASE WHEN ${COUNTS("r")} THEN (SELECT COUNT(*) FROM refunds c WHERE c.user_id = r.user_id AND c.kind = 'chargeback' AND ${COUNTS("c")}
          AND (c.created_at < r.created_at OR (c.created_at = r.created_at AND c.op_id <= r.op_id))) END AS nth
      FROM refunds r LEFT JOIN users u ON u.id = r.user_id WHERE r.kind = 'chargeback' ORDER BY r.created_at DESC, r.op_id DESC LIMIT ? OFFSET ?`,
     ...page(n),
@@ -457,7 +568,7 @@ async function listPage(sql: Sql, url: URL, by: string, now: number): Promise<st
   );
   const chargebackRows = shown(chargebacks).map((c) => {
     const gone = c.user_id === DELETED_ID || c.name === null;
-    const which = gone ? "–" : c.nth ? ordinal(c.nth) : "not counted";
+    const which = c.status === "won" ? "undone" : gone ? "–" : c.nth ? ordinal(c.nth) : "not counted";
     const state = gone ? "deleted" : c.closed_at !== null ? `<b class="banned">closed</b>` : "open";
     return `<tr><td>${when(c.created_at)}</td><td>${accountLink(c.user_id, c.name, orders.get(c.session_id))}</td><td>${esc(orders.get(c.session_id))}</td><td>${usd(c.cents)}${c.coins ? ` · ${num(c.coins)} coins` : ""}</td><td>${which}</td><td>${state}</td></tr>`;
   });
@@ -481,7 +592,7 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <form class="row" method="get" action="/admin/payments/find"><input type="text" name="q" placeholder="An account id, email, order number or Stripe id" aria-label="An account id, email, order number or Stripe id"><button>Find</button></form>
 <h2 id="refunds">Refunds</h2>${table(["When", "Account", "Order", "Pack", "Money and coins", "By", "Money sent", "Comment"], refundRows, "No refunds yet.")}${pager(url, "refunds", rp, refunds.length > ROWS)}
 <h2 id="chargebacks">Chargebacks</h2>${table(["When", "Account", "Order", "Money and coins", "Which", "Account now"], chargebackRows, "No chargebacks yet.")}${pager(url, "chargebacks", cp, chargebacks.length > ROWS)}
-<p class="muted">The 2nd chargeback closes the account. A dispute on a purchase refunded in full already, or one never credited, is recorded but doesn't count.</p>
+<p class="muted">The 2nd chargeback closes the account. A dispute on a purchase refunded in full already, or one never credited, is recorded but doesn't count. One the bank decided in our favor can be undone on the account's page.</p>
 <h2 id="holds">Holds</h2>${table(["Account", "Refunds and chargebacks", "Held until", "Buy taps while held"], holdRows, "Nobody has been held.")}${pager(url, "holds", hp, holds.length > ROWS)}
 <p class="muted">The ${ordinal(PAYMENTS.hold.after)} refund or chargeback starts a ${PAYMENTS.hold.days}-day hold on buying coins, and each one after it starts the ${PAYMENTS.hold.days} days again.</p>
 <h2 id="closures">Closures</h2>${table(["Account", "Closed", "Why", "Can be reopened before"], closureRows, "No account is closed.")}${pager(url, "closures", xp, closures.length > ROWS)}
@@ -521,7 +632,27 @@ function action(id: string, name: string, label: string, cls: string, refusal: s
   return `<form class="row" method="post" action="/admin/payments/account/${esc(id)}" data-confirm="${esc(ask)}"><input type="hidden" name="action" value="${name}">${extra}<button class="${cls}"${refusal ? " disabled" : ""}>${esc(label)}</button><span class="muted">${esc(refusal ?? about)}</span></form>`;
 }
 
-async function accountPage(sql: Sql, id: string, order: string | null, note: string | null, now: number): Promise<string | null> {
+/** A required reason, for admins alone (the log's `reason`). */
+const whyInput = (label: string, off: boolean) => `<input type="text" name="reason" placeholder="${label}" aria-label="${label}" required minlength="5" maxlength="300"${off ? " disabled" : ""}>`;
+
+/** One disputed purchase's Undo chargeback: what it would do, then its reason and button, greyed with why until Stripe says we won. */
+async function undoForm(sql: Sql, id: string, p: Purchase, order: string, name: string, now: number, ask: AskDisputes): Promise<string> {
+  const plan = await undoPlan(sql, p.session_id, now);
+  const refusal = !plan ? PAY_LINES.notDisputed : undoRefusal(p.payment_intent ? await ask(p.payment_intent) : null);
+  const says = plan ? undoSays(plan, name, now) : [];
+  return `<div class="card"><p>Order <b>${esc(order)}</b>, ${usd(p.cents)}</p>${says.length ? `<ul>${says.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+<form class="row" method="post" action="/admin/payments/account/${esc(id)}" data-confirm="${esc(`Undo the chargeback of order ${order}? ${says.join(" ")}`)}"><input type="hidden" name="action" value="undo-chargeback"><input type="hidden" name="order" value="${esc(order)}">${whyInput("Why (only admins see this)", !!refusal)}<button class="clear"${refusal ? " disabled" : ""}>Undo chargeback</button></form>
+<p class="muted">${esc(refusal ?? "Stripe says the dispute closed in our favor.")}</p></div>`;
+}
+
+/** Take coins' row among the actions (`has`: the account's coins; null: deleted). */
+function takeForm(id: string, name: string, has: number | null): string {
+  const off = has === null || has < 1;
+  const about = has === null ? PAY_LINES.dataGone : off ? "The account has no coins to take." : `For coins given by mistake. It takes exactly that many, or none if the account has fewer than that (it has ${num(has)}).`;
+  return `<form class="row" method="post" action="/admin/payments/account/${esc(id)}" autocomplete="off" data-confirm="${esc(`Take the coins typed here from ${name}? They have ${num(has ?? 0)}. Earned coins go first, then bought ones.`)}"><input type="hidden" name="action" value="take-coins"><input type="hidden" name="request" value="${newId(12)}"><input type="text" inputmode="numeric" name="coins" placeholder="Coins" aria-label="Coins to take" required pattern="[0-9]{1,9}" maxlength="9"${off ? " disabled" : ""}>${whyInput("Why (only admins see this)", off)}<button class="ban"${off ? " disabled" : ""}>Take coins</button><span class="muted">${esc(about)}</span></form>`;
+}
+
+async function accountPage(sql: Sql, id: string, order: string | null, note: string | null, now: number, ask: AskDisputes): Promise<string | null> {
   const deleted = id === DELETED_ID;
   const u = deleted
     ? null
@@ -587,18 +718,21 @@ ${action(
 ${action(id, "lift-hold", "Lift hold", "clear", !u ? PAY_LINES.deleted : held ? null : PAY_LINES.notHeld, `Lift ${name}'s hold now? The count stays at ${num(u?.refund_count ?? 0)}, so their next refund or chargeback starts a new hold.`, "The hold ends now. The count stays, so their next refund or chargeback starts a new one.")}
 ${action(id, "reopen", "Reopen", "clear", reopenWhy, `Reopen ${name}'s account? They can sign in again.`, u?.closed_at ? `They can sign in again. It can be reopened before ${when(u.closed_at + keptDays(u.closed_reason) * DAY)} UTC.` : "")}
 ${await dataActions(sql, id, "payments")}
+${takeForm(id, name, coins?.coins ?? null)}
 </div>`;
 
   const purchaseRows = purchases.map((p) => {
     const o = orders.get(p.session_id)!;
     const why = claimLine(p.status);
     const owed = p.cents - p.refunded_cents;
-    const refund = `<form method="post" action="/admin/payments/account/${esc(id)}" data-confirm="${esc(`Refund order ${o} in full? ${usd(owed)} before tax goes back${u ? ", and every coin of it not taken back yet, spent ones too. It counts as one refund toward the hold" : ""}.`)}"><input type="hidden" name="action" value="refund-order"><input type="hidden" name="order" value="${esc(o)}"><button${why ? " disabled" : ""}>Refund in full</button>${why ? ` <span class="muted">${esc(why)}</span>` : ""}</form>`;
+    const undo = p.status === "disputed" ? ` <a href="#undo">Undo chargeback</a>` : "";
+    const refund = `<form method="post" action="/admin/payments/account/${esc(id)}" data-confirm="${esc(`Refund order ${o} in full? ${usd(owed)} before tax goes back${u ? ", and every coin of it not taken back yet, spent ones too. It counts as one refund toward the hold" : ""}.`)}"><input type="hidden" name="action" value="refund-order"><input type="hidden" name="order" value="${esc(o)}"><button${why ? " disabled" : ""}>Refund in full</button>${why ? ` <span class="muted">${esc(why)}</span>${undo}` : ""}</form>`;
     return `<tr${o === order ? ' class="hard"' : ""}><td>${esc(o)}</td><td>${esc(p.pack)}</td><td>${usd(p.cents)}${p.tax_cents ? ` + ${usd(p.tax_cents)} tax` : ""}</td><td>${num(p.coins)} (${num(p.remaining)} unspent)</td><td>${esc(p.status)}</td><td>${p.refunded_cents ? usd(p.refunded_cents) : ""}</td><td>${when(p.paid_at ?? p.created_at)}${p.paid_at ? "" : " (checkout)"}</td><td class="wrap">${esc(p.session_id)}<br>${esc(p.payment_intent ?? "")}${p.card_country ? ` · ${esc(p.card_country)}` : ""}</td><td>${refund}</td></tr>`;
   });
+  const disputed = await Promise.all(purchases.filter((p) => p.status === "disputed").map((p) => undoForm(sql, id, p, orders.get(p.session_id)!, name, now, ask)));
   const refundRows = refunds.map(
     (r) =>
-      `<tr><td>${when(r.created_at)}</td><td>${esc(orders.get(r.session_id))}</td><td>${esc(r.kind === "chargeback" ? "chargeback" : (KINDS[r.kind] ?? r.kind))}</td><td>${usd(r.cents)}</td><td>${num(r.coins)}</td><td>${esc(r.status)}</td><td>${esc(r.stripe_ref ?? "")}</td><td class="wrap">${esc(r.comment ?? "")}</td></tr>`,
+      `<tr><td>${when(r.created_at)}</td><td>${esc(orders.get(r.session_id))}</td><td>${esc(r.kind === "chargeback" ? "chargeback" : (KINDS[r.kind] ?? r.kind))}</td><td>${usd(r.cents)}</td><td>${num(r.coins)}</td><td>${esc(r.kind === "chargeback" && r.status === "won" ? "undone" : r.status)}</td><td>${esc(r.stripe_ref ?? "")}</td><td class="wrap">${esc(r.comment ?? "")}</td></tr>`,
   );
   const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${whatItDid(l)}</td></tr>`);
   const trades = u ? await tradeRows(sql, id, now) : [];
@@ -609,6 +743,7 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 ${state}${actions}
 <h2>Purchases (${purchases.length})</h2>${table(["Order", "Pack", "Price", "Coins", "Status", "Refunded", "Paid", "Stripe", ""], purchaseRows, "No purchases.")}
 <p class="muted">Refund in full is support's email path: the purchase's money not refunded yet, at any age, and its coins not taken back yet, spent ones too.</p>
+${disputed.length ? `<h2 id="undo">Undo a chargeback</h2>${disputed.join("")}` : ""}
 <h2>Refunds and chargebacks (${refunds.length})</h2>${table(["When", "Order", "Kind", "Money", "Coins", "Status", "Stripe", "Comment"], refundRows, "None.")}
 ${u ? `<h2 id="trades">Trades (${trades.length}${trades.length >= TRADE_ROWS ? ", the newest" : ""})</h2>${table(["When", "With", "Gave", "Got", "Status", ""], trades, "No trades.")}` : ""}
 <h2>Log</h2>${table(["When", "Action", "By", "What it did"], logRows, "No actions yet.")}`;
@@ -715,9 +850,9 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 
 /**
  * /admin/payments (the lists and Find), /admin/payments/find?q=, /admin/payments/account/<id>[?order=] (one account; POST: its actions),
- * /admin/payments/trade/<id> (one trade; POST: Reverse); null for other paths. `send`: the refunds' money (index.ts passes stripe.ts refundSender(env): Stripe's where a key is set).
+ * /admin/payments/trade/<id> (one trade; POST: Reverse); null for other paths. `send`: the refunds' money (index.ts passes stripe.ts refundSender(env): Stripe's where a key is set); `ask`: a payment's disputes (disputeAsker(env); without a key, nobody to ask).
  */
-export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send: SendRefund = standInRefund): Promise<Response | null> {
+export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send: SendRefund = standInRefund, ask: AskDisputes = async () => null): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/admin/payments" && !url.pathname.startsWith("/admin/payments/")) return null;
   if (!env.DB) return notFound();
@@ -774,6 +909,8 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
       note = r.ok ? `Refunded order ${cleanOrder(typed)} in full: ${plural(r.coins, "coin")} taken back and ${usd(r.cents)} before tax (${r.sent ? "sent" : "pending"}).` : r.message;
     } else if (act === "lift-hold") note = await liftHold(sql, by, id, now);
     else if (act === "reopen") note = await reopen(sql, by, id, now);
+    else if (act === "undo-chargeback") note = await undoOrder(sql, by, id, typed, form.get("reason"), now, ask, send);
+    else if (act === "take-coins") note = await takeCoins(sql, by, id, { request: form.get("request"), coins: form.get("coins"), reason: form.get("reason") }, now);
     else note = PAY_LINES.unknown;
     const back = new URLSearchParams({ note });
     const order = cleanOrder(typed);
@@ -788,7 +925,7 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
     return Response.redirect(`${url.origin}/admin/payments/account/${found.id}${found.order ? `?order=${found.order}` : ""}`, 303);
   }
   if (acct) {
-    const body = await accountPage(sql, acct[1]!, cleanOrder(url.searchParams.get("order") ?? ""), url.searchParams.get("note"), now);
+    const body = await accountPage(sql, acct[1]!, cleanOrder(url.searchParams.get("order") ?? ""), url.searchParams.get("note"), now, ask);
     return body === null ? notFound() : adminPage("Payments", body, "payments");
   }
   if (trade) {
