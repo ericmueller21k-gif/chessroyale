@@ -15,10 +15,10 @@ import {
 import { isBlocked } from "../friends.ts";
 import { chatBlockText, mutes, setChatBlock } from "../chat-mod.ts";
 import { typeLockNow } from "../chat.ts";
-import { OFFSET_KEEP_MS, reloadOnce } from "../duel.ts";
+import { reloadOnce } from "../duel.ts";
 import { t } from "../i18n/index.ts";
 import { fromServer } from "../i18n/server-line.ts";
-import { MatchLink } from "../link.ts";
+import { MatchLink, ServerClock } from "../link.ts";
 import { chatOff } from "../prefs.ts";
 import type { Game } from "../screens/AutoChess.tsx";
 import { filmOf, frameAt, type FilmFrame } from "./film.ts";
@@ -101,9 +101,7 @@ export class AcOnline {
   /** The game can't be shown (refused, or it closed before you got there), and why. */
   gone: string | null = null;
   heard: OnlineHeard | null = null;
-  /** The server's clock less this device's, sampled as 1 v 1 does (duel.ts): this connection's quickest message, or a new one once that is old. */
-  private offset = 0;
-  private offsetAt: number | null = null;
+  private readonly clock = new ServerClock();
   /** When the step on screen began, on this device's clock; kept for the whole step, so nothing that counts from it jumps, but for a new connection (a phone's clock can stop while it sleeps). */
   private step = { key: "", at: 0 };
   private film: FilmFrame[] = [];
@@ -132,7 +130,7 @@ export class AcOnline {
       label: "autochess",
       url: () => `${wsBase()}/api/autochess/game/${code}/ws`,
       opened: () => {
-        this.offsetAt = null;
+        this.clock.fresh();
         this.step.key = "";
         this.asked = false;
         this.pending = "";
@@ -249,15 +247,8 @@ export class AcOnline {
     for (const fn of this.listeners) fn();
   }
 
-  private sample(serverNow: number) {
-    const now = Date.now();
-    if (this.offsetAt !== null && serverNow - now <= this.offset && now - this.offsetAt <= OFFSET_KEEP_MS) return;
-    this.offset = serverNow - now;
-    this.offsetAt = now;
-  }
-
   private serverNow(): number {
-    return Date.now() + this.offset;
+    return Date.now() + this.clock.offset;
   }
 
   private goneNow(why: string) {
@@ -274,7 +265,7 @@ export class AcOnline {
       else if (msg.t === "state") this.link.welcomed();
       return;
     }
-    if (msg.now !== undefined) this.sample(msg.now);
+    if (msg.now !== undefined) this.clock.heard(msg.now, Date.now());
     switch (msg.t) {
       case "state":
         this.asked = false;

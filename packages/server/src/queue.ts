@@ -366,6 +366,11 @@ export class QueueCore {
     return this.playing.get(uid)?.code;
   }
 
+  /** The ticket this very search was paired on into `code` (its answer was lost, so it asks again). */
+  pairedBy(uid: string, code: string, search: SearchId): string | undefined {
+    for (const [id, p] of this.placed) if (p.uid === uid && p.code === code && p.searches?.get(search.tab) === search.n) return id;
+  }
+
   /** A new search answered with the account's open game: the game is that search's now, whatever the one before it cancels. */
   joinPlaying(uid: string, code: string, search?: SearchId): void {
     for (const p of this.placed.values()) if (p.uid === uid && p.code === code) joins(p, search);

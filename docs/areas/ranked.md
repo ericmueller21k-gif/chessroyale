@@ -73,7 +73,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   account's name through the name filter, the locker's look, the rank, the hidden rating) and makes a ticket; one ticket
   per account (a second tab or device is the same ticket, also while it's being seated, and an account never meets
   itself; Dec 3: while the account's last game is still open, a first ask is refused with "You're already in a 1 v 1 game. Finish it
-  before you start another one.", [matchmaking.md](matchmaking.md)). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
+  before you start another one.", [matchmaking.md](matchmaking.md); the very search it was paired on, its answer lost, is given it again, `pairedBy`). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
   until paired, then `{ code }`. Pairs: the longest wait first, with the closest hidden rating within
   `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of the two deviations (as they
   stand that day), at most `maxRange` (`RANKED_1V1.match`: 100, +10 a second, +1 × deviation, 1000; so two players in
@@ -222,7 +222,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   which a browser can take minutes to notice. While linked and on screen the app pings (`DUEL_PING`) every `pingEveryMs` (5 s), with each move,
   and at once when the page comes back; the game object answers through the runtime's auto-response (`setWebSocketAutoResponse`: no wake, no
   socket limit). A ping with nothing heard back for `deadAfterMs` (10 s) drops the socket and reconnects as above (tests: `duel.test.ts` "a
-  silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). No lag compensation: the server times each move as it
+  silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online or the page comes back; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). **Pressed as it drops** (Dec 24,
+  [decision](../decisions/2026-12-24-pressed-offline.md)): a vote pick, Resign, a draw offer or its answer goes again once it's back
+  (`askAgain`; an offer only if one may still be made), Resign after the screen has gone too (`partingWord`), and a search's ask unanswered
+  for `askMs` is made again (at most `askMaxMs`); coming back in first takes the Resign back (tests: `duel-drops.test.ts`, `parting-word.test.ts`). No lag compensation: the server times each move as it
   arrives. **Premoves** (chess.com's, the board's own: [board.md](board.md), "Arrows, highlights and premoves"): sent as
   an ordinary move the moment your turn shows, so the clock charges one the time from your opponent's move reaching the
   server to yours reaching it, about a round trip (chess.com charges 0.1 s); the bot game, on the device, about a frame.

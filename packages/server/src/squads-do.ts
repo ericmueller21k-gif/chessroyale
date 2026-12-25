@@ -615,6 +615,7 @@ export class SquadsParty extends DurableObject<Env> {
     void ctx.blockConcurrencyWhile(async () => {
       this.record = (await ctx.storage.get<PartyRecord & { queueName: string; fillMs: number; poolName?: string }>("party")) ?? null;
     });
+    answerPings(ctx);
   }
 
   private socketsOf(memberId: string): WebSocket[] {
