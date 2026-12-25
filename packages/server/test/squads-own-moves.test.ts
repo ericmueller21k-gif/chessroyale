@@ -7,6 +7,7 @@ import { squadsLobby } from "./squads-fixture.ts";
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
 import { writeReward } from "../src/squads-do.ts";
+import type { SquadsPlacement } from "@chessroyale/chess/squads";
 import type { SquadsReward } from "../src/squads-lobby.ts";
 
 /**
@@ -108,10 +109,10 @@ describe("Squads: a person's own moves", () => {
     const L = squadsLobby({ fillInMs: 5_000 });
     const id = L.join("Ann", { userId: ann });
     L.runUntil(() => L.core.record.phase === "bracket", 600_000);
-    const crate = (own: number, turns: number) => {
+    const crate = (own: number, turns: number, place: SquadsPlacement = 1) => {
       L.core.record.played = own ? { [id]: { moves: own, at: L.now } } : {};
       L.core.record.turns = turns ? { [id]: turns } : {};
-      const r = (L.core as unknown as { rewardFor(id: string, placement: 1): { crates: number; underHalf?: true } }).rewardFor(id, 1);
+      const r = (L.core as unknown as { rewardFor(id: string, placement: SquadsPlacement): { crates: number; underHalf?: true } }).rewardFor(id, place);
       return [r.crates, r.underHalf];
     };
     const pays = SQUADS_LOBBY.rewards[1].crates;
@@ -121,6 +122,11 @@ describe("Squads: a person's own moves", () => {
     expect(crate(10, 21)).toEqual([0, true]);
     expect(crate(0, 6)).toEqual([0, true]);
     expect(crate(0, 0)).toEqual([0, true]);
+    // (3rd to 8th place pays coins and no crate: told too, and only under half.)
+    for (const place of [3, 5] as const) {
+      expect(crate(10, 21, place)).toEqual([0, true]);
+      expect(crate(10, 20, place)).toEqual([0, undefined]);
+    }
   });
 
   it("the placement's coins follow the crate: under half, a champion with 10 moves or more has their time's coins, no bonus of any kind, and their XP", async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MODE_RANK_WAIT, RANKED_1V1, XP, rankView, type ModeRankResult } from "@chessroyale/core";
+import { MODE_RANK_WAIT, RANKED_1V1, SQUADS_LOBBY, XP, rankView, type ModeRankResult } from "@chessroyale/core";
 
 /**
  * A Squads rank that waits on the other squads' places (xp.ts waitForRank; the review of #1258, M2 and M3): it asks while something shows
@@ -11,8 +11,10 @@ const gold = rankView({ games: 10, ladder: (2 * RANKED_1V1.divisions + 3) * RANK
 const waiting: ModeRankResult = { mode: "squads", counted: false, rp: null, rank: gold, waiting: true };
 let answer: ModeRankResult | undefined = waiting;
 let asks = 0;
+/** When the server has the game written (ms): its XP is null before. */
+let writtenAt = 0;
 vi.mock("../src/account.ts", () => ({
-  onlineGameXp: async () => (asks++, { xp: { none: true }, rank: answer }),
+  onlineGameXp: async () => (asks++, Date.now() < writtenAt ? { xp: null } : { xp: { none: true }, rank: answer }),
   refreshProfile: async () => undefined,
 }));
 vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
@@ -27,6 +29,19 @@ afterEach(() => {
   vi.useRealTimers();
   answer = waiting;
   asks = 0;
+  writtenAt = 0;
+});
+
+describe("a Squads reward's wait", () => {
+  it("one held the whole SQUADS_LOBBY.fairHoldMs, and written 10 s after it, still reaches the page", async () => {
+    // (Everyone's held rewards go at the hold's end, one after another, so the last can take some seconds more.)
+    vi.useFakeTimers();
+    writtenAt = Date.now() + SQUADS_LOBBY.fairHoldMs + 10_000;
+    let xp: unknown;
+    void gameXp({}, { code: "HELD2" }).then((x) => (xp = x));
+    await run(60_000);
+    expect(xp).toEqual({ none: true });
+  });
 });
 
 describe("a Squads rank's wait", () => {

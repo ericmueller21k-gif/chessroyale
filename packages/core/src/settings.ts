@@ -7106,7 +7106,8 @@ export const BOSS_TOKENS = {
  *     ("Daily limit"; Dec 23, docs/decisions/2026-12-23-pvp-pay.md). Its win keeps the friends' rule above.
  *   - The result screen's XP box: the bar fills from the old XP to the new over `fillMs` (by how much it gains, between the two),
  *     each part appearing in turn; a level-up fills to the end, pops "Level N!" for `levelUpMs`, and carries on from empty. Online,
- *     the screen asks the server for its game's XP at `asksMs` after the results (the room may still be writing them).
+ *     the screen asks the server for its game's XP after each of `asksMs`, one after another (the room may still be writing it). Together
+ *     they outlast a Squads reward's hold (SQUADS_LOBBY.fairHoldMs) and 10 s for the held ones to be written one by one (Dec 24).
  *   - `testMax`: the most XP the test switch `?xp=` sets (test servers and admins only).
  *
  * Phase 2 (Eric, Nov 9: "go with phase two"; the design's sections 2 and 4; docs/decisions/2026-11-09-xp-phase2-*.md):
@@ -7138,7 +7139,7 @@ export const XP = {
   dayStartUtcHour: 8,
   fillMs: { min: 1500, max: 2500 },
   levelUpMs: 700,
-  asksMs: [700, 1500, 3000, 6000, 10_000],
+  asksMs: [700, 1500, 3000, 6000, 10_000, 10_000],
   testMax: 100_000,
   dailyBonus: 200,
   dailyMinMoves: 15,

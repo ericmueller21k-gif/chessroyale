@@ -6,7 +6,7 @@
 - **A placement's crate and coins** (`PLAY_COINS.bonus.squads`) go to someone still in their seat who played at least half of its turns. A turn is
   one of their moves, a bot's or a missed one, each once. Exactly half is theirs; no moves of their own means none. The director's call: a share
   rather than a flat 10 moves, so a short match played whole keeps its crate. Without the placement's coins there is no win's bonus in their place.
-- **What they're told**, where the place pays a crate: "No crates: you played fewer than half of your moves." It travels as its own field
+- **What they're told**, at every place, as each pays a crate or coins: "No placement rewards: you played fewer than half of your moves." It travels as its own field
   (`underHalf` on `placed`), so an app from before the change shows no line.
 
 Tests: `packages/server/test/squads-own-moves.test.ts`.

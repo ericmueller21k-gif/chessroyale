@@ -148,6 +148,17 @@ describe("a crowd's match (50 v 50, raids, Classic)", () => {
     expect(lobbyEtch(rec(), res({ teamWon: false }))?.counts.wins).toBeUndefined();
     expect(lobbyEtch(rec(), res({ abandoned: true }))?.counts.wins).toBeUndefined();
   });
+  it("a drawn 50 v 50 or raid is no win and no boss beaten, for its first place too; Classic's first place wins", () => {
+    const drawn = res({ teamWon: null, placement: 1 });
+    expect(lobbyEtch(rec(), drawn)?.counts.wins).toBeUndefined();
+    // (Their moves in it still count.)
+    expect(lobbyEtch(rec(), drawn)?.counts.pawns).toEqual({ count: 1, moves: 0, checks: 0 });
+    const raid = lobbyEtch(rec({ overrides: { mode: "crowd", raid: true } } as Partial<LobbyRecord>), drawn);
+    expect(raid?.counts.wins).toBeUndefined();
+    expect(raid?.counts.bosses).toBeUndefined();
+    expect(lobbyEtch(rec({ overrides: { mode: "classic" } } as Partial<LobbyRecord>), drawn)?.counts.wins).toEqual({ count: 1, moves: 0, checks: 0 });
+    expect(lobbyEtch(rec({ overrides: { mode: "classic" } } as Partial<LobbyRecord>), res({ teamWon: null, placement: 2 }))?.counts.wins).toBeUndefined();
+  });
   it("never a private lobby, a party's, a test's, one on one device's word, one person alone, or no result", () => {
     expect(lobbyEtch(rec({ auto: undefined }), res())).toBeUndefined();
     expect(lobbyEtch(rec({ party: {} } as Partial<LobbyRecord>), res())).toBeUndefined();
