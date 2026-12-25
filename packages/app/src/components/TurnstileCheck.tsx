@@ -35,11 +35,12 @@ function load(): Promise<void> {
 export type SignInMsg = { text: string; good?: boolean; own?: boolean } | null;
 /**
  * Where a code is emailed, only sending one needs the check. So it may cover the main button while a new code is what would help (none typed,
- * or the one typed was refused, until they type again), and "it can't run" is said where that's why none can be sent, never in place of what a code's refusal says.
+ * or the one typed was refused, until they type again), and "it can't run" is said where that's why none can be sent: never over a code
+ * typed whole, which works without it, or in place of what a code's refusal says.
  */
 export const codeCheck = (code: { inGap: boolean; ready: boolean }, msg: SignInMsg) => ({
   covers: !code.inGap && (!code.ready || (!!msg && !msg.good)),
-  said: !code.inGap && !msg?.own,
+  said: !code.inGap && !code.ready && !msg?.own,
 });
 
 export function TurnstileCheck({ siteKey, onToken, round, covers }: { siteKey: string; onToken: (token: string | null, stuck?: boolean) => void; round: number; covers: boolean }) {
