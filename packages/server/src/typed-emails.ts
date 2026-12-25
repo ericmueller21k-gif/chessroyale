@@ -97,7 +97,9 @@ export async function claimByName(sql: Sql, claim: EmailClaim, name: string, now
   } finally {
     sessionEnded();
   }
-  const user = (await getUser(sql, found.id))!;
+  const user = await getUser(sql, found.id);
+  // (Deleted in the same moment.)
+  if (!user) return "over";
   await restoreCounts(sql, user, now);
   return keptIdentities(sql, user, now);
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
+import { claimByName, claimOf, startClaim } from "../src/typed-emails.ts";
 import { caseOf, decide, purgeEvidence, raiseCase, setCase } from "../src/fairplay.ts";
 import { inOrder, oneAfterTheOther, restorer } from "./at-once-lib.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -140,6 +141,29 @@ describe("a sign-in added at the same moment as a ban or the pool", () => {
       if ((await kept()).join() !== "email,google") missed++;
     }
     expect(missed).toBe(0);
+  });
+});
+
+describe("the way back in by an email typed at sign-up, at the same moment as a ban", () => {
+  it("the ban stands, and keeps the email if the account took it", async () => {
+    const w = await world("review");
+    const { sql, db } = w.m;
+    await sql.run("UPDATE users SET email = NULL, pass_at = 1 WHERE id = ?", w.ann.id);
+    await sql.run("INSERT INTO typed_emails (user_id, email, at) VALUES (?, 'ann2@example.com', 1)", w.ann.id);
+    const putBack = restorer(db);
+    const seen = new Set<string>();
+    for (let seed = 0; seed < ORDERS; seed++) {
+      putBack();
+      db.exec("DELETE FROM email_claims; DELETE FROM claim_tries; DELETE FROM typed_emails; DELETE FROM meta WHERE key = 'sign-in-guard'");
+      await sql.run("INSERT INTO typed_emails (user_id, email, at) VALUES (?, 'ann2@example.com', 1)", w.ann.id);
+      const claim = (await claimOf(sql, await startClaim(sql, "ann2@example.com", null, T0), T0))!;
+      const [r, back] = await inOrder(sql, mulberry32(seed), [ban(w), (s) => claimByName(s, claim, "Ann", T0)]);
+      expect(r).toEqual({ ok: true, status: "banned" });
+      const took = typeof back === "object";
+      seen.add(took ? "took it" : String(back));
+      expect([(await caseOf(sql, w.ann.id))?.status, (await getUser(sql, w.ann.id))?.email, (banned(w).identities as { n: number }).n]).toEqual(["banned", took ? "ann2@example.com" : null, took ? 1 : 0]);
+    }
+    expect([...seen].sort()).toEqual(["took it", "wrong"]);
   });
 });
 

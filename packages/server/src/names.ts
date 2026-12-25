@@ -9,6 +9,7 @@
 import { NAME_CHANGE_LINES, SIGN_UP_LINES } from "@chessroyale/core";
 import { cleanEmail, stmt, type Sql, type Stmt } from "./accounts.ts";
 import { NAME_HELD } from "./chat-mod.ts";
+import { ACCOUNT_THERE } from "./ledger.ts";
 import { signedInSql } from "./signed-in.ts";
 import { foldName } from "./text-filter.ts";
 
@@ -42,7 +43,14 @@ export async function fillNameKeys(sql: Sql, now: number, db: object = sql): Pro
         const key = nameKeyOf(r.name);
         return key ? [[key, r.id]] : [];
       });
-      if (keys.length) await sql.run("INSERT OR IGNORE INTO name_keys (key, user_id, at) SELECT value ->> 0, value ->> 1, ? FROM json_each(?) ORDER BY json_each.key", now, JSON.stringify(keys));
+      // (An account deleted since the read holds no name.)
+      if (keys.length)
+        await sql.run(
+          `INSERT OR IGNORE INTO name_keys (key, user_id, at) SELECT value ->> 0, value ->> 1, ? FROM json_each(?)
+           WHERE EXISTS (SELECT 1 FROM users WHERE id = value ->> 1) ORDER BY json_each.key`,
+          now,
+          JSON.stringify(keys),
+        );
       if (rows.length < PAGE) break;
       const last = rows[rows.length - 1]!;
       after = { at: last.created_at, id: last.id };
@@ -71,7 +79,7 @@ export const claimStatement = (name: string, userId: string, now: number): Stmt 
 export async function claimIfFree(sql: Sql, name: string, userId: string, now: number): Promise<void> {
   await fillNameKeys(sql, now);
   const key = nameKeyOf(name);
-  if (key) await sql.run("INSERT OR IGNORE INTO name_keys (key, user_id, at) VALUES (?, ?, ?)", key, userId, now);
+  if (key) await sql.run(`INSERT OR IGNORE INTO name_keys (key, user_id, at) SELECT ?, ?, ? WHERE ${ACCOUNT_THERE}`, key, userId, now, userId);
 }
 
 /** An account's name as its changing needs it: `pick_name` 1 while it has yet to pick one (a new Google account, or after a moderator's reset). */

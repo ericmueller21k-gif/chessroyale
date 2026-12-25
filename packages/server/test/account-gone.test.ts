@@ -6,6 +6,8 @@ import { ensureEvents, register } from "../src/events.ts";
 import { caseOf, logCase, raiseCase, recordFairPlay, recordJudgeStrikes, reportPlayer, setCase, type FairRecord } from "../src/fairplay.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { equipLocker } from "../src/locker.ts";
+import { claimIfFree, fillNameKeys, forgetFilled, takeName } from "../src/names.ts";
+import { claimByName, claimOf, startClaim } from "../src/typed-emails.ts";
 import { saveReport } from "../src/problems.ts";
 import { SANTA, settleSantaWin, startRefereedMatch } from "../src/santa-match.ts";
 import { settleSnowmanWin } from "../src/snowman-quest.ts";
@@ -43,6 +45,14 @@ const picks: FairMove[] = Array.from({ length: 20 }, (_, i) => ({ ply: 10 + i, e
 const clean = { summary: { score: 0, counted: 30, perf: 1500 }, verdict: { level: "none", reasons: [] }, acted: "none" } as unknown as FairRecord;
 const win = (w: World, more: object = {}) => ({ userId: w.ann.id, matchId: "lobby:AAAAA:1", at: T0, fair: clean, ...more });
 
+/** Ann's account by a username and a password alone, with an email typed and not confirmed, and the step that asks for its username. */
+const step = { token: "" };
+async function claiming({ m, ann }: World) {
+  await m.sql.run("UPDATE users SET email = NULL, pass_at = 1 WHERE id = ?", ann.id);
+  await m.sql.run("INSERT INTO typed_emails (user_id, email, at) VALUES (?, 'ann2@example.com', 1)", ann.id);
+  step.token = await startClaim(m.sql, "ann2@example.com", null, T0);
+}
+
 /** Each write, and the table a run with nobody deleted fills. */
 const WRITES: [name: string, table: string, run: (sql: Sql, w: World) => Promise<unknown>, before?: (w: World) => Promise<unknown>][] = [
   ["a Weekly Cup sign-up", "event_entries", (sql, w) => register(sql, w.ann, CUP, "US", T0), (w) => ensureEvents(w.m.sql, T0)],
@@ -60,6 +70,10 @@ const WRITES: [name: string, table: string, run: (sql: Sql, w: World) => Promise
   ["a starter item put on", "equipped", (sql, w) => equipItem(sql, w.ann.id, "king-holy")],
   ["an admin's copy worn", "equipped_items", (sql, w) => equipLocker(sql, w.ann.id, "face", "admin:scarf", true)],
   ["a boss unlocked", "boss_unlocks", (sql, w) => unlockBoss(sql, w.ann.id, "santa", T0)],
+  ["a username picked", "name_keys", (sql, w) => takeName(sql, w.ann.id, "Annie", T0), (w) => fillNameKeys(w.m.sql, T0)],
+  ["a name for an account of ours", "name_keys", (sql, w) => claimIfFree(sql, "Annie", w.ann.id, T0), (w) => fillNameKeys(w.m.sql, T0)],
+  ["the usernames of accounts from before, filled in", "name_keys", (sql) => (forgetFilled(), fillNameKeys(sql, T0))],
+  ["the way back in by an email typed at sign-up", "users", async (sql, w) => claimByName(sql, (await claimOf(w.m.sql, step.token, T0 + 1))!, "Ann", T0 + 1), claiming],
   ["a bug report", "ops_reports", (sql, w) => saveReport(sql, { kind: "bug", note: "stuck", where: "home", trail: [], recent: [], diag: { device: "phone", version: "1", account: w.ann.id } } as never, w.ann.id, T0)],
 ];
 
