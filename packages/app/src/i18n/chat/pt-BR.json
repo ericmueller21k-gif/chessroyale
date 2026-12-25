@@ -147,7 +147,7 @@
   "chat.typeMessage": "Escreva algo",
   "chat.quickPhrases": "Frases prontas",
   "chat.options": "Opções do chat",
-  "chat.offAbout": "Chat desligado: você não vê nem envia mensagens.",
+  "chat.offAbout": "Chat desligado.",
   "chat.turnChatOn": "Ligar o chat",
   "chat.noMessages": "Sem mensagens.",
   "chat.sayHello": "Diga oi enquanto a sala enche.",
@@ -158,7 +158,8 @@
   "chat.tapLine": "Toque em uma frase.",
   "chat.offHere": "Desligar o chat (neste aparelho)",
   "chat.typed": "Chat escrito dos jogadores",
-  "chat.muteAbout": "Toque em um nome no chat para mutar o jogador. Vale só neste aparelho.",
+  "chat.muteAbout": "Toque em um nome no chat para mutar o jogador.",
   "chat.newShow": "{n} novas no chat: mostrar o chat",
-  "chat.someone": "Alguém"
+  "chat.someone": "Alguém",
+  "chat.closeChat": "Fechar o chat"
 }

@@ -34,5 +34,7 @@
   "landing.cheat3": "Uma pessoa real analisa o caso antes de um banimento.",
   "landing.rank1": "No 1 v 1, pontos levados por trapaça voltam.",
   "landing.rank2": "No 1 v 1, contas novas jogam primeiro entre si.",
-  "landing.rank3": "No 1 v 1, perder para conta nova custa menos a veteranos."
+  "landing.rank3": "No 1 v 1, perder para conta nova custa menos a veteranos.",
+  "landing.carousel": "carrossel",
+  "landing.slide": "slide"
 }

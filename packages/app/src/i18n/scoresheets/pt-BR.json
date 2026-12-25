@@ -145,7 +145,7 @@
   "scoresheets.new": "A contagem começa em 0 na sua próxima partida online.",
   "scoresheets.newGrand": "Ela ocupa os três espaços, e as contagens começam em 0 na sua próxima partida online.",
   "scoresheets.anEtching": "uma gravura",
-  "scoresheets.whichItem": "Pronta para usar: {forge}. Em qual item ela vai?",
+  "scoresheets.whichItem": "Em qual item ela vai?",
   "scoresheets.full": "Item cheio: {item}. Escolha uma para trocar.",
   "scoresheets.fullItem": "Seu item está cheio. Escolha uma para trocar.",
   "scoresheets.goneOne": "A que você trocar some para sempre, com a contagem.",
@@ -155,7 +155,7 @@
   "scoresheets.later": "Depois",
   "scoresheets.replaceForge": "Trocar e forjar",
   "scoresheets.questDone": "Missão completa!",
-  "scoresheets.questGot": "Item Forger: você jogou {n} {n|partida|partidas}. Veja o que você ganhou:",
+  "scoresheets.questGot": "Item Forger: você jogou {n} {n|partida|partidas}.",
   "scoresheets.xp": "{n} XP",
   "scoresheets.aForge": "Forja",
   "scoresheets.aForgeCrate": "Forge Crate",
@@ -164,5 +164,6 @@
   "scoresheets.popCaptures": "CAPTURAS: {etching}",
   "scoresheets.popChecks": "XEQUES: {etching}",
   "scoresheets.of": "Planilha de {name}",
-  "scoresheets.item": "Item"
+  "scoresheets.item": "Item",
+  "scoresheets.xpMark": "XP"
 }

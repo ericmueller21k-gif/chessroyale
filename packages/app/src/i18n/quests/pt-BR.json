@@ -48,7 +48,7 @@
   "quests.progress": "Progresso: {name}",
   "quests.streak": "Sua série",
   "quests.streakShort": "Série de dias",
-  "quests.streakDays": "Série: {n}",
+  "quests.streakDays": "Série de {n} {n|dia|dias}",
   "quests.streakStart": "Comece hoje",
   "quests.streakHow": "Como funciona a série",
   "quests.daysPlayed": "{n} de {max} dias jogados",
@@ -69,6 +69,6 @@
   "quests.streakPaysKey": "Cada dia rende +{n} XP e uma caixa. O dia 3 de cada semana da série dá mais uma chave.",
   "quests.streakPaysBoth": "Cada dia rende +{n} XP e uma caixa. O dia 3 de cada semana da série dá mais uma chave, e o dia 7, uma caixa de chefe à sua escolha.",
   "quests.streakFewCoins": "Uma partida que rende poucas moedas, como contra bots, mantém a série, mas a chave ou a caixa de chefe só vem numa partida que renda moedas completas.",
-  "quests.streakMiss": "Você pode faltar um dia a cada 7 e manter a série. Faltar um segundo dia em 7 dias, ou dois dias seguidos, recomeça do zero.",
+  "quests.streakMiss": "Você pode faltar um dia a cada 7 e manter a série. Faltar um segundo dia em 7 dias recomeça do zero.",
   "quests.streakTurns": "O dia vira às {time} no seu horário."
 }

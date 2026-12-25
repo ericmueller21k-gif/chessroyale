@@ -66,5 +66,6 @@
   "queue.findingOpponent": "Buscando adversário",
   "queue.difficulty": "Nível",
   "queue.stars": "Dificuldade: {n} de 5 estrelas",
-  "queue.hidePuzzles": "Esconder"
+  "queue.hidePuzzles": "Esconder",
+  "queue.squads": "Times · 8 times de 4"
 }

@@ -29,7 +29,7 @@
   "champions.buyAsk": "Comprar um campeão surpresa em uma cor surpresa por {n} {n|moeda|moedas}?",
   "champions.noReturns": "Campeões surpresa não têm devolução nem troca.",
   "champions.noOpening": "Confira sua conexão, recarregue a página e tente de novo. Nenhuma moeda foi gasta.",
-  "champions.reload": "Recarregue a página para ver seu novo campeão.",
+  "champions.reload": "Recarregue para ver seu novo campeão.",
   "champions.noBuying": "Campeões não podem ser comprados com moedas no seu país.",
   "champions.newOne": "Seu novo campeão",
   "champions.got": "Você ganhou {name} em {color}.",
@@ -41,7 +41,7 @@
   "champions.capsuleInside": "Ela traz um campeão surpresa em uma cor surpresa.",
   "champions.capsuleNever": "O campeão é seu para usar, mas você nunca pode trocá-lo.",
   "champions.capsuleNoOpening": "Confira sua conexão, recarregue a página e tente de novo. Sua cápsula continua fechada.",
-  "champions.capsuleReload": "Seu campeão está no seu armário. Recarregue a página para ver.",
+  "champions.capsuleReload": "Seu campeão está no seu armário. Recarregue para ver.",
   "champions.capsuleProgress": "Progresso da Welcome Champion Capsule",
   "champions.level": "Nível {level}/{goal}",
   "champions.locked": "Chegue ao nível {level} para abrir"

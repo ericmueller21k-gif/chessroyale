@@ -25,6 +25,7 @@
   "crowd.coachScore": "Quanto mais perto do melhor lance, mais pontos você faz.",
   "crowd.coachCut": "Os {n} últimos de cada lado são cortados após o lance {move}.",
   "crowd.oneVOneBanner": "1 V 1!",
+  "crowd.onTeam": "Sua equipe: {team}",
   "crowd.onExtraTime": "{name} no tempo extra.",
   "crowd.sideChoosing": "Vez das {side}.",
   "crowd.secsLeft": "{n} s.",

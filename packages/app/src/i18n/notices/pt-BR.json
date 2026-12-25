@@ -44,8 +44,8 @@
   "notices.dropped": "Você saiu da vila",
   "notices.droppedAbout": "Você ficou um tempo ausente. Volte quando quiser.",
   "notices.okArrow": "▶ OK",
-  "notices.inCrates": "Está no seu inventário, em Caixas. {note}.",
-  "notices.inCratesLevel": "Está no seu inventário, em Caixas: veja agora o que tem dentro e abra no nível {n}. {note}.",
+  "notices.inCrates": "{note}.",
+  "notices.inCratesLevel": "Veja agora o que tem dentro e abra no nível {n}. {note}.",
   "notices.goToInventory": "▶ Ir ao inventário",
   "notices.chatOff": "Chat desligado",
   "notices.chatNote": "Um aviso sobre seu chat",
@@ -60,6 +60,7 @@
   "notices.offline": "Não deu para acessar o HunChess agora. Confira sua conexão e tente de novo.",
   "notices.accountFailed": "O HunChess não conseguiu carregar sua conta agora. Tente de novo.",
   "notices.friendsFailed": "O HunChess não conseguiu carregar seus amigos agora. Tente de novo.",
+  "notices.pageFailed": "O HunChess não conseguiu carregar esta página agora. Tente de novo.",
   "notices.trying": "Tentando…",
   "notices.chatAsk": "Ligar o chat?",
   "notices.chatAskAbout": "O chat é escrito por jogadores. Filtramos discurso de ódio e ofensas, e você pode denunciar qualquer um tocando no nome. Ainda pode aparecer algo de que você não goste: use por sua conta e risco. Desligue o chat quando quiser nos Ajustes.",
@@ -100,7 +101,9 @@
   "notices.crateThanks": "Obrigado por testar o jogo tão cedo!",
   "notices.notTradeable": "Não trocável",
   "notices.bothWaiting": "Uma Welcome Crate e uma Champion Capsule esperam por você",
-  "notices.bothLocked": "A caixa está em Caixas e a cápsula está em Campeões. As duas abrem no nível {n}, e nenhuma pode ser trocada.",
-  "notices.bothWhere": "A caixa está em Caixas e a cápsula está em Campeões. Nenhuma pode ser trocada.",
-  "notices.noLobbyCode": "Não achamos nenhuma sala com esse código."
+  "notices.bothLocked": "A cápsula está em Campeões. As duas abrem no nível {n}, e nenhuma pode ser trocada.",
+  "notices.bothWhere": "A cápsula está em Campeões. Nenhuma das duas pode ser trocada.",
+  "notices.noLobbyCode": "Não achamos nenhuma sala com esse código.",
+  "notices.notSent": "Não deu para enviar o relato. Tente de novo.",
+  "notices.notSentOffline": "Não deu para enviar o relato. Confira sua conexão e tente de novo."
 }

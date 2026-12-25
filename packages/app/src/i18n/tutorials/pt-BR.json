@@ -37,13 +37,13 @@
   "tutorials.tour.friends": "Jogar em grupo",
   "tutorials.tour.friendsAbout": "Chame um amigo para jogar.",
   "tutorials.tour.shop": "Loja e caixas",
-  "tutorials.tour.shopAbout": "Abra caixas com peças e itens novos.",
+  "tutorials.tour.shopAbout": "Abra caixas para ganhar itens novos.",
   "tutorials.tour.profile": "Perfil",
   "tutorials.tour.profileAbout": "Seu perfil e sua coleção.",
   "tutorials.tour.settings": "Ajustes",
   "tutorials.tour.settingsAbout": "Som, conta e ajuda ficam aqui.",
   "tutorials.tour.handbook": "Manual HunChess",
-  "tutorials.tour.handbookAbout": "Todas as regras e números em um só lugar. Abra quando quiser nos Ajustes.",
+  "tutorials.tour.handbookAbout": "As regras em um só lugar. Abra quando quiser nos Ajustes.",
   "tutorials.tour.anywhere": "Jogue onde quiser",
   "tutorials.tour.anywhereAbout": "O HunChess roda direto no site, no computador e no celular. Não precisa baixar nada. Você também pode colocá-lo na sua tela de início.",
   "tutorials.tour.games": "{n} {n|partida|partidas}",
@@ -53,5 +53,6 @@
   "tutorials.tour.tap": "Toque em qualquer lugar para seguir",
   "tutorials.tour.inventory": "Ir ao seu inventário",
   "tutorials.tour.skip": "Pular",
-  "tutorials.tour.dontShow": "Não mostrar isto de novo"
+  "tutorials.tour.dontShow": "Não mostrar isto de novo",
+  "tutorials.goBack": "Voltar"
 }

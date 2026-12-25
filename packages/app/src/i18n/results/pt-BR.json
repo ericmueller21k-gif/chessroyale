@@ -93,7 +93,7 @@
   "results.brilliants": "{n} lances brilhantes:",
   "results.costMost": "O que mais custou",
   "results.everyMove": "Todos os lances ({n})",
-  "results.scoresAbout": "A pontuação compara seu lance com o de todos que escolheram naquela vez. Casos apertados são conferidos de novo, com uma busca mais profunda, antes de cada corte.",
+  "results.scoresAbout": "A pontuação compara seu lance com o de todos que escolheram naquela vez.",
   "results.noMoveInTime": "Você não jogou a tempo.",
   "results.youPlayed": "Você jogou {san}.",
   "results.hePlayed": "Ele jogou {san}.",
