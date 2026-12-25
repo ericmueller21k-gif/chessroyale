@@ -66,5 +66,6 @@
   "queue.findingOpponent": "Ищем соперника",
   "queue.difficulty": "Уровень",
   "queue.stars": "Сложность: {n} из 5 звёзд",
-  "queue.hidePuzzles": "Без задач"
+  "queue.hidePuzzles": "Без задач",
+  "queue.squads": "Отряды · 8 отрядов × 4"
 }

@@ -25,6 +25,7 @@
   "crowd.coachScore": "Чем ближе твой ход к лучшему, тем больше очков.",
   "crowd.coachCut": "{n} худших с каждой стороны вылетают после хода {move}.",
   "crowd.oneVOneBanner": "1 V 1!",
+  "crowd.onTeam": "Твоя команда: {team}",
   "crowd.onExtraTime": "{name} на доп. времени.",
   "crowd.sideChoosing": "Выбор: {side}.",
   "crowd.secsLeft": "Осталось {n} с.",

@@ -93,7 +93,7 @@
   "results.brilliants": "Блестящие ходы ({n}):",
   "results.costMost": "Что стоило дороже всего",
   "results.everyMove": "Все ходы ({n})",
-  "results.scoresAbout": "Оценка сравнивает твой ход со всеми, кто выбирал в этот раз. Спорные случаи перед каждым отсевом проверяются глубже.",
+  "results.scoresAbout": "Оценка сравнивает твой ход со всеми, кто выбирал в этот раз.",
   "results.noMoveInTime": "Ход не сделан вовремя.",
   "results.youPlayed": "Твой ход: {san}.",
   "results.hePlayed": "Его ход: {san}.",

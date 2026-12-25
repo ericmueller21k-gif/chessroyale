@@ -145,7 +145,7 @@
   "scoresheets.new": "Счёт начнётся с 0 в твоей следующей онлайн-партии.",
   "scoresheets.newGrand": "Она занимает все три места, и её счёт начнётся с 0 в твоей следующей онлайн-партии.",
   "scoresheets.anEtching": "гравировка",
-  "scoresheets.whichItem": "Готово: {forge}. На какой предмет нанести гравировку?",
+  "scoresheets.whichItem": "На какой предмет её нанести?",
   "scoresheets.full": "{item}: мест больше нет. Выбери, что заменить.",
   "scoresheets.fullItem": "На предмете больше нет мест. Выбери, что заменить.",
   "scoresheets.goneOne": "Заменённая гравировка и её счёт пропадут навсегда.",
@@ -155,7 +155,7 @@
   "scoresheets.later": "Позже",
   "scoresheets.replaceForge": "Заменить и ковать",
   "scoresheets.questDone": "Задание готово!",
-  "scoresheets.questGot": "Item Forger: сыграно {n} {n|партия|партии|партий}. Твоя награда:",
+  "scoresheets.questGot": "Item Forger: сыграно {n} {n|партия|партии|партий}.",
   "scoresheets.xp": "{n} XP",
   "scoresheets.aForge": "Горн",
   "scoresheets.aForgeCrate": "Forge Crate",
@@ -164,5 +164,6 @@
   "scoresheets.popCaptures": "{etching}: ВЗЯТИЯ",
   "scoresheets.popChecks": "{etching}: ШАХИ",
   "scoresheets.of": "Бланк: {name}",
-  "scoresheets.item": "Предмет"
+  "scoresheets.item": "Предмет",
+  "scoresheets.xpMark": "XP"
 }

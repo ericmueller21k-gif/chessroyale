@@ -37,13 +37,13 @@
   "tutorials.tour.friends": "Играть с друзьями",
   "tutorials.tour.friendsAbout": "Позови друга в матч.",
   "tutorials.tour.shop": "Лавка, кейсы",
-  "tutorials.tour.shopAbout": "Новые фигуры и предметы из кейсов.",
+  "tutorials.tour.shopAbout": "Новые предметы из кейсов.",
   "tutorials.tour.profile": "Профиль",
   "tutorials.tour.profileAbout": "Твой профиль и коллекция.",
   "tutorials.tour.settings": "Настройки",
   "tutorials.tour.settingsAbout": "Здесь звук, вход и помощь.",
   "tutorials.tour.handbook": "Справка HunChess",
-  "tutorials.tour.handbookAbout": "Все правила и числа в одном месте. Открыть можно в любой момент из Настроек.",
+  "tutorials.tour.handbookAbout": "Правила в одном месте. Открыть можно в любой момент из Настроек.",
   "tutorials.tour.anywhere": "Играй где угодно",
   "tutorials.tour.anywhereAbout": "HunChess работает прямо на сайте, на компьютере и телефоне. Скачивать ничего не нужно. Ещё игру можно добавить на главный экран.",
   "tutorials.tour.games": "{n} {n|партия|партии|партий}",
@@ -53,5 +53,6 @@
   "tutorials.tour.tap": "Нажми где угодно, чтобы продолжить",
   "tutorials.tour.inventory": "В инвентарь",
   "tutorials.tour.skip": "Пропустить",
-  "tutorials.tour.dontShow": "Больше не показывать"
+  "tutorials.tour.dontShow": "Больше не показывать",
+  "tutorials.goBack": "Назад"
 }

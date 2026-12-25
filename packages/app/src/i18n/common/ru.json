@@ -35,6 +35,7 @@
   "common.hoursAgo": "{n} ч назад",
   "common.yesterday": "Вчера",
   "common.yesterdayInLine": "вчера",
+  "common.first": "1-е",
   "common.nth": "{n}-е",
   "common.tryAgainButton": "Ещё раз",
   "common.difficulty.very-easy": "Очень легко",
@@ -81,5 +82,13 @@
   "common.promoteKnight": "Конь",
   "common.daysShort": "{n} д",
   "common.hoursShort": "{n} ч",
-  "common.minutesShort": "{n} м"
+  "common.minutesShort": "{n} м",
+  "common.turnSoundOn": "Включить звук",
+  "common.turnSoundOff": "Выключить звук",
+  "common.soundOn": "Звук включён",
+  "common.soundOff": "Звук выключен",
+  "common.threat": "Угроза {n}",
+  "common.yourProfile": "Твой профиль",
+  "common.profileOf": "Профиль {name}",
+  "common.difficultyLabel": "Сложность"
 }

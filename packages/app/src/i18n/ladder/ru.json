@@ -8,6 +8,7 @@
   "ladder.firsts": "1-е",
   "ladder.record": "В – П",
   "ladder.list": "Лига, сезон {n}, {mode}",
+  "ladder.empty": "В Лиге пока никого нет.",
   "ladder.failed": "Лига не загрузилась.",
   "ladder.yourPlace": "Твоё место",
   "ladder.place": "{n}-е место",

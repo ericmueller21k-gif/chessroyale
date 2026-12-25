@@ -104,9 +104,9 @@
   "squads.chip": "Фишка времени",
   "squads.aChip": "фишку времени",
   "squads.chipLine": "Нажми на неё в свой ход: +{n} с на этот ход. Лежит, пока не потратишь; держать можно {cap}.",
-  "squads.exitHomeBot": "Ты вернёшься на главную, а твоё место займёт бот.",
+  "squads.exitHomeBot": "Твоё место займёт бот.",
   "squads.exitStands": "Результат твоего отряда сохранён. Ты вернёшься на главную.",
-  "squads.exitResign": "Ты выйдешь из лобби, и это засчитается как поражение. За тебя доиграет бот, твой отряд: {squad}.",
+  "squads.exitResign": "Это засчитается как поражение. За тебя доиграет бот, твой отряд: {squad}.",
   "squads.suddenDeathAbout": "Внезапная смерть: на каждый ход {n} с",
   "squads.suddenDeathShort": "ВС",
   "squads.suddenDeath": "Внезапная смерть",
@@ -192,6 +192,7 @@
   "squads.bracketDrawn": "Сетка готова",
   "squads.theVotes": "Голосования",
   "squads.noCratesToday": "Без кейсов: сегодня уже сыграны все {n} лобби с наградой. Завтра будут новые.",
+  "squads.noCratesHalf": "Без награды за место: сыграно меньше половины твоих ходов.",
   "squads.gotCrates": "Твоя награда: {n} {n|кейс|кейса|кейсов}.",
   "squads.knockedOut": "Вылет",
   "squads.watchBracket": "Смотреть сетку",
@@ -241,7 +242,7 @@
   "squads.armBlack": "Чёрные · {time}, ничья = победа",
   "squads.armPicked": "Выбор: {side}",
   "squads.botPlaying": "За тебя играет бот",
-  "squads.botPlayingWhy": "После {n} пропущенных ходов подряд за тебя играет бот, чтобы отряд не остался в меньшинстве.",
+  "squads.botPlayingWhy": "После {n} пропущенных ходов подряд за тебя играет бот.",
   "squads.takeSeatBack": "Вернуться на место",
   "squads.waitingFor": "Ждём: {n} {n|игрок|игрока|игроков}",
   "squads.turnOrder": "Очередь ходов",
@@ -330,5 +331,6 @@
   "squads.clockMoreMinutes": "Одни часы на отряд на весь турнир (+{top} мин за раунд). Первые {free} с каждого хода свободны, а вовремя сделанный ход добавляет {n} с. На нуле начинается внезапная смерть: на каждый ход {sd} с.",
   "squads.matchClockBullet": "Пуля {time} · +{n} с на ход · не больше {max} с",
   "squads.matchClockBlitz": "Блиц {time} · +{n} с на ход · не больше {max} с",
-  "squads.matchClockRapid": "Рапид {time} · +{n} с на ход · не больше {max} с"
+  "squads.matchClockRapid": "Рапид {time} · +{n} с на ход · не больше {max} с",
+  "squads.coins": "Монеты: {n}"
 }

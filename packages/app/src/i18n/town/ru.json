@@ -216,5 +216,7 @@
   "town.prizes": "Призы",
   "town.buyWith": "Купить за {price}",
   "town.openNow": "Открыть",
-  "town.later": "Позже"
+  "town.later": "Позже",
+  "town.botTag": "(бот)",
+  "town.mythicRide": "Мифический маунт"
 }
