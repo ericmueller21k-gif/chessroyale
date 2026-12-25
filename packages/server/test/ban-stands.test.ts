@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { mulberry32 } from "@chessroyale/core";
+import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
-import { caseOf, decide, raiseCase, setCase } from "../src/fairplay.ts";
+import { caseOf, decide, purgeEvidence, raiseCase, setCase } from "../src/fairplay.ts";
+import { inOrder, oneAfterTheOther, restorer } from "./at-once-lib.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /** A ban stands whatever arrives at the same moment (Dec 24): two writes to one case at once, their database calls in random orders. */
@@ -11,26 +12,6 @@ vi.setConfig({ testTimeout: 60_000 });
 const T0 = Date.UTC(2026, 11, 24, 12);
 const DAY = 86_400_000;
 const ORDERS = Number(process.env.BAN_ORDERS ?? 60);
-
-/** Runs these at once, one database call at a time, whichever `rand` picks next. */
-async function inOrder<T extends readonly ((sql: Sql) => Promise<unknown>)[]>(sql: Sql, rand: () => number, jobs: T) {
-  let held: (() => void)[] = [];
-  const turn = () => new Promise<void>((go) => held.push(go));
-  const gate: Sql = {
-    run: async (q, ...p) => (await turn(), sql.run(q, ...p)),
-    first: async (q, ...p) => (await turn(), sql.first(q, ...p)) as never,
-    all: async (q, ...p) => (await turn(), sql.all(q, ...p)) as never,
-    batch: async (list) => (await turn(), sql.batch(list)),
-  };
-  let left = jobs.length;
-  const all = Promise.allSettled(jobs.map((j) => j(gate).finally(() => left--)));
-  while (left > 0) {
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setImmediate(r));
-    if (held.length) held.splice(Math.floor(rand() * held.length), 1)[0]!();
-  }
-  return (await all).map((r) => (r.status === "fulfilled" ? r.value : `threw: ${String(r.reason)}`));
-}
 
 type Before = "none" | "watch" | "review" | "pool" | "cleared";
 async function world(before: Before) {
@@ -57,16 +38,6 @@ async function world(before: Before) {
   );
   await m.sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES (?, ?, 'please', 'open')", ann.id, T0 - DAY);
   return { m, ann };
-}
-/** The tables a case's write can touch, put back as they were: a new database for every order would take most of the test's time. */
-function restorer({ m: { db } }: { m: ReturnType<typeof memoryDb> }): () => void {
-  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND (name GLOB 'fairplay_*' OR name GLOB 'anticheat_*' OR name IN ('results', 'users', 'ranked_1v1', 'rank_protection'))").all() as { name: string }[]).map((t) => t.name);
-  const rows = tables.map((t) => db.prepare(`SELECT * FROM ${t}`).all() as Record<string, never>[]);
-  return () =>
-    tables.forEach((t, i) => {
-      db.exec(`DELETE FROM ${t}`);
-      for (const r of rows[i]!) db.prepare(`INSERT INTO ${t} (${Object.keys(r).join()}) VALUES (${Object.keys(r).map(() => "?").join()})`).run(...Object.values(r));
-    });
 }
 type World = Awaited<ReturnType<typeof world>>;
 const ban = (w: World) => (sql: Sql) => decide(sql, w.ann.id, "ban", "admin:x", "a person is sure", T0);
@@ -101,7 +72,7 @@ describe("a ban stands whatever arrives at the same moment", () => {
     const w = await world(before);
     // (The reviewer decides nothing while an appeal waits.)
     if (name === "a clear") await w.m.sql.run("DELETE FROM fairplay_appeals");
-    const putBack = restorer(w);
+    const putBack = restorer(w.m.db);
     for (let seed = 0; seed < ORDERS; seed++) {
       putBack();
       const answers = await inOrder(w.m.sql, mulberry32(seed), [ban(w), (sql) => run(sql, w.ann.id)]);
@@ -115,7 +86,7 @@ describe("a ban stands whatever arrives at the same moment", () => {
 
   it("a review isn't lowered by a watch at the same moment", async () => {
     const ended: Record<string, number> = {};
-    const worlds = [await world("none"), await world("watch")].map((w) => ({ ...w, putBack: restorer(w) }));
+    const worlds = [await world("none"), await world("watch")].map((w) => ({ ...w, putBack: restorer(w.m.db) }));
     for (let seed = 0; seed < ORDERS; seed++) {
       const { m, ann, putBack } = worlds[seed % 2]!;
       putBack();
@@ -124,6 +95,28 @@ describe("a ban stands whatever arrives at the same moment", () => {
       ended[s] = (ended[s] ?? 0) + 1;
     }
     expect(ended).toEqual({ review: ORDERS });
+  });
+});
+
+describe("two writes to one case at the same moment end as one after the other", () => {
+  it.each([["review"], ["watch"]] as const)("a quiet watch closing, and a %s", async (to) => {
+    const { m, ann } = await world("watch");
+    await m.sql.run("UPDATE fairplay_cases SET updated_at = ? WHERE user_id = ?", T0 - (FAIRPLAY.evidenceDays + 1) * DAY, ann.id);
+    await oneAfterTheOther(m, ann.id, [to], [(sql) => purgeEvidence(sql, T0, true), (sql) => raiseCase(sql, ann.id, to, "detection", "why", T0)], ORDERS);
+  });
+
+  it("the reviewer's Clear, and the pool", async () => {
+    for (const before of ["watch", "review"] as const) {
+      const { m, ann } = await world(before);
+      await m.sql.run("DELETE FROM fairplay_appeals");
+      const answers = await oneAfterTheOther(m, ann.id, ["pool"], [(sql) => decide(sql, ann.id, "clear", "reviewer", "nothing in it", T0), (sql) => setCase(sql, ann.id, "pool", "detection", "why", T0, null, "crowd")], ORDERS);
+      for (const [r] of answers) if (!(r as { ok: boolean }).ok) expect(r).toMatchObject({ status: 409 });
+    }
+  });
+
+  it("a person's Release, and another person's Ban", async () => {
+    const { m, ann } = await world("pool");
+    await oneAfterTheOther(m, ann.id, ["banned"], [(sql) => decide(sql, ann.id, "release", "admin:y", "", T0), (sql) => decide(sql, ann.id, "ban", "admin:x", "a person is sure", T0)], ORDERS);
   });
 });
 

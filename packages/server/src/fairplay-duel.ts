@@ -1294,7 +1294,7 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
  */
 async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
-  if (pool.lockedAt !== null) return "none";
+  if (!pool || pool.lockedAt !== null) return "none";
   const pricing = { n: 0 };
   // (Every pool game since the pooling, however old: the release mustn't need ten solid games within 30 days (the delta review's D1); the
   // lock still reads only the last `windowDays` of them, in poolRead.)
@@ -1307,8 +1307,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
     return "lock";
   }
   if (read.action === "release") {
-    await setCase(sql, userId, "watch", "anticheat", read.why, now);
-    return "release";
+    return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
   }
   return "none";
 }

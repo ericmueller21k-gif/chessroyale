@@ -12,6 +12,7 @@ import { onlineBossBattle } from "../src/lobby-do.ts";
 import type { LobbyRecord, PendingResult } from "../src/lobby.ts";
 import { finishTowerFloor, newTowerRun, startTowerFloor, stopTower, useFloorItem } from "../src/tower.ts";
 import { applyOp, ledgerAccount, leg } from "../src/ledger.ts";
+import { oneAfterTheOther } from "./at-once-lib.ts";
 import { deletedMeanwhile } from "./gone-lib.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -450,6 +451,15 @@ describe("the way out of the engine pool", () => {
     await done();
     expect((await poolPlayers(sql))[0]).toMatchObject({ release: "twice", poolings: 2 });
     expect(await fairPlayDigest(sql, T0 + 23 * DAY)).toContain("Engine pool: 1 <");
+  });
+
+  it("the crowd's release, and a person's Review at the same moment: in review, its rows as one after the other", async () => {
+    const { m, sql, player } = await world();
+    const pat = await player("Pat");
+    await setCase(sql, pat.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    for (let i = 1; i <= FAIRPLAY.release.lookAt; i++) await recordFairPlay(sql, pat.id, { lobby: lobbyOf("HUP", i), mode: "crowd", moves: judged(false, true) }, T0 + i * HOUR);
+    await sql.run("UPDATE fairplay_matches SET deep_done = 1");
+    await oneAfterTheOther(m, pat.id, ["review"], [(q) => relevel(q, pat.id, T0 + DAY), (q) => decide(q, pat.id, "review", "admin:x", "a closer look", T0 + DAY)], 60);
   });
 
   it("the crowd's own pooling is released on its own once it looks human (a first pooling); 1 v 1's or a person's pooling, or a second one, waits (the #1139 review's M1 and design gap)", async () => {
