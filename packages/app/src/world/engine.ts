@@ -1215,6 +1215,23 @@ export function softOf(world: WorldData, pages: readonly Page[]): (s: Sprite) =>
 }
 
 /**
+ * Every shader program of `scene` asked for, and waited for without blocking until each is linked or `over` says the engine is gone. In
+ * place of Three.js's `compileAsync`, whose own wait goes on after the renderer is let go: leaving the town as it loaded threw "Cannot
+ * read properties of undefined (reading 'isReady')" (Dec 24, the tapper).
+ */
+export async function programsReady(r: Pick<THREE.WebGLRenderer, "compile" | "properties" | "extensions">, scene: THREE.Scene, camera: THREE.Camera, over: () => boolean): Promise<void> {
+  const left = r.compile(scene, camera);
+  const pause = () => new Promise((ok) => setTimeout(ok, 10));
+  // (Without the extension, asking whether one is done waits for it: a moment first, as Three.js gives.)
+  if (!r.extensions.has("KHR_parallel_shader_compile")) await pause();
+  while (!over()) {
+    for (const m of left) if ((r.properties.get(m) as { currentProgram: { isReady(): boolean } }).currentProgram.isReady()) left.delete(m);
+    if (!left.size) return;
+    await pause();
+  }
+}
+
+/**
  * (The game's loading card) A step of `load` or `warmUp` begun (`within` 0) or `within` of the way through (0 to 1), or a new line of
  * it (`line`: the shader it's compiling).
  */
@@ -2235,14 +2252,11 @@ export class Engine {
       if (!one.has(m)) one.set(m, o);
     });
     const was = all.map((o) => o.visible);
-    // (Dec 9) Every program asked for at once, and waited for without blocking: where the GPU offers KHR_parallel_shader_compile, Three.js
-    // polls each one's COMPLETION_STATUS_KHR, so the links (on Windows, HLSL compiled by ANGLE on D3D11, often 100 ms or more each) go
+    // (Dec 9) Every program asked for at once, and waited for without blocking: where the GPU offers KHR_parallel_shader_compile, `isReady`
+    // reads each one's COMPLETION_STATUS_KHR, so the links (on Windows, HLSL compiled by ANGLE on D3D11, often 100 ms or more each) go
     // side by side in the GPU process while the card's bar moves. Without it, as before. A context lost or the engine let go meanwhile
     // stops the wait (a lost program never reports done).
-    await new Promise<void>((done) => {
-      const t = setInterval(() => (this.disposed || this.lost) && (clearInterval(t), done()), 100);
-      void this.renderer.compileAsync(this.scene, this.camera).then(() => (clearInterval(t), done()), () => (clearInterval(t), done()));
-    });
+    await programsReady(this.renderer, this.scene, this.camera, () => this.disposed || this.lost);
     if (this.disposed || this.lost) return;
     await pause();
     const list = [...one.values()];

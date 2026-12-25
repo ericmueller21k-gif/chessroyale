@@ -1,6 +1,7 @@
 import { t, locale, type Key } from "../i18n/index.ts";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEscape } from "../hooks.ts";
 import { FAIRPLAY, HIDDEN_ROOM, RECLUSE_FORMS, bossDef, bossInfo, itemDef, itemName, shownLook, tierInfo, type ItemLook, type RecluseForm } from "@chessroyale/core";
 import { wornDetails } from "../item-details.ts";
 import { FdButton, WORN_ORDER } from "./FrontDoor.tsx";
@@ -195,6 +196,7 @@ const REASONS: Record<(typeof FAIRPLAY.reports.reasons)[number], Key> = {
 export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<PublicProfile, "id" | "name">; match?: string; onClose: () => void; /** The tutorial's: shown as it is, its reasons sending nothing. */ demo?: boolean }) {
   const [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useEscape(onClose, !demo);
   const typed = FAIRPLAY.reports.typedReason;
   const mayTyped = mayTownChat();
   // (A device answered too young, signed in or not: words that never ask a child to sign in or to change their age. The review of #1228, S3.)

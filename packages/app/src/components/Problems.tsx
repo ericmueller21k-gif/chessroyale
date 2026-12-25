@@ -8,6 +8,8 @@ import { openSignUp } from "../signup-prompt.ts";
 import { captureError, reportProblem, type ReportKind } from "../problems.ts";
 import { FdButton } from "./FrontDoor.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
+import { BackStep } from "../back-steps.ts";
+import { useEscape } from "../hooks.ts";
 
 /**
  * The app's one error boundary, at its root (main.tsx): a render error is reported, and instead of a blank page the
@@ -86,11 +88,15 @@ export function ReportSheet() {
     sheetSeen.add(setOpen);
     return () => void sheetSeen.delete(setOpen);
   }, []);
+  // (Never what you've typed: Escape does nothing until it's sent. The ✕ and a tap outside close it.)
+  useEscape(() => (!note.trim() || (answer && "id" in answer)) && close(), !!open);
   if (!open) return null;
   const kind = KINDS.find((k) => k.id === open)!;
   const young = youngGuest();
   return (
     <div class="fd-sheet-scrim rp-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
+      {/* (Over any screen and not part of one: the back gesture closes it, and the page under it stays.) */}
+      <BackStep onClose={close} />
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="rp-title">
         <div class="fd-sheet-head">
           <h2 id="rp-title">{t("notices.loveFeedback")}</h2>
