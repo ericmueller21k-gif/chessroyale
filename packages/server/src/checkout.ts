@@ -32,6 +32,7 @@ import {
   paidSession,
   readSession,
   sessionOf,
+  disputeStatus,
   stripeOf,
   stripeRefunds,
   verifySignature,
@@ -256,7 +257,7 @@ const REAL_DISPUTE = /^((appeal_)?(needs_response|under_review)|lost)$/;
  * Stripe turns an inquiry into one under the same id, with no second `created` promised (docs: "transitions the inquiry to a full dispute
  * and debits your account"), so `updated`, `funds_withdrawn` and `closed` lost count too. `opened`: a `created` event's own time; else
  * when the money was taken (an inquiry is older than its dispute, and a refund pressed between the two came before the dispute). One the
- * bank opens again on the same purchase takes nothing more, and support is told once. **`prevented`** takes and counts nothing, and support
+ * bank opens again on the same purchase takes nothing more, and support is told once; after its chargeback was undone it's a new one. **`prevented`** takes and counts nothing, and support
  * is told once: Stripe's docs have prevention refund some disputes and block others, and don't say which this status is.
  */
 async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Record<string, unknown>, now: number, deps: WebhookDeps): Promise<void> {
@@ -264,7 +265,14 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
   const pi = str(o.payment_intent);
   const status = str(o.status) ?? "";
   const first = event.type === "charge.dispute.created";
-  if (event.type === "charge.dispute.closed" && status === "won") deps.alert?.(`stripe: dispute ${id} closed won (the buyer withdrew it): give the purchase's coins back by hand`);
+  if (event.type === "charge.dispute.closed" && status === "won") {
+    const won = pi ? await sql.first<{ session_id: string }>("SELECT session_id FROM purchases WHERE payment_intent = ?", pi) : null;
+    deps.alert?.(
+      won
+        ? `stripe: dispute ${id} closed won (the buyer withdrew it, or the bank sided with us). Find order ${await orderNumber(won.session_id)} on the Payments tab (/admin/payments): if it's marked disputed there, Undo chargeback gives its coins back`
+        : `stripe: dispute ${id} closed won, on a payment we have no order for: look at it in Stripe`,
+    );
+  }
   const asks = status.startsWith("warning_");
   const prevented = status === "prevented";
   if (!pi || !(asks || prevented || first || REAL_DISPUTE.test(status))) return;
@@ -297,10 +305,14 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
       deps.alert?.(`stripe: the bank asks about order ${order} (inquiry ${id}). No coins were taken. ${by ? `Answer it in Stripe's Dashboard by ${by}, or` : "The bank takes no answer, but you can"} refund the whole payment there, or it may become a chargeback`);
     return;
   }
+  // (Undone since (purchases.ts undoChargeback): what Stripe says of this dispute now decides, as an event from before the bank decided may
+  // come late. Taken back again, by an appeal or another dispute, it's a new chargeback.)
+  const undone = !!(await sql.first("SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = 'chargeback' AND status = 'won'", p.session_id));
+  if (undone && !REAL_DISPUTE.test(await disputeStatus(stripe, id))) return;
   const seconds = (v: unknown) => (typeof v === "number" ? v * 1000 : null);
   const taken = (Array.isArray(o.balance_transactions) ? (o.balance_transactions as { created?: number }[]) : []).flatMap((t) => seconds(t.created) ?? []);
   const asked = !!(await sql.first("SELECT 1 AS ok FROM payments_log WHERE op_id = ?", `inquiry:${id}`));
-  const opened = (!first && taken.length ? Math.min(...taken) : seconds(asked ? event.created : o.created)) ?? now;
+  const opened = (!first && !undone && taken.length ? Math.min(...taken) : seconds(asked || undone ? event.created : o.created)) ?? now;
   const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), opened);
   if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
   if (done.ok && "closed" in done && done.closed) {
@@ -308,11 +320,15 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
     await deps.forget?.(p.user_id);
     for (const s of await pendingCheckouts(sql, p.user_id)) await closeCheckout(sql, stripe, s, now).catch(() => undefined);
   }
+  if (undone && done.ok && "taken" in done) {
+    deps.alert?.(`stripe: the bank took order ${order} back again (dispute ${id}) after its chargeback was undone. It's a new chargeback: ${done.taken} coins were taken${done.closed ? ", and it closed the account" : ""}`);
+    return;
+  }
   // (A chargeback is once per purchase, so one the bank opens again takes nothing: another dispute, or an appeal of this one.)
-  const another = await sql.first("SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = 'chargeback' AND stripe_ref != ?", p.session_id, id);
+  const another = await sql.first("SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = 'chargeback' AND status != 'won' AND stripe_ref != ?", p.session_id, id);
   const appeal = status.startsWith("appeal_");
-  if ((another || appeal) && (await fresh(`${appeal ? "appeal" : "again"}:${id}`, "disputed again", `Order ${order} was disputed again.`)))
-    deps.alert?.(`stripe: the bank disputes order ${order} again (${appeal ? "an appeal of dispute" : "dispute"} ${id}). Its coins were taken the first time: if you gave them back since, take them again by hand`);
+  if ((another || (appeal && !undone)) && (await fresh(`${appeal ? "appeal" : "again"}:${id}`, "disputed again", `Order ${order} was disputed again.`)))
+    deps.alert?.(`stripe: the bank disputes order ${order} again (${appeal ? "an appeal of dispute" : "dispute"} ${id}). Its coins were taken the first time, so nothing more was. Undo chargeback works once the bank has closed every dispute of it in our favor`);
 }
 
 /**
@@ -329,7 +345,7 @@ async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Rec
  *     whole payment is back, one of ours still pending is void (voidReturned).
  *   - `charge.dispute.created` / `updated` / `funds_withdrawn` / `closed`: a real dispute is a chargeback (one that closes the account has
  *     the live hub forget it and closes its open checkouts); an inquiry only tells support (heardDispute). Closed won: ops is alerted
- *     (support gives the coins back by hand: not built).
+ *     (an admin gives the coins back: the Payments tab's Undo chargeback).
  *   - A refund (one that failed too) or a dispute before we've heard the payment went through: the payment first (knowPayment).
  *   - `refund.failed`: ops is told how much of it to send by hand, or to send nothing (failedLine).
  */

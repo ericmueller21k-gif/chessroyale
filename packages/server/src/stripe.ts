@@ -282,6 +282,28 @@ export function refundSender(env: StripeEnv, fetcher?: typeof fetch): SendRefund
   return (r) => (r.session.startsWith("fake_") ? standIn(r) : send(r));
 }
 
+// ---------------- Disputes ----------------
+
+/** A payment's disputes as Stripe has them now (the seam the Payments tab's Undo chargeback asks through); null: it can't be asked. */
+export type AskDisputes = (paymentIntent: string) => Promise<{ id: string; status: string }[] | null>;
+
+/** Stripe asked for a payment's disputes. No key set, or no answer: null. */
+export function disputeAsker(env: StripeEnv, fetcher?: typeof fetch): AskDisputes {
+  const stripe = stripeOf(env, fetcher);
+  return async (paymentIntent) => {
+    if (!stripe) return null;
+    try {
+      return (await stripe.call<{ data?: { id: string; status: string }[] }>("GET", "/v1/disputes", { payment_intent: paymentIntent, limit: 100 })).data ?? null;
+    } catch (e) {
+      console.error(`stripe: a payment's disputes couldn't be read (${String(e)})`);
+      return null;
+    }
+  };
+}
+
+/** A dispute's status as Stripe has it now. */
+export const disputeStatus = async (stripe: Stripe, id: string): Promise<string> => (await stripe.call<{ status: string }>("GET", `/v1/disputes/${encodeURIComponent(id)}`)).status;
+
 // ---------------- The webhook's signature ----------------
 
 /** Two hex strings equal, in time that doesn't depend on where they differ. */
