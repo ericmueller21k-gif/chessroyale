@@ -973,6 +973,7 @@ test("Turnstile's check beside a code or a password: shown once a refusal makes 
   await expect(line).toHaveText(STUCK);
   const code = box.locator('input[autocomplete="one-time-code"]');
   await code.fill("123456");
+  await expect(line, "a code typed whole works without the check: no word to reload the page").not.toHaveText(STUCK);
   await signIn.click();
   await expect(line, "the code's own refusal, though the check is stuck").toHaveText("That code didn't work. Check it, or send a new one.");
   await checkAsks(page);
