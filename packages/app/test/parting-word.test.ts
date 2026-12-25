@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DUEL_LINK, LEAVING } from "@chessroyale/core";
+import { DUEL_LINK, LEAVING, MATCH_LINK } from "@chessroyale/core";
 import { DUEL_PING } from "@chessroyale/chess/duel";
 
 /**
@@ -246,5 +246,26 @@ describe("a party's socket", () => {
     p.close();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(made).toHaveLength(2);
+  });
+  it("is live from its welcome to its drop, and says so only once it dropped or its first connection is late", async () => {
+    const { PartyClient } = await import("../src/squads.ts");
+    const p = new PartyClient("ABCDE", () => undefined, "squads");
+    const now = () => ({ live: p.live, down: p.down });
+    p.connect();
+    await vi.advanceTimersByTimeAsync(MATCH_LINK.lateMs - 100);
+    expect(now()).toEqual({ live: false, down: false });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(now()).toEqual({ live: false, down: true });
+    const welcome = { t: "welcome", memberId: "m1", token: "tok" };
+    open(made[0]!, welcome);
+    expect(now()).toEqual({ live: true, down: false });
+    let told = 0;
+    p.subscribe(() => told++);
+    await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + 2 * DUEL_LINK.pingEveryMs);
+    expect(now()).toEqual({ live: false, down: true });
+    expect(told).toBe(1);
+    open(made.at(-1)!, welcome);
+    expect(now()).toEqual({ live: true, down: false });
+    p.close();
   });
 });

@@ -10,14 +10,16 @@ import { t } from "../i18n/index.ts";
  * Auto chess's start (docs/areas/autochess.md, "Two players"; drawn in 1 v 1's search stage): your pawn, the platform an opponent will
  * stand on, the puzzle, and one row of buttons. Choosing, searching and found are this one stage, so nothing moves from one to the next:
  * a button that doesn't apply is greyed. The empty platform invites a friend while you choose (`onInvite`; none: friends aren't available
- * here). `with`: a friend's invite, in place of the search's words. `slow`: the game found isn't opening, so Back works. `note`: why a search or a game ended, under "Opponent". `puzzle`: the scenes' still.
+ * here). `with`: a friend's invite, in place of the search's words. `slow`: the game found isn't opening, so Back works. `lost`: the server isn't answering.
+ * `note`: why a search or a game ended, under "Opponent". `puzzle`: the scenes' still.
  */
-export type AcStartStep = { kind: "choose"; note?: string } | { kind: "searching"; waitedMs: number; with?: { words: string; name: string } } | { kind: "found"; slow?: boolean };
+export type AcStartStep = { kind: "choose"; note?: string } | { kind: "searching"; waitedMs: number; lost?: boolean; with?: { words: string; name: string } } | { kind: "found"; slow?: boolean };
 
 export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCancel, onInvite }: { step: AcStartStep; you: StageSide; puzzle?: ComponentChildren; onBack: () => void; onBot: () => void; onFind: () => void; onCancel: () => void; onInvite?: () => void }) {
   const found = step.kind === "found";
-  const line = step.kind === "choose" ? t(onInvite ? "autochess.inviteFriend" : "autochess.opponent") : t(found ? "autochess.found" : "autochess.finding");
-  const friend = step.kind === "searching" ? step.with : undefined;
+  const lost = step.kind === "searching" && step.lost;
+  const line = step.kind === "choose" ? t(onInvite ? "autochess.inviteFriend" : "autochess.opponent") : t(found ? "autochess.found" : lost ? "autochess.reconnecting" : "autochess.finding");
+  const friend = step.kind === "searching" && !lost ? step.with : undefined;
   // (Their name has a line of its own, and a long one gets a smaller font, never a cut.)
   const them = useRef<HTMLSpanElement>(null);
   useFitLines(them, friend?.name ?? "");

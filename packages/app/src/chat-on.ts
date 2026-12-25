@@ -1,3 +1,4 @@
+import { sayWhy } from "./said.ts";
 import { t } from "./i18n/index.ts";
 import { account, accountUnknown, onAccountChange, updateChatOn } from "./account.ts";
 
@@ -80,6 +81,9 @@ export async function setChatOn(on: boolean): Promise<void> {
     saving = new Promise<void>((r) => (done = r));
     try {
       await updateChatOn(on);
+    } catch (e) {
+      // (Not saved: the switch is back as it was, and says why.)
+      sayWhy(e);
     } finally {
       done();
     }

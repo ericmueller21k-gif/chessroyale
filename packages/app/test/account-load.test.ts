@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../src/i18n/index.ts";
-import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { setChatOn } from "../src/chat-on.ts";
+import { clearSaid, saidNow } from "../src/said.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { CAPACITY, FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
 import { testSwitchesAllowed } from "../src/test-switches.ts";
@@ -32,6 +34,74 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe("an account that didn't load comes back by itself (Dec 24)", () => {
+  afterEach(() => void vi.useRealTimers());
+  it("a server down as the page opens, then back: the account loads with no tap and no reload, asked less and less often meanwhile", async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    const seen: boolean[] = [];
+    a.onAccountChange(() => seen.push(!!a.account().config?.accounts && !a.account().profile));
+    const calls = server([500]);
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await loading;
+    expect(a.account()).toMatchObject({ failed: "server", profile: null });
+    seen.length = 0;
+    const first = calls.length;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    // (Two asks of /api/me and one of the options each time, at most one time in 45 s once it has settled.)
+    expect(calls.length - first).toBeGreaterThan(20);
+    expect(calls.length - first).toBeLessThan(3 * 17);
+    server([200]);
+    await vi.advanceTimersByTimeAsync(FRONT_DOOR.askAgain.maxMs * 1.25 + 1_000);
+    expect(a.account().profile?.user.id).toBe("u");
+    expect(a.account().failed).toBeNull();
+    // (Home never went back to the splash while it was asked.)
+    expect(seen).not.toContain(true);
+    const back = server([200]);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(back).toEqual([]);
+  });
+});
+
+describe("an account or its options answered without what they hold (Dec 24)", () => {
+  afterEach(() => void vi.useRealTimers());
+  it.each(["/api/me", "/api/auth/config"])("%s answering {}: it says why, and the account loads by itself once the answer is right", async (bad) => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    let junk = true;
+    vi.stubGlobal("fetch", async (path: string) => Response.json(junk && path.startsWith(bad) ? {} : path.startsWith("/api/auth/config") ? CONFIG : PROFILE));
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await loading;
+    expect(a.account()).toMatchObject({ failed: "server", profile: null });
+    junk = false;
+    await vi.advanceTimersByTimeAsync(FRONT_DOOR.askAgain.maxMs);
+    expect(a.account()).toMatchObject({ failed: null, profile: { user: { id: "u" } } });
+  });
+  it("the server holding \"too young\" for this device: remembered on it even when your account's read fails after it", async () => {
+    server([200]);
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    await a.loadAccount();
+    const kept: string[] = [];
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: (k: string) => void kept.push(k), removeItem: () => undefined });
+    vi.stubGlobal("fetch", async (path: string) => Response.json(path === "/api/auth/age" ? { age: "under" } : {}));
+    expect(await a.answerAge(1, 1990)).toBe("under");
+    expect(kept).toContain(a.TOO_YOUNG_KEY);
+    expect(a.account()).toMatchObject({ age: "under", profile: { user: { id: "u" } } });
+  });
+  it("your account read again as {}: the one shown stays", async () => {
+    server([200]);
+    await loadAccount();
+    vi.stubGlobal("fetch", async () => Response.json({}));
+    await refreshProfile().catch(() => undefined);
+    expect(account().profile?.user.id).toBe("u");
+  });
 });
 
 describe("loading the account", () => {
@@ -585,6 +655,64 @@ describe("Delete account", () => {
   });
 });
 
+it("an answer without what the screen reads is a failure, never the answer (Dec 24: quests and a profile broke the whole app)", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const { fetchProfile, fetchQuests, rerollQuestNow } = await import("../src/account.ts");
+  const { loadBuy, loadPurchases } = await import("../src/payments.ts");
+  for (const ask of [fetchQuests, () => rerollQuestNow("q"), () => fetchProfile("someone"), loadBuy, loadPurchases]) await expect(ask()).rejects.toThrow(t("notices.badAnswer"));
+});
+
+describe("a change the server didn't save says so (Dec 24: Settings' switches and the locker's pawn color went back without a word)", () => {
+  it("the flag, the email choices and the pawn color go back to what's stored, each with why", async () => {
+    const flag = { show: true, country: "US" };
+    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false } };
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (init?.method === "PATCH" || path === "/api/me/flag") throw new TypeError("Failed to fetch");
+      return Response.json(SIGNED);
+    });
+    await loadAccount();
+    clearSaid();
+    await saveFlag({ show: false });
+    expect(account().profile?.flag).toEqual(flag);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    clearSaid();
+    await saveEmailChoices({ updates: true });
+    expect(account().profile?.emails?.updates).toBe(false);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    clearSaid();
+    // (The locker has a line of its own for a pick that wasn't saved.)
+    await expect(setPawnColor("black")).rejects.toThrow(t("notices.noAnswer"));
+    expect(account().profile?.user.pawn).toBe("white");
+    expect(account().lookSave).toBe("failed");
+    expect(saidNow()).toBeNull();
+  });
+
+  it("chat turned on and not saved: the switch is off again (it stayed on, and every message was refused); on, then a save lost, it stays on", async () => {
+    let server = false;
+    let down = true;
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (init?.method === "PATCH") {
+        if (down) throw new TypeError("Failed to fetch");
+        server = (JSON.parse(String(init.body)) as { chatOn: boolean }).chatOn;
+      }
+      return Response.json({ ...PROFILE, user: { ...PROFILE.user, signedIn: true }, chatOn: server });
+    });
+    await loadAccount();
+    clearSaid();
+    await setChatOn(true);
+    expect(account().profile?.chatOn).toBe(false);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    down = false;
+    const on = setChatOn(true);
+    await vi.waitFor(() => expect(server).toBe(true));
+    down = true;
+    await Promise.all([on, setChatOn(false)]);
+    expect(account().profile?.chatOn).toBe(true);
+  });
+});
+
 describe("the chat switch", () => {
   it("off then on before the off's save is answered: the server gets them in that order, and chat stays on whatever order the answers come in (main ec5b415, Nov 27)", async () => {
     const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true }, chatOn: true };
@@ -696,6 +824,24 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
     await vi.advanceTimersByTimeAsync(60_000);
     expect(s.asked.length).toBe(asked);
     expect(a.account().profile?.user.id).toBe("u");
+  });
+  it("Try again waits in line for its whole time: the page's own ask, on while it failed, never takes its place (Dec 24)", async () => {
+    const { a, s } = await busyServer();
+    const busy = globalThis.fetch;
+    vi.stubGlobal("fetch", async (path: string) => (path.startsWith("/api/me") ? Response.json({ message: "nope" }, { status: 500 }) : busy(path)));
+    const first = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await first;
+    expect(a.account().failed).toBe("server");
+    vi.stubGlobal("fetch", busy);
+    let over = false;
+    const again = a.retryAccount().then(() => (over = true));
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.accountMs * 0.9);
+    expect(over).toBe(false);
+    s.busy = false;
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.maxMs * 1.5);
+    await again;
+    expect(a.account()).toMatchObject({ failed: null, profile: { user: { id: "u" } } });
   });
   it("each ask says how this device stands now: a game another tab began while it waited is never settled as left", async () => {
     const kept = new Map<string, string>();

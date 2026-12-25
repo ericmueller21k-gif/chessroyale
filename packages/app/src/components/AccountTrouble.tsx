@@ -12,6 +12,8 @@ export const ACCOUNT_TROUBLE: Record<AccountFailure, Key> = {
 };
 /** The friends page's (Dec 21): the same lines, but for what the server couldn't load. */
 export const FRIENDS_TROUBLE: Record<AccountFailure, Key> = { ...ACCOUNT_TROUBLE, server: "notices.friendsFailed" };
+/** Any other page's (Dec 24): the Events pages, a player's profile. */
+export const PAGE_TROUBLE: Record<AccountFailure, Key> = { ...ACCOUNT_TROUBLE, server: "notices.pageFailed" };
 
 /**
  * Your account didn't load (Profile, and Settings' ACCOUNT): why, and Try again; signed out of the site's gate, "Sign in again" first

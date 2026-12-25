@@ -92,6 +92,7 @@ import {
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
+import { sayWhy } from "../said.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
@@ -1867,7 +1868,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
                 onWear?.();
                 const slot = d.slot;
                 // (Not saved, the connection cut: the button goes back to Wear, for another tap.)
-                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true), () => undefined);
+                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true), sayWhy);
                 play("menuSelect");
               })}
             >
@@ -2076,7 +2077,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                     // (Shown at once; a failed save puts the last look back and the line says so: account.ts. A board, Dec 19, goes on your
                     // boards instead, or comes off them.)
                     const slot = d.slot;
-                    if (slot === "board") void putCrateBoard(worn ? null : it.id).catch(() => undefined);
+                    if (slot === "board") void putCrateBoard(worn ? null : it.id).catch(sayWhy);
                     else equipLockerItem(slot, worn ? null : it.id).catch(() => undefined);
                   }}
                   onHold={
@@ -2136,7 +2137,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                   onClick={() => {
                     play("menuSelect");
                     // A God King effect stays on until you pick another (he always has one).
-                    if (!worn) void equipShopItem(item.id);
+                    if (!worn) void equipShopItem(item.id).catch(sayWhy);
                   }}
                 >
                   <span class="locker-default-art">
@@ -2209,7 +2210,10 @@ function BoardsTab() {
   const copies = profile?.locker?.items ?? [];
   const on = boardOn();
   const chosen = boardColorsShown();
-  const back = () => setAccountBoard(accountBoardColors());
+  const back = (e: unknown) => {
+    setAccountBoard(accountBoardColors());
+    sayWhy(e);
+  };
   const choices: { id: string; label: string; never: boolean; pick: () => void }[] = [
     ...BOARD_COLORS.map((id) => ({
       id: id as string,
@@ -2238,7 +2242,7 @@ function BoardsTab() {
       // (The copy on your boards, else the first: the board looks the same whichever copy it is.)
       const copy = mine.find((i) => i.id === on) ?? mine[0];
       if (!copy) return [];
-      return [{ id: b.id, label: b.name, never: isAdminCopy(copy.id) || boardNeverTrades({ copy }), pick: () => void putCrateBoard(copy.id).catch(() => undefined) }];
+      return [{ id: b.id, label: b.name, never: isAdminCopy(copy.id) || boardNeverTrades({ copy }), pick: () => void putCrateBoard(copy.id).catch(sayWhy) }];
     }),
   ];
   return (
