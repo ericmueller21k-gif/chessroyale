@@ -25,15 +25,10 @@
   "crowd.coachScore": "Чем ближе твой ход к лучшему, тем больше очков.",
   "crowd.coachCut": "{n} худших с каждой стороны вылетают после хода {move}.",
   "crowd.oneVOneBanner": "1 V 1!",
-  "crowd.isChoosing": "Выбор: {who}",
-  "crowd.youWatch": "ты смотришь",
-  "crowd.youreOn": "твоя команда: {team}",
   "crowd.onExtraTime": "{name} на доп. времени.",
   "crowd.sideChoosing": "Выбор: {side}.",
   "crowd.secsLeft": "Осталось {n} с.",
   "crowd.watching": "Ты смотришь.",
-  "crowd.youNext": "Дальше ходишь ты.",
-  "crowd.teamNext": "Дальше ходит твоя команда.",
   "crowd.brilliantFind": "Блестящая находка! Игрок {names} · +{n}",
   "crowd.brilliantFindEach": "Блестящая находка! Игроки {names} · по +{n}",
   "crowd.bonusEach": "по +{n}",
@@ -63,7 +58,5 @@
   "crowd.outOf": "Вылет: {place} из {of}",
   "crowd.earlierStill": "Твой вылет был раньше · в игре {sides}",
   "crowd.earlierWatch": "Твой вылет был раньше · смотрим до конца",
-  "crowd.stillInSides": "Ещё в игре: {sides}.",
-  "crowd.watchNote": "Ты видишь доску в прямом эфире, оставшихся игроков и очки. Выйти можно в любой момент: нажми {gear}.",
-  "crowd.theGear": "шестерёнку"
+  "crowd.stillInSides": "Ещё в игре: {sides}."
 }

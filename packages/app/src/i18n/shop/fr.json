@@ -6,7 +6,6 @@
   "shop.coinsButton": "{coins} {n|écu|écus}. Obtenir des écus",
   "shop.resting": "La boutique est en pause. Retour bientôt.",
   "shop.noAccount": "La boutique a besoin de votre compte, qui n'est pas disponible ici.",
-  "shop.intro": "Achetez des caisses et des clés avec des écus.",
   "shop.introDiscount": "Toute la boutique est à −{percent} pendant la bêta.",
   "shop.percentOff": "−{percent}",
   "shop.offerLabel": "Offre spéciale : Crate + Key Bundle",

@@ -77,8 +77,6 @@
   "dungeon.end": "Le bout du donjon",
   "dungeon.beatBoss": "Victoire sur {name} !",
   "dungeon.madeIt": "C'est gagné !",
-  "dungeon.throughIt": "Vous avez traversé le Donjon des fêtes.",
-  "dungeon.reachedEnd": "Vous avez atteint le bout du donjon.",
   "dungeon.wallTitle": "Un mur de glace",
   "dungeon.wallNote": "L'Abominable Snowman est derrière ce mur de glace.",
   "dungeon.wallBreak": "Briser le mur",

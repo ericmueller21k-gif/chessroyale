@@ -153,11 +153,5 @@
   "home.leftBeforeCost": "Você saiu antes de a partida começar: −{n} RP",
   "home.clearRanked": "Termine ranqueadas para limpar seus abandonos.",
   "home.leavesToLock": "Mais {n} {n|abandono bloqueia|abandonos bloqueiam} {mode} por {h} h",
-  "home.clearMode": "Termine jogos de {mode} para limpar abandonos.",
-  "home.lobbyInfoBoss": "Crie uma sala e passe o código. Ao começar, bots ocupam as vagas livres.",
-  "home.joinALobby": "sala aberta",
-  "home.joinASquad": "time aberto",
-  "home.upToFriends": "até {n} amigos",
-  "home.botsNow": "{n} bots, já",
-  "home.botLevelAbout": "Escolha o rating médio dos bots"
+  "home.clearMode": "Termine jogos de {mode} para limpar abandonos."
 }

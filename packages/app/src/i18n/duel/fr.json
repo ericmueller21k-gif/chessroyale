@@ -39,7 +39,6 @@
   "duel.roundBoard": "Ronde {round} · Plateau {board}",
   "duel.testWin": "Gagner cette partie (test de la ligue)",
   "duel.testLose": "Perdre cette partie (test de la ligue)",
-  "duel.voteLine": "Glissez votre pion : Bullet, Blitz ou Rapide",
   "duel.yourFirstMove": "Votre premier coup : {s} s",
   "duel.yourMove": "À vous",
   "duel.theirMove": "À l'adversaire",

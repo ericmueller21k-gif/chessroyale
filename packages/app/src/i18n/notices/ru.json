@@ -39,7 +39,6 @@
   "notices.loveFeedback": "Ждём твой отзыв",
   "notices.reportId": "Отчёт {id}. Назови нам этот номер",
   "notices.whatKind": "О чём",
-  "notices.detailsOnly": "Отправятся только данные об экране и устройстве, чтобы мы исправили ошибки.",
   "notices.sending": "Отправляем…",
   "notices.send": "Отправить",
   "notices.dropped": "Тебя отключило от города",

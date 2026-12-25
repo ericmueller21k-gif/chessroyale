@@ -92,13 +92,5 @@
   "settings.openPurchases": "Открыть покупки",
   "settings.noUndo": "Отменить это нельзя.",
   "settings.deleteGo": "Удалить мой аккаунт",
-  "settings.keepIt": "Оставить",
-  "settings.languageInfo": "Язык меню и текстов игры.",
-  "settings.soundInfo": "Все звуки в игре.",
-  "settings.moveSoundInfo": "Стук фигуры о доску. Нажми {play}, чтобы услышать.",
-  "settings.captureSoundInfo": "Звук, когда фигура бьёт другую.",
-  "settings.countryGuessed": "Мы угадали её по твоей сети. Если ошиблись, поменяй тут.",
-  "settings.countryPick": "Выбери страну, чей флаг стоит после имени.",
-  "settings.quickChat": "ФРАЗЫ",
-  "settings.installedAbout": "HunChess установлен на этом устройстве."
+  "settings.keepIt": "Оставить"
 }

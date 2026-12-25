@@ -92,13 +92,5 @@
   "settings.openPurchases": "Abrir Compras",
   "settings.noUndo": "Isto não pode ser desfeito.",
   "settings.deleteGo": "Excluir minha conta",
-  "settings.keepIt": "Manter",
-  "settings.languageInfo": "O idioma dos menus e textos do jogo.",
-  "settings.soundInfo": "Todos os sons do jogo.",
-  "settings.moveSoundInfo": "O som da peça ao pousar. Toque em {play} para ouvir.",
-  "settings.captureSoundInfo": "O som de uma peça capturando outra.",
-  "settings.countryGuessed": "Deduzimos pelo lugar da sua conexão. Troque aqui se estiver errado.",
-  "settings.countryPick": "Escolha o país da bandeira ao lado do seu nome.",
-  "settings.quickChat": "FRASES",
-  "settings.installedAbout": "O HunChess está instalado neste aparelho."
+  "settings.keepIt": "Manter"
 }

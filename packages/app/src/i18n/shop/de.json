@@ -6,7 +6,6 @@
   "shop.coinsButton": "{coins} {n|Münze|Münzen}. Münzen holen",
   "shop.resting": "Der Shop macht kurz Pause. Bald zurück.",
   "shop.noAccount": "Der Shop braucht dein Konto, das hier nicht verfügbar ist.",
-  "shop.intro": "Mit Münzen kaufst du Kisten und Kistenschlüssel.",
   "shop.introDiscount": "In der Beta ist alles im Shop {percent} günstiger.",
   "shop.percentOff": "−{percent}",
   "shop.offerLabel": "Sonderangebot: Paket aus Kisten und Schlüsseln",

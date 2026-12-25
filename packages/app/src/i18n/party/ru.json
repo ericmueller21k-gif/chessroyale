@@ -3,7 +3,6 @@
   "party.squads": "Пати отряда",
   "party.leave": "Выйти из пати",
   "party.squadsNeedsAccount": "Отряды работают онлайн, поэтому нужен аккаунт. Это пара секунд через Google или почту.",
-  "party.squadsShare": "До {n} друзей играют в одном отряде. Отправь им код или ссылку.",
   "party.code": "Код пати",
   "party.members": "Участники",
   "party.nameYou": "{name} (ты)",

@@ -153,11 +153,5 @@
   "home.leftBeforeCost": "Du bist vor dem Start der Partie gegangen: −{n} RP",
   "home.clearRanked": "Spiel gewertete Partien zu Ende, dann verfallen deine Abbrüche.",
   "home.leavesToLock": "Noch {n} {n|Abbruch|Abbrüche}, dann ist {mode} {h} Std. gesperrt",
-  "home.clearMode": "Spiel Matches in {mode} zu Ende, dann verfallen deine Abbrüche.",
-  "home.lobbyInfoBoss": "Erstelle eine Lobby und teile ihren Code. Beim Start füllen Bots die freien Plätze.",
-  "home.joinALobby": "in die Lobby",
-  "home.joinASquad": "in den Trupp",
-  "home.upToFriends": "bis {n} Freunde",
-  "home.botsNow": "{n} Bots, jetzt",
-  "home.botLevelAbout": "Wähle die mittlere Wertung der Bots"
+  "home.clearMode": "Spiel Matches in {mode} zu Ende, dann verfallen deine Abbrüche."
 }

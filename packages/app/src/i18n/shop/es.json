@@ -6,7 +6,6 @@
   "shop.coinsButton": "{coins} {n|moneda|monedas}. Consigue más",
   "shop.resting": "La tienda está en pausa un rato. Vuelve pronto.",
   "shop.noAccount": "La tienda necesita tu cuenta, que no está disponible aquí.",
-  "shop.intro": "Compra cajas y llaves de caja con monedas.",
   "shop.introDiscount": "Toda la tienda tiene {percent} de descuento durante la beta.",
   "shop.percentOff": "−{percent}",
   "shop.offerLabel": "Oferta especial: Pack caja + llave",

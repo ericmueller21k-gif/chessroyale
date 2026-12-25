@@ -39,7 +39,6 @@
   "duel.roundBoard": "Runde {round} · Brett {board}",
   "duel.testWin": "Diese Partie gewinnen (Testrangliste)",
   "duel.testLose": "Diese Partie verlieren (Testrangliste)",
-  "duel.voteLine": "Zieh deinen Bauern: Bullet, Blitz oder Rapid",
   "duel.yourFirstMove": "Dein erster Zug: {s} s",
   "duel.yourMove": "Dein Zug",
   "duel.theirMove": "Gegner am Zug",

@@ -92,13 +92,5 @@
   "settings.openPurchases": "Ouvrir les Achats",
   "settings.noUndo": "Cette action est définitive.",
   "settings.deleteGo": "Supprimer mon compte",
-  "settings.keepIt": "Le garder",
-  "settings.languageInfo": "La langue des menus et des textes du jeu.",
-  "settings.soundInfo": "Tous les sons du jeu.",
-  "settings.moveSoundInfo": "Le son d'une pièce posée. Touchez {play} pour l'écouter.",
-  "settings.captureSoundInfo": "Le son quand une pièce est prise.",
-  "settings.countryGuessed": "Deviné d'après votre lieu de connexion. Changez-le ici s'il est faux.",
-  "settings.countryPick": "Choisissez le pays dont le drapeau suit votre nom.",
-  "settings.quickChat": "RÉPLIQUES",
-  "settings.installedAbout": "HunChess est installé sur cet appareil."
+  "settings.keepIt": "Le garder"
 }

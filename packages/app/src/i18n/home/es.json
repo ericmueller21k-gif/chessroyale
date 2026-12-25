@@ -153,11 +153,5 @@
   "home.leftBeforeCost": "Saliste antes de empezar la partida: −{n} RP",
   "home.clearRanked": "Acaba partidas con rango para borrar abandonos.",
   "home.leavesToLock": "{n} {n|abandono|abandonos} más y {mode} se cierra {h} h",
-  "home.clearMode": "Acaba partidas de {mode} para borrar abandonos.",
-  "home.lobbyInfoBoss": "Crea una sala y comparte su código. Los bots llenan los asientos vacíos al empezar.",
-  "home.joinALobby": "entra en sala",
-  "home.joinASquad": "entra a equipo",
-  "home.upToFriends": "hasta {n} amigos",
-  "home.botsNow": "{n} bots, ya",
-  "home.botLevelAbout": "Elige el rating medio de los bots"
+  "home.clearMode": "Acaba partidas de {mode} para borrar abandonos."
 }

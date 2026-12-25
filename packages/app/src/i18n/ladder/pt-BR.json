@@ -8,8 +8,6 @@
   "ladder.firsts": "1ºs",
   "ladder.record": "V – D",
   "ladder.list": "Tabela da temporada {n}, {mode}",
-  "ladder.emptyMatches": "Ninguém na Tabela ainda. Termine suas partidas provisórias em {mode} e estreie a lista.",
-  "ladder.emptyGames": "Ninguém na Tabela ainda. Termine suas partidas provisórias em {mode} e estreie a lista.",
   "ladder.failed": "A Tabela não carregou.",
   "ladder.yourPlace": "Seu lugar",
   "ladder.place": "Lugar {n}",

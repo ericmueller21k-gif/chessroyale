@@ -8,8 +8,6 @@
   "ladder.firsts": "1er",
   "ladder.record": "V – D",
   "ladder.list": "Ligue de la saison {n}, {mode}",
-  "ladder.emptyMatches": "Personne n'est encore dans la ligue. Terminez vos parties de placement en {mode} pour être le premier.",
-  "ladder.emptyGames": "Personne n'est encore dans la ligue. Terminez vos parties de placement en {mode} pour être le premier.",
   "ladder.failed": "La ligue n'a pas chargé.",
   "ladder.yourPlace": "Votre place",
   "ladder.place": "Place {n}",

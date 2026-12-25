@@ -34,7 +34,7 @@
   "locker.color.stained-glass": "Vitral",
   "locker.notTradeable": "Intransferible",
   "locker.finish": "{color} · Puro {purity}",
-  "locker.twoColors": "{a}/\u200b{b}",
+  "locker.twoColors": "{a}/​{b}",
   "locker.hunchessFinish": "Oro y negro HunChess",
   "locker.shinyMark": "brillante",
   "locker.preview": "Vista previa de {item}",

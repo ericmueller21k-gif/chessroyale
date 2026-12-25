@@ -25,15 +25,10 @@
   "crowd.coachScore": "Je näher am besten Zug, desto mehr Punkte.",
   "crowd.coachCut": "Die letzten {n} jeder Seite sind nach Zug {move} raus.",
   "crowd.oneVOneBanner": "1 V 1!",
-  "crowd.isChoosing": "{who} wählt",
-  "crowd.youWatch": "du schaust zu",
-  "crowd.youreOn": "du bist in {team}",
   "crowd.onExtraTime": "{name} hat Extrazeit.",
   "crowd.sideChoosing": "{side} wählt.",
   "crowd.secsLeft": "Noch {n} s.",
   "crowd.watching": "Du schaust zu.",
-  "crowd.youNext": "Du ziehst als Nächster.",
-  "crowd.teamNext": "Dein Team zieht als Nächstes.",
   "crowd.brilliantFind": "Brillanter Fund von {names} · +{n}",
   "crowd.brilliantFindEach": "Brillanter Fund von {names} · je +{n}",
   "crowd.bonusEach": "je +{n}",
@@ -63,7 +58,5 @@
   "crowd.outOf": "Du bist raus: {place} von {of}",
   "crowd.earlierStill": "Du bist schon raus · {sides} noch dabei",
   "crowd.earlierWatch": "Du bist schon raus · du siehst bis zum Ende zu",
-  "crowd.stillInSides": "Noch dabei: {sides}.",
-  "crowd.watchNote": "Du siehst das Live-Brett, wer noch dabei ist und die Punkte. Gehen kannst du jederzeit über {gear}.",
-  "crowd.theGear": "das Zahnrad"
+  "crowd.stillInSides": "Noch dabei: {sides}."
 }

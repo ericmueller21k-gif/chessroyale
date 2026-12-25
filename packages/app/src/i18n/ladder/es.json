@@ -8,8 +8,6 @@
   "ladder.firsts": "1.os",
   "ladder.record": "V – D",
   "ladder.list": "Tabla de la temporada {n}, {mode}",
-  "ladder.emptyMatches": "Aún no hay nadie en la tabla. Termina tus partidas de colocación en {mode} y sé el primero.",
-  "ladder.emptyGames": "Aún no hay nadie en la tabla. Termina tus partidas de colocación en {mode} y sé el primero.",
   "ladder.failed": "La tabla no cargó.",
   "ladder.yourPlace": "Tu puesto",
   "ladder.place": "Puesto {n}",

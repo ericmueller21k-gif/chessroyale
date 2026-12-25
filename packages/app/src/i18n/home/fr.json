@@ -153,11 +153,5 @@
   "home.leftBeforeCost": "Vous êtes parti avant le début de la partie : −{n} RP",
   "home.clearRanked": "Terminez des parties classées pour effacer vos départs.",
   "home.leavesToLock": "Encore {n} {n|départ et|départs et} {mode} se ferme pour {h} h",
-  "home.clearMode": "Terminez des parties {mode} pour effacer vos départs.",
-  "home.lobbyInfoBoss": "Créez un salon et partagez son code. Des bots prennent les places libres au départ.",
-  "home.joinALobby": "dans un salon",
-  "home.joinASquad": "dans une escouade",
-  "home.upToFriends": "jusqu'à {n} amis",
-  "home.botsNow": "{n} bots, direct",
-  "home.botLevelAbout": "Choisissez l'Elo moyen des bots"
+  "home.clearMode": "Terminez des parties {mode} pour effacer vos départs."
 }

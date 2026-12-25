@@ -25,15 +25,10 @@
   "crowd.coachScore": "Cuanto más te acercas a la mejor jugada, más puntúas.",
   "crowd.coachCut": "Los {n} últimos de cada bando salen tras la jugada {move}.",
   "crowd.oneVOneBanner": "¡1 V 1!",
-  "crowd.isChoosing": "{who}: eligiendo",
-  "crowd.youWatch": "estás mirando",
-  "crowd.youreOn": "vas con {team}",
   "crowd.onExtraTime": "{name} está en tiempo extra.",
   "crowd.sideChoosing": "{side}: eligiendo.",
   "crowd.secsLeft": "quedan {n} s.",
   "crowd.watching": "Estás mirando.",
-  "crowd.youNext": "Luego mueves tú.",
-  "crowd.teamNext": "Luego mueve tu equipo.",
   "crowd.brilliantFind": "¡Brillante! La vio {names} · +{n}",
   "crowd.brilliantFindEach": "¡Brillante! La vieron {names} · +{n} a cada uno",
   "crowd.bonusEach": "+{n} a cada uno",
@@ -63,7 +58,5 @@
   "crowd.outOf": "Fuera: {place} de {of}",
   "crowd.earlierStill": "Quedaste fuera antes · siguen {sides}",
   "crowd.earlierWatch": "Quedaste fuera antes · miras hasta el final",
-  "crowd.stillInSides": "Siguen: {sides}.",
-  "crowd.watchNote": "Ves el tablero en vivo, quién sigue y las puntuaciones. Sal cuando quieras desde {gear}.",
-  "crowd.theGear": "el engranaje"
+  "crowd.stillInSides": "Siguen: {sides}."
 }

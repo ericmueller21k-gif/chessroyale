@@ -39,7 +39,6 @@
   "duel.roundBoard": "Ronda {round} · Tablero {board}",
   "duel.testWin": "Ganar esta partida (tabla de prueba)",
   "duel.testLose": "Perder esta partida (tabla de prueba)",
-  "duel.voteLine": "Arrastra tu peón: Bullet, Blitz o Rapid",
   "duel.yourFirstMove": "Tu primera jugada: {s} s",
   "duel.yourMove": "Te toca",
   "duel.theirMove": "Le toca al rival",

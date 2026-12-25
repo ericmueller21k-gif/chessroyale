@@ -92,13 +92,5 @@
   "settings.openPurchases": "Käufe öffnen",
   "settings.noUndo": "Das lässt sich nicht rückgängig machen.",
   "settings.deleteGo": "Mein Konto löschen",
-  "settings.keepIt": "Behalten",
-  "settings.languageInfo": "Die Sprache der Menüs und Texte im Spiel.",
-  "settings.soundInfo": "Alle Töne im Spiel.",
-  "settings.moveSoundInfo": "Der Ton einer landenden Figur. Tippe auf {play} zum Anhören.",
-  "settings.captureSoundInfo": "Der Ton, wenn eine Figur schlägt.",
-  "settings.countryGuessed": "Wir haben es nach deinem Standort geschätzt. Ist es falsch, ändere es hier.",
-  "settings.countryPick": "Wähle das Land für die Flagge hinter deinem Namen.",
-  "settings.quickChat": "KURZCHAT",
-  "settings.installedAbout": "HunChess ist auf diesem Gerät installiert."
+  "settings.keepIt": "Behalten"
 }

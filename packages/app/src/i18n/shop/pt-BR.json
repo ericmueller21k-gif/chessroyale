@@ -6,7 +6,6 @@
   "shop.coinsButton": "{coins} {n|moeda|moedas}. Comprar moedas",
   "shop.resting": "A loja está em pausa. Volta logo.",
   "shop.noAccount": "A loja precisa da sua conta, que não está disponível aqui.",
-  "shop.intro": "Você pode comprar caixas e chaves com moedas.",
   "shop.introDiscount": "Tudo na loja está com {percent} de desconto durante o beta.",
   "shop.percentOff": "−{percent}",
   "shop.offerLabel": "Oferta especial: caixas + chaves",

@@ -25,15 +25,10 @@
   "crowd.coachScore": "Près du meilleur coup, vous marquez plus.",
   "crowd.coachCut": "Coup {move} : les {n} derniers par camp sortent.",
   "crowd.oneVOneBanner": "1 V 1 !",
-  "crowd.isChoosing": "{who} : choix en cours",
-  "crowd.youWatch": "vous regardez",
-  "crowd.youreOn": "avec les {team}",
   "crowd.onExtraTime": "{name} est en temps bonus.",
   "crowd.sideChoosing": "Les {side} choisissent.",
   "crowd.secsLeft": "Reste {n} s.",
   "crowd.watching": "Vous regardez.",
-  "crowd.youNext": "À vous ensuite.",
-  "crowd.teamNext": "Ensuite, c'est à votre équipe.",
   "crowd.brilliantFind": "Coup brillant ! Trouvé par {names} · +{n}",
   "crowd.brilliantFindEach": "Coup brillant ! Trouvé par {names} · +{n} chacun",
   "crowd.bonusEach": "+{n} chacun",
@@ -63,7 +58,5 @@
   "crowd.outOf": "Éliminé : {place} sur {of}",
   "crowd.earlierStill": "Déjà éliminé · {sides} encore en jeu",
   "crowd.earlierWatch": "Déjà éliminé · vous regardez la fin",
-  "crowd.stillInSides": "Encore : {sides}.",
-  "crowd.watchNote": "Le plateau en direct, les joueurs restants et les scores. Partez quand vous voulez avec {gear}.",
-  "crowd.theGear": "l'engrenage"
+  "crowd.stillInSides": "Encore : {sides}."
 }

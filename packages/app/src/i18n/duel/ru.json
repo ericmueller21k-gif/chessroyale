@@ -39,7 +39,6 @@
   "duel.roundBoard": "Тур {round} · доска {board}",
   "duel.testWin": "Выиграть партию (тестовая Лига)",
   "duel.testLose": "Проиграть партию (тестовая Лига)",
-  "duel.voteLine": "Перетащи пешку: Пуля, Блиц или Рапид",
   "duel.yourFirstMove": "Твой первый ход: {s} с",
   "duel.yourMove": "Твой ход",
   "duel.theirMove": "Ход соперника",
