@@ -21,7 +21,7 @@ Every screen (25 pages, 30-odd buttons) tried against a silent, dead, failing an
 
 **How:** `ask-again.ts`, `said.ts` with `SaidNote.tsx` (one line over the foot of any screen), `having()` for an answer's shape, and one time limit in `guardGuestRequests`. `docs/decisions/2026-12-24-comes-back-by-itself.md`.
 
-**Checks changed or removed:** none. Added: 3 e2e tests (`events.spec`, `profile.spec`, `squads-play.spec`) and unit tests in `account-load`, `events`, `friends`, `duel`, `guest-trial` and `parting-word`.
+**Checks changed or removed:** none. Added: 4 e2e tests (`events.spec`, `profile.spec`, `squads-play.spec`) and unit tests in `account-load`, `events`, `friends`, `duel`, `guest-trial` and `parting-word`.
 **Run here, after merging main 07493e37c:** typecheck; the app, core and server unit tests; the outage and party e2e tests on phone and desktop (13).
 
 **Settled by hand in the merge with #1808, #1809, #1810 and #1801:** `duel.ts`, `squads.ts`, `SquadsParty.tsx`, `EventsUI.tsx`, `Crates.tsx`. Still to come: #1762 (account.ts, keep `readMe()` in `sendAgeAnswer`) and tight-updates (duel.ts).
