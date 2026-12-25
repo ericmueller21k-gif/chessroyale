@@ -1087,7 +1087,7 @@ export function App() {
    * interrupted one is never a loss. Its result's Home goes back to the search's stage; its Play again is another random boss.
    */
   const bossWaitRef = useRef(false);
-  /** Into a ranked game (from the queue, or `back`: from a link to it). Found while you browse: a sound and a buzz, then the stage. */
+  /** Into a ranked game (from the queue, or `back`: your own, from a link to it or a PLAY that opened it). Found while you browse: a sound and a buzz, then the stage. */
   const joinDuel = (code: string, back = false) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
@@ -1168,7 +1168,7 @@ export function App() {
     const q = new DuelQueue(resume);
     q.subscribe(() => {
       const s = q.state;
-      if (s.kind === "found") joinDuel(s.code);
+      if (s.kind === "found") joinDuel(s.code, s.back);
       else if (s.kind === "refused" && s.banned) {
         setDuelQueue(null);
         setDuelAway(false);
@@ -1243,7 +1243,7 @@ export function App() {
       if (s.kind === "found") {
         duelTown.current = seat;
         setTownSearch(null);
-        joinDuel(s.code);
+        joinDuel(s.code, s.back);
       } else if (s.kind === "refused" && s.banned) {
         setTownSearch(null);
         setDuelQueue(null);
