@@ -25,7 +25,7 @@
   "vote.howMuchTime": "Quanto tempo a partir daqui?",
   "vote.bullet": "Bullet {clock}",
   "vote.blitz": "Blitz {clock}",
-  "vote.rapid": "Rapid {clock}",
+  "vote.rapid": "Rápida {clock}",
   "vote.clockNote": "{min} min + {inc} s por lance · máx. {cap} s",
   "vote.bossFinal": "Final com chefe",
   "vote.bossHim": "Final com chefe: os {n} melhores contra ele",

@@ -25,7 +25,7 @@
   "vote.howMuchTime": "Combien de temps maintenant ?",
   "vote.bullet": "Bullet {clock}",
   "vote.blitz": "Blitz {clock}",
-  "vote.rapid": "Rapid {clock}",
+  "vote.rapid": "Rapide {clock}",
   "vote.clockNote": "{min} min + {inc} s par coup · max {cap} s",
   "vote.bossFinal": "Finale boss",
   "vote.bossHim": "Finale boss : le top {n} s'allie contre lui",

@@ -100,7 +100,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | judge | судья | |
 | opening | дебют | |
 | Bullet / Blitz / Rapid | Пуля / Блиц / Рапид | |
-| Pairs / Team vote (Squads) | Пары / Голоса | "Голосование" doesn't fit beside the round's name |
+| Pairs / Team vote (Squads) | Пары / Голоса | "Голосование" takes a second row beside the round's name |
 | Majority / Strong / Chaos | Большинство / Сила / Хаос | |
 | same-move token, Stockfish token | жетон совпадения, жетон Stockfish | |
 | block / shield | блок / щит | |
@@ -112,7 +112,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | spectate | смотреть | |
 | Common … Mythic (items) | Обычный, Необычный, Редкий, Эпик, Легенда, Мифик | how players name rarities; in a sentence, предмет «Легенда» |
 | Transcendent (crates, forges) | Абсолют | the same word as the rank |
-| ride / rider | маунт / всадник | the Locker's tab says "Езда" to fit |
+| ride / rider | маунт / всадник | |
 | top-spin item | предмет из высшего спина | |
 | purity, shiny | чистота, с блеском | "блестящий" is a brilliant move |
 | etching | гравировка | |
@@ -121,7 +121,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | refund / return (an item) | возврат денег / вернуть предмет | |
 | chargeback | чарджбэк | |
 | trade | обмен | |
-| Ready (a trade) | ОК | "Готово" grows the chip; elsewhere Ready is "Готово" |
+| Ready (a trade) | Готово | |
 | ultimate | ульта | |
 | rage | ярость | |
 | Lights Out, Funhouse, Blizzard and the bosses' other powers | translated (Без света, Зал смеха, Вьюга, …) | they say what happens on the board |

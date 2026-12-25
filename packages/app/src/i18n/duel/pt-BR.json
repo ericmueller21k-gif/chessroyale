@@ -1,5 +1,5 @@
 {
-  "duel.classicChess": "Xadrez puro",
+  "duel.classicChess": "Xadrez clássico",
   "duel.whileYouWait": "Enquanto espera",
   "duel.backLabel": "Voltar: a busca segue enquanto você olha por aí",
   "duel.lockerLabel": "Armário: a busca segue enquanto você vê suas coisas",
@@ -49,7 +49,7 @@
   "duel.decline": "Recusar",
   "duel.declinedDraw": "{name} recusou o empate",
   "duel.drawOffered": "Empate proposto",
-  "duel.offerDraw": "Empatar?",
+  "duel.offerDraw": "Propor empate",
   "duel.leave": "Sair",
   "duel.offersDraw": "{name} propõe empate",
   "duel.coins": "+{n} {n|moeda|moedas}",
@@ -117,7 +117,7 @@
   "duel.aDraw": "Empate",
   "duel.bullet": "Bullet",
   "duel.blitz": "Blitz",
-  "duel.rapid": "Rapid",
+  "duel.rapid": "Rápida",
   "duel.reconnecting": "Reconectando…",
   "duel.sending": "Enviando seu lance…"
 }

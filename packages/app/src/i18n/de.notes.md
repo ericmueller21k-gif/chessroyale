@@ -50,7 +50,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | Coming soon, soon | Demnächst, bald | |
 | again | nochmal | One word everywhere. |
 | Continue (sign-in button) | Weiter → | "Weiter" alone is narrower than "Continue", so the field beside it grows. |
-| Retry | Neu | "Nochmal" doesn't fit the button. |
+| Retry | Nochmal | |
 | **Chess** | | |
 | game (one chess game), match | Partie, Match | |
 | move, premove, capture | Zug, Vorzug, schlagen | |
@@ -67,33 +67,33 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | **In a match** | | |
 | Spectate | Zuschauen | |
 | stage, cut, bank | Phase, Cut, Reserve | |
-| round, final, boss final | Runde, Finale, Bossfinale | "Rd. 1" and "Final" in the narrow bracket. |
+| round, final, boss final | Runde, Finale, Bossfinale | |
 | duel, team final | Duell, Teamfinale | |
 | power-up | Power-up | |
 | same-move token, Time chip | Gleichzug-Token, Zeitchip | |
 | shield, mercenary | Schild, Söldner | |
 | Team vote | Teamwahl | |
-| Majority (a way to vote) | Favorit | "Mehrheit" is 5 px too wide. |
+| Majority (a way to vote) | Mehrheit | |
 | capture, captures | Schlagzug; Schlag, Schläge on a scoresheet | An etching is a short sentence: "Turm schlägt", "Schlägt Bauern", "Springer schlägt Bauern". |
-| Random opening | Zufallsstart | "Zufallseröffnung" is too wide for the vote cards. Long words on those cards carry a soft hyphen (Grund-stellung, Boss-finale), so they break where a German word may. |
-| Squads' names | Rooks, Knights, Bishops, … for now | "Türme, Springer, Läufer, Damen, Könige, Bauern, Burgen, Kronen" need a Fit. They take a plural verb: "Rooks haben gewonnen". |
+| Random opening | Zufallseröffnung | "Zufällig" on the Squads vote's tag. Long words on the vote cards carry a soft hyphen (Grund-stellung, Boss-finale), so they break where a German word may. |
+| Squads' names | Türme, Springer, Läufer, Damen, Könige, Bauern, Burgen, Kronen | |
 | bench, lock in, star up, reroll | Bank, Bereit, Aufwerten, Würfeln | Auto chess. |
 | Find a person | Mensch suchen | Against a person, as opposed to a bot. |
 | interest, income | Zinsen, Einkommen | Auto chess. |
 | **The shop** | | |
-| coins | Münzen | COINS on the end page's small heading. |
+| coins | Münzen | |
 | crate, crate key, boss crate | Kiste, Kistenschlüssel, Bosskiste | A small reward tile says "Key". |
 | inventory, locker, equipped | Inventar, Spind, angelegt | |
 | ride, etching, purity, shiny | Reittier, Gravur, Reinheit, glänzend | |
 | Forge | Schmiede | |
 | odds, coin boost | Chancen, Münzboost | |
-| rarities (the labels) | Common, Uncommon, Rare, Epic, Legendary, Mythic for now | "Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär, Mythisch" need a Fit. In sentences they're German already. |
-| Back, Off, Face, Ride (small crate and locker labels) | Back, Off, Face, Ride for now | "Zurück, Aus, Gesicht, Reittier" need a Fit. |
+| rarities (the labels) | Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär, Mythisch | |
+| Back, Off, Face, Ride (small crate and locker labels) | Zurück, Aus, Gesicht, Reittier | |
 | your balance, left after | Guthaben, Rest | |
 | trade, tradeable | Tausch, tauschbar | |
 | refund, return, chargeback | Erstattung, Rückgabe, Rückbuchung | Legal words: keep them apart. |
 | **Boss battles, the tower and the town** | | |
-| floor, run, climb | Etage, Run, Aufstieg | "Dein Run" on the end page's card, where Aufstieg is too wide. |
+| floor, run, climb | Etage, Run, Aufstieg | |
 | ticket, extra life | Ticket, Extraleben | |
 | clerk, the seal | Empfang, die Robbe | |
 | ultimate, rage | die Ultimate, Wut | |

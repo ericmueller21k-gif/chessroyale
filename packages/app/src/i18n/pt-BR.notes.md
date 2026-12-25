@@ -17,7 +17,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | team (50 v 50's sides) | equipe | kept apart from "time" (a squad) |
 | Relay | Revezamento | |
 | Pairs | Duplas | |
-| Daily Quests | Missões | "Missões diárias" where room allows |
+| Daily Quests | Missões diárias | "Missões" on the side menu |
 | Handbook | Manual | |
 | Settings | Ajustes | "Configurações" is too long |
 | Shop | Loja | |
@@ -98,8 +98,8 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | pick (a move, a vote) | escolha, voto | "escolha" for the move you chose, "voto" for the count |
 | the moves' judge | juiz | |
 | Relay / Pairs / Team vote | Revezamento / Duplas / Votação | "Rodízio" is Relay's short label |
-| Round 1, Round 2 (Squads) | 1ª fase, 2ª fase | "rodada" in sentences and everywhere else |
-| Rooks, Knights, Towers (squads' names) | Torre, Corcéis, Fortes | "Torres" and "Cavalos" didn't fit |
+| Round 1, Round 2 (Squads) | Rodada 1, Rodada 2 | |
+| Rooks, Knights, Towers (squads' names) | Torres, Cavalos, Castelos | |
 | same-move token / Stockfish token | ficha de lance igual / ficha Stockfish | |
 | Time chip / shield / block points | chip de tempo / escudo / pontos de bloqueio | |
 | the coin that breaks a tie | a moeda | "a moeda deu {move}" |
@@ -112,20 +112,18 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | opening allowance | desconto da abertura | |
 | boss crate / crate key | caixa de chefe / chave de caixa | |
 | full coins | moedas completas | |
-| Quests (the end page's tag) | Metas | "Missões" didn't fit; it's "Missões" everywhere else |
-| Rapid (a label beside the clock) | Rapid | "Rápida" didn't fit; it's "Rápida" everywhere else |
 | the item tiers | Comum, Incomum, Raro, Épico, Lendário, Mítico | |
-| Transcendent (items, forges, etchings) | Supremo | "Transcendente" didn't fit there; the rank stays "Transcendente" |
+| Transcendent (ranks, items, forges, etchings) | Transcendente | the spin is "Giro Transcendente" |
 | top-spin item | item do Giro Supremo | |
 | rider | cavaleiro | |
 | purity / shiny | pureza / reluzente | |
 | HunChess gold and black | ouro e preto HunChess | |
-| Head, Face, Ride, Outfit (the locker's tabs) | Topo, Cara, Sela, Roupa | "Cabeça", "Rosto" and "Montaria" didn't fit; a ride is "montaria" in sentences |
+| Head, Face, Ride, Outfit (the locker's tabs) | Cabeça, Rosto, Montaria, Roupa | |
 | etching / forge (verb) / blacksmith | gravura / forjar / ferreiro | |
 | coin boost / crate bonus | boost de moedas / bônus de caixas | |
 | refund / return (an item) / chargeback | reembolso / devolução / contestação | the first mention adds "(chargeback)" |
 | odds | chances | |
-| Ready (a trade) | Certo | |
+| Ready (a trade) | Pronto | |
 | boss token | ficha de chefe | |
 | run / climb | jornada / subida | a run in the tower or the dungeon; one way up the tower |
 | ticket (the tower) | bilhete | |

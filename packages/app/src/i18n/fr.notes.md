@@ -87,8 +87,8 @@ in the fonts.
 | forge | forge | |
 | trade | échange | |
 | purity | pureté | |
-| board (a skin), slots | Plateau, Tête, Face, Skin, Arme, Selle, Tenue | the Locker's tab for boards is "Damier"; a ride is a "monture" in every sentence |
-| Common to Transcendent | Commun, Inhabituel, Rare, Épique, Légendaire, Mythique, Transcendant | rarities; "Peu commun" ran wider than "Uncommon" |
+| board (a skin), slots | Plateau, Tête, Visage, Skin, Arme, Monture, Tenue | |
+| Common to Transcendent | Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Transcendant | rarities |
 | Forge tiers | Argent, Or, Platine, Transcendant | |
 
 **Ranks:** Placement, Bois, Argent, Or, Parangon, Illustre, Sublime, Radieux, Nacré, Transcendant. RP and Elo stay.
@@ -107,11 +107,11 @@ in the fonts.
 | spectate | regarder | |
 | leave (counted against you) | départ | |
 | resign | abandonner | "Vous abandonnez" heads the end page |
-| Victory!, Defeat | Victoire, Perdu | "Défaite" ran wider; it stays in sentences |
+| Victory!, Defeat | Victoire !, Défaite | |
 | a draw | nulle | |
 | White, Black | les Blancs, les Noirs | |
 | blunder, brilliant | gaffe, brillant | |
-| loss per move | perte par coup | "Points perdus par coup" heads the end page's table, whose columns share one width |
+| loss per move | perte par coup | |
 | bank (of time) | réserve | |
 | extra time | temps bonus | |
 | streak | série | |

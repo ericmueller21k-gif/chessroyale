@@ -8,7 +8,9 @@ player-visible strings, keyed by a stable id. Each other language is `<code>.jso
 
 `<area>.<name>`, in camelCase: `menu.settings`, `settings.premovesInfo`, `home.randomBoss`. The area is the folder's
 name; `common` is for words several areas share (Back, Try again). A key never changes meaning: when the English changes
-its meaning, it gets a new key. A key missing from a language shows the English.
+its meaning, it gets a new key. Whoever adds an English text adds its five
+translations in the same change, with the words in each language's `<code>.notes.md`: `test/i18n.test.ts` fails for a missing one. (If one is
+ever missing, the game shows the English.)
 
 ## Placeholders
 

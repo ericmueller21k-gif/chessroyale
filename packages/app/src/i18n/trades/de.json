@@ -28,7 +28,7 @@
   "trades.theyNeedEmail": "{name} muss vor dem Tauschen in den Optionen eine E-Mail bestätigen.",
   "trades.waitReady": "Warte, bis {name} bereit ist.",
   "trades.ready": "Bereit",
-  "trades.notReady": "Offen",
+  "trades.notReady": "Nicht bereit",
   "trades.readyToSend": "Bereit zum Senden",
   "trades.done": "Tausch abgeschlossen.",
   "trades.gone": "Dieser Tausch ist beendet.",

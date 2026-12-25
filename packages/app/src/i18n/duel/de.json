@@ -1,5 +1,5 @@
 {
-  "duel.classicChess": "Klassisch",
+  "duel.classicChess": "Klassisches Schach",
   "duel.whileYouWait": "Während du wartest",
   "duel.backLabel": "Zurück: weitersuchen und dich umsehen",
   "duel.lockerLabel": "Spind: weitersuchen und deine Sachen ansehen",
@@ -49,7 +49,7 @@
   "duel.decline": "Ablehnen",
   "duel.declinedDraw": "{name} lehnt Remis ab",
   "duel.drawOffered": "Remis angeboten",
-  "duel.offerDraw": "Biete Remis",
+  "duel.offerDraw": "Remis anbieten",
   "duel.leave": "Raus",
   "duel.offersDraw": "{name} bietet Remis an",
   "duel.coins": "+{n} {n|Münze|Münzen}",

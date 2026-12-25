@@ -74,7 +74,7 @@
   "squads.jumpNext": "Сразу к доске",
   "squads.jumpNextInfo": "Вкл.: сходив в Эстафете, сразу попадаешь на следующую доску, чтобы изучить её. Выкл.: остаёшься на своей, пока игра не переведёт.",
   "squads.champions": "Чемпионы",
-  "squads.outAt": "{place} место",
+  "squads.outAt": "Вылет · {place}",
   "squads.inBracket": "В сетке",
   "squads.waitingShort": "Ждут",
   "squads.throughWon": "Прошли · {round}: победа",
