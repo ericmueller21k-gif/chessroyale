@@ -3,29 +3,19 @@
  * King is everyone's; another takes his place as a look only: his powers, timings, sizes and places stay the God King's.
  *
  * To add one: draw him in a file of his own (storm-wizard.ts is the pattern: `likeKing` gives each frame the King's time and cue, the
- * file draws the pose), with his chromas in its `looks` (champion-chromas.ts), then a row here, a row in champion-voices.ts (his name;
- * his lines and sounds, or null for the King's) and his files in e2e/areas.json ("the God King"). The build stops on a missing row, and
+ * file draws the pose), with his chromas in its `looks` (champion-chromas.ts), then a row in champion-voices.ts (his name), a
+ * champion-<id>.ts with the rest of him (champion-ninja.ts is the pattern), its row in champion-load.ts, champions-all.ts and
+ * champion-sounds.ts, and his files in e2e/areas.json ("the God King"). The build stops on a missing row, and
  * test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes, and every chroma.
+ *
+ * Only the God King's drawing is here: another's comes in with his file (`addChampion`). Nothing the first load has imports one of those
+ * files, champions-all.ts or champion-sounds.ts (test/first-load.test.ts).
  */
-import { championChroma, championColors, championId, retireChampion } from "../champion-on.ts";
-import { BABOON, BABOON_PORTRAIT, BABOON_TIP } from "./baboon.ts";
-import { BABOON_FX } from "./baboon-fx.tsx";
-import { BUNNY, BUNNY_PORTRAIT, BUNNY_TIP } from "./bunny.ts";
-import { BUNNY_FX } from "./bunny-fx.tsx";
+import { championChroma, championColors, championId, championIn, retireChampion } from "../champion-on.ts";
 import { chromaLook } from "./champion-chromas.ts";
 import { KING_FX, type ChampionFx, type FxAt } from "./champion-fx.tsx";
-import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
+import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId, type ChampionVoice } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
-import { GOD_QUEEN, GOD_QUEEN_PORTRAIT, GOD_QUEEN_TIP } from "./god-queen.ts";
-import { GOD_QUEEN_FX } from "./god-queen-fx.tsx";
-import { GOOSE_FX } from "./goose-fx.tsx";
-import { GOOSE, GOOSE_PORTRAIT, GOOSE_TIP } from "./goose.ts";
-import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
-import { NINJA_FX } from "./ninja-fx.tsx";
-import { REINA, REINA_PORTRAIT, REINA_TIP } from "./reina.ts";
-import { REINA_FX } from "./reina-fx.tsx";
-import { STORM_WIZARD, STORM_WIZARD_PORTRAIT, STORM_WIZARD_TIP } from "./storm-wizard.ts";
-import { STORM_WIZARD_FX } from "./storm-wizard-fx.tsx";
 import type { Anim, Character } from "./sprite.ts";
 
 export interface Champion {
@@ -49,18 +39,19 @@ export interface Champion {
 /** The light round a champion standing by: its room on each side of his square, in hundredths; the crowns fit in what's under him. */
 export const LIT_ROOM = { left: 8, over: 5, right: 10, under: 30 } as const;
 
-export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
-  "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
-  "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT, fx: STORM_WIZARD_FX },
-  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX, lit: { left: 15, over: 22 } },
-  reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX, lit: { left: 16, over: 15 } },
-  "god-queen": { id: "god-queen", ch: GOD_QUEEN, tip: GOD_QUEEN_TIP, portrait: GOD_QUEEN_PORTRAIT, fx: GOD_QUEEN_FX },
-  goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX, lit: { left: 15, over: 8 } },
-  bunny: { id: "bunny", ch: BUNNY, tip: BUNNY_TIP, portrait: BUNNY_PORTRAIT, fx: BUNNY_FX },
-  baboon: { id: "baboon", ch: BABOON, tip: BABOON_TIP, portrait: BABOON_PORTRAIT, fx: BABOON_FX },
-};
+export const godKing: Champion = { id: DEFAULT_CHAMPION, ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT };
+/** The champions whose files are in. */
+const IN = new Map<ChampionId, Champion>([[godKing.id, godKing]]);
 
-export const championOn = (): Champion => CHAMPIONS[championId()];
+/** Said by a champion's file (champion-<id>.ts) as it loads: he can be drawn now, and speaks with his own lines and sounds. */
+export function addChampion(c: Champion, voice: Pick<ChampionVoice, "lines" | "powers" | "sounds">): Champion {
+  IN.set(c.id, c);
+  Object.assign(CHAMPION_VOICES[c.id], voice);
+  championIn(c.id);
+  return c;
+}
+
+export const championOn = (): Champion => IN.get(championId()) ?? godKing;
 
 /**
  * The look (sprite.ts `looks`; undefined, his palette as it is) he's drawn in: the God King's armor follows the crowd's side; another
@@ -99,7 +90,7 @@ export function withChampion<T>(draw: (c: Champion) => T): T {
     return draw(c);
   } catch {
     retireChampion(c.id);
-    return draw(CHAMPIONS[DEFAULT_CHAMPION]);
+    return draw(godKing);
   }
 }
 

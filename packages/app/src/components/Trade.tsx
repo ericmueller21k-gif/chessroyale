@@ -24,7 +24,6 @@ import { colorName } from "../screens/Crates.tsx";
 import { account, refreshProfile, type EtchingView } from "../account.ts";
 import { asEnglish, lang, locale, t } from "../i18n/index.ts";
 import { percent } from "../i18n/shop-parts.tsx";
-import { worded } from "../lazy.tsx";
 import { EtchPlate, SheetMark } from "../scoresheets/etchings.tsx";
 
 /** Etchings by copy (Dec 17, scoresheets). */
@@ -321,8 +320,7 @@ const NOTE_MS = 4000;
  * The trade page as a page layer (the shop's frame: on a computer between the side menu and the right column, which stay; on a phone the
  * whole screen), over the friend's profile it opened from. `framed`: a computer's frame is under it (its column's sizes).
  */
-export const TradeLayer = worded(Layer, ["trades", "crates", "locker", "scoresheets"], "over");
-function Layer({ id, framed, onClose }: { id: string; framed: boolean; onClose: () => void }) {
+export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolean; onClose: () => void }) {
   const [read, setRead] = useState<TradeRead | null>(null);
   const [hold, setHold] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

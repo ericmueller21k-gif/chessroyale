@@ -226,6 +226,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     `npm run perf:boss -- <dir> <boss> phone 4`: the long tasks and slow frames in the first row.
   - Boss sounds are made ahead in the sound worker (`sound-worker.ts`, Oct 14), never on the page: a new boss's sounds
     go in `MAKE` in `sound.ts` and `characters/boss-sounds.ts`.
+  - A sound laid ahead on the audio clock, or a long one, goes through `gameBus()` or `play`: they go quiet with the Sound switch and a
+    hidden page (`levelGame`, Dec 24, [note](../docs/decisions/2026-12-24-sounds-stop.md)). A check as it starts isn't enough.
   - Big Boy's perf check (`e2e/perf.spec.ts`) sat near its budget on a slowed phone (8 to 16% dropped against 15%)
     until Maia's loading step took her load out of his intro (Oct 14) and the boss screen stopped drawing its still
     parts every frame (Oct 15, DECISIONS.md, "The boss screen draws only what changed"): 1 to 2% on a quiet machine
@@ -330,6 +332,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     restarted by one request holds the new version up to 5 minutes.
   - A test that waits on the browser's own machinery (a worker taking over) logs the browser's view of it: each worker version's running
     status from CDP's `ServiceWorker` domain. The page's open requests showed nothing, because the request that did it came and went.
+- **Nothing holds the logo but what gives up by itself** (Dec 24, [story](../docs/history/lessons.md#the-logo-that-waited-for-an-account-dec-24-2026)):
+  a wait before home shows ends on failure and silence as well as on success. Test each one with `/api` blocked and with `/api` never answering,
+  and with this device's older notes gone.
 
 ## Tests
 
@@ -800,3 +805,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   something during a turn is sent with `remember` false and sent again after the turn, never kept in its place.
 - **A new key is a new canvas, so it's drawn again** (Dec 24, [story](../docs/history/lessons.md#the-woodpecker-that-left-after-his-first-peck-dec-24-2026)):
   the effect that draws a canvas depends on whatever its `key` does. A test of a drawn figure reads its pixels, after the moment that changes it.
+- **Finding nothing is an answer to keep, and art is drawn ahead for the next moment only** (Dec 24, [story](../docs/decisions/2026-12-24-no-place-searched-once.md)):
+  what's looked for on a timer remembers that it found nothing, with all it read, until that changes. Count the frames a warm-up draws: only what the next
+  moment can show. A change to a boss's figure, words or warm-up runs his `@perf` test, before and after: CI never does.
+- **What shows is in its place already** (Dec 24, [story](../docs/decisions/2026-12-24-card-in-place.md#the-story)):
+  a thing placed by a frame loop is placed in a layout effect as it opens too. An effect can run before the next frame (after 35 ms), so nothing may
+  count on a frame having been drawn. To see such a fault, slow the browser (`Emulation.setCPUThrottlingRate`, 3); a busy machine didn't show it.

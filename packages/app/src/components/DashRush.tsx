@@ -162,6 +162,9 @@ const once = (key: string, f: () => void) => {
   f();
 };
 
+/** His word for a piece put down wrong (`off`: how many squares off; `key`: the moment's), never the line he said last. */
+export const rushPutLine = (off: number, key: string): string => notTwice(off <= 1 ? DASH_RUSH_LINES.close : DASH_RUSH_LINES.far, key, hash(key));
+
 /** The Rush over the board: its banner, his copies, your pieces' edges, and (your ten seconds) your drags and taps. */
 export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: BossView; view: RushView; now: number; orientation: "white" | "black"; onPlace: (from: string, to: string) => void }) {
   const rush = ownPowers(boss, "dash")?.dash?.rush ?? null;
@@ -217,9 +220,8 @@ export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: Bos
       once(`${key}:put:${from}:${to}`, () => {
         if (m.right) return play("popSoft");
         play("sqSting");
-        const pool = m.off <= 1 ? DASH_RUSH_LINES.close : DASH_RUSH_LINES.far;
-        const text = pool[hash(`${key}:put:${from}:${to}`) % pool.length]!;
-        bossVoice.say(text, `${key}:put:${from}:${to}`, CRITICAL);
+        const put = `${key}:put:${from}:${to}`;
+        bossVoice.say(rushPutLine(m.off, put), put, CRITICAL);
       });
     }
   }, [placedKey]);

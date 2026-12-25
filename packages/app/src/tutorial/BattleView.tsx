@@ -1,6 +1,7 @@
 import { BoardFoot } from "../board-foot.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
+import { championFile, useBattleChampion } from "../champion-load.ts";
 import { game } from "../lazy-game.ts";
 import type { SoloMatch } from "../solo.ts";
 
@@ -8,7 +9,7 @@ type Screens = NonNullable<Awaited<ReturnType<typeof game.preload>>>;
 let screens: Screens | null = null;
 /** A battle's screens, for a part's `load`. */
 export async function loadBattle(): Promise<Screens> {
-  const m = await game.preload();
+  const [m] = await Promise.all([game.preload(), championFile.load()]);
   if (!m) throw new Error("The match's screens didn't load");
   return (screens = m);
 }
@@ -19,9 +20,10 @@ const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends:
 /** A scripted battle (solo-demo.ts) on the game's own screens, in the frame App.tsx gives a battle alone. */
 export function BattleView({ match }: { match: SoloMatch }) {
   useRedrawOn(match);
+  const ready = useBattleChampion(true);
   const S = screens;
   const p = match.phase;
-  if (!S || !match.runner) return null;
+  if (!S || !ready || !match.runner) return null;
   const key = "board" in p ? `${p.board.id}:${p.board.generation}:${p.board.ply}` : p.kind;
   const screen =
     p.kind === "boss" ? <S.BossScreen key="boss" match={match} boss={p.boss} until={p.until} thinking={p.thinking} intro={p.intro} lights={p.lights} rush={p.rush} dodge={p.dodge} stack={p.stack} fall={p.fall} timeUp={p.timeUp} />

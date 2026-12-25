@@ -250,7 +250,7 @@ const RIDE_ITEM_DEFS = [
   { id: "folio-crane", name: "Paper Crane", tier: "mythic", slot: "ride", description: "Folded from a page of someone's very serious notes. Flies fine, as long as nobody tries to read it." },
   { id: "ginger-sled", name: "Candy Cane Sled", tier: "mythic", slot: "ride", description: "Gingerbread hull, candy-cane runners. Steering is optional; nibbling the gumdrops is not." },
   { id: "jefferson-giraffe", name: "Giraffe Gallop", tier: "mythic", slot: "ride", description: "A young giraffe with a hot head, a hotter mane and no idea what a speed limit is. Careful, the horns are lit." },
-  { id: "puddles-mower", name: "Puddles's Mower", tier: "mythic", slot: "ride", description: "Top speed: a brisk stroll. Puddles insists that's plenty for the lawn and for the war." },
+  { id: "puddles-mower", name: "Puddles' Mower", tier: "mythic", slot: "ride", description: "Top speed: a brisk stroll. Puddles insists that's plenty for the lawn and for the war." },
   { id: "sawyer-dozer", name: "Sawyer's Dozer", tier: "mythic", slot: "ride", description: "Pushes dirt, pushes luck, never pushes the brake. Hard hat not included." },
   { id: "rodeo-bull", name: "Rodeo Bull", tier: "mythic", slot: "ride", description: "Eight seconds is the record. He's never once let anyone off early." },
   { id: "cheetah-shoes", name: "Cheetah Shoes", tier: "mythic", slot: "ride", description: "Spotted, laced and twice as fast. Dash says the spots are just for show; the speed is not." },

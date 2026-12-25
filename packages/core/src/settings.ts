@@ -4504,6 +4504,10 @@ export const FRONT_DOOR = {
    * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
    */
   apiTimeoutMs: 15_000,
+  /** A match waits this long at most for the file of the champion you wear (app champion-load.ts); then the God King stands in for him for that whole battle. */
+  championWaitMs: 10_000,
+  /** The same (ms) in an online battle whose clock already runs (a reload or a join into it), from when the rest of its screen is ready. */
+  championWaitOnlineMs: 3_000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */
@@ -6925,7 +6929,7 @@ export const RIDE_SOUND = {
   holdMs: 120,
   rides: {
     "sawyer-dozer": { kind: "loop", rate: 1 },
-    /** Puddles's Mower: a putter (Eric, Nov 15: "the putter, the second one's good"). */
+    /** Puddles' Mower: a putter (Eric, Nov 15: "the putter, the second one's good"). */
     "puddles-mower": { kind: "loop", rate: 1 },
     /** The Candy Cane Sled's jingle bells (Eric, Nov 15: "Bells are good to go yes"): four fifths of a jingle bell is above 8 kHz,
      *  so it plays round the softening (`bright`), from a 48 kHz file. */

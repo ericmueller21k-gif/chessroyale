@@ -503,7 +503,7 @@ test("the party: one makes it, a friend joins by link, the leader presses PLAY, 
   await named(page, "Ann");
   await page.goto(`/?nolanding&debug&pool=${pool}`);
   await page.getByRole("radio", { name: /Squads/ }).click();
-  await expect(page.locator(".fd-hint")).toHaveText(/^Solo queue: bots fill any empty seat/);
+  await expect(page.locator(".fd-hint")).toHaveText(/^Bots fill any empty seat/);
   await page.getByRole("radio", { name: /^Party/ }).click();
   const sheet = page.getByRole("dialog", { name: "Squads party" });
   await sheet.getByRole("button", { name: "Create a party" }).click();

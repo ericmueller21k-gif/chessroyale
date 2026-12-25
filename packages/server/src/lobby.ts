@@ -2337,7 +2337,7 @@ export class LobbyCore {
         }
         return;
       case "augment":
-        if (this.r.phase === "stageBreak" && this.settings.cutClockVote && this.runner?.player(playerId)?.alive) {
+        if (["more", "same", "less"].includes(msg.choice) && this.r.phase === "stageBreak" && this.settings.cutClockVote && this.runner?.player(playerId)?.alive) {
           this.r.augmentVotes = { ...(this.r.augmentVotes ?? {}), [playerId]: msg.choice };
         }
         return;
@@ -4969,7 +4969,7 @@ export class LobbyCore {
   /** Who may send the Crowd bots' early picks this round: the host, or (many judges) a judge of the board. */
   private planner(playerId: string, key: string): boolean {
     const plan = this.r.judges?.plan;
-    if (plan?.key === key) return Object.values(plan.byBoard)[0]?.includes(playerId) ?? false;
+    if (plan && plan.key === key) return Object.values(plan.byBoard)[0]?.includes(playerId) ?? false;
     return playerId === this.r.hostId;
   }
 

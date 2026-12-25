@@ -851,12 +851,9 @@
   animation: es-bar-glow 420ms ease-out;
 }
 
-/* Every end screen's buttons (Eric, Dec 13): in light mode Play again's words are dark, as Home's are ("Play again black text"), and Home
-   is a little darker gray so it reads on the page ("the home button's a little hard to see"). Dark mode is as it was: dark words on the
-   bright gold, and Home's gray already reads on the dark page. */
-:root[data-theme="light"] .es-screen .btn-primary {
-  color: var(--text);
-}
+/* Every end screen's buttons (Eric, Dec 13): in light mode Play again's words are dark ("Play again black text"; since Dec 24 every main
+   button's: --main-ink, styles.css), and Home is a little darker gray so it reads on the page ("the home button's a little hard to see").
+   Dark mode is as it was: dark words on the bright gold, and Home's gray already reads on the dark page. */
 :root[data-theme="light"] .es-screen .btn-secondary {
   background: #d6d2c9;
 }

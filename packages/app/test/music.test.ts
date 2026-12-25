@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MUSIC, MUSIC_SWITCH, RECLUSE_MUSIC, RECLUSE_PHASE2, TOWN_MUSIC } from "@chessroyale/core";
 import type { Phase } from "../src/game.ts";
 
@@ -1774,6 +1774,8 @@ describe("a Battle Tower floor's playlist: its bosses' themes in turn, crossfadi
 
   describe("through a floor's battle", () => {
     let key = 5000;
+    // (An earlier test's music let go on the real clock, its fade's length later: waited out, or it landed in the middle of a test here.)
+    beforeAll(() => new Promise((done) => setTimeout(done, MUSIC.endFadeMs + 300)));
     const floor = (playlist: string[]) => bossMusic({ key, boss: playlist[0]!, live: true, playlist });
     /** The battle's start on Date.now()'s clock, and the theme's pass length (s): grex's 6.666667 + 113.333333, zebra's 4 + 100. */
     let t0 = 0;

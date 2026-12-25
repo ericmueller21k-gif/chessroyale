@@ -230,7 +230,7 @@ export class SquadsClient {
   vote: NetSquadsVote | null = null;
   readonly matches = new Map<string, LocalMatch>();
   clocks: NetTeamClock[] = [];
-  placed: { squadId: number; placement: SquadsPlacement; coins: number; crates: number; recorded: boolean; why?: "daily" } | null = null;
+  placed: { squadId: number; placement: SquadsPlacement; coins: number; crates: number; recorded: boolean; why?: "daily"; underHalf?: true } | null = null;
   results: Record<number, SquadsPlacement> | null = null;
   /** What each person wears (sent once per player: the last one seen is kept). */
   readonly looks = new Map<string, ItemLook>();
@@ -815,7 +815,7 @@ export class SquadsClient {
         break;
       }
       case "placed":
-        this.placed = { squadId: msg.squadId, placement: msg.placement, coins: msg.coins, crates: msg.crates, recorded: msg.recorded, ...(msg.why ? { why: msg.why } : {}) };
+        this.placed = { squadId: msg.squadId, placement: msg.placement, coins: msg.coins, crates: msg.crates, recorded: msg.recorded, ...(msg.why ? { why: msg.why } : {}), ...(msg.underHalf ? { underHalf: true as const } : {}) };
         break;
       case "results":
         this.results = msg.placements;

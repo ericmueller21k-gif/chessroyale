@@ -438,10 +438,9 @@ test("the other cards on the same dark look: the boss's, the home's, the Colosse
   await card.getByRole("button", { name: "Challenge alone" }).click();
   // (His is a challenge in his home now, Nov 2: its own confirm, on the same look as "Leave the town square?".)
   const confirm = page.getByRole("dialog", { name: "Challenge Babur?" });
-  await expect(confirm.getByText("You'll fight Babur in Boss Battle, then come back here.")).toBeVisible();
   await expect(confirm.getByRole("button", { name: "Fight", exact: true })).toBeEnabled();
   await expect(confirm.getByRole("button", { name: "Stay", exact: true })).toBeEnabled();
-  await onDark("the confirm", ["h2", ".town-card-text"]);
+  await onDark("the confirm", ["h2"]);
   expect(await contrastOf(page, ".town-card .town-btn:not(.primary)", ".town-card .town-btn:not(.primary)"), "the confirm's plain button").toBeGreaterThanOrEqual(WCAG_TEXT);
   await confirm.getByRole("button", { name: "Stay" }).click();
   await expect(confirm).toBeHidden();

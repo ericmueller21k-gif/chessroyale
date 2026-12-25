@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import { CHAT } from "../packages/app/src/town/chat.ts";
+import { CHAT, phoneChatFoot } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
-import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, holdClock, settled } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, holdClock, settled, tapInTown } from "./helpers.ts";
 
 /**
  * This file: the box itself (its place and look, the stream and its scrolling, what's kept, moving it, the edge chips, the
@@ -792,4 +792,129 @@ test("the keyboard opening doesn't resize or move the town: while the typing lin
   await expect(page.locator(".town-chat")).toHaveAttribute("data-typing", "0");
   await expect(screen).not.toHaveAttribute("style", /height|transform/);
   expectSameBoxes(await rectOf(page, "canvas.town-canvas"), cv0);
+});
+
+/**
+ * Every shop as you walk in on a phone (Dec 24, layout finding 137): the chat box lay over the Shopkeeper, so a tap on him opened typing.
+ * The room is drawn lower by what he needs (ShopRoom.tsx, `lowerView`): he and his tag are under the box, your pawn and the way out are
+ * on the screen and off the keys at each phone size, the real tap walks you to his card, and the view never jumps on the way.
+ */
+const PHONES = [[320, 568], [360, 640], [440, 786], [390, 664]] as const;
+for (const homes of [["tiger", "gardener", "alfil"], ["bigboy", "hollow", "pig"], ["gingerbread", "folio", "smudgy"], ["clown", "grex"], ["sawyer", "hopper", "moo"]])
+  test(`the Shopkeeper stands clear of the chat box as you walk in, and a tap on him walks you to him, on every phone: ${homes.join(", ")}`, { tag: "@phone-only" }, async ({ page: p }) => {
+    test.setTimeout(150_000);
+    await p.setViewportSize({ width: 390, height: 664 });
+    await enterTown(p, `/town?sky=day&debug&townroom=${room}`);
+    const shop = p.locator("canvas.town-shop-canvas");
+    for (const home of homes) {
+      const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
+      await tapInTown(p, "home", home, door);
+      await door.getByRole("button", { name: "Go in" }).click();
+      await expect(shop).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+      for (const [width, height] of PHONES) {
+        const where = `${home}, ${width} x ${height}`;
+        await p.setViewportSize({ width, height });
+        await expect.poll(() => shop.evaluate((cv) => cv.getBoundingClientRect().width), { message: where }).toBeCloseTo(width, 0);
+        await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const at = await p.evaluate(() => {
+          const w = window as any;
+          const map = document.querySelector("canvas.town-shop-canvas")!.getBoundingClientRect();
+          const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+          return { chat: box(".town-chat").bottom - map.top, keeper: w.__shopCam().keeper as { hy: number }, foot: w.__shopRide().foot as [number, number], keys: { x: box(".town-key").left - map.left, y: box(".town-controls").top - map.top }, door: w.__shopAt("pic", "out"), h: map.height };
+        });
+        expect(phoneChatFoot(at.h), `the room's idea of the box's foot (${where})`).toBeCloseTo(at.chat, 0);
+        // (His tag's pill is 21 px tall over his head.)
+        expect(at.keeper.hy - 21, `his tag's top is under the chat box (${where})`).toBeGreaterThanOrEqual(at.chat);
+        expect(at.foot[1] < at.keys.y || at.foot[0] + 24 < at.keys.x, `your pawn is off the keys (${where}: ${JSON.stringify(at)})`).toBe(true);
+        expect(at.door, `the way out is on the screen (${where})`).not.toBeNull();
+      }
+      // (Two apps on one screen, a very short window: he may not fit under the box, but your pawn never leaves the bottom, Dec 24.)
+      for (const [width, height] of [[360, 400], [412, 420]] as const) {
+        const where = `${home}, ${width} x ${height}`;
+        await p.setViewportSize({ width, height });
+        await expect.poll(() => shop.evaluate((cv) => cv.getBoundingClientRect().width), { message: where }).toBeCloseTo(width, 0);
+        await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const at = await p.evaluate(() => ({ foot: (window as any).__shopRide().foot[1] as number, h: document.querySelector("canvas.town-shop-canvas")!.getBoundingClientRect().height }));
+        expect(at.foot, `your feet are above the bottom edge (${where})`).toBeLessThanOrEqual(at.h - 5);
+      }
+      await p.setViewportSize({ width: 390, height: 664 });
+      await expect.poll(() => shop.evaluate((cv) => cv.getBoundingClientRect().width)).toBeCloseTo(390, 0);
+      // His tap, as a finger makes it: what's on top there is the room, not the chat.
+      const map = (await shop.boundingBox())!;
+      const tapHim = async () => {
+        const b = await p.evaluate(() => (window as any).__shopCam().keeper as { x0: number; x1: number; hy: number; y1: number });
+        await p.touchscreen.tap(map.x + (b.x0 + b.x1) / 2, map.y + (b.hy + b.y1) / 2);
+      };
+      const from = (await shop.getAttribute("data-you"))!;
+      await p.evaluate(() => {
+        const w = window as any;
+        w.__lows = [];
+        const look = (at: number) => (w.__lows.push([at, w.__shopCam?.()?.low ?? 0]), (w.__lowRaf = requestAnimationFrame(look)));
+        w.__lowRaf = requestAnimationFrame(look);
+      });
+      await tapHim();
+      const card = p.getByRole("dialog", { name: "Shopkeeper", exact: true });
+      // (Grex's forklift can roll into your way, and you stop: a second tap goes round it, as in shop.spec.ts. A tap that never set you off fails.)
+      if (home === "grex" && !(await card.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
+        await expect(shop, "the tap set you off").not.toHaveAttribute("data-you", from);
+        await tapHim();
+      }
+      await expect(card, `his card, in ${home}`).toBeVisible({ timeout: 15_000 });
+      await expect(p.locator(".town-chat"), `typing never opened, in ${home}`).toHaveAttribute("data-typing", "0");
+      const lows = await p.evaluate(() => (cancelAnimationFrame((window as any).__lowRaf), (window as any).__lows as [ms: number, low: number][]));
+      // (By the time each frame took: a slow one covers more of the walk. Measured Dec 24: 0.24 at most; a jump of it all is 1 or more.)
+      const pace = lows.slice(1).map(([ms, low], k) => Math.abs(low - lows[k]![1]) / Math.max(16, ms - lows[k]![0]));
+      expect(Math.max(...pace), `the view eases back, never jumps (px a ms), in ${home}`).toBeLessThan(0.5);
+      expect(lows.at(-1)![1], `the view is where it always was at the counter, in ${home}`).toBe(0);
+      await p.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(shop).toHaveCount(0, { timeout: 15_000 });
+    }
+  });
+
+test("a shop's view on a computer or a tablet is never lowered for the chat, a 1024 px window's narrow room too", async ({ page: p }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's windows");
+  await p.setViewportSize({ width: 1024, height: 768 });
+  await enterTown(p, `/town?sky=day&debug&townroom=${room}`);
+  const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
+  await tapInTown(p, "home", "tiger", door);
+  await door.getByRole("button", { name: "Go in" }).click();
+  const shop = p.locator("canvas.town-shop-canvas");
+  await expect(shop).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  for (const [width, height, map] of [[1024, 768, 512], [900, 700, 900], [768, 1024, 768], [1366, 768, 854]] as const) {
+    await p.setViewportSize({ width, height });
+    await expect.poll(() => shop.evaluate((cv) => Math.round(cv.getBoundingClientRect().width)), { message: `${width} x ${height}` }).toBe(map);
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect(await p.evaluate(() => (window as any).__shopCam().low), `${width} x ${height}`).toBe(0);
+  }
+});
+
+test("a shop drawn without the world engine keeps its back while the view rests, and draws it again when only the lowering for the chat changes", { tag: "@phone-only" }, async ({ page: p }) => {
+  // (The one thing that moves the view with the camera still: this browser's answer on whether the chat is laid out as a computer's.)
+  await p.addInitScript((query) => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q) => {
+      const m = real(q);
+      if (q.replace(/\s/g, "").includes(query.replace(/\s/g, ""))) Object.defineProperty(m, "matches", { get: () => (window as any).__computerChat ?? false });
+      return m;
+    };
+  }, CHAT.computerQuery);
+  await p.setViewportSize({ width: 390, height: 664 });
+  await enterTown(p, `/town?engine=old&sky=day&debug&townroom=${room}`);
+  const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
+  await tapInTown(p, "home", "tiger", door);
+  await door.getByRole("button", { name: "Go in" }).click();
+  await expect(p.locator("canvas.town-shop-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const now = () => p.evaluate(() => ({ ...((window as any).__shopStill() as { drawn: number; made: number }), low: (window as any).__shopCam().low as number, focus: String((window as any).__shopCam().focus) }));
+  const rests = async (made: number) => {
+    await expect.poll(async () => (await now()).made, { message: "the back is kept" }).toBeGreaterThan(made);
+    const { drawn } = await now();
+    await expect.poll(async () => (await now()).drawn, { message: "and drawn from" }).toBeGreaterThan(drawn + 3);
+    return now();
+  };
+  const lowered = await rests(0);
+  expect(lowered.low).toBeGreaterThan(50);
+  await p.evaluate(() => ((window as any).__computerChat = true));
+  await expect.poll(async () => (await now()).low).toBe(0);
+  const plain = await rests(lowered.made);
+  expect(plain.focus, "the camera stood still").toBe(lowered.focus);
 });

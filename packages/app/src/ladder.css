@@ -25,8 +25,6 @@
   flex: 1;
   color: var(--fd-text);
   text-align: center;
-  font-size: 19px;
-  font-weight: 800;
 }
 
 /* The season and how many are ranked. */
@@ -420,7 +418,8 @@
   .fd-page.ld {
     --ld-row: 62px;
   }
-  .fd-page.ld .ld-head h1 {
+  /* (Not the Events pages', which hold nothing left-set under it: theirs is every other page's, centered. Dec 24.) */
+  .fd-page.ld:not(.ev-page) .ld-head h1 {
     text-align: left;
     padding-left: 6px;
     font-size: 22px;

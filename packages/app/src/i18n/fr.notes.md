@@ -95,7 +95,7 @@ screen-reader label, and `queue.leaveParty` the party's back arrow's.
 - `menu.events`: if events other than the Cup arrive, "Coupe" needs a new word that still fits.
 
 - `queue.findingLobby`: "for your party" is dropped; the screen is the party's.
-- `queue.tapToInvite`: "invite friends" became "inviter"; `queue.goldRinged` drops "in the grid".
+- `queue.tapToInvite`: "invite friends" became "inviter".
 - `queue.classic`: "Classique ({size})" in place of "{size} players".
 - `queue.exitKeep`, `queue.exitLeave`: "Garder ma place" and "Quitter la file", without "Exit," in front.
 - `queue.invited`: "Invités: {names}" without the space French puts before a colon, to fit.

@@ -822,18 +822,13 @@ button.town-pic.player {
 .town-card.shop-bought::after {
   display: none;
 }
+/* (Its room above and below keeps the box as tall as the card's own answer line needs to stay covered under it, Dec 24.) */
 .shop-bought .shop-crate-pic {
   display: block;
-  margin: 0 auto;
+  margin: 18px auto 20px;
 }
 .shop-bought .shop-crate-pic.shop-crate-drawn {
   display: flex;
-}
-.shop-bought-line {
-  margin: 6px 0 4px;
-  text-align: center;
-  font: 500 12px/1.35 Archivo, sans-serif;
-  color: #d6d8df;
 }
 .shop-bought .town-btn {
   min-height: 44px;
