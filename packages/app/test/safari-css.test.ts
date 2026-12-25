@@ -23,6 +23,15 @@ test("a length divided with tan(atan2()) comes through --len-a or --len-b", () =
   expect(uses.filter((u) => !/: var\(--len-[ab]\)/.test(u))).toEqual([]);
 });
 
+/** Inside a CSS zoom Safari hands a `--len-a` over times the zoom (Dec 25: a raid's boss 193 px tall for 235), so a `--len-b: 1px` cancels it. */
+test("a scale worked out inside a zoom has the zoom cancelled", () => {
+  const all = sheets.map((s) => s.css).join("");
+  expect(all.match(/zoom: tan\(atan2\(var\(--len-a\), 1px\)\)/g) ?? []).toEqual([]);
+  expect(all).toMatch(/\.es-screen \.results-duo \{[^}]*--len-b: 1px;\s*--len-a: calc\(100cqw \/ tan\(atan2\(var\(--len-b\), 1px\)\)\)/);
+  // (The 1 v 1's panel alone takes it bare: its container is outside the zoom.)
+  expect([...all.matchAll(/([^{}]+)\{[^{}]*--len-a: 100cqw/g)].map(([, s]) => s!.trim())).toEqual([".dv-side > .dv-box"]);
+});
+
 /** Inside a CSS zoom Safari leaves `100dvh` as it is and other browsers multiply it (Dec 24): the window's size comes in px (`--win-h`). */
 test("a zoomed page's height and column are measured from --win-h and --win-w", () => {
   const all = sheets.map((s) => s.css).join("");
