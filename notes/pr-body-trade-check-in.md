@@ -6,6 +6,7 @@ Branch `claude/trade-check-in`. Trading stays off for players. Admins, who can t
 - After 18 items received in trades and gifts in 7 days, a card in the trade window: "You've received 18 items this week. We'll email you a code to keep trading.", with Email me a code, the code's field and Confirm.
 - A trade that would take them past 18: "This trade takes you to 21 items this week. We'll email you a code to keep trading."
 - The right code lets them receive 18 more. Giving never needs one. The friend sees only "Not ready".
+- The row of Cancel and Ready sits on the page's own color: no item shows through a greyed Ready or between the two. This was an older fault of the window.
 - The email, "Is this you trading?": how many items came, the code, and what to do if it isn't them.
 - The Handbook's Trades and the terms say it once trading is open. The privacy policy says it now (its date is December 25). "Confirm your email" mentions trades once `TRADES.enabled` is on.
 
@@ -19,7 +20,7 @@ Branch `claude/trade-check-in`. Trading stays off for players. Admins, who can t
 **Changed checks (old → new)**
 - `signup.spec`, the keyboard test: 7 forms → 8 (the trade check). The new one, part of its page as the sign-up box is, is left out of "back in its place" once the keyboard closes.
 - `account-data`: the pinned tables → with `trade_checks`. `permissions-table`: two rows for the new routes.
-- Added, nothing removed: `trades.test.ts` "the emailed check" (7 tests), core `trades.test.ts` (`checkNeeded`), `payments-admin` (the list), `trade-confirm` (the pulse), `handbook`, `shop-words`, `server-lines` (the lines), and one test in `trades.spec` (every key size).
+- Added, nothing removed: `trades.test.ts` "the emailed check" (7 tests), core `trades.test.ts` (`checkNeeded`), `payments-admin` (the list), `trade-confirm` (the pulse), `handbook`, `shop-words`, `server-lines` (the lines), and two tests in `trades.spec` (the card at every key size; nothing shows through the row, which fails on the old page).
 - No guard test of `docs/rules/eric.md` is changed.
 
 **New English texts to translate:** `trades.checkFull`, `trades.checkWith`, `trades.checkSent`, `trades.checkDone`, `signin.confirm.whyTrades`, `server.trade.check`, `server.trade.checkWith`, `server.trade.noCheck`.
