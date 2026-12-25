@@ -74,12 +74,12 @@ describe("the board keeper's list", () => {
 
   it("each row's state and line: buy, short of coins, a rank not reached, yours (Put on), on your board (✓ On), a guest", () => {
     const rows = boardRows({ coins: 420, owned: [boardItemId("walnut"), boardItemId("slate")], worn: boardItemId("slate"), peak: "Paragon", santa: false, guest: false });
-    expect(row(rows, "gold-board")).toMatchObject({ state: "buy", line: "Gold's colors" });
+    expect(row(rows, "gold-board")).toMatchObject({ state: "buy", line: null });
     expect(row(rows, "paragon-board")).toMatchObject({ state: "buy" });
     expect(row(rows, "illustrious-board")).toMatchObject({ state: "rank", line: "Reach Illustrious to buy" });
-    expect(row(rows, "walnut")).toMatchObject({ state: "on", line: "Yours" });
-    expect(row(rows, "slate")).toMatchObject({ state: "worn", line: "On your board" });
-    expect(row(rows, "lagoon")).toMatchObject({ state: "buy", line: "A basic board" });
+    expect(row(rows, "walnut")).toMatchObject({ state: "on", line: null });
+    expect(row(rows, "slate")).toMatchObject({ state: "worn", line: null });
+    expect(row(rows, "lagoon")).toMatchObject({ state: "buy", line: null });
     const poor = boardRows({ coins: 40, owned: [], worn: null, peak: null, santa: false, guest: false });
     expect(row(poor, "walnut")).toMatchObject({ state: "short", line: `You need ${SHOP.boards.basic - 40} more coins` });
     const guest = boardRows({ coins: 0, owned: [], worn: null, peak: null, santa: false, guest: true });
@@ -95,8 +95,8 @@ describe("the board keeper's list", () => {
     ])
       for (const id of winter) expect(row(boardRows(a), id), id).toMatchObject(LOCKED);
     const open = boardRows({ coins: 420, owned: [boardItemId("snow")], worn: null, peak: null, santa: true, guest: false });
-    expect(row(open, "peppermint")).toMatchObject({ state: "buy", line: "A winter board", price: SHOP.boards.basic });
-    expect(row(open, "snow")).toMatchObject({ state: "on", line: "Yours" });
+    expect(row(open, "peppermint")).toMatchObject({ state: "buy", line: null, price: SHOP.boards.basic });
+    expect(row(open, "snow")).toMatchObject({ state: "on", line: null });
     expect(row(boardRows({ coins: 40, owned: [], worn: null, peak: null, santa: true, guest: false }), "cranberry")).toMatchObject({ state: "short" });
     expect(row(boardRows({ coins: 0, owned: [], worn: null, peak: null, santa: true, guest: true }), "cranberry")).toMatchObject({ state: "guest" });
   });

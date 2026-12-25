@@ -399,13 +399,8 @@ export function EventsPopup({
             {t("events.name")}
           </h2>
           <span class="qo-when">
-            {!ev
-              ? t("events.everySaturday")
-              : live
-                ? t("events.liveRound", { n: ev.round, of: ev.rounds ?? WEEKLY_CUP.rounds })
-                : ev.note
-                  ? cupLine(ev.note)
-                  : localStart(ev.startsAt)}
+            {/* (Its day in every state: the box under it says it's live, or why it was called off.) */}
+            {ev ? localStart(ev.startsAt) : t("events.everySaturday")}
           </span>
         </header>
         <div class="ev-swap">
@@ -422,11 +417,6 @@ export function EventsPopup({
                 <strong>
                   {t("events.round", { n: ev!.round, of: ev!.rounds ?? WEEKLY_CUP.rounds })}
                 </strong>
-                <span>
-                  {signed
-                    ? t("events.youPlay")
-                    : t("events.watchThem")}
-                </span>
               </div>
             ) : ev && ev.status === "scheduled" ? (
               <>

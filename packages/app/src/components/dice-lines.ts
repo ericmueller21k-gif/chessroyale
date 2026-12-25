@@ -4,7 +4,7 @@ import { notTwice } from "../characters/said.ts";
  * The bosses' shared reaction lines (Eric, Dec 6: "maybe it's like 30 or 40 total"; drafted in docs/ideas/tower-shop-v2.md on the tower
  * shop v2 design's branch), the categories the Dice Block uses: one of his pieces frozen, one stunned (a Moonbeam, Rapid Fire's dizzy), a
  * piece dropped in for you, a general power used, "unfair!", and shrugging it off. `{piece}` is the piece's word; a line marked for one
- * piece (`only`) is used only for that piece. Pure, so every screen picks the same line from the moment's key.
+ * piece (`only`) is used only for that piece. Picked by the moment's key, so every screen that saw the same moments picks the same line.
  */
 export type ReactionKind = "frozen" | "stunned" | "piece" | "general" | "unfair" | "shrug";
 
@@ -49,15 +49,23 @@ export function freezeLine(key: string, piece: string): { by: "king" | "boss"; t
 /** A small, stable hash (FNV-1a): the same pick on every screen. */
 const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
+const reactionPools = new Map<string, readonly string[]>();
+/** A kind's lines for a piece: the same list each time (`notTwice` remembers by it), and one list for the pieces with no line of their own. */
+function reactionPool(kind: ReactionKind, piece: string): readonly string[] {
+  const own = REACTION_LINES[kind].some((l) => l.only === piece) ? piece : "";
+  const id = `${kind}:${own}`;
+  let pool = reactionPools.get(id);
+  if (!pool) reactionPools.set(id, (pool = REACTION_LINES[kind].filter((l) => !l.only || l.only === own).map((l) => l.text)));
+  return pool;
+}
+
 /**
  * The boss's line (`key`: the moment's, the same everywhere): the effect's own category, or one use in 4 "unfair!" or "shrug" instead,
  * half each, so the same item doesn't always draw the same kind of line; a line for one piece only when it's that piece. `piece`: the
- * piece's word.
+ * piece's word. Never the line that kind gave last (said.ts `notTwice`).
  */
 export function reactionLine(kind: ReactionKind, key: string, piece = "piece"): string {
   const h = hash(key);
   const k: ReactionKind = h % 4 === 0 ? (h % 8 === 0 ? "unfair" : "shrug") : kind;
-  const lines = REACTION_LINES[k].filter((l) => !l.only || l.only === piece);
-  const pick = lines[(h >>> 3) % lines.length]!;
-  return pick.text.replace("{piece}", piece);
+  return notTwice(reactionPool(k, piece), key, h >>> 3).replace("{piece}", piece);
 }

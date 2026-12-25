@@ -119,7 +119,6 @@ function playedWords(m: MoveRecord): string {
   if (m.counted === undefined) return t("results.youPlayedLoss", v);
   return m.counted < 0.05 ? t("results.youPlayedNone", v) : t("results.youPlayedCounted", { ...v, counted: dec(m.counted) });
 }
-const bestWords = (same: boolean, best: string) => (same ? t("results.wasBest") : t("results.bestWas", { best }));
 const averageWords = (m: MoveRecord) => {
   const avg = m.avgLoss === undefined || m.avgLoss === null ? "?" : dec(m.avgLoss);
   return m.avgRaw !== undefined ? t("results.averageAfter", { raw: dec(m.avgRaw), avg }) : t("results.average", { avg });
@@ -156,7 +155,7 @@ function MoveRow({ m, open, onOpen, dp }: { m: MoveRecord; open: boolean; onOpen
           />
           </div>
           <p class="small">
-            {playedWords(m)} {bestWords(same, best)} {averageWords(m)}
+            {playedWords(m)} {averageWords(m)}
           </p>
         </div>
       )}
@@ -231,7 +230,7 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
         />
       </div>
       <p class="small bm-text">
-        {playedWords(m)} {bestWords(same, best)}
+        {playedWords(m)}
         {!solo && ` ${averageWords(m)}`}
       </p>
     </div>
