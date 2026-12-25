@@ -20,3 +20,10 @@ Check, by reading and by running a test of your own where reading doesn't settle
 
 Report by message to the director: findings in order of weight, each with file:line, what goes wrong for whom, and whether you proved it or read it. Say what you
 didn't check. A weakness that works on the live site today goes in the message only, never in a file (the repo is public).
+
+The commit to review: `513256fd4aa0d0f99aa5f6e406844057ea4d4074`.
+
+**Second, a small one (10 minutes):** `notes/briefs/turnstile-room.patch.md`, a patch of mine on the sign-up box that isn't pushed yet (it applies on
+`claude/gallant-hamilton-laoi45`). Cloudflare's check now runs unseen, shows over the main button only when it asks for a tap, and a line says when it can't
+run. Read it for: a state where someone can't sign up or sign in and isn't told why; the button greyed or hidden for good; an error line that never comes back;
+the same in "Confirm your email". The server isn't touched.
