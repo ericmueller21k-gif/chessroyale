@@ -93,6 +93,8 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | resting (a mode turned off for a while) | на паузе | |
 | power (a boss's) | сила | |
 | run (dungeon, tower) | забег | |
+| a game that earns full coins | партия с полной наградой | |
+| chargeback | чарджбэк (возврат через банк) | explained at its first mention |
 | power-up | усиление | |
 | round (match) / stage | раунд / этап | a Weekly Cup round is a "тур" |
 | cut line, knocked out | порог, вылет | |

@@ -54,7 +54,9 @@ Use these words everywhere, so the same thing always has the same name.
 | capture | capturar |
 | draw, stalemate, checkmate | tablas, ahogado, jaque mate |
 | quick chat | Frases |
-| sign in, sign up, sign out | entrar, registrarse, salir |
+| sign in, sign up, sign out | entrar, registrarse, salir ("cerrar sesión" where there's room) |
+| banned "for fair play" | baneada por juego sucio ("por juego limpio" says the opposite) |
+| a game that earns full coins | partida con premio completo |
 | guest | invitado |
 | fair play, cheater, ban | juego limpio, tramposo, baneo |
 | Auto chess | Auto chess (the genre's name, as Spanish players say it) |

@@ -20,7 +20,7 @@
   "crowd.spectate": "Mirar",
   "crowd.fromNextMove": "desde la próxima",
   "crowd.watchToPodium": "mira hasta el podio",
-  "crowd.placeStands": "tu puesto vale",
+  "crowd.placeStands": "tu puesto se mantiene",
   "crowd.coachPick": "Toca una pieza y luego una casilla. Deciden las elecciones de tu equipo.",
   "crowd.coachScore": "Cuanto más te acercas a la mejor jugada, más puntúas.",
   "crowd.coachCut": "Los {n} últimos de cada bando salen tras la jugada {move}.",

@@ -15,7 +15,7 @@
   "menu.cancelRequest": "Annuler votre demande de partie ?",
   "menu.leaveDungeon": "Quitter le donjon ?",
   "menu.leaveTown": "Quitter Échecville ?",
-  "menu.cancelRequestText": "En sortant de sa salle, vous perdez votre place.",
+  "menu.cancelRequestText": "En sortant de la salle du boss, vous perdez votre place.",
   "menu.runSaved": "Votre partie est sauvegardée.",
   "menu.cancelRequestLeave": "Sortir et annuler",
   "menu.toMenu": "Vous retournerez au menu principal.",

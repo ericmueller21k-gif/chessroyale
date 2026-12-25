@@ -69,6 +69,6 @@
   "quests.streakPaysKey": "Jeder Tag bringt +{n} XP und eine Kiste. An Tag 3 jeder Woche deiner Serie kommt ein Kistenschlüssel dazu.",
   "quests.streakPaysBoth": "Jeder Tag bringt +{n} XP und eine Kiste. An Tag 3 jeder Woche deiner Serie kommt ein Kistenschlüssel dazu, an Tag 7 eine Bosskiste deiner Wahl.",
   "quests.streakFewCoins": "Eine Partie mit wenigen Münzen, etwa gegen Bots, hält deine Serie am Laufen. Ihr Schlüssel oder ihre Bosskiste kommt aber erst mit einer späteren Partie, die volle Münzen bringt.",
-  "quests.streakMiss": "In 7 Tagen darfst du einen Tag fehlen und behältst deine Serie. Fehlst du innerhalb von 7 Tagen ein zweites Mal, beginnt sie neu.",
+  "quests.streakMiss": "Innerhalb von 7 Tagen darfst du einen Tag fehlen und behältst deine Serie. Fehlst du ein zweites Mal, beginnt sie neu.",
   "quests.streakTurns": "Ein neuer Tag beginnt um {time} deiner Zeit."
 }

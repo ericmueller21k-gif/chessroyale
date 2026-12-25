@@ -28,7 +28,7 @@
   "vote.rapid": "Rapid {clock}",
   "vote.clockNote": "{min} min + {inc} s · máx. {cap} s",
   "vote.bossFinal": "Final del jefe",
-  "vote.bossHim": "Final del jefe: el top {n} se une contra él",
+  "vote.bossHim": "Final del jefe: el top {n} se une contra ese jefe",
   "vote.bossAny": "Final del jefe: el top {n} se une contra un jefe",
   "vote.teamFinal": "Final de equipo",
   "vote.teamNote": "Siguen los 8 mejores: 4v4, 3v3 y 2v2 hasta el final",

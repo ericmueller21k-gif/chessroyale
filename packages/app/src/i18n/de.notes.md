@@ -39,6 +39,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | Welcome Chest, Secret chest | Welcome Chest, Geheime Truhe | The Welcome Chest is a name, like the Welcome Crate. |
 | Handbook, contents | Handbuch, Inhalt | |
 | Privacy policy, Terms of service | Datenschutz, AGB | |
+| banned "for fair play" | wegen unfairen Spiels gesperrt | "für Fairplay" says the opposite |
 | party, invited, seat | Party, eingeladen, Platz | |
 | profile, account, guest | Profil, Konto, Gast | |
 | sign in, sign out, sign up | anmelden, abmelden, registrieren | |
@@ -53,7 +54,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | Retry | Nochmal | |
 | **Chess** | | |
 | game (one chess game), match | Partie, Match | |
-| move, premove, capture | Zug, Vorzug, schlagen | |
+| move, premove, capture | Zug, Vorauszug, schlagen | |
 | board, square, piece | Brett, Feld, Figur | |
 | rank, file (of the board) | Reihe, Linie | The back rank is the Grundreihe. |
 | pick (a player's move choice) | Wahl, wählen | |

@@ -89,7 +89,7 @@
   "chat.removed": "Supprimé pour tout le monde.",
   "chat.bannedUntil": "Votre chat est coupé jusqu'au {date}, sur décision d'un modérateur.",
   "chat.banned": "Votre chat est coupé, sur décision d'un modérateur.",
-  "chat.busy": "Le chat est chargé : votre message s'affichera dans quelques secondes.",
+  "chat.busy": "Le chat est saturé : votre message s'affichera dans quelques secondes.",
   "chat.global": "Chat général",
   "chat.globalTitle": "CHAT GÉNÉRAL",
   "chat.globalMessages": "Messages du chat général",

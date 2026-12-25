@@ -39,7 +39,7 @@
   "shop.keysNow": "Ahora tienes {n} {n|llave|llaves} de caja.",
   "shop.moreCoins": "Te {n|falta|faltan} {shown} {n|moneda|monedas}.",
   "shop.yourCoins": "Tu saldo",
-  "shop.priceRow": "Vale",
+  "shop.priceRow": "Precio",
   "shop.coinsNow": "Te quedan",
   "shop.after": "Final",
   "shop.oddsBoss": "Es la caja de uno de {n} jefes, todas con la misma probabilidad, y se abre sin llave.",

@@ -14,7 +14,7 @@
   "crowd.yourCall": "· du entscheidest",
   "crowd.clockAugment": "Augment: Bedenkzeit der nächsten Runde",
   "crowd.nextRoundIn": "Nächste Runde in {s}…",
-  "crowd.cutAtMove": "Raus in Zug {move} · {points} hinter dem letzten Platz",
+  "crowd.cutAtMove": "Raus in Zug {move} · {points} hinter dem Letzten, der weiter ist",
   "crowd.breakdown": "Details ›",
   "crowd.stillIn": "Noch dabei",
   "crowd.spectate": "Zuschauen",

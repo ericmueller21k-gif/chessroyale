@@ -68,7 +68,7 @@
   "quests.streakPays": "Cada día da +{n} XP y una caja.",
   "quests.streakPaysKey": "Cada día da +{n} XP y una caja. El día 3 de cada semana de tu racha suma una llave de caja.",
   "quests.streakPaysBoth": "Cada día da +{n} XP y una caja. El día 3 de cada semana de tu racha suma una llave de caja, y el día 7, una caja de jefe que tú eliges.",
-  "quests.streakFewCoins": "Una partida que da pocas monedas, como las de bots, mantiene tu racha, pero la llave o la caja de jefe llega con otra partida que dé todas las monedas.",
+  "quests.streakFewCoins": "Una partida que da pocas monedas, como las de bots, mantiene tu racha, pero la llave o la caja de jefe llega con otra partida con premio completo.",
   "quests.streakMiss": "Puedes faltar un día de cada 7 sin perder tu racha. Si faltas un segundo día en esos 7, vuelve a empezar.",
   "quests.streakTurns": "El nuevo día empieza a las {time}, tu hora."
 }

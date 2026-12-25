@@ -152,7 +152,7 @@
   "home.ofRp": " / {n} RP",
   "home.leavesLocked": "Zu viele Abbrüche: {mode} öffnet in {time}",
   "home.leftEarly": "Zu früh raus: 1 v 1 öffnet in {time}",
-  "home.leavesDelay": "{n} Abbrüche in den letzten {of}: +{min} Min. Suche",
+  "home.leavesDelay": "{n} von {of} Partien verlassen: +{min} Min. Suche",
   "home.leftBefore": "Du bist vor dem Start der Partie gegangen",
   "home.leftBeforeCost": "Du bist vor dem Start der Partie gegangen: −{n} RP",
   "home.clearRanked": "Spiel gewertete Partien zu Ende, dann verfallen deine Abbrüche.",

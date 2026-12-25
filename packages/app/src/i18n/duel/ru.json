@@ -66,7 +66,7 @@
   "duel.findPerson": "Искать человека",
   "duel.calledOff": "Партия отменена",
   "duel.won": "Победа: {name}",
-  "duel.whyTimeDrawWatched": "У {name} вышло время, но поставить мат уже было нечем.",
+  "duel.whyTimeDrawWatched": "У {name} вышло время, но сопернику нечем поставить мат.",
   "duel.whyCalledOff": "Отмена до первых ходов.",
   "duel.whyNoShow": "Отмена: один из игроков не пришёл.",
   "duel.sittingDown": "Игроки садятся за доску…",

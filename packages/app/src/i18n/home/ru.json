@@ -152,7 +152,7 @@
   "home.ofRp": " / {n} RP",
   "home.leavesLocked": "Слишком много выходов. {mode}: доступ через {time}",
   "home.leftEarly": "Ранний выход. 1 v 1: доступ через {time}",
-  "home.leavesDelay": "Выходов за последние {of}: {n}. Очередь +{min} мин",
+  "home.leavesDelay": "Выходы: {n} из {of} последних. Очередь +{min} мин",
   "home.leftBefore": "Выход до начала партии",
   "home.leftBeforeCost": "Выход до начала партии: −{n} RP",
   "home.clearRanked": "Доигрывай рейтинговые партии, чтобы убрать выходы.",

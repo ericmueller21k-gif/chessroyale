@@ -5,7 +5,7 @@
   "profile.lastSeenJoined": "Visto {when} · {joined}",
   "profile.streak": "Maior série: {n} {n|dia|dias}",
   "profile.bestSolo": "Torre: melhor solo, andar {n}",
-  "profile.bestSquad": "em time, andar {n}",
+  "profile.bestSquad": "em grupo, andar {n}",
   "profile.peak": "Rank máximo: {rank}",
   "profile.matches": "Partidas",
   "profile.firsts": "1ºs lugares",

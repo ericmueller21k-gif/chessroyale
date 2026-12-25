@@ -26,7 +26,7 @@
   "friends.tapToAdd": "Toque no nome de um jogador e em Adicionar.",
   "friends.noneOnline": "Nenhum amigo online agora.",
   "friends.moreOnline": "e mais {n} online",
-  "friends.minLeft": "resta {n} min",
+  "friends.minLeft": "faltam {n} min",
   "friends.invitedYou": "{name} chamou você",
   "friends.wants": "{name} quer sua amizade",
   "friends.request": "Pedido de amizade",

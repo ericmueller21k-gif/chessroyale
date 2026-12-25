@@ -15,7 +15,7 @@
   "menu.cancelRequest": "Cancelar seu pedido de partida?",
   "menu.leaveDungeon": "Sair da masmorra?",
   "menu.leaveTown": "Sair da Vila Peão?",
-  "menu.cancelRequestText": "Se sair da sala dele, você perde a vaga.",
+  "menu.cancelRequestText": "Se sair da sala do chefe, você perde a vaga.",
   "menu.runSaved": "Sua jornada está salva.",
   "menu.cancelRequestLeave": "Sair e cancelar",
   "menu.toMenu": "Você volta ao menu principal.",

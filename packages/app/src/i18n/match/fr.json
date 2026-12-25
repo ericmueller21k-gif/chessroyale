@@ -151,7 +151,7 @@
   "match.lineOne": "Seuil du 1 v 1",
   "match.lineBoss": "Seuil, finale boss",
   "match.lineDuel": "Seuil du duel",
-  "match.lineTeam": "Seuil, finale équipes",
+  "match.lineTeam": "Seuil, finale par équipes",
   "match.sides": "{a} v {b}",
   "match.sidesNext": "Ensuite {a} v {b}",
   "match.oneFrom": "1 v 1 dès le coup {n}",

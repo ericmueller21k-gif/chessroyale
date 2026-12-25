@@ -163,7 +163,7 @@
   "results.resignRecord": "Conta como derrota, e abandonar tão cedo vai para o seu histórico.",
   "results.unrankedMatch": "Partida casual",
   "results.rankLate": "Seu rank vai aparecer no seu perfil",
-  "results.rankWaiting": "O rank muda quando todos os times tiverem lugar",
+  "results.rankWaiting": "O rank muda quando sair a colocação de todos os times",
   "results.rankSame": "{rank} (sem mudança)",
   "results.noChangeSquads": "Rank igual: só havia times de bots",
   "results.noChangePlayers": "Rank igual: sem outros jogadores",

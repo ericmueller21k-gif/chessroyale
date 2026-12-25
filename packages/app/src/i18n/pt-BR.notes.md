@@ -15,7 +15,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Squads (the mode) | Times | |
 | squad | time | |
 | team (50 v 50's sides) | equipe | kept apart from "time" (a squad) |
-| Relay | Revezamento | |
+| Relay (Squads) | Rodízio | one name everywhere |
 | Pairs | Duplas | |
 | Daily Quests | Missões diárias | "Missões" on the side menu |
 | Handbook | Manual | |
@@ -58,6 +58,8 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | ultimate / rage meter | ultimate / barra de fúria | |
 | guest | convidado | |
 | sign in / sign out | entrar / sair | |
+| missed (a move not played in time) | não jogou | "perdeu" reads as "lost the game" |
+| banned "for fair play" | banida por violar o fair play | |
 | device | aparelho | |
 | fair play | fair play | common in Brazil (from soccer) |
 | cheater | trapaceiro | |
@@ -97,7 +99,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | cut / knockouts | corte / cortes | |
 | pick (a move, a vote) | escolha, voto | "escolha" for the move you chose, "voto" for the count |
 | the moves' judge | juiz | |
-| Relay / Pairs / Team vote | Revezamento / Duplas / Votação | "Rodízio" is Relay's short label |
+| Relay / Pairs / Team vote | Rodízio / Duplas / Votação | |
 | Round 1, Round 2 (Squads) | Rodada 1, Rodada 2 | |
 | Rooks, Knights, Towers (squads' names) | Torres, Cavalos, Castelos | |
 | same-move token / Stockfish token | ficha de lance igual / ficha Stockfish | |

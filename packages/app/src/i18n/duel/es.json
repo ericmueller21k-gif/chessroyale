@@ -35,7 +35,7 @@
   "duel.placed": "Tu rango: {rank}",
   "duel.away": "ausente",
   "duel.home": "Inicio",
-  "duel.backToTown": "Volver al pueblo",
+  "duel.backToTown": "Volver a la villa",
   "duel.roundBoard": "Ronda {round} · Tablero {board}",
   "duel.testWin": "Ganar esta partida (tabla de prueba)",
   "duel.testLose": "Perder esta partida (tabla de prueba)",
@@ -100,7 +100,7 @@
   "duel.whyTheirFirstMove": "{name} no hizo a tiempo su primera jugada.",
   "duel.whyYouLeft": "Saliste antes de las primeras jugadas.",
   "duel.whyTheyLeft": "{name} salió antes de las primeras jugadas.",
-  "duel.pairLimit": "Solo {n} {n|partida|partidas} al día con alguien dan rango.",
+  "duel.pairLimit": "Solo {n} {n|partida|partidas} al día con la misma persona {n|da|dan} rango.",
   "duel.testUnranked": "Las partidas de prueba nunca dan rango.",
   "duel.leftBefore": "Saliste antes de empezar",
   "duel.leftBeforeRp": "Saliste antes de empezar: −{rp} RP",
@@ -117,7 +117,7 @@
   "duel.aDraw": "Tablas",
   "duel.bullet": "Bullet",
   "duel.blitz": "Blitz",
-  "duel.rapid": "Rápidas",
+  "duel.rapid": "Rapid",
   "duel.reconnecting": "Reconectando…",
   "duel.sending": "Enviando tu jugada…"
 }

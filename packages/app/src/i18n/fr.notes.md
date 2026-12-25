@@ -59,6 +59,10 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | quick chat | répliques | preset lines; "Chat rapide" ran a letter over |
 | guest | invité | |
 | sign in / sign out | se connecter / se déconnecter | |
+| prize, reward | lot, récompense | never "prix" beside a price |
+| buy (with coins) / pay (money) | acheter / payer | |
+| banned "for fair play" | banni pour triche | "pour fair-play" says the opposite |
+| servers are busy | saturés | "chargés" also means loaded |
 | report (a player) | signaler | |
 | tap | touchez | |
 | On / Off | Activé / Désactivé | Oui / Non on the match menu's small switches |
