@@ -1,4 +1,4 @@
-From a3098f8e8335d2b1f8e1cd24e1cba2867e003c72 Mon Sep 17 00:00:00 2001
+From 9551c96ff148560043eb43a077f217169b92569e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 21:29:06 +0000
 Subject: [PATCH] A raid's end page after a Last Stand keeps Home on the screen
@@ -16,10 +16,10 @@ Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
  create mode 100644 docs/decisions/2026-12-24-raid-last-stand-home.md
 
 diff --git a/docs/areas/bosses.md b/docs/areas/bosses.md
-index 764e3c2da..218c801a9 100644
+index 7635e08ff..c6e31708d 100644
 --- a/docs/areas/bosses.md
 +++ b/docs/areas/bosses.md
-@@ -1267,6 +1267,9 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
+@@ -1269,6 +1269,9 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
    button (`EndDuo`, `MIN_DUO_PX`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
    [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
    Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
@@ -61,7 +61,7 @@ index 6e0431c87..f08a5b780 100644
    - Eric, Oct 25: "if we start making it where you have to press other things to make other options appear, it's just going
      to get sloppy over time… containers should never be getting shifted and… buttons hidden behind pressing other things."
 diff --git a/e2e/boss-result.spec.ts b/e2e/boss-result.spec.ts
-index 1cf5948e9..efe7f97da 100644
+index ef5021bd0..6e692157b 100644
 --- a/e2e/boss-result.spec.ts
 +++ b/e2e/boss-result.spec.ts
 @@ -305,6 +305,37 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
@@ -103,10 +103,10 @@ index 1cf5948e9..efe7f97da 100644
    test.setTimeout(180_000);
    await page.goto("/");
 diff --git a/packages/app/src/end-screen.css b/packages/app/src/end-screen.css
-index d5993c0b8..5446f6ceb 100644
+index b2c7bacb1..79b951f80 100644
 --- a/packages/app/src/end-screen.css
 +++ b/packages/app/src/end-screen.css
-@@ -1639,6 +1639,35 @@
+@@ -1641,6 +1641,35 @@
      font-size: 15px;
      line-height: 20px;
    }
@@ -158,7 +158,7 @@ index 29482ffcf..6c9fd5f97 100644
 -- 
 2.43.0
 
-From bb7f2ff521e803e9ba55fac97c199048b722e6aa Mon Sep 17 00:00:00 2001
+From 75f1e61a0aa574c63c2f05c8afa91487ae2b01c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 21:55:18 +0000
 Subject: [PATCH] The claw machine: the tokens you hold come first, and a
@@ -172,10 +172,10 @@ Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
  3 files changed, 49 insertions(+), 6 deletions(-)
 
 diff --git a/docs/areas/shop.md b/docs/areas/shop.md
-index 86f6906e6..4e23b60b9 100644
+index e75ae6264..e5c131c49 100644
 --- a/docs/areas/shop.md
 +++ b/docs/areas/shop.md
-@@ -464,7 +464,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
+@@ -469,7 +469,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
    per account, in one ledger op (`opKeys.snowmanWall`). Beating him in his refereed match grants a boss crate of every live boss, unopened,
    once (`opKeys.goldenPresent`).
  - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
@@ -239,7 +239,7 @@ index 51f988542..4413f7643 100644
 +  expect(await order()).toEqual(shown);
 +});
 diff --git a/packages/app/src/claw/ClawMachine.tsx b/packages/app/src/claw/ClawMachine.tsx
-index f0cdcf2f7..78e521395 100644
+index 01489cef3..51a030425 100644
 --- a/packages/app/src/claw/ClawMachine.tsx
 +++ b/packages/app/src/claw/ClawMachine.tsx
 @@ -1,5 +1,5 @@
@@ -276,7 +276,7 @@ index f0cdcf2f7..78e521395 100644
 -- 
 2.43.0
 
-From c8759960d3de22049d39d6813b6b6d2ad5e3dee5 Mon Sep 17 00:00:00 2001
+From 41968202761f96bea53061f809ef55b3500a80d1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 21:55:18 +0000
 Subject: [PATCH] Item scoresheets: an etching's name is whole, "In game" under
@@ -305,7 +305,7 @@ index bd9d63906..54a4cabac 100644
    - **The end page** (`scoresheets/EndScoresheets.tsx`): "Item scoresheets ›" at the quest box's foot when a worn copy counted this game; its
      popup lists each with its +N. From `GET /api/scoresheets` once the XP has come, against the counts last read.
 diff --git a/e2e/scoresheets.spec.ts b/e2e/scoresheets.spec.ts
-index f9a6dfc7f..732ef98cd 100644
+index d64ae4ee7..d8674f6e5 100644
 --- a/e2e/scoresheets.spec.ts
 +++ b/e2e/scoresheets.spec.ts
 @@ -196,6 +196,35 @@ async function tapMove(page: Page, uci: string) {
@@ -467,7 +467,7 @@ index a1af53301..439bb485f 100644
 -- 
 2.43.0
 
-From de1800f9d908d0ed2e60e1b5e5902f549d3098b5 Mon Sep 17 00:00:00 2001
+From 2e533ed794b4e9aa275652c917bbf56525fb3771 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 22:03:15 +0000
 Subject: [PATCH] The friends page: requests already waiting as it opens are on
@@ -481,10 +481,10 @@ Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
  3 files changed, 63 insertions(+), 27 deletions(-)
 
 diff --git a/docs/areas/hub.md b/docs/areas/hub.md
-index 2b0a1a392..0fcf21044 100644
+index df2015e1f..64c0261d9 100644
 --- a/docs/areas/hub.md
 +++ b/docs/areas/hub.md
-@@ -403,7 +403,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
+@@ -404,7 +404,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
      the page (icon, name, level; a tap opens their profile, where Add Friend is), **Private lobby** ("Make one or join with a code": Play with friends'
      sheet), **Online** (each with what they're doing: the app's live line says `?doing=`, core's `ACTIVITIES`,
      kept in the live hub's memory beside "in a match"; Invite) and **Offline** ("Last online 2h ago", Invite greyed), then invites and friend
@@ -638,7 +638,7 @@ index f72304587..d8ef261c7 100644
 -- 
 2.43.0
 
-From 1528c780fc23694476b9c9b526b1b893b9c9a3b5 Mon Sep 17 00:00:00 2001
+From 46daf1af8a7ba9d639388d052069bceb86506cca Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 22:03:16 +0000
 Subject: [PATCH] =?UTF-8?q?Invite=20friends:=20the=20room=20for=20"Invited?=
@@ -704,7 +704,7 @@ index 65b37aede..b9b01f6d9 100644
 -- 
 2.43.0
 
-From 2ee2228239fdb73da39a611ca848ba3e1e4f6cef Mon Sep 17 00:00:00 2001
+From c981b458a85ce183ee127dd4f021f9f3036f1ec7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 22:03:16 +0000
 Subject: [PATCH] A 16-letter name is whole on a party member's button, on your
@@ -905,10 +905,10 @@ index 1875d9260..937820d5b 100644
          ) : idle ? (
            <FdButton primary class="fd-party-go" onClick={party.onFind}>
 diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
-index 07c3a256d..6b5f4ad95 100644
+index d975c9683..264ccb8db 100644
 --- a/packages/app/src/styles.css
 +++ b/packages/app/src/styles.css
-@@ -24694,6 +24694,10 @@ button.sq-tiny {
+@@ -24755,6 +24755,10 @@ button.sq-tiny {
    text-overflow: ellipsis;
    text-align: left;
  }
@@ -919,7 +919,7 @@ index 07c3a256d..6b5f4ad95 100644
  .fr-status {
    font-size: 12.5px;
    color: var(--fd-muted);
-@@ -34540,6 +34544,11 @@ body.cs-on .mm-scrim {
+@@ -34642,6 +34646,11 @@ body.cs-on .mm-scrim {
    flex: none;
    min-width: 110px;
  }
@@ -931,7 +931,7 @@ index 07c3a256d..6b5f4ad95 100644
  .fd-party-go {
    flex: 1;
    min-width: 0;
-@@ -34554,6 +34563,9 @@ body.cs-on .mm-scrim {
+@@ -34656,6 +34665,9 @@ body.cs-on .mm-scrim {
    .fd-party-leave {
      min-width: 84px;
    }
@@ -944,7 +944,7 @@ index 07c3a256d..6b5f4ad95 100644
 -- 
 2.43.0
 
-From 3beee47445d469eb8441228b80023c7932544925 Mon Sep 17 00:00:00 2001
+From e8b3453e62d0d8d6e9e0c100686fef65ef7cbdfb Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 22:18:51 +0000
 Subject: [PATCH] A 50 v 50 party's card names the leader for a member, instead
@@ -1020,7 +1020,7 @@ index 000000000..318826f54
 -- 
 2.43.0
 
-From 65c5efbe5c48bbff0698f871ea01129c3b7c0bb9 Mon Sep 17 00:00:00 2001
+From a6b808144c99cecf2e2dd222691aacde3d7dd169 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 23:47:28 +0000
 Subject: [PATCH] A phone's players' list has its full height from its first
@@ -1173,10 +1173,10 @@ index 833d9983a..31eb0a501 100644
              <div key={`gap${g}`} class="tower-gap" style={{ transform: `translateY(${g}px)` }}>
                ⋯
 diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
-index 6b5f4ad95..6b4c684ef 100644
+index 264ccb8db..19b02a6e0 100644
 --- a/packages/app/src/styles.css
 +++ b/packages/app/src/styles.css
-@@ -1653,6 +1653,11 @@ p {
+@@ -1695,6 +1695,11 @@ p {
    background-color: #101216;
    z-index: 1;
  }
@@ -1191,7 +1191,7 @@ index 6b5f4ad95..6b4c684ef 100644
 -- 
 2.43.0
 
-From 83ad810b877268c3db46f868b083bfc20c13aa96 Mon Sep 17 00:00:00 2001
+From 22d7355704a283ceff474e80fe92ae6b7faddf97 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 00:07:36 +0000
 Subject: [PATCH] The Battle Tower's end pages fit a 320 px phone: the bosses
@@ -1207,7 +1207,7 @@ Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
  5 files changed, 42 insertions(+), 14 deletions(-)
 
 diff --git a/docs/areas/bosses.md b/docs/areas/bosses.md
-index 82ea68413..3365ab6d2 100644
+index c6e31708d..cdc5a1a45 100644
 --- a/docs/areas/bosses.md
 +++ b/docs/areas/bosses.md
 @@ -1266,7 +1266,7 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
@@ -1252,10 +1252,10 @@ index fbeccd294..7e4612855 100644
 +
 +Left alone: 147, the search's small puzzle in a sideways window. A phone never shows it ("Turn your phone upright to play").
 diff --git a/e2e/boss-result.spec.ts b/e2e/boss-result.spec.ts
-index efe7f97da..af5c2b488 100644
+index 6e692157b..968f2dd58 100644
 --- a/e2e/boss-result.spec.ts
 +++ b/e2e/boss-result.spec.ts
-@@ -377,3 +377,24 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to
+@@ -378,3 +378,24 @@ test("a phone's end pages with two quests done (Dec 24): Play again, or Back to
        }
      }
  });
@@ -1310,7 +1310,7 @@ index a205a9feb..e09dbe6ff 100644
        <EndPawn hopAt={hopAt} side={side} />
      </div>
 diff --git a/packages/app/src/end-screen.css b/packages/app/src/end-screen.css
-index 7781ddf08..2730ed301 100644
+index 79b951f80..441de056e 100644
 --- a/packages/app/src/end-screen.css
 +++ b/packages/app/src/end-screen.css
 @@ -233,6 +233,9 @@
@@ -1323,6 +1323,382 @@ index 7781ddf08..2730ed301 100644
  }
  .es-lineup {
    position: relative;
+-- 
+2.43.0
+
+From 5ce1927750cecc1e88e939ae40dab381749282eb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:03:14 +0000
+Subject: [PATCH] The tower's figures and a raid's column keep their size in
+ Safari: their lengths go through --len-a
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ docs/areas/bosses.md                      | 2 +-
+ packages/app/src/components/EndScreen.tsx | 2 +-
+ packages/app/src/end-screen.css           | 7 ++++---
+ 3 files changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/docs/areas/bosses.md b/docs/areas/bosses.md
+index cdc5a1a45..108a5bd13 100644
+--- a/docs/areas/bosses.md
++++ b/docs/areas/bosses.md
+@@ -1266,7 +1266,7 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
+   strip and the quest rows get smaller (end-screen.css, by the window's height). Then the boss and your pawn, together, give up only the
+   px still missing: `components/phone-room.ts` measures them and `ResultDuo` sets `--rd-kh`. At 650 px tall or less it's Home that has to
+   fit, where the pair stays at its least size or more (`MIN_BODY_PX`). A climb's end uses the same hook for its row of bosses above the
+-  button (`EndDuo`, `MIN_DUO_PX`). A tower floor's row also fits a phone's width: under 340 px it's smaller by what's missing (`--es-wide`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
++  button (`EndDuo`, `MIN_DUO_PX`). A tower floor's row also fits a phone's width: under 340 px it's smaller by what's missing (`--duo-w`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
+   [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
+   Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
+ - **A raid with a Last Stand on a computer or a tablet across (Dec 24):** its gaps, quests and Last Stand card are tighter, and the column is
+diff --git a/packages/app/src/components/EndScreen.tsx b/packages/app/src/components/EndScreen.tsx
+index e09dbe6ff..99927ee7c 100644
+--- a/packages/app/src/components/EndScreen.tsx
++++ b/packages/app/src/components/EndScreen.tsx
+@@ -195,7 +195,7 @@ export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly s
+   // (A climb's end on a phone, Dec 24: smaller by what its row of beaten bosses needs to stand whole above the button.)
+   const row = usePhoneRoom(".tw-climb-bosses", (el, h) => el.style.setProperty("--es-tall", h === null ? "1" : String(Math.max(MIN_DUO_PX, h) / tall)), [tall]);
+   return (
+-    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--es-wide": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
++    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--duo-w": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+       <BossLineup names={names} result={result} room={room} />
+       <EndPawn hopAt={hopAt} side={side} />
+     </div>
+diff --git a/packages/app/src/end-screen.css b/packages/app/src/end-screen.css
+index 441de056e..7d5812de8 100644
+--- a/packages/app/src/end-screen.css
++++ b/packages/app/src/end-screen.css
+@@ -235,7 +235,8 @@
+   margin: 0 auto;
+   /* (Smaller by only what's missing: a phone under 340 px wide, whose window your pawn ran out of (Dec 24), or a climb's end too tall for
+      its phone: `--es-tall`, EndDuo.) */
+-  zoom: min(1, var(--es-tall, 1), tan(atan2(100vw - 2 * var(--gutter, 14px), var(--es-wide, 1px))));
++  --len-a: calc(var(--win-w) - 2 * var(--gutter, 14px));
++  zoom: min(1, var(--es-tall, 1), tan(atan2(var(--len-a), var(--duo-w, 1px))));
+ }
+ .es-lineup {
+   position: relative;
+@@ -1651,10 +1652,10 @@
+     --es-gap: 6px;
+     --es-gap-in: 4px;
+     gap: var(--es-gap);
+-    zoom: clamp(0.55, tan(atan2(var(--app-h) - 24px, 1040px)), 2);
++    zoom: clamp(0.55, tan(atan2(var(--len-a) - 24px, 1040px)), 2);
+   }
+   .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card):has(> .qchat) {
+-    zoom: clamp(0.55, tan(atan2(var(--app-h) - 24px, 948px)), 2);
++    zoom: clamp(0.55, tan(atan2(var(--len-a) - 24px, 948px)), 2);
+   }
+   .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card) .results-duo .boss-char.place-results {
+     margin-top: 60px;
+-- 
+2.43.0
+
+From 394dbd09bfe487b8c92dd09ae1024b6acbbb8dd2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:03:14 +0000
+Subject: [PATCH] Test tooling: the end pages in WebKit beside Chromium (comes
+ off again)
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ .github/workflows/webkit.yml | 41 +++++++++++++++++++++++++++++
+ e2e/webkit-ends.spec.ts      | 50 ++++++++++++++++++++++++++++++++++++
+ 2 files changed, 91 insertions(+)
+ create mode 100644 .github/workflows/webkit.yml
+ create mode 100644 e2e/webkit-ends.spec.ts
+
+diff --git a/.github/workflows/webkit.yml b/.github/workflows/webkit.yml
+new file mode 100644
+index 000000000..4ab78c843
+--- /dev/null
++++ b/.github/workflows/webkit.yml
+@@ -0,0 +1,41 @@
++# The end pages in WebKit beside Chromium, on claude/layout-fixes-20 only, by hand: comes off before the pull request.
++name: webkit
++on:
++  push:
++    branches: [claude/layout-fixes-20]
++concurrency:
++  group: webkit-${{ github.ref }}
++  cancel-in-progress: true
++permissions:
++  contents: read
++env:
++  E2E_PREBUILT: "1"
++  PLAYWRIGHT_HTML_OPEN: never
++  WRANGLER_SEND_METRICS: "false"
++jobs:
++  ends:
++    runs-on: ubuntu-24.04
++    container:
++      image: mcr.microsoft.com/playwright:v1.56.1-noble
++      options: --ipc=host
++    timeout-minutes: 25
++    env:
++      SHOTS: webkit-shots
++    steps:
++      - uses: actions/checkout@v7
++      - uses: actions/setup-node@v7
++        with:
++          node-version: 22
++          cache: npm
++      - run: npm ci
++      - run: npm run build -w maia-worker && (cd packages/app && npx vite build)
++      - run: npx playwright test e2e/webkit-ends.spec.ts --project phone --retries 0 --trace off --reporter=list
++        env:
++          HOME: /root
++      - if: ${{ always() }}
++        uses: actions/upload-artifact@v7
++        with:
++          name: webkit-ends
++          path: webkit-shots/
++          retention-days: 5
++          if-no-files-found: ignore
+diff --git a/e2e/webkit-ends.spec.ts b/e2e/webkit-ends.spec.ts
+new file mode 100644
+index 000000000..0b7e99c6e
+--- /dev/null
++++ b/e2e/webkit-ends.spec.ts
+@@ -0,0 +1,50 @@
++import { mkdirSync } from "node:fs";
++import { chromium, expect, test, webkit, type Browser } from "@playwright/test";
++
++/** The end pages this branch changes, in WebKit beside Chromium: the figures' sizes, the column's scale, Home. By hand only; comes off the branch. */
++const OUT = process.env.SHOTS || "webkit-shots";
++mkdirSync(OUT, { recursive: true });
++const path = process.env.E2E_CHROMIUM;
++const TOWER = ["tower-floor", "tower-loss-dough", "tower-win-ginger", "tower-party", "tower-climb-over"].flatMap((s) => [[320, 568], [340, 640], [360, 640], [390, 844], [820, 1106]].map(([w, h]) => [s, w!, h!, true] as const));
++const RAID = ["raid&boss=stranger&stand", "raid&boss=stranger&chat&stand", "raid&boss=stranger&chat"].flatMap((s) => [[360, 640, true], [1024, 768, true], [1366, 768, false], [1920, 1080, false]].map(([w, h, t]) => [s, w as number, h as number, t as boolean] as const));
++
++test("the end pages in WebKit and Chromium", async ({ baseURL }) => {
++  test.setTimeout(15 * 60_000);
++  const [cr, wk] = [await chromium.launch(path ? { executablePath: path } : {}), path ? await chromium.launch({ executablePath: path }) : await webkit.launch()];
++  const look = async (b: Browser, name: string, [scene, width, height, touch]: readonly [string, number, number, boolean]) => {
++    const ctx = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1, serviceWorkers: "block", baseURL });
++    await ctx.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
++    const page = await ctx.newPage();
++    await page.goto(`/?scene=${scene}`);
++    await page.locator(".es-duo, .rd-boss").first().waitFor({ timeout: 30_000 });
++    await page.waitForTimeout(2500);
++    const read = () => page.evaluate(() => {
++      const box = (s: string) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((n) => Math.round(n)); };
++      const zoom = (s: string) => { const e = document.querySelector(s); return e ? +(+getComputedStyle(e).zoom).toFixed(3) : null; };
++      const home = [...document.querySelectorAll(".es-screen .actions .btn")].map((e) => Math.round(e.getBoundingClientRect().bottom)).sort((a, b) => b - a)[0];
++      return { duo: zoom(".es-duo"), pawn: box(".es-pawn"), lineup: box(".es-lineup"), boss: box(".rd-boss"), column: zoom(".results-top"), home, sideways: document.documentElement.scrollWidth - innerWidth };
++    });
++    const seen = await read();
++    await page.screenshot({ path: `${OUT}/${scene.replace(/[&=]/g, "-")}-${width}-${name}.png` });
++    let old: unknown = null;
++    if (scene === "tower-floor" && width === 320) {
++      await page.addStyleTag({ content: ".es-duo { zoom: min(1, tan(atan2(100vw - 28px, 312px))) !important; }" });
++      old = await read();
++    }
++    await ctx.close();
++    return { seen, old };
++  };
++  const bad: string[] = [];
++  for (const c of [...TOWER, ...RAID].filter((c) => !process.env.ONLY || process.env.ONLY.split(",").includes(`${c[0]}-${c[1]}`))) {
++    const [a, b] = await Promise.all([look(cr, "chromium", c), look(wk, "webkit", c)]);
++    const at = `${c[0]} ${c[1]}x${c[2]}`;
++    console.log("L", at, "\n   chromium", JSON.stringify(a.seen), "\n   webkit  ", JSON.stringify(b.seen));
++    if (b.old) console.log("L CONTROL, the old formula at 320:", "\n   chromium", JSON.stringify(a.old), "\n   webkit  ", JSON.stringify(b.old));
++    for (const k of ["duo", "column"] as const) if (Math.abs((a.seen[k] ?? 0) - (b.seen[k] ?? 0)) > 0.01) bad.push(`${at}: ${k} ${a.seen[k]} / ${b.seen[k]}`);
++    for (const k of ["pawn", "lineup", "boss"] as const) for (const i of [2, 3]) if (Math.abs((a.seen[k]?.[i] ?? 0) - (b.seen[k]?.[i] ?? 0)) > 2) bad.push(`${at}: ${k}'s ${i === 2 ? "width" : "height"} ${a.seen[k]?.[i]} / ${b.seen[k]?.[i]}`);
++    if (b.seen.sideways > 0) bad.push(`${at}: scrolls sideways ${b.seen.sideways}`);
++  }
++  console.log("L DIFFERENT:", bad.length ? "\n   " + bad.join("\n   ") : "none");
++  await cr.close(); await wk.close();
++  expect(bad).toEqual([]);
++});
+-- 
+2.43.0
+
+From 51e42dba26bfdbd816ee48fa20bc2d88c536055d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:09:39 +0000
+Subject: [PATCH] Test tooling: WebKit without the Chromium launcher
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ .github/workflows/webkit.yml | 2 +-
+ e2e/webkit-ends.spec.ts      | 2 +-
+ playwright.webkit.config.ts  | 6 ++++++
+ 3 files changed, 8 insertions(+), 2 deletions(-)
+ create mode 100644 playwright.webkit.config.ts
+
+diff --git a/.github/workflows/webkit.yml b/.github/workflows/webkit.yml
+index 4ab78c843..7d9d86a25 100644
+--- a/.github/workflows/webkit.yml
++++ b/.github/workflows/webkit.yml
+@@ -29,7 +29,7 @@ jobs:
+           cache: npm
+       - run: npm ci
+       - run: npm run build -w maia-worker && (cd packages/app && npx vite build)
+-      - run: npx playwright test e2e/webkit-ends.spec.ts --project phone --retries 0 --trace off --reporter=list
++      - run: npx playwright test -c playwright.webkit.config.ts e2e/webkit-ends.spec.ts --project phone --retries 0 --trace off --reporter=list
+         env:
+           HOME: /root
+       - if: ${{ always() }}
+diff --git a/e2e/webkit-ends.spec.ts b/e2e/webkit-ends.spec.ts
+index 0b7e99c6e..e767cdc3f 100644
+--- a/e2e/webkit-ends.spec.ts
++++ b/e2e/webkit-ends.spec.ts
+@@ -38,7 +38,7 @@ test("the end pages in WebKit and Chromium", async ({ baseURL }) => {
+   for (const c of [...TOWER, ...RAID].filter((c) => !process.env.ONLY || process.env.ONLY.split(",").includes(`${c[0]}-${c[1]}`))) {
+     const [a, b] = await Promise.all([look(cr, "chromium", c), look(wk, "webkit", c)]);
+     const at = `${c[0]} ${c[1]}x${c[2]}`;
+-    console.log("L", at, "\n   chromium", JSON.stringify(a.seen), "\n   webkit  ", JSON.stringify(b.seen));
++    console.log("L", wk.browserType().name(), wk.version(), at, "\n   chromium", JSON.stringify(a.seen), "\n   webkit  ", JSON.stringify(b.seen));
+     if (b.old) console.log("L CONTROL, the old formula at 320:", "\n   chromium", JSON.stringify(a.old), "\n   webkit  ", JSON.stringify(b.old));
+     for (const k of ["duo", "column"] as const) if (Math.abs((a.seen[k] ?? 0) - (b.seen[k] ?? 0)) > 0.01) bad.push(`${at}: ${k} ${a.seen[k]} / ${b.seen[k]}`);
+     for (const k of ["pawn", "lineup", "boss"] as const) for (const i of [2, 3]) if (Math.abs((a.seen[k]?.[i] ?? 0) - (b.seen[k]?.[i] ?? 0)) > 2) bad.push(`${at}: ${k}'s ${i === 2 ? "width" : "height"} ${a.seen[k]?.[i]} / ${b.seen[k]?.[i]}`);
+diff --git a/playwright.webkit.config.ts b/playwright.webkit.config.ts
+new file mode 100644
+index 000000000..da1405f4c
+--- /dev/null
++++ b/playwright.webkit.config.ts
+@@ -0,0 +1,6 @@
++import { defineConfig } from "@playwright/test";
++import base from "./playwright.config.ts";
++
++/** The end pages in WebKit (.github/workflows/webkit.yml), without the config's Chromium launcher, which would start for WebKit too. */
++const { launchOptions: _chromium, ...use } = base.use as Record<string, unknown>;
++export default defineConfig({ ...base, use, projects: [{ name: "phone", use: {} }] });
+-- 
+2.43.0
+
+From 13c0d4830be5f771f6ef9e4d0ae69e9edfec3125 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:18:05 +0000
+Subject: [PATCH] The WebKit test tooling comes off the branch
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtB1ifpcbGdsrLA9EN
+---
+ .github/workflows/webkit.yml | 41 -----------------------------
+ e2e/webkit-ends.spec.ts      | 50 ------------------------------------
+ playwright.webkit.config.ts  |  6 -----
+ 3 files changed, 97 deletions(-)
+ delete mode 100644 .github/workflows/webkit.yml
+ delete mode 100644 e2e/webkit-ends.spec.ts
+ delete mode 100644 playwright.webkit.config.ts
+
+diff --git a/.github/workflows/webkit.yml b/.github/workflows/webkit.yml
+deleted file mode 100644
+index 7d9d86a25..000000000
+--- a/.github/workflows/webkit.yml
++++ /dev/null
+@@ -1,41 +0,0 @@
+-# The end pages in WebKit beside Chromium, on claude/layout-fixes-20 only, by hand: comes off before the pull request.
+-name: webkit
+-on:
+-  push:
+-    branches: [claude/layout-fixes-20]
+-concurrency:
+-  group: webkit-${{ github.ref }}
+-  cancel-in-progress: true
+-permissions:
+-  contents: read
+-env:
+-  E2E_PREBUILT: "1"
+-  PLAYWRIGHT_HTML_OPEN: never
+-  WRANGLER_SEND_METRICS: "false"
+-jobs:
+-  ends:
+-    runs-on: ubuntu-24.04
+-    container:
+-      image: mcr.microsoft.com/playwright:v1.56.1-noble
+-      options: --ipc=host
+-    timeout-minutes: 25
+-    env:
+-      SHOTS: webkit-shots
+-    steps:
+-      - uses: actions/checkout@v7
+-      - uses: actions/setup-node@v7
+-        with:
+-          node-version: 22
+-          cache: npm
+-      - run: npm ci
+-      - run: npm run build -w maia-worker && (cd packages/app && npx vite build)
+-      - run: npx playwright test -c playwright.webkit.config.ts e2e/webkit-ends.spec.ts --project phone --retries 0 --trace off --reporter=list
+-        env:
+-          HOME: /root
+-      - if: ${{ always() }}
+-        uses: actions/upload-artifact@v7
+-        with:
+-          name: webkit-ends
+-          path: webkit-shots/
+-          retention-days: 5
+-          if-no-files-found: ignore
+diff --git a/e2e/webkit-ends.spec.ts b/e2e/webkit-ends.spec.ts
+deleted file mode 100644
+index e767cdc3f..000000000
+--- a/e2e/webkit-ends.spec.ts
++++ /dev/null
+@@ -1,50 +0,0 @@
+-import { mkdirSync } from "node:fs";
+-import { chromium, expect, test, webkit, type Browser } from "@playwright/test";
+-
+-/** The end pages this branch changes, in WebKit beside Chromium: the figures' sizes, the column's scale, Home. By hand only; comes off the branch. */
+-const OUT = process.env.SHOTS || "webkit-shots";
+-mkdirSync(OUT, { recursive: true });
+-const path = process.env.E2E_CHROMIUM;
+-const TOWER = ["tower-floor", "tower-loss-dough", "tower-win-ginger", "tower-party", "tower-climb-over"].flatMap((s) => [[320, 568], [340, 640], [360, 640], [390, 844], [820, 1106]].map(([w, h]) => [s, w!, h!, true] as const));
+-const RAID = ["raid&boss=stranger&stand", "raid&boss=stranger&chat&stand", "raid&boss=stranger&chat"].flatMap((s) => [[360, 640, true], [1024, 768, true], [1366, 768, false], [1920, 1080, false]].map(([w, h, t]) => [s, w as number, h as number, t as boolean] as const));
+-
+-test("the end pages in WebKit and Chromium", async ({ baseURL }) => {
+-  test.setTimeout(15 * 60_000);
+-  const [cr, wk] = [await chromium.launch(path ? { executablePath: path } : {}), path ? await chromium.launch({ executablePath: path }) : await webkit.launch()];
+-  const look = async (b: Browser, name: string, [scene, width, height, touch]: readonly [string, number, number, boolean]) => {
+-    const ctx = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1, serviceWorkers: "block", baseURL });
+-    await ctx.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+-    const page = await ctx.newPage();
+-    await page.goto(`/?scene=${scene}`);
+-    await page.locator(".es-duo, .rd-boss").first().waitFor({ timeout: 30_000 });
+-    await page.waitForTimeout(2500);
+-    const read = () => page.evaluate(() => {
+-      const box = (s: string) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((n) => Math.round(n)); };
+-      const zoom = (s: string) => { const e = document.querySelector(s); return e ? +(+getComputedStyle(e).zoom).toFixed(3) : null; };
+-      const home = [...document.querySelectorAll(".es-screen .actions .btn")].map((e) => Math.round(e.getBoundingClientRect().bottom)).sort((a, b) => b - a)[0];
+-      return { duo: zoom(".es-duo"), pawn: box(".es-pawn"), lineup: box(".es-lineup"), boss: box(".rd-boss"), column: zoom(".results-top"), home, sideways: document.documentElement.scrollWidth - innerWidth };
+-    });
+-    const seen = await read();
+-    await page.screenshot({ path: `${OUT}/${scene.replace(/[&=]/g, "-")}-${width}-${name}.png` });
+-    let old: unknown = null;
+-    if (scene === "tower-floor" && width === 320) {
+-      await page.addStyleTag({ content: ".es-duo { zoom: min(1, tan(atan2(100vw - 28px, 312px))) !important; }" });
+-      old = await read();
+-    }
+-    await ctx.close();
+-    return { seen, old };
+-  };
+-  const bad: string[] = [];
+-  for (const c of [...TOWER, ...RAID].filter((c) => !process.env.ONLY || process.env.ONLY.split(",").includes(`${c[0]}-${c[1]}`))) {
+-    const [a, b] = await Promise.all([look(cr, "chromium", c), look(wk, "webkit", c)]);
+-    const at = `${c[0]} ${c[1]}x${c[2]}`;
+-    console.log("L", wk.browserType().name(), wk.version(), at, "\n   chromium", JSON.stringify(a.seen), "\n   webkit  ", JSON.stringify(b.seen));
+-    if (b.old) console.log("L CONTROL, the old formula at 320:", "\n   chromium", JSON.stringify(a.old), "\n   webkit  ", JSON.stringify(b.old));
+-    for (const k of ["duo", "column"] as const) if (Math.abs((a.seen[k] ?? 0) - (b.seen[k] ?? 0)) > 0.01) bad.push(`${at}: ${k} ${a.seen[k]} / ${b.seen[k]}`);
+-    for (const k of ["pawn", "lineup", "boss"] as const) for (const i of [2, 3]) if (Math.abs((a.seen[k]?.[i] ?? 0) - (b.seen[k]?.[i] ?? 0)) > 2) bad.push(`${at}: ${k}'s ${i === 2 ? "width" : "height"} ${a.seen[k]?.[i]} / ${b.seen[k]?.[i]}`);
+-    if (b.seen.sideways > 0) bad.push(`${at}: scrolls sideways ${b.seen.sideways}`);
+-  }
+-  console.log("L DIFFERENT:", bad.length ? "\n   " + bad.join("\n   ") : "none");
+-  await cr.close(); await wk.close();
+-  expect(bad).toEqual([]);
+-});
+diff --git a/playwright.webkit.config.ts b/playwright.webkit.config.ts
+deleted file mode 100644
+index da1405f4c..000000000
+--- a/playwright.webkit.config.ts
++++ /dev/null
+@@ -1,6 +0,0 @@
+-import { defineConfig } from "@playwright/test";
+-import base from "./playwright.config.ts";
+-
+-/** The end pages in WebKit (.github/workflows/webkit.yml), without the config's Chromium launcher, which would start for WebKit too. */
+-const { launchOptions: _chromium, ...use } = base.use as Record<string, unknown>;
+-export default defineConfig({ ...base, use, projects: [{ name: "phone", use: {} }] });
 -- 
 2.43.0
 
