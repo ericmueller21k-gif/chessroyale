@@ -1826,17 +1826,19 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   claude/dispute-won, `briefs/dispute-won.md`; needed before `PAYMENTS.live`; full lane, second person reads it). **Open PRs:** #1839 (party floor, targeted),
   **#1840** (trade check, full-e2e, 9e69f489e; both reads passed: merge on green with 0 flaky; author session_01JuCWRs1ic9CAtvob3dcFb1 idle until then).
   The test sales need no new tool: Refund everything on the Payments tab, while the test key is still in.
-- **Dec 25, 21:05Z:** #1839 merged (cdfbea3e4) and live. #1841 (sign-in: no "reload" over a typed code) open. **Languages:** claude/languages-in 7027b29a9 looked at
+- **Dec 25, 20:58Z:** #1839 merged (cdfbea3e4) and live. #1841 (sign-in: no "reload" over a typed code) open. **Languages:** claude/languages-in 7027b29a9 looked at
   (five sheets fine). Asked of its helper: the Install note a line shorter on computers, the 8 trade-check lines after #1840 merges, `server.signInToPlay` corrected. **Waits for Eric's
   yes:** one added line in `e2e/languages.spec.ts` `accountCard` (`scrollTo(0, 0)` before measuring): "Set a password" and "Confirm your email" are red in de/ru only because
   shorter words above them scroll the page differently; his rule allows shorter words. Order: #1840, then languages.
-- **Dec 25, 21:10Z:** the won chargeback is **built** (claude/dispute-won 501174317, `pr-body-dispute-won.md`; pictures looked at) and with a second reader (`briefs/review-dispute-won.md`,
+- **Dec 25, 21:00Z:** the won chargeback is **built** (claude/dispute-won 501174317, `pr-body-dispute-won.md`; pictures looked at) and with a second reader (`briefs/review-dispute-won.md`,
   session titled "Second read: a chargeback that's won"). No PR yet: it conflicts with #1840 in `payments-admin.ts`, so after #1840 its author (session_01JuCWRtfM4C5Ys4Qhk4oSjJ) merges
   main and fixes what the reader finds, then the PR opens with full-e2e. By hand still: the 7-year bar on an erased account's email after a won dispute.
-- **Dec 25, 21:30Z, MAIN IS RED (one retry on ce63402b9, friends.spec.ts:687): cause read, not the game's.** A test's random name ending ("j4p8") was refused by the name filter. Fix is in **#1841**
+- **Dec 25, 21:08Z, MAIN IS RED (one retry on ce63402b9, friends.spec.ts:687): cause read, not the game's.** A test's random name ending ("j4p8") was refused by the name filter. Fix is in **#1841**
   (four spots use `plainTag`); #1841 merges first, then #1840. `town-chat.spec.ts`'s own line waits with the guard fixes (`briefs/town-chat-tag.patch.md`).
-- **Dec 25, 21:35Z:** the won chargeback's second read (session_01JuCWRv91yK3tPKbBfekDGy) says "merge after these": six fixes sent to its author, then a delta read by the same reader.
+- **Dec 25, 21:10Z:** the won chargeback's second read (session_01JuCWRv91yK3tPKbBfekDGy) says "merge after these": six fixes sent to its author, then a delta read by the same reader.
   **Languages** at f8ce68ad4 (Install note, the added guard screen, `server.signInToPlay`): waits for Eric's yes on `accountCard` and for #1840 (then its helper adds the 8 lines).
+- **Dec 25, 21:18Z:** #1840's full run failed one of its own tests on both tries (`trades.spec.ts:113`, the card under the bar on the small phone): with its author (session_01JuCWRs1ic9CAtvob3dcFb1).
+  Then main (with #1841) goes in and one new full run. After it merges: tell the languages helper (8 lines) and the won chargeback's author (merge main).
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
