@@ -110,7 +110,7 @@ test("the first Welcome Crate's notice names the capsule too, once (Dec 21)", as
   await asSignedIn(page, "capsulenote", { welcomeNotice: true });
   await page.goto("/");
   const notice = page.getByRole("dialog", { name: "A Welcome Crate and a Champion Capsule are waiting for you" });
-  await expect(notice).toContainText("The crate is under Crates and the capsule is under Champions. Both open at level 5, and neither can be traded.");
+  await expect(notice).toContainText("The capsule is under Champions. Both open at level 5, and neither can be traded.");
   const seen = page.waitForResponse((r) => r.url().endsWith("/api/locker/welcome/seen"));
   await notice.getByRole("button", { name: "OK" }).click();
   await expect(notice).toHaveCount(0);

@@ -281,7 +281,7 @@ export const GOODBYE_LINES: Readonly<Record<string, readonly string[]>> = {
   clown: ["That was a blast! Honk honk, come back anytime!", "Honk! Come back for the next show!", "Ta-da! The tent's always open."],
   grex: ["That was hot! Come back and play again soon!", "Stay toasty. Come back soon!", "Good game! Bring a cool head next time."],
   hollow: ["Good game. The dark will keep your seat warm.", "The lights come back on. For now.", "Come back, and bring a light."],
-  bigboy: ["That was fun! Big boy wants a rematch. Come back!", "Nap time for Big boy. Come back!", "Bye bye! Play again, pretty please!"],
+  bigboy: ["That was fun! Big boy wants a rematch. Come back!", "Nap time for Big Boy. Come back!", "Bye bye! Play again, pretty please!"],
   sawyer: ["Good game. Come back, the table will hold up.", "Plans change. Come back and see the next one.", "Good work today. Keep measuring."],
   pig: ["That was fun, partner. Come back anytime!", "Yeehaw! Ride on back soon.", "Watch the fence on the way out, partner."],
   alfil: ["Good game! The Pyramid door stays open for you.", "The old elephant never forgets. Come back.", "Good game. Watch your step on the way out."],

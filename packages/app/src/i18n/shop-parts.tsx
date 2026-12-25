@@ -105,8 +105,9 @@ export function bonusOddsWords(crates: number, chance: number = CRATE_BONUS.chan
 }
 /** "Babur's" in English ("Puddles'" after an s); elsewhere the name as it is, for the sentence to say whose. */
 export const whose = (name: string): string => (lang() !== "en" ? name : name.endsWith("s") ? `${name}'` : `${name}'s`);
-/** An etching's odds from a crate (core's crateEtchingOddsLine). */
-export function etchingOdds(): string {
+/** An etching's odds from a crate (core's crateEtchingOddsLine); a crate with a board in it says a board never has one (core forgeBlock). */
+export function etchingOdds(crate?: { items: readonly string[] }): string {
   const one = (x: number) => percent(Number((x * 100).toFixed(2)));
-  return t("crates.etchingOdds", { chance: one(TRACKERS.crateChance), tiers: ETCH_TIERS.map((x) => `${t(`scoresheets.tier.${x}`)} ${one(tierChance(x))}`).join(", ") });
+  const boards = crate?.items.some((i) => itemDef(i)?.slot === "board") ? ` ${t("crates.etchingNoBoards")}` : "";
+  return t("crates.etchingOdds", { chance: one(TRACKERS.crateChance), tiers: ETCH_TIERS.map((x) => `${t(`scoresheets.tier.${x}`)} ${one(tierChance(x))}`).join(", ") }) + boards;
 }

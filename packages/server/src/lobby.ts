@@ -50,6 +50,7 @@ import {
   maskedFen,
   toSan,
   loggedMoves,
+  noteMissed,
   noteMoves,
   roundDecided,
   type MovesLog,
@@ -1730,14 +1731,31 @@ export class LobbyCore {
     this.sendTally(id);
   }
 
+  /** A player's own judged moves so far (a device keeps them from the reveals: back in the match, or after a turn with none). */
+  private sendMoves(playerId: string) {
+    const mine = loggedMoves(this.r.moves, playerId);
+    if (mine.length) this.send(playerId, { t: "myMoves", moves: mine, upTo: this.r.moves!.upTo }, false);
+  }
+
+  /** Lost on time with nobody's move in: the turn is in everyone's own moves, for the result's review only (nothing counts or scores it). */
+  private missedAsLost() {
+    const { stage, round } = this.runner!.state;
+    const log = (this.r.moves ??= { boards: [], by: {}, upTo: this.r.round!.key });
+    for (const [boardId, ids] of this.runner!.groups) {
+      const people = ids.filter((id) => !!this.human(id) && !this.human(id)!.resident);
+      if (noteMissed(log, stage, round, this.runner!.boards.get(boardId)!.fen, people, this.settings.missedMoveScore)) this.r.movesV = (this.r.movesV ?? 0) + 1;
+    }
+    log.upTo = this.r.round!.key;
+    for (const h of this.r.humans) this.sendMoves(h.id);
+  }
+
   /** Sends a (re)connected player everything they need: welcome, lobby, their moves so far, the current phase, any host work. */
   resendTo(playerId: string) {
     const h = this.human(playerId);
     if (!h) return;
     this.io.send(playerId, { t: "welcome", playerId, token: h.token, code: this.r.code });
     this.io.send(playerId, this.lobbyMessage("all"));
-    const mine = loggedMoves(this.r.moves, playerId);
-    if (mine.length) this.send(playerId, { t: "myMoves", moves: mine, upTo: this.r.moves!.upTo }, false);
+    this.sendMoves(playerId);
     this.resendPhase(playerId);
     this.resendExtraTime(playerId);
     if (playerId === this.r.hostId) this.resendHostWork();
@@ -3513,7 +3531,13 @@ export class LobbyCore {
    * (nextRound: his blizzard's scene on every screen, then the results with `timeout`).
    */
   private matchClockEnd() {
-    const runner = this.runner!;
+    // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
+    this.runner!.syncMatchClock(this.io.now());
+    this.lostOnTime();
+  }
+
+  /** The bank is empty, so the battle is lost: whatever was waiting is dropped, and it finishes now. */
+  private lostOnTime() {
     this.r.bossKey = undefined;
     this.r.bossCheck = undefined;
     this.r.bossPending = undefined;
@@ -3523,8 +3547,6 @@ export class LobbyCore {
     this.r.scoreRequest = null;
     this.r.refScore = undefined;
     this.r.timer = null;
-    // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
-    runner.syncMatchClock(this.io.now());
     this.nextRound();
   }
 
@@ -4435,7 +4457,15 @@ export class LobbyCore {
     if (!this.roundDone() && this.extendForExtraTime()) return;
     // (The battle's one clock out and no move in: lost on time now, with nothing to score.)
     const clockEnd = this.runner.matchClockEndsAt();
-    if (clockEnd !== null && this.io.now() >= clockEnd && !this.r.humans.some((h) => this.doneThisRound(h.id))) return this.matchClockEnd();
+    if (clockEnd !== null && this.io.now() >= clockEnd && !this.r.humans.some((h) => this.doneThisRound(h.id))) {
+      this.missedAsLost();
+      return this.matchClockEnd();
+    }
+    // (As much for the bank of any boss battle: a party's, Santa's match. Dec 24.)
+    if (this.runner.boss && this.io.now() >= this.r.round.deadline && !this.r.humans.some((h) => this.doneThisRound(h.id)) && this.runner.loseOnTime(!!this.r.party)) {
+      this.missedAsLost();
+      return this.lostOnTime();
+    }
     if (this.r.round.extra) this.runner.spendExtraTimes(this.r.round.extra);
     this.r.phase = "scoring";
     // (Each person's own moves (XP's minimum and the daily reward's, boss tokens, the Welcome Crate): every turn they took, a pick
@@ -4673,6 +4703,11 @@ export class LobbyCore {
       this.broadcast({ t: "final", final: runner.finalView(last, out)!, standings: st, slots: this.slots() });
       this.setTimer("afterReveal", this.io.now() + FINAL_SHOW_MS + (out.length ? FINAL_CUT_MS : 0));
       return;
+    }
+    // (The bank ran out on this turn with someone's move in: it isn't played, so there is no reveal of it to wait for. Dec 24.)
+    if (runner.bossOutOfTime()) {
+      for (const h of this.r.humans) this.sendMoves(h.id);
+      return this.lostOnTime();
     }
     this.r.phase = "reveal";
     if (this.settings.mode === "crowd" && report.boards[0]) this.noteLiveVotes(report.boards[0]);

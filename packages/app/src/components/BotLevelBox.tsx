@@ -71,7 +71,6 @@ export function BotLevelBox({ rating, onStart, onClose }: { rating: number | nul
           <h2 id="bl-title" class="qo-title bl-title">
             {t("home.botLevel")}
           </h2>
-          <span class="qo-when">{t("home.botLevelAbout")}</span>
         </header>
         <div class="bl-rows" role="radiogroup" aria-labelledby="bl-title">
           {rows.map((r) => (

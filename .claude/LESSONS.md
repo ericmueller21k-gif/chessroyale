@@ -777,6 +777,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
 - **What the player is waiting for never waits for an engine's answer that can't change it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-clock-ran-out-then-20-seconds-of-nothing-dec-22-2026)):
   a turn with no move in it is ended, not scored. A test of a timed ending runs with the engine silent too (`hold.on`), not only with one that answers at once.
+  The same loss on every path (Dec 24, [story](../docs/decisions/2026-12-24-dead-time.md)): solo, party and refereed match each get that test.
+- **A copy kept for speed never outlives a moment a countdown points at** (Dec 24, the same story): near the moment it's kept as briefly as while it runs.
 - **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
   a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.
 - **A limit in a boss's rules is held by the shared code, and its test plays past it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-two-avalanches-were-six-dec-22-2026)):
@@ -808,3 +810,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Finding nothing is an answer to keep, and art is drawn ahead for the next moment only** (Dec 24, [story](../docs/decisions/2026-12-24-no-place-searched-once.md)):
   what's looked for on a timer remembers that it found nothing, with all it read, until that changes. Count the frames a warm-up draws: only what the next
   moment can show. A change to a boss's figure, words or warm-up runs his `@perf` test, before and after: CI never does.
+- **What shows is in its place already** (Dec 24, [story](../docs/decisions/2026-12-24-card-in-place.md#the-story)):
+  a thing placed by a frame loop is placed in a layout effect as it opens too. An effect can run before the next frame (after 35 ms), so nothing may
+  count on a frame having been drawn. To see such a fault, slow the browser (`Emulation.setCPUThrottlingRate`, 3); a busy machine didn't show it.

@@ -124,7 +124,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     away says so on top (`.fd-notice`, its X); `screens/CrowdParty.tsx`) and **Bots** (you and 99 bots in your
     browser: PLAY opens **the Bot level box**, [2026-11-09-home-modes-bot-level.md](../decisions/2026-11-09-home-modes-bot-level.md):
     My level, Very easy … Very hard, Random, each with its average; OK greyed until a pick, remembered on the device, `BOT_LEVELS`;
-    `components/BotLevelBox.tsx`), each a title and a sub line, three equal buttons in the 44 px row (Bots off has no button since
+    `components/BotLevelBox.tsx`), each its title only (the line above PLAY says what each does), three equal buttons in the 44 px row (Bots off has no button since
     Nov 9; a stored "botsoff", a test's, still queues people only); Squads' **Solo queue**, **Party** ([squads.md](squads.md); Party
     opens the party sheet at once, and PLAY opens it again while Party is picked; its line "Queue with up to 3 friends") and **Bots**, greyed ("Soon") until its server part;
     for 1 v 1 (always people) your rank as the end page's row since Dec 13 (Eric: mockup B, "same component as the end screen's";
@@ -461,7 +461,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   [docs/decisions/2026-10-15-settings-overhaul.md](../decisions/2026-10-15-settings-overhaul.md); as of Dec 6): THE APP (install,
   Nov 20) · THEME · SOUND (sound on or off, Music, Vibration, Move, Capture and Reveal sound) · BOARD (Board colors, Animations, Motion
   trail, Premoves, Arrows and highlights) · 1 V 1 (Show my flag, Country; Dec 6, [accounts.md](accounts.md)) · SQUADS (Quick board
-  jump) · CHAT (typed chat's opt-in) · QUICK CHAT · FRIENDS (`FriendSettings`) · HOW TO PLAY (the HunChess Handbook, with the privacy
+  jump) · CHAT (typed chat's opt-in and quick chat) · FRIENDS (`FriendSettings`) · HOW TO PLAY (the HunChess Handbook, with the privacy
   policy and terms in it since Dec 1) · HELP (the feedback sheet) · ACCOUNT · EMAIL (account and game updates; events, sponsors and offers) · **TESTING**, shown only
   to admins (`profile.admin`, ADMIN_EMAILS). Gone the same
   day: the pre-game votes' switch (always on; `?augments=0` is a test switch), Classic's
@@ -571,7 +571,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 | Server: profiles, results, the API | `packages/server/src/accounts.ts`, `api.ts` |
 | Server: the live line | `packages/server/src/live-hub.ts`, `live.ts`, `presence.ts` |
 | What a profile works out (ranks, percentiles) | `packages/core/src/profile.ts` |
-| Styles | `packages/app/src/styles.css` (the front door's sections) |
+| Styles | `packages/app/src/styles.css` (the front door's sections); every window's ✕ and page's Back is `.fd-icon-btn`/`.fd-back`, a page's title 17 px, and the main button's color `--main`/`--main-ink` ([one look](../decisions/2026-12-24-same-parts.md)) |
 
 ## Settings
 

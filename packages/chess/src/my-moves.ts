@@ -105,6 +105,14 @@ export function noteMoves(log: MovesLog, stage: number, round: number, boards: R
   return added;
 }
 
+/** A turn nobody moved on as the battle was lost on time: in the log for each of `ids` as a miss that was never scored (so no best move yet). */
+export function noteMissed(log: MovesLog, stage: number, round: number, fen: string, ids: readonly string[], roundScore: number): boolean {
+  if (!ids.length) return false;
+  const at = log.boards.push({ stage, round, fen }) - 1;
+  for (const id of ids) (log.by[id] ??= []).push({ at, move: null, loss: null, roundScore });
+  return true;
+}
+
 /** One player's own moves from the log, in order. */
 export function loggedMoves(log: MovesLog | undefined, id: string): MoveRecord[] {
   return (log?.by[id] ?? []).map(({ at, ...own }) => {
