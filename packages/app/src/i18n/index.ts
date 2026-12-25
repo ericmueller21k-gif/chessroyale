@@ -1,5 +1,4 @@
-import { APP_CACHE } from "@chessroyale/core";
-import { chunk, MINE } from "../stale.ts";
+import { afresh, chunk } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
 /**
@@ -104,23 +103,12 @@ export function dec(n: number, places = 1): string {
 
 const read = async (folder: string, code: Lang, into: Words): Promise<void> => {
   const load = files[`${folder}/${code}.json`];
-  if (load) Object.assign(into, (await chunk(load()).catch((e: unknown) => (code === "en" ? afresh(folder, e) : Promise.reject(e)))).default);
+  if (load) Object.assign(into, (await chunk(load()).catch((e: unknown) => again(folder, code, e))).default);
 };
-/**
- * English words that didn't load, asked for by another address (version.json has the file's name): an older browser, Safari too, keeps a
- * failed file until the page loads again, so asking for the same one again never got it (Dec 24: a sheet's Try again did nothing there).
- * Still nothing: the failure as it was.
- */
-async function afresh(folder: string, failed: unknown): Promise<{ default: Words }> {
-  try {
-    const res = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(APP_CACHE.staleCheckMs) });
-    const now = (await res.json()) as { version?: string; english?: Record<string, string> };
-    // (Another build's words could be other texts than this page's: a deploy is stale.ts's to answer.)
-    const file = now.version === MINE ? now.english?.[folder.slice(2)] : undefined;
-    if (file) return (await import(/* @vite-ignore */ `${file}?again=${Date.now()}`)) as { default: Words };
-  } catch {
-    // (No answer, or the file fails again.)
-  }
+/** English words that didn't load, asked for by another address (Dec 24: a sheet's Try again did nothing in an older browser). Still nothing: the failure as it was. */
+async function again(folder: string, code: Lang, failed: unknown): Promise<{ default: Words }> {
+  const words = code === "en" ? await afresh<{ default: Words }>((names) => names.english?.[folder.slice(2)]) : null;
+  if (words) return words;
   throw failed;
 }
 /** (A translation that won't load leaves the English.) */

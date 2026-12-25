@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { START_FEN } from "@chessroyale/chess";
-import { estimateRating, openRating } from "@chessroyale/core";
+import { estimateRating, openRating, ownMoves } from "@chessroyale/core";
 import { bossEndAlone } from "../src/game.ts";
 import { NetMatch } from "../src/net.ts";
 
@@ -152,6 +152,17 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
     // Fewer than this page has (a match that began before the server kept them): this page's stay.
     tell({ t: "myMoves", moves: [before], upTo: "k2" });
     expect(m.moves).toHaveLength(2);
+  });
+
+  it("the turn missed as a battle is lost on time was never scored: this device finds its best move for the review, and it counts for nothing (Dec 24)", async () => {
+    const engine = { topMoves: async () => [{ move: "e2e4", expected: 0.5 }] };
+    const m = new NetMatch("TEST", "Ann", async () => [engine as never]);
+    const missed = { stage: 0, round: 0, fen: START_FEN, move: null, san: "—", loss: null, roundScore: -25 };
+    (m as unknown as { onMessage(x: object): void }).onMessage({ now: Date.now(), t: "myMoves", moves: [missed], upTo: "k1" });
+    expect(m.moves).toEqual([missed]);
+    await vi.waitFor(() => expect(m.moves).toEqual([{ ...missed, bestMove: "e2e4" }]));
+    expect(ownMoves(m.moves)).toBe(0);
+    expect(openRating(m.moves, null)).toBeNull();
   });
 
   it("Est. rating is the same after a reload, and is the estimate from every move when a reveal doesn't say (an older server; Dec 24)", () => {

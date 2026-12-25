@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BOSS_ROSTER, KING_SPEECH, type PowerEventKind } from "@chessroyale/core";
 import { setChampion } from "../src/champion-on.ts";
 import { POWER_REACTS, doReact, mayReact, noteMove, notePowers, planReact, reactTo } from "../src/champion-reacts.ts";
+import "../src/characters/champions-all.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId, type ChampionVoice } from "../src/characters/champion-voices.ts";
 import { KING_POWER_LINES } from "../src/characters/king-power-lines.ts";
 import { bossMomentKinds } from "../src/components/BossPowers.tsx";

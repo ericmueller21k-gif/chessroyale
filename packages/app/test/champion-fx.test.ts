@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { KING_COMMAND } from "@chessroyale/chess";
 import { setChampion } from "../src/champion-on.ts";
 import { FX_MS, KING_FX, type ChampionFx, type FxAt, type Xy } from "../src/characters/champion-fx.tsx";
-import { CHAMPIONS, championFx } from "../src/characters/champions.ts";
+import { CHAMPIONS } from "../src/characters/champions-all.ts";
+import { championFx } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../src/characters/champion-voices.ts";
 import { shapes, type Shape } from "./fx-shapes.ts";
 
@@ -66,7 +67,7 @@ describe("the slot for a champion's effects (Eric, Dec 21)", () => {
   it("one that throws gives way to the God King's for the page, without an error", async () => {
     vi.resetModules();
     const on = await import("../src/champion-on.ts");
-    const all = await import("../src/characters/champions.ts");
+    const all = { ...(await import("../src/characters/champions.ts")), ...(await import("../src/characters/champions-all.ts")) };
     on.setChampion("storm-wizard");
     Object.assign(all.CHAMPIONS["storm-wizard"], {
       fx: {

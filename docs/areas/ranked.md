@@ -73,7 +73,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   account's name through the name filter, the locker's look, the rank, the hidden rating) and makes a ticket; one ticket
   per account (a second tab or device is the same ticket, also while it's being seated, and an account never meets
   itself; Dec 3: while the account's last game is still open, a first ask is refused with "You're already in a 1 v 1 game. Finish it
-  before you start another one.", [matchmaking.md](matchmaking.md)). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
+  before you start another one.", [matchmaking.md](matchmaking.md); the very search it was paired on, its answer lost, is given it again, `pairedBy`). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
   until paired, then `{ code }`. Pairs: the longest wait first, with the closest hidden rating within
   `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of the two deviations (as they
   stand that day), at most `maxRange` (`RANKED_1V1.match`: 100, +10 a second, +1 × deviation, 1000; so two players in
@@ -122,7 +122,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     the "Expanding the search" box (Keep waiting, or a bot). The search starts only once the stage can be drawn (the match's chunk
     loaded: App.tsx `searchOnceDrawn`, Dec 21, [2026-12-21-duel-search-after-stage.md](../decisions/2026-12-21-duel-search-after-stage.md)),
     so a player who meets a waiting opponent at once still sees the whole versus moment;
-  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"); as the
+  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"; loaded again at the
+    game's address, no words, their room kept, Dec 24: `snap.back`); as the
     versus moment starts the opponent's pawn drops onto it (0.42 s), their name and rank rise in under it, "VS" pops in
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board
     (the bot game: the same, with the bot's pawn);
@@ -164,6 +165,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     in), at most `joinSeconds` (10), or it's called off ("no_show", nothing recorded);
   - **the way back** (Dec 24): this device keeps the game's code (`brc.1v1.current`, duel.ts `keptDuel`) from its first word to its end, a
     resign or a leave, so the app opened at `/` goes back into it (`duelRejoin`, App.tsx; its status asked first). Newest game wins;
+    The account not loading shows home, as with no game kept; come late, it takes you in only from an idle home (App.tsx `homeIdle`).
   - **versus** (`versusMs`, 2.5 s): the "found" moment on the stage (above): both players' pawns, names and ranks;
   - **the vote** (`voteSeconds`, 10; Eric, Nov 25, was 5): three zones on the game's own board (ranks 4 and 5; Bullet, Blitz, Rapid left to
     right from either side), each player's dressed pawn off the grid on their own side's line between their second and
@@ -220,7 +222,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   which a browser can take minutes to notice. While linked and on screen the app pings (`DUEL_PING`) every `pingEveryMs` (5 s), with each move,
   and at once when the page comes back; the game object answers through the runtime's auto-response (`setWebSocketAutoResponse`: no wake, no
   socket limit). A ping with nothing heard back for `deadAfterMs` (10 s) drops the socket and reconnects as above (tests: `duel.test.ts` "a
-  silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). No lag compensation: the server times each move as it
+  silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online or the page comes back; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). **Pressed as it drops** (Dec 24,
+  [decision](../decisions/2026-12-24-pressed-offline.md)): a vote pick, Resign, a draw offer or its answer goes again once it's back
+  (`askAgain`; an offer only if one may still be made), Resign after the screen has gone too (`partingWord`), and a search's ask unanswered
+  for `askMs` is made again (at most `askMaxMs`); coming back in first takes the Resign back (tests: `duel-drops.test.ts`, `parting-word.test.ts`). No lag compensation: the server times each move as it
   arrives. **Premoves** (chess.com's, the board's own: [board.md](board.md), "Arrows, highlights and premoves"): sent as
   an ordinary move the moment your turn shows, so the clock charges one the time from your opponent's move reaching the
   server to yours reaching it, about a round trip (chess.com charges 0.1 s); the bot game, on the device, about a frame.
@@ -258,7 +263,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     paired (its wait for the range counts from when the delay ends, Dec 3: `PAIR_BY_RATING`); 5+: 5 minutes (`delayed`), and home's note says "Finish ranked games to clear your leaves."; 8+ (`lockAt`): 1 v 1 locked
     `lockHours` (24) from the latest mark. Not built yet: the second 8+ in a season (7 days and a fair-play case: phases S1
     and A1);
-  - **The queue** (`index.ts`'s `/api/1v1/play`, first ask): a lockout is refused (403 `{ message, lockedUntil, lock }`); the
+  - **The queue** (`index.ts`'s `/api/1v1/play`, first ask): a lockout is refused (403 `{ message, lockedUntil, lock }`; home counts it by the server's clock, `now` in `/api/me`, Dec 24); the
     delayed queue gives the ticket `notBefore`, which `PAIR_BY_RATING` won't pair before (the ticket keeps its place), and
     the "still looking" answers carry `delayMs`. Every later ask (with its ticket) reads the standing again (`QueueCore.restrict`):
     a lockout takes the ticket out of line (the same 403), the delayed queue sets `notBefore` once. An ask answered with the

@@ -40,7 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, coversMore, overChat, overHard, pageEdges, placeBubble, placeSize, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
+import { awayFigure, coversMore, nowhere, overChat, overHard, pageEdges, placeBubble, placeSize, stillFits, wordsHead, type Box, type Place, type Search } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -546,6 +546,8 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
   const [fit, setFit] = useState<{ step: number; dx: number; dy: number }>({ step: 0, dx: 0, dy: 0 });
   useLayoutEffect(() => {
     if (!speaker) return;
+    // (This line's searches that found no place: speech-place.ts `searchOnce`.)
+    const known = new Map<string, Search>();
     const apply = (p: Placing, e: HTMLElement) => {
       placedRef.current = p;
       if (lineKey) keepPlacing(lineKey, p);
@@ -598,9 +600,12 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
         if (held && !overChat(e, box)) return true;
         if (!held && stillFits(e, box, head, cur.place, away) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return true;
       }
-      const res = ownSize(e, () => placeBubble(e, head, ownSmall.current, away));
+      const before = known.size;
+      const res = ownSize(e, () => placeBubble(e, head, ownSmall.current, away, known));
       if (!res) return true;
       if (away && !res.place) return false;
+      // (Still no place, and nothing it looked at has changed: as it stands.)
+      if (known.size === before && nowhere(res.place) && cur && nowhere(cur.place) && cur.place?.tail === res.place?.tail) return true;
       // (Its box as placed: a narrower width's height measured with that width.)
       const { width, maxWidth, padding, lineHeight } = e.style;
       const wasSmall2 = e.classList.contains("fit1");

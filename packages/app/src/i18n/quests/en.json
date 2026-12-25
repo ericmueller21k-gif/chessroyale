@@ -69,6 +69,6 @@
   "quests.streakPaysKey": "Every day pays +{n} XP and a crate. Day 3 of each week of your streak adds a crate key.",
   "quests.streakPaysBoth": "Every day pays +{n} XP and a crate. Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate you choose.",
   "quests.streakFewCoins": "A game that earns few coins, like one against bots, keeps your streak going, but its key or boss crate comes with a later game that earns full coins.",
-  "quests.streakMiss": "You can miss one day in any 7 and keep your streak. Missing a second day within 7 days, or two days in a row, starts it again.",
+  "quests.streakMiss": "You can miss one day in any 7 and keep your streak. Missing a second day within 7 days starts it again.",
   "quests.streakTurns": "A new day starts at {time} your time."
 }

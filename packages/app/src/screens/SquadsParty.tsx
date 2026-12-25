@@ -95,7 +95,6 @@ export function PartySheet({
           </>
         ) : party ? (
           <>
-            <p class="fd-sub">{t("party.squadsShare", { n: SQUADS.partyMax })}</p>
             <div class="sq-invite">
               <span class="sq-invite-code" aria-label={t("party.code")}>
                 <JoinCode code={party.code} />
@@ -135,12 +134,12 @@ export function PartySheet({
                 )}
               </div>
             ) : youLead ? (
-              <button type="button" class="fd-play sq-party-play" disabled={!connected || !party.live} onClick={() => party.queue()}>
-                {party.live ? t("party.play", { n: connected }) : t("notices.connecting")}
+              <button type="button" class="fd-play sq-party-play" disabled={!connected || !party.live || !party.party} onClick={() => party.queue()}>
+                {party.down ? t("notices.connecting") : t("party.play", { n: connected })}
               </button>
             ) : (
               <p class="sq-party-state muted" role="status">
-                {!party.live ? !party.done && t("notices.connecting") : p && t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
+                {party.down ? !party.done && t("notices.connecting") : p && t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
               </p>
             )}
             {party.error && <p class="fd-error">{party.error}</p>}

@@ -696,6 +696,10 @@ export class SoloMatch implements GameView {
       clock: gardenClock,
     });
     this.moves = [...game.moves];
+    // (Kept from before the bots beside you shared your clock (Dec 24): yours is the team's. One that had run out meanwhile, which lost
+    // nothing then, gets a move's increment, so the battle isn't lost as it opens.)
+    const mine = this.runner.player(HUMAN).bankMs;
+    if (this.settings.soloParty && this.runner.alive().some((p) => p.bankMs !== mine)) this.runner.setTeamBank(mine || this.settings.timeIncrementSeconds * 1000);
     // (A Solo raid resumed: its bots in their seats, so its "again" is a Solo raid's.)
     if (this.raidBots) this.players = [{ id: HUMAN, name: this.playerName, isBot: false, connected: true }, ...this.runner.state.players.filter((p) => p.isBot).map((p): LobbyPlayer => ({ id: p.id, name: p.name, isBot: true, connected: true }))];
     // (What it was kept with, played by its first round (nextRound), and kept as it was until then: the time you'd used on your turn,
@@ -2466,8 +2470,35 @@ export class SoloMatch implements GameView {
     }
     // (On the battle's one clock there is no move to score: lost on time now, never after a wait for the engine (Eric, Dec 22).)
     const clockEnd = this.runner.matchClockEndsAt();
-    if (this.phase.kind === "play" && clockEnd !== null && Date.now() >= clockEnd) return this.matchClockEnd();
+    if (this.phase.kind === "play" && clockEnd !== null && Date.now() >= clockEnd) {
+      this.noteMissed();
+      return this.matchClockEnd();
+    }
+    // (As much for the bank of any boss battle: before, up to the engine's answer and then the reveal of a move that wasn't played. Dec 24.)
+    if (this.phase.kind === "play" && this.runner.boss && this.runner.loseOnTime(!!this.settings.soloParty)) {
+      this.noteMissed();
+      return void this.nextRound();
+    }
     this.submit(null);
+  }
+
+  /**
+   * The turn you missed as the battle was lost on time, kept in your moves as a scored one is (the result's review shows it), though
+   * nothing scored it: the engine's best move joins it when its search, begun as the turn did, is in. Nothing waits for that.
+   */
+  private noteMissed() {
+    if (this.phase.kind !== "play") return;
+    const { stage, round } = this.runner.state;
+    const missed: MoveRecord = { stage, round, fen: this.phase.board.fen, move: null, san: "—", loss: null, roundScore: this.settings.missedMoveScore };
+    this.moves.push(missed);
+    void this.runner.topMovesFor(missed.fen).then(
+      ([best]) => {
+        if (!best) return;
+        this.moves = this.moves.map((m) => (m === missed ? { ...missed, bestMove: best.move } : m));
+        this.emit();
+      },
+      () => undefined,
+    );
   }
 
   /** This move's Extra time by `now`: the deadline your extras give (null: none on this move) and how many have started. */
@@ -2525,7 +2556,9 @@ export class SoloMatch implements GameView {
     ]);
     if (this.stopped) return;
     this.scored = null;
-    const report = this.runner.finishRound(scored.results, scored.thinkMs, scored.powerUps);
+    // (Bots beside you: one team clock, as a party's (soloPartySettings). A turn costs it your time alone: the bots pick while you think,
+    // and those still at it as you move finish at once. Dec 24.)
+    const report = this.runner.finishRound(scored.results, scored.thinkMs, scored.powerUps, this.settings.soloParty ? thinkMs : undefined);
     const mine = report.boards.find((b) => b.playerIds.includes(HUMAN))!;
     const record = moveRecordFrom(report.stage, report.round, { ...mine, decided: roundDecided(mine) }, (id) => id === HUMAN);
     if (record) this.moves.push(darkOut && record.move === null && !record.abstained ? { ...record, darkOut: true } : record);
@@ -2535,9 +2568,8 @@ export class SoloMatch implements GameView {
     // (A boss battle kept on the device: kept with your move in by the next update (its reveal, or his thinking), so a reload before his
     // reply never takes it back; his reply is then played on the rejoin, at its round's start.)
     if (inFinal) return this.showFinalMove(report);
-    // (On the battle's one clock (the Abominable Snowman's), run out on this turn: no move to show, straight to the end and his scene, at
-    // the clock's end as online.)
-    if (this.runner.matchClockEndsAt() !== null && this.runner.bossOutOfTime()) return this.afterReveal();
+    // (The clock run out on this turn: your move isn't played, so there is none to show. Straight to the end, as online.)
+    if (this.runner.bossOutOfTime()) return this.afterReveal();
     if (this.alone && !mine.king && move !== null) {
       // Alone, your move is already on the board: no reveal, straight to the boss's reply. Only a Last Stand stops
       // the game (and the clock): it plays out, then you pick again. (Out of time, the reveal shows the move made.)

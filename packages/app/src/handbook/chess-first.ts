@@ -29,7 +29,7 @@ export const CHESS_FIRST = {
     { lead: "1 v 1 is just chess.", text: "You play on a real clock for a real rating, with no power-ups, bosses or boosts." },
     {
       lead: "Team modes are real chess too.",
-      text: "Every move in 50 v 50 and Squads is a real chess move. Neither mode is ranked yet.",
+      text: "Every move in 50 v 50 and Squads is a real chess move.",
     },
     { lead: "Bosses are fun and balanced on purpose.", text: "Boss battles are where we play with the rules, and we tune every power so good chess still wins." },
     {
@@ -53,12 +53,12 @@ export const CHESS_FIRST = {
     bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "A real person reviews the case before anyone is banned."],
     lead: "Fair play is protected in layers by HunChess AntiCheat, a system we built ourselves.",
     points: [
-      "Our servers check every online move, so an illegal move can never stand.",
+      "Our servers check every online move.",
       "We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.",
       "It reads your games together, so getting help only now and then still adds up.",
-      "In 1 v 1 it also watches for an engine's second and third choices, so a player who avoids the engine's top move still stands out.",
+      "In 1 v 1 it also watches for an engine's second and third choices.",
       "A real person reviews the case before anyone is banned.",
-      "A ban covers the player's email or Google account too, so a new account made with it can't play.",
+      "A ban covers the player's email or Google account too.",
       "Every ban can be appealed.",
     ],
   },

@@ -503,7 +503,7 @@ test("the party: one makes it, a friend joins by link, the leader presses PLAY, 
   await named(page, "Ann");
   await page.goto(`/?nolanding&debug&pool=${pool}`);
   await page.getByRole("radio", { name: /Squads/ }).click();
-  await expect(page.locator(".fd-hint")).toHaveText(/^Solo queue: bots fill any empty seat/);
+  await expect(page.locator(".fd-hint")).toHaveText(/^Bots fill any empty seat/);
   await page.getByRole("radio", { name: /^Party/ }).click();
   const sheet = page.getByRole("dialog", { name: "Squads party" });
   await sheet.getByRole("button", { name: "Create a party" }).click();
@@ -713,6 +713,26 @@ test("the party sheet: Escape closes it from its first frame, and leaves a party
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect.poll(members, { timeout: 10_000 }).toBe(0);
+});
+
+test("your party's connection down (Dec 24): PLAY goes gray and says so, the card at one size; back, it's PLAY again by itself", async ({ page, context }) => {
+  await named(page, "Ann");
+  await page.goto(`/?nolanding&debug&pool=sqdown-${run}-${test.info().project.name}`);
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("button", { name: "Create a party" }).click();
+  const button = page.locator(".sq-party-play");
+  await expect(button).toHaveText("PLAY · 1 player");
+  await expect(button).toBeEnabled({ timeout: 15_000 });
+  const card = () => page.locator(".sq-party").boundingBox();
+  const size = await card();
+  await context.setOffline(true);
+  await expect(button).toHaveText("Connecting…");
+  await expect(button).toBeDisabled();
+  expect(await card()).toEqual(size);
+  await context.setOffline(false);
+  await expect(button).toHaveText("PLAY · 1 player", { timeout: 15_000 });
+  await expect(button).toBeEnabled();
 });
 
 test("your party's own card from its first frame, at one size (Dec 24): home's Party and the party's link, on a slow connection too; the card for players without a party never shows", async ({ page }) => {

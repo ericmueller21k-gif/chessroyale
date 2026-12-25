@@ -111,7 +111,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   1700 px), the prizes as coin piles by place, and the rules as a column against the chat, each box in its place in every state
   ([2026-12-14-cup-page-computer.md](../decisions/2026-12-14-cup-page-computer.md)). Past winners
   (`/events/past`) lists the last 10 events' top 3. Not loaded, each page says why with Try again and asks again by itself; an event that
-  doesn't exist answers 404 ("No such event.").
+  doesn't exist says so ("No such event.").
 - **Your game.** When a round pairs, the app pulls you into your game wherever you are (unless you're in another match or Squads). The
   title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event. Pulled in from Auto chess, the
   Colosseum or a game you were watching, that page is left (a watched game's socket closed as you're pulled in), so Back to the event
@@ -170,7 +170,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 `WEEKLY_CUP` in `packages/core/src/settings.ts`: the schedule (weekday, hour, minute, zone), control, rounds and `moreRoundsFrom`,
 `signUpOpensAfterHours`, `checkInMinutes`, `lateJoinThrough`, `firstMoveSeconds`, `drawFromMove`, `breakMs`, `gameCheckMs`, `roundStartSeconds`,
 `minEntrants`, `maxEntrants`, eligibility (`minAccountDays`, `minRatedGames`, `deviceDays`, `countries`), `prizes`, `paidPer`,
-`checkTop`, `holdHours`, `chestCrate`, and the app's polling (`pollLiveMs`, `pollIdleMs`).
+`checkTop`, `holdHours`, `chestCrate`, and the app's polling (`pollLiveMs`, `pollIdleMs`). From 16 s before a start (`startsNow`) everyone asks every `pollLiveMs`, and
+  the server keeps its list 3 s and not 20, so the countdown's 0:00 turns into round 1 within seconds.
 
 ## Tests
 

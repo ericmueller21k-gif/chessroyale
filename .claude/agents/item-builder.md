@@ -56,7 +56,8 @@ If a request needs gameplay, engine or protocol changes, say so and stop; that's
      where a mustache goes (a snowman's is under its carrot). A skin that shows the pawn uses `PAWN_ANCHORS`.
    - Worn items are drawn face, then head (a box covers a beard), then the weapon. A face item worn over a hat
      (goggles) goes in `OVER_HAT`.
-   - Items may rise at most about 9 points above the square (a clip caps them).
+   - Items may rise at most 9 points above the square (`CAP`, a clip). A tall head item goes in `TALL` with its drawing's top, so it's drawn
+     smaller on the snowman and the gingerbread man, whose heads are higher (`worn-fit.test.ts` fails until it's there).
 6. **Look at it.** Run `npm run preview:items -- <scratchpad>/sheet.png items=<id>[,<id>]` and read the PNG. Add
    `color=…&color2=…` to try colors, and always try Pearl (nearly white) and Midnight (nearly black).
    The sheet shows the item on white and black pawns, on every skin, and as cards from shiny to 0% purity (pick them

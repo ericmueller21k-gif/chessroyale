@@ -1677,14 +1677,16 @@ const HOOD_FUR_SHINY = "#e4e8f0";
  * A shiny one shines across its fur too: the fur as a Region, a shade off its white (HOOD_FUR_SHINY) so the white band of light shows as it
  * crosses. Below shiny the fur is plain paths, so it never blotches or darkens.
  */
-function EasterBunnyHood({ p, side }: { p: Paint; side: "w" | "b" }) {
+function EasterBunnyHood({ p, side, skin }: { p: Paint; side: "w" | "b"; skin?: string }) {
   const eye = side === "w" ? "#1d1d1f" : "#f8fafc";
   const fur = (name: string, d: string) =>
     p.look.finish === "shine" ? <Region p={p} name={name} d={[d]} fill={HOOD_FUR_SHINY} line={2.2} /> : <path d={d} fill={HOOD_FUR} {...LINE} {...lw(2.2)} />;
   return (
     <g>
-      {fur("ear-fur", `${HOOD_EAR} ${mirror(HOOD_EAR)}`)}
-      <Region p={p} name="ears" d={[HOOD_EAR_IN, mirror(HOOD_EAR_IN)]} line={1.1} />
+      <g transform={hoodEars(skin)}>
+        {fur("ear-fur", `${HOOD_EAR} ${mirror(HOOD_EAR)}`)}
+        <Region p={p} name="ears" d={[HOOD_EAR_IN, mirror(HOOD_EAR_IN)]} line={1.1} />
+      </g>
       {fur("hood-fur", `${HOOD_FUZZ} ${HOOD_FACE}`)}
       <path d="M46.8 16.8 Q48.4 14.4 50 16.6 Q51.6 14.4 53.2 16.8 M40.6 36.6 Q42 38.6 44 38.6 M56 38.6 Q58 38.6 59.4 36.6 M47.6 39.6 Q50 41 52.4 39.6" fill="none" stroke="#b9bcc4" stroke-linecap="round" {...lw(1.1)} />
       <circle cx="46.6" cy="29" r="1.25" fill={eye} />
@@ -1730,7 +1732,7 @@ function ChristmasBoard() {
   );
 }
 
-const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => ComponentChildren> = {
+const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b"; skin?: string }) => ComponentChildren> = {
   // A crate board (Dec 19): the board itself.
   "christmas-board": ChristmasBoard,
   // Spring Crate #1 (Dec 17): the Easter and spring items.
@@ -1816,7 +1818,7 @@ const SHINE_BOX: Record<string, [number, number, number, number]> = {
 };
 
 /** Where each item sits on the pawn's square, to frame it alone (a card, the strip): x, y, w, h. */
-const FRAMES: Record<string, [number, number, number, number]> = {
+export const FRAMES: Record<string, [number, number, number, number]> = {
   "christmas-board": [8, 8, 84, 84],
   "bunny-ears": [36, -8, 28, 35],
   "bunny-nose": [36, 26, 28, 13],
@@ -1960,9 +1962,57 @@ const ATTACH_TO: Record<string, keyof Anchors> = {
 };
 /** A piece's anchors (a skin's, or the pawn's). */
 const anchorsFor = (skin?: string) => (skin && SKIN_ANCHORS[skin]) || PAWN_ANCHORS;
+/** The highest an item may rise on the pawn's square (`avatar-cap` cuts it there). */
+export const CAP = -9;
+/** The top of each tall head item's drawing, its outline included: on a head higher than the pawn's (the snowman's, the gingerbread man's) it would pass the cap. */
+export const TALL: Record<string, number> = { "bunny-ears": -6.2, "rabbit-top-hat": -6.2, "party-hat": 0.8, "fire-ice-crown": -3.3 };
+/**
+ * Where a head or face item goes on a piece: its attach line moved onto its anchor, and a tall one drawn smaller about that line where it
+ * would pass the cap, so all of it shows (Dec 24: the ears were cut off flat). On the pawn, and the skins that show it, always its own size.
+ */
+export function fitOn(skin: string | undefined, slot: ItemSlot, def: string): string {
+  const line = ATTACH[def];
+  if ((slot !== "head" && slot !== "face") || line === undefined) return "translate(0 0)";
+  const to = anchorsFor(skin)[ATTACH_TO[def] ?? slot];
+  const top = TALL[def];
+  const k = top === undefined ? 1 : Math.min(1, (to - CAP) / (line - top));
+  return k === 1 ? `translate(0 ${to - line})` : `translate(${(50 * (1 - k)).toFixed(2)} ${(to - line * k).toFixed(2)}) scale(${k.toFixed(3)})`;
+}
+/** The top of the bunny hood's ears, and where they go into the hood. */
+export const HOOD_EARS = { top: -7.8, foot: 14 };
+/** How high the bunny hood's drawing may go on a piece: the cap, in the drawing's own heights. */
+const hoodCap = (skin?: string) => CAP - (anchorsFor(skin).eyes - ATTACH["easter-bunny-hood"]!);
+/**
+ * The bunny hood's ears on a piece: the hood keeps its size, so the face shows whole in it, and only its ears are smaller where they
+ * would pass the cap (Dec 24).
+ */
+export function hoodEars(skin?: string): string | undefined {
+  const k = Math.min(1, (HOOD_EARS.foot - hoodCap(skin)) / (HOOD_EARS.foot - HOOD_EARS.top));
+  const w = Math.sqrt(k);
+  return k === 1 ? undefined : `translate(${(50 * (1 - w)).toFixed(2)} ${(HOOD_EARS.foot * (1 - k)).toFixed(2)}) scale(${w.toFixed(3)} ${k.toFixed(3)})`;
+}
 
-/** One item, drawn into an existing svg on the pawn's square. */
-export function ItemLayer({ def, finish: asked, side = "w" }: { def: string; finish: Finish; side?: "w" | "b" }) {
+/** An item's box as worn on a piece: the bunny hood's is lower with its smaller ears, so its sparkle stays on it. */
+export function frameOn(skin: string | undefined, def: string): [number, number, number, number] {
+  const f = FRAMES[def] ?? [0, 0, 100, 100];
+  const cut = def === "easter-bunny-hood" ? Math.max(0, hoodCap(skin) - f[1]) : 0;
+  return cut ? [f[0], f[1] + cut, f[2], f[3] - cut] : f;
+}
+/** The top of a head item worn on a piece, on the pawn's square. (One not listed as tall by its frame, which leaves a little room over it.) */
+export function headTop(skin: string | undefined, def: string): number {
+  if (def === "easter-bunny-hood") return Math.max(CAP, HOOD_EARS.top + anchorsFor(skin).eyes - ATTACH[def]!);
+  const line = ATTACH[def] ?? 0;
+  const to = ATTACH[def] === undefined ? 0 : anchorsFor(skin)[ATTACH_TO[def] ?? "head"];
+  return Math.max(CAP, to - line + (TALL[def] ?? (FRAMES[def]?.[1] ?? 0) + 1));
+}
+/** Whether a look's hat reaches the top of its box, within 3 points of the cap: home's pawn makes room for it under your tag. (A riding pawn's whole picture, its hat too, sits lower in the box.) */
+export function hatAtCap(equipped?: ItemLook): boolean {
+  const look = shownLook(equipped);
+  return !!look?.head && !look.ride && headTop(look.skin?.def, look.head.def) <= CAP + 3;
+}
+
+/** One item, drawn into an existing svg on the pawn's square. `skin`: the one it's worn on. */
+export function ItemLayer({ def, finish: asked, side = "w", skin }: { def: string; finish: Finish; side?: "w" | "b"; skin?: string }) {
   // (An item with colors of its own, the Carrot sword: never drawn in another, e.g. a list's sample color. Its first is its usual one.)
   const own = ownColors(def);
   const finish = own && !own.some((c) => c.id === asked.color) ? { ...asked, color: own[0]!.id } : asked;
@@ -1977,8 +2027,8 @@ export function ItemLayer({ def, finish: asked, side = "w" }: { def: string; fin
         {p.defs}
         {p2.defs}
       </defs>
-      <Art p={p} p2={p2} side={side} />
-      <Sparkle p={p} frame={FRAMES[def] ?? [0, 0, 100, 100]} />
+      <Art p={p} p2={p2} side={side} skin={skin} />
+      <Sparkle p={p} frame={frameOn(skin, def)} />
     </g>
   );
 }
@@ -2245,7 +2295,7 @@ function RidingAvatar({ id, c, mount, side, rider, live }: { id: string; c: Ride
       <svg class="avatar-ride" viewBox={rideView(id, c, k)}>
         <defs>
           <clipPath id="avatar-cap">
-            <rect x="-12" y="-9" width="124" height="112" />
+            <rect x="-12" y={CAP} width="124" height="112" />
           </clipPath>
         </defs>
         <RideLayers id={id} c={c} d={d} finish={mount} side={side} anim="idle" f={f} k={k}>
@@ -2277,18 +2327,14 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
       return it ? [{ slot, it }] : [];
     })
     .sort((a, b) => order(a.slot, a.it.def) - order(b.slot, b.it.def));
-  const anchors = anchorsFor(skin?.def);
-  /** How far to move an item so its attach line meets its anchor on this piece. */
-  const shift = (slot: ItemSlot, def: string) =>
-    (slot === "head" || slot === "face") && ATTACH[def] !== undefined ? anchors[ATTACH_TO[def] ?? slot] - ATTACH[def]! : 0;
   // (Items may rise a little above the square, never more: the clip caps their height.)
   const items = (back: boolean) => (
     <g clip-path="url(#avatar-cap)">
       {worn
         .filter(({ it }) => behindPiece(it.def) === back)
         .map(({ slot, it }) => (
-          <g key={slot} transform={`translate(0 ${shift(slot, it.def)})`}>
-            <ItemLayer def={it.def} finish={it} side={side} />
+          <g key={slot} transform={fitOn(skin?.def, slot, it.def)}>
+            <ItemLayer def={it.def} finish={it} side={side} skin={skin?.def} />
           </g>
         ))}
     </g>
@@ -2318,7 +2364,7 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
       <svg class={`avatar-items ${back ? "back" : "front"}`} viewBox="0 0 100 100">
         <defs>
           <clipPath id="avatar-cap">
-            <rect x="-12" y="-9" width="124" height="112" />
+            <rect x="-12" y={CAP} width="124" height="112" />
           </clipPath>
         </defs>
         {items(back)}

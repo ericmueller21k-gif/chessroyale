@@ -125,7 +125,7 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
   }, [newest, scroll, !!hint, muted.length]);
   const rows = lines.map((l) => <ChatRow key={l.n} people={people} chat={chat} line={l} teams={teams} onName={onName} tight={!scroll} />);
   const notes = [
-    lines.length === 0 && (
+    lines.length === 0 && !!empty && (
       <p key="empty" class="qfeed-empty">
         {empty}
       </p>
@@ -611,7 +611,6 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         )}
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
         {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{t(lobby ? "chat.lobby" : "chat.chat")}</span>}
-        {lobby && !chat.off && <span class="qhead-sub">{t("chat.teamsLater")}</span>}
         {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />
         {tab && (typing ? pickButton("lines", t("chat.typeMessage"), "T") : pickButton("lines", t("chat.quickPhrases"), "T"))}
@@ -659,7 +658,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
                 setMenu(id);
               }}
               hint={hint}
-              empty={t(lock ? "chat.noMessages" : lobby ? "chat.sayHello" : typing ? (tab ? "chat.tapT" : teams ? "chat.typeTeam" : "chat.typeLine") : tab ? (teams ? "chat.tapTeam" : "chat.tapAll") : teams ? "chat.tapLineTeam" : "chat.tapLine")}
+              empty={!lock && !lobby && typing && !tab ? "" : t(lock ? "chat.noMessages" : lobby ? "chat.sayHello" : typing ? "chat.tapT" : tab ? (teams ? "chat.tapTeam" : "chat.tapAll") : teams ? "chat.tapLineTeam" : "chat.tapLine")}
             />
           </div>
           {tab ? (

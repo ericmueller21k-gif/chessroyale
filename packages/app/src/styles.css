@@ -17,6 +17,10 @@
   --line: #343946;
   --accent: #f4b740;
   --accent-text: #1a1406;
+  /* The main button (.btn-primary, the dungeon's, "Game in progress"'s): in light mode home's PLAY gold with dark words, never the brown
+     --accent (Dec 24, docs/decisions/2026-12-24-same-parts.md). */
+  --main: var(--accent);
+  --main-ink: var(--accent-text);
   --good: #4cc38a;
   --bad: #ff6b6b;
   --danger: #ff5d5d;
@@ -46,6 +50,8 @@
   --line: #d9d5cc;
   --accent: #c8860d;
   --accent-text: #ffffff;
+  --main: #f2c14e;
+  --main-ink: #1a1406;
   --good: #198754;
   --bad: #d63939;
   --danger: #d63939;
@@ -173,7 +179,7 @@ p {
 .btn {
   min-height: 50px;
   padding: 0 20px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: none;
   font: inherit;
   font-size: 17px;
@@ -192,8 +198,8 @@ p {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--main);
+  color: var(--main-ink);
 }
 
 .btn-secondary {
@@ -2033,13 +2039,18 @@ p {
   align-items: center;
   padding: 2px 4px 8px;
 }
+/* (A window's ✕ inside a game is the front door's, .fd-icon-btn: the same box, corner and mark; Dec 24.) */
 .tower-close {
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 18px;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 400 16px Archivo, system-ui, sans-serif;
+  cursor: pointer;
 }
 
 /* Computer: permanent sidebar. */
@@ -2637,11 +2648,9 @@ p {
   padding: 0;
   border: none;
   border-radius: 12px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 800;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 400 16px Archivo, system-ui, sans-serif;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -2856,9 +2865,9 @@ p {
   width: 100%;
 }
 .mm-btn.gp-resume {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-text);
+  border-color: var(--main);
+  background: var(--main);
+  color: var(--main-ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .mm-scrim,
@@ -3328,11 +3337,6 @@ button.history-label {
 }
 @media (max-width: 429px) {
   .board-area:has(.board-clock) > .opening-name:has(.clock-note.up) .pick-for {
-    display: none;
-  }
-}
-@media (max-width: 374px) {
-  .board-area:has(.board-clock) > .opening-name .on-team {
     display: none;
   }
 }
@@ -7491,6 +7495,7 @@ body:has(.gk-command) > .dk-plus {
   background: linear-gradient(180deg, #1e3a8a, #312e81);
 }
 .btn.btn-small {
+  border-radius: 12px;
   padding: 6px 12px;
   font-size: 13px;
   min-height: 0;
@@ -9095,10 +9100,6 @@ body:has(.gk-command) > .dk-plus {
 .co-spectate.on {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.co-note {
-  margin: 6px 0 0;
-  text-align: center;
-}
 
 /* ---- Crate items ---- */
 .item-art {
@@ -10154,12 +10155,6 @@ body:has(.gk-command) > .dk-plus {
   line-height: 1.4;
   color: #cfd3ff;
 }
-.crate-inside-head span {
-  font-family: system-ui, sans-serif;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
 .tier-row,
 .odds-more summary,
 .odds-bonus.none {
@@ -10364,17 +10359,6 @@ body:has(.gk-command) > .dk-plus {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 2px;
-}
-.odds-tier {
-  font-size: 12px;
-  font-weight: 800;
-  color: color-mix(in srgb, var(--tier) 75%, var(--text));
-}
-/* (On the narrowest phones the English takes two rows too: a Welcome Crate's "Ride · HunChess gold & black".) */
-@media (max-width: 375px) {
-  .odds-tier > .fit {
-    white-space: normal;
-  }
 }
 .odds-pct {
   font-weight: 900;
@@ -10735,6 +10719,17 @@ body:has(.gk-command) > .dk-plus {
 .locker-avatar {
   width: 192px;
   height: 192px;
+}
+/* (A small phone: the locker's window is shorter on every tab, so none jumps as you switch, and the first champions show under the colors.) */
+@media (max-width: 374px) and (max-height: 700px) {
+  .locker .locker-preview {
+    height: 164px;
+    padding: 8px;
+  }
+  .locker .locker-avatar {
+    width: 128px;
+    height: 128px;
+  }
 }
 /* "Updating your look…" (Nov 30): bottom left of the preview, across from W and B, out of the flow; always there, empty when idle. */
 .locker-saving {
@@ -12931,7 +12926,7 @@ button.fd-logo {
 }
 /*
  * The phone's chat (Eric, Nov 11: "a chat icon" in the top bar, in place of the pawn): the global chat as a full-screen sheet over
- * home, its × a 44 px square at the top right. Home under it stays as it was (ChatSheet.tsx).
+ * home, its ✕ every window's (.fd-icon-btn) at the top right. Home under it stays as it was (ChatSheet.tsx).
  */
 .chat-sheet {
   position: fixed;
@@ -12946,22 +12941,7 @@ button.fd-logo {
   flex: none;
   display: flex;
   justify-content: flex-end;
-  min-height: 44px;
-}
-.chat-sheet-close {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: inherit;
-  font: 400 32px/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-.chat-sheet-close:focus-visible {
-  outline: 2px solid var(--fd-gold, #f5c542);
-  outline-offset: 2px;
+  padding: 6px 0; /* (Its ✕'s box clear of the chat's own gear under it.) */
 }
 .chat-sheet > .gchat {
   flex: 1 1 0;
@@ -13528,6 +13508,14 @@ button.fd-logo {
     height: clamp(48px, calc(100cqh - 94px), 270px);
     aspect-ratio: 170 / 154;
   }
+  /* (Under a hat that reaches the top of its box the pawn is 7 px smaller about its feet, so the tip stays clear of "View profile", whose
+     line doesn't move. Dec 24.) */
+  .fd-home:not(.queueing) .fd-hero .fd-pawn-hero.tall-hat .fd-pawn-box {
+    left: calc(9.7% + 3.5px);
+    top: calc(9% + 6px);
+    width: calc(80.6% - 7px);
+    height: calc(89% - 7px);
+  }
   /*
    * A short card (a phone 640 px tall, with a mode picked, or a shorter one): the tag beside the pawn, as the card had it
    * when the room was short (Eric, Oct 18: "fits its screen, with no scrolling"). Above the head it would need ~80 px more
@@ -13548,6 +13536,12 @@ button.fd-logo {
     /* (On a narrow phone the pawn leaves your words about 120 px: your rank and its points on one line.) */
     .fd-hero .fd-pawn-hero {
       height: clamp(48px, min(100cqh - 22px, (100cqw - 208px) * 154 / 170), 130px);
+    }
+    .fd-home:not(.queueing) .fd-hero .fd-pawn-hero.tall-hat .fd-pawn-box {
+      left: 9.7%;
+      top: 9%;
+      width: 80.6%;
+      height: 89%;
     }
     .fd-home:not(.queueing) .fd-hero-id {
       order: 0;
@@ -14842,6 +14836,10 @@ button.fd-logo {
     border-radius: 22px;
   }
 }
+/* "Turn on chat?" (ChatOptIn.tsx) opens from the phone's chat too, a sheet over the page: over it (Dec 24: it opened behind). */
+.fd-sheet-scrim.chat-optin-scrim {
+  z-index: 71;
+}
 /* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
    words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. The refund flow's moments are the same
    card (payments PR 9, Coins.tsx RefundCard; Eric, Dec 2: "keep our normal color scheme"). */
@@ -14996,6 +14994,7 @@ button.fd-logo {
   font-size: 17px;
   font-weight: 800;
   margin: 0;
+  color: var(--fd-text);
 }
 .fd-head-spacer {
   width: 44px;
@@ -17121,10 +17120,6 @@ button.fd-seat {
   :root:not(.tablet-across) .fd-wait-chat .qhead-title {
     font-size: 12px;
   }
-  :root:not(.tablet-across) .fd-wait-chat .qhead-sub {
-    margin-left: 6px;
-    text-wrap: balance;
-  }
   :root:not(.tablet-across) .fd-wait-chat .qtype {
     padding-inline: 6px;
   }
@@ -17863,16 +17858,6 @@ img.qicon {
 .qchat-lobby .qhead-title {
   flex: none;
   font-size: 13px;
-}
-/* (One line in a computer's 280 px queue column: shorter words, Dec 22.) */
-.qhead-sub {
-  min-width: 0;
-  margin-left: 8px;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--qc-muted);
-  font-size: 11px;
-  line-height: 12px;
 }
 .qchat-lobby .qhead-btn {
   color: var(--qc-muted);
@@ -20151,11 +20136,6 @@ img.qicon {
   align-items: center;
   gap: 8px;
   text-align: center;
-}
-.gchat-off p {
-  /* (As wide as the chat, so a longer line in another language moves nothing.) */
-  align-self: stretch;
-  margin: 0;
 }
 .gchat-turn-on {
   border: 0;
@@ -24735,6 +24715,13 @@ button.sq-tiny {
   color: var(--fd-gold-ink);
   font: 800 12px/1.4 Archivo, system-ui, sans-serif;
   white-space: nowrap;
+}
+/* The friend's profile: Trade under Challenge and the friend button, the whole row. (Here, not in trade.css, which loads with the trade page.) */
+.pp-actions .pp-trade {
+  grid-column: 1 / -1;
+}
+.pp-trade .fr-badge {
+  margin-left: 2px;
 }
 /* The computer's live panel: friends online, above the live line. */
 .fr-panel-head {
@@ -31807,6 +31794,7 @@ body.mo-on .mm-scrim {
 .welcome-bar-fill {
   display: block;
   height: 100%;
+  border-radius: 4px;
   background: #f2c14e;
   transition: width 0.3s ease-out;
 }
@@ -33563,10 +33551,6 @@ body.mo-on .mm-scrim {
   font-size: 17px;
   padding: 3px 14px 6px;
 }
-.bl-card .qo-when {
-  font-size: 11px;
-  padding: 2px 10px;
-}
 .bl-rows {
   display: flex;
   flex-direction: column;
@@ -34846,7 +34830,7 @@ body.cs-on .mm-scrim {
   position: sticky;
   top: 0;
   z-index: 2;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   border-top: 0;
   font-size: 13px;
   font-weight: 800;
@@ -34874,8 +34858,7 @@ body.cs-on .mm-scrim {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pod-num,
-.pod-right {
+.pod-num {
   text-align: right;
 }
 .pod-dot {

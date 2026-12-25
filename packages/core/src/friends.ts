@@ -102,6 +102,7 @@ export interface FriendsState {
 
 /**
  * GET /api/friends (and every friends action's answer): the list, or why there's none: `off` (switched off for
- * everyone for now), `signIn` (a guest, where signing in is set up).
+ * everyone for now), `signIn` (a guest, where signing in is set up). `now`: the server's time as it answered, so the app reads the invites'
+ * end on its own clock, right or wrong (missing from an older server).
  */
-export type FriendsAnswer = { state: FriendsState } | { off: true } | { signIn: true };
+export type FriendsAnswer = { state: FriendsState; now?: number } | { off: true } | { signIn: true };

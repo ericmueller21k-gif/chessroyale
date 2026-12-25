@@ -58,6 +58,11 @@ export const CHAT = {
   holdSlopPx: 8,
   /** The box's gap from the map's edges, and from the buttons. */
   margin: 8,
+  /**
+   * A phone's box in its corner (town-chat.css `.town-chat`: `top`, and `height`, a share of the map's height between two sizes), for the
+   * rooms' view, which keeps the Shopkeeper under it (shops/ShopRoom.tsx). e2e/town-chat-box.spec.ts checks the two agree.
+   */
+  phoneBox: { top: 8, share: 0.23, min: 150, max: 230 },
   /** Where the box's place, and its mode, are remembered on this device. */
   storageKey: "brc.townChat",
   modeKey: "brc.townChatMode",
@@ -77,9 +82,8 @@ export const CHAT_MODES: readonly ChatMode[] = ["always", "new", "off"];
 export const CHAT_MODE_LABEL: Readonly<Record<ChatMode, string>> = { always: "Chat: always on", new: "Chat: new messages only", off: "Chat: off" };
 /** What each choice is called in the town's settings sheet. */
 export const CHAT_MODE_CHOICE: Readonly<Record<ChatMode, string>> = { always: "Always on", new: "New messages", off: "Off" };
-/** "Chat background", in Town settings (Eric approved the name, Oct 28), and its line under it. */
+/** "Chat background", in Town settings (Eric approved the name, Oct 28) */
 export const CHAT_BACKGROUND_LABEL = "Chat background";
-export const CHAT_BACKGROUND_NOTE = "A soft tint behind the chat, always on while the chat shows.";
 /** The mode a tap on the icon goes to: always on, new messages, off, and round again. */
 export const nextChatMode = (m: ChatMode): ChatMode => CHAT_MODES[(CHAT_MODES.indexOf(m) + 1) % CHAT_MODES.length]!;
 
@@ -536,6 +540,9 @@ export interface Rect {
 
 /** The box now, in the map's pixels (w = 0: not laid out yet). `TownChat` writes it; the renderer's chips read it. */
 export const CHAT_BOX: Rect = { x: 0, y: 0, w: 0, h: 0 };
+
+/** How far down a phone's map of height `h` the chat box reaches in its corner, whether it's on, off or moved. */
+export const phoneChatFoot = (h: number): number => CHAT.phoneBox.top + Math.max(CHAT.phoneBox.min, Math.min(CHAT.phoneBox.max, h * CHAT.phoneBox.share));
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 

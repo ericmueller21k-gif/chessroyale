@@ -45,7 +45,7 @@ import { ItemArt } from "../components/Items.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
 import { maskVars } from "../crate-open/masks.ts";
-import { play, playCrateCues } from "../sound.ts";
+import { play, playCrateCues, warmForgeSounds } from "../sound.ts";
 import { num, t } from "../i18n/index.ts";
 import { listed, percent } from "../i18n/shop-parts.tsx";
 import { EtchRow, TIER_COLOR, TierGem, etchingCounts, etchingWord, tierName } from "./etchings.tsx";
@@ -453,6 +453,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
   const c = copies.find((x) => x.it.id === chosen) ?? null;
   const plan: ForgePlan | null = c ? planForge(c.on, tier) : null;
   const replace = !plan || plan.kind === "free" ? [] : plan.kind === "replace" ? plan.replaces : pick ? [pick] : [];
+  useEffect(() => void (still || warmForgeSounds(STING[tier])), []);
   // (The anvil: its clang and the tier's sting, then the reveal. Never for a scene.)
   useEffect(() => {
     // (A scene's anvil plays on its loop, `fg-live`: never on to the reveal.)
@@ -504,7 +505,7 @@ export function ForgeFlow({ forge, fresh, onClose, still }: { forge: ForgeView; 
       }),
     );
   const say: Partial<Record<FlowStep, ComponentChildren>> = {
-    pick: <strong>{t("scoresheets.whichItem", { forge: forgeWord(tier) })}</strong>,
+    pick: <strong>{t("scoresheets.whichItem")}</strong>,
     replace:
       plan?.kind === "pick" ? (
         <>

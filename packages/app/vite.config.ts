@@ -259,8 +259,8 @@ const COMMIT = (() => {
 const VERSION = COMMIT?.slice(0, 12) ?? "dev";
 
 /**
- * Writes dist/version.json: the version, the commit and when it was built (not precached: see serviceWorker), and each area's English
- * words' file (`english`), which the app asks for again by another address when it didn't load (src/i18n/index.ts, `read`).
+ * Writes dist/version.json: the version, the commit and when it was built (not precached: see serviceWorker), each area's English
+ * words' file (`english`) and each champion's (`champions`), which the app asks for again by another address when it didn't load (src/stale.ts, `afresh`).
  */
 function versionFile(): Plugin {
   let outDir = "dist";
@@ -271,8 +271,11 @@ function versionFile(): Plugin {
       outDir = config.build.outDir;
     },
     closeBundle() {
-      const english = Object.fromEntries(readdirSync(join(outDir, "assets")).flatMap((f) => (/^english-(\w+?)-.+\.js$/.exec(f)?.slice(1) ?? []).map((area) => [area, `/assets/${f}`])));
-      writeFileSync(join(outDir, "version.json"), JSON.stringify({ version: VERSION, commit: COMMIT, built: new Date().toISOString(), english }) + "\n");
+      const named = (name: RegExp) => Object.fromEntries(readdirSync(join(outDir, "assets")).flatMap((f) => (name.exec(f)?.slice(1) ?? []).map((what) => [what, `/assets/${f}`])));
+      const english = named(/^english-(\w+?)-.+\.js$/);
+      // (Vite's hash is 8 characters, a "-" of its own among them.)
+      const champions = named(/^champion-([a-z-]+)-.{8}\.js$/);
+      writeFileSync(join(outDir, "version.json"), JSON.stringify({ version: VERSION, commit: COMMIT, built: new Date().toISOString(), english, champions }) + "\n");
     },
   };
 }
