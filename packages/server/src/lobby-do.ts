@@ -1118,6 +1118,7 @@ export function lobbyXpGame(
     // person in it. SOLO_PAY, the director's call 1 on Eric's option 2, Dec 3, and the outside audit of Dec 4: the same farm as a device's
     // result with a second account.)
     ...(soloPayRoom(rec) ? { soloPay: soloPayRoom(rec)! } : {}),
+    ...(rec.party?.referee ? { refereed: true } : {}),
     signedInOnly,
     now,
     // (Quests, phase 3: a raid is "boss", Crowd "crowd" (50 v 50), the rest "classic". A Battle Tower party's floor "tower": never the
@@ -1129,7 +1130,8 @@ export function lobbyXpGame(
 /**
  * A room whose pay rests on one device's word with nobody who could ever check the boss (SOLO_PAY; the director's call 1 on Eric's option
  * 2, Dec 3): a Boss Battle party (`party`: only its friends, and no checker is drawn from a party), a Battle Tower party's floor
- * (`tower`) and the Hidden Boss's room (`room`: his first phase), and a boss raid everyone who took a seat in is one person (`alone`: one
+ * (`tower`) and the Hidden Boss's room (`room`: his first phase; a refereed match's too, Santa's or the Abominable
+ * Snowman's, played alone), and a boss raid everyone who took a seat in is one person (`alone`: one
  * account, or one device for a guest; bots beside them). The tower's floors and his room were left out on Dec 3 because our server was to
  * play their bosses (the design's PR 3); until it does, their bosses' moves are the host's alone, the same farm as a Boss Battle party's
  * (the outside audit of Dec 4, finding 1). Its results pay coins only from the day's SOLO_PAY.coinsPerDay and drop no boss token, and the levels they reach wait (xp.ts
@@ -1139,7 +1141,7 @@ export function lobbyXpGame(
  * same as an honest checker who dropped. Null: neither.
  */
 export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tower" | null {
-  if (rec.party) return rec.party.room ? "room" : rec.party.tower ? "tower" : "party";
+  if (rec.party) return rec.party.room || rec.party.referee ? "room" : rec.party.tower ? "tower" : "party";
   if (!rec.overrides?.raid) return null;
   const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
   const owners = new Set(sat.map((id) => rec.accounts?.[id] ?? id));
@@ -1150,14 +1152,15 @@ export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tow
  * Scoresheets (Dec 17; docs/areas/scoresheets.md): one person's counts for a lobby's match, or undefined when it doesn't count: a lobby
  * that may count (lobby.ts etchLobby: matchmade, no party, no test switch), not resting on one device's word (`unvouched`), with another
  * account in it (a person alone with bots, a raid on your own: soloPayRoom's rule), and no result for nobody (the Hidden Boss's phase 2).
- * Their picks the crowd played (LobbyRecord.etch), their win (their team's, or first place), and a raid won is a boss beaten too. Keyed
- * by the lobby and when it was made, as its results.
+ * Their picks the crowd played (LobbyRecord.etch), their win (their team's, or Classic's first place, as lobbyXpGame's: a draw has none), and a raid
+ * won is a boss beaten too. Keyed by the lobby and when it was made, as its results.
  */
 export function lobbyEtch(rec: LobbyRecord, p: Pick<PendingResult, "playerId" | "result">): ResultEtch | undefined {
   if (!etchLobby(rec) || rec.unvouched || p.result.noResult || soloPayRoom(rec)) return undefined;
   const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
   if (new Set(sat.map((id) => rec.accounts?.[id] ?? id)).size < 2) return undefined;
-  const won = !p.result.abandoned && (p.result.teamWon === true || (p.result.teamWon === null && p.result.placement === 1));
+  const classic = rec.overrides?.mode !== "crowd" && !rec.overrides?.raid;
+  const won = !p.result.abandoned && (classic ? p.result.placement === 1 : p.result.teamWon === true);
   const counts = gameEtchings(withResult(rec.etch?.[p.playerId] ?? emptyStats(), { won, bossBeaten: won && !!rec.overrides?.raid }));
   return Object.keys(counts).length ? { game: `${rec.code}:${rec.createdAt}`, counts } : undefined;
 }

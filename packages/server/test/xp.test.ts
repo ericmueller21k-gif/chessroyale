@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { XP, xpDayStart } from "@chessroyale/core";
+import { XP, coinStripView, readPlayCoins, xpDayStart } from "@chessroyale/core";
 import { createGuest, ensureSchema, profile, publicProfile, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
@@ -414,6 +414,20 @@ describe("each match room's XP", () => {
     expect(gameOf(party({ tower: { fight: "f1" } })).soloPay).toBe("tower");
     expect(soloPayRoom(party({ room: true, partyCode: "" }))).toBe("room");
     expect(gameOf(party({ room: true, partyCode: "" })).soloPay).toBe("room");
+    // A refereed match (Santa's, the Abominable Snowman's) is played alone: the same pay, and never "with friends".
+    expect(soloPayRoom(party({ referee: true, size: 1, partyCode: "" }))).toBe("room");
+    expect(gameOf(party({ referee: true, size: 1, partyCode: "" })).soloPay).toBe("room");
+    // (Our server plays its boss, so its coins never say a player's device did: no (i), its row read back too. The Hidden Boss's room keeps it.)
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const paid = async (rec: ReturnType<typeof raid>, code: string) => (await grantXp(sql, ann.id, { ...gameOf(rec), key: `lobby:${code}:1` }))!;
+    const santa = await paid(party({ referee: true, size: 1, partyCode: "" }), "SANTA");
+    expect(coinStripView(santa)).toMatchObject({ total: 16, line: "This boss fight earns up to 30 coins a day." });
+    expect(coinStripView(santa).info).toBeUndefined();
+    expect(readPlayCoins(JSON.stringify(santa.coins))).toEqual(santa.coins);
+    expect(coinStripView(await paid(party({ room: true, partyCode: "" }), "HIDDE")).info).toEqual({ kind: "room", pays: true });
+    const later = await paid(party({ referee: true, size: 1, partyCode: "" }), "LATER");
+    expect(coinStripView(later)).toEqual({ total: 0, parts: [], today: "", why: "You've earned today's 30 coins, shared with solo games." });
     // A raid of one person, one who left included, or one account on two devices: alone.
     expect(soloPayRoom(raid("p1"))).toBe("alone");
     expect(gameOf(raid("p1")).soloPay).toBe("alone");

@@ -209,6 +209,9 @@ describe("Recent Matches", () => {
     const [win, loss, old] = recentRows([], [other({ won: true, playedAt: before(1) }), other({ won: false, playedAt: before(2) }), other({ won: null, team: null, placement: 1, playedAt: before(3) })], NOW);
     expect(win).toMatchObject({ pill: { text: "WIN", tone: "win" }, title: "50 v 50", sub: "Casual · 1h ago", face: { kind: "mode", mode: "crowd" }, rp: { text: "—" } });
     expect(loss).toMatchObject({ pill: { text: "LOSS", tone: "loss" } });
+    // (Drawn, a team's result with no winner: DRAW for its first place and everyone else.)
+    const drawn = recentRows([], [other({ won: null, placement: 1, playedAt: before(1) }), other({ won: null, placement: 40, playedAt: before(2) })], NOW);
+    for (const r of drawn) expect(r).toMatchObject({ pill: { text: "DRAW", tone: "draw" }, title: "50 v 50" });
     // (An older match with no team: everyone moved, so the one who placed 1st won.)
     expect(old).toMatchObject({ pill: { text: "WIN" } });
     expect(recentRows([], [other({ won: null, team: null, placement: 7 })], NOW)[0]!.pill.text).toBe("LOSS");

@@ -219,7 +219,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   such a game can't be checked, so it pays a little (core `SOLO_COIN_LINES`, `soloCoinInfo`; `CoinStrip.tsx` `SoloCoinInfo`). 0 turns it
   off: the coins answer `none` with the kind and the strip's Dec 3 lines ("Games on your device don't earn coins.", …), with the (i)
   in its "don't earn coins" form (so does a row saved Dec 3 to 5). A game that paid none with the day not full (under a counted
-  minute) says "This game was too short to earn coins.", with no (i).
+  minute) says "This game was too short to earn coins.", with no (i), and Santa's and the Snowman's matches have none (`refereed`).
   XP, the daily reward and quests as before. `tokensPerDay` is 0 and only 0 is built (`satisfies 0` in boss-tokens.ts fails the typecheck
   on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so

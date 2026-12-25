@@ -69,7 +69,7 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
   - Ranked 1 v 1 and Weekly Cup games: each side's moves (chess `etchMoves`) and a win, with the game's row (ranked.ts).
   - 50 v 50, online raids, Classic: each person's picks the crowd played, kept on the lobby's record as rounds are played (`etch`, stored
     under its own key only when a round adds to it, as `fair`),
-    then a win and (a raid won) a boss beaten (lobby-do.ts `lobbyEtch`). Only a matchmade lobby, no party, no test, not resting on one
+    then a win and (a raid won) a boss beaten (lobby-do.ts `lobbyEtch`; a drawn 50 v 50 or raid is neither, for its first place too). Only a matchmade lobby, no party, no test, not resting on one
     device's word, with another account in it.
   - Squads: each person's own moves (a relay's, a pair's pick that played, a vote's voters for the move played; never a seat a bot played
     that half, `squadsEtchPeople`) and a win (1st), with their reward's row (squads-do.ts `squadsEtch`), on the same rules.

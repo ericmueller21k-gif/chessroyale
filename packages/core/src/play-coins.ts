@@ -92,6 +92,11 @@ export interface PlayCoins {
    */
   soloPay?: SoloPay;
   /**
+   * With `soloPay`: our server played its boss (Santa's and the Abominable Snowman's matches, Dec 24), so the strip has no (i), whose
+   * reason is a boss a player's device moves. A field of its own: an app from before knows only the kinds above.
+   */
+  refereed?: true;
+  /**
    * The coin boost's part of this game (Nov 26; COIN_BOOST, coin-boost.ts): the extra coins paid beside `play` and `bonus` (which stay
    * the base: the day's caps count them), the boost minutes it used and those left after it. Absent: not boosted.
    */
@@ -228,6 +233,7 @@ export function readPlayCoins(x: unknown): PlayCoins | undefined {
     today: { play: whole(t.play), bonus: whole(t.bonus), ...(t.solo !== undefined ? { solo: whole(t.solo) } : {}) },
   };
   if (isSoloPay(o.soloPay)) out.soloPay = o.soloPay;
+  if (out.soloPay && o.refereed === true) out.refereed = true;
   if (isXpNone(o.none) || isSoloPay(o.none) || o.none === "held") out.none = o.none;
   // (The boost's part, Nov 26: kept only when it paid.)
   const b = (o.boost ?? null) as Record<string, unknown> | null;
@@ -338,9 +344,9 @@ export function coinStripView(xp: XpGrant | null, none?: string, s = PLAY_COINS)
   if (c.soloPay) {
     const lines = SOLO_COIN_LINES[c.soloPay];
     const full = (c.today.solo ?? 0) >= SOLO_PAY.coinsPerDay;
-    const info = { kind: c.soloPay, pays: true };
-    if (c.play > 0) return { total: c.play, parts: [], today: "", why: null, line: full ? lines.full : lines.earn, info };
-    if (full) return { total: 0, parts: [], today: "", why: lines.full, info };
+    const info = c.refereed ? {} : { info: { kind: c.soloPay, pays: true } };
+    if (c.play > 0) return { total: c.play, parts: [], today: "", why: null, line: full ? lines.full : lines.earn, ...info };
+    if (full) return { total: 0, parts: [], today: "", why: lines.full, ...info };
     return { total: 0, parts: [], today: "", why: "This game was too short to earn coins." };
   }
   // (A coin boost's extra, Nov 26: in the total, the parts' last, and the badge.)

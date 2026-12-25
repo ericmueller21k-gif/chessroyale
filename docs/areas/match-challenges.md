@@ -10,7 +10,7 @@ each earning pieces. You still have to win. Decision: [2026-12-18-match-challeng
   `color`, `piece`, `from`, `to`, `captured`, `promotion`, `flags`, `check`), never from the screen, so the same game always gives
   the same result and a server can check it later by replaying the game. Moves a boss's power makes between turns aren't moves
   (a burned piece isn't "lost").
-- **The list** (15): required: lose a piece, castle, move the same piece twice in a row, give check 3 times, capture with a pawn
+- **The list** (16): required: lose a piece, castle, move the same piece twice in a row, give check 3 times, capture with a pawn
   twice. Bonus: capture 6 pawns, both rooks, both bishops, both knights, their queen, the same piece 3 times in a row, promote,
   en passant, win without moving your queen, win in 30 moves or fewer, lose your queen. Two of them ("win without…", "win in…")
   are met only by the win and can fail on the way; queen-stays and lose-queen are never dealt together.
