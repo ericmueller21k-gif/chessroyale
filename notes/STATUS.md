@@ -1811,6 +1811,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   secret half is proved only by a real sign-up or an emailed code going through). **#1838** (the check takes no room; full run; delta read by the
   reviewer session_01JuCWRvEh2vUyitgULgMNtb) waits for green. Trade check: review found no blocker; its author fixes five small findings, then a delta read,
   then PR with `full-e2e`. The setup page names the `Scripts` token (Client ID 52123888…) and says where Turnstile's two codes come from.
+- **Dec 25, 19:40Z.** Main's run on e604ed45e is clean (2,161 passed, 0 flaky); the sign-up author's session is archived. Main's run on 72739d0a7 is going.
+  **#1838** is now at 8bbf97eae (the second read's five findings fixed; the reviewer reads that commit): merge on its own green, 0 flaky, plus the
+  reviewer's word.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
