@@ -120,7 +120,7 @@
   "scoresheets.forge.platinum": "Forge Platine",
   "scoresheets.forge.transcendent": "Forge Transcendante",
   "scoresheets.odds": "Chances",
-  "scoresheets.oddsLike": "{n} {n|gravure|gravures}, dont {etching}",
+  "scoresheets.oddsLike": "{n} {n|gravure|gravures} : {etching}",
   "scoresheets.needsAccount": "Créez un compte gratuit pour forger.",
   "scoresheets.off": "La forge n'est pas encore ouverte.",
   "scoresheets.noForgeable": "Il faut un objet Légendaire ou Mythique, une monture sans boss ou un objet du tirage Transcendant pour forger.",

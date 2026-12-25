@@ -32,7 +32,7 @@
   "trades.readyToSend": "Bereit zum Senden",
   "trades.done": "Tausch abgeschlossen.",
   "trades.gone": "Dieser Tausch ist beendet.",
-  "trades.how": "Tippe Items an, um sie anzubieten oder zurückzunehmen. Ändert sich etwas, tippt ihr beide neu auf Bereit.",
+  "trades.how": "Tippe Items an: dazulegen oder entfernen. Ändert sich etwas, tippt ihr beide neu auf Bereit.",
   "trades.youGive": "Du gibst",
   "trades.youGiveHead": "DU GIBST",
   "trades.gives": "{name} gibt",

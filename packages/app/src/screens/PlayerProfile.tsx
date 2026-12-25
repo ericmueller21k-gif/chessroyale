@@ -240,7 +240,7 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
           </span>
           <span class="fd-sub">{t("profile.iconAbout")}</span>
           <FdButton class="small" disabled={held} onClick={() => setDrawing(true)} label={t("profile.editIcon")}>
-            <Fit k="profile.drawIcon" />
+            <Fit k="profile.drawIcon" hold="least" />
           </FdButton>
         </div>
         {drawing && (

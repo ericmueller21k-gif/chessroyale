@@ -729,7 +729,7 @@
   "boss.blunderLoses.r": "теряет твою ладью",
   "boss.blunderLoses.q": "теряет твоего ферзя",
   "boss.blunderMate": "допускает мат",
-  "boss.blunderChances": "твои шансы {from}% → {to}%",
+  "boss.blunderChances": "шансы на победу {from}% → {to}%",
   "boss.blunderAway": "отдаёт партию даром",
   "boss.chancesChange": "{from}% → {to}%",
   "boss.replyWins.n": "выигрывает твоего коня",

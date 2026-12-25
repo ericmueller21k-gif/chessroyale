@@ -50,7 +50,7 @@
   "signin.up.tooMany": "Demasiadas contraseñas incorrectas. Vuelve a intentarlo en una hora, o pide un código si tu cuenta tiene un email.",
   "signin.up.signAgain": "Primero cierra sesión y vuelve a entrar, para saber que eres tú.",
   "signin.up.fromHere": "Demasiados intentos desde aquí. Espera un minuto y vuelve a intentarlo.",
-  "signin.up.claimTitle": "Recuperar el acceso",
+  "signin.up.claimTitle": "Volver a entrar",
   "signin.up.claimHow": "Ya hay una cuenta creada con este email. Escribe su usuario para volver a entrar. Si creas una cuenta nueva, este email pasará a ella.",
   "signin.up.claimNot": "¿No es tu cuenta?",
   "signin.up.claimNew": "Crear una cuenta nueva",
