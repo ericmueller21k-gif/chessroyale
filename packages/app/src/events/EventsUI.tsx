@@ -47,6 +47,7 @@ import {
   seenPrizes,
   serverNow,
   shortLeft,
+  startsNow,
   type EventAction,
 } from "../events.ts";
 import "./events.css";
@@ -399,13 +400,8 @@ export function EventsPopup({
             {t("events.name")}
           </h2>
           <span class="qo-when">
-            {!ev
-              ? t("events.everySaturday")
-              : live
-                ? t("events.liveRound", { n: ev.round, of: ev.rounds ?? WEEKLY_CUP.rounds })
-                : ev.note
-                  ? cupLine(ev.note)
-                  : localStart(ev.startsAt)}
+            {/* (Its day in every state: the box under it says it's live, or why it was called off.) */}
+            {ev ? localStart(ev.startsAt) : t("events.everySaturday")}
           </span>
         </header>
         <div class="ev-swap">
@@ -422,11 +418,6 @@ export function EventsPopup({
                 <strong>
                   {t("events.round", { n: ev!.round, of: ev!.rounds ?? WEEKLY_CUP.rounds })}
                 </strong>
-                <span>
-                  {signed
-                    ? t("events.youPlay")
-                    : t("events.watchThem")}
-                </span>
               </div>
             ) : ev && ev.status === "scheduled" ? (
               <>
@@ -855,6 +846,8 @@ export function EventPage({
     void load();
   }, [id]);
   const running = page?.event.status === "running";
+  // (Asked as often in its last seconds, so the countdown's 0:00 turns into round 1.)
+  const often = running || (!!page && startsNow(page.event, now));
   const near = page
     ? page.event.status === "scheduled" &&
       page.event.startsAt - serverNow() < 3_600_000
@@ -862,14 +855,14 @@ export function EventPage({
   useEffect(() => {
     const t = setInterval(
       () => void load(),
-      running
+      often
         ? WEEKLY_CUP.pollLiveMs
         : near
           ? WEEKLY_CUP.pollLiveMs * 2
           : WEEKLY_CUP.pollIdleMs,
     );
     return () => clearInterval(t);
-  }, [id, running, near]);
+  }, [id, often, near]);
   // (A refusal's note floats over the page, pushing nothing (Eric, Nov 16), and goes after a few seconds.)
   useEffect(() => {
     if (!note) return;

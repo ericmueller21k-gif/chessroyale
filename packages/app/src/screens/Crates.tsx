@@ -277,11 +277,11 @@ export function CratesPanel({ at }: { /** Opened at this crate's page (the rewar
   const [resumeRow] = useState<number | null>(() => (resume && isWelcomeCrate(resume.crate) ? welcomeResumeRow(welcomeRowsNow(profile)) : null));
   const [welcomeOpen, setWelcomeOpen] = useState<number | null>(resumeRow);
   const welcome = welcomeRowsNow(profile);
-  // A crate's page opens at its top (you may have scrolled the list down to its row: its hero and the gambling ring show first).
-  useEffect(() => {
-    if (open || welcomeOpen !== null) window.scrollTo(0, 0);
-  }, [open, welcomeOpen]);
   const [picking, setPicking] = useState(false);
+  // A crate's page, and the boss crate choice, open at their top (you may have scrolled the list down to its row).
+  useEffect(() => {
+    if (open || welcomeOpen !== null || picking) window.scrollTo(0, 0);
+  }, [open, welcomeOpen, picking]);
   const [showUnowned, setShowUnowned] = useState(readShowUnowned);
   // (The coin boost, Nov 26: its crate's dialog over the page.)
   const [boostOpen, setBoostOpen] = useState(false);
@@ -640,9 +640,6 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
         <Fit k="crates.back" />
       </button>
       <h3 class="ff-title"><PickTitle picks={picks} /></h3>
-      <p class="small muted">
-        {t("crates.pickAbout", { n: XP.bossCrateEvery })}
-      </p>
       <p class="small boss-pick-said" aria-live="polite">
         {said ?? (picks ? t("crates.toChooseLine", { n: picks }) : t("crates.nextPick", { level: Math.ceil((levelNow() + 1) / XP.bossCrateEvery) * XP.bossCrateEvery }))}
       </p>
@@ -819,9 +816,7 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
     });
   return (
     <section class="crate-inside" aria-label={t("crates.inside")}>
-      <h3 class="crate-inside-head">
-        {t("crates.inside")} <span>{t("crates.insideTap")}</span>
-      </h3>
+      <h3 class="crate-inside-head">{t("crates.inside")}</h3>
       {liveStrip(crate).map(({ tier }) => {
         const spin = tier === FISCHER;
         // (A boss crate's rider tile, Dec 5: one of its riders, each equally likely.)
@@ -1174,7 +1169,7 @@ function WelcomePage({ row, resume, onResumed, onBack }: { row: WelcomeRowView; 
         {t("crates.openGo")}
       </button>
       <p class="small muted">
-        {t("crates.welcomeAbout", { n: WELCOME_GIFT.milestones[1], level: WELCOME_GIFT.openLevel })}
+        {t("crates.welcomeAbout", { n: WELCOME_GIFT.milestones[1] })}
       </p>
       <h3 class="ff-title">{t("crates.rides")}</h3>
       <div class="odds-list">
@@ -1189,7 +1184,6 @@ function WelcomePage({ row, resume, onResumed, onBack }: { row: WelcomeRowView; 
               </span>
               <span class="odds-text">
                 <strong>{d.name}</strong>
-                <span class="odds-tier"><Fit k="crates.rideLine" /></span>
               </span>
               <span class="odds-pct">{pct(1 / WELCOME_CRATE.items.length)}</span>
             </button>
@@ -2204,7 +2198,7 @@ const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%,
  * its dots and a capture ring (the stylesheet colors each from its own `data-board-colors`), so you see how it will look. Always the free
  * three (this device's pick, never sent anywhere), then every board you own: the board keeper's in his list's order, then your crate
  * boards (one each, however many copies). Tap one and every board changes at once; a bought or crate board is saved on your account, and
- * a free one tapped takes it off. Only you see your choice. "Not tradeable" under every board that never trades (core boardNeverTrades:
+ * a free one tapped takes it off. Only you see your board. "Not tradeable" under every board that never trades (core boardNeverTrades:
  * the free three and the keeper's); a crate board trades as its copy does, so nothing shows under it.
  */
 function BoardsTab() {
