@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_PARTY, DEFAULT_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
+import { BOSS_PARTY, DEFAULT_SETTINGS, mulberry32, openRating, ownMoves, type Settings } from "@chessroyale/core";
 import { legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { LobbyCore, PARTY_ONLY, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
@@ -384,6 +384,64 @@ describe("Boss Battle party: the review's fixes (#420)", () => {
     expect(C.core.record.phase).toBe("lobby");
     expect(C.join(1).ok).toBe(true);
     expect(C.core.record.phase).not.toBe("lobby");
+  });
+
+  it("out of time with one member's move in: once it's scored the results come, with no reveal of a move that isn't played (Dec 24)", () => {
+    const B = inPlay(2);
+    const r = B.last("p1", "round")!;
+    B.core.message("p1", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    B.advance(r.deadline - B.now + DEFAULT_SETTINGS.lateGraceMs + 10);
+    expect(B.core.record.phase).toBe("scoring");
+    const reveals = B.all("p1", "reveal").length;
+    const move = B.core.record.round!.picks["p1"]!.move;
+    B.hostScores();
+    expect(B.core.record.phase).toBe("results");
+    expect(B.all("p1", "reveal")).toHaveLength(reveals);
+    // (Each device keeps its own moves from the reveals: this turn's come as they do to someone back in the match, before the results.)
+    expect(B.last("p1", "myMoves")!.moves.at(-1)).toMatchObject({ fen: r.board!.fen, move });
+    expect(B.last("p2", "myMoves")!.moves.at(-1)).toMatchObject({ fen: r.board!.fen, move: null });
+    expect(B.last("p1", "results")).toMatchObject({ timeout: true, bossResult: "boss" });
+  });
+
+  it("out of time with nobody's move in, the host silent: the results come then, never after a wait for scores that can't change them (Dec 24)", () => {
+    const B = inPlay(2);
+    const r = B.last("p1", "round")!;
+    const ply = B.runner().boards.get(B.runner().state.boards[0]!)!.history.length;
+    B.advance(r.deadline - B.now + 1000);
+    expect(B.last("p1", "scoreRequest")).toBeUndefined();
+    expect(B.core.record.phase).toBe("results");
+    expect(B.last("p2", "results")).toMatchObject({ timeout: true, bossResult: "boss" });
+    expect(B.runner().boards.get(B.runner().state.boards[0]!)!.history).toHaveLength(ply);
+    expect(B.core.record.unvouched).toBeUndefined();
+  });
+
+  it("out of time with nobody's move in: the turn missed is in each one's review, and nothing else in the match knows of it (Dec 24)", () => {
+    const lost = (noted: boolean) => {
+      const B = inPlay(2);
+      if (!noted) (B.core as unknown as { missedAsLost(): void }).missedAsLost = () => undefined;
+      const r = B.last("p1", "round")!;
+      B.advance(r.deadline - B.now + 1000);
+      expect(B.core.record.phase).toBe("results");
+      return { B, fen: r.board!.fen };
+    };
+    const { B, fen } = lost(true);
+    for (const id of ["p1", "p2"]) {
+      const { moves } = B.last(id, "myMoves")!;
+      expect(moves).toMatchObject([{ fen, move: null, loss: null }]);
+      // (No move of yours for XP, tokens and quests, and nothing for "Est. rating" to read.)
+      expect(ownMoves(moves)).toBe(0);
+      expect(openRating(moves, null)).toBeNull();
+      expect(B.core.fairMoves(id)).toEqual([]);
+    }
+    // The same battle without it: the same record (XP's picks, feats, fair play's log, places) but for the moves, and the same results.
+    const without = lost(false).B;
+    const rest = (b: typeof B) => {
+      const { moves: _moves, movesV: _v, ...r } = JSON.parse(JSON.stringify(b.core.record));
+      return r;
+    };
+    expect(without.last("p1", "myMoves")).toBeUndefined();
+    expect(rest(B)).toEqual(rest(without));
+    expect(B.core.humanResults()).toEqual(without.core.humanResults());
   });
 
   it("5: a party's results never count as an online tier beaten; 6: no fair-play signals from a party's battle", () => {
