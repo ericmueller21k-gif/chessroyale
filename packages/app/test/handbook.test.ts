@@ -468,7 +468,7 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
       expect(sections.slice(sections.indexOf("crates"), sections.indexOf("crates") + 3)).toEqual(["crates", "trades", "xp"]);
       const s = plainText(parse(handbookSections().find((x) => x.id === "trades")!.body));
       expect(s).toContain("Trades are final. We can't undo a trade.");
-      expect(s).toContain("Anything you agree to outside HunChess, such as money, is between you and the other player. We can't see it, and we can't refund or reverse it");
+      expect(s).toContain("Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We can't see it, and we can't refund or reverse it");
       expect(s).toContain(`up to ${TRADES.maxItems} items`);
       expect(s).toContain(`${TRADES.boughtDays} days after that purchase`);
       expect(s).toContain(`again after ${TRADES.receivedDays} days`);
@@ -477,7 +477,7 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
       const t = legal(Terms);
       expect(t).not.toContain("can't be sold, traded or exchanged");
       expect(t).toContain("Trades are final, and we can't undo one.");
-      expect(t).toContain("is between you and the other player. We aren't part of it, we can't see it, and we can't refund or reverse it.");
+      expect(t).toContain("Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We aren't part of it, we can't see it, and we can't refund or reverse it.");
     } finally {
       T.enabled = false;
     }

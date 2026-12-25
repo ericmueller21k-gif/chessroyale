@@ -683,3 +683,73 @@ test("50 v 50 Party: Play again on the results goes back to the party you came w
   await find.click();
   await expect.poll(async () => (await lobbyOf(page)) ?? first, { timeout: 20_000 }).not.toBe(first);
 });
+
+test("the friends page (Dec 24): requests already waiting as it opens are on top of your friends; one that comes in while it's open goes under them, moving nothing", async ({ browser }) => {
+  const tag = Date.now().toString(36).slice(-4);
+  const [bo, ann, cy] = await Promise.all([player(browser, `Bo Top ${tag}`), player(browser, `Gwen Wommow ${tag}`), player(browser, `Cy Top ${tag}`)]);
+  const ask = async (from: { page: Page }) => {
+    await from.page.goto(`/profile/${bo.id}?nolanding`);
+    await from.page.getByRole("button", { name: "Add Friend" }).click();
+    await expect(from.page.locator(".fr-note")).toHaveText("Request sent.");
+  };
+  await ask(ann);
+  await bo.page.goto("/friends?nolanding");
+  const waiting = bo.page.locator("#fr-requests ~ .fr-list .fr-row");
+  await expect(waiting).toHaveText([new RegExp(`Gwen Wommow ${tag}`)]);
+  const y = async (sel: string) => (await bo.page.locator(sel).boundingBox())!.y;
+  const before = [await y("#fr-requests"), await y("#fp-online"), await y("#fp-offline")];
+  expect(before, "requests, then online, then offline").toEqual([...before].sort((a, b) => a - b));
+  // (Its 16 letters whole, on the smallest phone too.)
+  if (!isComputer()) {
+    const size = bo.page.viewportSize()!;
+    await bo.page.setViewportSize({ width: 360, height: 640 });
+    const name = waiting.locator(".fr-name");
+    await expect.poll(() => name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await name.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(11);
+    await bo.page.setViewportSize(size);
+  }
+  await ask(cy);
+  await expect(bo.page.locator("#fr-requests-new ~ .fr-list .fr-row")).toHaveText([new RegExp(`Cy Top ${tag}`)], NEWS);
+  await expect(waiting).toHaveCount(1);
+  expect([await y("#fr-requests"), await y("#fp-online"), await y("#fp-offline")], "nothing above it moved").toEqual(before);
+  expect(await y("#fr-requests-new")).toBeGreaterThan(before[2]!);
+  await waiting.getByRole("button", { name: "Accept" }).click();
+  await expect(bo.page.locator("#fr-requests")).toHaveCount(0);
+  await expect(bo.page.locator("#fp-online ~ .fr-list .fr-row")).toHaveText([new RegExp(`Gwen Wommow ${tag}`)], NEWS);
+});
+
+test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the friends sheet; the leader's name is whole on a member's button, and yours on your card beside the party, never under 11 px", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const [ann, bo] = await Promise.all([player(browser, "Gwendolyn Mammow"), player(browser, "Maximilian Wommo")]);
+  await befriend(ann, bo);
+  const q = `names-${test.info().project.name[0]}${Date.now().toString(36).slice(-5)}`;
+  for (const p of [ann.page, bo.page]) await p.goto(`/?nolanding&pool=${q}`);
+  await pickMode(ann.page, "50 v 50");
+  await ann.page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+  await ann.page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await ann.page.locator(".fd-seat.party-open").first().click();
+  const sheet = ann.page.getByRole("dialog", { name: "Invite friends" });
+  const row = sheet.locator(".fr-row", { hasText: "Maximilian Wommo" });
+  await expect(row).toBeVisible();
+  // (Its slide up over.)
+  await sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
+  const boxes = async () => [await sheet.boundingBox(), await row.boundingBox()];
+  const before = await boxes();
+  await row.getByRole("button", { name: "Invite" }).click();
+  await expect(sheet.getByText("Invited. The invite lasts 10 minutes.")).toBeVisible();
+  expect(await boxes(), "the sheet and its rows, as they were").toEqual(before);
+  await ann.page.keyboard.press("Escape");
+  await bo.page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click(NEWS);
+  const button = bo.page.getByRole("button", { name: "Waiting for Gwendolyn Mammow" });
+  await expect(button).toBeDisabled();
+  const whole = async (text: ReturnType<Page["locator"]>, at: string) => {
+    await expect(text, at).toBeVisible();
+    await expect.poll(() => text.evaluate((e) => e.scrollWidth - e.clientWidth), { message: `${at}: whole` }).toBeLessThanOrEqual(0);
+    expect(await text.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), at).toBeGreaterThanOrEqual(11);
+  };
+  for (const [width, height] of isComputer() ? [[1366, 768], [1536, 730], [1886, 959]] : [[320, 568], [360, 640], [390, 664], [440, 786]]) {
+    await bo.page.setViewportSize({ width: width!, height: height! });
+    await whole(bo.page.locator(".fd-party-wait"), `the button at ${width} × ${height}`);
+    if (isComputer()) await whole(bo.page.locator(".fd-wait-side .fd-hero-name"), `your card at ${width} × ${height}`);
+  }
+});

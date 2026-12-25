@@ -10,6 +10,7 @@ import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepC
 import { lockPool } from "../src/fairplay-pool.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { purgeDuelGames, recordDuel, type FinishedDuel } from "../src/ranked.ts";
+import { oneAfterTheOther } from "./at-once-lib.ts";
 import { deletedMeanwhile } from "./gone-lib.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -1432,6 +1433,15 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(await poolRow(s.sql, s.ann.id)).toBeNull();
     // (The closer watch after a release, as after a person's: RELEASE_WATCH reads the line.)
     expect(await s.sql.first(`SELECT 1 AS n WHERE ${RELEASE_WATCH("?1", "?2")}`, s.ann.id, T0)).toBeTruthy();
+  });
+
+  it("the release, and a person's Review at the same moment: in review, its rows as one after the other", async () => {
+    // (Pooled as by a person while they play, so nothing releases them before both arrive.)
+    const s = await pooled(T0, null);
+    for (let k = 0; k < FAIRPLAY.anticheat.release.games; k++) await poolGame(s, 40 + k, T0 + (k + 1) * 10 * MIN, "human");
+    await s.sql.run("UPDATE anticheat_pool SET mode = '1v1'");
+    const at = T0 + 2 * 60 * MIN;
+    await oneAfterTheOther(s.m, s.ann.id, ["review"], [(q) => duelRelevel(q, s.ann.id, at), (q) => decide(q, s.ann.id, "review", "admin:x", "a closer look", at)], 60);
   });
 
   it("the release reads every pool game since the pooling: ten solid games four days apart release (the delta review's D1)", async () => {

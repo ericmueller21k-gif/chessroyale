@@ -654,6 +654,13 @@ export const TOWN_FEEL = {
    */
   // (Don Dough has no town figure: his intro draws his art 1:1 at the room's 37 px a square, 104 / 37 / 3 of bossSquares.)
   bossScale: { sawyer: 0.7, pig: 0.7, smudgy: 0.7, zebra: 0.94, birdie: 0.75 } as Readonly<Record<string, number>>,
+  /**
+   * A boss between the camera and you goes see-through (boss-body.ts; `SHOP_FEEL.seeThrough`) once his body is over this share of your
+   * pawn, and is whole again under the smaller share; it takes `bossSeeMs`.
+   */
+  bossSeeOn: 0.3,
+  bossSeeOff: 0.27,
+  bossSeeMs: 200,
   /** A bot's pawn. */
   botSquares: 1.25,
   /**

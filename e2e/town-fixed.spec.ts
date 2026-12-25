@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, test, lookDrag, townTap } from "./helpers.ts";
+import { figureArt } from "../packages/app/src/town/pictures.ts";
 import { rampOf } from "../packages/app/src/town/kit/bake.ts";
 
 /**
@@ -23,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 const STILLS = process.env.STILLS;
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
-type Fig = { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number };
+type Fig = { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number; fx: number; flip: boolean };
 type Box = { id: string; kind: string; facing: string; front: boolean; facesYou: boolean; x: number; y: number; foot: number[] | null };
 type Cam = { heading: number; headingTo: number; headingBase: number; look: number; snapped: number | null; strip: string | null; figures: Fig[]; boxes: Box[] };
 type Me = { c: number; r: number; facing: number; view: number; moving: boolean; way: [number, number] };
@@ -33,6 +34,7 @@ type W = {
   __townYou: () => Me;
   __townAt: (k: string, id?: unknown) => { x: number; y: number } | null;
   __townHeading: (h: number | null) => void;
+  __townBossBack: (id: string) => boolean;
   __townGlide: (to: string | readonly [number, number]) => void;
 };
 const cam = (page: Page) => page.evaluate(() => (window as unknown as W).__townCam());
@@ -305,6 +307,67 @@ test(`looking round: a drag turns the camera about your pawn, which doesn't move
   // (The tap locked west in: the base heading, the camera where it was.)
   await expect.poll(async () => mod((await cam(page)).headingBase), { timeout: 3000 }).toBe(270);
   await figuresOnScreen(page, "after the tap");
+});
+
+test("a card out of view takes no tap: the right arrow held against the Colosseum's side opens its card above the screen's edge, unseen; one tap on the street then walks you there", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await walkTo(page, [16, 43]);
+  const card = page.locator('.town-card[aria-label="The Colosseum"]');
+  await page.keyboard.down("ArrowRight");
+  await expect(card, "asked, as the arrows do").toBeAttached();
+  await page.keyboard.up("ArrowRight");
+  await expect(card, "its gate is out of view: no card to see").toBeHidden();
+  expect((await you(page)).join(","), "you stay put").toBe("16,43");
+  expect(await townTap(page, "tap-square", [15, 42]), "the street drawn").toBe(true);
+  await expect.poll(async () => (await you(page)).join(","), { message: "the first tap walks you", timeout: 8000 }).toBe("15,42");
+});
+
+test("looking back from the Colosseum's plaza: a drag half round never puts the Colosseum between the camera and your pawn", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await walkTo(page, [22, 38]);
+  const now = () => page.evaluate(() => { const w = window as any; const k = w.__townCam(); const b = k.you; return { round: Math.abs(k.heading) % 360, over: w.__townPick((b.x0 + b.x1) / 2, (b.y0 + b.fy) / 2)?.key ?? null }; });
+  const box = (await page.locator("canvas.town-canvas").boundingBox())!;
+  await lookDrag(page, box, -1);
+  await expect.poll(async () => Math.round((await now()).round), { message: "the camera looks back down the plaza", timeout: 8000 }).toBe(180);
+  expect((await now()).over, "what a tap on your pawn finds").not.toBe("coliseum");
+});
+
+test("a boss between the camera and you is drawn see-through, and whole again once you're clear of him; what else shows of him stays", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__townBossBack("grex")), { timeout: 30_000 }).toBe(true);
+  // (Right in front of him, seen from behind him: the way the camera turns by itself against the row behind you.)
+  await walkTo(page, [38, 30]);
+  const grex = async () => (await cam(page)).figures.find((f) => f.name.startsWith("Grex"));
+  expect((await grex())?.see, "from the front, whole").toBe(1);
+  await page.evaluate(() => (window as unknown as W).__townHeading(180));
+  await expect.poll(async () => (await grex())?.see, { message: "over you: see-through", timeout: 8000 }).toBeCloseTo(0.35, 5);
+  // (On a computer he's near the screen's foot there and fades for that too, to 0.45: the see-through isn't in it.)
+  expect((await grex())?.alpha, "his card and his words don't read the see-through").toBeGreaterThan(0.4);
+  await page.evaluate(() => (window as unknown as W).__townHeading(0));
+  await expect.poll(async () => (await grex())?.see, { message: "clear of him: whole", timeout: 8000 }).toBe(1);
+});
+
+test("a boss stands on his own shadow whichever way he faces: mirrored about his feet, not about his picture's middle (Wrangler's feet are well left of it)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__townBossBack("pig")), { timeout: 30_000 }).toBe(true);
+  await walkTo(page, [10, 6]);
+  const art = figureArt("pig");
+  const ways = new Set<boolean>();
+  // (From each side in turn: whichever way he last walked, he shows mirrored from one of them and as drawn from its opposite.)
+  for (const heading of [0, 90, 180, 270]) {
+    await page.evaluate((h) => (window as unknown as W).__townHeading(h), heading);
+    await expect.poll(async () => (((await cam(page)).heading % 360) + 360) % 360, { timeout: 8000 }).toBeCloseTo(heading, 0);
+    const f = (await cam(page)).figures.find((x) => x.name === "Wrangler");
+    if (!f) continue;
+    ways.add(f.flip);
+    const foot = art.foot[0] / art.w;
+    expect((f.fx - f.x0) / (f.x1 - f.x0), `his feet in his picture, ${f.flip ? "mirrored" : "as drawn"}`).toBeCloseTo(f.flip ? 1 - foot : foot, 3);
+  }
+  expect(ways.size, "seen both ways round").toBe(2);
 });
 
 /** The stills (brief: a street looking north, a home's strip, the plaza up close and from the park, the statues, the wall's corner; a look round). */

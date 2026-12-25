@@ -1279,19 +1279,61 @@ async function shortOf(sql: Sql, paymentIntent: string, atStripe: OursAtStripe):
   return Math.abs(short) <= rows.filter((r) => r.kind === "dashboard").length ? 0 : short;
 }
 /**
- * Support's line when what was sent by hand for one of ours isn't its amount (`id`: the last one made by hand), or null. Too much: more has
- * gone back than the purchase says (`refunded_cents` and its tax, to a cent a refund), so coins of it are still the buyer's; Refund in
- * full takes them, and sends only what's left of the payment.
+ * What's missing of a payment's refunds, in cents (below 0: more went): what the purchase says went back (`refunded_cents` and its tax; or
+ * all Stripe took, `charged`, for a payment never credited) less what holds at Stripe, never our rows' word: one that failed there, or a
+ * hand refund taken for another of ours, leaves the buyer short with every row settled (Dec 24). Nor is what's `coming` missing: one of
+ * ours pending that the schedule still sends (not once a refund of its key is there: Stripe answers the key with that one, failed too), or
+ * sent since Stripe's list was read (its refund isn't in it). `slack`: each refund rounds its tax down, so together they may be a cent
+ * less for each but the first. Null: no purchase, or a disputed one.
  */
-export async function handLine(sql: Sql, paymentIntent: string, id: string, atStripe: OursAtStripe): Promise<string | null> {
-  const says = `stripe: refund ${id} made by hand for one of ours sent`;
-  const short = await shortOf(sql, paymentIntent, atStripe);
-  if (short > 0) return `${says} too little. Still to send by hand, taking no more coins: ${short} cents`;
-  const p = await sql.first<{ session_id: string; cents: number; tax_cents: number; refunded_cents: number }>("SELECT session_id, cents, tax_cents, refunded_cents FROM purchases WHERE payment_intent = ? AND status NOT IN ('disputed', 'refunded')", paymentIntent);
+async function missing(sql: Sql, paymentIntent: string, atStripe: OursAtStripe, charged: number, now: number) {
+  const p = await sql.first<{ session_id: string; status: string; cents: number; tax_cents: number; refunded_cents: number }>(
+    "SELECT session_id, status, cents, tax_cents, refunded_cents FROM purchases WHERE payment_intent = ? AND status != 'disputed'",
+    paymentIntent,
+  );
   if (!p) return null;
+  const rows = await sql.all<{ kind: string; status: string; cents: number; stripe_ref: string | null; created_at: number }>("SELECT kind, status, cents, stripe_ref, created_at FROM refunds WHERE session_id = ?", p.session_id);
+  const never = rows.some((r) => r.kind === "unclaimed");
+  const coming = rows.filter((r) =>
+    r.status === "pending"
+      ? r.created_at > now - PAYMENTS.refundRetryHours * 3_600_000 && !atStripe.some((x) => x.key === `${p.session_id}:${r.kind}`)
+      : r.status === "sent" && !!r.stripe_ref && !atStripe.some((x) => x.id === r.stripe_ref),
+  );
   const back = atStripe.filter((x) => x.live);
-  const over = back.reduce((n, x) => n + x.amount, 0) - p.refunded_cents - taxBack(p.tax_cents, p.refunded_cents, p.cents);
-  return over > back.length ? `${says} too much, by ${over} cents. The coins of the rest of order ${await orderNumber(p.session_id)} weren't taken: Refund in full takes them` : null;
+  const sum = back.reduce((n, x) => n + x.amount, 0);
+  const says = never ? charged : p.refunded_cents + taxBack(p.tax_cents, p.refunded_cents, p.cents);
+  // (Ours of a payment never credited sends all that's left.)
+  const short = never && coming.length ? 0 : says - sum - coming.reduce((n, r) => n + r.cents + taxBack(p.tax_cents, r.cents, p.cents), 0);
+  return { p, rows, never, coming: coming.length > 0, short, slack: never ? 0 : Math.max(0, rows.length - 1), over: never ? 0 : sum - says, back: back.length };
+}
+
+/**
+ * Support's line when a refund made by hand (`id`: the last one) leaves another amount back at Stripe than the purchase says went, or null.
+ * **Too little:** what's left goes by hand, and takes no more coins. **Too much:** coins of the purchase are still the buyer's; Refund in
+ * full takes them, and sends only what's left.
+ */
+export async function handLine(sql: Sql, paymentIntent: string, id: string, atStripe: OursAtStripe, charged: number, now: number): Promise<string | null> {
+  const m = await missing(sql, paymentIntent, atStripe, charged, now);
+  if (!m) return null;
+  const line = `stripe: refund ${id} made by hand sent`;
+  if (m.short > m.slack) return `${line} too little. Still to send by hand, taking no more coins: ${m.short} cents in all`;
+  if (m.p.status === "refunded" || m.over <= m.back) return null;
+  return `${line} too much, by ${m.over} cents. The coins of the rest of order ${await orderNumber(m.p.session_id)} weren't taken: Refund in full takes them`;
+}
+
+/**
+ * Support's line when a refund failed at Stripe (`cents`, its amount): how much of it to send by hand, or that nothing is to be sent,
+ * because nothing is missing, or one of ours still goes by itself (sent by hand too, the buyer would have it twice; Dec 24). Support's own
+ * that no row of ours holds, as it failed before we counted it or was sent again since: only support knows which.
+ */
+export async function failedLine(sql: Sql, paymentIntent: string, id: string, cents: number, atStripe: OursAtStripe, charged: number, now: number): Promise<string> {
+  const m = await missing(sql, paymentIntent, atStripe, charged, now);
+  if (!m && (await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ? AND status = 'disputed'", paymentIntent)))
+    return `stripe: refund ${id} failed, and the bank disputes its payment and has the money. Send nothing by hand before looking at the dispute in Stripe`;
+  if (m && !m.coming && !m.never && atStripe.some((x) => x.id === id && !x.key) && !m.rows.some((r) => r.stripe_ref === id) && m.short <= m.slack)
+    return `stripe: refund ${id} failed, so its money didn't go back, and our records don't count it. Send its ${cents} cents by hand in Stripe's Dashboard, unless that's been done since`;
+  if (m && m.short <= m.slack) return `stripe: refund ${id} failed. Send nothing by hand: ${m.coming ? "a refund of ours still goes by itself" : "the buyer has back all we owe"}`;
+  return `stripe: refund ${id} failed, so its money didn't go back (any coins it took stay taken): send its ${m ? Math.min(cents, m.short) : cents} cents by hand in Stripe's Dashboard`;
 }
 
 /**
@@ -1412,17 +1454,17 @@ export async function dashboardRefund(
 
 /**
  * Refunds of ours that can't be sent any more, because the whole payment has gone back already by hand (`returned`: what Stripe has given
- * back of it, tax included; for a payment never credited, whose amount may not be our price, `whole`: Stripe's own word): `void`, as when
+ * back of it, tax included; for a payment never credited, whose amount may not be our price, all of `charged`, what Stripe took): `void`, as when
  * the bank gives the money back (chargeback). It happens when a refund made by hand reaches us after ours was pressed (Dec 24: ours stayed
  * pending, Stripe refused it on every retry, and the stuck alert came every 15 minutes with nothing left for support to send). One that
  * holds at Stripe under its own key went, and is left for the retry to mark sent.
  */
-export async function voidReturned(sql: Sql, paymentIntent: string, returned: number, whole: boolean, ours: OursAtStripe): Promise<void> {
+export async function voidReturned(sql: Sql, paymentIntent: string, returned: number, charged: number, ours: OursAtStripe): Promise<void> {
   await sql.run(
     `UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE kind != 'chargeback' AND status = 'pending'
      AND session_id = (SELECT session_id FROM purchases WHERE payment_intent = ? AND CASE WHEN kind = 'unclaimed' THEN ? ELSE cents + tax_cents <= ? END) AND session_id || ':' || kind NOT IN (SELECT value FROM json_each(?))`,
     paymentIntent,
-    whole ? 1 : 0,
+    charged > 0 && returned >= charged ? 1 : 0,
     returned,
     JSON.stringify(ours.flatMap((x) => (x.live && x.key ? [x.key] : []))),
   );

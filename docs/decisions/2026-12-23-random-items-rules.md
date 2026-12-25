@@ -18,7 +18,7 @@ California federal court found such items weren't gambling prizes (*Coffee v. Go
 
 The opening strip stays as Eric designed it (Dec 5 and Dec 23).
 
-**Before trades open, Eric's open decision:** whether the terms ban selling items for money. On Dec 14 he asked that players be able to, with us not
-involved. Such sales are the center of New York v. Valve. The report compares the choices.
+**Decided Dec 25: the terms ban selling items for money** ([note](2026-12-25-no-selling-items.md)). On Dec 14 Eric had asked that players be
+able to, with us not involved. Such sales are the center of New York v. Valve. The report compares the choices.
 
 **How sure:** high on odds, medium on gambling law, low on Quebec (its codes were blocked).

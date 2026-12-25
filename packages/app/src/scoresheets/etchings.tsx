@@ -5,9 +5,10 @@
  * the crate's one marked "In game") and the tile's corner mark. The Locker, profiles, trades, the end page, the crate's reveal and the
  * Forge all draw these.
  */
+import { useRef } from "preact/hooks";
 import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
 import type { EtchingView } from "../account.ts";
-import { Fit, FitWords } from "../components/Fit.tsx";
+import { Fit, FitWords, useFitLines } from "../components/Fit.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
@@ -95,6 +96,8 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
   const def = etchingDef(e.etching);
   const name = def ? etchingWord(def.id) : t("scoresheets.etchingAny");
   const own = e.slot === CRATE_SLOT;
+  const row = useRef<HTMLDivElement>(null);
+  useFitLines(row, name);
   const add = (n: number | undefined) => (n ? <i class="ss-plus">+{num(n)}</i> : null);
   if (def?.stat.kind === "grand") {
     return (
@@ -121,11 +124,14 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
     );
   }
   return (
-    <div class="ss-row" style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
+    <div class="ss-row" ref={row} style={{ "--etch": TIER_COLOR[e.tier] }} data-testid="etch-row">
       <TierGem tier={e.tier} />
       {def && <EtchMark stat={def.stat} />}
-      <span class="ss-row-name">{name}</span>
-      {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
+      {/* (A long name gets smaller, then takes two rows, and "In game" is under it: beside it, names were cut to "Rook …", Dec 24.) */}
+      <span class="ss-row-words">
+        <span class="ss-row-name" data-fit="two">{name}</span>
+        {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
+      </span>
       {/* (As wide as the English count: Spanish writes 1234, and the name would take the comma's room.) */}
       <strong class="ss-row-count">
         <span style={{ minWidth: `${e.count.toLocaleString("en-US").length}ch` }}>{num(e.count)}</span>

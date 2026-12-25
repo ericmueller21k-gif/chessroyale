@@ -275,6 +275,37 @@ export function proj(v: View, dx: number, dz: number, lift: number, out: Pt): bo
   return true;
 }
 
+const seen = newPt();
+/** How much of the screen's edge your pawn keeps clear of in `keepSeen`: CSS px under its foot, and half its width in squares. */
+const SEEN = { foot: 8, half: 0.4 };
+/**
+ * Where a room's fixed camera looks so that you, standing at (x, y), are on screen: at its own place (cx, cy) while you are, else only as
+ * far toward you as brings you in (the front row, a phone's side columns). A room's rows run toward the camera. Written into `out`.
+ */
+export function keepSeen(v: View, cx: number, cy: number, x: number, y: number, out: { x: number; y: number }): { x: number; y: number } {
+  out.x = cx;
+  out.y = cy;
+  if (!v.W) return out; // (before the room's first frame)
+  // (Down, then across: each step lands nearly there, the ground's curve being slight. Four leave less than a pixel.)
+  for (let i = 0; i < 4; i++) {
+    if (!proj(v, x - out.x, out.y - y, 0, seen)) {
+      out.y += 1;
+      continue;
+    }
+    const low = seen.y - (v.H - SEEN.foot);
+    if (low > 0) {
+      const at = seen.y;
+      proj(v, x - out.x, out.y + 0.1 - y, 0, seen);
+      out.y += (0.1 * low) / Math.max(1, at - seen.y);
+    }
+    if (!proj(v, x - out.x, out.y - y, 0, seen)) continue;
+    const half = SEEN.half * seen.k;
+    if (seen.x < half) out.x -= (half - seen.x) / seen.k;
+    else if (seen.x > v.W - half) out.x += (seen.x - v.W + half) / seen.k;
+  }
+  return out;
+}
+
 const ta = newPt();
 const tb = newPt();
 

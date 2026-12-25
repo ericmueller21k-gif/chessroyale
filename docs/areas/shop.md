@@ -22,8 +22,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
   core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
   [2026-12-16-friend-trades-screens.md](../decisions/2026-12-16-friend-trades-screens.md)):
-  two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still has to accept it). Any money is between
-  them, off our site. Kept on the server (`trades`, `trade_items`), so it works whether the friend is online or not: up to `maxItems` (6)
+  two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still has to accept it). Selling items for
+  money isn't allowed ([Dec 25](../decisions/2026-12-25-no-selling-items.md)). Kept on the server (`trades`, `trade_items`), so it works whether the friend is online or not: up to `maxItems` (6)
   a side; every change makes a new version and clears both Ready and both confirmations; both Ready, each confirms that version, and the
   second confirmation moves every copy in one batch (ledger.ts `moveCopiesStatements`, op `trade:<id>:<version>`: a leg out of the giver,
   a leg into the receiver, guarded on each copy still its giver's, the trade's version, both Ready, the other's confirmation, still friends,
@@ -469,7 +469,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   per account, in one ledger op (`opKeys.snowmanWall`). Beating him in his refereed match grants a boss crate of every live boss, unopened,
   once (`opKeys.goldenPresent`).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
-  token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
+  token in (the ones you hold first in the row, in the order set as it opens, Dec 24), 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
   Its odds are in the Handbook's Crates and items (Dec 3, the money review: the terms promise every crate's odds there; `clawWinChance`).
 - **A crate's page, the crate room** (Eric, Dec 2; [2026-12-02-crate-page-v2.md](../decisions/2026-12-02-crate-page-v2.md); before it
   Nov 27's [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): every crate's page (series, Mythic, boss, the

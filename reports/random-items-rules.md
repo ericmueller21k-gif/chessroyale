@@ -8,7 +8,7 @@ by a helper, not a lawyer, from the texts linked below. "Read" means the text it
 - **Selling random cosmetic items for coins to people 16 and older in the US and Canada looks allowed.** We found no US state or Canadian law
   made for loot boxes. The general laws on gambling, honest selling and minors still apply.
 - **The four changes we asked for before payments are in the game** (December 24; gaps 1 to 4 below). Three small checks are left before sales open.
-- **Opening trades changes the picture.** What the terms then say about selling items for money is Eric's open decision (the trades section below).
+- **Opening trades changes the picture.** Eric decided on December 25 that the terms ban selling items for money (the trades section below).
 - Two open court cases, New York's against Valve and British Columbia's against Electronic Arts, could change this answer.
 
 ## What the game does today
@@ -128,7 +128,7 @@ These were recommendations, not findings that the game broke a law. The fixes we
 | 4 | **The Handbook didn't say crates can't be returned** | The Handbook and Purchases say it (PR #1746) | Closed |
 | 5 | **"Buy" without the word license** on the pay screen (California) | A license line and a link to the terms beside Pay (PR #1752) | Closed |
 | 6 | **"SPECIAL OFFER" never ends** on the bundle. The FTC's [former price guide](https://www.law.cornell.edu/cfr/text/16/233.1) is about struck prices, which we don't have, so this is a small one | Eric approved the words, so they stay ([the note](../docs/decisions/2026-12-23-buy-odds.md)) | Decided |
-| 7 | **Terms for trades** drop the ban on selling items for money, as Eric asked on December 14 | Nothing yet. The choices are in the next section | Open, before trades |
+| 7 | **Terms for trades** drop the ban on selling items for money, as Eric asked on December 14 | The ban stays: selling items for real money isn't allowed ([the note](../docs/decisions/2026-12-25-no-selling-items.md)) | Decided December 25 |
 
 ### Still open before sales
 
@@ -152,17 +152,17 @@ the order we read is about spending real money.
 ## Would opening trades change anything?
 
 Yes. An item that players can move is an item they can sell outside the game, and that is the center of New York's case. *Kater* and *Coffee*
-both leaned on terms that ban selling. Today's terms have that ban. The version written for trades replaces it with "Anything you agree to
+both leaned on terms that ban selling. Today's terms have that ban. The version written for trades on December 16 replaced it with "Anything you agree to
 outside HunChess for a trade, such as money, is between you and the other player."
 
-That wording follows what Eric asked for on December 14: a way for players to trade for money off our site, with us not involved or profiting. **It is
-his call, and it isn't settled.** Trades are off, so nothing has to be decided now.
+That wording followed what Eric asked for on December 14: a way for players to trade for money off our site, with us not involved or profiting. **It is
+his call, and he made it on December 25: keep the ban** ([the note](../docs/decisions/2026-12-25-no-selling-items.md)).
 
 | Choice | What it gives | Risk |
 |---|---|---|
 | **Keep the ban** on selling for money | The support that *Kater* and *Coffee* relied on | Lowest of the first three. It goes against what Eric asked for, it needs acting on, and it isn't a full answer: New York is suing Valve although Valve's terms ban outside sales |
 | **Stay silent** | No promise either way | Higher. We lose the ban's support, and players aren't told that we can't help with an outside deal |
-| **"Between you and the other player"** (written now) | What Eric asked for, and it is honest with players | Highest. Our own terms would say that items can be sold for money, which is the fact New York builds on |
+| **"Between you and the other player"** (written on December 16, replaced on December 25) | What Eric asked for, and it is honest with players | Highest. Our own terms would say that items can be sold for money, which is the fact New York builds on |
 | **Trade only items from earned crates**, with any wording above | Nothing from a paid opening can be resold | Lower than the same wording without it. It needs new code, because an opening doesn't record whether its crate or key was bought |
 
 This ranking is our judgment. No court we read has ruled on terms that allow outside sales.

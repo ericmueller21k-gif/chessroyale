@@ -302,8 +302,8 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, art: P
   // Its plain faces (its lid, a side with no picture): its front's own tone, in shade, so they read as that building; the slate where unknown.
   const own = hedge ? null : tone(`${B.front.id}#0`);
   const fillColor = own === null ? FILL : hex([(own >> 16) & 255, (own >> 8) & 255, own & 255].map((v) => v * 0.62));
-  // (A hedge is low: drawn between the camera and you too. The Colosseum's ring and portal: you're always before it, on the plaza.)
-  const stays = hedge || b.kind === "ring" || b.kind === "portal";
+  // (A hedge is low: drawn between the camera and you too. The Colosseum is left out there as any building: the camera turns, so it can be behind you.)
+  const stays = hedge;
   // (Snow on the tops of a town wall and the Colosseum's ring and portal, whose tops are their walls' own: render.ts `capsOf`.)
   const caps = b.kind === "wall" || b.kind === "ring" || b.kind === "portal";
   return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor, plain: hedge ? HEDGE_GREEN : fillColor, stays, caps };

@@ -233,6 +233,10 @@
   align-items: flex-end;
   gap: 22px;
   margin: 0 auto;
+  /* (Smaller by only what's missing: a phone under 340 px wide, whose window your pawn ran out of (Dec 24), or a climb's end too tall for
+     its phone: `--es-tall`, EndDuo.) */
+  --len-a: calc(var(--win-w) - 2 * var(--gutter, 14px));
+  zoom: min(1, var(--es-tall, 1), tan(atan2(var(--len-a), var(--duo-w, 1px))));
 }
 .es-lineup {
   position: relative;
@@ -1640,6 +1644,35 @@
     padding: 1px 12px;
     font-size: 15px;
     line-height: 20px;
+  }
+  /* (With a Last Stand its card is one more, and Home was up to 182 px past the bottom, Dec 24. The gaps, the quests and that card are as tight
+     as on a phone, and the column is scaled from its own tallest stack, the Stranger's with every reward. With a chat, the buttons are above
+     the chat and the list, so its stack down to Home is shorter.) */
+  .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card) {
+    --es-gap: 6px;
+    --es-gap-in: 4px;
+    gap: var(--es-gap);
+    zoom: clamp(0.55, tan(atan2(var(--len-a) - 24px, 1040px)), 2);
+  }
+  .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card):has(> .qchat) {
+    zoom: clamp(0.55, tan(atan2(var(--len-a) - 24px, 948px)), 2);
+  }
+  .es-screen.boss-results > .results-top:has(> .scariest):has(> .ls-card) .results-duo .boss-char.place-results {
+    margin-top: 60px;
+  }
+  .results-top:has(> .scariest):has(> .ls-card) .es-quests {
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
+  }
+  .results-top:has(> .scariest) .ls-card-head {
+    min-height: 0;
+    padding: 5px 12px;
+  }
+  .results-top:has(> .scariest) .ls-card-line {
+    font-size: 13px;
+    line-height: 1.2;
   }
 }
 /* (No move of yours to show: the result's column is the page's, centered in it: never a half-empty page, Nov 25, round 2c.) */

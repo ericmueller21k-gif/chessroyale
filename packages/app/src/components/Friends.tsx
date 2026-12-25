@@ -332,7 +332,12 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
             </FriendRow>
           ))}
         </div>
-        {note && <p class="fd-note">{note}</p>}
+        {/* (Its room is kept from the start: "Invited. …" coming in under the list pushed every row up, and the next Invite with it, Dec 24.) */}
+        {!!state?.friends.length && !party?.pick && (
+          <p class="fd-note" style={note ? undefined : { visibility: "hidden" }}>
+            {note ?? t("friends.inviteLasts", { n: FRIENDS.inviteMinutes })}
+          </p>
+        )}
       </div>
     </div>
   );

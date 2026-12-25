@@ -54,8 +54,9 @@ const SLACK = 1;
 
 interface Box {
   path: string;
-  /** Its own words, if any. */
+  /** Its own words, if any, and how wide they are. */
   text: string;
+  own: number;
   /** Words (inline text, or a Fit label), which may be wider than the English; every other element is a box, never bigger than the English. */
   words: boolean;
   /** A box of words only, with nothing drawn around them (no background or border, no elements inside: a title): it may grow when
@@ -98,7 +99,9 @@ function measure(page: Page): Promise<Box[]> {
       const cs = getComputedStyle(el);
       const drawn = cs.backgroundImage !== "none" || !/^rgba\(.*, 0\)$|^transparent$/.test(cs.backgroundColor) || ["Top", "Right", "Bottom", "Left"].some((s) => parseFloat(cs.getPropertyValue(`border-${s.toLowerCase()}-width`)) > 0);
       const plain = !!own && el.children.length === 0 && !drawn;
-      out.push({ path: where(el), text: own, words, plain, x: r.left, y: r.top, w: r.width, h: r.height, out: reach, spills: h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 });
+      const range = document.createRange();
+      const wide = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).reduce((w, n) => (range.selectNodeContents(n), w + range.getBoundingClientRect().width), 0);
+      out.push({ path: where(el), text: own, own: wide, words, plain, x: r.left, y: r.top, w: r.width, h: r.height, out: reach, spills: h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 });
     }
     return out;
   });
@@ -124,18 +127,21 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
     // (One moment for every measurement, so home's live window shows the same position and words in each language.)
     if (!live) await page.clock.setFixedTime(NOW);
-    // (The Weekly Cup's countdown runs on the server's clock, so its answer says the same moment: else the card read "3d 0h" until the next
-    // second and "2d 12h" after it, and a page measured between the two failed. Dec 24.)
+    // (Two answers of the server's, held still. The Weekly Cup's countdown runs on the server's clock, so its answer says the same moment:
+    // else the card read "3d 0h" until the next second and "2d 12h" after it, and a page measured between the two failed. And home's live
+    // window shows a real match while one is on, another test's: never here. Dec 24.)
+    const held = { events: { now: NOW.getTime() }, live: { featured: null } };
     if (!live)
-      await page.route("**/api/events", async (route) => {
-        try {
-          const res = await route.fetch();
-          await route.fulfill({ response: res, json: { ...((await res.json()) as object), now: NOW.getTime() } });
-        } catch {
-          // (No answer, not JSON, or the page has closed.)
-          await route.abort().catch(() => undefined);
-        }
-      });
+      for (const [name, still] of Object.entries(held))
+        await page.route(new RegExp(`/api/${name}(\\?|$)`), async (route) => {
+          try {
+            const res = await route.fetch();
+            await route.fulfill({ response: res, json: { ...((await res.json()) as object), ...still } });
+          } catch {
+            // (No answer, not JSON, or the page has closed.)
+            await route.abort().catch(() => undefined);
+          }
+        });
     // (The guest account is made before the page opens: a page making it as it asks for the ladder showed another row of your own.)
     await ctx.request.get("/api/me");
     await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);
@@ -158,10 +164,11 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     await expect
       .poll(
         async () => {
-          // (And no loading view, and nothing short still coming in, as the queue's seats pop in one by one: Dec 24.)
+          // (And no loading view, home's live window drawn, whose recording is a file of its own, and nothing short still coming in, as the
+          // queue's seats pop in one by one: Dec 24.)
           const [n, moving] = await page.evaluate(() => [
             document.getElementsByTagName("*").length,
-            !!document.querySelector(".page-loading") || document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 5000),
+            !!document.querySelector(".page-loading, .fd-livewin.empty") || document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 5000),
           ] as const);
           same = n === last && !moving ? same + 1 : 0;
           last = n;
@@ -249,9 +256,18 @@ function siblings(all: Box[], i: number): number[] {
   return all.flatMap((b, j) => (j !== i && b.path.replace(/>[^>]+$/, "") === parent ? [j] : []));
 }
 
-/** It's not where it was in English, or not the same size. */
+/**
+ * It's not where it was in English, or not the same size. A box with words of its own is as wide as they are, and they differ in every
+ * language: it hasn't moved when it's on the same line, as tall, and starts, is centered or ends at the same place (a value at a row's
+ * end), unless it got narrower than its words did (squeezed).
+ */
 function moved(b: Box, en: Box): boolean {
-  return Math.max(Math.abs(b.x - en.x), Math.abs(b.y - en.y), Math.abs(b.w - en.w), Math.abs(b.h - en.h)) > SLACK;
+  const off = (...by: number[]) => Math.max(...by.map(Math.abs)) > SLACK;
+  const left = b.x - en.x;
+  const wider = b.w - en.w;
+  if (!b.text || !en.text) return off(left, wider, b.y - en.y, b.h - en.h);
+  const squeezed = wider < Math.min(0, b.own - en.own) - SLACK;
+  return off(b.y - en.y, b.h - en.h) || squeezed || (off(left) && off(left + wider / 2) && off(left + wider));
 }
 
 /** The first words in or after box `i` (to name a box that has none of its own). */

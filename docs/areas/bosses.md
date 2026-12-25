@@ -1266,9 +1266,12 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
   strip and the quest rows get smaller (end-screen.css, by the window's height). Then the boss and your pawn, together, give up only the
   px still missing: `components/phone-room.ts` measures them and `ResultDuo` sets `--rd-kh`. At 650 px tall or less it's Home that has to
   fit, where the pair stays at its least size or more (`MIN_BODY_PX`). A climb's end uses the same hook for its row of bosses above the
-  button (`EndDuo`, `MIN_DUO_PX`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
+  button (`EndDuo`, `MIN_DUO_PX`). A tower floor's row also fits a phone's width: under 340 px it's smaller by what's missing (`--duo-w`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
   [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
   Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
+- **A raid with a Last Stand on a computer or a tablet across (Dec 24):** its gaps, quests and Last Stand card are tighter, and the column is
+  scaled from its own tallest stack, so Home is on the screen (end-screen.css, `.ls-card` by `.scariest`).
+  [2026-12-24-raid-last-stand-home.md](../decisions/2026-12-24-raid-last-stand-home.md). Guard: the same spec, "after a Last Stand, two quests done".
 
 - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its
   cue's sound (BossCharacter, SpriteAnim and the board's batch in `BossEffect.tsx` call `cueHaptic` beside `play`, so it's
