@@ -5736,7 +5736,7 @@ const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "g
 /**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
  * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); the crate cards and the bundle since Dec 13 (core's
- * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) still says "Buying opens soon".
+ * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) says "This crate isn't out yet."
  */
 export const SHOP = {
   /**
@@ -5771,8 +5771,8 @@ export const SHOP = {
   bundle: { keys: 3, crates: 3 },
   /**
    * The series crate each crate card sells (Dec 13; docs/decisions/2026-12-13-crates-for-coins.md), by its price's id: the Winter Crate
-   * (the card called "Gift Crate" until Dec 13) and the Beta Crate. No HunChess Crate exists yet, so its card has none and still says
-   * "Buying opens soon"; give it one here (a CRATES id) once it does. The bundle draws its crates from these. The Boss Crate card sells a
+   * (the card called "Gift Crate" until Dec 13) and the Beta Crate. No HunChess Crate exists yet, so its card has none and says
+   * "This crate isn't out yet."; give it one here (a CRATES id) once it does. The bundle draws its crates from these. The Boss Crate card sells a
    * random boss's crate (core's rollShopBoss).
    */
   cardCrates: { gift: "winter-1", beta: "beta-001", spring: "spring-1" } as Readonly<Partial<Record<"hunchess" | "gift" | "beta" | "spring", string>>>,
