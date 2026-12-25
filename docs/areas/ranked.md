@@ -122,7 +122,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     the "Expanding the search" box (Keep waiting, or a bot). The search starts only once the stage can be drawn (the match's chunk
     loaded: App.tsx `searchOnceDrawn`, Dec 21, [2026-12-21-duel-search-after-stage.md](../decisions/2026-12-21-duel-search-after-stage.md)),
     so a player who meets a waiting opponent at once still sees the whole versus moment;
-  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"); as the
+  - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"; loaded again at the
+    game's address, no words, their room kept, Dec 24: `snap.back`); as the
     versus moment starts the opponent's pawn drops onto it (0.42 s), their name and rank rise in under it, "VS" pops in
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board
     (the bot game: the same, with the bot's pawn);
@@ -259,7 +260,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     paired (its wait for the range counts from when the delay ends, Dec 3: `PAIR_BY_RATING`); 5+: 5 minutes (`delayed`), and home's note says "Finish ranked games to clear your leaves."; 8+ (`lockAt`): 1 v 1 locked
     `lockHours` (24) from the latest mark. Not built yet: the second 8+ in a season (7 days and a fair-play case: phases S1
     and A1);
-  - **The queue** (`index.ts`'s `/api/1v1/play`, first ask): a lockout is refused (403 `{ message, lockedUntil, lock }`); the
+  - **The queue** (`index.ts`'s `/api/1v1/play`, first ask): a lockout is refused (403 `{ message, lockedUntil, lock }`; home counts it by the server's clock, `now` in `/api/me`, Dec 24); the
     delayed queue gives the ticket `notBefore`, which `PAIR_BY_RATING` won't pair before (the ticket keeps its place), and
     the "still looking" answers carry `delayMs`. Every later ask (with its ticket) reads the standing again (`QueueCore.restrict`):
     a lockout takes the ticket out of line (the same 403), the delayed queue sets `notBefore` once. An ask answered with the

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { FRONT_DOOR, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
 import { useRedrawOn } from "../hooks.ts";
-import { Avatar } from "./Items.tsx";
+import { Avatar, hatAtCap } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
 import { liveLineParts, type LiveCounts } from "../live.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
@@ -115,7 +115,7 @@ export function DressedPawn({
       <Avatar look={look} side={pawnSide} ride={ride} live={live} outlined="dark" />
     </span>
   );
-  const cls = `fd-pawn fd-pawn-${size}${shadow ? " shadow" : ""}${onTap ? " fd-tap" : ""}`;
+  const cls = `fd-pawn fd-pawn-${size}${shadow ? " shadow" : ""}${onTap ? " fd-tap" : ""}${size === "hero" && hatAtCap(look) ? " tall-hat" : ""}`;
   // (Home's hero: the box sits in a pawn-sized wrapper that hops, so the hop moves the pawn and nothing in the layout.)
   const inner = size === "hero" ? <span class="fd-hop">{box}</span> : box;
   if (!onTap) return <span ref={pawn} class={cls} aria-hidden="true">{inner}</span>;

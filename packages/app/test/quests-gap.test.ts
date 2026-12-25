@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QUESTS } from "@chessroyale/core";
-import { autoOpenWaits, noteQuestsClosed, questsClosedAt, QUESTS_CLOSED_KEY } from "../src/quests.ts";
+import { autoOpenWaits, nextDayIn, noteQuestsClosed, questsClosedAt, QUESTS_CLOSED_KEY } from "../src/quests.ts";
 import { bossCratesShown, readShowUnowned, saveShowUnowned, SHOW_UNOWNED_KEY } from "../src/boss-crate-rows.ts";
 
 const H = 3_600_000;
@@ -43,6 +43,18 @@ describe("the quests overlay's 48 hours between opening by itself (Eric, Nov 24;
     vi.stubGlobal("localStorage", { getItem: fail, setItem: fail, removeItem: fail });
     noteQuestsClosed("a");
     expect(questsClosedAt("a")).toBeNull();
+  });
+});
+
+describe("the day turning with home open (Dec 24)", () => {
+  it("counts by the time gone since the answer, whatever date the phone thinks it is", () => {
+    const a = { now: 1_000_000, dailyResetAt: 1_000_000 + 2 * H } as Parameters<typeof nextDayIn>[0];
+    for (const phone of [0, 1_000_000, 9_000_000_000]) {
+      expect(nextDayIn(a, phone, phone)).toBe(2 * H);
+      expect(nextDayIn(a, phone, phone + H)).toBe(H);
+      expect(nextDayIn(a, phone, phone + 3 * H)).toBe(0);
+      expect(nextDayIn(a, phone, phone - H), "a clock set back since").toBe(2 * H);
+    }
   });
 });
 

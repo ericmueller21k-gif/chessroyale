@@ -1312,7 +1312,7 @@ const countsFor = (rank: SquadsRankWork, r: SquadsReward) => rank.entrants.some(
 
 /**
  * One reward, written so that writing it again changes nothing: its XP and play coins (keyed by the lobby: server/xp.ts; the
- * placement's bonus, PLAY_COINS.bonus.squads, for someone still in their seat), its results row only if this account has none from
+ * placement's bonus, PLAY_COINS.bonus.squads, for someone still in their seat who played half of its turns), its results row only if this account has none from
  * this lobby yet (code and creation), the Welcome Crate (once ever), and the crates as a ledger op keyed `squads:<code>:<created>:<ledger
  * id>` (Squads' own placement coins are gone since Nov 25: a reward queued before then pays its crates only). Throws if D1 fails, so the
  * lobby keeps it to try again; its XP and coins (one grant) too, until MATCH_SAVE.strictMinutes after its first failed try (`failedAt`):
@@ -1360,7 +1360,8 @@ export async function writeReward(
       quest: "squads",
       // (Play coins, Nov 25: the placement's bonus for someone still in their seat when it was decided; one who resigned or left gets
       // none, and a squad on its own devices' word none either: its coins as solo's.)
-      ...(r.resigned || r.abandoned ? {} : { coin: { squads: r.placement } }),
+      // (Under half of their seat's turns: no placement's bonus, as no crate, and not a win's in its place. Dec 24.)
+      ...(r.resigned || r.abandoned ? {} : { coin: r.underHalf ? { winShare: 0 } : { squads: r.placement } }),
       ...(unvouched ? { soloCoins: true } : {}),
     }).catch((e: unknown) => {
       if (!lenient) throw e;

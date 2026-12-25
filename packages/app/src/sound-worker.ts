@@ -5,6 +5,9 @@
  */
 import { soundCache } from "./characters/synth.ts";
 import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
+import { addChampionSounds } from "./characters/champion-sounds.ts";
+
+addChampionSounds();
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<{ sound: BossSound; rate: number }>) => void) | null; postMessage: (m: unknown) => void };
 scope.onmessage = (e) => {

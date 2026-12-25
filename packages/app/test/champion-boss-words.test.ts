@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import "../src/characters/champions-all.ts";
 import { DEFAULT_CHAMPION, CHAMPION_VOICES, isChampion, type ChampionId } from "../src/characters/champion-voices.ts";
 import { hisHelper, setChampion } from "../src/champion-on.ts";
 import { pickLine } from "../src/characters/boss-beats.ts";

@@ -271,8 +271,9 @@ export const noReward = (why: "daily"): string => t(NO_REWARD[why], { n: SQUADS_
  * Your placement's reward words: its crates, or why there were none. Its coins are the coin strip's, under the XP box (Nov 25: coins
  * show in one place; PR 2's "+65 coins" here is gone).
  */
-export function squadsRewardLine(p: { crates: number; why?: "daily" }, test: boolean): string {
+export function squadsRewardLine(p: { crates: number; why?: "daily"; underHalf?: true }, test: boolean): string {
   if (test) return "Test lobby: no rewards.";
+  if (p.underHalf) return t("squads.noCratesHalf");
   return p.why ? noReward(p.why) : p.crates ? t("squads.gotCrates", { n: p.crates }) : "";
 }
 
