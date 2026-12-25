@@ -607,6 +607,12 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
     void q.start();
     redraw((n) => n + 1);
   };
+  // (Back moves only the address while this page is up: its own goes back, so a reload still comes back to the game. App.tsx's onPop.)
+  useEffect(() => {
+    const put = () => location.pathname !== "/autochess" && (online.current ? address("game", online.current.code) : address("start"));
+    addEventListener("popstate", put);
+    return () => removeEventListener("popstate", put);
+  }, []);
   useEffect(() => {
     if (accept) find(accept);
     else if (code) join(code, false);

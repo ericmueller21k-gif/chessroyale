@@ -143,6 +143,27 @@ test("an opponent found while you browse: a sound and a buzz, straight to the st
   await expect(b.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
 });
 
+test("an opponent found with the feedback sheet open: Back closes the sheet, and a reload comes back to the game (Dec 24)", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  const a = await player(browser, "Ann Sheet");
+  const b = await player(browser, "Bo Sheet");
+  const pool = poolName();
+  await a.goto(`/1v1?nolanding&pool=${pool}`);
+  await expect(a.locator(".dv-search")).toBeVisible();
+  await goHome(a);
+  await a.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await a.getByRole("button", { name: /feedback/i }).first().click();
+  const sheet = a.getByRole("dialog", { name: "We'd love your feedback" });
+  await expect(sheet).toBeVisible();
+  await b.goto(`/1v1?nolanding&pool=${pool}`);
+  await expect.poll(() => new URL(a.url()).pathname, { timeout: 20_000 }).toMatch(/^\/1v1\/[A-Z2-9]{5}$/);
+  const game = new URL(a.url()).pathname;
+  await expect(sheet).toBeVisible();
+  await a.evaluate(() => new Promise((ok) => (addEventListener("popstate", () => setTimeout(ok, 50), { once: true }), history.back())));
+  await expect(sheet).toHaveCount(0);
+  expect(new URL(a.url()).pathname).toBe(game);
+});
+
 test("another mode while queued asks first (Stay keeps the search; Leave queue ends it and starts that mode): a private lobby from Friends; home's PLAY greys while searching", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   const a = await player(browser, "Ann Modes");

@@ -29,10 +29,9 @@ const PALETTE = [
  * deliberately simple tools (pencil, eraser, fill, color picker, brush size,
  * undo, clear) with a palette and a custom color.
  */
-export function IconEditor({ initial, onSave, onCancel }: { initial: string; onSave: (png: string) => Promise<void> | void; onCancel: () => void }) {
+export function IconEditor({ initial, strokes: history, onSave, onCancel }: { initial: string; /** What Undo takes back: empty, nothing is drawn yet. */ strokes: { current: Pixels[] }; onSave: (png: string) => Promise<void> | void; onCancel: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pixels = useRef<Pixels>(new Uint32Array(ICON_SIZE * ICON_SIZE));
-  const history = useRef<Pixels[]>([]);
   const drawing = useRef(false);
   const [tool, setTool] = useState<Tool>("pencil");
   const [colour, setColour] = useState("#000000");

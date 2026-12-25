@@ -132,7 +132,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
     shader's own measure). Their shadows fade with the fog as they do (`FLAT_FS`; Eric: yes, Dec 8).
   - *The load a step at a time under the card:* the town's art, its world, the engine, each atlas page's upload, the see-through
     check, the meshes, the light bake, the GPU's meshes, the signs and the tables, each its own task (`startTown3D`, `Engine.load`;
-    the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled (Dec 9: `compileAsync`, so
+    the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled (Dec 9; Dec 24: `programsReady`, our own `compileAsync`, whose wait ends with the engine, so
     where the GPU offers KHR_parallel_shader_compile they link side by side without blocking the card), then used once in a frame
     of its own never shown, one after another, and each program's link checked once; then one frame of the town drawn under the card
     with every label and ride frame it needs (`Town3D.warmUp`). The first frame shown costs a frame.
