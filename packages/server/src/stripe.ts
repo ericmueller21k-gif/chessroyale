@@ -265,6 +265,8 @@ export const stripeRefunds =
       throw e;
     });
     if (!made) return { ok: false, back: true };
+    // (For 24 hours Stripe answers a key as it did the first time, even when that refund has failed since: its money didn't go.)
+    if (all.some((x) => x.id === made.id && !live(x))) return { ok: false };
     return live(made) ? { ok: true, ref: made.id } : { ok: false };
   };
 
@@ -281,6 +283,28 @@ export function refundSender(env: StripeEnv, fetcher?: typeof fetch): SendRefund
   const send = stripeRefunds(stripe);
   return (r) => (r.session.startsWith("fake_") ? standIn(r) : send(r));
 }
+
+// ---------------- Disputes ----------------
+
+/** A payment's disputes as Stripe has them now (the seam the Payments tab's Undo chargeback asks through); null: it can't be asked. */
+export type AskDisputes = (paymentIntent: string) => Promise<{ id: string; status: string }[] | null>;
+
+/** Stripe asked for a payment's disputes. No key set, or no answer: null. */
+export function disputeAsker(env: StripeEnv, fetcher?: typeof fetch): AskDisputes {
+  const stripe = stripeOf(env, fetcher);
+  return async (paymentIntent) => {
+    if (!stripe) return null;
+    try {
+      return (await stripe.call<{ data?: { id: string; status: string }[] }>("GET", "/v1/disputes", { payment_intent: paymentIntent, limit: 100 })).data ?? null;
+    } catch (e) {
+      console.error(`stripe: a payment's disputes couldn't be read (${String(e)})`);
+      return null;
+    }
+  };
+}
+
+/** A dispute's status as Stripe has it now. */
+export const disputeStatus = async (stripe: Stripe, id: string): Promise<string> => (await stripe.call<{ status: string }>("GET", `/v1/disputes/${encodeURIComponent(id)}`)).status;
 
 // ---------------- The webhook's signature ----------------
 
