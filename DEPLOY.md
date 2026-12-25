@@ -146,7 +146,8 @@ either is deleted. Turnstile is free (up to 20 widgets on the Free plan); nothin
 2. Copy the **Site key** (public) and the **Secret key** (secret).
 3. Workers & Pages → **chessroyale** → **Settings** → **Variables and Secrets** → **Add**: name `TURNSTILE_SITE_KEY`, type **Text**,
    the site key. **Add** again: name `TURNSTILE_SECRET_KEY`, type **Secret**, the secret key. **Deploy**.
-4. Check: open the site signed out, Sign in → the email box shows the check above "Email me a code". To turn it off, delete either one.
+4. Check: `/api/auth/config` shows `turnstile` with the site key. The page looks as it did: the check runs unseen, and only someone Cloudflare wants
+   to tap a box sees it, where the main button is. To turn it off, delete either one.
 
 (Optional, any time: a Worker secret `SIGNIN_KEY`, a long random string, makes the key sign-in codes are hashed with its own instead of
 the email key `RESEND_API_KEY`. Setting or changing it ends the live codes at that moment (whoever was about to type one asks for a new
