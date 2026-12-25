@@ -13,5 +13,6 @@ Calls made:
   whole card shows.
 - While a check holds a trade, the receiver's Ready on it is cleared, and both confirmations. Passing the check in one trade never finishes
   another by what was pressed before.
-- A code already sent that still works is said to its owner only, so the card opens ready for it.
+- A code already sent that still works is said to its owner only, so the card opens ready for it. After an email
+  that failed to go out, a card opened again still says a code was sent, for up to 10 minutes. Accepted: Send a new code works after 30 seconds.
 - Each check is kept `keepDays` (400), as a trade's record is. The Payments tab lists accounts with two or more in 30 days. The list stops nobody.

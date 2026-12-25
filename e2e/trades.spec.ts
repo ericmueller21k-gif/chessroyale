@@ -139,6 +139,11 @@ test("the emailed check lies over the trade's line, whole above the bar from the
     await open("trade-check-wrong");
     await clear("a wrong code");
     expectSameBoxes(await places(), plain, `${size.name}, a wrong code`);
+    // Typed again, the refusal goes, as on the sign-in forms.
+    await expect(card.locator(".trade-check-line")).toHaveClass(/bad/);
+    await card.locator("input").fill("402818");
+    await expect(card.locator(".trade-check-line")).not.toHaveClass(/bad/);
+    await expect(card.locator(".trade-check-line")).toContainText("We sent a code to your email.");
     await open("trade-check");
     const asked = await clear("as it comes");
     await expect(card.locator(".trade-check-line")).toHaveText(`You've received ${TRADES.checkEvery} items this week. We'll email you a code to keep trading.`);

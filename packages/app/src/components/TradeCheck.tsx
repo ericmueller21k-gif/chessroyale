@@ -55,6 +55,8 @@ export function TradeCheckCard({ check, send, confirm, scene }: TradeCheckProps)
       ref={box}
       class="trade-check"
       noValidate
+      // (Typed again after a refusal: it goes, as on the sign-in forms.)
+      onInput={() => msg && !msg.good && setMsg(null)}
       onSubmit={(e) => {
         e.preventDefault();
         if (code.ready && !busy) void run(() => confirm(code.value));

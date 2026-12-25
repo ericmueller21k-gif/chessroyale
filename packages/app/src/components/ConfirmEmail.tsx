@@ -6,7 +6,7 @@ import { account, askForEmailCode, confirmEmail, sendEmailCode, signOut } from "
 import { useAccount } from "../screens/Profile.tsx";
 import { FdButton } from "./FrontDoor.tsx";
 import { CodeInput, looksLikeEmail, useCodeField } from "./SignIn.tsx";
-import { TurnstileCheck } from "./TurnstileCheck.tsx";
+import { TurnstileCheck, codeCheck, type SignInMsg } from "./TurnstileCheck.tsx";
 import { Fit } from "./Fit.tsx";
 
 /**
@@ -24,11 +24,12 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
   const [ask, setAsk] = useState(has && !was);
   const [now, setNow] = useState("");
   const [address, setAddress] = useState(first);
-  const [msg, setMsg] = useState<{ text: string; good?: boolean } | null>(null);
+  const [msg, setMsg] = useState<SignInMsg>(null);
   const [busy, setBusy] = useState(false);
   /** This browser signed in too long ago for an account with no password: the button signs out instead. */
   const [again, setAgain] = useState(false);
   const [check, setCheck] = useState<string | null>(null);
+  const [stuck, setStuck] = useState(false);
   const [round, setRound] = useState(0);
   const siteKey = account().config?.turnstile ?? null;
   const code = useCodeField(was);
@@ -40,7 +41,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, []);
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, own = false) => {
     setBusy(true);
     setMsg(null);
     try {
@@ -49,7 +50,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
       if ((e as { long?: boolean }).long) code.setLong(true);
       if ((e as { needsNow?: boolean }).needsNow) setAsk(true);
       if ((e as { signAgain?: boolean }).signAgain) setAgain(true);
-      setMsg({ text: told("signin", (e as Error).message) });
+      setMsg({ text: told("signin", (e as Error).message), own });
     } finally {
       setBusy(false);
     }
@@ -66,6 +67,8 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
       }
     });
   };
+  const forCode = codeCheck(code, msg);
+  const stopped = stuck && forCode.said;
   return (
     <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <form
@@ -75,6 +78,8 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         aria-modal="true"
         aria-labelledby="ce-title"
         noValidate
+        // (Typed again after a refusal: it goes, and with it the check over the button. "Sign in again" stays.)
+        onInput={() => msg && !msg.good && !again && setMsg(null)}
         onSubmit={(e) => {
           e.preventDefault();
           if (again) {
@@ -82,8 +87,8 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
             return void signOut();
           }
           if (!code.ready || busy) return;
-          if (ask && !now) return setMsg({ text: t("signin.up.noNow") });
-          void run(() => confirmEmail(address.trim(), code.value, ask ? now : null).then(close));
+          if (ask && !now) return setMsg({ text: t("signin.up.noNow"), own: true });
+          void run(() => confirmEmail(address.trim(), code.value, ask ? now : null).then(close), true);
         }}
       >
         <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={close}>
@@ -101,10 +106,12 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         {ask && (
           <input class="signin-field" type="password" autoComplete="current-password" placeholder={t("signin.card.now")} aria-label={t("signin.card.now")} value={now} onInput={(e) => setNow(e.currentTarget.value)} />
         )}
-        {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
-        <p class={`signin-line${msg && !msg.good ? " bad" : ""}`} role="status">
-          {msg?.text ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
-        </p>
+        <div class="signin-say">
+          {siteKey && <TurnstileCheck siteKey={siteKey} round={round} covers={forCode.covers && !again && !(code.ready && ask && !now)} onToken={(token, failed) => (setCheck(token), setStuck(!!failed))} />}
+          <p class={`signin-line${stopped || (msg && !msg.good) ? " bad" : ""}`} role="status">
+            {(stopped ? t("signin.confirm.checkStuck") : msg?.text) ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
+          </p>
+        </div>
         <button type="submit" class="fd-btn primary" disabled={busy || (!code.ready && !again)}>
           <Fit k={again ? "signin.signOut" : "signin.confirm.go"} />
         </button>

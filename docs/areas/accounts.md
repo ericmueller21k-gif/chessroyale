@@ -61,7 +61,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   `longCodeRefused`). The code field takes either form (a letter, or more than 6 characters, reads as long), a refused check answers
   `long: true` while the live code is long, and the code view has "Send a new code" (greyed for `resendSeconds` after a send). 5 requests a minute per caller's address at the
   edge (`SIGNIN_LIMIT`, never stored; staging has no sign-in, so none there); Turnstile on the start once `TURNSTILE_SITE_KEY` and
-  `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md), its token solved on this site (siteverify's `hostname`); `PAUSE_SIGNIN`
+  `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md), its token solved on this site (siteverify's `hostname`); the check runs unseen and takes no room, and only someone it asks to tap sees it, over the main button ([note](../decisions/2026-12-25-turnstile-room.md)); `PAUSE_SIGNIN`
   rests every way in. **Throwaway addresses** (Dec 17; [note](../decisions/2026-12-17-throwaway-emails.md); `throwaway-emails.ts`): an
   address at a domain on the bundled disposable-email-domains list (`throwaway-domains.ts`, 11,752 domains, written by
   `scripts/throwaway-domains.mjs`), or under one, that no account has yet gets no code: the start answers 400 with "We don't accept
