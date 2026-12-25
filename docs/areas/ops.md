@@ -175,6 +175,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     fills its phone panel once, then stays (`docs/decisions/2026-11-23-perf-main-fails.md`). Chess Town's load is checked as a
     multiple of a fixed reference job timed in the same page (`townRefJob`, under 20 of them), not in seconds, since Nov 23: the
     ratio held at 4x and 2x slowing (`docs/decisions/2026-11-23-town-load-bound.md`).
+  - **The long play** (`e2e/long-play.spec.ts`, Dec 24; by hand, never in CI): `LONG_PLAY=battle LONG_ROUNDS=19 LONG_OUT=<dir> npx playwright test
+    e2e/long-play.spec.ts --project phone` goes there and back on one page and writes what each visit left (heap, pictures, elements, listeners, timers).
   - **Caches:** npm (`setup-node`) and Playwright's Chromium (headless shell only, the browser headless runs use;
     `~/.cache/ms-playwright`, keyed by Playwright's version).
   - **The same country on every runner** (Dec 4, `docs/decisions/2026-12-04-e2e-fixed-country.md`): `playwright.config.ts` sets

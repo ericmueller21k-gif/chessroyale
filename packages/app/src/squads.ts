@@ -1,5 +1,5 @@
 import { deviceNow } from "./device-time.ts";
-import { LEAVING, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
+import { LEAVING, MATCH_LINK, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
 import { toSan, type MoveScore } from "@chessroyale/chess";
 import {
   SQUADS_PROTOCOL,
@@ -102,7 +102,7 @@ export async function squadsQueue(onBusy: (waitSeconds: number) => void, cancell
   for (;;) {
     const res = await fetch(`/api/squads/play${q.size ? `?${q}` : ""}`, { method: "POST" }).catch(() => null);
     if (cancelled()) return null;
-    if (!res) return { error: t("common.offline") };
+    if (!res) return { error: t("notices.offline") };
     const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean };
     if (body.banned) return { banned: true };
     if (body.code) return { code: body.code };
@@ -136,7 +136,7 @@ export async function squadsTestLobby(start: "votes" | "relay" | "pairs" | "fina
     if (body.code) return { code: body.code };
     return { error: res.status === 404 ? "Test lobbies are for admins." : (body.message ?? "Couldn't make a test lobby.") };
   } catch {
-    return { error: t("common.offline") };
+    return { error: t("notices.offline") };
   }
 }
 
@@ -1155,7 +1155,7 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
     if (body.banned) return { banned: true };
     return body.code ? { code: body.code } : { error: fromServer(body.message) ?? t("common.partyFailed") };
   } catch {
-    return { error: t("common.offline") };
+    return { error: t("notices.offline") };
   }
 }
 
@@ -1173,6 +1173,11 @@ export class PartyClient {
   error: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
+  /** Connected and let in: until then, and while the connection's down, its people may be out of date and nothing sent arrives. */
+  live = false;
+  /** The connection dropped, or is taking MATCH_LINK.lateMs to be made: the card says "Connecting…" (one just opening says nothing). */
+  down = false;
+  private late: ReturnType<typeof setTimeout> | undefined;
   /** The server's clock less this device's (ms), from the last message: a 50 v 50 party's invites lapse by the server's time. */
   skew = 0;
   /** A 50 v 50 party's placing handled on this page (its time). */
@@ -1192,7 +1197,11 @@ export class PartyClient {
       this.emit();
       return true;
     },
-    changed: () => this.emit(),
+    changed: () => {
+      this.live = false;
+      this.down = true;
+      this.emit();
+    },
   });
   private listeners = new Set<() => void>();
 
@@ -1228,7 +1237,13 @@ export class PartyClient {
   }
 
   connect() {
-    if (!this.done) this.socket.connect();
+    if (this.done) return;
+    this.socket.connect();
+    this.late = setTimeout(() => {
+      if (this.live || this.done) return;
+      this.down = true;
+      this.emit();
+    }, MATCH_LINK.lateMs);
   }
 
   private get url(): string {
@@ -1247,6 +1262,8 @@ export class PartyClient {
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;
+        this.live = true;
+        this.down = false;
         this.socket.welcomed();
         store(partyKey(this.code, this.kind), msg.token);
         store(partyCurrentKey(this.kind), this.code);
@@ -1338,6 +1355,7 @@ export class PartyClient {
   /** Close the socket. (Off to a lobby, the party keeps you as a member: "Back to your party" reconnects.) */
   close() {
     this.done = true;
+    clearTimeout(this.late);
     this.socket.dispose();
   }
 }

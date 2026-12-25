@@ -282,6 +282,11 @@
   pointer-events: none;
   animation: pp-note-out 300ms 6s both;
 }
+/* (The page didn't load: it stays until it does.) */
+.pp-failed .pp-note {
+  pointer-events: auto;
+  animation: none;
+}
 @keyframes pp-note-out {
   0%,
   0.001% {
@@ -1087,12 +1092,11 @@
 .fd-view-public {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   width: 100%;
 }
+/* (Its › right after its words, as every row that opens a page; Dec 24.) */
 .fd-view-public::after {
-  content: "›";
-  font-size: 20px;
+  content: "\00a0›";
 }
 @media (min-width: 1280px) {
   .fd-root.framed .fd-profile > .fd-view-public {

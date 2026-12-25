@@ -1,5 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEscape } from "../hooks.ts";
 import { clockShown } from "../clock-text.ts";
 import { answerLeave, awaySearch, leaveAsked, searchOnHome, watchSearch } from "../search.ts";
 
@@ -70,6 +71,7 @@ export function SearchBar() {
 function LeaveConfirm({ name, onStay, onLeave }: { name: string; onStay: () => void; onLeave: () => void }) {
   const stay = useRef<HTMLButtonElement>(null);
   useEffect(() => stay.current?.focus(), []);
+  useEscape(onStay);
   return (
     <div class="dq-scrim" onClick={onStay}>
       <div class="dq-confirm" role="alertdialog" aria-modal="true" aria-labelledby="dq-confirm-title" aria-describedby="dq-confirm-note" onClick={(e) => e.stopPropagation()}>

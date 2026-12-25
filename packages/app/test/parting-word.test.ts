@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DUEL_LINK, LEAVING } from "@chessroyale/core";
+import { DUEL_LINK, LEAVING, MATCH_LINK } from "@chessroyale/core";
 import { DUEL_PING } from "@chessroyale/chess/duel";
 
 /**
@@ -107,8 +107,8 @@ describe("leaving with no connection", () => {
     }
   });
 
-  it("is dropped by coming back to the same match or party, before it's said or half way: the seat you're in again is kept", async () => {
-    for (const c of await cases()) for (const halfway of [false, true]) {
+  it("Leave is dropped by coming back to the same match or party, before it's said or half way: the seat you're in again is kept", async () => {
+    for (const c of (await cases()).filter((x) => x.last === "leave")) for (const halfway of [false, true]) {
       const name = `${c.name}${halfway ? ", its hello out" : ""}`;
       made.length = 0;
       const m = c.make();
@@ -137,6 +137,54 @@ describe("leaving with no connection", () => {
       // (Any socket since is the returned one's own, its pings unanswered here: never a second way in.)
       expect(made.slice(n - 1).filter((x) => x.readyState < 2).length, name).toBeLessThanOrEqual(1);
       (back.dispose ?? back.close)!.call(back);
+    }
+  });
+
+  it("a Resign isn't dropped by coming back (PLAY goes back into a 1 v 1 still going): you said yes to it", async () => {
+    const c = (await cases()).find((x) => x.last === "resign")!;
+    const m = c.make();
+    m.connect();
+    open(made[0]!, c.welcome);
+    cut(made[0]!);
+    c.go(m);
+    await noWay(5_000);
+    const back = c.make() as unknown as { connect(): void; dispose(): void };
+    back.connect();
+    open(made.at(-1)!, c.welcome);
+    const mine = made.at(-1)!;
+    for (let t = 0; t < 10_000 && !made.some((ws) => ws !== mine && ws.readyState === 0); t += 100) await vi.advanceTimersByTimeAsync(100);
+    const word = made.find((ws) => ws !== mine && ws.readyState === 0)!;
+    open(word, c.welcome);
+    expect(word.sent.map((x) => x.t)).toEqual(["hello", "resign"]);
+    back.dispose();
+  });
+
+  it("a Leave dropped by coming back is said after all if you back out before you were let in", async () => {
+    for (const c of (await cases()).filter((x) => x.last === "leave")) {
+      made.length = 0;
+      const m = c.make();
+      m.connect();
+      open(made[0]!, c.welcome);
+      cut(made[0]!);
+      c.go(m);
+      await noWay(5_000);
+      // (Twice over: in and out again, with no way through either time.)
+      for (let i = 0; i < 2; i++) {
+        const back = c.make();
+        back.connect();
+        await noWay(3_000);
+        (back as unknown as { leave(): void }).leave();
+      }
+      await vi.advanceTimersByTimeAsync(200);
+      for (let t = 0; t < 10_000 && made.at(-1)!.readyState !== 0; t += 100) await vi.advanceTimersByTimeAsync(100);
+      const tries = made.filter((ws) => ws.readyState === 0);
+      expect(tries, c.name).toHaveLength(1);
+      open(tries[0]!, c.welcome);
+      expect(tries[0]!.sent.map((x) => x.t), c.name).toEqual(["hello", "leave"]);
+      expect(tries[0]!.sent[0]!.token, c.name).toBe("tok");
+      const n = made.length;
+      await vi.advanceTimersByTimeAsync(LEAVING.awayMs);
+      expect(made.length, c.name).toBe(n);
     }
   });
 
@@ -198,5 +246,26 @@ describe("a party's socket", () => {
     p.close();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(made).toHaveLength(2);
+  });
+  it("is live from its welcome to its drop, and says so only once it dropped or its first connection is late", async () => {
+    const { PartyClient } = await import("../src/squads.ts");
+    const p = new PartyClient("ABCDE", () => undefined, "squads");
+    const now = () => ({ live: p.live, down: p.down });
+    p.connect();
+    await vi.advanceTimersByTimeAsync(MATCH_LINK.lateMs - 100);
+    expect(now()).toEqual({ live: false, down: false });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(now()).toEqual({ live: false, down: true });
+    const welcome = { t: "welcome", memberId: "m1", token: "tok" };
+    open(made[0]!, welcome);
+    expect(now()).toEqual({ live: true, down: false });
+    let told = 0;
+    p.subscribe(() => told++);
+    await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + 2 * DUEL_LINK.pingEveryMs);
+    expect(now()).toEqual({ live: false, down: true });
+    expect(told).toBe(1);
+    open(made.at(-1)!, welcome);
+    expect(now()).toEqual({ live: true, down: false });
+    p.close();
   });
 });

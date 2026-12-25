@@ -582,6 +582,16 @@ test("the party's first news landing just as its window is drawn, before the pai
   await expect(page.locator(".sq-party-members li:not(.empty)")).toHaveText(/Ann \(you\)/);
   await expect(page.getByRole("button", { name: /^PLAY · 1 player$/ })).toBeVisible();
   expect(await page.evaluate(() => (window as any).__membersAsDrawn), "the window was drawn before the news").toBe(0);
+  // (The smallest phone, Dec 24: PLAY was a 24 px strip, Leave the party 11 px off the screen and the rows 8 px wider than the buttons.)
+  await page.setViewportSize({ width: 320, height: 568 });
+  const card = await page.evaluate(() => {
+    const at = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const [play, leave, rows] = [at(".sq-party-play"), at(".sq-party > .fd-btn.danger"), at(".sq-party-members")];
+    return { play: play.height, leave: leave.bottom, wider: Math.round(rows.width - play.width) };
+  });
+  expect(card.play, "PLAY's height").toBeGreaterThanOrEqual(48);
+  expect(card.leave, "Leave the party's foot").toBeLessThanOrEqual(568);
+  expect(card.wider, "the rows against the buttons").toBe(0);
 });
 
 test("sounds: ticks in the last free seconds, a sting at sudden death, quieter than a move, and silent when muted", { tag: "@phone-only" }, async ({ page }) => {
@@ -713,6 +723,53 @@ test("the party sheet: Escape closes it from its first frame, and leaves a party
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect.poll(members, { timeout: 10_000 }).toBe(0);
+});
+
+test("your party's connection down (Dec 24): PLAY goes gray and says so, the card at one size; back, it's PLAY again by itself", async ({ page, context }) => {
+  await named(page, "Ann");
+  await page.goto(`/?nolanding&debug&pool=sqdown-${run}-${test.info().project.name}`);
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("button", { name: "Create a party" }).click();
+  const button = page.locator(".sq-party-play");
+  await expect(button).toHaveText("PLAY · 1 player");
+  await expect(button).toBeEnabled({ timeout: 15_000 });
+  const card = () => page.locator(".sq-party").boundingBox();
+  const size = await card();
+  await context.setOffline(true);
+  await expect(button).toHaveText("Connecting…");
+  await expect(button).toBeDisabled();
+  expect(await card()).toEqual(size);
+  await context.setOffline(false);
+  await expect(button).toHaveText("PLAY · 1 player", { timeout: 15_000 });
+  await expect(button).toBeEnabled();
+});
+
+test("your party closed (Dec 24), while you're connected or as you come back: it says so, and PLAY is gray, never lit, nor \"Connecting…\" for good", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Ann");
+  const closed = JSON.stringify({ t: "closed" });
+  let gone = false;
+  let last: { send(m: string): void; close(): Promise<void> } | null = null;
+  await page.routeWebSocket(/\/api\/squads\/party\/\w+\/ws/, (ws) => {
+    last = ws;
+    if (gone) ws.send(closed);
+    else ws.connectToServer();
+  });
+  for (const away of [false, true]) {
+    gone = false;
+    await page.goto(`/?nolanding&debug&pool=sqclosed-${run}-${away}`);
+    await page.getByRole("radio", { name: /Squads/ }).click();
+    await page.getByRole("radio", { name: /^Party/ }).click();
+    await page.getByRole("button", { name: "Create a party" }).click();
+    const button = page.locator(".sq-party-play");
+    await expect(button).toBeEnabled({ timeout: 15_000 });
+    gone = away;
+    if (away) await last!.close();
+    else last!.send(closed);
+    await expect(page.locator(".sq-party .fd-error"), `away: ${away}`).toBeVisible({ timeout: 15_000 });
+    await expect(button).toHaveText("PLAY · 1 player");
+    await expect(button).toBeDisabled();
+  }
 });
 
 test("your party's own card from its first frame, at one size (Dec 24): home's Party and the party's link, on a slow connection too; the card for players without a party never shows", async ({ page }) => {

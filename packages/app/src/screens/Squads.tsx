@@ -268,7 +268,7 @@ const NO_REWARD: Record<"daily", Key> = { daily: "squads.noCratesToday" };
 export const noReward = (why: "daily"): string => t(NO_REWARD[why], { n: SQUADS_LOBBY.rewardsPerDay });
 
 /**
- * Your placement's reward words: its crates, or why there were none. Its coins are the coin strip's, under the XP box (Nov 25: coins
+ * Your placement's reward words: its crates, or why there were none (`underHalf`: its crates and its coins alike). Its coins are the coin strip's, under the XP box (Nov 25: coins
  * show in one place; PR 2's "+65 coins" here is gone).
  */
 export function squadsRewardLine(p: { crates: number; why?: "daily"; underHalf?: true }, test: boolean): string {

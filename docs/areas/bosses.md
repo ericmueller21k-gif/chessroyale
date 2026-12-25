@@ -1025,7 +1025,9 @@ below):
   `move-list.ts`): one row per move of the battle (who moved, the move number, the piece and its square, a capture, a
   raid's picks, the time it took as this device saw it), from the match's own history. A phone upright: the panel left of
   the God King, "Players" / "Moves" (and "Chat" with chat on) with other players, the moves alone in Boss alone; a tap
-  opens it full size over the board (✕, Escape, a tap outside close it). A computer (`.mv-side`, 900 px and up): right of
+  opens it full size over the board (✕, Escape, a tap outside close it). With Chat on, the chat's "⋯" stands at the end of the tabs' row
+  and the feed has two lines or more on every phone (Dec 24; guard: `e2e/boss-dock.spec.ts`, "a battle with others on a phone"). At 320 x 568 alone
+  a champion's longest tip lies over the newest message (up to 40 px; guard: `e2e/silly-fit.spec.ts`). A computer (`.mv-side`, 900 px and up): right of
   the board, its top level with the board's (since Nov 26 from 1100 px: the shared frame's, above; down to over the God King's frame, 28 px off the board), **half the height it had** (`--mv-h`: half of the board's less 146 px, at
   least 120 px; it grows with the board, 367 px tall by an 880 px board since Oct 29), the column's width, **13 to 15 px off the board** (it's shifted in with a `translate` from `--gk-column`
   and `--board-px`; the column's own 28 px gap and the board's slack go), Boss alone's pawn and the God King below it; a
@@ -1259,6 +1261,14 @@ top part is left and the review right. "Est. rating" counts only your moves made
 "Most dangerous players" has no numbers here ([2026-12-24-est-rating-open-positions.md](../decisions/2026-12-24-est-rating-open-positions.md)).
 Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
 ("Boss alone: Cancel keeps playing...", the result page's checks).
+
+- **On a phone (Dec 24):** Play again is on the screen with two quest rows, whose room is kept from the start. First the gaps, the coin
+  strip and the quest rows get smaller (end-screen.css, by the window's height). Then the boss and your pawn, together, give up only the
+  px still missing: `components/phone-room.ts` measures them and `ResultDuo` sets `--rd-kh`. At 650 px tall or less it's Home that has to
+  fit, where the pair stays at its least size or more (`MIN_BODY_PX`). A climb's end uses the same hook for its row of bosses above the
+  button (`EndDuo`, `MIN_DUO_PX`). An online raid's page (`es-over-chat`) says "Unranked" under its buttons.
+  [2026-12-24-layout-fixes-17b.md](../decisions/2026-12-24-layout-fixes-17b.md).
+  Guard: `e2e/boss-result.spec.ts`, "a phone's end pages with two quests done".
 
 - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its
   cue's sound (BossCharacter, SpriteAnim and the board's batch in `BossEffect.tsx` call `cueHaptic` beside `play`, so it's
@@ -1573,6 +1583,9 @@ rounded-pose cache or a counter: `lazyAnimsTogether()`. The battle warms his mov
 `BossEffect.tsx`: each animation made, then one step per part it draws, so no step paints more than a part), then what else his battle
 draws (`BossUi.warm`: Tick's still, the foreman's) and the God King, before his own prewarm; the Boss raid screen warms the picked boss
 the same way. Home warms the tiles' portraits, never while a game starts (the Bot level box, the queue).
+His drawings are only kept while he's recent (Dec 24; [2026-12-24-long-evening.md](../decisions/2026-12-24-long-evening.md)): they go once
+four other bosses have come up (`characters/drawn.ts`). A new store of drawings is a `drawings()`, never a module's own `WeakMap`, and what a
+battle draws ahead asks `drawAhead(key)` first, never a flag of its own (`test/drawn.test.ts`).
 
 **His portrait for the first load** (Nov 16; [2026-11-16-bundle-split.md](../decisions/2026-11-16-bundle-split.md)): home, the boss select's
 tiles, the menus, quests and profiles draw his portrait from `characters/portraits.gen.ts`, not his kit. After adding a kit or changing his

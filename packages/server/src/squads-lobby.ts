@@ -2372,7 +2372,7 @@ export class SquadsCore {
 
   /**
    * A person's reward for their squad's placement: crates if they're still playing their seat (not left, not handed to a bot) and played
-   * at least half of its turns (`underHalf`, sent where the place pays a crate, for the line that says so), and recorded on their profile if signed in; nothing in a lobby a test control touched.
+   * at least half of its turns (`underHalf`, sent for the line that says so: every place pays coins, so 3rd to 8th too), and recorded on their profile if signed in; nothing in a lobby a test control touched.
    * Coins: none here since Nov 25 (`coins` stays 0 in the message for apps from before): the lobby's play coins and its placement's bonus
    * are paid with its XP (PLAY_COINS; squads-do.ts writeReward), and the screen shows them from there.
    */
@@ -2390,7 +2390,7 @@ export class SquadsCore {
     // given, as a cheat's app learns nothing from it.)
     const lied = !!this.r.loneLie?.[this.squadOf(id)?.id ?? -1];
     const pays = playing && !testing && !why && !under && !lied;
-    return { coins: 0, crates: pays ? r.crates : 0, recorded: !testing && !!this.r.accounts[id], ...(playing && !testing && why && r.crates ? { why } : {}), ...(playing && !testing && under && r.crates ? { underHalf: true as const } : {}) };
+    return { coins: 0, crates: pays ? r.crates : 0, recorded: !testing && !!this.r.accounts[id], ...(playing && !testing && why && r.crates ? { why } : {}), ...(playing && !testing && under ? { underHalf: true as const } : {}) };
   }
 
   /**

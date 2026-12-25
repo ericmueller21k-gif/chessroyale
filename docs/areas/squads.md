@@ -418,7 +418,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
 - **Placements and rewards**. When the bracket decides a squad's placement, each person on it gets a results
   row (mode "squads", placement 1, 2, 3 or 5 of 8 squads) if signed in, and `SQUADS_LOBBY.rewards` (crates of the newest series
   since Nov 9, each opened with a crate key) if still playing their seat and they played at least half of its turns (`turns`:
-  theirs, a bot's and missed ones; else "No crates: you played fewer than half of your moves."; `underHalf`). The placement's coins follow the
+  theirs, a bot's and missed ones; else "No placement rewards: you played fewer than half of your moves.", at every place; `underHalf`). The placement's coins follow the
   same rule. XP, coins, quests and streak count only their own moves (Dec 24: [2026-12-24-squads-own-moves.md](../decisions/2026-12-24-squads-own-moves.md)). **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):
   the lobby's play coins and its placement's bonus (`PLAY_COINS.bonus.squads`: 40, 25, 15, 5; never the win's 15 too), paid with its
   XP in `writeReward` (keys `coins:squads:<code>:<made>:<ledger id>`, `coinsbonus:…`); the end screens show them in the coin strip under

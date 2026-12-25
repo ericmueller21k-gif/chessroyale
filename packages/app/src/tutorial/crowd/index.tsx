@@ -2,6 +2,7 @@ import { CROWD_VOTES, XP } from "@chessroyale/core";
 import { BoardFoot } from "../../board-foot.ts";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { MatchMenu } from "../../components/MatchMenu.tsx";
+import { useMedia, WIDE } from "../../components/QuickChat.tsx";
 import { RaceTower } from "../../components/RaceTower.tsx";
 import { cutLabel, scoreDp, towerView } from "../../game.ts";
 import { CrowdCut, CrowdReveal, WatchScreen } from "../../screens/Crowd.tsx";
@@ -130,6 +131,8 @@ function Screen({ demo }: { demo: CrowdDemo }) {
 function View({ demo }: { demo: CrowdDemo }) {
   const { kind } = demo.phase;
   const v = towerView(demo);
+  // (The list beside the board only in a window with its column, as in a match: App.tsx, SideTower.)
+  const wide = useMedia(WIDE);
   return (
     <GameFrame nav={NO_NAV}>
       {kind === "stageBreak" || kind === "results" ? (
@@ -137,8 +140,12 @@ function View({ demo }: { demo: CrowdDemo }) {
       ) : (
         <div class={`arena crowd-tut${demo.arriving ? " arriving" : ""}`}>
           <aside class="tower-side">
-            {v.teamLabel && <div class="tower-team">{v.teamLabel}</div>}
-            <RaceTower standings={v.standings} cutoff={v.cutoff} done={kind === "vote" || kind === "reveal" ? undefined : demo.done} cutLabel={cutLabel(demo)} floats={demo.chat.floats()} bank avg marks dp={scoreDp(demo.settings)} pin />
+            {wide && (
+              <>
+                {v.teamLabel && <div class="tower-team">{v.teamLabel}</div>}
+                <RaceTower standings={v.standings} cutoff={v.cutoff} done={kind === "vote" || kind === "reveal" ? undefined : demo.done} cutLabel={cutLabel(demo)} floats={demo.chat.floats()} bank avg marks dp={scoreDp(demo.settings)} pin />
+              </>
+            )}
           </aside>
           <Screen demo={demo} />
           <BoardFoot />

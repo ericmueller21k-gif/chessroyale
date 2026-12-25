@@ -65,15 +65,15 @@
    The gear stands over the screen's top corner (.mm-corner: 44 px in the gutter), so a centered title has the window less that corner
    and a 14 px gap (its 3 px shadow inside it; Dec 17: 4 px read as touching) on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
    the size that does, by its letter count (--es-n, EndHeadline; the pixel type's letters are 1 em wide). From the window's width, so
-   it's set from the first frame and never changes. */
-.results-top > .es-head > .es-title[style] {
+   it's set from the first frame and never changes. (The Squads page has no `.results-top`: "3rd–4th of 8" ran under the gear, Dec 24.) */
+:is(.results-top, .sq-results:has(> .mm-corner)) > .es-head > .es-title[style] {
   font-size: min(22px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
-.results-top > .es-head > .es-title.es-title-long[style] {
+:is(.results-top, .sq-results:has(> .mm-corner)) > .es-head > .es-title.es-title-long[style] {
   font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
 /* (Its row is as high as the English title makes it, so a longer or shorter title in another language moves nothing under it.) */
-.results-top > .es-head > .es-title[style*="--es-en"] {
+:is(.results-top, .sq-results:has(> .mm-corner)) > .es-head > .es-title[style*="--es-en"] {
   line-height: calc(1.4 * min(var(--es-en-cap), (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-en)));
 }
 /* The match's line under the title, in the same type: where it's wide enough to run under the gear ("Floor 22 lost · no lives left" on a
@@ -995,6 +995,11 @@
   font-size: 12px;
   font-weight: 800;
   text-align: right;
+  white-space: nowrap;
+}
+/* (A quest of ten or more: "10/10 ✓" on one line, its bar giving the room from the start: the check stood alone under it, Dec 24.) */
+.es-q-ten {
+  grid-template-columns: 32px minmax(0, 1fr) 28px 48px auto;
 }
 .es-q-reward {
   font-size: 11px;
@@ -1234,16 +1239,103 @@
     grid-auto-rows: 36px;
     row-gap: 2px;
   }
-  /* (A really small phone, Eric, Dec 6: "just do what's the easiest fix"; docs/decisions/2026-12-06-small-phones.md. A plain boss battle's
-     result, two stacked buttons under the boss row, ran 82 px below: the pair is drawn smaller here. His scale is capped so his body and
-     the rows under his feet are at most 54 px tall (Gingerbread at 0.86, was 2.25); your pawn is drawn at his scale, so the two keep their
-     sizes against each other, and the row's width fit above still keeps 16 px between them and the gutters.) */
+}
+
+/* A boss battle's end page on a phone (findings 131 and 134, Dec 24: at 390 x 664, an iPhone's browser window, Play again ended up to 192 px
+   past the bottom). Room comes from the gaps first, then the coin strip (66 px, was 80) and the quest rows (the short phone's). The boss and
+   your pawn come last, and give up only the px still missing (phone-room.ts: `--rd-kh`; Eric, Nov 25: "they can be bigger").
+   An online raid's or a party's (`.es-over-chat`) has the crowd's line too, a Last Stand (`.ls-card`) and a climb (`.tw-climb`) a card. */
+@media (max-width: 899px) {
   .es-screen .results-duo {
-    --rd-kh: calc(54 / (var(--rd-bh, 70) + var(--rd-below, 0)));
-    --rd-kmax: min(2.25, var(--rd-kh));
+    --rd-kmax: min(2.25, var(--rd-kh, 9));
   }
   .es-screen .results-duo:has(.ch-recluse) {
-    --rd-kmax: min(1.25, var(--rd-kh));
+    --rd-kmax: min(1.25, var(--rd-kh, 9));
+  }
+}
+@media (max-width: 899px) and (max-height: 900px) {
+  /* (His words' two lines stay clear of the XP lines over them with the smaller gaps.) */
+  .es-screen.es-over-chat .results-duo .boss-char.place-results {
+    margin-top: 60px;
+  }
+  .es-screen.es-over-chat {
+    --es-gap: 8px;
+    --es-gap-in: 4px;
+  }
+  .es-over-chat .es-sub {
+    font-size: 14px;
+    line-height: 18px;
+  }
+}
+@media (max-width: 899px) and (max-height: 800px) {
+  .es-screen.boss-results:has(.ls-card, .tw-climb) {
+    --es-gap: 8px;
+    --es-gap-in: 4px;
+  }
+  .es-screen.boss-results:has(.ls-card) .results-duo .boss-char.place-results {
+    margin-top: 60px;
+  }
+  .es-over-chat .es-coin-strip {
+    --cs-h: 66px;
+  }
+  /* (Its lines closer only where the parts take two: 69 px of words stood in 66.) */
+  .es-over-chat .es-cs-text {
+    align-content: space-evenly;
+    row-gap: 1px;
+  }
+  .es-over-chat .es-quests {
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
+  }
+  .es-screen .tw-climb {
+    padding: 5px 12px 3px;
+    gap: 4px;
+  }
+  .es-screen .tw-climb-stat {
+    gap: 3px;
+  }
+  .es-screen .tw-climb-stat b {
+    font-size: 20px;
+  }
+}
+@media (max-width: 899px) and (max-height: 720px) {
+  /* (Not a 1 v 1's end page, which is `boss-results` too and has no boss to make room for.) */
+  .es-screen.boss-results:not(.dv-end),
+  .es-screen.boss-results:has(.ls-card, .tw-climb) {
+    --es-gap: 6px;
+    --es-gap-in: 4px;
+  }
+  .es-screen.boss-results .results-duo .boss-char.place-results {
+    margin-top: 60px;
+  }
+  .boss-results .es-coin-strip {
+    --cs-h: 66px;
+  }
+  .boss-results .es-cs-text {
+    align-content: space-evenly;
+    row-gap: 1px;
+  }
+  .boss-results .es-quests {
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
+  }
+  /* (A lost climb is still past the bottom: its button stays in view, over the card's last lines, while the rest scrolls.) */
+  .es-screen .tw-climb ~ .actions {
+    position: sticky;
+    bottom: 4px;
+    z-index: 3;
+  }
+  .es-screen .ls-card-head {
+    min-height: 0;
+    padding: 5px 12px;
+  }
+  .es-screen .ls-card-line {
+    font-size: 13px;
+    line-height: 1.2;
   }
 }
 
@@ -1391,6 +1483,9 @@
   .dv-end-col .es-q {
     grid-template-columns: calc(32 * var(--es-u)) minmax(0, 1fr) calc(40 * var(--es-u)) calc(36 * var(--es-u)) auto;
     column-gap: calc(6 * var(--es-u));
+  }
+  .dv-end-col .es-q-ten {
+    grid-template-columns: calc(32 * var(--es-u)) minmax(0, 1fr) calc(28 * var(--es-u)) calc(48 * var(--es-u)) auto;
   }
   /* (The picture at the column's scale, as its column is (Dec 17, F11: at 900 × 700 it kept 32 px in a 25 px column, over its words and
      touching the next row's).) */

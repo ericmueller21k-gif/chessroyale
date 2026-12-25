@@ -774,7 +774,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   reads where the thing is drawn on the screen, not the state that's meant to drive it.
 - **One dropped request never leaves a screen on "Loading…"** (Dec 21, [story](../docs/history/lessons.md#the-friends-page-stayed-on-loading-dec-21-2026)):
   whatever a screen waits on goes through `api()` (its time limit), is asked again once by itself when it fails on the way, and then the screen says why
-  with Try again (`AccountTrouble`). A test drops the first request (`route.abort`) and fails the next ones.
+  with Try again (`AccountTrouble`), and comes right by itself when the server's back (`useAskAgain`, Dec 24). A tap that wasn't saved says
+  so (`sayWhy`), never `.catch(() => undefined)`. A test drops the first request (`route.abort`) and fails the next ones.
 - **What starts a moment on the server's clock waits until the screen can draw it** (Dec 21, [story](../docs/history/lessons.md#the-versus-moment-ran-out-behind-the-loading-screen-dec-21-2026)):
   a request whose answer can start a timed moment (a queue's ask that meets a waiting opponent, a join) goes out once the screen that shows
   the moment has loaded (its lazy chunk: `game.preload()`), or the moment runs out behind the loading screen on a slow phone. A test of
@@ -823,3 +824,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **What shows is in its place already** (Dec 24, [story](../docs/decisions/2026-12-24-card-in-place.md#the-story)):
   a thing placed by a frame loop is placed in a layout effect as it opens too. An effect can run before the next frame (after 35 ms), so nothing may
   count on a frame having been drawn. To see such a fault, slow the browser (`Emulation.setCPUThrottlingRate`, 3); a busy machine didn't show it.
+- **What's kept to save time needs a time to go** (Dec 24, [story](../docs/decisions/2026-12-24-long-evening.md)):
+  a `WeakMap` keyed by something the module keeps (a boss's frame, a part) never lets go. A boss's drawings go in `drawings()` (`characters/drawn.ts`).
+  A wait that may never end is given a way to stop waiting. Check a new store with many different ones on one page (`e2e/long-play.spec.ts`), not one twice.

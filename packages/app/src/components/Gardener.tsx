@@ -5,6 +5,7 @@ import { ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GARDEN_ART, WATER_BEATS, growthArt, growthAt, withPiece, withoutPiece, type GardenView } from "@chessroyale/chess";
 import { BOSS_POWERS, type WaterGrowth } from "@chessroyale/core";
+import { drawAhead } from "../characters/drawn.ts";
 import { SWEEP_MS } from "../characters/effects/gardener.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { pickLine } from "../characters/boss-beats.ts";
@@ -440,12 +441,10 @@ const MOMENTS: Record<"plantMany" | "plant" | "water" | "cheer" | "bigCheer" | "
 /** The dock's line on the turn he spent watering (his whole turn: no move to show). */
 export const waterLine = (boss: Pick<BossView, "name">): string => dockSay("boss.watered", { boss: boss.name });
 
-let warmed = false;
 /** His tosses, watering and reactions drawn ahead as his battle starts, and the board's sprites. */
 export function prewarmGardener(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed) return;
-  warmed = true;
+  if (!kit || !drawAhead("gardener")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("plantMany"), ...frames("plant"), ...frames("water"), ...frames("cheer"), ...frames("bigCheer"), ...frames("shrug")]);
   for (const fx of ["seedFly", "seedPlop", "waterSweep", "gardenPlant"] as const) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));

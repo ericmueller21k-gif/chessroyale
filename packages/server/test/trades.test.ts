@@ -531,6 +531,21 @@ describe("the review of #1438 (L1, L2, L3, L5, N2)", () => {
     expect((await oneTrade(sql, ann, withCy.trade.id, T0 + 4))!.theirs).toEqual([]);
   });
 
+  it("a friend who unfriends you, or deletes their account, as you open a trade: none opens (Dec 24)", async () => {
+    for (const [then, line] of [
+      [(sql: Sql, bo: string, ann: string) => removeFriend(sql, bo, ann, T0), TRADE_LINES.notFriends],
+      [async (sql: Sql, bo: string) => deleteAccount(sql, (await getUser(sql, bo))!, T0), TRADE_LINES.cantTrade("That player")],
+    ] as const) {
+      const { sql, ids } = await world();
+      const [ann, bo] = ids as [string, string];
+      await befriend(sql, ann, bo);
+      // (It lands after the checks, before the trade is written.)
+      const racing: Sql = { ...sql, run: async (q, ...p) => (q.trimStart().startsWith("INSERT INTO trades") && (await then(sql, bo, ann)), sql.run(q, ...p)) };
+      expect(await openTrade(racing, ann, bo, ctx())).toMatchObject({ ok: false, message: line });
+      expect(await sql.all("SELECT id FROM trades")).toEqual([]);
+    }
+  });
+
   it("the open-trade cap counts both sides (L3)", async () => {
     const names = ["Ann", "Bo", ...Array.from({ length: TRADES.openPerAccount }, (_, i) => `P${i}`)];
     const { sql, ids } = await world(names);

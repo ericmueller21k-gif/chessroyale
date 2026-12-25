@@ -2,6 +2,7 @@ import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import type { ComponentChildren } from "preact";
+import { BackStep } from "../back-steps.ts";
 import { chatNoticeDue, setChatOn } from "../chat-on.ts";
 import { FdButton } from "./FrontDoor.tsx";
 
@@ -18,6 +19,8 @@ export function ChatOptIn({ onClose }: { onClose: () => void }) {
   }, []);
   return (
     <div class="fd-sheet-scrim chat-optin-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      {/* (The right column's chat outlives the page: the back gesture closes this, and the page under it stays.) */}
+      <BackStep onClose={onClose} />
       <div class="fd-sheet chat-optin" role="dialog" aria-modal="true" aria-labelledby="chat-optin-title">
         <h2 id="chat-optin-title">{t("notices.chatAsk")}</h2>
         <p class="fd-sub">{t("notices.chatAskAbout")}</p>

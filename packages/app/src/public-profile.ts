@@ -208,8 +208,9 @@ function resultRow(r: PublicProfile["recent"][number], i: number, now: number): 
   }
   if (r.mode === "crowd") {
     // (A match with no team recorded: older ones, "everyone moves": the winner took 1st.)
-    const won = r.won ?? r.placement === 1;
-    return { ...base, face: { kind: "mode", mode: "crowd" }, pill: resultPill(won ? "win" : "loss"), title: t("common.crowd") };
+    // (With teams, no winner is a draw: Dec 24. Someone who left has their loss.)
+    const tone = r.won === null && r.team ? "draw" : (r.won ?? r.placement === 1) ? "win" : "loss";
+    return { ...base, face: { kind: "mode", mode: "crowd" }, pill: resultPill(tone), title: t("common.crowd") };
   }
   const squads = r.mode === "squads";
   return {

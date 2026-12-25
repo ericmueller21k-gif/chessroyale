@@ -30,7 +30,7 @@ export function TutorialsSection() {
     <section class="fd-section">
       <h2 class="fd-label">{t("tutorials.title").toUpperCase()}</h2>
       <button type="button" class="fd-row-link tl-settings" data-testid="settings-tutorials" onClick={() => showTutorials(true)}>
-        <Glyph id="book" /> {t("tutorials.title")}
+        <Glyph id="book" /> {t("tutorials.title")} ›
         <span class="tl-count">{t("tutorials.count", { n: finishedTutorials().length, all: TUTORIAL.parts.length })}</span>
       </button>
     </section>

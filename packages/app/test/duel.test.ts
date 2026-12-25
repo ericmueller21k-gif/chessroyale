@@ -136,6 +136,54 @@ describe("the 1 v 1 queue and game in the app", () => {
       expect([paused.asked.length, paused.state.kind]).toEqual([2, "refused"]);
       const gone = await run([on]);
       expect([gone.asked.length, gone.state.kind]).toEqual([2 + RANKED_1V1.searchRetries, "refused"]);
+      // ("Reconnecting…" while it asks again, however many fail, until an answer comes.)
+      const answers: (readonly [number, object])[] = [on, down, down, on];
+      vi.stubGlobal("fetch", async () => {
+        const next = answers.shift();
+        return next ? new Response(JSON.stringify(next[1]), { status: next[0] }) : new Promise(() => undefined);
+      });
+      const { DuelQueue } = await import("../src/duel.ts");
+      const q = new DuelQueue();
+      void q.start();
+      for (const lost of [true, true, undefined]) {
+        await vi.advanceTimersByTimeAsync(lost ? 1500 : 2000);
+        expect([q.state.kind, (q.state as { lost?: boolean }).lost]).toEqual(["searching", lost]);
+      }
+      q.cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("no answer from the server: the search goes on, and says so until one comes (Dec 24: it looked like waiting for a player)", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.useFakeTimers();
+    try {
+      let down = true;
+      vi.stubGlobal("fetch", async () => {
+        if (down) throw new TypeError("Failed to fetch");
+        return new Promise(() => undefined);
+      });
+      vi.resetModules();
+      const { DuelQueue } = await import("../src/duel.ts");
+      const { DUEL_LINK } = await import("@chessroyale/core");
+      const q = new DuelQueue();
+      const seen: boolean[] = [];
+      q.subscribe(() => seen.push(q.state.kind === "searching" && !!q.state.lost));
+      void q.start();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(q.state).toMatchObject({ kind: "searching", lost: true });
+      expect(seen, "said once, however many asks are lost").toEqual([true]);
+      down = false;
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ busy: true, ticket: "t-1", retryMs: 60_000 }), { status: 200 }));
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(q.state).toMatchObject({ kind: "searching" });
+      expect(q.state).not.toHaveProperty("lost");
+      // (An answer that never comes, given up by the search itself after DUEL_LINK.askMs, is lost too.)
+      vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => new Promise((_, no) => init?.signal?.addEventListener("abort", () => no(init.signal!.reason))));
+      await vi.advanceTimersByTimeAsync(60_000 + DUEL_LINK.askMs);
+      expect(q.state).toMatchObject({ kind: "searching", lost: true });
+      q.cancel();
     } finally {
       vi.useRealTimers();
     }
@@ -928,6 +976,8 @@ describe("a room's status that doesn't say (Dec 22, the review of #1630)", () =>
     p.connect();
     made[0]!.onopen();
     made[0]!.onmessage({ data: JSON.stringify({ t: "welcome", memberId: "m1", token: "t", now: Date.now() }) });
+    // (`live`, Dec 24: its card says "Connecting…" while the connection is down.)
+    expect(p.live).toBe(true);
     for (let i = 0; i < 600; i++) {
       const ws = made.at(-1)!;
       if (ws.readyState === 0) {
@@ -939,6 +989,7 @@ describe("a room's status that doesn't say (Dec 22, the review of #1630)", () =>
       await vi.advanceTimersByTimeAsync(100);
     }
     expect(made.length).toBeLessThan(25);
+    expect([p.live, p.down], "down, and turned away at every hello since").toEqual([false, true]);
     p.close();
     // (Each wait is partly random: a restart doesn't bring every party back at the same moment.)
     for (const [r, ms] of [[0, 250], [0.999, 499]] as const) {

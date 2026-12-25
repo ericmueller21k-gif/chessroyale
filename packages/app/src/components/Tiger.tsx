@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { HOOPS_BEATS, TIGER_ANIM } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { pickLine } from "../characters/boss-beats.ts";
 import { bossKit, facingOf, placeFacing, type BossKit } from "../characters/kits.ts";
 import { mirrorFor, toward } from "../characters/sprite-kit.ts";
@@ -580,12 +581,10 @@ const MOMENTS: Record<"place" | "balloonLand" | "pop" | "balloonCheer" | "balloo
   hoopsOut: { order: 0, kit: "ultimateHit", line: () => null, view: nothing },
 };
 
-let warmed = false;
 /** His trip, place, reactions and hoops drawn ahead as his battle starts, and the rings' and hoops' sprites. */
 export function prewarmTiger(name: string): void {
   const kit = bossKit(name);
-  if (!kit || warmed) return;
-  warmed = true;
+  if (!kit || !drawAhead("tiger")) return;
   const frames = (anim: string) => kit.ch.anims[anim]?.frames ?? [];
   prewarmSprite(kit.ch, [...frames("hopTrip"), ...frames("place"), ...frames("cheer"), ...frames("bigCheer"), ...frames("wince"), ...frames("hoops")]);
   for (const fx of ["hoopFly", "hoopRing"] as const) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));

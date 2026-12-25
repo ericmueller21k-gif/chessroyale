@@ -3,6 +3,7 @@ import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect } from "preact/hooks";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { RECLUSE_FX, bulletIncrementAt, kingHelpBlocked } from "@chessroyale/chess";
+import { drawAhead } from "../characters/drawn.ts";
 import { RECLUSE, RECLUSE_BUST, coated } from "../characters/recluse.ts";
 import { RECLUSE_CUTSCENE } from "../characters/recluse-ages.ts";
 import { RECLUSE_CHANGE, RECLUSE_CHANGE_BOOK, RECLUSE_CHANGE_KID } from "../characters/recluse-transform.ts";
@@ -108,7 +109,6 @@ export function mockKingHelp(boss: BossView): void {
   kingSay("foeBlocked", key);
 }
 
-let warmed: "w" | "b" | null = null;
 /**
  * His phase change's frames drawn ahead, a slice each animation frame, from when his battle shows (it comes only once he's beaten,
  * minutes later), so none stalls a slow phone the first time it shows (.claude/LESSONS.md: "A stall the first time an effect
@@ -117,8 +117,7 @@ let warmed: "w" | "b" | null = null;
  * sound worker. (Into BossEffect's frame cache, the one BossCharacter draws from too.)
  */
 export function prewarmRecluse(side: "w" | "b"): void {
-  if (warmed === side) return;
-  warmed = side;
+  if (!drawAhead(`recluse:${side}`)) return;
   const frames = (ch: Character, names: readonly string[]) => names.flatMap((n) => ch.anims[n]?.frames ?? []);
   // (In his final form: each frame numbered within its own animation, as BossCharacter numbers it (it turns his helix).)
   const worn = (ch: Character, names: readonly string[]) => names.flatMap((n) => (ch.anims[n]?.frames ?? []).map((f, i) => coated(f, i)));

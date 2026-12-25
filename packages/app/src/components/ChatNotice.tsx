@@ -1,6 +1,6 @@
 import { t, clockLocale } from "../i18n/index.ts";
 import { account, chatNoticeSeen, onAccountChange, pointsBackLine, pointsBackSeen } from "../account.ts";
-import { useRedrawOn } from "../hooks.ts";
+import { useEscape, useRedrawOn } from "../hooks.ts";
 import { FdButton } from "./FrontDoor.tsx";
 
 /**
@@ -11,8 +11,9 @@ import { FdButton } from "./FrontDoor.tsx";
 export function ChatNotice() {
   useRedrawOn(onAccountChange);
   const notice = account().profile?.chatMod?.notice;
-  if (!notice) return null;
   const close = () => void chatNoticeSeen();
+  useEscape(close, !!notice);
+  if (!notice) return null;
   const until = notice.until ? new Date(notice.until).toLocaleString(clockLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   const ban = notice.kind === "ban";
   return (
@@ -49,8 +50,10 @@ export function PointsBackNotice() {
   useRedrawOn(onAccountChange);
   const p = account().profile;
   const back = p?.pointsBack;
-  if (!back?.modes.length || p?.chatMod?.notice) return null;
   const close = () => void pointsBackSeen();
+  const on = !!back?.modes.length && !p?.chatMod?.notice;
+  useEscape(close, on);
+  if (!on) return null;
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="fd-sheet points-back-notice" role="dialog" aria-modal="true" aria-labelledby="points-back-title">

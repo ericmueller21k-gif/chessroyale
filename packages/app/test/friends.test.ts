@@ -313,6 +313,26 @@ describe("an account's first list failing (Dec 21: the friends page stayed on \"
   });
 });
 
+describe("a friends button with no server (Dec 24)", () => {
+  it("says so in our words, never the browser's, and an answer that isn't ours never reads as signed out", async () => {
+    const { addFriend, findPlayers, friendsStatus } = await import("../src/friends.ts");
+    const real = globalThis.fetch;
+    const status = friendsStatus();
+    try {
+      vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("Failed to fetch")));
+      await expect(addFriend("p1")).rejects.toThrow("HunChess didn't answer. Check your connection and try again.");
+      await expect(findPlayers("ann")).rejects.toThrow("HunChess didn't answer. Check your connection and try again.");
+      vi.stubGlobal("fetch", async () => new Response("<h1>Error</h1>", { status: 500 }));
+      await expect(findPlayers("ann")).rejects.toThrow("Something went wrong (500).");
+      vi.stubGlobal("fetch", async () => json({}));
+      await expect(addFriend("p1")).rejects.toThrow("Something went wrong");
+      expect(friendsStatus()).toBe(status);
+    } finally {
+      vi.stubGlobal("fetch", real);
+    }
+  });
+});
+
 describe("the friends overlay's words (Nov 9)", async () => {
   const { friendStatus } = await import("../src/components/Friends.tsx");
   const f = (o: Partial<ReturnType<typeof friend>> & { lastSeen?: number | null }) => ({ ...friend("f9", "Ivy"), ...o });
