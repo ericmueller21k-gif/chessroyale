@@ -25,6 +25,7 @@
   "crowd.coachScore": "Près du meilleur coup, vous marquez plus.",
   "crowd.coachCut": "Coup {move} : les {n} derniers par camp sortent.",
   "crowd.oneVOneBanner": "1 V 1 !",
+  "crowd.onTeam": "Votre équipe : {team}",
   "crowd.onExtraTime": "{name} est en temps bonus.",
   "crowd.sideChoosing": "Les {side} choisissent.",
   "crowd.secsLeft": "Reste {n} s.",

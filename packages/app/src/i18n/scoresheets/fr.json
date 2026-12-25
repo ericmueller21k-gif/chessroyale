@@ -145,7 +145,7 @@
   "scoresheets.new": "Son compteur commence à 0 à votre prochaine partie en ligne.",
   "scoresheets.newGrand": "Elle prend les trois places, et ses compteurs commencent à 0 à votre prochaine partie en ligne.",
   "scoresheets.anEtching": "une gravure",
-  "scoresheets.whichItem": "Votre {forge} est prête. Sur quel objet ?",
+  "scoresheets.whichItem": "Sur quel objet la mettre ?",
   "scoresheets.full": "Votre {item} est plein. Laquelle remplacer ?",
   "scoresheets.fullItem": "Votre objet est plein. Laquelle remplacer ?",
   "scoresheets.goneOne": "Celle que vous remplacez et son compteur sont perdus pour de bon.",
@@ -155,7 +155,7 @@
   "scoresheets.later": "Plus tard",
   "scoresheets.replaceForge": "Remplacer et forger",
   "scoresheets.questDone": "Quête terminée !",
-  "scoresheets.questGot": "Forgeron : vous avez joué {n} {n|partie|parties}. Voici vos prix :",
+  "scoresheets.questGot": "Forgeron : vous avez joué {n} {n|partie|parties}.",
   "scoresheets.xp": "{n} XP",
   "scoresheets.aForge": "Une Forge",
   "scoresheets.aForgeCrate": "Une Forge Crate",
@@ -164,5 +164,6 @@
   "scoresheets.popCaptures": "{etching} : PRISES",
   "scoresheets.popChecks": "{etching} : ÉCHECS",
   "scoresheets.of": "Feuille de partie de {name}",
-  "scoresheets.item": "Objet"
+  "scoresheets.item": "Objet",
+  "scoresheets.xpMark": "XP"
 }

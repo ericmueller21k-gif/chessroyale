@@ -52,6 +52,8 @@
   "coins.noPack": "Ce pack d'écus n'est pas en vente.",
   "coins.retry": "Cela n'a pas marché. Réessayez.",
   "coins.band": "Avant d'acheter des écus : quand êtes-vous né ?",
+  "coins.picked": "Vous avez choisi {month} {year}. C'est bien ça ?",
+  "coins.change": "Modifier",
   "coins.bandLabel": "Avant d'acheter des écus",
   "coins.born": "Mois et année de naissance",
   "coins.birthMonth": "Mois de naissance",

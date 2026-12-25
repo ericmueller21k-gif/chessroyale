@@ -93,7 +93,7 @@
   "results.brilliants": "{n} coups brillants :",
   "results.costMost": "Ce qui vous a coûté le plus",
   "results.everyMove": "Tous les coups ({n})",
-  "results.scoresAbout": "Les scores comparent votre coup à ceux de tous les joueurs de ce tour. Les cas serrés sont revérifiés avec une recherche plus profonde avant chaque élimination.",
+  "results.scoresAbout": "Les scores comparent votre coup à ceux de tous les joueurs de ce tour.",
   "results.noMoveInTime": "Vous n'avez pas joué à temps.",
   "results.youPlayed": "Vous avez joué {san}.",
   "results.hePlayed": "Il a joué {san}.",

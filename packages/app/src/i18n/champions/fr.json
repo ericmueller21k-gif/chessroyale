@@ -29,7 +29,7 @@
   "champions.buyAsk": "Acheter un champion au hasard, dans une couleur au hasard, pour {n} {n|écu|écus} ?",
   "champions.noReturns": "Champions au hasard : ni retour, ni échange.",
   "champions.noOpening": "Vérifiez votre connexion, rechargez la page et réessayez. Aucun écu n'a été dépensé.",
-  "champions.reload": "Rechargez la page pour voir votre nouveau champion.",
+  "champions.reload": "Rechargez pour voir votre nouveau champion.",
   "champions.noBuying": "Les champions ne peuvent pas être achetés avec des écus dans votre pays.",
   "champions.newOne": "Votre nouveau champion",
   "champions.got": "Voici {name} en {color}.",
@@ -41,7 +41,7 @@
   "champions.capsuleInside": "Elle contient un champion au hasard dans une couleur au hasard.",
   "champions.capsuleNever": "Le champion est à vous, mais vous ne pourrez jamais l'échanger.",
   "champions.capsuleNoOpening": "Vérifiez votre connexion, rechargez la page et réessayez. Votre capsule est toujours fermée.",
-  "champions.capsuleReload": "Votre champion est dans votre casier. Rechargez la page pour le voir.",
+  "champions.capsuleReload": "Votre champion est dans votre casier. Rechargez pour le voir.",
   "champions.capsuleProgress": "Progression de la Welcome Champion Capsule",
   "champions.level": "Niv. {level}/{goal}",
   "champions.locked": "S'ouvre au niveau {level}"

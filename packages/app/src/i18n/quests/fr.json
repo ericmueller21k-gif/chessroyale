@@ -48,7 +48,7 @@
   "quests.progress": "Progression : {name}",
   "quests.streak": "Votre série de jours",
   "quests.streakShort": "Série",
-  "quests.streakDays": "Série : {n} j",
+  "quests.streakDays": "Série de {n} {n|jour|jours}",
   "quests.streakStart": "Lancez une série aujourd'hui",
   "quests.streakHow": "Comment marche la série de jours",
   "quests.daysPlayed": "{n} jours joués sur {max}",
@@ -69,6 +69,6 @@
   "quests.streakPaysKey": "Chaque jour rapporte +{n} XP et une caisse. Le jour 3 de chaque semaine de votre série ajoute une clé de caisse.",
   "quests.streakPaysBoth": "Chaque jour rapporte +{n} XP et une caisse. Le jour 3 de chaque semaine de votre série ajoute une clé de caisse, et le jour 7 une caisse de boss au choix.",
   "quests.streakFewCoins": "Une partie qui rapporte peu d'écus, comme contre des bots, garde votre série, mais sa clé ou sa caisse de boss arrive avec une partie suivante qui rapporte tous ses écus.",
-  "quests.streakMiss": "Vous pouvez manquer un jour sur 7 sans perdre votre série. Un deuxième jour manqué en 7 jours, ou deux jours de suite, la remet à zéro.",
+  "quests.streakMiss": "Vous pouvez manquer un jour sur 7 sans perdre votre série. Un deuxième jour manqué en 7 jours la remet à zéro.",
   "quests.streakTurns": "Un nouveau jour commence à {time}, à votre heure."
 }

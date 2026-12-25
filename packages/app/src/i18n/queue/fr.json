@@ -66,5 +66,6 @@
   "queue.findingOpponent": "Recherche d'un adversaire",
   "queue.difficulty": "Difficulté",
   "queue.stars": "Difficulté : {n} étoiles sur 5",
-  "queue.hidePuzzles": "Masquer"
+  "queue.hidePuzzles": "Masquer",
+  "queue.squads": "Escouades · 8 équipes de 4"
 }

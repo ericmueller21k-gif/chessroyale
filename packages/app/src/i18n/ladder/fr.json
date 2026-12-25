@@ -8,6 +8,7 @@
   "ladder.firsts": "1er",
   "ladder.record": "V – D",
   "ladder.list": "Ligue de la saison {n}, {mode}",
+  "ladder.empty": "Personne n'est encore dans la Ligue.",
   "ladder.failed": "La ligue n'a pas chargé.",
   "ladder.yourPlace": "Votre place",
   "ladder.place": "Place {n}",

@@ -44,8 +44,8 @@
   "notices.dropped": "Vous avez été retiré de la ville",
   "notices.droppedAbout": "Vous étiez absent depuis un moment. Revenez quand vous voulez.",
   "notices.okArrow": "▶ OK",
-  "notices.inCrates": "Elle est dans les Caisses de votre inventaire. {note}.",
-  "notices.inCratesLevel": "Elle est dans les Caisses de votre inventaire : voyez dès maintenant ce qu'elle contient, et ouvrez-la au niveau {n}. {note}.",
+  "notices.inCrates": "{note}.",
+  "notices.inCratesLevel": "Voyez dès maintenant ce qu'elle contient, et ouvrez-la au niveau {n}. {note}.",
   "notices.goToInventory": "▶ Voir l'inventaire",
   "notices.chatOff": "Votre chat est coupé",
   "notices.chatNote": "Un mot sur votre chat",
@@ -60,6 +60,7 @@
   "notices.offline": "HunChess est injoignable pour l'instant. Vérifiez votre connexion, puis réessayez.",
   "notices.accountFailed": "HunChess n'a pas pu charger votre compte. Merci de réessayer.",
   "notices.friendsFailed": "HunChess n'a pas pu charger vos amis. Merci de réessayer.",
+  "notices.pageFailed": "HunChess n'a pas pu charger cette page. Merci de réessayer.",
   "notices.trying": "Nouvel essai…",
   "notices.chatAsk": "Activer le chat ?",
   "notices.chatAskAbout": "Le chat est écrit par les joueurs. Nous filtrons la haine et les insultes, et vous pouvez signaler n'importe qui en touchant son nom. Vous pouvez quand même voir des choses qui vous déplaisent : le chat est à vos risques. Vous pouvez le désactiver à tout moment dans les Options.",
@@ -100,7 +101,9 @@
   "notices.crateThanks": "Merci d'avoir testé le jeu parmi les premiers !",
   "notices.notTradeable": "Lié à vous",
   "notices.bothWaiting": "Une Welcome Crate et une Champion Capsule vous attendent",
-  "notices.bothLocked": "La caisse est dans Caisses et la capsule dans Champions. Les deux s'ouvrent au niveau {n}, et aucune ne peut être échangée.",
-  "notices.bothWhere": "La caisse est dans Caisses et la capsule dans Champions. Aucune ne peut être échangée.",
-  "notices.noLobbyCode": "Aucun salon trouvé avec ce code."
+  "notices.bothLocked": "La capsule est dans Champions. Les deux s'ouvrent au niveau {n}, et aucune ne peut être échangée.",
+  "notices.bothWhere": "La capsule est dans Champions. Aucune des deux ne peut être échangée.",
+  "notices.noLobbyCode": "Aucun salon trouvé avec ce code.",
+  "notices.notSent": "Le rapport n'est pas parti. Réessayez.",
+  "notices.notSentOffline": "Le rapport n'est pas parti. Vérifiez votre connexion et réessayez."
 }

@@ -147,7 +147,7 @@
   "chat.typeMessage": "Écrivez un message",
   "chat.quickPhrases": "Phrases rapides",
   "chat.options": "Options du chat",
-  "chat.offAbout": "Chat désactivé : vous ne voyez et n'envoyez aucun message.",
+  "chat.offAbout": "Chat désactivé.",
   "chat.turnChatOn": "Activer le chat",
   "chat.noMessages": "Pas encore de messages.",
   "chat.sayHello": "Dites bonjour en attendant les joueurs.",
@@ -156,9 +156,10 @@
   "chat.tapAll": "Touchez T ou le bouton emoji pour écrire.",
   "chat.tapLineTeam": "Touchez une phrase : votre équipe la reçoit.",
   "chat.tapLine": "Touchez pour envoyer.",
-  "chat.offHere": "Chat désactivé (aucun message, sur cet appareil)",
+  "chat.offHere": "Chat désactivé (sur cet appareil)",
   "chat.typed": "Chat écrit (messages des joueurs)",
-  "chat.muteAbout": "Touchez un nom dans le chat pour rendre ce joueur muet. Ce choix reste sur cet appareil.",
+  "chat.muteAbout": "Touchez un nom dans le chat pour rendre ce joueur muet.",
   "chat.newShow": "{n} nouveaux dans le chat : afficher",
-  "chat.someone": "Quelqu'un"
+  "chat.someone": "Quelqu'un",
+  "chat.closeChat": "Fermer le chat"
 }
