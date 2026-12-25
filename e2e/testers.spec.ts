@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect } from "@playwright/test";
 import { TESTERS } from "@chessroyale/core";
 import { asServerAdmin, localSql, switchesOff, test } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * The admins' Testers tab (Dec 23; docs/areas/accounts.md, "Beta testers"): an admin adds an email, that person signs up and has the coins,
@@ -41,7 +42,7 @@ test("an admin adds an email, that person signs up and has the coins, and their 
   tia.on("response", (r) => void (r.url().includes("/api/") && heard.push(r.text().catch(() => ""))));
   await tia.goto("/");
   // (An account an emailed code made picks its username first, Dec 24.)
-  await tia.getByLabel("Username", { exact: true }).fill(`Tia${Date.now().toString(36).slice(-8)}`);
+  await tia.getByLabel("Username", { exact: true }).fill(`Tia${plainTag(8, { names: ["Tia"] })}`);
   await tia.getByRole("button", { name: "Play", exact: true }).click();
   await expect(tia.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   answers.push(...(await Promise.all(heard)), await (await tia.request.get("/api/me/data")).text());
