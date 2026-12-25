@@ -315,8 +315,8 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
   // bell rings and beams the board down onto the stack, UFO style. Moo moos as the Moon says his line (icon-free entrance lines).)
   moo: {
     name: "Moo",
-    line: "Hi! I'm Moo, best friend. (Moo!)",
-    lines: ["Hi! I'm Moo, best friend. (Moo!)", "I watched your farm. Let's play! (Moo?)"],
+    line: "This is Moo, my best friend! (Moo!)",
+    lines: ["This is Moo, my best friend! (Moo!)", "I watched your farm. Let's play! (Moo?)"],
     layout: "across",
     custom: true,
     cues: { moo: "mooHappy", zip: "mooZap", smack: "mooThump", ring: "mooBell", beam: "mooBeam", land: "mooPlop", wipe: "mooFlare" },

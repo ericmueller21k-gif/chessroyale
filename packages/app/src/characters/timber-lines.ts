@@ -9,21 +9,21 @@
 import type { Beat } from "./boss-beats.ts";
 
 export const TIMBER_LINES: Partial<Record<Beat, readonly string[]>> = {
-  entrance: ["Hard hats on. We're building today.", "Measure twice, checkmate once.", "Got wood? I've got plenty."],
+  entrance: ["Hard hats on. We're building today.", "I built this board. Now I'll win on it.", "Got wood? I've got plenty."],
   move: ["Square and level.", "Nice and plumb.", "Tap, tap. There."],
   capture: ["Into the scrap pile!", "That'll make good kindling.", "Scrap! Two more for the bench."],
-  hurt: ["Hey! That was load-bearing!", "Splinters! Splinters everywhere!", "You knocked my hat crooked."],
+  hurt: ["Hey! That was load-bearing!", "I just sanded that one!", "You knocked my hat crooked."],
   strike: ["Whack!", "Measure that!", "Bonk! Watch the nail!"],
   thinking: ["Hmm. Let me sight along it.", "Where does this plank go…", "Hmm. Is it level? Let me see."],
   check: ["Check. Built that myself.", "Check. Your king's on shaky ground.", "Check. That king needs a brace."],
-  smug: ["Built to last.", "Not a single crooked nail.", "Solid as an oak. Nice and tight."],
+  smug: ["Not one loose nail in it.", "Not a single crooked nail.", "Solid as an oak. Nice and tight."],
   rattled: ["Who's knocking down my scaffolding?!", "This wasn't in the blueprints!", "Who loosened my screws?!"],
   power: ["Fresh off the bench!", "Hot off the workbench!", "One more for the crew.", "Fresh cut, just for you."],
   cheer: ["Good wood, that.", "Square and solid.", "Nice grain. Real nice."],
-  bigCheer: ["A queen! My finest work!", "Twelve scraps of pure craftsmanship!", "A queen! Gold-leaf worthy!"],
-  ultimateWarn: ["I'm feeling peckish…", "My teeth itch.", "Teeth are sharp. Hold still."],
+  bigCheer: ["A queen! I carved her myself!", "Twelve scraps of pure craftsmanship!", "A queen! Gold-leaf worthy!"],
+  ultimateWarn: ["I'm getting hungry…", "My teeth itch.", "My teeth are nice and sharp."],
   ultimate: ["Chomp chomp chomp!", "Pawn wood. My favorite.", "Nom. Good grain.", "Chomp, chomp! Right on the board."],
-  gnawNone: ["No pawns? Hmph. I'll chew on my pencil.", "Nothing to gnaw. Rude.", "Nothing to chew! Well, fine."],
+  gnawNone: ["No pawns? Hmph. I'll chew on my pencil.", "Nothing to gnaw? Fine.", "Nothing to chew! Well, fine."],
   victory: ["Job done. Clean up your sawdust.", "Built to win.", "Built, sanded, done."],
   defeat: ["My hat… my tools… my whole workshop…", "Back to the drawing board.", "Lost my hat. Lost the game."],
 };

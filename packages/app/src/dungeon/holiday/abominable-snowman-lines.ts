@@ -14,7 +14,7 @@ export const ABOMINABLE_SNOWMAN_LINES: { readonly spot: readonly string[]; reado
     "You're a long way from home, little pawn. Let's see you get past me.",
   ],
   beaten: [
-    "Good game. Nobody has beaten me since the first snow.",
+    "Good game. I need to go lie down in the snow.",
     "That checkmate made my ears ring, and I'm wearing earmuffs.",
     "You play better than anyone else who has come this way.",
   ],
@@ -30,10 +30,10 @@ export const ABOMINABLE_SNOWMAN_BATTLE_LINES: Partial<Record<Beat, readonly stri
   entrance: ["Nobody gets my present!", "You woke me up for this?", "I guard this present."],
   move: ["I'll stomp over here.", "One big step for me.", "Make room for my piece."],
   capture: ["That one is mine now!", "I'll sit on that one.", "Into my pile it goes!"],
-  check: ["Check! Now you shiver!", "Check! Guard your king!", "Check! Saw it first!"],
+  check: ["Check! Now you shiver!", "Check! Guard your king!", "Check! I see your king!"],
   hurt: ["Ow! That was my piece!", "Hey, I was using that!", "You bumped my earmuffs!"],
   thinking: ["Quiet. I'm thinking.", "Give me a minute.", "I think slowly, but well."],
-  smug: ["I'm bigger and better!", "You can't get past me.", "I haven't lost all winter!"],
+  smug: ["I'm bigger and better!", "You can't get past me.", "I've practiced all winter!"],
   rattled: ["My fur is standing up!", "This wasn't the plan!", "Don't tell Santa!"],
   // (Said on every win: a device's and a held one too, so none says the present is yours. The review of #1587, N4.)
   defeat: ["You got past me this time.", "I need a long nap now.", "Good game, little pawn."],

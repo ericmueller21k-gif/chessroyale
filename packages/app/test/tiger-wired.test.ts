@@ -44,11 +44,11 @@ describe("Babur: playable", () => {
 
   it("says the director's lines as written, with Puddles' chances and his own", () => {
     expect(TIGER_LINES.entrance).toEqual(["Ugh. Another crowd.", "No roaring tonight. Balloons only.", "Step right up. Or don't. I'm on break."]);
-    expect(TIGER_LINES.cheer).toEqual(["Ta-da! Fresh from the pump.", "Balloon art. Very serious.", "Another masterpiece."]);
+    expect(TIGER_LINES.cheer).toEqual(["Ta-da! Fresh from the pump.", "Balloon art. Very serious.", "That one came out nicely."]);
     expect(TIGER_LINES.wince).toEqual(["…I meant to do that.", "Too much air. Again.", "That one was a rough draft."]);
     expect(TIGER_CHANCE).toMatchObject({ place: 0.15, cheer: 0.6, bigCheer: 1, wince: 0.6, ultimate: 1, entrance: 1, move: 0.12 });
     for (const lines of Object.values(TIGER_LINES)) for (const l of lines!) expect(l).not.toMatch(/Babur|Tiger/);
-    expect(SELECT_LINES.tiger).toEqual(["No roaring tonight. Balloons only.", "Another masterpiece.", "Don't rush the artist."]);
+    expect(SELECT_LINES.tiger).toEqual(["No roaring tonight. Balloons only.", "That one came out nicely.", "Don't rush the artist."]);
     expect(SELECT_SOUND.tiger).toBe("tigerHello");
   });
 

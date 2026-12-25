@@ -85,7 +85,7 @@ describe("the director's lines, as written", () => {
       expect(line.trim(), line).toBe(line);
     }
     // (Spot checks of the exact words, with their tokens and their "…".)
-    expect(MOO_LINES.entrance).toEqual(["Hi! I'm Moo, best friend. (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Moo, look! Little horses! (Moooo… {sparkle})"]);
+    expect(MOO_LINES.entrance).toEqual(["This is Moo, my best friend! (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Moo, look! Little horses! (Moooo… {sparkle})"]);
     expect(MOO_LINES.dazed).toEqual(expect.arrayContaining(["Oh dear. Too much moon. (…moo. {zzz})", "Easy, buddy. Easy. (Moo… {zzz})"]));
     expect(MOO_LINES.kingAttack![1]).toBe("Sorry, King. Moo wants to win! (Moo!)");
     // (Every one of his ten icons is said somewhere but the milk, the one the director's draft doesn't use.)
@@ -98,7 +98,7 @@ describe("the director's lines, as written", () => {
     expect(Math.max(...all.map(lineLength))).toBeLessThanOrEqual(50);
     expect(all.filter((l) => lineLength(l) > 42)).toEqual([]);
     // (A screen reader and any plain-text place read them without the icons.)
-    expect(plainLine(MOO_LINES.entrance![0]!)).toBe("Hi! I'm Moo, best friend. (Moo!)");
+    expect(plainLine(MOO_LINES.entrance![0]!)).toBe("This is Moo, my best friend! (Moo!)");
     expect(plainLine(MOO_LINES.hurt![2]!)).toBe("(MOO!)");
   });
 
@@ -108,7 +108,7 @@ describe("the director's lines, as written", () => {
   });
 
   it("has the select screen's three lines and his happy moo", () => {
-    expect(SELECT_LINES.moo).toEqual(["Hi! I'm Moo, best friend. (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Best friends, best moves! (Moo! {heart})"]);
+    expect(SELECT_LINES.moo).toEqual(["This is Moo, my best friend! (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Best friends, best moves! (Moo! {heart})"]);
     expect(SELECT_SOUND.moo).toBe("mooHappy");
     // (None twice running: the stage's own rule.)
     expect(selectLine("moo", SELECT_LINES.moo![0]!, 0)).not.toBe(SELECT_LINES.moo![0]);

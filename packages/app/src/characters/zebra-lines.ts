@@ -20,18 +20,18 @@ export const ZEBRA_LINES: Partial<Record<Beat, readonly string[]>> = {
   hurt: ["Hey! Watch the vest!", "Oof. Okay, okay.", "Who taught you that?"],
   strike: ["Pop!", "Nothing personal.", "Oops. Sorry, kid. Pop!"],
   thinking: ["Let me think. Rook b1, takes, check…", "Hm. I've seen this one.", "Hmm. Let me think about the bread."],
-  check: ["Check. Nothing here but a bakery.", "Check. Hands where I can see 'em.", "Check. Don't make me call my crew."],
+  check: ["Check. That'll be one king, to go.", "Check. Hands where I can see 'em.", "Check. Don't make me call my crew."],
   smug: ["Fresh out of the oven.", "Told you. I'm always right.", "Like I said. Nothing fancy here."],
   rattled: ["This wasn't in the recipe!", "Relax. Relax. I'm relaxed.", "Who's shaking the flour?"],
   power: ["Let it proof.", "A little something for later.", "Fresh dough, coming up.", "Warm bread for everybody."],
   cheer: ["Out of the oven!", "It's hot. Watch the crust.", "Told you. Never rush good dough."],
-  bigCheer: ["Out of the oven! A queen, no less!", "Told you. Never rush good dough.", "A queen, straight out of the oven!"],
-  squashed: ["Hey! That was proofing!", "My dough! You flattened my dough!", "Rude. That was a good batch."],
+  bigCheer: ["Out of the oven! A queen, no less!", "A queen! That's the good flour talking.", "A queen, straight out of the oven!"],
+  squashed: ["Hey! That was proofing!", "My dough! You flattened my dough!", "Aw. That was a good batch."],
   ultimateWarn: ["Time to get fancy.", "Get the good flour out.", "Something special's in the oven."],
   ultimate: ["Gold plated. Pawns, hooves off the lady.", "Solid gold. No pawn's touching her.", "Pawns can look. No touching.", "Gold on, pawns back. Final word."],
-  clink: ["Ha! Pawns can't touch gold.", "Boing. Try a bigger piece, kid.", "That's real gold, pal. Not for pawns."],
-  victory: ["Nothing here but a bakery. Move along.", "Fresh bread, fresh win.", "Closing up shop. Good game, kid."],
-  defeat: ["My roll… my hat… my whole operation…", "Okay. You win. Don't tell the crew.", "Don't tell the crew I lost."],
+  clink: ["Ha! Pawns can't touch gold.", "Clang. Try a bigger piece, kid.", "That's real gold, pal. Not for pawns."],
+  victory: ["We're closed. Leave the king here.", "I won. Have a roll.", "Closing up shop. Good game, kid."],
+  defeat: ["My roll… my hat… my whole operation…", "Okay. You win. Don't tell the crew.", "I'll say the oven broke."],
 };
 
 /** How often each moment speaks: every boss's beats, his powers always. */
@@ -61,9 +61,9 @@ export const ZEBRA_CHANCE: Partial<Record<Beat, number>> = {
  * (speechParts).
  */
 export const GOLD_CLOSE: readonly string[] = [
-  "Your pawns? Worthless now. Cute, but worthless.",
+  "Your pawns are worthless now. Sorry, kid.",
   "Go ahead, throw a pawn at her. I'll wait.",
-  "Pawns versus gold? That's not a trade, that's a joke.",
+  "Pawns against gold? I'll take that all day, kid.",
   "Every pawn you've got, and not one can touch her.",
   "Your pawns just became decoration, kid.",
   "Solid gold. Your pawns can look, not touch.",

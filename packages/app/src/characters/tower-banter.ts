@@ -240,7 +240,7 @@ export const CLERK_LINES: { goingUp: string[]; backWon: string[]; backLost: stri
     "Up you go. Watch out for the bosses!",
     "Good luck, champ. Come back in one piece!",
     "Have fun! Save me a seat at the top.",
-    "Off you go. The elevator's waiting.",
+    "Go get 'em. The elevator's waiting.",
     "Break a leg, climber. Not literally!",
   ],
   /** Back down after clearing a floor: "How'd it go? … oh, you won!" */
