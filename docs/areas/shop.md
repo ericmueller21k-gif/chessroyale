@@ -44,6 +44,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   version or last change moves), `POST /api/trades/ID/ready|confirm|cancel`; changes have their own burst limit
   (`CAPACITY.rateLimits.trades`). **Belgium** (`TRADES.noCrateBuying`): coins don't buy crates or crate keys there (`/api/shop/crate`,
   `/api/shop/key` answer `TRADE_LINES.noCrateBuying`; the Handbook's Crates and the terms say so).
+  **The emailed check** (Dec 25, [2026-12-25-trade-check.md](../decisions/2026-12-25-trade-check.md); core `checkNeeded`, server `trade-check.ts`): after `checkEvery` (18) copies received in `checkDays` (7),
+  counted from the ledger since the last check passed (a reversed one doesn't count), an account enters a code emailed to it before a trade brings it more. Asked at its offer, Ready, confirmation and in the move's
+  batch; giving never waits, and the friend sees only Not ready. `POST /api/trades/ID/code|check` (`code-mail.ts`, sign-in's sender and limits, its own `email_codes` row); the card is `components/TradeCheck.tsx`
+  (scenes `trade-check`, `-sent`, `-wrong`, `-done`); `trade_checks` keeps each one, and the Payments tab lists accounts with `checkListed` (2) in `checkListDays` (30).
   **The screens** (`components/Trade.tsx`, `trade.css`, a chunk of their own since Dec 24; app `trades.ts`): the friend's profile has **Trade** under Challenge and the friend
   button (greyed until you're friends; shown only where trading is open to you), with the count of their trades waiting for you (core
   `tradeWaiting`); the same count joins the Friends badge (`friendsBadge`) and their row in Friends. Trade opens the trade page as a page
@@ -648,7 +652,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 | The token pictures, the inventory's tokens, the result box | `packages/app/src/components/tokens/`, `TokenArt.tsx`, `TokenBox.tsx`; `boss-tokens.ts` (the app's asking); `screens/Crates.tsx` (`TokenStock`, `AdminGrants`) |
 | Boingo's claw machine (the play, its log `claw_plays`; the app's machine, flow and sounds) | `packages/server/src/claw.ts`; `packages/app/src/claw/` (`index.ts`: `openClawMachine`; `flow.ts`; `ClawMachine.tsx`; `sounds.ts`) |
 | Scoresheets: etchings, the Forge, a crate's etching, counting | `packages/core/src/scoresheets.ts`; `packages/server/src/scoresheets.ts`, `scoresheets-store.ts`, `scoresheets-count.ts`: [scoresheets.md](scoresheets.md) |
-| Friend trades: the rules and lines (`copyTradeableAt`, `traderHold`, `readOffer`, `TRADE_LINES`, `crateBuyingHere`); the storage, guards and moves (`openTrade`, `setOffer`, `setReady`, `confirmTrade`, `moveStatements`, `pruneTrades`, `tradeErase`); the copies' move (`moveCopiesStatements`); the routes | `packages/core/src/trades.ts`; `packages/server/src/trades.ts`; `ledger.ts`; `trades-api.ts` |
+| Friend trades: the rules and lines (`copyTradeableAt`, `traderHold`, `readOffer`, `TRADE_LINES`, `crateBuyingHere`); the storage, guards and moves (`openTrade`, `setOffer`, `setReady`, `confirmTrade`, `moveStatements`, `pruneTrades`, `tradeErase`); the copies' move (`moveCopiesStatements`); the routes | `packages/core/src/trades.ts`; `packages/server/src/trades.ts`, `trade-check.ts`; `ledger.ts`; `trades-api.ts` |
 | Reversing a trade (admins): the preview and the rule (`reversalPlan`), each side's count and the one-sided warning (`sideTallies`, `oneSided`), Reverse (`reverseTrade`), its lines (`REVERSAL_LINES`); the trade page and the account page's Trades (`tradePage`, `tradeRows`); the log's `reason` (`adminLogRow`, purchases.ts) | `packages/server/src/trade-reversal.ts`; `payments-admin.ts`; `trades.ts` (`takeOutOfOpenTrades`) |
 | Admins' copies of every item (never stored) | `packages/core/src/admin-copies.ts`; added in `locker.ts` and `accounts.ts` (`shopState`) |
 | Bots' outfits | `packages/core/src/bot-looks.ts`, `packages/app/src/looks.ts` |
@@ -667,7 +671,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 ## Tests and tools
 
 - The Welcome Chest (Dec 23): unit core and server `welcome-chest.test.ts`; e2e `welcome-chest.spec.ts` (opened, the walk played by its glow, the filter).
-- Friend trades (Dec 16): `packages/server/test/trade-stories.test.ts` (random stories beside a model, and requests at once: Dec 24); unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
+- Friend trades (Dec 16; the emailed check: `trades.test.ts`, "the emailed check", and `e2e/trades.spec.ts`): `packages/server/test/trade-stories.test.ts` (random stories beside a model, and requests at once: Dec 24); unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
   a changed offer after Ready, an old version refused, Back clearing confirmations; a retry with the same op id, both confirming at once; two
   trades racing on one copy, a copy gifted or deleted mid-trade; not friends, the switch off for a non-admin, no email, a new sign-in, a new
   way in, closed accounts; holds on copies after a purchase and after a trade, the starter and admin copies; expiry, pruning, one open trade a

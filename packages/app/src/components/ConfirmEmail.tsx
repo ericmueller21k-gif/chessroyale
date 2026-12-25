@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { SIGN_IN } from "@chessroyale/core";
+import { SIGN_IN, TRADES } from "@chessroyale/core";
 import { t, told } from "../i18n/index.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
 import { account, askForEmailCode, confirmEmail, sendEmailCode, signOut } from "../account.ts";
@@ -92,7 +92,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
         <h2 id="ce-title" class="su-title">
           <Fit k="signin.confirm.title" />
         </h2>
-        <p class="fd-sub su-body">{t("signin.confirm.why")}</p>
+        <p class="fd-sub su-body">{t(TRADES.enabled ? "signin.confirm.whyTrades" : "signin.confirm.why")}</p>
         <input class="signin-field" type="email" autoComplete="email" placeholder={t("signin.email")} aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
         <FdButton disabled={busy || code.inGap || (!!siteKey && !check)} onClick={send}>
           <Fit k={code.wasSent ? "signin.newCode" : "signin.emailCode"} />

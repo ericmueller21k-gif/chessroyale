@@ -1,11 +1,13 @@
 import { TRADE_LINES, SERVER_LINES } from "@chessroyale/core";
-import { d1Sql, ensureSchema, sha256 } from "./accounts.ts";
-import { SESSION_COOKIE, accountOf, isSignedIn, readCookie, type AccountEnv, type WaitUntil } from "./api.ts";
+import { CODE_LINES, codeState, d1Sql, ensureSchema, sha256, verifyEmailCode } from "./accounts.ts";
+import { SENDS_FROM_HERE, SESSION_COOKIE, accountOf, callerMaySend, isSignedIn, longCodeRefused, readCookie, type AccountEnv, type WaitUntil } from "./api.ts";
 import { isAdmin, type AdminEnv } from "./admin.ts";
 import { isPaused } from "./kill-switches.ts";
 import { liveHub } from "./live-hub.ts";
 import { pausedLine } from "@chessroyale/core";
-import { cancelTrade, confirmTrade, myTrades, oneTrade, openTrade, setOffer, setReady, tradePulse, type TradeAnswer, type TradeCtx } from "./trades.ts";
+import { checkMail, codeKey, mailCode } from "./code-mail.ts";
+import { checkCodeRow, checkPassed, receivedThisWeek } from "./trade-check.ts";
+import { cancelTrade, checkWaiting, confirmTrade, myTrades, oneTrade, openTrade, setOffer, setReady, tradePulse, type TradeAnswer, type TradeCtx } from "./trades.ts";
 
 /**
  * Friend trades' routes (Dec 16; trades.ts has the rules and the storage). Signed-in accounts only (the guest gate refuses a guest
@@ -18,10 +20,12 @@ import { cancelTrade, confirmTrade, myTrades, oneTrade, openTrade, setOffer, set
  *   PUT  /api/trades/ID {version, give, get}  → { trade }: the offer, whole (a new version: both Ready clear)
  *   POST /api/trades/ID/ready {version, ready} → { trade }
  *   POST /api/trades/ID/confirm {version}     → { trade, done? }: the second confirmation moves the copies
+ *   POST /api/trades/ID/code                  → { ok, sent?, long?, message? }: emails the code your check wants, as sign-in's does
+ *   POST /api/trades/ID/check {code}          → { trade }: the code; right, and the trade goes on (trade-check.ts, Dec 25)
  *   POST /api/trades/ID/cancel                → { trade }
  * A refusal: { message, trade? } with its status (409: the trade changed or a copy moved; the trade as it is now comes with it).
  */
-export async function handleTradesApi(request: Request, env: AccountEnv & AdminEnv, waitUntil: WaitUntil): Promise<Response | null> {
+export async function handleTradesApi(request: Request, env: AccountEnv & AdminEnv, waitUntil: WaitUntil, fetcher: typeof fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path !== "/api/trades" && !path.startsWith("/api/trades/")) return null;
@@ -75,6 +79,27 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   if (request.method !== "POST") return json({ message: "Not found" }, 404);
   if (action === "ready") return answer(await setReady(sql, me.id, id, body, ctx));
   if (action === "confirm") return answer(await confirmTrade(sql, me.id, id, body, ctx));
+  if (action === "code" || action === "check") {
+    const waiting = await checkWaiting(sql, me.id, id, ctx);
+    if (!waiting.ok) return answer(waiting);
+    const key = codeKey(env);
+    const row = checkCodeRow(waiting.email);
+    if (action === "code") {
+      if (!key || !env.RESEND_API_KEY) return json({ message: SERVER_LINES.emailOff }, 503);
+      if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
+      const sent = await mailCode(sql, env, fetcher, { to: waiting.email, row, now, words: checkMail(await receivedThisWeek(sql, me.id, now)) });
+      return json(sent.body, sent.status);
+    }
+    if (!key) return json({ message: SERVER_LINES.emailOff }, 503);
+    if (typeof body?.code !== "string") return json({ message: SERVER_LINES.enterCode }, 400);
+    if (!(await verifyEmailCode(sql, row, body.code, now, key))) {
+      const state = await codeState(sql, row, now);
+      if (state.long) longCodeRefused();
+      return json({ message: state.ended ? CODE_LINES.wrongDay : SERVER_LINES.wrongCode, ...(state.long ? { long: true } : {}) }, 400);
+    }
+    await checkPassed(sql, me.id, id, now);
+    return json({ trade: (await oneTrade(sql, me.id, id, now, isAdmin(env, me)))!.trade });
+  }
   if (action === "cancel") return answer(await cancelTrade(sql, me.id, id, now));
   return json({ message: "Not found" }, 404);
 }

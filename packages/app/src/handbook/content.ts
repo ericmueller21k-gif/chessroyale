@@ -658,6 +658,7 @@ function trades(src: HandbookSources): HandbookSection {
 - **A new account can trade ${n(T.newAccountDays, "day")} after it's made.**
 - **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Each item that's waiting shows its day in the trade, and tapping it says why it waits.
 - **To trade, you need a confirmed email on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address, a Google account or a new password is added to yours.
+- **After ${n(T.checkEvery, "item")} in ${n(T.checkDays, "day")}, we check that it's you.** Once trades and gifts have brought you that many, we email you a code to enter before you can get more. You can still give items without it.
 - **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? " the Welcome Chest's items," : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize,${lockedCrateWords()} and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
 - **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
 `,

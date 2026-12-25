@@ -145,6 +145,8 @@ describe("the shop's English is core's, word for word", () => {
     const L = TRADE_LINES;
     expect([t("trades.finalTitle"), t("trades.final"), t("trades.done"), t("trades.gone"), t("trades.tooMany", { n: TRADES.maxItems }), t("trades.held", { day: "Dec 30" })]).toEqual([L.finalTitle, L.final, L.done, L.gone, L.tooMany, L.held("Dec 30")]);
     expect(restLine("trades")).toBe(pausedLine("trades"));
+    // (The emailed check, Dec 25: the card's line and the server's refusal are the same.)
+    expect([t("trades.checkFull", { n: 18 }), t("trades.checkWith", { n: 20 })]).toEqual([L.check(18), L.checkWith(20)]);
     for (const kind of ["account", "email", "newSignIn", "wayIn", "newAccount"] as const) expect(holdWords({ kind, until: 1767050000000 } as TraderHold)).toBe(holdLine({ kind, until: 1767050000000 } as TraderHold));
   });
 

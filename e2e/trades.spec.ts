@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ITEM_DEFS, TRADES, TRADE_LINES, itemName, pausedLine, tradeable } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { asServerAdmin, asSignedIn, giveItems, localSql, named, test } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, expectSameBoxes, giveItems, localSql, named, test } from "./helpers.ts";
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md) through the real server, before their screens (Eric picks them
@@ -106,6 +106,35 @@ test("a greyed item's reason and a friend's missing email show in the trade page
     await expect(note).toHaveText("You got this after buying coins, so you can trade it from Dec 30.");
     const box = (await note.boundingBox())!;
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, `${size.name}: the reason is whole on screen`).toBe(true);
+    await page.close();
+  }
+});
+
+test("the emailed check lies over the trade's line, nothing moving as it comes, asks for its code, refuses one and goes, at every key size; sent, the whole card is above the bar @phone-only", async ({ browser }) => {
+  for (const size of KEY_SIZES) {
+    const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
+    const places = async (scene: string) => {
+      await page.goto(`/?scene=${scene}`);
+      await expect(page.locator(".trade-bar")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      return page.evaluate(() => [".trade-sides", ".trade-line", ".trade-locker", ".trade-bar"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+    };
+    const card = page.locator(".trade-check");
+    const plain = await places("trade-check-done");
+    await expect(card).toHaveCount(0);
+    for (const scene of ["trade-check-sent", "trade-check-wrong", "trade-check"]) {
+      expect(await places(scene), `${size.name}, ${scene}`).toEqual(plain);
+      await expect(card).toBeVisible();
+    }
+    await expect(card.locator(".trade-check-line")).toHaveText(`You've received ${TRADES.checkEvery} items this week. We'll email you a code to keep trading.`);
+    await expect(page.locator(".trade-bar .primary")).toBeDisabled();
+    const before = (await card.boundingBox())!;
+    await card.locator(".trade-check-send").click();
+    await expect(card.locator(".trade-check-line")).toContainText("We sent a code to your email.");
+    await expect(card.locator(".trade-check-send")).toBeDisabled();
+    const [box, bar] = [(await card.boundingBox())!, (await page.locator(".trade-bar").boundingBox())!];
+    expectSameBoxes([box.width, box.height], [before.width, before.height], size.name);
+    expect(box.y >= 0 && box.y + box.height <= bar.y + 1, `${size.name}: the whole card is above the bar (${box.y + box.height} of ${bar.y})`).toBe(true);
     await page.close();
   }
 });

@@ -63,6 +63,7 @@
   "signin.up.pickFirst": "Pick a username to sign in with. Your name now can't be used for that.",
   "signin.confirm.title": "Confirm your email",
   "signin.confirm.why": "A confirmed email gets you back in if you forget your password, and lets you play ranked 1 v 1.",
+  "signin.confirm.whyTrades": "A confirmed email gets you back in if you forget your password, and lets you play ranked 1 v 1 and trade with friends.",
   "signin.confirm.sent": "We sent you a code. Enter it here.",
   "signin.confirm.has": "This account already has a confirmed email.",
   "signin.confirm.others": "Another HunChess account uses that email. Sign in with it to play there, or use a different email here.",
