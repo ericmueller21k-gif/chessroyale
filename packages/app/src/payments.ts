@@ -231,11 +231,19 @@ const noAnswer = (e: unknown): boolean => {
 };
 /** The refund message's optional comment, kept with that refund. */
 export const sendRefundComment = (order: string, comment: string) => post<{ ok: true }>("/api/buy/refund/comment", { order, comment });
-/** An item bought with coins returned for its coins (2 for life). */
+/** The items whose Return got no answer, as refundLost. */
+const returnLost = new Set<string>();
+/** An item bought with coins returned for its coins (2 for life). Pressed again after no answer, it says so, as a refund. */
 export async function returnShopItem(item: string): Promise<{ coins: number }> {
-  const r = await post<{ coins: number }>("/api/buy/return", { item });
-  await refreshProfile().catch(() => undefined);
-  return r;
+  try {
+    const r = await post<{ coins: number }>("/api/buy/return", { item, ...(returnLost.has(item) ? { again: true } : {}) });
+    returnLost.delete(item);
+    await refreshProfile().catch(() => undefined);
+    return r;
+  } catch (e) {
+    if (noAnswer(e)) returnLost.add(item);
+    throw e;
+  }
 }
 /** The chargeback message seen: it shows once. */
 export const chargebackSeen = () => post<{ ok: true }>("/api/buy/notice", {}).catch(() => undefined);

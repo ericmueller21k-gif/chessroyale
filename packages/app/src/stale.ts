@@ -239,7 +239,11 @@ export function watchStaleChunks(): void {
     "error",
     (e) => {
       const link = e.target;
-      if (link instanceof HTMLLinkElement && link.rel === "stylesheet" && new URL(link.href).pathname.startsWith("/assets/")) unstyled.add(link);
+      if (!(link instanceof HTMLLinkElement)) return;
+      if (link.rel === "stylesheet" && new URL(link.href).pathname.startsWith("/assets/")) unstyled.add(link);
+      // (A part Vite asks for ahead of time. Safari 17 and later keeps a failed one and gives it to every later page load too, so neither Try
+      // again nor a refresh ever got it; asking for the same file another way makes it let go, even if that fails too. Dec 24, bugs.webkit.org 270357.)
+      if (link.rel === "modulepreload") void fetch(link.href, { cache: "reload" }).catch(() => undefined);
     },
     true,
   );

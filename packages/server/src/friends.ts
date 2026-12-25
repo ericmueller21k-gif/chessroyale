@@ -1,5 +1,6 @@
 import { FRIENDS, FRONT_DOOR, CAPACITY, isInviteSetting, levelOf, type FriendsState, type InviteKind, type InviteSetting, type PlayerSearchEntry, SERVER_LINES } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
+import { ACCOUNT_THERE } from "./ledger.ts";
 import { readTogether } from "./reads.ts";
 import { cancelPairStatement } from "./trades.ts";
 import type { Presence } from "./live.ts";
@@ -111,6 +112,9 @@ interface Target {
 const target = (sql: Sql, id: string) => sql.first<Target>(`SELECT id, email, google_sub, allow_invites, dnd FROM users WHERE id = ? AND ${OPEN}`, id);
 const signedIn = (t: Pick<Target, "email" | "google_sub">) => !!(t.email || t.google_sub);
 
+/** A row between two accounts goes in only while both are there (its two values: theirs). */
+const BOTH_THERE = `${ACCOUNT_THERE} AND ${ACCOUNT_THERE}`;
+
 /**
  * Counts one action against a cap (`limit` per `windowMs`, per account): false when the cap is reached (nothing
  * counted). Kept in D1 because a Worker instance's memory sees only its own share of an account's requests. One
@@ -118,7 +122,7 @@ const signedIn = (t: Pick<Target, "email" | "google_sub">) => !!(t.email || t.go
  */
 async function spend(sql: Sql, userId: string, kind: "request" | "invite", limit: number, windowMs: number, now: number): Promise<boolean> {
   const row = await sql.first<{ n: number }>(
-    `INSERT INTO friend_limits (user_id, kind, window_start, n) VALUES (?, ?, ?, 1)
+    `INSERT INTO friend_limits (user_id, kind, window_start, n) SELECT ?, ?, ?, 1 WHERE ${ACCOUNT_THERE}
      ON CONFLICT (user_id, kind) DO UPDATE SET
        n = CASE WHEN excluded.window_start - friend_limits.window_start >= ? THEN 1 ELSE friend_limits.n + 1 END,
        window_start = CASE WHEN excluded.window_start - friend_limits.window_start >= ? THEN excluded.window_start ELSE friend_limits.window_start END
@@ -127,6 +131,7 @@ async function spend(sql: Sql, userId: string, kind: "request" | "invite", limit
     userId,
     kind,
     now,
+    userId,
     windowMs,
     windowMs,
     limit,
@@ -156,7 +161,7 @@ export async function sendRequest(sql: Sql, meId: string, toId: string, needSign
   if ((await countOf(sql, "SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ?", meId)) >= FRIENDS.maxPendingSent) return fail(FRIEND_TEXT.maxPending);
   if (!(await spend(sql, meId, "request", FRIENDS.requestsPerDay, 86_400_000, now))) return fail(FRIEND_TEXT.requestsToday, 429);
   // (OR IGNORE: the same request twice at once is one request.)
-  await sql.run("INSERT OR IGNORE INTO friend_requests (from_id, to_id, at) VALUES (?, ?, ?)", meId, toId, now);
+  await sql.run(`INSERT OR IGNORE INTO friend_requests (from_id, to_id, at) SELECT ?, ?, ? WHERE ${BOTH_THERE}`, meId, toId, now, meId, toId);
   return { ok: true, notify: blockedByThem ? [] : [toId] };
 }
 
@@ -168,7 +173,8 @@ async function befriend(sql: Sql, meId: string, fromId: string, now: number): Pr
   await sql.run(
     `INSERT OR IGNORE INTO friends (user_id, friend_id, since)
      SELECT a, b, ? FROM (SELECT ? AS a, ? AS b UNION ALL SELECT ?, ?)
-     WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?))`,
+     WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?))
+     AND ${BOTH_THERE}`,
     now,
     meId,
     fromId,
@@ -178,6 +184,8 @@ async function befriend(sql: Sql, meId: string, fromId: string, now: number): Pr
     fromId,
     fromId,
     meId,
+    meId,
+    fromId,
   );
   await sql.run("DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", meId, fromId, fromId, meId);
   if (!(await areFriends(sql, meId, fromId))) return fail(FRIEND_TEXT.noRequest, 404);
@@ -223,7 +231,7 @@ export async function block(sql: Sql, meId: string, otherId: string, now: number
   if (await isBlocking(sql, meId, otherId)) return { ok: true };
   if ((await countOf(sql, "SELECT COUNT(*) AS n FROM blocks WHERE user_id = ?", meId)) >= FRIENDS.maxBlocked) return fail(FRIEND_TEXT.maxBlocked);
   // (The block first: an accept at the same moment then can't make them friends again, befriend.)
-  await sql.run("INSERT OR IGNORE INTO blocks (user_id, blocked_id, at) VALUES (?, ?, ?)", meId, otherId, now);
+  await sql.run(`INSERT OR IGNORE INTO blocks (user_id, blocked_id, at) SELECT ?, ?, ? WHERE ${BOTH_THERE}`, meId, otherId, now, meId, otherId);
   await removeFriend(sql, meId, otherId, now);
   await sql.run("DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", meId, otherId, otherId, meId);
   const gone = await sql.all<{ to_id: string; kind: InviteKind; code: string }>(
@@ -266,7 +274,7 @@ export async function sendInvite(sql: Sql, meId: string, toId: string, kind: Inv
   if (!may.ok) return may;
   if (!(await spend(sql, meId, "invite", FRIENDS.invitesPerHour, 3_600_000, now))) return fail(FRIEND_TEXT.invitesHour, 429);
   await sql.run(
-    `INSERT INTO invites (from_id, to_id, kind, code, at, expires_at) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO invites (from_id, to_id, kind, code, at, expires_at) SELECT ?, ?, ?, ?, ?, ? WHERE ${BOTH_THERE}
      ON CONFLICT (from_id, to_id) DO UPDATE SET kind = excluded.kind, code = excluded.code, at = excluded.at, expires_at = excluded.expires_at`,
     meId,
     toId,
@@ -274,6 +282,8 @@ export async function sendInvite(sql: Sql, meId: string, toId: string, kind: Inv
     code,
     now,
     now + FRIENDS.inviteMinutes * 60_000,
+    meId,
+    toId,
   );
   return { ok: true, notify: [toId] };
 }

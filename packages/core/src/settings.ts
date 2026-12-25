@@ -4516,6 +4516,9 @@ export const FRONT_DOOR = {
   waitSamples: 20,
   /** Players with a rating needed before a profile shows its percentile ("Top 18%"). */
   percentileMinPlayers: 10,
+  /** From this many rated players, the server keeps everyone's ratings this long for it (accounts.ts ratedPlayers). */
+  percentileKeepFrom: 1_000,
+  percentileKeepMs: 10 * 60_000,
   /**
    * Home's Boss raid card (Eric, Oct 16): its still portrait moves on to the next playable boss this often (never the
    * Hidden Boss), with a fade of `bossCardFadeMs` (none under reduced motion). Test switch `?cardMs=` (ms) for a quicker

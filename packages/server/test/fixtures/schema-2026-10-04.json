@@ -1,0 +1,32 @@
+[
+ {
+  "type": "table",
+  "name": "users",
+  "sql": "CREATE TABLE users (\n    id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    icon TEXT NOT NULL DEFAULT '\u265f',\n    email TEXT UNIQUE,\n    google_sub TEXT UNIQUE,\n    created_at INTEGER NOT NULL,\n    last_seen INTEGER NOT NULL\n  )"
+ },
+ {
+  "type": "table",
+  "name": "sessions",
+  "sql": "CREATE TABLE sessions (\n    token_hash TEXT PRIMARY KEY,\n    user_id TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    expires_at INTEGER NOT NULL\n  )"
+ },
+ {
+  "type": "index",
+  "name": "sessions_user",
+  "sql": "CREATE INDEX sessions_user ON sessions (user_id)"
+ },
+ {
+  "type": "table",
+  "name": "email_codes",
+  "sql": "CREATE TABLE email_codes (\n    email TEXT PRIMARY KEY,\n    code_hash TEXT NOT NULL,\n    expires_at INTEGER NOT NULL,\n    attempts INTEGER NOT NULL DEFAULT 0,\n    sent_at INTEGER NOT NULL,\n    hour_start INTEGER NOT NULL,\n    sends_this_hour INTEGER NOT NULL\n  )"
+ },
+ {
+  "type": "table",
+  "name": "results",
+  "sql": "CREATE TABLE results (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    user_id TEXT NOT NULL,\n    mode TEXT NOT NULL,\n    online INTEGER NOT NULL,\n    placement INTEGER NOT NULL,\n    players INTEGER NOT NULL,\n    team TEXT,\n    team_won INTEGER,\n    avg_score REAL,\n    rating INTEGER,\n    played_at INTEGER NOT NULL\n  )"
+ },
+ {
+  "type": "index",
+  "name": "results_user",
+  "sql": "CREATE INDEX results_user ON results (user_id, played_at)"
+ }
+]

@@ -1,3 +1,27 @@
+/* A length for `tan(atan2(a, b))` (a / b as a number: CSS can't divide two lengths yet) goes through one of these two, worked out in px first:
+   Safari gives 0 for a `78vw` or `100cqw` in there (Dec 24: the boss and your pawn were gone from a phone's end page). Set on the element
+   that uses it. */
+@property --len-a {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --len-b {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+/* The window's size in px, worked out on the page itself: inside a zoom, Safari leaves `100dvh` unzoomed and other browsers multiply it. */
+@property --win-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --win-h {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 :root {
   /*
    * The window's height for the page: all of it, less the bands at the top while they show (the maintenance banner,
@@ -234,6 +258,7 @@ p {
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  -webkit-user-select: text; /* (Safari knows only this name) */
   user-select: text;
 }
 
@@ -465,25 +490,29 @@ p {
        edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
        phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
        1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
-    --tz: clamp(1, min(tan(atan2(78vw, 560px)), tan(atan2(100dvh - var(--banner-h), 1000px))), 2);
+    --win-w: 100vw;
+    --win-h: 100dvh;
+    --len-a: 78vw;
+    --len-b: calc(100dvh - var(--banner-h));
+    --tz: clamp(1, min(tan(atan2(var(--len-a), 560px)), tan(atan2(var(--len-b), 1000px))), 2);
   }
   /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
      legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
-     zoom the browser multiplies vw and dvh by it too, so the column's width and the app's height are given back divided by it: the column
+     zoom the browser multiplies px by it, so the column's width and the app's height are given back divided by it: the column
      keeps its phone width (560 px, zoomed), the page the window's height. */
   .fd-center,
   .screen.landing,
   .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
     zoom: var(--tz);
-    --app-h: calc((100dvh - var(--banner-h)) / var(--tz));
+    --app-h: calc((var(--win-h) - var(--banner-h)) / var(--tz));
   }
   /* (Sign-in, out of the front door's column: the phone's widest column too, centered.) */
   .screen.landing {
-    --col: min(calc(100vw / var(--tz)), 560px);
+    --col: min(calc(var(--win-w) / var(--tz)), 560px);
     margin-inline: auto;
   }
   .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
-    --col: calc(100vw / var(--tz));
+    --col: calc(var(--win-w) / var(--tz));
     /* (The end screen's stack 520 px, not the phone's 340, so zoomed it is about 70% of the window, as Eric asked for its card.) */
     --es-col: 520px;
   }
@@ -1408,6 +1437,11 @@ p {
   gap: 6px;
   width: 100%;
 }
+/* (Not stretched to the row's height: the board is square by itself, and Safari kept the old stretched height when the window got
+   smaller, its toolbar coming back, so the squares stood taller than wide. Dec 24.) */
+.board-row > .board-wrap {
+  align-self: flex-start;
+}
 .board-row .eval-bar ~ .board-wrap {
   width: min(calc(100% - 48px), calc(var(--app-h) - 330px));
 }
@@ -1490,6 +1524,7 @@ p {
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -1506,6 +1541,7 @@ p {
   font-size: 40px;
   font-weight: 900;
   letter-spacing: 8px;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -2491,6 +2527,8 @@ p {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
+  color: var(--text);
+  padding: 0;
   font-size: 18px;
   cursor: pointer;
 }
@@ -2915,6 +2953,7 @@ p {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 22px;
   letter-spacing: 2px;
+  -webkit-user-select: all;
   user-select: all;
 }
 .rp-error {
@@ -3954,6 +3993,7 @@ button.history-label {
 .history-nav > .nav-btn {
   height: 32px;
   border: none;
+  padding: 0;
   border-radius: 12px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--text);
@@ -12115,17 +12155,14 @@ body:has(.gk-command) > .dk-plus {
   font-display: swap;
 }
 /* Cyrillic for Archivo and Archivo Black (docs/decisions/2026-12-18-cyrillic-font.md): Roboto Flex cut to Archivo's widths, in the same
-   families, so Russian draws at Archivo's size. The browser fetches these only when a page shows Cyrillic. The overrides give its lines
-   Archivo's height (ascent 0.878 em, descent 0.21 em, no line gap). */
+   families, so Russian draws at Archivo's size, its lines Archivo's height (in the files: Safari has no ascent-override). The browser fetches
+   these only when a page shows Cyrillic. */
 @font-face {
   font-family: "Archivo";
   src: url("/fonts/archivo-cyrillic.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
   unicode-range: U+0400-045F, U+0490-0491;
-  ascent-override: 87.8%;
-  descent-override: 21%;
-  line-gap-override: 0%;
 }
 @font-face {
   font-family: "Archivo Black";
@@ -12133,9 +12170,6 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 400;
   font-display: swap;
   unicode-range: U+0400-045F, U+0490-0491;
-  ascent-override: 87.8%;
-  descent-override: 21%;
-  line-gap-override: 0%;
 }
 :root {
   --fd-bg: #14161b;
@@ -12394,6 +12428,7 @@ button.fd-logo {
   flex: none;
   border-radius: 12px;
   border: 0;
+  padding: 0; /* (left to the browser, an iPhone's own sides could squeeze the icon) */
   background: var(--fd-panel-2);
   color: var(--fd-text);
   display: flex;
@@ -26388,7 +26423,8 @@ button.sq-tiny {
        over the laptop's 340 px (Dec 17, the ranked playtest's F01): where the board is held by the window's width (960 × 1080, 1280 × 1024)
        the column is 320 px, and the panel zoomed for the window's height had 218 to 230 px of room, its coin strip's words over each
        other.) */
-    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(100cqw, 340px))));
+    --len-a: 100cqw;
+    --dv-k: min(var(--dv-z, 1), max(1, tan(atan2(var(--len-a), 340px))));
     zoom: var(--dv-k);
     grid-row: 2;
     display: flex;
@@ -26416,7 +26452,8 @@ button.sq-tiny {
        below. Its least is 0.6 as before, 0.55 only where the most rows need it (900 × 700, four quests and the Item scoresheets line). Nor
        more than the laptop's 0.92 times the column's width over its 340 px (`--es-wide`): in a 320 px column "+18 RP" ran past the edge.) */
     --es-u: max(min(0.6px, var(--es-fit)), min(calc((min(var(--app-h), 768px) - 285px) / 525), var(--es-fit), var(--es-wide), 1px));
-    --es-wide: calc(0.92px * tan(atan2(100cqw / var(--dv-k), 340px)));
+    --len-a: calc(100cqw / var(--dv-k));
+    --es-wide: calc(0.92px * tan(atan2(var(--len-a), 340px)));
     --es-fit: max(0.55px, calc(((100cqh - 84px) / var(--dv-k) - 133px) / var(--es-b)));
     --es-b: calc(372 + 44 * max(1, var(--es-rows, 1) + var(--es-foot, 0)));
   }
@@ -35930,6 +35967,7 @@ html:has(.coins-scrim) {
 .purchase-order code {
   font-size: 12px;
   color: var(--fd-text);
+  -webkit-user-select: all;
   user-select: all;
   word-break: break-all;
 }

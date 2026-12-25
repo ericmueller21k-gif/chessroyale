@@ -343,11 +343,19 @@ describe("this device's run and its record", () => {
   });
 });
 
+/** The server's database, with the accounts the tests play (a run is saved only for an account that's there). */
+async function mazeDb() {
+  const { sql } = memoryDb();
+  for (const q of [...DUNGEON_SCHEMA, ...DUNGEON_COLUMNS.map((c) => `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`)]) await sql.run(q);
+  await sql.run("CREATE TABLE users (id TEXT PRIMARY KEY)");
+  await sql.run("INSERT INTO users (id) VALUES ('ann'), ('ben')");
+  return sql;
+}
+
 describe("two devices against the server's own check (server dungeon.ts)", () => {
   /** One account's server: its row for the Holiday maze, every POST it got, and the network's state. */
   async function cloud() {
-    const { sql } = memoryDb();
-    for (const q of [...DUNGEON_SCHEMA, ...DUNGEON_COLUMNS.map((c) => `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`)]) await sql.run(q);
+    const sql = await mazeDb();
     const posts: { user: string; savedAt: number; base: number[] }[] = [];
     let offline = false;
     /** While on, a save's answer waits (the server has saved it) until `answers` lets it go: answers in any order. */
@@ -1219,6 +1227,7 @@ describe("any order of play over a bad network", () => {
       return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
     };
     const me = (who.id = `player-${seed}-${tabs.join("-")}`);
+    await sql.run("INSERT INTO users (id) VALUES (?)", me);
     const devices = tabs.map((n, i) => {
       const d: Device = { n: i, store: device(), down: false, tabs: [], at: 0, last: [], fight: false };
       d.tabs = Array.from({ length: n }, (_, k) => ({ page: pages[i]![k]!, on: d, v: null }));
@@ -1426,8 +1435,7 @@ describe("any order of play over a bad network", () => {
     vi.spyOn(AbortSignal, "timeout").mockImplementation(() => new AbortController().signal);
     vi.spyOn(Math, "random").mockImplementation(() => random());
     vi.spyOn(Date, "now").mockImplementation(() => now());
-    const { sql } = memoryDb();
-    for (const q of [...DUNGEON_SCHEMA, ...DUNGEON_COLUMNS.map((c) => `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`)]) await sql.run(q);
+    const sql = await mazeDb();
     const bad: string[] = [];
     try {
       for (let seed = first; seed < first + many; seed++) for (const w of await order(sql, pages, seed, tabs)) bad.push(`${seed}: ${w}`);
