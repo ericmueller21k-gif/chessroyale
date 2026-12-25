@@ -64,9 +64,9 @@ describe("Chub & Chirp are live", () => {
     expect(HOPPER_LINES.carrotsAll.length).toBeGreaterThanOrEqual(2);
     expect(HOPPER_LINES.kingAttack).toHaveLength(3);
     // (Dec 5: three each, the first as before.)
-    expect(HOPPER_LINES.pawnBounce).toEqual(["Boing! Back you go!", "Bounce! Off you go!", "Chirp says no thank you!"]);
+    expect(HOPPER_LINES.pawnBounce).toEqual(["Boing! Back you go!", "Bounce! Shoo, shoo!", "Chirp says no thank you!"]);
     expect(HOPPER_LINES.turfHop).toEqual(["Hop, hop, hop… mine!", "Our turf now, Chirp!", "Hop! That square's ours."]);
-    expect(HOPPER_LINES.doubleHop).toEqual(["Again, Chirp! Again!", "One more hop!", "Chirp wants another go!"]);
+    expect(HOPPER_LINES.doubleHop).toEqual(["Again, Chirp! Again!", "One more hop!", "Chirp wants to go again!"]);
   });
 
   it("have a sound of their own for every cue but none of a piece's, each quieter than a move and the same every time", () => {

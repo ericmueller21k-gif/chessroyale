@@ -1291,7 +1291,7 @@ export const SMUDGY_ATTACK: Character = {
 export const SMUDGY_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonly string[]>> = {
   entrance: ["Artist at work. Wet paint!", "Chameleons blend. I stand out.", "Hold still. I'm painting you."],
   move: ["A little dab here…", "Broad strokes.", "Needs more yellow.", "Light touch."],
-  capture: ["Painted over!", "That one didn't go with the room.", "Into the scrap pile!"],
+  capture: ["Painted over!", "That one didn't go with the room.", "Right off the canvas!"],
   hurt: ["My palette!", "Hey! That was still drying!", "Smudged!"],
   strike: ["Brush stroke!", "Splat!", "Brush stroke! Right on the edge!"],
   power: ["Now you see it…", "Which one's which? Even I forget.", "Fresh coat for the boys.", "Look again. Which one's real?"],
@@ -1302,7 +1302,7 @@ export const SMUDGY_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   smug: ["A masterpiece, if I say so myself.", "The other chameleons should see me now.", "Every stroke right where I want it."],
   rattled: ["Not the picture I had in mind!", "Too many colors! Too many!", "Who spilled the green paint?!"],
   victory: ["Signed, Smudgy!", "Hang it in a gallery!", "Another masterpiece. Dry by morning."],
-  defeat: ["Back to the drawing board…", "I wanted to stand out. Not like this.", "My art isn't finished. Yet."],
+  defeat: ["I'll paint over this one…", "I wanted to stand out. Not like this.", "My art isn't finished. Yet."],
   ultimateWarn: ["My brush is getting itchy…", "Time for a new color scheme.", "Time to switch the palette."],
   ultimate: ["Repaint! Who can tell which side?", "A little white, a little black…", "Let's switch things up.", "Now you see it. Now you don't!"],
   kingAttack: ["Hold still. A quick touch-up.", "Yellow's your color, King!", "Splat! Splat! Splat!"],

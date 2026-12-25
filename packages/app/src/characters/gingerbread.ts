@@ -781,24 +781,24 @@ export const GINGER_PORTRAIT = { x: OX + 8, y: OY, w: 40, h: 30 } as const;
  */
 export const GINGER_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonly string[]>> = {
   entrance: ["Ginger is here!", "You'll crumble!", "Fresh out of the freezer!"],
-  move: ["Snap!", "Hmph!", "Out of my way!", "Cold move. Colder heart."],
+  move: ["Snap!", "Hmph!", "Coming through, crumbs!", "Cold move. Colder heart."],
   capture: ["Crumbs to crumbs!", "Into the cookie jar!", "Snapped it up!", "That one's iced!"],
   check: ["Check! Feeling a chill?", "Your king's on thin ice!", "Snap! Check!"],
   hurt: ["My icing!", "Ow! I'm cracking!", "You'll pay for that crumb!"],
-  thinking: ["Sugar and spite…", "Let it simmer…", "Cooling down… not."],
+  thinking: ["Sugar and spite…", "Let it chill…", "Cooling down… not."],
   smug: ["Half-baked, all of you!", "Stale! So stale!", "Cool as ice."],
   rattled: ["My gumdrops are sweating!", "Stop! I'll melt!", "Not my icing!"],
   defeat: ["I… crumble…", "Oh, snap…", "Back to the oven…"],
   victory: ["Snap! I win!", "Sweet, sweet victory!", "Iced you all! Ha!"],
   strike: ["Snap! You're done!", "Crumbled!", "Gotcha, gingersnap!"],
   power: ["Chill out!", "Stay frosty!", "On ice you go!", "Cold feet?"],
-  ultimateWarn: ["A storm is brewing…", "Feel that chill?", "Wrap up warm…", "The frost is coming…"],
+  ultimateWarn: ["A storm is brewing…", "Feel that chill?", "Bundle up…", "The frost is coming…"],
   ultimate: ["Let it snow!", "Freeze, all of you!", "Snow day! Ha!", "Snow, snow, snow! Brr!"],
   kingAttack: ["Frostbite, your majesty!", "Snap! Snap! Snap!", "Feeling a chill yet?"],
   championAttack: ["Frosted, head to toe!", "Brain freeze!", "Chill! Here it comes!"],
   ultimateHit: ["Melting? Already?!", "Hmph. Don't get comfy.", "My lovely ice!", "Drip, drip… bah!"],
   // His Super Freeze (Nov 18; placeholders in his voice, for Eric to change).
-  superFreeze: ["Huddle up, cookies… SUPER FREEZE!", "All bunched up? Perfect!", "Deep freeze, all of you!", "Stay frosty, the lot of you!"],
+  superFreeze: ["Huddle up, cookies… SUPER FREEZE!", "All bunched up? Perfect!", "Deep freeze, all of you!", "Nobody moves! Nobody thaws!"],
 };
 export const GINGER_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {
   entrance: 1,

@@ -457,9 +457,9 @@ export const CHATTER: Readonly<Partial<Record<HomeId, Voices>>> = {
   gardener: { kid: "Drizzle", boss: ["Watch the flowers on your way past.", "Good soil today. Good day for a game."], kidSays: ["Drizzle waters the flowers. Splish splash!"] },
   hopper: { kid: "Bun & Bug", boss: ["Chirp found a carrot by the fountain!", "Hop to it! The tables are filling up."], kidSays: ["Bun and Bug found a carrot. Hop hop!", "Bug rides on Bun. Hop hop, chirp chirp!"] },
   tiger: { kid: "Stripes", boss: ["No roaring today. Balloons and chess only.", "Don't rush the artist. Or the endgame."], kidSays: ["Stripes has a purple balloon. Don't pop it!", "Stripes tried a roar. It came out squeaky."] },
-  folio: { kid: "Pleat", boss: ["I folded a new crane. Come see it.", "A good move has no wasted folds."], kidSays: ["Pleat folds a little pawn. Fold, fold!"] },
+  folio: { kid: "Pleat", boss: ["I folded a new crane. Come see it.", "I folded nine cranes today."], kidSays: ["Pleat folds a little pawn. Fold, fold!"] },
   // (Heard in an admin's town only while Timber is in the game for admins first: the speakers are this town's homes.)
-  timber: { kid: "Rivet", boss: ["The Lumber Lodge is open. Excuse the mess!", "A good board starts with good wood."], kidSays: ["Rat-a-tat! Rivet's on the job!", "Hard hats on! Rivet says so."] },
+  timber: { kid: "Rivet", boss: ["The Lumber Lodge is open. Excuse the mess!", "I cut too many planks. Take one home!"], kidSays: ["Rat-a-tat! Rivet's on the job!", "Hard hats on! Rivet says so."] },
   // (The same while Dash is in the game for admins first. Tick is slow and sleepy; Dash sells sneakers.)
   dash: { kid: "Tick", boss: ["Dash's Kicks is open, broski. Fresh pairs!", "New drop just landed. No cap."], kidSays: ["Tick is almost there. Almost.", "Tick yawns. Slow and steady!"] },
   // (Rolling Dough has none: Don Dough stays in his back room and his crew in the bakery, Eric's Nov 10 design.)
