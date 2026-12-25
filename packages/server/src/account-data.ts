@@ -31,7 +31,7 @@
  * known gaps).
  */
 import { GUEST, PAYMENTS } from "@chessroyale/core";
-import { DELETED_ID, getUser, identityHashes, sessionEnded, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+import { DELETED_ID, getUser, guardRefused, identityHashes, sessionEnded, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { caseOf } from "./fairplay.ts";
 import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
@@ -631,7 +631,8 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
   try {
     await sql.batch(writes);
   } catch (err) {
-    if (e || kept((await caseOf(sql, user.id))?.status ?? null) === keepFairPlay) throw err;
+    // (Refused by `same`: read again. By the caller's own guard, with the file as read: the caller's to handle.)
+    if (e || !guardRefused(err) || (opts.guard && kept((await caseOf(sql, user.id))?.status ?? null) === keepFairPlay)) throw err;
     return deleteAccount(sql, user, now, opts);
   }
   sessionEnded();

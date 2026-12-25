@@ -23,7 +23,7 @@
  */
 import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION, SERVER_LINES } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
-import { getUser, googleLink, identityHashes, markAgeOk, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
+import { getUser, googleLink, guardRefused, identityHashes, markAgeOk, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
 import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
 import { disqualifyBanned } from "./events.ts";
@@ -152,6 +152,12 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       ? stmt(`INSERT INTO meta (key, value) SELECT '${CASE_GUARD}', NULL WHERE NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ? AND status = ? AND updated_at = ?)`, userId, before.status, before.updated_at)
       : stmt(`INSERT INTO meta (key, value) SELECT '${CASE_GUARD}', NULL WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?) OR NOT ${ACCOUNT_THERE}`, userId, userId),
   ];
+  // (Their sign-ins too, where they're kept below: one added since the read is kept with the rest.)
+  const keeps = status === "banned" || status === "pool";
+  if (user && keeps)
+    writes.push(
+      stmt(`INSERT INTO meta (key, value) SELECT '${CASE_GUARD}', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = ? AND email IS ? AND google_sub IS ?)`, userId, user.email, user.google_sub),
+    );
   if (left === "banned") writes.push(...closeAppeals(userId, by, why, notice || APPEAL_LIFTED, now));
   writes.push(
     before
@@ -205,7 +211,7 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
   else if (held(status) && !held(before?.status))
     writes.push(stmt("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1 AND played_at >= ?", userId, now - FAIRPLAY.holdBackDays * DAY), ratingAgain(userId));
   else if (held(before?.status) && !held(status)) writes.push(stmt("UPDATE results SET held = 0 WHERE user_id = ? AND held = 1", userId), ratingAgain(userId));
-  if (status === "banned" || status === "pool") {
+  if (keeps) {
     // Banned or pooled: their sign-in identities are kept, so a new account made with them is banned too, or (pooled, Fable 1.4) watched
     // as linked (banCheck).
     for (const [kind, hash] of user ? await identityHashes(user) : [])
@@ -221,7 +227,7 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
   try {
     await sql.batch(writes);
   } catch (e) {
-    if (!/NOT NULL constraint failed: meta\.value/.test(String(e))) throw e;
+    if (!guardRefused(e)) throw e;
     return setCase(sql, userId, status, by, reason, now, notice, poolMode, seen);
   }
   // (Banned or lifted here: this instance's ban gate reads the case again on the account's next request, ban-cache.ts.)

@@ -120,7 +120,47 @@ describe("two writes to one case at the same moment end as one after the other",
   });
 });
 
+describe("a sign-in added at the same moment as a ban or the pool", () => {
+  it.each([["ban", "watch"], ["ban", "review"], ["pool", "watch"]] as const)("a %s, the case %s before: every sign-in is kept", async (to, before) => {
+    const w = await world(before);
+    const user = (await getUser(w.m.sql, w.ann.id))!;
+    const putBack = restorer(w.m.db);
+    const keep = (sql: Sql) => (to === "ban" ? setCase(sql, w.ann.id, "banned", "admin:x", "a person is sure", T0) : setCase(sql, w.ann.id, "pool", "detection", "why", T0, null, "crowd"));
+    const signIn = (sql: Sql) => signInWithIdentity(sql, user, "google", "g-ann", {}, T0);
+    const kept = async () => (await w.m.sql.all<{ kind: string }>("SELECT kind FROM fairplay_identities WHERE user_id = ? ORDER BY kind", w.ann.id)).map((r) => r.kind);
+    // (Just before the case is written, then in random orders.)
+    let added: Promise<unknown> | undefined;
+    await keep({ ...w.m.sql, batch: async (list) => (await (added ??= signIn(w.m.sql)), w.m.sql.batch(list)) });
+    expect(await kept()).toEqual(["email", "google"]);
+    let missed = 0;
+    for (let seed = 0; seed < ORDERS; seed++) {
+      putBack();
+      const answers = await inOrder(w.m.sql, mulberry32(seed), [keep, signIn]);
+      expect(answers.filter((a) => typeof a === "string" && a.startsWith("threw"))).toEqual([]);
+      if ((await kept()).join() !== "email,google") missed++;
+    }
+    expect(missed).toBe(0);
+  });
+});
+
 describe("a ban and Delete account at the same moment", () => {
+  it("the case changing twice as the account is deleted: deleted all the same", async () => {
+    const { m, ann } = await world("review");
+    const user = (await getUser(m.sql, ann.id))!;
+    // (Out of review as the deletion is about to be written, and back in before it reads the case again.)
+    let batches = 0;
+    const between: Sql = {
+      ...m.sql,
+      batch: async (list) => {
+        const first = !batches++;
+        if (first) await setCase(m.sql, ann.id, "watch", "admin:x", "nothing in it", T0);
+        await m.sql.batch(list).finally(() => (first ? setCase(m.sql, ann.id, "review", "admin:x", "a closer look", T0 + 1) : undefined));
+      },
+    };
+    expect(await deleteAccount(between, user, T0 + 2)).toEqual({ keptFairPlay: true });
+    expect([await getUser(m.sql, ann.id), (await caseOf(m.sql, ann.id))?.status]).toEqual([null, "review"]);
+  });
+
   it("the ban's file is kept, or there's no such player and no email", async () => {
     const answers = new Set<number>();
     for (let seed = 0; seed < 20; seed++) {

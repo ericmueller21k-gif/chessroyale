@@ -128,6 +128,12 @@ export interface Stmt {
 }
 export const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 
+/**
+ * Whether a batch was refused by its guard: a statement that writes a NULL into meta.value, which it can't hold, unless what the batch rests
+ * on is still so. Nothing of the batch was written.
+ */
+export const guardRefused = (e: unknown): boolean => /NOT NULL constraint failed: meta\.value/.test(String(e));
+
 /** The SQL interface over a D1 binding. */
 export function d1Sql(db: D1Database): Sql {
   return {
