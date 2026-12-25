@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SIGN_IN, type TradeCheck } from "@chessroyale/core";
 import { t, told } from "../i18n/index.ts";
-import { useKeyboardRoom } from "../keyboard-room.ts";
+import { roomRound, useKeyboardRoom } from "../keyboard-room.ts";
 import { confirmTradeCheck, sendTradeCode } from "../trades.ts";
 import { Fit } from "./Fit.tsx";
 import { CodeInput, useCodeField } from "./SignIn.tsx";
@@ -30,8 +30,15 @@ export function TradeCheckCard({ check, send, confirm, scene }: TradeCheckProps)
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   useKeyboardRoom(box);
-  // (On a short phone the page scrolls as the card comes, until all of it is over the bar at the foot: `scroll-margin`, trade.css.)
-  useLayoutEffect(() => box.current?.scrollIntoView({ block: "nearest", behavior: "instant" }), []);
+  // (On a short phone the page scrolls once, as the card comes, until all of it is over the bar at the foot. By their places: with
+  // a `scroll-margin` for the bar instead, CI's Chrome 141 left the card under it, where a newer Chrome didn't.)
+  useLayoutEffect(() => {
+    const card = box.current!;
+    card.scrollIntoView({ block: "nearest", behavior: "instant" });
+    const bar = card.closest(".trade-page")?.querySelector(".trade-bar");
+    const under = bar ? card.getBoundingClientRect().bottom + 10 - bar.getBoundingClientRect().top : 0;
+    if (under > 0) roomRound(card)?.scrollBy({ top: under, behavior: "instant" });
+  }, []);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setMsg(null);

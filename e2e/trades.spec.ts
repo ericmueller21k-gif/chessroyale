@@ -113,6 +113,12 @@ test("a greyed item's reason and a friend's missing email show in the trade page
 test("the emailed check lies over the trade's line, whole above the bar from the start and nothing moving: the gold button, the greyed locker and the gap under it, at every key size @phone-only", async ({ browser }) => {
   for (const size of KEY_SIZES) {
     const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
+    // (With no `scroll-margin` to help: one kept the card over the bar in a newer Chrome, never in CI's Chrome 141.)
+    await page.addInitScript(() => {
+      const none = new CSSStyleSheet();
+      none.replaceSync("* { scroll-margin: 0 !important }");
+      document.adoptedStyleSheets = [none];
+    });
     const card = page.locator(".trade-check");
     const send = card.locator(".trade-check-send");
     const confirm = card.locator("button[type=submit]");
