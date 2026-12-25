@@ -29,6 +29,7 @@ import {
 import type { Sql } from "./accounts.ts";
 import { CLAUS_OP, orElse, profileOps, stockRows, wearRows } from "./reads.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
+import { coinsGivenAt } from "./testers.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
 import { chestState } from "./welcome-chest.ts";
 import { ACCOUNT_THERE, applyOp, bonusAsset, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, opKeys, type Cond, type Leg } from "./ledger.ts";
@@ -123,8 +124,9 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
   const [stored, wear] = await Promise.all([
     // (Its crate and the top spin, Dec 17: only for the Forge's picker's `blocks` below and, with no_trade, its `noTrade` mark (Dec 18);
     // not answered with the items.)
-    sql.all<LockerCopy & { crate?: string; fischer?: number; no_trade?: number | null }>(
-      "SELECT id, def, color, color2, blemish, seed, crate, fischer, no_trade FROM items WHERE user_id = ? ORDER BY created_at DESC",
+    sql.all<LockerCopy & { crate?: string; fischer?: number; no_trade?: number | null; given?: number | null }>(
+      `SELECT id, def, color, color2, blemish, seed, crate, fischer, no_trade, MAX(created_at, COALESCE(got_at, 0), COALESCE(forged_at, 0)) >= ${coinsGivenAt("?1")} AS given
+       FROM items WHERE user_id = ?1 ORDER BY created_at DESC`,
       userId,
     ),
     // (Worn slots only: equipLocker stores no other. A crate board goes on your boards in the shop's `equipped` row, accounts.ts.)
@@ -139,11 +141,13 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
   for (const it of stored) {
     const b = open ? forgeBlock(it.def, { id: it.id, crate: it.crate ?? "", fischer: it.fischer === 1 }) : null;
     if (b) blocks[it.id] = b;
-    // (A copy that never trades says so on its tile: core neverTradeable, the trade rules' own answer. Dec 18.)
-    if (neverTradeable({ def: it.def, crate: it.crate ?? "", noTrade: it.no_trade === 1 })) it.noTrade = true;
+    // (A copy that never trades says so on its tile: core neverTradeable, the trade rules' own answer (Dec 18), or `given`: it came, or a forge was used
+    // on it, after the account's starting coins (testers.ts coinsGivenAt, core copyHold).)
+    if (it.given === 1 || neverTradeable({ def: it.def, crate: it.crate ?? "", noTrade: it.no_trade === 1 })) it.noTrade = true;
     delete it.crate;
     delete it.fischer;
     delete it.no_trade;
+    delete it.given;
   }
   const items = admin ? [...stored, ...adminCopies(stored)] : stored;
   const equipped: LockerState["equipped"] = {};

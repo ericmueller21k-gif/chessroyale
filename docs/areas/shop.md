@@ -30,10 +30,11 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   second confirmation moves every copy in one batch (ledger.ts `moveCopiesStatements`, op `trade:<id>:<version>`: a leg out of the giver,
   a leg into the receiver, guarded on each copy still its giver's, the trade's version, both Ready, the other's confirmation, still friends,
   neither closed nor banned; worn copies taken off; `items.got_at` set). A copy that moved meanwhile moves nothing and is taken out of any
-  other open trade. Holds (core `traderHold`, `copyTradeableAt`; an admin skips the device and way-in waits): an email on the account, a device signed in `sessionHours` (72), no email or
-  Google added in `wayInDays` (7, `users.way_in_at`), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
+  other open trade. Holds (core `traderHold`, `copyHold`; an admin skips the device, way-in and new-account waits while the switch is off): an email on the account, a device signed in `sessionHours` (72), no email or
+  Google added in `wayInDays` (7, `users.way_in_at`), an account made `newAccountDays` (7) ago (these waits run at once: the one that ends last counts), coins not below zero (the hold's line; to the
+  friend it's only never Ready, `isReady`; the move's batch checks both wallets: [Dec 25](../decisions/2026-12-25-trades-before-opening.md)), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
   waits `receivedDays` (7), an account on a payments hold can't trade (Dec 23: `TRADE_LINES.accountHeld`; the other player isn't told why). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
-  Weekly Cup chest's item), a crate in `lockedCrates` (the Claus Crate's, Dec 17, but an item in `lockedCratesExcept`: its Santa's Board, Dec 19), residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
+  Weekly Cup chest's item), a crate in `lockedCrates` (the Claus Crate's, Dec 17, but an item in `lockedCratesExcept`: its Santa's Board, Dec 19), what came to an account, or what it used a forge on, from its beta tester's coins on (the grant's ledger row: `coinsGivenAt`), residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
 in fair play's review or pool trades like anyone until a ban (the pool is quiet: no gate or line only it meets; the delta review of #1438).
 Once the switch is on, an admin trades only with admins (an admin's locker can make free copies: the review of #1438, M1). **Before an
 account comes off ADMIN_EMAILS, delete it or clear its locker**: the copies it made as an admin would become tradeable. Unfriending or blocking cancels the pair's open trade (and none opens as it happens, nor with an account being deleted), and a trade shows the other's
@@ -49,11 +50,12 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   layer over the profile, in the shop's frame and the Locker's gold: on a computer the middle column (the side menu and the right column
   stay), on a phone the whole screen. YOU GIVE and <NAME> GIVES side by side, each with its Ready, in fixed slots; your locker under them,
   where a tap puts a copy in or takes it out (each side adds only its own); a copy that can't go in stays in place, greyed, with "Tradeable
-  <day>" or "Can't be traded" over its picture's foot, never its name (admin copies too). Both Ready: "Check your trade" lists what each gets, "Trades are final.", Back (un-Ready)
+  <day>" or "Can't be traded" over its picture's foot, never its name (admin copies too), and a tap says why (`whys`, `heldWhy`). The line under the sides says when
+  the friend has no email or hasn't pressed Ready (`pageLine`), never another reason. Both Ready: "Check your trade" lists what each gets, "Trades are final.", Back (un-Ready)
   or Confirm; a gift reads "Gift to <name>" / "Ready to send" / "Send gift", and the receiver's "A gift from <name>" / "Accept gift". The page
   asks `GET /api/trades/ID/pulse` every `TRADES.pollMs` and reads the trade again only when it moved; each change tells the other's app at
   once (the live line's inbox). The Handbook's **Trades** section and the terms' lines show once `TRADES.enabled` is on (only what's live).
-  Scenes `trade`, `trade-final`, `trade-gift` (scenes.ts) for the sizes page and `key-sizes.mjs`.
+  Scenes `trade`, `trade-final`, `trade-gift`, `trade-why` (scenes.ts) for the sizes page and `key-sizes.mjs`.
   **Reversing a trade** (Dec 17; the Handbook and the terms promise we can put items back and ban the taker;
   [2026-12-17-trade-reversal.md](../decisions/2026-12-17-trade-reversal.md); server `trade-reversal.ts`): an admin tool on the Payments tab
   ([payments.md](payments.md)). Each account's page there lists its trades (the newest 50), each with its page,
@@ -325,7 +327,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Eric, Dec 19): its row and page say **"Only Santa's Board can be traded"** (core `crateTradeLine`; "Not tradeable" for a locked crate
   with no exception), and every other item's reveal says "Not tradeable"
   (core `neverTrades(crate)`: NEVER_CRATES or `lockedCrates`, which the trade rules ask too; Dec 18).
-  **In the locker** (Dec 18): `lockerState` marks each copy that never trades `noTrade` (core `neverTradeable`, the trade rules' own answer:
+  **In the locker** (Dec 18): `lockerState` marks each copy that never trades `noTrade` (core `neverTradeable`, the trade rules' own answer, or one that came after a beta tester's coins:
   a locked crate's, one stored `no_trade` such as the Forge Crate's, a HunChess ride, the Weekly Cup chest's), and its tile keeps its color and
   purity with a "Not tradeable" ribbon on its bottom edge (`.locker-never`; a HunChess ride keeps its own tile). Such copies stack only with
   each other. e2e `shop.spec.ts` "locker: a copy that never trades…".

@@ -350,6 +350,12 @@ export const countryOf = (request: Request): string | null => {
   return typeof c === "string" && /^[A-Z0-9]{2}$/.test(c) ? c : null;
 };
 
+/** The request's region as Cloudflare gives it ("QC"; ISO 3166-2's second part), or null: not known. */
+export const regionOf = (request: Request): string | null => {
+  const r = (request as { cf?: { regionCode?: unknown } }).cf?.regionCode;
+  return typeof r === "string" && /^[A-Z0-9]{1,3}$/.test(r) ? r : null;
+};
+
 /** A time as its day only (noon UTC that day), for a profile that hides when its player is online. */
 export const dayOf = (at: number) => Math.floor(at / 86_400_000) * 86_400_000 + 43_200_000;
 
@@ -1084,7 +1090,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // PAYMENTS.live is off, a test key sells to admins only.
   const onSale = salesFor(env as AdminEnv, admin);
   if (path === "/api/buy" && request.method === "GET") {
-    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), onSale), buyHeadsUp(sql, current.id)]);
+    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), onSale, regionOf(request)), buyHeadsUp(sql, current.id)]);
     return json({ ...status, headsUp, checkout: checkoutKind(env as AdminEnv), testMode: testMode(env as AdminEnv, onSale) });
   }
   // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
@@ -1101,7 +1107,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/buy/fake" && request.method === "POST") {
     if (checkoutKind(env as AdminEnv) !== "stand-in") return json({ message: "Not found" }, 404);
     const b = (await jsonBody(request)) as { pack?: unknown };
-    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv));
+    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv), regionOf(request));
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
   }
   // POST /api/buy/band {band}: the band question's answer ("under-16", "16-17" or "18+": the device works it out from a birth month and
@@ -1111,7 +1117,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await jsonBody(request)) as { band?: unknown };
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
-    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), onSale);
+    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), onSale, regionOf(request));
     return r.ok ? json(r.status) : json({ message: r.message }, 409);
   }
   // ---- Stripe (payments PR 8, Dec 13; checkout.ts, stripe.ts). From this site's own page, as JSON. ----
@@ -1125,7 +1131,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!stripe) return json({ message: BUY_LINES.noCheckout }, 503);
     const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown };
     try {
-      const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now });
+      const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), region: regionOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now });
       return r.ok ? json({ url: r.url, session: r.session }) : json({ message: r.message, ...(r.reload ? { reload: true } : {}), ...(r.ended ? { ended: true } : {}) }, r.status);
     } catch (e) {
       if (!(e instanceof StripeError)) throw e;

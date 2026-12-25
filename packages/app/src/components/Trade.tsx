@@ -13,7 +13,9 @@ import {
   type ItemInstance,
   type TradeHolds,
   type TradeItem,
+  type TradePulse,
   type TradeView,
+  type TradeWhys,
   type TraderHold,
 } from "@chessroyale/core";
 import { BackButton } from "./FrontDoor.tsx";
@@ -37,7 +39,7 @@ import "../trade.css";
  * opened from a friend's profile (its Trade button), in the shop's own frame and its Locker's gold. YOU GIVE and <NAME> GIVES side by side,
  * each with its Ready, in fixed slots (TRADES.maxItems: nothing shifts as items go in); your locker under them, where a tap puts a copy in
  * or takes it out (each side adds only its own items). A copy that can't be traded stays in place, greyed, with why ("Tradeable Dec 30",
- * "Can't be traded"). Both Ready: "Check your trade" lists what each of you gets, says trades are final, and each confirms. A gift is a
+ * "Can't be traded"), and a tap on it says the reason. Both Ready: "Check your trade" lists what each of you gets, says trades are final, and each confirms. A gift is a
  * trade with their side empty; they still have to accept it.
  *
  * The page asks the server for the trade's pulse every TRADES.pollMs (one row: GET /api/trades/ID/pulse) and reads the whole trade
@@ -56,11 +58,33 @@ export function heldLabel(id: string, holds: TradeHolds): string | null {
   return at === null || at === undefined ? t("trades.never") : t("trades.held", { day: shortDay(at) });
 }
 
+/** Each reason's line (core CopyWhy). */
+const WHY = {
+  bought: "trades.whyBought",
+  traded: "trades.whyTraded",
+  forged: "trades.whyForged",
+  given: "trades.whyGiven",
+  givenForged: "trades.whyGivenForged",
+  ride: "trades.whyRide",
+  starter: "trades.whyStarter",
+  cup: "trades.whyCup",
+  crate: "trades.whyCrate",
+  forgeCrate: "trades.whyForgeCrate",
+} as const satisfies Record<TradeWhys[string], string>;
+
+/** Why a copy of yours is greyed, in a sentence: what a tap on it says. Null: no reason came (an older server). */
+export function heldWhy(id: string, holds: TradeHolds, whys: TradeWhys = {}): string | null {
+  if (isAdminCopy(id)) return t("trades.whyAdmin");
+  const why = whys[id];
+  return why ? t(WHY[why], { day: shortDay(holds[id] ?? 0) }) : null;
+}
+
 /** Your own hold's line (core's holdLine), its day in UTC as the server's refusals say it. */
 export function holdWords(h: TraderHold): string {
   if (h.kind === "account") return t("trades.holdAccount");
   if (h.kind === "email") return t("trades.holdEmail");
   const day = new Date(h.until ?? 0).toLocaleDateString(locale(), { month: "short", day: "numeric", timeZone: "UTC" });
+  if (h.kind === "newAccount") return t("trades.holdNewAccount", { day });
   return h.kind === "newSignIn" ? t("trades.holdSignIn", { n: TRADES.sessionHours / 24, day }) : t("trades.holdWayIn", { day });
 }
 
@@ -79,11 +103,11 @@ function Finish({ it }: { it: TradeItem | ItemInstance }) {
   );
 }
 
-/** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in. */
-function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | ItemInstance; held?: string | null; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
+/** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in (`why`: the reason, which a tap says: `onWhy`). */
+function Cell({ it, held, why, onWhy, inTrade, onTap, disabled, etched }: { it: TradeItem | ItemInstance; held?: string | null; why?: string | null; onWhy?: (line: string) => void; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
   const d = itemDef(it.def);
   const finish = showsPurity(it.def) ? t("trades.finish", { color: colorName(it), purity: pureWords(it) }) : t("trades.goldBlack");
-  const label = `${itemName(it)}, ${finish}${etched ? t("trades.withSheet") : ""}${held ? `. ${held}.` : inTrade ? t("trades.inTrade") : ""}`;
+  const label = `${itemName(it)}, ${finish}${etched ? t("trades.withSheet") : ""}${held ? `. ${held}.${why ? ` ${why}` : ""}` : inTrade ? t("trades.inTrade") : ""}`;
   return (
     <div class="locker-cell trade-cell">
       <button
@@ -92,8 +116,9 @@ function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | 
         style={{ "--tier": d ? tierInfo(d.tier).color : "var(--line)" }}
         aria-label={label}
         aria-pressed={onTap ? !!inTrade : undefined}
-        disabled={disabled || !onTap}
-        onClick={onTap}
+        disabled={why ? false : disabled || !onTap}
+        aria-disabled={why ? true : undefined}
+        onClick={why ? () => onWhy?.(why) : onTap}
       >
         <span class="locker-art">
           <ItemArt def={it.def} finish={{ ...it, color2: it.color2 ?? undefined }} kept later />
@@ -148,6 +173,10 @@ function FinalList({ items, etchings }: { items: readonly TradeItem[]; etchings:
 export interface TradePageProps {
   trade: TradeView;
   holds: TradeHolds;
+  /** Why each of those is held. */
+  whys?: TradeWhys;
+  /** A greyed copy tapped: its reason, to show. */
+  onWhy?: (line: string) => void;
   /** Your locker's copies (an admin's admin copies too). */
   mine: readonly ItemInstance[];
   /** Your own hold's line (an email, a new sign-in, a new way in), or null. */
@@ -171,6 +200,27 @@ export interface TradePageProps {
   finalClosed?: boolean;
 }
 
+/** Whether the pulse differs from the trade on screen, so the whole trade is read again. */
+export const pulseMoved = (p: TradePulse, now: TradeView, paused: boolean): boolean =>
+  p.version !== now.version ||
+  p.status !== now.status ||
+  p.ready.me !== now.ready.me ||
+  p.ready.them !== now.ready.them ||
+  !!p.needsEmail !== !!now.needsEmail ||
+  p.confirmed.me !== now.confirmed.me ||
+  p.confirmed.them !== now.confirmed.them ||
+  !!p.paused !== paused;
+
+/** The line under the sides: how the trade ended, the pause, your own hold, what your friend has to do, or how it goes. */
+export function pageLine(trade: TradeView, paused: boolean, hold: string | null): string {
+  const { name } = trade.with;
+  if (trade.status !== "open") return trade.status === "done" ? t("trades.done") : t("trades.gone");
+  if (paused) return restLine("trades");
+  if (hold) return hold;
+  if (trade.needsEmail) return t("trades.theyNeedEmail", { name });
+  return trade.ready.me && !trade.ready.them ? t("trades.waitReady", { name }) : t("trades.how");
+}
+
 /** The trade page as drawn from a trade (the layer feeds it; the sizes page's scenes give it a made-up one). */
 export function TradePage(p: TradePageProps) {
   const { trade } = p;
@@ -182,15 +232,7 @@ export function TradePage(p: TradePageProps) {
   const received = trade.give.length === 0 && trade.get.length > 0;
   const full = trade.give.length >= TRADES.maxItems;
   const stopped = !open || p.paused || !!p.hold;
-  const line = !open
-    ? trade.status === "done"
-      ? t("trades.done")
-      : t("trades.gone")
-    : p.paused
-    ? restLine("trades")
-    : p.hold
-    ? p.hold
-    : t("trades.how");
+  const line = pageLine(trade, p.paused, p.hold);
   const showFinal = (open && trade.final && !p.finalClosed) || trade.status === "done";
   const page = useRef<HTMLDivElement>(null);
   useFitRows(page, [...trade.give, ...trade.get, ...p.mine].map((it) => it.id).join());
@@ -230,7 +272,7 @@ export function TradePage(p: TradePageProps) {
         {p.mine.map((it) => {
           const inTrade = giving.has(it.id);
           const held = inTrade ? null : heldLabel(it.id, p.holds);
-          return <Cell key={it.id} it={it} held={held} inTrade={inTrade} etched={!!etch[it.id]?.length} disabled={stopped || p.busy || !!held || (!inTrade && full)} onTap={() => p.onToggle(it.id)} />;
+          return <Cell key={it.id} it={it} held={held} why={held ? heldWhy(it.id, p.holds, p.whys) : null} onWhy={p.onWhy} inTrade={inTrade} etched={!!etch[it.id]?.length} disabled={stopped || p.busy || !!held || (!inTrade && full)} onTap={() => p.onToggle(it.id)} />;
         })}
         {!p.mine.length && <p class="trade-empty muted">{t("trades.lockerEmpty")}</p>}
       </div>
@@ -363,7 +405,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
     };
   }, [id]);
   // (The pulse: one row every TRADES.pollMs; the whole trade is read again only when it differs from what's on screen (its version, where
-  // it stands, who's Ready or confirmed). Not while the tab is hidden, nor once it's ended.)
+  // it stands, who's Ready or confirmed, a friend's missing email: pulseMoved). Not while the tab is hidden, nor once it's ended.)
   const status = read?.trade.status;
   useEffect(() => {
     if (status && status !== "open") return;
@@ -373,15 +415,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
         const p = await tradePulse(id);
         const now = shown.current;
         if (!now) return;
-        const moved =
-          p.version !== now.version ||
-          p.status !== now.status ||
-          p.ready.me !== now.ready.me ||
-          p.ready.them !== now.ready.them ||
-          p.confirmed.me !== now.confirmed.me ||
-          p.confirmed.them !== now.confirmed.them ||
-          !!p.paused !== shownPaused.current;
-        if (moved) void load();
+        if (pulseMoved(p, now, shownPaused.current)) void load();
       } catch {
         // Offline for a moment: the next pulse asks again.
       }
@@ -427,6 +461,8 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
         <TradePage
           trade={trade}
           holds={read.holds}
+          whys={read.whys}
+          onWhy={say}
           mine={mine}
           etchings={{ ...(account().profile?.locker?.scoresheets?.etchings ?? {}), ...(read.etchings ?? {}) }}
           hold={hold}

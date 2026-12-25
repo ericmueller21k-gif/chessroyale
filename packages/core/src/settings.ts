@@ -5863,6 +5863,8 @@ export const PAYMENTS = {
    *     the device's clock.
    *   - `askAgainMonths`: an under-18 band is asked again this long after it was answered, and may then go up one band at most.
    *   - `countries`: where packs are sold, by the request's country (`request.cf.country`); PR 8 checks the card's too.
+   *   - `notIn`: regions of those countries where packs aren't sold ("CA-SK", as Cloudflare's country and `request.cf.regionCode` give them;
+   *     docs/decisions/2026-12-25-sales-tax.md). A region Cloudflare doesn't know: sold, as its country is.
    *   - `checkoutMinutes`: a checkout stays open this long: its Stripe session's `expires_at` (PR 8, Dec 13: 31, since Stripe refuses
    *     less than 30 minutes by its own clock, and a session must never outlive what "open" assumes). One open at a time per account: a
    *     new Buy closes the open one first (expired at Stripe, then expireCheckout).
@@ -5873,6 +5875,7 @@ export const PAYMENTS = {
     minorCapCents: 5000,
     askAgainMonths: 6,
     countries: ["US", "CA"] as readonly string[],
+    notIn: ["CA-SK", "CA-MB"] as readonly string[],
     checkoutMinutes: 31,
   },
   /**
@@ -5945,6 +5948,8 @@ export const TRADES = {
   sessionHours: 72,
   /** No trading for this long after an email or a Google account is added to the account (a new way in). */
   wayInDays: 7,
+  /** An account this new doesn't trade yet, however it signed up. The waits run at once: the one that ends last counts. */
+  newAccountDays: 7,
   /** A copy that came into a locker after a coin purchase waits this long from that purchase (a card dispute comes mostly in a month). */
   boughtDays: 30,
   /** A copy got by a trade waits this long before it can be traded on (a stolen account's items stay where support can find them). */

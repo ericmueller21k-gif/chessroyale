@@ -8,7 +8,8 @@ import { REVERSAL_LINES } from "../src/trade-reversal.ts";
 import { confirmTrade, openTrade, setOffer, setReady, type TradeCtx } from "../src/trades.ts";
 import { handleOpsAdmin } from "../src/ops-admin.ts";
 import { PAY_LINES, findAccount, handlePaymentsAdmin, liftHold, refundAll, refundOrder, reopen } from "../src/payments-admin.ts";
-import { PAY_ADMIN_LINES, answerBand, buyStatus, chargeback, closedSignIn, creditPurchase, orderNumber, recordCheckout, refundCoins, refundEverything, type SendRefund } from "../src/purchases.ts";
+import { PAY_ADMIN_LINES, chargeback, closedSignIn, creditPurchase, orderNumber, refundCoins, refundEverything, type SendRefund } from "../src/purchases.ts";
+import { answerBand, buyStatus, recordCheckout } from "./buying.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**

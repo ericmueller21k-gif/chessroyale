@@ -6,8 +6,6 @@ import { handleAccountApi } from "../src/api.ts";
 import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
 import { handleOpsAdmin } from "../src/ops-admin.ts";
 import {
-  answerBand,
-  buyStatus,
   chargeback,
   chargebackNoticeSeen,
   claimRefund,
@@ -17,7 +15,6 @@ import {
   itemReturns,
   orderNumber,
   purchaseList,
-  recordCheckout,
   refundCoins,
   refundComment,
   returnItem,
@@ -25,6 +22,7 @@ import {
   stuckRefunds,
   type SendRefund,
 } from "../src/purchases.ts";
+import { answerBand, buyStatus, recordCheckout } from "./buying.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**

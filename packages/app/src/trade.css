@@ -175,7 +175,7 @@
 .trade-finish > [data-rows]:not(.run) > .small {
   display: block;
 }
-.trade-cell .locker-item:disabled {
+.trade-cell .locker-item:is(:disabled, [aria-disabled="true"]) {
   cursor: default;
 }
 /* In the trade (your locker): its outline and a check. */
