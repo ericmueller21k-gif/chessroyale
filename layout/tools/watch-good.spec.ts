@@ -3,16 +3,17 @@ import { expect, type Page } from "@playwright/test";
 import { pickMode, test } from "../../e2e/helpers.ts";
 import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
+import { party } from "./watch-party.ts";
 import { watchMeasure } from "./watch-measure.ts";
 /**
  * The pictures that can become known good: each main page signed in with friends and chat, one window's height at a time down the page (home, home~2,
  * ...), with the boxes of its main parts. good.py keeps the ones that passed, and compares. WATCH_PAGES picks pages; WATCH_FROM=1920x1080 opens each
- * page in that window first and then makes it this size, to compare with opening it fresh; STILLS_OUT, STILLS_SIZES, STILLS_THEME.
+ * page in that window first and then makes it this size, to compare with opening it fresh; queue-game-squads: a real match from the queue, on your turn, its test buttons hidden; queue-game-tower: a party's floor 1 (one worker: its helper's account is shared); STILLS_OUT, STILLS_SIZES, STILLS_THEME.
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
 const ONLY = process.env.STILLS_SIZES?.split(",");
-const PAGES: Record<string, string> = { home: "/?nolanding", shop: "/shop", locker: "/shop", boss: "/boss", profile: "/profile", friends: "/friends", settings: "/settings", ladder: "/ladder", town: "/town", tower: "/tower", "queue-fifty": "50 v 50", "queue-duel": "1 v 1", "queue-squads": "Squads" };
+const PAGES: Record<string, string> = { home: "/?nolanding", shop: "/shop", locker: "/shop", boss: "/boss", profile: "/profile", friends: "/friends", settings: "/settings", ladder: "/ladder", town: "/town", tower: "/tower", "queue-fifty": "50 v 50", "queue-duel": "1 v 1", "queue-squads": "Squads", "queue-game-squads": "Squads", "queue-game-tower": "" };
 const FROM = process.env.WATCH_FROM?.split("x").map(Number);
 const WANT = (process.env.WATCH_PAGES ?? Object.keys(PAGES).join(",")).split(",");
 test.describe.configure({ mode: "parallel" });
@@ -37,11 +38,13 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
         // (A queue holds its player: the next page gets a new account.)
         if (queued) { await page.context().close(); page = await account(browser, v); page.on("pageerror", (e) => errors.push(e.message)); }
         queued = id.startsWith("queue");
-        if (queued) {
+        if (id === "queue-game-tower") { await party(page); await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind ?? "").catch(() => ""), { timeout: 90_000 }).toBe("play"); await page.waitForTimeout(6000); await page.getByRole("button", { name: /^(▶ )?OK$/ }).first().click({ timeout: 500 }).catch(() => undefined); await page.waitForTimeout(4000); }
+        else if (queued) {
           await page.goto(`/?nolanding&debug&pool=wg${Math.random().toString(36).slice(2, 8)}`);
           await pickMode(page, PAGES[id]!);
           await page.getByRole("button", { name: "PLAY", exact: true }).click();
           await page.waitForTimeout(2500);
+          if (id === "queue-game-squads") { await page.addStyleTag({ content: ".sq-next, .sq-cheat { display: none !important; }" }); await expect(page.locator(".sq-status").filter({ hasText: /Your move/ }).first()).toBeVisible({ timeout: 200_000 }); await page.waitForTimeout(700); }
         } else {
           await page.goto(PAGES[id]!);
           if (id === "locker") await page.getByRole("tab", { name: "Locker" }).or(page.getByRole("button", { name: "Locker", exact: true })).locator("visible=true").first().click();
