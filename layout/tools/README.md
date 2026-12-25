@@ -62,6 +62,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Two boards at once in the maze | `watch-twoboards` (`TB_PARTS`) |
 | Two boards: strikes, a Last Stand on each board, the page resized | `watch-twostand` (`TS_PARTS`, `TS_WHO`), then `twoboards-report.py <folder>` (it reads both tools' folders) |
 | The town, its pages, buildings, the maze and a maze fight while a tablet is turned or a window crosses 1024 px | `watch-towncross` (`CROSS`, `CROSS_WAY`), then `towncross-report.py <folder>` |
+| The ladder with each of its tabs open | `watch-laddertabs` |
 | The ladder's records, Squads' count and "Open this crate?" | `watch-small4` |
 | A champion's drawn pixels in the dock, frame by frame: over the clock, the turn line, past the window | `watch-figure` (`WATCH_CHAMPION="god-queen,god-king"`) |
 | A champion in the Hidden Boss's fight, and worn in the Locker | `watch-hiddenfight` (`WATCH_CHAMPION`, `WATCH_NAME`) |
