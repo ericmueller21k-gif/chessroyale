@@ -90,14 +90,14 @@ export const SELECT_LINES: Readonly<Record<string, readonly string[]>> = {
   // The director's draft (Oct 19), as written: two of his entrance lines and a smug one, which read right outside a match.
   smudgy: ["Chameleons blend. I stand out.", "Artist at work. Wet paint!", "A masterpiece, if I say so myself."],
   // The director's draft (Oct 20), as written (`{heart}` is one of his pixel icons, drawn in the line: speech-icons.ts).
-  moo: ["Hi! I'm Moo, best friend. (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Best friends, best moves! (Moo! {heart})"],
+  moo: ["This is Moo, my best friend! (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Best friends, best moves! (Moo! {heart})"],
   // The director's draft (Oct 21), as written: his entrance, a seed line and a smug one, which read right outside a match.
   gardener: ["Watch the flowers.", "Good soil here. Very good soil.", "Everything's coming up roses."],
   // The director's draft (Oct 24), as written: lines that read right outside a match.
-  tiger: ["No roaring tonight. Balloons only.", "Another masterpiece.", "Don't rush the artist."],
+  tiger: ["No roaring tonight. Balloons only.", "That one came out nicely.", "Don't rush the artist."],
   // Folio (the director's first, Oct 26; the rest Dec 5, so it never says one twice in a visit: characters/said.ts).
   folio: ["Every game's a draft. Write one?", "I was a letter once. Nobody sent it.", "Watch my edges. I'm sharper than I look.", "Sit a while. The page is still blank."],
-  timber: ["Hard hats on. We're building today.", "Measure twice, checkmate once.", "Got wood? I've got plenty."],
+  timber: ["Hard hats on. We're building today.", "I built this board. Now I'll win on it.", "Got wood? I've got plenty."],
   dash: ["Yo yo yo! Dash in the building, cuz!", "Sup, cuz. Ready to get cooked?", "Bet. Let's run it, broski."],
   zebra: ["Nothing here but a bakery.", "You want a game? Sit down, kid.", "Pop! Ha! Relax, it's just a roll."],
   // Chandy (placeholders for Eric, Nov 16): his select and challenge lines.
@@ -286,20 +286,20 @@ export const GOODBYE_LINES: Readonly<Record<string, readonly string[]>> = {
   pig: ["That was fun, partner. Come back anytime!", "Yeehaw! Ride on back soon.", "Watch the fence on the way out, partner."],
   alfil: ["Good game! The Pyramid door stays open for you.", "The old elephant never forgets. Come back.", "Good game. Watch your step on the way out."],
   hopper: ["That was fun! Hop back soon, friend!", "Hop, hop, come back and play, friend!", "Chirp says bye! Come back and see us."],
-  smudgy: ["That was fun! Come back, I've got a new painting.", "Come back, I'll paint a new one for you.", "Bye bye! The paint's wet!"],
+  smudgy: ["That was fun! Come back, I've got a new painting.", "Next time, I'm painting your portrait.", "Bye bye! The paint's wet!"],
   moo: ["That was fun! Come back anytime! (Moo!)", "Bye, friend! Come back under the moon. (Moo!)", "Goodnight, moon. Come back soon. (Moo.)"],
   gardener: ["That was fun. Watch the flowers on your way out.", "Thanks for visiting. Come back in spring.", "Please step around the petunias!"],
   tiger: ["That was fun! Come back anytime, no roaring needed.", "Thanks, folks! Come back for the next show.", "Bye! Grab a balloon on your way out."],
-  folio: ["That was a good read. Come back for another draft.", "Good read. The next draft is always open.", "Come back when you want another page."],
+  folio: ["That was a good read. Come back for another draft.", "I'll save your page for you.", "Come back when you want another page."],
   timber: ["That was fun! Come back anytime, the sawdust is fresh.", "Thanks for stopping by. Sawdust's free!", "Come back, the workshop is always open."],
   dash: ["That was fun, bro. Come back anytime. No cap.", "Bye, fam! Come back, it's always a rush.", "Peace out, cuz. Don't be a stranger."],
   zebra: ["Good game, kid. Come back for fresh bread anytime.", "Thanks, kid. The bread's always warm.", "Come back, the back room's open. Knock first."],
   // (A placeholder for Eric, Nov 16.)
-  chandy: ["Good game. I'll keep you in my sights.", "Good game. I'll keep you in sight.", "Watch your back out there. I'll be looking."],
-  birdie: ["Good game! Next train leaves soon.", "Thanks for riding! Next train's soon.", "Watch the gap on the way out. Coo!"],
-  recluse: ["Good game. Come back and bring a better opening.", "Good game. Bring a better opening next time.", "Think about it. I'll be here."],
+  chandy: ["Good game. I'll keep you in my sights.", "Good game. You won't see me leave.", "Watch your back out there. I'll be looking."],
+  birdie: ["Good game! Next train leaves soon.", "Thanks for riding! Hold on to your ticket. Coo!", "Watch the gap on the way out. Coo!"],
+  recluse: ["Good game. Come back and bring a better opening.", "Study the endgame. Then come back.", "Think about it. I'll be here."],
   // (The Stranger, Nov 27: no building of his own; said wherever a town goodbye plays.)
-  stranger: ["Good game. I'll keep looking for the strongest.", "Good game. I'll keep searching for the strong.", "Farewell. Your world isn't finished with me."],
+  stranger: ["Good game. I'll keep looking for the strongest.", "Good game. I have more worlds to see.", "Farewell. Your world isn't finished with me."],
   // (The holiday dungeon's minions, Dec 17: said as you walk on after its match. dungeon/holiday/lines.ts.)
   ...MINION_GOODBYES,
   "abominable-snowman": ABOMINABLE_SNOWMAN_GOODBYES,

@@ -15,7 +15,7 @@ const state = (page: Page) => page.evaluate(() => (window as any).__dungeonToken
 const LINES = [
   "The storm turns most people back. I let it, because I don't care for visitors.",
   "I have watched chess played in every home in the world, for longer than anyone has kept count.",
-  "Nobody has ever walked back down this path with a win. Come closer and find out why.",
+  "Very few walk back down this path with a win. Come closer and find out why.",
 ];
 
 test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into his hands, he says three lines and his fight starts", async ({ page }) => {

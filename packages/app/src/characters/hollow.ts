@@ -1210,11 +1210,11 @@ export const HOLLOW_CAST_FROM: Pt = build(CAST_P).heart;
 export const HOLLOW_LINES: Partial<Record<Beat, readonly string[]>> = {
   entrance: ["Hollow is here.", "Did you leave a light on?", "I was always here.", "Hush now."],
   move: ["Mm.", "Quietly…", "Step by step.", "Into the dark."],
-  capture: ["Gone. Like you'll forget.", "Mine now.", "Swallowed.", "Into the void."],
+  capture: ["Gone. You'll forget it was here.", "Mine now.", "Swallowed.", "Into the void."],
   check: ["Check. Look closer.", "Your king can't hide.", "Check. Feel the cold?"],
   hurt: ["You'll pay for that.", "That… stung.", "I've been torn before."],
   thinking: ["Let it get darker…", "Shh…", "Patience…"],
-  smug: ["How do you like the dark?", "Lost already?", "Can you still see it?"],
+  smug: ["You're running out of light.", "Lost already?", "It only gets darker from here."],
   rattled: ["Too bright… too bright!", "No… not the light!", "I'm coming apart!"],
   defeat: ["The light… again…", "Remember me…", "Torn… apart…"],
   victory: ["Lights out. For good.", "Darkness wins.", "You forgot. They all do."],
@@ -1224,14 +1224,14 @@ export const HOLLOW_LINES: Partial<Record<Beat, readonly string[]>> = {
   claim: ["The dark side is mine.", "I'll take the dark.", "Black suits me."],
   ultimateWarn: ["It's getting dark…", "Feel it?", "The light is going…"],
   ultimate: ["It's time.", "Now it's dark.", "Close your eyes.", "Darkness, come to me."],
-  found: ["Hmph. You remembered.", "Lucky.", "Not bad… for now."],
+  found: ["Hmph. You remembered.", "Lucky.", "Not bad. The next is harder."],
   missed: ["Forgotten already?", "Forgetting costs.", "Wrong. So wrong."],
   // As each round opens: a taunt as short as this each time (the dock names the pieces).
   lightsFind: ["Do you remember?", "What did you see?", "Now show me where."],
-  lightsBack: ["Remember that.", "Lights on. For now.", "Keep your eyes open."],
+  lightsBack: ["Remember that.", "Lights on. Look quickly.", "Keep your eyes open."],
   // Lights out's verdict (Eric, Oct 10), as the lights come back: the crowd held the light, or he moves twice.
   lightsHeld: ["The light holds. For now.", "You remembered. This time.", "Hmph. The light holds."],
-  lightsFailed: ["You forgot. The dark moves twice.", "Forgotten. I move twice.", "The dark moves twice."],
+  lightsFailed: ["You forgot. The dark moves twice.", "You lost them. I move twice.", "Too many forgotten. My turn, twice."],
   // His attack on a king (the God King in his Last Stand; the crowd's king at his mate), as he lands beside it.
   kingAttack: ["Shh. Sleep now, little king.", "Into the dark with you.", "Lights out, little king."],
   championAttack: ["Lights out, little one.", "Hush. The dark has you now.", "Every light goes out now."],

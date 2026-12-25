@@ -84,7 +84,7 @@ export const BUNNY_LINES: ChampionLines = {
   // Answers to a boss's powers (champion-reacts.ts), each true of every power of its kind.
   tricked: [
     "Excuse me! That's cheating!",
-    "That was sneaky, and I had just tidied up.",
+    "That was sneaky, and I had just cleaned up.",
     "I'm telling on you!",
     "My ears went flat. That's not nice.",
     "You didn't even say please!",

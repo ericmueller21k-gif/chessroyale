@@ -296,7 +296,7 @@ describe("his lines", () => {
   it("are his builder's patter, the spec's among them, each short enough to read whole under the speech rule", () => {
     expect(SAWYER_LINES.entrance).toContain("Measure twice, cut once.");
     expect(SAWYER_LINES.split).toContain("Two for one!");
-    expect(SAWYER_LINES.ultimate).toContain("Timber!");
+    expect(SAWYER_LINES.ultimate).toContain("Watch it split!");
     expect(SAWYER_LINES.ultimateWarn).toContain("This board's getting renovated.");
     for (const [beat, lines] of Object.entries(SAWYER_LINES))
       for (const l of lines!) {

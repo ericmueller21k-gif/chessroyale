@@ -78,7 +78,7 @@ in `BOSS_ROSTER` (`packages/core/src/boss.ts`) that isn't admins-first or the Hi
   rounds: you find his pieces in the dark.
 - **Relationships:** none written yet.
 - **Voice (existing lines):** "Hollow is here." · "Did you leave a light on?" · "I was always here." · "Into the dark." ·
-  "Gone. Like you'll forget." · "Hush now."
+  "Gone. You'll forget it was here." · "Hush now."
 
 ### Big Boy (`bigboy`)
 
@@ -168,7 +168,7 @@ in `BOSS_ROSTER` (`packages/core/src/boss.ts`) that isn't admins-first or the Hi
   turns gold and flames flare round him; for five of his moves he plays at full strength, and the first of them ends with a flurry
   of five beams.
 - **Relationships:** the Moon is his best friend, and the Moon is the one who talks.
-- **Voice (existing lines):** "Hi! I'm Moo, best friend." · "I watched your farm. Let's play!" · "Moo, look! Little horses!" ·
+- **Voice (existing lines):** "This is Moo, my best friend!" · "I watched your farm. Let's play!" · "Moo, look! Little horses!" ·
   "Ooh, good one, Moo!" · "Easy does it, buddy."
 
 ### Puddles (`gardener`)
@@ -229,7 +229,7 @@ banter; the test in `packages/app/test/tower-banter.test.ts` will fail until it 
   a queen), and each finished piece is dropped onto an empty square of his half. *Gnaw* (ultimate): after a warning he plays his
   move, then gnaws one of your pawns, at random, and that makes scraps for his workshop.
 - **Relationships:** none written yet.
-- **Voice (existing lines):** "Hard hats on. We're building today." · "Measure twice, checkmate once." · "Got wood? I've got plenty." ·
+- **Voice (existing lines):** "Hard hats on. We're building today." · "I built this board. Now I'll win on it." · "Got wood? I've got plenty." ·
   "Square and level." · "Nice and plumb."
 
 ### Dash (`dash`)
@@ -272,7 +272,7 @@ banter; the test in `packages/app/test/tower-banter.test.ts` will fail until it 
   square is safe. A hit cracks your king, and a second hit loses the battle.
 - **Relationships:** none written yet.
 - **Voice (existing lines):** "You're already in my sights." · "Hold still. This won't take long." · "Hm. Missed that one." ·
-  "You moved. Rude." · "Breathe in. Breathe out."
+  "You moved. I noticed." · "Breathe in. Breathe out."
 
 ---
 

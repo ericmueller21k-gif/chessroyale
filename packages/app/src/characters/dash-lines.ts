@@ -29,7 +29,7 @@ export const DASH_LINES: Partial<Record<Beat, readonly string[]>> = {
   // (No seconds named: since Nov 26 the first Time Scramble is 5 s a move, the second 3 s; the banner says which.)
   ultimate: ["Short clock, cuz. Skrrt!", "Tick tock, my guy. Tick tock.", "Skrrt! Clock's ticking, bro.", "Hold up, watch the fast lane!"],
   flag: ["Too slow, cuz! I picked one for you.", "No cap, you need Cheetahs.", "Bro moved in flip-flops."],
-  victory: ["Too fast, bro! Built different!", "W! Big W! Hashtag no cap.", "W in the chat. Shoes are 20% off, broski."],
+  victory: ["Too fast, bro! Built different!", "W! Big W! Hashtag no cap.", "Too easy! Shoes are 20% off, broski."],
   defeat: ["GG, cuz. Lowkey you're goated.", "I'm cooked. Bro, I'm so cooked.", "Fam, I'm bronze in this game now."],
   // His attack on a king (the God King's Last Stand after your blunder, and his mate).
   kingAttack: ["Too slow, my guy! Swipe, swipe, swipe!", "Blunder tax, broski. Paid in full.", "Zoom zoom! That one's on you, cuz."],
