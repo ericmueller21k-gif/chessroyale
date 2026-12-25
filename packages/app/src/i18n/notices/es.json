@@ -44,8 +44,8 @@
   "notices.dropped": "Saliste del pueblo por inactividad",
   "notices.droppedAbout": "Pasaste un rato sin moverte. Vuelve cuando quieras.",
   "notices.okArrow": "▶ OK",
-  "notices.inCrates": "Está en las Cajas de tu inventario. {note}.",
-  "notices.inCratesLevel": "Está en las Cajas de tu inventario: mira ya lo que trae y ábrela en el nivel {n}. {note}.",
+  "notices.inCrates": "{note}.",
+  "notices.inCratesLevel": "Mira ya lo que trae y ábrela en el nivel {n}. {note}.",
   "notices.goToInventory": "▶ Ir al inventario",
   "notices.chatOff": "Tu chat está apagado",
   "notices.chatNote": "Un aviso sobre tu chat",
@@ -60,6 +60,7 @@
   "notices.offline": "No hay conexión con HunChess. Revisa tu conexión y reinténtalo.",
   "notices.accountFailed": "HunChess no pudo cargar tu cuenta. Vuelve a intentarlo.",
   "notices.friendsFailed": "HunChess no pudo cargar tus amigos. Vuelve a intentarlo.",
+  "notices.pageFailed": "HunChess no pudo cargar esta página. Vuelve a intentarlo.",
   "notices.trying": "Intentando…",
   "notices.chatAsk": "¿Activar el chat?",
   "notices.chatAskAbout": "En el chat escriben los jugadores. Filtramos odio e insultos, y puedes reportar a cualquiera tocando su nombre. Aun así, puede que veas cosas que no te gusten: chatea bajo tu propio riesgo. Puedes desactivar el chat cuando quieras en Ajustes.",
@@ -100,7 +101,9 @@
   "notices.crateThanks": "¡Gracias por probar el juego desde el principio!",
   "notices.notTradeable": "No se puede intercambiar",
   "notices.bothWaiting": "Te esperan una Welcome Crate y una Champion Capsule",
-  "notices.bothLocked": "La caja está en Cajas y la cápsula en Campeones. Las dos se abren en el nivel {n} y ninguna se puede intercambiar.",
-  "notices.bothWhere": "La caja está en Cajas y la cápsula en Campeones. Ninguna se puede intercambiar.",
-  "notices.noLobbyCode": "No encontramos ninguna sala con ese código."
+  "notices.bothLocked": "La cápsula está en Campeones. Las dos se abren en el nivel {n} y ninguna se puede intercambiar.",
+  "notices.bothWhere": "La cápsula está en Campeones. Ninguna de las dos se puede intercambiar.",
+  "notices.noLobbyCode": "No encontramos ninguna sala con ese código.",
+  "notices.notSent": "No se pudo enviar el reporte. Vuelve a intentarlo.",
+  "notices.notSentOffline": "No se pudo enviar el reporte. Revisa tu conexión y vuelve a intentarlo."
 }

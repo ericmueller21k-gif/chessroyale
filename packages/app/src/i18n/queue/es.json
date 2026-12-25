@@ -66,5 +66,6 @@
   "queue.findingOpponent": "Buscando rival",
   "queue.difficulty": "Nivel",
   "queue.stars": "Nivel: {n} de 5 estrellas",
-  "queue.hidePuzzles": "Ocultar"
+  "queue.hidePuzzles": "Ocultar",
+  "queue.squads": "Squads · 8 equipos de 4"
 }

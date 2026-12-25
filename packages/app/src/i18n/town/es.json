@@ -216,5 +216,7 @@
   "town.prizes": "Premios",
   "town.buyWith": "Comprar con {price}",
   "town.openNow": "Abrir ahora",
-  "town.later": "Luego"
+  "town.later": "Luego",
+  "town.botTag": "(bot)",
+  "town.mythicRide": "Montura mítica"
 }

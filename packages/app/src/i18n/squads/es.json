@@ -104,9 +104,9 @@
   "squads.chip": "Chip de tiempo",
   "squads.aChip": "un chip de tiempo",
   "squads.chipLine": "Tócalo en tu jugada: +{n} s para ella. Se guarda hasta usarlo; máximo {cap}.",
-  "squads.exitHomeBot": "Irás al inicio y un bot ocupa tu asiento.",
+  "squads.exitHomeBot": "Un bot ocupa tu asiento.",
   "squads.exitStands": "El resultado de tu equipo vale. Irás al inicio.",
-  "squads.exitResign": "Saldrás de la sala y cuenta como derrota. Un bot juega en tu asiento con {squad}.",
+  "squads.exitResign": "Cuenta como derrota. Un bot juega en tu asiento con {squad}.",
   "squads.suddenDeathAbout": "Muerte súbita: cada jugada en {n} s",
   "squads.suddenDeathShort": "MS",
   "squads.suddenDeath": "Muerte súbita",
@@ -192,6 +192,7 @@
   "squads.bracketDrawn": "El cuadro está listo",
   "squads.theVotes": "Los votos",
   "squads.noCratesToday": "Sin cajas: hoy ya jugaste las {n} salas con premio. Mañana hay más.",
+  "squads.noCratesHalf": "Sin premio de colocación: jugaste menos de la mitad de tus jugadas.",
   "squads.gotCrates": "Recibes {n} {n|caja|cajas}.",
   "squads.knockedOut": "Eliminado",
   "squads.watchBracket": "Ver el cuadro",
@@ -241,7 +242,7 @@
   "squads.armBlack": "Negras · {time}, ganan con tablas",
   "squads.armPicked": "Elegido: {side}",
   "squads.botPlaying": "Un bot juega en tu asiento",
-  "squads.botPlayingWhy": "Tras {n} jugadas seguidas sin mover, entró un bot para que tu equipo no quede con uno menos.",
+  "squads.botPlayingWhy": "Tras {n} jugadas seguidas sin mover, entró un bot.",
   "squads.takeSeatBack": "Recuperar mi asiento",
   "squads.waitingFor": "Esperando a {n} {n|jugador|jugadores}",
   "squads.turnOrder": "Orden de turnos",
@@ -330,5 +331,6 @@
   "squads.clockMoreMinutes": "Un reloj por equipo para el torneo (+{top} min por ronda). Los primeros {free} s de cada jugada son libres; cada jugada a tiempo suma {n} s. A cero, muerte súbita: cada jugada en {sd} s.",
   "squads.matchClockBullet": "Bullet {time} · +{n} s por jugada · máx. {max} s",
   "squads.matchClockBlitz": "Blitz {time} · +{n} s por jugada · máx. {max} s",
-  "squads.matchClockRapid": "Rapid {time} · +{n} s por jugada · máx. {max} s"
+  "squads.matchClockRapid": "Rapid {time} · +{n} s por jugada · máx. {max} s",
+  "squads.coins": "{n} monedas"
 }

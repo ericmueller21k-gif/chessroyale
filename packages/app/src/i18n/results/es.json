@@ -93,7 +93,7 @@
   "results.brilliants": "{n} jugadas brillantes:",
   "results.costMost": "Lo que más te costó",
   "results.everyMove": "Todas las jugadas ({n})",
-  "results.scoresAbout": "La puntuación compara tu jugada con la de todos los que eligieron ese turno. Los casos muy parejos se revisan con más profundidad antes de cada corte.",
+  "results.scoresAbout": "La puntuación compara tu jugada con la de todos los que eligieron ese turno.",
   "results.noMoveInTime": "No moviste a tiempo.",
   "results.youPlayed": "Jugaste {san}.",
   "results.hePlayed": "Jugó {san}.",

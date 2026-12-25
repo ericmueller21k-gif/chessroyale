@@ -25,6 +25,7 @@
   "crowd.coachScore": "Cuanto más te acercas a la mejor jugada, más puntúas.",
   "crowd.coachCut": "Los {n} últimos de cada bando salen tras la jugada {move}.",
   "crowd.oneVOneBanner": "¡1 V 1!",
+  "crowd.onTeam": "Tu equipo: {team}",
   "crowd.onExtraTime": "{name} está en tiempo extra.",
   "crowd.sideChoosing": "{side}: eligiendo.",
   "crowd.secsLeft": "quedan {n} s.",

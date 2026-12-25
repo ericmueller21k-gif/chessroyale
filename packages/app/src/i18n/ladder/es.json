@@ -8,6 +8,7 @@
   "ladder.firsts": "1.os",
   "ladder.record": "V – D",
   "ladder.list": "Tabla de la temporada {n}, {mode}",
+  "ladder.empty": "Aún no hay nadie en la Tabla.",
   "ladder.failed": "La tabla no cargó.",
   "ladder.yourPlace": "Tu puesto",
   "ladder.place": "Puesto {n}",

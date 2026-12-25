@@ -145,7 +145,7 @@
   "scoresheets.new": "Su cuenta empieza en 0 en tu próxima partida en línea.",
   "scoresheets.newGrand": "Ocupa los tres espacios, y sus cuentas empiezan en 0 en tu próxima partida en línea.",
   "scoresheets.anEtching": "un grabado",
-  "scoresheets.whichItem": "Tu {forge} está lista. ¿En qué objeto va?",
+  "scoresheets.whichItem": "¿En qué objeto la pones?",
   "scoresheets.full": "{item} está lleno. Elige uno para reemplazar.",
   "scoresheets.fullItem": "Tu objeto está lleno. Elige uno para reemplazar.",
   "scoresheets.goneOne": "El que reemplaces y su cuenta se pierden para siempre.",
@@ -155,7 +155,7 @@
   "scoresheets.later": "Luego",
   "scoresheets.replaceForge": "Reemplazar y forjar",
   "scoresheets.questDone": "¡Misión completa!",
-  "scoresheets.questGot": "Forjador: jugaste {n} {n|partida|partidas}. Esto es lo que recibiste:",
+  "scoresheets.questGot": "Forjador: jugaste {n} {n|partida|partidas}.",
   "scoresheets.xp": "{n} XP",
   "scoresheets.aForge": "Una Forja",
   "scoresheets.aForgeCrate": "Una Forge Crate",
@@ -164,5 +164,6 @@
   "scoresheets.popCaptures": "{etching}: CAPTURAS",
   "scoresheets.popChecks": "{etching}: JAQUES",
   "scoresheets.of": "Planilla de {name}",
-  "scoresheets.item": "Objeto"
+  "scoresheets.item": "Objeto",
+  "scoresheets.xpMark": "XP"
 }

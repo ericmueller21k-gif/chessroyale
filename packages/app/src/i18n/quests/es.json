@@ -48,7 +48,7 @@
   "quests.progress": "Progreso de {name}",
   "quests.streak": "Tu racha de días",
   "quests.streakShort": "Racha de días",
-  "quests.streakDays": "Racha de {n}",
+  "quests.streakDays": "Racha de {n} {n|día|días}",
   "quests.streakStart": "Empieza una racha hoy",
   "quests.streakHow": "Cómo funciona tu racha de días",
   "quests.daysPlayed": "{n} de {max} días jugados",
@@ -69,6 +69,6 @@
   "quests.streakPaysKey": "Cada día da +{n} XP y una caja. El día 3 de cada semana de tu racha suma una llave de caja.",
   "quests.streakPaysBoth": "Cada día da +{n} XP y una caja. El día 3 de cada semana de tu racha suma una llave de caja, y el día 7, una caja de jefe que tú eliges.",
   "quests.streakFewCoins": "Una partida que da pocas monedas, como las de bots, mantiene tu racha, pero la llave o la caja de jefe llega con otra partida que dé todas las monedas.",
-  "quests.streakMiss": "Puedes faltar un día de cada 7 sin perder tu racha. Si faltas un segundo día en esos 7, o dos días seguidos, vuelve a empezar.",
+  "quests.streakMiss": "Puedes faltar un día de cada 7 sin perder tu racha. Si faltas un segundo día en esos 7, vuelve a empezar.",
   "quests.streakTurns": "El nuevo día empieza a las {time}, tu hora."
 }
