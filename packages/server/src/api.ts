@@ -301,7 +301,7 @@ async function callerMaySend(env: AccountEnv, request: Request, what: "code" | "
   return (await env.SIGNIN_LIMIT.limit({ key: `${what}:${ip}` }).catch(() => ({ success: true }))).success;
 }
 
-/** Online play needs a signed-in account once a way to sign in is set up (guests play solo against bots). */
+/** Online play needs a signed-in account once a way to sign in is set up (guests can only play the bosses). */
 export const signInRequired = (env: AccountEnv) => !!((env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) || env.RESEND_API_KEY);
 export { isSignedIn };
 export const SIGN_IN_TO_PLAY = "Sign in to play online. Guests can only play the bosses.";

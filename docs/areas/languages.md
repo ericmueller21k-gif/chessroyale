@@ -81,6 +81,7 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   beside it moves (a neighbor with words of its own may be wider or narrower as they are, on its line and still starting, centered or ending there). It also lists the texts that run long (below),
   each with whether a screen it measures showed it. A pull request that changes only languages' own files measures those languages
   (`E2E_LANGS`, set by `ci-select.mjs`); main measures all of them.
+  Its pages say they're an iPhone at every size: a text another device words differently (Settings' Install note) needs its own entry.
 - `packages/app/test/i18n.test.ts`: in every folder, each file has English's keys only, the same placeholders and its language's number of
   counted forms. In `i18n/`, a text missing from any of the five languages fails, so whoever adds or rewords an English text adds its five
   translations in the same change. The tutorials' lines, the Handbook's sections, the legal pages, characters' speech and the admin pages
