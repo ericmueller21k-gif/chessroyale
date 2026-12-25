@@ -6463,6 +6463,8 @@ export const SIGN_IN = {
   wrongPerDay: 10,
   longLength: 10,
   sendsPerIpMinute: 5,
+  /** Turnstile's check hasn't said anything this long after it started (app TurnstileCheck.tsx): the box says it couldn't check the browser. */
+  checkWaitMs: 15_000,
   /** Getting an account back by an email typed at sign-up and never confirmed (server typed-emails.ts): how long the username is asked for, and an address's wrong ones a day. */
   claimMinutes: 10,
   claimWrongPerDay: 10,
