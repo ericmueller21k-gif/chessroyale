@@ -53,5 +53,9 @@
   "trades.acceptGift": "Aceitar presente",
   "trades.sendGift": "Enviar presente",
   "trades.confirm": "Confirmar troca",
-  "trades.tooMany": "Uma troca leva até {n} {n|item|itens} de cada lado."
+  "trades.tooMany": "Uma troca leva até {n} {n|item|itens} de cada lado.",
+  "trades.checkFull": "Você recebeu {n} {n|item|itens} nesta semana. Para continuar, peça um código por email.",
+  "trades.checkWith": "Com esta troca, são {n} {n|item|itens} na semana. Para continuar, peça um código por email.",
+  "trades.checkSent": "Enviamos um código por email. Ele vale {n} {n|minuto|minutos}.",
+  "trades.checkDone": "Obrigado, você pode continuar trocando."
 }

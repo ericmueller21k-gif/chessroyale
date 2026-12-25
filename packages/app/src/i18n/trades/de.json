@@ -53,5 +53,9 @@
   "trades.acceptGift": "Geschenk annehmen",
   "trades.sendGift": "Geschenk senden",
   "trades.confirm": "Tausch bestätigen",
-  "trades.tooMany": "In einen Tausch passen bis zu {n} {n|Item|Items} pro Seite."
+  "trades.tooMany": "In einen Tausch passen bis zu {n} {n|Item|Items} pro Seite.",
+  "trades.checkFull": "Du hast diese Woche {n} {n|Item|Items} bekommen. Zum Tauschen mailen wir dir einen Code.",
+  "trades.checkWith": "Mit diesem Tausch: {n} {n|Item|Items} diese Woche. Zum Tauschen mailen wir dir einen Code.",
+  "trades.checkSent": "Wir haben dir einen Code gemailt. Er gilt {n} {n|Minute|Minuten}.",
+  "trades.checkDone": "Danke, du kannst weiter tauschen."
 }

@@ -64,6 +64,7 @@
   "signin.up.pickFirst": "Choisissez un pseudo pour vous connecter. Votre nom actuel ne peut pas servir à cela.",
   "signin.confirm.title": "Confirmez votre e-mail",
   "signin.confirm.why": "Un e-mail confirmé vous redonne accès si vous oubliez le mot de passe et ouvre le 1 v 1 classé.",
+  "signin.confirm.whyTrades": "Un e-mail confirmé vous redonne accès si vous oubliez le mot de passe et ouvre le 1 v 1 classé et les échanges entre amis.",
   "signin.confirm.checkStuck": "Impossible de vérifier votre navigateur. Rechargez la page et réessayez.",
   "signin.confirm.sent": "Nous vous avons envoyé un code. Entrez-le ici.",
   "signin.confirm.has": "Ce compte a déjà un e-mail confirmé.",

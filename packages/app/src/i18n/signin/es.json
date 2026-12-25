@@ -64,6 +64,7 @@
   "signin.up.pickFirst": "Elige un usuario para entrar. Tu nombre actual no sirve para eso.",
   "signin.confirm.title": "Confirma tu email",
   "signin.confirm.why": "Con un email confirmado puedes entrar si olvidas la contraseña y jugar 1 v 1 clasificatorio.",
+  "signin.confirm.whyTrades": "Con un email confirmado puedes entrar si olvidas la contraseña, jugar 1 v 1 clasificatorio e intercambiar con amigos.",
   "signin.confirm.checkStuck": "No pudimos comprobar tu navegador. Recarga la página y vuelve a intentarlo.",
   "signin.confirm.sent": "Te enviamos un código. Escríbelo aquí.",
   "signin.confirm.has": "Esta cuenta ya tiene un email confirmado.",

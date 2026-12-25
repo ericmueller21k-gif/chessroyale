@@ -53,5 +53,9 @@
   "trades.acceptGift": "Accepter le cadeau",
   "trades.sendGift": "Envoyer",
   "trades.confirm": "Confirmer l'échange",
-  "trades.tooMany": "Un échange contient au plus {n} {n|objet|objets} de chaque côté."
+  "trades.tooMany": "Un échange contient au plus {n} {n|objet|objets} de chaque côté.",
+  "trades.checkFull": "{n} {n|objet reçu|objets reçus} cette semaine. Pour continuer, demandez un code par e-mail.",
+  "trades.checkWith": "Cela ferait {n} {n|objet|objets} cette semaine. Pour continuer, demandez un code par e-mail.",
+  "trades.checkSent": "Code envoyé par e-mail. Il est valable {n} {n|minute|minutes}.",
+  "trades.checkDone": "Merci, vous pouvez continuer à échanger."
 }

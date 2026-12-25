@@ -64,6 +64,7 @@
   "signin.up.pickFirst": "Wähle einen Nutzernamen zum Anmelden. Dein jetziger Name geht dafür nicht.",
   "signin.confirm.title": "Bestätige deine E-Mail",
   "signin.confirm.why": "Bestätigt hilft sie, wenn du dein Passwort vergisst, und schaltet gewertetes 1 v 1 frei.",
+  "signin.confirm.whyTrades": "Bestätigt hilft sie, wenn du dein Passwort vergisst, und schaltet gewertetes 1 v 1 und Tausche mit Freunden frei.",
   "signin.confirm.checkStuck": "Wir konnten deinen Browser nicht prüfen. Lade die Seite neu und versuch es nochmal.",
   "signin.confirm.sent": "Wir haben dir einen Code geschickt. Gib ihn hier ein.",
   "signin.confirm.has": "Dieses Konto hat schon eine bestätigte E-Mail.",
