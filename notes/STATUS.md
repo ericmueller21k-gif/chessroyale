@@ -1818,6 +1818,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   small sign-in change: in `codeCheck` (TurnstileCheck.tsx) `said` also needs `!code.ready`, so "Reload the page" never shows over a code that would work.
   **Trade check** (c7ffbc076): delta read passed, nothing blocks. Accepted: after a failed send a reopened card says "We sent a code" for up to 30 s. Next: once
   #1838 is merged, its author (session_01JuCWRs1ic9CAtvob3dcFb1) merges main (keep both lines in `signin/en.json`), then PR with `full-e2e`.
+- **Dec 25, 20:35Z.** **#1838 merged (ce63402b9) and LIVE**: board 228 at Eric's phone size with Turnstile on; told Eric. He was asked to make a test account on
+  his phone in a private tab (proves the secret key, and answers the keyboard question). Main on 72739d0a7: clean (2,162). Main on ce63402b9: running.
+  Next PR (my branch, 6a8ad3774): a party's floor that comes as you leave the tower; caught by #1838's one retry. Trade check's author merges main now, then
+  sends the sha: PR with `full-e2e`.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
