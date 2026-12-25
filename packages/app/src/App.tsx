@@ -68,7 +68,7 @@ import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
 import { handbookPathOf, leaveLink } from "./handbook/route.ts";
-import { useMedia } from "./components/QuickChat.tsx";
+import { useMedia, WIDE } from "./components/QuickChat.tsx";
 import { LobbyChat } from "./components/LobbyChat.tsx";
 import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
@@ -131,8 +131,13 @@ const SquadsScreen = game.screen("SquadsScreen");
 const DashTap = game.screen("DashTap", null);
 const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
-/** A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). */
+/**
+ * A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). Drawn only in a window
+ * with its column (styles.css, .tower-side): a phone has its own list under the board, and drew this one too, out of sight (Dec 24).
+ */
 const SideTower = worded(({ match }: { match: GameView }) => {
+  const wide = useMedia(WIDE);
+  if (!wide) return null;
   const v = towerView(match);
   return (
     <>
@@ -1082,7 +1087,7 @@ export function App() {
    * interrupted one is never a loss. Its result's Home goes back to the search's stage; its Play again is another random boss.
    */
   const bossWaitRef = useRef(false);
-  /** Into a ranked game (from the queue, or `back`: from a link to it). Found while you browse: a sound and a buzz, then the stage. */
+  /** Into a ranked game (from the queue, or `back`: your own, from a link to it or a PLAY that opened it). Found while you browse: a sound and a buzz, then the stage. */
   const joinDuel = (code: string, back = false) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
@@ -1163,7 +1168,7 @@ export function App() {
     const q = new DuelQueue(resume);
     q.subscribe(() => {
       const s = q.state;
-      if (s.kind === "found") joinDuel(s.code);
+      if (s.kind === "found") joinDuel(s.code, s.back);
       else if (s.kind === "refused" && s.banned) {
         setDuelQueue(null);
         setDuelAway(false);
@@ -1238,7 +1243,7 @@ export function App() {
       if (s.kind === "found") {
         duelTown.current = seat;
         setTownSearch(null);
-        joinDuel(s.code);
+        joinDuel(s.code, s.back);
       } else if (s.kind === "refused" && s.banned) {
         setTownSearch(null);
         setDuelQueue(null);

@@ -72,8 +72,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   `ranked1v1-default` (and a test's `?pool=`). The first ask reads the player on the server (`duelEntrant`: the
   account's name through the name filter, the locker's look, the rank, the hidden rating) and makes a ticket; one ticket
   per account (a second tab or device is the same ticket, also while it's being seated, and an account never meets
-  itself; Dec 3: while the account's last game is still open, a first ask is refused with "You're already in a 1 v 1 game. Finish it
-  before you start another one.", [matchmaking.md](matchmaking.md); the very search it was paired on, its answer lost, is given it again, `pairedBy`). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
+  itself; Dec 3: while the account's last game is still open, a first ask is never put in line: since Dec 24 it's answered with that game,
+  so PLAY on any device goes back into it, [matchmaking.md](matchmaking.md)). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
   until paired, then `{ code }`. Pairs: the longest wait first, with the closest hidden rating within
   `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of the two deviations (as they
   stand that day), at most `maxRange` (`RANKED_1V1.match`: 100, +10 a second, +1 × deviation, 1000; so two players in
@@ -225,7 +225,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   silent socket", `duel-do.test.ts` "heartbeat", the same e2e). Since Dec 21 all this is `link.ts` (`MatchLink`), the 50 v 50's and Squads' too, and it tries at once when the browser is back online or the page comes back; after `DUEL_LINK.quickTries` tries in a row (about 30 s) they come up to 8 s apart (Dec 22). **Pressed as it drops** (Dec 24,
   [decision](../decisions/2026-12-24-pressed-offline.md)): a vote pick, Resign, a draw offer or its answer goes again once it's back
   (`askAgain`; an offer only if one may still be made), Resign after the screen has gone too (`partingWord`), and a search's ask unanswered
-  for `askMs` is made again (at most `askMaxMs`); coming back in first takes the Resign back (tests: `duel-drops.test.ts`, `parting-word.test.ts`). No lag compensation: the server times each move as it
+  for `askMs` is made again (at most `askMaxMs`); a Resign stands even if you come back in first (tests: `duel-drops.test.ts`, `parting-word.test.ts`). No lag compensation: the server times each move as it
   arrives. **Premoves** (chess.com's, the board's own: [board.md](board.md), "Arrows, highlights and premoves"): sent as
   an ordinary move the moment your turn shows, so the clock charges one the time from your opponent's move reaching the
   server to yours reaching it, about a round trip (chess.com charges 0.1 s); the bot game, on the device, about a frame.
@@ -245,7 +245,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
       gone (within the grace too): the one it's about; both gone: nobody (a server that dropped both looks the same). Before
       the game began (still waiting for both), Abort is the presser's. The queue's Cancel (`DuelGame.abandon` → the room's
       `cancelled`) is nobody's only from a player who never connected to the game (`seen`) and wasn't told of it (`delivered`: the code,
-      or the town seating them; Dec 3, as a no-show); otherwise it's their Abort or Resign;
+      or the town seating them; Dec 3, as a no-show); from one who is in the game now it changes nothing (Dec 24); otherwise it's their Abort or Resign;
     - a **leave** (after): resigning before your `quickResignMoves`th move (3), or a flag while you were gone and your
       opponent wasn't (abandoning: in 1 v 1 your clock is the hold). A flag that's a draw isn't one;
   - **What it costs** (`recordDuel`, `recordDodges` in `server/src/ranked.ts`): a dodge: no hidden-rating change, the game

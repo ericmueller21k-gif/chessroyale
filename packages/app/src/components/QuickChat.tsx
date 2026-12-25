@@ -27,7 +27,7 @@ import { media } from "../media";
  */
 
 /** The computer's frame: the leaderboard moves to the side, and chat gets the column beside the board. */
-const WIDE = "(min-width: 1100px) and (min-height: 600px)";
+export const WIDE = "(min-width: 1100px) and (min-height: 600px)";
 /** Big screens (900 px+): phrases wrap in their groups instead of scrolling in a row. */
 const ROOMY = "(min-width: 900px) and (min-height: 600px)";
 /** The phone's locked screen (styles.css: one screen, the middle box and the scoreboard under it). */

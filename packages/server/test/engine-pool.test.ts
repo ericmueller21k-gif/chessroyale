@@ -240,11 +240,13 @@ describe("every queue sends a pooled account to the pool's own (from the account
     const engines: boolean[] = [];
     const duels: { info?: Record<string, unknown>; recheck?: { pool?: boolean } }[] = [];
     const parties: { queue: string; pool?: string }[] = [];
+    /** The account's game that's still open, as the 1 v 1's queue would say. */
+    const open: { code: string | null } = { code: null };
     const MATCHMAKER = {
       idFromName: (n: string) => n,
       get: (n: string) => ({
         next: async (_o: unknown, _f: unknown, opts?: { engine?: boolean }) => (names.push(n), engines.push(!!opts?.engine), { code: "ABCDE" }),
-        duelNext: async (_t: unknown, info?: Record<string, unknown>, recheck?: { pool?: boolean }) => (names.push(n), duels.push({ info, recheck }), { searching: true, ticket: "ticket-0001", waitedMs: 0 }),
+        duelNext: async (_t: unknown, info?: Record<string, unknown>, recheck?: { pool?: boolean }) => (names.push(n), duels.push({ info, recheck }), open.code ? { playing: open.code } : { searching: true, ticket: "ticket-0001", waitedMs: 0 }),
         cancel: async () => (names.push(n), {}),
       }),
     };
@@ -261,7 +263,7 @@ describe("every queue sends a pooled account to the pool's own (from the account
       const res = await worker.fetch(new Request(`https://hunchess.test${path}`, { method: "POST", headers: { cookie: await cookie(u), "cf-connecting-ip": `10.2.0.${++ip}` } }), env as never, ctx);
       return { status: res.status, body: (await res.json()) as Record<string, unknown>, names: [...names], engines: [...engines], duels: [...duels] };
     };
-    return { sql, cheat, honest, post, parties };
+    return { sql, cheat, honest, post, parties, open };
   }
 
   it("50 v 50 and Boss Battle online (Default and Bots off), Squads alone and 1 v 1 (one queue, the pool on the ticket; its Cancel asks both queues); the answers look the same", async () => {
@@ -301,6 +303,12 @@ describe("every queue sends a pooled account to the pool's own (from the account
     // Released: back in the usual queues.
     await decide(w.sql, w.cheat.id, "release", "admin:eric@example.com", "", Date.now());
     expect((await w.post(w.cheat, "/api/play")).names).toEqual(["crowd-default"]);
+  });
+
+  it("ranked 1 v 1's PLAY with your game still on, from another device: into that game, pooled or not", async () => {
+    const w = await world();
+    w.open.code = "ABCDE";
+    for (const u of [w.honest, w.cheat]) expect(await w.post(u, "/api/1v1/play")).toMatchObject({ status: 200, body: { code: "ABCDE", back: true } });
   });
 
   it("a Squads party is made with both queues; it queues in the pool's when any member is pooled", async () => {

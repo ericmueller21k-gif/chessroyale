@@ -170,7 +170,7 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
     const real = m.standings.bind(m);
     m.standings = () => real().map((s: any, i: number) => ({ ...s, rating: [1942, 1888][i], powerUps: [0, 10][i] }));
   });
-  // (Drawn with these first: until then the two real ratings can be the same, a flame on each.)
+  // (Drawn with these first. One list on a phone: the computer's, beside the board, was drawn too, out of sight, its own flame in it.)
   await expect(ann.page.locator(".tower-row .t-elo.top")).toHaveText(["1942"]);
   await expect(ann.page.locator(".tower-row .t-elo.top .glyph-fire")).toBeVisible();
   const list = await ann.page.evaluate(() => {
@@ -179,11 +179,17 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
       r.selectNodeContents(e);
       return r.getBoundingClientRect();
     };
-    return [...document.querySelectorAll(".tower-rows .tower-row")].filter((row) => row.getClientRects().length).map((row) => ({ rating: box(row.querySelector(".t-elo")!).right, pu: box(row.querySelector(".t-pu")!).left }));
+    return [...document.querySelectorAll(".tower-rows .tower-row")].map((row) => ({ rating: box(row.querySelector(".t-elo")!).right, pu: box(row.querySelector(".t-pu")!).left }));
   });
   expect(list).toHaveLength(2);
   for (const r of list) expect(r.pu - r.rating, "between the rating and the power-ups").toBeGreaterThanOrEqual(4);
   expect(Math.abs(list[0]!.rating - list[1]!.rating), "the ratings' right edges in one line").toBeLessThanOrEqual(0.5);
+  // (A tablet turned on its side has the computer's list beside the board, and upright again it's gone.)
+  await ann.page.setViewportSize({ width: 1180, height: 820 });
+  await expect(ann.page.locator(".tower-side .tower-row")).toHaveCount(2);
+  await expect(ann.page.locator(".tower-side .tower-row").first()).toBeVisible();
+  await ann.page.setViewportSize({ width: 390, height: 844 });
+  await expect(ann.page.locator(".tower-side .tower-row")).toHaveCount(0);
   await ann.page.evaluate(() => delete (window as any).match.standings);
   await ann.page.setViewportSize(size);
 

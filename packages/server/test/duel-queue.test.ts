@@ -523,6 +523,18 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     expect(D.made.size).toBe(1);
   });
 
+  it("answered with the account's open game, a new search has it for its own: the Cancel of the search it was found by, still on its way, ends nothing; and the game hears she was told of it", async () => {
+    const D = duels();
+    const mm = matchmaker(D.ns);
+    const ann = await mm.duelNext(null, nth("ann", 1));
+    const bob = await mm.duelNext(null, nth("bob", 1, "tab-two"));
+    const game = (bob as { code: string }).code;
+    expect(D.told).toEqual([`${game}:bob`]);
+    expect(await mm.duelNext(null, nth("ann", 2))).toEqual({ playing: game });
+    expect(D.told).toEqual([`${game}:bob`, `${game}:ann`]);
+    expect(await mm.cancel(ticketOf(ann), { tab: "tab-one", n: 1 })).toEqual({});
+  });
+
   it("one game at a time survives an eviction or a deploy (#1195's review, S1 and its probe A): the open game is in the object's storage", async () => {
     const D = duels();
     const store = new Map<string, unknown>();

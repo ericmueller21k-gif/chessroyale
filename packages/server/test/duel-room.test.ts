@@ -260,7 +260,7 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
     expect(r.record.conduct).toEqual({ b: "dodge" });
     expect(r.core().takeFinished()).toMatchObject({ result: "aborted", reason: "abort", conduct: { b: "dodge" } });
   });
-  it("the queue's Cancel from a player who saw the game is their own Abort or Resign: waiting, the versus moment and vote, after moves", () => {
+  it("the queue's Cancel from a player who saw the game and has gone is their own Abort or Resign: waiting, the versus moment and vote, after moves", () => {
     // Waiting: Black connected (and left again) before White came: Black's dodge.
     const waiting = room();
     waiting.come("b");
@@ -272,6 +272,7 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
     for (const t of [T0 + 100, T0 + VERSUS + 100]) {
       const r = started();
       r.set(t);
+      r.go("w");
       r.core().cancelled("w");
       expect(r.core().takeFinished()).toMatchObject({ result: "aborted", reason: "abort", conduct: { w: "dodge" } });
     }
@@ -279,11 +280,26 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
     const moved = playing();
     moved.send("w", { t: "move", uci: "e2e4", ply: 0 });
     moved.send("b", { t: "move", uci: "e7e5", ply: 1 });
+    moved.go("w");
     moved.core().cancelled("w");
     expect(moved.core().takeFinished()).toMatchObject({ result: "0-1", reason: "resign", conduct: { w: "leave" } });
     // A Cancel once it's over changes nothing.
     moved.core().cancelled("b");
     expect(moved.core().end).toMatchObject({ result: "0-1", by: "w" });
+  });
+  it("the queue's Cancel for a player who is in the game (on another device, Dec 24) changes nothing: waiting, the vote, after moves", () => {
+    const waiting = room();
+    waiting.come("b");
+    const vote = started();
+    vote.set(T0 + VERSUS + 100);
+    const moved = playing();
+    moved.send("w", { t: "move", uci: "e2e4", ply: 0 });
+    for (const [r, c] of [[waiting, "b"], [vote, "w"], [moved, "w"]] as const) {
+      r.core().cancelled(c);
+      expect(r.core().end).toBeNull();
+      expect(r.record.conduct ?? {}).toEqual({});
+      expect(r.record.excused).toBeUndefined();
+    }
   });
   it("resigning before your 3rd move: a leave, recorded with the loss; from it, a plain loss", () => {
     const r = playing();

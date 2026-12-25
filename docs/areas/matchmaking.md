@@ -96,8 +96,9 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   account's latest game (`QueueCore.playingOf`, three hours at most; kept in the object's storage too, `playing:<uid>`, and read back as
   it starts, so an eviction or a deploy forgets nothing: #1195's review, S1), and a first ask while that game is open (another tab or device;
   `DuelGame.status`, not "over") is answered `playing`, never put in line; so is one whose account was seated in a newer game while the
-  old one was asked (two devices at once; #1195's delta review, nit 1). The Worker answers 409 with `ALREADY_PLAYING`, which the app
-  shows as the search's refusal.
+  old one was asked (two devices at once; #1195's delta review, nit 1). The Worker answers `{ code, back: true }`, as Auto Chess's,
+  and the app goes back into that game (Dec 24, [decision](../decisions/2026-12-24-back-into-your-1v1.md)). The game is told (`delivered`), and is then
+  that search's (`joinPlaying`): an older search's Cancel still on its way ends nothing.
 - **Ranking today** (other modes) is the rating on your profile (its rank, chart and "Top N%"). A match
   counts for ranking only if at least `RANKING.rankedMinHumanShare` (30%) of its seats are real players
   (`isRankedMatch`; 30 of a 50 v 50's 100, 15 of a raid's 50). Solo and practice never count (only `online = 1`
