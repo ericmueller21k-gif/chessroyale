@@ -15,9 +15,10 @@ Eric's notes of Dec 26, evening, from playing on his iPhone.
 - `handbook.test.ts`: "never names the Hidden Boss" → never tells of him; bosses won are told of only when unlocked.
 - `account-data.test.ts`, `permissions-table.ts`: the new column and route. `account-load.test.ts`: a save that failed goes back, for the puzzles too.
 - `champion-words`, `champions`, `refused`, `boss-told`, `tutorial-duel`, `battle-tower.spec.ts:1248`: the new words and picks.
+- `dock-words.test.ts`: four pinned lines say "Your champion" for "The God King"/"The God Queen".
 - Added: `hide-puzzles.test.ts`; `body-height.test.ts` (soles); `boss-side.spec.ts` (the feet within 3 px, added to a guard, nothing removed); `stranger.spec.ts` (the button off in the storm).
 
-Full lane (a stored column), with an independent review. Decisions: `2026-12-26-hide-puzzles-whole.md`, `-feet-storm-handbook.md`, `-tutorial-notes-words-and-boards.md`, `-anticheat-acts.md`.
+Full lane (a stored column), with an independent review. It found five problems, each fixed with a check: a Hide puzzles save that fails, the last account's bosses in the Handbook after signing out, the Handbook moving as those lines arrive, the versus moment during a failed save, and your pawn's feet on tower floors' end pages. Decisions: `2026-12-26-hide-puzzles-whole.md`, `-feet-storm-handbook.md`, `-tutorial-notes-words-and-boards.md`, `-anticheat-acts.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
