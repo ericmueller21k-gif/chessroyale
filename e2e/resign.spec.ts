@@ -1,5 +1,5 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
-import { named, test, bossAloneFromHome, endGaps, openBossRaid, pickMode, startBotLevel } from "./helpers.ts";
+import { named, test, asSignedIn, bossAloneFromHome, createLobbyFromHome, endGaps, openBossRaid, openPlayWithFriends, pickMode, startBotLevel } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 
 /**
@@ -308,4 +308,74 @@ test("online boss raid: one resigns, a bot takes the seat, the other plays on (a
   await expect.poll(() => b.evaluate((k) => (window as any).match.key !== k, key), { timeout: 120_000, intervals: [1000] }).toBe(true);
   expect(await phase(b)).not.toBe("results");
   expect(await b.evaluate(() => (window as any).match.isHost)).toBe(true);
+});
+
+test("cut from an online 50 v 50, then Leave: the confirm says what you earned comes when the match ends, and home shows it once it's paid", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await page.goto("/");
+  await asSignedIn(page);
+  // (A lobby of one with bots where you never pick, so an early cut takes you: crowd.spec's. `xpgame`: it pays as a game of 12 minutes.)
+  await page.goto("/?debug&pace=quick&mode=crowd&format=team&rounds=1&clock=4&afk=0&xpgame=12");
+  await createLobbyFromHome(page);
+  await page.getByRole("button", { name: /Start with 1 player/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.youOut === true), { timeout: 3 * 60_000, intervals: [200] }).toBe(true);
+  const place = (await page.locator(".crowd-cut .co-title").textContent())!.replace("You're out: ", "");
+  const confirm = await openConfirm(page, /^Leave the match\?$/, /^You're already out, so your result stands\. You'll go home, and anything you earned will come when the match ends\.$/);
+  await confirm.getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  // (Nobody is left in the match, so it ends at once and pays; home asks 10 s after you left.)
+  const card = page.getByRole("dialog", { name: "50 v 50 finished" });
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card).toContainText(`You finished ${place}.`);
+  await expect(card).toContainText(/You earned [\d,]+ XP and \d+ coins?\./);
+  await expect(card.getByRole("button")).toHaveText(["OK"]);
+  await card.getByRole("button", { name: "OK" }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("a cut 50 v 50's reward on home: asked for until it's there, never over a window you opened, and shown once", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/");
+  await asSignedIn(page);
+  const left = (at: number) => page.evaluate((c) => localStorage.setItem("hunchess.cutLeave", JSON.stringify(c)), { code: "ABCDE", place: 84, of: 100, at });
+  let paid = false;
+  let asks = 0;
+  await page.route("**/api/xp?game=ABCDE*", (r) => {
+    asks++;
+    const rewards = { crate: "winter-1", daily: 1, crates: 0, keys: 1, bossPicks: 0, levels: [2] };
+    return r.fulfill({ json: { xp: paid ? { before: 400, after: 720, levelBefore: 1, levelAfter: 2, parts: [{ label: "12 min", xp: 120 }, { label: "Daily reward", xp: 200 }], rewards } : null } });
+  });
+  const card = page.getByRole("dialog", { name: "50 v 50 finished" });
+  // Not paid yet: asked once, and not again on the next visit to home for a minute.
+  await left(Date.now() - 60_000);
+  await page.reload();
+  await expect.poll(() => asks, { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(1_500);
+  expect(asks).toBe(1);
+  await expect(card).toHaveCount(0);
+  // Paid, with Play with friends open as home would ask: it waits, then comes once the window is closed.
+  paid = true;
+  await left(Date.now());
+  await page.reload();
+  await openPlayWithFriends(page);
+  await page.waitForTimeout(11_000);
+  expect(asks, "never asked under a window").toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(card).toContainText(/You left this match at \d+:\d\d [AP]M on [A-Z][a-z]{2} \d+\./);
+  await expect(card).toContainText("You finished 84th of 100.");
+  await expect(card).toContainText("You earned 320 XP.");
+  await card.getByRole("button", { name: "OK" }).click();
+  await expect(card).toHaveCount(0);
+  // Never again: it's off the device.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await page.waitForTimeout(1_500);
+  await expect(card).toHaveCount(0);
+  expect(asks).toBe(2);
+  // Back two days later (Eric, Dec 26): told then, with the day it was left.
+  const at = Date.now() - 2 * 86_400_000;
+  const day = await page.evaluate((x) => new Date(x).toLocaleString("en-US", { month: "short", day: "numeric" }), at);
+  await left(at);
+  await page.reload();
+  await expect(card).toContainText(`on ${day}.`, { timeout: 15_000 });
 });

@@ -15,7 +15,7 @@ import { account } from "./account.ts";
  */
 export const GAMES_KEY = "hunchess.gamesFinished";
 
-export type HomePopup = "welcome" | "quests" | "cup" | "forger";
+export type HomePopup = "welcome" | "quests" | "cup" | "forger" | "cut";
 
 let here = 0;
 
@@ -58,8 +58,11 @@ export function startHomeVisit(): void {
 
 /** Whether `id` may open by itself now: after a first finished game, and only if no other pop-up opened by itself this visit. */
 export function popupFree(id: HomePopup): boolean {
-  return hasFinishedGame() && (owner?.visit !== visit || owner.id === id);
+  return hasFinishedGame() && popupVisitFree(id);
 }
+
+/** Whether no other pop-up opened by itself this visit (a match's reward, itself a finished game's, asks this alone: cut-reward.ts). */
+export const popupVisitFree = (id: HomePopup): boolean => owner?.visit !== visit || owner.id === id;
 
 /** `id` opened by itself: it has this visit. */
 export function takePopup(id: HomePopup): void {
