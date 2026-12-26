@@ -9,8 +9,8 @@ quick, but show everything".
   themselves, take with the pawn, and the queen is better.
 - **The score and the list are explained after that move.** On move 1 a small loss costs nothing (`OPENING_ALLOWANCE`), so the whole team
   scores 0 and shares 1st..
-- **The whole list:** a phone opens it with your tap, a computer has it beside the board. Then your place, the places your pick moved you up
+- **The whole list:** a phone opens it with your tap, a computer has it beside the board. Then your place, how far your pick moved you up
   (17th to 5th), and the streak's flame on the teammate in 1st. Every number comes from the match or the settings; the seed was picked so
   it has them.
 - **Left out, to keep it quick:** the list's other columns and the finer scoring rules.
-- A real 50 v 50 and its votes are unchanged.
+- A real 50 v 50 is unchanged.
