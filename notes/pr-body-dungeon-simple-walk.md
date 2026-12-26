@@ -18,7 +18,7 @@
 
 **Checks**
 - New: `dungeon-run.test.ts` (every minion stands in the only way, a run ends where he first sees you, the loss rule, an old run) and `e2e/dungeon-run.spec.ts` (tap, key, held arrow, reload, a fight lost, a fight won), which passed on phone and computer.
-- Local: typecheck; 1,587 unit tests; the dungeon specs except `dungeon-save` on the phone; the token walk on both; the town's arrows and minimap on both. Not run here: `dungeon-save`, `two-boards` and the rest of the suite.
+- Local: typecheck; 1,587 unit tests (the files this touches); every dungeon spec on the phone; the token walk on both; the town's arrows and minimap on both. Not run here: `two-boards`, the other dungeon specs on the computer and the rest of the suite. CI starts with the PR.
 - `@perf`, before → after: our part of a frame 2.6 → 2.8 ms (budget 7). The software GPU's frame rate at 2x pixels fell about 13%, 16.4 → 14.3 fps, from the solid tiles. Against the maze with no trees it's 0.62 (at least 0.4). Not measured on a real phone.
 
 **Changed checks (old → new)**
