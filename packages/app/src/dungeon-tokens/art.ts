@@ -16,7 +16,6 @@ export const ART = {
   cane: { page: 0, x: 74, y: 0, w: 7, h: 18 },
   snowbank: { page: 0, x: 84, y: 0, w: 20, h: 8 },
   bigTree: { page: 0, x: 0, y: 40, w: 40, h: 66 },
-  fence: { page: 0, x: 44, y: 40, w: 24, h: 16 },
   presentGold: { page: 0, x: 72, y: 40, w: 14, h: 13 },
   // (The forest, Eric, Dec 18: "bigger trees ... as tall as the eye can see": spruces six to eight tiles tall and two lower ones.)
   spruceA: { page: 0, x: 0, y: 112, w: 34, h: 186 },
@@ -26,8 +25,6 @@ export const ART = {
   spruceLow: { page: 0, x: 140, y: 236, w: 26, h: 62 },
   // (Santa's workshop at the end of the last stretch: Eric, Dec 19, "a little workshop that sits at the end of the path".)
   workshop: { page: 0, x: 110, y: 0, w: 72, h: 62 },
-  // (The wall of ice the Abominable Snowman waits behind: Eric, Dec 19.)
-  iceWall: { page: 0, x: 186, y: 0, w: 24, h: 16 },
   // (The faces of what shuts a tile, solids.ts: each opaque, its edge pixels repeated round it (`FACES`), so no other picture bleeds in.)
   snowTop: { page: 0, x: 172, y: 70, w: 24, h: 24 },
   woodsTop: { page: 0, x: 200, y: 70, w: 24, h: 24 },
@@ -140,40 +137,6 @@ function snowbank(g: G, x0: number, y0: number) {
     const hgt = Math.round(3 + 4 * Math.sin((Math.PI * (x + 0.5)) / 20));
     px(g, x0 + x, y0 + 8 - hgt, 1, hgt, "#f4f8fc");
     px(g, x0 + x, y0 + 7, 1, 1, "#cbd9e6");
-  }
-}
-
-function fence(g: G, x0: number, y0: number) {
-  for (const x of [1, 11, 21]) {
-    px(g, x0 + x, y0 + 2, 2, 14, "#7a5230");
-    px(g, x0 + x, y0 + 1, 2, 1, "#eef6fb");
-  }
-  for (const y of [5, 10]) {
-    px(g, x0, y0 + y, 24, 2, "#8f6239");
-    px(g, x0, y0 + y - 1, 24, 1, "#eef6fb");
-  }
-}
-
-/**
- * The wall of ice in front of the Abominable Snowman (24 by 16, a tile wide and two thirds of one tall, so your pawn behind it shows
- * over it): two courses of ice blocks laid like bricks, each block with a glint on its top edge, under a cap of snow.
- */
-function iceWall(g: G, x0: number, y0: number) {
-  const ICE = "#a9d8f0";
-  const LIGHT = "#e4f6fd";
-  const LINE = "#4b8db8";
-  px(g, x0, y0 + 4, 24, 12, ICE);
-  for (const [y, off] of [[4, 0], [10, 4]] as const) {
-    px(g, x0, y0 + y, 24, 1, LINE);
-    for (let x = off; x < 24; x += 8) {
-      px(g, x0 + x, y0 + y, 1, 6, LINE);
-      px(g, x0 + x + 2, y0 + y + 2, 3, 1, LIGHT);
-    }
-  }
-  px(g, x0, y0 + 15, 24, 1, LINE);
-  for (let x = 0; x < 24; x++) {
-    const h = 2 + Math.round(2 * Math.sin((Math.PI * (x + 0.5)) / 24));
-    px(g, x0 + x, y0 + 5 - h, 1, h, "#f4f8fc");
   }
 }
 
@@ -336,14 +299,12 @@ export function paintArt(): HTMLCanvasElement {
   cane(g, ART.cane.x, ART.cane.y);
   snowbank(g, ART.snowbank.x, ART.snowbank.y);
   pine(g, ART.bigTree.x, ART.bigTree.y, ART.bigTree.w, ART.bigTree.h, 4, true);
-  fence(g, ART.fence.x, ART.fence.y);
   [ART.spruceA, ART.spruceB, ART.spruceC, ART.spruceMid, ART.spruceLow].forEach((p, i) => spruce(g, p.x, p.y, p.w, p.h, i + 1));
   // (The golden present: bigger, gold with a red ribbon and a sparkle.)
   present(g, ART.presentGold.x + 1, ART.presentGold.y + 2, "#e8b923", "#c9332b");
   px(g, ART.presentGold.x + 12, ART.presentGold.y, 1, 3, "#fff7c2");
   px(g, ART.presentGold.x + 11, ART.presentGold.y + 1, 3, 1, "#fff7c2");
   workshop(g, ART.workshop.x, ART.workshop.y);
-  iceWall(g, ART.iceWall.x, ART.iceWall.y);
   faces(g);
   return cv;
 }
