@@ -7,3 +7,10 @@
   opacity: 0;
   transition: none;
 }
+/* The whole list as a phone opens it, with room over it for his box. */
+.crowd-tut-list .tower-overlay {
+  align-items: flex-end;
+}
+.crowd-tut-list .tower-sheet {
+  max-height: calc(100dvh - 180px);
+}

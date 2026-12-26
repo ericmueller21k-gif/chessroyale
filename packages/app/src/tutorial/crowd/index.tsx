@@ -1,8 +1,10 @@
 import { CROWD_SETTINGS, XP } from "@chessroyale/core";
+import { createPortal } from "preact/compat";
 import { BoardFoot } from "../../board-foot.ts";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { MatchMenu } from "../../components/MatchMenu.tsx";
 import { useMedia, WIDE } from "../../components/QuickChat.tsx";
+import { LeaderboardSheet } from "../../components/LeaderboardSheet.tsx";
 import { RaceTower } from "../../components/RaceTower.tsx";
 import { cutLabel, scoreDp, towerView } from "../../game.ts";
 import { CrowdCut, CrowdReveal, WatchScreen } from "../../screens/Crowd.tsx";
@@ -42,7 +44,30 @@ const nextVote = (index: number) => async (d: CrowdDemo) => {
 /** The first cut's move, which you play with a power-up. */
 const CUT_MOVE = CROWD_SETTINGS.crowdCuts![0]!.after;
 const firstCut = (d: CrowdDemo) => d.settings.crowdCuts![0]!;
+const scoring = (d: CrowdDemo) => d.settings.crowdScoring!;
 const side = (d: CrowdDemo) => d.settings.lobbySize / 2;
+
+/** A phone shows a few rows of the list and opens the rest at a tap: you do that. A computer has it all beside the board, so there this step is over at once. */
+let small = true;
+const LIST_TAP: Step<CrowdDemo> = {
+  id: "list-tap",
+  before: () => void (small = !globalThis.matchMedia?.(WIDE).matches),
+  get say() {
+    return small ? say("listTap") : undefined;
+  },
+  get only() {
+    return small ? "scoreboard" : undefined;
+  },
+};
+
+/** Scrolls the whole list to your row, if it's off the list's foot, or back to its top. */
+const scrollList = (toYou: boolean) => {
+  const list = document.querySelector(`[data-tut~="full-list"] .tower-scroll`);
+  if (!list) return;
+  const row = list.querySelector(".tower-row.you");
+  if (!toYou) list.scrollTop = 0;
+  else if (row && row.getBoundingClientRect().bottom + 30 > list.getBoundingClientRect().bottom) row.scrollIntoView({ block: "center" });
+};
 
 /** Brings a part of the end screen into view (a phone's page is longer than its screen). */
 const bringUp = (name: string, block: ScrollLogicalPosition = "center") => document.querySelector(`.tut-stage [data-tut~="${name}"]`)?.scrollIntoView({ block });
@@ -63,6 +88,7 @@ const steps: Step<CrowdDemo>[] = [
   ...yourMove("pick", "pick", whiteMove(1), (d) => d.pick()),
   { id: "picks", say: say("picks"), light: "board", after: (d) => d.reveal() },
   { id: "count", say: say("count", "countSplit"), light: "votes", vars: (d) => ({ n: d.playedCount.n, of: d.playedCount.of, move: d.playedCount.san }) },
+  { id: "early", say: say("early"), light: "your-score" },
   { id: "black", before: (d) => d.blackPicks(), say: say("black"), light: "board", after: (d) => d.reveal() },
   { id: "chat", before: (d) => d.say("nice-move"), say: say("chat"), light: "chat" },
   { id: "clock", before: (d) => d.yourTurn(2), say: say("clock", "clockOut", "clockMiss"), light: "clock", vars: (d) => ({ misses: d.settings.crowdMisses!.allowed }) },
@@ -72,15 +98,18 @@ const steps: Step<CrowdDemo>[] = [
   { id: "power-shown", say: say("powerShown"), light: "board", vars: (d) => ({ best: d.hint?.length ?? 0, ups: d.settings.powerUpsAtStart }) },
   ...yourMove("power-pick", "powerPick", whiteMove(CUT_MOVE), async (d) => {
     await d.pick();
-    await d.reveal();
+    await d.reveal(true);
   }),
   // (The score here, and not on move 1: a small loss costs nothing that early, so there the whole team scores 0.)
   { id: "score", say: say("score", "scoreOwn"), light: "your-score" },
-  { id: "scoreboard", say: say("scoreboard"), light: "scoreboard" },
+  LIST_TAP,
+  { id: "list", before: (d) => d.openList(true), say: say("list"), light: "full-list" },
+  { id: "list-you", before: () => scrollList(true), say: say("listYou"), light: "full-list", vars: (d) => ({ place: d.teamPlace, ...d.neighbors }) },
+  { id: "moved", before: (d) => (scrollList(false), d.listMoves()), say: say("moved"), light: "full-list", vars: (d) => ({ n: d.climbed }) },
+  { id: "streak", say: say("streak", "streakExtra"), light: "streak-row", vars: (d) => ({ ...d.onFire, from: scoring(d).streakFrom, picks: scoring(d).streakFromMove - 1 }) },
 
-  { id: "late", say: say("late", "lateOut"), light: "next-cut", vars: (d) => ({ move: CUT_MOVE, out: side(d) - firstCut(d).keep }) },
+  { id: "late", before: (d) => d.openList(false), say: say("late", "lateOut"), light: "next-cut", vars: (d) => ({ move: CUT_MOVE, out: side(d) - firstCut(d).keep }) },
   { id: "line", say: say("line"), light: "cut-score" },
-  { id: "line-safe", say: say("lineSafe"), light: "scoreboard", vars: (d) => ({ place: d.teamPlace }) },
   // (The cut's page stays bright through all its lines: he talks about all of it, the pawns and your line too.)
   { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), vars: (d) => ({ out: d.cut.out }) },
   { id: "cut-out", say: say("cutOut") },
@@ -149,6 +178,7 @@ function View({ demo }: { demo: CrowdDemo }) {
           <BoardFoot />
         </div>
       )}
+      {demo.listOpen && !wide && createPortal(<div class="crowd-tut-list"><LeaderboardSheet match={demo} onClose={noop} /></div>, document.body)}
     </GameFrame>
   );
 }

@@ -15,8 +15,11 @@ import GAME from "./game.json" with { type: "json" };
  * engine, server, saved game or reward. The rounds the script shows are played on the screens; the ones it skips, at once.
  */
 const YOU = "you";
-/** The seed: you on White, in the first cut's safe half, and in the 1 v 1 at the end (test/tutorial-crowd.test.ts). */
-const SEED = 766;
+/**
+ * The seed: you on White, up from 17th to 5th with the pick before the first cut, a teammate with the streak's fire in 1st, and you in the
+ * 1 v 1 at the end (test/tutorial-crowd.test.ts).
+ */
+const SEED = 753;
 const PLAYED = GAME.played.split(" ");
 /** The checkmate's move: White's last. */
 export const LAST_MOVE = (PLAYED.length + 1) / 2;
@@ -49,6 +52,8 @@ const ARRIVE_MS = 1_100;
 const FADE_MS = 700;
 /** The 1 v 1's banner (FightBanner). */
 const BANNER_MS = 2_600;
+/** The list's rows on their way to their new places (RaceTower). */
+const LIST_MS = 900;
 /** The cut's screen, until its biggest cut is all shown (CrowdCut). */
 const CUT_MS = 6_200;
 
@@ -111,6 +116,12 @@ export class CrowdDemo implements GameView {
   private round: BoardRound | null = null;
   /** Moves of the game played so far. */
   private ply = 0;
+  /** The list as it stood before your pick, until the script lets it move (`listMoves`). */
+  private held: Standing[] | null = null;
+  /** The places your pick moved you up. */
+  climbed = 0;
+  /** The whole list is open: a phone's sheet over the game (a computer has it beside the board all along). */
+  listOpen = false;
   /** The last cut's: players out, and left on each side. */
   cut = { out: 0, left: 0 };
 
@@ -253,13 +264,30 @@ export class CrowdDemo implements GameView {
     await this.ctx.wait(900);
   }
 
-  /** The count, the move and the scores, held until the script moves on. */
-  async reveal(): Promise<void> {
+  /** The count, the move and the scores, held until the script moves on. With `hold` the list stays as it was, to move while he talks about it. */
+  async reveal(hold = false): Promise<void> {
+    const list = hold ? this.standings() : null;
     const mine = await this.score(this.hint !== null);
     this.hint = null;
     this.round = mine;
+    this.held = list;
     this.show({ kind: "reveal", mine, until: this.ctx.clock.now() + REVEAL_MS });
     await this.ctx.wait(REVEAL_MS);
+  }
+
+  /** Opens the whole list, or closes it. */
+  openList(open: boolean): void {
+    this.listOpen = open;
+    this.ctx.redraw();
+  }
+
+  /** The list takes in your pick: every row goes to its new place. */
+  async listMoves(): Promise<void> {
+    const was = this.teamPlace;
+    this.held = null;
+    this.climbed = was - this.teamPlace;
+    this.ctx.redraw();
+    await this.ctx.wait(LIST_MS);
   }
 
   /** The cut due now, on its own screen; done once it's all shown. (Black's move before it is played unseen.) */
@@ -331,6 +359,17 @@ export class CrowdDemo implements GameView {
     const { standings } = towerView(this);
     const i = standings.findIndex((s) => s.isYou);
     return standings[i]?.tie ?? i + 1;
+  }
+  /** The teammates right above and below you on the list. */
+  get neighbors(): { above: string; below: string } {
+    const { standings } = towerView(this);
+    const i = standings.findIndex((s) => s.isYou);
+    return { above: standings[i - 1]?.name ?? "", below: standings[i + 1]?.name ?? "" };
+  }
+  /** The first teammate on the list with the streak's fire (RaceTower lights the same one), and how many strong moves in a row. */
+  get onFire(): { name: string; n: number } {
+    const s = towerView(this).standings.find((x) => !x.out && !x.isYou && x.streak !== undefined);
+    return { name: s?.name ?? "", n: s?.streak ?? 0 };
   }
   /** The other player in the 1 v 1. */
   get rival(): string {
@@ -457,6 +496,7 @@ export class CrowdDemo implements GameView {
     return this.lobbyChat.chat;
   }
   standings(): Standing[] {
+    if (this.held) return this.held;
     return this.runner.leaderboard().map((s) => ({ ...s, ...(this.rows?.[s.id] ?? {}), isYou: s.id === YOU }));
   }
   get done(): ReadonlySet<string> {
