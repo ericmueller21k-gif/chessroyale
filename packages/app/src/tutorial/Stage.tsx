@@ -475,7 +475,9 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     if (moved && b.names.length) b.until = performance.now() + 3000;
     // (Tapped on: the next step may be scrolling to its own already.)
     if (!says.current) b.until = 0;
-    if (performance.now() < b.until) for (const n of b.names) if (boxesOf(n, root).some((x) => !whole(x, W, H))) bringUp(n);
+    // (Under the strip at the top counts as off it.)
+    const strip = document.querySelector(".tut-stage")!.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    if (performance.now() < b.until) for (const n of b.names) if (boxesOf(n, root).some((x) => !whole(x, W, H) || x.top < strip - 1)) bringUp(n);
     const boxes = names.map((n) => boxesOf(n, root));
     if (performance.now() >= b.until && document.querySelector(".tut-stage")!.scrollTop > 0) b.names = names.filter((_, k) => boxes[k]!.length > 0 && boxes[k]!.every((x) => whole(x, W, H)));
     const lit = boxes.flat().map((x) => inside(x, W, H));

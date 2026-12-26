@@ -214,10 +214,12 @@ export class HollowFight {
     if (s.ply < 0) return;
     if (s.ply === PLY.mate) {
       await this.jump(PLY.end);
-      this.openMenu();
-      await this.until(() => !!document.querySelector('.tut-stage [data-tut~="cmd-move"]'));
+      // (Your champion's winning move, its banner already past as the dark lifts.)
       this.unseen = true;
-      return this.playMove();
+      this.match.callKing();
+      await this.until(() => !!this.match.boss?.result);
+      await this.ctx.wait(50);
+      return this.ctx.clock.skip(10_000);
     }
     await this.jump(s.ply);
     if (s.menu) this.openMenu();
