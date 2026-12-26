@@ -15,22 +15,23 @@ import GAME from "./game.json" with { type: "json" };
  * engine, server, saved game or reward. The rounds the script shows are played on the screens; the ones it skips, at once.
  */
 const YOU = "you";
-/** The seed: you on White, in both cuts' safe half, and in the 1 v 1 at the end (test/tutorial-crowd.test.ts). */
-const SEED = 621;
-const OPENING_MOVES = GAME.opening.split(" ");
+/**
+ * The seed: you on White, up from 17th to 5th with the pick before the first cut, a teammate with the streak's fire in 1st, and you in the
+ * 1 v 1 at the end (test/tutorial-crowd.test.ts).
+ */
+const SEED = 753;
 const PLAYED = GAME.played.split(" ");
-const FIRST_MOVE = OPENING_MOVES.length / 2 + 1;
 /** The checkmate's move: White's last. */
-export const LAST_MOVE = FIRST_MOVE + (PLAYED.length - 1) / 2;
+export const LAST_MOVE = (PLAYED.length + 1) / 2;
 /** White's move `n` of the game, as the squares it goes from and to. */
 export const whiteMove = (n: number): { from: string; to: string } => {
-  const m = PLAYED[(n - FIRST_MOVE) * 2]!;
+  const m = PLAYED[(n - 1) * 2]!;
   return { from: m.slice(0, 2), to: m.slice(2, 4) };
 };
-/** Each vote's count before it closes: the middle option wins, and some players don't vote. */
+/** Each vote's count before it closes: the option the script has you pick wins, and some players don't vote. */
 const VOTES: readonly (readonly [number, number, number])[] = [
   [17, 52, 20],
-  [24, 47, 16],
+  [47, 24, 16],
   [19, 49, 23],
 ];
 /** The share of the team whose pick is the game's move in a round on screen: over the Majority vote's 70%, so it's always played. */
@@ -49,10 +50,10 @@ const FAR = 3_600_000;
 /** Your pawn's way from the beam onto the vote board, and the others' fade in (crowd.css). */
 const ARRIVE_MS = 1_100;
 const FADE_MS = 700;
-/** The opening's moves played out on the game's board, as at every game's start (useReplay). */
-const OPENING_MS = 3_300;
 /** The 1 v 1's banner (FightBanner). */
 const BANNER_MS = 2_600;
+/** The list's rows on their way to their new places (RaceTower). */
+const LIST_MS = 900;
 /** The cut's screen, until its biggest cut is all shown (CrowdCut). */
 const CUT_MS = 6_200;
 
@@ -72,17 +73,17 @@ function bakedEngine(plyOf: (fen: string) => number): EngineLike {
   };
 }
 
+/** The usual starting position: the Normal start has no opening moves. */
 const LIBRARY: Opening[] = [
   {
-    id: "4-italian-game-giuoco-piano-g8f6d2d3",
-    eco: "C50",
-    name: "Italian Game: Giuoco Piano",
-    family: "Italian Game",
+    id: "tutorial-start",
+    eco: "",
+    name: "",
+    family: "",
     unusual: false,
-    moves: OPENING_MOVES,
-    namedPlies: OPENING_MOVES.length,
-    // (At 0 too: the match is set up on the usual start, before the vote.)
-    expected: { 0: 0.513, [OPENING_MOVES.length]: 0.513 },
+    moves: [],
+    namedPlies: 0,
+    expected: { 0: 0.5 },
   },
 ];
 
@@ -113,8 +114,14 @@ export class CrowdDemo implements GameView {
   private readonly lobbyChat: SoloLobbyChat;
   /** The round on the screen's board, as its reveal showed it. */
   private round: BoardRound | null = null;
-  /** Moves of the game played so far (after the opening). */
+  /** Moves of the game played so far. */
   private ply = 0;
+  /** The list as it stood before your pick, until the script lets it move (`listMoves`). */
+  private held: Standing[] | null = null;
+  /** The places your pick moved you up. */
+  climbed = 0;
+  /** The whole list is open: a phone's sheet over the game (a computer has it beside the board all along). */
+  listOpen = false;
   /** The last cut's: players out, and left on each side. */
   cut = { out: 0, left: 0 };
 
@@ -172,8 +179,10 @@ export class CrowdDemo implements GameView {
   }
 
   /** Your vote, then the rest of theirs, the count, and those who didn't vote joining the winner. */
-  async castAndCount(option: number): Promise<void> {
+  async castAndCount(pick: string): Promise<void> {
     const v = this.vote!;
+    const def = pregameVotes(this.settings)[v.index]!;
+    const option = def.options.findIndex((o) => o.id === pick);
     const now = this.ctx.clock.now();
     const cast = castPregameVote(v.votes, { playerId: YOU, option, at: now, side: "w" }, false)!;
     // (Nobody waits for the last of them: what's left comes in quickly.)
@@ -182,7 +191,6 @@ export class CrowdDemo implements GameView {
     this.vote = { ...v, votes };
     this.ctx.redraw();
     await this.ctx.wait(25 * late + WALK_MS + 300);
-    const def = pregameVotes(this.settings)[v.index]!;
     const at = this.ctx.clock.now();
     const closed = closePregameVote(votes, this.runner.state.players.map((p) => p.id), def, this.look, (playerId, o) => ({ playerId, option: o, at, side: this.sideOf(playerId), joined: true as const }));
     this.runner.patchSettings(def.options[closed.result]!.patch);
@@ -200,16 +208,13 @@ export class CrowdDemo implements GameView {
   }
 
   /** The winning option's name, as its card has it. */
-  wonLabel(index: number): string {
-    return pregameVotes(this.settings)[index]!.options[1]!.label;
+  get wonLabel(): string {
+    const { index, result } = this.vote!;
+    return pregameVotes(this.settings)[index]!.options[result!]!.label;
   }
 
   // ---------------- The rounds on screen ----------------
 
-  /** The first move's turn, once the opening has played out on the board. */
-  async firstTurn(): Promise<void> {
-    await this.yourTurn(this.firstMove, OPENING_MS);
-  }
   /** The last move's: a 1 v 1, its banner first. */
   async lastTurn(): Promise<void> {
     await this.yourTurn(LAST_MOVE, BANNER_MS);
@@ -220,8 +225,8 @@ export class CrowdDemo implements GameView {
    * stands until you pick.
    */
   async yourTurn(move: number, ms = 0): Promise<void> {
-    const skipped = (move - this.firstMove) * 2 > this.ply;
-    await this.playTo((move - this.firstMove) * 2);
+    const skipped = (move - 1) * 2 > this.ply;
+    await this.playTo((move - 1) * 2);
     this.runner.deal();
     await this.planPicks();
     // (After a skip ahead the board is simply there: the moves skipped aren't played over.)
@@ -259,13 +264,30 @@ export class CrowdDemo implements GameView {
     await this.ctx.wait(900);
   }
 
-  /** The count, the move and the scores, held until the script moves on. */
-  async reveal(): Promise<void> {
+  /** The count, the move and the scores, held until the script moves on. With `hold` the list stays as it was, to move while he talks about it. */
+  async reveal(hold = false): Promise<void> {
+    const list = hold ? this.standings() : null;
     const mine = await this.score(this.hint !== null);
     this.hint = null;
     this.round = mine;
+    this.held = list;
     this.show({ kind: "reveal", mine, until: this.ctx.clock.now() + REVEAL_MS });
     await this.ctx.wait(REVEAL_MS);
+  }
+
+  /** Opens the whole list, or closes it. */
+  openList(open: boolean): void {
+    this.listOpen = open;
+    this.ctx.redraw();
+  }
+
+  /** The list takes in your pick: every row goes to its new place. */
+  async listMoves(): Promise<void> {
+    const was = this.teamPlace;
+    this.held = null;
+    this.climbed = was - this.teamPlace;
+    this.ctx.redraw();
+    await this.ctx.wait(LIST_MS);
   }
 
   /** The cut due now, on its own screen; done once it's all shown. (Black's move before it is played unseen.) */
@@ -338,6 +360,17 @@ export class CrowdDemo implements GameView {
     const i = standings.findIndex((s) => s.isYou);
     return standings[i]?.tie ?? i + 1;
   }
+  /** The teammates right above and below you on the list. */
+  get neighbors(): { above: string; below: string } {
+    const { standings } = towerView(this);
+    const i = standings.findIndex((s) => s.isYou);
+    return { above: standings[i - 1]?.name ?? "", below: standings[i + 1]?.name ?? "" };
+  }
+  /** The first teammate on the list with the streak's fire (RaceTower lights the same one), and how many strong moves in a row. */
+  get onFire(): { name: string; n: number } {
+    const s = towerView(this).standings.find((x) => !x.out && !x.isYou && x.streak !== undefined);
+    return { name: s?.name ?? "", n: s?.streak ?? 0 };
+  }
   /** The other player in the 1 v 1. */
   get rival(): string {
     return this.runner.alive().find((p) => p.id !== YOU)?.name ?? "";
@@ -346,8 +379,6 @@ export class CrowdDemo implements GameView {
   get next(): string {
     return PLAYED[this.ply]!;
   }
-  /** Move numbers in the script are the game's own (the opening's moves are the first). */
-  readonly firstMove = FIRST_MOVE;
 
   // ---------------- The match underneath ----------------
 
@@ -465,6 +496,7 @@ export class CrowdDemo implements GameView {
     return this.lobbyChat.chat;
   }
   standings(): Standing[] {
+    if (this.held) return this.held;
     return this.runner.leaderboard().map((s) => ({ ...s, ...(this.rows?.[s.id] ?? {}), isYou: s.id === YOU }));
   }
   get done(): ReadonlySet<string> {
