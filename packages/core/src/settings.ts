@@ -5818,7 +5818,7 @@ export const PAYMENTS = {
    * yet", no age band is asked or stored, and no checkout is recorded (core's buyAnswer, `onSale`), and the Handbook's Prices section
    * says so. A test server (TEST_SWITCHES: local, the e2e, staging) sells through its stand-in checkout whatever this says.
    */
-  live: false as boolean,
+  live: true as boolean,
   /** A purchase's unspent coins can be refunded for this many days after it was paid (24-hour days from the payment). */
   refundDays: 14,
   /** A refund's optional comment (the refund message's box): at most this many characters, stored in `refunds.comment`. */
@@ -5942,7 +5942,7 @@ export const PAYMENTS = {
  */
 export const TRADES = {
   /** The switch. Off: only admins trade (both sides), so Eric can try it on the live site first. */
-  enabled: false,
+  enabled: true,
   /** Copies a side at most (the window's fixed slots). */
   maxItems: 6,
   /** A device trades once its sign-in is this old (a new sign-in, a thief's included, waits; the owner has time to notice). */
@@ -6112,7 +6112,7 @@ export const QUICK_CHAT = {
  * Bots chat in the home page's global chat, so it isn't empty during the beta (Eric, Oct 9, 2026). Every bot line is
  * tagged "bot". **Eric wants this off when the game goes live: set it to false.**
  */
-export const GLOBAL_CHAT_BOTS: boolean = true;
+export const GLOBAL_CHAT_BOTS: boolean = false;
 
 /**
  * The home page's global chat (a computer's right column, under Playing now): preset lines only, like quick chat.
@@ -6453,7 +6453,7 @@ export const TESTERS = {
  * token: "back to empty before launch" stops being a comment to remember.
  */
 export const LAUNCH = {
-  launched: false,
+  launched: true,
 } as const;
 
 /**
