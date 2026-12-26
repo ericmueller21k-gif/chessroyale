@@ -368,7 +368,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     (`acceptJudging`: a player of the game only, until it settles; each report worked out by `judgedBoard`, one that doesn't hold
     together dropped; kept in `ranked_1v1_games.judged` by the poster's side). The answer is only `{ settled }`. A player's moves are
     taken from the other's device and count as **agreed** when their own device's number is identical on the same build.
-  - **Our residents' program scores what the devices didn't agree on** (Dec 1, simplified; Fable's points 1 and 9): a ply one device
+  - **Our residents' program scores what the devices didn't agree on** (Dec 1, simplified; Fable's points 1 and 9; it runs this and every check
+    below with no resident playing too, `RESIDENTS_PLAY` "0", Dec 26: [ops.md](ops.md), "Residents, the host"): a ply one device
     never scored, a difference, two builds, or two accounts on one device (`fairplay_devices`: no device's number counts). It's listed
     `settleMinutes` after the game (`GET /api/admin/residents/judge`, `residentsJudgeList`: the plies needed), scored by the same job on
     the same WebAssembly build in Node (`scripts/residents/judge.ts`), and posted with its build (`residentJudging`, kept under `r`); the

@@ -10,6 +10,8 @@ export interface BanCheck {
   banned: boolean;
   /** A session's answer only: whether its account is signed in (an email or Google; the guest gate's question, guest-gate.ts). */
   signedIn?: boolean;
+  /** A session's answer only: whether its account is a resident (residents.ts residentGate). */
+  resident?: boolean;
   until: number;
 }
 

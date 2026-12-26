@@ -355,8 +355,8 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
     countRoute("banned", Date.now() - t);
     return gate.refused;
   }
-  // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): while it's on, a resident's session gets 503 on every /api/* route (the
-  // rooms' WebSockets too). Off, nothing is read.
+  // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's session gets 503 on every /api/* route
+  // (the rooms' WebSockets too). It reads nothing the ban gate didn't.
   const residentRefused = !admin && !(rawEnv.E2E_SQL && url.pathname === "/api/e2e/sql") ? await residentGate(rawEnv, request, t) : null;
   if (residentRefused) {
     countRoute("residents-paused", Date.now() - t);

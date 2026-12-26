@@ -26,7 +26,7 @@ import { settleSnowmanWin } from "./snowman-quest.ts";
 import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin } from "./admin.ts";
-import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
+import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsRefused } from "./kill-switches.ts";
 import { countBossBattle } from "./boss-tokens.ts";
 import { opKeys } from "./ledger.ts";
 import { grantXp, type XpGame } from "./xp.ts";
@@ -886,9 +886,9 @@ export class Lobby extends DurableObject<Env> {
     }
     if (!atTheDoor(msg)) return;
     const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; resident?: boolean } | null;
-    // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs
+    // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
-    if (attached?.resident && residentsPaused(this.env)) return this.refuseResident(ws, attached.playerId);
+    if (attached?.resident && residentsRefused(this.env)) return this.refuseResident(ws, attached.playerId);
     // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
     // guest's socket sends nothing, typed or a quick line, whether or not it said hello and whatever the same
     // seat's other sockets are. Refused here, before anything is read and before the lobby sees it, and answered on this socket alone.
