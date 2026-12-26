@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { CHEST_SLOTS, TUTORIAL, chestChampions, itemDef } from "@chessroyale/core";
+import { CHEST_SLOTS, CHROMAS, TUTORIAL, chestChampions, itemDef } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
 
@@ -137,6 +137,41 @@ test("the chest's page: the champion's odds open over it and close, and nothing 
     await expect(odds).toHaveCount(0);
     expect(await box(), name).toEqual(before);
   }
+});
+
+/** Opens the chest and taps through its item cards, `all` things in it. */
+const cards = async (page: Page, all: number) => {
+  await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click({ timeout: 30_000 });
+  for (let i = 1; i <= CHEST_SLOTS.length; i++) {
+    await expect(page.locator(".cox-status")).toHaveText(`${i} of ${all}`);
+    await page.getByTestId("chest-open").getByRole("button", { name: i < all ? "▶ Next" : "▶ Go to your locker" }).click();
+  }
+};
+const walk = (page: Page) => page.locator('.tut-root[data-tutorial="chest"]');
+
+test("every champion in every color owned: the chest's row says so inside its box, and the last item goes on to the walk @phone-only", async ({ page }) => {
+  await page.goto("/?nolanding&chest=earned&championRoll=ninja");
+  const row = page.getByTestId("chest-champion");
+  await expect(row).toContainText("in a random color", { timeout: 30_000 });
+  const id = await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { user: { id: string } }).user.id);
+  for (const c of CHROMAS) await localSql(page, "INSERT INTO champions (user_id, champion, chroma, got_at) VALUES (?, 'ninja', ?, 1)", id, c.id);
+  await page.reload();
+  await expect(row).toContainText("You have every champion in every color.", { timeout: 30_000 });
+  await page.setViewportSize({ width: 360, height: 640 });
+  expect(await row.evaluate((e) => [e, ...e.querySelectorAll("*")].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== "inline").length)).toBe(0);
+  await cards(page, CHEST_SLOTS.length);
+  await expect(walk(page)).toHaveCount(1, { timeout: 15_000 });
+});
+
+test("the champion's opening doesn't load: a plain window says who he is, and Done goes on to the walk @phone-only", async ({ page }) => {
+  await page.route(/\/ChampionOpen-[^/]*\.js/, (route) => route.abort());
+  await page.goto("/?nolanding&chest=earned&championRoll=ninja");
+  await cards(page, CHEST_SLOTS.length + 1);
+  const plain = page.getByRole("dialog", { name: "Your new champion" });
+  await expect(plain).toContainText(/You got the Ninja in .+\. The champion is yours to use, but you can never trade it\./);
+  await expect(page.getByTestId("champion-open")).toHaveCount(0);
+  await plain.getByRole("button", { name: "Done" }).click();
+  await expect(walk(page)).toHaveCount(1, { timeout: 15_000 });
 });
 
 test("the walk's pawn wears the item in the light, though home's hidden pawn has the same clip shape", async ({ page }) => {
