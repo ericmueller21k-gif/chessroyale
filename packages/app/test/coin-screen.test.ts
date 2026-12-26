@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS, buyAnswer, capLine, type BuyFacts } from "@chessroyale/core";
 import { loadWords, t } from "../src/i18n/index.ts";
-import { bestValue, earnLine, gamesOfPlay, morePercent, pileSize, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, revealSplit, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
+import { afterBand, bestValue, earnLine, gamesOfPlay, morePercent, pileSize, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, revealSplit, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
 
 beforeAll(() => loadWords(["coins"]));
 
@@ -50,6 +50,12 @@ describe("each pack's tap follows the server's answer", () => {
     const closed = buyAnswer(facts({ onSale: false }), NOW);
     expect(packRows(closed).map((r) => [r.pack.id, r.greyed])).toEqual(PAYMENTS.packs.map((p) => [p.id, true]));
     expect(PAYMENTS.packs.map((p) => packTap(closed, p.id))).toEqual(PAYMENTS.packs.map(() => ({ kind: "line", line: BUY_LINES.notOnSale, held: false })));
+  });
+
+  it("the birthday question answered: the server's new status, and how this server takes payment kept, so a first purchase goes to Stripe", () => {
+    const before = { ...buyAnswer(facts({ band: null, bandAt: null }), NOW), headsUp: false, checkout: "stripe" as const, testMode: false };
+    const after = buyAnswer(facts({}), NOW);
+    expect(afterBand(before, after)).toEqual({ ...after, headsUp: false, checkout: "stripe", testMode: false });
   });
 
   it("16-17: greyed per pack past the month's money left, the rest buyable", () => {

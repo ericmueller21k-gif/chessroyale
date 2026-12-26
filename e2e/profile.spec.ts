@@ -813,7 +813,7 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes 
   await asSignedIn(page, "stripe");
   await page.route("**/api/buy", async (route) => {
     const res = await route.fetch();
-    await route.fulfill({ response: res, json: { ...(await res.json()), headsUp: false, askBand: false, line: null, checkout: "stripe", testMode: true } });
+    await route.fulfill({ response: res, json: { ...(await res.json()), headsUp: false, checkout: "stripe", testMode: true } });
   });
   let posted: unknown = null;
   await page.route("**/api/buy/checkout", async (route) => {
@@ -826,6 +826,12 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes 
   const lead = page.locator(".coins-lead");
   await expect(lead).toHaveText("Test mode: no real money.");
   await page.locator(".coins-pack[data-pack='coins-200'] .coins-buy").click();
+  // A first purchase: the birthday question, then Stripe's card (Dec 26: its answer lost how this server takes payment).
+  const band = page.locator(".coin-band");
+  await band.getByLabel("Birth month", { exact: true }).selectOption("3");
+  await band.getByLabel("Birth year", { exact: true }).selectOption("1990");
+  await band.getByRole("button", { name: "Continue" }).click();
+  await band.getByRole("button", { name: "Yes" }).click();
   const card = page.locator(".coin-checkout");
   await expect(card).toContainText("Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242");
   await expect(card).toContainText("200 coins for $1.99");

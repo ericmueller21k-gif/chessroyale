@@ -1270,12 +1270,16 @@ describe("test payments for admins only (Dec 13: a test key sells to ADMIN_EMAIL
     expect(salesFor({ STRIPE_SECRET_KEY: KEY }, false)).toBe(false);
     expect(salesFor({ STRIPE_SECRET_KEY: "sk_live_51RealKey" }, true)).toBe(false);
     expect(salesFor({ STRIPE_SECRET_KEY: KEY, SALES_TEST: "1" }, false)).toBe(false);
-    expect(salesFor({ SALES_TEST: "1" }, false)).toBe(true);
+    expect(salesFor({ SALES_TEST: "1", TEST_SWITCHES: "1" }, false)).toBe(true);
+    expect(salesFor({ SALES_TEST: "1" }, false)).toBe(false);
     expect(salesFor({}, true)).toBe(false);
     live(true);
     for (const admin of [true, false]) {
       expect(salesFor({ STRIPE_SECRET_KEY: "sk_live_51RealKey" }, admin)).toBe(true);
       expect(salesFor({ STRIPE_SECRET_KEY: KEY }, admin)).toBe(admin);
+      // (No key, or one that isn't a key: nothing can take the payment, so nothing is on sale.)
+      expect(salesFor({}, admin)).toBe(false);
+      expect(salesFor({ STRIPE_SECRET_KEY: "sk_live_" }, admin)).toBe(false);
     }
   });
 

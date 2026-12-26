@@ -32,7 +32,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   [2026-12-13-coin-reveal-and-best-value.md](../decisions/2026-12-13-coin-reveal-and-best-value.md); `components/CoinReveal.tsx`,
   `PAYMENTS.reveal`): coins drop onto the pack's pile and a bonus pile beside it (`revealSplit`: the base at the 200 pack's rate, so the
   bonus is the chip's "+N%"), with the end screen's coin sounds; once per checkout on a device (`revealShown`), before the first purchase's pop-up. A test key sells to admins only ("Test mode: no real money."), even
-  with `PAYMENTS.live` on; a live key sells to everyone while it's on, else to nobody (`salesFor`). With no key and TEST_SWITCHES on (the e2e), the stand-in `POST /api/buy/fake` stays.
+  with `PAYMENTS.live` on; a live key sells to everyone while it's on, else to nobody (`salesFor`). With no key and TEST_SWITCHES on (the e2e), the stand-in `POST /api/buy/fake` stays. With no key anywhere else, packs aren't on
+  sale, whatever `PAYMENTS.live` says (Dec 26: they showed prices and ended at a checkout nobody could pay).
 - **Refunds** (PR 9, Dec 2; [2026-12-02-refunds.md](../decisions/2026-12-02-refunds.md); purchases.ts `refundCoins`, core's `refundOffer`):
   each purchase in Purchases has its Refund all the time: "Refund $4.99 (520 coins)" while it applies, else greyed "Refund" with the
   server's reason under it (`REFUND_LINES`: past 14 days, spent, refunded, charged back, held; three lines' room, the longest reason's at
