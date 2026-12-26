@@ -72,7 +72,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Events card) always open theirs. e2e starts every context past the first games (`newPlayer: false`). Guard: `e2e/quests.spec.ts`,
   "a new player's first visits".
 - **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 13 slides; each lights every visible
-  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again",
+  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). A tap anywhere goes on, the box too (Dec 26). Only the last slide has OK and "Don't show me this again",
   ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
   Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).

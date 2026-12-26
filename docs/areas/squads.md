@@ -631,7 +631,8 @@ door's look; every class is `sq-`.
       `boardQueue`, `queueLine`, `whenText` in squads-view.ts; Eric's correction): one queue for the board on screen,
       all 8 players in the order they'll move on it, the next there on top (lit while it's their move now), each with
       their squad's color, a badge after the name (a person's 1 v 1 tier emblem and rating, read as they connect,
-      `badgeOf` in squads-do.ts; a bot's 🤖), when they move there ("now", "next", "in 2" … "in 8": `TurnRow.ahead`, from
+      `badgeOf` in squads-do.ts; a bot's 🤖, or a person's seat a bot plays for now: `client.botPlays`, `BotMark`, the same in every
+      list, the "Pick with" line and the picks since Dec 26), when they move there ("now", "next", "in 2" … "in 8": `TurnRow.ahead`, from
       the schedule) and the move they last played (`lastMovesBy`; "—" before their first; a column wide enough for
       "exd8=Q+"; 5.4em at a computer's 14 px); a tap on a row shows that board at the position after it. Whole names, cut with an ellipsis. Your row:
       a bold "You", always whole, "Your turn · play now" while your move there is on, else "next" / "in N". All 8 everywhere (Eric,
