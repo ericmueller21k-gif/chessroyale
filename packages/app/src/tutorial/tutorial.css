@@ -160,6 +160,8 @@ html.tut-on clipPath * {
   background: none;
   font: inherit;
   color: #fff;
+  /* (Read on the opening's beam too, on a phone.) */
+  text-shadow: 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000;
   cursor: pointer;
   display: flex;
   align-items: flex-start;
