@@ -38,7 +38,6 @@ export const REFUSED: Record<StopReason | "frozen" | "folded" | "stunned" | "diz
   frozen: "That piece is frozen.",
   folded: "That piece is folded.",
   stunned: "Moonlight holds that piece.",
-  // (Said with the champion's own name: refusedLine.)
   barred: "Your champion took that move back.",
   // (Chandy's: the beam (its walls, or one of your pieces in it), a scatter shot's square, a shield, a dizzy piece.)
   beam: "The beam blocks that move.",

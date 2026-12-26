@@ -406,13 +406,16 @@ test("the Battle Tower's end pages on the narrowest phones (Dec 24: your pawn st
 });
 
 test("a tower floor's end page (Eric, Dec 26: \"standing on roughly the same pixel\"): your pawn's base is on the front boss's soles once he has come to rest, not on his shadow's foot", { tag: "@phone-only" }, async ({ page }) => {
-  for (const scene of ["tower-loss-dough", "tower-win-ginger", "tower-party"]) {
+  for (const [scene, rest] of [["tower-loss-dough", /^victoryLoop:/], ["tower-win-ginger", /^defeat:7$/], ["tower-party", /^defeatLoop:/]] as const) {
     await page.goto(`/?scene=${scene}`);
     await expect(page.locator(".es-duo .es-pawn"), scene).toBeVisible({ timeout: 20_000 });
-    const off = () =>
-      page.locator(".es-duo").evaluate((row) => {
-        const cv = row.querySelector<HTMLCanvasElement>(".es-front .es-fig-cv")!;
-        const { width: w, height: h } = cv;
+    await expect(page.locator(".es-duo .es-front .es-fig-cv"), `${scene}: he has come to rest`).toHaveAttribute("data-frame", rest, { timeout: 15_000 });
+    // The ground is his lowest soles over a whole loop: some hop in it (Don Dough's cheer, 5 rows up for two of its 8 frames).
+    const off = await page.locator(".es-duo").evaluate(async (row) => {
+      const cv = row.querySelector<HTMLCanvasElement>(".es-front .es-fig-cv")!;
+      const { width: w, height: h } = cv;
+      let low = Infinity;
+      for (const end = performance.now() + 2000; performance.now() < end; await new Promise(requestAnimationFrame)) {
         const d = cv.getContext("2d")!.getImageData(0, 0, w, h).data;
         let y = h - 1;
         const solid = () => Array.from({ length: w }, (_, x) => d[(y * w + x) * 4 + 3]!).some((a) => a > 200);
@@ -420,9 +423,10 @@ test("a tower floor's end page (Eric, Dec 26: \"standing on roughly the same pix
         const b = cv.getBoundingClientRect();
         const piece = row.querySelector(".you-pawn-bob piece")!.getBoundingClientRect();
         // (A pawn's base is 40.25 of its square's 45 down.)
-        return Math.abs(piece.top + (piece.height * 40.25) / 45 - (b.top + ((y + 1) / h) * b.height));
-      });
-    await page.waitForTimeout(3500);
-    expect(await off(), `${scene}: your pawn's base off his soles, px`).toBeLessThanOrEqual(2);
+        low = Math.min(low, piece.top + (piece.height * 40.25) / 45 - (b.top + ((y + 1) / h) * b.height));
+      }
+      return low;
+    });
+    expect(Math.abs(off), `${scene}: your pawn's base off his soles, px`).toBeLessThanOrEqual(2);
   }
 });
