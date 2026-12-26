@@ -67,6 +67,13 @@ export function busyChanged(): void {
   if (wasBusy === (wasBusy = tutorialsHeld())) return;
   for (const f of [...subs]) f();
 }
+/** `tutorialsHeld`, redrawn as it changes: for home's walkthrough and pop-ups, which don't open over any of it either (Dec 26). */
+export function useTutorialsHeld(): boolean {
+  const held = useStore(tutorialsHeld);
+  // (What it read as it drew is what the next change is told from.)
+  useEffect(busyChanged);
+  return held;
+}
 
 /** What's still to come has changed by itself (the tower's door has its answer): those waiting look again. */
 export const tutorialsChanged = (): void => [...subs].forEach((f) => f());

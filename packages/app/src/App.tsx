@@ -3928,7 +3928,7 @@ export function App() {
     return (
     // (A phone's queue is the whole screen: no hidden menu or panel to draw again with every arrival.)
     // (A 1 v 1 found, its versus screen up: leaving is leaving the game, so the menu asks first, as on the board.)
-    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} nav={!queue ? nav : !computer ? undefined : duel ? duelNav : queueNav}>
+    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} invited={!!inviteCode || partyOpen} nav={!queue ? nav : !computer ? undefined : duel ? duelNav : queueNav}>
       <HomeScreen
         queue={queue}
         search={awaySearchNow}
@@ -3955,6 +3955,7 @@ export function App() {
         loading={loading}
         error={error}
         joinCode={mustSignInToPlayOnline() ? undefined : inviteCode}
+        onInviteClosed={() => setInvite(null)}
         notice={
           leavesShown
             ? { text: leavesShown, onDismiss: () => dismissLeaves(leavesKey) }

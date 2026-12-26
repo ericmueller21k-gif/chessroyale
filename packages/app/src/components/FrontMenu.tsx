@@ -340,7 +340,7 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
  * the home screen, in the same frame: see HomeScreen.) `layer`: a page over the center (Chess Town's on a computer, Nov 22:
  * PageLayer.tsx), its side menu item lit in place of the page's.
  */
-export function FrontFrame({ children, page, nav, layer, slot, bare = false }: { children: ComponentChildren; page?: FrontPage; nav?: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null; /** The right column's heading, where it isn't the page's own (the dungeon's, in the town's frame). */ slot?: string; /** Its boxes let their contents through (a phone's town, the whole screen): the same tree as the frame's, so what's in it lives on as the window crosses the frame's width. */ bare?: boolean }) {
+export function FrontFrame({ children, page, nav, layer, slot, bare = false, invited = false }: { children: ComponentChildren; page?: FrontPage; nav?: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null; /** The right column's heading, where it isn't the page's own (the dungeon's, in the town's frame). */ slot?: string; /** Its boxes let their contents through (a phone's town, the whole screen): the same tree as the frame's, so what's in it lives on as the window crosses the frame's width. */ bare?: boolean; /** An invite's window is open over home: the account's cards wait for it (Dec 26). */ invited?: boolean }) {
   return (
     <div class={bare ? "fd-bare" : `fd-root${nav ? " framed" : ""}${page ? ` fd-on-${page}` : ""}`}>
       {nav && <SideMenu page={layer ? layer.page : page} nav={nav} />}
@@ -356,7 +356,7 @@ export function FrontFrame({ children, page, nav, layer, slot, bare = false }: {
       {/* Back from the town for being away (town/afk.ts): "You've been dropped from the town" on home. */}
       {page === "home" && <AwayNote />}
       {/* The code for an email typed at sign-up or in Settings, and a new password (Dec 24): front-door pages, never a queue or a game. */}
-      {(nav || bare) && page !== "queue" && page !== "autochess" && (
+      {(nav || bare) && page !== "queue" && page !== "autochess" && !invited && (
         <>
           <ConfirmEmail />
           <PasswordCard />
