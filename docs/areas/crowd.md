@@ -374,6 +374,9 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
     A boss battle everyone else left keeps its layout, and its end page has no crowd lines (`bossEndAlone`; `phase.lastOne`, set as it ends).
   - **Away:** gone longer than `LEAVING.awayMs` (120 s) is resigning (`sweepAway`); in 50 v 50 so is the 4th miss in a game (the AFK rule, above); a move locks once everyone still
     here has moved (`roundDone`). Nobody left: the match ends at once and the lobby closes (`wrapUpIfEmpty`).
+  - **Cut, then gone (Dec 26, [2026-12-26-cut-player-rewards.md](../decisions/2026-12-26-cut-player-rewards.md)):** they're paid with everyone at the match's end. Leave notes the match on the device
+    (`cut-reward.ts`), and home asks `/api/xp` for it (`CUT_REWARD`: 10 s after they left, then once a minute, only in view with nothing over it) and shows it once: the reward card
+    with their place, XP and coins (`CutRewardCard`, RewardBox.tsx), one of home's pop-ups ([hub.md](hub.md)). Nothing paid: no card. Guards: `e2e/resign.spec.ts`, "cut from an online 50 v 50 …" and "a cut 50 v 50's reward on home …".
 - **The 50 v 50 rework (Eric, Nov 16; `notes/designs/crowd-rework.md` on `design/crowd-rework`): every 50 v 50 plays it since
   step C2** (`CROWD_SETTINGS` takes `CROWD_REWORK`; docs/decisions/2026-11-16-crowd-rework-core.md and
   2026-11-16-crowd-rework-runner.md). Where it differs from the older paragraphs on this page (the endings, the top-3 draw and its

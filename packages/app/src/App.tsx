@@ -2786,7 +2786,7 @@ export function App() {
         // (Gone on purpose: opening the app again doesn't bring you back.)
         setCurrentMatch(null);
         // (Cut from a 50 v 50: home tells you what you earned once the match has ended.)
-        if (home && m instanceof NetMatch && cutFromCrowd(m)) noteCutLeave({ code: m.code, place: m.placement, of: m.totalPlayers, at: Date.now() });
+        if (home && m instanceof NetMatch && cutFromCrowd(m)) noteCutLeave({ code: m.code, place: m.placement ?? m.standings().find((s) => s.isYou)?.placement ?? null, of: m.totalPlayers, at: Date.now() });
         m.resign();
         if (home) leave();
       }),

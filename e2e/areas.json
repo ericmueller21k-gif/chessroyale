@@ -810,6 +810,7 @@
         "packages/app/src/wake-lock.ts",
         "packages/app/src/screens/Home.tsx",
         "packages/app/src/first-games.ts",
+        "packages/app/src/cut-reward.ts",
         "packages/app/src/components/BotLevelBox.tsx",
         "packages/app/src/components/Walkthrough.tsx",
         "packages/app/src/components/SpotLight.tsx",

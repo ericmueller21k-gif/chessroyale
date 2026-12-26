@@ -175,7 +175,7 @@
   "results.levelReached": "Level {n}!",
   "results.questDone": "Quest done!",
   "results.questsDone": "Quests done!",
-  "results.cutTitle": "Your 50 v 50 is over",
+  "results.cutTitle": "50 v 50 finished",
   "results.cutPlace": "You finished {place} of {of}.",
   "results.cutEarned": "You earned {xp} XP and {coins} {coins|coin|coins}.",
   "results.cutEarnedXp": "You earned {xp} XP.",

@@ -324,7 +324,7 @@ test("cut from an online 50 v 50, then Leave: the confirm says what you earned c
   await confirm.getByRole("button", { name: "Leave" }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   // (Nobody is left in the match, so it ends at once and pays; home asks 10 s after you left.)
-  const card = page.getByRole("dialog", { name: "Your 50 v 50 is over" });
+  const card = page.getByRole("dialog", { name: "50 v 50 finished" });
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText(`You finished ${place}.`);
   await expect(card).toContainText(/You earned [\d,]+ XP and \d+ coins?\./);
@@ -341,10 +341,10 @@ test("a cut 50 v 50's reward on home: asked for until it's there, never over a w
   let asks = 0;
   await page.route("**/api/xp?game=ABCDE", (r) => {
     asks++;
-    const rewards = { crate: "winter-2026", daily: 1, crates: 0, keys: 1, bossPicks: 0, levels: [2] };
+    const rewards = { crate: "winter-1", daily: 1, crates: 0, keys: 1, bossPicks: 0, levels: [2] };
     return r.fulfill({ json: { xp: paid ? { before: 400, after: 720, levelBefore: 1, levelAfter: 2, parts: [{ label: "12 min", xp: 120 }, { label: "Daily reward", xp: 200 }], rewards } : null } });
   });
-  const card = page.getByRole("dialog", { name: "Your 50 v 50 is over" });
+  const card = page.getByRole("dialog", { name: "50 v 50 finished" });
   // Not paid yet: asked once, and not again on the next visit to home for a minute.
   await left(Date.now() - 60_000);
   await page.reload();
