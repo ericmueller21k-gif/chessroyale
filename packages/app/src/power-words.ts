@@ -23,7 +23,7 @@ export const POWER_WORDS: Record<PowerId, string> = {
   sawswap: "Saw Swap",
   drag: "lassos your pieces",
   showdown: "Showdown",
-  nohelp: "no God King help",
+  nohelp: "no champion help",
   bullet: "Bullet",
   tusks: "fuses two pawns into an elephant",
   slam: "Mammoth Slam",

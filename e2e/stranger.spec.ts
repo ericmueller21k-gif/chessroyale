@@ -184,6 +184,10 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
     // (An error on the page takes the match's screen with it: said here, not as whatever is missing next.)
     expect(errors).toEqual([]);
     const pick = await pickNow();
+    // Your champion can't be tapped on any turn of the storm, and can again on the turns without it (Eric, Dec 26: his menu opened and closed itself).
+    const champion = page.locator(".boss-dock .gk-unit-btn");
+    if (pick) await expect(champion, "your champion through the storm").toBeDisabled();
+    else if (!shaded) await expect(champion, "your champion before the storm").toBeEnabled();
     if (pick && !shaded) expect(new Chess(t.fen).get("e2")?.type, "your king where the scene throws it").toBe("k");
     if (!pick && !litBefore && (await page.locator(".boss-dock .mv-row").count())) litBefore = await brightest(page, await rowBox());
     if (pick && !shaded) {

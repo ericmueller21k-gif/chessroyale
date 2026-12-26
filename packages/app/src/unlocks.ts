@@ -1,6 +1,7 @@
 import { t } from "./i18n/index.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { BOSS_DIFFICULTY, bossDef, ultimatesWon, unlockFloor, type BossDifficultyId } from "@chessroyale/core";
+import { account, onAccountChange } from "./account.ts";
 import { towerApi } from "./tower.ts";
 import { testParams } from "./test-switches.ts";
 
@@ -33,10 +34,14 @@ const marksKey = (m: ReadonlyMap<string, BossDifficultyId | null>) => [...m].map
  */
 let best = 0;
 
+/** Whose they are. */
+let whose = account().profile?.user.id;
+
 /** Asks the server again (as the picker opens). */
 export function refreshUnlocks(): void {
+  const asked = whose;
   void towerApi.state().then((a) => {
-    if (!a.ok) return;
+    if (!a.ok || (asked && asked !== whose)) return;
     const next = [...(a.body.unlocked ?? [])].sort();
     const marks = new Map((a.body.beaten ?? []).map((m) => [m.boss, m.difficulty] as const));
     const top = Math.max(0, a.body.best?.solo ?? 0, a.body.best?.party ?? 0);
@@ -47,6 +52,19 @@ export function refreshUnlocks(): void {
     subs.forEach((f) => f());
   });
 }
+
+// (Signed out, or another account in: what the last one had is let go at once, and asked again while a screen shows it. Dec 26: signed
+// out, the Handbook still told of the last account's bosses, as a guest's ask is refused and changes nothing.)
+onAccountChange(() => {
+  const [was, id] = [whose, account().profile?.user.id];
+  whose = id;
+  if (!was || was === id) return;
+  known = [];
+  beaten = new Map();
+  best = 0;
+  subs.forEach((f) => f());
+  if (subs.size) refreshUnlocks();
+});
 
 /**
  * The Stranger's ultimates in a Boss Battle on this device (Eric, Dec 17: "as far as you've gotten is how many ults he has"): once he's

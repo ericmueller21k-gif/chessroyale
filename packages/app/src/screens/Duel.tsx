@@ -22,7 +22,7 @@ import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/
 import { DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
-import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
+import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
 import { clockAt, controlShown, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { account, fetchProfile } from "../account.ts";
 import { duelExit, ranked1v1Rank, yourRankShown } from "../ranked.ts";
@@ -81,6 +81,8 @@ export interface SearchWait {
   onLocker: () => void;
   onBoss: () => void;
   puzzle?: ComponentChildren;
+  /** "Hide puzzles" and "Show puzzles" (SearchPuzzle.tsx usePuzzles). */
+  puzzles: ReturnType<typeof usePuzzles>;
 }
 
 /** The row of buttons under the puzzle (the versus moment: the same row, greyed, so nothing moves as the opponent arrives). */
@@ -120,7 +122,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
       label={t("duel.findingOpponent")}
       you={you}
       them={null}
-      puzzle={!!wait}
+      puzzle={!!wait && !wait.puzzles.hidden}
       head={stageHead()}
       waiting={
         <>
@@ -132,7 +134,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
     >
       {wait ? (
         <>
-          {wait.puzzle ?? <SearchPuzzle />}
+          {wait.puzzles.hidden ? <ShowPuzzles onShow={wait.puzzles.show} /> : (wait.puzzle ?? <SearchPuzzle onHide={wait.puzzles.hide} />)}
           <WaitRow onBack={onAway ?? undefined} onLocker={wait.onLocker} onBoss={wait.onBoss} onCancel={onCancel} />
         </>
       ) : (
@@ -166,7 +168,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
  * platform is still empty: their pawn arrives as the versus moment starts, so it holds for the whole of it.
  * (Loaded again at the game's address, `snap.back`: nobody was just found, so the words are left out and their room stays, Dec 24.)
  */
-export function versusStage(snap: DuelSnapshot, puzzle = false) {
+export function versusStage(snap: DuelSnapshot, from: "search" | "puzzle" | null = null) {
   const you = snap.you;
   const side = (c: Color): StageSide => ({ name: snap.players[c].name, look: snap.players[c].look, rank: c === you ? yourRankShown(snap.players[c].rank) : snap.players[c].rank });
   const there = snap.phase === "versus";
@@ -184,12 +186,12 @@ export function versusStage(snap: DuelSnapshot, puzzle = false) {
       them={there ? side(other(you)) : null}
       head={stageHead()}
       waiting={<span class="dv-st-finding">{!snap.back && t("duel.opponentFoundDots")}</span>}
-      puzzle={puzzle}
+      puzzle={from === "puzzle"}
     >
       {/* (From PLAY's search: the line in the puzzle's place and the row greyed, so the pawns stay where they were.) */}
-      {puzzle ? (
+      {from ? (
         <>
-          <div class="dv-pz dv-pz-found">{line}</div>
+          <div class={from === "puzzle" ? "dv-pz dv-pz-found" : "dv-pz-hidden"}>{line}</div>
           <WaitRow />
         </>
       ) : (
@@ -415,8 +417,10 @@ export function DuelFront({
   const now = useSession(src, live, session ? 100 : 500);
   // ("Keep waiting" is the queue's: it holds while you browse and come back. This redraws for it.)
   const [, redraw] = useState(0);
-  // (PLAY's search was on this stage: its versus moment keeps the search's frame, so the pawns stay put as the opponent arrives.)
-  const searched = useRef(false);
+  // (PLAY's search was on this stage, with its puzzles or without: its versus moment keeps that frame, so the pawns stay put as the
+  // opponent arrives, whatever becomes of a "Hide puzzles" still being saved.)
+  const searched = useRef<"search" | "puzzle" | null>(null);
+  const puzzles = usePuzzles();
   if (!session) {
     const q = queue!;
     const s = q.state;
@@ -436,8 +440,8 @@ export function DuelFront({
       q.keepWaiting = true;
       redraw((n) => n + 1);
     };
-    searched.current = !town;
-    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, town ? null : { onLocker, onBoss }));
+    searched.current = town ? null : puzzles.hidden ? "search" : "puzzle";
+    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, town ? null : { onLocker, onBoss, puzzles }));
   }
   const snap = session.snapshot();
   if (snap.gone && !snap.end)

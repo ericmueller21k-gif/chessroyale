@@ -267,8 +267,8 @@ export function setPracticeOn(on: boolean) {
 const PUZZLES_HIDDEN_KEY = "brc.searchPuzzlesHidden";
 
 /**
- * "Hide puzzles" on the 1 v 1 search's puzzle board (Eric, Dec 21; components/SearchPuzzle.tsx): checked, no puzzle loads or shows
- * until it's unchecked. Remembered on the device (no preference follows the account yet).
+ * "Hide puzzles" on the search screens (Eric, Dec 21; components/SearchPuzzle.tsx usePuzzles): the device's copy of the account's choice
+ * (Dec 26, account.ts puzzlesHidden), for before the account has loaded and for one that never chose.
  */
 export function searchPuzzlesHidden(): boolean {
   try {
