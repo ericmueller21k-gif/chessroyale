@@ -74,6 +74,8 @@ describe("the Boss Battle tutorial", () => {
     expect(fight.match.boss!.level).toBe(bossLevelBase(difficultyMaia(FIRST_DIFFICULTY), fight.match.runner.state.boss!.powers!.seed));
     expect(at["dark"]).toMatchObject({ history: 2, bulbs: 0 });
     expect(at["careful"]).toMatchObject({ history: 4, bulbs: 1 });
+    // (Your move is played as he says "do nothing", and Lights Out hasn't begun.)
+    expect(at["nothing"]).toMatchObject({ history: PLY.lights + 1, found: 0 });
     // (Nobody answered the first Lights Out, so he moved twice; all found in the second, once.)
     expect(at["fast"]!.history).toBe(PLY.lights + 3);
     expect(at["held"]).toMatchObject({ history: PLY.lights + 2, bulbs: 1 });

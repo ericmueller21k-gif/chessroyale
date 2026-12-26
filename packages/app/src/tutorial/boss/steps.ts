@@ -58,8 +58,9 @@ const LIST: readonly FightStep[] = [
   ...move("queen", ["queen"], "c6", "d8", PLY.queen, { skipAhead: true, before: (f) => f.jump(PLY.queen), light: ["square:c6", "square:d8"] }),
   { id: "meter", say: k("meter", "full"), light: "rage", end: { ply: PLY.lights } },
   { id: "look", say: k("look"), light: "board", end: { ply: PLY.lights } },
-  // (Lights Out at its real speed, nobody answering: his rounds, his move and his extra move.)
-  ...move("watch", ["watch"], "d2", "d4", PLY.lights, { end: { ply: PLY.lights, missed: true } }),
+  ...move("watch", ["watch"], "d2", "d4", PLY.lights, { after: (f) => f.holdLights(), end: { ply: PLY.lights, held: true } }),
+  // (Said before it asks you for anything (Eric, Dec 26). Then Lights Out at its real speed, nobody answering: his rounds, his move and his extra move.)
+  { id: "nothing", say: k("nothing"), after: (f) => f.playLights(), end: { ply: PLY.lights, missed: true } },
   { id: "fast", say: k("fast"), end: { ply: PLY.lights, missed: true } },
   { id: "back", skipAhead: true, before: (f) => f.jump(PLY.lights), end: { ply: PLY.lights } },
   { id: "smashed", before: (f) => f.slowLights(), say: k("smashed"), light: "board", end: { ply: PLY.lights, found: 0 } },

@@ -36,6 +36,8 @@ export interface Scene {
   menu?: boolean;
   /** This turn's try into the dark is made. */
   tried?: boolean;
+  /** Then your move, and his first Lights Out about to begin. */
+  held?: boolean;
   /** Then your move, and his first Lights Out with nobody answering it. */
   missed?: boolean;
 }
@@ -55,6 +57,10 @@ export class HollowFight {
   ahead: Scene | null = null;
   /** Lights Out waits for you: each round stays open until its pieces are found. */
   private slow = false;
+  /** The next Lights Out is held just before it begins. */
+  private holding = false;
+  /** Your move is played, and Lights Out begins once this is called. */
+  private begins: (() => void) | null = null;
   private left = false;
 
   constructor(
@@ -83,6 +89,10 @@ export class HollowFight {
       m.runner.finishBossBattle();
       this.ctx.redraw();
       return new Promise(() => undefined);
+    }
+    if (next === "lightsout" && this.holding) {
+      this.holding = false;
+      return new Promise((go) => (this.begins = go));
     }
     if (next !== "lightsout" || !this.slow || m.runner.begunStep()) return;
     m.runner.startStep();
@@ -114,6 +124,19 @@ export class HollowFight {
     await this.yourTurn(ply + 2);
   }
 
+  /** The move that brings Lights Out, up to the moment it would begin. */
+  async holdLights(): Promise<void> {
+    this.holding = true;
+    this.match.submit(this.match.scriptedMove);
+    await this.until(() => !!this.begins);
+  }
+  /** That Lights Out at its real speed, with nobody answering it: until it's your move again. */
+  async playLights(): Promise<void> {
+    this.begins?.();
+    this.begins = null;
+    await this.yourTurn(PLY.lights + 2);
+  }
+
   /** The pawn pushed into the dark, where his own still is. */
   async tryDark(): Promise<void> {
     this.match.darkTry("e4e5");
@@ -124,7 +147,8 @@ export class HollowFight {
   async jump(ply: number): Promise<void> {
     if (this.left) return;
     this.match.dispose();
-    this.slow = false;
+    this.slow = this.holding = false;
+    this.begins = null;
     const m = this.fresh();
     this.match = m;
     this.black = false;
@@ -194,7 +218,8 @@ export class HollowFight {
     await this.jump(s.ply);
     if (s.menu) this.openMenu();
     if (s.tried) await this.tryDark();
-    if (s.missed) await this.move();
+    if (s.held || s.missed) await this.holdLights();
+    if (s.missed) await this.playLights();
     if (s.found === undefined) return;
     await this.slowLights();
     for (const sq of FIND.flat().slice(0, s.found)) await this.find(sq);
