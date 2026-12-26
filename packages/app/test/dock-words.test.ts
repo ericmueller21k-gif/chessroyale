@@ -34,14 +34,14 @@ describe("the boss dock's lines that mark their own words", () => {
     expect(line("boss.dock.chances", { from: 52, to: 9 })).toBe("<Your chances 52% → 9%>+(Chances )+(52→9%)");
     expect(line("boss.dock.losesGame")).toBe("<Throws the game away>(Loses the game)");
     expect(line("boss.dock.takesBlow", she)).toBe("She takes <the blow>(it)!");
-    expect(line("boss.dock.backUp", { name: "The God King", ...he })).toBe("<The God King>(He) is back up");
-    expect(line("boss.dock.fallen", { name: "The God Queen", ...she })).toBe("<The God Queen>(She) has fallen");
+    expect(line("boss.dock.backUp", he)).toBe("<Your champion>(He) is back up");
+    expect(line("boss.dock.fallen", she)).toBe("<Your champion>(She) has fallen");
     expect(line("boss.dock.takenBack", { move: "Nb5" })).toBe("Nb5 <is >taken back");
     expect(line("boss.dock.leavesYou", { n: 2, ...he }, { bolt: "⚡" })).toBe("<He leaves you >⚡×2+( for you)+");
     expect(line("boss.dock.crowdPicksAgain")).toBe("<The crowd picks>(Pick) again");
-    expect(line("boss.dock.answers", { name: "The God King", ...he })).toBe("<The God King>(He) answers< the call>…");
+    expect(line("boss.dock.answers", he)).toBe("<Your champion>(He) answers< the call>…");
     expect(line("boss.dock.counting")).toBe("Counting< the votes>…");
-    expect(line("boss.dock.kingPlays", { name: "God King", move: "e4", ...he })).toBe("<God King>(He) plays e4");
+    expect(line("boss.dock.kingPlays", { move: "e4", ...he })).toBe("<Your champion>(He) plays e4");
     expect(line("boss.dock.crowdPlays", { move: "e4" })).toBe("Crowd< plays>(:) e4");
     expect(line("boss.dock.watched", { move: "e4" })).toBe("<You watched · best >(Best: )e4");
     expect(line("boss.dock.calledNoScore", { n: 3, of: 8, ...she })).toBe("<3 of 8 called her · >no score");
