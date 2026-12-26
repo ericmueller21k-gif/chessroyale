@@ -14,8 +14,6 @@ import { TEACHING_LINES } from "../packages/app/src/power-tips.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
 import BOSS_WORDS from "../packages/app/src/i18n/boss/en.json" with { type: "json" };
 
-test.beforeEach(({ context }) => tokenWalk(context));
-
 /** The match's own words, as i18n/boss has them (the pick's with the God King's "he"). */
 const L = {
   wonMark: BOSS_WORDS["boss.two.wonMark"],
@@ -345,6 +343,8 @@ test.describe("the two-board match", () => {
 /** The maze with a run stopped by `minion`, whose fight then starts (the pair's: Cocoa). */
 /** The maze kept with this minion's fight waiting: the next load goes into it. */
 async function mazeAt(page: Page, minion: "cocoa" | "tinsel") {
+  // (By tokens, where a loss costs a life. Set on this page's own context: many tests here open their own.)
+  await tokenWalk(page.context());
   await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
   const beaten = minion === "cocoa" ? ["jingle", "tinsel", "sprout"] : ["jingle", "sprout"];
   await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion, from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
