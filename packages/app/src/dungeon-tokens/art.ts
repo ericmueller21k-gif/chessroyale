@@ -28,6 +28,16 @@ export const ART = {
   workshop: { page: 0, x: 110, y: 0, w: 72, h: 62 },
   // (The wall of ice the Abominable Snowman waits behind: Eric, Dec 19.)
   iceWall: { page: 0, x: 186, y: 0, w: 24, h: 16 },
+  // (The faces of what shuts a tile, solids.ts: each opaque, its edge pixels repeated round it (`FACES`), so no other picture bleeds in.)
+  snowTop: { page: 0, x: 172, y: 70, w: 24, h: 24 },
+  woodsTop: { page: 0, x: 200, y: 70, w: 24, h: 24 },
+  fenceTop: { page: 0, x: 228, y: 70, w: 24, h: 24 },
+  iceTop: { page: 0, x: 172, y: 98, w: 24, h: 24 },
+  planks: { page: 0, x: 200, y: 98, w: 24, h: 14 },
+  iceSide: { page: 0, x: 228, y: 98, w: 24, h: 13 },
+  snowSide: { page: 0, x: 200, y: 118, w: 24, h: 8 },
+  snowSlope: { page: 0, x: 228, y: 120, w: 24, h: 7 },
+  snowStep: { page: 0, x: 172, y: 126, w: 24, h: 6 },
 } satisfies Record<string, Pic>;
 /** Pixels a tile: a picture `w` pixels wide stands `w / ART_PX` tiles wide. */
 export const ART_PX = 24;
@@ -121,6 +131,8 @@ function cane(g: G, x0: number, y0: number) {
   ];
   hook.forEach(([x, y], i) => px(g, x0 + x!, y0 + y!, 1, 1, i % 2 ? "#e0483c" : "#f7f7f7"));
   px(g, x0 + 4, y0 + 2, 2, 2, "#f7f7f7");
+  // (Its side in shade, so its white stripes read against the snow.)
+  px(g, x0 + 6, y0 + 3, 1, 15, "#a8342a");
 }
 
 function snowbank(g: G, x0: number, y0: number) {
@@ -232,6 +244,85 @@ export function workshop(g: G, x0: number, y0: number) {
   px(g, x0 + 30, y0 + 60, 12, 2, "#c9ad8a");
 }
 
+/** The pictures of a solid tile's faces: opaque to their edges. */
+const FACES = ["snowTop", "woodsTop", "fenceTop", "iceTop", "planks", "iceSide", "snowSide", "snowSlope", "snowStep"] as const;
+/** The faces of what shuts a tile (solids.ts): snow, planks and ice, drawn plain; the engine shades each side. */
+function faces(g: G) {
+  const SNOW = "#f7fafd";
+  const SOFT = "#e3edf5";
+  const BLUE = "#c6d7e6";
+  const fill = (p: Pic, c: string) => px(g, p.x, p.y, p.w, p.h, c);
+  const dots = (p: Pic, c: string, n: number, seed: number) => {
+    for (let i = 0; i < n; i++) px(g, p.x + ((i * 7 + seed * 5) % (p.w - 2)), p.y + ((i * 11 + seed * 3) % p.h), 2, 1, c);
+  };
+  // Tops: fresh snow with a few soft dimples; the woods' edge a shade under it, so a snowbank stands out from it.
+  fill(ART.snowTop, SNOW);
+  dots(ART.snowTop, SOFT, 9, 1);
+  fill(ART.woodsTop, SOFT);
+  dots(ART.woodsTop, SNOW, 10, 2);
+  dots(ART.woodsTop, "#d3e0eb", 8, 5);
+  // A fence's top: the planks' ends round snow packed inside them.
+  const f = ART.fenceTop;
+  fill(f, "#7a5230");
+  px(g, f.x + 2, f.y + 2, 20, 20, SNOW);
+  px(g, f.x + 2, f.y + 2, 20, 1, BLUE);
+  for (let x = 3; x < 22; x += 6) for (const y of [0, 22]) px(g, f.x + x, f.y + y, 4, 2, "#a3754a");
+  for (let y = 3; y < 22; y += 6) for (const x of [0, 22]) px(g, f.x + x, f.y + y, 2, 4, "#a3754a");
+  // Planks side by side, two rails across them, a line of snow along the top.
+  const p = ART.planks;
+  fill(p, "#8f6239");
+  for (let x = 0; x < 24; x += 6) {
+    px(g, p.x + x, p.y, 1, 14, "#5a3a20");
+    px(g, p.x + x + 1, p.y, 1, 14, "#a97a4c");
+  }
+  for (const y of [4, 10]) {
+    px(g, p.x, p.y + y, 24, 2, "#6b4426");
+    px(g, p.x, p.y + y - 1, 24, 1, "#b98856");
+  }
+  px(g, p.x, p.y, 24, 1, SNOW);
+  for (let x = 1; x < 24; x += 5) px(g, p.x + x, p.y + 1, 3, 1, SNOW);
+  // Ice: three courses laid like bricks, a glint on each; its top the same ice under a dusting of snow.
+  const s = ART.iceSide;
+  fill(s, "#93cdec");
+  for (const [y, off] of [[0, 0], [6, 4]] as const) {
+    px(g, s.x, s.y + y, 24, 1, "#4b8db8");
+    for (let x = off; x < 24; x += 8) {
+      px(g, s.x + x, s.y + y, 1, 6, "#4b8db8");
+      px(g, s.x + x + 2, s.y + y + 2, 3, 1, "#e4f6fd");
+      px(g, s.x + x + 2, s.y + y + 3, 1, 1, "#e4f6fd");
+    }
+  }
+  px(g, s.x, s.y + 12, 24, 1, "#4b8db8");
+  px(g, s.x, s.y, 24, 1, SNOW);
+  const t = ART.iceTop;
+  fill(t, "#c9ebf9");
+  for (const y of [0, 12]) px(g, t.x, t.y + y, 24, 1, "#7fbcdc");
+  for (const [x, y] of [[8, 0], [16, 0], [4, 12], [12, 12], [20, 12]] as const) px(g, t.x + x, t.y + y, 1, 12, "#7fbcdc");
+  dots(t, SNOW, 16, 3);
+  // The sides of packed snow: bright at the top, blue in the shade at the foot.
+  const sd = ART.snowSide;
+  fill(sd, SOFT);
+  px(g, sd.x, sd.y + 5, 24, 3, BLUE);
+  for (let x = 1; x < 24; x += 6) px(g, sd.x + x, sd.y + 4, 3, 1, BLUE);
+  const sl = ART.snowSlope;
+  fill(sl, SNOW);
+  px(g, sl.x, sl.y + 5, 24, 2, SOFT);
+  for (let x = 2; x < 24; x += 7) px(g, sl.x + x, sl.y + 4, 4, 1, SOFT);
+  const st = ART.snowStep;
+  fill(st, "#d3e0eb");
+  px(g, st.x, st.y, 24, 1, SNOW);
+  for (let x = 0; x < 24; x += 6) px(g, st.x + x, st.y + 1, 4, 1, SNOW);
+  px(g, st.x, st.y + 4, 24, 2, "#a9bfd3");
+  // (Each face's edge pixels once more round it.)
+  for (const k of FACES) {
+    const { x, y, w, h } = ART[k];
+    g.drawImage(g.canvas, x, y, 1, h, x - 1, y, 1, h);
+    g.drawImage(g.canvas, x + w - 1, y, 1, h, x + w, y, 1, h);
+    g.drawImage(g.canvas, x - 1, y, w + 2, 1, x - 1, y - 1, w + 2, 1);
+    g.drawImage(g.canvas, x - 1, y + h - 1, w + 2, 1, x - 1, y + h, w + 2, 1);
+  }
+}
+
 /** The page every static picture is on (and the presents, drawn as figures so an opened one goes). */
 export function paintArt(): HTMLCanvasElement {
   const cv = document.createElement("canvas");
@@ -253,6 +344,7 @@ export function paintArt(): HTMLCanvasElement {
   px(g, ART.presentGold.x + 11, ART.presentGold.y + 1, 3, 1, "#fff7c2");
   workshop(g, ART.workshop.x, ART.workshop.y);
   iceWall(g, ART.iceWall.x, ART.iceWall.y);
+  faces(g);
   return cv;
 }
 
