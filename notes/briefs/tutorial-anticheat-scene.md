@@ -13,8 +13,9 @@ Eric, Dec 26: "when it does the 1v1 tutorial and it explains anti-cheat ... it s
 2. Ten games in a row, small, each with its moves as a strip: ordinary moves quiet, the engine's moves lit. They sit at each game's hardest moments.
 3. He points at one: a hard move, found at the moment that decided the game, while easier moves elsewhere were missed. One game like it can be luck. Ten in a row isn't.
 4. "Flagged automatically" stamps the case. Then what follows: the system acts on it by itself, and a report from a player helps us get to it sooner (check that this is so before you write it).
-5. Back to the game.
-About six lines, each one or two short sentences. It should look serious and impressive, built from the game's own parts and lettering, and simple: markup and CSS, no new engine, nothing that runs a frame loop.
+5. **A live example too** (Eric, Dec 26: "show like the cheat lines being drawn for the enemy ... looks like he's trying to use the third best option every time ... like this gets picked up by our system"): on the board, the opponent's engine lines appear (the arrows a test lobby's cheat lines already draw), first, second and third choice, and they play the third to look human. He says so, then: "Our system looks for that too." Don't write "just as easily" or "always": `reports/fairplay-duel.md` says it's slower. Decide whether this comes before the ten games (I think so: one move you can see, then the ten games) and say why.
+6. Back to the game.
+About eight lines, each one or two short sentences. It should look serious and impressive, built from the game's own parts and lettering, and simple: markup and CSS, no new engine, nothing that runs a frame loop.
 
 **Mockup first.** Send me stills of the case page on the phone (440x786) and as a whole computer page (1886x959), light and dark, before you wire up the steps; I show them to Eric.
 
