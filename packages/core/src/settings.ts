@@ -5942,7 +5942,7 @@ export const PAYMENTS = {
  */
 export const TRADES = {
   /** The switch. Off: only admins trade (both sides), so Eric can try it on the live site first. */
-  enabled: false,
+  enabled: true,
   /** Copies a side at most (the window's fixed slots). */
   maxItems: 6,
   /** A device trades once its sign-in is this old (a new sign-in, a thief's included, waits; the owner has time to notice). */
