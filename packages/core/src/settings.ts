@@ -7154,10 +7154,11 @@ export const BOSS_TOKENS = {
  * A player cut from a 50 v 50 who left is told on home what they earned, once the match has ended and paid them (Dec 26; the app's
  * cut-reward.ts). Home asks `GET /api/xp` first `firstAskMs` after they left (a match with nobody left in it ends at once), then every
  * `askMs`, only while home is in view with nothing over it: the first cut is at move 14 and a match can go to move 60 at up to 20 s a turn,
- * so about 30 minutes, 30 requests at most, and one or two for someone who comes back later. `keepHours`: how long the device keeps the
- * match: that and the 2 hours after its end that the server answers for (server/xp.ts ASK_WITHIN_MS).
+ * so about 30 minutes, 30 requests at most, and one or two for someone who comes back later. Past `overHours` the
+ * match is long over: one ask each time the app opens. `keepDays`: how long the device keeps the match and the server answers for it
+ * (server/xp.ts askWithin), so someone who comes back days later is told too (Eric, Dec 26: "if they come back like a day later").
  */
-export const CUT_REWARD = { firstAskMs: 10_000, askMs: 60_000, keepHours: 3 } as const;
+export const CUT_REWARD = { firstAskMs: 10_000, askMs: 60_000, overHours: 3, keepDays: 7 } as const;
 
 /**
  * XP and levels (Eric, Nov 9; the approved design, notes/briefs/design-xp-quests.md v2; docs/decisions/2026-11-09-xp-*.md; core's

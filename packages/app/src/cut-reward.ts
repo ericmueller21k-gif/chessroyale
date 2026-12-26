@@ -33,7 +33,7 @@ export function cutLeave(now = Date.now()): CutLeave | null {
   try {
     const c = JSON.parse(localStorage.getItem(KEY) ?? "null") as CutLeave | null;
     if (!c) return null;
-    if (typeof c.code === "string" && typeof c.at === "number" && now - c.at < CUT_REWARD.keepHours * 3_600_000) return c;
+    if (typeof c.code === "string" && typeof c.at === "number" && now - c.at < CUT_REWARD.keepDays * 86_400_000) return c;
     localStorage.removeItem(KEY);
   } catch {
     // (Unreadable, or no storage: none.)
@@ -50,9 +50,10 @@ function takeCutLeave(c: CutLeave): boolean {
 
 /** When this page last asked for the match it's about, so coming and going on home never asks sooner. */
 let asked: { of: number; at: number } | null = null;
-/** How long until the next ask: a first one soon after you left (a match nobody is left in ends at once), then one every `askMs`. */
-export const nextAskIn = (c: CutLeave, last: { of: number; at: number } | null, now = Date.now()): number =>
-  Math.max(0, (last?.of === c.at ? last.at + CUT_REWARD.askMs : c.at + CUT_REWARD.firstAskMs) - now);
+/** How long until the next ask: a first one soon after you left (a match nobody is left in ends at once), then one every `askMs`. Null: no
+ * more on this page (the match is long over, and it has been asked for). */
+export const nextAskIn = (c: CutLeave, last: { of: number; at: number } | null, now = Date.now()): number | null =>
+  last?.of !== c.at ? Math.max(0, c.at + CUT_REWARD.firstAskMs - now) : now - c.at > CUT_REWARD.overHours * 3_600_000 ? null : Math.max(0, last.at + CUT_REWARD.askMs - now);
 
 /** The XP and the coins a grant paid. */
 export const paidBy = (x: XpGrant): { xp: number; coins: number } => ({
@@ -64,6 +65,8 @@ export interface CutReward {
   xp: XpGrant;
   place: number | null;
   of: number;
+  /** When you left it: the card says so. */
+  at: number;
 }
 
 /**
@@ -78,11 +81,16 @@ export function useCutReward(clear: boolean): { reward: CutReward | null; close:
     let over = false;
     const wait = () => {
       const c = cutLeave();
-      if (c && !over) timer = setTimeout(() => void ask(c), nextAskIn(c, asked));
+      const ms = c && !over ? nextAskIn(c, asked) : null;
+      if (c && ms !== null) timer = setTimeout(() => void ask(c), ms);
     };
     const ask = async (c: CutLeave) => {
+      if (document.hidden) {
+        timer = setTimeout(() => void ask(c), CUT_REWARD.askMs);
+        return;
+      }
       asked = { of: c.at, at: Date.now() };
-      const xp = document.hidden ? null : (await onlineGameXp(c.code).catch(() => null))?.xp;
+      const xp = (await onlineGameXp(c.code, Date.now() - c.at).catch(() => null))?.xp;
       if (over) return;
       if (!xp) return wait();
       // (Something else came up while it asked: it stays due.)
@@ -92,7 +100,7 @@ export function useCutReward(clear: boolean): { reward: CutReward | null; close:
       const paid = paidBy(xp);
       if (!paid.xp && !paid.coins && !hasRewards(xp.rewards)) return;
       takePopup("cut");
-      setReward({ xp, place: c.place, of: c.of });
+      setReward({ xp, place: c.place, of: c.of, at: c.at });
     };
     wait();
     return () => {

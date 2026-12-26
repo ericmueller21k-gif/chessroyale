@@ -24,7 +24,7 @@ import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
 import { joinTester } from "./testers.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
-import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { ASK_WITHIN_MS, askWithin, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
 import { accountRow, busyAnswer, orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
@@ -1677,7 +1677,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // mode's rank is recorded.)
     const game = url.searchParams.get("game");
     const on = (mode: RankMode) => modeRanksOn(env, mode, now);
-    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now), on("crowd") || on("squads") ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now, on) : null]);
+    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now, askWithin(url.searchParams.get("ago"))), on("crowd") || on("squads") ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now, on) : null]);
     return json({ xp, ...(rank ? { rank } : {}) });
   }
   if (path === "/api/xp/test" && request.method === "POST") {

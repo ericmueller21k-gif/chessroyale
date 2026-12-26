@@ -176,6 +176,7 @@
   "results.questDone": "Quest done!",
   "results.questsDone": "Quests done!",
   "results.cutTitle": "50 v 50 finished",
+  "results.cutLeft": "You left this match at {time} on {date}.",
   "results.cutPlace": "You finished {place} of {of}.",
   "results.cutEarned": "You earned {xp} XP and {coins} {coins|coin|coins}.",
   "results.cutEarnedXp": "You earned {xp} XP.",

@@ -328,7 +328,7 @@ test("cut from an online 50 v 50, then Leave: the confirm says what you earned c
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText(`You finished ${place}.`);
   await expect(card).toContainText(/You earned [\d,]+ XP and \d+ coins?\./);
-  await expect(card.getByRole("button")).toHaveText(["▶ OK"]);
+  await expect(card.getByRole("button")).toHaveText(["OK"]);
   await card.getByRole("button", { name: "OK" }).click();
   await expect(card).toHaveCount(0);
 });
@@ -339,7 +339,7 @@ test("a cut 50 v 50's reward on home: asked for until it's there, never over a w
   const left = (at: number) => page.evaluate((c) => localStorage.setItem("hunchess.cutLeave", JSON.stringify(c)), { code: "ABCDE", place: 84, of: 100, at });
   let paid = false;
   let asks = 0;
-  await page.route("**/api/xp?game=ABCDE", (r) => {
+  await page.route("**/api/xp?game=ABCDE*", (r) => {
     asks++;
     const rewards = { crate: "winter-1", daily: 1, crates: 0, keys: 1, bossPicks: 0, levels: [2] };
     return r.fulfill({ json: { xp: paid ? { before: 400, after: 720, levelBefore: 1, levelAfter: 2, parts: [{ label: "12 min", xp: 120 }, { label: "Daily reward", xp: 200 }], rewards } : null } });
@@ -361,6 +361,7 @@ test("a cut 50 v 50's reward on home: asked for until it's there, never over a w
   expect(asks, "never asked under a window").toBe(1);
   await page.keyboard.press("Escape");
   await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(card).toContainText(/You left this match at \d+:\d\d [AP]M on [A-Z][a-z]{2} \d+\./);
   await expect(card).toContainText("You finished 84th of 100.");
   await expect(card).toContainText("You earned 320 XP.");
   await card.getByRole("button", { name: "OK" }).click();
@@ -371,4 +372,10 @@ test("a cut 50 v 50's reward on home: asked for until it's there, never over a w
   await page.waitForTimeout(1_500);
   await expect(card).toHaveCount(0);
   expect(asks).toBe(2);
+  // Back two days later (Eric, Dec 26): told then, with the day it was left.
+  const at = Date.now() - 2 * 86_400_000;
+  const day = await page.evaluate((x) => new Date(x).toLocaleString("en-US", { month: "short", day: "numeric" }), at);
+  await left(at);
+  await page.reload();
+  await expect(card).toContainText(`on ${day}.`, { timeout: 15_000 });
 });

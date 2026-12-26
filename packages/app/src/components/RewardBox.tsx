@@ -1,4 +1,4 @@
-import { t, told } from "../i18n/index.ts";
+import { clockLocale, t, told } from "../i18n/index.ts";
 import { rewardWords, streakWords, waitWords } from "../reward-words.ts";
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -57,7 +57,7 @@ function forEndScreen(r: XpRewards): XpRewards | null {
  * `cut`: on home, for a 50 v 50 you were cut from and left (Dec 26, cut-reward.ts). There's no end screen under it, so the card says the
  * match is over, your place, the XP and the coins too, and it's there with no crate or key; its one button is OK, which closes it (`onClose`).
  */
-export function RewardBox({ xp, endScreen = false, cut, onClose }: { xp: XpGrant; endScreen?: boolean; cut?: Pick<CutReward, "place" | "of">; onClose?: () => void }) {
+export function RewardBox({ xp, endScreen = false, cut, onClose }: { xp: XpGrant; endScreen?: boolean; cut?: Pick<CutReward, "place" | "of" | "at">; onClose?: () => void }) {
   const shown = (xp.rewards ? (endScreen ? forEndScreen(xp.rewards) : xp.rewards) : null) ?? (cut ? NOTHING : null);
   const [open, setOpen] = useState(() => (!!cut || hasRewards(shown)) && !seen.has(xp));
   /** "Go to inventory" tapped: the card gives way to the inventory layer, which closes back to this screen. */
@@ -111,6 +111,7 @@ export function RewardBox({ xp, endScreen = false, cut, onClose }: { xp: XpGrant
   // (Something went into your inventory: the daily's crate, a level's, a quest's or its drop.)
   const kept = r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || done.length > 0;
   const paid = paidBy(xp);
+  const leftAt = (as: Intl.DateTimeFormatOptions) => (cut ? new Date(cut.at).toLocaleString(clockLocale(), as) : "");
   const title = cut
     ? t("results.cutTitle")
     : drops.boost
@@ -132,8 +133,9 @@ export function RewardBox({ xp, endScreen = false, cut, onClose }: { xp: XpGrant
   };
   return (
     <div class="locker-dialog-back reward-veil" onClick={close}>
-      <div class="ff-window locker-dialog reward-card" role="dialog" aria-modal="true" aria-label={title} data-testid="reward-box" onClick={(e) => e.stopPropagation()}>
+      <div class={`ff-window locker-dialog reward-card${cut ? " reward-home" : ""}`} role="dialog" aria-modal="true" aria-label={title} data-testid="reward-box" onClick={(e) => e.stopPropagation()}>
         <h2 class="ff-title reward-title">{title}</h2>
+        {cut && <p class="reward-left">{t("results.cutLeft", { time: leftAt({ hour: "numeric", minute: "2-digit" }), date: leftAt({ month: "short", day: "numeric" }) })}</p>}
         <span class="reward-art">
           {crates > 0 && (
             <span class="reward-thing" data-thing="crates">
@@ -196,7 +198,8 @@ export function RewardBox({ xp, endScreen = false, cut, onClose }: { xp: XpGrant
         </span>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
-            ▶ {t("results.ok")}
+            {cut ? "" : "▶ "}
+            {t("results.ok")}
           </button>
           {!cut && (
             <button type="button" class="ff-button small reward-inventory" onClick={toInventory}>
