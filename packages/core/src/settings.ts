@@ -6112,7 +6112,7 @@ export const QUICK_CHAT = {
  * Bots chat in the home page's global chat, so it isn't empty during the beta (Eric, Oct 9, 2026). Every bot line is
  * tagged "bot". **Eric wants this off when the game goes live: set it to false.**
  */
-export const GLOBAL_CHAT_BOTS: boolean = true;
+export const GLOBAL_CHAT_BOTS: boolean = false;
 
 /**
  * The home page's global chat (a computer's right column, under Playing now): preset lines only, like quick chat.
