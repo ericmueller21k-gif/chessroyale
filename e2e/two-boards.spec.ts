@@ -4,7 +4,7 @@
 // nothing scrolling. And in the token maze (Dec 22): the pair's match beside a normal minion's fight, and kept through a reload and a hidden tab.
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { asAdmin, keepMazeRun, pickMove, test } from "./helpers.ts";
+import { asAdmin, keepMazeRun, pickMove, test, tokenWalk } from "./helpers.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
 import "../packages/app/src/characters/champions-all.ts";
@@ -13,6 +13,8 @@ import { KING_LINES } from "../packages/app/src/godKing.ts";
 import { TEACHING_LINES } from "../packages/app/src/power-tips.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
 import BOSS_WORDS from "../packages/app/src/i18n/boss/en.json" with { type: "json" };
+
+test.beforeEach(({ context }) => tokenWalk(context));
 
 /** The match's own words, as i18n/boss has them (the pick's with the God King's "he"). */
 const L = {
