@@ -753,11 +753,11 @@
     grid-column: 2;
     grid-row: 2;
     align-self: start;
-    --tb: calc((var(--side-w) - 36px) / 4);
+    --tb: calc((var(--side-w) - 34px) / 4);
   }
   /* (A Relay's twelve: two matches of three a row.) */
   .screen.game.sq-game > .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
-    --tb: calc((var(--side-w) - 46px) / 6);
+    --tb: calc((var(--side-w) - 40px) / 6);
   }
   .screen.game.sq-game > .sq-panel {
     grid-column: 2;

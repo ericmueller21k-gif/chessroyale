@@ -40,7 +40,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
 - **Charges.** He has up to `kingChargesMax` (3) charges. Online, his strike's message says how many are left (`charges`), so his crowns drop as he strikes. Power-ups convert to charges (`kingPowerUpsPerCharge`).
   Tapping him opens his command menu (150 px wide at its own size, each row as Eric drew it on Dec 9: the icon and the bold name centered as
   one, the note centered under them, his commands without an icon; beside the board, twice its own size where it fits, else the largest step down that is whole in the screen, off the
-  board on a computer and above his drawing, its tail over his head: `fitCommandMenu` in BossDock.tsx, `--gkm`; under the board, a phone's or an upright tablet's, its old size, as it opens over the board; no ring or box round him
+  board on a computer and above his drawing: `fitCommandMenu` in BossDock.tsx, `--gkm`; under the board, a phone's or an upright tablet's, its old size, as it opens over the board; no ring or box round him
   while it's open or he has the focus; Eric, Dec 8, [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)): **play this move** (he plays the best move for the crowd, with his bolt) or
   **strike the boss** (three bolts and slashes on the boss's king: the boss's next move is weakened by
   `kingStrikeLoss`, and the boss's rage meter gains `BOSS_POWERS.rageStrike`, a quarter of it, at the boss's

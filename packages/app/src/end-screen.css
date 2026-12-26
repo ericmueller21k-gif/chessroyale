@@ -287,8 +287,6 @@
 .es-pawn .you-pawn {
   --pk: 1.45;
   --pw: calc(68px * var(--pk));
-  /* (Its feet on the bosses' feet line, the row's bottom (Eric, Dec 10): the dock's 12 px over the God King's crowns isn't wanted here.) */
-  --feet: 0px;
 }
 /* A level reached: a gold ring bursts from your pawn as it hops. */
 .es-ring {
@@ -1183,6 +1181,8 @@
   margin-left: calc((var(--rd-yw) - 58px) / 2);
 }
 .es-screen .rd-you .you-pawn {
+  /* (On his soles' line: his drawing's soles are `--rd-sole` of his px under his box's foot. body.ts, soleRows.) */
+  --feet: calc(var(--rd-sole, 0) * var(--rd-k) * -1px);
   --pk: var(--rd-pk);
   --pw: calc(68px * var(--pk));
 }

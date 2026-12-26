@@ -5,16 +5,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Fragment, createPortal, memo } from "preact/compat";
 import { BOSS_PARTY, BOSS_POWERS, championDown, isTowerItem, type ItemLook } from "@chessroyale/core";
 import { PARTY_COLORS } from "../board/logic.ts";
-import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
+import { bossRules, hangOnClock, hangOnTimeline, stormOn } from "@chessroyale/chess";
 import { account } from "../account.ts";
 import { aloneFrame, bossAlone, bossTeam, reconnecting, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { useKingGesture } from "../king-gesture.ts";
 import { championName, championWho, TheChampion } from "../champion-on.ts";
-import { championCant, litBox } from "../characters/champions.ts";
+import { championCant, championOn, litBox } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
+import { soleRows } from "../characters/body.ts";
 import { bigScale, stackScale } from "../characters/side-size.ts";
 import { GodKingFallen, GodKingSprite, kingCommandAct, kingGestureAct, kingRiseAct } from "./GodKing.tsx";
 import { clipEdges } from "./BossCharacter.tsx";
@@ -183,6 +184,9 @@ export function BossDock(props: BossDockProps) {
   // pawn and the God King where and as big as alone, your teammates behind your pawn (`dk-team`). A tower party's floor and the Hidden
   // Boss's room keep the raid's corner (`dk-party`).)
   const team = pawn && bossTeam(match) && aloneFrame(match);
+  // (Beside him on a computer it stands on his soles' line: how many of his px they reach under his box, whose foot is his foot row's.)
+  const champion = championOn().ch;
+  const sole = useMemo(() => (pawn && computer ? soleRows(champion, "idle") - 1 : 0), [pawn && computer, champion]);
   const raceInBox = computer || (beside && !strip);
   const view = nav?.view;
   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 === 1 ? "" : "…"}`;
@@ -192,9 +196,12 @@ export function BossDock(props: BossDockProps) {
   // item, which is like when you tap on the king"): the Dice Block's row, live on your turn, greyed with why. With items, his menu opens
   // with no charges left too, his commands greyed.)
   // (v2, Dec 7: every item you carried in is listed there, each with its state; with any, his menu opens with no charges left too.)
-  const kingReady = canCall && charges > 0 && !match.kingCalled && !fallen && !king;
+  // (Through every turn of the Stranger's storm he can't be tapped at all: Eric, Dec 26, "disable tapping of your champion altogether while
+  // his ult is in effect". Before, his menu opened and closed again as each turn's fire or ice began.)
+  const storming = !!boss?.powers && stormOn(boss.powers.stranger, boss.powers.turn);
+  const kingReady = canCall && !storming && charges > 0 && !match.kingCalled && !fallen && !king;
   const holder = match.towerParty ? (account().profile?.user.id ?? null) : "you";
-  const itemsOn = canCall && !fallen && !king && !match.kingCalled && (match.tower || match.towerParty);
+  const itemsOn = canCall && !storming && !fallen && !king && !match.kingCalled && (match.tower || match.towerParty);
   const yours = itemsOn ? itemRows(boss, holder, diceRow(match, holder), { play: match.phase.kind === "play", struck: !!boss?.staggerNext || !!strike?.at, picked: (match.myPick ?? null) !== null }) : [];
   const ready = kingReady || yours.length > 0;
   const cueKey = cues.map((c) => c.key).join("|");
@@ -259,7 +266,7 @@ export function BossDock(props: BossDockProps) {
     );
   return (
     <>
-    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${strip && figures ? " dk-stack" : stacks ? stack : ""}`} ref={dockRef} style={figures ? { "--dk-k": figures, "--king-k": figures } : undefined}>
+    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${strip && figures ? " dk-stack" : stacks ? stack : ""}`} ref={dockRef} style={{ ...(figures ? { "--dk-k": figures, "--king-k": figures } : {}), ...(sole ? { "--gk-sole": sole } : {}) }}>
       {!figures && row}
       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
       {strip && <div class="dk-panel">{panel}</div>}
@@ -278,6 +285,7 @@ export function BossDock(props: BossDockProps) {
         side={side}
         charges={charges}
         ready={ready}
+        still={storming}
         away={away}
         leaping={leaping}
         command={command}
@@ -793,6 +801,7 @@ const GodKingUnit = memo(function GodKingUnit({
   side,
   charges,
   ready,
+  still = false,
   away,
   leaping,
   command,
@@ -809,6 +818,8 @@ const GodKingUnit = memo(function GodKingUnit({
   side: "w" | "b";
   charges: number;
   ready: boolean;
+  /** Not tappable at all for now, not even for his "can't" (the Stranger's storm). */
+  still?: boolean;
   away: boolean;
   leaping: boolean;
   command?: { mode: "move" | "strike"; startAt: number };
@@ -894,7 +905,7 @@ const GodKingUnit = memo(function GodKingUnit({
       <button
         type="button"
         class="gk-unit-btn"
-        disabled={!ready && !spent}
+        disabled={still || (!ready && !spent)}
         onClick={() => {
           if (ready) return onTap();
           playKing("kingCant");
@@ -998,7 +1009,7 @@ function drawnBox(cv: HTMLCanvasElement): { left: number; top: number; right: nu
 /**
  * His menu sized and placed as it opens, before it's painted (Eric, Dec 8): the largest of MENU_SCALES that is whole inside the screen (and
  * whatever box round it cuts), off the board where he stands beside it (a computer), and above his drawing; moved left or right to fit
- * and up off his head where it must (`transform`), its tail over his head. Measured once, as it opens.
+ * and up off his head where it must (`transform`). Measured once, as it opens.
  */
 function fitCommandMenu(m: HTMLElement | null) {
   const unit = m?.parentElement;
@@ -1016,7 +1027,6 @@ function fitCommandMenu(m: HTMLElement | null) {
   const two = screen.classList.contains("tb-screen");
   if (board && !two && u.left >= board.right - 1) left = Math.max(left, board.right + 4);
   const foot = (him?.top ?? u.top) - 4;
-  const mid = him ? (him.left + him.right) / 2 : u.left + u.width / 2;
   // (Measured without its pop-in, which squashes it for 120 ms.)
   m.style.animation = "none";
   // (Twice as big only where he stands beside the board (a computer, a tablet held across). Under the board (a phone, a tablet upright)
@@ -1039,8 +1049,6 @@ function fitCommandMenu(m: HTMLElement | null) {
       const ty = snap(r.top - y) - r.top;
       m.style.transform = tx || ty ? `translate(${tx}px, ${ty}px)` : "";
       m.style.setProperty("--gks", `${Math.max(1, Math.round(k * dpr)) / dpr}px`);
-      // (Its tail over his head: the middle of his drawing, kept inside the window's rounded corners.)
-      m.style.setProperty("--gk-tail", `${Math.round(Math.min(r.width - 24 * k, Math.max(16 * k, mid - (r.left + tx))))}px`);
       m.classList.add("gk-fit");
       break;
     }

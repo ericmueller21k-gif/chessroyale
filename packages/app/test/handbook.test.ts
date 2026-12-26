@@ -93,9 +93,13 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
     expect(text("crates")).toContain("Our server opens every crate.");
   });
 
-  it("never names the Hidden Boss", () => {
-    expect(own).toContain("A hidden boss waits somewhere in town.");
-    expect(own).not.toMatch(/Hidden Boss|Recluse/);
+  it("never tells of the Hidden Boss, and of a boss unlocked by a win only to whoever has unlocked him (Eric, Dec 26)", () => {
+    expect(own).not.toMatch(/hidden boss|Recluse/i);
+    expect(own).not.toMatch(/The Stranger|\*\*Santa\*\*|^- Santa:|to unlock him/m);
+    const known = handbookPlainText({ ...HANDBOOK_DEFAULTS, unlocked: ["stranger"] });
+    expect(known).toMatch(/The Stranger: /);
+    expect(known).not.toMatch(/Santa: /);
+    expect(handbookPlainText({ ...HANDBOOK_DEFAULTS, unlocked: ["santa"] })).toMatch(/Santa: /);
   });
 });
 

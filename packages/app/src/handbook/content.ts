@@ -116,6 +116,8 @@ export interface HandbookSources {
   modeRanks: typeof MODE_RANKS;
   squads: SquadsSettings;
   roster: readonly BossDef[];
+  /** The bosses unlocked by a win this reader has unlocked (unlocks.ts): the only ones of those the Handbook tells. None for a guest. */
+  unlocked: readonly string[];
   bossClock: typeof BOSS_CLOCK;
   soloParty: { bots: number };
   difficulty: readonly { label: string }[];
@@ -168,6 +170,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   timeout: TIMEOUT_MOVE,
   ultQuiet: BOSS_POWERS.ultQuiet,
   roster: BOSS_ROSTER,
+  unlocked: [],
   bossClock: BOSS_CLOCK,
   soloParty: SOLO_PARTY,
   difficulty: BOSS_DIFFICULTY,
@@ -406,7 +409,8 @@ function quietLine(q: UltQuietSettings): string {
 
 function bosses(src: HandbookSources): HandbookSection {
   const meet = src.roster.filter(isPlayable);
-  const won = unlockBosses(src.roster);
+  // (A boss unlocked by a win is told only to an account that has unlocked him: Eric, Dec 26, "it's, like, giving away things".)
+  const won = unlockBosses(src.roster).filter((b) => src.unlocked.includes(b.id));
   const line = (b: BossDef) => `- **${b.name}**: ${powersLine(b)}.`;
   const clock = `${num(src.bossClock.bankSeconds / 60)} + ${num(src.bossClock.incrementSeconds)}`;
   return {
@@ -415,7 +419,7 @@ function bosses(src: HandbookSources): HandbookSection {
     body: `
 **You fight a boss on a ${clock} clock.** You can bring up to ${n(src.soloParty.bots, "bot")}. To play with friends, use the Battle Tower in Chess Town.
 
-**Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
+**Chess Town** is where players meet and chat, and where the bosses have their homes and shops.
 
 ### Powers {#powers}
 - Each boss uses a passive power every few turns, and its ultimate when its rage meter fills. The meter fills faster when the boss loses pieces.
@@ -429,7 +433,7 @@ Your champion fights on your side in every boss battle and has ${n(src.raid.king
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
-${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday Dungeon" : "the Battle Tower"} to unlock him.${b.id === "stranger" ? "\n  - From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real. He also brings two ultimates each battle, from his storm, Gravity Well, which pulls pieces toward the middle, and Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - In Boss Battle he brings his storm once you've won floor 10, Gravity Well after floor 20 and Soul Blade after floor 30." : ""}`).join("\n")}
+${won.map((b) => `${line(b)}${b.id === "stranger" ? "\n  - From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real. He also brings two ultimates each battle, from his storm, Gravity Well, which pulls pieces toward the middle, and Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - In Boss Battle he brings his storm once you've won floor 10, Gravity Well after floor 20 and Soul Blade after floor 30." : ""}`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
 - Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb, and he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started.

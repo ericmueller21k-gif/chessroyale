@@ -6481,8 +6481,7 @@ body:has(.gk-command) > .dk-plus {
     left: 50%;
     translate: -50% 0;
   }
-  .boss-dock > .gk-unit > .gk-bubble::after,
-  .boss-dock > .gk-unit > .gk-command::after {
+  .boss-dock > .gk-unit > .gk-bubble::after {
     right: calc(50% - 7px);
   }
   .boss-dock:not(.dk-beside) > .gk-unit > .gk-bubble {
@@ -6528,9 +6527,6 @@ body:has(.gk-command) > .dk-plus {
   }
   .boss-dock.dk-beside > .gk-unit > .gk-bubble::after {
     right: 26px;
-  }
-  .boss-dock.dk-beside > .gk-unit > .gk-command::after {
-    right: 20px;
   }
 }
 /* The admins' testing buttons on a phone (Eric, Oct 24: "tiny icons next to the king's head, a fish for engine move and a
@@ -7202,19 +7198,6 @@ body:has(.gk-command) > .dk-plus {
   border-radius: calc(6px * var(--gkm));
   box-shadow: 0 0 0 calc(2px * var(--gkm)) #0b0b1a, calc(4px * var(--gkm)) calc(6px * var(--gkm)) 0 rgba(0, 0, 0, 0.35);
   animation: gk-command-in 120ms steps(3, end) both;
-}
-.gk-command::after {
-  content: "";
-  position: absolute;
-  right: 20px;
-  bottom: calc(-10px * var(--gkm));
-  border: calc(7px * var(--gkm)) solid transparent;
-  border-top-color: #f4f4f4;
-}
-/* (Its tail over his head wherever the window was moved to fit: BossDock.tsx fitCommandMenu. Above every layout's own place for it.) */
-.boss-dock .gk-unit > .gk-command.gk-fit.gk-fit::after {
-  left: calc(var(--gk-tail) - 7px * var(--gkm));
-  right: auto;
 }
 @keyframes gk-command-in {
   from {
@@ -12038,10 +12021,6 @@ body:has(.gk-command) > .dk-plus {
   .screen.game > .boss-dock .gk-command {
     right: auto;
     left: 0;
-  }
-  .screen.game > .boss-dock .gk-command::after {
-    right: auto;
-    left: 20px;
   }
   .screen.game .gk-unit {
     height: 134px;
@@ -19050,7 +19029,8 @@ img.qicon {
      there), so it never lies over the dock's row under the board where it comes over the board's corner. */
   .screen.game > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
     --pw: calc(168px * var(--king-k, 1));
-    --feet: 0px;
+    /* (On your champion's soles' line, `--gk-sole` of his px under his box: Eric, Dec 26. A px of his is 2 px here. Its box stays.) */
+    --feet: calc(var(--gk-sole, 0) * var(--king-k, 1) * -2px);
     translate: 0 -14px;
     left: calc(100% + var(--first-d, calc(var(--gk-off, 2px) + var(--bs-out, 0px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
     width: calc(120px * var(--king-k, 1));
@@ -22321,7 +22301,8 @@ img.qicon {
 
 /* -- Every board in the lobby, tiny, across the top -- */
 .sq-boards {
-  --tb: 46px;
+  /* (38 px on a phone, 46 until Dec 26: its marks are under it now, and the card under the big board keeps its room.) */
+  --tb: 38px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -22331,7 +22312,8 @@ img.qicon {
 .sq-boards.n6,
 .sq-boards.n7,
 .sq-boards.n8 {
-  --tb: calc((var(--col) - 2 * var(--gutter) - 20px - 30px) / 8);
+  /* (Each 4 px smaller than the width allows, Dec 26: room for the marks under it, so the card under the board keeps its own.) */
+  --tb: calc((var(--col) - 2 * var(--gutter) - 20px - 62px) / 8);
 }
 .sq-boards.n9,
 .sq-boards.n10,
@@ -22341,12 +22323,13 @@ img.qicon {
 .sq-boards.n14,
 .sq-boards.n15,
 .sq-boards.n16 {
-  --tb: calc((var(--col) - 2 * var(--gutter) - 6px - 20px - 18px) / 8);
+  /* (At most 37 px, Dec 26: with its marks under it a bigger one took a row from the turn order under the board.) */
+  --tb: min(37px, calc((var(--col) - 2 * var(--gutter) - 6px - 20px - 18px) / 8));
 }
 .sq-match {
   display: flex;
-  gap: 5px;
-  padding: 7px 4px 4px;
+  gap: 4px;
+  padding: 5px 3px 3px;
   border-radius: 7px;
   background:
     linear-gradient(90deg, var(--sq-a) 0 50%, var(--sq-b) 50% 100%) top / 100% 3px no-repeat,
@@ -22390,7 +22373,7 @@ button.sq-tiny {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 11px;
+  height: 9px;
 }
 .sq-tiny.is-you {
   --sq-frame: var(--accent);
@@ -22413,13 +22396,13 @@ button.sq-tiny {
   color: #fff;
   font-size: 10px;
   font-weight: 900;
-  line-height: 11px;
+  line-height: 9px;
   pointer-events: none;
 }
 .sq-mark {
   font-size: 8px;
   font-weight: 900;
-  line-height: 11px;
+  line-height: 9px;
   letter-spacing: 0.04em;
   pointer-events: none;
 }
@@ -22737,7 +22720,7 @@ button.sq-tiny {
   /* (A Relay's four matches on one line, Dec 17: at 768 × 1024 they wrapped three and one, and the turn order under the board got 77 px,
      4 of its 8 rows. Each a little smaller where the window is too narrow for four at the phone's size; the board keeps its size.) */
   .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
-    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 92px) / 12));
+    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 80px) / 12));
   }
 }
 .sq-clockline {
@@ -29960,9 +29943,6 @@ body.mo-on .mm-scrim {
     left: auto;
     translate: none;
   }
-  .boss-dock.dk-strip > .gk-unit > .gk-command::after {
-    right: 20px;
-  }
   .boss-dock.dk-strip > .gk-unit > .gk-bubble {
     top: 0;
     right: calc(100% + 18px);
@@ -30113,14 +30093,18 @@ body.mo-on .mm-scrim {
    its base sits on his feet's line. */
 .you-pawn {
   --pw: 68px;
-  /* (How high its feet stand above the unit's foot: the God King's crowns' row. A pawn's base is 10% up its square.) */
-  --feet: 12px;
+  /* (How high its feet stand above its box's foot. A pawn's base is 10% up its square. Beside your champion in a battle, his crowns' row:
+     below. Everywhere else none: Eric, Dec 26, the end page's pawn floated 12 px over the boss's feet for crowns that aren't there.) */
+  --feet: 0px;
   /* (Eric, Oct 29: "almost hard to see that it's moving": 1 px.) */
   --bob: 1px;
   position: relative;
   width: 58px;
   height: 62px;
   pointer-events: none;
+}
+.boss-dock > .you-pawn {
+  --feet: 12px;
 }
 .you-pawn-bob {
   position: absolute;
@@ -32005,7 +31989,7 @@ body.mo-on .mm-scrim {
    smaller, the board the rest, so nothing is cut off at the bottom. */
 @media (max-height: 620px) and (max-width: 899px) {
   .sq-relay .sq-boards {
-    --tb: 33px;
+    --tb: 32px;
   }
   .sq-relay .sq-to {
     --sq-row: 16px;
@@ -37214,7 +37198,8 @@ body:has(.lp) {
      there), so it never lies over the dock's row under the board where it comes over the board's corner. */
   .arena:has(> .tower-space) .screen.game > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
     --pw: calc(168px * var(--king-k, 1));
-    --feet: 0px;
+    /* (On your champion's soles' line, `--gk-sole` of his px under his box: Eric, Dec 26. A px of his is 2 px here. Its box stays.) */
+    --feet: calc(var(--gk-sole, 0) * var(--king-k, 1) * -2px);
     translate: 0 -14px;
     left: calc(100% + var(--first-d, calc(var(--gk-off, 2px) + var(--bs-out, 0px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
     width: calc(120px * var(--king-k, 1));

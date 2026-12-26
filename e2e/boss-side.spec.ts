@@ -4,7 +4,7 @@ import { BOSS_KITS, placeFacing } from "../packages/app/src/characters/kits.ts";
 import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
-import { bodyHeight } from "../packages/app/src/characters/body.ts";
+import { bodyHeight, soleRows } from "../packages/app/src/characters/body.ts";
 import { BOARD_SEL, asAdmin, bossAloneFromHome, engineTop, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 
@@ -455,8 +455,8 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
         const cv = fig?.querySelector(".boss-char-sprite");
         const king = [...document.querySelectorAll(".boss-dock .gk-unit .gk-canvas")].find((x) => x.getBoundingClientRect().width > 0);
         // (The result screen: his frame's scale on the page, and your pawn's drawn height from its painted pixels.)
-        let scale = 0, pawnDrawn = 0;
-        const piece = document.querySelector<HTMLElement>(".results-duo .you-pawn-bob piece");
+        let scale = 0, pawnDrawn = 0, pawnFoot = 0;
+        const piece = document.querySelector<HTMLElement>(".results-duo .you-pawn-bob piece, .boss-dock.dk-pawn .you-pawn-bob piece");
         if (cv instanceof HTMLCanvasElement && piece) {
           scale = cv.getBoundingClientRect().height / fh;
           const img = new Image();
@@ -469,11 +469,15 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
           const pd = g.getImageData(0, 0, N, N).data;
           let y0 = N, y1 = -1;
           for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (pd[(y * N + x) * 4 + 3]! > 8) ((y0 = Math.min(y0, y)), (y1 = Math.max(y1, y)));
-          pawnDrawn = ((y1 + 1 - y0) / N) * piece.getBoundingClientRect().height;
+          const pb = piece.getBoundingClientRect();
+          pawnDrawn = ((y1 + 1 - y0) / N) * pb.height;
+          pawnFoot = pb.top + ((y1 + 1) / N) * pb.height;
         }
         return {
           scale,
           pawnDrawn,
+          pawnFoot,
+          sole: Number(document.querySelector<HTMLElement>(".results-duo")?.style.getPropertyValue("--rd-sole") || 0),
           place: fig?.classList.contains("place-bar") ? "bar" : "side",
           mirror: !!cv && new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0,
           boss: box(cv),
@@ -499,6 +503,11 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
         if (screen === "the battle") {
           expect(r.king, `${at}: the God King drawn`).not.toBeNull();
           inside(onPage(KING_BOXES, r.king!, GOD_KING.w, GOD_KING.h), "the God King");
+          // (Side by side on a computer, your pawn's base is on his soles' line: Eric, Dec 26, "standing on roughly the same pixel".)
+          if (w >= 1100) {
+            const soles = r.king![1]! + ((GOD_KING.foot[1] + soleRows(GOD_KING, "idle")) * (r.king![3]! - r.king![1]!)) / GOD_KING.h;
+            expect(Math.abs(r.pawnFoot - soles), `${at}: your pawn's base ${r.pawnFoot.toFixed(1)} on his soles' line ${soles.toFixed(1)}`).toBeLessThanOrEqual(3);
+          }
         }
         expect(r.you, `${at}: your pawn drawn`).not.toBeNull();
         inside(r.you!, "your pawn");
@@ -507,6 +516,9 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
           // his scale here: the pose he rests in after a loss may raise an arm or a prop over his head, Tiger's and Don Dough's.)
           const body = bodyHeight(kit.ch, kit.anims.idle ?? "idle") * r.scale;
           expect(Math.abs(r.pawnDrawn / body - 0.75), `${at}: your pawn ${r.pawnDrawn.toFixed(1)} px tall beside his body's ${body.toFixed(1)} px`).toBeLessThanOrEqual(0.04);
+          // (And it stands on his soles' line, not 12 px over it: Eric, Dec 26.)
+          const soles = r.boss![1]! + (kit.ch.foot[1] + r.sole) * r.scale;
+          expect(Math.abs(r.pawnFoot - soles), `${at}: your pawn's base ${r.pawnFoot.toFixed(1)} on his soles' line ${soles.toFixed(1)}`).toBeLessThanOrEqual(3);
         }
         expect(r.sideways, `${at}: no sideways scroll`).toBeLessThanOrEqual(0);
       }
