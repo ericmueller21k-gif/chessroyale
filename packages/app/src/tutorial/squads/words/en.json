@@ -9,7 +9,7 @@
   "tutorial.squads.relay": "Round 1 is called Relay. You play the {them} on {boards} boards, and your squad needs to win {need} of them.",
   "tutorial.squads.firstMove": "This is your board, and it's your move. Play the lit one.",
   "tutorial.squads.boards": "Your teammates play the other two boards at the same time.",
-  "tutorial.squads.boardsWatch": "Once you've moved, you can tap a board to watch it.",
+  "tutorial.squads.boardsWatch": "In a real game, you can tap one of them to watch it once you've moved.",
   "tutorial.squads.order": "Your next move is on a different board. This list shows who plays on this board, and when.",
   "tutorial.squads.nextBoard": "{mate} started this game, and now you carry it on.",
   "tutorial.squads.clock": "Your squad shares one clock for the whole tournament.",

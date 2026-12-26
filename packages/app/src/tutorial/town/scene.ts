@@ -13,12 +13,12 @@ import { TOWN_FEEL } from "../../town/feel.ts";
 import { pxOf } from "../../town/boxes.ts";
 import type { TownKind } from "../../town/manifest.ts";
 import { BOSS_ART } from "../../town/pictures.ts";
-import { PAWN_FOOT, loopAt, pawnImage, type YouArt } from "../../town/render.ts";
+import { PAWN_FOOT, loopAt } from "../../town/render.ts";
 import { SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type SkyWeights } from "../../town/sky.ts";
 import { SkyPainter } from "../../town/sky-draw.ts";
 import { glowTones, loadPages, pictureTones, type TownPics } from "../../town/world-town.ts";
-import { dressed, yourLook, yourPx } from "../../town/you-figure.ts";
-import { sideOfPawn } from "@chessroyale/core";
+import type { Rider } from "../../town/rides.ts";
+import { riderReady, yourFigure, type YouFigure } from "../../town/you-figure.ts";
 import type { Engine, FigureDraw } from "../../world/engine.ts";
 import { setLens, type LensSet } from "../../world/lens.ts";
 import type { Pic } from "../../world/types.ts";
@@ -150,7 +150,8 @@ export class TownScene {
     readonly place: Place,
     private readonly hollow: { pics: (Pic | null)[]; ms: readonly number[]; all: number },
     private readonly frames: Record<ShadowView, ShadowFrames>,
-    readonly pawn: { plain: HTMLCanvasElement; art: YouArt | null },
+    readonly pawn: YouFigure,
+    private readonly pawnDone: () => void,
     newFigure: () => FigureDraw,
   ) {
     this.fig = newFigure();
@@ -171,13 +172,13 @@ export class TownScene {
 
   /** The town on `canvas`, everything it draws loaded and on the GPU. `share`: 0 to 1 as it loads. Throws if WebGL won't start. */
   static async start(canvas: HTMLCanvasElement, share: (n: number) => void = () => {}): Promise<TownScene> {
-    const { wear, color } = yourLook();
-    const side = sideOfPawn(color);
-    const look = yourLook().side;
-    const plain = { side: look, tint: null };
-    const px = yourPx();
-    const [manifest, mod, [art]] = await Promise.all([bakedManifest(), engineModule(), dressed(wear, plain, false, side, true, px)]);
-    if (!manifest) throw new Error("tutorial town: no pictures");
+    const figure = yourFigure();
+    const [manifest, mod, pawn] = await Promise.all([bakedManifest(), engineModule(), figure.ready]);
+    await riderReady(pawn);
+    if (!manifest) {
+      figure.done();
+      throw new Error("tutorial town: no pictures");
+    }
     const kind: TownKind = ADMIN_TOWN ? "admin" : "player";
     const ms = manifest.anims[HOLLOW.id] ?? [1000];
     const names = hollowPics(ms.length);
@@ -194,13 +195,13 @@ export class TownScene {
       const signs = signDecals({ world: toned.world, art: { places: toned.homes, homeBox: toned.homeBox } });
       if (signs) engine.decals(signs.img, signs.quads);
       const frames = shadowFrames();
-      const pawn = { plain: pawnImage(look, null, px), art };
       for (const v of Object.values(frames)) for (const img of [v.stand, ...v.walk]) engine.warm(img);
-      for (const img of [pawn.plain, ...(art ? [art.img, ...(art.loop?.frames ?? [])] : [])]) engine.warm(img);
+      for (const img of pawn.rider?.pictures() ?? [pawn.plain, ...(pawn.art ? [pawn.art.img, ...(pawn.art.loop?.frames ?? [])] : [])]) engine.warm(img);
       share(1);
-      return new TownScene(engine, canvas, toned, { pics: names.map((n) => pics.pic(n)), ms, all: ms.reduce((a, b) => a + b, 0) }, frames, pawn, mod.newFigure);
+      return new TownScene(engine, canvas, toned, { pics: names.map((n) => pics.pic(n)), ms, all: ms.reduce((a, b) => a + b, 0) }, frames, pawn, figure.done, mod.newFigure);
     } catch (e) {
       engine?.dispose();
+      figure.done();
       throw new NoContext(String(e));
     } finally {
       for (const p of pages) (p.img as ImageBitmap).close?.();
@@ -373,6 +374,7 @@ export class TownScene {
     const pad = art?.pad ?? 0;
     const k = 1 + 2 * pad;
     if (y.walking && y.dx) this.youLeft = y.dx < 0;
+    if (this.pawn.rider?.ready) return this.drawRider(this.pawn.rider, now, t);
     this.own(art?.img ?? plain);
     f.x = y.x;
     f.y = y.y;
@@ -398,6 +400,29 @@ export class TownScene {
       f.over = 0.001;
       this.engine.figure(f);
     }
+    f.shrunk = false;
+  }
+
+  /** You on your ride or in your outfit, from the side, the way you walk here: as the town draws it (render.ts `drawRider`). */
+  private drawRider(rd: Rider, now: number, t: number): void {
+    const y = this.you;
+    const f = this.fig;
+    const rv = rd.views[0];
+    const i = y.walking ? rv.moveIndex(t) : rv.idleIndex(now);
+    const sq = TOWN_FEEL.youSquares / 100;
+    this.own((y.walking ? rv.frames.move : rv.frames.idle)[i]!);
+    f.x = y.x;
+    f.y = y.y;
+    f.z = y.walking ? rv.lift[i]! * sq : 0;
+    f.w = rv.w * sq;
+    f.h = rv.h * sq;
+    f.flip = this.youLeft;
+    f.ax = f.flip ? 1 - rv.footX : rv.footX;
+    f.ay = rv.footY;
+    f.alpha = 1;
+    f.shrunk = true;
+    f.over = 0;
+    this.engine.figure(f);
     f.shrunk = false;
   }
 
@@ -429,6 +454,7 @@ export class TownScene {
     if (this.gone) return;
     this.gone = true;
     this.engine.dispose();
+    this.pawnDone();
     this.canvas.width = this.canvas.height = 0;
   }
 }

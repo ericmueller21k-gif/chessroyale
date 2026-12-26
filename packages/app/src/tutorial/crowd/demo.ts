@@ -105,6 +105,8 @@ export class CrowdDemo implements GameView {
   hint: Hint[] | null = null;
   /** The vote board's pawns aren't there yet: yours is still on its way down from the opening. */
   arriving = true;
+  /** A return to a step after the 1 v 1's banner: it isn't shown again over the board. */
+  bannerPast = false;
   private shown: Shown = { kind: "loading" };
   private vote: VoteView | null = null;
   private picks: LivePick[] = [];
@@ -217,6 +219,7 @@ export class CrowdDemo implements GameView {
 
   /** The last move's: a 1 v 1, its banner first. */
   async lastTurn(): Promise<void> {
+    this.bannerPast = this.ctx.ahead();
     await this.yourTurn(LAST_MOVE, BANNER_MS);
   }
 

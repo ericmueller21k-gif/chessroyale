@@ -19,7 +19,7 @@ interface Row {
  * A part made of pieces played one after the other (the boss part: the walk through the town, then the battle). The next piece opens in the
  * skip-ahead's dark, once the one before is closed (its `onLeave`), so the two are never on the screen or running together.
  */
-export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], more: Pick<TutorialPart<unknown>, "opening" | "keepPawn"> = {}): TutorialPart<Row> {
+export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], more: Pick<TutorialPart<unknown>, "opening" | "keepPawn" | "asInTown"> = {}): TutorialPart<Row> {
   return {
     ...more,
     id,
@@ -53,12 +53,14 @@ export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], mo
     },
     steps: pieces.flatMap((p, i) =>
       p.steps.map((s: Step<unknown>, n): Step<Row> => {
-        const { before, after, vars } = s;
+        const { before, after, vars, when } = s;
         const first = i > 0 && n === 0;
         return {
           ...s,
+          when: when && ((r) => when(r.demos[i])),
           vars: vars && ((r) => vars(r.demos[i])),
           skipAhead: s.skipAhead || first,
+          piece: i,
           before: (r) => {
             if (first) r.turn(i);
             return before?.(r.demos[i]);
