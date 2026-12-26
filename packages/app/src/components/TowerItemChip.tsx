@@ -1,4 +1,3 @@
-import { theChampion } from "../champion-on.ts";
 import { useEffect, useState } from "preact/hooks";
 import { ITEM_BEATS, landedAll } from "@chessroyale/chess";
 import { DICE_ITEM, PIECE_ITEMS, isKingItem, isPieceItem, isTowerItem, towerItem, type KingItemId, type TowerItemId } from "@chessroyale/core";
@@ -26,9 +25,9 @@ export function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: 
 }
 
 /** The Dice Block's chip until it's rolled: where you roll it. */
-const diceWait = () => t("tower.rollFrom", { champion: theChampion() });
+const diceWait = () => t("tower.rollFrom");
 /** A menu item's chip until it's used (v2, Dec 7): where you use it. */
-const useWait = () => t("tower.useFrom", { champion: theChampion() });
+const useWait = () => t("tower.useFrom");
 
 /** A row of the God King's menu under "Your items" (BossDock CommandMenu): the Dice Block's Roll, live on your turn, or an item's state. */
 export interface ItemRow {

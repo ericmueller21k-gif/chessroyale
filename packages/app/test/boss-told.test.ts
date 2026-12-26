@@ -22,7 +22,7 @@ describe("the boss battle's texts found by their English", () => {
     for (const line of [...Object.values(REFUSED), REFUSED_OTHER, ...Object.values(THROUGH), SAW_SWAP_LINE, ...Object.values(STORM_LINES), ...Object.values(STORM_SHORT), NO_RESULT_LINE]) known(line);
     const own = (part: string) => Object.fromEntries(texts.filter(([k]) => k.startsWith(`boss.${part}.`)).map(([k, v]) => [k.slice(part.length + 6), v]));
     expect(own("through")).toEqual(THROUGH);
-    expect(own("refused")).toEqual({ ...REFUSED, barred: "{name} took that move back.", other: REFUSED_OTHER });
+    expect(own("refused")).toEqual({ ...REFUSED, other: REFUSED_OTHER });
   });
 
   it("the carrots' prizes and Chandy's rifle, each a text of its own", () => {

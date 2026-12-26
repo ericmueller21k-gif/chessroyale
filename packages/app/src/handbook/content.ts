@@ -395,7 +395,7 @@ This section is the ${C.name}'s official rules. Along with everything above:
   };
 }
 
-/** Bosses: Boss Battle, powers and the rage meter, the God King, each boss's powers in the boss menu's own words, Chess Town. */
+/** Bosses: Boss Battle, powers and the rage meter, your champion, each boss's powers in the boss menu's own words, Chess Town. */
 /** The quiet around a boss's ultimate, in a player's words (BOSS_POWERS.ultQuiet): a line of the Powers list, or none when it's off. */
 function quietLine(q: UltQuietSettings): string {
   if (!q.on) return "";
@@ -421,11 +421,11 @@ function bosses(src: HandbookSources): HandbookSection {
 - Each boss uses a passive power every few turns, and its ultimate when its rage meter fills. The meter fills faster when the boss loses pieces.
 ${quietLine(src.ultQuiet)}- Powers never leave you without a legal move, and the clock stops while they play out.
 
-### The God King {#god-king}
-He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax, "charge")}:
-- **Play this move:** he plays a strong move for you.
-- **Strike:** he hits the boss, and its next move is a weak one.
-- **Last Stand:** once a battle, he takes back a disastrous move.
+### Your champion {#god-king}
+Your champion fights on your side in every boss battle and has ${n(src.raid.kingChargesMax, "charge")}:
+- **Play this move:** your champion plays a strong move for you.
+- **Strike:** your champion hits the boss, and its next move is a weak one.
+- **Last Stand:** once a battle, your champion takes back a disastrous move.
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
@@ -437,7 +437,7 @@ ${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday
 - His counter shows three items. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
 - You can hold three items. Between floors, the seal will buy back anything you hold for half of what you paid.
 - The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square. An item whose moment never comes stays with you for the next floor.
-- You use other items from your God King's menu on your turn, and using one doesn't use your move. No move made on a Crystal Ball's turn earns a best-move ticket. You can roll the Dice Block once a floor.
+- You use other items from your champion's menu on your turn, and using one doesn't use your move. No move made on a Crystal Ball's turn earns a best-move ticket. You can roll the Dice Block once a floor.
 `,
   };
 }

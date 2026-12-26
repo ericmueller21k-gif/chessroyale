@@ -19,7 +19,7 @@
   "tutorial.tower.froze": "Ginger also froze your queen, so she can't move this turn.",
   "tutorial.tower.powers": "Every boss on the floor brings their own powers.",
   "tutorial.tower.item": "You brought an item up with you. This one is a Dice Block, and it works once.",
-  "tutorial.tower.king": "{champion} uses your items for you. Tap the glowing spot.",
+  "tutorial.tower.king": "Your champion uses your items for you. Tap your champion.",
   "tutorial.tower.roll": "Rolling it doesn't use up your move.",
   "tutorial.tower.rolled": "You rolled {move}, one of the bosses' own powers, and now it's on your side.",
   "tutorial.tower.extra": "A Dice Block can also give you an extra piece.",

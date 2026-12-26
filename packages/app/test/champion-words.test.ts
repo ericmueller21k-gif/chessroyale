@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bossDef, towerItem } from "@chessroyale/core";
-import { TheChampion, championText, championWords, setChampion, theChampion } from "../src/champion-on.ts";
+import { championWords, setChampion } from "../src/champion-on.ts";
 import "../src/characters/champions-all.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionVoice } from "../src/characters/champion-voices.ts";
+import { loadWords, t } from "../src/i18n/index.ts";
 import { powersLine } from "../src/power-words.ts";
-import { SEAL_BUY_ITEM, sealHint } from "../src/town/seal-lines.ts";
+import { SEAL_BUY_ITEM, SEAL_HINT } from "../src/town/seal-lines.ts";
 import { TWO_BOARD_LINES } from "../src/two-boards-lines.ts";
+
+beforeAll(() => loadWords(["tower"]));
 
 const NINJA = { ...CHAMPION_VOICES.ninja };
 afterEach(() => {
@@ -18,28 +21,26 @@ const said = () => [
   `tap to summon ${championWords().him}`,
   TWO_BOARD_LINES.pickMove,
   TWO_BOARD_LINES.pickStrike,
-  championText(towerItem("extra-strike").line),
-  championText(powersLine(bossDef("recluse"))),
+  towerItem("extra-strike").line,
+  powersLine(bossDef("recluse")),
   ...SEAL_BUY_ITEM["extra-strike"]!,
-  sealHint(),
-  `${TheChampion()} has fallen`,
-  `Roll from ${theChampion()}`,
+  SEAL_HINT,
+  t("tower.rollFrom"),
 ];
 
 describe("the texts about the champion in play", () => {
-  it("the God King's, word for word as they were", () => {
+  it("the God King's: \"your champion\", never his name (Eric, Dec 26)", () => {
     const powers = powersLine(bossDef("recluse"));
-    expect(powers).toContain("no God King help");
+    expect(powers).toContain("no champion help");
     expect(said()).toEqual([
       "tap to summon him",
       "Tap the board he plays on.",
       "Tap the board he strikes.",
-      "The God King gets one more Strike this floor.",
+      "Your champion gets one more Strike this floor.",
       powers,
-      "One more Strike for the God King. He'll be pleased.",
-      "Tap your king in a match to use it.",
-      "The God King has fallen",
-      "Roll from the God King",
+      "One more Strike for your champion. He'll be pleased.",
+      "Tap your champion in a match to use it.",
+      "Roll from your champion",
     ]);
   });
 
@@ -50,12 +51,11 @@ describe("the texts about the champion in play", () => {
       "tap to summon her",
       "Tap the board she plays on.",
       "Tap the board she strikes.",
-      "Reina gets one more Strike this floor.",
-      powersLine(bossDef("recluse")).replace("God King", "Reina"),
-      "One more Strike for Reina. She'll be pleased.",
-      "Tap Reina in a match to use it.",
-      "Reina has fallen",
-      "Roll from Reina",
+      "Your champion gets one more Strike this floor.",
+      powersLine(bossDef("recluse")),
+      "One more Strike for your champion. She'll be pleased.",
+      "Tap your champion in a match to use it.",
+      "Roll from your champion",
     ]);
   });
 });

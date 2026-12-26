@@ -22345,27 +22345,32 @@ img.qicon {
 }
 .sq-match {
   display: flex;
-  gap: 3px;
-  padding: 5px 3px 3px;
+  gap: 5px;
+  padding: 7px 4px 4px;
   border-radius: 7px;
   background:
     linear-gradient(90deg, var(--sq-a) 0 50%, var(--sq-b) 50% 100%) top / 100% 3px no-repeat,
     var(--surface);
 }
+/* (Your match: a gold ground, so the one gold ring in it is the board you're looking at.) */
 .sq-match.ours {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 24%, var(--surface));
 }
 .sq-match.done {
   opacity: 0.5;
 }
+/* A tiny board (Dec 26): everything about it is inside its own box. The box is its frame, with the board in it and one line under the
+   board for its marks (YOU, NEXT, a finished board's check mark or ½). Only the ring of the board you're looking at is outside, in the gap. */
 .sq-tiny {
+  --sq-frame: var(--line);
   position: relative;
   display: block;
+  box-sizing: border-box;
   width: var(--tb);
-  padding: 0;
+  padding: 2px 2px 0;
   border: 0;
-  background: none;
-  border-radius: 3px;
+  background: var(--sq-frame);
+  border-radius: 4px;
 }
 button.sq-tiny {
   cursor: pointer;
@@ -22373,58 +22378,45 @@ button.sq-tiny {
 .sq-tiny .tiny-board {
   width: 100%;
 }
-.sq-tiny.on .tiny-board {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.sq-tiny.on {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .sq-tiny.over .tiny-board {
   opacity: 0.4;
   filter: grayscale(1);
 }
-/* A finished board (Nov 5, round 2): not grayed, a border in the winning squad's color and its check mark in a corner;
-   a drawn board a neutral border and "½". */
-.sq-tiny.is-won .tiny-board,
-.sq-tiny.is-draw .tiny-board {
+.sq-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 11px;
+}
+.sq-tiny.is-you {
+  --sq-frame: var(--accent);
+}
+/* A finished board (Nov 5, round 2): not grayed, its frame in the winning squad's color with a check mark; a drawn board a
+   neutral frame and "½". */
+.sq-tiny.is-won {
+  --sq-frame: var(--sq-won);
+}
+.sq-tiny.is-draw {
+  --sq-frame: var(--muted);
+}
+.sq-tiny:is(.is-won, .is-draw) .tiny-board {
   opacity: 1;
   filter: none;
-  box-shadow: 0 0 0 2px var(--sq-won, var(--muted));
-}
-.sq-tiny.is-draw .tiny-board {
-  box-shadow: 0 0 0 2px var(--muted);
-}
-.sq-tiny.is-won.on .tiny-board,
-.sq-tiny.is-draw.on .tiny-board {
-  outline-offset: 3px;
 }
 .sq-done {
-  position: absolute;
-  top: -5px;
-  right: -5px;
   display: grid;
   place-items: center;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--sq-won, var(--muted));
   color: #fff;
-  box-shadow: 0 0 0 1.5px var(--surface);
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 11px;
   pointer-events: none;
 }
-.sq-done.draw {
-  background: var(--surface-2);
-  color: var(--text);
-  box-shadow: 0 0 0 1.5px var(--muted);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 1;
-}
 .sq-mark {
-  position: absolute;
-  left: 50%;
-  bottom: -3px;
-  transform: translateX(-50%);
-  padding: 0 3px;
-  border-radius: 3px;
   font-size: 8px;
   font-weight: 900;
   line-height: 11px;
@@ -22432,13 +22424,17 @@ button.sq-tiny {
   pointer-events: none;
 }
 .sq-mark.you {
-  background: var(--accent);
   color: var(--accent-text);
 }
 .sq-mark.next {
-  background: var(--surface-2);
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--line);
+}
+.sq-tiny:is(.is-won, .is-draw) .sq-mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+  line-height: 9px;
 }
 @media (min-width: 900px) and (min-height: 600px) {
   .sq-boards.sq-boards {
@@ -22741,7 +22737,7 @@ button.sq-tiny {
   /* (A Relay's four matches on one line, Dec 17: at 768 × 1024 they wrapped three and one, and the turn order under the board got 77 px,
      4 of its 8 rows. Each a little smaller where the window is too narrow for four at the phone's size; the board keeps its size.) */
   .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
-    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 72px) / 12));
+    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 92px) / 12));
   }
 }
 .sq-clockline {

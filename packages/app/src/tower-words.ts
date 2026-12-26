@@ -1,5 +1,4 @@
 import { isTowerItem, pieceItemWait, type PieceItemId, type ShopItemView, type TowerItemId, type TowerTier } from "@chessroyale/core";
-import { TheChampion } from "./champion-on.ts";
 import { t, type Key } from "./i18n/index.ts";
 
 /**
@@ -12,8 +11,8 @@ const key = (id: TowerItemId) => `tower.${id.replace(/-(.)/g, (_, c: string) => 
 
 /** (An item this app doesn't know yet, from a newer server: the server's own words.) */
 export const itemName = (i: { id: TowerItemId; name?: string }): string => (isTowerItem(i.id) ? t(key(i.id)) : (i.name ?? ""));
-/** What it does; one about the God King names the champion in play. */
-export const itemLine = (i: { id: TowerItemId; line?: string }): string => (isTowerItem(i.id) ? t(`${key(i.id)}Line`, { champion: TheChampion() }) : (i.line ?? ""));
+/** What it does. */
+export const itemLine = (i: { id: TowerItemId; line?: string }): string => (isTowerItem(i.id) ? t(`${key(i.id)}Line`) : (i.line ?? ""));
 
 /** A tier's word, as the shop shows it beside an item you can buy (core TIER_WORDS). */
 export const TIER_WORD: Readonly<Record<TowerTier, Key>> = { common: "tower.common", uncommon: "tower.uncommon", rare: "tower.rare", "very-rare": "tower.veryRare" };

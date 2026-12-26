@@ -595,7 +595,7 @@ door's look; every class is `sq-`.
   In that narrow panel the bracket is three equal columns, its cards 11 px, and in the standings' column a Mercenary row is 12 px (who it plays
   11), so nothing in them is cut (Dec 22; `e2e/squads-mercenary.spec.ts`, "who each squad plays…").
 - **A match** (`screens/SquadsMatch.tsx`): the score and round on top, the strip, every board in the lobby as tiny
-  boards (`TinyBoard`, match by match, your squad's ringed, YOU on your board and NEXT on the next board you'll move on (Relay skips a finished one, as the quick jump does: Nov 18); tappable only once
+  boards (`TinyBoard`, match by match, your squad's on a gold tint, YOU on your board and NEXT on the next board you'll move on (Relay skips a finished one, as the quick jump does: Nov 18); tappable only once
   you've moved or locked in: one opens full size with "Back to my board"; a new half that asks something of you brings
   you back), your board full size with « » through its moves (from its own start), and under it both squads' clocks
   with the free seconds counting down between them. The timer bar over the board is your move's deadline (no ticks).
@@ -623,8 +623,9 @@ door's look; every class is `sq-`.
     and nothing else (each pawn memoized), never the whole screen; a clock tick or a move doesn't redraw them.
   - **Relay:** your move shows on your board at once and stays (no snap-back); "Moved · waiting for the half to end".
   - **Relay's match screen** (Eric, Nov 5; docs/decisions/2026-11-05-squads-three-boards.md):
-    - **The tiny boards**: each match's 3 side by side, centered. A finished board isn't grayed: a border and a check
-      mark in the winning squad's color (`wonBy`, `.sq-done`); a drawn one a neutral border and "½".
+    - **The tiny boards**: each match's 3 side by side, centered. A finished board isn't grayed: its border and foot in the winning squad's
+      color with a check mark (`wonBy`, `.sq-done`); a drawn one neutral with "½". Every mark (YOU, NEXT, the check) sits in the board's own foot
+      (`.sq-foot`), never over its squares or a neighbor (Dec 26).
     - **The top line**: the test-only "Next round" a tiny icon hard left (admins and test lobbies), and on a phone (every
       format since Dec 17, so it never pushes Lock in down) Cheat lines a tiny icon beside it (grayed when there's nothing to choose; its lines the arrows on the board).
     - **Under the board** only the move arrows (with the clocks' line) and **the turn order** (`TurnOrderBox`,
