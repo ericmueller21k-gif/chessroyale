@@ -239,6 +239,9 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
  * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life", and a second
  * one on Dec 21). `over`: it did. `left`: a loss the server counted and this device missed (Santa's:
  * `FightResult.left`), so the lives go down to its count.
+ *
+ * Where you run (`Place.run`) a loss costs nothing: you're back on the last tile before you were seen, and the minion is still there. The
+ * run takes a new number, so the server, which counts a run's matches lost to Santa against its lives, starts that count again.
  */
 export function settle(r: Run, p: Place, won: boolean, left: number = r.lives - 1): { run: Run; over: boolean } {
   const f = r.fight;
@@ -255,6 +258,7 @@ export function settle(r: Run, p: Place, won: boolean, left: number = r.lives - 
     const beaten = [...r.beaten, ...ids.filter((id) => !r.beaten.includes(id))];
     return { run: { ...r, at: { ...f.at }, tokens, beaten, fight: null, last: f.dir ?? r.last }, over: false };
   }
+  if (p.run) return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), fight: null, id: (Math.random() * 2 ** 32) >>> 0 }, over: false };
   const lives = Math.min(r.lives - 1, left);
   if (lives < 0) return { run: newRun(p), over: true };
   return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), lives, fight: null }, over: false };
@@ -373,9 +377,10 @@ export function land(r: Run, p: Place, back: Tile, rng: () => number = Math.rand
   const done = isGoal(p, run.at) || p.minions.some((m) => m.boss && run.beaten.includes(m.id));
   let rerolls = 0;
   // (No tokens left at all, with `outOfTokens` "over": the run starts over, as a second lost fight does.)
-  if (!done && DUNGEON_TOKENS.outOfTokens === "over" && outOfTokens(run.tokens)) return { run: newRun(p), prize: opened.prize, done, rerolls, broke: true };
+  if (!done && !p.run && DUNGEON_TOKENS.outOfTokens === "over" && outOfTokens(run.tokens)) return { run: newRun(p), prize: opened.prize, done, rerolls, broke: true };
   if (done) run = { ...run, done: true };
-  else ({ run, rerolls } = rollAfter(run, p));
+  // (Running, no piece is lit.)
+  else if (!p.run) ({ run, rerolls } = rollAfter(run, p));
   return { run, prize: opened.prize, done, rerolls, broke: false };
 }
 

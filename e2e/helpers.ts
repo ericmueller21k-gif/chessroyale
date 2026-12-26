@@ -963,6 +963,19 @@ export async function pageAccountId(page: Page): Promise<string> {
 }
 
 /**
+ * Opens the Holiday maze the older way in this context, moving by piece tokens (`?walk=tokens`, a test switch kept for the tab), whatever
+ * `HOLIDAY_DUNGEON.walk` says. The specs of that way call it before each test; the running way is e2e/dungeon-run.spec.ts.
+ */
+export const tokenWalk = (on: import("@playwright/test").BrowserContext) =>
+  on.addInitScript(() => {
+    try {
+      sessionStorage.setItem("hunchess.test.dungeonWalk", "tokens");
+    } catch {
+      /* A blank page has no storage. */
+    }
+  });
+
+/**
  * Keeps `run` as this page's account's run of the Holiday maze, as the maze keeps a run you played here: on the device, with its record
  * beside it (the app's dungeon-tokens/server-save.ts `Kept`: a run with no record is nobody's, and the maze starts a new one over it).
  * The record names the server's copy as the one it grew from, so it's kept as you come in and goes up only once it changes. `onServer`:
