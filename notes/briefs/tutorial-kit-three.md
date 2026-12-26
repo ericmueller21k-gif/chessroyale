@@ -1,6 +1,6 @@
 # Tutorials: the light's glow, the ultimate's line, exit and save, your own pawn (from the director, Dec 26)
 
-Eric played the tutorials on Dec 26 ("they're great so far") and asked for four things. **Do 0 first**: it's the smallest, and I want its stills early (send me the commit).
+Eric played the tutorials on Dec 26 ("they're great so far") and asked for five things. **Do 0 first**: it's the smallest, and I want its stills early (send me the commit).
 
 Read first: CLAUDE.md, `docs/rules/eric.md`, `docs/rules/writing.md`, `notes/briefs/rules-common.md`, `notes/briefs/tutorial-common.md` (these two on `claude/director-notes`), `docs/areas/tutorial.md`, `packages/app/src/tutorial/` (`Stage.tsx`, `runner.ts`, `Opening.tsx`, `SkipAsk.tsx`, `EndCard.tsx`, `Checklist.tsx`, `progress.ts`, `in-a-row.tsx`, `boss/`).
 
@@ -36,10 +36,16 @@ His words: "right now when it shows your pawn at the beginning of everyone, it's
 - Check it in all five parts, from the beam to the moment the pawn is handed to the screen under it (the vote board, the town, the tower's lobby, the boards): the same pawn before and after, with no swap, jump in size, blur or missing hat. Watch it frame by frame. Try the plainest pawn, a full outfit, a tall hat, a held item, a black pawn. No drawn ground shadow under it.
 - Its drawing has to be ready before the light comes on, so it never appears plain and then changes.
 
+## 4. Turn the narrator's voice off, and one line about the buttons
+His words: "in the top right there should be a little volume thing that turn off like the announcer ... the little like Pikmin style voice, and then it should also say in the first tutorial that you do one time at the start, it can just point to those options at the top and ... just explain what they are once in one tutorial only. I don't want it to get like so much where we're having to explain everything."
+- A small speaker button beside "Save & exit" and "Skip tutorial" in the top right, in every part. One tap turns the narrator's mumble off or on; the icon shows which. His words still show, and the rest of the game's sounds are untouched. It's kept on the device. If a setting for his voice exists already, it's the same setting; if not, one key. A real label for screen readers ("Turn the narrator's voice off" / "on").
+- The three stand in one row, easy to tap, at 320 px wide too, off the narrator and off anything lit.
+- **The first part only (the 50 v 50), once, at the start:** one step with the three lit and one short line, close to: "Up here you can mute me, save your spot and exit, or skip." Make it a kit step after the lights come on, for `TUTORIAL.parts[0]`, so `tutorial/crowd/` isn't touched. It shows the first time this account plays that part on this device, never on a replay or a return.
+
 **Another helper is changing `tutorial/crowd/` at the same time (its script, words and steps): don't touch that folder.** If the 50 v 50 needs a change there for 2 or 3, tell me.
 
 Branch `claude/tutorial-kit-three` from main. Targeted lane. A few focused checks in the existing tutorial specs (a place kept over a reload and finished counts; Continue in the list; the pawn wears the item in the opening), and list each changed check, old to new. Guard tests of Eric's rules are never edited: tell me. Translations of tutorial words wait until Eric is happy with the English, but a new word in the list (`i18n/tutorials`) goes through `t()`. `docs/areas/tutorial.md` kept true. One decision note of 250 words or fewer.
 
-Stills for Eric in a separate last commit on your own branch (deviceScaleFactor 2, light mode), each on the phone (440x786) and as a whole computer page (1886x959): Squads' small boards lit, before and after; a step with both buttons; the opening with a dressed pawn; the list with "Continue"; the line before Lights Out. Also a key-size sheet of a step with both buttons, for the director. The PR's head is that commit's parent.
+Stills for Eric in a separate last commit on your own branch (deviceScaleFactor 2, light mode), each on the phone (440x786) and as a whole computer page (1886x959): Squads' small boards lit, before and after; a step with the three buttons; the first part's line about them; the opening with a dressed pawn; the list with "Continue"; the line before Lights Out. Also a key-size sheet of a step with the three buttons, for the director. The PR's head is that commit's parent.
 
-Report by message to the director: the head, a PR text of 40 lines or fewer, every line old to new, what you didn't check. About three and a half hours. Push work in progress at each real step.
+Report by message to the director: the head, a PR text of 40 lines or fewer, every line old to new, what you didn't check. About four hours. Push work in progress at each real step.
