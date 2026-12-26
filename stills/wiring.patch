@@ -1,0 +1,246 @@
+diff --git a/packages/app/src/screens/Duel.tsx b/packages/app/src/screens/Duel.tsx
+index 42f0f4d2..b3d85b9b 100644
+--- a/packages/app/src/screens/Duel.tsx
++++ b/packages/app/src/screens/Duel.tsx
+@@ -9,7 +9,7 @@ import { RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
+ import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
+ import { savePgn } from "../pgn-download.ts";
+ import { useRedrawOn } from "../hooks.ts";
+-import { Board } from "../components/Board.tsx";
++import { Board, type Arrow } from "../components/Board.tsx";
+ import { seatKey } from "../board/yours.ts";
+ import { Avatar } from "../components/Items.tsx";
+ import { BrainLoadingCard } from "../components/BrainLoading.tsx";
+@@ -388,6 +388,7 @@ export function DuelFront({
+   onAgain,
+   town = false,
+   over,
++  arrows,
+ }: {
+   queue: DuelQueue | null;
+   session: DuelSession | null;
+@@ -410,6 +411,8 @@ export function DuelFront({
+   town?: boolean;
+   /** Drawn over the game's board, in its own layer (the tutorial's lit squares). */
+   over?: ComponentChildren;
++  /** Arrows on the game's board (the tutorial's: an engine's choices). */
++  arrows?: Arrow[];
+ }) {
+   const src = (session ?? queue)!;
+   const first = session?.snapshot();
+@@ -455,7 +458,7 @@ export function DuelFront({
+       </div>
+     );
+   if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current));
+-  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} />;
++  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} />;
+   return gameFrame ? gameFrame(board) : board;
+ }
+ 
+@@ -516,7 +519,7 @@ function useDeclined(offered: boolean, over: boolean, mine: number): boolean {
+   return !over && seen.current.mine === mine;
+ }
+ 
+-function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren }) {
++function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arrows }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren; arrows?: Arrow[] }) {
+   const computer = useMedia(COMPUTER_LAYOUT);
+   const wide = useMedia(MOUSE_LAYOUT);
+   const you = snap.you;
+@@ -586,7 +589,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: {
+   const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted";
+   const cardOver = over && !!snap.end && !endPage;
+   const board = (
+-    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} onMove={(m) => session.move(m)} premove={premove}>
++    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
+       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
+       {snap.loading && (
+         <BrainLoadingCard
+diff --git a/packages/app/src/tutorial/duel/View.tsx b/packages/app/src/tutorial/duel/View.tsx
+index d09ef004..c6ec6b63 100644
+--- a/packages/app/src/tutorial/duel/View.tsx
++++ b/packages/app/src/tutorial/duel/View.tsx
+@@ -5,7 +5,9 @@ import { RanksSheet } from "../../components/DuelRankPill.tsx";
+ import { ReportSheet } from "../../components/ProfileParts.tsx";
+ import { useMedia } from "../../components/QuickChat.tsx";
+ import { DuelFront } from "../../screens/Duel.tsx";
+-import { CHEAT_PATH, THEM, YOU_RANK, type DuelDemo } from "./demo.ts";
++import { CHEAT_BRUSHES } from "../../squads-view.ts";
++import { CasePage } from "./Case.tsx";
++import { CHEAT_PATH, LINES, THEM, YOU_RANK, type DuelDemo } from "./demo.ts";
+ import "./duel.css";
+ 
+ /**
+@@ -13,6 +15,9 @@ import "./duel.css";
+  * impossible move's way laid over the board, and the two pop-ups he opens (the real Ranks list and the real report sheet).
+  */
+ 
++/** An engine's three choices, numbered, in the cheat lines' own colors. */
++const ENGINE = LINES.map((move, i) => ({ move, brush: CHEAT_BRUSHES[i]!, label: String(i + 1) }));
++
+ const noop = () => undefined;
+ /** The side menu's taps: nowhere to go in the tutorial. */
+ const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+@@ -30,6 +35,12 @@ function Path({ demo }: { demo: DuelDemo }) {
+ 
+ export function DuelTutorialView({ demo }: { demo: DuelDemo }) {
+   const computer = useMedia("(min-width: 1024px)");
++  if (demo.page)
++    return (
++      <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
++        <CasePage flagged={demo.page === "flagged"} />
++      </FrontFrame>
++    );
+   return (
+     <>
+       <DuelFront
+@@ -44,6 +55,7 @@ export function DuelTutorialView({ demo }: { demo: DuelDemo }) {
+         )}
+         gameFrame={(board) => <GameFrame nav={NO_NAV}>{board}</GameFrame>}
+         over={<Path demo={demo} />}
++        arrows={demo.lines ? ENGINE : undefined}
+         onCancel={noop}
+         onBot={noop}
+         onAway={noop}
+diff --git a/packages/app/src/tutorial/duel/demo.ts b/packages/app/src/tutorial/duel/demo.ts
+index c17b12ac..4f04c0fb 100644
+--- a/packages/app/src/tutorial/duel/demo.ts
++++ b/packages/app/src/tutorial/duel/demo.ts
+@@ -21,15 +21,18 @@ const lineOf = (id: string): string => {
+ 
+ export const THEM = "Knightowl";
+ /** You have White: 1. e4 e5 2. Bc4 Nc6 3. Qf3 (Ra8xf3, impossible, put back) Bc5 4. Qxf7#. */
+-export const MOVES = { e4: "e2e4", e5: "e7e5", bc4: "f1c4", nc6: "b8c6", qf3: "d1f3", cheat: "a8f3", bc5: "f8c5", mate: "f3f7" } as const;
++export const MOVES = { e4: "e2e4", e5: "e7e5", bc4: "f1c4", nc6: "b8c6", qf3: "d1f3", cheat: "a8f3", third: "f7f5", bc5: "f8c5", mate: "f3f7" } as const;
+ /** The rook's way to your queen: the square it leaves, those it slides over (three have a piece on them), and the one it lands on. */
+ export const CHEAT_PATH = ["a8", "b7", "c6", "d5", "e4", "f3"] as const;
+ /** What the countdown's first line is: the one you say, and theirs back. */
+ export const YOUR_LINE = "good-luck";
+ const THEIR_LINE = "have-fun";
+ 
++/** Stockfish's first three choices for Black after 3. Qf3, best first (the test lobby's cheat lines, 300,000 positions searched). */
++export const LINES = ["d8f6", "g8f6", MOVES.third] as const;
++
+ /** The match's moments, in order. Each is a whole position, so a step can open at any of them (`&at=`). */
+-export const POINTS = ["versus", "vote", "mine", "both", "result", "count", "play", "e4", "e5", "bc4", "nc6", "qf3", "cheat", "bc5", "declined", "mate"] as const;
++export const POINTS = ["versus", "vote", "mine", "both", "result", "count", "play", "e4", "e5", "bc4", "nc6", "qf3", "cheat", "third", "bc5", "declined", "mate"] as const;
+ export type Point = (typeof POINTS)[number];
+ 
+ interface Moment {
+@@ -72,6 +75,7 @@ export function moments(): Record<Point, Moment> {
+   go("nc6", "b", MOVES.nc6, 3_000);
+   go("qf3", "w", MOVES.qf3, 5_000);
+   put("cheat", s, now + 4_000);
++  put("third", played(move(s, "b", MOVES.third, now + 4_000)), now + 4_000);
+   go("bc5", "b", MOVES.bc5, 4_000);
+   put("bc5", (s = played(offerDraw(s, "b", now))), now);
+   put("declined", (s = played(declineDraw(s, "w", now))), now);
+@@ -131,6 +135,10 @@ export class DuelDemo implements DuelSession {
+   }
+   /** The pop-up over the game: the Ranks list, or the report's. */
+   sheet: "ranks" | "report" | null = null;
++  /** The engine's choices are drawn on the board. */
++  lines = false;
++  /** The example case is up in the game's place, and whether its stamp has landed. */
++  page: "case" | "flagged" | null = null;
+ 
+   readonly chat = new MatchChat({ code: () => "TUTORIAL", me: () => "w", send: () => undefined, emit: () => this.emit(), local: (at) => at, teams: () => false, picks: () => null });
+   readonly talk: DuelTalk = {
+@@ -157,11 +165,35 @@ export class DuelDemo implements DuelSession {
+     if (p === "mate") this.ctx.clock.run();
+     else this.ctx.clock.hold();
+     this.sheet = null;
++    this.lines = false;
++    this.page = null;
+     // (His line from the countdown never comes back with an earlier moment.)
+     if (p !== "count") this.spoken = [];
+     this.emit();
+   }
+ 
++  /** The engine's choices for their next move. */
++  helped() {
++    this.show("qf3");
++    this.lines = true;
++    this.emit();
++  }
++
++  /** They play its third. */
++  async third() {
++    this.show("third");
++    this.lines = true;
++    this.emit();
++    await this.ctx.wait(500);
++  }
++
++  /** The example case. */
++  file(page: DuelDemo["page"]) {
++    this.show("qf3");
++    this.page = page;
++    this.emit();
++  }
++
+   open(sheet: DuelDemo["sheet"]) {
+     this.sheet = sheet;
+     this.emit();
+diff --git a/packages/app/src/tutorial/duel/steps.ts b/packages/app/src/tutorial/duel/steps.ts
+index 457285d1..bfaaf62e 100644
+--- a/packages/app/src/tutorial/duel/steps.ts
++++ b/packages/app/src/tutorial/duel/steps.ts
+@@ -40,8 +40,15 @@ const STEPS: readonly DuelStep[] = [
+   { id: "impossible", say: say("stop", "saw", "rooks"), light: "duel-board", before: at("cheat") },
+   { id: "undo", say: say("undo"), only: "square:f3", before: at("cheat"), after: async (d) => (d.show("qf3"), d.pause(700)) },
+   { id: "staged", say: say("staged", "servers"), light: "duel-board", before: at("qf3") },
+-  { id: "anticheat", say: say("anticheat", "help", "levels", "flagged", "together", "person"), before: at("qf3") },
+-  { id: "report", say: say("report"), only: "duel-their-name", before: at("qf3"), after: (d) => d.open("report") },
++  { id: "anticheat", say: say("anticheat"), light: "duel-board", before: at("qf3") },
++  { id: "engine", say: say("engine"), light: "duel-board", before: (d) => d.helped() },
++  { id: "third", say: say("third", "away"), light: "duel-board", before: (d) => d.third() },
++  { id: "case", say: say("example"), skipAhead: true, clear: ["case-games", "case-one"], before: (d) => d.file("case") },
++  { id: "lit", say: say("lit"), light: "case-games", before: (d) => d.file("case") },
++  { id: "one", say: say("one"), light: ["case-game", "case-one"], before: (d) => d.file("case") },
++  { id: "flagged", say: say("ten"), light: ["case-stamp", "case-games"], before: (d) => d.file("flagged") },
++  { id: "acts", say: say("checks", "acts", "sooner"), clear: ["case-games", "case-one", "case-stamp"], before: (d) => d.file("flagged") },
++  { id: "report", say: say("report"), skipAhead: true, only: "duel-their-name", before: at("qf3"), after: (d) => d.open("report") },
+   { id: "sheet", say: say("sheet", "reads"), light: "report-sheet", before: (d) => d.open("report") },
+   { id: "protect", say: say("protect"), only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },
+   { id: "back", say: say("back"), light: "ranks-protect", before: (d) => d.open("ranks") },
+diff --git a/packages/app/src/tutorial/duel/words/en.json b/packages/app/src/tutorial/duel/words/en.json
+index c79eba41..5e0bee53 100644
+--- a/packages/app/src/tutorial/duel/words/en.json
++++ b/packages/app/src/tutorial/duel/words/en.json
+@@ -23,11 +23,31 @@
+   "tutorial.duel.staged": "I asked {them} to try that. You won't ever see it in a real game.",
+   "tutorial.duel.servers": "Our servers check every online move in every mode, so an illegal one never counts.",
+   "tutorial.duel.anticheat": "That's one part of HunChess AntiCheat, a system we built ourselves.",
+-  "tutorial.duel.help": "Using an engine, another device or another person for help is cheating.",
+-  "tutorial.duel.levels": "We know how real players at every level play, from millions of games.",
+-  "tutorial.duel.flagged": "Play that falls far outside that is flagged automatically.",
+-  "tutorial.duel.together": "Games are read together, so getting help only now and then still adds up.",
+-  "tutorial.duel.person": "It acts on obvious cheaters by itself, without waiting for anyone.",
++  "tutorial.duel.engine": "Say {them} used an engine, which is cheating. These are its three best moves.",
++  "tutorial.duel.third": "They play the third one to look human. Our system looks for that too.",
++  "tutorial.duel.away": "Let's step away from the game for a second.",
++  "tutorial.duel.example": "This is an example of one player's last ten games, seen from our side.",
++  "tutorial.duel.lit": "The red moves are an engine's. They come at the hardest moments of each game.",
++  "tutorial.duel.one": "Very few players at this level find this move, yet this one missed easier ones.",
++  "tutorial.duel.ten": "One game like this can be luck. Ten in a row got this player flagged automatically.",
++  "tutorial.duel.checks": "Our system checks every online move.",
++  "tutorial.duel.acts": "It acts on obvious cheaters by itself, without waiting for anyone.",
++  "tutorial.duel.sooner": "A report from a player helps us get to a cheater sooner.",
++  "tutorial.duel.case.example": "Example",
++  "tutorial.duel.case.games": "Last {n} games, 1 v 1",
++  "tutorial.duel.case.flagged": "Flagged",
++  "tutorial.duel.case.auto": "automatically",
++  "tutorial.duel.case.game": "Game {n}",
++  "tutorial.duel.case.won": "Won",
++  "tutorial.duel.case.lost": "Lost",
++  "tutorial.duel.case.drew": "Draw",
++  "tutorial.duel.case.engine": "Engine's move",
++  "tutorial.duel.case.missed": "Easier move missed",
++  "tutorial.duel.case.plain": "Ordinary move",
++  "tutorial.duel.case.move": "Game {game}, move {move}",
++  "tutorial.duel.case.queen": "The knight takes a pawn and lets the queen be taken.",
++  "tutorial.duel.case.few": "It's the engine's first choice.",
++  "tutorial.duel.case.turned": "It turned an even game into a winning one.",
+   "tutorial.duel.report": "You can help too. If something looks wrong, tap the player's name.",
+   "tutorial.duel.sheet": "Report is behind the three dots on their profile, and this is what it opens.",
+   "tutorial.duel.reads": "A person reads every report. A report alone never bans anyone.",
