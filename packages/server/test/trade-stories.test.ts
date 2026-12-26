@@ -81,6 +81,8 @@ class World {
   }
   async join(name: string): Promise<Who> {
     const user = await signInWithIdentity(this.raw, null, "email", `${name}@example.com`, {}, this.now);
+    // (Past the new account's wait, which counts for admins too once TRADES.enabled is on: trades.test.ts has it.)
+    await this.raw.run("UPDATE users SET created_at = ? WHERE id = ?", this.now - TRADES.newAccountDays * DAY, user.id);
     const p: Who = { user, name, held: 0, gone: false };
     this.people = [...this.people.filter((x) => x.name !== name), p];
     for (let i = 0; i < 3; i++) await this.make(p);

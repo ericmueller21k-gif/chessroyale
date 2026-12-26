@@ -304,12 +304,12 @@ describe("the price shown", () => {
     });
 
   for (const [what, item, price, buy] of [
-    ["a God King effect (free while the shop is)", "king-storm", () => 0, () => m.buyShopItem("king-storm")],
-    ["a board", "board-walnut", (b: number) => b, () => m.buyBoard("board-walnut")],
+    ["a God King effect (free while the shop is)", "king-storm", async () => { const c = await core(); return c.SHOP_FREE ? 0 : c.shopItem("king-storm")!.price; }, () => m.buyShopItem("king-storm")],
+    ["a board", "board-walnut", async () => { const c = await core(); return c.boardPrice(c.boardOfItem("board-walnut")!); }, () => m.buyBoard("board-walnut")],
   ] as const)
     it(`goes with ${what}; the server's is another: refused, then shown and sent with the next buy`, async () => {
       const { priceMoved, boardOfItem, boardPrice } = await core();
-      const own = price(boardPrice(boardOfItem("board-walnut")!));
+      const own = await price();
       const sent: { item: string; price: number }[] = [];
       vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
         if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });

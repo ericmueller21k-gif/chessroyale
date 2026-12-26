@@ -178,7 +178,9 @@ test("the Item Forger (Dec 17, part 4): its 5th game pays it; home's \"Quest com
   const boId = await pageAccountId(bo);
   await asServerAdmin(bo, "chat");
   await localSql(page, `INSERT INTO friends (user_id, friend_id, since) VALUES ('${me}', '${boId}', 1), ('${boId}', '${me}', 1)`);
-  await localSql(page, `UPDATE sessions SET created_at = created_at - ${7 * 86_400_000} WHERE user_id IN ('${me}', '${boId}')`);
+  // (Both accounts and their devices old enough to trade, with trading open or not: trades.ts tradeHold.)
+  const week = 8 * 86_400_000;
+  await localSql(page, `UPDATE sessions SET created_at = created_at - ${week} WHERE user_id IN ('${me}', '${boId}'); UPDATE users SET created_at = created_at - ${week} WHERE id IN ('${me}', '${boId}')`);
   const t = (await (await page.request.post("/api/trades", { data: { with: boId } })).json()) as { trade: { id: string; version: number } };
   const offer = await page.request.put(`/api/trades/${t.trade.id}`, { data: { version: t.trade.version, give: [copy!.id], get: [] } });
   expect(offer.status()).toBeGreaterThanOrEqual(400);

@@ -11,6 +11,7 @@ import { play } from "../sound.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { useAccount } from "./Profile.tsx";
 import {
+  afterBand,
   answerBuyBand,
   bestValue,
   chargebackSeen,
@@ -475,7 +476,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             minAge={status?.minAge ?? PLAYER_AGE.min}
             onCancel={() => setMoment(null)}
             onAnswer={(s) => {
-              setStatus((old) => ({ ...s, headsUp: old?.headsUp ?? false }));
+              setStatus((old) => afterBand(old, s));
               // (The new answer decides, as a tap would: its line, or the checkout with its pack.)
               const did = packTap(s, moment.pack);
               if (did.kind === "checkout") setMoment({ kind: "checkout", pack: did.pack });

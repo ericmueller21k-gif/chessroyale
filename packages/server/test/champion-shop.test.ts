@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, shopPrices, PAGE_TOO_OLD } from "@chessroyale/core";
 import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sql } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
@@ -7,6 +7,9 @@ import { buyChampion, wearChampion } from "../src/champions.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { returnItem } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
+
+// (The shop free here, whatever the setting says: a champion costs its coins all the same.)
+vi.mock("@chessroyale/core", async (real) => ({ ...(await real<typeof import("@chessroyale/core")>()), SHOP_FREE: true }));
 
 /**
  * A random champion in a random color for coins (Dec 21; champions.ts): one ledger op per request id with its roll stored in it, never one

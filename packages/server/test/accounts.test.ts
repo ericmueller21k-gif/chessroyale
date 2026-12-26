@@ -4,6 +4,7 @@ import { QUICK_CHAT, XP, crateDef, defaultChatPicks, itemDef, ownedChatPacks } f
 import {
   createSession,
   getUser,
+  grantReward,
   isPixelIcon,
   buyItem,
   setChatPicks,
@@ -521,7 +522,7 @@ describe("account API", () => {
     expect((await call({}, "/api/me")).res.status).toBe(503);
   });
 
-  it("the shop: starters for everyone, get (free while testing) and equip", async () => {
+  it("the shop: starters for everyone, get and equip", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
     const { user: guest } = await createGuest(sql, 1000, "Guest");
@@ -534,7 +535,8 @@ describe("account API", () => {
     // You can't equip what you don't own, or anything not in the shop.
     expect(await equipItem(sql, guest.id, "king-storm")).toEqual({ ok: false, message: "Get it first." });
     expect((await buyItem(sql, guest.id, "king-nope", 1100)).ok).toBe(false);
-    // Get it (free while testing), then equip it (the locker does that, with the crate items).
+    // Get it, then equip it (the locker does that, with the crate items).
+    await grantReward(sql, guest.id, 1000, 0);
     const bought = await buyItem(sql, guest.id, "king-storm", 1100);
     expect(bought.ok && bought.shop.owned).toContain("king-storm");
     const eq = await equipItem(sql, guest.id, "king-storm");
@@ -613,6 +615,7 @@ describe("account API", () => {
     expect(shop.owned).toEqual(expect.arrayContaining(["chat-basics", "chat-emoji-basics"]));
     expect(shop.owned).not.toContain("chat-godking");
     expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-pixel"]);
+    await grantReward(sql, guest.id, 1000, 0);
     const got = await buyItem(sql, guest.id, "chat-godking", 1100);
     expect(got.ok && got.shop.owned).toContain("chat-godking");
     // Equipping a pack changes nothing: the equipped slots are the King's and the hat's.
@@ -645,6 +648,7 @@ describe("account API", () => {
     shop = await setChatPicks(sql, guest.id, { lines: ["gg", "wow"] });
     expect(shop.chat.lines).toEqual(["gg", "wow"]);
     // Getting a pack: its lines go into the empty slots (in its order, up to the cap).
+    await grantReward(sql, guest.id, 1000, 0);
     let got = await buyItem(sql, guest.id, "chat-godking", 1100);
     expect(got.ok && got.shop.chat.lines).toEqual(["gg", "wow", "gk-crown", "gk-stand", "gk-call", "gk-long-live"]);
     // A retired pack (the Unicode emoji of before Dec 3) is off sale until it's redrawn: nothing bought, nothing added.
@@ -661,6 +665,7 @@ describe("account API", () => {
     expect((await setChatPicks(sql, guest.id, { emoji: ["px-brilliant", "px-blunder"] })).chat.emoji).toEqual(["px-brilliant", "px-blunder"]);
     // Full picks (the defaults are 10/10 and 8/8): getting a pack changes nothing in them.
     const { user: other } = await createGuest(sql, 1200, "Other");
+    await grantReward(sql, other.id, 1000, 0);
     got = await buyItem(sql, other.id, "chat-winter", 1200);
     expect(got.ok && got.shop.chat).toEqual(defaultChatPicks());
     expect((await shopState(sql, other.id)).chat).toEqual(defaultChatPicks());
@@ -672,6 +677,7 @@ describe("account API", () => {
     const { user } = await createGuest(sql, 1000, "Pat");
     await setChatPicks(sql, user.id, { lines: ["gg", "wow"] });
     const after: string[] = [];
+    await grantReward(sql, user.id, 1000, 0);
     const got = await buyItem({ ...sql, run: (q, ...p) => (after.push(q), sql.run(q, ...p)) }, user.id, "chat-godking", 1100);
     expect(got.ok && got.shop.chat.lines).toEqual(["gg", "wow", "gk-crown", "gk-stand", "gk-call", "gk-long-live"]);
     expect(after.filter((q) => /chat_picks/.test(q))).toEqual([]);

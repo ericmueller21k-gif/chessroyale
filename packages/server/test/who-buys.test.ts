@@ -607,7 +607,8 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
 
   it("answers may this account buy, each Buy's line; takes the band once, from this site as JSON; counts held taps", async () => {
     const { sql, d1 } = await world();
-    const env = { DB: d1 };
+    // (A made-up live key: with no way to take a payment, nothing is on sale. Nothing here asks Stripe.)
+    const env = { DB: d1, STRIPE_SECRET_KEY: "sk_live_51RealKey" };
     const now = Date.now();
     const ann = await account(sql, "ann@example.com", now);
     const cookie = `hc_session=${ann.token}`;
@@ -627,7 +628,7 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     }
     expect(await bandOf(sql, ann.id)).toEqual({ buy_band: null, buy_band_at: null });
     // Paused (PAUSE_PAYMENTS): the pause's line, and no band taken.
-    const pausedEnv = { DB: d1, PAUSE_PAYMENTS: "1" };
+    const pausedEnv = { ...env, PAUSE_PAYMENTS: "1" };
     expect(await (await call(pausedEnv, "/api/buy", { cookie, country: "US" })).json()).toMatchObject({ line: BUY_LINES.paused, askBand: false });
     const pb = await call(pausedEnv, "/api/buy/band", { method: "POST", cookie, country: "US", headers: asJson, body: JSON.stringify({ band: "18+" }) });
     expect([pb.status, await pb.json()]).toEqual([409, { message: BUY_LINES.paused }]);
@@ -694,6 +695,6 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     }
     expect(await bandOf(sql, ann.id)).toEqual({ buy_band: null, buy_band_at: null });
     // A test server's SALES_TEST opens them.
-    expect(await (await call({ DB: d1, SALES_TEST: "1" }, "/api/buy", { cookie, country: "US" })).json()).toMatchObject({ line: null, askBand: true });
+    expect(await (await call({ DB: d1, SALES_TEST: "1", TEST_SWITCHES: "1" }, "/api/buy", { cookie, country: "US" })).json()).toMatchObject({ line: null, askBand: true });
   });
 });

@@ -172,7 +172,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **Crates and the bundle for coins** (Dec 13; [2026-12-13-crates-for-coins.md](../decisions/2026-12-13-crates-for-coins.md)): the same pop-up (`BuyPop`) on the Boss,
   Winter and Beta cards and the bundle, its odds under the question (core's `offerLine`); `POST /api/shop/crate {offer, request}`, `buyShopCrates`: core's `offerPrice`,
   op `crate:`/`bundle:<ledger id>:<request>`, the roll (`rollShopBoss`, `rollBundle`) stored as its legs, so a retry answers it. Each offer keeps its own request id
-  (account.ts `buyInShop`). What each card sells: `SHOP.cardCrates` (none for HunChess yet: "Buying opens soon"). Tests: server `crate-buy.test.ts`, shop.spec "crates and the bundle".
+  (account.ts `buyInShop`). What each card sells: `SHOP.cardCrates` (none for HunChess yet: "This crate isn't out yet."). Tests: server `crate-buy.test.ts`, shop.spec "crates and the bundle".
 - **The blue buy pop-up** (Dec 13; [2026-12-13-blue-buy-pop.md](../decisions/2026-12-13-blue-buy-pop.md)): `BuyPop` and `ShopPop` are the crate screens' blue
   window (`ff-window locker-dialog`, as `RewardBox` and `TokenBox`). A buy shows the item's name, its card's art, a line in a four-line box, the rows (your coins,
   price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; none for the key) and ▶ Buy / ▶ Cancel
@@ -218,7 +218,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   ledger `champion_capsule`): `POST /api/shop/capsule` opens it once (again: the same champion), `/shown` once it's watched, and the card goes. The champion is `no_trade`: whatever comes to trade champions asks core
   `championTradeable`. Tests: server `champion-capsule.test.ts`, `e2e/champion-capsule.spec.ts`.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
-  `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on
+  `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "This crate isn't out yet." (who may buy coins is decided on
   the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs (a sale's line first, while one is on): the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
@@ -718,7 +718,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   the pick, +100 keys). The test helper `stockCrates` (server) and `giveCrates` (e2e) give crates and keys.
 - Unit (Nov 6): `packages/server/test/welcome.test.ts` (the Welcome Crate: 5 not 4, abandoned games, races, the backfill, opening once, never tradeable, no purity, old lockers), `packages/app/test/hunchess-rides.test.ts` (every ride's colorway draws).
 - The Shop page (Nov 9): unit `packages/core/test/shop.test.ts` (the discount, the key's price); `shop-buy.test.ts` (the key's buy); e2e `e2e/shop.spec.ts`, "the Shop
-  tab's page" (the banner, the cards at full price with no ribbon or clock, "Buying opens soon", the key bought or refused short, nothing moves; 2 a
+  tab's page" (the banner, the cards at full price with no ribbon or clock, "This crate isn't out yet.", the key bought or refused short, nothing moves; 2 a
   row on a phone, 4 on a computer; `SHOP_PAGE_SHOTS=<dir>` its stills) and "the shop page's width" (its Shop case is back).
 - e2e: `e2e/welcome-crate.spec.ts` (the Welcome Crate end to end, Nov 6); `e2e/shop.spec.ts` (round 2: an admin's grants and both buys, the counts following; a counted Boss alone battle's token box,
   its start pushed back in the local database by `backdateSoloBattle`), `e2e/icon-editor.spec.ts`, `crate-banner.spec.ts`, `profile.spec.ts` (an admin's locker too; rides: the locker's Ride tab, the preview

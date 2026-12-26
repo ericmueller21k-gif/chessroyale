@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { HUNCHESS_RIDES, PAYMENTS, SIGN_IN, SUPPORT_EMAIL, TRADES, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, copyTradeableAt, crateBuyingHere, readOffer, traderHold, tradeDay } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, equipItem, getUser, shopState, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -37,8 +37,13 @@ const CASE_COLS = "user_id, status, opened_at, updated_at";
 const CASE_VALS = `?, ?, ${1_800_000_000_000}, ${1_800_000_000_000}`;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-/** A request's context: signed in on this device a week before, both admins (TRADES.enabled is off until launch). */
+/** A request's context: signed in on this device a week before, both admins (who trade with each other whether TRADES.enabled is on or off). */
 const ctx = (now = T0, o: Partial<TradeCtx> = {}): TradeCtx => ({ now, sessionAt: now - 7 * DAY, isAdmin: () => true, ...o });
+
+/** The switch, on or off for one test, back to the setting after it. */
+const SET = TRADES.enabled;
+const tradingFor = (on: boolean) => void ((TRADES as { enabled: boolean }).enabled = on);
+afterEach(() => tradingFor(SET));
 
 async function world(names = ["Ann", "Bo", "Cy"]) {
   const { sql, d1 } = memoryDb();
@@ -270,17 +275,17 @@ describe("who may trade, and which copies", () => {
     expect(await openTrade(sql, ann, cy, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.notFriends });
     expect(await openTrade(sql, ann, ann, ctx())).toMatchObject({ ok: false });
     // The switch off (TRADES.enabled false): only admins, on both sides.
-    expect(TRADES.enabled).toBe(false);
+    tradingFor(false);
     expect(await openTrade(sql, ann, bo, ctx(T0, { isAdmin: () => false }))).toMatchObject({ ok: false, message: TRADE_LINES.off });
     expect(await openTrade(sql, ann, bo, ctx(T0, { isAdmin: (u) => u.email === "ann@example.com" }))).toMatchObject({ ok: false, message: TRADE_LINES.off });
     // A device signed in less than TRADES.sessionHours ago (an admin skips this wait: Eric's second account for trying it).
     const notAdmins = { isAdmin: () => false };
     const switchOn = async <T>(f: () => Promise<T>) => {
-      (TRADES as { enabled: boolean }).enabled = true;
+      tradingFor(true);
       try {
         return await f();
       } finally {
-        (TRADES as { enabled: boolean }).enabled = false;
+        tradingFor(false);
       }
     };
     expect(await openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - HOUR }))).toMatchObject({ ok: true });
@@ -327,7 +332,7 @@ describe("who may trade, and which copies", () => {
     const [ann, bo] = ids as [string, string];
     await befriend(sql, ann, bo);
     const annAdmin = { isAdmin: (u: { email: string | null }) => u.email === "ann@example.com" };
-    (TRADES as { enabled: boolean }).enabled = true;
+    tradingFor(true);
     try {
       expect(await openTrade(sql, ann, bo, ctx(T0, annAdmin))).toMatchObject({ ok: false, message: TRADE_LINES.adminsOnly, status: 403 });
       expect(await openTrade(sql, bo, ann, ctx(T0, annAdmin))).toMatchObject({ ok: false, message: TRADE_LINES.adminsOnly });
@@ -337,7 +342,7 @@ describe("who may trade, and which copies", () => {
       if (!t.ok) throw new Error(t.message);
       expect(await setReady(sql, bo, t.trade.id, { version: t.trade.version, ready: true }, ctx(T0, annAdmin))).toMatchObject({ ok: false, message: TRADE_LINES.adminsOnly });
     } finally {
-      (TRADES as { enabled: boolean }).enabled = false;
+      tradingFor(false);
     }
     expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: true });
   });
@@ -1566,7 +1571,7 @@ describe("the emailed check after TRADES.checkEvery items in a week (Dec 25)", (
     try {
       const { sql, d1, ann, bo } = await three();
       await give(sql, ann, bo, TRADES.checkEvery, T0 - HOUR);
-      const cookies = { ann: `hc_session=${await createSession(sql, ann, T0 - DAY)}`, bo: `hc_session=${await createSession(sql, bo, T0 - DAY)}` };
+      const cookies = { ann: `hc_session=${await createSession(sql, ann, T0 - 7 * DAY)}`, bo: `hc_session=${await createSession(sql, bo, T0 - 7 * DAY)}` };
       const mails: { to: string[]; subject: string; text: string; html: string }[] = [];
       const fetcher = (async (_: string, init: RequestInit) => (mails.push(JSON.parse(String(init.body))), new Response("{}"))) as unknown as typeof fetch;
       const env = { DB: d1, RESEND_API_KEY: "re_test", ADMIN_EMAILS: "ann@example.com,bo@example.com" };

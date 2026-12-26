@@ -358,7 +358,7 @@ export function Privacy() {
           <strong>Resend</strong> sends our emails, so it gets your email address and the message.
         </li>
         <li>
-          <strong>Stripe</strong> takes payments for coins on its own page, once purchases open. It gets your card details and what
+          <strong>Stripe</strong> takes payments for coins on its own page{PAYMENTS.live ? "" : ", once purchases open"}. It gets your card details and what
           else you enter there, and tells us whether the payment went through, the tax and your card's country.
         </li>
       </ul>

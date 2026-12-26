@@ -58,7 +58,7 @@ const asJson = { origin, "content-type": "application/json" };
 describe("the heads-up: shown until its box is ticked", () => {
   it("GET /api/buy says headsUp until POST /api/buy/heads-up (from this site); then never again; a guest's too, only where sign-in isn't set up", async () => {
     const { d1, call, signedIn, sql } = await setup();
-    const env = { DB: d1 };
+    const env = { DB: d1, STRIPE_SECRET_KEY: "sk_live_51RealKey" };
     const ann = await signedIn("ann@example.com");
     const headsUp = async (cookie: string) => ((await (await call(env, "/api/buy", { cookie, country: "US" })).json()) as { headsUp: boolean }).headsUp;
     expect(await headsUp(ann.cookie)).toBe(true);

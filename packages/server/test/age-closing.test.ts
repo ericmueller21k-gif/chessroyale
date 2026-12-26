@@ -44,7 +44,8 @@ async function setUp() {
   }) as unknown as typeof fetch;
   const forgotten: string[] = [];
   const LIVE = { idFromName: () => "global", get: () => ({ forgetAccount: async (id: string) => void forgotten.push(id) }) };
-  const env = { DB: d1, RESEND_API_KEY: "re", GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "s", PASSWORD_KEY: "k".repeat(40), LIVE };
+  // (TEST_SWITCHES: the stand-in checkout, as packs are on sale only where a payment can be taken, and nothing here ever asks Stripe.)
+  const env = { DB: d1, RESEND_API_KEY: "re", GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "s", PASSWORD_KEY: "k".repeat(40), TEST_SWITCHES: "1", LIVE };
   return { db, sql, env, fetcher, codes, google, forgotten };
 }
 type World = Awaited<ReturnType<typeof setUp>>;
