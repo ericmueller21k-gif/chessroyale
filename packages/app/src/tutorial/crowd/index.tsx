@@ -1,8 +1,10 @@
-import { CROWD_VOTES, XP } from "@chessroyale/core";
+import { CROWD_SETTINGS, XP } from "@chessroyale/core";
+import { createPortal } from "preact/compat";
 import { BoardFoot } from "../../board-foot.ts";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { MatchMenu } from "../../components/MatchMenu.tsx";
 import { useMedia, WIDE } from "../../components/QuickChat.tsx";
+import { LeaderboardSheet } from "../../components/LeaderboardSheet.tsx";
 import { RaceTower } from "../../components/RaceTower.tsx";
 import { cutLabel, scoreDp, towerView } from "../../game.ts";
 import { CrowdCut, CrowdReveal, WatchScreen } from "../../screens/Crowd.tsx";
@@ -14,8 +16,9 @@ import { CrowdDemo, LAST_MOVE, whiteMove } from "./demo.ts";
 import "./crowd.css";
 
 /**
- * The 50 v 50's tutorial (docs/areas/crowd.md): three votes, two moves of a game, its first cut, the 1 v 1 and the end screen, on the real
- * screens over a match that never leaves the device (demo.ts). The lines are in words/, their numbers read from the settings or the match.
+ * The 50 v 50's tutorial (docs/areas/crowd.md): three votes, a game's first move, its first cut's with a power-up, that cut, the 1 v 1 and the
+ * end screen, on the real screens over a match that never leaves the device (demo.ts). The lines are in words/, their numbers read from the
+ * settings or the match.
  */
 const say = (...names: string[]) => names.map((n) => `tutorial.crowd.${n}`);
 
@@ -25,19 +28,46 @@ const yourMove = (id: string, line: string, { from, to }: { from: string; to: st
   { id: `${id}-to`, light: [`square:${from}`, `square:${to}`], only: `square:${to}`, after },
 ];
 
-/** A vote: the middle is the only one you can pick, and the middle wins. */
-const vote = (id: string, index: number, middle: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>): Step<CrowdDemo>[] => [
-  { id, before, say: say(asks), only: `vote-zone-${middle}`, after: (d) => d.castAndCount(1) },
-  { id: `${id}-won`, say: say(...won), light: `vote-card-${middle}`, vars: (d) => ({ option: d.wonLabel(index), ...vars(d) }), after },
+/** A vote: `pick` is the only one you can pick, and it wins. */
+const vote = (id: string, pick: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>, clear?: string[]): Step<CrowdDemo>[] => [
+  { id, before, say: say(asks), clear, only: `vote-zone-${pick}`, after: (d) => d.castAndCount(pick) },
+  { id: `${id}-won`, say: say(...won), light: `vote-card-${pick}`, vars: (d) => ({ option: d.wonLabel, ...vars(d) }), after },
 ];
+/** Where the three options' names stand as a vote opens (VoteZoneTags): he says one of them at the second vote. */
+const NAMES = ["b", "c", "d", "e", "f", "g"].map((file) => `square:${file}6`);
 const nextVote = (index: number) => async (d: CrowdDemo) => {
   d.openVote(index);
   await d.pawnsBack();
   d.othersVote();
 };
 
+/** The first cut's move, which you play with a power-up. */
+const CUT_MOVE = CROWD_SETTINGS.crowdCuts![0]!.after;
 const firstCut = (d: CrowdDemo) => d.settings.crowdCuts![0]!;
+const scoring = (d: CrowdDemo) => d.settings.crowdScoring!;
 const side = (d: CrowdDemo) => d.settings.lobbySize / 2;
+
+/** A phone shows a few rows of the list and opens the rest at a tap: you do that. A computer has it all beside the board, so there this step is over at once. */
+let small = true;
+const LIST_TAP: Step<CrowdDemo> = {
+  id: "list-tap",
+  before: () => void (small = !globalThis.matchMedia?.(WIDE).matches),
+  get say() {
+    return small ? say("listTap") : undefined;
+  },
+  get only() {
+    return small ? "scoreboard" : undefined;
+  },
+};
+
+/** Scrolls the whole list to your row, if it's off the list's foot, or back to its top. */
+const scrollList = (toYou: boolean) => {
+  const list = document.querySelector(`[data-tut~="full-list"] .tower-scroll`);
+  if (!list) return;
+  const row = list.querySelector(".tower-row.you");
+  if (!toYou) list.scrollTop = 0;
+  else if (row && row.getBoundingClientRect().bottom + 30 > list.getBoundingClientRect().bottom) row.scrollIntoView({ block: "center" });
+};
 
 /** Brings a part of the end screen into view (a phone's page is longer than its screen). */
 const bringUp = (name: string, block: ScrollLogicalPosition = "center") => document.querySelector(`.tut-stage [data-tut~="${name}"]`)?.scrollIntoView({ block });
@@ -50,39 +80,36 @@ const bringPodium = () => {
 
 const steps: Step<CrowdDemo>[] = [
   { id: "shrink", before: (d) => d.arrive(), say: say("shrink"), vars: (d) => ({ players: d.totalPlayers, side: side(d) }) },
-  ...vote("vote-pick", 0, "majority", (d) => d.othersVote(), "votePick", ["votePickWon", "voteNone"], () => ({})),
-  ...vote("vote-start", 1, "random", nextVote(1), "voteStart", ["voteStartWon"], (d) => ({ moves: d.settings.openingMoves })),
-  ...vote("vote-speed", 2, "blitz", nextVote(2), "voteSpeed", ["voteSpeedWon"], (d) => ({ minutes: d.settings.timeBankSeconds / 60, seconds: d.settings.timeIncrementSeconds }), (d) => d.voteOver()),
+  ...vote("vote-pick", "majority", (d) => d.othersVote(), "votePick", ["votePickWon", "voteNone"], () => ({})),
+  ...vote("vote-start", "normal", nextVote(1), "voteStart", ["voteStartWon"], () => ({}), undefined, NAMES),
+  ...vote("vote-speed", "blitz", nextVote(2), "voteSpeed", ["voteSpeedWon"], (d) => ({ minutes: d.settings.timeBankSeconds / 60, seconds: d.settings.timeIncrementSeconds }), (d) => d.voteOver()),
 
-  { id: "board", before: (d) => d.firstTurn(), say: say("board", "boardTurn"), light: "board", vars: (d) => ({ mates: side(d) - 1 }) },
-  ...yourMove("pick", "pick", whiteMove(5), (d) => d.pick()),
+  { id: "board", before: (d) => d.yourTurn(1), say: say("board", "boardTurn"), light: "board", vars: (d) => ({ mates: side(d) - 1 }) },
+  ...yourMove("pick", "pick", whiteMove(1), (d) => d.pick()),
   { id: "picks", say: say("picks"), light: "board", after: (d) => d.reveal() },
   { id: "count", say: say("count", "countSplit"), light: "votes", vars: (d) => ({ n: d.playedCount.n, of: d.playedCount.of, move: d.playedCount.san }) },
-  { id: "score", say: say("score", "scoreOwn"), light: "your-score" },
-  { id: "scoreboard", say: say("scoreboard"), light: "scoreboard", vars: (d) => ({ place: d.teamPlace, side: side(d) }) },
+  { id: "early", say: say("early"), light: "your-score" },
   { id: "black", before: (d) => d.blackPicks(), say: say("black"), light: "board", after: (d) => d.reveal() },
   { id: "chat", before: (d) => d.say("nice-move"), say: say("chat"), light: "chat" },
-  { id: "clock", before: (d) => d.yourTurn(6), say: say("clock", "clockOut", "clockMiss"), light: "clock", vars: (d) => ({ misses: d.settings.crowdMisses!.allowed }) },
-  { id: "power", say: say("power"), only: "power", after: (d) => d.usePower() },
-  { id: "power-shown", say: say("powerShown"), light: "board", vars: (d) => ({ best: d.hint?.length ?? 0, ups: d.settings.powerUpsAtStart }) },
-  ...yourMove("power-pick", "powerPick", whiteMove(6), async (d) => {
-    await d.pick();
-    await d.reveal();
-  }),
+  { id: "clock", before: (d) => d.yourTurn(2), say: say("clock", "clockOut", "clockMiss"), light: "clock", vars: (d) => ({ misses: d.settings.crowdMisses!.allowed }) },
 
   { id: "ahead", say: say("ahead") },
-  { id: "late", skipAhead: true, before: (d) => d.yourTurn(firstCut(d).after), say: say("late", "lateOut"), light: "next-cut", vars: (d) => ({ move: firstCut(d).after, out: side(d) - firstCut(d).keep }) },
+  { id: "power", skipAhead: true, before: (d) => d.yourTurn(CUT_MOVE), say: say("power"), only: "power", after: (d) => d.usePower() },
+  { id: "power-shown", say: say("powerShown"), light: "board", vars: (d) => ({ best: d.hint?.length ?? 0, ups: d.settings.powerUpsAtStart }) },
+  ...yourMove("power-pick", "powerPick", whiteMove(CUT_MOVE), async (d) => {
+    await d.pick();
+    await d.reveal(true);
+  }),
+  // (The score here, and not on move 1: a small loss costs nothing that early, so there the whole team scores 0.)
+  { id: "score", say: say("score", "scoreOwn"), light: "your-score" },
+  LIST_TAP,
+  { id: "list", before: (d) => d.openList(true), say: say("list", "listCols"), light: "full-list" },
+  { id: "list-you", before: () => scrollList(true), say: say("listYou"), light: "full-list", vars: (d) => ({ place: d.teamPlace, ...d.neighbors }) },
+  { id: "moved", before: (d) => (scrollList(false), d.listMoves()), say: say("moved"), light: "full-list", vars: (d) => ({ n: d.climbed }) },
+  { id: "streak", say: say("streak", "streakExtra"), light: "streak-row", vars: (d) => ({ ...d.onFire, from: scoring(d).streakFrom, picks: scoring(d).streakFromMove - 1 }) },
+
+  { id: "late", before: (d) => d.openList(false), say: say("late", "lateOut"), light: "next-cut", vars: (d) => ({ move: CUT_MOVE, out: side(d) - firstCut(d).keep }) },
   { id: "line", say: say("line"), light: "cut-score" },
-  {
-    id: "line-safe",
-    say: say("lineSafe"),
-    light: "scoreboard",
-    vars: (d) => ({ place: d.teamPlace }),
-    after: async (d) => {
-      await d.pick();
-      await d.reveal();
-    },
-  },
   // (The cut's page stays bright through all its lines: he talks about all of it, the pawns and your line too.)
   { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), vars: (d) => ({ out: d.cut.out }) },
   { id: "cut-out", say: say("cutOut") },
@@ -151,6 +178,7 @@ function View({ demo }: { demo: CrowdDemo }) {
           <BoardFoot />
         </div>
       )}
+      {demo.listOpen && !wide && createPortal(<div class="crowd-tut-list"><LeaderboardSheet match={demo} onClose={noop} /></div>, document.body)}
     </GameFrame>
   );
 }

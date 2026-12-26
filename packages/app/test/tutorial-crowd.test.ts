@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { fill } from "../src/i18n/index.ts";
 import { applyMove, legalMoves } from "@chessroyale/chess";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, pregameVotes } from "@chessroyale/core";
 import { Chess } from "chess.js";
@@ -17,8 +18,9 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("the 50 v 50's tutorial", () => {
   const said: { step: string; text: string }[] = [];
-  const at: Record<string, { place: number; phase: string; alive: number }> = {};
+  const at: Record<string, { place: number; phase: string; alive: number; moves: string[]; score?: number }> = {};
   let demo: CrowdDemo;
+  let fire = { name: "", n: 0 };
 
   beforeAll(async () => {
     const ctx: TutorialContext = { you: { name: "You" }, reduced: false, clock: new TutorialClock(), pawn: { flyTo: async () => undefined, off: () => undefined }, wait: async () => undefined, ahead: () => false, redraw: () => undefined, onLeave: () => undefined };
@@ -30,10 +32,11 @@ describe("the 50 v 50's tutorial", () => {
     for (let i = 0; run.state.kind !== "done" && i < 5000; i++) {
       const { state, step } = run;
       if (state.kind === "line") {
-        at[step!.id] ??= { place: demo.teamPlace, phase: demo.phase.kind, alive: demo.runner.alive().length };
+        if (step!.id === "streak") fire = demo.onFire;
+        at[step!.id] ??= { place: demo.teamPlace, phase: demo.phase.kind, alive: demo.runner.alive().length, moves: [...demo.runner.boards.values()][0]!.history, score: demo.moves.at(-1)?.roundScore };
         if (state.line && !state.said) {
           const [key, vars] = typeof state.line === "string" ? [state.line, {} as Record<string, string | number>] : [state.line.k, state.line.vars];
-          said.push({ step: step!.id, text: (WORDS[key] ?? `NO ${key}`).replace(/\{(\w+)\}/g, (all, k: string) => (vars[k] === undefined ? all : String(vars[k]))) });
+          said.push({ step: step!.id, text: fill(WORDS[key] ?? `NO ${key}`, vars) });
         }
         run.tap(true);
       }
@@ -48,8 +51,31 @@ describe("the 50 v 50's tutorial", () => {
     expect(demo.phase).toMatchObject({ kind: "results", placement: 1, youWon: true, gameWinner: "w" });
   });
 
+  it("starts from the usual position, and your first pick is 1. e4", () => {
+    expect([demo.settings.crowdStart, demo.settings.openingMoves]).toEqual(["normal", 0]);
+    expect(at.board!.moves).toEqual([]);
+    expect([part.steps.find((s) => s.id === "pick")!.only, part.steps.find((s) => s.id === "pick-to")!.only]).toEqual(["square:e2", "square:e4"]);
+    expect(at.black!.moves).toEqual(["e2e4"]);
+  });
+
+  it("explains the score where your pick earned some, then the list moves you up by it", () => {
+    expect(at.score!.score).toBeGreaterThan(0);
+    expect([at["list-you"]!.place, at.moved!.place]).toEqual([17, 5]);
+    expect(said.find((s) => s.step === "moved")!.text).toBe("That pick just moved you up 12 places.");
+    expect(at.line!.place).toBe(at.moved!.place);
+  });
+
+  it("the player he shows with the flame is on a streak that pays, at the list's top", () => {
+    expect(fire).toEqual({ name: "Zugzwang Zoe", n: 9 });
+    expect(fire.n).toBeGreaterThanOrEqual(CROWD_SETTINGS.crowdScoring!.streakFrom);
+    expect(said.filter((s) => s.step === "streak").map((s) => s.text)).toEqual([
+      "The flame on Zugzwang Zoe means 9 strong moves in a row, each one the best move or close to it.",
+      "3 or more in a row earns a little extra on every move. On a Normal start, the count begins after 5 picks.",
+    ]);
+  });
+
   it("the last move is the only mate there is, and the best one by the review", () => {
-    const fen = [...GAME.opening.split(" "), ...GAME.played.split(" ").slice(0, -1)].reduce(applyMove, new Chess().fen());
+    const fen = GAME.played.split(" ").slice(0, -1).reduce(applyMove, new Chess().fen());
     const last = GAME.played.split(" ").at(-1)!;
     expect(legalMoves(fen).filter((m) => new Chess(applyMove(fen, m)).isCheckmate())).toEqual([last]);
     expect(GAME.scores.at(-1)!.startsWith(`${last}1000 `)).toBe(true);
@@ -63,7 +89,9 @@ describe("the 50 v 50's tutorial", () => {
 
   it("the power-up's first move is the one you're told to take", async () => {
     const step = part.steps.find((s) => s.id === "power-pick-to")!;
-    expect(step.only).toBe("square:c3");
+    expect(step.only).toBe("square:f3");
+    expect(at["power-shown"]!.moves.length).toBe(26);
+    expect(GAME.scores[26]!.startsWith("d1f3")).toBe(true);
     expect(said.find((s) => s.step === "power-shown")!.text).toContain("the 3 best moves");
   });
 
@@ -77,9 +105,9 @@ describe("the 50 v 50's tutorial", () => {
     const src = new URL("../src/", import.meta.url);
     const files = ["screens/", "components/"].flatMap((d) => readdirSync(new URL(d, src)).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(new URL(d + f, src), "utf8")));
     const code = files.join("\n");
-    const middles = new Set(pregameVotes({ ...DEFAULT_SETTINGS, ...CROWD_SETTINGS }).map((v) => v.options[1]!.id));
+    const options = new Set(pregameVotes({ ...DEFAULT_SETTINGS, ...CROWD_SETTINGS }).flatMap((v) => v.options.map((o) => o.id)));
     // (Made as they're drawn: a vote's zones and cards by their option, and the two bars by their kind.)
-    const has = (n: string) => new RegExp(`(data-tut|tut)="([^"]* )?${n}[ "]`).test(code) || (/^vote-(zone|card)-/.test(n) && middles.has(n.slice(10)) && (code.includes(`data-tut={\`${n.slice(0, 10)}\${o.id}\`}`))) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
+    const has = (n: string) => new RegExp(`(data-tut|tut)=(\\{[^}]*)?"([^"]* )?${n}[ "]`).test(code) || (/^vote-(zone|card)-/.test(n) && options.has(n.slice(10)) && (code.includes(`data-tut={\`${n.slice(0, 10)}\${o.id}\`}`))) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
     expect([...new Set(part.steps.flatMap(names))].filter((n) => !n.startsWith("square:") && !has(n))).toEqual([]);
   });
 });
