@@ -3495,7 +3495,8 @@ export class MatchRunner {
       // (Crowd 50 v 50's scores are kept to 2 decimals: CrowdScoring.)
       points: Math.round(standingPoints(p, this.settings) * dp) / dp,
       stageScore: Math.round(p.stageScore * dp) / dp,
-      avg: p.stageRounds ? Math.round((p.stageScore / p.stageRounds) * dp) / dp : 0,
+      // (This stage's moves alone: the score kept from earlier stages isn't theirs.)
+      avg: p.stageRounds ? Math.round(((p.stageScore - (p.stageKept ?? 0)) / p.stageRounds) * dp) / dp : 0,
       bankMs: p.bankMs,
       avgThinkMs: p.movesTimed ? Math.round(p.thinkMsTotal / p.movesTimed) : 0,
       rating: estimateRating(p.lossesByStage.flat()),

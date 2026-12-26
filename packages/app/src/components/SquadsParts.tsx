@@ -160,6 +160,17 @@ function LeaveButton({ client, onLeave, exit }: { client: SquadsClient; onLeave:
   );
 }
 
+/** The robot beside a name whose seat a bot plays: a bot's own, or a person's it took over (until they're back). */
+export function BotMark({ client, id }: { client: SquadsClient; id: string }) {
+  if (!client.botPlays(id)) return null;
+  const own = client.lobby!.players.find((p) => p.id === id)!.isBot;
+  return (
+    <small class="sq-bot-mark" {...(own ? { "aria-label": t("squads.bot") } : { title: t("squads.botPlays") })}>
+      <Glyph id="robot" />
+    </small>
+  );
+}
+
 /** A member's name ("You" for you; a bot marked): a tap opens their profile. */
 export function Member({ client, id }: { client: SquadsClient; id: string }) {
   const p = client.lobby?.players.find((x) => x.id === id);
@@ -170,15 +181,7 @@ export function Member({ client, id }: { client: SquadsClient; id: string }) {
       <PlayerName name={p.name} uid={p.uid} you={you} bot={p.isBot}>
         {you ? <Fit k="squads.you" hold /> : p.name}
       </PlayerName>
-      {p.isBot ? (
-        <small aria-label={t("squads.bot")}>
-          <Glyph id="robot" />
-        </small>
-      ) : p.botPlays ? (
-        <small title={t("squads.botPlays")}>
-          <Glyph id="robot" />
-        </small>
-      ) : null}
+      <BotMark client={client} id={id} />
     </span>
   );
 }

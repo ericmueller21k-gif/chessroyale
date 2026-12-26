@@ -293,7 +293,13 @@ export function InviteFriends() {
  */
 export function InviteSheet({ onClose, party }: { onClose: () => void; party?: { inParty: ReadonlySet<string>; invited: ReadonlySet<string>; full: boolean; line?: string; pick?: (f: FriendEntry) => void } }) {
   const { state } = useFriends(true);
-  const [note, setNote] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ uid: string; text: string } | null>(null);
+  // ("Invited. …" goes once the friend it's about is in the party.)
+  const joined = !!said && !!party?.inParty.has(said.uid);
+  useEffect(() => {
+    if (joined) setSaid(null);
+  }, [joined]);
+  const note = joined ? null : (said?.text ?? null);
   // (A layout effect, as every pop-up's: an effect waits for a paint, and an Escape pressed as it opened was lost. LESSONS.md, Nov 11.)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -327,7 +333,7 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
                   {t("common.invite")}
                 </FdButton>
               ) : (
-                <InviteButton uid={f.id} onNote={setNote} {...(party?.full ? { disabled: true, title: t("friends.partyFull") } : {})} />
+                <InviteButton uid={f.id} onNote={(text) => setSaid({ uid: f.id, text })} {...(party?.full ? { disabled: true, title: t("friends.partyFull") } : {})} />
               )}
             </FriendRow>
           ))}

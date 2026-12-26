@@ -39,6 +39,8 @@ export interface PlayerState {
   stageThinkMs: number;
   /** Rounds played in the current stage (for the average). */
   stageRounds: number;
+  /** The part of `stageScore` kept from earlier stages, left out of the stage's average. Absent: none. */
+  stageKept?: number;
   /** Time left in the bank (ms). */
   bankMs: number;
   /** Unused power-ups. */
@@ -803,10 +805,12 @@ export function endStage(
   const players = state.players.map((p) => {
     if (!p.alive) return p;
     if (out.has(p.id)) return { ...p, alive: false, outInStage: state.stage, placement: placement.get(p.id)!, ...window(p) };
+    const kept = settings.scoresBetweenStages === "reset" ? 0 : settings.crowdCarry === undefined ? p.stageScore : round2(p.stageScore * settings.crowdCarry);
     return {
       ...p,
       ...window(p),
-      stageScore: settings.scoresBetweenStages === "reset" ? 0 : settings.crowdCarry === undefined ? p.stageScore : round2(p.stageScore * settings.crowdCarry),
+      stageScore: kept,
+      stageKept: kept,
       stageThinkMs: 0,
       stageRounds: 0,
       powerUps: Math.min(settings.powerUpsMax, p.powerUps + settings.powerUpsPerStage),

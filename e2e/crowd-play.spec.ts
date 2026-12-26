@@ -383,7 +383,7 @@ test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Pl
   await expect(page.locator(".vote-step")).toHaveText(await sides());
   await expect(page.locator(".vote-board-row .hb-board piece")).toHaveCount(0);
   await expect(page.locator(".vote-pawn")).toHaveCount(alive);
-  await expect(page.locator(".vote-hint")).toHaveText("Your score stays the same whatever wins.");
+  await expect(page.locator(".vote-hint")).toHaveText("Each cut halves every score. This vote doesn't change yours.");
   const cards = page.getByRole("radiogroup", { name: "Play on or start over?" }).getByRole("radio");
   // (The middle one is "New shuffle" when the pre-game vote made the game Freestyle.)
   await expect(cards.locator("strong")).toHaveText(["Continue", /^(Random opening|New shuffle)$/, "Restart"]);

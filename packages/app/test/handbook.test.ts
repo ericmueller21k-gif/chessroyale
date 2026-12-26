@@ -146,7 +146,10 @@ describe("the Handbook's numbers come from the settings", () => {
   it("50 v 50's two votes during the game, with Extra time's numbers from the settings (CROWD_MIDGAME, Eric, Dec 3)", () => {
     const t = text("crowd");
     expect(t).toContain("Two more votes come during the game, and only the players still in vote.");
-    expect(t).toContain("Everyone keeps their score.");
+    expect(t).toContain("The choice doesn't change anyone's score.");
+    expect(t).toContain("After each cut, everyone still in keeps half of their score.");
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, crowd: { ...HANDBOOK_DEFAULTS.crowd, crowdCarry: 0.4 } }).sections.find((s) => s.id === "crowd")!;
+    expect(other.body).toContain("keeps 40% of their score.");
     expect(t).toContain(`When 4 are left on each side, you vote on the time: keep it the same, double it, or give each player ${CROWD_MIDGAME.extraTimes} extra ${CROWD_MIDGAME.extraSeconds}-second periods`);
   });
 

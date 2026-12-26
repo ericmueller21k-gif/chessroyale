@@ -15,7 +15,7 @@ import { rich } from "../i18n/rich.ts";
 import { useMedia } from "../components/QuickChat.tsx";
 import { NAME_LETTERS } from "../components/NameTags.tsx";
 import { ShadeMoves, type ShadeMove } from "../components/ShadeMoves.tsx";
-import { ClockText, Member, SquadTag, SquadsBoards, StandingsStrip, Watchers, shownTurn, useNow } from "../components/SquadsParts.tsx";
+import { BotMark, ClockText, Member, SquadTag, SquadsBoards, StandingsStrip, Watchers, shownTurn, useNow } from "../components/SquadsParts.tsx";
 import { testParams } from "../test-switches.ts";
 import { BlockArrows, BlockPicker, ChipIcon, LockIcon, PickTags, SquadResources, TokenBreakdown, squareAt } from "../components/SquadsBlocks.tsx";
 import { Coins, ItemIcon, KitIcons } from "../components/MercenaryShop.tsx";
@@ -980,7 +980,7 @@ function TurnOrderBox({ client, m, board, computer, onRow, shownPly }: { client:
           const shown = !!r.last && shownPly !== null && r.last.board === board && r.last.ply + 1 === shownPly;
           const when = whenText(r, finished);
           const badge = client.badgeOf(r.id);
-          const bot = client.isBot(r.id);
+          const bot = client.botPlays(r.id);
           return (
             <button
               key={r.id}
@@ -1260,7 +1260,7 @@ function statusLine(
         <span>{t("squads.pickWith")} </span>
         <span class="sq-status-name">{client.nameOf(d.partner!)}</span>
         <span>
-          {client.isBot(d.partner!) ? ` (${t("squads.bot")})` : ""} · {t(white ? "squads.youreWhite" : "squads.youreBlack")}
+          {client.botPlays(d.partner!) ? ` (${t("squads.bot")})` : ""} · {t(white ? "squads.youreWhite" : "squads.youreBlack")}
         </span>
       </span>
     );
@@ -1330,7 +1330,7 @@ function DutyPanel({
             return (
               <span key={id} class={`sq-choice partner${pick ? "" : " none"}`}>
                 <i aria-hidden="true" />
-                {name(id)}: <strong>{pick ? san(pick) : t("squads.thinking")}</strong>
+                <span>{name(id)}<BotMark client={client} id={id} />:</span> <strong>{pick ? san(pick) : t("squads.thinking")}</strong>
                 {m.locked.includes(id) && <em title={t("squads.lockedIn")}> ✓</em>}
                 {pick && pick !== mine && !locked && (
                   <button type="button" class="sq-copy" onClick={() => client.choose(m.key, pick)} aria-label={t("squads.copyPick", { name: name(id), move: san(pick) })}>
@@ -1362,7 +1362,7 @@ function DutyPanel({
         {partner && (
           <span class={`sq-choice partner${partnerChoice ? "" : " none"}`}>
             <i aria-hidden="true" />
-            {name(partner)}: <strong>{partnerChoice ? san(partnerChoice) : t("squads.thinking")}</strong>
+            <span>{name(partner)}<BotMark client={client} id={partner} />:</span> <strong>{partnerChoice ? san(partnerChoice) : t("squads.thinking")}</strong>
             {partnerLocked && <em title={t("squads.lockedIn")}> ✓</em>}
           </span>
         )}
