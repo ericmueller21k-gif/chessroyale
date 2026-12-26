@@ -12,17 +12,20 @@ import { LoadFailed } from "../lazy.tsx";
 import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
+import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
-import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
-import { closeTutorial, openTutorial, type Opened } from "./open.ts";
-import { Opening, type OpeningLook } from "./Opening.tsx";
+import { closeTutorial, openTutorial, type Opened, type TutorialId } from "./open.ts";
+import { Opening, openingPawn, pawnSquare, type OpeningLook, type OpeningPawn } from "./Opening.tsx";
 import { PARTS } from "./parts.ts";
-import { tutorialFinished, tutorialStarted } from "./progress.ts";
+import { keepPlace, placeIn, setVoiceOff, tellButtons, toldButtons, voiceOff } from "./place.ts";
+import { finishedTutorials, tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
+import { TopButtons } from "./TopButtons.tsx";
 import { testParams } from "../test-switches.ts";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
 import { lineText, loadWords, tt } from "./words.ts";
@@ -35,20 +38,22 @@ import "./tutorial.css";
  */
 // (Each part's demo is its own type; the kit only carries it.)
 type AnyPart = TutorialPart<unknown>;
+/** A part with everything it shows first loaded, your own pawn too. */
+type Ready = { part: AnyPart; you: OpeningPawn };
 
 export function TutorialStage({ part, at }: Opened) {
-  const [ready, setReady] = useState<AnyPart | null>(null);
+  const [ready, setReady] = useState<Ready | null>(null);
   const [failed, setFailed] = useState(false);
   const [broken] = useErrorBoundary((e) => {
     captureError("render", e);
-    closeOn(e);
+    closeOn(e, part);
   });
   const load = async () => {
     try {
       const [p] = await Promise.all([PARTS[part](), document.fonts?.ready]);
       await loadWords(p.words ?? [part]);
-      await p.load?.();
-      return p as AnyPart;
+      const [you] = await Promise.all([openingPawn(p.asInTown), p.load?.()]);
+      return { part: p as AnyPart, you };
     } catch {
       return null;
     }
@@ -72,7 +77,7 @@ export function TutorialStage({ part, at }: Opened) {
   return (
     <>
       <BackHeld onBack={() => back.current()} />
-      {ready ? <Running part={ready} at={at} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
+      {ready ? <Running part={ready.part} you={ready.you} at={at} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
     </>
   );
 }
@@ -96,14 +101,20 @@ function Loading({ failed }: { failed: ComponentChildren }) {
   );
 }
 
-/** Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) */
-function closeOn(error: unknown): void {
+/**
+ * Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) Its place
+ * goes: a step that breaks must not be where the part opens every time.
+ */
+function closeOn(error: unknown, part: TutorialId): void {
+  keepPlace(part, null);
   closeTutorial();
   queueMicrotask(() => {
     throw error;
   });
 }
 
+/** The kit's own step about the buttons at the top. */
+const BUTTONS = "buttons";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** What his place goes by is at rest once it has stood still this long (ms). */
 const REST_MS = 100;
@@ -113,11 +124,14 @@ const LINGER_MS = 90;
 const CARD_WAIT_MS = 2500;
 /** The glow's line, drawn outside its box (tutorial.css: 3 px), and a px of dark past it. */
 const GLOW_LINE = 4;
+/** How dark all but what's lit goes, and how much of that dark a board is spared (its pieces can still be read). */
+const DARK = 0.72;
+const BOARD_SPARED = 0.3;
 /** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. The first part's, and the others' shorter one. */
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
 const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
 
-function Running({ part, at, back }: { part: AnyPart; at: string | null; /** What the back gesture does now. */ back: { current: () => void } }) {
+function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at: string | null; /** What the back gesture does now. */ back: { current: () => void } }) {
   const beam = part.id === TUTORIAL.parts[0] ? BEAM : SHORT_BEAM;
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   const stage = useRef<HTMLDivElement>(null);
@@ -128,6 +142,15 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const pawnUp = useRef(true);
   const [skipped, setSkipped] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [quiet, setQuiet] = useState(voiceOff);
+  // Where this account left off, if it did: the part goes on from there. (A step that's gone since: from the start. `&at=`, a test switch, goes first.)
+  const kept = useMemo(() => {
+    const was = at ? null : placeIn(part.id);
+    return part.steps.some((s) => s.id === was) ? was : null;
+  }, []);
+
+  /** On a return: the step's own scene is still being set, in the dark, so its waits are short. */
+  const setting = useRef(!!kept);
 
   const run = useMemo(() => {
     const reduced = reducedMotion();
@@ -137,12 +160,13 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
     // (`&quick`, a test switch: the scenes' waits are short, every line and light is as ever.)
     const most = testParams().has("quick") ? 40 : Infinity;
     // (Skipping ahead it's no time at all, but the page still gets its turn: a part may wait in a loop for its match to come round.)
-    const wait = (ms: number) => new Promise<void>((r) => setTimeout(() => gone || r(), runner.fast ? 0 : Math.min(ms, most)));
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(() => gone || r(), runner.fast ? 0 : Math.min(ms, setting.current ? 40 : most)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
       reduced,
       clock,
       wait,
+      ahead: () => runner.fast,
       redraw: () => gone || redraw(),
       onLeave: (fn) => void (gone ? fn() : leaving.push(fn)),
       pawn: {
@@ -152,12 +176,13 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
         },
         async flyTo(target, ms = 800) {
           const el = pawnEl.current;
-          const to = over.current ? boxesOf(target, over.current)[0] : undefined;
-          if (el && to && !runner.fast) {
-            const w = el.offsetWidth;
-            const x = to.left + to.width / 2 - (el.offsetLeft + w / 2);
-            const y = to.top + to.height / 2 - (el.offsetTop + el.offsetHeight / 2);
-            el.animate([{ transform: "none" }, { transform: `translate(${x}px, ${y}px) scale(${to.width / w})` }], { duration: reduced ? 0 : ms, easing: "cubic-bezier(0.45, 0, 0.2, 1)", fill: "forwards" });
+          const there = named(target)[0];
+          if (el && there && !runner.fast) {
+            // (Pawn onto pawn, whatever each picture holds round it.)
+            const [a, b] = [pawnSquare(el), pawnSquare(there)];
+            const s = b.width / a.width;
+            el.style.transformOrigin = `${a.x - el.getBoundingClientRect().left}px ${a.y - el.getBoundingClientRect().top}px`;
+            el.animate([{ transform: "none" }, { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${s})` }], { duration: reduced ? 0 : ms, easing: "cubic-bezier(0.45, 0, 0.2, 1)", fill: "forwards" });
             await wait(reduced ? 0 : ms);
           }
           ctx.pawn.off();
@@ -190,12 +215,16 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
         },
       },
     ];
+    // (Eric, Dec 26: what the buttons at the top do, said "once in one tutorial only": as the first part begins, the first time this account plays it here.)
+    const first = part.id === TUTORIAL.parts[0] && !at && !kept && !toldButtons() && !finishedTutorials().includes(part.id);
+    if (first || at === BUTTONS) opening.push({ id: BUTTONS, say: "tutorial.kit.buttons", light: "tut-buttons" });
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
       now: deviceNow,
-      failed: closeOn,
+      failed: (e) => closeOn(e, part.id),
       typeMs: lineMs,
       dark: async (on) => {
+        if (!on) setting.current = false;
         darkEl.current?.classList.toggle("on", on);
         await wait(TUTORIAL.skipAheadMs);
       },
@@ -211,8 +240,9 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
 
   useEffect(() => {
     warmMumble();
-    if (!at) tutorialStarted(part.id);
-    void runner.start(at);
+    // (Neither a test's jump into its middle nor a return is a start.)
+    if (!at && !kept) tutorialStarted(part.id);
+    void runner.start(at ?? kept, !!kept);
     dipMusic(TUTORIAL.musicDip);
     return () => {
       run.leave();
@@ -236,13 +266,22 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const state = runner.state;
   const done = state.kind === "done" || skipped;
   const step = runner.step;
+  // His place is kept as each step's line comes up, so a closed tab, a reload or the back gesture loses nothing either; played or skipped, it goes.
+  useEffect(() => {
+    if (at) return;
+    if (done) return keepPlace(part.id, null);
+    if (state.kind !== "line" || !step) return;
+    if (step.id === BUTTONS) tellButtons();
+    // (In the opening there's nothing to come back to yet.)
+    if (step.id !== "opening" && step.id !== "lights") keepPlace(part.id, step.id === BUTTONS ? part.steps[0]!.id : step.id);
+  }, [step, state.kind, done]);
   // Until the end card (or any other way out: this effect's own end) the time on every screen is the match's. As the card comes, played or
   // skipped, the part is left: its scenes, sounds and match stop under it.
   useLayoutEffect(() => {
     if (!done) return wearClock(() => ctx.clock.screen());
     run.leave();
   }, [done]);
-  // (Played to its last step from its first: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
+  // (Played to its last step, in one sitting or more: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
   // answer, so the Welcome Chest's button is on it from the start or not at all.)
   const [card, setCard] = useState(false);
   useEffect(() => {
@@ -361,13 +400,12 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
             if (!asking && !done) tap(inGlow(e));
           }}
         >
-          <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
-          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} glide={gliding} />}
+          <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} you={you} pawn={pawnUp.current} pawnRef={pawnEl} />
+          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} spare={BOARD_SPARED} dark={DARK} glide={gliding} />}
+          {!done && lit.length > 0 && <Edge lit={lit} tapped={cur?.step.only && cur.line.last ? target : null} glide={gliding} W={over.current!.clientWidth} H={over.current!.clientHeight} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
           {!done && (
-            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
-              <span>{tt("tutorial.kit.skip")}</span>
-            </button>
+            <TopButtons quiet={quiet} onExit={closeTutorial} onSkip={ask} onVoice={() => (setVoiceOff(!quiet), setQuiet(!quiet))} />
           )}
           {glows && target && (
             <button
@@ -380,9 +418,9 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
             />
           )}
           <div class={`tut-box${line?.line && !done ? " on" : ""}`} data-testid="tut-box" style={boxStyle ?? undefined}>
-            <Narrator text={text} at={says?.line.at ?? 0} whole={!!says?.line.whole || !line?.line} hint={tt(says?.line.last && says.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
+            <Narrator text={text} at={says?.line.at ?? 0} whole={!!says?.line.whole || !line?.line} hint={tt(says?.line.last && says.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} quiet={quiet} />
           </div>
-          <div ref={darkEl} class="tut-dark" aria-hidden="true" />
+          <div ref={darkEl} class={`tut-dark${kept ? " on" : ""}`} aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
           {card && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
         </div>,
@@ -437,7 +475,9 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     if (moved && b.names.length) b.until = performance.now() + 3000;
     // (Tapped on: the next step may be scrolling to its own already.)
     if (!says.current) b.until = 0;
-    if (performance.now() < b.until) for (const n of b.names) if (boxesOf(n, root).some((x) => !whole(x, W, H))) bringUp(n);
+    // (Under the strip at the top counts as off it.)
+    const strip = document.querySelector(".tut-stage")!.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    if (performance.now() < b.until) for (const n of b.names) if (boxesOf(n, root).some((x) => !whole(x, W, H) || x.top < strip - 1)) bringUp(n);
     const boxes = names.map((n) => boxesOf(n, root));
     if (performance.now() >= b.until && document.querySelector(".tut-stage")!.scrollTop > 0) b.names = names.filter((_, k) => boxes[k]!.length > 0 && boxes[k]!.every((x) => whole(x, W, H)));
     const lit = boxes.flat().map((x) => inside(x, W, H));

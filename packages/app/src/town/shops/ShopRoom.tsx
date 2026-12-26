@@ -536,6 +536,8 @@ export interface ShopCtl {
    * squares) over `settleMs`; your steps `stepMs` each. The number of steps, or -1: no way there (the Battle Tower's floor walk-in).
    */
   walkTo?: (sq: Sq, off?: { c: number; r: number }, stepMs?: number) => number;
+  /** You stand side on, facing right, until you next walk (the tutorial's opening shows you so). */
+  sideOn?: () => void;
   /** Walks you into talking range of the Shopkeeper, as a tap on it (its card opens as you stop); there already, its card opens again. */
   toKeeper?: () => void;
   /** Walks you to where you talk to `who` and opens his card as you stop, as a tap on him (the tutorial's lit clerk and seal). False: no way. */
@@ -3944,6 +3946,7 @@ function startRoom(
     },
     /** Closes the card (its OK: the walk-up's flats' doors). */
     close,
+    sideOn: () => void ([you.facing, you.view] = [1, 0]),
     walkTo: (sq: Sq, off?: { c: number; r: number }, stepMs?: number) => {
       const path = findPath(room, you.here(), sq);
       if (!path) return -1;
