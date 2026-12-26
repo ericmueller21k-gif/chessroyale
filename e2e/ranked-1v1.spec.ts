@@ -1151,14 +1151,15 @@ test("nobody to play (Dec 17): the row of four, a puzzle on the board (a wrong m
   await expect(a.locator(".screen.game")).toHaveCount(0);
 });
 
-test("Hide puzzles (Dec 21): checked, no puzzle loads and the board keeps its box, remembered after a reload; ten fast taps make one change and one load; Retry under the board, its tap area off every square", { tag: "@phone-only" }, async ({ browser }) => {
+test("Hide puzzles (Eric, Dec 26): the whole of it goes, the pawns as they'd be without it, saved to the account and in Auto chess too, no puzzle loading; Show puzzles brings it back, ten fast taps one change; an opponent arriving moves nothing; Retry off every square", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   const a = await player(browser, "Hal Hider");
   const fetched: string[] = [];
   a.on("request", (r) => {
     if (/search-puzzles/.test(r.url())) fetched.push(r.url());
   });
-  await a.goto(`/1v1?nolanding&pool=${poolName()}`);
+  const pool = poolName();
+  await a.goto(`/1v1?nolanding&pool=${pool}`);
   const pz = a.locator(".dv-pz");
   const hide = a.getByRole("checkbox", { name: "Hide puzzles" });
   const retry = a.getByRole("button", { name: "Retry" });
@@ -1173,29 +1174,43 @@ test("Hide puzzles (Dec 21): checked, no puzzle loads and the board keeps its bo
   for (const [x, y] of [[board.x + board.width - sq / 2, board.y + board.height - 2], [board.x + board.width - sq / 2, board.y + 2]]) {
     expect(await a.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest(".dv-pz-board"), [x, y])).toBe(true);
   }
-  // Checked: the board empty and dimmed in the same box, Retry greyed.
+  // Hidden: no board, head or Retry left, "Show puzzles" in the corner, and it's the account's.
+  const saved = a.waitForResponse((res) => res.url().endsWith("/api/me/puzzles") && res.ok());
   await hide.click();
-  await expect(hide).toHaveAttribute("aria-checked", "true");
-  await expect(pz).not.toHaveAttribute("data-puzzle");
-  await expect(retry).toBeDisabled();
-  expectSameBoxes((await a.locator(".dv-pz-board").boundingBox())!, board);
-  // Remembered: after a reload it's still checked and the list is never fetched.
-  fetched.length = 0;
+  await saved;
+  await expect(pz).toHaveCount(0);
+  await expect(hide).toHaveCount(0);
+  const show = a.getByRole("button", { name: "Show puzzles" });
+  await expect(show).toBeInViewport({ ratio: 1 });
+  expect(await a.evaluate(async () => ((await (await fetch("/api/me")).json()) as { puzzlesHidden?: boolean }).puzzlesHidden)).toBe(true);
+  // The account's on a device that never chose: still hidden, and the list is never fetched.
+  await a.evaluate(() => localStorage.removeItem("brc.searchPuzzlesHidden"));
   await a.reload();
-  await expect(hide).toHaveAttribute("aria-checked", "true");
-  await a.waitForTimeout(1500);
-  await expect(pz).not.toHaveAttribute("data-puzzle");
+  await expect(show).toBeVisible();
+  await expect.poll(() => a.evaluate(() => localStorage.getItem("brc.searchPuzzlesHidden"))).toBe("1");
+  fetched.length = 0;
+  await a.goto("/autochess?start");
+  await expect(show).toBeVisible();
+  await a.waitForTimeout(1000);
+  await expect(pz).toHaveCount(0);
   expect(fetched).toEqual([]);
-  expectSameBoxes((await a.locator(".dv-pz-board").boundingBox())!, board);
-  // Ten fast taps: the first unchecks it and the rest are ignored; one fetch, and a puzzle plays.
-  await hide.evaluate((el: HTMLElement) => {
+  // Ten fast taps show it once: one fetch, and a puzzle plays.
+  await show.evaluate((el: HTMLElement) => {
     for (let i = 0; i < 10; i++) el.click();
   });
   await expect(pz).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
-  await expect(hide).toHaveAttribute("aria-checked", "false");
   await expect(retry).toBeEnabled();
   expect(fetched).toHaveLength(1);
-  expect(await a.evaluate(() => localStorage.getItem("brc.searchPuzzlesHidden"))).toBe("0");
+  await hide.click();
+  // An opponent arriving with the puzzles hidden: your pawn and the row stay where they were.
+  await a.goto(`/1v1?nolanding&pool=${pool}`);
+  await expect(show).toBeVisible();
+  const places = () => Promise.all([".dv-st-you .dv-st-spot", ".dv-wait-row"].map((sel) => a.locator(sel).boundingBox()));
+  const before = await places();
+  const b = await player(browser, "Pia Pair");
+  await b.goto(`/1v1?nolanding&pool=${pool}`);
+  await expect(a.locator(".dv-versus")).toBeVisible({ timeout: 20_000 });
+  (await places()).forEach((box, n) => expectSameBoxes(box, before[n]!));
 });
 
 test("PLAY's search fits a computer (Dec 17): the row of four in view under the whole puzzle board at 1366 × 768, 1920 × 1080 and 1700 × 1280", { tag: "@phone-only" }, async ({ browser }) => {

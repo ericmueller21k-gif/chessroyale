@@ -264,7 +264,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   trades: "id a b status version a_ready b_ready a_ok b_ok nonce created_at updated_at ended_at ended_by",
   tutorials: "user_id part started_at finished_at",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at pass_at name_changed_at pick_name",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off puzzles_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at pass_at name_changed_at pick_name",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus tickets",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };

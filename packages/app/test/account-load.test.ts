@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../src/i18n/index.ts";
-import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, savePuzzlesHidden, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
 import { setChatOn } from "../src/chat-on.ts";
 import { clearSaid, saidNow } from "../src/said.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
@@ -651,12 +651,12 @@ it("an answer without what the screen reads is a failure, never the answer (Dec 
 });
 
 describe("a change the server didn't save says so (Dec 24: Settings' switches and the locker's pawn color went back without a word)", () => {
-  it("the flag, the email choices and the pawn color go back to what's stored, each with why", async () => {
+  it("the flag, the email choices, the hidden puzzles and the pawn color go back to what's stored, each with why", async () => {
     const flag = { show: true, country: "US" };
-    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false } };
+    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false }, puzzlesHidden: false };
     vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
       if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
-      if (init?.method === "PATCH" || path === "/api/me/flag") throw new TypeError("Failed to fetch");
+      if (init?.method === "PATCH" || path === "/api/me/flag" || path === "/api/me/puzzles") throw new TypeError("Failed to fetch");
       return Response.json(SIGNED);
     });
     await loadAccount();
@@ -667,6 +667,10 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     clearSaid();
     await saveEmailChoices({ updates: true });
     expect(account().profile?.emails?.updates).toBe(false);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    clearSaid();
+    await savePuzzlesHidden(true);
+    expect(account().profile?.puzzlesHidden).toBe(false);
     expect(saidNow()?.line).toBe(t("notices.noAnswer"));
     clearSaid();
     // (The locker has a line of its own for a pick that wasn't saved.)

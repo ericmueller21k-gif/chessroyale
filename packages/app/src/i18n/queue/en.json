@@ -67,5 +67,6 @@
   "queue.difficulty": "Difficulty",
   "queue.stars": "Difficulty: {n} of 5 stars",
   "queue.hidePuzzles": "Hide puzzles",
+  "queue.showPuzzles": "Show puzzles",
   "queue.squads": "Squads · 8 squads of 4"
 }

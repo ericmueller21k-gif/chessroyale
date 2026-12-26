@@ -86,6 +86,8 @@ export interface Profile {
    * its account (the device's). Missing from an older server.
    */
   flag?: Flag;
+  /** The search screens' puzzles hidden (Dec 26; components/SearchPuzzle.tsx). Missing: never chosen (or an older server), so the device's own choice stands. */
+  puzzlesHidden?: boolean;
   /** You've beaten Santa in the Holiday Dungeon (Dec 19: your Claus Crate granted): the board keeper sells you his winter boards. Missing from an older server. */
   beatSanta?: boolean;
   /** The tutorials finished, of the five (Dec 23; tutorial/progress.ts). Missing from an older server. */
@@ -1633,6 +1635,26 @@ export async function saveFlag(patch: { show?: boolean; country?: string }): Pro
   if (n !== flagAsked || !now || now.user.id !== p.user.id) return;
   // (Two quick changes that both failed go back to before the first, never to the first's unsaved state: #1290's review.)
   set({ profile: { ...now, flag: flag ?? flagStored ?? p.flag } });
+}
+
+/**
+ * "Hide puzzles" and "Show puzzles" on the search screens (Eric, Dec 26: "it should stay there forever … a switch on your account"): shown
+ * at once and saved, one at a time. Not saved (offline, an error): it goes back to what's stored, and says why.
+ */
+let puzzleSaves: Promise<unknown> = Promise.resolve();
+let puzzlesAsked = 0;
+export async function savePuzzlesHidden(hidden: boolean): Promise<void> {
+  const p = state.profile;
+  if (!p || !hasAccount()) return;
+  const n = ++puzzlesAsked;
+  set({ profile: { ...p, puzzlesHidden: hidden } });
+  const save = puzzleSaves.then(() => api("/api/me/puzzles", { method: "POST", body: JSON.stringify({ hidden }) }));
+  puzzleSaves = save.catch(() => undefined);
+  await save.catch((e: unknown) => {
+    sayWhy(e);
+    const now = state.profile;
+    if (n === puzzlesAsked && now?.user.id === p.user.id) set({ profile: { ...now, puzzlesHidden: p.puzzlesHidden } });
+  });
 }
 
 /** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */

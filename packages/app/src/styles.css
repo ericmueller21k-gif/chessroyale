@@ -25862,11 +25862,38 @@ button.sq-tiny {
   font-size: 16px;
   line-height: 1;
 }
-/* Puzzles hidden: the board in its place, empty and dimmed; the difficulty and Retry greyed. */
-.dv-pz-off .dv-pz-board,
-.dv-pz-off .dv-pz-level,
 .dv-pz-retry:disabled {
   opacity: 0.4;
+}
+/* Puzzles hidden (Eric, Dec 26): the stage is the plain one, its pawns as big as they'd be with no puzzles in the game, and "Show puzzles"
+   sits over the row's right end, its tap area 44px tall upward. The versus moment has which side you play there, as tall. */
+.dv-pz-hidden {
+  display: flex;
+  justify-content: flex-end;
+  width: min(100%, 640px);
+  height: 24px;
+}
+.dv-pz-hidden .dv-st-line {
+  width: 100%;
+  line-height: 24px;
+}
+.dv-pz-show {
+  position: relative;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dv-pz-show::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 0 -12px;
 }
 .dv-pz-board {
   position: relative;

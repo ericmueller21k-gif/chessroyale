@@ -119,6 +119,8 @@ export interface AccountRow {
   chargeback_seen: number | null;
   country: string | null;
   flag_off: number | null;
+  /** The search screens' puzzles: 1 hidden, 0 shown, null never chosen. */
+  puzzles_off: number | null;
   known: number;
   tester: number;
   /** The email typed at sign-up, while it isn't confirmed (typed-emails.ts). */
@@ -148,7 +150,7 @@ export interface AccountRow {
 }
 export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> =>
   (await sql.first<AccountRow>(
-    `SELECT u.id IS NOT NULL AS known, ${signedInSql("u.")} AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off,
+    `SELECT u.id IS NOT NULL AS known, ${signedInSql("u.")} AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off, u.puzzles_off,
        w.coins, w.xp, w.crates, w.crate_keys, w.boss_picks, w.boost_crates, w.boost_minutes, w.crate_bonus, c.lines, c.emoji,
        r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at,
        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id AND t.finished_at IS NOT NULL) AS tutorials,
