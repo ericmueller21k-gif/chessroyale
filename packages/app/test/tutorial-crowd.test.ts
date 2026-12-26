@@ -70,7 +70,7 @@ describe("the 50 v 50's tutorial", () => {
     expect(fire.n).toBeGreaterThanOrEqual(CROWD_SETTINGS.crowdScoring!.streakFrom);
     expect(said.filter((s) => s.step === "streak").map((s) => s.text)).toEqual([
       "The flame on Zugzwang Zoe means 9 strong moves in a row, each one the best move or close to it.",
-      "3 or more in a row earns a little extra on every move. On a Normal start, that begins after 5 picks.",
+      "3 or more in a row earns a little extra on every move. On a Normal start, the count begins after 5 picks.",
     ]);
   });
 

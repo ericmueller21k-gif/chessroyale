@@ -103,7 +103,7 @@ const steps: Step<CrowdDemo>[] = [
   // (The score here, and not on move 1: a small loss costs nothing that early, so there the whole team scores 0.)
   { id: "score", say: say("score", "scoreOwn"), light: "your-score" },
   LIST_TAP,
-  { id: "list", before: (d) => d.openList(true), say: say("list"), light: "full-list" },
+  { id: "list", before: (d) => d.openList(true), say: say("list", "listCols"), light: "full-list" },
   { id: "list-you", before: () => scrollList(true), say: say("listYou"), light: "full-list", vars: (d) => ({ place: d.teamPlace, ...d.neighbors }) },
   { id: "moved", before: (d) => (scrollList(false), d.listMoves()), say: say("moved"), light: "full-list", vars: (d) => ({ n: d.climbed }) },
   { id: "streak", say: say("streak", "streakExtra"), light: "streak-row", vars: (d) => ({ ...d.onFire, from: scoring(d).streakFrom, picks: scoring(d).streakFromMove - 1 }) },
