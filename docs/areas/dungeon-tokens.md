@@ -1,7 +1,8 @@
 # The token maze (the dungeon's movement; `/dungeon-tokens`, admins only for now)
 
-Eric, Dec 18: "I'm deciding that this mode is going to be the default mode." You move through the dungeon's maze by spending piece
-tokens; a minion who sees you stops your move and you fight it. The walking map won't be built. Why it's built this way:
+**Since Dec 26 you run through it** (Eric: "You just click on a square to run to it"; settings `HOLIDAY_DUNGEON.walk` "run"): see Running below. The rest of
+this page's rules on tokens, the roll, presents, pickups and lives are the older way, whole behind "tokens" (`?walk=tokens`, a test switch kept for the tab).
+By tokens (Dec 18), you spend piece tokens to move, and a minion who sees you stops your move and you fight it. Why it's built this way:
 [2026-12-18-dungeon-tokens.md](../decisions/2026-12-18-dungeon-tokens.md).
 
 ## The API (for the dungeon's screen)
@@ -69,6 +70,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 
 ## How it works
 
+- **Running** (`Place.run`): Chess Town's own walker, path finding, keys and on-screen arrows (`town/world.ts`, `arrows.ts`, `WalkPad.tsx`), `DUNGEON_TOKENS.runMs` a tile (`DungeonTokens.tsx` `runOn`, `runTo`, `stepRun`; `rules.ts` `runGoal`, `runWay`). Every run ends on the first tile a minion sees. `placeOf(…, run)` has no presents or pickups. A lost fight costs nothing: the last tile before he saw you, and a new run `id`, so the server's count of Santa's losses starts again (`settle`). Tests: `dungeon-run.test.ts`, `e2e/dungeon-run.spec.ts`; the token way's specs ask for it (`tokenWalk`).
+- **What shuts a tile is solid** (`solids.ts`, both ways of moving): snowbanks, fences, the wall of ice and the raised woods are the engine's blocks, made with the world. [2026-12-26-dungeon-simple-walk.md](../decisions/2026-12-26-dungeon-simple-walk.md)
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
   present, a capital letter a minion. Dead ends hold a present at the mouth, a piece to pick up, or nothing. Presents stand a step or two off the
   way to Santa (Dec 21: four moved from the ends of long pockets). A present that moves is listed in `moved`, old tile to new, so a run that

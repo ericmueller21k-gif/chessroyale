@@ -4,7 +4,7 @@
 // nothing scrolling. And in the token maze (Dec 22): the pair's match beside a normal minion's fight, and kept through a reload and a hidden tab.
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { asAdmin, keepMazeRun, pickMove, test } from "./helpers.ts";
+import { asAdmin, keepMazeRun, pickMove, test, tokenWalk } from "./helpers.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
 import "../packages/app/src/characters/champions-all.ts";
@@ -343,6 +343,8 @@ test.describe("the two-board match", () => {
 /** The maze with a run stopped by `minion`, whose fight then starts (the pair's: Cocoa). */
 /** The maze kept with this minion's fight waiting: the next load goes into it. */
 async function mazeAt(page: Page, minion: "cocoa" | "tinsel") {
+  // (By tokens, where a loss costs a life. Set on this page's own context: many tests here open their own.)
+  await tokenWalk(page.context());
   await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
   const beaten = minion === "cocoa" ? ["jingle", "tinsel", "sprout"] : ["jingle", "sprout"];
   await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion, from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
