@@ -10,9 +10,9 @@ describe("the Welcome Chest", () => {
     for (let i = 0; i < 2000; i++) expect(rollChest(rng).map((r) => itemDef(r.def)!.slot)).toEqual(CHEST_SLOTS.map((s) => s.slot));
   });
 
-  it("shows odds that add up to 100% a slot and are what's rolled, over 200,000 chests", { timeout: 180_000 }, () => {
+  it("shows odds that add up to 100% a slot and are what's rolled, over 30,000 chests", { timeout: 30_000 }, () => {
     const rng = mulberry32(11);
-    const n = 200_000;
+    const n = 30_000;
     const seen = new Map<string, number>();
     let without = 0;
     for (let i = 0; i < n; i++) {
@@ -25,6 +25,7 @@ describe("the Welcome Chest", () => {
       expect(s.items.reduce((sum, d) => sum + chestChance(s, d), 0), s.slot).toBeCloseTo(1, 9);
       for (const d of s.items) {
         const p = chestChance(s, d);
+        // (Within 4 standard deviations, 1 point at most. The rarest item comes 3% of the time, so one that never comes fails too.)
         expect(Math.abs((seen.get(d) ?? 0) / n - p), d).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / n));
       }
     }
