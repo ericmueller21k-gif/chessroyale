@@ -6448,9 +6448,9 @@ export const TESTERS = {
 
 /**
  * Launch (Dec 3, the accounts audit): `launched` turns true in the PR that opens the game to players (ROADMAP.md, "Launch readiness"). While
- * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets a test's service token in (TEST_ACCOUNTS_CLIENT_ID,
- * RESIDENTS_CLIENT_ID), the test switches are on, or the health view shares a test token: "back to empty before launch" stops being a
- * comment to remember.
+ * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets the test accounts' service token in
+ * (TEST_ACCOUNTS_CLIENT_ID), residents still play (RESIDENTS_PLAY isn't "0"), the test switches are on, or the health view shares a test
+ * token: "back to empty before launch" stops being a comment to remember.
  */
 export const LAUNCH = {
   launched: true,

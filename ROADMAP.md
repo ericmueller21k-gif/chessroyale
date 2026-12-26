@@ -130,9 +130,9 @@ decisions. In this order:
      their fair-play files), then `TEST_ACCOUNTS_CLIENT_ID` back to `""` in `wrangler.jsonc` and deployed (no token
      can make or sign in to accounts on the live site; docs/decisions/2026-11-10-cheater-demo.md; PR #622 review,
      finding 1).
-   - purge residents; remove RESIDENTS_CLIENT_ID and the token (`users.resident`, `residents.ts`; the purge is PR 1b;
-     docs/decisions/2026-11-25-residents-server.md); the host first: `RESIDENTS_HOST_ON` to "0", then its `containers`
-     entry, binding and class out (a deleted-classes migration), and the Worker secret `RESIDENTS_CLIENT_SECRET` deleted.
+   - residents stop playing: `RESIDENTS_PLAY` to "0" in `wrangler.jsonc`. Their host, `RESIDENTS_CLIENT_ID` and the Worker secret
+     `RESIDENTS_CLIENT_SECRET` stay, for fair play's checks (docs/decisions/2026-12-26-host-checks-only.md). The purge of their accounts
+     (`users.resident`; PR 1b, docs/decisions/2026-11-25-residents-server.md) is a separate job.
 
 **Only Eric can do:**
 
@@ -140,7 +140,7 @@ decisions. In this order:
   usage notifications).
 - A read-only monitoring token for the AI sessions (Cloudflare API: Account Analytics and Workers Observability read).
 - At launch, when Access comes off the rest of the site: keep an Access application on the health path
-  (`hunchess.com/api/admin/health`) with the service-token policy, and give its AUD tag to a session for
+  (`hunchess.com/api/admin/health`, and `hunchess.com/api/admin/residents` for the host's checks: DEPLOY.md has the order to do it in) with the service-token policy, and give its AUD tag to a session for
   `ACCESS_AUD` in `wrangler.jsonc` (today's is the whole site's application). Without it, `npm run ops:report` is
   refused, and only admins signed in can read the view. The view is pinned to the ops scripts' token by
   `OPS_ACCESS_CLIENT_ID` in `wrangler.jsonc` `vars` (since Nov 25; a client ID, not a secret): never add a Worker secret
