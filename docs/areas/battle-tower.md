@@ -365,7 +365,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   won floor the server couldn't save shows why in the XP's place. A won floor has no line above its button (the old "+30 You have N
   tickets." row, its best-move line and "Next: floor 2 …" went); a floor not won keeps its line. The button on every floor is the gold
   arcade "◀ BACK TO THE TOWER" (`tw-back`; its name stays "Back to the Battle Tower", Nov 22), a little further from the quests than the
-  cards are from each other. Your pawn stands on the bosses' feet line (`--feet: 0` in `.es-pawn`). Where the count shows: the card and
+  cards are from each other. Your pawn stands on the bosses' soles (`--rd-sole`, body.ts `soleRows`). Where the count shows: the card and
   the result screen (the lobby and the match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
   Checks: server `tower-shop.test.ts` "tickets last for one climb" (each end path takes them once: started over, out by a loss and by a
