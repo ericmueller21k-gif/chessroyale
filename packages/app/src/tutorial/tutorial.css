@@ -43,8 +43,12 @@ html.tut-on clipPath * {
   cursor: pointer;
   font-family: inherit;
 }
-.tut-dim {
+.tut-dim,
+.tut-edge {
   pointer-events: none;
+}
+.tut-edge .glide {
+  transition: x 250ms ease, y 250ms ease, width 250ms ease, height 250ms ease;
 }
 .tut-dim .wt-half {
   animation: wt-fade-in 250ms ease;
@@ -406,6 +410,9 @@ html.tut-on clipPath * {
   .tut-opening.beam .tut-beam,
   .tut-opening.beam .tut-pool {
     opacity: 1;
+  }
+  .tut-edge .glide {
+    transition: none;
   }
   .tut-glow.glide,
   .tut-box {

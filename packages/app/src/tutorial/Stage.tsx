@@ -12,6 +12,7 @@ import { LoadFailed } from "../lazy.tsx";
 import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
+import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
 import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
@@ -113,6 +114,9 @@ const LINGER_MS = 90;
 const CARD_WAIT_MS = 2500;
 /** The glow's line, drawn outside its box (tutorial.css: 3 px), and a px of dark past it. */
 const GLOW_LINE = 4;
+/** How dark all but what's lit goes, and how much of that dark a board is spared (its pieces can still be read). */
+const DARK = 0.72;
+const BOARD_SPARED = 0.3;
 /** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. The first part's, and the others' shorter one. */
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
 const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
@@ -362,7 +366,8 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
           }}
         >
           <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
-          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} glide={gliding} />}
+          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} spare={BOARD_SPARED} dark={DARK} glide={gliding} />}
+          {!done && lit.length > 0 && <Edge lit={lit} tapped={cur?.step.only && cur.line.last ? target : null} glide={gliding} W={over.current!.clientWidth} H={over.current!.clientHeight} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
           {!done && (
             <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>

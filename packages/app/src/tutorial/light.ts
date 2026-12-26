@@ -105,7 +105,7 @@ export interface Area {
   right: number;
   bottom: number;
 }
-const areaOf = (s: SpotBox, room = 0): Area => ({ left: s.left - room, top: s.top - room, right: s.left + s.width + room, bottom: s.top + s.height + room });
+export const areaOf = (s: SpotBox, room = 0): Area => ({ left: s.left - room, top: s.top - room, right: s.left + s.width + room, bottom: s.top + s.height + room });
 const overlap = (a: Area, b: Area) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 const covered = (p: Area, boxes: readonly SpotBox[], room = 0) => boxes.reduce((n, s) => n + overlap(p, areaOf(s, room)), 0);
 /** Whether the narrator's box there covers any of what's lit. */

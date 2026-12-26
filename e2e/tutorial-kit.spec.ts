@@ -180,6 +180,9 @@ test("the light is as big as what it lights where the page is zoomed, words get 
     await page.goto(`/?nolanding&tutorial=sample&at=${at}`);
     await expect.poll(() => page.locator(".tut-dim .wt-hole").count(), { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(half).toHaveCount(n);
+    // (What's only lit has a gold edge, and it's still. What's to be tapped has the glow instead, once he has asked for it.)
+    await expect(page.locator(".tut-edge g[mask] rect")).toHaveCount(at === "clock" ? 4 : 0);
+    expect(await page.locator(".tut-edge").evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.effect!.getComputedTiming().endTime === Infinity).length)).toBe(0);
     if (at !== "clock") continue;
     const room = await page.evaluate(() => {
       const r = document.querySelector('[data-tut="sample-words"]')!.getBoundingClientRect();
