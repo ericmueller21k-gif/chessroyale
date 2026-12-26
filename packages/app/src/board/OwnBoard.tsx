@@ -768,7 +768,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
                 a.label && (
                   <g key={a.key} transform={`translate(${a.label.x},${a.label.y})`}>
                     <circle r={0.2} fill-opacity={0.8} stroke-opacity={0.7} stroke-width={0.03} fill={BRUSHES[a.brush].color} stroke="white" />
-                    <text font-size={a.label.size} font-family="Noto Sans" text-anchor="middle" fill="white" y={a.label.textY}>
+                    <text font-size={a.label.size} text-anchor="middle" fill="white" y={a.label.textY}>
                       {a.label.text}
                     </text>
                   </g>
