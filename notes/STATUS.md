@@ -1898,11 +1898,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   Pictures sent. 105 (the dungeon's simple way): session_01JuCWRuGh4E9TWfwoF2nZ9P on `claude/dungeon-simple-walk`; its blocked tiles' pictures sent.
 - **#1850** (50 v 50 tutorial: normal start, the whole scoreboard): MERGED as e19fe5d40 (2,173 passed; one retry, boss-powers:158, the known no-move position). Its helper is done. Three more
   things it could mention (brilliant finds, "not counted · opening", leaving early): ask Eric after he's played it.
-- **OPEN, running (22:15Z):** #1851 dungeon simple walk (head 64ee53194), #1852 evening notes (head 473bebfe7, full lane, reviewed by
-  session_01JuCWRszm5SYs1DsVHTpk6M, five fixes in), #1853 the tutorials' kit three (head 4e6e8848f, session_01JuCWRw5gpz14oACAW8ayc5 done).
-  All pictures are sent to Eric. Each merges on its own green; main's run after each.
-- **Helpers (two):** session_01JuCWRrWYv4JHxAtWhsBGL1 `claude/tutorial-chest-prizes` (full lane, needs a reviewer after);
-  session_01JuCWRtPe124vrXYrWWYS7p `claude/tutorial-anticheat-scene` (mockup first, then waits for Eric's look).
+- **MERGED and live (Dec 26 evening):** #1851 dungeon simple walk (8a50b3996), #1853 the tutorials' kit three (a49d467dd, 2,178 passed).
+- **OPEN, running (23:00Z):** #1852 evening notes (head a74e13c3e, reviewed; its helper session_01JuCWRszm5SYs1DsVHTpk6M), then #1854 the Welcome
+  Chest's prizes (`claude/chest-prizes-ready`, reviewed by session_01JuCWRt3ajnKcEMh9qAYtaE, no bugs; author session_01JuCWRrWYv4JHxAtWhsBGL1).
+- **Helper running (one):** session_01JuCWRtPe124vrXYrWWYS7p `claude/tutorial-anticheat-scene`: mockup sent to Eric, wiring it; pushes its final head
+  once #1852 is on main. No line says a person reads reports; the arrows' numbers fall to a serif font (OwnBoard.tsx:771 names "Noto Sans", which
+  may not ship): small follow-up.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
