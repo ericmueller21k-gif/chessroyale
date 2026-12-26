@@ -280,6 +280,12 @@ export function overShots(kit: BossKit, result: "crowd" | "boss" | "draw"): { an
   return { anim: shotName, then: !shot.loop && shotName === b.loop && !kit.loops?.[b.loop] ? undefined : loop };
 }
 
+/** The figure he's left in on an end screen once his end beat has played (`overShots`): his soles there are your pawn's line. */
+export const restsIn = (kit: BossKit, result: "crowd" | "boss" | "draw"): string => {
+  const { anim, then } = overShots(kit, result);
+  return then ?? anim;
+};
+
 /** What shows at `now`: the moment's animation once (from `since`), then its loop (by the clock), or its last frame held. */
 export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "key" | "shot">, now: number, since: number): { anim: string; frame: number; tag: string } {
   const shotName = beatShot(kit, beat);

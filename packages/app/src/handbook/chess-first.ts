@@ -47,17 +47,15 @@ export const CHESS_FIRST = {
     anchor: "anticheat",
     title: "HunChess AntiCheat",
     // (Each true of the code, Dec 3: the slow total and playerLevel read games together; the 2nd/3rd check is 1 v 1's (duel-fairplay.ts);
-    // the automated reviewer can never ban (409), a person bans, and only evasion bans by itself, a banned person's new account. The
-    // third is the Handbook's sentence: AntiCheat's silent pool and the lock act with no person, so it promises the review before a
-    // ban and nothing wider. The review of #1225, S6.)
-    bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "A real person reviews the case before anyone is banned."],
+    // the third is what AntiCheat does with no person: docs/areas/fairplay.md. It says "acts", never "bans": a ban is a person's (Eric, Dec 26).)
+    bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "It acts on obvious cheaters by itself, without waiting."],
     lead: "Fair play is protected in layers by HunChess AntiCheat, a system we built ourselves.",
     points: [
       "Our servers check every online move.",
-      "We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.",
+      "We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged automatically.",
       "It reads your games together, so getting help only now and then still adds up.",
       "In 1 v 1 it also watches for an engine's second and third choices.",
-      "A real person reviews the case before anyone is banned.",
+      "It acts on obvious cheaters by itself, without waiting for anyone.",
       "A ban covers the player's email or Google account too.",
       "Every ban can be appealed.",
     ],

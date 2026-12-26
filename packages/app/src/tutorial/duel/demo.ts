@@ -54,8 +54,8 @@ export function moments(): Record<Point, Moment> {
   let s = newDuel(voteAt);
   put("versus", s, voteAt - IN);
   put("vote", s, voteAt + IN);
-  put("mine", (s = played(pick(s, "w", "blitz", voteAt + IN))), voteAt + IN);
-  put("both", (s = played(pick(s, "b", "rapid", voteAt + 2 * IN))), voteAt + 2 * IN);
+  put("mine", (s = played(pick(s, "w", "rapid", voteAt + IN))), voteAt + IN);
+  put("both", (s = played(pick(s, "b", "bullet", voteAt + 2 * IN))), voteAt + 2 * IN);
   const closed = s.voteEndsAt;
   put("result", (s = tick(s, closed + IN)), closed + IN);
   const counting = s.startsAt! - RANKED_1V1.countdownMs + IN;

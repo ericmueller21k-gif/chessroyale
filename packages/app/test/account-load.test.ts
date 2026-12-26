@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../src/i18n/index.ts";
-import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, savePuzzlesHidden, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
 import { setChatOn } from "../src/chat-on.ts";
 import { clearSaid, saidNow } from "../src/said.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { CAPACITY, FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
 import { testSwitchesAllowed } from "../src/test-switches.ts";
+import { beatenNow, refreshUnlocks, unlockedNow } from "../src/unlocks.ts";
 
 /**
  * Loading the account (Oct 25): a server that answers its options but fails your profile once mustn't cost the page its
@@ -651,12 +652,12 @@ it("an answer without what the screen reads is a failure, never the answer (Dec 
 });
 
 describe("a change the server didn't save says so (Dec 24: Settings' switches and the locker's pawn color went back without a word)", () => {
-  it("the flag, the email choices and the pawn color go back to what's stored, each with why", async () => {
+  it("the flag, the email choices, the hidden puzzles and the pawn color go back to what's stored, each with why", async () => {
     const flag = { show: true, country: "US" };
-    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false } };
+    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false }, puzzlesHidden: false };
     vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
       if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
-      if (init?.method === "PATCH" || path === "/api/me/flag") throw new TypeError("Failed to fetch");
+      if (init?.method === "PATCH" || path === "/api/me/flag" || path === "/api/me/puzzles") throw new TypeError("Failed to fetch");
       return Response.json(SIGNED);
     });
     await loadAccount();
@@ -667,6 +668,10 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     clearSaid();
     await saveEmailChoices({ updates: true });
     expect(account().profile?.emails?.updates).toBe(false);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    clearSaid();
+    await savePuzzlesHidden(true);
+    expect(account().profile?.puzzlesHidden).toBe(false);
     expect(saidNow()?.line).toBe(t("notices.noAnswer"));
     clearSaid();
     // (The locker has a line of its own for a pick that wasn't saved.)
@@ -698,6 +703,34 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     down = true;
     await Promise.all([on, setChatOn(false)]);
     expect(account().profile?.chatOn).toBe(true);
+  });
+
+  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to the device's", async () => {
+    let profile: object = { ...PROFILE, puzzlesHidden: false };
+    let up = true;
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path === "/api/me/puzzles" && !up) throw new TypeError("Failed to fetch");
+      return Response.json(path === "/api/me/puzzles" ? {} : profile);
+    });
+    await loadAccount();
+    up = false;
+    await Promise.all([savePuzzlesHidden(true), savePuzzlesHidden(false)]);
+    expect(account().profile?.puzzlesHidden).toBe(false);
+    // (The first saved, the second not: what the server has.)
+    up = true;
+    const first = savePuzzlesHidden(true);
+    await first;
+    up = false;
+    await savePuzzlesHidden(false);
+    expect(account().profile?.puzzlesHidden).toBe(true);
+    // (Never chosen: the device's own, shown.)
+    profile = PROFILE;
+    await loadAccount();
+    expect(account().profile?.puzzlesHidden).toBeUndefined();
+    await savePuzzlesHidden(true);
+    expect(account().profile?.puzzlesHidden).toBe(false);
+    clearSaid();
   });
 });
 
@@ -910,5 +943,32 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
     expect(await act).toBe(BUSY.message);
     expect(calls.filter((m) => m === "POST")).toHaveLength(1);
     expect(s.busy).toBe(true);
+  });
+});
+
+describe("the bosses an account has unlocked (unlocks.ts; the Handbook tells of them, Eric, Dec 26)", () => {
+  it("signed out, they're let go at once; an answer still on its way for the account that left changes nothing", async () => {
+    const GUEST = { ...PROFILE, user: { ...PROFILE.user, id: "guest" } };
+    let late: ((r: Response) => void) | null = null;
+    let wait = false;
+    const tower = () => Response.json({ unlocked: ["stranger"], beaten: [{ boss: "stranger", difficulty: null }], best: { solo: 10 } });
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path === "/api/auth/logout") return Response.json(GUEST);
+      if (path === "/api/tower") return wait ? new Promise<Response>((ok) => (late = ok)) : tower();
+      return Response.json(PROFILE);
+    });
+    await loadAccount();
+    refreshUnlocks();
+    await vi.waitFor(() => expect(unlockedNow()).toEqual(["stranger"]));
+    wait = true;
+    refreshUnlocks();
+    await vi.waitFor(() => expect(late).not.toBeNull());
+    await signOut();
+    expect(unlockedNow()).toEqual([]);
+    expect(beatenNow().size).toBe(0);
+    late!(tower());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(unlockedNow()).toEqual([]);
   });
 });
