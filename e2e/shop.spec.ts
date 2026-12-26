@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, crateAndKey, offerLine, offerOdds, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
+import { PAYMENTS, CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, crateAndKey, offerLine, offerOdds, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes, readsProfile } from "./helpers.ts";
 
 /**
@@ -2175,10 +2175,11 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   // The Winter Crate: asked, bought, the coins down by its price; its row in Crates says you have one, and nothing was opened.
   await page.locator('.shop-card[data-offer="gift"] .shop-price').click();
   await expect(pop).toContainText(`Buy a Winter Crate for ${offerPrice("gift")} coins?`);
-  // (Its odds and full cost, Dec 23: a gem for each tier, and the crate with its key; no dollars while no coins are sold.)
+  // (Its odds and full cost, Dec 23: a gem for each tier, and the crate with its key; in dollars too once coins are sold.)
   await expect(pop.locator(".bo-gems li")).toHaveCount(offerOdds("gift").tiers.length);
   await expect(pop.locator(".bo-rows")).toContainText(`Crate and its key ${crateAndKey("gift").low}`);
-  await expect(pop.locator(".bo-rows")).not.toContainText("$");
+  if (PAYMENTS.live) await expect(pop.locator(".bo-rows")).toContainText("To buy these coins $");
+  else await expect(pop.locator(".bo-rows")).not.toContainText("$");
   // (The rows, Dec 13: your coins, the price and your coins after.)
   const rows = [total, offerPrice("gift"), total - offerPrice("gift")].map((n) => n.toLocaleString("en-US"));
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
