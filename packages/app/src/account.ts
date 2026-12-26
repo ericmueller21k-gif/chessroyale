@@ -2,7 +2,7 @@ import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRO
 import { supportCode } from "./support-code.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
-import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
+import { devicePawnColor, searchPuzzlesHidden, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
@@ -1643,18 +1643,22 @@ export async function saveFlag(patch: { show?: boolean; country?: string }): Pro
  */
 let puzzleSaves: Promise<unknown> = Promise.resolve();
 let puzzlesAsked = 0;
+/** While saves are in flight: how many, and the choice as the server last had it (as saveFlag's). */
+let puzzlesPending = 0;
+let puzzlesStored = false;
 export async function savePuzzlesHidden(hidden: boolean): Promise<void> {
   const p = state.profile;
   if (!p || !hasAccount()) return;
+  // (Never chosen on the account: what this device had stands, so a first change that isn't saved goes back too.)
+  if (!puzzlesPending++) puzzlesStored = p.puzzlesHidden ?? searchPuzzlesHidden();
   const n = ++puzzlesAsked;
   set({ profile: { ...p, puzzlesHidden: hidden } });
   const save = puzzleSaves.then(() => api("/api/me/puzzles", { method: "POST", body: JSON.stringify({ hidden }) }));
   puzzleSaves = save.catch(() => undefined);
-  await save.catch((e: unknown) => {
-    sayWhy(e);
-    const now = state.profile;
-    if (n === puzzlesAsked && now?.user.id === p.user.id) set({ profile: { ...now, puzzlesHidden: p.puzzlesHidden } });
-  });
+  await save.then(() => (puzzlesStored = hidden), sayWhy);
+  puzzlesPending--;
+  const now = state.profile;
+  if (n === puzzlesAsked && now?.user.id === p.user.id) set({ profile: { ...now, puzzlesHidden: puzzlesStored } });
 }
 
 /** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */

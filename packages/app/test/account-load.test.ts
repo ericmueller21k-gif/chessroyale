@@ -703,6 +703,34 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     await Promise.all([on, setChatOn(false)]);
     expect(account().profile?.chatOn).toBe(true);
   });
+
+  it("the hidden puzzles: two quick changes that both failed go back to before the first; a first choice that wasn't saved goes back to the device's", async () => {
+    let profile: object = { ...PROFILE, puzzlesHidden: false };
+    let up = true;
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path === "/api/me/puzzles" && !up) throw new TypeError("Failed to fetch");
+      return Response.json(path === "/api/me/puzzles" ? {} : profile);
+    });
+    await loadAccount();
+    up = false;
+    await Promise.all([savePuzzlesHidden(true), savePuzzlesHidden(false)]);
+    expect(account().profile?.puzzlesHidden).toBe(false);
+    // (The first saved, the second not: what the server has.)
+    up = true;
+    const first = savePuzzlesHidden(true);
+    await first;
+    up = false;
+    await savePuzzlesHidden(false);
+    expect(account().profile?.puzzlesHidden).toBe(true);
+    // (Never chosen: the device's own, shown.)
+    profile = PROFILE;
+    await loadAccount();
+    expect(account().profile?.puzzlesHidden).toBeUndefined();
+    await savePuzzlesHidden(true);
+    expect(account().profile?.puzzlesHidden).toBe(false);
+    clearSaid();
+  });
 });
 
 describe("the chat switch", () => {

@@ -31,8 +31,9 @@ export function usePuzzles(): { hidden: boolean; hide: () => void; show: () => v
     const now = Date.now();
     if (now - changedAt < SEARCH_PUZZLES.hideTapMs) return;
     changedAt = now;
-    setSearchPuzzlesHidden(next);
+    // (The account first: it reads the device's copy as it was, to go back to.)
     void savePuzzlesHidden(next);
+    setSearchPuzzlesHidden(next);
     redraw((n) => n + 1);
   };
   return { hidden, hide: () => change(true), show: () => change(false) };
