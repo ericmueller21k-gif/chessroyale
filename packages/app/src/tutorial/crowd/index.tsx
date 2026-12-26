@@ -27,10 +27,12 @@ const yourMove = (id: string, line: string, { from, to }: { from: string; to: st
 ];
 
 /** A vote: `pick` is the only one you can pick, and it wins. */
-const vote = (id: string, pick: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>): Step<CrowdDemo>[] => [
-  { id, before, say: say(asks), only: `vote-zone-${pick}`, after: (d) => d.castAndCount(pick) },
+const vote = (id: string, pick: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>, clear?: string[]): Step<CrowdDemo>[] => [
+  { id, before, say: say(asks), clear, only: `vote-zone-${pick}`, after: (d) => d.castAndCount(pick) },
   { id: `${id}-won`, say: say(...won), light: `vote-card-${pick}`, vars: (d) => ({ option: d.wonLabel, ...vars(d) }), after },
 ];
+/** Where the three options' names stand as a vote opens (VoteZoneTags): he says one of them at the second vote. */
+const NAMES = ["b", "c", "d", "e", "f", "g"].map((file) => `square:${file}6`);
 const nextVote = (index: number) => async (d: CrowdDemo) => {
   d.openVote(index);
   await d.pawnsBack();
@@ -54,7 +56,7 @@ const bringPodium = () => {
 const steps: Step<CrowdDemo>[] = [
   { id: "shrink", before: (d) => d.arrive(), say: say("shrink"), vars: (d) => ({ players: d.totalPlayers, side: side(d) }) },
   ...vote("vote-pick", "majority", (d) => d.othersVote(), "votePick", ["votePickWon", "voteNone"], () => ({})),
-  ...vote("vote-start", "normal", nextVote(1), "voteStart", ["voteStartWon"], () => ({})),
+  ...vote("vote-start", "normal", nextVote(1), "voteStart", ["voteStartWon"], () => ({}), undefined, NAMES),
   ...vote("vote-speed", "blitz", nextVote(2), "voteSpeed", ["voteSpeedWon"], (d) => ({ minutes: d.settings.timeBankSeconds / 60, seconds: d.settings.timeIncrementSeconds }), (d) => d.voteOver()),
 
   { id: "board", before: (d) => d.yourTurn(1), say: say("board", "boardTurn"), light: "board", vars: (d) => ({ mates: side(d) - 1 }) },

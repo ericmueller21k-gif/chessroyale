@@ -65,6 +65,8 @@ test("at each vote his box stands by the glow, off every choice", async ({ page 
       for (const zone of await page.locator('.tut-stage [data-tut^="vote-zone-"]').all()) {
         const z = (await zone.boundingBox())!;
         expect(z.x + z.width <= b.x || b.x + b.width <= z.x || z.y + z.height <= b.y || b.y + b.height <= z.y, `${at} at ${size.width}: ${await zone.getAttribute("data-tut")}`).toBe(true);
+        // (He says an option's name there: the names, a square high over the zones, are in view.)
+        if (at === "vote-start") expect(z.x + z.width <= b.x || b.x + b.width <= z.x || z.y <= b.y || b.y + b.height <= z.y - z.height / 2, `${at} at ${size.width}: the names`).toBe(true);
       }
     }
   }
