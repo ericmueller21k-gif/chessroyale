@@ -5,7 +5,7 @@ import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { chestReloads } from "./unseen.ts";
 
-const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker", "scoresheets"]).screen("ChestPageLayer", "over home");
+const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker", "scoresheets", "champions"]).screen("ChestPageLayer", "over home");
 
 /**
  * The Welcome Chest's page over the app, once asked for (main.tsx; the last end card, the checklist, the Crates tab). On a test server

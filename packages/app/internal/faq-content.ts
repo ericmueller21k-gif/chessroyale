@@ -17,6 +17,9 @@
  */
 import {
   CHEST_SLOTS,
+  chestChampions,
+  chestSure,
+  itemChance,
   TUTORIAL,
   WELCOME_CHEST,
   ownColorsLine,
@@ -1350,6 +1353,13 @@ function crates(src: FaqSources): FaqSection {
     .filter((c) => c.only)
     .map((c) => `\n**The ${c.name.split(" · ")[0]}.** Its items come from no other crate: the Mythic Crate, the Forge Crate, the Welcome Crate and the Welcome Chest leave them out.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}\n`)
     .join("");
+  // (The Welcome Chest's sure item and its champion, Dec 26, each by its switch.)
+  const sure = chestSure();
+  const sureOf = (t: string) => (sure ? sure.items.filter((d) => itemDef(d)!.tier === t) : []);
+  const sureWords = sure
+    ? ` **One item is always Legendary or Mythic**, rolled first: ${listOf(["legendary", "mythic"].filter((t) => sureOf(t).length).map((t) => `${n(sureOf(t).length, `${t[0]!.toUpperCase()}${t.slice(1)} item`)} at ${pct(itemChance(sure, sureOf(t)[0]!), 1)} each`), "and")}. The other places then roll as usual, so more than one can come. The chest's page shows each item's chance with this counted.`
+    : "";
+  const championWords = chestChampions().length ? " It also gives a random champion in a random color, with the Welcome Champion Capsule's list and odds and never one the account has. That champion can never be traded, and an account that has every one gets the items alone." : "";
   const chestSlots = listOf(CHEST_SLOTS.map((c) => `${c.slot} (${n(c.items.length, "item")})`), "and");
   return {
     id: "crates",
@@ -1387,7 +1397,7 @@ ${purity}
 ${onlyCrates}
 **The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prizes.length ? `; and its own prizes, Mythic and in no other crate: ${clausPrizes}` : ""}. Its other items are ${clausItems}, in the ordinary colors. Beating Santa also lets the board keeper sell you his three winter boards (Peppermint, Snow and Cranberry, at a basic board's price; core \`WINTER_BOARDS\`, Dec 19): until then they show greyed in his list with "Complete the Holiday Dungeon to unlock", and the server refuses them (\`clausCrateWon\`). An opening still rolls a bonus item, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`) but Santa's Board (\`TRADES.lockedCratesExcept\`, Eric, Dec 19), which trades like any crate item. Its row and page say "Only Santa's Board can be traded" (\`crateTradeLine\`), and the reveal of any other item says "Not tradeable".
 
-**The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride. None of its items can be traded or forged.
+**The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride.${sureWords}${championWords} None of its items can be traded or forged.
 
 **Bonus items.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can come from: every series crate, retired ones too, and the crate of every boss out for everyone. "BONUS!" shows the crate after the first item's card, and it opens by itself; at the end both items are on the card. Our server rolls and grants both items at once, so leaving part way loses neither, and no crate or key goes into the inventory. Bonus crates given before Dec 23 are still held, open after your other crates of that kind and give no bonus item.
 

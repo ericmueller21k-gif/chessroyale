@@ -87,6 +87,7 @@
   "crates.forgeBlurb": "One Legendary or Mythic item you can forge",
   "crates.haveOne": "You have 1 · No key needed",
   "crates.chestBlurb": "Your prize for finishing every tutorial",
+  "crates.chestSure": "One of your items is always Legendary or Mythic.",
   "crates.cantOpenIt": "Couldn't open it.",
   "crates.cantOpen": "Couldn't open the crate.",
   "crates.reload": "Reload to see your new item.",

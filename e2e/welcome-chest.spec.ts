@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { CHEST_SLOTS, TUTORIAL, itemDef } from "@chessroyale/core";
+import { CHEST_SLOTS, TUTORIAL, chestChampions, itemDef } from "@chessroyale/core";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
 
 /**
@@ -30,8 +31,8 @@ const boxOverLight = async () => {
   return box && el && el.bottom > box.top + 1 && el.top < box.bottom - 1 && el.right > box.left + 1 && el.left < box.right - 1 ? [`${at}: the box ${[box.left, box.top, box.right, box.bottom].map(Math.round)}, on ${[el.left, el.top, el.right, el.bottom].map(Math.round)}`] : [];
 };
 
-test("the chest opens once with an item a slot, then the walk puts the first one on by its glow and ends", async ({ page }) => {
-  await page.goto("/?nolanding&chest=earned");
+test("the chest opens once with an item a slot, one of them Legendary or Mythic, and a champion; then the walk puts the first one on by its glow and ends", async ({ page }) => {
+  await page.goto("/?nolanding&chest=earned&championRoll=ninja");
   const chest = page.getByTestId("chest-page");
   await expect(chest.getByRole("button", { name: "▶ Open" })).toBeEnabled({ timeout: 30_000 });
   await expect(chest.getByText("Not tradeable")).toBeVisible();
@@ -41,18 +42,29 @@ test("the chest opens once with an item a slot, then the walk puts the first one
   await rows.first().click();
   const chances = await chest.locator(".crate-tile-pct").allTextContents();
   expect(Math.abs(chances.reduce((s, x) => s + parseFloat(x), 0) - 100)).toBeLessThan(1);
+  await expect(chest.getByText("One of your items is always Legendary or Mythic.")).toBeVisible();
 
   await chest.getByRole("button", { name: "▶ Open" }).click();
   const open = page.getByTestId("chest-open");
   const names: string[] = [];
+  const all = slots + 1; // (The champion is the last.)
   const places: unknown[] = [];
   for (let i = 1; i <= slots; i++) {
-    await expect(page.locator(".cox-status")).toHaveText(`${i} of ${slots}`);
+    await expect(page.locator(".cox-status")).toHaveText(`${i} of ${all}`);
     await expect(open.getByText("Not tradeable")).toBeVisible();
     names.push((await open.locator(".reveal-name").textContent())!);
     places.push(await open.locator(".reveal-actions").evaluate((el) => (el as HTMLElement).offsetTop));
-    await open.getByRole("button", { name: i < slots ? "▶ Next" : "▶ Go to your locker" }).click();
+    await open.getByRole("button", { name: "▶ Next" }).click();
   }
+  const great = CHEST_SLOTS.flatMap((s) => s.items).map((d) => itemDef(d)!).filter((d) => ["legendary", "mythic"].includes(d.tier));
+  expect(names.filter((n) => great.some((d) => n.endsWith(d.name))), `Legendary or Mythic among ${names.join(", ")}`).not.toEqual([]);
+  // (The champion's own opening, the capsule's: a tap goes to its end.)
+  const hero = page.getByTestId("champion-open");
+  await expect(hero).toHaveClass(/ready/, { timeout: 15_000 });
+  await expect(hero).toHaveAttribute("data-champion", "ninja");
+  await expect(hero.getByText("Not tradeable", { exact: true })).toHaveCount(1);
+  await hero.click({ position: { x: 20, y: 20 } });
+  await page.getByTestId("champion-open-done").click();
 
   expect(new Set(places).size, `the button in one place on every card: ${places.join(" ")}`).toBe(1);
 
@@ -95,6 +107,32 @@ test("the chest opens once with an item a slot, then the walk puts the first one
   await expect(items.filter({ hasText: "Skateboard" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Boards" }).click();
   await expect(filter).toHaveCount(0);
+});
+
+test("the chest's page: the champion's odds open over it and close, and nothing is cut off or shifted at any key size", async ({ page }) => {
+  for (const { name, width, height } of KEY_SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?scene=welcome-chest");
+    const row = page.getByTestId("chest-champion");
+    await expect(row).toContainText("One random champion", { timeout: 30_000 });
+    // (Every word of the page's rows inside its own box and the window's width.)
+    const cut = await page.locator(".crate-inside, .crate-inside *, .odds-more summary").evaluateAll((els) =>
+      els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" && !(e instanceof SVGElement)).map((e) => `${e.className}: ${e.textContent}`),
+    );
+    expect(cut, name).toEqual([]);
+    const box = async () => row.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, r.height].map(Math.round); });
+    await row.scrollIntoViewIfNeeded();
+    const before = await box();
+    expect(before[0]! >= 0 && before[0]! + before[2]! <= width, name).toBe(true);
+    await row.click();
+    const odds = page.getByRole("dialog", { name: "Champion odds" });
+    await expect(odds.locator("section").first().locator("dt")).toHaveCount(chestChampions().length);
+    const at = (await odds.boundingBox())!;
+    expect(at.x >= 0 && at.y >= 0 && at.x + at.width <= width && at.y + at.height <= height, `${name}: the odds inside the window`).toBe(true);
+    await odds.getByRole("button", { name: "OK" }).click();
+    await expect(odds).toHaveCount(0);
+    expect(await box(), name).toEqual(before);
+  }
 });
 
 test("the walk's pawn wears the item in the light, though home's hidden pawn has the same clip shape", async ({ page }) => {
@@ -188,8 +226,12 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   await crates();
   // (The server opens it and the answer is lost; then the page is loaded again.)
   const lost: unknown[] = [];
+  let champion: unknown;
   await page.route("**/api/locker/open", async (route) => {
-    lost.push(...((await (await route.fetch()).json()) as { items: unknown[] }).items);
+    const got = (await (await route.fetch()).json()) as { items: unknown[]; champion?: unknown };
+    lost.push(...got.items);
+    champion = got.champion;
+    expect(champion).toMatchObject({ noTrade: true });
     await route.abort();
   }, { times: 1 });
   await open();
@@ -215,7 +257,9 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   const again = page.waitForResponse("**/api/locker/open");
   await page.getByRole("button", { name: "▶ Reload", exact: true }).click();
   await expect(page.locator(".cox-status")).toHaveText(/^1 of /);
-  expect(((await (await again).json()) as { items: unknown[] }).items).toEqual(lost);
+  const shown = (await (await again).json()) as { items: unknown[]; champion: unknown };
+  expect(shown.items).toEqual(lost);
+  expect(shown.champion).toEqual(champion);
   await crates();
   await expect(row).toHaveCount(0);
   // (Its page left open with nothing more to show says it's opened, never to finish the five.)

@@ -341,7 +341,7 @@ export async function accountHunt(
       return post(b, "wear champion", "/api/shop/champion-on", { champion, chroma });
     }],
     [4, (b, a) => post(b, "tutorial", `/api/tutorial/${pick(["start", "finish"])}`, { part: pick(TUTORIAL.parts), user: a.id })],
-    [2, (b) => ({ name: "welcome chest", key: "chest", send: () => call(b, "/api/locker/open", { crate: WELCOME_CHEST_ID }), effect: (r) => items(r.items) })],
+    [2, (b) => ({ name: "welcome chest", key: "chest", send: () => call(b, "/api/locker/open", { crate: WELCOME_CHEST_ID }), effect: (r) => [...items(r.items), ...(r.champion ? [[`champion:${r.champion.champion}:${r.champion.chroma}`, 1] as [string, number]] : [])] })],
     [3, (b) => post(b, "tower", `/api/tower/${pick(["run", "end", "floor/start", "shop/visit"])}`, { device: "hunt", confirm: true })],
     [3, (b) => {
       let battle = "";

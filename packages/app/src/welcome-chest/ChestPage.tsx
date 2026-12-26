@@ -1,7 +1,10 @@
-import { CHEST_SLOTS, frameClass, itemChance, itemDef, type ChestSlot, type LockerCopy } from "@chessroyale/core";
+import { CHEST_SLOTS, chestChampions, chestChance, chestSure, championPool, frameClass, isChroma, itemDef, type ChampionCopy, type ChestSlot, type LockerCopy } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { openWelcomeChest } from "../account.ts";
+import { championsOwned, openWelcomeChest } from "../account.ts";
+import { ChampionGot, loadOpening } from "../champion-shop/ChampionGot.tsx";
+import { OddsPop } from "../champion-tab/OddsPop.tsx";
+import { isChampion } from "../characters/champion-voices.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
@@ -10,7 +13,7 @@ import { t } from "../i18n/index.ts";
 import { slotWord, wordsOf } from "../i18n/shop-parts.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { warmCrateSounds } from "../sound.ts";
-import { testParams } from "../test-switches.ts";
+import { championRollAsked, testParams } from "../test-switches.ts";
 import { showChest } from "../tutorial/ChestButton.tsx";
 import { openTutorial } from "../tutorial/open.ts";
 import { WelcomeChestArt } from "./ChestArt.tsx";
@@ -19,9 +22,11 @@ import { chestOpened, chestRefused, chestReloads, chestWaits, setChestUnseen } f
 
 /**
  * The Welcome Chest's page and opening (Eric, Dec 23; docs/decisions/2026-12-23-welcome-chest.md), built of the crates' own parts: the crate
- * room, a row for each slot with every item's chance, then the Forge Crate's straight reveal, a card for each item. The locker walk
- * (tutorial/chest) starts after the last card.
+ * room, a row for each slot with every item's chance and one for the champion, then the Forge Crate's straight reveal, a card for each
+ * item, and the champion's own opening (Dec 26). The locker walk (tutorial/chest) starts after the last of them.
  */
+/** The champions it can give (`?championRoll=`: the e2e's own, which only a test server rolls from). */
+const roll = () => (chestChampions().length ? (championRollAsked() ?? chestChampions()) : []);
 export function ChestPageLayer({ onClose }: { onClose: () => void }) {
   // (Back by its Reload button: straight to its cards.)
   const [opening, setOpening] = useState(chestReloads);
@@ -64,9 +69,11 @@ export function ChestFrame({ children }: { children: ComponentChildren }) {
 export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => void; onOpen: () => void; /** A scene's: ready to open. */ scene?: boolean }) {
   useAccount();
   const [peek, openPeek] = usePeek();
+  const [odds, setOdds] = useState(false);
   const ready = scene || chestWaits() || testParams().get("chest") === "earned";
   useEffect(() => {
     warmCrateSounds();
+    if (roll().length) void loadOpening();
   }, []);
   return (
     <div class="crate-page crate-room" style={{ "--room": ROOM_TINT.hunchess }} data-testid="chest-page">
@@ -83,12 +90,33 @@ export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => voi
       </button>
       <section class="crate-inside" aria-label={t("crates.inside")}>
         <h3 class="crate-inside-head">{t("crates.inside")}</h3>
+        {chestSure() && <p class="small">{t("crates.chestSure")}</p>}
         {CHEST_SLOTS.map((s) => (
           <SlotRow key={s.slot} slot={s} onPeek={openPeek} />
         ))}
+        {roll().length > 0 && <ChampionRow onOdds={() => setOdds(true)} />}
       </section>
       <ColorsAndPurity crate={CHEST_SLOTS[0]!} admin={false} />
+      {odds && <OddsPop roll={roll()} onClose={() => setOdds(false)} />}
     </div>
+  );
+}
+
+/** The champion's row: it opens the odds window the capsule has. */
+function ChampionRow({ onOdds }: { onOdds: () => void }) {
+  const all = !championPool(championsOwned(), roll()).length;
+  return (
+    <button type="button" class="tier-row" style={{ "--tier": "#f2c14e" }} data-testid="chest-champion" onClick={onOdds}>
+      <span class="tier-gem" aria-hidden="true" />
+      <span class="tier-text">
+        <strong>{t("champions.one")}</strong>
+        <span class="tier-line">{t(all ? "champions.all" : "champions.inColor")}</span>
+      </span>
+      <span class="tier-line">{t("champions.showOdds")}</span>
+      <span class="tier-chev" aria-hidden="true">
+        ›
+      </span>
+    </button>
   );
 }
 
@@ -119,7 +147,7 @@ function SlotRow({ slot: s, onPeek }: { slot: ChestSlot; onPeek: (it: PeekItem) 
                   <ItemArt def={def} finish={finish} />
                 </span>
                 <span class="crate-tile-name">{d.name}</span>
-                <span class="crate-tile-pct">{pct(itemChance(s, def))}</span>
+                <span class="crate-tile-pct">{pct(chestChance(s, def))}</span>
               </button>
             );
           })}
@@ -129,25 +157,30 @@ function SlotRow({ slot: s, onPeek }: { slot: ChestSlot; onPeek: (it: PeekItem) 
   );
 }
 
-/** The opening: the server's items, a reveal card each. `scene`: a scene's own items, with no server. */
+/** The opening: the server's items, a reveal card each, then the champion. `scene`: a scene's own items, with no server. */
 export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (items: LockerCopy[]) => void; onRefused?: () => void; onDone: () => void; scene?: LockerCopy[] }) {
   const [items, setItems] = useState<LockerCopy[] | null>(scene ?? null);
+  const [champion, setChampion] = useState<ChampionCopy>();
   const [at, setAt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (scene) return;
     let live = true;
     setChestUnseen(true);
-    openWelcomeChest(testParams().get("chest") === "earned" ? { earned: true } : {})
-      .then((got) => {
+    const test = championRollAsked();
+    // (The champion's opening is here before the first card, so nothing waits for it later. If it won't load, a plain window says who he is.)
+    Promise.all([openWelcomeChest({ ...(testParams().get("chest") === "earned" ? { earned: true } : {}), ...(test ? { roll: test } : {}) }), roll().length > 0 && loadOpening()])
+      .then(([got]) => {
         if (!live) return;
-        // (An item newer than this page, an update while it's open: the chest waits for the page loaded again. Dec 24.)
-        if (got.some((i) => !itemDef(i.def))) return setChestUnseen("reload"), setError(t("crates.reload"));
+        // (An item or a champion newer than this page, an update while it's open: the chest waits for the page loaded again. Dec 24.)
+        const old = got.items.some((i) => !itemDef(i.def)) ? "crates.reload" : got.champion && !(isChampion(got.champion.champion) && isChroma(got.champion.chroma)) ? "champions.reload" : null;
+        if (old) return setChestUnseen("reload"), setError(t(old));
         setChestUnseen(false);
         // (Opened before, on another device, and every item since deleted: nothing to show.)
-        if (!got.length) return onRefused?.();
-        onGot?.(got);
-        setItems(got);
+        if (!got.items.length) return onRefused?.();
+        onGot?.(got.items);
+        setChampion(got.champion);
+        setItems(got.items);
       })
       .catch((e: unknown) => {
         if (chestRefused(e)) setChestUnseen(false);
@@ -156,13 +189,14 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
     return () => void (live = false);
   }, []);
   const it = items?.[at];
-  const last = !!items && at === items.length - 1;
+  const all = (items?.length ?? 0) + (champion ? 1 : 0);
+  const last = at === all - 1;
   return (
     <OpenLayer label={t("tutorials.chest")}>
       <div class="cox-head">
         <h2 class="ff-title">{t("tutorials.chest")}</h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
-          {error ?? (items ? t("crates.nth", { at: at + 1, n: items.length }) : t("crates.opening"))}
+          {error ?? (items ? t("crates.nth", { at: at + 1, n: all }) : t("crates.opening"))}
         </p>
       </div>
       <div class="cox-room" data-testid="chest-open">
@@ -170,7 +204,7 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
           {it && <Reveal key={it.id} item={it} noTrade only={t(last ? "crates.toLocker" : "crates.next")} onAgain={onDone} onClose={() => (last ? onDone() : setAt(at + 1))} />}
           {error && (
             <div class="reveal-actions">
-              {error === t("crates.reload") ? (
+              {error === t("crates.reload") || error === t("champions.reload") ? (
                 <ReloadGo cls="small" />
               ) : (
                 <button type="button" class="ff-button small" onClick={onRefused}>
@@ -181,6 +215,7 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
           )}
         </div>
       </div>
+      {items && !it && champion && isChampion(champion.champion) && <ChampionGot champion={champion.champion} chroma={champion.chroma} noTrade onDone={onDone} />}
     </OpenLayer>
   );
 }
