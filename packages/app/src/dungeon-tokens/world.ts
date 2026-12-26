@@ -11,12 +11,13 @@ import { TOWN_FEEL } from "../town/feel.ts";
 import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
-import type { Sprite, WorldData } from "../world/types.ts";
+import type { Block, Sprite, WorldData } from "../world/types.ts";
 import type { YouFigure } from "../town/you-figure.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
 import { ABOMINABLE_SNOWMAN_SHEET } from "../dungeon/holiday/abominable-snowman-sheet.ts";
 import { SANTA_MAZE_SHEET, SANTA_SWIRL_SHEET } from "../dungeon/holiday/santa-maze-sheet.ts";
 import { ART, ART_H, ART_PX, ART_W, PAWN_FOOT, paintArt, paintBang, paintPawn, piecesOf, type Piece } from "./art.ts";
+import { bankAt, woodsAt, fenceAt, iceAt } from "./solids.ts";
 import { Kind, bossIn, isGoal, kindAt, walkable, type PickupPiece, type Place, type Tile } from "./rules.ts";
 import wn from "../board/pieces/hunchess/wn.svg?url";
 import wb from "../board/pieces/hunchess/wb.svg?url";
@@ -266,6 +267,7 @@ export function worldOf(p: Place, trees = true): WorldData {
   const d = p.d + 2 * OY;
   const kind = new Uint8Array(w * d);
   const sprites: Sprite[] = [];
+  const blocks: Block[] = [];
   /** The forest's tree (or drift, or cane) on each of the world's tiles, by the world's row and column. */
   const woods: (Sprite | undefined)[] = new Array(w * d);
   // (Where the big tree past the goal stands. A goal at a building's door has the building in its place (Santa's workshop), and a place
@@ -281,9 +283,10 @@ export function worldOf(p: Place, trees = true): WorldData {
       const y = r + OY;
       if (k !== Kind.Wall) {
         kind[i] = isGoal(p, { c, r }) ? 2 : k === Kind.Ice ? 3 : 1;
-        // (A snowbank fills its tile, so it reads as the wall it is.)
-        if (k === Kind.Snowbank) sprites.push({ ...sprite(x, y + 0.3, ART.snowbank, false), w: 1.15, h: 0.5 });
-        if (k === Kind.Fence) sprites.push(sprite(x, y, ART.fence, false));
+        // (What shuts a tile of the path fills it, solid: solids.ts.)
+        if (k === Kind.Snowbank) blocks.push(bankAt(x, y));
+        if (k === Kind.Fence) blocks.push(fenceAt(x, y));
+        if (p.wall && p.wall.c === c && p.wall.r === r) blocks.push(iceAt(x, y));
         continue;
       }
       if (!trees || pathNear(p, c, r, DUNGEON_TOKENS.woods) > DUNGEON_TOKENS.woods) continue;
@@ -303,7 +306,12 @@ export function worldOf(p: Place, trees = true): WorldData {
       woods[i] = treeAt(x, y, jx, jy, treeOf(ahead, h));
     }
   if (trees) clearNear(p, woods, w);
-  for (const t of woods) if (t) sprites.push(t);
+  // (The woods' floor, a step up from the path everywhere, its trees standing in it, so no low ground reads as another path. A tree
+  // brought down to a drift is only that raised snow. The workshop stands on the path's level: its door opens onto it.)
+  const shop = p.workshop;
+  const low = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < d && (kind[y * w + x] !== 0 || (!!shop && y - OY === shop.r && Math.abs(x - OX - shop.c) <= 1));
+  for (let y = 0; y < d; y++) for (let x = 0; x < w; x++) if (!low(x, y)) blocks.push(woodsAt(x, y, (dx, dy) => low(x + dx, y + dy)));
+  for (const t of woods) if (t && t.pic !== ART.snowbank) sprites.push(t);
   if (bigTree) sprites.push(sprite(gx + OX, gy + OY + 1.2, ART.bigTree, false));
   // (Santa's workshop: one picture standing on its tiles' middle, a little bigger than its pixels so it reads past the fog's start.)
   if (p.workshop) sprites.push({ ...sprite(p.workshop.c + OX, p.workshop.r + OY + 0.3, ART.workshop, false), w: WORKSHOP_W, h: (WORKSHOP_W * ART.workshop.h) / ART.workshop.w });
@@ -324,7 +332,7 @@ export function worldOf(p: Place, trees = true): WorldData {
       beyond: 0x8599ac,
       wrapX: false,
     },
-    blocks: [],
+    blocks,
     sprites,
     chunk: 8,
     fillColor: 0x808080,
@@ -618,6 +626,9 @@ export class TokenWorld {
     // (A tree between the camera and you is left out; the two rows beside you stay, so the woods reach the screen's foot. A tree that
     // stands in front of a path tile is low (`treeOf`), so it never hides you there.)
     e.cutSprites = CUT_BACK;
+    // (The Snowman's wall is the one block that doesn't stay: once it's broken the engine leaves out every such block.)
+    e.cut = this.place.wall && !sc.wall.show ? -1000 : null;
+    e.way = 1000;
     e.begin();
     const pulse = 0.5 + 0.5 * Math.sin(now / 260);
     for (const t of sc.sight) e.mark("press", t.c + OX, t.r + OY, 0.47, 0.08, 0xe0483c, 0.3);
@@ -694,24 +705,6 @@ export class TokenWorld {
       f.v1 = (pic.y + pic.h) / ART_H;
       e.figure(f);
     });
-    // The wall of ice while it stands (from the art's page, as a figure).
-    const wl = this.place.wall;
-    if (wl && sc.wall.show) {
-      const pic = ART.iceWall;
-      f.x = wl.c + OX;
-      f.y = wl.r + OY;
-      f.z = 0;
-      f.w = pic.w / ART_PX;
-      f.h = pic.h / ART_PX;
-      f.ax = 0.5;
-      f.ay = 1 - 0.5 / pic.h;
-      f.img = this.art;
-      f.u0 = pic.x / ART_W;
-      f.u1 = (pic.x + pic.w) / ART_W;
-      f.v0 = pic.y / ART_H;
-      f.v1 = (pic.y + pic.h) / ART_H;
-      e.figure(f);
-    }
     // The pieces to pick up, each turning slowly: squashed by the cosine of its turn, its darker side shown edge-on.
     this.place.pickups.forEach((k, i) => {
       if (!sc.pickups[i]?.show) return;

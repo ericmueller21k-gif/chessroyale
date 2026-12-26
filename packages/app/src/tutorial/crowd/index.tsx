@@ -165,7 +165,7 @@ function View({ demo }: { demo: CrowdDemo }) {
       {kind === "stageBreak" || kind === "results" ? (
         <Screen demo={demo} />
       ) : (
-        <div class={`arena crowd-tut${demo.arriving ? " arriving" : ""}`}>
+        <div class={`arena crowd-tut${demo.arriving ? " arriving" : ""}${demo.bannerPast ? " banner-past" : ""}`}>
           <aside class="tower-side">
             {wide && (
               <>

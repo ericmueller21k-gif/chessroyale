@@ -7,6 +7,7 @@ import { t, type Key } from "../i18n/index.ts";
 import { showChest } from "./ChestButton.tsx";
 import { ChestPicture } from "./ChestPicture.tsx";
 import { hideHomeLink, openTutorial, showTutorials, useHomeLinkHidden } from "./open.ts";
+import { placeIn } from "./place.ts";
 import { finishedTutorials } from "./progress.ts";
 import { useHoldTutorials } from "./take-in.ts";
 import { chestOpened, chestWaits } from "../welcome-chest/unseen.ts";
@@ -82,6 +83,7 @@ export function Checklist() {
         <ol class="qo-rows">
           {TUTORIAL.parts.map((part) => {
             const played = done.includes(part);
+            const label = t(placeIn(part) ? "tutorials.continue" : played ? "tutorials.again" : "tutorials.play");
             return (
               <li key={part} class={`tl-row${played ? " done" : ""}`} data-part={part}>
                 <span class="qo-pic">
@@ -92,8 +94,8 @@ export function Checklist() {
                   <strong class="tl-name">{t(`tutorials.${part}`)}</strong>
                   {about(part, `tutorials.${part}About`)}
                 </span>
-                <button type="button" ref={part === (next ?? TUTORIAL.parts[0]) ? first : undefined} class={`tl-play${part === next ? " next" : ""}`} aria-label={`${t(played ? "tutorials.again" : "tutorials.play")}: ${t(`tutorials.${part}`)}`} onClick={() => play(part)}>
-                  {t(played ? "tutorials.again" : "tutorials.play")}
+                <button type="button" ref={part === (next ?? TUTORIAL.parts[0]) ? first : undefined} class={`tl-play${part === next ? " next" : ""}`} aria-label={`${label}: ${t(`tutorials.${part}`)}`} onClick={() => play(part)}>
+                  {label}
                 </button>
               </li>
             );
@@ -113,7 +115,7 @@ export function Checklist() {
             // (Opened: the same button plays its walk through your locker again.)
             onClick={() => (ready ? (close(), showChest(true)) : play("chest"))}
           >
-            {t(opened ? "tutorials.again" : "tutorials.open")}
+            {t(!opened ? "tutorials.open" : placeIn("chest") ? "tutorials.continue" : "tutorials.again")}
           </button>
         </div>
         <label class="tl-hide">

@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { asAdmin, bossAloneFromHome, endBattle, keepMazeRun, pickMove, settled, submitMove, test } from "./helpers.ts";
+import { asAdmin, bossAloneFromHome, endBattle, keepMazeRun, pickMove, settled, submitMove, test, tokenWalk } from "./helpers.ts";
+
+test.beforeEach(({ context }) => tokenWalk(context));
 
 /**
  * The dungeon's run on the server (docs/areas/dungeon-tokens.md, "Saving"; the app's dungeon-tokens/server-save.ts and the server's

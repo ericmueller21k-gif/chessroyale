@@ -1,5 +1,6 @@
 import { BOSS_CLOCK, BOSS_POWERS, DEFAULT_SETTINGS, SOLO_PARTY, SOLO_PAY } from "@chessroyale/core";
 import type { Step } from "../types.ts";
+import { musicWanted } from "../../music.ts";
 import { FIND, PLY, ROUNDS, type HollowFight, type Scene } from "./fight.ts";
 
 /**
@@ -33,10 +34,11 @@ const finds = (round: number, id: string, say: string[], more: Partial<FightStep
 
 const LIST: readonly FightStep[] = [
   { id: "hollow", before: (f) => f.begin(), say: k("hollow"), end: LOOK },
+  { id: "song", when: () => musicWanted(), say: k("song"), end: LOOK },
   { id: "bar", say: k("bar"), light: "boss-bar", end: LOOK },
   { id: "rage", say: k("rage"), light: "rage", end: LOOK },
   { id: "bulbs", say: k("bulbs"), vars: () => ({ bulbs: BOSS_POWERS.darkBulbs }), light: "bulbs", end: LOOK },
-  { id: "yours", before: (f) => f.frameSide(true), say: k("yours"), light: "your-side", after: (f) => f.frameSide(false), end: LOOK },
+  { id: "yours", before: (f) => f.frameSide(true), say: k("yours", "swap"), light: "your-side", after: (f) => f.frameSide(false), end: LOOK },
   { id: "crowns", say: k("crowns"), vars: (f) => ({ charges: f.match.boss?.kingCharges ?? 0 }), light: "champion-whole", end: LOOK },
   { id: "clock", say: k("clock"), vars: () => ({ minutes: BOSS_CLOCK.bankSeconds / 60, seconds: BOSS_CLOCK.incrementSeconds }), light: "clock", end: LOOK },
   ...move("e4", ["e4"], "e2", "e4", 0),
@@ -58,8 +60,9 @@ const LIST: readonly FightStep[] = [
   ...move("queen", ["queen"], "c6", "d8", PLY.queen, { skipAhead: true, before: (f) => f.jump(PLY.queen), light: ["square:c6", "square:d8"] }),
   { id: "meter", say: k("meter", "full"), light: "rage", end: { ply: PLY.lights } },
   { id: "look", say: k("look"), light: "board", end: { ply: PLY.lights } },
-  // (Lights Out at its real speed, nobody answering: his rounds, his move and his extra move.)
-  ...move("watch", ["watch"], "d2", "d4", PLY.lights, { end: { ply: PLY.lights, missed: true } }),
+  ...move("watch", ["watch"], "d2", "d4", PLY.lights, { after: (f) => f.holdLights(), end: { ply: PLY.lights, held: true } }),
+  // (Said before it asks you for anything (Eric, Dec 26). Then Lights Out at its real speed, nobody answering: his rounds, his move and his extra move.)
+  { id: "nothing", say: k("nothing"), after: (f) => f.playLights(), end: { ply: PLY.lights, missed: true } },
   { id: "fast", say: k("fast"), end: { ply: PLY.lights, missed: true } },
   { id: "back", skipAhead: true, before: (f) => f.jump(PLY.lights), end: { ply: PLY.lights } },
   { id: "smashed", before: (f) => f.slowLights(), say: k("smashed"), light: "board", end: { ply: PLY.lights, found: 0 } },
@@ -75,22 +78,13 @@ const LIST: readonly FightStep[] = [
   { id: "others", say: k("others", "earn", "friends"), vars: () => ({ coins: SOLO_PAY.coinsPerDay, bots: SOLO_PARTY.bots }), end: { ply: PLY.mate } },
 ];
 
-/**
- * `ctx.wait` is over at once while the runner goes ahead to `&at=`, and only then: it's told by which of two timers ends first, which a busy
- * device can't change (how long one took, it can).
- */
-async function goingAhead(f: HollowFight): Promise<boolean> {
-  const ahead = await Promise.race([f.ctx.wait(40).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 20))]);
-  // (Left meanwhile: this never ends, so the step never begins.)
-  if (!ahead) await f.ctx.wait(0);
-  return ahead;
-}
-
-/** Going ahead to `&at=` plays nothing: the battle is set up once, as the step before the one asked for leaves it (`f.ahead`). */
+/** Going ahead (a return, `&at=`) plays nothing: the battle is set up once, as the step before the one asked for leaves it (`f.ahead`). */
 export const steps: readonly Step<HollowFight>[] = LIST.map(({ end, ...s }) => ({
   ...s,
   before: async (f) => {
-    if (await goingAhead(f)) return void (f.ahead = end);
+    // (Left meanwhile: this never ends, so the step never begins.)
+    await f.ctx.wait(0);
+    if (f.ctx.ahead()) return void (f.ahead = end);
     const from = f.ahead;
     f.ahead = null;
     if (from && !s.skipAhead) await f.show(from);

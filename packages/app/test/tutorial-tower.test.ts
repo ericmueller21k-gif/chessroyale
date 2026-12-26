@@ -75,6 +75,12 @@ describe("the tower tutorial's floor", () => {
     await yourTurn(2);
     expect(m.runner.state.towerItems![0]!.roll).toMatchObject({ move: "freeze", done: { squares: [HELD.his] } });
     expect(m.scriptedMove).toBe(YOURS.knight.join(""));
+    // (Come back to here: the same battle, the roll landed and your clock the same.)
+    const back = new SoloMatch([], "Ann", SETTINGS, false, false, SCRIPT);
+    await back.skipTo(2, { still: () => true, roll: 2 });
+    const stands = (x: SoloMatch) => ({ fen: x.runner.boardOf(HUMAN)!.fen, items: x.runner.state.towerItems, bank: x.runner.state.players[0]!.bankMs, iced: x.runner.state.boss!.powers!.iced });
+    expect(stands(back)).toEqual(stands(m));
+    back.dispose();
     skip = true;
     m.submit(m.scriptedMove);
     await yourTurn(MATE_PLY);

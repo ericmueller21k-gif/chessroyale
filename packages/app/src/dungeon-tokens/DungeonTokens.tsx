@@ -5,6 +5,9 @@
  * can reach glow; tap a glowing tile and your pawn walks there (four ways only), the token used. A minion who sees you ends the walk on
  * the first tile of its sight line, walks up, and `onFight` asks for the match; its result comes back in as `result`.
  *
+ * Since Dec 26 you run through it unless asked otherwise (settings `HOLIDAY_DUNGEON.walk`; `Place.run`): a tap on a tile, the arrow keys or
+ * the on-screen arrows, on Chess Town's own walker, path finding, keys and arrows. No pieces, no presents, no lives.
+ *
  * Admins reach it at /dungeon-tokens (`DungeonTokensScreen`, App.tsx) until the dungeon opens.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -15,11 +18,11 @@ import { Fit } from "../components/Fit.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import { listed } from "../i18n/list.ts";
 import { roomMusic, roomMusicHold } from "../music.ts";
-import { testParams } from "../test-switches.ts";
+import { dungeonWalk, testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, bossIn, byWall, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
-import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
+import { PIECES, type Board, bossIn, byWall, groupOf, lastOpen, open as passable, placeOf, reachable, runGoal, runWay, seenBy, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token, type Walk } from "./state.ts";
 import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
@@ -28,6 +31,10 @@ import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { DungeonTools } from "../town/TownChatTools.tsx";
+import { keyWalk, listenKeys } from "../town/arrows.ts";
+import { TOWN_FEEL } from "../town/feel.ts";
+import { WalkPad } from "../town/WalkPad.tsx";
+import { Walker, findPath, newPose } from "../town/world.ts";
 import { MINION_SHEETS, type Scene, type TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
 
@@ -225,7 +232,9 @@ export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMaze
 
 export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, framed = false, covered = false, hold = false, over, onSettled, wall }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
-  const whole = useMemo(() => placeOf(maze), [maze]);
+  // (`running`: you run through it, or move by tokens. One way for the visit.)
+  const [running] = useState(() => dungeonWalk() === "run");
+  const whole = useMemo(() => placeOf(maze, true, running), [maze]);
   // (Who's playing as the maze opens (the host opens it once the account is known), and whether this device's run is theirs: another
   // account's run, or a guest's, is never shown or sent, and the maze starts a new one (#1522's review, S2). server-save.ts.)
   const [me] = useState(playerId);
@@ -244,7 +253,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   const opened = useRef(false);
   const open = opened.current || lastOpen(maze, run.beaten) || winning;
   opened.current = open;
-  const P = useMemo(() => (open ? whole : placeOf(maze, false)), [whole, open]);
+  const P = useMemo(() => (open ? whole : placeOf(maze, false, running)), [whole, open]);
   const [told, setTold] = useState(rollTold);
   const runRef = useRef(run);
   const sync = useRef<ReturnType<typeof dungeonSave> | null>(null);
@@ -363,6 +372,10 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   const minimap = useRef<Minimap | null>(null);
   const worldRef = useRef<TokenWorld | null>(null);
   const anim = useRef<Anim | null>(null);
+  const placeRef = useRef(P);
+  placeRef.current = P;
+  const wallRef = useRef(wall);
+  const [breaking, setBreaking] = useState(false);
   const glowRef = useRef<Tile[]>([]);
 
   const board = boardOf(run);
@@ -372,8 +385,8 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   /** Who the waiting fight is with, for the line: "Jingle", or a pair's "Cocoa and Nutmeg" (`MinionDef.pair`). */
   const fightName = fightMinion ? groupName(groupOf(P, fightMinion)) : null;
 
-  // The minimap: painted as the run changes (after a move), only what changed (minimap.ts); never in the frame loop.
-  useLayoutEffect(() => {
+  // The minimap: painted as the run changes (after a move, or a tile run), only what changed (minimap.ts); never a frame.
+  const paintMap = (run: Run) => {
     const cv = mapRef.current;
     if (!cv) return;
     // (One minimap a place: the place grows when the last stretch opens.)
@@ -382,7 +395,82 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     m.paint(run);
     // (Framed on you: the canvas moved in its window, nothing painted for it.)
     cv.style.transform = m.frame(run.fight?.at ?? run.at);
-  }, [run, P]);
+  };
+  useLayoutEffect(() => paintMap(run), [run, P]);
+
+  /**
+   * Running (`Place.run`): Chess Town's walker (town/world.ts `Walker`), led by a tap's path (`findPath`) or by the held arrows
+   * (arrows.ts `keyWalk`). The run follows it a tile at a time (`stepRun`, as each tile is reached); it's kept and the page drawn again only
+   * as you stop. Every way ends on the first tile a minion sees.
+   */
+  const walker = useRef<Walker>(null as unknown as Walker);
+  walker.current ??= new Walker(run.fight?.at ?? run.at, DUNGEON_TOKENS.runMs, false, TOWN_FEEL.walkEase);
+  const pose = useRef(newPose());
+  /** What stands in the way now (`boardOf`), made again only as a minion is beaten or the wall breaks. */
+  const boardNow = useRef<{ key: string; b: Board } | null>(null);
+  const boardIs = (): Board => {
+    const r = runRef.current;
+    const key = `${r.beaten.length}|${r.wallDown ? 1 : 0}|${r.id}`;
+    if (boardNow.current?.key !== key) boardNow.current = { key, b: boardOf(r) };
+    return boardNow.current.b;
+  };
+  /** You may set off now: nothing is asked, open over the maze or under way but a run. */
+  const freeRef = useRef(false);
+  const canRun = () => freeRef.current && !mapOpenRef.current && !runRef.current.fight && !anim.current && (stageRef.current === "idle" || stageRef.current === "moving" || stageRef.current === "wall");
+  const keysRef = useRef<{ start: () => void } | null>(null);
+  keysRef.current ??= running
+    ? keyWalk(walker.current, () => true, undefined, (c, r, dc, dr) => {
+        const at = { c, r };
+        const to = { c: c + dc, r: r + dr };
+        return canRun() && !seenBy(at, placeRef.current, boardIs()) && passable(placeRef.current, boardIs(), to.c, to.r) ? to : null;
+      })
+    : null;
+  /** The tile the walker has just reached is the run's: its map and trail, or the minion who sees you there. */
+  const stepRun = (now: number) => {
+    const w = walker.current;
+    const r = runRef.current;
+    if (r.fight || (w.c === r.at.c && w.r === r.at.r)) return;
+    const at = { c: w.c, r: w.r };
+    const a: Walk = { piece: "king", from: r.at, tiles: [at], minion: seenBy(at, P, boardIs()) };
+    if (a.minion) return arrive(a, now);
+    runRef.current = endWalk(r, P, a).run;
+    paintMap(runRef.current);
+  };
+  walker.current.onStep = stepRun;
+  /** (Each frame, `sceneAt`) The walker moved on: a held arrow sets it off, the tiles reached are the run's, and a stop ends the run. */
+  const runOn = (now: number) => {
+    const w = walker.current;
+    if (canRun()) {
+      keysRef.current!.start();
+      if (w.moving() && stageRef.current !== "moving") {
+        setNote(null);
+        setStage("moving");
+      }
+    }
+    const going = w.moving();
+    w.update(now);
+    if (w.moving()) return;
+    if (going) stepRun(now);
+    const r = runRef.current;
+    const here = r.fight?.at ?? r.at;
+    if (going && !r.fight && stageRef.current === "moving") landed(r, r.at);
+    // (Put somewhere else: a lost fight, a new run, the server's copy.)
+    if (w.c !== here.c || w.r !== here.r) w.standOn(here);
+  };
+  /** A tap runs to `t`, or up to what stands there. While you run, it turns you from the tile you're stepping onto. */
+  const runTo = (t: Tile) => {
+    if (!canRun()) return;
+    const w = walker.current;
+    const b = boardIs();
+    const from = w.here();
+    if (same(from, t)) return w.halt();
+    const goal = seenBy(from, P, b) ? null : runGoal(P, b, from, t);
+    const way = goal && findPath(from, goal, (c, r) => passable(P, b, c, r));
+    if (way) w.go(runWay(P, b, way));
+  };
+  // (The keyboard's arrows and WASD, while nothing covers the maze.)
+  const listening = running && !mapOpen && !covered && !askOver;
+  useEffect(() => (listening ? listenKeys() : undefined), [listening]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
   const landed = (r: Run, back: Tile, got: readonly PickupPiece[] = []) => {
@@ -398,7 +486,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       setStage("idle");
       return setNote(t("dungeon.outOfTokens"));
     }
-    if (!rollTold()) {
+    if (!running && !rollTold()) {
       setTold(true);
       try {
         localStorage.setItem(ROLL_TOLD, "1");
@@ -425,14 +513,12 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
    * is the host's (`wall.onBreak`: the server spends 5 boss tokens picked at random); once it's down its guard sees you where you stand, walks up
    * and his fight starts, as when he stops a move (state.ts `breakWall`). One break at a time.
    */
-  const wallRef = useRef(wall);
   wallRef.current = wall;
   useEffect(() => {
     if (wall?.broken === undefined || wall.broken === null) return;
     const r = wallAs(runRef.current, wall.broken);
     if (r !== runRef.current) follow(r);
   }, [wall?.broken]);
-  const [breaking, setBreaking] = useState(false);
   const breakIt = () => {
     const w = wallRef.current;
     if (!w || breaking || stageRef.current !== "wall") return;
@@ -480,7 +566,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     setStage("idle");
     // (As in `calledOff`: a loss told at the boss's "!" leaves no fight ahead.)
     toFight.current = false;
-    setNote(over ? t("dungeon.lostOver", { name, foes }) : lostLine(name, foes, next.lives));
+    setNote(running ? t("dungeon.lostBack", { name, foes }) : over ? t("dungeon.lostOver", { name, foes }) : lostLine(name, foes, next.lives));
   };
   const resultRef = useRef(result);
   resultRef.current = result;
@@ -514,6 +600,8 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
       // (The boss beaten ends the run: its card says so, `land`.)
       if (f.minion === boss?.id) setNote(null);
+      // (Running, there's no golden present behind the Abominable Snowman to say where the crates are, so his win says it.)
+      else if (running && fm?.id === maze.wall?.guard && wallRef.current) popUp(`${t("dungeon.beat", { name })} ${wallRef.current.present()}`, SNOWMAN_WALL.brokePopMs);
       else popUp(won.length ? t("dungeon.beatWon", { name, tokens: listed(won) }) : t("dungeon.beat", { name }));
       landed(next, f.from);
       checkpoint();
@@ -563,10 +651,19 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       setNote(t("dungeon.pickedUpRun"));
     });
     // (A page the browser may show again (`persisted`, for Back) is only hidden too.)
-    const leave = (e?: PageTransitionEvent) => save.leave(runRef.current, !!e?.persisted);
+    // (Mid-run, the tiles run so far are kept first: `stepRun`.)
+    const keep = () => stageRef.current === "moving" && running && save.changed(runRef.current);
+    const leave = (e?: PageTransitionEvent) => {
+      keep();
+      save.leave(runRef.current, !!e?.persisted);
+    };
     // (A phone put in the background and closed later by the system often fires neither `pagehide` nor this screen's closing.)
     // (You may come back to it and play on, so that one is given up as a checkpoint is, and can't hold back the rest of the visit.)
-    const hidden = () => document.visibilityState === "hidden" && save.leave(runRef.current, true);
+    const hidden = () => {
+      if (document.visibilityState !== "hidden") return;
+      keep();
+      save.leave(runRef.current, true);
+    };
     addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", hidden);
     return () => {
@@ -633,7 +730,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       raf = requestAnimationFrame(frame);
       if (!world) return;
       const t0 = performance.now();
-      const moving = !!anim.current;
+      const moving = !!anim.current || walker.current.moving();
       const sc = sceneAt(now);
       // (Under the big map the maze isn't drawn while nothing moves in it (Dec 22): nobody sees it. The story goes on
       // (`sceneAt`), and a walk or a meeting under way is drawn to its last frame, so the camera is where it ends.)
@@ -738,6 +835,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     bangAt.current = { x, y };
   };
   const sceneAt = (now: number): Scene => {
+    if (running) runOn(now);
     const r = runRef.current;
     const sc = scene.current;
     const you = sc.you;
@@ -748,6 +846,16 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     you.z = 0;
     you.step = false;
     you.t = 0;
+    if (running && walker.current.moving()) {
+      const w = walker.current;
+      const p = w.pose(now, pose.current);
+      you.x = p.x;
+      you.y = p.y;
+      you.step = p.step;
+      you.t = p.t;
+      you.dc = w.wdc;
+      you.dr = w.wdr;
+    }
     const a = anim.current;
     const f = DUNGEON_TOKENS;
     // (A minion, or a pair, seeing you and walking up: drawn over their slots below. `spotMs`: the moment it saw you, ms since; `pos`:
@@ -906,7 +1014,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   };
 
   /** A walk has ended: a minion stopped it (its "!" and walk up, then the fight), or you stand there (a present, the goal). */
-  const arrive = (a: Extract<Anim, { kind: "move" }>, now: number) => {
+  const arrive = (a: Walk, now: number) => {
     // (A piece standing on any tile walked is picked up; a minion's fight waits, or you stand there: state.ts `endWalk`.)
     const { run: r, got, back } = endWalk(runRef.current, P, a);
     if (a.minion) {
@@ -991,11 +1099,12 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     const cv = canvasRef.current;
     // (While the boss speaks, a tap moves on to his next line.)
     if (stageRef.current === "intro") return sayNext();
-    if (!w || !cv || stageRef.current !== "picked") return;
+    if (!w || !cv || (!running && stageRef.current !== "picked")) return;
     const box = cv.getBoundingClientRect();
     const sx = e.clientX - box.left;
     const sy = e.clientY - box.top;
     let t = w.tileAt(sx, sy);
+    if (running) return t ? runTo(t) : undefined;
     if (!t || !glowRef.current.some((g) => same(g, t!))) {
       // (Far up the path a tile is small on a phone: a tap within a thumb's reach of a glowing tile's middle takes it.)
       let best = TAP_SLACK * TAP_SLACK;
@@ -1038,7 +1147,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       const first = await beforeFightRef.current?.(ask);
       if (first === "cancel" || first === "card") {
         fighting.current = false;
-        if (first === "cancel") calledOff(t("dungeon.moveBack"));
+        if (first === "cancel") calledOff(t(running ? "dungeon.stepBack" : "dungeon.moveBack"));
         return;
       }
       toFight.current = true;
@@ -1096,6 +1205,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     setWon(null);
     anim.current = null;
     const r = newRun(P, testSeed());
+    walker.current.standOn(r.at);
     setRun(r);
     checkpoint();
     setPicked(null);
@@ -1147,20 +1257,25 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
         ? t("dungeon.linePawn")
         : t("dungeon.linePicked")
       : stage === "moving"
-        ? " "
+        ? running
+          ? t("dungeon.lineRun")
+          : " "
         : fightMinion?.boss && (stage === "spotted" || stage === "intro")
           ? // (The maze's own words while he arrives, so the box is never an empty bar: who it is isn't said before he has shown himself.)
             ((stage === "intro" ? fightMinion.notes?.speaks : fightMinion.notes?.seen) ?? " ")
           : stage === "spotted" || stage === "fight"
-          ? `${t(fightMinion?.boss ? "dungeon.ready" : "dungeon.spotted", { name: fightName ?? t("dungeon.aMinion"), foes: fightMinion ? groupOf(P, fightMinion).length : 1 })} ${stakes(run.lives)}`
+          ? `${t(fightMinion?.boss ? "dungeon.ready" : "dungeon.spotted", { name: fightName ?? t("dungeon.aMinion"), foes: fightMinion ? groupOf(P, fightMinion).length : 1 })}${running ? "" : ` ${stakes(run.lives)}`}`
           : stage === "done"
             ? t("dungeon.lineDone")
             : stage === "wall" || (stage === "idle" && byWall(P, board, run.at))
               ? t("dungeon.wallNote")
+              : running
+              ? t("dungeon.lineRun")
               : told
               ? t("dungeon.lineTap")
               : t("dungeon.lineRoll"));
 
+  freeRef.current = !asking && !hold && !askOver && !breaking;
   if (over) over.current = stage === "done";
   useEffect(() => {
     if (!asking) onSettled?.();
@@ -1208,7 +1323,12 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       <button type="button" class="dt-map" style={{ width: `calc(var(--dt-map-px) * ${MAP_SPAN})`, height: `calc(var(--dt-map-px) * ${MAP_SPAN})` }} aria-label={t("dungeon.openMap")} onClick={() => setMapOpen(true)}>
         <canvas ref={mapRef} style={{ width: `calc(var(--dt-map-px) * ${P.w})`, height: `calc(var(--dt-map-px) * ${P.d})` }} />
       </button>
-      <div class="dt-tray" role="group" aria-label={t("dungeon.yourTokens")}>
+      {running && (
+        <div class="dt-keys">
+          <WalkPad />
+        </div>
+      )}
+      {!running && <div class="dt-tray" role="group" aria-label={t("dungeon.yourTokens")}>
         {PIECES.map((p) => {
           const count = p === "king" ? null : run.tokens[p];
           // (Only the pawn and the lit piece can be used; the rest show greyed in place. `?allpieces`, a test switch: every piece.)
@@ -1237,7 +1357,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
             </svg>
           ))}
         </span>
-      </div>
+      </div>}
       {pop && (
         <p key={pop.n} class="dt-pop" role="status" data-testid="dt-pop" style={{ animationDuration: `${pop.ms ?? DUNGEON_TOKENS.popMs}ms` }} onAnimationEnd={() => setPop(null)}>
           {pop.text}

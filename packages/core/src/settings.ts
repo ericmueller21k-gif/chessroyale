@@ -8693,8 +8693,12 @@ export const SNOW: { readonly from: string; readonly until: string } = { from: "
  * each, as `SNOW`'s); either empty: the gate is plain for everyone. `/town?dungeon=1` or `?dungeon=0` forces it either way (for Eric
  * and the tests). `from` stays empty until launch, so each part of the dungeon can merge as it is ready. At launch set both, `until`
  * 59 days after `from` (60 days, both included). `name`: what its card calls it.
+ *
+ * `walk`: how you move through its maze (docs/decisions/2026-12-26-dungeon-simple-walk.md). "run": you run as in Chess Town (a tap, the
+ * arrow keys, the on-screen arrows), with no pieces, no presents and no lives. "tokens": a move a time, each on a piece's token. The test
+ * switch `?walk=tokens` or `?walk=run` picks either (the app's test-switches.ts `dungeonWalk`).
  */
-export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string } = { name: "Holiday Dungeon", from: "", until: "" };
+export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string; readonly walk: "run" | "tokens" } = { name: "Holiday Dungeon", from: "", until: "", walk: "run" };
 
 /**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
@@ -9608,8 +9612,9 @@ export const DUNGEON_TOKENS = {
   saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
-  /** How long your pawn takes to walk one tile (ms). */
+  /** How long your pawn takes to walk one tile (ms): a token's move, and a run (`HOLIDAY_DUNGEON.walk` "run"). */
   stepMs: 170,
+  runMs: 130,
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,

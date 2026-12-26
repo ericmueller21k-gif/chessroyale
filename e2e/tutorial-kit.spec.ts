@@ -180,6 +180,9 @@ test("the light is as big as what it lights where the page is zoomed, words get 
     await page.goto(`/?nolanding&tutorial=sample&at=${at}`);
     await expect.poll(() => page.locator(".tut-dim .wt-hole").count(), { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(half).toHaveCount(n);
+    // (What's only lit has a gold edge, and it's still. What's to be tapped has the glow instead, once he has asked for it.)
+    await expect(page.locator(".tut-edge g[mask] rect")).toHaveCount(at === "clock" ? 4 : 0);
+    expect(await page.locator(".tut-edge").evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.effect!.getComputedTiming().endTime === Infinity).length)).toBe(0);
     if (at !== "clock") continue;
     const room = await page.evaluate(() => {
       const r = document.querySelector('[data-tut="sample-words"]')!.getBoundingClientRect();
@@ -289,6 +292,87 @@ test("a part played to its end is ticked by the server and stays so; a skipped o
   await page.getByTestId("home-tutorials").click();
   await expect(page.locator("li.done[data-part]")).toHaveCount(1);
   await expect(page.locator('li.done[data-part="duel"]')).toBeVisible();
+});
+
+test("Save & exit leaves with no question; the list says Continue, which goes on from there, and a part finished in two sittings counts @phone-only", async ({ page }) => {
+  test.setTimeout(WALK_TEST_MS);
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "places");
+  await page.goto("/?nolanding&quick&tutorial=duel");
+  for (let i = 0; i < 60 && (await step(page).catch(() => "")) !== "vote"; i++) {
+    if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
+    await page.waitForTimeout(200);
+  }
+  await expect(page.locator('.tut-root[data-step="vote"][data-state="line"]')).toBeVisible();
+  await page.getByRole("button", { name: "Save & exit" }).click();
+  await expect(page.locator(".tut-over")).toHaveCount(0);
+  await page.goto("/?nolanding");
+  await expect(page.getByTestId("home-tutorials")).toBeVisible({ timeout: 30_000 });
+  // (Nothing opens by itself because a place is kept.)
+  await expect(page.locator(".tut-root")).toHaveCount(0);
+  const row = (part: string) => page.locator(`li[data-part="${part}"] .tl-play`);
+  await page.getByTestId("home-tutorials").click();
+  await expect(row("duel")).toHaveText("Continue");
+  await expect(row("crowd")).toHaveText("Play");
+  const size = (part: string) => row(part).evaluate((el) => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight]);
+  expect(await size("duel")).toEqual(await size("crowd"));
+  // (In the dark until it's there: no beam is seen.)
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const [root, dark] = [document.querySelector<HTMLElement>(".tut-root[data-step]"), document.querySelector(".tut-dark")];
+      if (root && dark && root.dataset.step !== "vote" && !dark.classList.contains("on")) (window as unknown as { lit: string }).lit = root.dataset.step!;
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await row("duel").click();
+  await expect(page.locator('.tut-root[data-step="vote"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
+  await page.goto("/?nolanding&quick&tutorial=duel");
+  await expect(page.locator('.tut-root[data-step="vote"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { lit?: string }).lit)).toBeUndefined();
+  // (Its last steps only, to save a walk: the place as the device keeps it.)
+  await page.evaluate(() => localStorage.setItem("hunchess.tutorials.place", localStorage.getItem("hunchess.tutorials.place")!.replace('"vote"', '"leave"')));
+  await page.reload();
+  await expect(page.locator('.tut-root[data-step="leave"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
+  await walkTutorial(page);
+  await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
+  await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { tutorials: string[] }).tutorials, { timeout: 40_000 }).toEqual(["duel"]);
+  await page.goto("/?nolanding");
+  await page.getByTestId("home-tutorials").click();
+  await expect(row("duel")).toHaveText("Play again");
+});
+
+test("the first tutorial: your pawn wears what you wear from the beam on, he says once what the buttons at the top do, and his voice stays off once it's off", async ({ page }) => {
+  await page.route(/\/api\/me(\?.*)?$/, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    const it = (def: string) => ({ def, color: "red", blemish: 0, seed: 1 });
+    await route.fulfill({ response: res, json: { ...body, locker: { ...(body.locker ?? {}), look: { head: it("top-hat"), weapon: it("katana") } } } });
+  });
+  // (Each drawing names its own gradients: the names aside.)
+  const drawn = (at: string) => page.locator(at).evaluate((el) => [...el.querySelectorAll(".avatar > *")].map((n) => n.outerHTML).join("").replace(/id="[^"]*"|url\([^)]*\)/g, ""));
+  const seen = await noteSteps(page);
+  await page.goto("/?nolanding&tutorial=crowd");
+  await expect(page.locator(".tut-opening.beam .tut-you .avatar-items").first()).toBeVisible({ timeout: 30_000 });
+  const mine = await drawn(".tut-you");
+  const words = page.locator(".tut-words");
+  for (let i = 0; i < 60 && (await step(page)) !== "buttons"; i++) {
+    await page.mouse.click(12, 300);
+    await page.waitForTimeout(200);
+  }
+  await expect(words).toContainText("Up here you can save your spot and exit, skip, or mute me.");
+  expect(await drawn('[data-tut="your-pawn"]')).toBe(mine);
+  await page.getByRole("button", { name: "Turn the narrator's voice off" }).click();
+  await expect(page.getByRole("button", { name: "Turn the narrator's voice on" })).toBeVisible();
+  // (Its tap is its own: he's still on his line.)
+  expect(await step(page)).toBe("buttons");
+  // (Started over, it isn't said again; his voice is still off.)
+  await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.place"));
+  await page.goto("/?nolanding&tutorial=crowd");
+  await expect(page.getByRole("button", { name: "Turn the narrator's voice on" })).toBeVisible({ timeout: 30_000 });
+  for (let i = 0; i < 60 && !["shrink", "buttons"].includes((await step(page)) ?? ""); i++) {
+    if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
+    await page.waitForTimeout(200);
+  }
+  expect(await seen()).not.toContain("buttons");
 });
 
 test("a match that starts closes a tutorial and takes over its step in the history: one Back leaves the match's page @phone-only", async ({ browser }) => {
