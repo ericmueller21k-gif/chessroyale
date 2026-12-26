@@ -46,8 +46,11 @@ function drawnBox(el: HTMLElement, root: HTMLElement): SpotBox {
   const corner = css.borderTopLeftRadius;
   const least = Math.min(r.width, r.height);
   const own = Math.min(least / 2, corner.endsWith("%") ? (parseFloat(corner) / 100) * least : (parseFloat(corner) || 0) * (el.offsetWidth ? r.width / el.offsetWidth : 1));
-  const [top, right, bottom, left] = roomOf(el, css);
-  return { top: r.top - o.top - top, left: r.left - o.left - left, width: r.width + left + right, height: r.height + top + bottom, radius: left > 0 ? Math.max(8, own + top) : own, scale: 1 };
+  const [over, right, bottom, left] = roomOf(el, css);
+  // (Just under the strip at the top, the room stops at it: the buttons' words are up there.)
+  const strip = document.querySelector(".tut-stage")?.getBoundingClientRect().top ?? 0;
+  const top = r.top > strip - 1 ? Math.min(over, Math.max(0, r.top - strip)) : over;
+  return { top: r.top - o.top - top, left: r.left - o.left - left, width: r.width + left + right, height: r.height + top + bottom, radius: left > 0 ? Math.max(8, own + over) : own, scale: 1 };
 }
 
 /** The boxes of `name`, measured from `root`'s corner and in its px. None: it isn't on the screen. */
