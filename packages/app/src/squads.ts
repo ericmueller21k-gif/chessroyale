@@ -359,8 +359,10 @@ export class SquadsClient {
   nameOf(id: string): string {
     return this.lobby?.players.find((p) => p.id === id)?.name ?? "?";
   }
-  isBot(id: string): boolean {
-    return !!this.lobby?.players.find((p) => p.id === id)?.isBot;
+  /** A bot is playing this seat now: a bot's own, or a person's it took over (until they're back). */
+  botPlays(id: string): boolean {
+    const p = this.lobby?.players.find((x) => x.id === id);
+    return !!p && (p.isBot || p.botPlays);
   }
   /** A signed-in person's badge (their 1 v 1 tier's emblem and their rating); null for a bot or a guest. */
   badgeOf(id: string): { emblem: string | null; rating: number | null } | null {

@@ -8,7 +8,7 @@
   "vote.inDrag": "Vote in. Drag to change it.",
   "vote.inWatch": "Vote in. Watch the crowd decide.",
   "vote.tapZone": "Now tap a zone.",
-  "vote.scoreSame": "Your score stays the same whatever wins.",
+  "vote.scoreSame": "Cuts halve scores. This vote doesn't.",
   "vote.dragOrTap": "Drag your pawn or tap a card.",
   "vote.step": "Vote {n} of {of}",
   "vote.soon": "Soon",

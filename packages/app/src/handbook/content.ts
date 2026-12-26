@@ -307,10 +307,12 @@ function crowd(src: HandbookSources): HandbookSection {
   const mid = C.crowdMidgame;
   const timeKeep = mid ? C.crowdCuts?.[mid.timeAfterCut - 1]?.keep : undefined;
   const midLines = mid
-    ? `- **Two more votes come during the game, and only the players still in vote.** After the first cut you choose to play on, start over from a random opening, or start over from the beginning. Everyone keeps their score.
+    ? `- **Two more votes come during the game, and only the players still in vote.** After the first cut you choose to play on, start over from a random opening, or start over from the beginning. The choice doesn't change anyone's score.
 - **When ${num(timeKeep ?? 4)} are left on each side, you vote on the time:** keep it the same, double it, or give each player ${num(mid.extraTimes)} extra ${num(mid.extraSeconds)}-second periods for when their time runs out.
 `
     : "";
+  // (What a cut leaves of a score: `crowdCarry`.)
+  const kept = C.crowdCarry === undefined || C.crowdCarry === 1 ? "" : ` After each cut, everyone still in keeps ${C.crowdCarry === 0.5 ? "half" : `${num(Math.round(C.crowdCarry * 100))}%`} of their score.`;
   return {
     id: "crowd",
     title: "50 v 50 · Crowd chess",
@@ -322,7 +324,7 @@ ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${id ==
 
 - **The closer your pick is to the best move, the more you score.** Not picking scores the same as your team's worst pick.${C.crowdMisses ? ` If you miss more than ${n(C.crowdMisses.allowed, "move")} in a game, you're removed, and it counts as a loss.` : ""}
 - **If nobody on your team picks in time, a move is played for the team.** The first ${n(src.timeout.safeAllowed, "time")} in a game it's a weaker move that won't give a piece away, and after that it's a random move.
-- **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
+- **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.${kept}
 ${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
 - **You can bring up to ${n(src.crowdPartyMax - 1, "friend")},** or play against bots.
 - **Online 50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Where you finish and how well you pick, compared with the other people in the match outside your party, move it. Your first ${n(src.modeRanks.crowd.placements, "match", "matches")} place you.

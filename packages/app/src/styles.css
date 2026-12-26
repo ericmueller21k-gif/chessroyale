@@ -22216,7 +22216,7 @@ img.qicon {
 .sq-member.left {
   text-decoration: line-through;
 }
-.sq-member small {
+.sq-bot-mark {
   font-size: 10px;
 }
 .sq-arena .sq-side {
@@ -23024,6 +23024,21 @@ button.sq-tiny {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* (A long name gives way, never its robot, the pick or Copy.) */
+.sq-choice-who {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.sq-choice-who > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sq-choice .sq-bot-mark {
+  flex: none;
+  margin-left: 3px;
 }
 .sq-choice i {
   width: 14px;
@@ -32211,6 +32226,7 @@ body.mo-on .mm-scrim {
 }
 .wt-dock.wt-moving { opacity: 0; transition-duration: 180ms; }
 .wt-bubble { padding: 12px 14px; border-radius: 14px; background: #fff; color: #1d2230; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); max-height: calc(100vh - 48px); overflow: hidden; }
+.wt-bubble.wt-goes { cursor: pointer; }
 .wt-text { animation: wt-fade-in 200ms ease; }
 .wt-row { display: flex; align-items: center; gap: 12px; }
 .wt-lead { flex: 0 0 auto; white-space: nowrap; }
