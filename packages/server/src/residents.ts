@@ -41,7 +41,7 @@ import { caseOf } from "./fairplay.ts";
 import { JUDGE_BODY_MAX, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "./fairplay-duel.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { RESIDENTS_PAUSED, residentsPaused, residentsPlay, residentsRefused } from "./kill-switches.ts";
-import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host.ts";
+import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host-plan.ts";
 import { applyOp, keyFor, leg, ledgerAccount } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
 import { replayList, replayQueue, replayVerdict } from "./judge-replays.ts";
@@ -148,7 +148,7 @@ export interface ResidentsReport {
   paused: boolean;
   /** Residents play (RESIDENTS_PLAY isn't "0"). False: the program signs none in and runs its check loops alone (it asks here as it starts). */
   play: boolean;
-  /** What the 15-minute cron does about the always-on host (residents-host.ts hostPlan), from the Worker's variables. */
+  /** What the 15-minute cron does about the always-on host (residents-host-plan.ts hostPlan), from the Worker's variables. */
   host: HostPlan;
   /** The program's last heartbeat: when it came, who sent it ("access:residents", "access:test", "e2e", "admin:<email>"), and what it said. */
   beat: { at: number; by: string; beat: ResidentBeat } | null;

@@ -503,7 +503,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     think times, resigning, draws, chat). The names: `scripts/residents/names.json` (200 handles, reviewed: never a real person's
     name or a hint of one, never "bot" or "resident"). Tests: `packages/server/test/residents-program.test.ts` (names, profiles, the
     schedule's waves and caps, think times, behaviors).
-- **Residents, the host** (Nov 25; `residents-host.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
+- **Residents, the host** (Nov 25; `residents-host.ts`, its plain logic `residents-host-plan.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
   `main` and runs the program `--follow-deploys` (a deploy: games finish, exit 75, start again). Once `RESIDENTS_HOST_IMAGE` is "1",
   the cron keeps it up while `RESIDENTS_HOST_ON` is "1", else stops it; a new secret restarts it; Access refusing it ends the container
   (exit 78). One program at a time (`--force`). About $52 a month. **`RESIDENTS_PLAY` "0"** (Dec 26, for the opening; "1" today;
