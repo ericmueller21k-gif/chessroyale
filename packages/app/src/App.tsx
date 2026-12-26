@@ -16,7 +16,8 @@ import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
 import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
-import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch } from "./match-exit.ts";
+import { cutFromCrowd, exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch } from "./match-exit.ts";
+import { noteCutLeave } from "./cut-reward.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { AcAccept, AcExit } from "./screens/AutoChess.tsx";
@@ -2784,6 +2785,8 @@ export function App() {
         const home = m.exitHome;
         // (Gone on purpose: opening the app again doesn't bring you back.)
         setCurrentMatch(null);
+        // (Cut from a 50 v 50: home tells you what you earned once the match has ended.)
+        if (home && m instanceof NetMatch && cutFromCrowd(m)) noteCutLeave({ code: m.code, place: m.placement, of: m.totalPlayers, at: Date.now() });
         m.resign();
         if (home) leave();
       }),

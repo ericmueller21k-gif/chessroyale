@@ -2,8 +2,12 @@ import { t, told } from "../i18n/index.ts";
 import { rewardWords, streakWords, waitWords } from "../reward-words.ts";
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOOST_CRATE_NAME, CRATE_BONUS_NAME, LEVEL_CRATE_BONUS, crateDef, hasRewards, rewardDrops, rewardLines, type CrateLook, type XpGrant, type XpRewards } from "@chessroyale/core";
+import { BOOST_CRATE_NAME, CRATE_BONUS_NAME, LEVEL_CRATE_BONUS, XP, crateDef, hasRewards, rewardDrops, rewardLines, type CrateLook, type XpGrant, type XpRewards } from "@chessroyale/core";
 import { refreshProfile } from "../account.ts";
+import { paidBy, type CutReward } from "../cut-reward.ts";
+import { worded } from "../lazy.tsx";
+import { nth } from "../public-profile.ts";
+import { fmt } from "./RankBar.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
 import { BetaCrateArt, ClausCrateArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "./Items.tsx";
@@ -32,6 +36,9 @@ import { InventoryLayer } from "./PageLayer.tsx";
 /** The grants whose toast has shown: the same game's next screen (Squads' card, then its results) doesn't show it again. */
 const seen = new WeakSet<XpGrant>();
 
+/** No crates, no keys. */
+const NOTHING: XpRewards = { crate: XP.rewardCrate, daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [] };
+
 const CRATE_ART: Record<CrateLook, () => JSX.Element> = { winter: WinterCrateArt, beta: BetaCrateArt, hunchess: HunchessCrateArt, mythic: MythicCrateArt, claus: ClausCrateArt, spring: SpringCrateArt };
 
 /**
@@ -46,9 +53,13 @@ function forEndScreen(r: XpRewards): XpRewards | null {
   return out.daily > 0 || out.crates > 0 || out.keys > 0 || out.bossPicks > 0 || !!out.quests || !!out.wait || !!out.streak ? out : null;
 }
 
-export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: boolean }) {
-  const shown = xp.rewards ? (endScreen ? forEndScreen(xp.rewards) : xp.rewards) : null;
-  const [open, setOpen] = useState(() => hasRewards(shown) && !seen.has(xp));
+/**
+ * `cut`: on home, for a 50 v 50 you were cut from and left (Dec 26, cut-reward.ts). There's no end screen under it, so the card says the
+ * match is over, your place, the XP and the coins too, and it's there with no crate or key; its one button is OK, which closes it (`onClose`).
+ */
+export function RewardBox({ xp, endScreen = false, cut, onClose }: { xp: XpGrant; endScreen?: boolean; cut?: Pick<CutReward, "place" | "of">; onClose?: () => void }) {
+  const shown = (xp.rewards ? (endScreen ? forEndScreen(xp.rewards) : xp.rewards) : null) ?? (cut ? NOTHING : null);
+  const [open, setOpen] = useState(() => (!!cut || hasRewards(shown)) && !seen.has(xp));
   /** "Go to inventory" tapped: the card gives way to the inventory layer, which closes back to this screen. */
   const [inventory, setInventory] = useState(false);
   const held = useAccount().profile?.locker?.keys ?? 0;
@@ -56,6 +67,7 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   const close = () => {
     play("menuClose");
     setOpen(false);
+    onClose?.();
   };
   // (A layout effect: its sound plays as it shows, whatever screen replaces this one next. LESSONS.md. And an Escape the moment it
   // shows closes it, as the token box's.)
@@ -98,7 +110,10 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   const streak = streakWords(r.streak);
   // (Something went into your inventory: the daily's crate, a level's, a quest's or its drop.)
   const kept = r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || done.length > 0;
-  const title = drops.boost
+  const paid = paidBy(xp);
+  const title = cut
+    ? t("results.cutTitle")
+    : drops.boost
     ? `${told("results", BOOST_CRATE_NAME)}!`
     : drops.bonus
       ? `${told("results", CRATE_BONUS_NAME)}!`
@@ -154,6 +169,10 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
           )}
         </span>
         <span class="reward-text">
+          {cut?.place && <span class="reward-line">{t("results.cutPlace", { place: nth(cut.place), of: cut.of })}</span>}
+          {cut && (paid.xp > 0 || paid.coins > 0) && (
+            <span class="reward-line">{t(!paid.coins ? "results.cutEarnedXp" : !paid.xp ? "results.cutEarnedCoins" : "results.cutEarned", { xp: fmt(paid.xp), coins: paid.coins })}</span>
+          )}
           {lines.level && <span class="reward-line">{rewardWords(lines.level)}</span>}
           {lines.daily && <span class="reward-line">{t("results.dailyRewardIs", { things: rewardWords(lines.daily) })}</span>}
           {streak && <span class="reward-line reward-streak">{streak}</span>}
@@ -179,11 +198,16 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
             ▶ {t("results.ok")}
           </button>
-          <button type="button" class="ff-button small reward-inventory" onClick={toInventory}>
-            ▶ {t(openNow ? "results.openNow" : "results.goToInventory")}
-          </button>
+          {!cut && (
+            <button type="button" class="ff-button small reward-inventory" onClick={toInventory}>
+              ▶ {t(openNow ? "results.openNow" : "results.goToInventory")}
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
 }
+
+/** Home's card for a 50 v 50 you were cut from and left: the card above, once its words are here. */
+export const CutRewardCard = worded(({ reward, onClose }: { reward: CutReward; onClose: () => void }) => <RewardBox xp={reward.xp} endScreen cut={reward} onClose={onClose} />, ["results"], null);
