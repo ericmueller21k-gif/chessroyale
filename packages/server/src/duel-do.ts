@@ -12,7 +12,7 @@ import type { GameReport } from "./events.ts";
 import { judgeAsks, judgeRequest } from "./fairplay-duel.ts";
 import { recordTestLadder, type TestLadderMark } from "./test-ladder.ts";
 import { grantXp } from "./xp.ts";
-import { isPaused, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
+import { isPaused, RESIDENTS_PAUSED, residentsRefused } from "./kill-switches.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
@@ -442,9 +442,9 @@ export class DuelGame extends DurableObject<Env> {
     if (!msg || typeof msg !== "object" || typeof msg.t !== "string") return;
     const color = attached?.color;
     if (!color) return;
-    // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs closes
+    // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's hello is refused, and any other message of theirs closes
     // their socket, a disconnect as anyone's (their clock runs on, or the abort rule applies).
-    if (attached.resident && residentsPaused(this.env)) return this.refuseResident(ws, color, msg.t !== "hello");
+    if (attached.resident && residentsRefused(this.env)) return this.refuseResident(ws, color, msg.t !== "hello");
     const sql = this.env.DB && attached.uid ? d1Sql(this.env.DB) : null;
     const now = Date.now();
     // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): one

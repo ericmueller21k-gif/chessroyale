@@ -116,6 +116,8 @@ lines.push(`Engine server: ${en.on ? "on" : "off"}, ${en.searches} of ${en.cap} 
 if (en.recluse) lines.push(`The Hidden Boss: ${en.recluse.searches} positions searched today (outside the budget), ${en.recluse.noResults} fights with no result`);
 lines.push(`Fair play's deep re-checks: ${h.fairplay.searches} of ${h.fairplay.cap} searches today`);
 lines.push(`D1: ${h.d1.ok ? `ok (${h.d1.ms} ms)` : `failing (${h.d1.error})`}`);
+// (A server older than this has no `residents`.)
+if (h.residents) lines.push(`Residents' host: ${h.residents.says} Last heartbeat ${ago(h.residents.beat?.at)}`);
 if (h.alerts) lines.push(`Alerts to Discord: ${h.alerts.on ? "on" : `off (${h.alerts.why})`}; paging now: ${h.alerts.paging.length ? h.alerts.paging.join(", ") : "nothing"}`);
 if (untrusted.length) {
   lines.push("");
