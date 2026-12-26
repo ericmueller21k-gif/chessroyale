@@ -27,7 +27,8 @@
  * Callers: an admin's session (from the site itself), the e2e's local key, or a script through Cloudflare Access with the service token
  * `RESIDENTS_CLIENT_ID` names (the residents' own: the always-on host, residents-host.ts), or the one `TEST_ACCOUNTS_CLIENT_ID` names
  * (the director's own runs, kept on purpose). Anyone else: "Not found". The POSTs are refused while the kill switch `PAUSE_RESIDENTS`
- * is on (503, `RESIDENTS_PAUSED`).
+ * is on (503, `RESIDENTS_PAUSED`). While `RESIDENTS_PLAY` is "0" (the host only checks games) the POST that makes a resident or signs one
+ * in is refused the same way, whoever asks; the check routes and the heartbeat work as ever.
  */
 
 import { CRATES, JUDGE_REPLAY, RANKED_1V1, residentCountry, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
@@ -35,11 +36,11 @@ import { cleanName, createSession, d1Sql, ensureSchema, getUser, sessionEnded, s
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { adminSession, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
-import { banAnswer } from "./ban-gate.ts";
+import { banAnswer, endSession, sessionResident } from "./ban-gate.ts";
 import { caseOf } from "./fairplay.ts";
 import { JUDGE_BODY_MAX, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "./fairplay-duel.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
-import { RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
+import { RESIDENTS_PAUSED, residentsPaused, residentsPlay, residentsRefused } from "./kill-switches.ts";
 import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host.ts";
 import { applyOp, keyFor, leg, ledgerAccount } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
@@ -145,6 +146,8 @@ export interface ResidentRow {
 export interface ResidentsReport {
   /** PAUSE_RESIDENTS is on. */
   paused: boolean;
+  /** Residents play (RESIDENTS_PLAY isn't "0"). False: the program signs none in and runs its check loops alone (it asks here as it starts). */
+  play: boolean;
   /** What the 15-minute cron does about the always-on host (residents-host.ts hostPlan), from the Worker's variables. */
   host: HostPlan;
   /** The program's last heartbeat: when it came, who sent it ("access:residents", "access:test", "e2e", "admin:<email>"), and what it said. */
@@ -182,13 +185,16 @@ export type ResidentsEnv = AdminEnv &
   E2eSqlEnv & {
     /**
      * The residents program's service token: its client ID (its JWT's `common_name`). Unset or empty, no token gets in through it
-     * (wrangler.jsonc `vars`: an identifier, not a secret). Emptied at launch, with the token deleted (ROADMAP.md).
+     * (wrangler.jsonc `vars`: an identifier, not a secret). It stays at launch for the checks: RESIDENTS_PLAY "0" keeps it from making or
+     * signing in a resident (test/launch-flags.test.ts).
      */
     RESIDENTS_CLIENT_ID?: string;
     /** The test accounts' token (test-accounts.ts), taken here too: the director's own runs of the program, from its sessions. */
     TEST_ACCOUNTS_CLIENT_ID?: string;
     /** The kill switch (kill-switches.ts residentsPaused): "1" refuses the POSTs here, and every resident everywhere. */
     PAUSE_RESIDENTS?: string;
+    /** "0": residents don't play and the host only checks games (kill-switches.ts residentsPlay). */
+    RESIDENTS_PLAY?: string;
   };
 
 /** Checks Access's token for the route, with `env.OPS_ACCESS_CLIENT_ID` set to the one client ID it may carry (viaAccess). */
@@ -345,6 +351,7 @@ export async function residentsReport(sql: Sql, env: object, now: number): Promi
   }
   return {
     paused: residentsPaused(env),
+    play: residentsPlay(env),
     host: hostPlan(env as ResidentsHostEnv),
     beat: last,
     today: {
@@ -358,6 +365,32 @@ export async function residentsReport(sql: Sql, env: object, now: number): Promi
     replays,
     residents: users.map((u) => ({ id: u.id, name: u.name, createdAt: u.created_at, lastSeen: u.last_seen, rating: u.rating, duelRating: u.duel, gamesToday: games.get(u.id) ?? 0 })),
   };
+}
+
+/** The host in the health view (health.ts): whether residents play, what the cron does about it, its last heartbeat, and it all in words. */
+export interface HostHealth {
+  play: boolean;
+  host: HostPlan;
+  /** When the last heartbeat came, and whether that program had residents playing (null: a program from before it said). */
+  beat: { at: number; play: boolean | null } | null;
+  says: string;
+}
+
+/** The host's part of the health view. One read. */
+export async function hostHealth(sql: Sql, env: object): Promise<HostHealth> {
+  const play = residentsPlay(env);
+  const host = hostPlan(env as ResidentsHostEnv);
+  let beat: HostHealth["beat"] = null;
+  try {
+    const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", BEAT_KEY);
+    const b = row ? (JSON.parse(row.value) as { at?: unknown; beat?: { play?: unknown } }) : null;
+    if (typeof b?.at === "number") beat = { at: b.at, play: typeof b.beat?.play === "boolean" ? b.beat.play : null };
+  } catch {
+    // (No answer, or a beat that won't read: none.)
+  }
+  const says =
+    host.action === "none" ? "There is no host here." : host.action === "stop" ? `The host is stopped, so no games are checked: ${host.why}.` : play ? "Residents play, and the host checks games." : "Residents don't play. The host only checks games.";
+  return { play, host, beat, says };
 }
 
 /** POST /beat: the program's numbers, kept as the latest (one row in `meta`). Refused: not a JSON object, or over BEAT_MAX_BYTES. */
@@ -451,6 +484,8 @@ export async function handleResidents(
     const r = await keepBeat(sql, await request.text(), who, now);
     return "error" in r ? json({ message: r.error }, r.status) : json(r satisfies ResidentBeatAnswer);
   }
+  // (Residents don't play: none is made and none is signed in, for any caller.)
+  if (!residentsPlay(env)) return residentsPausedResponse();
   const body = (await request.json().catch(() => null)) as { name?: unknown; look?: unknown; label?: unknown; before?: unknown } | null;
   const r = await residentAccount(sql, body?.name, body?.look, now, opts.rng);
   if ("error" in r) return json({ message: r.error }, r.status);
@@ -471,37 +506,17 @@ export async function handleResidents(
 }
 
 /**
- * This instance's answers to "is this session a resident's?", only asked while PAUSE_RESIDENTS is on (kept RESIDENT_CHECK_MS), keyed
- * by the token's hash (as sessions are stored), never the token itself.
- */
-const RESIDENT_CHECK_MS = 60_000;
-const RESIDENT_CHECKS_MAX = 10_000;
-const residentChecks = new Map<string, { resident: boolean; until: number }>();
-
-/** Whether this session token is a live resident session (cached RESIDENT_CHECK_MS per instance; a read that fails: no). */
-export async function residentSessionOf(sql: Sql, token: string, now: number): Promise<boolean> {
-  const hash = await sha256(token);
-  const hit = residentChecks.get(hash);
-  if (hit && hit.until > now) return hit.resident;
-  const s = await sql
-    .first<{ resident: number | null; expires_at: number }>("SELECT u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?", hash)
-    .catch(() => null);
-  const resident = !!s && s.resident === 1 && s.expires_at >= now;
-  if (residentChecks.size >= RESIDENT_CHECKS_MAX) residentChecks.delete(residentChecks.keys().next().value!);
-  residentChecks.set(hash, { resident, until: now + RESIDENT_CHECK_MS });
-  return resident;
-}
-
-/**
  * The residents' gate (index.ts, beside the ban gate, before every `/api/*` route, the rooms' WebSockets included): while
- * PAUSE_RESIDENTS is on, a request with a resident's session gets 503 "Residents are paused." and nothing else. Off (always, but for a
- * pause): nothing read at all.
+ * PAUSE_RESIDENTS is on or RESIDENTS_PLAY is "0", a request with a resident's session gets 503 "Residents are paused." and nothing else;
+ * with RESIDENTS_PLAY "0" that session ends too. Whose session it is comes from the ban gate's own kept read, so it costs players
+ * nothing while RESIDENTS_PLAY stays "0" for good. A read that fails: let through (its route fails or works as before).
  */
 export async function residentGate(env: object & { DB?: D1Database }, request: Request, now: number): Promise<Response | null> {
-  if (!residentsPaused(env) || !env.DB) return null;
+  if (!residentsRefused(env) || !env.DB) return null;
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const sql = d1Sql(env.DB);
-  await ensureSchema(sql, env.DB).catch(() => undefined);
-  return (await residentSessionOf(sql, token, now)) ? residentsPausedResponse() : null;
+  if (!(await sessionResident(sql, env.DB, request, token, now).catch(() => false))) return null;
+  if (!residentsPlay(env)) await endSession(sql, token);
+  return residentsPausedResponse();
 }

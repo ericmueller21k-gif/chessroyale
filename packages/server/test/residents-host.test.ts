@@ -91,6 +91,14 @@ describe("the cron's call (hostPlan)", () => {
     expect(hostPlan({ ...ON, RESIDENTS_HOST_ON: "0", PAUSE_RESIDENTS: "1" })).toEqual({ action: "stop", why: "paused (PAUSE_RESIDENTS)" });
   });
 
+  it("RESIDENTS_PLAY 0 (the host only checks games): kept up all the same, saying so; a pause, off or no token still stops it", () => {
+    for (const v of ["0", " 0 ", "false", "off"]) expect(hostPlan({ ...ON, RESIDENTS_PLAY: v })).toEqual({ action: "keep", why: "on, for the checks only (RESIDENTS_PLAY is 0)" });
+    for (const v of [undefined, "", "1", "true"]) expect(hostPlan({ ...ON, RESIDENTS_PLAY: v })).toEqual({ action: "keep", why: "on" });
+    expect(hostPlan({ ...ON, RESIDENTS_PLAY: "0", PAUSE_RESIDENTS: "1" }).action).toBe("stop");
+    expect(hostPlan({ ...ON, RESIDENTS_PLAY: "0", RESIDENTS_HOST_ON: "0" }).action).toBe("stop");
+    expect(hostPlan({ ...ON, RESIDENTS_PLAY: "0", RESIDENTS_CLIENT_SECRET: "" }).action).toBe("stop");
+  });
+
   it("no token (either half missing or blank): stopped, never started without one", () => {
     expect(hostPlan({ ...ON, RESIDENTS_CLIENT_ID: undefined }).action).toBe("stop");
     expect(hostPlan({ ...ON, RESIDENTS_CLIENT_ID: "  " }).action).toBe("stop");
@@ -105,6 +113,11 @@ describe("the container's environment (hostEnvVars)", () => {
     const vars = hostEnvVars({ ...ON, PAUSE_RESIDENTS: "0", ADMIN_EMAILS: "someone@example.com" } as never);
     expect(vars).toEqual({ CF_ACCESS_CLIENT_ID: "4bea329adb64a99cfe4f020046bb9bd4.access", CF_ACCESS_CLIENT_SECRET: "not-a-real-secret", RESIDENTS_ARGS: "--follow-deploys" });
     expect(RESIDENTS.host.args).toContain("--follow-deploys");
+  });
+
+  it("RESIDENTS_PLAY isn't in it (the program asks the server), so turning it never stops a running container", () => {
+    expect(hostEnvVars({ ...ON, RESIDENTS_PLAY: "0" })).toEqual(hostEnvVars(ON));
+    expect(hostEnvVars({ ...ON, RESIDENTS_PLAY: "1" })).toEqual(hostEnvVars(ON));
   });
 
   it("its hash: the same for the same environment, another for any change (a new secret, new options), never the values", async () => {

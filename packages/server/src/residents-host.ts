@@ -1,6 +1,6 @@
 import { Container, getContainer } from "@cloudflare/containers";
 import { RESIDENTS } from "@chessroyale/core";
-import { residentsPaused } from "./kill-switches.ts";
+import { residentsPaused, residentsPlay } from "./kill-switches.ts";
 
 /**
  * The residents' always-on host (the design: notes/residents-design.md on claude/director-notes, §1 "(b2)", §3 "PR 3";
@@ -14,6 +14,9 @@ import { residentsPaused } from "./kill-switches.ts";
  * (two missed runs and it sleeps). Paused, off or with no token, each run stops it (paused, the server has already refused every
  * resident, so the program has stopped its games; off, the program ends them on the SIGTERM). Never left to sleep on its own: the
  * library renews the sleep deadline whenever its object starts again, at every deploy (the review's M2).
+ *
+ * `RESIDENTS_PLAY` "0": the host stays up for fair play's checks alone. The program asks the server as it starts (GET
+ * /api/admin/residents `play`), so the switch needs no new image and no other environment here.
  */
 export class ResidentsHost extends Container {
   // (No port: the program serves nothing. `start` sees nothing listening and is done.)
@@ -82,6 +85,8 @@ export interface ResidentsHostEnv {
   RESIDENTS_HOST_ON?: string;
   /** The kill switch (kill-switches.ts residentsPaused): "1" stops the host at the next cron run. */
   PAUSE_RESIDENTS?: string;
+  /** "0": no resident plays and the host only checks games (kill-switches.ts residentsPlay); kept up all the same. */
+  RESIDENTS_PLAY?: string;
   /** The residents' Access service token: its client ID (wrangler.jsonc `vars`) and its secret (a Worker secret, never in the repo). */
   RESIDENTS_CLIENT_ID?: string;
   RESIDENTS_CLIENT_SECRET?: string;
@@ -105,7 +110,7 @@ export function hostPlan(env: ResidentsHostEnv): HostPlan {
   if (residentsPaused(env)) return { action: "stop", why: "paused (PAUSE_RESIDENTS)" };
   if (env.RESIDENTS_HOST_ON?.trim() !== "1") return { action: "stop", why: "off (RESIDENTS_HOST_ON isn't 1)" };
   if (!env.RESIDENTS_CLIENT_ID?.trim() || !env.RESIDENTS_CLIENT_SECRET?.trim()) return { action: "stop", why: "no token (RESIDENTS_CLIENT_ID and RESIDENTS_CLIENT_SECRET)" };
-  return { action: "keep", why: "on" };
+  return { action: "keep", why: residentsPlay(env) ? "on" : "on, for the checks only (RESIDENTS_PLAY is 0)" };
 }
 
 /**

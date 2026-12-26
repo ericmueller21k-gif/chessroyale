@@ -10,6 +10,7 @@ import type { Sql } from "./accounts.ts";
 import { engineHealth, type EngineEnv } from "./engine.ts";
 import { liveHub } from "./live-hub.ts";
 import type { LiveHealth } from "./live.ts";
+import { hostHealth, type HostHealth } from "./residents.ts";
 import type { Env } from "./index.ts";
 import type { ProblemsEnv } from "./problems.ts";
 
@@ -60,6 +61,8 @@ export interface Health {
    * docs/decisions/2026-11-28-ledger-check-unseen.md.)
    */
   cron: { job: string; message: string; day: number; days: number; firstSeen: number; lastSeen: number }[];
+  /** The residents' host: whether residents play or it only checks games, and its last heartbeat (residents.ts). */
+  residents: HostHealth;
   /** One timed D1 read. */
   d1: { ok: boolean; ms: number; error?: string };
 }
@@ -91,7 +94,7 @@ export async function health(env: ProblemsEnv & EngineEnv & Pick<Env, "LIVE">, s
   // (A database that doesn't answer leaves zeros: the view still says what's deployed, who's playing and D1's error.)
   const safe = <T>(p: Promise<T>, none: T) => p.catch(() => none);
   const hours = `SUM(CASE WHEN hour = ? THEN count ELSE 0 END) AS thisHour, SUM(CASE WHEN hour = ? THEN count ELSE 0 END) AS lastHour, SUM(count) AS day`;
-  const [deploy, live, totals, top, entries, fallbacks, reportKinds, latest, engine, fair, cron] = await Promise.all([
+  const [deploy, live, totals, top, entries, fallbacks, reportKinds, latest, engine, fair, cron, residents] = await Promise.all([
     deployed(env),
     env.LIVE ? liveHub(env).health().catch(() => null) : Promise.resolve(null),
     safe(
@@ -139,6 +142,7 @@ export async function health(env: ProblemsEnv & EngineEnv & Pick<Env, "LIVE">, s
       since,
       sevenDays,
     ), []),
+    hostHealth(sql, env),
   ]);
   const durableObjects: Health["durableObjects"] = { thisHour: 0, lastHour: 0, day: 0, byClass: {}, byEntry: {} };
   for (const e of entries) {
@@ -170,6 +174,7 @@ export async function health(env: ProblemsEnv & EngineEnv & Pick<Env, "LIVE">, s
     engine,
     fairplay: { searches: fair?.searches ?? 0, cap: FAIRPLAY.deep.dailySearches },
     cron: cron.map((c) => ({ ...c, job: c.job ?? "" })),
+    residents,
     d1,
   };
 }

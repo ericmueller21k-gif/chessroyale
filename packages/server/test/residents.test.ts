@@ -9,13 +9,13 @@ import { createGuest, createSession, ensureSchema, getUser, profile, publicProfi
 import { banCheck, caseOf, decide, raiseCase, recordFairPlay, relevel, reportPlayer, setCase } from "../src/fairplay.ts";
 import { deepCheckRun } from "../src/fairplay-deep.ts";
 import { searchPlayers } from "../src/friends.ts";
-import { RESIDENTS_PAUSED, residentsPaused } from "../src/kill-switches.ts";
+import { RESIDENTS_PAUSED, residentsPaused, residentsPlay } from "../src/kill-switches.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { ladderTop } from "../src/ladder.ts";
 import { forgetTopPlaces, rankedSummary, topPlace } from "../src/ranked-schema.ts";
 import { duelEntrant, rankedRecordOf } from "../src/ranked.ts";
-import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, residentEmail, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
+import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, hostHealth, residentEmail, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -412,6 +412,71 @@ describe("residents: the kill switch, PAUSE_RESIDENTS", () => {
   });
 });
 
+describe("residents: they don't play, RESIDENTS_PLAY 0 (the host only checks games)", () => {
+  const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+  let ip = 0;
+  const fetchAs = async (env: object, path: string, cookie: string) => {
+    const res = await worker.fetch(new Request(`https://hunchess.test${path}`, { headers: { "cf-connecting-ip": `10.3.0.${++ip}`, cookie } }), env as never, ctx);
+    return { status: res.status, body: (await res.json().catch(() => null)) as { message?: string } | null };
+  };
+
+  it("only 0 (or false, no, off) stops them; unset, they play", () => {
+    for (const v of ["0", " 0 ", "false", "no", "OFF"]) expect(residentsPlay({ RESIDENTS_PLAY: v })).toBe(false);
+    for (const v of [undefined, "", "1", "true", "yes"]) expect(residentsPlay({ RESIDENTS_PLAY: v })).toBe(true);
+  });
+
+  it("nobody can make a resident or sign one in: not the residents' token, the test accounts', the e2e's key or an admin", async () => {
+    const { sql, env, call, make } = await world();
+    const old = (await make("Mossy Bishop")).body;
+    const sessions = () => sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", old.id);
+    const admin = await signedIn(sql, ADMIN);
+    expect((await sessions())!.n).toBe(1);
+    env.RESIDENTS_PLAY = "0";
+    const callers: [Record<string, string>, { access?: string; e2e?: string }][] = [
+      [{}, { access: RESIDENTS_CLIENT }],
+      [{}, { access: TEST_CLIENT }],
+      [{ "x-e2e-sql": E2E_KEY }, { e2e: E2E_KEY }],
+      [{ cookie: admin.cookie }, {}],
+    ];
+    for (const name of ["Pawn Storm", "Mossy Bishop"])
+      for (const [headers, opts] of callers) {
+        const res = (await call("POST", headers, { name }, opts))!;
+        expect([res.status, res.headers.get("set-cookie")]).toEqual([503, null]);
+      }
+    expect(await sql.all("SELECT name FROM users WHERE resident = 1")).toEqual([{ name: "Mossy Bishop" }]);
+    expect((await sessions())!.n).toBe(1);
+  });
+
+  it("the residents' token still does every check and the heartbeat, and the report says they don't play", async () => {
+    const { sql, env, call } = await world({ RESIDENTS_PLAY: "0" });
+    for (const path of ["/judge", "/human", "/deep", "/replay"]) {
+      expect((await call("GET", {}, undefined, { access: RESIDENTS_CLIENT, path }))!.status, path).toBe(200);
+      // (The check's own answer to an empty body, never the switch's 503.)
+      expect((await call("POST", {}, {}, { access: RESIDENTS_CLIENT, path }))!.status, path).toBe(400);
+    }
+    expect((await call("POST", {}, { play: false }, { access: RESIDENTS_CLIENT, path: "/beat" }))!.status).toBe(200);
+    const report = (await (await call("GET", {}, undefined, { access: RESIDENTS_CLIENT }))!.json()) as ResidentsReport;
+    expect(report).toMatchObject({ paused: false, play: false });
+    const HOST = { RESIDENTS_HOST: {}, RESIDENTS_HOST_IMAGE: "1", RESIDENTS_HOST_ON: "1", RESIDENTS_CLIENT_SECRET: "not-real" };
+    expect(await hostHealth(sql, { ...env, ...HOST })).toMatchObject({ play: false, beat: { at: T0, play: false }, says: "Residents don't play. The host only checks games." });
+    expect((await hostHealth(sql, { ...env, ...HOST, RESIDENTS_PLAY: "1" })).says).toBe("Residents play, and the host checks games.");
+    expect((await hostHealth(sql, { ...env, ...HOST, PAUSE_RESIDENTS: "1" })).says).toBe("The host is stopped, so no games are checked: paused (PAUSE_RESIDENTS).");
+  });
+
+  it("a resident's session is refused on every /api/* route, sockets too, and ends; a person's is untouched", async () => {
+    const { sql, d1, make } = await world();
+    const player = await signedIn(sql, "player@example.com");
+    const off = { DB: d1, RESIDENTS_PLAY: "0" };
+    for (const [i, path] of ["/api/me", "/api/live", "/api/1v1/game/ABCDE/ws"].entries()) {
+      const r = await make(`Rook ${"ABC"[i]}`);
+      expect(await fetchAs(off, path, `hc_session=${tokenOf(r.res)}`), path).toEqual({ status: 503, body: { message: RESIDENTS_PAUSED, paused: "residents" } });
+      expect(await sql.first("SELECT user_id FROM sessions WHERE user_id = ?", r.body.id), path).toBeNull();
+    }
+    expect((await fetchAs(off, "/api/me", player.cookie)).status).toBe(200);
+    expect(await sql.first("SELECT user_id FROM sessions WHERE user_id = ?", player.user.id)).not.toBeNull();
+  });
+});
+
 class FakeSocket {
   sent: { t: string; message?: string }[] = [];
   closed: number | null = null;
@@ -564,6 +629,27 @@ describe("residents: the kill switch in every room", () => {
     expect(goneAt().w).toBeTypeOf("number");
     expect(goneAt().b).toBeUndefined();
     expect(b.sent).toContainEqual(expect.objectContaining({ t: "presence", connected: { w: false, b: true } }));
+    expect(b.closed).toBeNull();
+  });
+
+  it("RESIDENTS_PLAY 0 refuses them in a game as a pause does: a seated resident's next message closes it, its side away; the person plays on", async () => {
+    const { sql, d1, make } = await world();
+    const env: Record<string, unknown> = { DB: d1 };
+    const rt = runtime();
+    const game = new DuelGame(rt.ctx, env as never);
+    await rt.loaded();
+    const a = (await make("Mossy Bishop")).body;
+    const real = await signedIn(sql, "eric@example.com");
+    const p = (uid: string, name: string) => ({ uid, name, look: null, rank: null, rating: 1200 }) as never;
+    await game.create("DUELR", { w: p(a.id, a.name), b: p(real.user.id, "Eric") });
+    const w = await door(game, "/api/duel/DUELR/ws", `hc_session=${await createSession(sql, a.id, Date.now())}`);
+    const b = await door(game, "/api/duel/DUELR/ws", real.cookie);
+    for (const ws of [w, b]) await say(game, ws, { t: "hello", v: DUEL_PROTOCOL });
+    expect([w.closed, b.closed]).toEqual([null, null]);
+    env.RESIDENTS_PLAY = "0";
+    await say(game, w, { t: "chat", say: "gg" });
+    expect(refused(w)).toBe(true);
+    expect((rt.store.get("game") as { goneAt?: { w?: number } }).goneAt?.w).toBeTypeOf("number");
     expect(b.closed).toBeNull();
   });
 
