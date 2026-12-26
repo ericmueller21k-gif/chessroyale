@@ -166,14 +166,20 @@ own session (`ADMIN_EMAILS`, signed in within the last 12 hours). Zero Trust's F
 The order matters. A path's own application takes that path away from the whole site's, and the Worker takes service tokens from one
 application only, the one `ACCESS_AUD` names. Done in another order, the residents' host is turned away and fair play's checks stop.
 
-1. **The scripts' application first, with a session at hand.** Zero Trust dashboard → **Access** → **Applications** → **Add an
-   application** → **Self-hosted**. Name: `HunChess scripts`. Public hostnames, three rows for `hunchess.com`: path `api/admin/health`, path
-   `api/admin/residents` and path `api/admin/residents/*`. One policy: action **Service Auth**, include **Service Token**: the ops scripts'
-   token and the residents' token. Save, and give its **Application Audience (AUD) tag** to the session, which deploys it as
-   `ACCESS_AUD` in `wrangler.jsonc` straight away. From the save until that deploy is live, the health report is refused and the checks
-   wait. Keep that to minutes: a check still waiting after 24 hours is lost. Then open `hunchess.com/admin/ops` (still behind the whole
-   site's application, so you sign in as today) and wait for the "Residents' host" line to show a heartbeat from after the deploy. It can take
-   about 20 minutes, because a host that was turned away is started again by the 15-minute schedule. Go on only once it's there.
+1. **The scripts' application first, in two stages, with a session at hand.**
+   - **The tag.** Zero Trust dashboard → **Access** → **Applications** → **Add an application** → **Self-hosted**. Name: `HunChess scripts`.
+     One public hostname for now: `hunchess.com`, path `api/admin/health`. One policy: action **Service Auth**, include **Service Token**:
+     the ops scripts' token and the residents' token. Save, and give its **Application Audience (AUD) tag** to the session, which opens a
+     PR that sets it as `ACCESS_AUD` in `wrangler.jsonc` and gets it green (about 45 minutes: it runs the whole suite). Until that PR is
+     deployed, `npm run ops:report` and GitHub's uptime check are refused, so Discord may get a false "hunchess.com isn't answering" post.
+     The residents' host works as before.
+   - **The switch.** Once the PR is green, add two more rows for `hunchess.com` to the application: path `api/admin/residents` and path
+     `api/admin/residents/*`. Save, and the session merges straight away. The checks wait from that save until the deploy is live. Keep it
+     to minutes: a check still waiting after 24 hours is lost.
+   - **The look.** Open `hunchess.com/admin/ops` (still behind the whole site's application, so you sign in as today) and wait for the
+     "Residents' host" line to show a heartbeat from after the deploy. It can take about 20 minutes, because a host that was turned away is
+     started again by the 15-minute schedule. Go on only once it's there. From now on the page's "As JSON" link (`/api/admin/health`) and
+     `/api/admin/residents` don't open in a browser, because this application lets in only the scripts' tokens.
 2. **The admin pages' application.** Add another **Self-hosted** application. Name: `HunChess admin`. Session duration: **12 hours**. Public
    hostnames, one row each: `hunchess.com` path `admin/*`; `hunchess.com` path `api/admin/*`; the same two for `www.hunchess.com`. The three
    paths of step 1 are more specific, so they stay with `HunChess scripts`.
@@ -181,8 +187,8 @@ application only, the one `ACCESS_AUD` names. Done in another order, the residen
    **Service Auth**, include **Service Token**: the ops scripts' token (the automated reviewer's calls pass Access with it). Save. Open
    `/admin/ops` once more: you can sign in, and the heartbeat is still fresh.
 4. Only then take Access off the rest of the site. Check: a private window on `hunchess.com/admin/ops` shows Access's sign-in;
-   `hunchess.com` itself doesn't. Before launch, flip `LAUNCH.launched` in settings.ts in the launch PR: its test fails while a test
-   token is still set in wrangler.jsonc (and check the dashboard's variables by eye: the test can't see them).
+   `hunchess.com` itself doesn't. Look at the heartbeat on `/admin/ops` once more a few minutes later. Before launch, flip
+   `LAUNCH.launched` in settings.ts in the launch PR: its test fails while a test token is still set in wrangler.jsonc (and check the dashboard's variables by eye: the test can't see them).
 
 ## Kill switches and the maintenance banner
 

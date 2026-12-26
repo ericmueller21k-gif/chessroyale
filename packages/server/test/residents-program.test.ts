@@ -365,7 +365,8 @@ describe("the program, started with RESIDENTS_PLAY 0", () => {
         const answer = at === "" ? { paused: false, play: false, beat: null } : at === "/beat" ? { ok: true, at: 1, play: beatSays } : at === "/version.json" ? { version: "aaaaaaaaaaaa" } : { games: [], sides: [], jobs: [] };
         res.setHeader("content-type", "application/json");
         res.end(JSON.stringify(answer));
-        if (stop && ["/judge", "/human", "/replay"].every((p) => asked.includes(`GET /api/admin/residents${p}`))) child.kill("SIGTERM");
+        // (Once: a second SIGTERM makes the program exit at once, with 1.)
+        if (stop && !child.killed && ["/judge", "/human", "/replay"].every((p) => asked.includes(`GET /api/admin/residents${p}`))) child.kill("SIGTERM");
       });
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
