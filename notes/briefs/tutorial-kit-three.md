@@ -1,8 +1,16 @@
-# Tutorials: the ultimate's line, exit and save, your own pawn (from the director, Dec 26)
+# Tutorials: the light's glow, the ultimate's line, exit and save, your own pawn (from the director, Dec 26)
 
-Eric played the tutorials on Dec 26 ("they're great so far") and asked for three things.
+Eric played the tutorials on Dec 26 ("they're great so far") and asked for four things. **Do 0 first**: it's the smallest, and I want its stills early (send me the commit).
 
 Read first: CLAUDE.md, `docs/rules/eric.md`, `docs/rules/writing.md`, `notes/briefs/rules-common.md`, `notes/briefs/tutorial-common.md` (these two on `claude/director-notes`), `docs/areas/tutorial.md`, `packages/app/src/tutorial/` (`Stage.tsx`, `runner.ts`, `Opening.tsx`, `SkipAsk.tsx`, `EndCard.tsx`, `Checklist.tsx`, `progress.ts`, `in-a-row.tsx`, `boss/`).
+
+## 0. A gold edge on what's lit, and a darker background
+His words, with a phone screenshot of Squads' three small boards lit: "this would benefit from like a slight glowing edge ... things that are being highlighted, I think should have a soft green edge glow, or even like yellow, like a Hunchess gold glow would be fine too. And then also I think like the background should be a little bit darker so it's clearer like where it wants you to focus on during the tutorials. So maybe that's a single line change."
+- One place for all of it: the tutorials' `Dim` (`components/SpotLight.tsx`, `Stage.tsx`, `tutorial.css`). Every lit thing gets a soft, steady gold edge around its light, following its corners and gliding with it.
+- It must stay easy to tell from the pulsing glow of the one thing to tap (`.tut-glow`): what's only lit is thinner, softer and still. Where a step has both on the same thing, only the tap glow shows.
+- The dark goes from 0.62 to about 0.72. The board, which dims less than the rest today (`half`, 0.6 off), competes with what's lit in his screenshot, so it goes darker too. Try two strengths, choose by looking, and keep the pieces readable where a line talks about the board.
+- Cheap on a phone: no blur filter over the whole screen, and nothing that redraws while the light stands still. Works in Safari (an SVG stroke or two, or a box-shadow on a plain box). Light and dark mode, and a lit thing at the screen's edge isn't cut badly.
+- The first-visit tour on home shares `Dim` and is already live for players: it stays as it is.
 
 ## 1. Boss Battle: say it before the first ultimate
 His words: "when he does his ult for the first time, it looks like it doesn't actually let you tap any pieces ... I thought just from testing it once that like it was gonna let me press stuff, but it didn't, and then I saw that it rewound it ... maybe like a line like, let's see what happens if you do nothing ... it should be concise."
@@ -32,6 +40,6 @@ His words: "right now when it shows your pawn at the beginning of everyone, it's
 
 Branch `claude/tutorial-kit-three` from main. Targeted lane. A few focused checks in the existing tutorial specs (a place kept over a reload and finished counts; Continue in the list; the pawn wears the item in the opening), and list each changed check, old to new. Guard tests of Eric's rules are never edited: tell me. Translations of tutorial words wait until Eric is happy with the English, but a new word in the list (`i18n/tutorials`) goes through `t()`. `docs/areas/tutorial.md` kept true. One decision note of 250 words or fewer.
 
-Stills for Eric in a separate last commit on your own branch (deviceScaleFactor 2, light mode), each on the phone (440x786) and as a whole computer page (1886x959): a step with both buttons; the opening with a dressed pawn; the list with "Continue"; the line before Lights Out. Also a key-size sheet of a step with both buttons, for the director. The PR's head is that commit's parent.
+Stills for Eric in a separate last commit on your own branch (deviceScaleFactor 2, light mode), each on the phone (440x786) and as a whole computer page (1886x959): Squads' small boards lit, before and after; a step with both buttons; the opening with a dressed pawn; the list with "Continue"; the line before Lights Out. Also a key-size sheet of a step with both buttons, for the director. The PR's head is that commit's parent.
 
-Report by message to the director: the head, a PR text of 40 lines or fewer, every line old to new, what you didn't check. About three hours. Push work in progress at each real step.
+Report by message to the director: the head, a PR text of 40 lines or fewer, every line old to new, what you didn't check. About three and a half hours. Push work in progress at each real step.
