@@ -9883,6 +9883,43 @@ body:has(.gk-command) > .dk-plus {
   font-size: 13px;
   color: #c7d2fe;
 }
+/* Home's card for a 50 v 50 you left after a cut (Eric, Dec 26: "This one doesn't need to be blue"): one of home's own cards, light or dark
+   with the page, with home's gold button. */
+.reward-home {
+  color: var(--fd-text);
+  background: var(--fd-panel);
+  border: 2px solid var(--fd-gold);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.reward-home .reward-title {
+  font-family: "Archivo Black", system-ui, sans-serif;
+  font-size: 22px;
+  letter-spacing: 0;
+  color: var(--fd-text);
+  text-shadow: none;
+}
+.reward-home .reward-left {
+  margin: -4px 0 2px;
+  font-size: 13px;
+  color: var(--fd-sub);
+}
+.reward-home .reward-count {
+  text-shadow: none;
+}
+.reward-home .reward-kept {
+  color: var(--fd-sub);
+}
+.reward-home .ff-button {
+  font-family: "Archivo Black", system-ui, sans-serif;
+  font-size: 15px;
+  color: var(--fd-gold-ink);
+  text-shadow: none;
+  background: var(--fd-gold);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
 /* A page as a layer (components/PageLayer.tsx, Nov 22). Your inventory: the shop page itself, in its own frame, over whatever you're on:
    the whole window but a maintenance banner (where the page starts too), opaque, scrolling inside itself (nothing under it scrolls),
    above the screens' sheets and the reward card. On a computer its column is the page's: the frame's middle one, the sides empty. */

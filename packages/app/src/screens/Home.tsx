@@ -4,6 +4,8 @@ import { asEnglish, lang, t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
+import { CutRewardCard } from "../components/RewardBox.tsx";
+import { useCutReward } from "../cut-reward.ts";
 import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
@@ -63,7 +65,7 @@ import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY, TOWN_SNOW } from "../home-art/town.
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
-import { hasFinishedGame, popupFree, startHomeVisit, takePopup } from "../first-games.ts";
+import { hasFinishedGame, popupFree, popupVisitFree, startHomeVisit, takePopup } from "../first-games.ts";
 import { JoinCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
@@ -991,12 +993,14 @@ export function HomeScreen({
   useLayoutEffect(() => {
     if (forgerUp && !questsClosed) takePopup("forger");
   }, [forgerUp]);
+  // What you earned in a 50 v 50 you were cut from and left, once it has ended (Dec 26, cut-reward.ts): one of home's pop-ups too.
+  const cut = useCutReward(!tourUp && !inHand && !queueing && !quests.open && !otherNoticeUp() && popupVisitFree("cut"));
   // The Weekly Cup (Eric, Dec 3; docs/areas/events.md): the list the Events card and its pop-up read, and the pop-up, open by itself once a
   // week at most (events.ts popDue; Eric, Dec 17), never for an event you've already seen it for, by itself or a tap, and never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
-  useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen);
+  useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
   const finished = hasFinishedGame();
@@ -1103,7 +1107,7 @@ export function HomeScreen({
         <BossMenu only={bossMenu === "solo" ? pick : undefined} value={bossMenu === "solo" ? pick : chosenBoss(isAdmin())} rating={profile?.rating ?? null} difficulty={difficulty} onDifficulty={pickDifficulty} onPick={pickBoss} onClose={() => setBossMenu(null)} />
       )}
       {/* (Your account's one-time notices, each until you close it; under the walkthrough or a card they wait for it to close, as every pop-up here: Dec 9.) */}
-      {!tourUp && !friends && (
+      {!tourUp && !friends && !cut.reward && (
         <>
           {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
           <ChatNotice />
@@ -1117,6 +1121,7 @@ export function HomeScreen({
       <WelcomeNotice held={tourUp || inHand} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
       {forgerUp && <ItemForgerDone onGo={onChessTown} />}
+      {cut.reward && <CutRewardCard reward={cut.reward} onClose={cut.close} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
       {chatSheet && !computer && (
         <>

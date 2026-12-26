@@ -1,4 +1,4 @@
-import { BOSS_TIERS, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, XP_ROOM_LIMIT, XP_SOLO_LIMIT, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
+import { BOSS_TIERS, CUT_REWARD, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, XP_ROOM_LIMIT, XP_SOLO_LIMIT, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
 import type { SoloMode } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { ABANDONED_BOSS_BATTLE, bossLevelOf } from "./fairplay-bosses.ts";
@@ -587,15 +587,17 @@ export function xpFromRow(r: { xp_before: number | null; xp_parts: string | null
 
 /** How long a result screen may ask for its game's XP. */
 export const ASK_WITHIN_MS = 2 * 3_600_000;
+/** How far back an ask for an online game's XP looks: that, or for a 50 v 50 left after a cut (`ago`, how long ago you left it), since you left, `CUT_REWARD.keepDays` at most. */
+export const askWithin = (ago: string | null): number => Math.min(CUT_REWARD.keepDays * 86_400_000, Math.max(ASK_WITHIN_MS, Number(ago) || 0));
 
 /** Your XP from an online game (its lobby's code), as its result row keeps it: the result screen asks. Null: not written yet. */
-export async function gameXpOf(sql: Sql, userId: string, code: unknown, now: number): Promise<XpGrant | null> {
+export async function gameXpOf(sql: Sql, userId: string, code: unknown, now: number, within = ASK_WITHIN_MS): Promise<XpGrant | null> {
   if (typeof code !== "string" || !/^[A-Z2-9]{5}$/.test(code)) return null;
   const row = await sql.first<{ xp_before: number | null; xp_parts: string | null; xp_none: string | null; xp_rewards: string | null; coins: string | null }>(
     "SELECT xp_before, xp_parts, xp_none, xp_rewards, coins FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
     userId,
     code,
-    now - ASK_WITHIN_MS,
+    now - within,
   );
   return row ? xpFromRow(row) : null;
 }
