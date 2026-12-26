@@ -1,5 +1,5 @@
 diff --git a/packages/app/src/screens/Duel.tsx b/packages/app/src/screens/Duel.tsx
-index 42f0f4d2..b3d85b9b 100644
+index 42f0f4d24..b3d85b9b7 100644
 --- a/packages/app/src/screens/Duel.tsx
 +++ b/packages/app/src/screens/Duel.tsx
 @@ -9,7 +9,7 @@ import { RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
@@ -56,7 +56,7 @@ index 42f0f4d2..b3d85b9b 100644
        {snap.loading && (
          <BrainLoadingCard
 diff --git a/packages/app/src/tutorial/duel/View.tsx b/packages/app/src/tutorial/duel/View.tsx
-index d09ef004..c6ec6b63 100644
+index d09ef0042..c6ec6b638 100644
 --- a/packages/app/src/tutorial/duel/View.tsx
 +++ b/packages/app/src/tutorial/duel/View.tsx
 @@ -5,7 +5,9 @@ import { RanksSheet } from "../../components/DuelRankPill.tsx";
@@ -102,7 +102,7 @@ index d09ef004..c6ec6b63 100644
          onBot={noop}
          onAway={noop}
 diff --git a/packages/app/src/tutorial/duel/demo.ts b/packages/app/src/tutorial/duel/demo.ts
-index c17b12ac..4f04c0fb 100644
+index c17b12ac2..4f04c0fb3 100644
 --- a/packages/app/src/tutorial/duel/demo.ts
 +++ b/packages/app/src/tutorial/duel/demo.ts
 @@ -21,15 +21,18 @@ const lineOf = (id: string): string => {
@@ -182,7 +182,7 @@ index c17b12ac..4f04c0fb 100644
      this.sheet = sheet;
      this.emit();
 diff --git a/packages/app/src/tutorial/duel/steps.ts b/packages/app/src/tutorial/duel/steps.ts
-index 457285d1..bfaaf62e 100644
+index 457285d1b..1a5913dab 100644
 --- a/packages/app/src/tutorial/duel/steps.ts
 +++ b/packages/app/src/tutorial/duel/steps.ts
 @@ -40,8 +40,15 @@ const STEPS: readonly DuelStep[] = [
@@ -198,16 +198,16 @@ index 457285d1..bfaaf62e 100644
 +  { id: "lit", say: say("lit"), light: "case-games", before: (d) => d.file("case") },
 +  { id: "one", say: say("one"), light: ["case-game", "case-one"], before: (d) => d.file("case") },
 +  { id: "flagged", say: say("ten"), light: ["case-stamp", "case-games"], before: (d) => d.file("flagged") },
-+  { id: "acts", say: say("checks", "acts", "sooner"), clear: ["case-games", "case-one", "case-stamp"], before: (d) => d.file("flagged") },
++  { id: "acts", say: say("acts", "sooner"), clear: ["case-games", "case-one", "case-stamp"], before: (d) => d.file("flagged") },
 +  { id: "report", say: say("report"), skipAhead: true, only: "duel-their-name", before: at("qf3"), after: (d) => d.open("report") },
    { id: "sheet", say: say("sheet", "reads"), light: "report-sheet", before: (d) => d.open("report") },
    { id: "protect", say: say("protect"), only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },
    { id: "back", say: say("back"), light: "ranks-protect", before: (d) => d.open("ranks") },
 diff --git a/packages/app/src/tutorial/duel/words/en.json b/packages/app/src/tutorial/duel/words/en.json
-index c79eba41..5e0bee53 100644
+index c79eba419..24b281630 100644
 --- a/packages/app/src/tutorial/duel/words/en.json
 +++ b/packages/app/src/tutorial/duel/words/en.json
-@@ -23,11 +23,31 @@
+@@ -23,14 +23,33 @@
    "tutorial.duel.staged": "I asked {them} to try that. You won't ever see it in a real game.",
    "tutorial.duel.servers": "Our servers check every online move in every mode, so an illegal one never counts.",
    "tutorial.duel.anticheat": "That's one part of HunChess AntiCheat, a system we built ourselves.",
@@ -223,8 +223,7 @@ index c79eba41..5e0bee53 100644
 +  "tutorial.duel.lit": "The red moves are an engine's. They come at the hardest moments of each game.",
 +  "tutorial.duel.one": "Very few players at this level find this move, yet this one missed easier ones.",
 +  "tutorial.duel.ten": "One game like this can be luck. Ten in a row got this player flagged automatically.",
-+  "tutorial.duel.checks": "Our system checks every online move.",
-+  "tutorial.duel.acts": "It acts on obvious cheaters by itself, without waiting for anyone.",
++  "tutorial.duel.acts": "Our system acts on obvious cheaters by itself, without waiting for anyone.",
 +  "tutorial.duel.sooner": "A report from a player helps us get to a cheater sooner.",
 +  "tutorial.duel.case.example": "Example",
 +  "tutorial.duel.case.games": "Last {n} games, 1 v 1",
@@ -243,4 +242,59 @@ index c79eba41..5e0bee53 100644
 +  "tutorial.duel.case.turned": "It turned an even game into a winning one.",
    "tutorial.duel.report": "You can help too. If something looks wrong, tap the player's name.",
    "tutorial.duel.sheet": "Report is behind the three dots on their profile, and this is what it opens.",
-   "tutorial.duel.reads": "A person reads every report. A report alone never bans anyone.",
+-  "tutorial.duel.reads": "A person reads every report. A report alone never bans anyone.",
++  "tutorial.duel.reads": "A report alone never bans anyone.",
+   "tutorial.duel.protect": "There's also Rank Protection. Tap your rank to see it.",
+   "tutorial.duel.back": "If you lose points to someone who's later banned for cheating, you get every point back.",
+   "tutorial.duel.ranks": "These are the ranks, from {low} up to {high}.",
+diff --git a/packages/app/test/tutorial-duel.test.ts b/packages/app/test/tutorial-duel.test.ts
+index f461ea7c8..87c3a6a21 100644
+--- a/packages/app/test/tutorial-duel.test.ts
++++ b/packages/app/test/tutorial-duel.test.ts
+@@ -5,7 +5,8 @@ import { move } from "@chessroyale/chess/duel";
+ import { RANKED_1V1 } from "@chessroyale/core";
+ import en from "../src/tutorial/duel/words/en.json" with { type: "json" };
+ import { fill } from "../src/i18n/index.ts";
+-import { CHEAT_PATH, DuelDemo, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
++import { CHEAT_PATH, DuelDemo, LINES, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
++import { CASE_GAMES } from "../src/tutorial/duel/case-games.ts";
+ import { TutorialClock } from "../src/tutorial/clock.ts";
+ import { DUEL_OPENING, DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
+ 
+@@ -38,11 +39,20 @@ describe("the 1 v 1 tutorial's match", () => {
+     expect(forced(applyMove(at.play.state.fen, "e2e4"), "e4e2").split(" ")[0]).toBe(at.play.state.fen.split(" ")[0]);
+   });
+ 
++  it("the engine's three choices are moves they could make, and they play the third", () => {
++    const { state, now } = at.qf3;
++    for (const uci of LINES) expect(move(state, "b", uci, now + 1), uci).toMatchObject({ ok: true });
++    expect(new Set(LINES).size).toBe(3);
++    expect(at.third.state.moves.at(-1)).toBe(LINES[2]);
++    // (The game itself goes on from before it.)
++    expect(at.bc5.state.moves).not.toContain(LINES[2]);
++  });
++
+   it("every moment is one the screens can draw, its clock standing still, and nothing is paid", () => {
+     const clock = new TutorialClock();
+     const d = new DuelDemo({ clock, you: { name: "You" }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined });
+     const phases = POINTS.map((p) => (d.show(p), d.snapshot().phase));
+-    expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(9).fill("play"), "over"]);
++    expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(10).fill("play"), "over"]);
+     d.show("play");
+     const s = d.snapshot();
+     expect(Math.ceil((s.firstMoveBy! - clock.now()) / 1000)).toBe(RANKED_1V1.firstMoveSeconds);
+@@ -65,11 +75,12 @@ describe("the 1 v 1 tutorial's steps", () => {
+       expect(line, key).not.toMatch(/[{}]/);
+       expect(line.length, `${key}: ${line}`).toBeLessThanOrEqual(92);
+     }
+-    expect(Object.keys(en).sort()).toEqual([...said].sort());
++    const page = [...new Set([...read("tutorial/duel/Case.tsx").matchAll(/\bw\("(\w+)"/g)].map((m) => m[1]!).concat(CASE_GAMES.map((g) => g.result)))].map((k) => `tutorial.duel.case.${k}`);
++    expect(Object.keys(en).sort()).toEqual([...said, ...page].sort());
+   });
+ 
+   it("everything lit or tapped is named on a real screen", () => {
+-    const src = ["screens/Duel.tsx", "components/DuelStage.tsx", "components/DuelVote.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx"].map(read).join("\n");
++    const src = ["screens/Duel.tsx", "components/DuelStage.tsx", "components/DuelVote.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx", "tutorial/duel/Case.tsx"].map(read).join("\n");
+     const names = DUEL_STEPS.flatMap((s) => [...(s.light ? [s.light].flat() : []), ...(s.only ? [s.only] : [])]);
+     for (const name of new Set(names.filter((n) => !/^square:[a-h][1-8]$/.test(n)))) {
+       const made = name.replace(/^vote-zone-.*/, "vote-zone-${z}").replace(/^duel-line-.*/, "duel-line-${l.id}");
