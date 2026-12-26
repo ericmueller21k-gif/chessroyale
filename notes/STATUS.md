@@ -1896,7 +1896,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   (Hide puzzles takes the whole area away, on the account): BUILT, in `briefs/evening-notes.patch.md` with the little boards and the words;
   tests green locally; the next free helper place reviews and pushes it (`briefs/evening-notes.md`, PR text `pr-body-evening-notes.md`).
   Pictures sent. 105 (the dungeon's simple way): session_01JuCWRuGh4E9TWfwoF2nZ9P on `claude/dungeon-simple-walk`; its blocked tiles' pictures sent.
-- **#1850** (50 v 50 tutorial: normal start, the whole scoreboard): open, pictures sent, merge on green. Its helper is done. Three more
+- **#1850** (50 v 50 tutorial: normal start, the whole scoreboard): MERGED as e19fe5d40 (2,173 passed; one retry, boss-powers:158, the known no-move position). Its helper is done. Three more
   things it could mention (brilliant finds, "not counted · opening", leaving early): ask Eric after he's played it.
 - **Next free places:** 1 evening-notes review, 2 tutorial-chest-prizes, 3 tutorial-anticheat-scene.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.

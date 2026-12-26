@@ -1,5 +1,8 @@
 # Part 1, 50 v 50: the script (Dec 23, as built; the English waits for the director's word that it's settled)
 
+**Changed Dec 26 (#1850), older lines below:** vote 2 is Normal and the game starts from move 1 (new seed 753); the clock on move 2, the power-up
+on move 14 (Qxf3); then the whole list: 17th to 5th, "up 12 places", the streak flame. Truth: `docs/decisions/2026-12-26-tutorial-normal-start.md`.
+
 **Numbers in {braces} are read from settings or from the match itself.** Each line in quotes is one text box and waits for a tap, except where the player's
 own tap goes on. "Lit" is what the light shows while the rest dims. "Only" is the one thing that glows and answers a tap.
 

@@ -1,5 +1,7 @@
 # Part 2: 1 v 1, the script (Dec 23)
 
+**Changed Dec 26 (evening-notes), older lines below:** you take Rapid, they take Bullet, it lands on Blitz 3+2; the anti-cheat words changed too.
+
 31 steps, 46 lines, about 575 words, 10 things the player does. Reading at 200 words a minute plus the taps and the moves: about 5 minutes for a slow reader, 4 to 4.5 for an ordinary one. Numbers and names in the lines come from settings (`{first}`, `{inc}`, `{rp}`, …); they're filled in here.
 
 The game is real chess but for one move: 1. e4 e5 2. Bc4 Nc6 3. Qf3 **Ra8xf3 (impossible)**, put back, 3... Bc5 4. Qxf7#. You have White.
