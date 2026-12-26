@@ -1330,7 +1330,7 @@ function DutyPanel({
             return (
               <span key={id} class={`sq-choice partner${pick ? "" : " none"}`}>
                 <i aria-hidden="true" />
-                <span>{name(id)}<BotMark client={client} id={id} />:</span> <strong>{pick ? san(pick) : t("squads.thinking")}</strong>
+                <span class="sq-choice-who"><span>{name(id)}</span><BotMark client={client} id={id} />:</span> <strong>{pick ? san(pick) : t("squads.thinking")}</strong>
                 {m.locked.includes(id) && <em title={t("squads.lockedIn")}> ✓</em>}
                 {pick && pick !== mine && !locked && (
                   <button type="button" class="sq-copy" onClick={() => client.choose(m.key, pick)} aria-label={t("squads.copyPick", { name: name(id), move: san(pick) })}>
@@ -1362,7 +1362,7 @@ function DutyPanel({
         {partner && (
           <span class={`sq-choice partner${partnerChoice ? "" : " none"}`}>
             <i aria-hidden="true" />
-            <span>{name(partner)}<BotMark client={client} id={partner} />:</span> <strong>{partnerChoice ? san(partnerChoice) : t("squads.thinking")}</strong>
+            <span class="sq-choice-who"><span>{name(partner)}</span><BotMark client={client} id={partner} />:</span> <strong>{partnerChoice ? san(partnerChoice) : t("squads.thinking")}</strong>
             {partnerLocked && <em title={t("squads.lockedIn")}> ✓</em>}
           </span>
         )}

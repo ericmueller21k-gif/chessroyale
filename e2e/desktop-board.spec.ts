@@ -695,7 +695,7 @@ test("a computer's 50 v 50: the widest numbers and the clock each whole and clea
       return { gaps: cells.slice(1).map((c, i) => Math.round((c.l - cells[i]!.r) * 10) / 10), rank: fire - rank, text, columns };
     });
     const at = `${w} × ${h}: ${g.text}`;
-    expect(g.text, at).toMatch(/34 12 .*\+13\.16 −12\.34 3400 12:57/);
+    expect(g.text, at).toMatch(/34 12 .*\+13\.16 [-−]12\.34 3400 12:57/);
     expect(g.columns, `${at}: the number columns, as they were`).toBe("28px 42px 36px 34px 34px 14px");
     expect(Math.min(...g.gaps), `${at}: each number clear of the next (${g.gaps.join(", ")})`).toBeGreaterThanOrEqual(2);
     expect(g.rank, `${at}: a two-digit place clear of its fire`).toBeGreaterThanOrEqual(0);

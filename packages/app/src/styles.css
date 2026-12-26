@@ -23025,7 +23025,19 @@ button.sq-tiny {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (A long name gives way, never its robot, the pick or Copy.) */
+.sq-choice-who {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.sq-choice-who > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .sq-choice .sq-bot-mark {
+  flex: none;
   margin-left: 3px;
 }
 .sq-choice i {
