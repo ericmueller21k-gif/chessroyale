@@ -6,6 +6,8 @@ Eric, Dec 26: "when it does the 1v1 tutorial and it explains anti-cheat ... it s
 - "A real person reviews the case before anyone is banned" stays true everywhere it's written (the landing page, the Handbook, the terms) and may be said in fewer words here. Don't write that anyone is banned automatically.
 - What the system does by itself may be said: it checks every online move, flags by itself, and acts on obvious cheaters by itself without waiting for anyone. Go no further into how it acts, and give no number, bar or threshold that isn't already in the Handbook. The terms already say what they need to.
 
+**Agreed with Eric (Dec 26: "Yeah, I think your phrasing is cleaner"):** the line is "Our system checks every move and acts on obvious cheaters by itself, without waiting for anyone." Bans stay with a person. (Check "every move" against the code: today's own line says every online move.)
+
 **The scene** replaces today's lines `anticheat` to `person` (not the report sheet or Rank Protection, which follow it):
 1. "Let's step away from the game for a second." The dark comes in and goes (the kit's own skip-ahead transition), and a page of its own shows: an example player's case, as our reviewers would see it, marked **Example** and with a name no account can have.
 2. Ten games in a row, small, each with its moves as a strip: ordinary moves quiet, the engine's moves lit. They sit at each game's hardest moments.
