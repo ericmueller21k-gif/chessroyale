@@ -14,12 +14,12 @@ import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
-import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
 import { closeTutorial, openTutorial, type Opened, type TutorialId } from "./open.ts";
-import { Opening, type OpeningLook } from "./Opening.tsx";
+import { Opening, openingPawn, pawnSquare, type OpeningLook, type OpeningPawn } from "./Opening.tsx";
 import { PARTS } from "./parts.ts";
 import { keepPlace, placeIn, setVoiceOff, tellButtons, toldButtons, voiceOff } from "./place.ts";
 import { finishedTutorials, tutorialFinished, tutorialStarted } from "./progress.ts";
@@ -38,9 +38,11 @@ import "./tutorial.css";
  */
 // (Each part's demo is its own type; the kit only carries it.)
 type AnyPart = TutorialPart<unknown>;
+/** A part with everything it shows first loaded, your own pawn too. */
+type Ready = { part: AnyPart; you: OpeningPawn };
 
 export function TutorialStage({ part, at }: Opened) {
-  const [ready, setReady] = useState<AnyPart | null>(null);
+  const [ready, setReady] = useState<Ready | null>(null);
   const [failed, setFailed] = useState(false);
   const [broken] = useErrorBoundary((e) => {
     captureError("render", e);
@@ -50,8 +52,8 @@ export function TutorialStage({ part, at }: Opened) {
     try {
       const [p] = await Promise.all([PARTS[part](), document.fonts?.ready]);
       await loadWords(p.words ?? [part]);
-      await p.load?.();
-      return p as AnyPart;
+      const [you] = await Promise.all([openingPawn(p.asInTown), p.load?.()]);
+      return { part: p as AnyPart, you };
     } catch {
       return null;
     }
@@ -75,7 +77,7 @@ export function TutorialStage({ part, at }: Opened) {
   return (
     <>
       <BackHeld onBack={() => back.current()} />
-      {ready ? <Running part={ready} at={at} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
+      {ready ? <Running part={ready.part} you={ready.you} at={at} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
     </>
   );
 }
@@ -129,7 +131,7 @@ const BOARD_SPARED = 0.3;
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
 const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
 
-function Running({ part, at, back }: { part: AnyPart; at: string | null; /** What the back gesture does now. */ back: { current: () => void } }) {
+function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at: string | null; /** What the back gesture does now. */ back: { current: () => void } }) {
   const beam = part.id === TUTORIAL.parts[0] ? BEAM : SHORT_BEAM;
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   const stage = useRef<HTMLDivElement>(null);
@@ -164,6 +166,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
       reduced,
       clock,
       wait,
+      ahead: () => runner.fast,
       redraw: () => gone || redraw(),
       onLeave: (fn) => void (gone ? fn() : leaving.push(fn)),
       pawn: {
@@ -173,12 +176,13 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
         },
         async flyTo(target, ms = 800) {
           const el = pawnEl.current;
-          const to = over.current ? boxesOf(target, over.current)[0] : undefined;
-          if (el && to && !runner.fast) {
-            const w = el.offsetWidth;
-            const x = to.left + to.width / 2 - (el.offsetLeft + w / 2);
-            const y = to.top + to.height / 2 - (el.offsetTop + el.offsetHeight / 2);
-            el.animate([{ transform: "none" }, { transform: `translate(${x}px, ${y}px) scale(${to.width / w})` }], { duration: reduced ? 0 : ms, easing: "cubic-bezier(0.45, 0, 0.2, 1)", fill: "forwards" });
+          const there = named(target)[0];
+          if (el && there && !runner.fast) {
+            // (Pawn onto pawn, whatever each picture holds round it.)
+            const [a, b] = [pawnSquare(el), pawnSquare(there)];
+            const s = b.width / a.width;
+            el.style.transformOrigin = `${a.x - el.getBoundingClientRect().left}px ${a.y - el.getBoundingClientRect().top}px`;
+            el.animate([{ transform: "none" }, { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${s})` }], { duration: reduced ? 0 : ms, easing: "cubic-bezier(0.45, 0, 0.2, 1)", fill: "forwards" });
             await wait(reduced ? 0 : ms);
           }
           ctx.pawn.off();
@@ -396,7 +400,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
             if (!asking && !done) tap(inGlow(e));
           }}
         >
-          <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
+          <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} you={you} pawn={pawnUp.current} pawnRef={pawnEl} />
           {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} spare={BOARD_SPARED} dark={DARK} glide={gliding} />}
           {!done && lit.length > 0 && <Edge lit={lit} tapped={cur?.step.only && cur.line.last ? target : null} glide={gliding} W={over.current!.clientWidth} H={over.current!.clientHeight} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}

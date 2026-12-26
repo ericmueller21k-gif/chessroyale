@@ -78,6 +78,8 @@ export interface YouFigure {
   /** An item that plays in the town (Nov 27): its loop's frame at `now`, a patch over the dressed still (render.ts `loopAt`), or null. */
   loop: (now: number) => HTMLCanvasElement | null;
 }
+/** Done once your ride's or outfit's pictures are made (or didn't come: then you're drawn on foot), for a screen that waits for them. */
+export const riderReady = (you: YouFigure): Promise<void> => new Promise((ok) => (you.rider ? you.rider.settled(ok) : ok()));
 /**
  * Your figure made for a screen besides the town (the token maze): `ready` with your dressed pawn and your rider (its frames composed
  * in one go, rides.ts `hurry`; drawn from the frame they're ready), `done` gives your share of the rider back as the screen goes. A

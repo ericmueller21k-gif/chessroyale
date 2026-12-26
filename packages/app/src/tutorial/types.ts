@@ -19,6 +19,8 @@ export interface TutorialPart<D> {
    * or takes it off (`ctx.pawn.off`). Without this it fades as the lights come up.
    */
   keepPawn?: boolean;
+  /** The screen under the opening draws you as the town does: in your own pawn color, on your ride. Without this, as a match does: White, on foot. */
+  asInTown?: boolean;
   /** Played or skipped, the part just closes, with no end card (the locker walk: nothing comes after it). */
   plainEnd?: boolean;
   /** The scripted match behind the part. */
@@ -53,7 +55,7 @@ export interface Step<D> {
 
 /** Your pawn, as the opening leaves it in the middle of the screen. */
 export interface StagePawn {
-  /** Glides and shrinks into the box of a `data-tut` name or a square, then goes, for the part's own pawn to stand there. */
+  /** Glides and shrinks onto the pawn in a `data-tut` name (or into its box, if none is drawn in it), then goes, for the part's own pawn to stand there. */
   flyTo(target: string, ms?: number): Promise<void>;
   off(): void;
 }
@@ -71,6 +73,8 @@ export interface TutorialContext {
   pawn: StagePawn;
   /** Time in a `before` or an `after`. Over at once when the runner is going ahead to `&at=<step>`; never over once the part is left. */
   wait(ms: number): Promise<void>;
+  /** The runner is going ahead to a later step (a return, `&at=`): nothing plays, a step only leaves things as its end does. */
+  ahead(): boolean;
   /** Draws the part's View again: call it after changing the demo. */
   redraw(): void;
   /**

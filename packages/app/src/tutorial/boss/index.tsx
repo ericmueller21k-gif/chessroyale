@@ -46,4 +46,4 @@ const fight: TutorialPiece<HollowFight> = {
 };
 
 /** The Boss Battle tutorial: the walk through the town to his home (town/), then the battle. With no WebGL there's no town: just the battle. */
-export const part = inARow("boss", [town, fight], { opening: TOWN_OPENING, keepPawn: true });
+export const part = inARow("boss", [town, fight], { opening: TOWN_OPENING, keepPawn: true, asInTown: true });

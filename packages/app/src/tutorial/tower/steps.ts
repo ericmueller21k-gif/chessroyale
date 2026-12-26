@@ -1,5 +1,4 @@
 import { BATTLE_TOWER, BOSS_CLOCK, TOWER_PARTY, TOWER_SHOP } from "@chessroyale/core";
-import { deviceNow } from "../../device-time.ts";
 import { TheChampion } from "../../champion-on.ts";
 import type { Step, TutorialContext } from "../types.ts";
 import { FLOOR, HELD, MATE_PLY, PAID, SETTINGS, YOURS, climb } from "./facts.ts";
@@ -126,19 +125,13 @@ const LIST: readonly TowerStep[] = [
   { id: "end", say: k("end"), end: lobby(true) },
 ];
 
-/** `ctx.wait` is over at once while the runner goes ahead to `&at=`, and only then. */
-async function goingAhead(d: TowerDemo): Promise<boolean> {
-  const t = deviceNow();
-  await d.ctx.wait(40);
-  return deviceNow() - t < 20;
-}
-
-/** Going ahead to `&at=` plays nothing: the scene is set once, as the step before the one asked for leaves it. */
+/** Going ahead (a return, `&at=`) plays nothing: the scene is set once, as the step before the one asked for leaves it. */
 let ahead: Scene | null = null;
 export const steps: readonly Step<TowerDemo>[] = LIST.map(({ end, ...s }) => ({
   ...s,
   before: async (d) => {
-    if (await goingAhead(d)) return void (ahead = end);
+    await d.ctx.wait(0);
+    if (d.ctx.ahead()) return void (ahead = end);
     const from = ahead;
     ahead = null;
     if (from && !s.skipAhead) await from(d);

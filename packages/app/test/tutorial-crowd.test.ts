@@ -21,7 +21,7 @@ describe("the 50 v 50's tutorial", () => {
   let demo: CrowdDemo;
 
   beforeAll(async () => {
-    const ctx: TutorialContext = { you: { name: "You" }, reduced: false, clock: new TutorialClock(), pawn: { flyTo: async () => undefined, off: () => undefined }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined };
+    const ctx: TutorialContext = { you: { name: "You" }, reduced: false, clock: new TutorialClock(), pawn: { flyTo: async () => undefined, off: () => undefined }, wait: async () => undefined, ahead: () => false, redraw: () => undefined, onLeave: () => undefined };
     // (`bringUp` looks for the end screen, which isn't drawn here.)
     Object.assign(globalThis, { document: globalThis.document ?? { querySelector: () => null } });
     demo = part.open(ctx);

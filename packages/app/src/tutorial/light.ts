@@ -12,7 +12,7 @@ const drawn = (el: Element): boolean => {
   // (The app under the tutorial is hidden, not gone: its own copy of a screen never counts.)
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
 };
-const named = (name: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-tut~="${CSS.escape(name)}"]`)].filter(drawn);
+export const named = (name: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-tut~="${CSS.escape(name)}"]`)].filter(drawn);
 
 /**
  * The room the light leaves round what it lights (px each side), so it never ends right at a word. None for what has its own edge: a button, a

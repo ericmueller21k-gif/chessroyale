@@ -40,6 +40,7 @@ function open(busy = false) {
       if (run?.fast && !busy) return Promise.resolve();
       return new Promise<void>((r) => setTimeout(() => r(run?.fast ? void vi.setSystemTime(Date.now() + 60) : undefined), run?.fast ? 1 : ms));
     },
+    ahead: () => !!run?.fast,
     onLeave: (f: () => void) => leaving.push(f),
   } as unknown as TutorialContext;
   fight = new HollowFight(ctx, (demo) => new SoloMatch([], "Ann", SETTINGS, false, false, demo));

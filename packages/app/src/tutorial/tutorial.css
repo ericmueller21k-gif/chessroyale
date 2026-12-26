@@ -356,6 +356,14 @@ html.tut-on clipPath * {
   color: #fff;
   opacity: 0;
 }
+/* (Squads: your seat is empty until your pawn from the beam lands in it.) */
+.tut-root[data-tutorial="squads"]:is([data-step="opening"], [data-step="lights"], [data-step="squad"][data-state="scene"]) [data-tut="sq-seat"] .avatar {
+  visibility: hidden;
+}
+/* (Over a hat that rises past your pawn's square.) */
+.tut-name.tall {
+  top: calc(50% - var(--you) * 0.6 - 34px);
+}
 .tut-opening.beam .tut-beam,
 .tut-opening.beam .tut-pool {
   animation: tut-beam 620ms steps(1) forwards;

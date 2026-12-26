@@ -19,7 +19,7 @@ interface Row {
  * A part made of pieces played one after the other (the boss part: the walk through the town, then the battle). The next piece opens in the
  * skip-ahead's dark, once the one before is closed (its `onLeave`), so the two are never on the screen or running together.
  */
-export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], more: Pick<TutorialPart<unknown>, "opening" | "keepPawn"> = {}): TutorialPart<Row> {
+export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], more: Pick<TutorialPart<unknown>, "opening" | "keepPawn" | "asInTown"> = {}): TutorialPart<Row> {
   return {
     ...more,
     id,
