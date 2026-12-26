@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asSignedIn, bossAloneFromHome, endGaps, oneXpDay, pickMode, playAsGuest, leaveQueue, submitMove, test } from "./helpers.ts";
+import { asSignedIn, bossAloneFromHome, endGaps, oneXpDay, openPlayWithFriends, pickMode, playAsGuest, leaveQueue, submitMove, test } from "./helpers.ts";
 import { SIGN_UP_PROMPT } from "@chessroyale/core";
 
 /**
@@ -362,6 +362,32 @@ test.describe("the day's first home visit", () => {
     await leaveQueue(page);
     await page.unroute("**/api/quests");
     await page.reload();
+    await expect(dialog(page)).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("not by itself over Play with friends (Dec 26): the answer coming in while its window is open keeps the day due for the next home visit", async ({ page }) => {
+    await page.goto("/");
+    await expect(entry(page)).toBeEnabled({ timeout: 20_000 });
+    await asSignedIn(page);
+    // (A slow network: the quests' answer held until the window is open.)
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/quests", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.reload();
+    await openPlayWithFriends(page);
+    const came = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
+    release();
+    await came;
+    await page.waitForTimeout(1_000);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Play with friends" })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("hunchess.quests.seenDay"))).toBeNull();
+    // (The next home visit: it opens.)
+    await page.unroute("**/api/quests");
+    await page.goto("/");
     await expect(dialog(page)).toBeVisible({ timeout: 20_000 });
   });
 });

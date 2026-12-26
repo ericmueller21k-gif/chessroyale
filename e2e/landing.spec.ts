@@ -645,6 +645,60 @@ test("the sign-up box (Eric, Dec 24): at every key size Play, the age and terms 
   await expect(button("Continue with Google")).toBeEnabled();
 });
 
+test("a friend's invite link (Dec 26): at every key size and 320 x 568 the page is no wider than the window, the heading is whole at 14 px or more, and changing the form moves nothing", async ({ page }) => {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  await page.route("**/api/lobby/WWMWW", (r) => r.fulfill({ json: { open: true, phase: "waiting" } }));
+  // (The longest heading the translations have, French's for a code: on main before the languages are.)
+  const LONGEST = "Connectez-vous par code pour rejoindre le salon WWMWW";
+  const mobile = test.info().project.name === "phone";
+  for (const { width, height } of [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [{ width: 320, height: 568 }] : [])]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/lobby/WWMWW");
+    const title = page.locator(".signin-title");
+    await expect(title).toHaveText("Create your account to join lobby WWMWW");
+    await page.evaluate(() => document.fonts.ready);
+    const read = () =>
+      page.evaluate(() => {
+        const title = document.querySelector(".signin-title")!;
+        const words = document.createRange();
+        words.selectNodeContents(title);
+        const [box, text] = [title.getBoundingClientRect(), words.getBoundingClientRect()];
+        const parts = [...document.querySelectorAll(".signin-box > *, .lp-guest-link")].map((e) => e.getBoundingClientRect());
+        return {
+          wide: Math.max(document.documentElement.scrollWidth, ...parts.map((r) => r.right)) - innerWidth,
+          left: Math.min(...parts.map((r) => r.left)),
+          past: Math.max(box.left - text.left, text.right - box.right, box.top - text.top, text.bottom - box.bottom),
+          font: parseFloat(getComputedStyle(title).fontSize),
+          button: document.querySelector(".signin-box > .btn-primary")!.getBoundingClientRect().top + scrollY,
+        };
+      });
+    const first = await read();
+    const holds = async (what: string) => {
+      const now = await read();
+      const at = `${width}x${height}, ${what}: ${JSON.stringify(now)}`;
+      expect(now.wide, at).toBeLessThanOrEqual(0.5);
+      expect(now.left, at).toBeGreaterThanOrEqual(0);
+      expect(now.past, at).toBeLessThanOrEqual(1);
+      expect(now.font, at).toBeGreaterThanOrEqual(14);
+      expect(Math.abs(now.button - first.button), at).toBeLessThanOrEqual(2);
+    };
+    await holds("signing up");
+    await page.getByRole("button", { name: SIGN_UP_LINES.have, exact: true }).click();
+    await expect(title).toHaveText("Sign in to join lobby WWMWW");
+    await holds("signing in");
+    await page.locator(".landing-signin").getByRole("button", { name: "Email me a code", exact: true }).click();
+    await expect(title).toHaveText("Sign in with a code to join lobby WWMWW");
+    await holds("by code");
+    // (Measured again as after a window's resize.)
+    await title.evaluate((e, words) => {
+      e.textContent = words;
+      dispatchEvent(new Event("resize"));
+    }, LONGEST);
+    await page.waitForTimeout(300);
+    await holds("the longest words");
+  }
+});
+
 test("a slow connection (the review of #1225, S3): a clip that hasn't started when its slide's time is up is dropped, and the slides after it show stills without starting another download; a tap on a dot asks again", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(90_000);
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));

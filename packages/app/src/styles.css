@@ -4904,9 +4904,30 @@ button.history-label {
   font-size: 13px;
   line-height: 16px;
 }
+/* (One line as wide as the box, never wider than it (its words don't widen what holds it); one too long gets smaller, then two lines: Fit.tsx useFitLines.) */
 .signin-title {
+  width: 0;
+  min-width: 100%;
   margin: 0;
   font-size: 16px;
+  white-space: nowrap;
+}
+.signin-title.fit-two {
+  line-height: 16px;
+  white-space: normal;
+  text-wrap: balance;
+}
+/* (An invite's: room for two lines in every view, taken from the gaps around it, so the form is where it is without an invite.) */
+.lp-invite .signin-title {
+  display: grid;
+  align-content: center;
+  height: 32px;
+  margin-block: -5px 3px;
+}
+@media (min-width: 900px) {
+  .lp-invite .signin-title {
+    margin-block: -6px 0;
+  }
 }
 .profile-actions {
   display: flex;

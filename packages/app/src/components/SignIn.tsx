@@ -8,7 +8,7 @@ import { restLine } from "../rest-words.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { useServerStatus } from "../status.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
-import { Fit } from "./Fit.tsx";
+import { Fit, useFitLines } from "./Fit.tsx";
 import { TurnstileCheck, codeCheck, type SignInMsg } from "./TurnstileCheck.tsx";
 
 const GoogleG = () => (
@@ -150,6 +150,9 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
           : lobby
             ? "signin.up.joinCode"
             : "signin.up.codeTitle";
+  // (In any language: smaller where the box is too narrow for it, and under 14 px two lines. Dec 26: with a lobby's code it was wider than a phone.)
+  const title = t(heading, { code: lobby ?? "" });
+  useFitLines(box, title, 14);
   const waitsForCheck = !!siteKey && !check;
   // (A password signs in without the check, but passing it allows more wrong tries an hour (server api.ts), so it shows once one is refused, until they type again.)
   const forCode = codeCheck(code, msg);
@@ -169,8 +172,8 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
         submit();
       }}
     >
-      <Heading class="signin-title">
-        <Fit k={heading} vars={{ code: lobby ?? "" }} />
+      <Heading class="signin-title" data-fit="two">
+        {title}
       </Heading>
       {google && view !== "claim" && (
         <button type="button" class="btn btn-google" disabled={paused} onClick={() => signInWithGoogle(next)}>
