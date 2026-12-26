@@ -78,7 +78,7 @@ sets `RESIDENTS_HOST_IMAGE` to `"1"` (until then the cron never touches the host
   at …") and `residents:`; `GET /api/admin/residents` shows `host` (the cron's plan) and the program's last heartbeat (`beat`: its
   commit, the live version it follows, who's online). If Access turns the token away, the program stops with "Access turned the
   service token away" and the container ends (exit 78); each cron run starts a fresh one with the Worker's current secret, so check
-  the token is in the hunchess.com application's Service Auth policy, and that the secret is the token's.
+  the token is in the Service Auth policy of the application that covers `api/admin/residents` (today the whole site's), and that the secret is the token's.
 - **Size and cost (standard-2: 1 vCPU, 6 GiB, 12 GB):** measured in Docker with 40 residents online (18 games at once): CPU 0.25
   vCPU on average, 0.43 at peaks, memory at most 0.6 GiB. standard-1's ½ vCPU would run near its limit when the waves peak
   (about 54 online), and custom sizes can't be checked from here. Memory $38.70, CPU about $11 (billed on use), disk $2.10, egress
@@ -163,15 +163,23 @@ Today Cloudflare Access (Zero Trust) guards the whole site. At launch, when it c
 (the accounts audit, Dec 3; docs/decisions/2026-12-03-admin-hardening.md), so an admin page needs Access's sign-in as well as an admin's
 own session (`ADMIN_EMAILS`, signed in within the last 12 hours). Zero Trust's Free plan covers up to 50 users; nothing to buy.
 
-1. Zero Trust dashboard → **Access** → **Applications** → **Add an application** → **Self-hosted**. Name: `HunChess admin`. Session
-   duration: **12 hours**. Public hostnames, one row each: `hunchess.com` path `admin/*`; `hunchess.com` path `api/admin/*`; the same two
-   for `www.hunchess.com`.
-2. **Policies** → **Add a policy**: name `Admins`, action **Allow**, include **Emails**: the same addresses as `ADMIN_EMAILS`. Add a
-   second policy: name `Scripts`, action **Service Auth**, include **Service Token**: the ops scripts' token. Save.
-3. Keep (or make) the health path's own application (ROADMAP.md, "Launch readiness"), with three rows for `hunchess.com`:
-   `api/admin/health`, `api/admin/residents` and `api/admin/residents/*`. Its **Service Auth** policy includes both the ops scripts' token
-   and the residents' token. Give its **Application Audience (AUD) tag** to a session for `ACCESS_AUD` in `wrangler.jsonc`. The Worker takes
-   service tokens from this one application only, so if the residents' paths are left out, fair play's checks stop.
+The order matters. A path's own application takes that path away from the whole site's, and the Worker takes service tokens from one
+application only, the one `ACCESS_AUD` names. Done in another order, the residents' host is turned away and fair play's checks stop.
+
+1. **The scripts' application first, with a session at hand.** Zero Trust dashboard → **Access** → **Applications** → **Add an
+   application** → **Self-hosted**. Name: `HunChess scripts`. Public hostnames, three rows for `hunchess.com`: path `api/admin/health`, path
+   `api/admin/residents` and path `api/admin/residents/*`. One policy: action **Service Auth**, include **Service Token**: the ops scripts'
+   token and the residents' token. Save, and give its **Application Audience (AUD) tag** to the session, which deploys it as
+   `ACCESS_AUD` in `wrangler.jsonc` straight away. From the save until that deploy is live, the health report is refused and the checks
+   wait. Keep that to minutes: a check still waiting after 24 hours is lost. Then open `hunchess.com/admin/ops` (still behind the whole
+   site's application, so you sign in as today) and wait for the "Residents' host" line to show a heartbeat from after the deploy. It can take
+   about 20 minutes, because a host that was turned away is started again by the 15-minute schedule. Go on only once it's there.
+2. **The admin pages' application.** Add another **Self-hosted** application. Name: `HunChess admin`. Session duration: **12 hours**. Public
+   hostnames, one row each: `hunchess.com` path `admin/*`; `hunchess.com` path `api/admin/*`; the same two for `www.hunchess.com`. The three
+   paths of step 1 are more specific, so they stay with `HunChess scripts`.
+3. Its policies: name `Admins`, action **Allow**, include **Emails**: the same addresses as `ADMIN_EMAILS`. And name `Scripts`, action
+   **Service Auth**, include **Service Token**: the ops scripts' token (the automated reviewer's calls pass Access with it). Save. Open
+   `/admin/ops` once more: you can sign in, and the heartbeat is still fresh.
 4. Only then take Access off the rest of the site. Check: a private window on `hunchess.com/admin/ops` shows Access's sign-in;
    `hunchess.com` itself doesn't. Before launch, flip `LAUNCH.launched` in settings.ts in the launch PR: its test fails while a test
    token is still set in wrangler.jsonc (and check the dashboard's variables by eye: the test can't see them).

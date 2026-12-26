@@ -124,6 +124,8 @@ export type ResidentBeat = Record<string, unknown>;
 export interface ResidentBeatAnswer {
   ok: true;
   at: number;
+  /** Residents play (RESIDENTS_PLAY): a program that only checks starts over once they do. */
+  play: boolean;
 }
 
 /** What detection would have done about a resident's match, had it been anyone's (fairplay.ts): stored as `fairplay_matches.would`. */
@@ -482,7 +484,7 @@ export async function handleResidents(
     // (Too big by its own word: refused before the body is read.)
     if (Number(request.headers.get("content-length") ?? 0) > BEAT_MAX_BYTES) return json({ message: `a heartbeat is at most ${BEAT_MAX_BYTES} bytes` }, 413);
     const r = await keepBeat(sql, await request.text(), who, now);
-    return "error" in r ? json({ message: r.error }, r.status) : json(r satisfies ResidentBeatAnswer);
+    return "error" in r ? json({ message: r.error }, r.status) : json({ ...r, play: residentsPlay(env) } satisfies ResidentBeatAnswer);
   }
   // (Residents don't play: none is made and none is signed in, for any caller.)
   if (!residentsPlay(env)) return residentsPausedResponse();

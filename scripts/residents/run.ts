@@ -28,14 +28,17 @@
  * route's answer). "0": no account is made or signed in, nobody queues, the residents' own Maia never loads, and only fair play's check
  * loops run (judge.ts, human.ts with the deep check, replay.ts), with the heartbeat (`play: false`). Switched to "0" while residents
  * play, the server refuses them all as in a pause: the program ends their games and exits, and the host's next start only checks. The
- * other way, the deploy that turns it on is a new version (--follow-deploys), so the next start plays.
+ * other way, the heartbeat's answer says they play again (at most RESIDENTS.beatSeconds later) and a program that only checks exits with
+ * 75, so the host starts it over and it plays. (Not left to the new version alone: a program already on that commit, started while the
+ * old server was still live, sees no new version.)
  *
  * Stopping: SIGTERM or Ctrl-C stops every resident cleanly (out of the queue, a game in progress resigned), sends a last heartbeat
  * and exits; a second one exits at once. The kill switch PAUSE_RESIDENTS is the server's: while it's on the program won't start, and
  * when it comes on (any answer "Residents are paused.", or a socket refused and the route saying so) every resident stops and the
  * program exits.
  *
- * Exit codes (lifecycle.ts; the host's start.sh acts on them): 0 stopped, 75 a new version is live and its games are done, 78 Access
+ * Exit codes (lifecycle.ts; the host's start.sh acts on them): 0 stopped, 75 a new version is live and its games are done (or residents
+ * play again), 78 Access
  * turned the service token away (at the start or later), 1 anything else (another program playing, Maia, no answer, …).
  *
  * Logs: one line per event on stdout (never a cookie or token), and a summary every RESIDENTS.summaryMinutes.
@@ -278,7 +281,9 @@ async function beat(last = false): Promise<void> {
   const r = await admin.request("POST", "/api/admin/residents/beat", { admin: true, body });
   if (isPausedAnswer(r)) return world.paused("POST /api/admin/residents/beat");
   if (r.status === 200) lastBeatOk = Date.now();
-  else world.stats.error(`beat-${r.status}`);
+  // (Turned back on while this program only checks: start over, as it reads the switch only at its start.)
+  if (r.status === 200 && !play && !last && r.body?.play === true) return void shutdown("residents play again (RESIDENTS_PLAY)", NEW_VERSION_EXIT);
+  if (r.status !== 200) world.stats.error(`beat-${r.status}`);
 }
 
 function summary(): string {

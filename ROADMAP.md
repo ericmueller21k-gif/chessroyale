@@ -140,7 +140,7 @@ decisions. In this order:
   usage notifications).
 - A read-only monitoring token for the AI sessions (Cloudflare API: Account Analytics and Workers Observability read).
 - At launch, when Access comes off the rest of the site: keep an Access application on the health path
-  (`hunchess.com/api/admin/health`, and `hunchess.com/api/admin/residents` for the host's checks: DEPLOY.md) with the service-token policy, and give its AUD tag to a session for
+  (`hunchess.com/api/admin/health`, and `hunchess.com/api/admin/residents` for the host's checks: DEPLOY.md has the order to do it in) with the service-token policy, and give its AUD tag to a session for
   `ACCESS_AUD` in `wrangler.jsonc` (today's is the whole site's application). Without it, `npm run ops:report` is
   refused, and only admins signed in can read the view. The view is pinned to the ops scripts' token by
   `OPS_ACCESS_CLIENT_ID` in `wrangler.jsonc` `vars` (since Nov 25; a client ID, not a secret): never add a Worker secret

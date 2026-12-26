@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
 import { COUNTRY_CODES, RESIDENTS, botRatingOf, mulberry32, residentCountry } from "@chessroyale/core";
 import { ICONS, cleanName } from "../src/accounts.ts";
 import { lineBandOf, nextInLine, profileOf, profilesFor, stockfishShare } from "../../../scripts/residents/profiles.ts";
@@ -9,8 +13,9 @@ import { chooseZone, gamePlan, material, materialEdge, shouldResign, thinkMs } f
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "../../../scripts/residents/lifecycle.ts";
 import { maiaEnv } from "../../sim/src/maia-process.ts";
 
-// The residents' program (scripts/residents; docs/areas/ops.md "Residents"): its names, profiles, schedule and play rules. The program's
-// network side is proven by a run against a local server (the PR's proof), not here.
+// The residents' program (scripts/residents; docs/areas/ops.md "Residents"): its names, profiles, schedule and play rules, and the
+// program itself started with RESIDENTS_PLAY "0" against a stand-in server. Residents playing over the network are proven by a run
+// against a local server (the PR's proof), not here.
 
 const names = JSON.parse(readFileSync(new URL("../../../scripts/residents/names.json", import.meta.url), "utf8")) as string[];
 const profiles = profilesFor(names, RESIDENTS.accounts);
@@ -342,4 +347,61 @@ describe("the program on the host (lifecycle.ts)", () => {
     const env = maiaEnv({ PATH: "/usr/bin", HOME: "/home/node", CF_ACCESS_CLIENT_ID: "id.access", CF_ACCESS_CLIENT_SECRET: "not-real", CF_ACCESS_CLIENT_SECRET2: "x", CLOUDFLARE_API_TOKEN: "y" });
     expect(env).toEqual({ PATH: "/usr/bin", HOME: "/home/node", CF_ACCESS_CLIENT_ID: "id.access" });
   });
+});
+
+describe("the program, started with RESIDENTS_PLAY 0", () => {
+  /** Runs it as the host does against a stand-in server whose heartbeat answers `play`: every request, and its exit code. `stop`: SIGTERM once all three check lists were asked for. */
+  async function run(beatSays: boolean, stop: boolean) {
+    const asked: string[] = [];
+    const beats: Record<string, unknown>[] = [];
+    const server = createServer((req, res) => {
+      const path = req.url!.split("?")[0]!;
+      asked.push(`${req.method} ${path}`);
+      let body = "";
+      req.on("data", (b: Buffer) => (body += b.toString()));
+      req.on("end", () => {
+        const at = path.replace("/api/admin/residents", "");
+        if (at === "/beat") beats.push(JSON.parse(body) as Record<string, unknown>);
+        const answer = at === "" ? { paused: false, play: false, beat: null } : at === "/beat" ? { ok: true, at: 1, play: beatSays } : at === "/version.json" ? { version: "aaaaaaaaaaaa" } : { games: [], sides: [], jobs: [] };
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(answer));
+        if (stop && ["/judge", "/human", "/replay"].every((p) => asked.includes(`GET /api/admin/residents${p}`))) child.kill("SIGTERM");
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const root = fileURLToPath(new URL("../../../", import.meta.url));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const child = spawn(process.execPath, ["--import", "tsx", "scripts/residents/run.ts", "--base", base, "--follow-deploys"], {
+      cwd: root,
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, E2E_SQL_KEY: "not-real", RESIDENTS_COMMIT: "a".repeat(40) },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    child.stdout.on("data", (b: Buffer) => (out += b.toString()));
+    child.stderr.on("data", (b: Buffer) => (out += b.toString()));
+    const limit = setTimeout(() => child.kill("SIGKILL"), 40_000);
+    const code = await new Promise<number | null>((r) => child.on("close", r));
+    clearTimeout(limit);
+    server.close();
+    return { asked, beats, code, out };
+  }
+
+  it("asks for every check, makes and signs in nobody, and its heartbeats say so; SIGTERM ends it cleanly", async () => {
+    const { asked, beats, code, out } = await run(false, true);
+    expect(code, out).toBe(0);
+    expect(out).toContain("only checking games (RESIDENTS_PLAY is 0 on the server): no resident signs in");
+    expect(asked).toEqual(expect.arrayContaining(["GET /api/admin/residents/judge", "GET /api/admin/residents/human", "GET /api/admin/residents/replay"]));
+    // (Nothing but the residents' admin routes and the live version: no account made or signed in, no queue, no game.)
+    for (const a of asked) expect(a).toMatch(/^(GET \/version\.json|GET \/api\/admin\/residents(\/(judge|human|deep|replay))?|POST \/api\/admin\/residents\/beat)$/);
+    for (const b of beats) expect(b).toMatchObject({ play: false, accounts: 0, signedIn: 0, targetOnline: 0, online: 0, maia: null });
+    expect(beats.map((b) => b.stopped)).toEqual([...beats.slice(1).map(() => false), true]);
+  }, 60_000);
+
+  it("the heartbeat's answer says residents play again: it ends as for a new version (75), so the host starts it over", async () => {
+    const { asked, beats, code, out } = await run(true, false);
+    expect(code, out).toBe(75);
+    expect(out).toContain("stopping (residents play again (RESIDENTS_PLAY))");
+    expect(beats.at(-1)).toMatchObject({ play: false, stopped: true });
+    expect(asked).not.toContain("POST /api/admin/residents");
+  }, 60_000);
 });

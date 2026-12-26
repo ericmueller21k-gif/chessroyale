@@ -253,7 +253,8 @@ describe("residents: the report and the heartbeat", () => {
       b.id,
       T0,
     );
-    expect((await call("POST", {}, { pool: 3, errors: { judgeLate: 2 } }, { access: RESIDENTS_CLIENT, path: "/beat" }))!.status).toBe(200);
+    const beat = (await call("POST", {}, { pool: 3, errors: { judgeLate: 2 } }, { access: RESIDENTS_CLIENT, path: "/beat" }))!;
+    expect([beat.status, await beat.json()]).toEqual([200, { ok: true, at: T0, play: true }]);
     const report = (await (await call("GET", {}, undefined, { access: RESIDENTS_CLIENT }))!.json()) as ResidentsReport;
     expect(report.paused).toBe(false);
     expect(report.beat).toEqual({ at: T0, by: "access:residents", beat: { pool: 3, errors: { judgeLate: 2 } } });
@@ -454,7 +455,8 @@ describe("residents: they don't play, RESIDENTS_PLAY 0 (the host only checks gam
       // (The check's own answer to an empty body, never the switch's 503.)
       expect((await call("POST", {}, {}, { access: RESIDENTS_CLIENT, path }))!.status, path).toBe(400);
     }
-    expect((await call("POST", {}, { play: false }, { access: RESIDENTS_CLIENT, path: "/beat" }))!.status).toBe(200);
+    const beat = (await call("POST", {}, { play: false }, { access: RESIDENTS_CLIENT, path: "/beat" }))!;
+    expect([beat.status, await beat.json()]).toEqual([200, { ok: true, at: T0, play: false }]);
     const report = (await (await call("GET", {}, undefined, { access: RESIDENTS_CLIENT }))!.json()) as ResidentsReport;
     expect(report).toMatchObject({ paused: false, play: false });
     const HOST = { RESIDENTS_HOST: {}, RESIDENTS_HOST_IMAGE: "1", RESIDENTS_HOST_ON: "1", RESIDENTS_CLIENT_SECRET: "not-real" };
