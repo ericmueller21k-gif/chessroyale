@@ -506,7 +506,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
 - **Residents, the host** (Nov 25; `residents-host.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
   `main` and runs the program `--follow-deploys` (a deploy: games finish, exit 75, start again). Once `RESIDENTS_HOST_IMAGE` is "1",
   the cron keeps it up while `RESIDENTS_HOST_ON` is "1", else stops it; a new secret restarts it; Access refusing it ends the container
-  (exit 78). One program at a time (`--force`). About $52 a month. Residents past Maia's top (2,500) play a share of Stockfish's moves
+  (exit 78). One program at a time (`--force`). About $52 a month. **`RESIDENTS_PLAY` "0"** (Dec 26, for the opening; "1" today;
+  [note](../decisions/2026-12-26-host-checks-only.md)): the program reads it at its start (`play`, `GET /api/admin/residents`), signs nobody in,
+  loads no player engine and runs only fair play's checks; the server refuses residents as in a pause (`residentsRefused`) and makes none.
+  `/admin/ops` and the health view (`residents`) say which it is. Residents past Maia's top (2,500) play a share of Stockfish's moves
   (`RESIDENTS.strength`: 50,000 nodes, about 0.1 s a search on one core; about 1% of a core with ~4 of them online), in one more Stockfish
   process beside Maia: the same host (Dec 2). Tests: `residents-host`, `residents-start`, `residents-program`.
 - **Errors and player reports** (below): every device reports its errors, the server its own, players report bugs

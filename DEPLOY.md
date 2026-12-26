@@ -59,6 +59,10 @@ sets `RESIDENTS_HOST_IMAGE` to `"1"` (until then the cron never touches the host
 - **Stop at once:** `PAUSE_RESIDENTS` = `1` (dashboard, Save and deploy; "Kill switches" below). The server refuses every
   resident within seconds, the program ends its games and exits, and the next cron run (within 15 minutes) stops the container.
   Delete it to bring them back. `RESIDENTS_HOST_ON` = `"0"`: the next cron run stops it (the program ends its games).
+- **Checks only (the public opening):** `RESIDENTS_PLAY` = `"0"` in `wrangler.jsonc` (a PR; not the dashboard: the program follows deploys).
+  The server turns every resident away and makes none, the program ends its games and starts again about a minute later, and from then it
+  only checks games for fair play. It needs no new image. The host, its token and `RESIDENTS_CLIENT_SECRET` must stay. `/admin/ops` says which it
+  is. Memory and disk stay about $41 a month, and the CPU part (about $11 with the residents) goes down to what the checks use.
 - **Before a manual run** (`npx tsx scripts/residents/run.ts` from a session): set the host off first and wait for the cron's next
   run to stop it (a pause stops it too, but no program starts while it's on). Two programs at once sign each other's residents out,
   so the program won't start while another sent a heartbeat in the last 2 minutes; it names it (`access:residents` is the host,
@@ -163,10 +167,11 @@ own session (`ADMIN_EMAILS`, signed in within the last 12 hours). Zero Trust's F
    duration: **12 hours**. Public hostnames, one row each: `hunchess.com` path `admin/*`; `hunchess.com` path `api/admin/*`; the same two
    for `www.hunchess.com`.
 2. **Policies** → **Add a policy**: name `Admins`, action **Allow**, include **Emails**: the same addresses as `ADMIN_EMAILS`. Add a
-   second policy: name `Scripts`, action **Service Auth**, include **Service Token**: the ops scripts' token (and, while they still
-   run, the residents' token). Save.
-3. Keep (or make) the health path's own application (ROADMAP.md, "Launch readiness": `hunchess.com/api/admin/health`, service-token
-   policy) and give its **Application Audience (AUD) tag** to a session for `ACCESS_AUD` in `wrangler.jsonc`.
+   second policy: name `Scripts`, action **Service Auth**, include **Service Token**: the ops scripts' token. Save.
+3. Keep (or make) the health path's own application (ROADMAP.md, "Launch readiness"), with three rows for `hunchess.com`:
+   `api/admin/health`, `api/admin/residents` and `api/admin/residents/*`. Its **Service Auth** policy includes both the ops scripts' token
+   and the residents' token. Give its **Application Audience (AUD) tag** to a session for `ACCESS_AUD` in `wrangler.jsonc`. The Worker takes
+   service tokens from this one application only, so if the residents' paths are left out, fair play's checks stop.
 4. Only then take Access off the rest of the site. Check: a private window on `hunchess.com/admin/ops` shows Access's sign-in;
    `hunchess.com` itself doesn't. Before launch, flip `LAUNCH.launched` in settings.ts in the launch PR: its test fails while a test
    token is still set in wrangler.jsonc (and check the dashboard's variables by eye: the test can't see them).
