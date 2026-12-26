@@ -5,9 +5,9 @@ import { asServerAdmin, asSignedIn, expectSameBoxes, giveItems, localSql, named,
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md) through the real server, before their screens (Eric picks them
- * next): two signed-in friends, admins both (TRADES.enabled is off until launch: only admins trade), trade through the API as the
+ * next): two signed-in friends, admins both (they trade with TRADES.enabled off or on), trade through the API as the
  * window will. Ann offers her hat for Bo's cane, both press Ready, both confirm the final list, and each copy is in the other's locker.
- * A friend who isn't an admin is refused while the switch is off.
+ * A friend who isn't an admin is refused: trading isn't open while the switch is off, and admins trade only with admins once it's on.
  */
 
 async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
@@ -19,8 +19,11 @@ async function player(browser: Browser, name: string): Promise<{ page: Page; id:
   return { page, id };
 }
 
-/** A device signed in long enough to trade (TRADES.sessionHours): its sessions made a week before. */
-const settled = (page: Page, id: string) => localSql(page, `UPDATE sessions SET created_at = created_at - ${7 * 86_400_000} WHERE user_id = '${id}'`);
+/** An account and a device old enough to trade (TRADES.newAccountDays, sessionHours): made and signed in more than a week before. */
+const settled = (page: Page, id: string) => {
+  const ago = (TRADES.newAccountDays + 1) * 86_400_000;
+  return localSql(page, `UPDATE sessions SET created_at = created_at - ${ago} WHERE user_id = '${id}'; UPDATE users SET created_at = created_at - ${ago} WHERE id = '${id}'`);
+};
 const api = async (page: Page, method: string, path: string, body?: unknown) => {
   const res = await page.request.fetch(path, { method, ...(body === undefined ? {} : { data: body }) });
   return { status: res.status(), body: (await res.json()) as { message?: string; done?: boolean; trade?: { id: string; version: number; final: boolean; status: string } } };
@@ -32,7 +35,7 @@ async function lockerNames(page: Page): Promise<string[]> {
   return page.locator(".locker-item").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? "").split(",").slice(0, 2).join(",")));
 }
 
-test("two signed-in friends trade: an offer, both Ready, both confirm, each copy in the other's locker; a non-admin refused while it's off", { tag: "@phone-only" }, async ({ browser }) => {
+test("two signed-in friends trade: an offer, both Ready, both confirm, each copy in the other's locker; a non-admin refused", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const ann = await player(browser, "Ann Trade");
   const bo = await player(browser, "Bo Trade");
@@ -82,12 +85,12 @@ test("two signed-in friends trade: an offer, both Ready, both confirm, each copy
   expect(await lockerNames(bo.page)).toContain("Candy Cane, Cobalt");
   expect(await lockerNames(bo.page)).not.toContain("Santa Hat, Sage");
 
-  // Cy, signed in but not an admin, can't trade while the switch is off.
+  // Cy, signed in but not an admin, can't trade with Bo, an admin.
   const cy = await player(browser, "Cy Trade");
   await asSignedIn(cy.page, "cy-trade");
   await localSql(cy.page, `INSERT INTO friends (user_id, friend_id, since) VALUES ('${cy.id}', '${bo.id}', 1), ('${bo.id}', '${cy.id}', 1)`);
   await settled(cy.page, cy.id);
-  expect(await api(cy.page, "POST", "/api/trades", { with: bo.id })).toEqual({ status: 403, body: { message: TRADE_LINES.off } });
+  expect(await api(cy.page, "POST", "/api/trades", { with: bo.id })).toEqual({ status: 403, body: { message: TRADES.enabled ? TRADE_LINES.adminsOnly : TRADE_LINES.off } });
 });
 
 test("a greyed item's reason and a friend's missing email show in the trade page's own places, nothing else moving, at every key size @phone-only", async ({ browser }) => {
