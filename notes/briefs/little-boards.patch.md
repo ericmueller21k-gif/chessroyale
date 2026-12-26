@@ -1,8 +1,8 @@
 From 01a365dbf05e6c083b4196f2d8d401ed1d11355a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 26 Dec 2026 20:15:11 +0000
-Subject: [PATCH] Squads' little boards stop overlapping; the 1 v 1 tutorial's
- vote lands in the middle; "your champion"
+Subject: [PATCH 1/3] Squads' little boards stop overlapping; the 1 v 1
+ tutorial's vote lands in the middle; "your champion"
 
 Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
 ---
@@ -913,6 +913,783 @@ index e9b31e1b9..5029d247d 100644
      "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
      "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
      // (Held one at a time, Eric, Dec 9: "Only allow 1 dice block in your inventory at a time": docs/decisions/2026-12-10-dice-one-held.md.)
+-- 
+2.43.0
+
+
+From d894b91f2374535c7345ceaa3333f55b06140e4e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 20:18:26 +0000
+Subject: [PATCH 2/3] HunChess AntiCheat: say what it does by itself
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
+---
+ docs/decisions/2026-12-26-anticheat-acts.md            |  8 ++++++++
+ .../2026-12-26-tutorial-notes-words-and-boards.md      |  5 ++---
+ packages/app/src/handbook/chess-first.ts               | 10 ++++------
+ packages/app/src/i18n/landing/en.json                  |  2 +-
+ packages/app/src/tutorial/duel/words/en.json           |  4 ++--
+ packages/app/test/handbook.test.ts                     |  2 +-
+ 6 files changed, 18 insertions(+), 13 deletions(-)
+ create mode 100644 docs/decisions/2026-12-26-anticheat-acts.md
+
+diff --git a/docs/decisions/2026-12-26-anticheat-acts.md b/docs/decisions/2026-12-26-anticheat-acts.md
+new file mode 100644
+index 000000000..e50a8ecd8
+--- /dev/null
++++ b/docs/decisions/2026-12-26-anticheat-acts.md
+@@ -0,0 +1,8 @@
++# What we say HunChess AntiCheat does by itself (Dec 26, 2026)
++
++Eric asked for the line about a person reviewing a case before a ban to go. The front page, the Handbook's Chess first and the 1 v 1 tutorial now
++say "It acts on obvious cheaters by itself, without waiting", and "flagged automatically" in place of "flagged for review automatically".
++
++- It's true: `packages/anticheat` acts on a player at its own bars with no person (docs/areas/fairplay.md).
++- The word is "acts". A ban is still a person's, evasion aside, so nothing may say that cheaters are banned automatically.
++- "Every ban can be appealed" stays, and so do the terms and the privacy policy, which say what may happen to an account we're looking into.
+diff --git a/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md b/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md
+index e5d033bfc..628e0cc23 100644
+--- a/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md
++++ b/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md
+@@ -2,9 +2,8 @@
+ 
+ Eric, playing the tutorials:
+ 
+-- **The little boards:** "These boards look really ugly too, these little ones. Look at all the overlapping." The boards stood 3 px apart while
+-  their frame, ring, check and YOU were drawn outside each one. Real Squads had it too. Each board now holds its own frame and a foot for its
+-  marks. The winner's color and the check stay (Nov 5). Your match has a gold tint in place of its ring. The strip is about 24 px taller in
++- **The little boards:** "These boards look really ugly too, these little ones. Look at all the overlapping." Their frame, ring, check and
++  YOU were drawn outside each board, 3 px apart, in real Squads too. Each board now holds its own frame and a foot for its marks. The winner's color and the check stay (Nov 5). Your match has a gold tint in place of its ring. The strip is about 24 px taller in
+   Relay on a phone, taken from the turn order's list, which scrolls. The big board keeps its size.
+ - **The vote:** "it still gave blitz. So that seems really wrong." You picked Blitz, they picked Rapid, and the rule gives Blitz 5+3, which looks
+   as if your pick had won. Now you pick Rapid, they pick Bullet, and it lands on Blitz 3+2. The rule is unchanged.
+diff --git a/packages/app/src/handbook/chess-first.ts b/packages/app/src/handbook/chess-first.ts
+index c1b05d24a..52b412beb 100644
+--- a/packages/app/src/handbook/chess-first.ts
++++ b/packages/app/src/handbook/chess-first.ts
+@@ -47,17 +47,15 @@ export const CHESS_FIRST = {
+     anchor: "anticheat",
+     title: "HunChess AntiCheat",
+     // (Each true of the code, Dec 3: the slow total and playerLevel read games together; the 2nd/3rd check is 1 v 1's (duel-fairplay.ts);
+-    // the automated reviewer can never ban (409), a person bans, and only evasion bans by itself, a banned person's new account. The
+-    // third is the Handbook's sentence: AntiCheat's silent pool and the lock act with no person, so it promises the review before a
+-    // ban and nothing wider. The review of #1225, S6.)
+-    bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "A real person reviews the case before anyone is banned."],
++    // the third is what AntiCheat does with no person: docs/areas/fairplay.md. It says "acts", never "bans": a ban is a person's (Eric, Dec 26).)
++    bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "It acts on obvious cheaters by itself, without waiting."],
+     lead: "Fair play is protected in layers by HunChess AntiCheat, a system we built ourselves.",
+     points: [
+       "Our servers check every online move.",
+-      "We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.",
++      "We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged automatically.",
+       "It reads your games together, so getting help only now and then still adds up.",
+       "In 1 v 1 it also watches for an engine's second and third choices.",
+-      "A real person reviews the case before anyone is banned.",
++      "It acts on obvious cheaters by itself, without waiting for anyone.",
+       "A ban covers the player's email or Google account too.",
+       "Every ban can be appealed.",
+     ],
+diff --git a/packages/app/src/i18n/landing/en.json b/packages/app/src/i18n/landing/en.json
+index 288cfd797..4d0d4233c 100644
+--- a/packages/app/src/i18n/landing/en.json
++++ b/packages/app/src/i18n/landing/en.json
+@@ -31,7 +31,7 @@
+   "landing.chess3": "Everything you can buy is cosmetic.",
+   "landing.cheat1": "Help used only now and then still adds up across your games.",
+   "landing.cheat2": "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.",
+-  "landing.cheat3": "A real person reviews the case before anyone is banned.",
++  "landing.cheat3": "It acts on obvious cheaters by itself, without waiting.",
+   "landing.rank1": "In 1 v 1, rank points lost to a cheater come back.",
+   "landing.rank2": "In 1 v 1, new accounts are matched with each other first.",
+   "landing.rank3": "Losing to a new account in 1 v 1 costs a proven player less.",
+diff --git a/packages/app/src/tutorial/duel/words/en.json b/packages/app/src/tutorial/duel/words/en.json
+index 7598c50c3..c79eba419 100644
+--- a/packages/app/src/tutorial/duel/words/en.json
++++ b/packages/app/src/tutorial/duel/words/en.json
+@@ -25,9 +25,9 @@
+   "tutorial.duel.anticheat": "That's one part of HunChess AntiCheat, a system we built ourselves.",
+   "tutorial.duel.help": "Using an engine, another device or another person for help is cheating.",
+   "tutorial.duel.levels": "We know how real players at every level play, from millions of games.",
+-  "tutorial.duel.flagged": "Play that falls far outside that is flagged for review automatically.",
++  "tutorial.duel.flagged": "Play that falls far outside that is flagged automatically.",
+   "tutorial.duel.together": "Games are read together, so getting help only now and then still adds up.",
+-  "tutorial.duel.person": "A real person reviews the case before anyone is banned, and every ban can be appealed.",
++  "tutorial.duel.person": "It acts on obvious cheaters by itself, without waiting for anyone.",
+   "tutorial.duel.report": "You can help too. If something looks wrong, tap the player's name.",
+   "tutorial.duel.sheet": "Report is behind the three dots on their profile, and this is what it opens.",
+   "tutorial.duel.reads": "A person reads every report. A report alone never bans anyone.",
+diff --git a/packages/app/test/handbook.test.ts b/packages/app/test/handbook.test.ts
+index 88a042152..6825426f0 100644
+--- a/packages/app/test/handbook.test.ts
++++ b/packages/app/test/handbook.test.ts
+@@ -33,7 +33,7 @@ describe("the Handbook's contents", () => {
+     expect(words(t)).toBeLessThanOrEqual(410);
+     expect(anchorsOf(page.sections.find((s) => s.id === "chess-first")!.blocks)).toEqual(["anticheat", "rank-protection"]);
+     for (const claim of ["HunChess AntiCheat", "getting help only now and then still adds up", "an engine's second and third choices"]) expect(t).toContain(claim);
+-    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "A ban covers the player's email or Google account too"]) expect(t).toContain(claim);
++    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged automatically", "Nothing is pay-to-win", "Every ban can be appealed", "It acts on obvious cheaters by itself, without waiting for anyone", "A ban covers the player's email or Google account too"]) expect(t).toContain(claim);
+     // (50 v 50 and Squads have had ranks since Dec 5: MODE_RANKS_LIVE.)
+     expect(t).not.toContain("ranked yet");
+     // (Eric, Dec 1: never which signals, nor where the checks run.)
+-- 
+2.43.0
+
+
+From 38be93c9b0772fdee023f90a685f3ab3447ff85b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 20:48:50 +0000
+Subject: [PATCH 3/3] Feet on one line, no champion taps in the Stranger's
+ storm, the Handbook keeps what you haven't unlocked to itself
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
+---
+ docs/areas/god-king.md                    |  2 +-
+ e2e/boss-side.spec.ts                     | 20 +++++--
+ e2e/stranger.spec.ts                      |  4 ++
+ packages/app/src/board-size.css           |  4 +-
+ packages/app/src/characters/body.ts       | 29 +++++++++++
+ packages/app/src/components/BossDock.tsx  | 28 ++++++----
+ packages/app/src/components/ResultDuo.tsx |  6 ++-
+ packages/app/src/end-screen.css           |  4 +-
+ packages/app/src/handbook/content.ts      | 10 ++--
+ packages/app/src/screens/Handbook.tsx     |  7 ++-
+ packages/app/src/styles.css               | 63 +++++++++--------------
+ packages/app/test/body-height.test.ts     | 17 +++++-
+ packages/app/test/handbook.test.ts        | 10 ++--
+ 13 files changed, 135 insertions(+), 69 deletions(-)
+
+diff --git a/docs/areas/god-king.md b/docs/areas/god-king.md
+index 9de0a4aef..97a029a7d 100644
+--- a/docs/areas/god-king.md
++++ b/docs/areas/god-king.md
+@@ -40,7 +40,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
+ - **Charges.** He has up to `kingChargesMax` (3) charges. Online, his strike's message says how many are left (`charges`), so his crowns drop as he strikes. Power-ups convert to charges (`kingPowerUpsPerCharge`).
+   Tapping him opens his command menu (150 px wide at its own size, each row as Eric drew it on Dec 9: the icon and the bold name centered as
+   one, the note centered under them, his commands without an icon; beside the board, twice its own size where it fits, else the largest step down that is whole in the screen, off the
+-  board on a computer and above his drawing, its tail over his head: `fitCommandMenu` in BossDock.tsx, `--gkm`; under the board, a phone's or an upright tablet's, its old size, as it opens over the board; no ring or box round him
++  board on a computer and above his drawing: `fitCommandMenu` in BossDock.tsx, `--gkm`; under the board, a phone's or an upright tablet's, its old size, as it opens over the board; no ring or box round him
+   while it's open or he has the focus; Eric, Dec 8, [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)): **play this move** (he plays the best move for the crowd, with his bolt) or
+   **strike the boss** (three bolts and slashes on the boss's king: the boss's next move is weakened by
+   `kingStrikeLoss`, and the boss's rage meter gains `BOSS_POWERS.rageStrike`, a quarter of it, at the boss's
+diff --git a/e2e/boss-side.spec.ts b/e2e/boss-side.spec.ts
+index 106decc52..f650d7a23 100644
+--- a/e2e/boss-side.spec.ts
++++ b/e2e/boss-side.spec.ts
+@@ -4,7 +4,7 @@ import { BOSS_KITS, placeFacing } from "../packages/app/src/characters/kits.ts";
+ import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
+ import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
+ import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
+-import { bodyHeight } from "../packages/app/src/characters/body.ts";
++import { bodyHeight, soleRows } from "../packages/app/src/characters/body.ts";
+ import { BOARD_SEL, asAdmin, bossAloneFromHome, engineTop, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
+ import { phase } from "./boss-battle.ts";
+ 
+@@ -455,8 +455,8 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
+         const cv = fig?.querySelector(".boss-char-sprite");
+         const king = [...document.querySelectorAll(".boss-dock .gk-unit .gk-canvas")].find((x) => x.getBoundingClientRect().width > 0);
+         // (The result screen: his frame's scale on the page, and your pawn's drawn height from its painted pixels.)
+-        let scale = 0, pawnDrawn = 0;
+-        const piece = document.querySelector<HTMLElement>(".results-duo .you-pawn-bob piece");
++        let scale = 0, pawnDrawn = 0, pawnFoot = 0;
++        const piece = document.querySelector<HTMLElement>(".results-duo .you-pawn-bob piece, .boss-dock.dk-pawn .you-pawn-bob piece");
+         if (cv instanceof HTMLCanvasElement && piece) {
+           scale = cv.getBoundingClientRect().height / fh;
+           const img = new Image();
+@@ -469,11 +469,15 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
+           const pd = g.getImageData(0, 0, N, N).data;
+           let y0 = N, y1 = -1;
+           for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (pd[(y * N + x) * 4 + 3]! > 8) ((y0 = Math.min(y0, y)), (y1 = Math.max(y1, y)));
+-          pawnDrawn = ((y1 + 1 - y0) / N) * piece.getBoundingClientRect().height;
++          const pb = piece.getBoundingClientRect();
++          pawnDrawn = ((y1 + 1 - y0) / N) * pb.height;
++          pawnFoot = pb.top + ((y1 + 1) / N) * pb.height;
+         }
+         return {
+           scale,
+           pawnDrawn,
++          pawnFoot,
++          sole: Number(document.querySelector<HTMLElement>(".results-duo")?.style.getPropertyValue("--rd-sole") || 0),
+           place: fig?.classList.contains("place-bar") ? "bar" : "side",
+           mirror: !!cv && new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0,
+           boss: box(cv),
+@@ -499,6 +503,11 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
+         if (screen === "the battle") {
+           expect(r.king, `${at}: the God King drawn`).not.toBeNull();
+           inside(onPage(KING_BOXES, r.king!, GOD_KING.w, GOD_KING.h), "the God King");
++          // (Side by side on a computer, your pawn's base is on his soles' line: Eric, Dec 26, "standing on roughly the same pixel".)
++          if (w >= 1100) {
++            const soles = r.king![1]! + ((GOD_KING.foot[1] + soleRows(GOD_KING, "idle")) * (r.king![3]! - r.king![1]!)) / GOD_KING.h;
++            expect(Math.abs(r.pawnFoot - soles), `${at}: your pawn's base ${r.pawnFoot.toFixed(1)} on his soles' line ${soles.toFixed(1)}`).toBeLessThanOrEqual(3);
++          }
+         }
+         expect(r.you, `${at}: your pawn drawn`).not.toBeNull();
+         inside(r.you!, "your pawn");
+@@ -507,6 +516,9 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
+           // his scale here: the pose he rests in after a loss may raise an arm or a prop over his head, Tiger's and Don Dough's.)
+           const body = bodyHeight(kit.ch, kit.anims.idle ?? "idle") * r.scale;
+           expect(Math.abs(r.pawnDrawn / body - 0.75), `${at}: your pawn ${r.pawnDrawn.toFixed(1)} px tall beside his body's ${body.toFixed(1)} px`).toBeLessThanOrEqual(0.04);
++          // (And it stands on his soles' line, not 12 px over it: Eric, Dec 26.)
++          const soles = r.boss![1]! + (kit.ch.foot[1] + r.sole) * r.scale;
++          expect(Math.abs(r.pawnFoot - soles), `${at}: your pawn's base ${r.pawnFoot.toFixed(1)} on his soles' line ${soles.toFixed(1)}`).toBeLessThanOrEqual(3);
+         }
+         expect(r.sideways, `${at}: no sideways scroll`).toBeLessThanOrEqual(0);
+       }
+diff --git a/e2e/stranger.spec.ts b/e2e/stranger.spec.ts
+index 08b341a77..fed0be5f2 100644
+--- a/e2e/stranger.spec.ts
++++ b/e2e/stranger.spec.ts
+@@ -184,6 +184,10 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
+     // (An error on the page takes the match's screen with it: said here, not as whatever is missing next.)
+     expect(errors).toEqual([]);
+     const pick = await pickNow();
++    // Your champion can't be tapped on any turn of the storm, and can again on the turns without it (Eric, Dec 26: his menu opened and closed itself).
++    const champion = page.locator(".boss-dock .gk-unit-btn");
++    if (pick) await expect(champion, "your champion through the storm").toBeDisabled();
++    else if (!shaded) await expect(champion, "your champion before the storm").toBeEnabled();
+     if (pick && !shaded) expect(new Chess(t.fen).get("e2")?.type, "your king where the scene throws it").toBe("k");
+     if (!pick && !litBefore && (await page.locator(".boss-dock .mv-row").count())) litBefore = await brightest(page, await rowBox());
+     if (pick && !shaded) {
+diff --git a/packages/app/src/board-size.css b/packages/app/src/board-size.css
+index cfd7da85a..93c70f341 100644
+--- a/packages/app/src/board-size.css
++++ b/packages/app/src/board-size.css
+@@ -753,11 +753,11 @@
+     grid-column: 2;
+     grid-row: 2;
+     align-self: start;
+-    --tb: calc((var(--side-w) - 36px) / 4);
++    --tb: calc((var(--side-w) - 34px) / 4);
+   }
+   /* (A Relay's twelve: two matches of three a row.) */
+   .screen.game.sq-game > .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
+-    --tb: calc((var(--side-w) - 46px) / 6);
++    --tb: calc((var(--side-w) - 40px) / 6);
+   }
+   .screen.game.sq-game > .sq-panel {
+     grid-column: 2;
+diff --git a/packages/app/src/characters/body.ts b/packages/app/src/characters/body.ts
+index 8f214d798..36d5bf7f9 100644
+--- a/packages/app/src/characters/body.ts
++++ b/packages/app/src/characters/body.ts
+@@ -36,3 +36,32 @@ export function bodyHeight(ch: Character, anim = "idle"): number {
+   cache.set(key, h);
+   return h;
+ }
++
++/**
++ * How many of his frame's rows his soles reach past his foot row's top edge (`foot[1]`) as he comes to rest in an animation (Eric, Dec 26:
++ * a boss and your pawn "should be standing on roughly the same pixel"): one played once, its last frame, which is held; a loop, the row
++ * most of its frames on the ground end on. His shadow doesn't count, and one drawn off the ground (Folio floats, a frame of a hop) stands
++ * on his foot row.
++ */
++export function soleRows(ch: Character, anim: string): number {
++  const key = `sole|${ch.id}|${anim}`;
++  const hit = cache.get(key);
++  if (hit !== undefined) return hit;
++  const a = ch.anims[anim];
++  const at = new Map<number, number>();
++  for (const f of a ? (a.loop ? a.frames : a.frames.slice(-1)) : []) {
++    const { w, h, data } = renderFrame(ch, f);
++    const least = ch.foot[1] - 3;
++    let y = h - 1;
++    const solid = (row: number) => {
++      for (let x = 0; x < w; x++) if (data[(row * w + x) * 4 + 3]! > 200) return true;
++      return false;
++    };
++    while (y >= least && !solid(y)) y--;
++    if (y >= least) at.set(y, (at.get(y) ?? 0) + 1);
++  }
++  const row = [...at].sort((p, q) => q[1] - p[1] || q[0] - p[0])[0]?.[0];
++  const rows = row === undefined ? 0 : row + 1 - ch.foot[1];
++  cache.set(key, rows);
++  return rows;
++}
+diff --git a/packages/app/src/components/BossDock.tsx b/packages/app/src/components/BossDock.tsx
+index aeb634fa8..c793affa9 100644
+--- a/packages/app/src/components/BossDock.tsx
++++ b/packages/app/src/components/BossDock.tsx
+@@ -5,16 +5,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
+ import { Fragment, createPortal, memo } from "preact/compat";
+ import { BOSS_PARTY, BOSS_POWERS, championDown, isTowerItem, type ItemLook } from "@chessroyale/core";
+ import { PARTY_COLORS } from "../board/logic.ts";
+-import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
++import { bossRules, hangOnClock, hangOnTimeline, stormOn } from "@chessroyale/chess";
+ import { account } from "../account.ts";
+ import { aloneFrame, bossAlone, bossTeam, reconnecting, type GameView, type StrikeState } from "../game.ts";
+ import { pawnLook } from "../looks.ts";
+ import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
+ import { useKingGesture } from "../king-gesture.ts";
+ import { championName, championWho, TheChampion } from "../champion-on.ts";
+-import { championCant, litBox } from "../characters/champions.ts";
++import { championCant, championOn, litBox } from "../characters/champions.ts";
+ import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
+ import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
++import { soleRows } from "../characters/body.ts";
+ import { bigScale, stackScale } from "../characters/side-size.ts";
+ import { GodKingFallen, GodKingSprite, kingCommandAct, kingGestureAct, kingRiseAct } from "./GodKing.tsx";
+ import { clipEdges } from "./BossCharacter.tsx";
+@@ -183,6 +184,9 @@ export function BossDock(props: BossDockProps) {
+   // pawn and the God King where and as big as alone, your teammates behind your pawn (`dk-team`). A tower party's floor and the Hidden
+   // Boss's room keep the raid's corner (`dk-party`).)
+   const team = pawn && bossTeam(match) && aloneFrame(match);
++  // (Beside him on a computer it stands on his soles' line: how many of his px they reach under his box, whose foot is his foot row's.)
++  const champion = championOn().ch;
++  const sole = useMemo(() => (pawn && computer ? soleRows(champion, "idle") - 1 : 0), [pawn && computer, champion]);
+   const raceInBox = computer || (beside && !strip);
+   const view = nav?.view;
+   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 === 1 ? "" : "…"}`;
+@@ -192,9 +196,12 @@ export function BossDock(props: BossDockProps) {
+   // item, which is like when you tap on the king"): the Dice Block's row, live on your turn, greyed with why. With items, his menu opens
+   // with no charges left too, his commands greyed.)
+   // (v2, Dec 7: every item you carried in is listed there, each with its state; with any, his menu opens with no charges left too.)
+-  const kingReady = canCall && charges > 0 && !match.kingCalled && !fallen && !king;
++  // (Through every turn of the Stranger's storm he can't be tapped at all: Eric, Dec 26, "disable tapping of your champion altogether while
++  // his ult is in effect". Before, his menu opened and closed again as each turn's fire or ice began.)
++  const storming = !!boss?.powers && stormOn(boss.powers.stranger, boss.powers.turn);
++  const kingReady = canCall && !storming && charges > 0 && !match.kingCalled && !fallen && !king;
+   const holder = match.towerParty ? (account().profile?.user.id ?? null) : "you";
+-  const itemsOn = canCall && !fallen && !king && !match.kingCalled && (match.tower || match.towerParty);
++  const itemsOn = canCall && !storming && !fallen && !king && !match.kingCalled && (match.tower || match.towerParty);
+   const yours = itemsOn ? itemRows(boss, holder, diceRow(match, holder), { play: match.phase.kind === "play", struck: !!boss?.staggerNext || !!strike?.at, picked: (match.myPick ?? null) !== null }) : [];
+   const ready = kingReady || yours.length > 0;
+   const cueKey = cues.map((c) => c.key).join("|");
+@@ -259,7 +266,7 @@ export function BossDock(props: BossDockProps) {
+     );
+   return (
+     <>
+-    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${strip && figures ? " dk-stack" : stacks ? stack : ""}`} ref={dockRef} style={figures ? { "--dk-k": figures, "--king-k": figures } : undefined}>
++    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${strip && figures ? " dk-stack" : stacks ? stack : ""}`} ref={dockRef} style={{ ...(figures ? { "--dk-k": figures, "--king-k": figures } : {}), ...(sole ? { "--gk-sole": sole } : {}) }}>
+       {!figures && row}
+       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
+       {strip && <div class="dk-panel">{panel}</div>}
+@@ -278,6 +285,7 @@ export function BossDock(props: BossDockProps) {
+         side={side}
+         charges={charges}
+         ready={ready}
++        still={storming}
+         away={away}
+         leaping={leaping}
+         command={command}
+@@ -793,6 +801,7 @@ const GodKingUnit = memo(function GodKingUnit({
+   side,
+   charges,
+   ready,
++  still = false,
+   away,
+   leaping,
+   command,
+@@ -809,6 +818,8 @@ const GodKingUnit = memo(function GodKingUnit({
+   side: "w" | "b";
+   charges: number;
+   ready: boolean;
++  /** Not tappable at all for now, not even for his "can't" (the Stranger's storm). */
++  still?: boolean;
+   away: boolean;
+   leaping: boolean;
+   command?: { mode: "move" | "strike"; startAt: number };
+@@ -894,7 +905,7 @@ const GodKingUnit = memo(function GodKingUnit({
+       <button
+         type="button"
+         class="gk-unit-btn"
+-        disabled={!ready && !spent}
++        disabled={still || (!ready && !spent)}
+         onClick={() => {
+           if (ready) return onTap();
+           playKing("kingCant");
+@@ -998,7 +1009,7 @@ function drawnBox(cv: HTMLCanvasElement): { left: number; top: number; right: nu
+ /**
+  * His menu sized and placed as it opens, before it's painted (Eric, Dec 8): the largest of MENU_SCALES that is whole inside the screen (and
+  * whatever box round it cuts), off the board where he stands beside it (a computer), and above his drawing; moved left or right to fit
+- * and up off his head where it must (`transform`), its tail over his head. Measured once, as it opens.
++ * and up off his head where it must (`transform`). Measured once, as it opens.
+  */
+ function fitCommandMenu(m: HTMLElement | null) {
+   const unit = m?.parentElement;
+@@ -1016,7 +1027,6 @@ function fitCommandMenu(m: HTMLElement | null) {
+   const two = screen.classList.contains("tb-screen");
+   if (board && !two && u.left >= board.right - 1) left = Math.max(left, board.right + 4);
+   const foot = (him?.top ?? u.top) - 4;
+-  const mid = him ? (him.left + him.right) / 2 : u.left + u.width / 2;
+   // (Measured without its pop-in, which squashes it for 120 ms.)
+   m.style.animation = "none";
+   // (Twice as big only where he stands beside the board (a computer, a tablet held across). Under the board (a phone, a tablet upright)
+@@ -1039,8 +1049,6 @@ function fitCommandMenu(m: HTMLElement | null) {
+       const ty = snap(r.top - y) - r.top;
+       m.style.transform = tx || ty ? `translate(${tx}px, ${ty}px)` : "";
+       m.style.setProperty("--gks", `${Math.max(1, Math.round(k * dpr)) / dpr}px`);
+-      // (Its tail over his head: the middle of his drawing, kept inside the window's rounded corners.)
+-      m.style.setProperty("--gk-tail", `${Math.round(Math.min(r.width - 24 * k, Math.max(16 * k, mid - (r.left + tx))))}px`);
+       m.classList.add("gk-fit");
+       break;
+     }
+diff --git a/packages/app/src/components/ResultDuo.tsx b/packages/app/src/components/ResultDuo.tsx
+index 8add4b492..295a5f486 100644
+--- a/packages/app/src/components/ResultDuo.tsx
++++ b/packages/app/src/components/ResultDuo.tsx
+@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
+ import { KING_ATTACK } from "@chessroyale/chess";
+ import type { GameView } from "../game.ts";
+ import { drawnBox } from "../screens/TowerBar.tsx";
+-import { bodyHeight } from "../characters/body.ts";
++import { bodyHeight, soleRows } from "../characters/body.ts";
+ import { bossKitOf, liveKingAttack, placeFacing } from "../characters/kits.ts";
+ import { turned } from "../characters/sprite-kit.ts";
+ import { pawnLook } from "../looks.ts";
+@@ -75,6 +75,8 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
+   const hit = ka && ch ? drawnBox(`${boss.name}|attack|${ch.w}x${ch.h}${reads ? "|turned" : ""}`, ch, ka.anim) : null;
+   const hitBack = hit && ch ? (mirrored && !reads ? hit.right - ch.foot[0] : ch.foot[0] - hit.left) : 0;
+   const below = kit ? kit.ch.h - kit.ch.foot[1] : 0;
++  // (Where his soles are as he ends up, so your pawn stands on their line: end-screen.css.)
++  const sole = kit ? soleRows(kit.ch, shows[shows.length - 1]!) : 0;
+   const top = kit ? drawnBox(`${boss.name}|${kit.ch.id}`, kit.ch, kit.anims.idle ?? "idle").top : 0;
+   const body = kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70;
+   // (The Hidden Boss's box keeps his frame's empty rows over his head and is at least 172 px at 1.25: end-screen.css, `.ch-recluse`.)
+@@ -100,7 +102,7 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
+         ref={row}
+         class={`results-duo rd-is-${result}${attacking ? " rd-attacking" : ""}`}
+         data-attack={ka ? stage : undefined}
+-        style={{ "--rd-below": below, "--rd-reach": reach, "--rd-l": Math.max(back, hitBack), "--rd-bh": body }}
++        style={{ "--rd-below": below, "--rd-reach": reach, "--rd-l": Math.max(back, hitBack), "--rd-bh": body, "--rd-sole": sole }}
+       >
+         {/* (`--rd-below`: his frame's rows under his feet, which hang under his box; the end screen keeps room for them under the row.) */}
+         {/* (`--rd-top`: the first drawn row of his idle in his frame: the end screen's box starts at his head, not at the frame's empty top,
+diff --git a/packages/app/src/end-screen.css b/packages/app/src/end-screen.css
+index 52d0b9784..fc430d37b 100644
+--- a/packages/app/src/end-screen.css
++++ b/packages/app/src/end-screen.css
+@@ -287,8 +287,6 @@
+ .es-pawn .you-pawn {
+   --pk: 1.45;
+   --pw: calc(68px * var(--pk));
+-  /* (Its feet on the bosses' feet line, the row's bottom (Eric, Dec 10): the dock's 12 px over the God King's crowns isn't wanted here.) */
+-  --feet: 0px;
+ }
+ /* A level reached: a gold ring bursts from your pawn as it hops. */
+ .es-ring {
+@@ -1183,6 +1181,8 @@
+   margin-left: calc((var(--rd-yw) - 58px) / 2);
+ }
+ .es-screen .rd-you .you-pawn {
++  /* (On his soles' line: his drawing's soles are `--rd-sole` of his px under his box's foot. body.ts, soleRows.) */
++  --feet: calc(var(--rd-sole, 0) * var(--rd-k) * -1px);
+   --pk: var(--rd-pk);
+   --pw: calc(68px * var(--pk));
+ }
+diff --git a/packages/app/src/handbook/content.ts b/packages/app/src/handbook/content.ts
+index 1091c819f..74fe2ef3b 100644
+--- a/packages/app/src/handbook/content.ts
++++ b/packages/app/src/handbook/content.ts
+@@ -116,6 +116,8 @@ export interface HandbookSources {
+   modeRanks: typeof MODE_RANKS;
+   squads: SquadsSettings;
+   roster: readonly BossDef[];
++  /** The bosses unlocked by a win this reader has unlocked (unlocks.ts): the only ones of those the Handbook tells. None for a guest. */
++  unlocked: readonly string[];
+   bossClock: typeof BOSS_CLOCK;
+   soloParty: { bots: number };
+   difficulty: readonly { label: string }[];
+@@ -168,6 +170,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
+   timeout: TIMEOUT_MOVE,
+   ultQuiet: BOSS_POWERS.ultQuiet,
+   roster: BOSS_ROSTER,
++  unlocked: [],
+   bossClock: BOSS_CLOCK,
+   soloParty: SOLO_PARTY,
+   difficulty: BOSS_DIFFICULTY,
+@@ -406,7 +409,8 @@ function quietLine(q: UltQuietSettings): string {
+ 
+ function bosses(src: HandbookSources): HandbookSection {
+   const meet = src.roster.filter(isPlayable);
+-  const won = unlockBosses(src.roster);
++  // (A boss unlocked by a win is told only to an account that has unlocked him: Eric, Dec 26, "it's, like, giving away things".)
++  const won = unlockBosses(src.roster).filter((b) => src.unlocked.includes(b.id));
+   const line = (b: BossDef) => `- **${b.name}**: ${powersLine(b)}.`;
+   const clock = `${num(src.bossClock.bankSeconds / 60)} + ${num(src.bossClock.incrementSeconds)}`;
+   return {
+@@ -415,7 +419,7 @@ function bosses(src: HandbookSources): HandbookSection {
+     body: `
+ **You fight a boss on a ${clock} clock.** You can bring up to ${n(src.soloParty.bots, "bot")}. To play with friends, use the Battle Tower in Chess Town.
+ 
+-**Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
++**Chess Town** is where players meet and chat, and where the bosses have their homes and shops.
+ 
+ ### Powers {#powers}
+ - Each boss uses a passive power every few turns, and its ultimate when its rage meter fills. The meter fills faster when the boss loses pieces.
+@@ -429,7 +433,7 @@ Your champion fights on your side in every boss battle and has ${n(src.raid.king
+ 
+ ### The bosses {#boss-list}
+ ${meet.map(line).join("\n")}
+-${won.map((b) => `${line(b)} Beat him in ${b.unlock === "dungeon" ? "the Holiday Dungeon" : "the Battle Tower"} to unlock him.${b.id === "stranger" ? "\n  - From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real. He also brings two ultimates each battle, from his storm, Gravity Well, which pulls pieces toward the middle, and Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - In Boss Battle he brings his storm once you've won floor 10, Gravity Well after floor 20 and Soul Blade after floor 30." : ""}`).join("\n")}
++${won.map((b) => `${line(b)}${b.id === "stranger" ? "\n  - From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real. He also brings two ultimates each battle, from his storm, Gravity Well, which pulls pieces toward the middle, and Soul Blade, which takes one of his bishops or knights and one of your rooks off the board.\n  - In Boss Battle he brings his storm once you've won floor 10, Gravity Well after floor 20 and Soul Blade after floor 30." : ""}`).join("\n")}
+ 
+ ### The Battle Tower's shop {#tower-shop}
+ - Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb, and he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started.
+diff --git a/packages/app/src/screens/Handbook.tsx b/packages/app/src/screens/Handbook.tsx
+index f519915eb..49529fc34 100644
+--- a/packages/app/src/screens/Handbook.tsx
++++ b/packages/app/src/screens/Handbook.tsx
+@@ -3,9 +3,10 @@ import { t } from "../i18n/index.ts";
+ import type { ComponentChildren } from "preact";
+ import { Fit } from "../components/Fit.tsx";
+ import { BackButton } from "../components/FrontDoor.tsx";
+-import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
++import { HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
+ import { handbookTarget, pageOf } from "../handbook/route.ts";
+ import type { Block, Inline } from "../handbook/markdown.ts";
++import { useUnlocks } from "../unlocks.ts";
+ import { RankEmblem } from "../components/RankEmblem.tsx";
+ import { Contact, Privacy, Terms, Updated } from "./Legal.tsx";
+ 
+@@ -224,7 +225,9 @@ function BackToTop() {
+ }
+ 
+ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => void; backLabel?: string }) {
+-  const page = useMemo(() => handbookPage(), []);
++  // (The bosses you've unlocked by a win are in it; the others aren't told: Eric, Dec 26.)
++  const unlocked = useUnlocks();
++  const page = useMemo(() => handbookPage({ ...HANDBOOK_DEFAULTS, unlocked }), [unlocked]);
+   // Opens at the section its address names (a heading, an old FAQ link, /privacy, /terms, /copyright, /refunds, /prices, /contact), else at the top.
+   useLayoutEffect(() => {
+     const id = handbookTarget(location.pathname, location.hash, (x) => !!document.getElementById(anchor(x)));
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index 16116a4a8..89cd3f294 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -6481,8 +6481,7 @@ body:has(.gk-command) > .dk-plus {
+     left: 50%;
+     translate: -50% 0;
+   }
+-  .boss-dock > .gk-unit > .gk-bubble::after,
+-  .boss-dock > .gk-unit > .gk-command::after {
++  .boss-dock > .gk-unit > .gk-bubble::after {
+     right: calc(50% - 7px);
+   }
+   .boss-dock:not(.dk-beside) > .gk-unit > .gk-bubble {
+@@ -6529,9 +6528,6 @@ body:has(.gk-command) > .dk-plus {
+   .boss-dock.dk-beside > .gk-unit > .gk-bubble::after {
+     right: 26px;
+   }
+-  .boss-dock.dk-beside > .gk-unit > .gk-command::after {
+-    right: 20px;
+-  }
+ }
+ /* The admins' testing buttons on a phone (Eric, Oct 24: "tiny icons next to the king's head, a fish for engine move and a
+    lightning bolt for ult"): a ⚡ and a 🐟 beside his head, out of the way of the board, the row and his words (his bubble
+@@ -7203,19 +7199,6 @@ body:has(.gk-command) > .dk-plus {
+   box-shadow: 0 0 0 calc(2px * var(--gkm)) #0b0b1a, calc(4px * var(--gkm)) calc(6px * var(--gkm)) 0 rgba(0, 0, 0, 0.35);
+   animation: gk-command-in 120ms steps(3, end) both;
+ }
+-.gk-command::after {
+-  content: "";
+-  position: absolute;
+-  right: 20px;
+-  bottom: calc(-10px * var(--gkm));
+-  border: calc(7px * var(--gkm)) solid transparent;
+-  border-top-color: #f4f4f4;
+-}
+-/* (Its tail over his head wherever the window was moved to fit: BossDock.tsx fitCommandMenu. Above every layout's own place for it.) */
+-.boss-dock .gk-unit > .gk-command.gk-fit.gk-fit::after {
+-  left: calc(var(--gk-tail) - 7px * var(--gkm));
+-  right: auto;
+-}
+ @keyframes gk-command-in {
+   from {
+     opacity: 0;
+@@ -12039,10 +12022,6 @@ body:has(.gk-command) > .dk-plus {
+     right: auto;
+     left: 0;
+   }
+-  .screen.game > .boss-dock .gk-command::after {
+-    right: auto;
+-    left: 20px;
+-  }
+   .screen.game .gk-unit {
+     height: 134px;
+     grid-template-rows: 1fr 14px;
+@@ -19050,7 +19029,8 @@ img.qicon {
+      there), so it never lies over the dock's row under the board where it comes over the board's corner. */
+   .screen.game > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
+     --pw: calc(168px * var(--king-k, 1));
+-    --feet: 0px;
++    /* (On your champion's soles' line, `--gk-sole` of his px under his box: Eric, Dec 26. A px of his is 2 px here. Its box stays.) */
++    --feet: calc(var(--gk-sole, 0) * var(--king-k, 1) * -2px);
+     translate: 0 -14px;
+     left: calc(100% + var(--first-d, calc(var(--gk-off, 2px) + var(--bs-out, 0px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
+     width: calc(120px * var(--king-k, 1));
+@@ -22321,7 +22301,8 @@ img.qicon {
+ 
+ /* -- Every board in the lobby, tiny, across the top -- */
+ .sq-boards {
+-  --tb: 46px;
++  /* (38 px on a phone, 46 until Dec 26: its marks are under it now, and the card under the big board keeps its room.) */
++  --tb: 38px;
+   display: flex;
+   flex-wrap: wrap;
+   justify-content: center;
+@@ -22331,7 +22312,8 @@ img.qicon {
+ .sq-boards.n6,
+ .sq-boards.n7,
+ .sq-boards.n8 {
+-  --tb: calc((var(--col) - 2 * var(--gutter) - 20px - 30px) / 8);
++  /* (Each 4 px smaller than the width allows, Dec 26: room for the marks under it, so the card under the board keeps its own.) */
++  --tb: calc((var(--col) - 2 * var(--gutter) - 20px - 62px) / 8);
+ }
+ .sq-boards.n9,
+ .sq-boards.n10,
+@@ -22341,12 +22323,13 @@ img.qicon {
+ .sq-boards.n14,
+ .sq-boards.n15,
+ .sq-boards.n16 {
+-  --tb: calc((var(--col) - 2 * var(--gutter) - 6px - 20px - 18px) / 8);
++  /* (At most 37 px, Dec 26: with its marks under it a bigger one took a row from the turn order under the board.) */
++  --tb: min(37px, calc((var(--col) - 2 * var(--gutter) - 6px - 20px - 18px) / 8));
+ }
+ .sq-match {
+   display: flex;
+-  gap: 5px;
+-  padding: 7px 4px 4px;
++  gap: 4px;
++  padding: 5px 3px 3px;
+   border-radius: 7px;
+   background:
+     linear-gradient(90deg, var(--sq-a) 0 50%, var(--sq-b) 50% 100%) top / 100% 3px no-repeat,
+@@ -22390,7 +22373,7 @@ button.sq-tiny {
+   align-items: center;
+   justify-content: center;
+   gap: 3px;
+-  height: 11px;
++  height: 9px;
+ }
+ .sq-tiny.is-you {
+   --sq-frame: var(--accent);
+@@ -22413,13 +22396,13 @@ button.sq-tiny {
+   color: #fff;
+   font-size: 10px;
+   font-weight: 900;
+-  line-height: 11px;
++  line-height: 9px;
+   pointer-events: none;
+ }
+ .sq-mark {
+   font-size: 8px;
+   font-weight: 900;
+-  line-height: 11px;
++  line-height: 9px;
+   letter-spacing: 0.04em;
+   pointer-events: none;
+ }
+@@ -22737,7 +22720,7 @@ button.sq-tiny {
+   /* (A Relay's four matches on one line, Dec 17: at 768 × 1024 they wrapped three and one, and the turn order under the board got 77 px,
+      4 of its 8 rows. Each a little smaller where the window is too narrow for four at the phone's size; the board keeps its size.) */
+   .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
+-    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 92px) / 12));
++    --tb: min(calc((560px - 2 * var(--gutter) - 44px) / 8), calc((100vw - 2 * var(--gutter) - 80px) / 12));
+   }
+ }
+ .sq-clockline {
+@@ -29960,9 +29943,6 @@ body.mo-on .mm-scrim {
+     left: auto;
+     translate: none;
+   }
+-  .boss-dock.dk-strip > .gk-unit > .gk-command::after {
+-    right: 20px;
+-  }
+   .boss-dock.dk-strip > .gk-unit > .gk-bubble {
+     top: 0;
+     right: calc(100% + 18px);
+@@ -30113,8 +30093,9 @@ body.mo-on .mm-scrim {
+    its base sits on his feet's line. */
+ .you-pawn {
+   --pw: 68px;
+-  /* (How high its feet stand above the unit's foot: the God King's crowns' row. A pawn's base is 10% up its square.) */
+-  --feet: 12px;
++  /* (How high its feet stand above its box's foot. A pawn's base is 10% up its square. Beside your champion in a battle, his crowns' row:
++     below. Everywhere else none: Eric, Dec 26, the end page's pawn floated 12 px over the boss's feet for crowns that aren't there.) */
++  --feet: 0px;
+   /* (Eric, Oct 29: "almost hard to see that it's moving": 1 px.) */
+   --bob: 1px;
+   position: relative;
+@@ -30122,6 +30103,9 @@ body.mo-on .mm-scrim {
+   height: 62px;
+   pointer-events: none;
+ }
++.boss-dock > .you-pawn {
++  --feet: 12px;
++}
+ .you-pawn-bob {
+   position: absolute;
+   left: 50%;
+@@ -32005,7 +31989,7 @@ body.mo-on .mm-scrim {
+    smaller, the board the rest, so nothing is cut off at the bottom. */
+ @media (max-height: 620px) and (max-width: 899px) {
+   .sq-relay .sq-boards {
+-    --tb: 33px;
++    --tb: 32px;
+   }
+   .sq-relay .sq-to {
+     --sq-row: 16px;
+@@ -37214,7 +37198,8 @@ body:has(.lp) {
+      there), so it never lies over the dock's row under the board where it comes over the board's corner. */
+   .arena:has(> .tower-space) .screen.game > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
+     --pw: calc(168px * var(--king-k, 1));
+-    --feet: 0px;
++    /* (On your champion's soles' line, `--gk-sole` of his px under his box: Eric, Dec 26. A px of his is 2 px here. Its box stays.) */
++    --feet: calc(var(--gk-sole, 0) * var(--king-k, 1) * -2px);
+     translate: 0 -14px;
+     left: calc(100% + var(--first-d, calc(var(--gk-off, 2px) + var(--bs-out, 0px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
+     width: calc(120px * var(--king-k, 1));
+diff --git a/packages/app/test/body-height.test.ts b/packages/app/test/body-height.test.ts
+index 5e98291f4..25eb89b58 100644
+--- a/packages/app/test/body-height.test.ts
++++ b/packages/app/test/body-height.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ import { BOSS_KITS } from "../src/characters/kits.ts";
+-import { bodyHeight } from "../src/characters/body.ts";
++import { bodyHeight, soleRows } from "../src/characters/body.ts";
+ 
+ // Every boss has a body height, head to feet (Eric, Dec 5: your pawn beside him is drawn at 3/4 of it), worked out from his idle's pixels.
+ describe("bodyHeight", () => {
+@@ -15,3 +15,18 @@ describe("bodyHeight", () => {
+     expect(bodyHeight(kit.ch)).toBeLessThan(84);
+   });
+ });
++
++describe("soleRows (Eric, Dec 26: a boss and your pawn stand on the same line)", () => {
++  it("every boss's soles are near his frame's foot row, at rest and beaten", () => {
++    for (const [name, kit] of Object.entries(BOSS_KITS))
++      for (const a of [kit.anims.idle ?? "idle", kit.anims.defeat ?? "defeat"]) {
++        const n = soleRows(kit.ch, a);
++        expect(n, `${name} ${a}`).toBeGreaterThanOrEqual(-2);
++        expect(n, `${name} ${a}`).toBeLessThanOrEqual(6);
++      }
++  });
++  it("follows the frame he rests on: the Stranger beaten stands a row lower than at rest", () => {
++    const { ch } = Object.values(BOSS_KITS).find((k) => k.ch.id === "stranger")!;
++    expect([soleRows(ch, "idle"), soleRows(ch, "defeatLoop")]).toEqual([1, 2]);
++  });
++});
+diff --git a/packages/app/test/handbook.test.ts b/packages/app/test/handbook.test.ts
+index 6825426f0..1e754bccd 100644
+--- a/packages/app/test/handbook.test.ts
++++ b/packages/app/test/handbook.test.ts
+@@ -93,9 +93,13 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
+     expect(text("crates")).toContain("Our server opens every crate.");
+   });
+ 
+-  it("never names the Hidden Boss", () => {
+-    expect(own).toContain("A hidden boss waits somewhere in town.");
+-    expect(own).not.toMatch(/Hidden Boss|Recluse/);
++  it("never tells of the Hidden Boss, and of a boss unlocked by a win only to whoever has unlocked him (Eric, Dec 26)", () => {
++    expect(own).not.toMatch(/hidden boss|Recluse/i);
++    expect(own).not.toMatch(/The Stranger|\*\*Santa\*\*|^- Santa:|to unlock him/m);
++    const known = handbookPlainText({ ...HANDBOOK_DEFAULTS, unlocked: ["stranger"] });
++    expect(known).toMatch(/The Stranger: /);
++    expect(known).not.toMatch(/Santa: /);
++    expect(handbookPlainText({ ...HANDBOOK_DEFAULTS, unlocked: ["santa"] })).toMatch(/Santa: /);
+   });
+ });
+ 
 -- 
 2.43.0
 
