@@ -100,8 +100,6 @@ html.tut-on clipPath * {
 .tut-box.on {
   opacity: 1;
   transform: none;
-  /* (A tap on him is his: the buttons at the top reach a little under his box.) */
-  pointer-events: auto;
 }
 .tut-words {
   flex: 1 1 0;
@@ -155,8 +153,8 @@ html.tut-on clipPath * {
 }
 .tut-skip {
   position: relative;
-  /* (A finger's height; only the strip shows it.) */
-  height: 44px;
+  /* (To the screen's edge, and a little past the strip: no further, or a tap on the page's own gear or his box is theirs.) */
+  height: 34px;
   padding: 0 10px;
   border: 0;
   background: none;
