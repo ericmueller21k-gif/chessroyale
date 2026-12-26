@@ -66,9 +66,9 @@ export class Runner<D> {
     const to = at ? this.part.steps.findIndex((s) => s.id === at) : 0;
     if (to > 0) {
       this.fast = true;
-      let from = to;
-      while (from > 0 && !this.part.steps[from]!.anew) from--;
-      for (const s of this.part.steps.slice(from, to)) {
+      const { piece } = this.part.steps[to]!;
+      // (The kit's own first steps, the opening's, are in no piece: they lift its black.)
+      for (const s of this.part.steps.slice(0, to).filter((s) => s.piece === undefined || s.piece === piece)) {
         this.index = this.part.steps.indexOf(s);
         await s.before?.(this.demo);
         const last = linesOf(s as Step<never>).at(-1);

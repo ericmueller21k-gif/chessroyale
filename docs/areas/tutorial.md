@@ -30,7 +30,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   screen when the screen changes size; a thing the game itself draws off the screen fails the box rule instead.
 - **The opening's pawn** is yours, dressed as the screen under it draws it: White and on foot as in a match, or with `asInTown` as the town has it.
 - **The buttons at the top** (`TopButtons.tsx`): Save & exit, Skip tutorial, and the narrator's voice (his mumble alone). The place is kept on the device
-  (`place.ts`). A return goes ahead in the dark from the last step marked `anew`, each step only leaving things as its end does: ask `ctx.ahead()`,
+  (`place.ts`). A return goes ahead in the dark, each step only leaving things as its end does (another piece's are passed over, `piece`): ask `ctx.ahead()`,
   never a timer. Finishing or skipping forgets the place.
 - **The music** under a tutorial plays at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it. A part's battle has its
   boss's own (`demoMusic`), one song through the script's jumps.

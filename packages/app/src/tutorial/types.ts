@@ -53,8 +53,8 @@ export interface Step<D> {
   after?: (demo: D) => void | Promise<void>;
   /** The kit's transition before this step: `before` runs in the dark. */
   skipAhead?: boolean;
-  /** Nothing before it matters to it (a piece's first step, in-a-row.tsx): going ahead to it or past it starts here. */
-  anew?: boolean;
+  /** Which piece it's in (in-a-row.tsx). Going ahead passes over the other pieces' steps: they leave nothing a later one needs. */
+  piece?: number;
 }
 
 /** Your pawn, as the opening leaves it in the middle of the screen. */

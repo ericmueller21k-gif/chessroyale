@@ -59,7 +59,7 @@ test("Hollow's own song plays through the fight as in a real battle, on through 
   await page.getByRole("button", { name: "Save & exit" }).click();
   await expect.poll(log).toEqual(["music:start:hollow", "music:end:hollow"]);
   await page.goto("/?nolanding&quick&tutorial=boss&at=song");
-  await expect(says).toContainText("Every boss has its own song.", { timeout: 30_000 });
+  await expect(says).toContainText("Every boss has their own song.", { timeout: 30_000 });
   await page.evaluate(() => localStorage.setItem("brc.music", "0"));
   await page.goto("/?nolanding&quick&tutorial=boss&at=song");
   await expect(page.locator('.tut-root[data-step="bar"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
@@ -72,7 +72,8 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
     const box = page.locator(".tut-box.on");
     await expect(box).toBeVisible({ timeout: 30_000 });
     expect(await step(page)).toBe(at);
-    // (The opening's own pawn, which the town would have taken, is off the board.)
+    // (The opening's black is gone, and its own pawn, which the town would have taken, is off the board.)
+    await expect(page.locator(".tut-opening")).toHaveClass(/gone/);
     await expect(page.locator(".tut-you")).toBeHidden();
     const b = (await box.boundingBox())!;
     for (const lit of at === "yours" ? ["you-pawn", "champion", "your-side"] : [at]) {

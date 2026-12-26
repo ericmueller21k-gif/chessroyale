@@ -100,6 +100,8 @@ html.tut-on clipPath * {
 .tut-box.on {
   opacity: 1;
   transform: none;
+  /* (A tap on him is his: the buttons at the top reach a little under his box.) */
+  pointer-events: auto;
 }
 .tut-words {
   flex: 1 1 0;

@@ -60,7 +60,7 @@ export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], mo
           when: when && ((r) => when(r.demos[i])),
           vars: vars && ((r) => vars(r.demos[i])),
           skipAhead: s.skipAhead || first,
-          ...(first ? { anew: true } : {}),
+          piece: i,
           before: (r) => {
             if (first) r.turn(i);
             return before?.(r.demos[i]);

@@ -139,13 +139,18 @@ const boxFault = (page: Page) =>
     }
     const over = lit.find((l) => Math.min(l.right, b.right) - Math.max(l.left, b.left) > 1 && Math.min(l.bottom, b.bottom) - Math.max(l.top, b.top) > 1);
     if (over) return `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}`;
-    // (The buttons at the top: never over his box or what's lit, but as they're lit themselves.)
-    if (document.querySelector<HTMLElement>(".tut-root")?.dataset.step !== "buttons")
-      for (const e of document.querySelectorAll<HTMLElement>(".tut-top button")) {
-        const [r, at] = [e.getBoundingClientRect(), document.querySelector(".tut-root")!.getBoundingClientRect()];
-        const under = [b, ...lit].find((l) => Math.min(l.right, r.right - at.left) - Math.max(l.left, r.left - at.left) > 1 && Math.min(l.bottom, r.bottom - at.top) - Math.max(l.top, r.top - at.top) > 1);
-        if (under) return `"${e.getAttribute("aria-label") ?? e.textContent}" over ${under === b ? "his box" : "what's lit"}: ${JSON.stringify(under)}`;
-      }
+    // (The buttons at the top: never over what's lit, but as they're lit themselves; and a tap on his box is never one of theirs.)
+    const root = document.querySelector<HTMLElement>(".tut-root")!;
+    const { left: x0, top: y0 } = root.getBoundingClientRect();
+    for (const e of document.querySelectorAll<HTMLElement>(".tut-top button")) {
+      const r = e.getBoundingClientRect();
+      const under = root.dataset.step !== "buttons" && lit.find((l) => Math.min(l.right, r.right - x0) - Math.max(l.left, r.left - x0) > 1 && Math.min(l.bottom, r.bottom - y0) - Math.max(l.top, r.top - y0) > 1);
+      if (under) return `"${e.getAttribute("aria-label") ?? e.textContent}" over what's lit: ${JSON.stringify(under)}`;
+      const x = (r.left + r.right) / 2;
+      if (x > b.left + x0 && x < b.right + x0 && document.elementFromPoint(x, b.top + y0 + 2)?.closest("button")) return `"${e.getAttribute("aria-label") ?? e.textContent}" takes a tap on his box`;
+    }
+    // (Past the opening its black is gone, a return's too.)
+    if (!/^(opening|lights|buttons)$/.test(root.dataset.step!) && !document.querySelector(".tut-opening.gone")) return "the opening's black is still up";
     // (Nor in the opening: the page under its black isn't seen.)
     if (innerWidth < 900 || document.querySelector<HTMLElement>(".tut-root")?.dataset.step === "opening") return null;
     // (On a computer: a button or a clock in view that he's over. Not one behind an open pop-up, under a sheet, scrolled out of its list, or as big as a board.)
