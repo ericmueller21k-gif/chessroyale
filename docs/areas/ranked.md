@@ -435,7 +435,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 
 - **The tutorial's match** (Dec 23; admins only until `TUTORIAL.live`; `packages/app/src/tutorial/duel/`): the real screens over a scripted `DuelSession` on
   this device (`demo.ts`), its moments played by the game's own rules, its clock standing still at each. Nothing is sent, paid or kept; your rank there is a borrowed
-  Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the Handbook says. A screen
+  Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the code does: an engine's three choices on
+  the board (drawn by the `arrows` prop of `DuelFront`), then an example case on a page of its own (`Case.tsx`; its ten bot games and the move he points at: `case-games.ts`),
+  never a number a check uses, nor anything about a person deciding a ban. A screen
   that loses a `data-tut` name a step lights fails `test/tutorial-duel.test.ts`; `e2e/tutorial-duel.spec.ts` plays it all. [Decision](../decisions/2026-12-23-tutorial-duel.md).
 
 ## Mode ranks (50 v 50 recorded: PR 3; Squads: PR 4, Nov 30; on for players: Dec 5)
