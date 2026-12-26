@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import { keepMazeRun, test } from "./helpers.ts";
+import { keepMazeRun, test, tokenWalk } from "./helpers.ts";
+
+test.beforeEach(({ context }) => tokenWalk(context));
 
 /**
  * The maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "The last stretch"): the path from Holly straight north to

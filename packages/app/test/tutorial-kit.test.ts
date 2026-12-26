@@ -167,6 +167,18 @@ describe("a part made of two pieces", () => {
     expect(log).toEqual(["one opens", "one plays", "dark", "one closes", "two opens", "two plays", "light", "two closes"]);
     expect(part.words).toEqual(["one", "two"]);
   });
+
+  it("a return into the second passes over the first's steps, but never the kit's own, which lift the opening's black", async () => {
+    const log: string[] = [];
+    const piece = (name: string): TutorialPiece<string> => ({ words: name, open: () => name, steps: [1, 2].map((n) => ({ id: `${name}-${n}`, say: "x", before: () => void log.push(`${name}-${n}`) })), View: () => null as never });
+    const part = inARow("sample", [piece("one"), piece("two")]);
+    const kit = { id: "lights", before: () => void log.push("lights") };
+    const ctx = { clock: new TutorialClock(), redraw: () => undefined, wait: async () => undefined, onLeave: () => undefined } as unknown as TutorialContext;
+    const run = new Runner({ ...part, steps: [kit, ...part.steps] }, part.open(ctx), { changed: () => undefined, now: () => 0, failed: () => undefined, typeMs: () => 0, dark: async () => undefined });
+    await run.start("two-2", true);
+    expect(log).toEqual(["lights", "two-1", "two-2"]);
+    expect(run.step?.id).toBe("two-2");
+  });
 });
 
 describe("the narrator", () => {

@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { WALL_BROKE, wallLine, wallTakenLine, tokenBosses } from "@chessroyale/core";
-import { inText, keepMazeRun, localSql, pageAccountId, pickMove, settled, submitMove, test, watchSpans } from "./helpers.ts";
+import { inText, keepMazeRun, localSql, pageAccountId, pickMove, settled, submitMove, test, tokenWalk, watchSpans } from "./helpers.ts";
 import { ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../packages/app/src/dungeon/holiday/abominable-snowman-lines.ts";
+
+test.beforeEach(({ context }) => tokenWalk(context));
 
 /**
  * The token maze (Eric, Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md): tap a token and the tiles that piece can

@@ -7,6 +7,18 @@
   opacity: 0;
   transition: none;
 }
+/* (Yours is there at once as the one from the beam lands on it: it never fades in.) */
+.crowd-tut .vote-layer:not(.leaving) .vote-pawn.vote-me {
+  transition-property: left, top;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crowd-tut .vote-layer:not(.leaving) .vote-pawn.vote-me {
+    transition: none;
+  }
+}
+.crowd-tut.banner-past .fight-banner {
+  display: none;
+}
 /* The whole list as a phone opens it, with room over it for his box. (As big as the screen, so the light counts the board as under it.) */
 .crowd-tut-list {
   position: absolute;
