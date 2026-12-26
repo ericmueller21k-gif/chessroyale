@@ -3,16 +3,16 @@
 Eric, Dec 26: "when it does the 1v1 tutorial and it explains anti-cheat ... it should step away from the game or like show an example ... it could even show from our side what it looks like ... this player over 10 games played ... tried to use an engine for several moves during each game at critical points ... it's suspicious that the best moves came at the most critical points in the game versus ones that were more obvious ... this player has been automatically flagged ... or if someone reported him ... even sooner ... I want people to watch it and be like, whoa, these guys don't fuck around with cheaters."
 
 **Every line must be true of what the system does today.** Check each one against `docs/areas/fairplay.md` and the code, and say in your report which code makes it true. Two things to keep:
-- "A real person reviews the case before anyone is banned" stays true everywhere it's written (the landing page, the Handbook, the terms) and may be said in fewer words here. Don't write that anyone is banned automatically.
+- **No line anywhere in the scene about a person reviewing a ban** (Eric, Dec 26). The front page, the Handbook and this tutorial lose theirs in the director's PR of the same day. Never write that anyone is banned automatically either: the word is "acts".
 - What the system does by itself may be said: it checks every online move, flags by itself, and acts on obvious cheaters by itself without waiting for anyone. Go no further into how it acts, and give no number, bar or threshold that isn't already in the Handbook. The terms already say what they need to.
 
-**Agreed with Eric (Dec 26: "Yeah, I think your phrasing is cleaner"):** the line is "Our system checks every move and acts on obvious cheaters by itself, without waiting for anyone." Bans stay with a person. (Check "every move" against the code: today's own line says every online move.)
+**Agreed with Eric (Dec 26: "Yeah, I think your phrasing is cleaner"):** the line is "Our system checks every move and acts on obvious cheaters by itself, without waiting for anyone." (Check "every move" against the code: today's own line says every online move.)
 
 **The scene** replaces today's lines `anticheat` to `person` (not the report sheet or Rank Protection, which follow it):
 1. "Let's step away from the game for a second." The dark comes in and goes (the kit's own skip-ahead transition), and a page of its own shows: an example player's case, as our reviewers would see it, marked **Example** and with a name no account can have.
 2. Ten games in a row, small, each with its moves as a strip: ordinary moves quiet, the engine's moves lit. They sit at each game's hardest moments.
 3. He points at one: a hard move, found at the moment that decided the game, while easier moves elsewhere were missed. One game like it can be luck. Ten in a row isn't.
-4. "Flagged automatically" stamps the case. Then what follows: the system acts on it by itself, a report from a player gets a person to it sooner (check that this is so before you write it), and a person confirms the ban.
+4. "Flagged automatically" stamps the case. Then what follows: the system acts on it by itself, and a report from a player helps us get to it sooner (check that this is so before you write it).
 5. Back to the game.
 About six lines, each one or two short sentences. It should look serious and impressive, built from the game's own parts and lettering, and simple: markup and CSS, no new engine, nothing that runs a frame loop.
 
