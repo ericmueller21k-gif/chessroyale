@@ -85,7 +85,7 @@
     // Test accounts (packages/server/src/test-accounts.ts; scripts/cheater-demo.ts): the one service token's client ID (an
     // identifier, not a secret) whose scripts may make, sign in to and delete test accounts. Empty: no token gets in (an admin's
     // session and the e2e's key still do). Before launch: `cheater-demo.ts --delete`, then back to "" (ROADMAP.md).
-    "TEST_ACCOUNTS_CLIENT_ID": "52123888a4a289d33abe0914337ccd90.access",
+    "TEST_ACCOUNTS_CLIENT_ID": "",
     // Residents (packages/server/src/residents.ts; the residents program): the "residents" service token's client ID (an identifier,
     // not a secret; its secret is the Worker secret RESIDENTS_CLIENT_SECRET, never here). The test accounts' token above also gets in,
     // for the director's own runs. Before launch: purge the residents, then back to "" and the token deleted (ROADMAP.md).
