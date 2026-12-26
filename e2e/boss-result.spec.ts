@@ -404,3 +404,25 @@ test("the Battle Tower's end pages on the narrowest phones (Dec 24: your pawn st
     }
   }
 });
+
+test("a tower floor's end page (Eric, Dec 26: \"standing on roughly the same pixel\"): your pawn's base is on the front boss's soles once he has come to rest, not on his shadow's foot", { tag: "@phone-only" }, async ({ page }) => {
+  for (const scene of ["tower-loss-dough", "tower-win-ginger", "tower-party"]) {
+    await page.goto(`/?scene=${scene}`);
+    await expect(page.locator(".es-duo .es-pawn"), scene).toBeVisible({ timeout: 20_000 });
+    const off = () =>
+      page.locator(".es-duo").evaluate((row) => {
+        const cv = row.querySelector<HTMLCanvasElement>(".es-front .es-fig-cv")!;
+        const { width: w, height: h } = cv;
+        const d = cv.getContext("2d")!.getImageData(0, 0, w, h).data;
+        let y = h - 1;
+        const solid = () => Array.from({ length: w }, (_, x) => d[(y * w + x) * 4 + 3]!).some((a) => a > 200);
+        while (y > 0 && !solid()) y--;
+        const b = cv.getBoundingClientRect();
+        const piece = row.querySelector(".you-pawn-bob piece")!.getBoundingClientRect();
+        // (A pawn's base is 40.25 of its square's 45 down.)
+        return Math.abs(piece.top + (piece.height * 40.25) / 45 - (b.top + ((y + 1) / h) * b.height));
+      });
+    await page.waitForTimeout(3500);
+    expect(await off(), `${scene}: your pawn's base off his soles, px`).toBeLessThanOrEqual(2);
+  }
+});

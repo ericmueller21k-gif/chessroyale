@@ -6,7 +6,7 @@ import { bodyHeight, soleRows } from "../characters/body.ts";
 import { bossKitOf, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { pawnLook } from "../looks.ts";
-import { BossCharacter, bossStage, resultFigures } from "./BossCharacter.tsx";
+import { BossCharacter, bossStage, restsIn, resultFigures } from "./BossCharacter.tsx";
 import { YourPawn } from "./BossDock.tsx";
 import { SpriteAnim } from "./BossEffect.tsx";
 import { pxOf, usePhoneRoom } from "./phone-room.ts";
@@ -76,7 +76,7 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   const hitBack = hit && ch ? (mirrored && !reads ? hit.right - ch.foot[0] : ch.foot[0] - hit.left) : 0;
   const below = kit ? kit.ch.h - kit.ch.foot[1] : 0;
   // (Where his soles are as he ends up, so your pawn stands on their line: end-screen.css.)
-  const sole = kit ? soleRows(kit.ch, shows[shows.length - 1]!) : 0;
+  const sole = kit ? soleRows(kit.ch, restsIn(kit, result)) : 0;
   const top = kit ? drawnBox(`${boss.name}|${kit.ch.id}`, kit.ch, kit.anims.idle ?? "idle").top : 0;
   const body = kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70;
   // (The Hidden Boss's box keeps his frame's empty rows over his head and is at least 172 px at 1.25: end-screen.css, `.ch-recluse`.)

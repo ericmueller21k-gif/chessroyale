@@ -287,6 +287,8 @@
 .es-pawn .you-pawn {
   --pk: 1.45;
   --pw: calc(68px * var(--pk));
+  /* (On the front boss's soles, which his shadow reaches under: EndScreen.tsx lineupSole.) */
+  --feet: var(--es-sole, 0px);
 }
 /* A level reached: a gold ring bursts from your pawn as it hops. */
 .es-ring {
