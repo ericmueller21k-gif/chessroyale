@@ -1201,15 +1201,24 @@ test("Hide puzzles (Eric, Dec 26): the whole of it goes, the pawns as they'd be 
   await expect(pz).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
   await expect(retry).toBeEnabled();
   expect(fetched).toHaveLength(1);
-  await hide.click();
-  // An opponent arriving with the puzzles hidden: your pawn and the row stay where they were.
+  // An opponent arriving with the puzzles hidden: your pawn and the row stay where they were, and still do as the save fails after that.
   await a.goto(`/1v1?nolanding&pool=${pool}`);
+  let fail = () => {};
+  await a.route("**/api/me/puzzles", async (r) => {
+    await new Promise<void>((ok) => (fail = ok));
+    await r.fulfill({ status: 500, json: { message: "Not saved." } });
+  });
+  await hide.click();
   await expect(show).toBeVisible();
   const places = () => Promise.all([".dv-st-you .dv-st-spot", ".dv-wait-row"].map((sel) => a.locator(sel).boundingBox()));
   const before = await places();
   const b = await player(browser, "Pia Pair");
   await b.goto(`/1v1?nolanding&pool=${pool}`);
   await expect(a.locator(".dv-versus")).toBeVisible({ timeout: 20_000 });
+  (await places()).forEach((box, n) => expectSameBoxes(box, before[n]!));
+  fail();
+  await expect.poll(() => a.evaluate(() => localStorage.getItem("brc.searchPuzzlesHidden"))).toBe("0");
+  await expect(a.locator(".dv-versus")).toBeVisible();
   (await places()).forEach((box, n) => expectSameBoxes(box, before[n]!));
 });
 
