@@ -57,7 +57,8 @@ test("the chest opens once with an item a slot, one of them Legendary or Mythic,
     await open.getByRole("button", { name: "▶ Next" }).click();
   }
   const great = CHEST_SLOTS.flatMap((s) => s.items).map((d) => itemDef(d)!).filter((d) => ["legendary", "mythic"].includes(d.tier));
-  expect(names.filter((n) => great.some((d) => n.endsWith(d.name))), `Legendary or Mythic among ${names.join(", ")}`).not.toEqual([]);
+  // (The Smiley Face's name has its expression after it.)
+  expect(names.filter((n) => great.some((d) => n.split(" · ")[0] === d.name)), `Legendary or Mythic among ${names.join(", ")}`).not.toEqual([]);
   // (The champion's own opening, the capsule's: a tap goes to its end.)
   const hero = page.getByTestId("champion-open");
   await expect(hero).toHaveClass(/ready/, { timeout: 15_000 });
@@ -114,7 +115,7 @@ test("the chest's page: the champion's odds open over it and close, and nothing 
     await page.setViewportSize({ width, height });
     await page.goto("/?scene=welcome-chest");
     const row = page.getByTestId("chest-champion");
-    await expect(row).toContainText("One random champion", { timeout: 30_000 });
+    await expect(row).toContainText("Random Champion", { timeout: 30_000 });
     // (Every word of the page's rows inside its own box and the window's width.)
     const cut = await page.locator(".crate-inside, .crate-inside *, .odds-more summary").evaluateAll((els) =>
       els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" && !(e instanceof SVGElement)).map((e) => `${e.className}: ${e.textContent}`),
@@ -123,12 +124,15 @@ test("the chest's page: the champion's odds open over it and close, and nothing 
     const box = async () => row.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, r.height].map(Math.round); });
     await row.scrollIntoViewIfNeeded();
     const before = await box();
-    expect(before[0]! >= 0 && before[0]! + before[2]! <= width, name).toBe(true);
+    // (A phone's browser in a wide window lays the page out wider and scales it, so by the page's own size.)
+    const [w, h] = (await page.evaluate(() => [innerWidth, innerHeight])) as [number, number];
+    expect(before[0]! >= 0 && before[0]! + before[2]! <= w, name).toBe(true);
+    expect(await row.locator("strong").evaluate((e) => e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).fontSize)), `${name}: its name on one row`).toBe(true);
     await row.click();
     const odds = page.getByRole("dialog", { name: "Champion odds" });
     await expect(odds.locator("section").first().locator("dt")).toHaveCount(chestChampions().length);
     const at = (await odds.boundingBox())!;
-    expect(at.x >= 0 && at.y >= 0 && at.x + at.width <= width && at.y + at.height <= height, `${name}: the odds inside the window`).toBe(true);
+    expect(at.x >= 0 && at.y >= 0 && at.x + at.width <= w && at.y + at.height <= h, `${name}: the odds inside the window`).toBe(true);
     await odds.getByRole("button", { name: "OK" }).click();
     await expect(odds).toHaveCount(0);
     expect(await box(), name).toEqual(before);

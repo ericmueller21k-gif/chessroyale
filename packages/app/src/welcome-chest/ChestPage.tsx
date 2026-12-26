@@ -109,7 +109,7 @@ function ChampionRow({ onOdds }: { onOdds: () => void }) {
     <button type="button" class="tier-row" style={{ "--tier": "#f2c14e" }} data-testid="chest-champion" onClick={onOdds}>
       <span class="tier-gem" aria-hidden="true" />
       <span class="tier-text">
-        <strong>{t("champions.one")}</strong>
+        <strong>{t("champions.random")}</strong>
         <span class="tier-line">{t(all ? "champions.all" : "champions.inColor")}</span>
       </span>
       <span class="tier-line">{t("champions.showOdds")}</span>
