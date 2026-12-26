@@ -41,7 +41,7 @@ describe("the dock's words", () => {
     expect(refusedLine({ id: "bigboy", powers: { scatter: { from: "g3", height: 3, squares: ["f3"], by: "boss", at: 2, until: 2 } } }, AFTER_E4_E5, "g1f3")).toBe("A toy block is in the way.");
     expect(refusedLine({ id: "gingerbread", powers: { iced: ["g1"] } }, AFTER_E4_E5, "g1f3")).toBe("That piece is frozen.");
     expect(refusedLine({ id: "gingerbread", powers: { iced: ["h1"] } }, "k6r/8/8/8/8/8/5N2/4K2R w K - 0 20", "e1g1")).toBe("That piece is frozen.");
-    expect(refusedLine({ id: "gingerbread", barred: "g1f3", powers: {} }, AFTER_E4_E5, "g1f3")).toBe("The God King took that move back.");
+    expect(refusedLine({ id: "gingerbread", barred: "g1f3", powers: {} }, AFTER_E4_E5, "g1f3")).toBe("Your champion took that move back.");
     // (Wrangler's duels: the dock already says to take one; any other refusal, the plain words.)
     expect(refusedLine({ id: "pig", powers: {} }, AFTER_E4_E5, "g1f3")).toBe(REFUSED_OTHER);
     expect(REFUSED_OTHER).toBe("That move isn't allowed this turn.");

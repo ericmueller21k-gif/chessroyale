@@ -11,7 +11,6 @@
  */
 import type { StopReason } from "@chessroyale/core";
 import { stopReason, heldIn, type StopFields } from "@chessroyale/chess";
-import { championText } from "./champion-on.ts";
 import { dockSay, dockTold } from "./dock-lines.ts";
 import { pieceWord } from "./boss-words.ts";
 import { birdieClearLine } from "./characters/birdie-lines.ts";
@@ -39,8 +38,7 @@ export const REFUSED: Record<StopReason | "frozen" | "folded" | "stunned" | "diz
   frozen: "That piece is frozen.",
   folded: "That piece is folded.",
   stunned: "Moonlight holds that piece.",
-  // (Said with the champion's own name: refusedLine.)
-  barred: "The God King took that move back.",
+  barred: "Your champion took that move back.",
   // (Chandy's: the beam (its walls, or one of your pieces in it), a scatter shot's square, a shield, a dizzy piece.)
   beam: "The beam blocks that move.",
   scatter: "Scatter shot blocks that square.",
@@ -92,7 +90,7 @@ function whyRefused(boss: BossLike, fen: string, move: string): string {
     const line = whyRefused({ ...b, side: undefined }, fen, move);
     if (line !== REFUSED_OTHER) return line;
   }
-  if (boss.barred && boss.barred === move) return championText(REFUSED.barred);
+  if (boss.barred && boss.barred === move) return REFUSED.barred;
   // (Ginger's ice: the frozen piece's own move, or castling with a frozen rook.)
   if (boss.powers?.iced?.length && heldIn(fen, move, boss.powers.iced)) return REFUSED.frozen;
   // (Folio's folded piece: its own move, or castling with a folded rook.)

@@ -1245,7 +1245,7 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   await floorThenMatch(page, 1, 1);
   const chip = page.locator(".tw-strip .ti-chip");
   await expect(chip).toHaveAttribute("data-tower-item", "dice-block");
-  await expect(chip).toHaveAttribute("aria-label", "Dice Block: Roll from the God King");
+  await expect(chip).toHaveAttribute("aria-label", "Dice Block: Roll from your champion");
   await expect(chip).toHaveAttribute("data-landed", "0");
   const before = (await fen(page))!;
   await king.click();

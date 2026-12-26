@@ -1,5 +1,4 @@
 import { BATTLE_TOWER, BOSS_CLOCK, TOWER_PARTY, TOWER_SHOP } from "@chessroyale/core";
-import { TheChampion } from "../../champion-on.ts";
 import type { Step, TutorialContext } from "../types.ts";
 import { FLOOR, HELD, MATE_PLY, PAID, SETTINGS, YOURS, climb } from "./facts.ts";
 import type { FloorDemo } from "./Floor.tsx";
@@ -101,7 +100,7 @@ const LIST: readonly TowerStep[] = [
   { id: "froze", say: k("froze"), light: `square:${HELD.queen}`, end: floor(2) },
   { id: "powers", say: k("powers"), light: "floor-bosses", end: floor(2) },
   { id: "item", say: k("item"), light: "floor-item", end: floor(2) },
-  { id: "king", say: k("king"), vars: () => ({ champion: TheChampion() }), only: "champion-whole", after: (d) => d.floor.openMenu(), end: floor(2, { menu: true }) },
+  { id: "king", say: k("king"), only: "champion-whole", after: (d) => d.floor.openMenu(), end: floor(2, { menu: true }) },
   { id: "roll", say: k("roll"), only: "cmd-dice", after: (d) => d.floor.roll(), end: ROLLED },
   { id: "rolled", say: k("rolled"), vars: (d) => ({ move: d.floor.rolled }), light: `square:${HELD.his}`, end: ROLLED },
   { id: "extra", say: k("extra"), light: "floor-item", end: ROLLED },

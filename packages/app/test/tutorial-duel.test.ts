@@ -15,7 +15,7 @@ describe("the 1 v 1 tutorial's match", () => {
   const at = moments();
 
   it("is played by the game's own rules, from the vote to checkmate", () => {
-    expect(at.result.state.control).toBe("blitz-rapid");
+    expect(at.result.state.control).toBe("blitz");
     expect(at.mate.state.moves).toEqual([MOVES.e4, MOVES.e5, MOVES.bc4, MOVES.nc6, MOVES.qf3, MOVES.bc5, MOVES.mate]);
     expect(at.mate.state.end).toMatchObject({ result: "1-0", reason: "checkmate" });
     expect(at.bc5.state.drawOffer).toBe("b");

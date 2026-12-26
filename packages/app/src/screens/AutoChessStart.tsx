@@ -3,7 +3,7 @@ import { useRef } from "preact/hooks";
 import { clockShown } from "../clock-text.ts";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { useFitLines } from "../components/Fit.tsx";
-import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
+import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
 import { t } from "../i18n/index.ts";
 
 /**
@@ -22,6 +22,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
   const friend = step.kind === "searching" && !lost ? step.with : undefined;
   // (Their name has a line of its own, and a long one gets a smaller font, never a cut.)
   const them = useRef<HTMLSpanElement>(null);
+  const puzzles = usePuzzles();
   useFitLines(them, friend?.name ?? "");
   const under = step.kind === "searching" ? clockShown(step.waitedMs) : step.kind === "choose" ? step.note : undefined;
   return (
@@ -32,7 +33,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
           you={you}
           them={null}
           tap={step.kind === "choose" && onInvite ? { label: t("autochess.inviteFriend"), go: onInvite } : undefined}
-          puzzle
+          puzzle={!puzzles.hidden}
           head={
             <>
               <h2>{t("autochess.title")}</h2>
@@ -53,7 +54,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
             </>
           }
         >
-          {puzzle ?? <SearchPuzzle />}
+          {puzzles.hidden ? <ShowPuzzles onShow={puzzles.show} /> : (puzzle ?? <SearchPuzzle onHide={puzzles.hide} />)}
           <div class="dv-wait-row" role="group" aria-label={t("autochess.play")}>
             <button type="button" class="btn btn-secondary dv-back" disabled={step.kind === "found" && !step.slow} onClick={onBack}>
               <span aria-hidden="true">‹</span> {t("autochess.back")}

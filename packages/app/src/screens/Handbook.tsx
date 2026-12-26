@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { Fit } from "../components/Fit.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
+import { HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
 import { handbookTarget, pageOf } from "../handbook/route.ts";
 import type { Block, Inline } from "../handbook/markdown.ts";
+import { useUnlocks } from "../unlocks.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { Contact, Privacy, Terms, Updated } from "./Legal.tsx";
 
@@ -224,7 +225,18 @@ function BackToTop() {
 }
 
 export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => void; backLabel?: string }) {
-  const page = useMemo(() => handbookPage(), []);
+  // (The bosses you've unlocked by a win are in it; the others aren't told: Eric, Dec 26.)
+  const unlocked = useUnlocks();
+  // (They come once the server answers, over what may be on screen: the first line in view then keeps its place. Safari doesn't do it itself.)
+  const held = useRef<{ el: Element; top: number } | null>(null);
+  const page = useMemo(() => {
+    const el = [...document.querySelectorAll(".fd-faq :is(h2, h3, p, li)")].find((h) => h.getBoundingClientRect().top >= 0);
+    held.current = el ? { el, top: el.getBoundingClientRect().top } : null;
+    return handbookPage({ ...HANDBOOK_DEFAULTS, unlocked });
+  }, [unlocked]);
+  useLayoutEffect(() => {
+    if (held.current) window.scrollBy({ top: held.current.el.getBoundingClientRect().top - held.current.top, behavior: "instant" });
+  }, [page]);
   // Opens at the section its address names (a heading, an old FAQ link, /privacy, /terms, /copyright, /refunds, /prices, /contact), else at the top.
   useLayoutEffect(() => {
     const id = handbookTarget(location.pathname, location.hash, (x) => !!document.getElementById(anchor(x)));

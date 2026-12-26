@@ -75,6 +75,7 @@ import {
   randomToken,
   recordResult,
   setChatOn,
+  setPuzzlesHidden,
   setFlag,
   setChatPicks,
   shopState,
@@ -1167,6 +1168,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     await setFlag(sql, current.id, { ...(show !== undefined ? { show } : {}), ...(country ? { country } : {}) });
     const row = await sql.first<{ country: string | null; flag_off: number | null }>("SELECT country, flag_off FROM users WHERE id = ?", current.id);
     return json({ flag: { country: cleanCountry(row?.country), show: row?.flag_off !== 1 } });
+  }
+
+  // POST /api/me/puzzles {hidden}: "Hide puzzles" / "Show puzzles" on the 1 v 1 search and Auto chess's start (Eric, Dec 26: "a switch on
+  // your account"). Any account's, a guest's too.
+  if (path === "/api/me/puzzles" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { hidden?: unknown } | null;
+    if (typeof b?.hidden !== "boolean") return json({ message: SERVER_LINES.nothingToChange }, 400);
+    await setPuzzlesHidden(sql, current.id, b.hidden);
+    return json({ puzzlesHidden: b.hidden });
   }
 
   // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)

@@ -6,7 +6,8 @@ import { t, told } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
 import { rpStretches, shownAt, startShown, stillStretches, xpStretches, type Stretch } from "../end-bars.ts";
 import { bossKit, placeFacing } from "../characters/kits.ts";
-import { overShots, resultFigures } from "./BossCharacter.tsx";
+import { overShots, restsIn, resultFigures } from "./BossCharacter.tsx";
+import { soleRows } from "../characters/body.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { pawnLook } from "../looks.ts";
 import { usePhoneRoom } from "./phone-room.ts";
@@ -138,6 +139,12 @@ export function lineupRoom(names: readonly string[], result: EndTone): Box {
   return room;
 }
 
+/** How far (px) the front boss's soles, as he ends up, are over the lineup's floor (his idle's lowest px, his shadow's): your pawn's line. */
+export function lineupSole(names: readonly string[], result: EndTone): number {
+  const f = names[0] ? lineupFigure(names[0], result, FX.frontBoss) : null;
+  return f ? (f.idle.bottom - f.kit.ch.foot[1] - soleRows(f.kit.ch, restsIn(f.kit, overOf(result)))) * f.scale : 0;
+}
+
 /** One boss's figure in his result beat, placed by his idle's drawn part, at `scale` screen px a sprite px; turned to face your pawn. */
 function Figure({ name, result, box }: { name: string; result: EndTone; box: { w: number; h: number } }) {
   const [since] = useState(() => Date.now());
@@ -195,7 +202,7 @@ export function EndDuo({ names, result, hopAt, side = "w" }: { names: readonly s
   // (A climb's end on a phone, Dec 24: smaller by what its row of beaten bosses needs to stand whole above the button.)
   const row = usePhoneRoom(".tw-climb-bosses", (el, h) => el.style.setProperty("--es-tall", h === null ? "1" : String(Math.max(MIN_DUO_PX, h) / tall)), [tall]);
   return (
-    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--duo-w": `${wide}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
+    <div ref={row} class={`es-duo es-is-${result}`} style={{ height: `${tall}px`, paddingBottom: `${room.bottom}px`, "--duo-w": `${wide}px`, "--es-sole": `${lineupSole(names, result)}px` }} data-room={`${room.top} ${room.right} ${room.bottom} ${room.left}`}>
       <BossLineup names={names} result={result} room={room} />
       <EndPawn hopAt={hopAt} side={side} />
     </div>
