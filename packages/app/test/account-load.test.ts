@@ -6,6 +6,7 @@ import { clearSaid, saidNow } from "../src/said.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { CAPACITY, FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
 import { testSwitchesAllowed } from "../src/test-switches.ts";
+import { beatenNow, refreshUnlocks, unlockedNow } from "../src/unlocks.ts";
 
 /**
  * Loading the account (Oct 25): a server that answers its options but fails your profile once mustn't cost the page its
@@ -942,5 +943,32 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
     expect(await act).toBe(BUSY.message);
     expect(calls.filter((m) => m === "POST")).toHaveLength(1);
     expect(s.busy).toBe(true);
+  });
+});
+
+describe("the bosses an account has unlocked (unlocks.ts; the Handbook tells of them, Eric, Dec 26)", () => {
+  it("signed out, they're let go at once; an answer still on its way for the account that left changes nothing", async () => {
+    const GUEST = { ...PROFILE, user: { ...PROFILE.user, id: "guest" } };
+    let late: ((r: Response) => void) | null = null;
+    let wait = false;
+    const tower = () => Response.json({ unlocked: ["stranger"], beaten: [{ boss: "stranger", difficulty: null }], best: { solo: 10 } });
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (path === "/api/auth/logout") return Response.json(GUEST);
+      if (path === "/api/tower") return wait ? new Promise<Response>((ok) => (late = ok)) : tower();
+      return Response.json(PROFILE);
+    });
+    await loadAccount();
+    refreshUnlocks();
+    await vi.waitFor(() => expect(unlockedNow()).toEqual(["stranger"]));
+    wait = true;
+    refreshUnlocks();
+    await vi.waitFor(() => expect(late).not.toBeNull());
+    await signOut();
+    expect(unlockedNow()).toEqual([]);
+    expect(beatenNow().size).toBe(0);
+    late!(tower());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(unlockedNow()).toEqual([]);
   });
 });
