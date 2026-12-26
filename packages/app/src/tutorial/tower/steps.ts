@@ -49,7 +49,7 @@ const floor =
     if (more.menu) d.floor.openMenu();
   };
 const result: Scene = async (d) => {
-  await floor(MATE_PLY)(d);
+  await floor(MATE_PLY, { rolled: true })(d);
   await d.floor.win();
 };
 
@@ -108,7 +108,7 @@ const LIST: readonly TowerStep[] = [
   { id: "save", say: k("save"), light: "champion-whole", end: ROLLED },
   ...move("knight", YOURS.knight, ROLLED, ROLLED),
 
-  ...move("mate", YOURS.mate, floor(MATE_PLY), result, { skipAhead: true, before: (d) => (show(d, "floor"), d.floor.toMate()) }, (d) => d.floor.win()),
+  ...move("mate", YOURS.mate, floor(MATE_PLY, { rolled: true }), result, { skipAhead: true, before: (d) => (show(d, "floor"), d.floor.toMate()) }, (d) => d.floor.win()),
   { id: "won", say: k("won"), vars: () => ({ tickets: PAID.earned }), light: "tickets", end: result },
   { id: "back", say: k("back"), only: "tower-back", after: lobby(true), end: lobby(true) },
 

@@ -1,5 +1,6 @@
 import { BOSS_CLOCK, BOSS_POWERS, DEFAULT_SETTINGS, SOLO_PARTY, SOLO_PAY } from "@chessroyale/core";
 import type { Step } from "../types.ts";
+import { musicWanted } from "../../music.ts";
 import { FIND, PLY, ROUNDS, type HollowFight, type Scene } from "./fight.ts";
 
 /**
@@ -33,10 +34,11 @@ const finds = (round: number, id: string, say: string[], more: Partial<FightStep
 
 const LIST: readonly FightStep[] = [
   { id: "hollow", before: (f) => f.begin(), say: k("hollow"), end: LOOK },
+  { id: "song", when: () => musicWanted(), say: k("song"), end: LOOK },
   { id: "bar", say: k("bar"), light: "boss-bar", end: LOOK },
   { id: "rage", say: k("rage"), light: "rage", end: LOOK },
   { id: "bulbs", say: k("bulbs"), vars: () => ({ bulbs: BOSS_POWERS.darkBulbs }), light: "bulbs", end: LOOK },
-  { id: "yours", before: (f) => f.frameSide(true), say: k("yours"), light: "your-side", after: (f) => f.frameSide(false), end: LOOK },
+  { id: "yours", before: (f) => f.frameSide(true), say: k("yours", "swap"), light: "your-side", after: (f) => f.frameSide(false), end: LOOK },
   { id: "crowns", say: k("crowns"), vars: (f) => ({ charges: f.match.boss?.kingCharges ?? 0 }), light: "champion-whole", end: LOOK },
   { id: "clock", say: k("clock"), vars: () => ({ minutes: BOSS_CLOCK.bankSeconds / 60, seconds: BOSS_CLOCK.incrementSeconds }), light: "clock", end: LOOK },
   ...move("e4", ["e4"], "e2", "e4", 0),

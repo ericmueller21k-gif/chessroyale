@@ -47,10 +47,14 @@ export interface Step<D> {
   only?: string;
   /** Sets the scene up. Its lines wait until it's done. Any time it takes goes through `ctx.wait`. */
   before?: (demo: D) => void | Promise<void>;
+  /** Asked as the step's turn comes: false, and it's passed over. */
+  when?: (demo: D) => boolean;
   /** What the tap does; the step ends when it's done. */
   after?: (demo: D) => void | Promise<void>;
   /** The kit's transition before this step: `before` runs in the dark. */
   skipAhead?: boolean;
+  /** Nothing before it matters to it (a piece's first step, in-a-row.tsx): going ahead to it or past it starts here. */
+  anew?: boolean;
 }
 
 /** Your pawn, as the opening leaves it in the middle of the screen. */

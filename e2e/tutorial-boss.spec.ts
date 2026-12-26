@@ -39,6 +39,33 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   expect(errors).toEqual([]);
 });
 
+test("Hollow's own song plays through the fight as in a real battle, on through the script's jumps, and ends as you leave; with Music off there's no song and no line about it @phone-only", async ({ page }) => {
+  await page.addInitScript(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const log = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(start|end|out)/.test(l)));
+  const says = page.locator(".tut-words");
+  await page.goto("/?nolanding&quick&tutorial=boss&at=look");
+  await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+  await page.mouse.click(12, 300);
+  await expect.poll(log, { timeout: 30_000 }).toEqual(["music:start:hollow"]);
+  for (let i = 0; i < 200 && (await step(page)) !== "smashed"; i++) {
+    const glow = await page.getByTestId("tut-glow").boundingBox({ timeout: 50 }).catch(() => null);
+    if (glow) await page.mouse.click(glow.x + glow.width / 2, glow.y + glow.height / 2);
+    else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
+    await page.waitForTimeout(150);
+  }
+  // (Back to before Lights Out, a new match of the script: the song plays on.)
+  expect(await step(page)).toBe("smashed");
+  expect(await log()).toEqual(["music:start:hollow"]);
+  await page.getByRole("button", { name: "Save & exit" }).click();
+  await expect.poll(log).toEqual(["music:start:hollow", "music:end:hollow"]);
+  await page.goto("/?nolanding&quick&tutorial=boss&at=song");
+  await expect(says).toContainText("Every boss has its own song.", { timeout: 30_000 });
+  await page.evaluate(() => localStorage.setItem("brc.music", "0"));
+  await page.goto("/?nolanding&quick&tutorial=boss&at=song");
+  await expect(page.locator('.tut-root[data-step="bar"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
+  expect(await log()).toEqual([]);
+});
+
 test("the box never covers what a step lights, and Skip leaves the fight for the end card", async ({ page }) => {
   for (const at of ["yours", "clock", "champion"]) {
     await page.goto(`/?nolanding&tutorial=boss&at=${at}`);

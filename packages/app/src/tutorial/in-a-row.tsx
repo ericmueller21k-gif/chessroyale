@@ -53,12 +53,14 @@ export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], mo
     },
     steps: pieces.flatMap((p, i) =>
       p.steps.map((s: Step<unknown>, n): Step<Row> => {
-        const { before, after, vars } = s;
+        const { before, after, vars, when } = s;
         const first = i > 0 && n === 0;
         return {
           ...s,
+          when: when && ((r) => when(r.demos[i])),
           vars: vars && ((r) => vars(r.demos[i])),
           skipAhead: s.skipAhead || first,
+          ...(first ? { anew: true } : {}),
           before: (r) => {
             if (first) r.turn(i);
             return before?.(r.demos[i]);

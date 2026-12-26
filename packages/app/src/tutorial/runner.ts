@@ -66,7 +66,9 @@ export class Runner<D> {
     const to = at ? this.part.steps.findIndex((s) => s.id === at) : 0;
     if (to > 0) {
       this.fast = true;
-      for (const s of this.part.steps.slice(0, to)) {
+      let from = to;
+      while (from > 0 && !this.part.steps[from]!.anew) from--;
+      for (const s of this.part.steps.slice(from, to)) {
         this.index = this.part.steps.indexOf(s);
         await s.before?.(this.demo);
         const last = linesOf(s as Step<never>).at(-1);
@@ -118,6 +120,7 @@ export class Runner<D> {
     this.index = i;
     const s = this.step;
     if (!s) return this.set({ kind: "done" });
+    if (s.when && !s.when(this.demo)) return this.begin(i + 1);
     if (s.skipAhead || this.back) {
       this.set({ kind: "scene", dark: true });
       if (!this.back) await this.host.dark(true);

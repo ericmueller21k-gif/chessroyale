@@ -57,6 +57,8 @@ export class HollowFight {
   ahead: Scene | null = null;
   /** Lights Out waits for you: each round stays open until its pieces are found. */
   private slow = false;
+  /** The battle is being set up in the dark (`show`). */
+  private unseen = false;
   /** The next Lights Out is held just before it begins. */
   private holding = false;
   /** Your move is played, and Lights Out begins once this is called. */
@@ -79,7 +81,7 @@ export class HollowFight {
   }
 
   private fresh(): SoloMatch {
-    const m: SoloMatch = this.make({ ...SCRIPT, wait: (next) => this.gate(m, next) });
+    const m: SoloMatch = this.make({ ...SCRIPT, unseen: () => this.unseen, wait: (next) => this.gate(m, next) });
     return m;
   }
 
@@ -152,7 +154,8 @@ export class HollowFight {
     const m = this.fresh();
     this.match = m;
     this.black = false;
-    await m.skipTo(ply);
+    // (Your clock reads what it did in a straight walk: it stood still on every move but the ones skipped past.)
+    await m.skipTo(ply, { still: (at) => at < 6 || at === PLY.queen || at === PLY.lights });
     // (Left meanwhile: it never starts.)
     if (this.left) return;
     // (The board opens as it stands, with no replay of the moves you didn't see.)
@@ -213,6 +216,7 @@ export class HollowFight {
       await this.jump(PLY.end);
       this.openMenu();
       await this.until(() => !!document.querySelector('.tut-stage [data-tut~="cmd-move"]'));
+      this.unseen = true;
       return this.playMove();
     }
     await this.jump(s.ply);
