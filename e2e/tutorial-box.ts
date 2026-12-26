@@ -108,7 +108,7 @@ const settled = (page: Page) =>
   });
 
 /**
- * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; a lit thing or the glow's line off the screen; or the light past a board's squares. The
+ * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; a button at the top over him or a lit thing; a lit thing or the glow's line off the screen; or the light past a board's squares. The
  * light's own boxes are read (its holes' places, not where they're gliding from).
  */
 const boxFault = (page: Page) =>
@@ -139,6 +139,13 @@ const boxFault = (page: Page) =>
     }
     const over = lit.find((l) => Math.min(l.right, b.right) - Math.max(l.left, b.left) > 1 && Math.min(l.bottom, b.bottom) - Math.max(l.top, b.top) > 1);
     if (over) return `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}`;
+    // (The buttons at the top: never over his box or what's lit, but as they're lit themselves.)
+    if (document.querySelector<HTMLElement>(".tut-root")?.dataset.step !== "buttons")
+      for (const e of document.querySelectorAll<HTMLElement>(".tut-top button")) {
+        const [r, at] = [e.getBoundingClientRect(), document.querySelector(".tut-root")!.getBoundingClientRect()];
+        const under = [b, ...lit].find((l) => Math.min(l.right, r.right - at.left) - Math.max(l.left, r.left - at.left) > 1 && Math.min(l.bottom, r.bottom - at.top) - Math.max(l.top, r.top - at.top) > 1);
+        if (under) return `"${e.getAttribute("aria-label") ?? e.textContent}" over ${under === b ? "his box" : "what's lit"}: ${JSON.stringify(under)}`;
+      }
     // (Nor in the opening: the page under its black isn't seen.)
     if (innerWidth < 900 || document.querySelector<HTMLElement>(".tut-root")?.dataset.step === "opening") return null;
     // (On a computer: a button or a clock in view that he's over. Not one behind an open pop-up, under a sheet, scrolled out of its list, or as big as a board.)

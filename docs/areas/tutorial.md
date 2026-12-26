@@ -28,15 +28,12 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Room round a lit thing** is 6 x 4 px, and none for a button, a board or a card with its own padding. `data-tut-room="4 6"` on the thing says
   otherwise, in the order of a CSS padding. Nothing lit, nor the glow's line, goes off the screen. What a part scrolled to comes back on the
   screen when the screen changes size; a thing the game itself draws off the screen fails the box rule instead.
-- **The opening's pawn** is yours, dressed as the screen under it draws it (`openingPawn`): White and on foot as in a match, or with `asInTown` in your
-  own color and on your ride. `flyTo` lays it on the pawn there.
-- **The buttons at the top** (`TopButtons.tsx`): Save & exit, Skip tutorial, and the narrator's voice (his mumble alone, kept on the device). The first
-  part says once what they do.
-- **A place kept** (`place.ts`, on the device, by account and part): each line's step as it comes up. Opened again, the part goes on from there: the runner
-  goes ahead in the dark, where `ctx.ahead()` is true, a step only leaves things as its end does and waits are short. A step whose id is gone starts the
-  part over; finishing or skipping forgets the place. Never tell going ahead by timing a wait: a slow device gets it wrong.
-- **The music** under a tutorial plays on at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it. A part's battle plays
-  its boss's own (`BattleView.tsx`, `demoMusic`), one song through all the script's jumps.
+- **The opening's pawn** is yours, dressed as the screen under it draws it: White and on foot as in a match, or with `asInTown` as the town has it.
+- **The buttons at the top** (`TopButtons.tsx`): Save & exit, Skip tutorial, and the narrator's voice (his mumble alone). The place is kept on the device
+  (`place.ts`). A return goes ahead in the dark from the last step marked `anew`, each step only leaving things as its end does: ask `ctx.ahead()`,
+  never a timer. Finishing or skipping forgets the place.
+- **The music** under a tutorial plays at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it. A part's battle has its
+  boss's own (`demoMusic`), one song through the script's jumps.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
   waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). The tower's opens for any other account that has never climbed too,
