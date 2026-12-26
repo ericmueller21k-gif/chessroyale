@@ -6453,7 +6453,7 @@ export const TESTERS = {
  * comment to remember.
  */
 export const LAUNCH = {
-  launched: false,
+  launched: true,
 } as const;
 
 /**
