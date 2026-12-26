@@ -68,7 +68,8 @@ import { TownChatTools } from "./TownChatTools.tsx";
 import { Press } from "./press.ts";
 import { Pinch } from "./pinch.ts";
 import { HINT, hasMoved, noteMoved } from "./hint.ts";
-import { anyHeld, hold, isHeld, keyWalk, listenKeys, onHeld, type Dir } from "./arrows.ts";
+import { anyHeld, isHeld, keyWalk, listenKeys, onHeld } from "./arrows.ts";
+import { WalkPad } from "./WalkPad.tsx";
 import { LookAround, Turn, freshView, lockIn, mod360, nearestTurn, quarterOf, screenStep } from "./turn.ts";
 import { FingerRun } from "./run.ts";
 import { MAP_DOTS, mapFrame } from "./minimap.ts";
@@ -1834,17 +1835,8 @@ export function TownScreen({
         {/* The black the town zooms into as you go in, and the room fades in from (and back, going out). */}
         <div class="town-fade" ref={fade} />
         <div class="town-controls">
-          {/* The arrow keys (Eric, Nov 4): hold one to walk that way (arrows.ts; the keyboard's arrows and WASD do the same). A press
-              is the walk; the key lights while it's held. Inside a shop they walk you in the room. */}
-          <div class="town-keys" aria-hidden="true">
-            {ARROW_KEYS.map((d) => (
-              <div key={d} class={`town-key town-key-${d}`} data-dir={d} onPointerDown={(e) => padPress(e, d, true)} onPointerUp={(e) => padPress(e, d, false)} onPointerCancel={(e) => padPress(e, d, false)} onLostPointerCapture={(e) => padPress(e, d, false)}>
-                <svg viewBox="0 0 12 12" aria-hidden="true">
-                  <path d={ARROW_CHEVRON[d]} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </div>
-            ))}
-          </div>
+          {/* The arrow keys (WalkPad.tsx). Inside a shop they walk you in the room. */}
+          <WalkPad />
           <div class="town-hud">
           {/* − and + each grey at their end (Dec 4): − at the farthest step, + at the closest. (Inside a shop the same buttons work the
               room's camera, which has two steps: Close, or the town's zoomed-in camera.) */}
@@ -1889,7 +1881,6 @@ export function TownScreen({
   );
 }
 
-/** The on-screen arrows: their directions, and their chevrons (12 × 12, the stroke in the key's color). */
 /**
  * What a device kept of the town it painted itself, before the build baked its pictures (until Nov 28): its pictures in IndexedDB
  * (about 5.8 MB) and the boxes' tops in localStorage. Let go once a page, after a load (`loadTown`).
@@ -1900,17 +1891,6 @@ let savedCleared = false;
 
 /** The farthest zoom step (− greys there; + greys at 0). */
 const ZOOM_LAST = TOWN_FEEL.streetZoomSteps.length - 1;
-const ARROW_KEYS: readonly Dir[] = ["up", "left", "down", "right"];
-const ARROW_CHEVRON: Readonly<Record<Dir, string>> = { up: "M2.8 7.6 6 4.4l3.2 3.2", down: "M2.8 4.4 6 7.6l3.2-3.2", left: "M7.6 2.8 4.4 6l3.2 3.2", right: "M4.4 2.8 7.6 6 4.4 9.2" };
-/** A press on an on-screen arrow holds its direction until it's let go (the pointer is captured, so a slide off it still ends it). */
-function padPress(e: PointerEvent, d: Dir, down: boolean): void {
-  if (down) {
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    e.preventDefault();
-  }
-  hold(d, down);
-}
-
 /** One step the way a quarter faces (north, east, south, west): columns east, rows north. */
 const AHEAD: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
@@ -2124,12 +2104,7 @@ function startTown(
       return { c: colI(c + turned.dc), r: rowI(r + turned.dr) };
     },
   );
-  const keyEls = [...box.querySelectorAll<HTMLElement>(".town-key")];
-  const paintKeys = () => {
-    for (const el of keyEls) el.classList.toggle("on", isHeld(el.dataset.dir as Dir));
-  };
   const stopKeys = listenKeys();
-  const offHeld = onHeld(paintKeys);
   // (An arrow's press locks a snapped look round in first, so its step goes by the new base heading, not the old one's.)
   const offQuarter = onHeld(() => {
     const b = lockIn(turn, look, performance.now());
@@ -4558,7 +4533,6 @@ function startTown(
       document.removeEventListener("visibilitychange", onVisibility);
       removeEventListener("keydown", onKey);
       stopKeys();
-      offHeld();
       offQuarter();
       offHooks();
       painter.dispose();
