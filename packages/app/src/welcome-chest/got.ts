@@ -16,6 +16,6 @@ export async function walkItems(): Promise<{ items: LockerCopy[]; real: boolean;
   const fresh = got;
   got = null;
   if (fresh) return { items: fresh, real: true, again: false };
-  const items = account().profile ? await openWelcomeChest({ seen: true }).catch(() => []) : [];
+  const items = account().profile ? (await openWelcomeChest({ seen: true }).catch(() => null))?.items ?? [] : [];
   return items.length ? { items, real: true, again: true } : { items: sampleItems(), real: false, again: false };
 }

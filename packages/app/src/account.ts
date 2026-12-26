@@ -1201,13 +1201,16 @@ export async function openForgeCrate(etch = false): Promise<ForgeCrateOpened> {
 
 /**
  * Opens the Welcome Chest (Dec 23; server welcome-chest.ts): once ever; a retry answers the same items. `seen`: the locker walk asking for
- * them again, which never opens one. `earned` (test servers only): as if every tutorial were finished. Throws the server's line.
+ * them again, which never opens one. `earned` (test servers only): as if every tutorial were finished; `roll`: as a champion buy's. Throws
+ * the server's line. In turn with the coin buys, whose answers carry your champions too. `champion`: none if you had them all.
  */
-export async function openWelcomeChest(ask: { seen?: true; earned?: true } = {}): Promise<LockerCopy[]> {
-  const r = await api<{ items: ItemInstance[]; locker: Locker }>("/api/locker/open", { method: "POST", body: JSON.stringify({ crate: WELCOME_CHEST_ID, ...ask }) });
-  if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
-  return r.items.map((i) => ({ ...i, noTrade: true }));
-}
+export const openWelcomeChest = (ask: { seen?: true; earned?: true; roll?: readonly string[] } = {}): Promise<{ items: LockerCopy[]; champion?: ChampionCopy }> =>
+  inTurn(async (by) => {
+    const r = await api<{ items: ItemInstance[]; champion?: ChampionCopy; shop: ShopState; locker: Locker }>("/api/locker/open", { method: "POST", body: JSON.stringify({ crate: WELCOME_CHEST_ID, ...ask }) });
+    if (by) takeShop(by, r.shop, BOUGHT);
+    if (state.profile && state.profile.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
+    return { items: r.items.map((i) => ({ ...i, noTrade: true })), ...(r.champion ? { champion: r.champion } : {}) };
+  });
 
 /** Closes the Item Forger's "Quest complete!" pop-up for good (Dec 17; the server keeps that it was seen). */
 export async function forgerNoticeSeen(): Promise<void> {

@@ -102,47 +102,6 @@
   pointer-events: none;
 }
 
-/* The odds: plain text in the shop's blue window. */
-.ct-odds {
-  width: min(400px, 100%);
-  max-height: calc(var(--app-h) - 32px);
-  overflow-y: auto;
-}
-.ct-odds-lists {
-  display: grid;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-}
-.ct-odds h3 {
-  margin: 6px 0 2px;
-  font-size: 15px;
-}
-.ct-odds dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 14px;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-.ct-odds dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ct-odds dt {
-  white-space: nowrap;
-}
-.ct-odds dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.ct-odds p {
-  font-size: 14px;
-  font-weight: 500;
-}
-
 /* The preview: his stage, his moves, then the colors and Close. */
 .ct-preview {
   width: min(380px, 100%);
