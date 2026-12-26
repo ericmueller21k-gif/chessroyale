@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { Fit } from "../components/Fit.tsx";
@@ -227,7 +227,16 @@ function BackToTop() {
 export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => void; backLabel?: string }) {
   // (The bosses you've unlocked by a win are in it; the others aren't told: Eric, Dec 26.)
   const unlocked = useUnlocks();
-  const page = useMemo(() => handbookPage({ ...HANDBOOK_DEFAULTS, unlocked }), [unlocked]);
+  // (They come once the server answers, over what may be on screen: the first line in view then keeps its place. Safari doesn't do it itself.)
+  const held = useRef<{ el: Element; top: number } | null>(null);
+  const page = useMemo(() => {
+    const el = [...document.querySelectorAll(".fd-faq :is(h2, h3, p, li)")].find((h) => h.getBoundingClientRect().top >= 0);
+    held.current = el ? { el, top: el.getBoundingClientRect().top } : null;
+    return handbookPage({ ...HANDBOOK_DEFAULTS, unlocked });
+  }, [unlocked]);
+  useLayoutEffect(() => {
+    if (held.current) window.scrollBy({ top: held.current.el.getBoundingClientRect().top - held.current.top, behavior: "instant" });
+  }, [page]);
   // Opens at the section its address names (a heading, an old FAQ link, /privacy, /terms, /copyright, /refunds, /prices, /contact), else at the top.
   useLayoutEffect(() => {
     const id = handbookTarget(location.pathname, location.hash, (x) => !!document.getElementById(anchor(x)));
