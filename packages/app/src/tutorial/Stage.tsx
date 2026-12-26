@@ -18,12 +18,14 @@ import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, i
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
-import { closeTutorial, openTutorial, type Opened } from "./open.ts";
+import { closeTutorial, openTutorial, type Opened, type TutorialId } from "./open.ts";
 import { Opening, type OpeningLook } from "./Opening.tsx";
 import { PARTS } from "./parts.ts";
-import { tutorialFinished, tutorialStarted } from "./progress.ts";
+import { keepPlace, placeIn, setVoiceOff, tellButtons, toldButtons, voiceOff } from "./place.ts";
+import { finishedTutorials, tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
+import { TopButtons } from "./TopButtons.tsx";
 import { testParams } from "../test-switches.ts";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
 import { lineText, loadWords, tt } from "./words.ts";
@@ -42,7 +44,7 @@ export function TutorialStage({ part, at }: Opened) {
   const [failed, setFailed] = useState(false);
   const [broken] = useErrorBoundary((e) => {
     captureError("render", e);
-    closeOn(e);
+    closeOn(e, part);
   });
   const load = async () => {
     try {
@@ -97,14 +99,20 @@ function Loading({ failed }: { failed: ComponentChildren }) {
   );
 }
 
-/** Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) */
-function closeOn(error: unknown): void {
+/**
+ * Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) Its place
+ * goes: a step that breaks must not be where the part opens every time.
+ */
+function closeOn(error: unknown, part: TutorialId): void {
+  keepPlace(part, null);
   closeTutorial();
   queueMicrotask(() => {
     throw error;
   });
 }
 
+/** The kit's own step about the buttons at the top. */
+const BUTTONS = "buttons";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** What his place goes by is at rest once it has stood still this long (ms). */
 const REST_MS = 100;
@@ -132,6 +140,15 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const pawnUp = useRef(true);
   const [skipped, setSkipped] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [quiet, setQuiet] = useState(voiceOff);
+  // Where this account left off, if it did: the part goes on from there. (A step that's gone since: from the start. `&at=`, a test switch, goes first.)
+  const kept = useMemo(() => {
+    const was = at ? null : placeIn(part.id);
+    return part.steps.some((s) => s.id === was) ? was : null;
+  }, []);
+
+  /** On a return: the step's own scene is still being set, in the dark, so its waits are short. */
+  const setting = useRef(!!kept);
 
   const run = useMemo(() => {
     const reduced = reducedMotion();
@@ -141,7 +158,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
     // (`&quick`, a test switch: the scenes' waits are short, every line and light is as ever.)
     const most = testParams().has("quick") ? 40 : Infinity;
     // (Skipping ahead it's no time at all, but the page still gets its turn: a part may wait in a loop for its match to come round.)
-    const wait = (ms: number) => new Promise<void>((r) => setTimeout(() => gone || r(), runner.fast ? 0 : Math.min(ms, most)));
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(() => gone || r(), runner.fast ? 0 : Math.min(ms, setting.current ? 40 : most)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
       reduced,
@@ -194,12 +211,16 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
         },
       },
     ];
+    // (Eric, Dec 26: what the buttons at the top do, said "once in one tutorial only": as the first part begins, the first time this account plays it here.)
+    const first = part.id === TUTORIAL.parts[0] && !at && !kept && !toldButtons() && !finishedTutorials().includes(part.id);
+    if (first || at === BUTTONS) opening.push({ id: BUTTONS, say: "tutorial.kit.buttons", light: "tut-buttons" });
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
       now: deviceNow,
-      failed: closeOn,
+      failed: (e) => closeOn(e, part.id),
       typeMs: lineMs,
       dark: async (on) => {
+        if (!on) setting.current = false;
         darkEl.current?.classList.toggle("on", on);
         await wait(TUTORIAL.skipAheadMs);
       },
@@ -215,8 +236,9 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
 
   useEffect(() => {
     warmMumble();
-    if (!at) tutorialStarted(part.id);
-    void runner.start(at);
+    // (Neither a test's jump into its middle nor a return is a start.)
+    if (!at && !kept) tutorialStarted(part.id);
+    void runner.start(at ?? kept, !!kept);
     dipMusic(TUTORIAL.musicDip);
     return () => {
       run.leave();
@@ -240,13 +262,22 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const state = runner.state;
   const done = state.kind === "done" || skipped;
   const step = runner.step;
+  // His place is kept as each step's line comes up, so a closed tab, a reload or the back gesture loses nothing either; played or skipped, it goes.
+  useEffect(() => {
+    if (at) return;
+    if (done) return keepPlace(part.id, null);
+    if (state.kind !== "line" || !step) return;
+    if (step.id === BUTTONS) tellButtons();
+    // (In the opening there's nothing to come back to yet.)
+    if (step.id !== "opening" && step.id !== "lights") keepPlace(part.id, step.id === BUTTONS ? part.steps[0]!.id : step.id);
+  }, [step, state.kind, done]);
   // Until the end card (or any other way out: this effect's own end) the time on every screen is the match's. As the card comes, played or
   // skipped, the part is left: its scenes, sounds and match stop under it.
   useLayoutEffect(() => {
     if (!done) return wearClock(() => ctx.clock.screen());
     run.leave();
   }, [done]);
-  // (Played to its last step from its first: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
+  // (Played to its last step, in one sitting or more: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
   // answer, so the Welcome Chest's button is on it from the start or not at all.)
   const [card, setCard] = useState(false);
   useEffect(() => {
@@ -370,9 +401,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
           {!done && lit.length > 0 && <Edge lit={lit} tapped={cur?.step.only && cur.line.last ? target : null} glide={gliding} W={over.current!.clientWidth} H={over.current!.clientHeight} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
           {!done && (
-            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
-              <span>{tt("tutorial.kit.skip")}</span>
-            </button>
+            <TopButtons quiet={quiet} onExit={closeTutorial} onSkip={ask} onVoice={() => (setVoiceOff(!quiet), setQuiet(!quiet))} />
           )}
           {glows && target && (
             <button
@@ -385,9 +414,9 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
             />
           )}
           <div class={`tut-box${line?.line && !done ? " on" : ""}`} data-testid="tut-box" style={boxStyle ?? undefined}>
-            <Narrator text={text} at={says?.line.at ?? 0} whole={!!says?.line.whole || !line?.line} hint={tt(says?.line.last && says.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
+            <Narrator text={text} at={says?.line.at ?? 0} whole={!!says?.line.whole || !line?.line} hint={tt(says?.line.last && says.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} quiet={quiet} />
           </div>
-          <div ref={darkEl} class="tut-dark" aria-hidden="true" />
+          <div ref={darkEl} class={`tut-dark${kept ? " on" : ""}`} aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
           {card && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
         </div>,

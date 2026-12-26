@@ -1,6 +1,6 @@
 /* The tutorials' kit (docs/areas/tutorial.md). The part's screen is under one layer that takes every tap. */
-/* "Skip tutorial" has a strip of its own at the top, the same in every part: the real screen starts under it, by the same measure as under
-   the maintenance banner (styles.css, --banner-h), so it never covers a button or a word. */
+/* "Save & exit", "Skip tutorial" and the narrator's voice have a strip of their own at the top, the same in every part: the real screen starts under it, by the same measure as under
+   the maintenance banner (styles.css, --banner-h), so they never cover a button or a word. */
 html.tut-on {
   --maint-h: 28px !important;
   --qbar-h: 0px !important;
@@ -137,28 +137,45 @@ html.tut-on clipPath * {
   opacity: 1;
 }
 
-/* The skip: one corner of its strip, the same over every part. */
-.tut-skip {
+/* The three buttons: the top right corner of their strip, the same over every part. */
+.tut-top {
   position: absolute;
   top: env(safe-area-inset-top);
-  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  display: flex;
+  padding: 0 4px;
+}
+.tut-top-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 28px;
+  border-radius: 8px;
+}
+.tut-skip {
+  position: relative;
   /* (A finger's height; only the strip shows it.) */
   height: 44px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 0;
   background: none;
   font: inherit;
+  color: #fff;
   cursor: pointer;
   display: flex;
   align-items: flex-start;
 }
 .tut-skip span {
   padding: 5px 0;
-  color: #fff;
   font-size: 13px;
   line-height: 18px;
   font-weight: 600;
+  white-space: nowrap;
   animation: tut-skip 2.6s ease-in-out infinite;
+}
+.tut-voice {
+  min-width: 44px;
+  padding-top: 5px;
+  justify-content: center;
 }
 @keyframes tut-skip {
   50% {
