@@ -9,7 +9,7 @@ import { RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
 import { useRedrawOn } from "../hooks.ts";
-import { Board } from "../components/Board.tsx";
+import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { Avatar } from "../components/Items.tsx";
 import { BrainLoadingCard } from "../components/BrainLoading.tsx";
@@ -388,6 +388,7 @@ export function DuelFront({
   onAgain,
   town = false,
   over,
+  arrows,
 }: {
   queue: DuelQueue | null;
   session: DuelSession | null;
@@ -410,6 +411,8 @@ export function DuelFront({
   town?: boolean;
   /** Drawn over the game's board, in its own layer (the tutorial's lit squares). */
   over?: ComponentChildren;
+  /** Arrows on the game's board (the tutorial's: an engine's choices). */
+  arrows?: Arrow[];
 }) {
   const src = (session ?? queue)!;
   const first = session?.snapshot();
@@ -455,7 +458,7 @@ export function DuelFront({
       </div>
     );
   if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current));
-  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} />;
+  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} />;
   return gameFrame ? gameFrame(board) : board;
 }
 
@@ -516,7 +519,7 @@ function useDeclined(offered: boolean, over: boolean, mine: number): boolean {
   return !over && seen.current.mine === mine;
 }
 
-function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren }) {
+function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arrows }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren; arrows?: Arrow[] }) {
   const computer = useMedia(COMPUTER_LAYOUT);
   const wide = useMedia(MOUSE_LAYOUT);
   const you = snap.you;
@@ -586,7 +589,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: {
   const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted";
   const cardOver = over && !!snap.end && !endPage;
   const board = (
-    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} onMove={(m) => session.move(m)} premove={premove}>
+    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
       {snap.loading && (
         <BrainLoadingCard
