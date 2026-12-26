@@ -1,7 +1,7 @@
 From 01a365dbf05e6c083b4196f2d8d401ed1d11355a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 26 Dec 2026 20:15:11 +0000
-Subject: [PATCH 1/3] Squads' little boards stop overlapping; the 1 v 1
+Subject: [PATCH 1/5] Squads' little boards stop overlapping; the 1 v 1
  tutorial's vote lands in the middle; "your champion"
 
 Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
@@ -920,7 +920,7 @@ index e9b31e1b9..5029d247d 100644
 From d894b91f2374535c7345ceaa3333f55b06140e4e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 26 Dec 2026 20:18:26 +0000
-Subject: [PATCH 2/3] HunChess AntiCheat: say what it does by itself
+Subject: [PATCH 2/5] HunChess AntiCheat: say what it does by itself
 
 Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
 ---
@@ -1038,7 +1038,7 @@ index 88a042152..6825426f0 100644
 From 38be93c9b0772fdee023f90a685f3ab3447ff85b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 26 Dec 2026 20:48:50 +0000
-Subject: [PATCH 3/3] Feet on one line, no champion taps in the Stranger's
+Subject: [PATCH 3/5] Feet on one line, no champion taps in the Stranger's
  storm, the Handbook keeps what you haven't unlocked to itself
 
 Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
@@ -1690,6 +1690,889 @@ index 6825426f0..1e754bccd 100644
    });
  });
  
+-- 
+2.43.0
+
+
+From 262c82a110905a06ffc2327af0cca32bf950337e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 21:04:42 +0000
+Subject: [PATCH 4/5] Notes for the feet, the storm and the Handbook
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
+---
+ docs/areas/battle-tower.md                           |  2 +-
+ docs/areas/bosses.md                                 |  1 +
+ docs/decisions/2026-12-26-feet-storm-handbook.md     | 12 ++++++++++++
+ .../2026-12-26-tutorial-notes-words-and-boards.md    |  4 ++--
+ 4 files changed, 16 insertions(+), 3 deletions(-)
+ create mode 100644 docs/decisions/2026-12-26-feet-storm-handbook.md
+
+diff --git a/docs/areas/battle-tower.md b/docs/areas/battle-tower.md
+index 3a8075c80..5b2271db5 100644
+--- a/docs/areas/battle-tower.md
++++ b/docs/areas/battle-tower.md
+@@ -365,7 +365,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose
+   won floor the server couldn't save shows why in the XP's place. A won floor has no line above its button (the old "+30 You have N
+   tickets." row, its best-move line and "Next: floor 2 …" went); a floor not won keeps its line. The button on every floor is the gold
+   arcade "◀ BACK TO THE TOWER" (`tw-back`; its name stays "Back to the Battle Tower", Nov 22), a little further from the quests than the
+-  cards are from each other. Your pawn stands on the bosses' feet line (`--feet: 0` in `.es-pawn`). Where the count shows: the card and
++  cards are from each other. Your pawn stands on the bosses' soles (`--rd-sole`, body.ts `soleRows`). Where the count shows: the card and
+   the result screen (the lobby and the match's top bar wait for Eric).
+ - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
+   Checks: server `tower-shop.test.ts` "tickets last for one climb" (each end path takes them once: started over, out by a loss and by a
+diff --git a/docs/areas/bosses.md b/docs/areas/bosses.md
+index 108a5bd13..8fbded324 100644
+--- a/docs/areas/bosses.md
++++ b/docs/areas/bosses.md
+@@ -1297,6 +1297,7 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
+   `FINISHER_MARGIN_MS` before the hold ends). His block plays in his thinking, at least `FINISHER_BLOCK_MS` (`strangerTurnMs`). On a phone
+   his hop never rises above his corner (`hopHeight`). His Frostfire burn is Grex's art, quiet (`FireBurn`'s `quiet`). Your pawn: one of three slashes; his piece lost:
+   his block; every third quiet move: his flourish (`kits.ts` `strangerAnim`, the kit's `animOf`). Shout: `gkHyuah`. Test link `&power=finisher[-kind]`.
++  (During the storm's three turns the champion's button is off: BossDock.tsx `storming`, Dec 26.)
+   His storm (Nov 27, docs/decisions/2026-11-27-stranger-storm.md; polished: 2026-11-27-stranger-polish.md): its opening scene (`storm`,
+   STORM_SCENE's beats, 10 s from his leap, its whole banner before it: POWER_BANNERS) is
+   `components/Stranger.tsx` `stormMoment`: his leap to the board's middle (the nudged pieces drawn by it, off the board's own drawing:
+diff --git a/docs/decisions/2026-12-26-feet-storm-handbook.md b/docs/decisions/2026-12-26-feet-storm-handbook.md
+new file mode 100644
+index 000000000..4d53a3940
+--- /dev/null
++++ b/docs/decisions/2026-12-26-feet-storm-handbook.md
+@@ -0,0 +1,12 @@
++# One line for the feet, no champion taps in the storm, the Handbook keeps the unlocked bosses to itself (Dec 26, 2026)
++
++Eric, after beating the Stranger:
++
++- **The feet:** "they should be standing on roughly the same pixel". The end page lifted your pawn 12 px, for the row of crowns under a
++  champion that only a battle has, and each boss's drawing stops 1 to 3 art rows above its box's bottom, by a different amount. Now your
++  pawn's base goes to the soles beside it: `soleRows` (body.ts) reads them from the drawing, on the end page and in a battle on a computer.
++  Only the pawn's drawing moves, so no box, leap or attack changes. `boss-side.spec.ts` holds it within 3 px for every boss.
++- **The storm:** "disable tapping of your champion altogether while his ult is in effect". His button is off for the storm's three turns.
++- **The Handbook:** "if you haven't unlocked something yet, it shouldn't show in the handbook". A boss you unlock by a win is told of only
++  to an account that has him, and nothing says a hidden boss waits in town. The Claus Crate's odds stay: odds are shown before anyone buys.
++- **The champion's menu:** "This thing has been bothering the piss out of me." The small white triangle under it is gone.
+diff --git a/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md b/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md
+index 628e0cc23..befc4fa40 100644
+--- a/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md
++++ b/docs/decisions/2026-12-26-tutorial-notes-words-and-boards.md
+@@ -3,8 +3,8 @@
+ Eric, playing the tutorials:
+ 
+ - **The little boards:** "These boards look really ugly too, these little ones. Look at all the overlapping." Their frame, ring, check and
+-  YOU were drawn outside each board, 3 px apart, in real Squads too. Each board now holds its own frame and a foot for its marks. The winner's color and the check stay (Nov 5). Your match has a gold tint in place of its ring. The strip is about 24 px taller in
+-  Relay on a phone, taken from the turn order's list, which scrolls. The big board keeps its size.
++  YOU were drawn outside each board, 3 px apart, in real Squads too. Each board now holds its own frame and a foot for its marks. The winner's color and the check stay (Nov 5). Your match has a gold tint in place of its ring. The strip is a little taller on a
++  phone, taken from the turn order's list, which scrolls. The big board keeps its size.
+ - **The vote:** "it still gave blitz. So that seems really wrong." You picked Blitz, they picked Rapid, and the rule gives Blitz 5+3, which looks
+   as if your pick had won. Now you pick Rapid, they pick Bullet, and it lands on Blitz 3+2. The rule is unchanged.
+ - **The champion:** "replace the God King, like, as a default to just say your champion ... there's maybe a few spots we want to keep the actual
+-- 
+2.43.0
+
+
+From ee3ed7c5039b961cfe41ac90051b1e3bc460ac31 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 21:02:59 +0000
+Subject: [PATCH 5/5] Hide puzzles takes the whole of it away, on the account
+
+Eric, Dec 26: hidden, the 1 v 1 search and Auto chess's start look as if there were no puzzles; "Show puzzles" sits in the corner, nothing
+loads, and the choice is saved to the account (users.puzzles_off).
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
+---
+ docs/areas/ranked.md                          |  7 +-
+ .../2026-12-26-hide-puzzles-whole.md          | 15 ++++
+ docs/internal/handbook.md                     |  2 +-
+ e2e/ranked-1v1.spec.ts                        | 49 +++++++----
+ packages/app/internal/faq-content.ts          |  2 +-
+ packages/app/src/account.ts                   | 22 +++++
+ packages/app/src/components/SearchPuzzle.tsx  | 84 ++++++++++++-------
+ packages/app/src/i18n/queue/en.json           |  1 +
+ packages/app/src/prefs.ts                     |  4 +-
+ packages/app/src/scene-views.tsx              |  2 +-
+ packages/app/src/scenes.ts                    |  2 +-
+ packages/app/src/screens/AutoChessStart.tsx   |  7 +-
+ packages/app/src/screens/Duel.tsx             | 21 +++--
+ packages/app/src/styles.css                   | 33 +++++++-
+ packages/app/test/account-load.test.ts        | 12 ++-
+ packages/server/src/accounts.ts               | 10 +++
+ packages/server/src/api.ts                    | 10 +++
+ packages/server/src/reads.ts                  |  4 +-
+ packages/server/test/account-data.test.ts     |  2 +-
+ packages/server/test/hide-puzzles.test.ts     | 38 +++++++++
+ packages/server/test/permissions-table.ts     |  4 +
+ 21 files changed, 252 insertions(+), 79 deletions(-)
+ create mode 100644 docs/decisions/2026-12-26-hide-puzzles-whole.md
+ create mode 100644 packages/server/test/hide-puzzles.test.ts
+
+diff --git a/docs/areas/ranked.md b/docs/areas/ranked.md
+index a0a9c54d6..220ca4e43 100644
+--- a/docs/areas/ranked.md
++++ b/docs/areas/ranked.md
+@@ -114,9 +114,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
+     (`components/SearchPuzzle.tsx`, `search-puzzles.ts`, `SEARCH_PUZZLES`): 100 Lichess puzzles (CC0, `search-puzzles.json`), their
+     difficulty in 1 to 5 filled and hollow stars and "Hide puzzles" over the board, Retry (text and ↻) under it flush right; the other side's
+     moves play themselves, a wrong move shows red and is taken back, no skip; solved, a word in the board's middle, then the next (at
+-    random, unsolved on this device first). "Hide puzzles" (Dec 21, [2026-12-21-hide-puzzles.md](../decisions/2026-12-21-hide-puzzles.md)):
+-    checked, it's remembered on the device (prefs.ts) and no puzzle loads, not even the list (`loadPuzzles` fetches it apart); the board
+-    stays in its place, empty and dimmed (where the page is short, the pawns give the board the room, Dec 22: `.dv-puzzling`); a tap during the load or within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
++    random, unsolved on this device first). "Hide puzzles" (Dec 26, [2026-12-26-hide-puzzles-whole.md](../decisions/2026-12-26-hide-puzzles-whole.md)):
++    the whole of it goes, the pawns as big as with no puzzles in the game, a small "Show puzzles" over the row's right end; saved to the
++    account (`users.puzzles_off`, `usePuzzles`) and nothing loads, in Auto chess too. (Where the page is short, the pawns give the board the
++    room, Dec 22: `.dv-puzzling`.) A tap within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
+     bottom one row: Back (home, still searching: below), Locker (your locker, still searching), Random boss fight (a solo boss battle
+     against a random boss on this device, the search going on; not kept or recorded, and a found game ends it with the found sound; its
+     result's Home is the stage again, Play again another), Cancel. At a town table the stage is the older one: Cancel, and at the widening
+diff --git a/docs/decisions/2026-12-26-hide-puzzles-whole.md b/docs/decisions/2026-12-26-hide-puzzles-whole.md
+new file mode 100644
+index 000000000..7ae5c597a
+--- /dev/null
++++ b/docs/decisions/2026-12-26-hide-puzzles-whole.md
+@@ -0,0 +1,15 @@
++# Hide puzzles takes the whole of it away (Dec 26, 2026)
++
++Eric: "When you tap hide puzzle, it should remove the whole thing, the whole container, and then it should like resize the screen to be
++like as if it doesn't exist ever … it should switch to show there, and then it should stay there forever. Like it's a switch on your
++account". It replaces Dec 21's empty, dimmed board (2026-12-21-hide-puzzles.md), on the 1 v 1 search and Auto chess's start.
++
++Hidden, the stage is the plain one: the pawns as big as they'd be with no puzzles in the game, and "Show puzzles" small over the right end
++of the row of buttons. Nothing of a puzzle loads. It's an exception, named by Eric, to "nothing hidden, nothing shifts".
++
++Calls:
++- **On the account:** `users.puzzles_off` (1 hidden, 0 shown, NULL never chosen), POST /api/me/puzzles. NULL leaves the device's own choice
++  from before in force. The device keeps a copy, so the screen is right before the account has loaded.
++- A change that wasn't saved goes back and says why, like Settings' switches.
++- One change per `SEARCH_PUZZLES.hideTapMs`, as before.
++- When an opponent arrives, the versus moment keeps the stage it had, hidden or not, so nothing moves.
+diff --git a/docs/internal/handbook.md b/docs/internal/handbook.md
+index a118a6ed4..a8fd2e01b 100644
+--- a/docs/internal/handbook.md
++++ b/docs/internal/handbook.md
+@@ -119,7 +119,7 @@ Squads: Mercenary
+ 1 v 1 · Classic chess
+ ---------------------
+ 
+-- Normal chess against one other person, ranked. Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on 1 v 1 finds you an opponent near your strength; the longer you wait, the wider the search, and after 45 seconds the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; Hide puzzles turns them off until you uncheck it), go Back or to your Locker with the search going on, or start a Random boss fight on your device (not recorded; a found game ends it).
++- Normal chess against one other person, ranked. Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on 1 v 1 finds you an opponent near your strength; the longer you wait, the wider the search, and after 45 seconds the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; Hide puzzles takes them away for good, until you tap Show puzzles), go Back or to your Locker with the search going on, or start a Random boss fight on your device (not recorded; a found game ends it).
+ - Colors: the game gives each player White and Black in turn, as evenly as it can, so nobody is stuck on one color. Nobody gets the same color more than 2 games in a row unless it can't be helped; otherwise White goes to whichever of you has had Black more often in your last 10 ranked games (if that's even, whoever had Black last). Your rating doesn't change by color: over many games each color evens out.
+ - The time control, voted on the board: before move 1, three zones appear in the middle of the board, Bullet 1+1 on the left, Blitz 3+2 in the middle and Rapid 10+5 on the right, and you both have 10 seconds to drag your pawn into one (or tap one); once you've both picked, the vote ends a moment later, and you can still change your pick until then. The same pick plays that control. Picks next to each other meet in between: Bullet and Blitz make Bullet 2+1, Blitz and Rapid Blitz 5+3. Bullet against Rapid makes Blitz 3+2. If only one of you picks, that pick counts; if neither does, it's Blitz 3+2.
+ - The start: as the vote closes, the zone the result belongs to flashes green and the line under the board says the time control (Bullet 2+1 flashes in Bullet's zone, Blitz 5+3 in Blitz's). Then a 5-second countdown runs over the middle of the board before White's first move; both pawns stand at the left end of their own fourth rank, and your 8 quick lines are buttons along your third rank, one a square. A tap says the line from your pawn in a speech bubble and in the chat; your opponent's lines come from their pawn. They follow chat's rules (chat on, signed in, one line every 3 seconds). Leaving during the countdown is a dodge, as during the vote.
+diff --git a/e2e/ranked-1v1.spec.ts b/e2e/ranked-1v1.spec.ts
+index ccd4cbb6d..ca1f2ed81 100644
+--- a/e2e/ranked-1v1.spec.ts
++++ b/e2e/ranked-1v1.spec.ts
+@@ -1151,14 +1151,15 @@ test("nobody to play (Dec 17): the row of four, a puzzle on the board (a wrong m
+   await expect(a.locator(".screen.game")).toHaveCount(0);
+ });
+ 
+-test("Hide puzzles (Dec 21): checked, no puzzle loads and the board keeps its box, remembered after a reload; ten fast taps make one change and one load; Retry under the board, its tap area off every square", { tag: "@phone-only" }, async ({ browser }) => {
++test("Hide puzzles (Eric, Dec 26): the whole of it goes, the pawns as they'd be without it, saved to the account and in Auto chess too, no puzzle loading; Show puzzles brings it back, ten fast taps one change; an opponent arriving moves nothing; Retry off every square", { tag: "@phone-only" }, async ({ browser }) => {
+   test.setTimeout(2 * 60_000);
+   const a = await player(browser, "Hal Hider");
+   const fetched: string[] = [];
+   a.on("request", (r) => {
+     if (/search-puzzles/.test(r.url())) fetched.push(r.url());
+   });
+-  await a.goto(`/1v1?nolanding&pool=${poolName()}`);
++  const pool = poolName();
++  await a.goto(`/1v1?nolanding&pool=${pool}`);
+   const pz = a.locator(".dv-pz");
+   const hide = a.getByRole("checkbox", { name: "Hide puzzles" });
+   const retry = a.getByRole("button", { name: "Retry" });
+@@ -1173,29 +1174,43 @@ test("Hide puzzles (Dec 21): checked, no puzzle loads and the board keeps its bo
+   for (const [x, y] of [[board.x + board.width - sq / 2, board.y + board.height - 2], [board.x + board.width - sq / 2, board.y + 2]]) {
+     expect(await a.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest(".dv-pz-board"), [x, y])).toBe(true);
+   }
+-  // Checked: the board empty and dimmed in the same box, Retry greyed.
++  // Hidden: no board, head or Retry left, "Show puzzles" in the corner, and it's the account's.
++  const saved = a.waitForResponse((res) => res.url().endsWith("/api/me/puzzles") && res.ok());
+   await hide.click();
+-  await expect(hide).toHaveAttribute("aria-checked", "true");
+-  await expect(pz).not.toHaveAttribute("data-puzzle");
+-  await expect(retry).toBeDisabled();
+-  expectSameBoxes((await a.locator(".dv-pz-board").boundingBox())!, board);
+-  // Remembered: after a reload it's still checked and the list is never fetched.
+-  fetched.length = 0;
++  await saved;
++  await expect(pz).toHaveCount(0);
++  await expect(hide).toHaveCount(0);
++  const show = a.getByRole("button", { name: "Show puzzles" });
++  await expect(show).toBeInViewport({ ratio: 1 });
++  expect(await a.evaluate(async () => ((await (await fetch("/api/me")).json()) as { puzzlesHidden?: boolean }).puzzlesHidden)).toBe(true);
++  // The account's on a device that never chose: still hidden, and the list is never fetched.
++  await a.evaluate(() => localStorage.removeItem("brc.searchPuzzlesHidden"));
+   await a.reload();
+-  await expect(hide).toHaveAttribute("aria-checked", "true");
+-  await a.waitForTimeout(1500);
+-  await expect(pz).not.toHaveAttribute("data-puzzle");
++  await expect(show).toBeVisible();
++  await expect.poll(() => a.evaluate(() => localStorage.getItem("brc.searchPuzzlesHidden"))).toBe("1");
++  fetched.length = 0;
++  await a.goto("/autochess?start");
++  await expect(show).toBeVisible();
++  await a.waitForTimeout(1000);
++  await expect(pz).toHaveCount(0);
+   expect(fetched).toEqual([]);
+-  expectSameBoxes((await a.locator(".dv-pz-board").boundingBox())!, board);
+-  // Ten fast taps: the first unchecks it and the rest are ignored; one fetch, and a puzzle plays.
+-  await hide.evaluate((el: HTMLElement) => {
++  // Ten fast taps show it once: one fetch, and a puzzle plays.
++  await show.evaluate((el: HTMLElement) => {
+     for (let i = 0; i < 10; i++) el.click();
+   });
+   await expect(pz).toHaveAttribute("data-ply", "1", { timeout: 10_000 });
+-  await expect(hide).toHaveAttribute("aria-checked", "false");
+   await expect(retry).toBeEnabled();
+   expect(fetched).toHaveLength(1);
+-  expect(await a.evaluate(() => localStorage.getItem("brc.searchPuzzlesHidden"))).toBe("0");
++  await hide.click();
++  // An opponent arriving with the puzzles hidden: your pawn and the row stay where they were.
++  await a.goto(`/1v1?nolanding&pool=${pool}`);
++  await expect(show).toBeVisible();
++  const places = () => Promise.all([".dv-st-you .dv-st-spot", ".dv-wait-row"].map((sel) => a.locator(sel).boundingBox()));
++  const before = await places();
++  const b = await player(browser, "Pia Pair");
++  await b.goto(`/1v1?nolanding&pool=${pool}`);
++  await expect(a.locator(".dv-versus")).toBeVisible({ timeout: 20_000 });
++  (await places()).forEach((box, n) => expectSameBoxes(box, before[n]!));
+ });
+ 
+ test("PLAY's search fits a computer (Dec 17): the row of four in view under the whole puzzle board at 1366 × 768, 1920 × 1080 and 1700 × 1280", { tag: "@phone-only" }, async ({ browser }) => {
+diff --git a/packages/app/internal/faq-content.ts b/packages/app/internal/faq-content.ts
+index 67d7083b0..1c0e9fe35 100644
+--- a/packages/app/internal/faq-content.ts
++++ b/packages/app/internal/faq-content.ts
+@@ -474,7 +474,7 @@ export function ranked1v1(R: typeof RANKED_1V1, L: typeof LEAVES = LEAVES, P: ty
+   const example = R.tiers[Math.min(2, R.tiers.length - 1)]!.name;
+   return `### 1 v 1 · Classic chess {#mode-1v1}
+ 
+-- **Normal chess against one other person, ranked.** Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on **1 v 1** finds you an opponent near your strength; the longer you wait, the wider the search, and after ${n(R.fewPlayersSeconds, "second")} the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; **Hide puzzles** turns them off until you uncheck it), go **Back** or to your **Locker** with the search going on, or start a **Random boss fight** on your device (not recorded; a found game ends it).
++- **Normal chess against one other person, ranked.** Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on **1 v 1** finds you an opponent near your strength; the longer you wait, the wider the search, and after ${n(R.fewPlayersSeconds, "second")} the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; **Hide puzzles** takes them away for good, until you tap **Show puzzles**), go **Back** or to your **Locker** with the search going on, or start a **Random boss fight** on your device (not recorded; a found game ends it).
+ - **Colors:** the game gives each player White and Black in turn, as evenly as it can, so nobody is stuck on one color. Nobody gets the same color more than ${n(R.colors.maxInRow, "game")} in a row unless it can't be helped; otherwise White goes to whichever of you has had Black more often in your last ${n(R.colors.recentGames, "ranked game")} (if that's even, whoever had Black last). Your rating doesn't change by color: over many games each color evens out.
+ - **The time control, voted on the board:** before move 1, three zones appear in the middle of the board, **${z("bullet")}** on the left, **${z("blitz")}** in the middle and **${z("rapid")}** on the right, and you both have ${n(R.voteSeconds, "second")} to drag your pawn into one (or tap one); once you've both picked, the vote ends a moment later, and you can still change your pick until then. The same pick plays that control. Picks next to each other meet in between: Bullet and Blitz make ${meet("bullet", "blitz")}, Blitz and Rapid ${meet("blitz", "rapid")}. Bullet against Rapid makes ${meet("bullet", "rapid")}. If only one of you picks, that pick counts; if neither does, it's **${controlLabel(def)}**.
+ - **The start:** as the vote closes, the zone the result belongs to flashes green and the line under the board says the time control (Bullet 2+1 flashes in Bullet's zone, Blitz 5+3 in Blitz's). Then a ${num(R.countdownMs / 1000)}-second countdown runs over the middle of the board before White's first move; both pawns stand at the left end of their own fourth rank, and your ${n(QUICK_CHAT.maxLines, "quick line")} are buttons along your third rank, one a square. A tap says the line from your pawn in a speech bubble and in the chat; your opponent's lines come from their pawn. They follow chat's rules (chat on, signed in, one line every ${n(QUICK_CHAT.minGapMs / 1000, "second")}). Leaving during the countdown is a dodge, as during the vote.
+diff --git a/packages/app/src/account.ts b/packages/app/src/account.ts
+index 06ddd51f6..03eaaaf2a 100644
+--- a/packages/app/src/account.ts
++++ b/packages/app/src/account.ts
+@@ -86,6 +86,8 @@ export interface Profile {
+    * its account (the device's). Missing from an older server.
+    */
+   flag?: Flag;
++  /** The search screens' puzzles hidden (Dec 26; components/SearchPuzzle.tsx). Missing: never chosen (or an older server), so the device's own choice stands. */
++  puzzlesHidden?: boolean;
+   /** You've beaten Santa in the Holiday Dungeon (Dec 19: your Claus Crate granted): the board keeper sells you his winter boards. Missing from an older server. */
+   beatSanta?: boolean;
+   /** The tutorials finished, of the five (Dec 23; tutorial/progress.ts). Missing from an older server. */
+@@ -1635,6 +1637,26 @@ export async function saveFlag(patch: { show?: boolean; country?: string }): Pro
+   set({ profile: { ...now, flag: flag ?? flagStored ?? p.flag } });
+ }
+ 
++/**
++ * "Hide puzzles" and "Show puzzles" on the search screens (Eric, Dec 26: "it should stay there forever … a switch on your account"): shown
++ * at once and saved, one at a time. Not saved (offline, an error): it goes back to what's stored, and says why.
++ */
++let puzzleSaves: Promise<unknown> = Promise.resolve();
++let puzzlesAsked = 0;
++export async function savePuzzlesHidden(hidden: boolean): Promise<void> {
++  const p = state.profile;
++  if (!p || !hasAccount()) return;
++  const n = ++puzzlesAsked;
++  set({ profile: { ...p, puzzlesHidden: hidden } });
++  const save = puzzleSaves.then(() => api("/api/me/puzzles", { method: "POST", body: JSON.stringify({ hidden }) }));
++  puzzleSaves = save.catch(() => undefined);
++  await save.catch((e: unknown) => {
++    sayWhy(e);
++    const now = state.profile;
++    if (n === puzzlesAsked && now?.user.id === p.user.id) set({ profile: { ...now, puzzlesHidden: p.puzzlesHidden } });
++  });
++}
++
+ /** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */
+ export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> {
+   const p = state.profile;
+diff --git a/packages/app/src/components/SearchPuzzle.tsx b/packages/app/src/components/SearchPuzzle.tsx
+index ed30822e4..2ff9f3d26 100644
+--- a/packages/app/src/components/SearchPuzzle.tsx
++++ b/packages/app/src/components/SearchPuzzle.tsx
+@@ -3,51 +3,83 @@ import { Fit } from "./Fit.tsx";
+ import { useEffect, useRef, useState } from "preact/hooks";
+ import { SEARCH_PUZZLES } from "@chessroyale/core";
+ import { Board } from "./Board.tsx";
++import { savePuzzlesHidden } from "../account.ts";
+ import { searchPuzzlesHidden, setSearchPuzzlesHidden } from "../prefs.ts";
++import { useAccount } from "../screens/Profile.tsx";
+ import { autoMove, loadPuzzles, markSolved, puzzleAfter, puzzleStars, puzzleUpNow, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle, type PuzzleState } from "../search-puzzles.ts";
+ 
+-/** The board with no pieces: while the puzzles load, or with "Hide puzzles" checked. */
++/** The board with no pieces: while the puzzles load. */
+ const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
+ 
++/** When the choice last changed, on either button (the two are never on screen together). */
++let changedAt = 0;
++
++/**
++ * Whether the search screens' puzzles are hidden, and the change (Eric, Dec 26: "When you tap hide puzzle, it should remove the whole
++ * thing, the whole container … it should switch to show there, and then it should stay there forever"). Hidden, nothing of a puzzle loads
++ * or takes room, and "Show puzzles" sits in the corner over the row of buttons (ShowPuzzles). The account's choice (account.ts), kept on
++ * the device too. A tap within SEARCH_PUZZLES.hideTapMs of the last change is ignored.
++ */
++export function usePuzzles(): { hidden: boolean; hide: () => void; show: () => void } {
++  const mine = useAccount().profile?.puzzlesHidden;
++  const [, redraw] = useState(0);
++  const hidden = mine ?? searchPuzzlesHidden();
++  useEffect(() => {
++    if (mine !== undefined) setSearchPuzzlesHidden(mine);
++  }, [mine]);
++  const change = (next: boolean) => {
++    const now = Date.now();
++    if (now - changedAt < SEARCH_PUZZLES.hideTapMs) return;
++    changedAt = now;
++    setSearchPuzzlesHidden(next);
++    void savePuzzlesHidden(next);
++    redraw((n) => n + 1);
++  };
++  return { hidden, hide: () => change(true), show: () => change(false) };
++}
++
++/** "Show puzzles", in the puzzles' place while they're hidden: small, over the row's right end. */
++export function ShowPuzzles({ onShow }: { onShow?: () => void }) {
++  return (
++    <div class="dv-pz-hidden">
++      <button type="button" class="dv-pz-show" onClick={onShow}>
++        <Fit k="queue.showPuzzles" />
++      </button>
++    </div>
++  );
++}
++
+ /**
+  * The puzzle board on the 1 v 1 search (Eric, Dec 17: "a small chessboard that has puzzles with difficulty ratings"; search-puzzles.ts
+  * has the rules). Over it, the difficulty in hollow and filled stars and "Hide puzzles"; under it, flush right, Retry (it starts the
+  * puzzle again). There's no skip: a solved puzzle shows a word in the board's middle ("Nice solve!"), then the next one loads. A wrong
+  * move shows red on its square and is taken back. All on this device; a found game simply takes over the screen. Classes `dv-pz-`.
+- * "Hide puzzles" (Eric, Dec 21): checked, the puzzles never load (not even their list) and the board stays in its place, empty and
+- * dimmed, the difficulty and Retry greyed; it's remembered (prefs.ts). A tap while the list loads, or within SEARCH_PUZZLES.hideTapMs of
+- * the last change, is ignored. `initial` / `initialHidden`: a scene's still, held as it is.
++ * "Hide puzzles" takes the whole of it off the screen (`onHide`; usePuzzles). `initial`: a scene's still, held as it is.
+  */
+-export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?: PuzzleState; initialWord?: string; initialHidden?: boolean } = {}) {
+-  const still = !!initial || initialHidden !== undefined;
+-  const [hidden, setHidden] = useState(() => initialHidden ?? (initial ? false : searchPuzzlesHidden()));
++export function SearchPuzzle({ initial, initialWord, onHide }: { initial?: PuzzleState; initialWord?: string; onHide?: () => void } = {}) {
++  const still = !!initial;
+   const [s, setS] = useState<PuzzleState | null>(initial ?? null);
+   const [word, setWord] = useState<string | null>(initialWord ?? null);
+   const lastWord = useRef<string | null>(null);
+   const list = useRef<readonly Puzzle[]>([]);
+-  const loading = useRef(false);
+-  const lastTap = useRef(0);
+-  // Puzzles on: the list loads (once for the app), then the puzzle up now starts.
++  // The list loads (once for the app), then the puzzle up now starts.
+   useEffect(() => {
+-    if (still || hidden) return;
++    if (still) return;
+     let live = true;
+-    loading.current = true;
+     loadPuzzles().then(
+       (l) => {
+-        loading.current = false;
+         if (!live) return;
+         list.current = l;
+         setS(startPuzzle(puzzleUpNow(l)));
+       },
+       () => {
+         // (Offline: the board stays empty; the next search tries again.)
+-        loading.current = false;
+       },
+     );
+     return () => {
+       live = false;
+     };
+-  }, [hidden]);
++  }, []);
+   // What plays itself next, after its pause: the other side's move, a wrong move taken back, or the next puzzle after a solve.
+   useEffect(() => {
+     if (still || !s) return;
+@@ -72,26 +104,14 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
+     }
+   }, [s]);
+   const retry = () => {
+-    if (!s || hidden) return;
++    if (!s) return;
+     setWord(null);
+     setS(startPuzzle(s.puzzle));
+   };
+-  const toggle = () => {
+-    const now = Date.now();
+-    if (still || loading.current || now - lastTap.current < SEARCH_PUZZLES.hideTapMs) return;
+-    lastTap.current = now;
+-    const next = !hidden;
+-    setSearchPuzzlesHidden(next);
+-    setHidden(next);
+-    if (next) {
+-      setS(null);
+-      setWord(null);
+-    }
+-  };
+-  const on = !hidden && !!s;
++  const on = !!s;
+   const stars = s ? puzzleStars(s.puzzle.rating) : 0;
+   return (
+-    <div class={`dv-pz${hidden ? " dv-pz-off" : ""}`} data-puzzle={s?.puzzle.id} data-ply={s?.ply} data-you={s?.you} data-hidden={hidden ? "1" : "0"}>
++    <div class="dv-pz" data-puzzle={s?.puzzle.id} data-ply={s?.ply} data-you={s?.you}>
+       <div class="dv-pz-head">
+         <span class="dv-pz-level" aria-label={s ? t("queue.stars", { n: stars }) : t("queue.difficulty")}>
+           <Fit k="queue.difficulty" hold />{" "}
+@@ -100,14 +120,14 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
+             <span class="dv-pz-hollow">{"★".repeat(5 - stars)}</span>
+           </span>
+         </span>
+-        <button type="button" role="checkbox" aria-checked={hidden} class="dv-pz-hide" onClick={toggle}>
++        <button type="button" role="checkbox" aria-checked={false} class="dv-pz-hide" onClick={onHide}>
+           <span class="dv-pz-box" aria-hidden="true" />
+           <Fit k="queue.hidePuzzles" />
+         </button>
+       </div>
+       <div class="dv-pz-board">
+         <Board
+-          fen={s && !hidden ? s.fen : EMPTY}
++          fen={s ? s.fen : EMPTY}
+           orientation={s?.you === "b" ? "black" : "white"}
+           lastMove={on ? s!.lastMove : null}
+           interactive={on && yourTurn(s!) && !still}
+diff --git a/packages/app/src/i18n/queue/en.json b/packages/app/src/i18n/queue/en.json
+index d31253ec4..c9550cc1e 100644
+--- a/packages/app/src/i18n/queue/en.json
++++ b/packages/app/src/i18n/queue/en.json
+@@ -67,5 +67,6 @@
+   "queue.difficulty": "Difficulty",
+   "queue.stars": "Difficulty: {n} of 5 stars",
+   "queue.hidePuzzles": "Hide puzzles",
++  "queue.showPuzzles": "Show puzzles",
+   "queue.squads": "Squads · 8 squads of 4"
+ }
+diff --git a/packages/app/src/prefs.ts b/packages/app/src/prefs.ts
+index b5e271654..336aced17 100644
+--- a/packages/app/src/prefs.ts
++++ b/packages/app/src/prefs.ts
+@@ -267,8 +267,8 @@ export function setPracticeOn(on: boolean) {
+ const PUZZLES_HIDDEN_KEY = "brc.searchPuzzlesHidden";
+ 
+ /**
+- * "Hide puzzles" on the 1 v 1 search's puzzle board (Eric, Dec 21; components/SearchPuzzle.tsx): checked, no puzzle loads or shows
+- * until it's unchecked. Remembered on the device (no preference follows the account yet).
++ * "Hide puzzles" on the search screens (Eric, Dec 21; components/SearchPuzzle.tsx usePuzzles): the device's copy of the account's choice
++ * (Dec 26, account.ts puzzlesHidden), for before the account has loaded and for one that never chose.
+  */
+ export function searchPuzzlesHidden(): boolean {
+   try {
+diff --git a/packages/app/src/scene-views.tsx b/packages/app/src/scene-views.tsx
+index aea58db17..4936eee20 100644
+--- a/packages/app/src/scene-views.tsx
++++ b/packages/app/src/scene-views.tsx
+@@ -261,7 +261,7 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
+     st = autoMove(tryMove(st, p.moves.split(" ")[1]!));
+     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
+   });
+-  const wait = { onLocker: noop, onBoss: noop, puzzle: step === "hidden" ? <SearchPuzzle initialHidden /> : <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
++  const wait = { onLocker: noop, onBoss: noop, puzzles: { hidden: step === "hidden", hide: noop, show: noop }, puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
+   const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) });
+   return (
+     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+diff --git a/packages/app/src/scenes.ts b/packages/app/src/scenes.ts
+index 66dd03b17..b8d7c6c33 100644
+--- a/packages/app/src/scenes.ts
++++ b/packages/app/src/scenes.ts
+@@ -35,7 +35,7 @@ export const SCENES: readonly Scene[] = [
+   { id: "duel-search", name: "1 v 1: searching, a puzzle on its first move", view: "duelSearch" },
+   { id: "duel-search-puzzle", name: "1 v 1: searching at 0:52, a puzzle mid-way", view: "duelSearchPuzzle" },
+   { id: "duel-search-solved", name: "1 v 1: searching, a puzzle solved", view: "duelSearchSolved" },
+-  { id: "duel-search-hidden", name: "1 v 1: searching, Hide puzzles checked", view: "duelSearchHidden" },
++  { id: "duel-search-hidden", name: "1 v 1: searching, puzzles hidden", view: "duelSearchHidden" },
+   { id: "autochess-start", name: "Auto chess: a bot or a player", view: "autochessStart" },
+   { id: "autochess-search", name: "Auto chess: searching", view: "autochessSearch" },
+   { id: "autochess-waiting", name: "Auto chess: waiting for a friend (the longest name)", view: "autochessWaiting" },
+diff --git a/packages/app/src/screens/AutoChessStart.tsx b/packages/app/src/screens/AutoChessStart.tsx
+index e4bc6d070..bc1dc7acf 100644
+--- a/packages/app/src/screens/AutoChessStart.tsx
++++ b/packages/app/src/screens/AutoChessStart.tsx
+@@ -3,7 +3,7 @@ import { useRef } from "preact/hooks";
+ import { clockShown } from "../clock-text.ts";
+ import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
+ import { useFitLines } from "../components/Fit.tsx";
+-import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
++import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
+ import { t } from "../i18n/index.ts";
+ 
+ /**
+@@ -22,6 +22,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
+   const friend = step.kind === "searching" && !lost ? step.with : undefined;
+   // (Their name has a line of its own, and a long one gets a smaller font, never a cut.)
+   const them = useRef<HTMLSpanElement>(null);
++  const puzzles = usePuzzles();
+   useFitLines(them, friend?.name ?? "");
+   const under = step.kind === "searching" ? clockShown(step.waitedMs) : step.kind === "choose" ? step.note : undefined;
+   return (
+@@ -32,7 +33,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
+           you={you}
+           them={null}
+           tap={step.kind === "choose" && onInvite ? { label: t("autochess.inviteFriend"), go: onInvite } : undefined}
+-          puzzle
++          puzzle={!puzzles.hidden}
+           head={
+             <>
+               <h2>{t("autochess.title")}</h2>
+@@ -53,7 +54,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
+             </>
+           }
+         >
+-          {puzzle ?? <SearchPuzzle />}
++          {puzzles.hidden ? <ShowPuzzles onShow={puzzles.show} /> : (puzzle ?? <SearchPuzzle onHide={puzzles.hide} />)}
+           <div class="dv-wait-row" role="group" aria-label={t("autochess.play")}>
+             <button type="button" class="btn btn-secondary dv-back" disabled={step.kind === "found" && !step.slow} onClick={onBack}>
+               <span aria-hidden="true">‹</span> {t("autochess.back")}
+diff --git a/packages/app/src/screens/Duel.tsx b/packages/app/src/screens/Duel.tsx
+index b35c59f38..a75d8125b 100644
+--- a/packages/app/src/screens/Duel.tsx
++++ b/packages/app/src/screens/Duel.tsx
+@@ -22,7 +22,7 @@ import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/
+ import { DuelVote } from "../components/DuelVote.tsx";
+ import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
+ import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
+-import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
++import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
+ import { clockAt, controlShown, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
+ import { account, fetchProfile } from "../account.ts";
+ import { duelExit, ranked1v1Rank, yourRankShown } from "../ranked.ts";
+@@ -81,6 +81,8 @@ export interface SearchWait {
+   onLocker: () => void;
+   onBoss: () => void;
+   puzzle?: ComponentChildren;
++  /** "Hide puzzles" and "Show puzzles" (SearchPuzzle.tsx usePuzzles). */
++  puzzles: ReturnType<typeof usePuzzles>;
+ }
+ 
+ /** The row of buttons under the puzzle (the versus moment: the same row, greyed, so nothing moves as the opponent arrives). */
+@@ -120,7 +122,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
+       label={t("duel.findingOpponent")}
+       you={you}
+       them={null}
+-      puzzle={!!wait}
++      puzzle={!!wait && !wait.puzzles.hidden}
+       head={stageHead()}
+       waiting={
+         <>
+@@ -132,7 +134,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
+     >
+       {wait ? (
+         <>
+-          {wait.puzzle ?? <SearchPuzzle />}
++          {wait.puzzles.hidden ? <ShowPuzzles onShow={wait.puzzles.show} /> : (wait.puzzle ?? <SearchPuzzle onHide={wait.puzzles.hide} />)}
+           <WaitRow onBack={onAway ?? undefined} onLocker={wait.onLocker} onBoss={wait.onBoss} onCancel={onCancel} />
+         </>
+       ) : (
+@@ -166,7 +168,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
+  * platform is still empty: their pawn arrives as the versus moment starts, so it holds for the whole of it.
+  * (Loaded again at the game's address, `snap.back`: nobody was just found, so the words are left out and their room stays, Dec 24.)
+  */
+-export function versusStage(snap: DuelSnapshot, puzzle = false) {
++export function versusStage(snap: DuelSnapshot, from: "search" | "puzzle" | null = null) {
+   const you = snap.you;
+   const side = (c: Color): StageSide => ({ name: snap.players[c].name, look: snap.players[c].look, rank: c === you ? yourRankShown(snap.players[c].rank) : snap.players[c].rank });
+   const there = snap.phase === "versus";
+@@ -184,12 +186,12 @@ export function versusStage(snap: DuelSnapshot, puzzle = false) {
+       them={there ? side(other(you)) : null}
+       head={stageHead()}
+       waiting={<span class="dv-st-finding">{!snap.back && t("duel.opponentFoundDots")}</span>}
+-      puzzle={puzzle}
++      puzzle={from === "puzzle"}
+     >
+       {/* (From PLAY's search: the line in the puzzle's place and the row greyed, so the pawns stay where they were.) */}
+-      {puzzle ? (
++      {from ? (
+         <>
+-          <div class="dv-pz dv-pz-found">{line}</div>
++          <div class={from === "puzzle" ? "dv-pz dv-pz-found" : "dv-pz-hidden"}>{line}</div>
+           <WaitRow />
+         </>
+       ) : (
+@@ -417,6 +419,7 @@ export function DuelFront({
+   const [, redraw] = useState(0);
+   // (PLAY's search was on this stage: its versus moment keeps the search's frame, so the pawns stay put as the opponent arrives.)
+   const searched = useRef(false);
++  const puzzles = usePuzzles();
+   if (!session) {
+     const q = queue!;
+     const s = q.state;
+@@ -437,7 +440,7 @@ export function DuelFront({
+       redraw((n) => n + 1);
+     };
+     searched.current = !town;
+-    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, town ? null : { onLocker, onBoss }));
++    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, town ? null : { onLocker, onBoss, puzzles }));
+   }
+   const snap = session.snapshot();
+   if (snap.gone && !snap.end)
+@@ -450,7 +453,7 @@ export function DuelFront({
+         </button>
+       </div>
+     );
+-  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current));
++  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current ? (puzzles.hidden ? "search" : "puzzle") : null));
+   const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} />;
+   return gameFrame ? gameFrame(board) : board;
+ }
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index 89cd3f294..5808c8ff6 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -25862,12 +25862,39 @@ button.sq-tiny {
+   font-size: 16px;
+   line-height: 1;
+ }
+-/* Puzzles hidden: the board in its place, empty and dimmed; the difficulty and Retry greyed. */
+-.dv-pz-off .dv-pz-board,
+-.dv-pz-off .dv-pz-level,
+ .dv-pz-retry:disabled {
+   opacity: 0.4;
+ }
++/* Puzzles hidden (Eric, Dec 26): the stage is the plain one, its pawns as big as they'd be with no puzzles in the game, and "Show puzzles"
++   sits over the row's right end, its tap area 44px tall upward. The versus moment has which side you play there, as tall. */
++.dv-pz-hidden {
++  display: flex;
++  justify-content: flex-end;
++  width: min(100%, 640px);
++  height: 24px;
++}
++.dv-pz-hidden .dv-st-line {
++  width: 100%;
++  line-height: 24px;
++}
++.dv-pz-show {
++  position: relative;
++  height: 24px;
++  padding: 0;
++  border: 0;
++  background: none;
++  color: var(--fd-sub);
++  font: inherit;
++  font-size: 13px;
++  font-weight: 700;
++  white-space: nowrap;
++  cursor: pointer;
++}
++.dv-pz-show::before {
++  content: "";
++  position: absolute;
++  inset: -20px 0 0 -12px;
++}
+ .dv-pz-board {
+   position: relative;
+ }
+diff --git a/packages/app/test/account-load.test.ts b/packages/app/test/account-load.test.ts
+index 968fb46a3..dc9d2f489 100644
+--- a/packages/app/test/account-load.test.ts
++++ b/packages/app/test/account-load.test.ts
+@@ -1,6 +1,6 @@
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import { t } from "../src/i18n/index.ts";
+-import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
++import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, savePuzzlesHidden, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+ import { setChatOn } from "../src/chat-on.ts";
+ import { clearSaid, saidNow } from "../src/said.ts";
+ import { siteSignedOut } from "../src/site-gate.ts";
+@@ -651,12 +651,12 @@ it("an answer without what the screen reads is a failure, never the answer (Dec
+ });
+ 
+ describe("a change the server didn't save says so (Dec 24: Settings' switches and the locker's pawn color went back without a word)", () => {
+-  it("the flag, the email choices and the pawn color go back to what's stored, each with why", async () => {
++  it("the flag, the email choices, the hidden puzzles and the pawn color go back to what's stored, each with why", async () => {
+     const flag = { show: true, country: "US" };
+-    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false } };
++    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false }, puzzlesHidden: false };
+     vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+       if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+-      if (init?.method === "PATCH" || path === "/api/me/flag") throw new TypeError("Failed to fetch");
++      if (init?.method === "PATCH" || path === "/api/me/flag" || path === "/api/me/puzzles") throw new TypeError("Failed to fetch");
+       return Response.json(SIGNED);
+     });
+     await loadAccount();
+@@ -669,6 +669,10 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
+     expect(account().profile?.emails?.updates).toBe(false);
+     expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+     clearSaid();
++    await savePuzzlesHidden(true);
++    expect(account().profile?.puzzlesHidden).toBe(false);
++    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
++    clearSaid();
+     // (The locker has a line of its own for a pick that wasn't saved.)
+     await expect(setPawnColor("black")).rejects.toThrow(t("notices.noAnswer"));
+     expect(account().profile?.user.pawn).toBe("white");
+diff --git a/packages/server/src/accounts.ts b/packages/server/src/accounts.ts
+index 3662b112f..46df5b742 100644
+--- a/packages/server/src/accounts.ts
++++ b/packages/server/src/accounts.ts
+@@ -470,6 +470,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
+   // again), then the player's own pick in Settings; and 1 once they turned "Show my flag" off (NULL: on). NULL country: no flag.
+   { table: "users", column: "country", type: "TEXT" },
+   { table: "users", column: "flag_off", type: "INTEGER" },
++  // The search screens' puzzles (Eric, Dec 26; docs/decisions/2026-12-26-hide-puzzles-whole.md): 1 hidden, 0 shown again, NULL never chosen.
++  { table: "users", column: "puzzles_off", type: "INTEGER" },
+   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
+   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
+   { table: "fairplay_matches", column: "would", type: "TEXT" },
+@@ -976,6 +978,11 @@ export async function setFlag(sql: Sql, userId: string, patch: { show?: boolean;
+   if (patch.country !== undefined) await sql.run("UPDATE users SET country = ? WHERE id = ?", patch.country, userId);
+ }
+ 
++/** The search screens' puzzles, hidden or shown (POST /api/me/puzzles): users.puzzles_off, 1 hidden, 0 shown, NULL never chosen. */
++export async function setPuzzlesHidden(sql: Sql, userId: string, hidden: boolean): Promise<void> {
++  await sql.run("UPDATE users SET puzzles_off = ? WHERE id = ?", hidden ? 1 : 0, userId);
++}
++
+ /** The chat's opt-in (Eric, Nov 7: off by default, "stored per account"): users.chat_on, 1 on, NULL off. */
+ export async function setChatOn(sql: Sql, userId: string, on: boolean): Promise<void> {
+   await sql.run("UPDATE users SET chat_on = ? WHERE id = ?", on ? 1 : null, userId);
+@@ -1575,6 +1582,8 @@ export interface Profile {
+    * guest's too: its account is this device's.
+    */
+   flag: { country: string | null; show: boolean };
++  /** The search screens' puzzles hidden (users.puzzles_off, Dec 26). Left out: never chosen, so the device's own choice from before stands. */
++  puzzlesHidden?: boolean;
+   /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
+   chargebackNotice?: true;
+   /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
+@@ -1739,6 +1748,7 @@ export async function profile(
+     ...(streak ? { streak } : {}),
+     chatOn,
+     flag: { country, show: chatOnRow?.flag_off !== 1 },
++    ...(chatOnRow?.puzzles_off == null ? {} : { puzzlesHidden: chatOnRow.puzzles_off === 1 }),
+     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
+     ...(isSignedIn(user) ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
+     ...(chatOnRow && (chatOnRow.chargebacks ?? 0) > (chatOnRow.chargeback_seen ?? 0) ? { chargebackNotice: true as const } : {}),
+diff --git a/packages/server/src/api.ts b/packages/server/src/api.ts
+index ed2dc2eb0..6fa6fed40 100644
+--- a/packages/server/src/api.ts
++++ b/packages/server/src/api.ts
+@@ -75,6 +75,7 @@ import {
+   randomToken,
+   recordResult,
+   setChatOn,
++  setPuzzlesHidden,
+   setFlag,
+   setChatPicks,
+   shopState,
+@@ -1169,6 +1170,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
+     return json({ flag: { country: cleanCountry(row?.country), show: row?.flag_off !== 1 } });
+   }
+ 
++  // POST /api/me/puzzles {hidden}: "Hide puzzles" / "Show puzzles" on the 1 v 1 search and Auto chess's start (Eric, Dec 26: "a switch on
++  // your account"). Any account's, a guest's too.
++  if (path === "/api/me/puzzles" && request.method === "POST") {
++    const b = (await jsonBody(request)) as { hidden?: unknown } | null;
++    if (typeof b?.hidden !== "boolean") return json({ message: SERVER_LINES.nothingToChange }, 400);
++    await setPuzzlesHidden(sql, current.id, b.hidden);
++    return json({ puzzlesHidden: b.hidden });
++  }
++
+   // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)
+   // are shown (rank-protection.ts), so one paid since still shows next time.
+   if (path === "/api/me/points-back" && request.method === "POST") {
+diff --git a/packages/server/src/reads.ts b/packages/server/src/reads.ts
+index 8129b6808..188d5f784 100644
+--- a/packages/server/src/reads.ts
++++ b/packages/server/src/reads.ts
+@@ -119,6 +119,8 @@ export interface AccountRow {
+   chargeback_seen: number | null;
+   country: string | null;
+   flag_off: number | null;
++  /** The search screens' puzzles: 1 hidden, 0 shown, null never chosen. */
++  puzzles_off: number | null;
+   known: number;
+   tester: number;
+   /** The email typed at sign-up, while it isn't confirmed (typed-emails.ts). */
+@@ -148,7 +150,7 @@ export interface AccountRow {
+ }
+ export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> =>
+   (await sql.first<AccountRow>(
+-    `SELECT u.id IS NOT NULL AS known, ${signedInSql("u.")} AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off,
++    `SELECT u.id IS NOT NULL AS known, ${signedInSql("u.")} AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off, u.puzzles_off,
+        w.coins, w.xp, w.crates, w.crate_keys, w.boss_picks, w.boost_crates, w.boost_minutes, w.crate_bonus, c.lines, c.emoji,
+        r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at,
+        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id AND t.finished_at IS NOT NULL) AS tutorials,
+diff --git a/packages/server/test/account-data.test.ts b/packages/server/test/account-data.test.ts
+index 8a266eef2..a88d24061 100644
+--- a/packages/server/test/account-data.test.ts
++++ b/packages/server/test/account-data.test.ts
+@@ -264,7 +264,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
+   trades: "id a b status version a_ready b_ready a_ok b_ok nonce created_at updated_at ended_at ended_by",
+   tutorials: "user_id part started_at finished_at",
+   users:
+-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at pass_at name_changed_at pick_name",
++    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off puzzles_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at pass_at name_changed_at pick_name",
+   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus tickets",
+   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
+ };
+diff --git a/packages/server/test/hide-puzzles.test.ts b/packages/server/test/hide-puzzles.test.ts
+new file mode 100644
+index 000000000..e702e412c
+--- /dev/null
++++ b/packages/server/test/hide-puzzles.test.ts
+@@ -0,0 +1,38 @@
++import { describe, expect, it, vi } from "vitest";
++
++// (The engine server is a Container, which needs the Workers runtime: not here.)
++vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false, countRecluseNoResult: async () => undefined }));
++import { createGuest, ensureSchema, getUser, profile, setPuzzlesHidden } from "../src/accounts.ts";
++import { handleAccountApi } from "../src/api.ts";
++import { memoryDb } from "./memory-db.ts";
++
++/** "Hide puzzles" is a switch on the account (Eric, Dec 26; docs/decisions/2026-12-26-hide-puzzles-whole.md). */
++describe("the search screens' puzzles", () => {
++  it("never chosen says nothing (the device's own choice stands); hidden, then shown, each account its own", async () => {
++    const { sql, d1 } = memoryDb();
++    await ensureSchema(sql, d1);
++    const [a, b] = [(await createGuest(sql, 1)).user.id, (await createGuest(sql, 2)).user.id];
++    const read = async (id: string) => (await profile(sql, (await getUser(sql, id))!)).puzzlesHidden;
++    expect(await read(a)).toBeUndefined();
++    await setPuzzlesHidden(sql, a, true);
++    expect([await read(a), await read(b)]).toEqual([true, undefined]);
++    await setPuzzlesHidden(sql, a, false);
++    expect(await read(a)).toBe(false);
++  });
++
++  it("POST /api/me/puzzles saves it, and GET /api/me carries it on every device; anything but yes or no is refused and saves nothing", async () => {
++    const { sql, d1 } = memoryDb();
++    await ensureSchema(sql, d1);
++    const { token } = await createGuest(sql, Date.now());
++    const origin = "https://hunchess.com";
++    const call = async (path: string, body?: unknown) => {
++      const req = new Request(origin + path, { method: body ? "POST" : "GET", headers: { origin, cookie: `hc_session=${token}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
++      const res = (await handleAccountApi(req, { DB: d1 } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
++      return { status: res.status, body: (await res.json()) as { puzzlesHidden?: boolean } };
++    };
++    expect((await call("/api/me/puzzles", { hidden: "yes" })).status).toBe(400);
++    expect((await call("/api/me")).body.puzzlesHidden).toBeUndefined();
++    expect(await call("/api/me/puzzles", { hidden: true })).toEqual({ status: 200, body: { puzzlesHidden: true } });
++    expect((await call("/api/me")).body.puzzlesHidden).toBe(true);
++  });
++});
+diff --git a/packages/server/test/permissions-table.ts b/packages/server/test/permissions-table.ts
+index 0b097220d..017fdc12b 100644
+--- a/packages/server/test/permissions-table.ts
++++ b/packages/server/test/permissions-table.ts
+@@ -158,6 +158,10 @@ export const ROUTES: Row[] = [
+     method: "POST", path: "/api/me/flag", who: "player", body: { show: true, country: "US" },
+     fields: { show: yesNo, country: field("a country code from the list", refused([...NOT_TEXT, "", "ZZ", LONG], 400, SERVER_LINES.pickCountry)) },
+   },
++  {
++    method: "POST", path: "/api/me/puzzles", who: "player", body: { hidden: true },
++    fields: { hidden: field("true or false", refused(NOT_YES_NO, 400, SERVER_LINES.nothingToChange)) },
++  },
+   {
+     method: "POST", path: "/api/me/points-back", who: "player", body: { upTo: 1 },
+     fields: { upTo: field("the notice's number", refused(["x", {}, ["x"], TOO_BIG], 400, "Which notice?")) },
 -- 
 2.43.0
 
