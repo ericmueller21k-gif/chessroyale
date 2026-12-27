@@ -9,3 +9,5 @@
 (4 human: Storm Wizard, Ninja, Reina, God Queen. 4 silly: Goose, Bunny, Baboon and the turtle. The Snowman is extra: earned, never sold.)
 
 Eric, ~20:00Z: "Oh yeah, the castle turtle is sick." (look 1) and "Let's go with the third option for the bear, and then make his rider easy enough. Just can be his honey dipped, bubble thing that you kind of sit on top of." (look 3, the shaggy bear; his ride is the honey-dipped bubble wand you sit on)
+
+Eric, ~20:10Z: "I think I like the jar, though, that the second bear uses, so swap in that jar and the stick." (look 3's bear with look 2's glass jar and blue wand)
