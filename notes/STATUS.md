@@ -1908,6 +1908,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Main's runs on dca7a15eb (2,185) and eec7f632a (2,189) were clean.
 - **MERGED (01:30Z):** #1856 (70cb1c6ba): Invite waits for your 50 v 50 party, the narrator leaves late buttons, five shaky checks fixed at their cause.
 - **OPEN:** #1849 (his color, asked again ~00:40Z), #1846 (opening day), #1679 (his yes). No helper is running.
+- **Dec 27, 03:30Z.** #1856 live, its main run clean (2,190 passed, 0 flaky). Eric's four messages tonight:
+  - "it should explain, that your rank is determined not by the outcome of the game": **#1857** (`claude/crowd-rank-example`, 1f05891a, helper session_01JuCWRrgMmEEB3LzibfNRij, done). Pictures sent to him. Merge on its own green.
+  - "Color popup should depend on what your mode is like light or dark mode right?": **#1849** at a2ecc950f: white in light mode, black and gold in dark. Answered yes; merge on its own green. Raids get the same pop-up later if he likes it.
+  - "add a free crate with a non trade item after doing EACH part": `claude/tutorial-crates`, helper session_01JuCWRtPgxwntCTeaeKiqLb, brief `tutorial-crates.md`. Full lane: independent review after it. Mockups go to Eric.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
