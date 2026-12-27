@@ -1261,3 +1261,36 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     main yet at that point.
   - Version B (`song_as.py`, the bells) and the rebuilt fiddle (`voice` "low", "written", "drone") were never judged;
     they stay in the code, unused.
+
+## The sneaky cartoon-funk strut (Dec 27): two versions sent, no verdict yet; what it is for is his to say
+
+- **The brief.** Another assistant's write-up of a track ("a minimalist 16-Bit Sneaky Cartoon-Funk / Acid-Jazz
+  Breakbeat track built around a bone-dry, ultra-syncopated percussion and bass pocket ... its restraint and negative
+  space ... ~58-Second Master Loop, Repeated Three Times"), its plan note by note (142, F Mixolydian, 36 bars), and
+  Eric: "Ignore the time stamps here, just make the song about 2:30-2:45 long a little longer is fine too".
+- **Got wrong: whose track it was.** The write-up did not say, its timestamps (10:40, 13:03) read like a long video
+  of someone else's music, and I took it for that without asking: said so, and began a song on my own notes. Eric,
+  stopping it: "It's from my track asshole, it deconstructed it". Then, when I said mine was scrapped: "No I want both
+  version".
+  - **Rule: when a write-up or plan does not say whose track it describes, ask whose before building** (one question:
+    his own, or someone else's). It decides everything: his own is used note for note; someone else's gives the style
+    only. A guess stated out loud is still a guess; this is the third time that has cost him a round.
+- **1, `song_au.py`: his track, as the plan writes it** (3:02). Every note the plan gives, where it gives it; its
+  patches (the bass down to 15% in 95 ms, the marimba gone in a tenth of a second, 85 ms stabs, 25 ms hats, swoops of
+  seven semitones in 180 ms); bone dry. 142.2 to the minute (182.25 s has a length the mix's transforms like).
+  - Calls of mine, where the plan leaves gaps (all in the docstring): three full passes, nothing cut, so 3:02 against
+    his 2:30 to 2:45 ("a little longer is fine too"; it can come down by halving the bass's vamp on the second and
+    third pass); the swing on the 8ths; the bass's rhythm under the run and under the stabs (its notes); the bass
+    resting under A7 and A flat 7; those two chords in the B flat 9's shape; the rimshot and cowbell figure, the call
+    and answer's rhythm, the ghost taps, the fill, the break's two extra ghosts.
+  - Read back from the file: the vamp, the break and the tune's first bars are the plan's notes at the plan's places.
+- **2, `song_at.py`: the same style on my own notes** (2:44; the one begun by mistake, kept at his word). G minor
+  with its blue note; G minor 7 turning to C9; a chorus rocking between E flat 9 and D7 sharp 9; its own bass line,
+  two tunes (the second pass has tune B, answered by a kalimba), a run that goes up, then down, then up; marimba
+  licks between the stabs in the later passes. The swing is on the 16ths. Nothing of the plan's note lists is in it.
+- **Measured, not heard.** Both -16.0 LUFS, peak -1.0 dBFS; loop points clean (0.010 and 0.017 across the joint
+  against 0.21 beside it). His track: kick -20.9 dB RMS, snare -24.5, bass -21.1 (-20.2 alone in the break), the
+  marimba's tune -22.7, the stabs -25.2, the swoops -25.1, hats -35.3. Its lowest bass notes (F1, 44 Hz; B flat 1,
+  58 Hz) are the plan's; a phone's speaker plays their pluck and overtones, not their depth. What I can't judge:
+  whether the swing sits where his does (8ths at 58% is my reading of "58% 8th/16th-note swing"), and whether notes
+  this short (the plan's envelopes) sound woody or just clicky.
