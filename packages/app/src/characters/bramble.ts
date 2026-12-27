@@ -20,9 +20,9 @@ import { honeyName, honeyPart } from "./bramble-honey.ts";
 import { cuedOnce, lazyAnim, lazyParts, lazyTable, onUse, silentLoop, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 /** The room round the look's own scene: the bubble and the wand's swing to our left, his drop over him. */
-const OX = 30;
-const OY = 26;
-const GROUND = 86;
+export const OX = 30;
+export const OY = 26;
+export const GROUND = 86;
 const W = OX + 90;
 const H = OY + GROUND + 6;
 
@@ -42,7 +42,7 @@ export const BRAMBLE_PALETTE: Record<string, string> = {
   x: "#fff8ea9a", // his breath
 };
 
-type Eyes = "open" | "half" | "shut" | "joy" | "wide" | "angry";
+export type Eyes = "open" | "half" | "shut" | "joy" | "wide" | "angry" | "blank";
 type Mouth = "smile" | "pucker" | "lick" | "teeth";
 
 export interface BearPose {
@@ -105,20 +105,22 @@ const REST: Required<BearPose> = {
 // ---- Painting.
 
 const { parts, add } = lazyParts();
+/** His parts, for the other form he takes (bramble-wild.ts), drawn on the same rig. */
+export const BRAMBLE_PARTS = parts;
 const at = (part: string, [x, y]: readonly number[], dx = 0, dy = 0): Layer => ({ part, x: OX + x! + Math.round(dx), y: OY + y! + Math.round(dy) });
 /** A part painted over `box` the first time it's drawn, and where it goes. */
-function part(name: string, box: Box, draw: (p: Painter) => void, dx = 0, dy = 0, outline = true): Layer {
+export function part(name: string, box: Box, draw: (p: Painter) => void, dx = 0, dy = 0, outline = true): Layer {
   add(name, () => paintBox(box, draw, outline));
   return at(name, box, dx, dy);
 }
-const rad = (d: number) => (d * Math.PI) / 180;
-const spin = ([x, y]: Pt, [cx, cy]: Pt, deg: number): Pt => {
+export const rad = (d: number) => (d * Math.PI) / 180;
+export const spin = ([x, y]: Pt, [cx, cy]: Pt, deg: number): Pt => {
   const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
   return [cx + c * (x - cx) - s * (y - cy), cy + s * (x - cx) + c * (y - cy)];
 };
-const ease = (v: number) => v * v * (3 - 2 * v);
-const unit = (v: number) => Math.max(0, Math.min(1, v));
-const id = (...v: readonly (string | number | boolean)[]) => v.map((n) => (typeof n === "number" ? Math.round(n * 10) / 10 : n)).join(",");
+export const ease = (v: number) => v * v * (3 - 2 * v);
+export const unit = (v: number) => Math.max(0, Math.min(1, v));
+export const id = (...v: readonly (string | number | boolean)[]) => v.map((n) => (typeof n === "number" ? Math.round(n * 10) / 10 : n)).join(",");
 
 /** The outlines at rest, tufts and all, each worked out once: a pose moves their points, so a tuft stays the same tuft. */
 const HIP: Pt = [58, 70];
@@ -181,7 +183,7 @@ function satLeg(near: boolean): Layer {
 }
 
 /** An elbow for bones `l1`, `l2` from `s` to `t`: under the line between them (or on it, his arm straight). */
-function elbow(s: Pt, t: Pt, l1: number, l2: number): Pt {
+export function elbow(s: Pt, t: Pt, l1: number, l2: number): Pt {
   const dist = Math.hypot(t[0] - s[0], t[1] - s[1]) || 0.01;
   const d = Math.max(Math.abs(l1 - l2) + 0.1, Math.min(dist, l1 + l2 - 0.01));
   const [ux, uy] = [(t[0] - s[0]) / dist, (t[1] - s[1]) / dist];
@@ -233,11 +235,12 @@ const EYES: Record<Eyes, readonly [rows: readonly string[], dy: number]> = {
   joy: [[".nnn.", "n...n"], 1],
   wide: [[".nnn.", "nwwOn", "nwOOn", "nOOnn", ".nnn."], -1],
   angry: [["nnn..", "nwnnn", "nnOnn", ".nnn."], 0],
+  blank: [["nnn..", "nwwnn", "nwwwn", ".nnn."], 0],
 };
-const NECK: Pt = [52, 31];
+export const NECK: Pt = [52, 31];
 
 /** His head and all on it but his ears, tipped about its middle. */
-function head(tilt: number, jaw: number, cheeks: number, eyes: Eyes, mouth: Mouth, dx: number, dy: number): Layer {
+export function head(tilt: number, jaw: number, cheeks: number, eyes: Eyes, mouth: Mouth, dx: number, dy: number): Layer {
   const turn = (p: Pt): Pt => (tilt ? spin(p, NECK, tilt) : p);
   const skull = (jaw > 0 ? SKULL_OPEN() : SKULL()).map(turn);
   const hinge: Pt = [45, 33];
@@ -278,12 +281,12 @@ function head(tilt: number, jaw: number, cheeks: number, eyes: Eyes, mouth: Mout
     }
     const [rows, up] = EYES[eyes];
     on(rows, 42, 20 + up);
-    if (eyes !== "shut" && eyes !== "angry") on(["fff."], 42, 18 + Math.min(0, up));
+    if (eyes !== "shut" && eyes !== "angry" && eyes !== "blank") on(["fff."], 42, 18 + Math.min(0, up));
   }, dx, dy);
 }
 
 /** An ear, `turned` forward (under 0) or back and flat (over 0). */
-function ear(near: boolean, tilt: number, turned: number, dx: number, dy: number): Layer {
+export function ear(near: boolean, tilt: number, turned: number, dx: number, dy: number): Layer {
   const flat = Math.max(0, turned);
   const [cx, cy] = spin(near ? [58 + turned * 1.6, 10.5 + flat * 1.3] : [43 + turned * 1.4, 10 + flat * 1.2], NECK, tilt);
   const line = furry(round(cx, cy, near ? 5 : 4, (near ? 5.4 : 4.4) - flat * 0.9), 3, near ? 1 : 0.7);
@@ -395,6 +398,18 @@ function jar(slosh: number, tipped = false): Layer {
   });
 }
 
+/** His jar on the ground with the wand standing in it, `up` px off the ground: where he leaves them when he goes wild. */
+export function thingsLayers(up: number, slosh: number): Layer[] {
+  const pot = jar(slosh);
+  const y = GROUND - 73 - up;
+  return [...wand({ ...REST, deg: -99, reach: 21, film: false }, -8, 12 + y), { ...pot, y: pot.y + y }];
+}
+
+/** The first row of the scene under his name in a phone's bar, where nothing of his has words to cover. */
+const UNDER_NAME = 39;
+/** How far from the ring's middle its bubble's is, at full size: it bulges away from his breath, and no farther out than the ring at rest. */
+const BULGE = 6;
+
 /** The layers of a pose, back to front. */
 export function bearLayers(pose: BearPose = {}): Layer[] {
   const p = { ...REST, ...pose };
@@ -412,11 +427,17 @@ export function bearLayers(pose: BearPose = {}): Layer[] {
   const hd: Pt = [nk[0] + p.head[0], nk[1] + p.head[1]];
   const jaw = Math.round(p.jaw / 4) * 4;
   const cheeks = Math.round(p.cheeks * 2) / 2;
-  const [wx, wy] = p.wand.map(Math.round) as [number, number];
+  let [wx, wy] = p.wand.map(Math.round) as [number, number];
   const [tx, ty] = p.jar.map(Math.round) as [number, number];
   const step = (s: Pt): Pt => [Math.round(s[0]), Math.round(s[1])];
   const deg = p.deg === REST_DEG ? REST_DEG : Math.round(p.deg / 3) * 3;
-  const reach = p.reach === REST_REACH ? REST_REACH : Math.round(p.reach);
+  let reach = p.reach === REST_REACH ? REST_REACH : Math.round(p.reach);
+  // In a phone's bar his name is beside his head: up there the wand turns in toward us rather than reach out past where it is at rest.
+  const past = () => ringAt(REST_DEG, REST_REACH)[0] - ringAt(deg, reach)[0] - wx - Math.round(p.dx);
+  if (past() > 0.5 && ringAt(deg, reach)[1] + wy - 10 < UNDER_NAME) {
+    reach = Math.max(12, Math.floor(reach - past() / Math.max(0.2, -Math.cos(rad(deg)))));
+    wx += Math.max(0, Math.ceil(past()));
+  }
   const across = p.across === REST.across ? REST.across : Math.round(p.across);
   const q = { ...p, deg, reach, across };
   const r = ringAt(deg, reach);
@@ -433,7 +454,7 @@ export function bearLayers(pose: BearPose = {}): Layer[] {
     const wob = Math.round(p.wobble * 10) / 100;
     const look = { size, wide: wob, tall: -wob };
     add(honeyName(look), () => honeyPart(look));
-    hangs.push(at(honeyName(look), [-26, -26], c[0] - 11 * size + 1, c[1]));
+    hangs.push(at(honeyName(look), [-26, -26], c[0] - BULGE * size + 1, c[1]));
   }
   const held0 = jar(Math.round(p.slosh));
   const held: Layer[] = p.dropped ? [] : [{ ...held0, x: held0.x + tx, y: held0.y + ty }];
@@ -523,12 +544,12 @@ function act(loop: boolean, keys: readonly Key[]): Anim {
   return { loop, frames };
 }
 
-const sp = (x: number, y: number, k: string): Speck => [OX + Math.round(x), OY + Math.round(y), k];
+export const sp = (x: number, y: number, k: string): Speck => [OX + Math.round(x), OY + Math.round(y), k];
 /** Dust off the ground at both sides of him, `i` frames after a foot or his whole weight lands. */
-const dust = (n = 3, from = 14) => (i: number): Speck[] =>
+export const dust = (n = 3, from = 14) => (i: number): Speck[] =>
   i > 4 ? [] : Array.from({ length: n * 2 }, (_, j) => sp(54 + (j % 2 ? 1 : -1) * (from + i * 3 + (j >> 1) * 4), GROUND - 1 - ((j + i) % 3) - (i === 1 ? 2 : 0), (j + i) % 2 ? "T" : "t"));
 /** Drops of honey thrown from (x, y), falling. */
-const drops = (x: number, y: number, vx = 0, n = 6) => (i: number): Speck[] =>
+export const drops = (x: number, y: number, vx = 0, n = 6) => (i: number): Speck[] =>
   Array.from({ length: n }, (_, j) => j).flatMap((j) => {
     const a = -0.25 - ((j * 1.13) % 2.7);
     const v = 1.6 + ((j * 7) % 5) * 0.55;
@@ -771,6 +792,58 @@ const wince = lazyAnim(() =>
   ]),
 );
 
+// ---- His ultimate, as himself: he paints the trap, and he notices what's in it. What comes between is bramble-wild.ts.
+
+/** The honey his wand throws as it sweeps, thinning behind it (`i` 0 to 3). */
+function swoosh(i: number): Layer {
+  const line: Pt[] = [];
+  const back: Pt[] = [];
+  // (Thin at both ends, its front end the thicker one, its edge uneven: a splash of honey.)
+  const [from, to] = ([[0, 0.55], [0.1, 1], [0.35, 1], [0.6, 1]] as const)[i]!;
+  for (let k = 0; k <= 14; k++) {
+    const t = k / 14;
+    const a = rad(-96 - 112 * (from + (to - from) * t));
+    const w = [2.6, 3.4, 2.6, 1.5][i]! * Math.sin(Math.PI * t ** 1.5) + 0.7;
+    // (Steep: it comes down close by him, and only spreads out once it's under his name.)
+    const [r, y] = [25 + 19 * unit((-rad(176) - a) / 0.5), 46 + i * 2];
+    const out = w + (k % 3 === 1 ? 1.6 : 0);
+    line.push([33 + (r + out) * Math.cos(a), y + (42 + out) * Math.sin(a)]);
+    back.unshift([33 + (r - w) * Math.cos(a), y + (42 - w) * Math.sin(a)]);
+  }
+  const whole = [...line, ...back];
+  return part(`swoosh:${i}`, boxOf([whole], GROUND), (p) => p.fill(whole, { ramp: "12345", round: 5, bias: 0.15 }));
+}
+
+/** The trap: a big dip, the wand up and back, then one long painter's sweep toward the board (`sweep`: the comb starts to spread). */
+const sweep = lazyAnim((): Anim => {
+  const a = act(false, [
+    { ms: 150, pose: { ...HOLD, lean: 4, tilt: -3, wand: [2, -6], deg: -128 } },
+    { ms: 110, pose: { ...HOLD, lean: 10, tilt: -9, wand: [2, -5], deg: -236, reach: 26, across: 8, film: false, jar: [1, 8] }, way: "out" },
+    { ms: 330, pose: { ...IN, wand: [4, 6], slosh: 3 }, cue: "dip", way: "even", specks: drops(20, 58, 0, 9) },
+    { ms: 160, pose: { ...HOLD, lean: 6, tilt: -6, jar: [1, 8], wand: [3, -7], deg: -236, reach: 25, across: 8, string: 5, slosh: 3, drip: 0 }, way: "even" },
+    { ms: 230, pose: { ...HOLD, lean: -4, tilt: 6, jar: [3, 4], wand: [5, -12], deg: -100, reach: 28, drip: 5, eyes: "wide", breath: 2 } },
+    { ms: 130, pose: { ...HOLD, lean: -11, tilt: 12, jar: [4, 3], wand: [10, -16], deg: -74, reach: 28, drip: 5, eyes: "angry", breath: 3 } },
+    { ms: 150, pose: { ...HOLD, lean: 6, tilt: 3, jar: [4, 4], wand: [-4, -8], deg: -130, reach: 30, eyes: "angry", drip: 0, jaw: 8, mouth: "teeth" }, cue: "sweep", way: "even" },
+    { ms: 150, pose: { ...HOLD, lean: 17, sink: 3, tilt: -3, jar: [5, 5], wand: [-9, 6], deg: -186, reach: 28, across: 7, film: false, eyes: "angry", drip: 0 }, shake: [-1, 0], specks: drops(-6, 54, -4, 14) },
+    { ms: 170, pose: { ...HOLD, lean: 20, sink: 4, tilt: -6, jar: [5, 5], wand: [-6, 16], deg: -214, reach: 27, across: 7, film: false, eyes: "half", drip: 3 }, specks: drops(-2, 60, -3, 7) },
+    { ms: 340, pose: { ...HOLD, lean: 17, sink: 3, tilt: 0, jar: [5, 5], wand: [-6, 15], deg: -210, reach: 27, across: 7, film: false, eyes: "joy", drip: 4 } },
+    { ms: 120, pose: { ...HOLD } },
+  ]);
+  const at0 = a.frames.findIndex((f) => f.cue === "sweep");
+  return { ...a, frames: a.frames.map((f, i) => (i > at0 && i <= at0 + 4 ? { ...f, layers: [...f.layers, swoosh(i - at0 - 1)] } : f)) };
+});
+
+/** Something's in the honey: he stops dead, then his nose goes up and he smells it (`sniff`, twice). */
+const notice = lazyAnim(() =>
+  act(false, [
+    { ms: 260, pose: { ...HOLD, eyes: "wide", earN: -2, earF: -2 }, to: { ...HOLD, eyes: "wide", earN: -2, earF: -2 } },
+    { ms: 130, pose: { ...HOLD, lean: -2, tilt: 12, eyes: "half", earN: -2, earF: -2, breath: 1 }, cue: "sniff" },
+    { ms: 100, pose: { ...HOLD, lean: 1, tilt: 21, head: [-2, -1], eyes: "shut", earN: -1, earF: -1, breath: 3 } },
+    { ms: 100, pose: { ...HOLD, lean: 0, tilt: 15, head: [-1, 0], eyes: "shut", earN: -1, earF: -1, breath: 2 } },
+    { ms: 140, pose: { ...HOLD, lean: 2, tilt: 21, head: [-3, -1], eyes: "shut", earN: -1, earF: -1, breath: 4 } },
+  ]),
+);
+
 function shadow(r: number): Speck[] {
   return groundShadow(OX + 54, OY + GROUND - 1, r);
 }
@@ -780,10 +853,10 @@ export const BRAMBLE_PORTRAIT = { x: OX + 25, y: OY + 2, w: 43, h: 43 } as const
 /** Where his bubble's middle is as it leaves the ring (`blow`'s `release`), frame pixels, and its size against the board's own bubble. */
 export const BLOW_AT = lazyTable(() => {
   const [x, y] = ringAt(AIM.deg!, AIM.reach!);
-  return { x: OX + Math.round(x + AIM.wand![0]) - 11 * 1.1 + 1, y: OY + Math.round(y + AIM.wand![1]), scale: 1.1 };
+  return { x: OX + Math.round(x + AIM.wand![0]) - BULGE * 1.1 + 1, y: OY + Math.round(y + AIM.wand![1]), scale: 1.1 };
 });
 
-export const BRAMBLE_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "victoryLoop", "dip", "blow", "cheer", "wince"] as const;
+export const BRAMBLE_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "victoryLoop", "dip", "blow", "cheer", "wince", "sweep", "notice"] as const;
 
 export const BRAMBLE: Character = {
   id: "bramble",
@@ -795,7 +868,7 @@ export const BRAMBLE: Character = {
   palette: BRAMBLE_PALETTE,
   halo: "#6b563f66",
   parts,
-  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), dip, blow, cheer, wince },
+  anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), dip, blow, cheer, wince, sweep, notice },
 };
 
 // ---- His attack on a king (the ten shared beats, KING_ATTACK): he drops in beside the king and beats him with the sticky wand.

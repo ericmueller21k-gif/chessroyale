@@ -75,21 +75,47 @@ export interface Painter {
   dot: (x: number, y: number, key: string) => void;
 }
 
-/** The spots round a pixel nearer than `r`, the nearest first. */
-const near = new Map<number, readonly (readonly [i: number, j: number, d: number])[]>();
-function nearest(r: number): readonly (readonly [i: number, j: number, d: number])[] {
-  let out = near.get(r);
-  if (!out) {
-    const all: [number, number, number][] = [];
-    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.hypot(i, j) < r) all.push([i, j, Math.hypot(i, j)]);
-    near.set(r, (out = all.sort((a, b) => a[2] - b[2])));
+/** How far each of `m` by `n` pixels in `mask` is from the nearest one outside it, no farther than `most`: down the columns, then along the rows. */
+function depth(mask: Uint8Array, m: number, n: number, most: number): Float64Array {
+  const down = new Uint8Array(m * n);
+  for (let x = 0; x < m; x++) {
+    let d = 0;
+    for (let y = 0; y < n; y++) down[y * m + x] = d = mask[y * m + x] ? Math.min(most, d + 1) : 0;
+    d = 0;
+    for (let y = n - 1; y >= 0; y--) {
+      d = mask[y * m + x] ? Math.min(most, d + 1) : 0;
+      if (d < down[y * m + x]!) down[y * m + x] = d;
+    }
   }
+  const out = new Float64Array(m * n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < m; x++) {
+      const o = y * m + x;
+      if (!mask[o]) continue;
+      let best = down[o]! ** 2;
+      for (let i = 1; i * i < best; i++) {
+        const [l, r] = [x - i < 0 ? 0 : down[o - i]!, x + i >= m ? 0 : down[o + i]!];
+        const v = i * i + Math.min(l, r) ** 2;
+        if (v < best) best = v;
+      }
+      out[o] = Math.min(most, Math.sqrt(best));
+    }
   return out;
 }
 
 /** The scene's size the fur is scattered over: its ticks are at the same spots of a shape in every part and pose. */
 const FUR_W = 96;
 const FUR_H = 86;
+/** The fur's ticks, worked out once for every part: where each is, its step lighter or darker, and how much fur (`Look.fur`) it takes to show. */
+let ticks: readonly { p: Pt; by: 1 | -1; from: number }[] | null = null;
+function furTicks(): NonNullable<typeof ticks> {
+  if (ticks) return ticks;
+  const out: { p: Pt; by: 1 | -1; from: number }[] = [];
+  for (let gy = 0; gy * 4 < FUR_H; gy++)
+    for (let gx = 0; gx * 3 < FUR_W; gx++)
+      out.push({ p: [gx * 3 + Math.floor(hash(gx + 7, gy) * 3) + (gy % 2), gy * 4 + Math.floor(hash(gx, gy + 5) * 3)], by: hash(gx + 3, gy + 9) > 0.45 ? 1 : -1, from: hash(gx, gy) });
+  return (ticks = out);
+}
 
 /** A box of the scene, whole pixels: its top left, its width and height. */
 export type Box = readonly [x: number, y: number, w: number, h: number];
@@ -138,29 +164,29 @@ export function paintBox([X0, Y0, W, H]: Box, draw: (p: Painter) => void, outlin
     if (m <= 0 || n <= 0) return;
     const mask = scan(poly, x0, y0, m, n);
     const at = (x: number, y: number) => x >= 0 && y >= 0 && x < m && y < n && mask[y * m + x] === 1;
-    const spots = nearest(Math.ceil(round));
+    const far = depth(mask, m, n, Math.ceil(round));
     const high = new Float64Array(m * n);
+    for (let o = 0; o < m * n; o++) {
+      if (!mask[o]) continue;
+      const t = Math.min(1, far[o]! / round);
+      high[o] = round * Math.sqrt(1 - (1 - t) * (1 - t));
+    }
+    // Smoothed over 5 by 5 (a pixel past the box, for the slope at its edge; nothing under the ground): along the rows, then down the columns.
+    const wide = m + 2;
+    const rows = new Float64Array(wide * n);
     for (let y = 0; y < n; y++)
-      for (let x = 0; x < m; x++) {
-        if (!mask[y * m + x]) continue;
-        let d = Math.ceil(round);
-        for (const [i, j, far] of spots)
-          if (!at(x + i, y + j)) {
-            d = far;
-            break;
-          }
-        const t = Math.min(1, d / round);
-        high[y * m + x] = round * Math.sqrt(1 - (1 - t) * (1 - t));
+      for (let x = -1; x <= m; x++) {
+        let sum = 0;
+        for (let i = Math.max(0, x - 2); i <= Math.min(m - 1, x + 2); i++) sum += high[y * m + i]!;
+        rows[y * wide + x + 1] = sum;
       }
-    // (Smoothed a pixel past the box, for the slope at its edge.)
-    const soft = (x: number, y: number) => {
-      if (y + y0 >= Y0 + H) return 0;
-      let s = 0;
-      for (let j = Math.max(0, y - 2); j <= Math.min(n - 1, y + 2); j++) for (let i = Math.max(0, x - 2); i <= Math.min(m - 1, x + 2); i++) s += high[j * m + i]!;
-      return s / 25;
-    };
-    const softs = new Float64Array((m + 2) * (n + 2));
-    for (let y = -1; y <= n; y++) for (let x = -1; x <= m; x++) softs[(y + 1) * (m + 2) + x + 1] = soft(x, y);
+    const softs = new Float64Array(wide * (n + 2));
+    for (let y = -1; y <= n && y + y0 < Y0 + H; y++)
+      for (let x = 0; x < wide; x++) {
+        let sum = 0;
+        for (let j = Math.max(0, y - 2); j <= Math.min(n - 1, y + 2); j++) sum += rows[j * wide + x]!;
+        softs[(y + 1) * wide + x] = sum / 25;
+      }
     const level = new Int16Array(m * n);
     for (let y = 0; y < n; y++)
       for (let x = 0; x < m; x++) {
@@ -173,16 +199,15 @@ export function paintBox([X0, Y0, W, H]: Box, draw: (p: Painter) => void, outlin
         level[y * m + x] = Math.max(0, Math.min(keys.length - 1, Math.floor((0.5 + 0.55 * (lit - 0.42) + bias) * keys.length)));
       }
     if (fur > 0)
-      for (let gy = 0; gy * 4 < FUR_H; gy++)
-        for (let gx = 0; gx * 3 < FUR_W; gx++) {
-          if (hash(gx, gy) > fur) continue;
-          const x = gx * 3 + Math.floor(hash(gx + 7, gy) * 3) + (gy % 2);
-          const y = gy * 4 + Math.floor(hash(gx, gy + 5) * 3);
-          const by = hash(gx + 3, gy + 9) > 0.45 ? 1 : -1;
-          const to = moved([x, y]);
-          const [X, Y] = [Math.round(to[0]) - x0, Math.round(to[1]) - y0];
-          for (const [i, j] of [[0, 0], [0, 1], [x % 2, 2]] as const) if (at(X + i, Y + j)) level[(Y + j) * m + X + i]! += by;
+      for (const { p, by, from } of furTicks()) {
+        if (from > fur) continue;
+        const to = moved(p);
+        const [X, Y] = [Math.round(to[0]) - x0, Math.round(to[1]) - y0];
+        for (let j = 0; j < 3; j++) {
+          const i = j === 2 ? p[0] % 2 : 0;
+          if (at(X + i, Y + j)) level[(Y + j) * m + X + i]! += by;
         }
+      }
     for (let y = 0; y < n; y++)
       for (let x = 0; x < m; x++) {
         if (!mask[y * m + x]) continue;

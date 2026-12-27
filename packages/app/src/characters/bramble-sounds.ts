@@ -221,7 +221,13 @@ export const BRAMBLE_SOUNDS = Object.keys(SOUNDS) as BrambleSound[];
 /** His figure's cues (bramble.ts), each with its sound. */
 export const BRAMBLE_CUES: Readonly<Record<string, BrambleSound>> = {
   drop: "swing", land: "thud", shake: "slosh", huff: "huff", step: "step", swing: "swing", splat: "splat", hurt: "hurt", roar: "growl", sit: "thud",
-  spill: "spill", happy: "hum", dip: "dip", stretch: "stretch", breath: "inhale", blow: "blow", release: "release",
+  spill: "spill", happy: "hum", dip: "dip", stretch: "stretch", breath: "inhale", blow: "blow", release: "release", sweep: "sweep", sniff: "sniff",
+};
+/** His cues gone wild, and his things' (bramble-wild.ts). */
+export const BRAMBLE_WILD_CUES: Readonly<Record<string, BrambleSound>> = {
+  wild: "wild", slam: "thud", roar: "roar", gallop: "gallop", crunch: "crunch", thrash: "growl", calm: "huff", sit: "step", lick: "lick", take: "slosh", put: "slosh",
 };
 /** His board art's cues (effects/bramble.ts), each with its sound. */
 export const BRAMBLE_FX_CUES: Readonly<Record<string, BrambleSound>> = { born: "wobble", drip: "drip", pop: "pop", land: "landing", run: "run", hit: "splat" };
+/** The trap's cues (effects/bramble-trap.ts). `spread` and `dry` come from every cell: whoever lays the comb plays them once for all of it. */
+export const BRAMBLE_TRAP_CUES: Readonly<Record<string, BrambleSound>> = { spread: "comb", dry: "dry", wipe: "run", net: "net", seal: "splat", torn: "splat" };
