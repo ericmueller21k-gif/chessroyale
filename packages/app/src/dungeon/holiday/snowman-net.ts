@@ -71,6 +71,12 @@ export const PRESENT_LINES = {
 } as const;
 export const presentLine = (q: SnowmanQuest | null): string => t(PRESENT_LINES[q?.prize ?? "open"]);
 
+/**
+ * What a win against him says after "You beat the Abominable Snowman.": the present's card's words. Nothing more when our server refereed it
+ * and hasn't settled it yet (`q` still "open", or never answered): those words would say to win a match you just won.
+ */
+export const wonLine = (refereed: boolean, q: SnowmanQuest | null): string => (refereed && (q?.prize ?? "open") === "open" ? "" : presentLine(q));
+
 /** How often, and how far apart (ms), the maze asks for a win whose save hasn't finished as you come back to it. */
 const WON_ASKS = { tries: 5, everyMs: 1000 } as const;
 /**

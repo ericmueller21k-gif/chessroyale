@@ -70,7 +70,7 @@ export const SNOWMAN_LINES: ChampionLines = {
   queenLost: ["Our queen is gone. Keep fighting!", "Not the queen! I liked her.", "They took our queen. Stick together."],
   queenWon: ["We got their queen!", "Their queen is on my pile now!", "Bye-bye, queen! Keep on going!"],
   foeIntro: ["This boss has a strong, strange power. I feel it.", "Careful. My arms feel weak next to this one.", "This boss is a different kind. Trust your own moves."],
-  foeBlocked: ["My snow... it won't stick to him!", "Nothing! He melts whatever I throw.", "I can't reach him. You'll have to win this one."],
+  foeBlocked: ["My snow… it won't stick to him!", "Nothing! He melts whatever I throw.", "I can't reach him. You'll have to win this one."],
   fireTile: [
     "That tile is hot! Don't stand there too long, please!",
     "That square's on fire! Get off it soon.",

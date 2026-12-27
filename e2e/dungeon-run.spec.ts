@@ -139,6 +139,30 @@ test("running keeps the game's frame: Back and Start over inside the maze's box,
   expect(await page.evaluate(() => (window as any).__moved), "the columns moved or were drawn again").toEqual([]);
 });
 
+test("the snowman you won waits for another win's pop-up to go before he comes out (Dec 27)", async ({ page }) => {
+  await page.route("**/api/dungeon/snowman", (r) => r.fulfill({ json: { wall: "broken", cost: 5, have: 0, prize: "granted", champion: { champion: SNOWMAN_PRIZE.champion, chroma: "opal", noTrade: true }, signedIn: true } }));
+  await asSignedIn(page, "snowwaits");
+  await page.goto("/dungeon-tokens?debug");
+  await ready(page);
+  // (Back from Jingle, beaten.)
+  await keepMazeRun(page, { ...BY_JINGLE, fight: { minion: "jingle", from: BY_JINGLE.at, at: { c: 17, r: 9 }, piece: "king" } }, { onServer: true });
+  await page.evaluate(() => sessionStorage.setItem("hunchess.tokenMaze.result.v1", JSON.stringify({ result: { won: true, n: 9, minion: "jingle" }, fought: { refereed: false, had: null } })));
+  // (Every frame: the pop-up's words, and whether he was ever out with it up.)
+  await page.addInitScript(() => {
+    const seen = ((window as any).__both = { words: "", over: false });
+    const look = () => {
+      const pop = document.querySelector('[data-testid="dt-pop"]');
+      if (pop) seen.words = pop.textContent!.trim();
+      if (pop && document.querySelector('[data-testid="champion-open"]')) seen.over = true;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.reload();
+  await expect(page.getByTestId("champion-open")).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => (window as any).__both)).toEqual({ words: "You beat Jingle.", over: false });
+});
+
 test("the Abominable Snowman beaten: the golden present's words, then he comes out as your champion, once; Use puts him on (Eric, Dec 27)", async ({ page }) => {
   test.setTimeout(150_000);
   const HIM = SNOWMAN_PRIZE.champion;

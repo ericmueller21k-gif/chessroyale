@@ -614,7 +614,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       // (Asked for first: the win may have been saved since the maze last asked.)
       else if (running && fm?.id === maze.wall?.guard && wallRef.current) {
         setSaying(true);
-        void wallRef.current.won().then((words) => (setSaying(true), popUp(`${t("dungeon.beat", { name })} ${words}`, SNOWMAN_WALL.brokePopMs)));
+        void wallRef.current.won().then((words) => (setSaying(true), popUp(`${t("dungeon.beat", { name })} ${words}`.trim(), SNOWMAN_WALL.brokePopMs)));
       }
       else popUp(won.length ? t("dungeon.beatWon", { name, tokens: listed(won) }) : t("dungeon.beat", { name }));
       landed(next, f.from);
@@ -1378,8 +1378,8 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
           {pop.text}
         </p>
       )}
-      {/* (Never as you move, meet someone or read a card: he waits until you stand still.) */}
-      {wall?.champion && <SnowmanWon got={wall.champion} up={drawn && !cover && !asking && !hold && !covered && !mapOpen && !askOver && !saying && (stage === "idle" || stage === "picked")} onUp={setHimUp} onSeen={wall.onChampionSeen} />}
+      {/* (Never as you move, meet someone or read a card or a pop-up: he waits until you stand still.) */}
+      {wall?.champion && <SnowmanWon got={wall.champion} up={drawn && !cover && !asking && !hold && !covered && !mapOpen && !askOver && !saying && !pop && (stage === "idle" || stage === "picked")} onUp={setHimUp} onSeen={wall.onChampionSeen} />}
       {/* (Until the maze's first frame is drawn: the app's loading view over the bare sky, under the bar.) */}
       {!drawn && !cover && !failed && (
         <div class="dt-loading">

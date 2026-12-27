@@ -94,7 +94,7 @@ import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, u
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
-import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, championSeen, presentLine, questAfterWin, snowClockAsked, snowmanQuestNow, wallCan, wallSay, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
+import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, championSeen, presentLine, questAfterWin, snowClockAsked, snowmanQuestNow, wallCan, wallSay, wonLine, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { showUnlockNotice, strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
@@ -723,9 +723,10 @@ export function App() {
   }, [showingMaze]);
   /** His fight won: the golden present's words once the server has settled it. */
   const snowWon = async () => {
-    const q = await questAfterWin(santaFought.current.refereed);
+    const { refereed } = santaFought.current;
+    const q = await questAfterWin(refereed);
     if (q) setSnowQuest(q);
-    return presentLine(q ?? snowQuest);
+    return wonLine(refereed, q ?? snowQuest);
   };
   const breakSnowWall = async (): Promise<{ taken: string[] } | string> => {
     const r = await breakWallNow();
