@@ -3,7 +3,7 @@ import { XP, coinStripView, readPlayCoins, xpDayStart } from "@chessroyale/core"
 import { createGuest, ensureSchema, profile, publicProfile, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
-import { endSoloGame, gameXpOf, grantXp, setTestXp, startSoloGame, xpOf, type XpGame } from "../src/xp.ts";
+import { askWithin, endSoloGame, gameXpOf, grantXp, setTestXp, startSoloGame, xpOf, type XpGame } from "../src/xp.ts";
 import { writeResult, type SaveContext } from "../src/lobby-do.ts";
 import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -294,6 +294,11 @@ describe("where the XP is kept", () => {
     await recordResult(sql, ann.id, { mode: "crowd", online: true, placement: 1, players: 100, lobby: "ABCDE", playMs: 12 * MIN, moves: 14, xp }, T0);
     expect(await gameXpOf(sql, ann.id, "ABCDE", T0 + 5_000)).toEqual(xp);
     expect(await gameXpOf(sql, bo.id, "ABCDE", T0)).toBeNull();
+    // (A 50 v 50 left after a cut is asked for up to a week later, Dec 26; the end page's ask still looks 2 hours back.)
+    const DAY = 86_400_000;
+    expect(await gameXpOf(sql, ann.id, "ABCDE", T0 + 2 * DAY, askWithin(null))).toBeNull();
+    expect(await gameXpOf(sql, ann.id, "ABCDE", T0 + 2 * DAY, askWithin(String(2 * DAY + 60_000)))).toEqual(xp);
+    expect([askWithin("x"), askWithin("-5"), askWithin("1e15")]).toEqual([2 * 3_600_000, 2 * 3_600_000, 7 * DAY]);
     expect(await gameXpOf(sql, ann.id, "ABCDE", T0 + 3 * 3_600_000)).toBeNull();
     expect(await gameXpOf(sql, ann.id, "nope", T0)).toBeNull();
     const none = await grantXp(sql, ann.id, game("lobby:FGHJK:1", {}, { abandoned: true }));
