@@ -827,3 +827,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **What's kept to save time needs a time to go** (Dec 24, [story](../docs/decisions/2026-12-24-long-evening.md)):
   a `WeakMap` keyed by something the module keeps (a boss's frame, a part) never lets go. A boss's drawings go in `drawings()` (`characters/drawn.ts`).
   A wait that may never end is given a way to stop waiting. Check a new store with many different ones on one page (`e2e/long-play.spec.ts`), not one twice.
+- **Not ready yet is greyed, never another way through** (Dec 26, [story](../docs/decisions/2026-12-26-invite-waits-for-the-party.md)):
+  a button that acts on something still connecting waits for it; falling back to "nothing there" did something else. A check of a short moment notes
+  it inside the page from before the tap, and a phone is imitated with its own pixel ratio, set with its size.

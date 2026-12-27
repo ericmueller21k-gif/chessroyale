@@ -918,15 +918,32 @@ test("a sidekick: a tap and it waves, then stands while its card is open ('Glim 
   await expect.poll(async () => (await bots(page))[i]!.moving, { timeout: 10_000 }).toBe(false);
   await page.waitForTimeout(400);
   expect((await bots(page))[i]!.anim).toBe("idle");
+  // (What it does from here on, noted in the page as the tap lands and at every frame: a slow machine's first look from outside came after the
+  // short wave. Main, Dec 27.)
+  await page.evaluate((i) => {
+    const w = window as unknown as { __townBots?: () => BotRow[]; __anims: (string | null)[] };
+    w.__anims = [];
+    const look = () => {
+      const now = w.__townBots?.()[i]?.anim ?? null;
+      if (now !== (w.__anims.at(-1) ?? null)) w.__anims.push(now);
+    };
+    addEventListener("pointerup", look);
+    requestAnimationFrame(function frame() {
+      look();
+      requestAnimationFrame(frame);
+    });
+  }, i);
   await tapAt(page, "bot", i);
   // It waves (once), then stands again while its card stays open.
-  await expect.poll(async () => (await bots(page))[i]!.anim, { timeout: 2000, intervals: [50] }).toBe("wave");
+  const anims = () => page.evaluate(() => (window as unknown as { __anims: (string | null)[] }).__anims);
+  await expect.poll(anims, { timeout: 10_000 }).toEqual(["idle", "wave", "idle"]);
   const card = page.getByRole("dialog", { name: "Glim (bot)", exact: true });
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading", { name: "Glim (bot)" })).toBeVisible();
   await expect(card.getByText("Hollow's sidekick", { exact: true })).toBeVisible();
   await expect(card.getByText("Rating 2500", { exact: true })).toBeVisible();
-  await expect.poll(async () => (await bots(page))[i]!.anim, { timeout: 5000 }).toBe("idle");
+  await page.waitForTimeout(500);
+  expect(await anims(), "one wave, then it stands").toEqual(["idle", "wave", "idle"]);
   await expect(card).toBeVisible();
   const play = card.getByRole("button", { name: "Play", exact: true });
   await expect(play).toBeEnabled();
