@@ -68,7 +68,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Home's pop-ups wait for a first game (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
   the ones that open by themselves (the Welcome Crate's notice, Daily Quests, the Weekly Cup) never open before the player's first
   finished game (`first-games.ts`: this device's count, `hunchess.gamesFinished`, or the account's `locker.welcome.games`), and after it at
-  most one opens by itself per home visit (each mount of home); the others stay due for a later visit. Taps (the Quests button, the
+  most one opens by itself per home visit (each mount of home); the others stay due for a later visit. The reward of a 50 v 50 you were cut from and left (Dec 26, [crowd.md](crowd.md)) takes its turn too. Taps (the Quests button, the
   Events card) always open theirs. e2e starts every context past the first games (`newPlayer: false`). Guard: `e2e/quests.spec.ts`,
   "a new player's first visits".
 - **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 13 slides; each lights every visible

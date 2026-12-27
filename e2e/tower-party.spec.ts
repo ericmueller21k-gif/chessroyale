@@ -652,10 +652,20 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
       await page.unroute("**/api/tower");
       await note.getByRole("button", { name: "OK" }).click();
     } else {
+      // (The floor is there and the walk begins, his card closed by it: before that, going out is another case, the test below. Back is tapped
+      // in the page, the moment the card goes: the walk is over in about a second and a half, and on a slow machine a click from here came 3 s
+      // later, up on the floor, where Back leads down to the lobby. CI, Dec 26.)
+      await page.evaluate(() => {
+        const card = () => document.querySelector('[role="dialog"][aria-label="Clerk"]');
+        if (!card()) throw new Error("the clerk's card isn't open");
+        const gone = new MutationObserver(() => {
+          if (card()) return;
+          gone.disconnect();
+          document.querySelector<HTMLElement>('button[aria-label="Back"]')!.click();
+        });
+        gone.observe(document.body, { childList: true, subtree: true });
+      });
       await start("Start together");
-      // (The floor is there and the walk begins, his card closed by it: before that, going out is another case, the test below.)
-      await expect(page.getByRole("dialog", { name: "Clerk", exact: true })).toBeHidden({ timeout: 20_000 });
-      await page.getByRole("button", { name: "Back", exact: true }).click();
       await expect(room(page)).toHaveCount(0, { timeout: 20_000 });
       const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
       await card.getByRole("button", { name: "Go in" }).click();

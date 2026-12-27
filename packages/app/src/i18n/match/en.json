@@ -115,6 +115,7 @@
   "match.exitBoardLost": "Your board is lost. The other boards play on, but all four must be won.",
   "match.exitBattleEnds": "The battle ends here, and the boss wins it.",
   "match.exitOutHome": "You're already out, so your result stands. You'll go home.",
+  "match.exitOutCrowd": "You're already out, so your result stands. You'll go home, and anything you earned will come when the match ends.",
   "match.exitOutSee": "You're already out, so your result stands. You'll see it now.",
   "match.exitHome": "Nothing goes on your record.",
   "match.exitLoss": "It counts as a loss.",
