@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, endBattle, keepMazeRun, test } from "./helpers.ts";
+import { SNOWMAN_PRIZE } from "@chessroyale/core";
+import { asAdmin, asSignedIn, endBattle, keepMazeRun, localSql, test } from "./helpers.ts";
 
 /**
  * Running through the Holiday Dungeon (Eric, Dec 26; docs/areas/dungeon-tokens.md, "Running"): a tap on a tile, the keyboard's arrows and
@@ -136,4 +137,55 @@ test("running keeps the game's frame: Back and Start over inside the maze's box,
   await page.getByRole("alertdialog", { name: "Leave the dungeon?" }).getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   expect(await page.evaluate(() => (window as any).__moved), "the columns moved or were drawn again").toEqual([]);
+});
+
+test("the Abominable Snowman beaten: the golden present's words, then he comes out as your champion, once; Use puts him on (Eric, Dec 27)", async ({ page }) => {
+  test.setTimeout(150_000);
+  const HIM = SNOWMAN_PRIZE.champion;
+  const user = await asSignedIn(page, "snowwon");
+  await page.goto("/dungeon-tokens?debug");
+  await ready(page);
+  // (Back from his refereed match, won, as a reload finds it: his fight waiting in the run and its result kept for the tab.)
+  const at = { c: 7, r: 21 };
+  await keepMazeRun(page, { ...BY_JINGLE, at, wallDown: true, fight: { minion: HIM, from: at, at: { c: 7, r: 22 }, piece: "king" } }, { onServer: true });
+  await page.evaluate((minion) => sessionStorage.setItem("hunchess.tokenMaze.result.v1", JSON.stringify({ result: { won: true, n: 9, minion }, fought: { refereed: true, had: null } })), HIM);
+  // The match's save lands only after the maze has asked once: the grant as the server writes it (snowman-quest.test.ts), and the first answer is from before it.
+  let asked = 0;
+  await page.route("**/api/dungeon/snowman", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    if (++asked === 2) {
+      await localSql(page, "INSERT OR IGNORE INTO ledger_accounts (user_id, account) VALUES (?, ?)", user, `acct-${user}`);
+      const [{ account }] = (await localSql<{ account: string }>(page, "SELECT account FROM ledger_accounts WHERE user_id = ?", user)) as [{ account: string }];
+      await localSql(page, "INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) VALUES (?, 0, ?, 'champion', ?, 1, 'golden present', NULL, 1, 'e2e')", `golden-present:${account}`, account, `${HIM}:opal`);
+      await localSql(page, "INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES (?, ?, 'opal', 1, 1)", user, HIM);
+    }
+    await route.continue();
+  });
+  await page.reload();
+  // The words of the settled win, never "open" ones, and nothing over them until they've gone.
+  const pop = page.getByTestId("dt-pop");
+  await expect(pop).toContainText("Inside was a boss crate from every boss.", { timeout: 60_000 });
+  const opening = page.getByTestId("champion-open");
+  await expect(opening).toHaveCount(0);
+  await expect(opening).toBeVisible({ timeout: 20_000 });
+  await expect(pop).toHaveCount(0);
+  await expect(opening).toHaveAttribute("data-champion", HIM);
+  await expect(opening).toHaveAttribute("data-chroma", "opal");
+  await expect(opening.getByText("You beat him, so he's your champion now.", { exact: true })).toBeAttached();
+  await expect(opening.getByText("Not tradeable")).toBeAttached();
+  // Under it nothing moves: a key held runs nowhere.
+  const stood = await you(page);
+  await page.keyboard.press("ArrowDown");
+  const shown = page.waitForResponse((r) => r.url().endsWith("/api/dungeon/snowman/shown"), { timeout: 30_000 });
+  await page.getByTestId("champion-open-use").click({ timeout: 20_000 });
+  expect((await shown).ok()).toBe(true);
+  await expect(opening).toHaveCount(0);
+  expect(await you(page)).toEqual(stood);
+  await expect.poll(async () => (await localSql<{ champion: string | null }>(page, "SELECT champion FROM champion_on WHERE user_id = ?", user))[0]?.champion).toBe(HIM);
+  // Once: loaded again, the maze plays nothing.
+  await page.reload();
+  await ready(page);
+  await page.waitForTimeout(2500);
+  await expect(opening).toHaveCount(0);
+  await expect(page.getByTestId("dt-pop")).toHaveCount(0);
 });

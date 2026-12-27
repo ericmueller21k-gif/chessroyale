@@ -6,7 +6,7 @@
  *
  * Only the God King's timing is his (`likeKing`: the frames' times and cues); the moves are his match's: the roar over his head, the
  * snowball throw, the chest thumps, the hands on his earmuffs, the sit-down with his lights out. What's new is what a champion needs: he
- * packs a snowball and eats it, holds a boulder of snow over his head, and stands his Last Stand behind a wall of ice like his own.
+ * packs a snowball and eats it, holds a big one at his shoulder, and stands his Last Stand behind a wall of ice like his own.
  * His fur is the cloth of a chroma; his earmuffs, face and hands are the trim (earmuffs alone are too small to tell two dark chromas
  * apart). His lights and his snow keep their colors. The `black` look, his own secondary colors, is slate fur.
  */
@@ -209,12 +209,13 @@ const blinking = (i: number): Lights => (i % 2 ? "odd" : "even");
 
 /** Standing by: his long arms hanging. */
 const READY: Pose = { left: [-5, 22], right: [5, 22] };
-/** Both hands up under a boulder of snow (his match's roar, his hands together). */
-const HOLD_UP: Pose = { rise: 2, mouth: "roar", left: [3, -17], right: [-3, -17] };
-const BOULDER = 12;
-const OVERHEAD: Pt = [30, -11];
-/** Wound up: leaning back, the boulder behind his head. */
-const WIND: Pose = { rise: 1, x: 3, lean: 3, mouth: "grin", left: [6, -16], right: [0, -17] };
+/** A big snowball on his palm at his shoulder, his other fist on his hip: all of it in his own square, clear of the bar over him and of his bubble. */
+const HOLD_UP: Pose = { rise: 1, mouth: "roar", left: [-3, -1, "up"], right: [8, 14] };
+const BIG = 7;
+const SHOULDER: Pt = [10, 11];
+/** Wound up: leaning back, the snowball by his ear. */
+const WIND: Pose = { rise: 1, x: 3, lean: 3, mouth: "grin", left: [1, -3, "up"], right: [7, 10] };
+const EAR: Pt = [15, 8];
 /** The throw: a lunge at the board, his arm flung out to the end. */
 const THROW: Pose = { x: -6, lean: -3, eyes: "wide", mouth: "roar", left: [-10, -4], right: [7, 14] };
 /** Where the snow leaves his hand (KING_TIP). */
@@ -228,11 +229,11 @@ const EARS: Pose = { mouth: "frown", left: [4, -10], right: [-4, -10] };
 /** His match's end: sat down, his lights out, his earmuffs slipped. */
 const SAT: Pose = { sit: 5, blink: true, mouth: "frown", lean: -1, muffs: [-2, 3], left: [-3, 10], right: [3, 10] };
 
-const held = (p: Pt = OVERHEAD, r = BOULDER): readonly Layer[] => [ball(p, r)];
-/** The boulder over his head, `i` a beat of its sway: his weight goes from foot to foot. */
+const held = (p: Pt = SHOULDER, r = BIG): readonly Layer[] => [ball(p, r)];
+/** The snowball at his shoulder, `i` a beat of its sway: his weight goes from foot to foot. */
 const highFrame = (i: number, p: Partial<Pose> = {}): Drawn => {
   const dx = [0, 1, 1, 0, -1, -1][i % 6]!;
-  return show({ ...HOLD_UP, lean: -dx, rise: i % 6 < 3 ? 2 : 1, mouth: "grin", ...p }, { lights: blinking(i >> 1), behind: held([OVERHEAD[0] + dx, OVERHEAD[1] + (i % 6 < 3 ? 0 : 1)]) });
+  return show({ ...HOLD_UP, lean: -dx, rise: i % 6 < 3 ? 1 : 0, mouth: "grin", ...p }, { lights: blinking(i >> 1), front: held([SHOULDER[0] + dx, SHOULDER[1] + (i % 6 < 3 ? 0 : 1)]) });
 };
 
 /** Standing by: he breathes, blinks and his lights take turns; then he packs a snowball, admires it and eats it. */
@@ -241,11 +242,11 @@ function idleFrame(i: number): Drawn {
   const breath = (i >= 4 && i < 9) || i >= 22 ? 1 : 0;
   const base: Pose = { ...READY, rise: breath, left: [-5 - breath, 22 - breath], right: [5 + breath, 22 - breath], blink: i === 3 };
   if (i < 10 || i > 22) return show(base, { lights });
-  // Snow patted into a ball between his hands: it grows a pat at a time.
+  // Snow patted into a ball between his hands, low enough that his lights show over them: it grows a pat at a time.
   if (i < 16) {
     const pat = i % 2;
     const r = 2 + ((i - 9) >> 1);
-    return show({ lean: -1, left: [10 - pat, 14], right: [-10 + pat, 13] }, { lights, front: [ball([29, 42], r)], specks: pat ? spray([29, 42], r + 5, -80, 80, 5, i) : [] });
+    return show({ lean: -1, left: [6 - pat, 19], right: [-6 + pat, 19] }, { lights, front: [ball([29, 49], r)], specks: pat ? spray([29, 49], r + 5, -80, 80, 5, i) : [] });
   }
   if (i < 18) return show({ lean: -1, eyes: "happy", mouth: "grin", left: [-3, 2, "up"], right: [5, 21] }, { lights, front: [ball([11, 18], 5)] });
   if (i === 18) return show({ lean: -2, eyes: "wide", mouth: "roar", left: [7, 1, "up"], right: [5, 21] }, { lights, front: [ball([20, 19], 5)] });
@@ -313,30 +314,30 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   idle: like("idle", (_, i) => idleFrame(i)),
   // He lands with a thump that shakes the snow off him.
   appear: like("appear", (_, i) => [show({ ...LANDED, sit: 5 }, { specks: [...kicked(0, 1), ...spray([30, 24], 24, -90, 90, 14, 2)] }), show({ ...LANDED, sit: 1, mouth: "grin", muffs: [0, -2] }, { specks: kicked(0.6, 1), lights: "odd" }), show({ ...READY, rise: 1, mouth: "grin" }, { lights: "even" })][i]!),
-  // Two armfuls of snow off the ground, and up over his head with a roar.
+  // Two armfuls of snow off the ground, and up to his shoulder with a roar.
   raise: like("raise", (_, i, k) =>
     i === 0 ? show({ sit: 3, lean: -1, mouth: "grin", left: [7, 15], right: [-7, 15] }, { front: [ball([29, 50], 7)], specks: kicked(0.2, 4) })
-    : i === 1 ? show({ rise: 1, eyes: "wide", mouth: "roar", left: [4, -8, "up"], right: [-4, -8, "up"] }, { behind: held([30, -4]), specks: spray([30, 4], 18, -80, 80, 10, 6) })
-    : show({ ...HOLD_UP, eyes: "wide" }, { lights: blinking(k), behind: held(), specks: frost([22, 27], k) }), (i) => (i === 2 ? 2 : 1)),
+    : i === 1 ? show({ rise: 1, eyes: "wide", mouth: "roar", left: [0, 6], right: [-10, 10] }, { front: held([18, 28]), specks: spray([18, 28], 18, -80, 80, 10, 6) })
+    : show({ ...HOLD_UP, eyes: "wide" }, { lights: blinking(k), front: held(), specks: frost([22, 27], k) }), (i) => (i === 2 ? 2 : 1)),
   raised: like("raised", (_, i) => highFrame(i)),
   // His match's snowball, the size of his head: back, and thrown at the board off one long step.
   point: like("point", (_, i, k) => {
-    if (i === 0) return show(WIND, { behind: held([33, -9]) });
+    if (i === 0) return show(WIND, { front: held(EAR) });
     if (i === 1) return show({ ...THROW, step: 1 }, { lights: "odd", specks: [...spray(LET_GO, 11, -150, -30, 16, 11), ...frost([15, 28], 0)] });
     if (i === 2) return show(THROW, { lights: blinking(k), specks: spray(LET_GO, 16 + 5 * k, -150, -30, 14 - 5 * k, 11) });
     if (i === 3) return show({ ...THROW, x: k ? -2 : -5, lean: -1, eyes: "happy", mouth: "grin", left: k ? [-7, 14] : [-9, 7], right: [5, 19] }, { lights: "even" });
-    return show({ ...HOLD_UP, rise: 1, mouth: "grin" }, { behind: held([30, -8]), specks: spray([30, 2], 16, -80, 80, 6, 12) });
+    return show({ ...HOLD_UP, mouth: "grin" }, { front: held([SHOULDER[0], SHOULDER[1] + 1]), specks: spray(SHOULDER, 13, -80, 80, 6, 12) });
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // One two-handed hurl a slash.
   slash: like("slash", (_, i, k) => {
-    if (i === 0) return show({ ...WIND, x: 2, y: -2, mouth: "roar", eyes: "wide" }, { behind: held([33, -12]) });
+    if (i === 0) return show({ ...WIND, x: 2, y: -2, mouth: "roar", eyes: "wide" }, { front: held([EAR[0], EAR[1] - 1]) });
     if (i === 1) return show(HURL, { lights: "odd", specks: spray([4, 24], 13, -150, 10, 18, 21) });
     if (i === 2) return show({ ...HURL, sit: 2 }, { lights: blinking(k), specks: [...spray([2, 26], 18 + 5 * k, -150, 0, 14 - 5 * k, 21), ...frost([16, 33], k)] });
     if (i === 3) return show({ ...HURL, x: k ? 0 : -3, sit: k ? 3 : 2, eyes: "happy", mouth: "grin", left: [2, 14], right: [-9, 15] }, k ? { front: [ball([28, 49], 7)] } : {});
-    return show({ ...HOLD_UP, rise: 1, mouth: "grin" }, { behind: held([30, -8]), specks: spray([30, 2], 16, -80, 80, 6, 22) });
+    return show({ ...HOLD_UP, mouth: "grin" }, { front: held([SHOULDER[0], SHOULDER[1] + 1]), specks: spray(SHOULDER, 13, -80, 80, 6, 22) });
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
-  // The boulder down into his arms, and dropped.
-  lower: like("lower", (_, i) => (i ? show({ ...READY, mouth: "grin" }, { lights: "even", specks: kicked(0.6, 7) }) : show({ mouth: "grin", eyes: "happy", left: [6, 13], right: [-6, 13] }, { lights: "odd", front: [ball([29, 41], BOULDER)] }))),
+  // The snowball down into his arms, and dropped.
+  lower: like("lower", (_, i) => (i ? show({ ...READY, mouth: "grin" }, { lights: "even", specks: kicked(0.6, 7) }) : show({ mouth: "grin", eyes: "happy", left: [3, 17], right: [-3, 17] }, { lights: "odd", front: [ball([29, 49], BIG)] }))),
   // Down low, then one great leap, arms up.
   leap: like("leap", (_, i, k) => {
     if (i === 0) return show({ ...LANDED, sit: 5, mouth: "grin", left: [-7, 12], right: [7, 12] });
@@ -346,7 +347,7 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   lastStand: like("lastStand", lastStandFrame),
   lastStandAttacked: like("lastStandAttacked", lastStandFrame),
   fallen: like("fallen", (_, i) => fallenFrame(i)),
-  // He sits up, shakes the snow off, gets to his feet, and the boulder is up again.
+  // He sits up, shakes the snow off, gets to his feet, and the snowball is up again.
   rise: like("rise", (_, i, k) => {
     if (i === 0) return fallenFrame(0);
     if (i === 1) return show({ ...SAT, blink: !k, eyes: k ? "wide" : undefined, mouth: "o" }, { lights: k ? "odd" : "all", front: [heap([47, 59], 17, 5)] });
@@ -374,7 +375,7 @@ export const SNOWMAN: Character = {
   anims: ANIMS,
 };
 
-/** Where his snowballs leave from, from the top left of his square, in squares: thrown, and off the top of his boulder (KING_TIP). */
-export const SNOWMAN_TIP = { point: [LET_GO[0] / SIZE, LET_GO[1] / SIZE], raised: [OVERHEAD[0] / SIZE, OVERHEAD[1] / SIZE] } as const;
+/** Where his snowballs leave from, from the top left of his square, in squares: thrown, and off the top of the one wound up by his ear (KING_TIP). */
+export const SNOWMAN_TIP = { point: [LET_GO[0] / SIZE, LET_GO[1] / SIZE], raised: [EAR[0] / SIZE, (EAR[1] - BIG - 1) / SIZE] } as const;
 /** The part of him his banners show. */
 export const SNOWMAN_PORTRAIT = { x: OX + 3, y: OY, w: 50, h: 37 } as const;
