@@ -1,4 +1,4 @@
-import { CHAMPION_LINES, SHOP, championOfAsset, championPrice, isChroma, rollChampion, shortOfCoins, type ChampionCopy, type Rng, type ShopState } from "@chessroyale/core";
+import { CHAMPION_LINES, PAGE_TOO_OLD, SHOP, championOfAsset, championPrice, isChroma, rollChampion, shortOfCoins, type ChampionCopy, type Rng, type ShopState } from "@chessroyale/core";
 import { SPEND_RETRY, otherPrice, shopState, type BuyRefused, type Sql } from "./accounts.ts";
 import { championsOf } from "./champions-schema.ts";
 import { cond, firstLeg, keyFor, leg, ledgerAccount, opKeys } from "./ledger.ts";
@@ -13,6 +13,12 @@ const boughtBy = async (sql: Sql, op: string): Promise<ChampionCopy | null> => {
   return l?.asset_kind === "champion" ? championOfAsset(l.asset_id) : null;
 };
 
+/** Whether `shown`, the champions the page worked its odds out from, are the ones on sale (`roll`), in any order. Anything else sent isn't. */
+const sameChampions = (shown: unknown, roll: readonly string[]): boolean => {
+  const on = new Set<unknown>(roll);
+  return Array.isArray(shown) && shown.every((id) => on.has(id)) && new Set(shown).size === on.size;
+};
+
 /** How often a buy rolls again when another buy at the same moment took what it rolled. */
 const ROLLS = 5;
 
@@ -22,13 +28,15 @@ const ROLLS = 5;
  * tap (`champion:<ledger id>:<request>`): a retry answers the first buy's champion and is never charged or rolled again. It applies only
  * while that champion and color aren't yours, so of two buys that rolled the same at once, one lands and the other, uncharged, rolls again.
  * `roll`: the champions on sale (SHOP.champions.roll; a test server's own list). `shown`: the price the page showed (accounts.ts otherPrice).
+ * `champions`: the ones its odds were worked out from (null: it sent none). Others than those on sale: refused with "Reload it", nothing charged, as
+ * an open page can't show the new odds (Dec 27). None at all: the server's own call, which showed nobody any odds.
  */
 export async function buyChampion(
   sql: Sql,
   userId: string,
   request: string | null,
   now: number,
-  opts: { admin?: boolean; rng?: Rng; roll?: readonly string[]; shown?: unknown } = {},
+  opts: { admin?: boolean; rng?: Rng; roll?: readonly string[]; shown?: unknown; champions?: unknown } = {},
 ): Promise<{ ok: true; shop: ShopState; bought: ChampionCopy } | BuyRefused> {
   const me = request ? await ledgerAccount(sql, userId) : null;
   if (!request || !me) return { ok: false, message: SPEND_RETRY };
@@ -41,6 +49,7 @@ export async function buyChampion(
   if (!roll.length) return { ok: false, message: CHAMPION_LINES.soon };
   const rng = opts.rng ?? openingRng();
   const price = championPrice();
+  if (opts.champions !== undefined && !sameChampions(opts.champions, roll)) return { ok: false, price, message: PAGE_TOO_OLD };
   const moved = otherPrice(opts.shown, price);
   if (moved) return moved;
   for (let i = 0; i < ROLLS; i++) {

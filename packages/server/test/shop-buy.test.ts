@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PAGE_TOO_OLD, TRACKERS, boardItemId, boardPrice, boardOfItem, championPrice, keyPrice, offerPrice, priceMoved, shopItem, shopPrices } from "@chessroyale/core";
+import { PAGE_TOO_OLD, SHOP, TRACKERS, boardItemId, boardPrice, boardOfItem, championPrice, keyPrice, offerPrice, priceMoved, shopItem, shopPrices } from "@chessroyale/core";
 import { SPEND_RETRY, buyItem, buyKey, createGuest, ensureSchema, grantReward, setChatPicks, shopState, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches, newId } from "../src/ledger.ts";
@@ -231,7 +231,7 @@ describe("the price a coin buy says", () => {
     ["a crate key", "/api/shop/key", {}, keyPrice()],
     ["a crate", "/api/shop/crate", { offer: "gift" }, offerPrice("gift")],
     ["the bundle", "/api/shop/crate", { offer: "bundle" }, offerPrice("bundle")],
-    ["a champion", "/api/shop/champion", {}, championPrice()],
+    ["a champion", "/api/shop/champion", { champions: SHOP.champions.roll }, championPrice()],
     ["a God King effect", "/api/shop/buy", { item: "king-storm" }, price("king-storm")],
     ["a board", "/api/shop/buy", { item: WALNUT }, boardPrice(boardOfItem(WALNUT)!)],
     ["a forge", "/api/shop/forge", {}, TRACKERS.forgePrice],

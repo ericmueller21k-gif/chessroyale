@@ -9,6 +9,6 @@ The review of #1673 found that a Shop page left open over a price change showed 
 - **A retry is answered first.** A buy that went through at the old price stays bought at that price.
   A buy refused for its price keeps its request id, so a first try that lands late isn't paid for twice.
 - **A buy that sends no price still goes through.** Only a page opened before this change does that.
-- **A change to which champions are on sale isn't checked.** An open page can't show the new odds until it's loaded again, so it needs its own line and
-  a reload.
+- **A champion's buy also says which champions its odds are for** (Dec 27). Others than those on sale, or none: nothing is charged, and the window says
+  to reload, with Reload in Buy's place.
 - **The last champion:** when a buy's retry overlaps its first try, the server looks for that buy once more before it says you have them all.

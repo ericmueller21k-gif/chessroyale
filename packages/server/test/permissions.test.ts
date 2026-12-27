@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { ADMIN, BOARD_SKINS, BOSS_CRATES, GUEST_LINES, PAYMENTS, TOWER_ITEM_IDS, TRADES, TUTORIAL, boardPrice, championPrice, boardItemId, guestMayCall, keyPrice, offerPrice } from "@chessroyale/core";
+import { ADMIN, BOARD_SKINS, BOSS_CRATES, GUEST_LINES, PAYMENTS, SHOP, TOWER_ITEM_IDS, TRADES, TUTORIAL, boardPrice, championPrice, boardItemId, guestMayCall, keyPrice, offerPrice } from "@chessroyale/core";
 import { createSession, ensureSchema, grantReward, setChatOn, signInWithIdentity } from "../src/accounts.ts";
 import { STALE_ADMIN } from "../src/admin.ts";
 import { forgetSecrets } from "../src/api.ts";
@@ -97,6 +97,7 @@ async function world() {
     keyPrice: keyPrice(),
     cratePrice: offerPrice("boss"),
     championPrice: championPrice(),
+    champions: SHOP.champions.roll,
     board: boardItemId(board.id),
     boardPrice: boardPrice(board),
     crate: "winter-1",
@@ -298,7 +299,7 @@ describe("the same request twice counts once", () => {
   it.each([
     ["a crate key", "/api/shop/key", { request: "once-0001", price: "@keyPrice" }, ["coins", "keys", "ledger"]],
     ["crates", "/api/shop/crate", { offer: "boss", request: "once-0002", price: "@cratePrice" }, ["coins", "ledger"]],
-    ["a champion", "/api/shop/champion", { request: "once-0003", price: "@championPrice" }, ["coins", "ledger"]],
+    ["a champion", "/api/shop/champion", { request: "once-0003", price: "@championPrice", champions: "@champions" }, ["coins", "ledger"]],
     ["a board", "/api/shop/buy", { item: "@board", price: "@boardPrice" }, ["coins", "ledger"]],
     ["a crate opened", "/api/locker/open", { crate: "@crate", request: "once-0004" }, ["keys"]],
     ["a friend request", "/api/friends/request", { id: "@bob" }, ["requests"]],

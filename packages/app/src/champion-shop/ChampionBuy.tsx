@@ -37,8 +37,9 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
     file.current = loadOpening();
     return () => void (gone.current = true);
   }, []);
-  /** Bought one this page can't draw: Buy is Reload until the page is loaded again, so no tap pays for another unseen. */
-  const reload = reloadLine() && t("champions.reload");
+  /** Bought one this page can't draw, or its odds are out of date: Buy is Reload until the page is loaded again, so no tap pays for another unseen. */
+  const line = reloadLine();
+  const reload = line && wordsOf(new Error(line));
   const short = !reload && !busy && coins < price;
   const buy = async () => {
     if (sending.current) return;

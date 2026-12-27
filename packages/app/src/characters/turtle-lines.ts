@@ -44,7 +44,7 @@ export const TURTLE_LINES: ChampionLines = {
   bossCapture: ["One brick gone. Go on!", "There goes a brick. Hold on.", "Hey! Give it back!"],
   bossBlunder: ["The boss slipped! Get it!", "A gift, right at my gate. Take it!", "It tripped. Go get it.", "It's wobbly! Should I throw a rock?", "A big mistake! Find the best move."],
   staggered: ["It has a pebble in its ear now!", "See? It wobbles.", "It's seeing stars. Go while it's dizzy!"],
-  struck: ["Mind your head.", "Three rocks, with my best wishes!", "I threw my gate at it!", "I'll need that gate back later."],
+  struck: ["Mind your head.", "Two rocks and my front gate!", "I threw my gate at it!", "I'll need that gate back later."],
   kingPlays: ["Watch the spoon.", "A lord will handle this.", "My turn. Mind your heads.", "Allow me. I do have a spoon."],
   winning: ["What a nice view!", "We're nearly there. Shut the gate behind you.", "We've got the high ground. I love it.", "One more square and I'll need a map."],
   losing: ["A dark day. My candle is still lit.", "We're behind. A good rock might help.", "A few cracks. The wall still stands.", "It's a long way up. I'm used to long ways."],
@@ -79,8 +79,8 @@ export const TURTLE_LINES: ChampionLines = {
   dough: ["Flatten it before it rises!", "Sit on it before it grows!", "Squash the dough before it rises."],
   shotQueen: ["He's aiming down the queen's file. Build a wall in front!", "He's aiming at our queen. Put a pawn in his way!", "He's locked on! Wall off our queen!"],
   shotRook: ["He's aiming down the rook's file. Build a wall in front!", "He's aiming at our rook! That's family! Block him!", "He's locked on! Wall off our rook!"],
-  rushAsk: ["Tidy up! Every piece goes back where it was. Hurry!", "Every piece has its own square. Quick, quick!", "What a mess! Put the board back, fast!"],
-  rushWell: ["Tidy as a castle!", "Every piece is home. Lovely!", "Sharp eyes! I'd lose my own keys."],
+  rushAsk: ["Clean up! Every piece goes back where it was. Hurry!", "Every piece has its own square. Quick, quick!", "What a mess! Put the board back, fast!"],
+  rushWell: ["Clean as a castle!", "Every piece is home. Lovely!", "Sharp eyes! I'd lose my own keys."],
   ballNo: ["The Crystal Ball won't open today.", "The Crystal Ball is all fog now.", "No ball today. Look from the wall."],
   // Answers to a boss's powers (champion-reacts.ts), each true of every power of its kind.
   tricked: [

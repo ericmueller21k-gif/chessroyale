@@ -1312,14 +1312,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
   const testRollOf = (roll: unknown) =>
     (env as AdminEnv).TEST_SWITCHES === "1" && Array.isArray(roll) ? roll.filter((id): id is string => typeof id === "string" && /^[a-z-]{1,32}$/.test(id)) : undefined;
-  // POST /api/shop/champion {request, price}: buys a random champion in a random color for coins (Dec 21; champions.ts buyChampion): one
+  // POST /api/shop/champion {request, price, champions}: buys a random champion in a random color for coins (Dec 21; champions.ts buyChampion): one
   // transaction, once per request id, rolled by the server and stored with the buy. Answers {shop, bought: {champion, chroma}}; short of
-  // coins, a 402 with the line. Refused where a crate's buy is. (`roll`: the e2e's own champions, only where TEST_SWITCHES is "1".)
+  // coins, a 402 with the line. Refused where a crate's buy is. `champions`: the ids the page's odds were worked out from; others than those on
+  // sale, or none, is a 409 with PAGE_TOO_OLD, nothing charged. (`roll`: the e2e's own champions, only where TEST_SWITCHES is "1".)
   if (path === "/api/shop/champion" && request.method === "POST") {
     if (!crateBuyingHere(countryOf(request))) return json({ message: CHAMPION_LINES.noBuying }, 403);
-    const b = (await jsonBody(request)) as { request?: unknown; roll?: unknown; price?: unknown };
+    const b = (await jsonBody(request)) as { request?: unknown; roll?: unknown; price?: unknown; champions?: unknown };
     const testRoll = testRollOf(b?.roll);
-    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, shown: shownPrice(b), ...(testRoll ? { roll: testRoll } : {}) });
+    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, shown: shownPrice(b), champions: b?.champions ?? null, ...(testRoll ? { roll: testRoll } : {}) });
     return r.ok ? json({ shop: r.shop, bought: r.bought }) : buyRefused(r);
   }
   // POST /api/shop/capsule: opens your Welcome Champion Capsule (Dec 21; champion-capsule.ts openCapsule), once ever, from level 5; free, so
