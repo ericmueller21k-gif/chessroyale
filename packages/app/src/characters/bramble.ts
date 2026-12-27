@@ -1,8 +1,8 @@
 /**
  * Bramble, the honey bear (Eric, Dec 27, 2026: "kind of like a cute bear, but like a real looking bear at the same time ... in one hand he
  * holds a pot of honey, the other hand he's got like one of those like things that you dip in bubbles to blow it"). Eric picked the shaggy
- * bear of three looks, a long sandy coat and dark limbs, and had him hold the second one's things: a glass jar of honey, its wooden stopper
- * hanging from it on a cord, and a blue bubble wand. His still is `idle`'s first frame. Facing our left, light from the top left. Art only:
+ * bear of three looks, a long sandy coat and dark limbs, and had him hold the second one's things: an open glass jar
+ * of honey and a blue bubble wand. His still is `idle`'s first frame. Facing our left, light from the top left. Art only:
  * he isn't in CHARACTERS, BOSS_KITS or the roster (docs/decisions/2026-12-27-bramble-art.md).
  *
  * A pose is numbers (`BearPose`), and an animation is a few poses with the steps between worked out (`act`), so he moves with weight:
@@ -37,7 +37,6 @@ export const BRAMBLE_PALETTE: Record<string, string> = {
   s: "#b7a78c", S: "#ece0c8", // claws
   U: "#d8707a", V: "#5a1c1f", // tongue, the inside of his mouth
   A: "#5f7f8e", B: "#9cc3cf", C: "#dff3f6", // the jar's glass
-  X: "#7e5a34", Y: "#b98a55", Z: "#e3bd86", // its stopper, and the cord
   F: "#17508f", G: "#2f86d8", I: "#9ad3ff", // the wand, blue
   z: "#0d0e12", t: "#7d6c5a", T: "#b9a88f", // his shadow as he drops in, dust
   x: "#fff8ea9a", // his breath
@@ -371,9 +370,9 @@ function honeyString(x0: number, y0: number, x1: number, y1: number, w: number, 
   }, x1, y0);
 }
 
-/** The jar's own box in the scene: its stopper hangs at its left, a splash jumps over its rim. */
+/** The jar's own box in the scene: a splash jumps over its rim. */
 const JAR_BOX: Box = [2, 44, 30, 29];
-/** The glass jar, full of honey and open: its wall, a shine down its side, its neck; its wooden stopper hangs from it on a cord. */
+/** The glass jar, full of honey and open: its wall, a shine down its side, its neck, honey up to its lip. No lid (Dec 27: it read as a brown lump). */
 function jar(slosh: number, tipped = false): Layer {
   return part(tipped ? "jar:tipped" : `jar:${slosh}`, JAR_BOX, (p) => {
     p.fill(smooth([[12, 54], [27, 54], [30, 58], [30, 69], [26, 72], [13, 72], [9, 69], [9, 58]]), { ramp: "2333444", round: 8 });
@@ -384,18 +383,15 @@ function jar(slosh: number, tipped = false): Layer {
     // The glass round the honey, clearest where it turns: its left side, its foot.
     for (const y of [59, 60, 61, 62, 63, 64, 65, 66, 67, 68]) p.stamp([y < 63 ? "C" : "B"], 9, y);
     p.stamp(["BBBAAAAAAAAA"], 13, 71);
-    // Its neck, the honey up to its lip.
-    p.stamp([".CCCBBBBBBBBBBAAA.", "CC5554444443333BAA", ".AABBBBBBBBBBBAAA.", ".ABCCBBBBBBBBBBAA."], 11, 50);
+    // Its neck and its open mouth: the honey up to the lip.
+    p.stamp(["..CCCCCCBBBBBBB...", "CC65554444444433BA", "CC44443333333332BA", ".CCCBBBBBBBBBBBAA.", "..ABCCBBBBBBBBAA.."], 11, 49);
     if (tipped) return;
     if (slosh === 0) p.stamp(["...44433..."], 14, 49);
-    if (slosh === 1) p.stamp(["..44......43...", ".4554...44433.."], 12, 48);
-    if (slosh === 2) p.stamp([".5........4....", ".44...54...43..", "4554.4443.4433."], 12, 47);
-    if (slosh === 3) p.stamp(["...654433...", ".55444433333"], 13, 48);
+    if (slosh === 1) p.stamp(["..44......43...", ".4554...44433.."], 12, 47);
+    if (slosh === 2) p.stamp([".5........4....", ".44...54...43..", "4554.4443.4433."], 12, 46);
+    if (slosh === 3) p.stamp(["...654433...", ".55444433333"], 13, 47);
     // A run of it over the lip and down the glass.
     p.stamp(["43", "43", "43", "54", ".3"], 23, 50);
-    // The stopper on its cord.
-    p.stamp(["..XXX", ".X...", ".X..."], 7, 52);
-    p.stamp([".YYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZYYX", ".YXX"], 5, 55);
   });
 }
 
@@ -475,8 +471,7 @@ function spilt(n: number): Layer[] {
         if (e <= 1) p.dot(x, GROUND + y, y === -1 ? "2" : e > 0.72 ? "5" : (x + y * 2) % 9 === 0 ? "6" : y < -2 ? "4" : "3");
       }
   }, -18);
-  const stopper = part("stopper", [18, GROUND - 11, 4, 11], (p) => p.stamp([".YYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZYYX", ".YXX"], 18, GROUND - 11));
-  return [stopper, { part: "jar:tipped", x: OX - 13, y: OY + GROUND - 23, rot: 3 }, pool];
+  return [{ part: "jar:tipped", x: OX - 13, y: OY + GROUND - 23, rot: 3 }, pool];
 }
 
 // ---- His animations. Each is a few poses and the time to the next: the frames between are worked out, about `STEP` ms each.

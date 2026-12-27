@@ -7,7 +7,8 @@
 import { paintBox, round, scan, smooth, type Painter, type Pt } from "./bramble-paint.ts";
 import { onUse, type Part } from "./sprite.ts";
 
-export const HONEY_PIECES = ["pawn", "knight", "bishop", "rook", "queen", "king"] as const;
+/** What his honey turns into: what may land (never a queen or a king). */
+export const HONEY_PIECES = ["pawn", "knight", "bishop", "rook"] as const;
 export type HoneyPiece = (typeof HONEY_PIECES)[number];
 
 /** Honey, dark amber to a white shine (1 to 6; its darkest rim is the figure's own `k`), and its see-through film: `%` pooled low, `&` its body, `~` its thin middle, `=` the comb. */
@@ -44,20 +45,6 @@ const SHAPES: Readonly<Record<HoneyPiece, () => readonly (readonly Pt[])[]>> = {
     smooth([[10.6, 11.5], [21.4, 11.5], [21.4, 18], [23.6, 25], [8.4, 25], [10.6, 18]]),
     BASE(),
   ],
-  queen: () => [
-    smooth(round(6, 7.5, 2.4, 2.4)),
-    smooth(round(16, 4.6, 2.9, 2.9)),
-    smooth(round(26, 7.5, 2.4, 2.4)),
-    [[5, 9], [11, 14.5], [14, 7], [18, 7], [21, 14.5], [27, 9], [24, 21], [8, 21]],
-    smooth([[9, 19], [16, 18], [23, 19], [24.5, 23.5], [16, 25], [7.5, 23.5]]),
-    BASE(),
-  ],
-  king: () => [
-    [[14, 1], [18, 1], [18, 11], [14, 11]],
-    [[11, 3], [21, 3], [21, 7], [11, 7]],
-    smooth([[16, 12.5], [18.5, 9.6], [23, 9], [27, 12], [26.4, 16.5], [23.6, 20.5], [23, 24], [9, 24], [8.4, 20.5], [5.6, 16.5], [5, 12], [9, 9], [13.5, 9.6]]),
-    BASE(),
-  ],
 };
 
 /** Its shine and marks, typed: a white sweep at its top left, a small gold one low on its right. */
@@ -66,8 +53,6 @@ const SHINE: Readonly<Record<HoneyPiece, readonly (readonly [rows: readonly stri
   knight: [[["..66", ".66.", "66..", "6..."], 12, 7], [["6"], 10, 13], [["..5", ".55", "55."], 20, 18], [["11", "1."], 12, 10]],
   bishop: [[["6"], 15, 3], [[".6", "6.", "6."], 12, 8], [["..1", ".1.", "1.."], 17, 8], [["6", "6"], 13, 20], [["..5", ".55"], 18, 20]],
   rook: [[["666", "6.."], 8, 5], [["6"], 15, 5], [["6", "6", "6"], 12, 14], [["..5", ".55", "55."], 18, 17]],
-  queen: [[["66", "6."], 14, 3], [["6"], 5, 6], [["6"], 25, 6], [["6..", "66.", ".6.", ".66"], 8, 13], [["..5", ".55", "55."], 20, 16]],
-  king: [[["6"], 15, 2], [["66"], 12, 4], [[".66", "66.", "6.."], 8, 11], [["..5", ".55", "55."], 21, 15]],
 };
 
 /** Honeycomb, one repeat of it. */
