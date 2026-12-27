@@ -1609,8 +1609,12 @@ export const SNOWMAN_WALL = { tokens: 5, brokePopMs: 4500 } as const;
  * dungeon, ever"; Dec 19: "it'll be worth it if you beat him"; docs/decisions/2026-12-21-snowman-match-and-prize.md): a refereed, clean
  * win against him grants one boss crate of every live boss (core pickableBossCrates), unopened in your inventory, once per account ever.
  * A flagged win holds it for a person, as Santa's Claus Crate is held.
+ *
+ * `champion`: with it comes the Abominable Snowman himself as a champion, in a random color, never tradeable (Eric, Dec 27: "if you beat
+ * him, then you get him, unlock him as a champion"; docs/decisions/2026-12-27-snowman-champion.md). He comes from nowhere else, so he's
+ * never in READY_CHAMPIONS, and only an account that has him, or an admin, is shown that he exists (core champions.ts `championShown`).
  */
-export const SNOWMAN_PRIZE = { cratesPerBoss: 1 } as const;
+export const SNOWMAN_PRIZE = { cratesPerBoss: 1, champion: "abominable-snowman" } as const;
 
 /**
  * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the

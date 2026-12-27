@@ -21,7 +21,7 @@ import { play, warmChampion } from "../sound.ts";
 import { drawEffect } from "./effects.tsx";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
-import { ON_SHOW } from "./odds.ts";
+import { ON_SHOW, onShow } from "./odds.ts";
 import { OddsPop } from "./OddsPop.tsx";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned, priceNow } from "../account.ts";
@@ -48,21 +48,23 @@ const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 
 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
+  const { profile } = useAccount();
+  const shown = onShow(championsOwned(), !!profile?.admin).join();
   // (One whose drawing fails is left out of the display: a champion never breaks a page.)
   const ids = useMemo(
     () =>
-      ON_SHOW.filter((id) => {
+      (shown.split(",") as ChampionId[]).filter((id) => {
         try {
           return !!pictures.of(CHAMPIONS[id].ch, CHAMPIONS[id].ch.anims.idle!.frames[0]!, undefined);
         } catch {
           return false;
         }
       }),
-    [],
+    [shown],
   );
   // (A move that comes before its pictures makes its own.)
   useEffect(() => inSlices(ids.flatMap((id) => framesOf(CHAMPIONS[id].ch, SHOWN_MOVES).map((f) => () => void pictures.of(CHAMPIONS[id].ch, f, undefined))), 4), []);
-  return <Display ids={ids} pictures={pictures} />;
+  return <Display key={shown} ids={ids} pictures={pictures} />;
 }
 
 function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {

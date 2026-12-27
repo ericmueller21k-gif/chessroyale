@@ -23,11 +23,11 @@ const ChampionOpen = opening.screen("ChampionOpen", null);
  */
 export const loadOpening = async (): Promise<boolean> => !!(await opening.preload()) && getComputedStyle(document.documentElement).getPropertyValue("--champion-open") !== "";
 
-/** `noTrade`: the Welcome Champion Capsule's, which says it can never be traded. */
-export function ChampionGot({ champion, chroma, noTrade, onDone }: { champion: ChampionId; chroma: ChromaId; noTrade?: true; onDone: () => void }) {
+/** `noTrade`: a free one (the Welcome Champion Capsule's), which says it can never be traded. `won`: a boss you beat, now your champion. */
+export function ChampionGot({ champion, chroma, noTrade, won, onDone }: { champion: ChampionId; chroma: ChromaId; noTrade?: true; won?: true; onDone: () => void }) {
   const [broken] = useErrorBoundary((error) => captureError("render", error));
   const use = () => void wear({ champion, chroma, colors: "primary" }).catch(() => undefined);
-  if (!broken && opening.loaded()) return <ChampionOpen champion={champion} chroma={chroma} noTrade={noTrade} onUse={use} onDone={onDone} />;
+  if (!broken && opening.loaded()) return <ChampionOpen champion={champion} chroma={chroma} noTrade={noTrade} won={won} onUse={use} onDone={onDone} />;
   return (
     <ShopPop label={t("champions.newOne")} onClose={onDone}>
       <BackStep onClose={onDone} />

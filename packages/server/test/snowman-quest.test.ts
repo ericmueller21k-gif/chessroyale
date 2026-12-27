@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, FAIRPLAY, SNOWMAN_MATCH, SNOWMAN_WALL, snowmanClockSeconds, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickWallTokens, pickableBossCrates, snowmanMatchSettings, tokenBosses, wallHave, wallLine, wallTakenLine, type BossDef, type Settings } from "@chessroyale/core";
+import { CHROMAS, DEFAULT_SETTINGS, FAIRPLAY, SHOP, SNOWMAN_PRIZE, capsuleRoll, SNOWMAN_MATCH, SNOWMAN_WALL, snowmanClockSeconds, WALL_SHORT, WALL_SIGN_IN, mulberry32, pickWallTokens, pickableBossCrates, snowmanMatchSettings, tokenBosses, wallHave, wallLine, wallTakenLine, type BossDef, type Settings } from "@chessroyale/core";
 import { BOSS_MOVE_ALONE_MS, SNOWMAN_BEATS, bossTurnShowMs, legalMoves, type MatchRunner, type MoveScore, type NetBoss, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
@@ -8,10 +8,11 @@ import { createGuest, ensureSchema, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { grantTestItems } from "../src/boss-tokens.ts";
 import { caseOf, type FairRecord } from "../src/fairplay.ts";
+import { championsOf } from "../src/champions-schema.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import { lockerState } from "../src/locker.ts";
 import { holdOf, prizeOf, refereedParty, releaseHold, voidHold, type SantaLimits } from "../src/santa-match.ts";
-import { GOLDEN_PRESENT, SNOWMAN, SNOWMAN_WALL_FIRST, breakSnowmanWall, breakWallResponse, grantGoldenPresent, settleSnowmanWin, snowmanQuestResponse, snowmanWallBroken, startSnowmanMatch, wallTaken } from "../src/snowman-quest.ts";
+import { GOLDEN_PRESENT, SNOWMAN, SNOWMAN_WALL_FIRST, breakSnowmanWall, breakWallResponse, championShownResponse, giveSnowmanTest, grantGoldenPresent, presentChampion, settleSnowmanWin, snowmanQuestResponse, snowmanWallBroken, startSnowmanMatch, wallTaken } from "../src/snowman-quest.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it. As santa-match.test.ts.)
@@ -282,6 +283,93 @@ describe("the golden present: a boss crate of every live boss, once, or a hold f
     expect(await sql.all("SELECT * FROM snowman_prize_holds")).toEqual([]);
     expect(await sql.all("SELECT * FROM snowman_matches")).toEqual([]);
     expect(await settleSnowmanWin(sql, { userId: user.id, matchId: "lobby:BBBBB:2", at: T0 + 50, fair: clean })).toBe("gone");
+  });
+});
+
+describe("him as a champion, in the golden present's own op (Eric, Dec 27)", () => {
+  const HIM = SNOWMAN_PRIZE.champion;
+  const win = (user: { id: string }, n: number, fair = clean) => ({ userId: user.id, matchId: `lobby:AAAAA:${n}`, at: T0 + n, fair });
+  const his = async (sql: Sql, id: string) => (await championsOf(sql, id)).owned.filter((c) => c.champion === HIM);
+  const own = (sql: Sql, id: string, chromas: readonly string[]) => Promise.all(chromas.map((c) => sql.run("INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES (?, ?, ?, 1, 0)", id, HIM, c)));
+
+  it("the first clean win gives him once, in one color, never tradeable, with the crates in one op", async () => {
+    const { sql, user } = await world();
+    expect(await settleSnowmanWin(sql, win(user, 1))).toBe("granted");
+    expect(await settleSnowmanWin(sql, win(user, 1))).toBe("granted");
+    expect(await settleSnowmanWin(sql, win(user, 2))).toBe("had");
+    const got = await his(sql, user.id);
+    expect(got).toEqual([{ champion: HIM, chroma: expect.any(String), noTrade: true }]);
+    const ops = await sql.all<{ op_id: string; asset_kind: string }>("SELECT op_id, asset_kind FROM ledger WHERE reason = 'golden present'");
+    expect(new Set(ops.map((o) => o.op_id)).size).toBe(1);
+    expect(ops.filter((o) => o.asset_kind === "champion")).toHaveLength(1);
+    expect(ops).toHaveLength(pickableBossCrates().length + 1);
+    expect(await ledgerMismatches(sql, user.id)).toEqual([]);
+    expect([...SHOP.champions.roll, ...capsuleRoll()]).not.toContain(HIM);
+  });
+
+  it("whatever holds the present holds him: nothing while it's held or closed, both when it's released", async () => {
+    const { sql, user } = await world();
+    await settleSnowmanWin(sql, win(user, 1, flagged));
+    expect(await his(sql, user.id)).toEqual([]);
+    expect(await presentChampion(sql, user.id)).toBeNull();
+    await voidHold(GOLDEN_PRESENT, sql, user.id, "admin:a@example.com", "The engine's moves, every one.", T0 + 5);
+    expect(await his(sql, user.id)).toEqual([]);
+    const other = await world();
+    await settleSnowmanWin(other.sql, win(other.user, 1, flagged));
+    await releaseHold(GOLDEN_PRESENT, other.sql, other.user.id, "admin:a@example.com", "Looked at the match: a clean win.", T0 + 5);
+    expect(await presentChampion(other.sql, other.user.id)).toEqual((await his(other.sql, other.user.id))[0]);
+  });
+
+  it("never a color the account has; one taken between the roll and the op rolls again; with all of them, the crates alone", async () => {
+    const all = CHROMAS.map((c) => c.id);
+    const one = await world();
+    await own(one.sql, one.user.id, all.slice(1));
+    // (The first roll's color goes to the account just before its op goes in.)
+    let raced = false;
+    const { sql, user } = await world();
+    const racing: Sql = { ...sql, batch: async (s) => (!raced && s.some((x) => x.sql.includes("INSERT INTO champions")) && ((raced = true), await own(sql, user.id, [all[0]!])), sql.batch(s)) };
+    expect(await grantGoldenPresent(racing, user.id, "lobby:AAAAA:1", T0, () => 0)).toEqual({ granted: true });
+    expect(raced).toBe(true);
+    expect((await his(sql, user.id)).map((c) => c.chroma).sort()).toEqual([all[0], all[1]].sort());
+    expect(await grantGoldenPresent(one.sql, one.user.id, "lobby:AAAAA:1", T0)).toEqual({ granted: true });
+    expect((await his(one.sql, one.user.id)).map((c) => c.chroma).sort()).toEqual([...all].sort());
+    const full = await world();
+    await own(full.sql, full.user.id, all);
+    expect(await grantGoldenPresent(full.sql, full.user.id, "lobby:AAAAA:1", T0)).toEqual({ granted: true });
+    expect(await presentCrates(full.sql, full.user.id)).toEqual(Object.fromEntries(pickableBossCrates().map((c) => [c.id, 1])));
+    expect(await presentChampion(full.sql, full.user.id)).toBeNull();
+  });
+
+  it("the maze is told of him until his opening was watched, and only an account whose present gave him can say so", async () => {
+    const { sql, user } = await world();
+    const quest = async () => body(await snowmanQuestResponse(sql, user.id));
+    expect((await championShownResponse(sql, undefined)).status).toBe(401);
+    await championShownResponse(sql, user.id, T0);
+    expect(await sql.all("SELECT * FROM snowman_champion_shown")).toEqual([]);
+    expect(await quest()).not.toHaveProperty("champion");
+    await settleSnowmanWin(sql, win(user, 1));
+    expect((await quest()).champion).toEqual((await his(sql, user.id))[0]);
+    await championShownResponse(sql, user.id, T0 + 5);
+    await championShownResponse(sql, user.id, T0 + 9);
+    expect(await quest()).toMatchObject({ prize: "granted" });
+    expect(await quest()).not.toHaveProperty("champion");
+    const data = (await accountDownload(sql, user, T0 + 20)) as { snowmanQuest: { snowmanChampionShown: unknown } };
+    expect(data.snowmanQuest.snowmanChampionShown).toEqual({ shown_at: new Date(T0 + 5).toISOString() });
+    await deleteAccount(sql, user, T0 + 40);
+    expect(await sql.all("SELECT * FROM snowman_champion_shown")).toEqual([]);
+    expect(await sql.all("SELECT * FROM champions")).toEqual([]);
+  });
+
+  it("an admin's test grant gives him once, and leaves the prize to win", async () => {
+    const { sql, user } = await world();
+    const got = await giveSnowmanTest(sql, user.id, T0);
+    expect(got).toMatchObject({ champion: HIM, noTrade: true });
+    expect(await giveSnowmanTest(sql, user.id, T0 + 1)).toEqual(got);
+    expect(await his(sql, user.id)).toEqual([got]);
+    expect(await presentChampion(sql, user.id)).toBeNull();
+    expect(await settleSnowmanWin(sql, win(user, 1))).toBe("granted");
+    expect(await his(sql, user.id)).toHaveLength(2);
+    expect(await giveSnowmanTest(sql, "nobody", T0)).toBeNull();
   });
 });
 

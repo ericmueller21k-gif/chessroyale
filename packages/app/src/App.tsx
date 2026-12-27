@@ -94,7 +94,7 @@ import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, u
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
-import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, presentLine, snowClockAsked, snowmanQuestNow, wallCan, wallSay, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
+import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, championSeen, presentLine, questAfterWin, snowClockAsked, snowmanQuestNow, wallCan, wallSay, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { showUnlockNotice, strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
@@ -721,6 +721,12 @@ export function App() {
     void snowmanQuestNow().then((q) => alive && q && setSnowQuest(q));
     return () => void (alive = false);
   }, [showingMaze]);
+  /** His fight won: the golden present's words once the server has settled it. */
+  const snowWon = async () => {
+    const q = await questAfterWin(santaFought.current.refereed);
+    if (q) setSnowQuest(q);
+    return presentLine(q ?? snowQuest);
+  };
   const breakSnowWall = async (): Promise<{ taken: string[] } | string> => {
     const r = await breakWallNow();
     // (Broken: the maze knows at once, and what it took. Refused: the quest is asked again, so its card says how many you have now.)
@@ -3656,7 +3662,7 @@ export function App() {
       onPrizeSaid={(line) => {
         if (santaJustUnlocked(line, santaFought.current)) void showUnlockNotice(SANTA_MATCH.boss);
       }}
-      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: () => wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: () => presentLine(snowQuest), refresh: askSnowQuest }}
+      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: () => wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: () => presentLine(snowQuest), won: snowWon, champion: snowQuest?.champion, onChampionSeen: () => (setSnowQuest((q) => q && { ...q, champion: undefined }), void championSeen()), refresh: askSnowQuest }}
     />
   );
   // Chess Town, and the Holiday Dungeon in the town's own frame (Eric, Dec 22): one frame at one place, so its columns stay put between them.

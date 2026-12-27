@@ -21,7 +21,7 @@ import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode, randomCode } from "./codes.ts";
 import { pruneMatches, pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
 import { askedRun } from "./santa-run.ts";
-import { SNOWMAN, breakWallResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
+import { SNOWMAN, breakWallResponse, championShownResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
 import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser } from "./accounts.ts";
@@ -557,12 +557,18 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     }
     // The Abominable Snowman's side quest (Dec 21; snowman-quest.ts): GET → his wall, what it costs and the boss tokens held, and where
     // the golden present is; POST → his refereed match as Santa's (a one-seat lobby only this account can sit in), once his wall is broken;
+    // POST /shown → the opening of the champion the present gave was watched;
     // POST /wall → his wall broken with 5 boss tokens picked at random, once. His match rests with boss battles or with him; the wall needs an
     // account alone.
     if (url.pathname === "/api/dungeon/snowman/wall" && request.method === "POST") {
       const me = await accountOr503(request, env, waitUntil);
       if (me instanceof Response) return me;
       return breakWallResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
+    }
+    if (url.pathname === "/api/dungeon/snowman/shown" && request.method === "POST") {
+      const me = await accountOr503(request, env, waitUntil);
+      if (me instanceof Response) return me;
+      return championShownResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
     }
     if (url.pathname === "/api/dungeon/snowman" && (request.method === "POST" || request.method === "GET")) {
       if (request.method === "GET") {

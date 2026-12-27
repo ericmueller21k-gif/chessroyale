@@ -1,5 +1,6 @@
-import { wallCost } from "@chessroyale/core";
-import { api } from "../../account.ts";
+import { isChroma, wallCost, type ChampionCopy } from "@chessroyale/core";
+import { api, refreshProfile } from "../../account.ts";
+import { isChampion } from "../../characters/champion-voices.ts";
 import { t } from "../../i18n/index.ts";
 import { testSwitchesAllowed } from "../../test-switches.ts";
 
@@ -21,6 +22,8 @@ export interface SnowmanQuest {
   taken?: string[];
   /** Where the golden present is: given, held for a person to look at the win, or not won yet. */
   prize: "granted" | "held" | "open";
+  /** The champion it gave (him, in his color), until his opening has been watched. */
+  champion?: ChampionCopy;
   signedIn: boolean;
 }
 
@@ -29,6 +32,11 @@ export async function snowmanQuestNow(): Promise<SnowmanQuest | null> {
   try {
     const r = await api<Partial<SnowmanQuest>>("/api/dungeon/snowman");
     if (r.wall !== "broken" && r.wall !== "standing") return null;
+    // (One this page can't draw, left open over an update: he plays the next time the maze opens.)
+    const c = r.champion;
+    const champion = c && isChampion(c.champion) && isChroma(c.chroma) ? { champion: c.champion, chroma: c.chroma, noTrade: true as const } : null;
+    // (He's yours: the locker and the Champions tab know it before he's shown.)
+    if (champion) void refreshProfile().catch(() => undefined);
     const taken = Array.isArray(r.taken) ? r.taken.filter((x): x is string => typeof x === "string") : null;
     return {
       wall: r.wall,
@@ -36,6 +44,7 @@ export async function snowmanQuestNow(): Promise<SnowmanQuest | null> {
       have: typeof r.have === "number" ? r.have : 0,
       ...(taken ? { taken } : {}),
       prize: r.prize === "granted" || r.prize === "held" ? r.prize : "open",
+      ...(champion ? { champion } : {}),
       signedIn: !!r.signedIn,
     };
   } catch {
@@ -61,6 +70,22 @@ export const PRESENT_LINES = {
   open: "dungeon.goldenOpen",
 } as const;
 export const presentLine = (q: SnowmanQuest | null): string => t(PRESENT_LINES[q?.prize ?? "open"]);
+
+/** How often, and how far apart (ms), the maze asks for a win whose save hasn't finished as you come back to it. */
+const WON_ASKS = { tries: 5, everyMs: 1000 } as const;
+/**
+ * The quest just after his fight was won: asked until the server has settled that win (given, or held for a person), a few times at most.
+ * `refereed`: the server's match (a win on the device settles nothing, so it's asked once).
+ */
+export async function questAfterWin(refereed: boolean, ask = snowmanQuestNow, wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms))): Promise<SnowmanQuest | null> {
+  for (let i = 1; ; i++) {
+    const q = await ask();
+    if (!refereed || (q && q.prize !== "open") || i >= WON_ASKS.tries) return q;
+    await wait(WON_ASKS.everyMs);
+  }
+}
+/** His opening was watched to its end: the server keeps that it was, so it doesn't play again. (One that isn't kept plays again next time.) */
+export const championSeen = (): Promise<unknown> => api("/api/dungeon/snowman/shown", { method: "POST", body: "{}", keepalive: true }).catch(() => undefined);
 
 /** Breaks the wall (POST /api/dungeon/snowman/wall): once it's broken, the tokens it took (their bosses' ids); else the line saying why not. */
 export async function breakWallNow(): Promise<{ taken: string[] } | string> {
