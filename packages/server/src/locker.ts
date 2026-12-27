@@ -32,6 +32,7 @@ import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { coinsGivenAt } from "./testers.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
 import { chestState } from "./welcome-chest.ts";
+import { tutorialCratesOpened, type TutorialCrateOpened } from "./tutorial-crate.ts";
 import { ACCOUNT_THERE, applyOp, bonusAsset, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, opKeys, type Cond, type Leg } from "./ledger.ts";
 import { etchingInsert, etchingsOf, forgeCrateOf, forgesOf, trackersOpen, type EtchingView, type ForgeCrateView, type ForgeView } from "./scoresheets-store.ts";
 import { seriesFromWallet, seriesHoldings } from "./rewards.ts";
@@ -105,6 +106,8 @@ export interface LockerState {
   welcome: WelcomeState;
   /** The Welcome Chest (Dec 23; welcome-chest.ts), only while it's earned and unopened, where the tutorials are open to the account. */
   chest?: "ready" | "opened";
+  /** The tutorials' free crates opened so far (Dec 27; tutorial-crate.ts), where the tutorials are open to the account. */
+  tutorialCrates?: TutorialCrateOpened[];
   /**
    * Scoresheets (Dec 17; scoresheets-store.ts), only where they're open to the account (TRACKERS.enabled, or an admin while it's off):
    * the etchings on its copies, by copy (only copies with one), and its unused forges. `blocks` (Dec 17, the Forge's item picker): why
@@ -162,7 +165,7 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     look[r.slot] = { def: it.def, color: it.color, blemish: it.blemish, seed: it.seed, ...(it.color2 ? { color2: it.color2 } : {}) };
   }
   for (const it of items) if (!it.color2) delete it.color2;
-  const [{ seriesCrates, seriesBonus, bossPicks, boostCrates, boostMinutes, crateBonus }, { tokens, keys }, boss, welcome, etchings, forges, forgeCrate, chest] = await Promise.all([
+  const [{ seriesCrates, seriesBonus, bossPicks, boostCrates, boostMinutes, crateBonus }, { tokens, keys }, boss, welcome, etchings, forges, forgeCrate, chest, tutorialCrates] = await Promise.all([
     seriesHoldings(sql, userId),
     tokenHoldings(sql, userId),
     bossCrateStock(sql, userId),
@@ -171,6 +174,7 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     open ? forgesOf(sql, userId) : null,
     open ? forgeCrateOf(sql, userId) : null,
     TUTORIAL.live || admin ? orElse(chestState(sql, userId), null) : null,
+    TUTORIAL.crates && (TUTORIAL.live || admin) ? orElse(tutorialCratesOpened(sql, userId), null) : null,
   ]);
   const crates = Object.values(seriesCrates).reduce((s, n) => s + n, 0);
   const bonusCrates = { ...seriesBonus, ...boss.bonus };
@@ -190,6 +194,7 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     bonusCrates,
     welcome,
     ...(chest ? { chest } : {}),
+    ...(tutorialCrates ? { tutorialCrates } : {}),
     ...(etchings && forges ? { scoresheets: { etchings, forges, blocks, ...(forgeCrate ? { crate: forgeCrate } : {}) } } : {}),
   };
 }

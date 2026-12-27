@@ -4004,6 +4004,11 @@ export const TUTORIAL = {
   parts: ["crowd", "duel", "boss", "squads", "tower"],
   /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
   minPlaySec: 20,
+  /**
+   * Each part finished gives a free crate that opens right away (Eric, Dec 27; core tutorial-crate.ts), and the walk through the locker comes
+   * after the first. False: no crates, and the walk comes after the Welcome Chest.
+   */
+  crates: true as boolean,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
   /** The music under a tutorial, as a share of its normal level, so the narrator is clearly heard over it (about 8 dB over the tower's theme). */

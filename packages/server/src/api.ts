@@ -19,6 +19,7 @@ import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate
 import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
 import { openWelcomeChest } from "./welcome-chest.ts";
+import { openTutorialCrate } from "./tutorial-crate.ts";
 import { requestId } from "./ledger.ts";
 import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
 import { joinTester } from "./testers.ts";
@@ -47,7 +48,7 @@ import { callerNetwork } from "./limits.ts";
 import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, TUTORIAL_CRATE_ID, tutorialPool, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -1493,7 +1494,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // with the last it read to say what a game added). Empty where scoresheets aren't open to you (TRACKERS.enabled, or an admin while off).
   if (path === "/api/scoresheets" && request.method === "GET") return json({ etchings: trackersOpen(admin) ? await etchingsOf(sql, current.id) : {} });
   if (path === "/api/locker/open" && request.method === "POST") {
-    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown; roll?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown; roll?: unknown; part?: unknown; user?: unknown; from?: unknown };
     const testing = (env as AdminEnv).TEST_SWITCHES === "1";
     const force = testing ? { fischer: b.fischer === true, shiny: b.shiny === true } : {};
     // The bonus crate (Nov 24; core bonus-crate.ts): the server's roll on every opening. Where TEST_SWITCHES is "1" (local, e2e,
@@ -1520,6 +1521,17 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       if (!w.ok) return json({ message: w.message }, 400);
       const [shop, locker] = await Promise.all([shopState(sql, current.id, admin), lockerState(sql, current.id, admin)]);
       return json({ items: w.items, champion: w.champion, again: w.again, shop, locker });
+    }
+    // (A finished tutorial's free crate, Dec 27: `part`'s, once ever, the server's roll: tutorial-crate.ts. `user`: whose, as the finish says.
+    // `from`: a test's own crate.)
+    if (b.crate === TUTORIAL_CRATE_ID) {
+      if (!TUTORIAL.live && !admin && !testing) return json({ message: "Not found" }, 404);
+      if (b.user !== current.id) return json({ message: SERVER_LINES.otherAccount }, 409);
+      if (!isTutorialPart(b.part)) return json({ message: "Bad part" }, 400);
+      const pool = testing ? tutorialPool().filter((c) => c.id === b.from) : [];
+      const c = await openTutorialCrate(sql, current.id, b.part, now, pool.length ? { pool } : {});
+      if (!c.ok) return json({ message: SERVER_LINES.noTutorialCrate }, 400);
+      return json({ ...c, locker: await lockerState(sql, current.id, admin) });
     }
     const once = requestId(b.request);
     // Scoresheets (Dec 17): a forgeable item's own etching, TRACKERS.crateChance, where they're open to the account (TRACKERS.enabled, or an

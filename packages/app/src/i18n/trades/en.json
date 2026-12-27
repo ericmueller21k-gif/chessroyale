@@ -11,7 +11,7 @@
   "trades.whyGiven": "You got this after we gave you coins, so it can't be traded.",
   "trades.whyGivenForged": "You used a forge on this after we gave you coins, so it can't be traded.",
   "trades.whyRide": "HunChess rides can't be traded.",
-  "trades.whyStarter": "This was a free welcome item, so it can't be traded.",
+  "trades.whyStarter": "This was a free welcome or tutorial item, so it can't be traded.",
   "trades.whyCup": "Weekly Cup prizes can't be traded.",
   "trades.whyCrate": "This came from a crate whose items can't be traded.",
   "trades.whyForgeCrate": "Items from the Forge Crate can't be traded.",

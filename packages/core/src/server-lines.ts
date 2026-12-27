@@ -29,6 +29,7 @@ export const SERVER_LINES = {
   reportedToday: "You've already reported this player today.",
   clawSignIn: "Sign in to play the claw machine.",
   tutorialsSignIn: "Sign in for tutorials.",
+  noTutorialCrate: "Finish this tutorial to open its crate.",
   gamesSignIn: "Sign in to download your games.",
   movesGone: "This game's moves aren't kept anymore.",
   notInShop: "That item isn't in the shop.",
