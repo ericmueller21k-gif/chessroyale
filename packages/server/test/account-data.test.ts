@@ -182,6 +182,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   // (The Abominable Snowman's side quest, Dec 21: snowman-schema.ts, the store "snowmanQuest".)
   snowman_prize_holds: "user_id match_id held_at why status decided_at decided_by",
   snowman_matches: "user_id lobby at over_at",
+  snowman_champion_shown: "user_id shown_at",
   closed_identities: "kind hash at",
   dungeon_runs: "user_id dungeon run saved_at santa_lives",
   payment_counts: "kind hash refund_count chargebacks hold_until at debt debt_id",

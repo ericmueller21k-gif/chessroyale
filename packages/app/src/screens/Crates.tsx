@@ -78,6 +78,7 @@ import {
   boardNeverTrades,
   crateBoardOf,
   type BossCrateDef,
+  type ChampionCopy,
   type CrateDef,
   type CrateLook,
   type ItemInstance,
@@ -93,8 +94,9 @@ import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
-import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
+import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
 import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
@@ -674,6 +676,8 @@ function AdminGrants() {
   const [crate, setCrate] = useState(CRATES[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The Abominable Snowman as a champion (Eric, Dec 27), as a win over him brings him out. */
+  const [him, setHim] = useState<ChampionCopy | null>(null);
   const give = (body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }) => {
     setBusy(true);
     setError(null);
@@ -695,6 +699,22 @@ function AdminGrants() {
         <button type="button" class="btn btn-secondary btn-small" disabled={busy} onClick={() => give({ coins: BOSS_TOKENS.coinsGrantMax })}>
           +{BOSS_TOKENS.coinsGrantMax.toLocaleString("en-US")} coins
         </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-small"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            void grantSnowman()
+              .then(setHim)
+              .catch((e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong."))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Snowman champion
+        </button>
+        {him && <SnowmanWon got={him} up onUp={() => undefined} onSeen={() => setHim(null)} />}
       </div>
       <div class="admin-grants-row">
         <select aria-label="Boss" value={boss} onChange={(e) => setBoss((e.target as HTMLSelectElement).value)}>

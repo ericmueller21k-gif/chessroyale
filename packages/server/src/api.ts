@@ -16,6 +16,7 @@ import { isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
 import { jsonBody } from "./body.ts";
 import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate, startSoloBattle } from "./boss-tokens.ts";
+import { giveSnowmanTest } from "./snowman-quest.ts";
 import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
 import { openWelcomeChest } from "./welcome-chest.ts";
@@ -1583,6 +1584,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown };
     const r = await grantTestItems(sql, current.id, b && typeof b === "object" ? b : {}, now);
     return r.ok ? json(await lockerState(sql, current.id, admin)) : json({ message: r.message }, 400);
+  }
+  // POST /api/locker/grant/snowman: an admin's test grant of the Abominable Snowman as a champion to their own account, once (Dec 27;
+  // snowman-quest.ts giveSnowmanTest); for anyone else it isn't there. Answers {got, shop}.
+  if (path === "/api/locker/grant/snowman" && request.method === "POST") {
+    if (!admin) return json({ message: "Not found" }, 404);
+    const got = await giveSnowmanTest(sql, current.id, now);
+    return got ? json({ got, shop: await shopState(sql, current.id, admin) }) : json({ message: CHAMPION_LINES.all }, 400);
   }
   if (path === "/api/locker/delete" && request.method === "POST") {
     const b = (await jsonBody(request)) as { items?: unknown };

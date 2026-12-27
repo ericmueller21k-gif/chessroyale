@@ -12,7 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import { DUNGEON_TOKENS, SNOWMAN_WALL, tokenBossName } from "@chessroyale/core";
+import { DUNGEON_TOKENS, SNOWMAN_WALL, tokenBossName, type ChampionCopy } from "@chessroyale/core";
 import { OnTop } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t, type Key } from "../i18n/index.ts";
@@ -26,6 +26,7 @@ import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWait
 import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
+import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
@@ -117,7 +118,8 @@ export interface TokenMazeProps {
  * The wall of ice for the account (the host's: App.tsx, from GET /api/dungeon/snowman). `broken`: the server's word (null: not known yet;
  * it stands meanwhile). `say`: its card's words (what breaking it costs, and how many boss tokens you have); `can`: you may break it now.
  * `onBreak`: breaks it on the server, answering the tokens it took once it's broken (their bosses' ids), else the line saying why not.
- * `present`: the golden present's card's words behind him.
+ * `present`: the golden present's card's words behind him; `won`: the same, asked for again as his fight is won. `champion`: him as the
+ * champion that win gave, until his opening is watched (`onChampionSeen`): it plays over the maze once the present's words have been said.
  */
 export interface MazeWall {
   broken: boolean | null;
@@ -126,6 +128,10 @@ export interface MazeWall {
   onBreak: () => Promise<{ taken: string[] } | string>;
   /** The golden present's card's words behind him (where its prize is for the account). */
   present: () => string;
+  /** The words once the server has settled the win just brought back. */
+  won: () => Promise<string>;
+  champion?: ChampionCopy;
+  onChampionSeen: () => void;
   /** Ask the server again (the wall's card opening: what you hold may have changed since the maze opened). */
   refresh?: () => void;
 }
@@ -307,7 +313,9 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   /** The big map is open (BigMap.tsx): it covers the screen, so nothing under it takes a tap. */
   const [mapOpen, setMapOpen] = useState(false);
   const mapOpenRef = useRef(mapOpen);
-  mapOpenRef.current = mapOpen || covered;
+  /** The champion his win gave is on screen, over the maze (SnowmanWon.tsx). */
+  const [himUp, setHimUp] = useState(false);
+  mapOpenRef.current = mapOpen || covered || himUp;
   /** "Start over?" is asked (Eric, Dec 22): it wipes the run, so one tap never does it. */
   const [askOver, setAskOver] = useState(false);
   // (Escape closes the big map and "Start over?", as the town's map. A layout effect: LESSONS.md, Nov 11.)
@@ -336,6 +344,8 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
    * standing words (docs/decisions/2026-12-20-maze-popup.md).
    */
   const [pop, setPop] = useState<{ text: string; n: number; ms?: number } | null>(null);
+  /** The golden present's words are being asked for or said: the champion it gave waits for them. */
+  const [saying, setSaying] = useState(false);
   const popUp = (text: string, ms?: number) => {
     setNote(null);
     setPop((p) => ({ text, n: (p?.n ?? 0) + 1, ...(ms ? { ms } : {}) }));
@@ -469,7 +479,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     if (way) w.go(runWay(P, b, way));
   };
   // (The keyboard's arrows and WASD, while nothing covers the maze.)
-  const listening = running && !mapOpen && !covered && !askOver;
+  const listening = running && !mapOpen && !covered && !askOver && !himUp;
   useEffect(() => (listening ? listenKeys() : undefined), [listening]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
@@ -601,7 +611,11 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
       // (The boss beaten ends the run: its card says so, `land`.)
       if (f.minion === boss?.id) setNote(null);
       // (Running, there's no golden present behind the Abominable Snowman to say where the crates are, so his win says it.)
-      else if (running && fm?.id === maze.wall?.guard && wallRef.current) popUp(`${t("dungeon.beat", { name })} ${wallRef.current.present()}`, SNOWMAN_WALL.brokePopMs);
+      // (Asked for first: the win may have been saved since the maze last asked.)
+      else if (running && fm?.id === maze.wall?.guard && wallRef.current) {
+        setSaying(true);
+        void wallRef.current.won().then((words) => (setSaying(true), popUp(`${t("dungeon.beat", { name })} ${words}`.trim(), SNOWMAN_WALL.brokePopMs)));
+      }
       else popUp(won.length ? t("dungeon.beatWon", { name, tokens: listed(won) }) : t("dungeon.beat", { name }));
       landed(next, f.from);
       checkpoint();
@@ -1211,6 +1225,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
     setPicked(null);
     setNote(null);
     setPop(null);
+    setSaying(false);
     setStage("idle");
   };
 
@@ -1275,7 +1290,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
               ? t("dungeon.lineTap")
               : t("dungeon.lineRoll"));
 
-  freeRef.current = !asking && !hold && !askOver && !breaking;
+  freeRef.current = !asking && !hold && !askOver && !breaking && !himUp;
   if (over) over.current = stage === "done";
   useEffect(() => {
     if (!asking) onSettled?.();
@@ -1359,10 +1374,12 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
         </span>
       </div>}
       {pop && (
-        <p key={pop.n} class="dt-pop" role="status" data-testid="dt-pop" style={{ animationDuration: `${pop.ms ?? DUNGEON_TOKENS.popMs}ms` }} onAnimationEnd={() => setPop(null)}>
+        <p key={pop.n} class="dt-pop" role="status" data-testid="dt-pop" style={{ animationDuration: `${pop.ms ?? DUNGEON_TOKENS.popMs}ms` }} onAnimationEnd={() => (setPop(null), setSaying(false))}>
           {pop.text}
         </p>
       )}
+      {/* (Never as you move, meet someone or read a card or a pop-up: he waits until you stand still.) */}
+      {wall?.champion && <SnowmanWon got={wall.champion} up={drawn && !cover && !asking && !hold && !covered && !mapOpen && !askOver && !saying && !pop && (stage === "idle" || stage === "picked")} onUp={setHimUp} onSeen={wall.onChampionSeen} />}
       {/* (Until the maze's first frame is drawn: the app's loading view over the bare sky, under the bar.) */}
       {!drawn && !cover && !failed && (
         <div class="dt-loading">

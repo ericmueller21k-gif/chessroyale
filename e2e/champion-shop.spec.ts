@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { CHAMPION_LINES, CHROMAS, SHOP, WELCOME_OPEN_XP, championOdds, championPrice, keyPrice, priceMoved, type ChampionCopy } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, SNOWMAN_PRIZE, WELCOME_OPEN_XP, championOdds, championPrice, keyPrice, priceMoved, type ChampionCopy } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.ts";
 import { CHAMPIONS } from "../packages/app/src/characters/champions-all.ts";
 import { renderFrame } from "../packages/app/src/characters/sprite.ts";
@@ -281,7 +281,8 @@ test("each champion, bought: the opening plays to its end and shows that one, in
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await asSignedIn(page, "champeach");
-  const all = Object.entries(CHAMPION_VOICES).filter(([id]) => id !== DEFAULT_CHAMPION);
+  // (Those on sale: the Abominable Snowman is won, never bought, dungeon-run.spec.ts.)
+  const all = SHOP.champions.roll.map((id) => [id, CHAMPION_VOICES[id as keyof typeof CHAMPION_VOICES]] as const);
   await setCoins(page, SHOP.champions.price * all.length);
   for (const [id, { title }] of all) {
     await page.goto(`/shop?championRoll=${id}`);
@@ -304,6 +305,27 @@ test("each champion, bought: the opening plays to its end and shows that one, in
   }
   expect((await champions(page)).coins).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test("a buy whose answer also brings the Abominable Snowman you just won: the champion you paid for still opens, and both are yours in the tab (Dec 27)", { tag: "@phone-only" }, async ({ page }) => {
+  const user = await asSignedIn(page, "champwon");
+  await setCoins(page, SHOP.champions.price);
+  await page.goto("/shop?championRoll=ninja");
+  await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  const cells = page.locator(".ct-champion");
+  await expect(cells.first()).toBeVisible({ timeout: 20_000 });
+  const before = await cells.count();
+  await page.getByRole("button", { name: `${SHOP.champions.price} coins`, exact: true }).click();
+  // (Won since the page last asked: the row grows as the buy answers.)
+  await localSql(page, "INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES (?, ?, 'opal', 1, 1)", user, SNOWMAN_PRIZE.champion);
+  await page.getByRole("dialog", { name: "Random Champion" }).getByRole("button", { name: "Buy", exact: true }).click();
+  const opening = page.getByTestId("champion-open");
+  await expect(opening).toHaveAttribute("data-champion", "ninja", { timeout: 20_000 });
+  await page.getByTestId("champion-open-done").click({ timeout: 20_000 });
+  await expect(opening).toHaveCount(0);
+  await expect(cells).toHaveCount(before + 1);
+  // (His figure in the row is drawn too.)
+  await expect.poll(() => cells.last().locator("canvas").evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0))).toBe(true);
 });
 
 test("a champion newer than the open page: the window says to reload, and no tap buys another until then; an answer that never came is asked about again, one charge", async ({ page }) => {

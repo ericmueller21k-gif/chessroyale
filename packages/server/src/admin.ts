@@ -1062,9 +1062,9 @@ function presentCard(id: string, name: string, hold: ClausHold | null): string {
   const state =
     hold.status === "held"
       ? `<b class="review">Held</b> ${when(hold.held_at)}: ${esc(hold.why)} <span class="muted">(match ${esc(hold.match_id)})</span>
-<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}">${NO_ENTER}<input type="text" name="present_reason" placeholder="Reason (for the record; required)" required minlength="5">${askButton("clear", "present:grant", "Grant the golden present", `Grant ${name} the golden present? It can't be taken back.`)}${askButton("ban", "present:void", "Close without the present", `Close this without giving ${name} the golden present?`)}</form>`
+<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}">${NO_ENTER}<input type="text" name="present_reason" placeholder="Reason (for the record; required)" required minlength="5">${askButton("clear", "present:grant", "Grant the golden present", `Grant ${name} the golden present, with the Abominable Snowman as a champion? Neither can be taken back.`)}${askButton("ban", "present:void", "Close without the present", `Close this without giving ${name} the golden present?`)}</form>`
       : `<span class="${hold.status === "granted" ? "cleared" : "muted"}">${hold.status === "granted" ? "Granted" : "Closed without the present"}</span> ${when(hold.decided_at)} by ${esc(hold.decided_by)} <span class="muted">(held ${when(hold.held_at)}: ${esc(hold.why)})</span>`;
-  return `<h2>The Abominable Snowman's prize</h2><div class="card">${state}</div><p class="muted">A win against the Abominable Snowman grants the golden present (a boss crate of every boss) once per account. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run.</p>`;
+  return `<h2>The Abominable Snowman's prize</h2><div class="card">${state}</div><p class="muted">A win against the Abominable Snowman grants the golden present (a boss crate of every boss, and the Abominable Snowman as a champion, theirs for good) once per account. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run.</p>`;
 }
 
 /** How many long-pooled players the review page lists above the cases (the rest: the pool tab). */
