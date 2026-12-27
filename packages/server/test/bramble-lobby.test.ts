@@ -71,6 +71,12 @@ describe("Bramble online", () => {
     L.advance(BRAMBLE_FX.comb);
     expect(L.runner().bossToMove()).toBe(false);
     expect(L.runner().boss!.powers!.bramble!.comb).toMatchObject({ color: answer, left: BOSS_POWERS.bramble.combTurns });
+    // (Off it: his next move asks whether it still leaves you a sound one, naming its cells. An old app's answer, a color, changes nothing.)
+    const off = L.crowdPlays((moves) => moves.find((m) => !L.runner().combJob()!.includes(m.slice(2, 4)))!);
+    expect(off.ask.hoops).toEqual({ order: 0, comb: true, cells: L.runner().combJob() });
+    L.core.message("p1", { t: "bossMove", key: off.ask.key, move: (off.ask.allowed ?? legalMoves(off.ask.fen))[0]!, hoops: "light" });
+    expect(L.runner().bossToMove()).toBe(false);
+    expect(L.runner().boss!.powers!.bramble!.comb).toMatchObject({ color: answer, left: BOSS_POWERS.bramble.combTurns - 1 });
     // (Your move onto a cell: the job names the cells, and the piece is eaten.)
     const cells = L.runner().combJob()!;
     const legal = L.runner().crowdAllowed() ?? legalMoves(L.runner().bossView()!.board.fen);

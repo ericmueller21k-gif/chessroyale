@@ -13,12 +13,15 @@
  * - The meter's warning on a turn; on his turn after it he lays the comb, then his move shows (the runner's bossMoveMoment, with his move
  *   known, so the engine can check the position you'll face). It covers the light or the dark squares of b2 to g7 (18): the color more of
  *   your moves land on, as long as your best move off it costs you at most combLossPawns. Neither color: he waits a turn, still warned.
+ * - On his later turns the engine looks at it again after his move: when your best move off it would cost you more than combDryPawns, it
+ *   dries up as your turn begins (no answer: it stays). With no move off it at all, whatever leaves you so, it always dries up then (clear).
  * - Your pieces standing on a cell are safe. The first to move onto one is sealed: the comb goes, and he eats the piece at once, then plays
  *   his move. A capture counts, and en passant counts by the square the pawn lands on. A castling rook and a promotion always land on
  *   the first or last rank, which the comb never reaches. Your king wipes the cell he steps on. His own pieces don't mind the honey.
  * - A move that ends the game springs nothing.
  * - He can't eat a piece when that would leave your king in check on his turn, open a check on his own king, or leave him no move. It then
- *   stays sealed (it can't move; it still blocks, attacks and defends) and is eaten after the first of your moves that allows it.
+ *   stays sealed (it can't move; it still blocks, attacks and defends, and the held pieces' rule keeps his own moves off it) and is eaten
+ *   after the first of your moves that allows it. After sealTurns of your turns he lets it go: it's free where it stands.
  * - After combTurns of your turns with nothing caught it dries up.
  *
  * The judge counts a caught piece as gone (combExpected), for the scores, the bots, the hints and the God King's move, and he never plays
@@ -192,6 +195,17 @@ export async function combAnswer(engines: readonly EngineLike[], fen: string, or
   return "";
 }
 
+/** A comb already lying there (`cells`; `fen`: the crowd to move, after his move): "dry" when the crowd's best move off it costs over combDryPawns, else "". */
+export async function combStays(engines: readonly EngineLike[], fen: string, cells: readonly string[], s: BrambleSettings = BOSS_POWERS.bramble): Promise<"dry" | ""> {
+  const [engine] = engines;
+  const legal = legalMoves(fen);
+  const off = legal.filter((m) => !combSprung(fen, m, cells));
+  if (!engine || !off.length || off.length === legal.length) return "";
+  const best = await bestOf(engine, fen, undefined, s.combNodes);
+  const got = best === null ? null : await bestOf(engine, fen, off, s.combNodes);
+  return best !== null && got !== null && (logit(best) - logit(got)) / s.combPawnLogit > s.combDryPawns ? "dry" : "";
+}
+
 // ---------------- His state ----------------
 
 const fresh = (since: number, secret: number): BrambleState => ({ since, secret, sent: 0, landed: 0, last: null, comb: null, sealed: null });
@@ -273,6 +287,8 @@ export const BRAMBLE: BossRules = {
   afterCrowdMove: (b, move) => brambleBattle.afterCrowdMove(b, move),
   afterBossMove(b, move, extras) {
     brambleBattle.follow(b, move);
+    const comb = live(b)?.bramble?.comb;
+    if (comb && extras?.hoops === "dry" && comb.at < b.state.boss!.crowdMoves) setHim(b, { comb: { ...comb, over: true } });
     brambleBattle.sendBubble(b, extras?.balloon ?? null, extras?.balloonGain ?? null);
   },
   followMove: (b, move) => brambleBattle.follow(b, move),
@@ -309,8 +325,13 @@ export const brambleBattle = {
     return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= b.state.boss!.crowdMoves);
   },
 
-  /** What the host's engines need to pick its color after his move (the boss request's `hoops`, with `comb`), or null: none is due. */
+  /**
+   * What the host's engines need after his move (the boss request's `hoops`, with `comb`): to pick the color of a comb that's due, or
+   * (`cells`) to say whether the one lying there leaves the crowd a sound move. Null: neither.
+   */
   combAsk(b: Battle): HoopsAsk | null {
+    const lying = live(b)?.bramble?.comb;
+    if (lying && b.bossToMove() && !b.finalGameOver()) return { order: 0, comb: true, cells: combCells(lying) };
     if (!brambleBattle.combDue(b)) return null;
     const p = live(b)!;
     return { order: Math.floor(powerRoll(p.seed, "comb-order", p.ults ?? 0) * 2 ** 32), comb: true };
@@ -333,6 +354,18 @@ export const brambleBattle = {
     return BRAMBLE_FX.comb;
   },
 
+  /**
+   * As the crowd's turn begins, every boss's marks on the board (`allowed`: the moves it may play): the comb dries up when none of them
+   * keeps off it, or when his engine found the best of them too costly (combStays).
+   */
+  clear(b: Battle, allowed: () => readonly string[]): void {
+    const comb = live(b)?.bramble?.comb;
+    const fen = comb ? boardOf(b).fen : "";
+    if (!comb || sideToMove(fen) !== b.state.boss!.crowdSide || boardEnd(boardOf(b)) !== null) return;
+    const cells = combCells(comb);
+    if (comb.over || !allowed().some((m) => !combSprung(fen, m, cells))) setHim(b, { comb: null }, [{ kind: "combDry", turn: b.state.boss!.powers!.turn, squares: cells }]);
+  },
+
   /** As the crowd's move lands: the comb catches the piece, loses a cell to the king, or dries up; and a sealed piece is eaten if it can be. */
   afterCrowdMove(b: Battle, move: string | null): void {
     const p = live(b);
@@ -347,6 +380,7 @@ export const brambleBattle = {
     const turn = p.turn;
     const events: PowerEvent[] = [];
     let { comb, sealed } = st;
+    const waited = sealed ? (st.waited ?? 0) + 1 : 0;
     if (comb) {
       const sq = to(move);
       const piece = combCells(comb).includes(sq) ? pieceAt(fen, sq) : null;
@@ -367,11 +401,19 @@ export const brambleBattle = {
       }
     }
     const after = sealed ? combEaten(fen, sealed) : null;
-    if (!sealed || !after) return setHim(b, { comb, sealed }, events);
+    if (sealed && !after && waited >= BOSS_POWERS.bramble.sealTurns) {
+      // (He never got to eat it: the honey dries and it's free.)
+      events.push({ kind: "combDry", turn, squares: [sealed] });
+      sealed = null;
+    }
+    if (!sealed || !after) return setHim(b, { comb, sealed, waited: sealed ? waited : 0 }, events);
     const piece = pieceAt(fen, sealed)!.type;
     setFen(b, after);
-    setHim(b, { comb, sealed: null, eaten: { at: b.state.boss!.crowdMoves, square: sealed, piece } }, [...events, { kind: "combEat", turn, square: sealed, shape: piece as HoneyShape | "q" }]);
+    setHim(b, { comb, sealed: null, waited: 0, eaten: { at: b.state.boss!.crowdMoves, square: sealed, piece } }, [...events, { kind: "combEat", turn, square: sealed, shape: piece as HoneyShape | "q" }]);
   },
+
+  /** The crowd's piece still sealed, for the held pieces' rule on his next move: from the very turn it was caught. */
+  sealedNow: (boss: BossState): string[] => (boss.powers?.bramble?.sealed ? [boss.powers.bramble.sealed] : []),
 
   /** A move or another boss's power changed the board: a sealed piece that moved is followed, one that's gone is let go. */
   follow(b: Battle, move: string | null): void {

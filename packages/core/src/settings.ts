@@ -3049,7 +3049,8 @@ export const BOSS_POWERS = {
    * Bramble (bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md). **Honey bubbles:** one every `honeyEverySec` of battle time;
    * `landPct` percent of them land, at most `landMax` a battle, the rest pop. A bubble's shape by `honeyOdds` (percent), a pawn until the
    * first has landed. **The honeycomb:** it lasts `combTurns` of your turns. It's laid only where your best move off it, searched at
-   * `combNodes`, costs you at most `combLossPawns` against your best move of all. The judge weighs an eaten piece at `combPawnLogit`
+   * `combNodes`, costs you at most `combLossPawns` against your best move of all; once laid, it dries up when that cost passes
+   * `combDryPawns`. A sealed piece he can't eat is let go after `sealTurns` of your turns. The judge weighs an eaten piece at `combPawnLogit`
    * log-odds a pawn, and always scores the `combSafe` moves off the comb that look best by a quick exchange check.
    */
   bramble: {
@@ -3060,6 +3061,8 @@ export const BOSS_POWERS = {
     combTurns: 4,
     combNodes: 60_000,
     combLossPawns: 1,
+    combDryPawns: 3,
+    sealTurns: 2,
     combPawnLogit: 1,
     combSafe: 4,
   },

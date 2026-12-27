@@ -554,6 +554,16 @@ export class MatchRunner {
    * of #787, finding 4).
    */
   private preparePowers() {
+    this.setUpPowers();
+    this.clearComb();
+  }
+
+  /** Bramble's honeycomb never leaves the crowd without a move off it, whatever else is on the board (brambleBattle.clear). */
+  private clearComb() {
+    if (this.combJob()) this.forEachBoss(() => brambleBattle.clear(this.battle, () => this.crowdAllowed() ?? legalMoves(this.boards.get(this.state.boards[0]!)!.fen)));
+  }
+
+  private setUpPowers() {
     const b = this.state.boss;
     if (!b?.powers) return;
     if (this.several()) return this.prepareSide();
@@ -1081,6 +1091,8 @@ export class MatchRunner {
       }
     }
     if (this.state.boss) {
+      // (A step of the crowd's turn may have changed the board since it was set up.)
+      this.clearComb();
       // Boss battle: everyone left picks the crowd's move together (call playBoss first when it's the boss's turn).
       this.groups = new Map([[this.state.boards[0]!, this.alive().map((p) => p.id)]]);
     } else if (this.state.final) {
@@ -1850,7 +1862,9 @@ export class MatchRunner {
   private heldAfter(kept: readonly string[], landed: boolean) {
     if (!this.state.boss) return;
     const { heldSafe: _was, ...b } = this.state.boss;
-    this.state = { ...this.state, boss: landed && kept.length ? { ...b, heldSafe: { at: b.crowdMoves, squares: [...kept] } } : b };
+    // (With Bramble's piece still sealed, from the turn it was caught.)
+    const squares = [...new Set([...kept, ...this.sideBosses().flatMap(brambleBattle.sealedNow)])];
+    this.state = { ...this.state, boss: landed && squares.length ? { ...b, heldSafe: { at: b.crowdMoves, squares } } : b };
   }
 
   /** Records a bot's thinking time (when bot picks come from outside, e.g. the lobby host). */

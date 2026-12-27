@@ -54,7 +54,7 @@ import type { EngineLike } from "../runner.ts";
 import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { calmNow, eachOn, from, logit, meterFull, moveSquares, other, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
-import { combAnswer } from "./bramble.ts";
+import { combAnswer, combStays } from "./bramble.ts";
 import { passTurn } from "./hollow.ts";
 
 // ---------------- His moments ----------------
@@ -472,6 +472,8 @@ export interface HoopsAsk {
   order: number;
   /** Bramble's honeycomb instead (bosses/bramble.ts): the answer is the color he lays, "light" or "dark" (combAnswer). */
   comb?: true;
+  /** With `comb`: the cells of one already lying there; the answer is "dry" when it leaves the crowd no sound move, else "" (combStays). */
+  cells?: string[];
 }
 
 /** A block within ranks 3 to 6 (the inner ranks the brief prefers): its corner on rank 3, 4 or 5. */
@@ -567,7 +569,7 @@ export async function hoopsAnswer(
   const clock = now ?? (() => performance.now());
   const start = clock();
   // (Bramble's honeycomb in the hoops' place: the answer is its color.)
-  const comb = ask?.comb ? await combAnswer(engines, fen, ask.order).catch(() => "" as const) : "";
+  const comb = ask?.comb ? await (ask.cells ? combStays(engines, fen, ask.cells) : combAnswer(engines, fen, ask.order)).catch(() => "" as const) : "";
   const pick = ask && !ask.comb ? await hoopsFrom(engines, fen, ask, s, clock).catch(() => null) : null;
   const left = Math.max(0, s.hoopsTimeMs + s.balloonTimeMs - (clock() - start));
   const blocks = pick?.blocks ?? balloon?.blocks ?? [];

@@ -916,7 +916,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             if (bossId === "moo" && runner.bossBestReply() && !runner.boss!.staggerNext) moo.best++;
             // (The circus tiger's hoops come after his move, with it: asked with it, cast at its end.)
             const hoopsAsked = bossId === "tiger" && !!runner.hoopsAsk();
-            const combAsked = bossId === "bramble" && !!runner.hoopsAsk();
+            const combAsked = bossId === "bramble" && !!runner.hoopsAsk() && !runner.hoopsAsk()!.cells;
             const bubble = bossId === "bramble" ? runner.balloonAsk() : null;
             const bubbleRoom = !!bubble && !landRefused(boardFen(), bubble.shape, runner.boss!.crowdSide === "w" ? "b" : "w");
             const ultsBefore = runner.boss!.powers?.ults ?? 0;

@@ -1224,12 +1224,16 @@ export interface HoneyEnd {
   gain: number | null;
 }
 
-/** Bramble's honeycomb while it lies there: its color, the crowd move it was laid after, the crowd moves it still lasts, the cells wiped. */
+/**
+ * Bramble's honeycomb while it lies there: its color, the crowd move it was laid after, the crowd moves it still lasts, the cells wiped.
+ * `over`: his engine found the crowd's best move off it too costly, so it dries up as the crowd's turn begins.
+ */
 export interface HoneyComb {
   color: "light" | "dark";
   at: number;
   left: number;
   wiped: string[];
+  over?: true;
 }
 
 /** Bramble's powers in a battle (chess bosses/bramble.ts). */
@@ -1245,8 +1249,9 @@ export interface BrambleState {
   asked?: { at: number; due: boolean };
   last: HoneyEnd | null;
   comb: HoneyComb | null;
-  /** The crowd's piece sealed and not eaten yet: it can't move. */
+  /** The crowd's piece sealed and not eaten yet: it can't move. `waited`: the crowd's turns it has stayed so. */
   sealed: string | null;
+  waited?: number;
   /** The last piece he ate, after crowd move `at`. */
   eaten?: { at: number; square: string; piece: string };
 }

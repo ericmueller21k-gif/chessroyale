@@ -29,6 +29,7 @@ import {
   sideToMove,
   type EngineLike,
 } from "../src/index.ts";
+import { brambleBattle } from "../src/bosses/bramble.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
 /**
@@ -61,7 +62,7 @@ function onPosition(r: MatchRunner, fen: string, bramble: Partial<BrambleState> 
   r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, material: materialOf(fen, boss.crowdSide === "w" ? "b" : "w"), ...powers, bramble: { ...boss.powers!.bramble!, ...bramble } } } };
 }
 /** The comb down, laid as the battle stands. */
-const combOn = (color: "light" | "dark", left = S.combTurns) => ({ comb: { color, at: 0, left, wiped: [] } });
+const combOn = (color: "light" | "dark", left: number = S.combTurns) => ({ comb: { color, at: 0, left, wiped: [] } });
 async function crowd(r: MatchRunner, move?: string) {
   r.deal();
   const fen = fenOf(r);
@@ -353,20 +354,90 @@ describe("his honeycomb: what it catches", () => {
     expect(kinds(held)).toEqual(["combEat"]);
   });
 
-  it("he may take a piece with his own move the turn it's caught, as any piece; from your next turn on it's safe from him until he eats it", async () => {
+  it("a sealed piece is safe from his own moves from the turn it's caught (the held pieces' rule), and he still eats it once he can", async () => {
     // (The rook on e8 looks at your king through the knight on e4: it can't be eaten.)
     const r = await on("4r1k1/8/8/8/8/2N5/PPP5/4K3 w - - 0 1", combOn("light"));
     await crowd(r, "c3e4");
-    expect(r.bossAllowed() ?? legalMoves(fenOf(r))).toContain("e8e4");
-    r.applyBossMove("g8h8");
-    await crowd(r, "a2a3");
-    expect(his(r).sealed).toBe("e4");
+    expect(legalMoves(fenOf(r))).toContain("e8e4");
     expect(r.bossAllowed()).not.toContain("e8e4");
-    const taken = await on("4r1k1/8/8/8/8/2N5/PPP5/4K3 w - - 0 1", combOn("light"));
-    await crowd(taken, "c3e4");
-    taken.applyBossMove("e8e4");
-    expect(his(taken).sealed).toBeNull();
-    expect(kinds(taken)).toEqual([]);
+    r.applyBossMove("g8h8");
+    await crowd(r, "e1d1");
+    expect(kinds(r)).toEqual(["combEat"]);
+  });
+
+  it("a sealed piece he can't eat is let go after 2 of your turns: free where it stands, his meter and his bubbles on again", async () => {
+    // (The knight on e5 keeps your rook on e1 off his king, which stays on the e-file.)
+    const r = await on("4k3/7p/8/8/6N1/8/P7/4R1K1 w - - 0 1", { ...combOn("dark"), since: -1e9 });
+    const rules = bossRules(r.boss)!;
+    await crowd(r, "g4e5");
+    expect(his(r).sealed).toBe("e5");
+    r.applyBossMove("h7h6");
+    expect(S.sealTurns).toBe(2);
+    await crowd(r, "a2a3");
+    expect(his(r)).toMatchObject({ sealed: "e5", waited: 1 });
+    expect(rules.ultimateRunning!(r.boss!.powers!, r.boss!.powers!.turn, BOSS_POWERS)).toBe(true);
+    r.applyBossMove("h6h5");
+    await crowd(r, "a3a4");
+    expect(kinds(r)).toEqual(["combDry"]);
+    expect(his(r)).toMatchObject({ sealed: null, waited: 0, comb: null });
+    expect(pieceAt(fenOf(r), "e5")).toEqual({ color: "w", type: "n" });
+    r.applyBossMove("h5h4");
+    expect((r.crowdAllowed() ?? legalMoves(fenOf(r))).some((m) => m.startsWith("e5"))).toBe(true);
+    expect(powerTurn(r.boss!, fenOf(r))).toBe(false);
+    expect(rules.ultimateRunning!(r.boss!.powers!, r.boss!.powers!.turn, BOSS_POWERS)).toBe(false);
+    // (His bubbles, once the quiet after an ultimate is over.)
+    let asked = false;
+    for (let i = 0; i < 4 && !asked; i++) {
+      await crowd(r, ["g1h1", "h1g1", "g1h1", "h1g1"][i]);
+      asked = !!r.balloonAsk();
+      if (!asked) r.applyBossMove(["e8d8", "d8e8", "e8d8", "d8e8"][i]!);
+    }
+    expect(asked).toBe(true);
+  });
+
+  it("with no move off it, the comb dries up before your turn, on any of its turns; with one, it stays", async () => {
+    // (The review's position: his bishop's check from b6, both answers on dark cells, 3 turns left.)
+    const r = await on("4k3/2b5/8/8/8/2P2N2/6PP/5RKR b - - 0 1", combOn("dark", 3));
+    r.applyBossMove("c7b6");
+    expect(legalMoves(fenOf(r)).every((m) => DARK.includes(m.slice(2, 4)))).toBe(true);
+    expect(kinds(r)).toEqual(["combDry"]);
+    expect(his(r).comb).toBeNull();
+    expect(r.combJob()).toBeNull();
+    expect(powerTurn(r.boss!, fenOf(r))).toBe(false);
+    const stays = await on("4k3/2b5/8/8/8/2P2N2/6PP/5RKR b - - 0 1", combOn("dark", 3));
+    stays.applyBossMove("c7d8");
+    expect(his(stays).comb).toMatchObject({ left: 3 });
+    // (Another boss's walls count: only the moves they leave you.)
+    const b = (stays as unknown as { battle: Parameters<typeof brambleBattle.clear>[0] }).battle;
+    brambleBattle.clear(b, () => ["f3d4", "h2h3"]);
+    expect(his(stays).comb).not.toBeNull();
+    brambleBattle.clear(b, () => ["f3d4"]);
+    expect(his(stays).comb).toBeNull();
+  });
+
+  it("on its later turns the engine looks again after his move: over combDryPawns to keep off it, it dries up as your turn begins", async () => {
+    expect(S.combDryPawns).toBe(3);
+    // (Moves onto the comb are worth 60%, moves off it `off`: about 5 and 1.8 pawns worse.)
+    const judge = (off: number): EngineLike => {
+      const all = (fen: string, only?: readonly string[]) => (only ?? legalMoves(fen)).map((move) => ({ move, expected: combSprung(fen, move, LIGHT) ? 0.6 : off })).sort((a, b) => b.expected - a.expected);
+      return { ...fakeEngine(), topMoves: async (fen, n) => all(fen).slice(0, n), topMovesAt: async (fen, n, _nodes, only) => all(fen, only).slice(0, n) };
+    };
+    for (const [engine, end] of [[judge(0.01), "dry"], [judge(0.2), undefined], [null, undefined]] as const) {
+      const b = battle({ engine: engine ?? undefined });
+      if (b.r.bossToMove()) b.r.applyBossMove(anyMove(b.r));
+      onPosition(b.r, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", combOn("light", 3), { ultAt: b.r.boss!.crowdMoves });
+      const at = b.r.boss!.crowdMoves;
+      b.r.state = { ...b.r.state, boss: { ...b.r.state.boss!, crowdMoves: at + 1 } };
+      const ask = b.r.hoopsAsk();
+      expect(ask).toMatchObject({ comb: true, cells: LIGHT });
+      const got = engine ? await b.r.tigerTurnEnd(fenOf(b.r), "a7a6", ask, null) : {};
+      expect(got.hoops).toBe(end);
+      // (It never holds his move up as a moment.)
+      expect(b.r.bossMoveMoment("a7a6", got.hoops)).toBe(0);
+      b.r.applyBossMove("a7a6", undefined, got);
+      expect(his(b.r).comb === null).toBe(end === "dry");
+      expect(kinds(b.r)).toEqual(end ? ["combDry"] : []);
+    }
   });
 
   it("a sealed piece is followed or let go when another power moves or removes it; the crowd as Black is caught the same way", async () => {
