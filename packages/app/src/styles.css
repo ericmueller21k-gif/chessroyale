@@ -9866,8 +9866,8 @@ body:has(.gk-command) > .dk-plus {
   font-size: 13px;
   color: #c7d2fe;
 }
-/* Home's card for a 50 v 50 you left after a cut (Eric, Dec 26: "This one doesn't need to be blue"): one of home's own cards, light or dark
-   with the page, with home's gold button. */
+/* Home's card for a 50 v 50 you left after a cut (Eric, Dec 26: "This one doesn't need to be blue"): one of home's own cards, white in light
+   mode, black and gold in dark, with home's gold button. */
 .reward-home {
   color: var(--fd-text);
   background: var(--fd-panel);
@@ -9892,6 +9892,16 @@ body:has(.gk-command) > .dk-plus {
 }
 .reward-home .reward-kept {
   color: var(--fd-sub);
+}
+/* (Dark mode: black and gold; Eric, Dec 27: "Color popup should depend on what your mode is".) */
+:root[data-theme="dark"] .reward-home {
+  background: #141210;
+}
+:root[data-theme="dark"] .reward-home .reward-title {
+  color: var(--fd-gold);
+}
+:root[data-theme="dark"] .reward-home :is(.reward-left, .reward-kept) {
+  color: #cfc8b8;
 }
 .reward-home .ff-button {
   font-family: "Archivo Black", system-ui, sans-serif;
