@@ -448,6 +448,7 @@
         "packages/app/src/characters/goose*.ts",
         "packages/app/src/characters/bunny*.ts",
         "packages/app/src/characters/baboon*.ts",
+        "packages/app/src/characters/snowman*.ts",
         "packages/app/src/champion-on.ts",
         "packages/app/src/champion-load.ts",
         "packages/app/public/sounds/god-king/**",
@@ -465,7 +466,7 @@
       ]
     },
     "Opening a champion (Dec 21; docs/areas/god-king.md)": {
-      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts"],
+      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts", "packages/app/src/characters/snowman.ts"],
       "specs": ["e2e/champion-open.spec.ts"]
     },
     "Power tips (docs/decisions/2026-11-24-power-tips.md: a tip replaces its boss's line for that moment, so every tipped boss's spec)": {
@@ -1283,7 +1284,7 @@
       "paths": [
         "packages/app/src/dungeon/holiday/abominable-snowman*",
         "packages/app/src/dungeon/holiday/SnowmanPowers.tsx",
-        "packages/app/src/dungeon/holiday/SnowmanTimeUp.tsx",
+        "packages/app/src/dungeon/holiday/SnowmanTimeUp.tsx", "packages/app/src/dungeon/holiday/SnowmanWon.tsx",
         "packages/app/src/dungeon/holiday/snowman-net.ts",
         "packages/chess/src/bosses/snowman.ts",
         "scripts/bake-dungeon-snowman.ts"

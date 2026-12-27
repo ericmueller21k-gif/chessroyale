@@ -5,7 +5,7 @@
  */
 import { CHROMAS, isChroma, type ChampionColors, type ChromaId } from "./crates.ts";
 import type { Rng } from "./rng.ts";
-import { SHOP } from "./settings.ts";
+import { SHOP, SNOWMAN_PRIZE } from "./settings.ts";
 import { shopPrice } from "./shop.ts";
 
 /** A champion (an app ChampionId) in one of his colors: what a buy gives. `noTrade`: never tradeable, as a free one (a bought one isn't marked). */
@@ -70,6 +70,12 @@ export function championOdds(owned: readonly ChampionCopy[] = [], roll: readonly
 /** Whether you may wear this: a champion you own in that chroma, or his own look once you own him in any. */
 export const ownsChampion = (owned: readonly ChampionCopy[], champion: string, chroma: ChromaId | null): boolean =>
   chroma ? has(owned, champion, chroma) : owned.some((o) => o.champion === champion);
+
+/**
+ * Whether a list of champions shows this one to an account: one that's a prize (SNOWMAN_PRIZE.champion) only to an account that has him in
+ * any color, and to an admin, so nobody is told of him before they win him.
+ */
+export const championShown = (owned: readonly ChampionCopy[], champion: string, admin = false): boolean => champion !== SNOWMAN_PRIZE.champion || admin || ownsChampion(owned, champion, null);
 
 /**
  * Whether a champion you own may be traded (trades.ts has no champions yet: anything that ever moves one between accounts asks this first).

@@ -172,3 +172,19 @@ test("an admin grants themselves 100 crate keys at once in the Crates tab", { ta
   await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("100");
   await expect(crates.locator('.series-crate-row[data-crate="winter-1"] .crate-lock')).toHaveCount(0);
 });
+
+test("an admin gives themselves the Abominable Snowman as a champion in the Crates tab: he comes out as a win brings him, and a second tap gives the same one (Dec 27)", { tag: "@phone-only" }, async ({ page }) => {
+  await asServerAdmin(page);
+  await page.goto("/shop?crates");
+  const button = page.getByRole("region", { name: "Admin test grants" }).getByRole("button", { name: "Snowman champion" });
+  const opening = page.getByTestId("champion-open");
+  const colors: (string | null)[] = [];
+  for (let i = 0; i < 2; i++) {
+    await button.click();
+    await expect(opening).toHaveAttribute("data-champion", "abominable-snowman", { timeout: 20_000 });
+    colors.push(await opening.getAttribute("data-chroma"));
+    await page.getByTestId("champion-open-done").click({ timeout: 20_000 });
+    await expect(opening).toHaveCount(0);
+  }
+  expect(colors[0]).toBe(colors[1]);
+});

@@ -162,8 +162,10 @@ export const opKeys = {
    * boss), once per account ever. The op itself is the wall's state: broken once it's in.
    */
   snowmanWall: ((a) => `snowman-wall:${a}`) as OpKey,
-  /** The golden present behind him (snowman-quest.ts grantGoldenPresent): a boss crate of each live boss, once per account ever. */
+  /** The golden present behind him (snowman-quest.ts grantGoldenPresent): a boss crate of each live boss, and him as a champion, once per account ever. */
   goldenPresent: ((a) => `golden-present:${a}`) as OpKey,
+  /** The Abominable Snowman as a champion, an admin's test grant to their own account (Dec 27; snowman-quest.ts giveSnowmanTest): once each. */
+  snowmanTest: ((a) => `snowman-test:${a}`) as OpKey,
   /** The Welcome Champion Capsule given, and opened (Dec 21; champion-capsule.ts): each once per account ever. */
   capsule: ((a) => `capsule:${a}`) as OpKey,
   capsuleOpen: ((a) => `capsule-open:${a}`) as OpKey,

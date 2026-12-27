@@ -64,7 +64,9 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
   (`pickableBossCrates`), unopened, once per account ever (`opKeys.goldenPresent`). A flagged win is held for a person exactly as Santa's
   crate is (`snowman_prize_holds`, source "snowman": `santa-match.ts` `settleWin`, `PrizeKind`). The fair-play case page has its card
   ("Grant the golden present", "Close without the present"). The present's card in the maze says where its crates are (`presentLine`). Running through the maze (Dec 26) there's no present, so the message after beating him says it.
-- **GET `/api/dungeon/snowman`**: `{ wall, cost, have, taken?, prize, signedIn }` (`cost`: 5; `have`: boss tokens held; `taken`: what the
+- **Him as a champion** (Eric, Dec 27; [2026-12-27-snowman-champion.md](../decisions/2026-12-27-snowman-champion.md); core `SNOWMAN_PRIZE.champion`): in the present's own op, after the crates, in a random color the account doesn't have (`rollChampion`), `no_trade`. A hold holds both.
+  After the present's words the champions' opening plays over the maze (`dungeon/holiday/SnowmanWon.tsx`), until POST `/api/dungeon/snowman/shown` keeps that it was watched (`snowman_champion_shown`). `questAfterWin` asks again until the win is settled, so the words are the settled ones. Admins: "Snowman champion" in the Crates tab's test grants, once an account (`giveSnowmanTest`).
+- **GET `/api/dungeon/snowman`**: `{ wall, cost, have, taken?, prize, champion?, signedIn }` (`cost`: 5; `have`: boss tokens held; `taken`: what the
   break took, once broken), asked each time the maze shows.
 - **POST `/api/dungeon/snowman/wall`**: `{ wall: "broken", taken }`; 409 with `have` under 5; 401 with no account (a guest can't break it).
   Once it's broken, it answers what the break took, read alone, with no ledger write.
