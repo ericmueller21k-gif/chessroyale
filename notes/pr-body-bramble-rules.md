@@ -1,0 +1,30 @@
+# Bramble's rules, server, sim and tests (not playable yet)
+
+Eric's honey bear. `kit: null`, so no player meets him until his art (`claude/bear-boss`) is wired. Nothing changes for players in this PR.
+
+**Honey bubbles.** One a minute of battle time. At the end of his next turn it pops or lands as his piece. 20% land, at most 3 a battle: a pawn until one has landed, then 80 / 7.5 / 7.5 / 5 pawn, knight, bishop, rook. Babur's landing guards apply, and no message tells a player or the host what a bubble will do.
+
+**The Honeycomb.** From the rage meter, warned a turn ahead. He lays it over 18 squares of b2 to g7, then his move shows. The first of your pieces to move onto it is sealed and eaten before his move. If that would leave a position no game can have, it stays sealed until he can eat it. Your king wipes the cell he steps on. With nothing caught it dries up after 4 of your turns. You always have a move off it that costs you at most 1 pawn.
+
+**The judge.** Scores, bots, hints and the God King's move count a caught piece as gone. The God King never plays onto the comb.
+
+**Protocol.** Score jobs and prefetch plans get an optional `comb`, the `hoops` ask an optional `comb`, and the boss view an optional `bramble`. An older app ignores them.
+
+**The sim misses the brief's range.** Crowd score 0.06 in 41 moves (asked: 0.08 to 0.55, 33 to 57 moves). Three runs together, 96 battles: 0.04 (± 0.01). Without his powers: 0.14 (± 0.05). Birdie and Chandy shipped at 0.02. Bubbles are worth 1.56 pawns a battle, worked out from the sim's battles. Details: `docs/decisions/2026-12-27-bramble-rules.md`.
+
+**Sim tool.** `{"stockfish": true}` in `boss-sim.ts` plays the boss as Stockfish at his rating. Since Dec 23 a sim without it plays the easy stand-in, so its scores can't be compared with older runs.
+
+## Checks changed (old → new)
+- `several-bosses.test.ts`: `addsPieces` list of five → six, with `bramble`, and a reading for him.
+- `several-bosses.test.ts`, floors of three: battles of 30 moves → 40. Bramble took the spare slot Ginger had on a second floor, and on her own floor her ultimate comes after move 30.
+- `boss-kit.test.ts`: the hand-written sum of his turn's hold gains `brambleTurnMs`.
+- `boss-kit-parity-lib.ts`: a comment only. No check removed.
+
+## Tests
+New: `bramble.test.ts` (21), `bramble-lobby.test.ts` (2). Green here: typecheck, those two, the boss kit, the parity test, several bosses, Babur, Chandy, the Stranger, all of `packages/core`, and the app's handbook, banner and power-word tests. Not run: e2e.
+
+**Lane:** boss. The impact map suggests full, because `protocol.ts` changed (optional fields only).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRvqMd3Gw5ZKW4dRswL
