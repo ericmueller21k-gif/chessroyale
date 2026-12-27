@@ -51,3 +51,6 @@ The pages must show no blank for these. Don't ask him about them again until the
 - **Contact's postal address and phone** (some Canadian provinces' online sale rules): dropped before launch, Dec 2.
 - Dec 25 (19:16Z): **Turnstile is ON** on the live site. Eric had first pasted the names as the values (our page never said Cloudflare makes the two codes;
   it does now). Both are saved as Secrets, which works. Ticked. Still to prove: one real sign-up or emailed code getting through.
+- Dec 27, 05:30Z: his setup page has these ticked by him: spending alerts, support@ test email, business bank account, Stripe activated, the public pages' Bypass, the live webhook, the last test payment. NOT ticked: Stripe's live-mode settings, the live keys.
+  Checked from here: the test payment is in the records (Dec 25 06:30Z, test mode, paid, 6,550 coins). The public pages are NOT open: /terms, /privacy, /refunds, /prices and /contact still send a visitor to the Access sign-in (302), so the Bypass app isn't working. The webhook path is open. The rest can't be seen from here.
+  Before the live keys go in: clear the test sales first (he tells me).
