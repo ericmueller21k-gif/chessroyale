@@ -13,6 +13,7 @@ import { ResultsScreen } from "../../screens/Results.tsx";
 import { VoteScreen } from "../../screens/Vote.tsx";
 import type { Step, TutorialPart } from "../types.ts";
 import { CrowdDemo, LAST_MOVE, whiteMove } from "./demo.ts";
+import { RankExample } from "./RankExample.tsx";
 import "./crowd.css";
 
 /**
@@ -124,7 +125,10 @@ const steps: Step<CrowdDemo>[] = [
   { id: "won", say: say("won", "wonLimit"), light: "board", vars: (d) => ({ limit: d.settings.crowdMoveLimit! }) },
   { id: "podium", before: async (d) => { await d.finish(); bringPodium(); }, say: say("podium"), light: "podium" },
   { id: "xp", before: () => bringUp("xp"), say: say("xp"), light: "xp", vars: () => ({ every: XP.levelRewardEvery }) },
-  { id: "rank", before: () => bringUp("rp"), say: say("rank", "rankPractice"), light: "rp" },
+  { id: "rank", before: () => bringUp("rp"), say: say("rank"), light: "rp" },
+  { id: "rank-lost", before: (d) => d.openExample(true), say: say("rankLost"), light: "rank-ex" },
+  { id: "rank-won", say: say("rankWon"), light: "rank-ex-w", clear: ["rank-ex"], vars: (d) => ({ name: d.rankExample.at(-1)!.player.name }) },
+  { id: "rank-practice", before: (d) => (d.openExample(false), bringUp("rp")), say: say("rankPractice"), light: "rp" },
 ];
 
 const noop = () => undefined;
@@ -179,6 +183,7 @@ function View({ demo }: { demo: CrowdDemo }) {
         </div>
       )}
       {demo.listOpen && !wide && createPortal(<div class="crowd-tut-list"><LeaderboardSheet match={demo} onClose={noop} /></div>, document.body)}
+      {demo.exampleOpen && <RankExample demo={demo} />}
     </GameFrame>
   );
 }

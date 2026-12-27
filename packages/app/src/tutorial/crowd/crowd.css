@@ -30,3 +30,80 @@
 .crowd-tut-list .tower-sheet {
   max-height: calc(100dvh - 180px);
 }
+/* The rank's example over the end screen: a sheet as the whole list's, two teams of rows. At a phone's foot, his box over it. */
+.crowd-ex {
+  /* (Over the end page's column, beside a computer's side menu.) */
+  left: var(--gm-menu, 0px);
+}
+.crowd-ex .tower-sheet {
+  padding-inline: 14px;
+}
+.crowd-ex .tower-sheet-head {
+  padding: 4px 0 6px;
+  font-size: 17px;
+}
+.crowd-ex-tag {
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 800;
+}
+.crowd-ex-team {
+  padding: 6px 10px 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+}
+.crowd-ex-team + .crowd-ex-team {
+  margin-top: 8px;
+}
+.crowd-ex-team h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.crowd-ex-row {
+  display: grid;
+  grid-template-columns: 42px 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+}
+.crowd-ex-row + .crowd-ex-row {
+  border-top: 1px solid var(--line);
+}
+.crowd-ex-place {
+  font-size: 17px;
+  font-weight: 900;
+}
+.crowd-ex-pawn {
+  width: 38px;
+  height: 38px;
+}
+.crowd-ex-pawn svg {
+  width: 100%;
+  height: 100%;
+}
+.crowd-ex-who {
+  display: grid;
+  justify-items: start;
+  font-size: 15px;
+  font-weight: 700;
+}
+.crowd-ex-who .muted {
+  font-size: 12px;
+  font-weight: 400;
+}
+.crowd-ex-row > strong {
+  font-size: 19px;
+  font-weight: 900;
+  color: var(--good);
+  white-space: nowrap;
+}
+.crowd-ex-row > strong.down {
+  color: var(--bad);
+}
