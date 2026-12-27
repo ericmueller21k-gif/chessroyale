@@ -23,9 +23,9 @@ Each finished tutorial gives one free crate, once per account and tutorial, ever
 - `tutorial-progress.test.ts`: only the fifth finish waits for the server → every one does with crates on; the old check runs with them off.
 - `tutorial-walk.ts` (helper): also taps a crate's button. `account-hunt-lib.ts`: also opens tutorial crates.
 
-**Tests:** new `tutorial-crate.test.ts` (core, server), `tutorial-crates.test.ts` (app), `tutorial-crates.spec.ts`. Full lane: please add `full-e2e`.
+**Tests:** new `tutorial-crate.test.ts` (core, server), `tutorial-crates.test.ts` (app), `tutorial-crates.spec.ts`. Full lane, with an independent review.
 Stills: branch `stills/tutorial-crates`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRtPgxwntCTeaeKiqLb
+https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
