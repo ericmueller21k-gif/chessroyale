@@ -104,7 +104,7 @@ describe("the 50 v 50's tutorial", () => {
       ["Tempo Tess", "w", 91, CROWD_SETTINGS.crowdCuts![0]!.after, -16],
     ]);
     expect(said.filter((s) => s.step.startsWith("rank")).map((s) => s.text)).toEqual([
-      "Your rank comes from how well you pick and how long you last, compared with everybody else.",
+      "Your rank comes from how well you pick and how long you last, so you can gain points even when your team loses.",
       "These three on Black lost the game, but they all gained points because they picked well.",
       "Tempo Tess was on the winning team, but got cut early and lost points.",
       "This game was only practice, so it doesn't change your XP or your rank.",

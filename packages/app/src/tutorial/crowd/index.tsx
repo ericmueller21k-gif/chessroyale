@@ -126,7 +126,7 @@ const steps: Step<CrowdDemo>[] = [
   { id: "podium", before: async (d) => { await d.finish(); bringPodium(); }, say: say("podium"), light: "podium" },
   { id: "xp", before: () => bringUp("xp"), say: say("xp"), light: "xp", vars: () => ({ every: XP.levelRewardEvery }) },
   { id: "rank", before: () => bringUp("rp"), say: say("rank"), light: "rp" },
-  { id: "rank-lost", before: (d) => d.openExample(true), say: say("rankLost"), light: "rank-ex" },
+  { id: "rank-lost", before: (d) => d.openExample(true), say: say("rankLost"), light: "rank-ex-b", clear: ["rank-ex"] },
   { id: "rank-won", say: say("rankWon"), light: "rank-ex-w", clear: ["rank-ex"], vars: (d) => ({ name: d.rankExample.at(-1)!.player.name }) },
   { id: "rank-practice", before: (d) => (d.openExample(false), bringUp("rp")), say: say("rankPractice"), light: "rp" },
 ];
