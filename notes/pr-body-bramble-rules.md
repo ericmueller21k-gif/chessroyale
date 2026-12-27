@@ -4,7 +4,7 @@ Eric's honey bear. `kit: null`, so no player meets him until his art (`claude/be
 
 **Honey bubbles.** One a minute of battle time. At the end of his next turn it pops or lands as his piece. 20% land, at most 3 a battle: a pawn until one has landed, then 80 / 7.5 / 7.5 / 5 pawn, knight, bishop, rook. Babur's landing guards apply, and no message tells a player or the host what a bubble will do.
 
-**The Honeycomb.** From the rage meter, warned a turn ahead. He lays it over 18 squares of b2 to g7, then his move shows. The first of your pieces to move onto it is sealed and eaten before his move. If that would leave a position no game can have, it stays sealed until he can eat it. Your king wipes the cell he steps on. With nothing caught it dries up after 4 of your turns. You always have a move off it that costs you at most 1 pawn.
+**The Honeycomb.** From the rage meter, warned a turn ahead. He lays it over 18 squares of b2 to g7, then his move shows. The first of your pieces to move onto it is sealed and eaten before his move. If that would leave a position no game can have, it stays sealed until he can eat it, and from your next turn on his own moves can't take it. Your king wipes the cell he steps on. With nothing caught it dries up after 4 of your turns. You always have a move off it that costs you at most 1 pawn.
 
 **The judge.** Scores, bots, hints and the God King's move count a caught piece as gone. The God King never plays onto the comb.
 
@@ -18,10 +18,11 @@ Eric's honey bear. `kit: null`, so no player meets him until his art (`claude/be
 - `several-bosses.test.ts`: `addsPieces` list of five → six, with `bramble`, and a reading for him.
 - `several-bosses.test.ts`, floors of three: battles of 30 moves → 40. Bramble took the spare slot Ginger had on a second floor, and on her own floor her ultimate comes after move 30.
 - `boss-kit.test.ts`: the hand-written sum of his turn's hold gains `brambleTurnMs`.
+- `king-save-altered.test.ts`: every boss with powers audited → Bramble too. The save sits out over a comb, a sealed piece and a bubble just landed, and six battles play it through. Its `play` helper can now play a sound move. No fix was needed.
 - `boss-kit-parity-lib.ts`: a comment only. No check removed.
 
 ## Tests
-New: `bramble.test.ts` (21), `bramble-lobby.test.ts` (2). Green here: typecheck, those two, the boss kit, the parity test, several bosses, Babur, Chandy, the Stranger, all of `packages/core`, and the app's handbook, banner and power-word tests. Not run: e2e.
+New: `bramble.test.ts` (22), `bramble-lobby.test.ts` (2). Green here: typecheck, and all of `packages/chess`, `packages/server`, `packages/app` and `packages/core`. Not run: e2e.
 
 **Lane:** boss. The impact map suggests full, because `protocol.ts` changed (optional fields only).
 
