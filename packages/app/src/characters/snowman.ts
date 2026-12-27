@@ -376,6 +376,6 @@ export const SNOWMAN: Character = {
 };
 
 /** Where his snowballs leave from, from the top left of his square, in squares: thrown, and off the top of the one wound up by his ear (KING_TIP). */
-export const SNOWMAN_TIP = { point: [LET_GO[0] / SIZE, LET_GO[1] / SIZE], raised: [EAR[0] / SIZE, (EAR[1] - BIG - 1) / SIZE] } as const;
+export const SNOWMAN_TIP = { point: [LET_GO[0] / SIZE, LET_GO[1] / SIZE], raised: [EAR[0] / SIZE, (EAR[1] - BIG - 2) / SIZE] } as const;
 /** The part of him his banners show. */
 export const SNOWMAN_PORTRAIT = { x: OX + 3, y: OY, w: 50, h: 37 } as const;
