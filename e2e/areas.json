@@ -648,6 +648,10 @@
       ],
       "specs": ["e2e/folio.spec.ts", "e2e/king-attack.spec.ts"]
     },
+    "Bramble (bramble)": {
+      "paths": ["packages/chess/src/bosses/bramble.ts"],
+      "specs": ["e2e/tiger.spec.ts"]
+    },
     "The circus tiger (tiger)": {
       "paths": [
         "packages/chess/src/bosses/tiger.ts",

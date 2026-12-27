@@ -243,7 +243,8 @@ export interface Settings {
   /**
    * Test switches, solo (with ?boss=tiger; docs/decisions/2026-10-23-tiger-rules.md): ?balloon=<pawn|knight|bishop|rook|queen|fakequeen>,
    * every balloon of the circus tiger's that shape (never a dud, but the fake queen, which always pops); ?stage=N (1 to 4),
-   * every balloon goes on N stages blown already (4: ready at once, so it lands or pops at the end of that same turn).
+   * every balloon goes on N stages blown already (4: ready at once, so it lands or pops at the end of that same turn);
+   * with ?boss=bramble, any stage has a honey bubble waiting at every turn.
    */
   bossBalloonTest?: "pawn" | "knight" | "bishop" | "rook" | "queen" | "fakequeen";
   bossStageTest?: number;
@@ -1836,7 +1837,7 @@ export const BATTLE_TOWER = {
    * Watering still comes but every seed that would grow a piece comes up as nothing (the director's call: Eric named the hippo).
    * Each boss's own code reads `noAdd`. docs/decisions/2026-11-20-tower-primary-boss.md.
    */
-  addsPieces: ["tiger", "gardener", "timber", "zebra", "sawyer"] as readonly string[],
+  addsPieces: ["tiger", "gardener", "timber", "zebra", "sawyer", "bramble"] as readonly string[],
   apart: [["hollow", "smudgy"], ["smudgy", "alfil"], ["alfil", "grex"], ["dash", "smudgy"]] as readonly (readonly [string, string])[],
   maxBosses: 3,
 } as const;
@@ -2134,7 +2135,7 @@ export const BOSS_POWERS = {
    * the time"): the raid sim at 2.3 saw both in 25 of 40 battles (reports/boss-sim/raid-stranger-storm.jsonl; his Frostfire's strike holds
    * the warning, first storm at turn 12, the second at 23, battles of 29 moves), so 2.5 by estimate for about 70%.
    */
-  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5, "abominable-snowman": 1.5 } as Readonly<Record<string, number>>,
+  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5, "abominable-snowman": 1.5, bramble: 1 } as Readonly<Record<string, number>>,
   /**
    * The Hidden Boss's ultimate, the bullet clock (Eric, Oct 14: "Meter builds starting turn 1, about 7 turns in he says
    * something about how you're thinking too much and to just play pure chess etc, true to him, then for the rest of phase 1
@@ -3044,6 +3045,24 @@ export const BOSS_POWERS = {
    * the server's lobby, docs/decisions/2026-12-21-snowman-clock.md), not sim-tested: about nine snowballs and one or two avalanches.
    */
   snowman: { snowballEvery: 3, avalancheMax: 2 },
+  /**
+   * Bramble (bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md). **Honey bubbles:** one every `honeyEverySec` of battle time;
+   * `landPct` percent of them land, at most `landMax` a battle, the rest pop. A bubble's shape by `honeyOdds` (percent), a pawn until the
+   * first has landed. **The honeycomb:** it lasts `combTurns` of your turns. It's laid only where your best move off it, searched at
+   * `combNodes`, costs you at most `combLossPawns` against your best move of all. The judge weighs an eaten piece at `combPawnLogit`
+   * log-odds a pawn, and always scores the `combSafe` moves off the comb that look best by a quick exchange check.
+   */
+  bramble: {
+    honeyEverySec: 60,
+    landPct: 12.5,
+    landMax: 3,
+    honeyOdds: { p: 80, n: 7.5, b: 7.5, r: 5 } as Readonly<Record<"p" | "n" | "b" | "r", number>>,
+    combTurns: 4,
+    combNodes: 60_000,
+    combLossPawns: 1,
+    combPawnLogit: 1,
+    combSafe: 4,
+  },
   /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).
    * - **The locks** (L1-L6): none before his first capture; on that move and his next capture (`teachCaptures` 2; Eric, Nov 18) the

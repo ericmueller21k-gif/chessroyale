@@ -51,7 +51,7 @@ export const MAX_MOVES = 14;
  */
 export const KIT_SEEDS_WAITING = 10;
 /**
- * The circus tiger's balloons go on fully blown (the ?stage=4 test switch; other bosses never read it): they blow up on
+ * The circus tiger's balloons go on fully blown (the ?stage=4 test switch, which also keeps a bubble of Bramble's waiting): they blow up on
  * the server's clock online and on none in this solo copy, so both paths land or pop the same balloons on the same turns.
  */
 export const KIT_BALLOON_STAGE = 4;

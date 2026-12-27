@@ -12,7 +12,7 @@ import { DEFAULT_SETTINGS, botChoose, botLeanFor, mulberry32, type CrowdBotSprea
 import { applyMove, legalMoves, sideToMove } from "./rules.ts";
 import type { MoveScore } from "./uci.ts";
 import { applyRecheck, recheckAnchor, recheckTargets, repliesFrom, type EngineLike, type RecheckSettings } from "./runner.ts";
-import { allowedSearch, fireEscapes, fireRanked, jobAllows, judgeCandidates, judgeTop, racePulls, raceRanked, swapIn, swapScores, trainEscapes, trainRanked, type CarrotRace } from "./boss-powers.ts";
+import { allowedSearch, combRanked, combSafeMoves, fireEscapes, fireRanked, jobAllows, judgeCandidates, judgeTop, racePulls, raceRanked, swapIn, swapScores, trainEscapes, trainRanked, type CarrotRace } from "./boss-powers.ts";
 
 /** The lobby's rules for the bots' picks (so every judge picks for them exactly as the lobby would). */
 export interface JudgeRules {
@@ -66,6 +66,11 @@ export interface JudgeJob {
    * offered to the bots, and the bots count a piece left there as gone (trainRanked); the lobby's runner does the scoring.
    */
   train?: string;
+  /**
+   * Boss battle, Bramble's honeycomb (an older app ignores it): its cells. A piece moved onto one is scored as gone, and the best moves
+   * off them are always scored (combSafeMoves, combRanked).
+   */
+  comb?: string[];
   /** The device re-checks the job's close calls itself, with these settings, `priority` moves first (deep checks, or `again`). */
   recheck?: RecheckSettings;
   /**
@@ -173,28 +178,28 @@ export async function runQuickJob(engine: EngineLike, job: JudgeJob, top?: Promi
 /**
  * The moves a job scores whatever the engine's top moves are: Grex's fire, the moves that take a piece off a tile ablaze;
  * Chub & Chirp's Carrot Patch, the moves that pull a carrot; Birdie's train, the moves of its warned piece (so saving the piece, or
- * pulling one, is always on the table).
+ * pulling one, is always on the table); Bramble's honeycomb, the best moves off it.
  */
-export function jobEscapes(job: Pick<JudgeJob, "fen" | "burn" | "race" | "train" | "allowed" | "barred">): string[] {
+export function jobEscapes(job: Pick<JudgeJob, "fen" | "burn" | "race" | "train" | "comb" | "allowed" | "barred">): string[] {
   const fire = job.burn?.length ? fireEscapes(job.fen, job.burn) : [];
   const race = job.race ? racePulls(job.fen, job.race) : [];
-  return [...new Set([...fire, ...race, ...trainEscapes(job.fen, job.train)])].filter((m) => jobAllows(job, m));
+  return [...new Set([...fire, ...race, ...trainEscapes(job.fen, job.train), ...combSafeMoves(job.fen, job.comb)])].filter((m) => jobAllows(job, m));
 }
 
-/** The moves a job's bots may pick besides the engine's top moves (scored first): the Carrot Patch's pulls; the train's warned piece's moves. */
-export function jobOffers(job: Pick<JudgeJob, "fen" | "race" | "train" | "allowed" | "barred">): string[] {
+/** The moves a job's bots may pick besides the engine's top moves (scored first): the Carrot Patch's pulls; the train's warned piece's moves; the best off Bramble's honeycomb. */
+export function jobOffers(job: Pick<JudgeJob, "fen" | "race" | "train" | "comb" | "allowed" | "barred">): string[] {
   const race = job.race ? racePulls(job.fen, job.race) : [];
   const train = trainEscapes(job.fen, job.train);
-  return [...new Set([...race, ...train])].filter((m) => jobAllows(job, m));
+  return [...new Set([...race, ...train, ...combSafeMoves(job.fen, job.comb)])].filter((m) => jobAllows(job, m));
 }
 
 /**
  * Top moves as a job's bots see them: the Saw Swap's moves scored after it (`swap`: swapScores), Grex's fire (a piece left on a tile
- * ablaze is gone), Birdie's train (a piece left on its warned square is gone, its king the battle), the Carrot Patch's race counted;
+ * ablaze is gone), Birdie's train (a piece left on its warned square is gone, its king the battle), Bramble's honeycomb (a piece moved onto it is gone), the Carrot Patch's race counted;
  * best first.
  */
-export function jobRanked(job: Pick<JudgeJob, "fen" | "burn" | "race" | "train">, top: readonly MoveScore[], swap?: readonly MoveScore[]): MoveScore[] {
-  const fire = trainRanked(fireRanked(swapIn(top, swap), job.fen, job.burn ?? [], sideToMove(job.fen)), job.fen, job.train, sideToMove(job.fen));
+export function jobRanked(job: Pick<JudgeJob, "fen" | "burn" | "race" | "train" | "comb">, top: readonly MoveScore[], swap?: readonly MoveScore[]): MoveScore[] {
+  const fire = combRanked(trainRanked(fireRanked(swapIn(top, swap), job.fen, job.burn ?? [], sideToMove(job.fen)), job.fen, job.train, sideToMove(job.fen)), job.fen, job.comb);
   return job.race ? raceRanked(fire, job.fen, job.race) : fire;
 }
 

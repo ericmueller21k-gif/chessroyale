@@ -712,13 +712,14 @@ describe("several bosses: one primary for the powers that add pieces (BATTLE_TOW
     if (b.id === "zebra") return (p.zebra?.drops ?? 0) > 0;
     if (b.id === "sawyer") return !!p.split?.square;
     if (b.id === "gardener") return (p.garden?.water?.rolled ?? []).some(grows);
+    if (b.id === "bramble") return (p.bramble?.sent ?? 0) > 0;
     throw new Error(`no reading for ${b.id}: a boss added to BATTLE_TOWER.addsPieces needs one here`);
   };
   // (Every power early: Babur's balloons ready as they go on, ten seeds at each of Puddles' waterings, the admins' trigger from turn 2.)
   const fast: Partial<Settings> = { bossStageTest: 4, bossSeedTest: 10 };
 
   it("the deal: on a tower floor only the first listed boss in turn order keeps it (not the first boss), whoever else is there; one listed, a lone floor or off the tower: none off; a restored battle keeps it", () => {
-    expect(BATTLE_TOWER.addsPieces).toEqual(["tiger", "gardener", "timber", "zebra", "sawyer"]);
+    expect(BATTLE_TOWER.addsPieces).toEqual(["tiger", "gardener", "timber", "zebra", "sawyer", "bramble"]);
     const offOf = (r: MatchRunner) => r.sideBosses().map((b) => `${b.id}:${!!b.powers!.noAdd}`);
     expect(offOf(runner(["moo", "zebra", "tiger"], "", 5, { towerFloor: 3 }))).toEqual(["moo:false", "zebra:false", "tiger:true"]);
     expect(offOf(runner(["sawyer", "gardener", "timber"], "", 5, { towerFloor: 4 }))).toEqual(["sawyer:false", "gardener:true", "timber:true"]);
