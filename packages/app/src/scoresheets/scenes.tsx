@@ -5,6 +5,7 @@
  */
 import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
 import type { EtchingView, ForgeView } from "../account.ts";
+import { FreeCrate } from "../tutorial/crate/FreeCrate.tsx";
 import { CrateOpening, ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
 import { QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { ItemForgerDone } from "./ItemForger.tsx";
@@ -123,3 +124,5 @@ export function BonusOpeningScene() {
   const roll = { ...opened("bo1", "magician-staff", "red", 11), opened: { crate: "boss-tiger", ...opened("bo2", "magician-cape", "blue", 12, true) } };
   return <CrateOpening crate={crateDef("beta-001")!} force={{}} opener={() => Promise.resolve(roll)} onClose={noop} />;
 }
+/** Scene `free-crate` (Dec 27): a finished tutorial's free crate from its start, the longest boss crate's name. */
+export const FreeCrateScene = () => <FreeCrate part="duel" onDone={noop} scene={{ crate: "boss-gingerbread", ...opened("fc1", "magician-staff", "red", 11) }} />;

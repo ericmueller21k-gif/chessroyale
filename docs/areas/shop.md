@@ -275,7 +275,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Welcome Crate or the champion capsule, which roll none either; not an admins-first boss's crate, except for admins). The server rolls the
   crate, its item and that item's etching in the open's one ledger op (`bonusOpening`: two item legs), so both items are in the locker at once, a retry answers the same
   two (`openedItem`), and no crate or key is ever held. A bonus never rolls another. **Shown:** `BONUS.afterCardMs` after the first item's
-  card, "BONUS!" with the crate over it (`BonusStage`, no button), then `CrateOpening` plays again with that crate; the end card has a tile
+  card, "BONUS!" with the crate over it (`BonusStage`, no button; nothing of it shows until its picture, the fonts, the light's masks and its sound are
+  ready, then card and beam start in the same frame: [Dec 27](../decisions/2026-12-27-tutorial-crate-start.md)), then `CrateOpening` plays again with that crate; the end card has a tile
   for each item. Before "BONUS!", Wear wears the item, and Done and Open another bring the bonus at once. An opening left part way
   comes back to the end card with both.
   **Shown once, taken once (Dec 24):** a reveal that came back after a reload is cleared as it closes, so the next Open opens the next
@@ -609,7 +610,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   light masks are made in the app's first idle moment (Dec 2, [2026-12-02-crate-open-start.md](../decisions/2026-12-02-crate-open-start.md)). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
   column's width and height, at most 1.5× (Nov 25, Eric: "on the desktop, the present is too small"); the phone's is as it was (scaled
   down only on a short window). The stage's middle line (the strip's, `STAGE_FOCUS`) stands on the layer's middle, its top under the title and the box's foot
-  inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
+  inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds, the fonts, the light's masks and its rides' drawings (`stripRides`, at most `PICTURE_WAIT_MS`, 10 s), then shows and
   holds still `CRATE_OPEN.stillMs` (400 ms, the same every opening: Dec 2, Eric's "consistent feel"), then pulls back
   `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
   cubic slowdown, a blurred copy fading as it slows, and stops just past the winning tile's near edge, runs a few pixels over and settles.

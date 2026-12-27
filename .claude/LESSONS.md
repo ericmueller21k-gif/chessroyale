@@ -92,6 +92,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A page left under a layer doesn't draw again when the layer comes up or its answer lands: memoize the part that doesn't change.
   - Read sizes before making animations: a paused animation with a delay (`fill: both`) already holds its first keyframe.
   - An element's CSS is its animation's first frame, or it changes as the animation is made after the first paint.
+- **A beam that stood without its card** (Dec 27, [story](../docs/history/lessons.md#the-beam-that-stood-without-its-card-dec-27-2026)):
+  - Things that only make sense together (a light and what hides its foot) start in the same frame and move by `transform` and `opacity` alone:
+    an animation of `visibility` waits for a busy page while the others go on. Show the group only once all of it is decoded and ready.
 
 ## Measure what's on screen; don't trust a screenshot
 

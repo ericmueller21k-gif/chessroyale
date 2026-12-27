@@ -2458,12 +2458,14 @@ export function warmChampionOpen(names: readonly string[], id: ChampionId, capMs
  * Resolves once the opening's first sounds (the whirr, the flaps, the rest) are made, or after `capMs` (a slow worker), whichever is
  * first; at once without sound. The strip waits on it with the server's answer, so none of them is made on its frames.
  */
-export function crateSoundsReady(capMs: number): Promise<void> {
+export function crateSoundsReady(capMs: number, bonus = false): Promise<void> {
   const t0 = nowMs();
+  const all: BossSound[] = CRATE_SOUNDS.map((n) => ["crate", n]);
+  if (bonus) all.push(["godKing", "start"]);
   return new Promise((done) => {
     const look = () => {
       const c = ctx;
-      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || CRATE_SOUNDS.every((n) => cached(["crate", n], c.sampleRate))) done();
+      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || all.every((s) => cached(s, c.sampleRate))) done();
       else setTimeout(look, 40);
     };
     look();
