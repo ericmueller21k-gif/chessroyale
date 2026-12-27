@@ -16,7 +16,7 @@ A gentle, polite, slow-talking bear who's always a little hungry. Sweet as can b
 - ultimateWarn (a turn ahead): "Do you smell honey? I smell honey." / "I'm getting very hungry…" / "That growl was my belly. Excuse me."
 - ultimate (the comb laid): "Watch your step. It's very sticky." / "That's a lot of honey. Please stay off it." / "Look, but don't touch. I mean it." / "All of that is my honey. Walk around it."
 - caught: "MY HONEY!" / "MINE!" / "WHO TOUCHED IT?"
-- sorry: "Oh my. Did I do that?" / "Excuse me. I get that way about honey." / "…Anyway. Whose move is it?"
+- sorry: "Oh no. Did I do that?" / "Excuse me. I get that way about honey." / "…Anyway. Whose move is it?"
 - dryUp: "Nobody touched it? How polite." / "It dried up. What a waste of honey." / "Aw. I was hoping somebody would slip."
 - cheer (a bubble landed): "It held! It held!" / "A real one! Look at it!" / "Fresh from the jar."
 - bigCheer (a rook landed): "A rook! I blew a whole rook!" / "That's my biggest bubble ever!" / "Look at the size of that one!"
@@ -29,7 +29,7 @@ A gentle, polite, slow-talking bear who's always a little hungry. Sweet as can b
 **How often:** Babur's numbers; `caught` and `ultimate` 1, `sorry` 0.8, `dryUp` 1, `place` 0.15, `wince` 0.4 (one a minute, and most pop).
 
 **The select stage** (three of the above): "Oh, hello! Don't mind the honey." / "I think best with a snack." / "Every bubble comes out different."
-**Goodbyes:** "Bye! You've got a little honey on your sleeve." / "Come back soon. I'll save you a lick. A small one." / "Thanks for the game. Mind the sticky door."
+**Goodbyes:** "Bye! You've got a little honey on your sleeve." / "Come back soon. I'll save you a lick. A small one." / "Thanks for the game. The door handle is sticky. Sorry."
 **His line in the town** (his intro): "Sit down, friend. Sorry about the sticky chair."
 
 **What the champions answer** (moments: `bubble` one blown, `comb` the trap laid, `devour` a piece eaten). The comb's line always says to keep off it.
