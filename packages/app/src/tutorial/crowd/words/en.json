@@ -47,6 +47,12 @@
   "tutorial.crowd.wonLimit": "If there's no checkmate by move {limit}, the side that's clearly ahead wins, or it's a draw.",
   "tutorial.crowd.podium": "The last player left on the winning side comes in 1st. The longer you last, the higher you finish.",
   "tutorial.crowd.xp": "Full games give you XP, and wins give you more. Every {every} levels, you get a crate and a key.",
-  "tutorial.crowd.rank": "Your 50 v 50 rank depends on where you finish and how well you pick.",
-  "tutorial.crowd.rankPractice": "This one was only practice, so it doesn't change your XP or your rank."
+  "tutorial.crowd.rank": "Your rank comes from how well you pick and how long you last, so you can gain points even when your team loses.",
+  "tutorial.crowd.rankLost": "These three on Black lost the game, but they all gained points because they picked well.",
+  "tutorial.crowd.rankWon": "{name} was on the winning team, but got cut early and lost points.",
+  "tutorial.crowd.rankPractice": "This game was only practice, so it doesn't change your XP or your rank.",
+  "tutorial.crowd.ex.title": "Rank points for this game",
+  "tutorial.crowd.ex.tag": "Example",
+  "tutorial.crowd.ex.b": "Black, the losing team",
+  "tutorial.crowd.ex.w": "White, the winning team"
 }
