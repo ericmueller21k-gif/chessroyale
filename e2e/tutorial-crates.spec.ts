@@ -133,11 +133,11 @@ test("the crate's answer is lost: the card says where it waits, the part still e
     await route.abort();
   }, { times: 1 });
   await finishDuel(page);
-  await expect(page.locator(".cox-status.error")).toHaveText("We couldn't open it right now. It's waiting for you in your list of tutorials.");
+  await expect(page.locator(".cox-status.error")).toHaveText("We couldn't open it, so it's waiting in your list of tutorials.");
   await layer(page).getByRole("button", { name: "OK" }).click();
   await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
   await list(page);
-  await expect(page.locator('li[data-part="duel"]')).toContainText("Your free crate is waiting.");
+  await expect(row(page, "duel")).toHaveText("Open crate");
   await expect(page.getByTestId("tutorials-walk")).toBeDisabled();
   const again = page.waitForResponse("**/api/locker/open");
   await row(page, "duel").click();
@@ -226,14 +226,13 @@ test("a 1 v 1 found meanwhile is what you see: a crate opening from the list or 
   }
 });
 
-test("the tutorials' list is whole on every key size with crates waiting, and so are the odds over it", async ({ page }) => {
+test("the tutorials' list is whole on every key size with crates waiting", async ({ page }) => {
   await account(page, "crowd", "boss");
   await list(page);
   await expect(row(page, "crowd")).toHaveText("Open crate");
   await page.locator(".tl-card").evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   for (const { name, width, height } of [{ name: "the smallest phone", width: 320, height: 568 }, ...KEY_SIZES]) {
     await page.setViewportSize({ width, height });
-    const card = page.locator(".tl-card");
     /** Past the window's edges, by the page's own size (a phone's browser may lay a wide window out wider and scale it), or cut off in its own box. */
     const out = (sel: string) =>
       page.locator(sel).evaluateAll((els) =>
@@ -245,16 +244,6 @@ test("the tutorials' list is whole on every key size with crates waiting, and so
         }),
       );
     await expect.poll(() => out(".tl-card, .tl-card .qo-x, .tl-play, .tl-text, .tl-walk, .tl-hide"), { message: name }).toEqual([]);
-    const before = await card.boundingBox();
-    await page.getByTestId("tutorials-odds").click();
-    const odds = page.getByRole("dialog", { name: "Free crate odds" });
-    await expect(odds).toContainText("each equally likely");
-    await expect(odds).toContainText('tick "Show unowned" on the Crates tab in Shop & crates, then open its page.');
-    await expect.poll(() => out(".tl-odds-pop, .tl-odds-pop p, .tl-odds-pop button"), { message: `${name}: the odds` }).toEqual([]);
-    // (Escape closes the odds alone.)
-    await page.keyboard.press("Escape");
-    await expect(odds).toHaveCount(0);
-    expect(await card.boundingBox(), name).toEqual(before);
   }
 });
 
@@ -264,7 +253,7 @@ test("the walk works for an item of any slot: he names it, it goes on, and his b
   expect([...bySlot.keys()].sort()).toEqual(["face", "head", "ride", "skin", "weapon"]);
   for (const [slot, def] of bySlot) {
     await page.goto(`/?nolanding&tutorial=chest&at=wear&item=${def.id}`);
-    await expect(page.locator(".tut-box.on")).toContainText(`Let's try your ${def.name}.`, { timeout: 30_000 });
+    await expect(page.locator(".tut-box.on")).toContainText(`Tap your ${def.name} to try it.`, { timeout: 30_000 });
     expect(await page.evaluate(boxOverLight), slot).toEqual([]);
     await page.getByTestId("tut-glow").click();
     await expect(page.locator(".tut-box.on")).toContainText(slot === "ride" ? "There's your pawn riding it." : "There's your pawn wearing it.");

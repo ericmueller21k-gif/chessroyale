@@ -534,7 +534,7 @@ function crates(src: HandbookSources): HandbookSection {
   // (The tutorials' free crates and the Welcome Chest, once the tutorials are out for players.)
   const pool = TUTORIAL.crates ? tutorialPool().length : 0;
   const chest = TUTORIAL.live ? `${pool ? `
-- **You get a free crate the first time you finish each tutorial.** It opens right away and needs no key, in Belgium too. It's ${pool === 1 ? "always the same crate" : `one of ${n(pool, "crate")}, each equally likely`}, at that crate's own odds. You can never trade its item.` : ""}
+- **You get a free crate the first time you finish each tutorial.** It's one of ${n(pool, "crate")}, each equally likely, at that crate's own odds. Its item can never be traded or forged.` : ""}
 - **The Welcome Chest** is your prize for finishing every tutorial. It gives ${n(CHEST_SLOTS.length, "item")}${chestSure() ? ", and one of them is always Legendary or Mythic" : ""}.${C.capsule.length && chestChampions().length ? " It also gives a random champion." : ""} None of it can be traded. The chest's page shows every chance.` : "";
   return {
     id: "crates",

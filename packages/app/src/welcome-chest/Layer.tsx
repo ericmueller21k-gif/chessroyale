@@ -39,7 +39,7 @@ export function WelcomeChestLayer() {
     back();
     return off;
   }, []);
-  // (A match found while it's open is what you see: a chest whose items haven't all shown still waits.)
+  // (A match found while it's open is what you see. A chest still waits if the server hadn't answered yet; after that its items are in the locker.)
   useEffect(() => onMatchStart(() => (showChest(false), setLocker(false))), []);
   return (
     <>

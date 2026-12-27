@@ -56,7 +56,7 @@ import {
   COIN_BOOST,
   LEVEL_CRATE_BONUS,
   bonusOddsLine,
-  tutorialOddsLine,
+  tutorialPool,
   XP,
   PLAY_COINS,
   bonusMax,
@@ -1400,7 +1400,7 @@ ${onlyCrates}
 
 **The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride.${sureWords}${championWords} None of its items can be traded or forged.
 
-${TUTORIAL.crates ? `**The tutorials' free crates.** ${tutorialOddsLine()} It needs no key, opens in Belgium too, and never rolls a bonus item. Our server gives one for each finished tutorial, once per account, ever; asked again, it answers with the same item. One that didn't open, or whose item never showed, waits on the tutorials' list behind "Open crate". The walk through the locker comes after the first one.
+${TUTORIAL.crates ? `**The tutorials' free crates.** Each is one of ${tutorialPool().length} crates, each equally likely, at that crate's own odds, and its item can't be traded or used at the Forge. It opens right away, needs no key, opens in Belgium too, and never comes with a bonus item or an etching. Our server gives one for each finished tutorial, once per account, ever; asked again, it answers with the same item. One that didn't open, or whose item never showed, waits on the tutorials' list behind "Open crate". The walk through the locker comes after the first one.
 
 ` : ""}**Bonus items.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can come from: every series crate, retired ones too, and the crate of every boss out for everyone. "BONUS!" shows the crate after the first item's card, and it opens by itself; at the end both items are on the card. Our server rolls and grants both items at once, so leaving part way loses neither, and no crate or key goes into the inventory. Bonus crates given before Dec 23 are still held, open after your other crates of that kind and give no bonus item.
 

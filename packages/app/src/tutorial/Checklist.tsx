@@ -9,7 +9,6 @@ import { t, type Key } from "../i18n/index.ts";
 import { showChest } from "./ChestButton.tsx";
 import { ChestPicture } from "./ChestPicture.tsx";
 import { anyCrateWaits, crateComing, crateItems, crateWaits } from "./crates.ts";
-import { CrateOddsPop } from "./crate/Odds.tsx";
 import { hideHomeLink, matchOn, openTutorial, showTutorials, useHomeLinkHidden } from "./open.ts";
 import { placeIn } from "./place.ts";
 import { finishedTutorials } from "./progress.ts";
@@ -66,11 +65,10 @@ export function Checklist() {
   /** The one tapped that didn't open, a match on or its crate's code not here: its own line says why, and the list stays. */
   const [refused, setRefused] = useState<{ row: TutorialPartId | "chest"; why: "tutorials.inMatch" | "tutorials.crateFailed" } | null>(null);
   const inMatch = (row: TutorialPartId | "chest") => setRefused({ row, why: "tutorials.inMatch" });
-  // (A part's free crate, opening over the list; the odds window over it.)
+  // (A part's free crate, opening over the list.)
   const [opening, setOpening] = useState<TutorialPartId | null>(null);
-  const [odds, setOdds] = useState(false);
   const over = useRef(false);
-  over.current = !!opening || odds;
+  over.current = !!opening;
   // (Its code is asked for as the list opens; a tap before it's here greys the buttons until it is, or says it couldn't open.)
   const [loading, setLoading] = useState(false);
   useEffect(() => void (anyCrateWaits() && crates.preload()), []);
@@ -113,9 +111,6 @@ export function Checklist() {
               <BetaCrateArt />
             </span>
             <span class="tl-text">{t("tutorials.crates")}</span>
-            <button type="button" class="tl-play" data-testid="tutorials-odds" onClick={() => setOdds(true)}>
-              {t("tutorials.showOdds")}
-            </button>
           </div>
         )}
         <ol class="qo-rows">
@@ -131,7 +126,7 @@ export function Checklist() {
                 </span>
                 <span class="tl-text">
                   <strong class="tl-name">{t(`tutorials.${part}`)}</strong>
-                  {about(part, crate ? "tutorials.crateWaits" : played && crateComing(part) ? "tutorials.crateComing" : `tutorials.${part}About`)}
+                  {about(part, played && crateComing(part) ? "tutorials.crateComing" : `tutorials.${part}About`)}
                 </span>
                 <button type="button" ref={part === (next ?? TUTORIAL.parts[0]) ? first : undefined} class={`tl-play${part === next || crate ? " next" : ""}`} aria-label={`${label}: ${t(`tutorials.${part}`)}`} disabled={crate && loading} onClick={() => (crate ? void openCrate(part) : play(part))}>
                   {label}
@@ -170,7 +165,6 @@ export function Checklist() {
           </label>
         </div>
       </div>
-      {odds && <CrateOddsPop onClose={() => setOdds(false)} />}
       {opening && <BackStep onClose={() => crateBack.current() || setOpening(null)} />}
       {opening && <FreeCrate key={opening} part={opening} back={crateBack} onDone={(walk) => (setOpening(null), walk && !walkWith([walk]) && inMatch("chest"))} />}
     </div>

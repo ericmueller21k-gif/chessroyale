@@ -18,10 +18,3 @@ export function rollTutorialCrate(rng: Rng, pool: readonly CrateDef[] = tutorial
   const crate = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]!;
   return { crate, roll: rollCrate(rng, crate) };
 }
-
-/** The exact words of its odds (an odds disclosure must be exact), its number from the pool. */
-export function tutorialOddsLine(crates: number = tutorialPool().length): string {
-  if (crates <= 0) return "The tutorials give no crates for now.";
-  const from = crates === 1 ? "It's always the same crate, at that crate's own odds" : `It's one of ${crates} crates, each equally likely, at that crate's own odds`;
-  return `The first time you finish each tutorial, you get a free crate that opens right away. ${from}. The item can't be traded or used at the Forge. It never comes with a bonus item or an etching.`;
-}
