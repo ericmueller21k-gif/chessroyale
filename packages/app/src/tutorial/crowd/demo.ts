@@ -1,4 +1,4 @@
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, MODE_API_NAMES, XP, castPregameVote, closePregameVote, modeRankSettings, mulberry32, pregameVotes, rankView, shuffle, xpGrant, type Settings } from "@chessroyale/core";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, MODE_API_NAMES, XP, castPregameVote, closePregameVote, crowdRankOf, modeRankSettings, mulberry32, newModeRecord, perMoveWindow, placeLadder, pregameVotes, rankView, shuffle, xpGrant, type CrowdEntrant, type ModeRecord, type PerMoveWindow, type Settings } from "@chessroyale/core";
 import { MatchRunner, boardSlots, botRoster, type BoardRound, type EngineLike, type HumanPick, type LivePick, type MoveScore, type Opening } from "@chessroyale/chess";
 import { SoloLobbyChat } from "../../chat.ts";
 import { moveRecordFrom, towerView, type GameView, type Hint, type MoveRecord, type Phase, type Standing, type VoteView } from "../../game.ts";
@@ -87,6 +87,14 @@ const LIBRARY: Opening[] = [
   },
 ];
 
+/** The rank example's players, by the places they finished in: three of Black's, one cut early of White's (test/tutorial-crowd.test.ts). */
+const EXAMPLE_PLACES = [2, 16, 27, 91];
+export interface ExampleRow {
+  player: Standing;
+  /** The rank points this game would give or take. */
+  points: number;
+}
+
 type Shown =
   | { kind: "loading" }
   | { kind: "vote" }
@@ -124,6 +132,12 @@ export class CrowdDemo implements GameView {
   climbed = 0;
   /** The whole list is open: a phone's sheet over the game (a computer has it beside the board all along). */
   listOpen = false;
+  /** The rank's example is up, over the end screen. */
+  exampleOpen = false;
+  /** Four players of this game and what it would do to their ranks (`finish`). */
+  rankExample: ExampleRow[] = [];
+  /** Every player's points a move at each cut they were in for (keepWindows), for the rank points in the example. */
+  readonly windows = new Map<string, PerMoveWindow[]>();
   /** The last cut's: players out, and left on each side. */
   cut = { out: 0, left: 0 };
 
@@ -303,6 +317,7 @@ export class CrowdDemo implements GameView {
     const cutoff = this.cutoff;
     const stage = this.stage;
     this.runner.endGameIfOver();
+    this.keepWindows(this.settings.crowdCuts![stage]!.after);
     const end = this.runner.endStage();
     const out = new Set(end.knockedOut.map((p) => p.id));
     this.cut = { out: out.size, left: this.runner.alive().filter((p) => p.colour === "w").length };
@@ -325,11 +340,13 @@ export class CrowdDemo implements GameView {
 
   /** Checkmate: the match is over, its places given, and the end screen has an XP and a rank to show that nothing keeps. */
   finish(): void {
+    this.keepWindows(null);
     if (!this.runner.endGameIfOver()) throw new Error("The tutorial's game isn't over");
     const r = this.runner.crowdResults();
     const placed = { games: 1, ladder: null };
     sceneGame(this, xpGrant(0, [{ label: "Win", xp: XP.win }]), { mode: MODE_API_NAMES.crowd, counted: true, rp: null, rank: rankView(placed, modeRankSettings("crowd")) });
     this.rows = r?.players ?? null;
+    this.rankExample = this.workOutExample();
     this.show({
       kind: "over",
       phase: {
@@ -341,6 +358,26 @@ export class CrowdDemo implements GameView {
         ...(r ? { podium: r.podium } : {}),
       },
     });
+  }
+
+  /** The example's rank points, as the server works them out (crowdRankOf), with everybody a real player whose rank is settled at the same place. */
+  private workOutExample(): ExampleRow[] {
+    const rules = modeRankSettings("crowd");
+    const fresh = newModeRecord("crowd");
+    const ladder = placeLadder(fresh.rating, rules);
+    const record: ModeRecord = { ...fresh, rd: rules.rating.minRd, games: rules.placements.games, ladder, peak: ladder };
+    const all: CrowdEntrant[] = this.runner.state.players.map((p) => ({ id: p.id, record, party: null, place: p.placement!, perMoveAt: this.windows.get(p.id)!, left: false }));
+    const rows = this.standings();
+    return EXAMPLE_PLACES.map((place) => {
+      const player = rows.find((s) => s.placement === place)!;
+      return { player, points: crowdRankOf(player.id, record, all, 0)!.change.points! };
+    });
+  }
+
+  /** Opens the rank's example, or closes it. */
+  openExample(open: boolean): void {
+    this.exampleOpen = open;
+    this.ctx.redraw();
   }
 
   /** A line in the chat, from a teammate. */
@@ -433,8 +470,14 @@ export class CrowdDemo implements GameView {
     this.settle();
     this.picks = [];
   }
+  /** Everybody's points a move as this cut finds them (`after` null: at the end), as the match itself keeps only a person's (PlayerState.perMoveAt). */
+  private keepWindows(after: number | null): void {
+    for (const p of this.runner.alive()) this.windows.set(p.id, [...(this.windows.get(p.id) ?? []), perMoveWindow(p, after, this.settings)]);
+  }
   private settle(): void {
-    if (this.ply && this.runner.stageComplete()) this.runner.endStage();
+    if (!this.ply || !this.runner.stageComplete()) return;
+    this.keepWindows(this.settings.crowdCuts![this.stage]!.after);
+    this.runner.endStage();
   }
 
   /** The screen goes on: the match's time runs again (only your own turn holds it, yourTurn). */
