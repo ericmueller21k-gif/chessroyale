@@ -3,7 +3,7 @@
  * light comes from how it bulges (a rounded rim `round` pixels deep), banded into its ramp's keys, never blended; its fur is short ticks a
  * step lighter or darker, and tufts along its edge. Everything is worked out from numbers, so the same shape is drawn the same every time.
  */
-import { canvas, inPoly, toGrid, type Canvas } from "./paint.ts";
+import { canvas, toGrid } from "./paint.ts";
 import type { Part } from "./sprite.ts";
 
 export type Pt = readonly [number, number];
@@ -62,10 +62,11 @@ export interface Look {
   fur?: number;
   /** Another ramp where this says so (a chest patch, a grizzled hump, dark legs). */
   patch?: (x: number, y: number) => string | null;
+  /** Where a spot of the shape as it rests is in this pose, so its fur moves with it (it never swims over a moving limb). */
+  at?: (p: Pt) => Pt;
 }
 
 export interface Painter {
-  cv: Canvas;
   /** Fills a closed outline, lit and furred. */
   fill: (outline: readonly Pt[], look: Look) => void;
   /** Stamps typed rows (`.` skips) with their top left at (x, y). */
@@ -74,67 +75,118 @@ export interface Painter {
   dot: (x: number, y: number, key: string) => void;
 }
 
-/** A part painted in a `w` x `h` scene, cut to its own pixels: the part and where its top left goes. */
-export function paintPart(w: number, h: number, draw: (p: Painter) => void, outline = true): { part: Part; x: number; y: number } {
-  const cv = canvas(w, h);
+/** The spots round a pixel nearer than `r`, the nearest first. */
+const near = new Map<number, readonly (readonly [i: number, j: number, d: number])[]>();
+function nearest(r: number): readonly (readonly [i: number, j: number, d: number])[] {
+  let out = near.get(r);
+  if (!out) {
+    const all: [number, number, number][] = [];
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.hypot(i, j) < r) all.push([i, j, Math.hypot(i, j)]);
+    near.set(r, (out = all.sort((a, b) => a[2] - b[2])));
+  }
+  return out;
+}
+
+/** The scene's size the fur is scattered over: its ticks are at the same spots of a shape in every part and pose. */
+const FUR_W = 96;
+const FUR_H = 86;
+
+/** A box of the scene, whole pixels: its top left, its width and height. */
+export type Box = readonly [x: number, y: number, w: number, h: number];
+
+/** The box round some outlines, a pixel over on each side, cut at the ground (`ground`: the first row under it). */
+export function boxOf(outlines: readonly (readonly Pt[])[], ground: number): Box {
+  const xs = outlines.flatMap((o) => o.map((p) => p[0]));
+  const ys = outlines.flatMap((o) => o.map((p) => p[1]));
+  const [x, y] = [Math.floor(Math.min(...xs)) - 1, Math.floor(Math.min(...ys)) - 1];
+  return [x, y, Math.max(1, Math.ceil(Math.max(...xs)) + 1 - x), Math.max(1, Math.min(ground, Math.ceil(Math.max(...ys)) + 1) - y)];
+}
+
+/** A part painted in the scene's coordinates over `box`; what's drawn past it is cut. */
+export function paintBox([X0, Y0, W, H]: Box, draw: (p: Painter) => void, outline = true): Part {
+  const cv = canvas(W, H);
   const dot = (x: number, y: number, key: string) => {
-    if (cv[y]?.[x] !== undefined && key !== ".") cv[y]![x] = key;
+    if (cv[y - Y0]?.[x - X0] !== undefined && key !== ".") cv[y - Y0]![x - X0] = key;
   };
-  const fill = (poly: readonly Pt[], { ramp, round = 9, bias = 0, fur = 0, patch }: Look) => {
-    const inside = inPoly(poly);
-    const mask: boolean[][] = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => inside(x, y)));
-    const at = (x: number, y: number) => mask[y]?.[x] ?? false;
-    const r = Math.ceil(round);
-    const high = mask.map((row, y) =>
-      row.map((m, x) => {
-        if (!m) return 0;
-        let d = r;
-        for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (!at(x + i, y + j)) d = Math.min(d, Math.hypot(i, j));
+  const fill = (poly: readonly Pt[], { ramp, round = 9, bias = 0, fur = 0, patch, at: moved = (p) => p }: Look) => {
+    // Only the shape's own box is worked out: `m` by `n` pixels, its top left at (x0, y0) in the scene.
+    const clip = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const x0 = clip(Math.floor(Math.min(...poly.map((p) => p[0]))), X0, X0 + W);
+    const y0 = clip(Math.floor(Math.min(...poly.map((p) => p[1]))), Y0, Y0 + H);
+    const m = clip(Math.ceil(Math.max(...poly.map((p) => p[0]))), X0, X0 + W) - x0;
+    const n = clip(Math.ceil(Math.max(...poly.map((p) => p[1]))), Y0, Y0 + H) - y0;
+    if (m <= 0 || n <= 0) return;
+    const mask = new Uint8Array(m * n);
+    for (let y = 0; y < n; y++) {
+      const yc = y + y0 + 0.5;
+      const xs: number[] = [];
+      for (let i = 0; i < poly.length; i++) {
+        const [ax, ay] = poly[i]!;
+        const [bx, by] = poly[(i + 1) % poly.length]!;
+        if (ay <= yc !== by <= yc) xs.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
+      }
+      for (let x = 0; x < m; x++) {
+        let right = 0;
+        for (const v of xs) if (x + x0 + 0.5 < v) right++;
+        mask[y * m + x] = right % 2;
+      }
+    }
+    const at = (x: number, y: number) => x >= 0 && y >= 0 && x < m && y < n && mask[y * m + x] === 1;
+    const spots = nearest(Math.ceil(round));
+    const high = new Float64Array(m * n);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < m; x++) {
+        if (!mask[y * m + x]) continue;
+        let d = Math.ceil(round);
+        for (const [i, j, far] of spots)
+          if (!at(x + i, y + j)) {
+            d = far;
+            break;
+          }
         const t = Math.min(1, d / round);
-        return round * Math.sqrt(1 - (1 - t) * (1 - t));
-      }),
-    );
-    const soft = high.map((row, y) =>
-      row.map((_, x) => {
-        let s = 0;
-        for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) s += high[y + j]?.[x + i] ?? 0;
-        return s / 25;
-      }),
-    );
-    const level = mask.map((row, y) =>
-      row.map((m, x) => {
-        if (!m) return 0;
-        const gx = ((soft[y]![x + 1] ?? 0) - (soft[y]![x - 1] ?? 0)) / 2;
-        const gy = ((soft[y + 1]?.[x] ?? 0) - (soft[y - 1]?.[x] ?? 0)) / 2;
-        const len = Math.hypot(gx, gy, 1);
-        const lit = (gx * 0.5 + gy * 0.62 + 0.6) / len;
-        const keys = patch?.(x, y) ?? ramp;
-        return Math.max(0, Math.min(keys.length - 1, Math.floor((0.5 + 0.55 * (lit - 0.42) + bias) * keys.length)));
-      }),
-    );
+        high[y * m + x] = round * Math.sqrt(1 - (1 - t) * (1 - t));
+      }
+    // (Smoothed a pixel past the box, for the slope at its edge.)
+    const soft = (x: number, y: number) => {
+      if (y + y0 >= Y0 + H) return 0;
+      let s = 0;
+      for (let j = Math.max(0, y - 2); j <= Math.min(n - 1, y + 2); j++) for (let i = Math.max(0, x - 2); i <= Math.min(m - 1, x + 2); i++) s += high[j * m + i]!;
+      return s / 25;
+    };
+    const softs = new Float64Array((m + 2) * (n + 2));
+    for (let y = -1; y <= n; y++) for (let x = -1; x <= m; x++) softs[(y + 1) * (m + 2) + x + 1] = soft(x, y);
+    const level = new Int16Array(m * n);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < m; x++) {
+        if (!mask[y * m + x]) continue;
+        const o = (y + 1) * (m + 2) + x + 1;
+        const gx = (softs[o + 1]! - softs[o - 1]!) / 2;
+        const gy = (softs[o + m + 2]! - softs[o - m - 2]!) / 2;
+        const lit = (gx * 0.5 + gy * 0.62 + 0.6) / Math.hypot(gx, gy, 1);
+        const keys = patch?.(x + x0, y + y0) ?? ramp;
+        level[y * m + x] = Math.max(0, Math.min(keys.length - 1, Math.floor((0.5 + 0.55 * (lit - 0.42) + bias) * keys.length)));
+      }
     if (fur > 0)
-      for (let gy = 0; gy * 4 < h; gy++)
-        for (let gx = 0; gx * 3 < w; gx++) {
+      for (let gy = 0; gy * 4 < FUR_H; gy++)
+        for (let gx = 0; gx * 3 < FUR_W; gx++) {
           if (hash(gx, gy) > fur) continue;
           const x = gx * 3 + Math.floor(hash(gx + 7, gy) * 3) + (gy % 2);
           const y = gy * 4 + Math.floor(hash(gx, gy + 5) * 3);
           const by = hash(gx + 3, gy + 9) > 0.45 ? 1 : -1;
-          for (const [i, j] of [[0, 0], [0, 1], [x % 2, 2]] as const) if (at(x + i, y + j)) level[y + j]![x + i]! += by;
+          const to = moved([x, y]);
+          const [X, Y] = [Math.round(to[0]) - x0, Math.round(to[1]) - y0];
+          for (const [i, j] of [[0, 0], [0, 1], [x % 2, 2]] as const) if (at(X + i, Y + j)) level[(Y + j) * m + X + i]! += by;
         }
-    mask.forEach((row, y) =>
-      row.forEach((m, x) => {
-        if (!m) return;
-        const keys = patch?.(x, y) ?? ramp;
-        cv[y]![x] = keys[Math.max(0, Math.min(keys.length - 1, level[y]![x]!))]!;
-      }),
-    );
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < m; x++) {
+        if (!mask[y * m + x]) continue;
+        const keys = patch?.(x + x0, y + y0) ?? ramp;
+        dot(x + x0, y + y0, keys[Math.max(0, Math.min(keys.length - 1, level[y * m + x]!))]!);
+      }
   };
   const stamp = (rows: readonly string[], x: number, y: number) => rows.forEach((row, j) => [...row].forEach((k, i) => dot(x + i, y + j, k)));
-  draw({ cv, fill, stamp, dot });
-  let [x0, y0, x1, y1] = [w, h, -1, -1];
-  cv.forEach((row, y) => row.forEach((k, x) => k !== "." && ([x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)])));
-  if (x1 < 0) return { part: { grid: ["."], outline }, x: 0, y: 0 };
-  return { part: { grid: toGrid(cv.slice(y0, y1 + 1).map((row) => row.slice(x0, x1 + 1))), outline }, x: x0, y: y0 };
+  draw({ fill, stamp, dot });
+  return { grid: toGrid(cv), outline };
 }
 
 /** The outline of a limb through `pts`, `r` its half-width at each point. */
