@@ -32,7 +32,7 @@ export const TURTLE_LINES: ChampionLines = {
     "Slow and steady. Then we hit it with a rock.",
     "Raise the flag! It only goes up this high, but raise it.",
   ],
-  idle: ["The gate's open. Go ahead.", "My spoon is getting cold.", "Think like a wall.", "Take your time. I always do mine.", "I once thought for a week. It was a nice week."],
+  idle: ["The gate's open. Go ahead.", "My spoon is getting cold.", "Think like a wall.", "Take your time. I always take mine.", "I once thought for a week. It was a nice week."],
   nudge: ["Need a rock? Tap me.", "I'm home all day if you need me.", "Tap me and I'll throw a rock."],
   queenDanger: ["They're after your queen!", "Wall in the queen!", "Your queen is in trouble. Get her out!", "They're coming for your queen! Move her or block them!"],
   inCheck: ["Check! Someone's at the king's door.", "Check! Wall off the king.", "Look up, your king is under attack!"],

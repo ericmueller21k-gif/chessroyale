@@ -169,8 +169,10 @@ const EYES = {
   tight: [11, 9, ["oo...", ".ooo.", "...oo", ".ooo.", "oo..."], 21, 9, ["....oo", "..ooo.", ".oo...", "..ooo.", "....oo"]],
   dizzy: [11, 10, ["o...o", ".o.o.", "..o..", ".o.o.", "o...o"], 21, 9, ["oo..oo", ".oooo.", "..oo..", ".oooo.", "oo..oo"]],
 } as const;
-/** Cross brows over his bright eyes. */
-const BROWS: readonly Pt[] = [[10, 7], [11, 7], [12, 8], [13, 8], [14, 9], [15, 9], [16, 10], [20, 10], [21, 9], [22, 9], [23, 8], [24, 8], [25, 7], [26, 7], [27, 6]];
+/** Cross brows, down on his bright eyes: each column's lower row, the inner ends low. */
+const BROWS: Readonly<Record<number, number>> = { 11: 10, 12: 10, 13: 11, 14: 11, 15: 12, 16: 12, 20: 12, 21: 12, 22: 11, 23: 11, 24: 10, 25: 10, 26: 9, 27: 9 };
+/** Whether a pixel is on his crown, inside its edge: his brows never pass it. */
+const onCrown = (x: number, y: number) => ((x + 0.5 - 24) / 13) ** 2 + ((y + 0.5 - 15.5) / 11.2) ** 2 < 0.9;
 type Eyes = keyof typeof EYES | "fierce";
 const MOUTHS = {
   shout: [12, 20, ["ee......ee", "eeeeeeeeee", ".eoooooooe", "..eohhhoe.", "...eeeee.."]],
@@ -196,8 +198,9 @@ const head = (eyes: Eyes = "bright", mouth: Mouth = "smile", patch = false): Lay
     for (const [x, y] of [[28, 7], [31, 9], [30, 12], [33, 13], [26, 5]] as const) put(x, y, "c");
     if (patch) for (let x = 14; x <= 35; x++) for (let j = 0; j < 4; j++) if (((x + 0.5 - 24) / 13) ** 2 + ((4.5 + j + round((x - 14) / 7) - 15.5) / 11.2) ** 2 <= 1) put(x, 4 + j + round((x - 14) / 7), j === 3 || x > 32 ? "S" : "O");
     const [lx, ly, left, rx, ry, right] = EYES[eyes === "fierce" ? "bright" : eyes];
-    rows(put, lx, ly, left), rows(put, rx, ry, right);
-    if (eyes === "fierce") for (const [x, y] of BROWS) put(x, y, "e"), put(x, y - 1, "e"), put(x, y - 2, "b");
+    const eye: typeof put = eyes === "fierce" ? (x, y, k) => y > (BROWS[x] ?? 0) && put(x, y, k) : put;
+    rows(eye, lx, ly, left), rows(eye, rx, ry, right);
+    if (eyes === "fierce") for (const [at, y] of Object.entries(BROWS)) for (const up of [0, 1]) if (onCrown(+at, y - up)) put(+at, y - up, "e");
   });
 
 /** More of his neck, for a head held high. */
