@@ -1,5 +1,6 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { account, onAccountChange } from "../account.ts";
+import { InventoryLayer } from "../components/PageLayer.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
@@ -13,6 +14,7 @@ const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker"
  */
 export function WelcomeChestLayer() {
   const shown = useChestShown();
+  const [locker, setLocker] = useState(false);
   useEffect(() => {
     let used = false;
     const look = () => {
@@ -36,5 +38,10 @@ export function WelcomeChestLayer() {
     back();
     return off;
   }, []);
-  return shown && <ChestPage onClose={() => showChest(false)} />;
+  return (
+    <>
+      {shown && <ChestPage onClose={() => showChest(false)} onLocker={() => setLocker(true)} />}
+      {locker && <InventoryLayer initial="locker" onClose={() => setLocker(false)} />}
+    </>
+  );
 }

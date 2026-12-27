@@ -1477,6 +1477,9 @@ export function CrateOpening({
   onClose,
   opener = openCrate,
   tease,
+  free = false,
+  only,
+  onSeen,
 }: {
   crate: CrateDef;
   force: OpenForce;
@@ -1487,6 +1490,12 @@ export function CrateOpening({
   opener?: (crate: string, force: OpenForce) => Promise<Opened>;
   /** The dev preview page's tease, for its frames (a box's landing, or the way a rider landing teases); the game rolls its own. */
   tease?: Tease;
+  /** A tutorial's free crate (tutorial/crate/FreeCrate.tsx): its item never trades, and there's no other to open. */
+  free?: boolean;
+  /** One button on its card in place of Wear and Done, with these words. */
+  only?: string;
+  /** Its item has shown. */
+  onSeen?: () => void;
 }) {
   const forceTease = tease ?? (crateSwitchesHere() ? TEASE_ASKED : undefined);
   const [result, setResult] = useState<Opened | null>(resume ?? null);
@@ -1554,6 +1563,7 @@ export function CrateOpening({
   // next visit to the crates then resumed this reveal over the list.
   const seen = () => {
     if (kept && result && (!bonus || still)) setUnseen(null);
+    if (result) onSeen?.();
   };
   useEffect(() => {
     if (shown) seen();
@@ -1673,8 +1683,8 @@ export function CrateOpening({
   const on = at ?? (still ? 0 : 1);
   const card = both ? both[on]! : result && { crate, got: result };
   const props = card && {
-    ...{ item: card.got.item, etching: card.got.etching, noTrade: neverTrades(card.crate.id, card.got.item.def) },
-    ...{ again: more, quiet, onAgain, onClose: onDone, onWear: seen },
+    ...{ item: card.got.item, etching: card.got.etching, noTrade: free || neverTrades(card.crate.id, card.got.item.def) },
+    ...{ free, only, again: more, quiet, onAgain, onClose: onDone, onWear: seen },
     pair: both ? { items: both.map((b) => b.got.item), at: on, onPick: (i: number) => setAt(i as 0 | 1) } : undefined,
   };
   const details = props && <RevealDetails {...props} />;
@@ -1777,13 +1787,13 @@ export function CrateOpening({
  * "BONUS!" (Nov 24; Dec 23): the crate's art (a boss crate with no drawn crate yet: the Beta look and his token) and its name. No
  * button: it opens by itself (docs/decisions/2026-12-23-bonus-crate-opens.md).
  */
-export function BonusCard({ crate }: { crate: CrateDef }) {
+export function BonusCard({ crate, says = t("crates.bonusBanner") }: { crate: CrateDef; /** (A tutorial's free crate says so.) */ says?: string }) {
   const { Crate } = CRATE_LOOKS[crate.look];
   const boss = isBossCrate(crate) ? crate.boss : null;
   const drawn = boss && BOSS_CRATE_PICS[boss] ? boss : null;
   return (
     <>
-      <span class="reveal-tier">{t("crates.bonusBanner")}</span>
+      <span class="reveal-tier">{says}</span>
       <span class="reveal-art cox-bonus-art">
         {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
         {!drawn && boss && (
@@ -1813,7 +1823,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-export function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+export function Reveal({ item, etching, again = true, quiet = false, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const cls = revealClass(item);
   useEffect(() => {
@@ -1825,7 +1835,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} free={free} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1836,7 +1846,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
  * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
  * `only`: one button in place of the three, with these words (the Welcome Chest's "Next": its items are put on in the walk after it).
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1897,8 +1907,8 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
             >
               {d.slot === "board" ? (worn ? t("crates.isOn") : t("crates.putOn")) : worn ? t("crates.wearing") : t("crates.wear")}
             </button>
-            {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done.) */}
-            {!forge && (
+            {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done. A tutorial's free crate, Dec 27, the same.) */}
+            {!forge && !free && (
               <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
                 {t("crates.another")}
               </button>
@@ -2202,7 +2212,7 @@ function wornOf(locker: { equipped: Partial<Record<WornSlot, string>> }, slot: I
  * Puts a crate board's copy on your boards (Dec 19), or (null) takes the board on them off, back to your device's free colors. Every board
  * changes at once; a failed save puts the account's board back.
  */
-function putCrateBoard(copy: string | null): Promise<void> {
+export function putCrateBoard(copy: string | null): Promise<void> {
   setAccountBoard(copy ? (crateBoardOf(account().profile?.locker?.items.find((i) => i.id === copy)?.def)?.id ?? null) : null);
   return putOnBoard(copy).catch((e: unknown) => {
     setAccountBoard(accountBoardColors());

@@ -126,7 +126,7 @@ describe("its item", () => {
       const mine = (await lockerState(a.sql, a.id)).items;
       expect(mine, crate.id).toMatchObject([{ id: r.item.id, noTrade: true }]);
       expect(neverTradeable({ def: r.item.def, crate: a.items()[0]!.crate })).toBe(true);
-      a.db.prepare("INSERT INTO forges (id, user_id, tier, source, got_at) VALUES ('aaaaaaaaaaaaaaaaaa', ?, 'common', 'test', 1)").run(a.id);
+      a.db.prepare("INSERT INTO forges (id, user_id, tier, source, got_at) VALUES ('aaaaaaaaaaaaaaaaaa', ?, 'silver', 'test', 1)").run(a.id);
       expect(await useForge(a.sql, a.user, { forge: "aaaaaaaaaaaaaaaaaa", item: r.item.id, replace: [] }, T0, true)).toMatchObject({ ok: false, message: FORGE_LINES.block.welcome });
     }
   });

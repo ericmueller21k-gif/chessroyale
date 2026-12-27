@@ -68,7 +68,13 @@
   z-index: 90;
   padding-top: 30px;
 }
-.tl-card {
+@media (max-height: 600px) {
+  .qo-back.tl-back {
+    padding-block: 20px 6px;
+  }
+}
+/* (Both classes: the pop-up's own rules, whichever file comes last, never win.) */
+.qo-card.tl-card {
   padding-top: 18px;
 }
 .tl-card .qo-rows {
@@ -125,7 +131,7 @@
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  margin-block: -6px -10px;
+  margin-bottom: -10px;
   color: var(--fd-sub);
   font: 600 14px/1.2 Archivo, system-ui, sans-serif;
   cursor: pointer;
@@ -159,9 +165,71 @@
   outline: 2px solid var(--fd-gold);
   outline-offset: 2px;
 }
+/* (The free crates' line over the parts, and the locker's walk under the chest. Dec 27.) */
+.tl-crates {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 11.5px;
+  font: 700 14px/1.25 Archivo, system-ui, sans-serif;
+}
+.tl-crates-art {
+  width: 40px;
+  height: 40px;
+  justify-self: center;
+}
+.tl-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tl-walk {
+  align-self: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--fd-text);
+  font: 700 14px/1.2 Archivo, system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tl-walk:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tl-walk:focus-visible {
+  outline: 2px solid var(--fd-gold);
+}
+.tl-odds .locker-dialog-back {
+  z-index: 95;
+}
+.tl-odds-pop {
+  width: min(400px, 100%);
+}
+.tl-odds-pop ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 16px;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 0 18px;
+  box-sizing: border-box;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.tl-odds-pop p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
 @container qo-card (max-width: 345px) {
   .tl-row,
-  .tl-chest {
+  .tl-chest,
+  .tl-crates {
     grid-template-columns: 44px minmax(0, 1fr) 84px;
     gap: 8px;
     padding-inline: 7px;
@@ -183,8 +251,8 @@
     height: 38px;
   }
 }
-@container qo-back (max-height: 640px) {
-  .tl-card {
+@container qo-back (max-height: 700px) {
+  .qo-card.tl-card {
     gap: 7px;
     padding-top: 14px;
     padding-bottom: 10px;
@@ -197,10 +265,16 @@
     min-height: 64px;
     padding-block: 4px;
   }
+  .tl-walk {
+    min-height: 32px;
+  }
+  .tl-hide {
+    min-height: 36px;
+  }
 }
 /* (The shortest phones, 320 x 568: the whole list and its box fit, the close button on the screen.) */
 @container qo-back (max-height: 600px) {
-  .tl-card {
+  .qo-card.tl-card {
     gap: 4px;
     padding-top: 8px;
     padding-bottom: 4px;
@@ -219,7 +293,21 @@
   .tl-card .tl-about {
     font-size: 12px;
   }
-  .tl-hide {
-    min-height: 40px;
+  .tl-card .tl-crates {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .tl-foot {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    align-items: center;
+    gap: 6px;
+  }
+  .tl-foot .tl-walk,
+  .tl-foot .tl-hide {
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    font-size: 12.5px;
   }
 }

@@ -1,15 +1,16 @@
 import { itemDef, shownLook, type ItemLook, type LockerCopy, type WornSlot } from "@chessroyale/core";
 import { account, equipLockerItem } from "../../account.ts";
 import { t } from "../../i18n/index.ts";
+import { putCrateBoard } from "../../screens/Crates.tsx";
 import { ShopScreen } from "../../screens/Shop.tsx";
 import { walkItems } from "../../welcome-chest/got.ts";
 import type { TutorialContext, TutorialPart } from "../types.ts";
 import "./chest.css";
 
 /**
- * The walk through the locker after the Welcome Chest (Eric, Dec 23; notes/tutorial/chest.md on claude/director-notes is its script): the
- * real shop screen on its Locker tab, holding the chest's items and your real pawn. The item you put on is really on afterwards. With an
- * outfit on, which hides every other item, it's tried on without the outfit and nothing is saved.
+ * The walk through the locker after the first free crate a finished part gives (Eric, Dec 27; with `TUTORIAL.crates` off, after the Welcome
+ * Chest, as on Dec 23): the real shop screen on its Locker tab, holding what the tutorials gave you and your real pawn. The item you put on is
+ * really on afterwards, whatever its slot. With an outfit on, which hides every other item, it's tried on without the outfit and nothing is saved.
  */
 interface Demo {
   ctx: TutorialContext;
@@ -18,17 +19,18 @@ interface Demo {
 }
 
 let walk: Awaited<ReturnType<typeof walkItems>>;
-/** The one he asks you to tap: the head item, the easiest to see on a pawn. */
+/** The one he asks you to tap: the crate's, or of several the head item, the easiest to see on a pawn. */
 const pick = (): LockerCopy => walk.items.find((i) => itemDef(i.def)!.slot === "head") ?? walk.items[0]!;
-const slotOf = (i: LockerCopy) => itemDef(i.def)!.slot as WornSlot;
-const hasOutfit = () => !!account().profile?.locker?.look.outfit;
+const slotOf = (i: LockerCopy) => itemDef(i.def)!.slot;
+/** Your outfit hides the item you try on (another outfit takes its place instead, and a board isn't worn). */
+const underOutfit = () => !!account().profile?.locker?.look.outfit && !["outfit", "board"].includes(slotOf(pick()));
 
 /** Your look as the walk begins: yours, without the outfit and without what you're about to put on. */
 function start(ctx: TutorialContext): Demo {
   const locker = account().profile?.locker;
-  const { outfit: _o, [slotOf(pick())]: _s, ...look } = locker?.look ?? {};
-  const equipped = Object.fromEntries(Object.entries(locker?.equipped ?? {}).filter(([s]) => s !== "outfit" && s !== slotOf(pick())));
-  return { ctx, equipped, look };
+  const off = (s: string) => s === slotOf(pick()) || (s === "outfit" && slotOf(pick()) !== "board");
+  const without = <T extends object>(worn: T | undefined): Partial<T> => Object.fromEntries(Object.entries(worn ?? {}).filter(([s]) => !off(s))) as Partial<T>;
+  return { ctx, equipped: without(locker?.equipped), look: without(locker?.look) };
 }
 
 /** Scrolls what the step is about clear of the narrator's box, if it isn't (chest.css). */
@@ -37,34 +39,47 @@ const see = (name: string) => (d: Demo) => {
 };
 
 function putOn(d: Demo): void {
-  const it = pick();
-  const { id, noTrade: _n, ...finish } = it;
-  d.look = { ...d.look, [slotOf(it)]: finish };
-  d.equipped = { ...d.equipped, [slotOf(it)]: id };
-  // (A save that fails puts the old look back, and the locker says so.)
-  if (walk.real && !hasOutfit()) equipLockerItem(slotOf(it), id).catch(() => undefined);
+  const { id, noTrade: _n, ...finish } = pick();
+  const slot = slotOf(pick());
+  // (A save that fails puts the old look back, and the locker says so. A board goes on your boards, and the pawn is as it was.)
+  if (slot === "board") {
+    if (walk.real) putCrateBoard(id).catch(() => undefined);
+  } else {
+    d.look = { ...d.look, [slot]: finish };
+    d.equipped = { ...d.equipped, [slot]: id };
+    if (walk.real && !underOutfit()) equipLockerItem(slot, id).catch(() => undefined);
+  }
   d.ctx.redraw();
 }
 
 function outfitBack(d: Demo): void {
-  if (hasOutfit()) Object.assign(d, { look: shownLook(account().profile!.locker!.look), equipped: account().profile!.locker!.equipped });
+  if (underOutfit()) Object.assign(d, { look: shownLook(account().profile!.locker!.look), equipped: account().profile!.locker!.equipped });
   d.ctx.redraw();
 }
+
+/** What he says once it's on. */
+const worn = (): string => {
+  const slot = slotOf(pick());
+  if (underOutfit()) return "tutorial.chest.wornUnder";
+  return slot === "ride" ? "tutorial.chest.wornRide" : slot === "outfit" ? "tutorial.chest.wornOutfit" : slot === "board" ? "tutorial.chest.wornBoard" : "tutorial.chest.worn";
+};
 
 export const part: TutorialPart<Demo> = {
   id: "chest",
   plainEnd: true,
   load: async () => void (walk = await walkItems()),
   get opening() {
-    return [walk.again ? "tutorial.chest.again" : { k: "tutorial.chest.hello", vars: { items: walk.items.length } }];
+    return [walk.again ? "tutorial.chest.again" : walk.items.length === 1 ? "tutorial.chest.helloOne" : { k: "tutorial.chest.hello", vars: { items: walk.items.length } }];
   },
   open: start,
   get steps(): TutorialPart<Demo>["steps"] {
+    // (A board is on your boards, not your pawn: its own tile says it's on.)
+    const shows = slotOf(pick()) === "board" ? "locker-pick" : "locker-pawn";
     return [
       { id: "locker", before: see("locker-items"), say: "tutorial.chest.locker", light: "locker-items" },
       { id: "slots", before: see("locker-tabs"), say: "tutorial.chest.slots", light: "locker-tabs" },
       { id: "wear", before: see("locker-pick"), say: "tutorial.chest.wear", vars: () => ({ item: itemDef(pick().def)!.name }), only: "locker-pick", after: putOn },
-      { id: "worn", before: see("locker-pawn"), say: hasOutfit() ? "tutorial.chest.wornUnder" : "tutorial.chest.worn", light: "locker-pawn", after: outfitBack },
+      { id: "worn", before: see(shows), say: worn(), light: shows, after: outfitBack },
       { id: "off", before: see("locker-pick"), say: "tutorial.chest.off", light: "locker-pick" },
       { id: "keep", before: see("locker-never"), say: "tutorial.chest.keep", light: "locker-never" },
       { id: "find", before: see("shop-locker"), say: "tutorial.chest.find", vars: () => ({ shop: t("menu.shop") }), light: "shop-locker" },

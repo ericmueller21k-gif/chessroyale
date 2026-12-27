@@ -36,6 +36,6 @@ export function TutorialLayer() {
       offSend();
     };
   }, []);
-  if (open) return <Stage key={`${open.part}:${open.at}`} {...open} />;
+  if (open) return <Stage key={`${open.part}:${open.at}:${open.after}`} {...open} />;
   return listed ? <Checklist /> : null;
 }

@@ -1,12 +1,16 @@
 {
+  "tutorial.chest.helloOne": "You got a new item. Let me show you where it is.",
   "tutorial.chest.hello": "You just got {items} new items. Let me show you where they are.",
   "tutorial.chest.again": "Let me show you around your locker.",
-  "tutorial.chest.locker": "This is your locker. Your Welcome Chest's items are here, and so is anything you get from a crate.",
+  "tutorial.chest.locker": "This is your locker. Anything you get from a crate goes here.",
   "tutorial.chest.slots": "Every item has its own place. You can wear one on your head, one on your face, and so on.",
-  "tutorial.chest.wear": "Let's try one on. Tap your {item}.",
+  "tutorial.chest.wear": "Let's try your {item}. Tap it here.",
   "tutorial.chest.worn": "There's your pawn wearing it. Other players see it too when you play.",
+  "tutorial.chest.wornRide": "There's your pawn riding it. Other players see it too when you play.",
+  "tutorial.chest.wornOutfit": "There's your pawn wearing it. An outfit covers everything else you have on.",
+  "tutorial.chest.wornBoard": "That's your board now. You'll see it in every game you play.",
   "tutorial.chest.wornUnder": "That's how it looks. Your outfit covers everything else, so I'll put your outfit back on now.",
   "tutorial.chest.off": "Tap an item again whenever you want to take it off.",
-  "tutorial.chest.keep": "The chest's items can't be traded. This button shows every item you own that can't be traded.",
+  "tutorial.chest.keep": "Items from the tutorials can't be traded. This button shows every item you own that can't be traded.",
   "tutorial.chest.find": "To come back here, open {shop} from the menu and tap Locker."
 }

@@ -11,6 +11,8 @@ export interface Opened {
   part: TutorialId;
   /** The step it starts at (`&at=`, a test switch). */
   at: string | null;
+  /** The locker's walk after a part's free crate: that part, whose end card comes as the walk ends. */
+  after?: TutorialPartId;
 }
 let opened: Opened | null = null;
 const subs = new Set<() => void>();
@@ -27,14 +29,14 @@ export const hasTutorials = (): boolean => testSwitchesAllowed() || (TUTORIAL.li
 export const tutorialOpen = (): Opened | null => opened;
 /** The matches with a socket of their own (link.ts). A tutorial never opens over one: the match goes on, and a tutorial stops the clock on the screen. */
 export const realMatches = new Set<{ closed: boolean }>();
-function matchOn(): boolean {
+export function matchOn(): boolean {
   for (const m of realMatches) if (m.closed) realMatches.delete(m);
   return realMatches.size > 0;
 }
 /** False: it didn't open, for a match is on. */
-export function openTutorial(part: TutorialId, at: string | null = null): boolean {
+export function openTutorial(part: TutorialId, at: string | null = null, after?: TutorialPartId): boolean {
   if (matchOn()) return false;
-  set({ part, at });
+  set({ part, at, ...(after ? { after } : {}) });
   return true;
 }
 export function closeTutorial(): void {

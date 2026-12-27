@@ -106,14 +106,14 @@ export function tutorialStarted(part: TutorialId): void {
   void post("start", part, user).catch(() => undefined);
 }
 
-/** A part was played to its end. The answer waits only on the last of the five: until the server has it and the account is read again. */
+/** A part was played to its end. The answer waits until the server has it (its free crate opens on that), and for the last of the five until the account is read again. */
 export function tutorialFinished(part: TutorialId): Promise<void> {
   const user = me();
   // (Only what the server has is done with: one still kept here is sent again.)
   if (!isPart(part) || !user || account().profile?.tutorials?.includes(part)) return Promise.resolve();
   keep(user, [...new Set([...unsent(user), part])]);
   const sent = sendFinished();
-  return finishedTutorials().length === TUTORIAL.parts.length ? sent : Promise.resolve();
+  return TUTORIAL.crates || finishedTutorials().length === TUTORIAL.parts.length ? sent : Promise.resolve();
 }
 
 let sending: Promise<void> | null = null;
