@@ -17,6 +17,9 @@
  */
 import {
   CHEST_SLOTS,
+  chestChampions,
+  chestSure,
+  itemChance,
   TUTORIAL,
   WELCOME_CHEST,
   ownColorsLine,
@@ -474,7 +477,7 @@ export function ranked1v1(R: typeof RANKED_1V1, L: typeof LEAVES = LEAVES, P: ty
   const example = R.tiers[Math.min(2, R.tiers.length - 1)]!.name;
   return `### 1 v 1 · Classic chess {#mode-1v1}
 
-- **Normal chess against one other person, ranked.** Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on **1 v 1** finds you an opponent near your strength; the longer you wait, the wider the search, and after ${n(R.fewPlayersSeconds, "second")} the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; **Hide puzzles** turns them off until you uncheck it), go **Back** or to your **Locker** with the search going on, or start a **Random boss fight** on your device (not recorded; a found game ends it).
+- **Normal chess against one other person, ranked.** Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on **1 v 1** finds you an opponent near your strength; the longer you wait, the wider the search, and after ${n(R.fewPlayersSeconds, "second")} the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; **Hide puzzles** takes them away for good, until you tap **Show puzzles**), go **Back** or to your **Locker** with the search going on, or start a **Random boss fight** on your device (not recorded; a found game ends it).
 - **Colors:** the game gives each player White and Black in turn, as evenly as it can, so nobody is stuck on one color. Nobody gets the same color more than ${n(R.colors.maxInRow, "game")} in a row unless it can't be helped; otherwise White goes to whichever of you has had Black more often in your last ${n(R.colors.recentGames, "ranked game")} (if that's even, whoever had Black last). Your rating doesn't change by color: over many games each color evens out.
 - **The time control, voted on the board:** before move 1, three zones appear in the middle of the board, **${z("bullet")}** on the left, **${z("blitz")}** in the middle and **${z("rapid")}** on the right, and you both have ${n(R.voteSeconds, "second")} to drag your pawn into one (or tap one); once you've both picked, the vote ends a moment later, and you can still change your pick until then. The same pick plays that control. Picks next to each other meet in between: Bullet and Blitz make ${meet("bullet", "blitz")}, Blitz and Rapid ${meet("blitz", "rapid")}. Bullet against Rapid makes ${meet("bullet", "rapid")}. If only one of you picks, that pick counts; if neither does, it's **${controlLabel(def)}**.
 - **The start:** as the vote closes, the zone the result belongs to flashes green and the line under the board says the time control (Bullet 2+1 flashes in Bullet's zone, Blitz 5+3 in Blitz's). Then a ${num(R.countdownMs / 1000)}-second countdown runs over the middle of the board before White's first move; both pawns stand at the left end of their own fourth rank, and your ${n(QUICK_CHAT.maxLines, "quick line")} are buttons along your third rank, one a square. A tap says the line from your pawn in a speech bubble and in the chat; your opponent's lines come from their pawn. They follow chat's rules (chat on, signed in, one line every ${n(QUICK_CHAT.minGapMs / 1000, "second")}). Leaving during the countdown is a dodge, as during the vote.
@@ -1350,6 +1353,13 @@ function crates(src: FaqSources): FaqSection {
     .filter((c) => c.only)
     .map((c) => `\n**The ${c.name.split(" · ")[0]}.** Its items come from no other crate: the Mythic Crate, the Forge Crate, the Welcome Crate and the Welcome Chest leave them out.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}\n`)
     .join("");
+  // (The Welcome Chest's sure item and its champion, Dec 26, each by its switch.)
+  const sure = chestSure();
+  const sureOf = (t: string) => (sure ? sure.items.filter((d) => itemDef(d)!.tier === t) : []);
+  const sureWords = sure
+    ? ` **One item is always Legendary or Mythic**, rolled first: ${listOf(["legendary", "mythic"].filter((t) => sureOf(t).length).map((t) => `${n(sureOf(t).length, `${t[0]!.toUpperCase()}${t.slice(1)} item`)} at ${pct(itemChance(sure, sureOf(t)[0]!), 1)} each`), "and")}. The other places then roll as usual, so more than one can come. The chest's page shows each item's chance with this counted.`
+    : "";
+  const championWords = chestChampions().length ? " It also gives a random champion in a random color, with the Welcome Champion Capsule's list and odds and never one the account has. That champion can never be traded, and an account that has every one gets the items alone." : "";
   const chestSlots = listOf(CHEST_SLOTS.map((c) => `${c.slot} (${n(c.items.length, "item")})`), "and");
   return {
     id: "crates",
@@ -1387,7 +1397,7 @@ ${purity}
 ${onlyCrates}
 **The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prizes.length ? `; and its own prizes, Mythic and in no other crate: ${clausPrizes}` : ""}. Its other items are ${clausItems}, in the ordinary colors. Beating Santa also lets the board keeper sell you his three winter boards (Peppermint, Snow and Cranberry, at a basic board's price; core \`WINTER_BOARDS\`, Dec 19): until then they show greyed in his list with "Complete the Holiday Dungeon to unlock", and the server refuses them (\`clausCrateWon\`). An opening still rolls a bonus item, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`) but Santa's Board (\`TRADES.lockedCratesExcept\`, Eric, Dec 19), which trades like any crate item. Its row and page say "Only Santa's Board can be traded" (\`crateTradeLine\`), and the reveal of any other item says "Not tradeable".
 
-**The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride. None of its items can be traded or forged.
+**The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride.${sureWords}${championWords} None of its items can be traded or forged.
 
 **Bonus items.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can come from: every series crate, retired ones too, and the crate of every boss out for everyone. "BONUS!" shows the crate after the first item's card, and it opens by itself; at the end both items are on the card. Our server rolls and grants both items at once, so leaving part way loses neither, and no crate or key goes into the inventory. Bonus crates given before Dec 23 are still held, open after your other crates of that kind and give no bonus item.
 

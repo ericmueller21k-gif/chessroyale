@@ -159,6 +159,10 @@ export const ROUTES: Row[] = [
     fields: { show: yesNo, country: field("a country code from the list", refused([...NOT_TEXT, "", "ZZ", LONG], 400, SERVER_LINES.pickCountry)) },
   },
   {
+    method: "POST", path: "/api/me/puzzles", who: "player", body: { hidden: true },
+    fields: { hidden: field("true or false", refused(NOT_YES_NO, 400, SERVER_LINES.nothingToChange)) },
+  },
+  {
     method: "POST", path: "/api/me/points-back", who: "player", body: { upTo: 1 },
     fields: { upTo: field("the notice's number", refused(["x", {}, ["x"], TOO_BIG], 400, "Which notice?")) },
   },

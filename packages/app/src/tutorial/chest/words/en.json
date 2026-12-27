@@ -1,5 +1,5 @@
 {
-  "tutorial.chest.hello": "You just got {items} new things. Let me show you where they are.",
+  "tutorial.chest.hello": "You just got {items} new items. Let me show you where they are.",
   "tutorial.chest.again": "Let me show you around your locker.",
   "tutorial.chest.locker": "This is your locker. Your Welcome Chest's items are here, and so is anything you get from a crate.",
   "tutorial.chest.slots": "Every item has its own place. You can wear one on your head, one on your face, and so on.",
@@ -7,6 +7,6 @@
   "tutorial.chest.worn": "There's your pawn wearing it. Other players see it too when you play.",
   "tutorial.chest.wornUnder": "That's how it looks. Your outfit covers everything else, so I'll put your outfit back on now.",
   "tutorial.chest.off": "Tap an item again whenever you want to take it off.",
-  "tutorial.chest.keep": "The chest's items can't be traded. This button shows everything you own that can't be traded.",
+  "tutorial.chest.keep": "The chest's items can't be traded. This button shows every item you own that can't be traded.",
   "tutorial.chest.find": "To come back here, open {shop} from the menu and tap Locker."
 }

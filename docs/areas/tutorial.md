@@ -21,6 +21,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   he stood, with his words. If what he goes by still changes and he's in its way, he
   moves once, and the walks below fail on it. A scene that moves the camera waits for it to rest before he talks (`town/steps.ts` `walk`).
   A screen that places a card itself, with no animation, has it in its place as it shows (`ShopRoom.tsx` `place`).
+- **Away from the game:** a part may show a page of its own in the game's place (1 v 1's example case, `duel/Case.tsx`), in the front door's frame, with `skipAhead` on the
+  way in and out. A made-up player on it is marked "Example" and has a name longer than an account can have.
 - **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
   fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
