@@ -293,9 +293,13 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
       if (!played.has(s.fen)) {
         played.add(s.fen);
         // (The last beam holds 110 ms before your turn opens, MOO_BEATS.flurry. A move sent at once, on a page that draws late, took the beams away
-        // before any frame showed all of them holding: CI, Dec 26.)
-        const drawn = () => page.evaluate(() => { const r = (window as any).__rec.at(-1) as Rec; return r.beams.filter((b) => b.phase === "hold").length - r.stunned.length; });
-        await expect.poll(drawn, { message: "a frame shows every held piece's beam holding before you move" }).toBe(0);
+        // before any frame showed all of them holding: CI, Dec 26. The first turn can open before any frame is recorded: CI, Dec 27.)
+        const drawn = () =>
+          page.evaluate((held) => {
+            const r = (window as any).__rec.at(-1) as Rec | undefined;
+            return r?.phase === "play" && held.every((sq) => r.beams.some((b) => b.square === sq && b.phase === "hold"));
+          }, s.stunned);
+        await expect.poll(drawn, { message: "a frame of your turn shows every held piece's beam holding before you move" }).toBe(true);
         await submitMove(page, await engineMove(page, { wait: false }), s.fen);
       }
     }
