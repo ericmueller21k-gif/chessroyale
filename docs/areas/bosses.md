@@ -1538,6 +1538,11 @@ A line for a moment that takes him away (a toss at the board's corner, a leap on
 that beat, the view `pm-stay` from then, so his text box never travels with him (Big Boy's toss `tossDone`, his Big Bounce `BOUNCE.homeAt`;
 Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-12-11-tower-small-asks.md](../decisions/2026-12-11-tower-small-asks.md)).
 
+### Bramble, drawn and not wired (Dec 27)
+
+The honey bear's art, sounds and ultimate are drawn, with no rules and in no list: `characters/bramble.ts` (him), `bramble-wild.ts` (the wild bear),
+`effects/bramble-trap.ts` (the honeycomb, net and lump). Test: `app/test/bramble.test.ts`. [What wiring him needs](../decisions/2026-12-27-bramble-art.md).
+
 ### Adding a boss
 
 **What the shared test kit gives for free** (Oct 18; docs/decisions/2026-10-18-boss-test-kit.md). A boss on
