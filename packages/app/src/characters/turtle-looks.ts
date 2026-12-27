@@ -203,7 +203,7 @@ const castle = {
     // His banner on the wall, a pawn on it.
     rows(put, 45, 31, ["vvvvvvvvvv", ".tTTTTTTu.", ".tTTOOTTu.", ".tTTOOTTu.", ".tTTOOTTu.", ".tTOOOOTu.", ".tTTTTTTu.", ".tTTuuTTu.", ".tTu..TTu.", ".Tu....uu."]);
   }),
-  flag: paint(flag(46, -4)),
+  flag: paint(flag(46, 0)),
   head: head("bright", freckles),
   // A wooden spoon, held up as the King holds his sword.
   armR: paint((put) => limb(put, [[18, 34, 3.6], [11, 39, 3.2], [7, 35, 3.6]], SKIN)),
@@ -295,7 +295,7 @@ const racer = {
   top: paint(rocket(36, 7)),
   low: paint(rocket(36, 39)),
   fire: paint((put) => (flame(54, 8)(put), flame(54, 40)(put))),
-  smoke: paint(puff([[59, 5, 3], [56, 0, 3.4], [61, -3, 2.4], [59.5, 36, 3], [60.5, 31, 2.4], [58, 47, 2.2]])),
+  smoke: paint(puff([[59, 6, 2.6], [56, 3.2, 3], [60.5, 2.6, 2.2], [59.5, 36, 3], [60.5, 31, 2.4], [58, 47, 2.2]])),
   head: head("none", goggles(9)),
   armR: paint((put) => limb(put, [[16, 34, 3.6], [9, 37, 3.2], [5, 31, 3.8]], SKIN)),
   armL: paint((put) => limb(put, [[37, 34, 3.6], [40, 41, 3.3], [33, 44, 3.8]], SKIN)),
@@ -374,10 +374,10 @@ const camper = {
   tail,
   trunk: trunk("223334"),
   shell: paint((put) => plated(put, 40, 37, 16.5, 17)),
-  roll: paint(roll(35, 13)),
-  rollEnd: paint(rollEnd(53, 13)),
-  pot: paint(teapot(38, 3)),
-  steam: paint(puff([[37, 1, 1.6], [35, -2, 2.1], [38, -6, 2.6]])),
+  roll: paint(roll(35, 15)),
+  rollEnd: paint(rollEnd(53, 15)),
+  pot: paint(teapot(38, 6)),
+  steam: paint(puff([[37.5, 6, 1.4], [35.5, 3.6, 1.7], [39, 2.4, 2.2]])),
   hook: paint((put) => rows(put, 53, 24, ["WWWWWWWv", "vvvvvvvv"])),
   lantern: paint(lantern(56, 26)),
   glow: glow(59, 31, 7),
