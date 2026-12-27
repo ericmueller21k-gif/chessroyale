@@ -147,9 +147,9 @@ test("the champions on sale, as a player buys them: the odds, a connection lost 
   await expect(opening).toHaveAttribute("data-ended", "", { timeout: 5000 });
   await page.getByTestId("champion-open-use").click();
   await expect(opening).toHaveCount(0);
-  // (The app names no champions of its own: the server's list is what sells.)
+  // (The app sends no `roll` of its own: the server's list is what sells. It says the champions its odds are for.)
   expect(sent.length).toBeGreaterThan(0);
-  for (const body of sent) expect(body).toEqual({ request: expect.any(String), price });
+  for (const body of sent) expect(body).toEqual({ request: expect.any(String), price, champions: SHOP.champions.roll });
   await expect.poll(() => champions(page)).toMatchObject({ coins: price * 2, champions: { owned: bought, on: { ...bought[1], colors: "primary" } } });
 
   // In the locker, worn, and the way back to the Shop's champions is open.
@@ -409,6 +409,17 @@ test("a page opened before a champion went on sale (Dec 27): the server refuses 
   expect(await pop.boundingBox()).toEqual(box);
   expect(await say.evaluate((p) => p.scrollHeight <= p.clientHeight)).toBe(true);
   await shot(page, "page-too-old");
+  if (test.info().project.name === "desktop") {
+    const was = page.viewportSize()!;
+    for (const { width, height } of KEY_SIZES) {
+      await page.setViewportSize({ width, height });
+      const at = `${width}x${height}`;
+      await expect(pop.getByRole("button", { name: "Reload", exact: true }), at).toBeInViewport({ ratio: 0.99 });
+      expect(await say.evaluate((p) => p.scrollHeight <= p.clientHeight), at).toBe(true);
+      await shot(page, `page-too-old-${at}`);
+    }
+    await page.setViewportSize(was);
+  }
   expect(await champions(page)).toMatchObject({ coins: price, champions: { owned: [] } });
   await page.unroute("**/api/shop/champion");
   await pop.getByRole("button", { name: "Reload", exact: true }).click();
