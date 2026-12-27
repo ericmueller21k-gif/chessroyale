@@ -8,10 +8,12 @@ import { BackHeld } from "../back-steps.ts";
 import { Dim, holeOf, type SpotBox } from "../components/SpotLight.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
 import { deviceNow, wearClock } from "../device-time.ts";
-import { LoadFailed } from "../lazy.tsx";
+import { LoadFailed, lazyGroup } from "../lazy.tsx";
 import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
+import { crateWaits } from "./crates.ts";
+import { walkWith } from "../welcome-chest/got.ts";
 import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
 import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, onKey, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
@@ -36,12 +38,15 @@ import "./tutorial.css";
  * kit's one layer, which takes every tap: the dim with its light, the glow, the narrator's box and the skip. The part's View is inert, so a
  * tap only ever does what the step says. The app under it stays as it was, hidden (`tut-on`), and the town under it draws no frames.
  */
+const crates = lazyGroup(() => import("./crate/FreeCrate.tsx"), ["crates", "locker", "scoresheets"]);
+const FreeCrate = crates.screen("FreeCrate", null);
+const isPart = (p: TutorialId): p is TutorialPartId => (TUTORIAL.parts as readonly string[]).includes(p);
 // (Each part's demo is its own type; the kit only carries it.)
 type AnyPart = TutorialPart<unknown>;
 /** A part with everything it shows first loaded, your own pawn too. */
 type Ready = { part: AnyPart; you: OpeningPawn };
 
-export function TutorialStage({ part, at }: Opened) {
+export function TutorialStage({ part, at, after }: Opened) {
   const [ready, setReady] = useState<Ready | null>(null);
   const [failed, setFailed] = useState(false);
   const [broken] = useErrorBoundary((e) => {
@@ -77,7 +82,7 @@ export function TutorialStage({ part, at }: Opened) {
   return (
     <>
       <BackHeld onBack={() => back.current()} />
-      {ready ? <Running part={ready.part} you={ready.you} at={at} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
+      {ready ? <Running part={ready.part} you={ready.you} at={at} after={after} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
     </>
   );
 }
@@ -131,7 +136,7 @@ const BOARD_SPARED = 0.3;
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
 const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
 
-function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at: string | null; /** What the back gesture does now. */ back: { current: () => void } }) {
+function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPawn; at: string | null; after?: TutorialPartId; /** What the back gesture does now. */ back: { current: () => void } }) {
   const beam = part.id === TUTORIAL.parts[0] ? BEAM : SHORT_BEAM;
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   const stage = useRef<HTMLDivElement>(null);
@@ -252,7 +257,7 @@ function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at:
   // (A pop-up the script opens is drawn on the page's body, outside the inert stage: it's made inert too, so nothing in it takes the focus.)
   useLayoutEffect(() => {
     const quiet = () => {
-      for (const el of document.body.children) if (el instanceof HTMLElement && el.id !== "app" && el !== over.current) el.inert = true;
+      for (const el of document.body.children) if (el instanceof HTMLElement && el.id !== "app" && el !== over.current && !el.matches(".cox-layer")) el.inert = true;
     };
     quiet();
     const seen = new MutationObserver(quiet);
@@ -281,16 +286,27 @@ function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at:
     if (!done) return wearClock(() => ctx.clock.screen());
     run.leave();
   }, [done]);
-  // (Played to its last step, in one sitting or more: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
-  // answer, so the Welcome Chest's button is on it from the start or not at all.)
-  const [card, setCard] = useState(false);
+  // (Played to its last step, in one sitting or more: neither a skip nor a test's jump into the middle counts. What comes next waits a moment for
+  // the server to have the finish: then the part's free crate opens by itself, once, before the card (Dec 27), and the fifth's card has the Welcome
+  // Chest's button from the start or not at all. No answer in time: the card, and the crate waits on the list.)
+  const [end, setEnd] = useState<"crate" | "card" | null>(null);
   useEffect(() => {
     if (!done) return;
-    if (part.plainEnd) return closeTutorial();
+    if (part.plainEnd) return after ? setEnd("card") : closeTutorial();
     let live = true;
-    void (skipped || at ? Promise.resolve() : Promise.race([tutorialFinished(part.id), new Promise((r) => setTimeout(r, CARD_WAIT_MS))])).then(() => live && setCard(true));
+    const late = () => new Promise<null>((r) => setTimeout(r, CARD_WAIT_MS, null));
+    void (async () => {
+      if (!skipped && !at) await Promise.race([tutorialFinished(part.id), late()]);
+      // (Its code didn't load: the card too.)
+      const crate = !skipped && !at && isPart(part.id) && crateWaits(part.id) && !!(await Promise.race([crates.preload(), late()]));
+      if (live) setEnd(crate ? "crate" : "card");
+    })();
     return () => void (live = false);
   }, [done]);
+  // (The crate's code on its way as the last step comes up.)
+  useEffect(() => {
+    if (runner.index === runner.part.steps.length - 1 && TUTORIAL.crates && !at) void crates.preload();
+  }, [runner.index]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };
@@ -311,9 +327,10 @@ function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at:
     if (state.kind === "line" && !runner.typed()) runner.tap(false);
     setAsking(true);
   };
-  // (The back gesture asks too. On the end card it closes, as "Finish later".)
+  // (The back gesture asks too. On the end card it closes, as "Finish later". Once the free crate's item has shown, it does what the item's button does.)
+  const crateBack = useRef(() => false);
   back.current = () => {
-    if (done) closeTutorial();
+    if (done) crateBack.current() || closeTutorial();
     else if (asking) setAsking(false);
     else ask();
   };
@@ -343,6 +360,8 @@ function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at:
   // (Every key is the tutorial's: the app under it hears none.)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // (The free crate's own buttons.)
+      if (end === "crate") return;
       const onButton = e.target instanceof HTMLElement && !!e.target.closest(".tut-over button") && e.target !== glow.current;
       e.stopImmediatePropagation();
       if (e.key === "Escape") {
@@ -422,7 +441,8 @@ function Running({ part, you, at, back }: { part: AnyPart; you: OpeningPawn; at:
           </div>
           <div ref={darkEl} class={`tut-dark${kept ? " on" : ""}`} aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
-          {card && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
+          {end === "card" && <EndCard part={after ?? part.id} skipped={skipped && !after} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
+          {end === "crate" && isPart(part.id) && <FreeCrate part={part.id} back={crateBack} onDone={(walk) => (walk && isPart(part.id) && walkWith([walk], part.id)) || setEnd("card")} />}
         </div>,
         document.body,
       )}

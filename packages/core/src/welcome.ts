@@ -26,6 +26,15 @@ export const WELCOME_CRATE_ID = "welcome-hunchess";
 /** The Welcome Chest's id (Dec 23; welcome-chest.ts), here for `tradeable`: `items.crate` on everything it gives. */
 export const WELCOME_CHEST_ID = "welcome-chest";
 
+/** The free crate for a finished tutorial part, as the app asks for it (Dec 27; core tutorial-crate.ts). */
+export const TUTORIAL_CRATE_ID = "tutorial-crate";
+const TUTORIAL_COPY = "tutorial:";
+/** What its copy is stored as coming from (items.crate): the crate it was, marked, so the copy is never traded or forged and still says which. */
+export const tutorialCopyCrate = (crate: string): string => `${TUTORIAL_COPY}${crate}`;
+export const isTutorialCopyCrate = (crate: string | null | undefined): boolean => !!crate?.startsWith(TUTORIAL_COPY);
+/** The crate itself, from what's stored. */
+export const crateOfTutorialCopy = (stored: string): string => (isTutorialCopyCrate(stored) ? stored.slice(TUTORIAL_COPY.length) : stored);
+
 /** Player-visible text (Eric's words where he gave them). */
 export const WELCOME_TEXT = {
   name: "HunChess Welcome Crate",
@@ -111,7 +120,7 @@ export const isWelcomeCrate = (id: unknown) => id === WELCOME_CRATE_ID;
  * may (Eric, Nov 6: "Never tradeable"). Every path that moves an item between accounts or lists one for others asks this on the
  * server first, and refuses with `NOT_TRADEABLE` (there is no trading or listing yet, Nov 6: whatever comes must).
  */
-export const tradeable = (defOrCrate: string | null | undefined): boolean => !!defOrCrate && !isHunchess(defOrCrate) && !isWelcomeCrate(defOrCrate) && defOrCrate !== WELCOME_CHEST_ID && defOrCrate !== WEEKLY_CUP.chestCrate;
+export const tradeable = (defOrCrate: string | null | undefined): boolean => !!defOrCrate && !isHunchess(defOrCrate) && !isWelcomeCrate(defOrCrate) && defOrCrate !== WELCOME_CHEST_ID && !isTutorialCopyCrate(defOrCrate) && defOrCrate !== WEEKLY_CUP.chestCrate;
 
 /** The refusal a trade or listing of one gets. */
 export const NOT_TRADEABLE = "The Welcome Crate and its HunChess rides are not tradeable.";

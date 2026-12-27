@@ -1,16 +1,23 @@
 import { TUTORIAL, bossDef, type TutorialPartId } from "@chessroyale/core";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useAccount } from "../screens/Profile.tsx";
 import { BackStep } from "../back-steps.ts";
 import { BossPortrait } from "../components/BossPortrait.tsx";
+import { BetaCrateArt } from "../components/Items.tsx";
+import { lazyGroup } from "../lazy.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import { showChest } from "./ChestButton.tsx";
 import { ChestPicture } from "./ChestPicture.tsx";
-import { hideHomeLink, openTutorial, showTutorials, useHomeLinkHidden } from "./open.ts";
+import { anyCrateWaits, crateComing, crateItems, crateWaits } from "./crates.ts";
+import { hideHomeLink, matchOn, openTutorial, showTutorials, useHomeLinkHidden } from "./open.ts";
 import { placeIn } from "./place.ts";
 import { finishedTutorials } from "./progress.ts";
 import { useHoldTutorials } from "./take-in.ts";
+import { walkWith } from "../welcome-chest/got.ts";
 import { chestOpened, chestWaits } from "../welcome-chest/unseen.ts";
+
+const crates = lazyGroup(() => import("./crate/FreeCrate.tsx"), ["crates", "locker", "scoresheets"]);
+const FreeCrate = crates.screen("FreeCrate", null);
 
 const Check = () => (
   <span class="qo-check" aria-hidden="true">
@@ -35,8 +42,8 @@ function Picture({ part }: { part: TutorialPartId }) {
 }
 
 /**
- * The tutorials' list, opened from your card on home and from the bottom of Settings: the five parts, each played or not and there to play (again),
- * how many are done, and the Welcome Chest, greyed until all five are. It wears the Daily Quests pop-up's look (`qo-`, styles.css).
+ * The tutorials' list, opened from your card on home and from the bottom of Settings: the five parts, each played or not and there to play (again)
+ * or with its free crate still to open, how many are done, and the Welcome Chest, greyed until all five are. It wears the Daily Quests pop-up's look (`qo-`, styles.css).
  */
 export function Checklist() {
   useHoldTutorials();
@@ -45,7 +52,7 @@ export function Checklist() {
   const close = () => showTutorials(false);
   useLayoutEffect(() => {
     first.current?.focus({ preventScroll: true });
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), close());
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !over.current && (e.stopImmediatePropagation(), close());
     addEventListener("keydown", key, true);
     return () => removeEventListener("keydown", key, true);
   }, []);
@@ -55,14 +62,32 @@ export function Checklist() {
   const next = TUTORIAL.parts.find((p) => !done.includes(p));
   const ready = chestWaits();
   const opened = chestOpened();
-  /** The one tapped while a match is on: its own line says why nothing opened, and the list stays. */
-  const [refused, setRefused] = useState<TutorialPartId | "chest" | null>(null);
-  const play = (part: TutorialPartId | "chest") => (openTutorial(part) ? close() : setRefused(part));
+  /** The one tapped that didn't open, a match on or its crate's code not here: its own line says why, and the list stays. */
+  const [refused, setRefused] = useState<{ row: TutorialPartId | "chest"; why: "tutorials.inMatch" | "tutorials.crateFailed" } | null>(null);
+  const inMatch = (row: TutorialPartId | "chest") => setRefused({ row, why: "tutorials.inMatch" });
+  // (A part's free crate, opening over the list.)
+  const [opening, setOpening] = useState<TutorialPartId | null>(null);
+  const over = useRef(false);
+  over.current = !!opening;
+  // (Its code is asked for as the list opens; a tap before it's here greys the buttons until it is, or says it couldn't open.)
+  const [loading, setLoading] = useState(false);
+  useEffect(() => void (anyCrateWaits() && crates.preload()), []);
+  const openCrate = async (part: TutorialPartId) => {
+    if (matchOn()) return inMatch(part);
+    setRefused(null);
+    setLoading(true);
+    const here = await crates.preload();
+    setLoading(false);
+    if (here) setOpening(part);
+    else setRefused({ row: part, why: "tutorials.crateFailed" });
+  };
+  const crateBack = useRef(() => false);
+  const play = (part: TutorialPartId | "chest") => (openTutorial(part) ? close() : inMatch(part));
   const about = (part: TutorialPartId | "chest", line: Key) => (
-    <span class="tl-about" role={refused === part ? "status" : undefined}>
+    <span class="tl-about" role={refused?.row === part ? "status" : undefined}>
       {/* (Both lines are always there, one unseen, so the row is as tall either way and the name stays where it is.) */}
-      <span class={refused === part ? "tl-unseen" : undefined}>{t(line)}</span>
-      <span class={refused === part ? undefined : "tl-unseen"}>{t("tutorials.inMatch")}</span>
+      <span class={refused?.row === part ? "tl-unseen" : undefined}>{t(line)}</span>
+      <span class={refused?.row === part ? undefined : "tl-unseen"}>{t(refused?.row === part ? refused.why : "tutorials.inMatch")}</span>
     </span>
   );
   return (
@@ -80,10 +105,19 @@ export function Checklist() {
           </h2>
           <span class="qo-when">{t("tutorials.count", { n: done.length, all })}</span>
         </header>
+        {TUTORIAL.crates && (
+          <div class="tl-crates">
+            <span class="tl-crates-art">
+              <BetaCrateArt />
+            </span>
+            <span class="tl-text">{t("tutorials.crates")}</span>
+          </div>
+        )}
         <ol class="qo-rows">
           {TUTORIAL.parts.map((part) => {
             const played = done.includes(part);
-            const label = t(placeIn(part) ? "tutorials.continue" : played ? "tutorials.again" : "tutorials.play");
+            const crate = crateWaits(part);
+            const label = t(crate ? "tutorials.openCrate" : placeIn(part) ? "tutorials.continue" : played ? "tutorials.again" : "tutorials.play");
             return (
               <li key={part} class={`tl-row${played ? " done" : ""}`} data-part={part}>
                 <span class="qo-pic">
@@ -92,9 +126,9 @@ export function Checklist() {
                 </span>
                 <span class="tl-text">
                   <strong class="tl-name">{t(`tutorials.${part}`)}</strong>
-                  {about(part, `tutorials.${part}About`)}
+                  {about(part, played && crateComing(part) ? "tutorials.crateComing" : `tutorials.${part}About`)}
                 </span>
-                <button type="button" ref={part === (next ?? TUTORIAL.parts[0]) ? first : undefined} class={`tl-play${part === next ? " next" : ""}`} aria-label={`${label}: ${t(`tutorials.${part}`)}`} onClick={() => play(part)}>
+                <button type="button" ref={part === (next ?? TUTORIAL.parts[0]) ? first : undefined} class={`tl-play${part === next || crate ? " next" : ""}`} aria-label={`${label}: ${t(`tutorials.${part}`)}`} disabled={crate && loading} onClick={() => (crate ? void openCrate(part) : play(part))}>
                   {label}
                 </button>
               </li>
@@ -111,18 +145,28 @@ export function Checklist() {
             type="button"
             class={`tl-play${ready ? " next" : ""}`}
             data-testid="tutorials-chest"
-            disabled={!ready && !opened}
-            // (Opened: the same button plays its walk through your locker again.)
+            disabled={!ready && (!opened || TUTORIAL.crates)}
+            // (Opened, with the parts' free crates off: the same button plays its walk through your locker again.)
             onClick={() => (ready ? (close(), showChest(true)) : play("chest"))}
           >
-            {t(!opened ? "tutorials.open" : placeIn("chest") ? "tutorials.continue" : "tutorials.again")}
+            {t(!opened || TUTORIAL.crates ? "tutorials.open" : placeIn("chest") ? "tutorials.continue" : "tutorials.again")}
           </button>
         </div>
-        <label class="tl-hide">
-          <input type="checkbox" checked={hidden} onChange={(e) => hideHomeLink(e.currentTarget.checked)} />
-          {t("tutorials.hide")}
-        </label>
+        <div class="tl-foot">
+          {/* (The walk through the locker, by itself after the first crate: greyed while you have no item from one.) */}
+          {TUTORIAL.crates && (
+            <button type="button" class="tl-walk" data-testid="tutorials-walk" disabled={!crateItems().length} onClick={() => play("chest")}>
+              {t(refused?.row === "chest" ? "tutorials.inMatch" : "tutorials.walk")}
+            </button>
+          )}
+          <label class="tl-hide">
+            <input type="checkbox" checked={hidden} onChange={(e) => hideHomeLink(e.currentTarget.checked)} />
+            {t("tutorials.hide")}
+          </label>
+        </div>
       </div>
+      {opening && <BackStep onClose={() => crateBack.current() || setOpening(null)} />}
+      {opening && <FreeCrate key={opening} part={opening} back={crateBack} onDone={(walk) => (setOpening(null), walk && !walkWith([walk]) && inMatch("chest"))} />}
     </div>
   );
 }

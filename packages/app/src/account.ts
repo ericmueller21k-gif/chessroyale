@@ -1,4 +1,4 @@
-import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
@@ -1092,6 +1092,8 @@ export interface Locker {
   welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string; /** The Welcome Champion Capsule (Dec 21), while there's one to show. */ capsule?: CapsuleState };
   /** The Welcome Chest (Dec 23; server welcome-chest.ts): it waits to be opened, or it has been. Missing: not every tutorial is finished. */
   chest?: "ready" | "opened";
+  /** The tutorials' free crates opened so far, the first first: the part and the copy it gave (Dec 27; server tutorial-crate.ts). Missing: none here. */
+  tutorialCrates?: { part: TutorialPartId; item: string }[];
   /**
    * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
    * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that
@@ -1213,6 +1215,24 @@ export const openWelcomeChest = (ask: { seen?: true; earned?: true; roll?: reado
     if (state.profile && state.profile.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
     return { items: r.items.map((i) => ({ ...i, noTrade: true })), ...(r.champion ? { champion: r.champion } : {}) };
   });
+
+/** A tutorial's free crate, opened: the crate it was, and its item. */
+export type TutorialCrateGot = Opened & { crate: string };
+/**
+ * Opens a finished part's free crate (Dec 27; server tutorial-crate.ts): once ever; a retry answers the same item. Null: it was opened before
+ * and the item is gone from the locker. `from` (test servers only): the crate it is. Throws the server's line.
+ */
+export async function openTutorialCrate(part: TutorialPartId, from: string | null = null): Promise<TutorialCrateGot | null> {
+  const user = state.profile?.user.id;
+  const r = await api<{ crate: string; roll: Opened["roll"]; item: ItemInstance | null; locker: Locker }>("/api/locker/open", { method: "POST", body: JSON.stringify({ crate: TUTORIAL_CRATE_ID, part, user, ...(from ? { from } : {}) }) });
+  if (state.profile && state.profile.user.id === user) {
+    // (A test server's player who isn't an admin isn't told which are opened: noted here, so its list goes on as an admin's.)
+    const was = (state.profile.locker?.tutorialCrates ?? []).filter((c) => c.part !== part);
+    const locker = r.locker.tutorialCrates ? r.locker : { ...r.locker, tutorialCrates: [...was, { part, item: r.item?.id ?? "" }] };
+    set({ profile: { ...state.profile, locker } });
+  }
+  return r.item && { crate: r.crate, roll: r.roll, item: r.item };
+}
 
 /** Closes the Item Forger's "Quest complete!" pop-up for good (Dec 17; the server keeps that it was seen). */
 export async function forgerNoticeSeen(): Promise<void> {

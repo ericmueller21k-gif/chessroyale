@@ -1,4 +1,4 @@
-import { CHEST_SLOTS, chestChampions, chestChance, chestSure, championPool, frameClass, isChroma, itemDef, type ChampionCopy, type ChestSlot, type LockerCopy } from "@chessroyale/core";
+import { CHEST_SLOTS, TUTORIAL, chestChampions, chestChance, chestSure, championPool, frameClass, isChroma, itemDef, type ChampionCopy, type ChestSlot, type LockerCopy } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { championsOwned, openWelcomeChest } from "../account.ts";
@@ -15,23 +15,26 @@ import { useAccount } from "../screens/Profile.tsx";
 import { warmCrateSounds } from "../sound.ts";
 import { championRollAsked, testParams } from "../test-switches.ts";
 import { showChest } from "../tutorial/ChestButton.tsx";
-import { openTutorial } from "../tutorial/open.ts";
 import { WelcomeChestArt } from "./ChestArt.tsx";
-import { keepGot } from "./got.ts";
+import { walkWith } from "./got.ts";
 import { chestOpened, chestRefused, chestReloads, chestWaits, setChestUnseen } from "./unseen.ts";
 
 /**
  * The Welcome Chest's page and opening (Eric, Dec 23; docs/decisions/2026-12-23-welcome-chest.md), built of the crates' own parts: the crate
  * room, a row for each slot with every item's chance and one for the champion, then the Forge Crate's straight reveal, a card for each
- * item, and the champion's own opening (Dec 26). The locker walk (tutorial/chest) starts after the last of them.
+ * item, and the champion's own opening (Dec 26). Your locker opens after the last of them.
  */
 /** The champions it can give (`?championRoll=`: the e2e's own, which only a test server rolls from). */
 const roll = () => (chestChampions().length ? (championRollAsked() ?? chestChampions()) : []);
-export function ChestPageLayer({ onClose }: { onClose: () => void }) {
+export function ChestPageLayer({ onClose, onLocker }: { onClose: () => void; onLocker: () => void }) {
   // (Back by its Reload button: straight to its cards.)
   const [opening, setOpening] = useState(chestReloads);
+  // (The parts' free crates off: its last button starts the walk through the locker. On, that walk came after the first of them, and it goes to
+  // your locker for real.)
+  const got = useRef<LockerCopy[]>([]);
   const walk = () => {
-    openTutorial("chest");
+    if (TUTORIAL.crates) onLocker();
+    else walkWith(got.current);
     showChest(false);
   };
   const close = useRef(onClose);
@@ -42,8 +45,8 @@ export function ChestPageLayer({ onClose }: { onClose: () => void }) {
         {opening && (
           <ChestOpening
             onGot={(items) => {
-              keepGot(items);
-              // (The back gesture on a card goes on to the walk too: every item is in the locker already.)
+              got.current = items;
+              // (The back gesture on a card goes on there too: every item is in the locker already.)
               close.current = walk;
             }}
             onRefused={() => setOpening(false)}

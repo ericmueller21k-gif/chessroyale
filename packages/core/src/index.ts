@@ -28,6 +28,7 @@ export * from "./champion-capsule.ts";
 export * from "./welcome.ts";
 export * from "./welcome-chest.ts";
 export * from "./bonus-crate.ts";
+export * from "./tutorial-crate.ts";
 export * from "./coin-boost.ts";
 export * from "./admin-copies.ts";
 export * from "./profile.ts";

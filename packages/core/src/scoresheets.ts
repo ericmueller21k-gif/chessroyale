@@ -2,7 +2,7 @@ import { isAdminCopy } from "./admin-copies.ts";
 import { CRATE_RIDES, MYTHIC_CRATE, isHunchess, isPrize, itemDef, rollBlemish, rollItemColor, type CrateRoll, type ItemSlot, type WornSlot } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { FORGE_CRATE_ID, TRACKERS, WEEKLY_CUP } from "./settings.ts";
-import { WELCOME_CHEST_ID, WELCOME_CRATE_ID } from "./welcome.ts";
+import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, isTutorialCopyCrate } from "./welcome.ts";
 
 /**
  * Scoresheets (item trackers; Eric, Dec 14-17; notes/briefs/item-trackers.md, "THE DESIGN NOW" and after; docs/areas/scoresheets.md):
@@ -171,7 +171,7 @@ export type ForgeBlock = "admin" | "resident" | "welcome" | "cup" | "board" | "t
 /**
  * The forge's own list of copies that never take an etching (Eric, Dec 16: "some of them are noted as like welcome items, like the riders
  * that are all like gold colored. Those you can't use"), kept apart from trading's (core trades.ts) so the two can differ later: an admin
- * copy (never stored), a resident's copy, the Welcome Crate's items and every HunChess (gold) ride, the Weekly Cup chest's item.
+ * copy (never stored), a resident's copy, the Welcome Crate's items, a tutorial's free crate's (`isTutorialCopyCrate`) and every HunChess (gold) ride, the Weekly Cup chest's item.
  */
 export const FORGE_EXCLUDED_CRATES: readonly string[] = [WELCOME_CRATE_ID, WELCOME_CHEST_ID, WEEKLY_CUP.chestCrate];
 
@@ -189,7 +189,7 @@ export function forgeableKind(def: string, fischer = false): boolean {
 export function forgeBlock(def: string, copy: ForgeCopy): ForgeBlock | null {
   if (isAdminCopy(copy.id)) return "admin";
   if (copy.resident) return "resident";
-  if (isHunchess(def) || copy.crate === WELCOME_CRATE_ID || copy.crate === WELCOME_CHEST_ID) return "welcome";
+  if (isHunchess(def) || copy.crate === WELCOME_CRATE_ID || copy.crate === WELCOME_CHEST_ID || isTutorialCopyCrate(copy.crate)) return "welcome";
   if (copy.crate === WEEKLY_CUP.chestCrate) return "cup";
   // (A board, Dec 19: it's never worn, so an etching on it would never count anything.)
   if (itemDef(def)?.slot === "board") return "board";
@@ -563,7 +563,7 @@ export const FORGE_LINES = {
   block: {
     admin: "Admin copies can't be forged.",
     resident: "This item can't be forged.",
-    welcome: "Welcome items can't be forged.",
+    welcome: "Welcome and tutorial items can't be forged.",
     cup: "The Weekly Cup's prize can't be forged.",
     board: "Boards can't be forged.",
     tier: "Only Legendary and Mythic items, riders and top-spin items can be forged.",

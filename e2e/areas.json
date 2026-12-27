@@ -1089,9 +1089,9 @@
       ],
       "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
     },
-    "The Welcome Chest (Dec 23): its page and opening, and the locker walk after it": {
-      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/app/src/champion-tab/OddsPop.tsx", "packages/app/src/champion-tab/odds-pop.css", "packages/app/src/champion-shop/ChampionGot.tsx", "packages/app/src/champion-open/**", "packages/server/src/welcome-chest.ts"],
-      "specs": ["e2e/welcome-chest.spec.ts"]
+    "The Welcome Chest (Dec 23): its page and opening, and the tutorials' free crates with the locker walk": {
+      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/app/src/champion-tab/OddsPop.tsx", "packages/app/src/champion-tab/odds-pop.css", "packages/app/src/champion-shop/ChampionGot.tsx", "packages/app/src/champion-open/**", "packages/server/src/welcome-chest.ts", "packages/server/src/tutorial-crate.ts"],
+      "specs": ["e2e/welcome-chest.spec.ts", "e2e/tutorial-crates.spec.ts"]
     },
     "the shop, crates and icons": {
       "paths": [
