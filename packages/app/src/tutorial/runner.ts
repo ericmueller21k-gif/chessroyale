@@ -39,6 +39,7 @@ export class Runner<D> {
   fast = false;
   private box = 0;
   private left = false;
+  private back = false;
   /** His last words. */
   private said: Line | null = null;
 
@@ -52,8 +53,12 @@ export class Runner<D> {
     return this.part.steps[this.index];
   }
 
-  /** From the first step, or from `at`: the steps before it are played through at once, so the scene is as they leave it. */
-  start(at?: string | null): Promise<void> {
+  /**
+   * From the first step, or from `at`: the steps before it are played through at once, so the scene is as they leave it. `back`: a return to a
+   * place kept, which begins like a skip ahead, its scene set in the dark (that's on already).
+   */
+  start(at?: string | null, back = false): Promise<void> {
+    this.back = back;
     return this.from(at).catch((e) => this.host.failed(e));
   }
 
@@ -61,7 +66,9 @@ export class Runner<D> {
     const to = at ? this.part.steps.findIndex((s) => s.id === at) : 0;
     if (to > 0) {
       this.fast = true;
-      for (const s of this.part.steps.slice(0, to)) {
+      const { piece } = this.part.steps[to]!;
+      // (The kit's own first steps, the opening's, are in no piece: they lift its black.)
+      for (const s of this.part.steps.slice(0, to).filter((s) => s.piece === undefined || s.piece === piece)) {
         this.index = this.part.steps.indexOf(s);
         await s.before?.(this.demo);
         const last = linesOf(s as Step<never>).at(-1);
@@ -113,9 +120,11 @@ export class Runner<D> {
     this.index = i;
     const s = this.step;
     if (!s) return this.set({ kind: "done" });
-    if (s.skipAhead) {
+    if (s.when && !s.when(this.demo)) return this.begin(i + 1);
+    if (s.skipAhead || this.back) {
       this.set({ kind: "scene", dark: true });
-      await this.host.dark(true);
+      if (!this.back) await this.host.dark(true);
+      this.back = false;
       if (this.left) return;
       await s.before?.(this.demo);
       if (this.left) return;

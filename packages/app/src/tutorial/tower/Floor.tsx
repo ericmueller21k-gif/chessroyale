@@ -38,7 +38,7 @@ const play = (): FloorPlay => {
     keep: nothing,
     noteXp: nothing,
     done: nothing,
-    music: () => null,
+    music: () => BOSSES[0],
     askBall: async () => false,
     settle: async () => ({ outcome: "won", floor: FLOOR, status: "open", run, best: deskState(run).best.solo, squad: false, lives: run.lives, lost: [], tickets: PAID }),
   } as unknown as FloorPlay;
@@ -120,7 +120,7 @@ export class FloorDemo {
   /** On to your checkmate. */
   async toMate(): Promise<void> {
     if (this.on) this.on();
-    else return this.show(MATE_PLY);
+    else return this.show(MATE_PLY, true);
     await this.yourTurn(MATE_PLY);
   }
   /** The checkmate, their fall and the floor's result, as its tickets come. */
@@ -131,17 +131,14 @@ export class FloorDemo {
   /** The floor as it stands on your turn `ply` half moves in, with the dice rolled or not, for a start later on. */
   async show(ply: number, rolled = false): Promise<void> {
     const m = this.fresh();
-    await m.skipTo(ply);
+    // (As if played here: your clock stood still on your first moves.)
+    await m.skipTo(ply, { still: (at) => at < 4, ...(rolled ? { roll: 2 } : {}) });
     this.seen(m);
     m.start();
     this.ctx.redraw();
     await this.yourTurn(ply);
     // (Its screen drawn, for whatever is pressed on it next.)
     await this.ctx.wait(150);
-    if (!rolled) return;
-    m.rollDice();
-    await this.until(() => m.phase.kind !== "play");
-    await this.yourTurn(ply);
   }
 }
 
@@ -153,7 +150,7 @@ export function FloorView({ demo }: { demo: FloorDemo }) {
   useRedrawOn(m);
   if (!m) return null;
   const S = game.loaded();
-  if (m.phase.kind !== "results" || !S) return <BattleView match={m} />;
+  if (m.phase.kind !== "results" || !S) return <BattleView match={m} song={demo} />;
   return (
     <GameFrame nav={NO_NAV}>
       <S.ResultsScreen match={m} placement={m.phase.placement} winner={m.phase.winner} onHome={noop} />

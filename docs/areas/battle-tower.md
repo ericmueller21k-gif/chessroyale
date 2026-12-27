@@ -365,7 +365,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   won floor the server couldn't save shows why in the XP's place. A won floor has no line above its button (the old "+30 You have N
   tickets." row, its best-move line and "Next: floor 2 …" went); a floor not won keeps its line. The button on every floor is the gold
   arcade "◀ BACK TO THE TOWER" (`tw-back`; its name stays "Back to the Battle Tower", Nov 22), a little further from the quests than the
-  cards are from each other. Your pawn stands on the bosses' feet line (`--feet: 0` in `.es-pawn`). Where the count shows: the card and
+  cards are from each other. Your pawn stands on the front boss's soles (`--es-sole`, `lineupSole`). Where the count shows: the card and
   the result screen (the lobby and the match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
   Checks: server `tower-shop.test.ts` "tickets last for one climb" (each end path takes them once: started over, out by a loss and by a
@@ -596,7 +596,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   count it caught); the boss's line from the shared reaction lines (none of them another speaker's); the
   top line's chip ("Dice Block · Roll from the God King", lit "Rolled"). Test switch `?dice=FACE|MOVE` (TEST_SWITCHES): that face or move
   whenever it can land.
-- **The seal's hint:** after the first Dice Block bought in a run, "Tap your king in a match to use it." in his bubble, once a run (server
+- **The seal's hint:** after the first Dice Block bought in a run, "Tap your champion in a match to use it." in his bubble, once a run (server
   `tower-shop.ts` `sealHint`, `tower_shop.hinted_run`).
 - Checks: core and chess `tower-dice.test.ts` (chess: the sweep against every tower boss with his powers live and floors of three, the kit's
   checks on every position and nothing hidden or tracked touched; B1's case, M2's and m1's; the switch once a turn, and a roll's ask its own,

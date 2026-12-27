@@ -160,3 +160,21 @@ test("a phone's Back to top: hidden at the top; fades in after a scroll down and
   await page.waitForTimeout(1300);
   await expect(btn).not.toHaveClass(/shown/);
 });
+
+test("a boss you've unlocked is told of once the server answers, and what you're reading under him keeps its place (Eric, Dec 26: only what you've unlocked)", async ({ page }) => {
+  test.skip(!phone(), "one run is enough");
+  let answer = () => {};
+  await page.route("**/api/tower", async (r) => {
+    await new Promise<void>((ok) => (answer = ok));
+    await r.fulfill({ json: { unlocked: ["stranger"], beaten: [], best: { solo: 10, party: 0 } } });
+  });
+  // (Safari keeps no place by itself: Chromium's own is off here.)
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>* { overflow-anchor: none !important }</style>")));
+  await page.goto("/privacy");
+  await landsOn(page, "hb-privacy");
+  const told = page.locator("#hb-boss-list ~ ul li", { hasText: /^The Stranger/ });
+  await expect(told).toHaveCount(0);
+  const top = await topOf(page, "hb-privacy");
+  await expect.poll(() => (answer(), told.count()), { timeout: 10_000 }).toBe(1);
+  expect(Math.abs((await topOf(page, "hb-privacy")) - top)).toBeLessThanOrEqual(1);
+});

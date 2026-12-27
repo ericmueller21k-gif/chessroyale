@@ -75,6 +75,7 @@ import {
   randomToken,
   recordResult,
   setChatOn,
+  setPuzzlesHidden,
   setFlag,
   setChatPicks,
   shopState,
@@ -1169,6 +1170,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ flag: { country: cleanCountry(row?.country), show: row?.flag_off !== 1 } });
   }
 
+  // POST /api/me/puzzles {hidden}: "Hide puzzles" / "Show puzzles" on the 1 v 1 search and Auto chess's start (Eric, Dec 26: "a switch on
+  // your account"). Any account's, a guest's too.
+  if (path === "/api/me/puzzles" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { hidden?: unknown } | null;
+    if (typeof b?.hidden !== "boolean") return json({ message: SERVER_LINES.nothingToChange }, 400);
+    await setPuzzlesHidden(sql, current.id, b.hidden);
+    return json({ puzzlesHidden: b.hidden });
+  }
+
   // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)
   // are shown (rank-protection.ts), so one paid since still shows next time.
   if (path === "/api/me/points-back" && request.method === "POST") {
@@ -1483,7 +1493,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // with the last it read to say what a game added). Empty where scoresheets aren't open to you (TRACKERS.enabled, or an admin while off).
   if (path === "/api/scoresheets" && request.method === "GET") return json({ etchings: trackersOpen(admin) ? await etchingsOf(sql, current.id) : {} });
   if (path === "/api/locker/open" && request.method === "POST") {
-    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown; roll?: unknown };
     const testing = (env as AdminEnv).TEST_SWITCHES === "1";
     const force = testing ? { fischer: b.fischer === true, shiny: b.shiny === true } : {};
     // The bonus crate (Nov 24; core bonus-crate.ts): the server's roll on every opening. Where TEST_SWITCHES is "1" (local, e2e,
@@ -1504,8 +1514,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (The Welcome Chest, Dec 23: every tutorial finished, opened once, the server's roll: welcome-chest.ts. `earned`: a test's own word.)
     if (b.crate === WELCOME_CHEST_ID) {
       if (!TUTORIAL.live && !admin && !testing) return json({ message: "Not found" }, 404);
-      const w = await openWelcomeChest(sql, current.id, now, { seen: b.seen === true, earned: testing && b.earned === true });
-      return w.ok ? json({ items: w.items, again: w.again, locker: await lockerState(sql, current.id, admin) }) : json({ message: w.message }, 400);
+      // (`roll`: a test's own champions, as the capsule's.)
+      const roll = testRollOf(b.roll);
+      const w = await openWelcomeChest(sql, current.id, now, { seen: b.seen === true, earned: testing && b.earned === true, ...(roll ? { roll } : {}) });
+      if (!w.ok) return json({ message: w.message }, 400);
+      const [shop, locker] = await Promise.all([shopState(sql, current.id, admin), lockerState(sql, current.id, admin)]);
+      return json({ items: w.items, champion: w.champion, again: w.again, shop, locker });
     }
     const once = requestId(b.request);
     // Scoresheets (Dec 17): a forgeable item's own etching, TRACKERS.crateChance, where they're open to the account (TRACKERS.enabled, or an

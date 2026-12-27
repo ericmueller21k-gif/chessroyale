@@ -30,8 +30,10 @@ export async function eachSize<T>(page: Page, where: string, look: (size: string
   const { touch, scale } = await page.evaluate(() => ({ touch: matchMedia("(pointer: coarse)").matches, scale: devicePixelRatio }));
   const out: T[] = [];
   for (const s of sizes.filter((s) => s.mobile === touch)) {
+    // (The device's own pixel ratio, kept: the board is a whole number of its pixels. At a ratio of 1, set a moment after the size, a board that
+    // happened to be measured then was 304 px wide on the small phone, not 309, as on no phone, and one line had no room. Main, Dec 26.)
     await page.setViewportSize({ width: s.width, height: s.height });
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: s.width, height: s.height, deviceScaleFactor: 1, mobile: s.mobile, screenWidth: s.width, screenHeight: s.height });
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: s.width, height: s.height, deviceScaleFactor: scale, mobile: s.mobile, screenWidth: s.width, screenHeight: s.height });
     // (The screen's size: a tablet across is laid out as a computer's window, scaled down, tablet-across.ts.)
     await expect.poll(() => page.evaluate(() => [screen.width, screen.height, matchMedia("(pointer: coarse)").matches, matchMedia("(hover: hover) and (pointer: fine)").matches]), { message: `${where}, ${s.name}: the window, touch, mouse` }).toEqual([s.width, s.height, s.mobile, !s.mobile]);
     await page.waitForTimeout(700);

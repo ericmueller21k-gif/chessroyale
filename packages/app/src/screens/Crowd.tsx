@@ -3,7 +3,7 @@ import { ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/Bos
 import { partsOf } from "../boss-side.ts";
 import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
-import { championName, championWho, TheChampion } from "../champion-on.ts";
+import { championWho } from "../champion-on.ts";
 import { noteMove } from "../champion-reacts.ts";
 import { blunderWords, capitalised, chancesOf, crowdMoveCues, standCost, type KingCue } from "../godKing.ts";
 import { CUT_NAMES, brilliance, cutTimeline, type Augment } from "@chessroyale/core";
@@ -520,7 +520,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   <span class={`dock-line${blow ? " dk-extra" : ""}`}>
                     <strong class="gold">
                       {blow ? <Long><Glyph id="crown" /> </Long> : <Extra><Glyph id="crown" /> </Extra>}
-                      {blow ? marked("boss.dock.takesBlow", { champion: championWho() }) : marked(back ? "boss.dock.backUp" : "boss.dock.fallen", { name: TheChampion(), champion: championWho() })}
+                      {blow ? marked("boss.dock.takesBlow", { champion: championWho() }) : marked(back ? "boss.dock.backUp" : "boss.dock.fallen", { champion: championWho() })}
                     </strong>
                   </span>
                   <span class="dock-line stand-line muted">
@@ -544,7 +544,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   {!landed ? (
                     mine.king ? (
                       <strong>
-                        <Glyph id="crown" /> {marked("boss.dock.answers", { name: TheChampion(), champion: championWho() })}
+                        <Glyph id="crown" /> {marked("boss.dock.answers", { champion: championWho() })}
                       </strong>
                     ) : (
                       <>
@@ -555,7 +555,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   ) : mine.king ? (
                     <>
                       <strong class="gold">
-                        <Glyph id="crown" /> {marked("boss.dock.kingPlays", { name: championName(), champion: championWho(), move: seenSan(fen, mine.result.playedMove) })}
+                        <Glyph id="crown" /> {marked("boss.dock.kingPlays", { champion: championWho(), move: seenSan(fen, mine.result.playedMove) })}
                       </strong>
                     </>
                   ) : (

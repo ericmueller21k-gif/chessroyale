@@ -7,7 +7,7 @@
  * rest of the pictures the display uses are made a few each frame while they stand (Dec 22). Its figures and their one loop: figures.ts; what each move is: moves.ts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+import { ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions-all.ts";
@@ -17,12 +17,12 @@ import { Coin } from "../components/Coin.tsx";
 import { Go, ShopPop } from "../screens/Shop.tsx";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
-import { colorWord, percent } from "../i18n/shop-parts.tsx";
 import { play, warmChampion } from "../sound.ts";
 import { drawEffect } from "./effects.tsx";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
 import { ON_SHOW } from "./odds.ts";
+import { OddsPop } from "./OddsPop.tsx";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned, priceNow } from "../account.ts";
 import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
@@ -157,39 +157,6 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       )}
       {got && <ChampionGot {...got} onDone={() => (got.noTrade && void capsuleShown(), setGot(null))} />}
     </div>
-  );
-}
-
-function OddsPop({ roll, onClose }: { roll: readonly string[]; onClose: () => void }) {
-  const odds = championOdds(championsOwned(), roll);
-  const list = (title: string, rows: readonly { name: string; chance: number }[]) => (
-    <section>
-      <h3>{title}</h3>
-      <dl>
-        {rows.map((r) => (
-          <div key={r.name}>
-            <dt>{r.name}</dt>
-            <dd>{percent(Number((100 * r.chance).toFixed(2)))}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-  return (
-    <ShopPop label={t("champions.odds")} class="ct-odds" onClose={onClose}>
-      <BackStep onClose={onClose} />
-      <h2 class="ff-title shop-pop-title">{t("champions.odds")}</h2>
-      <div class="ct-odds-lists">
-        {list(t("champions.title"), odds.champions.map((c) => ({ name: isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id, chance: c.chance })))}
-        {list(t("champions.colors"), odds.chromas.map((c) => ({ name: colorWord(c.id), chance: c.chance })))}
-      </div>
-      <p>{t("champions.again")}</p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" autoFocus onClick={onClose}>
-          <Fit k="common.ok" />
-        </button>
-      </div>
-    </ShopPop>
   );
 }
 

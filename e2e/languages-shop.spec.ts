@@ -77,7 +77,7 @@ measureScreens([
     await page.locator(".show-unowned input").check();
     await page.locator(".welcome-crate-row").first().click();
   }),
-  scene("welcome-chest", "the Welcome Chest", ".crate-page", ["crates", "locker", "tutorials"]),
+  scene("welcome-chest", "the Welcome Chest", ".crate-page", ["crates", "locker", "tutorials", "champions"]),
   scene("welcome-chest-reveal", "a crate's item revealed", ".reveal-card", ["crates", "locker"]),
   shop("the Locker, empty", ["locker"], async (page) => {
     await tab(page, "locker");

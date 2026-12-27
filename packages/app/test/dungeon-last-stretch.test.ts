@@ -180,7 +180,7 @@ describe("the screen builds the stretch only once it's open, and never in a fram
   const screen = readFileSync(join(SRC, "DungeonTokens.tsx"), "utf8");
   it("the place is the whole maze only when the stretch is open, counting a won fight about to be settled", () => {
     expect(screen).toMatch(/const open = opened\.current \|\| lastOpen\(maze, run\.beaten\) \|\| winning;/);
-    expect(screen).toMatch(/const P = useMemo\(\(\) => \(open \? whole : placeOf\(maze, false\)\), \[whole, open\]\);/);
+    expect(screen).toMatch(/const P = useMemo\(\(\) => \(open \? whole : placeOf\(maze, false, running\)\), \[whole, open\]\);/);
     expect(screen).toMatch(/const winning = !!maze\.last && !!result\?\.won && seenResult\.current !== result\.n && run\.fight\?\.minion === maze\.last\.after && result\.minion === maze\.last\.after;/);
   });
   it("the world is started once a place, not a frame, and the run is loaded against the whole maze", () => {

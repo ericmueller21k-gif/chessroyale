@@ -114,9 +114,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     (`components/SearchPuzzle.tsx`, `search-puzzles.ts`, `SEARCH_PUZZLES`): 100 Lichess puzzles (CC0, `search-puzzles.json`), their
     difficulty in 1 to 5 filled and hollow stars and "Hide puzzles" over the board, Retry (text and ↻) under it flush right; the other side's
     moves play themselves, a wrong move shows red and is taken back, no skip; solved, a word in the board's middle, then the next (at
-    random, unsolved on this device first). "Hide puzzles" (Dec 21, [2026-12-21-hide-puzzles.md](../decisions/2026-12-21-hide-puzzles.md)):
-    checked, it's remembered on the device (prefs.ts) and no puzzle loads, not even the list (`loadPuzzles` fetches it apart); the board
-    stays in its place, empty and dimmed (where the page is short, the pawns give the board the room, Dec 22: `.dv-puzzling`); a tap during the load or within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
+    random, unsolved on this device first). "Hide puzzles" (Dec 26, [2026-12-26-hide-puzzles-whole.md](../decisions/2026-12-26-hide-puzzles-whole.md)):
+    the whole of it goes, the pawns as big as with no puzzles in the game, a small "Show puzzles" over the row's right end; saved to the
+    account (`users.puzzles_off`, `usePuzzles`) and nothing loads, in Auto chess too. (Where the page is short, the pawns give the board the
+    room, Dec 22: `.dv-puzzling`.) A tap within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
     bottom one row: Back (home, still searching: below), Locker (your locker, still searching), Random boss fight (a solo boss battle
     against a random boss on this device, the search going on; not kept or recorded, and a found game ends it with the found sound; its
     result's Home is the stage again, Play again another), Cancel. At a town table the stage is the older one: Cancel, and at the widening
@@ -435,7 +436,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 
 - **The tutorial's match** (Dec 23; admins only until `TUTORIAL.live`; `packages/app/src/tutorial/duel/`): the real screens over a scripted `DuelSession` on
   this device (`demo.ts`), its moments played by the game's own rules, its clock standing still at each. Nothing is sent, paid or kept; your rank there is a borrowed
-  Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the Handbook says. A screen
+  Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the code does: an engine's three choices on
+  the board (drawn by the `arrows` prop of `DuelFront`), then an example case on a page of its own (`Case.tsx`; its ten bot games and the move he points at: `case-games.ts`),
+  never a number a check uses, nor anything about a person deciding a ban. A screen
   that loses a `data-tut` name a step lights fails `test/tutorial-duel.test.ts`; `e2e/tutorial-duel.spec.ts` plays it all. [Decision](../decisions/2026-12-23-tutorial-duel.md).
 
 ## Mode ranks (50 v 50 recorded: PR 3; Squads: PR 4, Nov 30; on for players: Dec 5)

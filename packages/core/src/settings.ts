@@ -1895,14 +1895,14 @@ export const TOWER_SHOP = {
     hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 8, tier: "common", weight: 14, unlockAfter: 0, use: "lands", ready: true },
     "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: true },
-    "extra-strike": { name: "Extra Strike", line: "The God King gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    "extra-strike": { name: "Extra Strike", line: "Your champion gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     roadblock: { name: "Roadblock", line: "Blocks the square the bosses most want to move to, for one move.", price: 8, tier: "uncommon", weight: 8, unlockAfter: 0, use: "king", ready: true },
     freeze: { name: "Freeze", line: "The piece the bosses most want to move is frozen for 2 of their turns.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 0, use: "king", ready: true },
     lullaby: { name: "Lullaby", line: "The bosses' ultimate meters go back to empty.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "king", ready: true },
     "sleepy-bosses": { name: "Sleepy Bosses", line: "The bosses play their first 10 moves a little worse.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "start", ready: true },
     // (25 since Eric, Dec 11: "This pawn pair should probably cost about 25, not 14"; it sells back for 12.)
     "pawn-pair": { name: "Pawn Pair", line: "A pawn joins your third rank each time you lose one, twice.", price: 25, tier: "uncommon", weight: 6, unlockAfter: 5, use: "lands", ready: true },
-    "second-stand": { name: "Second Stand", line: "The God King's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
+    "second-stand": { name: "Second Stand", line: "Your champion's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
     // (Held one at a time, Eric, Dec 9: "Only allow 1 dice block in your inventory at a time": docs/decisions/2026-12-10-dice-one-held.md.)
@@ -4028,6 +4028,10 @@ export const WELCOME_CHEST = {
    * would get the same holiday shirt all year round. Without it every chest gives an Epic skin, as the other six are all Epic.
    */
   leaveOut: ["tree-tee"] as readonly string[],
+  /** One of its items is always Legendary or Mythic (Eric, Dec 26). False: each slot rolls its usual odds alone. */
+  sureItem: true as boolean,
+  /** It holds a random champion too, never tradeable, from the Welcome Champion Capsule's list (Eric, Dec 26). False: items only. */
+  champion: true as boolean,
 } as const;
 
 /**
@@ -8703,8 +8707,12 @@ export const SNOW: { readonly from: string; readonly until: string } = { from: "
  * each, as `SNOW`'s); either empty: the gate is plain for everyone. `/town?dungeon=1` or `?dungeon=0` forces it either way (for Eric
  * and the tests). `from` stays empty until launch, so each part of the dungeon can merge as it is ready. At launch set both, `until`
  * 59 days after `from` (60 days, both included). `name`: what its card calls it.
+ *
+ * `walk`: how you move through its maze (docs/decisions/2026-12-26-dungeon-simple-walk.md). "run": you run as in Chess Town (a tap, the
+ * arrow keys, the on-screen arrows), with no pieces, no presents and no lives. "tokens": a move a time, each on a piece's token. The test
+ * switch `?walk=tokens` or `?walk=run` picks either (the app's test-switches.ts `dungeonWalk`).
  */
-export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string } = { name: "Holiday Dungeon", from: "", until: "" };
+export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string; readonly walk: "run" | "tokens" } = { name: "Holiday Dungeon", from: "", until: "", walk: "run" };
 
 /**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
@@ -9618,8 +9626,9 @@ export const DUNGEON_TOKENS = {
   saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
-  /** How long your pawn takes to walk one tile (ms). */
+  /** How long your pawn takes to walk one tile (ms): a token's move, and a run (`HOLIDAY_DUNGEON.walk` "run"). */
   stepMs: 170,
+  runMs: 130,
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,

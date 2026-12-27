@@ -1,4 +1,4 @@
-import { PREVIEW_TOWN, RIDES } from "@chessroyale/core";
+import { HOLIDAY_DUNGEON, PREVIEW_TOWN, RIDES } from "@chessroyale/core";
 import { account, type AccountState } from "./account.ts";
 
 /**
@@ -247,6 +247,21 @@ export const dungeonAskedFor = (asked: string | null, allowed: () => boolean): s
  * the west gate's holiday dress and card held on or off, whatever the date. Read as the town opens, as `?townat=` is.
  */
 export const dungeonAsked = (): string | null => dungeonAskedFor(TOWN_ASKED.dungeon, testSwitchesAllowed);
+
+/** Where `?walk=` was asked for: kept for this tab, since the maze's address loses its query after a fight. */
+const WALK_TEST_KEY = "hunchess.test.dungeonWalk";
+/** How you move through the Holiday Dungeon: the setting's way (`HOLIDAY_DUNGEON.walk`), or `?walk=tokens|run`'s (a test switch). */
+export function dungeonWalk(): "run" | "tokens" {
+  if (!testSwitchesAllowed()) return HOLIDAY_DUNGEON.walk;
+  let v = testParams().get("walk");
+  try {
+    if (v) sessionStorage.setItem(WALK_TEST_KEY, v);
+    else v = sessionStorage.getItem(WALK_TEST_KEY);
+  } catch {
+    /* No storage: the address's alone. */
+  }
+  return v === "run" || v === "tokens" ? v : HOLIDAY_DUNGEON.walk;
+}
 
 /** `?ride=` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
 const TOWN_RIDE_ASKED = (() => {

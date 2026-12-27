@@ -2194,13 +2194,15 @@ export class SoloMatch implements GameView {
    * A demo played on to `ply` half moves at once, nothing shown: before `start` (it then begins there, with no intro), or from its `wait`
    * (the battle goes on from there once it settles). To go back, start a new match at the earlier ply: it's the same battle. Each move of
    * yours takes the time its increment gives back, so your clock reads what it did, and a memory test of his (Lights Out) is passed.
+   * `still`: the moves (by half moves in) that took no time, as ones played on a demo's still clock. `roll`: the turn a Dice Block was rolled on, landed too.
    */
-  async skipTo(ply: number): Promise<void> {
+  async skipTo(ply: number, { still = () => false, roll }: { still?: (ply: number) => boolean; roll?: number } = {}): Promise<void> {
     if (!this.demo) return;
     if (!this.runner) this.createRunner();
     const r = this.runner;
     this.bossIntroDone = true;
-    while (!this.stopped && !r.stageComplete() && r.boards.get(r.state.boards[0]!)!.history.length < ply) {
+    const at = () => r.boards.get(r.state.boards[0]!)!.history.length;
+    while (!this.stopped && !r.stageComplete() && (at() < ply || (roll !== undefined && at() <= roll))) {
       const due = r.nextStep();
       // (Lights Out: every piece found, so the scripted moves stay in step, with no extra move of his.)
       if (due?.step.timed?.inputs === "misses") {
@@ -2210,10 +2212,15 @@ export class SoloMatch implements GameView {
       else if (r.bossToMove()) await r.playBoss(this.engines[0]);
       else {
         r.deal();
+        if (at() === roll) {
+          roll = undefined;
+          if (r.rollDice(HUMAN)) await r.playStep(this.engines);
+          continue;
+        }
         const tried = this.demo.tried?.[r.boardOf(HUMAN)!.history.length];
         if (tried) r.darkTry(HUMAN, tried);
         const move = this.script!.best(r.boardOf(HUMAN)!.fen) ?? null;
-        await r.score(new Map([[HUMAN, { move, thinkMs: this.settings.timeIncrementSeconds * 1000, usedPowerUp: false }]]));
+        await r.score(new Map([[HUMAN, { move, thinkMs: still(at()) ? 0 : this.settings.timeIncrementSeconds * 1000, usedPowerUp: false }]]));
       }
     }
   }
@@ -2584,7 +2591,7 @@ export class SoloMatch implements GameView {
       return;
     }
     // The God King's Last Stand plays out in the reveal; the next move's clock starts after it (nobody loses time).
-    const revealMs = (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000 + (mine.king ? kingMoveMs(this.settings) : 0) + (mine.lastStand ? lastStandMs() : 0);
+    const revealMs = this.demo?.unseen?.() ? 0 : (this.settings.revealSeconds + this.settings.drawnMoveSeconds) * 1000 + (mine.king ? kingMoveMs(this.settings) : 0) + (mine.lastStand ? lastStandMs() : 0);
     this.moveChat(mine);
     this.set({ kind: "reveal", mine, board, until: Date.now() + revealMs });
     this.timer = setTimeout(() => this.afterReveal(), revealMs);

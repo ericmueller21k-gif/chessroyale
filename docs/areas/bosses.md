@@ -1297,6 +1297,7 @@ Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.
   `FINISHER_MARGIN_MS` before the hold ends). His block plays in his thinking, at least `FINISHER_BLOCK_MS` (`strangerTurnMs`). On a phone
   his hop never rises above his corner (`hopHeight`). His Frostfire burn is Grex's art, quiet (`FireBurn`'s `quiet`). Your pawn: one of three slashes; his piece lost:
   his block; every third quiet move: his flourish (`kits.ts` `strangerAnim`, the kit's `animOf`). Shout: `gkHyuah`. Test link `&power=finisher[-kind]`.
+  (During the storm's three turns the champion's button is off: BossDock.tsx `storming`, Dec 26.)
   His storm (Nov 27, docs/decisions/2026-11-27-stranger-storm.md; polished: 2026-11-27-stranger-polish.md): its opening scene (`storm`,
   STORM_SCENE's beats, 10 s from his leap, its whole banner before it: POWER_BANNERS) is
   `components/Stranger.tsx` `stormMoment`: his leap to the board's middle (the nudged pieces drawn by it, off the board's own drawing:

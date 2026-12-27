@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
 import { CHROMAS, ITEM_COLORS, SHOP, WELCOME_GIFT, bossDef, towerItem, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, REACT_CUES, kingLines } from "../src/godKing.ts";
-import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
+import { championChroma, championId, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
 import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
 import { CHAMPIONS } from "../src/characters/champions-all.ts";
@@ -15,7 +15,7 @@ import { KING_REACH } from "../src/characters/side-size.ts";
 import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { LEAD, glassCloth } from "../src/characters/stained-glass.ts";
 import { powersLine } from "../src/power-words.ts";
-import { SEAL_BUY_ITEM, sealHint } from "../src/town/seal-lines.ts";
+import { SEAL_BUY_ITEM, SEAL_HINT } from "../src/town/seal-lines.ts";
 import { TWO_BOARD_LINES } from "../src/two-boards-lines.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
@@ -349,10 +349,10 @@ describe("a text about the champion in play says who that is", () => {
     `tap to summon ${championWords().him}`,
     TWO_BOARD_LINES.pickMove,
     TWO_BOARD_LINES.pickStrike,
-    championText(towerItem("extra-strike").line),
-    championText(powersLine(bossDef("recluse"))),
+    towerItem("extra-strike").line,
+    powersLine(bossDef("recluse")),
     ...SEAL_BUY_ITEM["extra-strike"]!,
-    sealHint(),
+    SEAL_HINT,
   ];
   it("the God Queen's, by her name and she and her", () => {
     setChampion("god-queen");
@@ -360,10 +360,10 @@ describe("a text about the champion in play says who that is", () => {
       "tap to summon her",
       "Tap the board she plays on.",
       "Tap the board she strikes.",
-      "The God Queen gets one more Strike this floor.",
-      powersLine(bossDef("recluse")).replace("King", "Queen"),
-      "One more Strike for the God Queen. She'll be pleased.",
-      "Tap your God Queen in a match to use it.",
+      "Your champion gets one more Strike this floor.",
+      powersLine(bossDef("recluse")),
+      "One more Strike for your champion. She'll be pleased.",
+      "Tap your champion in a match to use it.",
     ]);
   });
 });

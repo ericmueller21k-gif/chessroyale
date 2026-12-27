@@ -587,10 +587,23 @@ export function undipMusic(ms = 600) {
 }
 
 /**
+ * A tutorial's scripted battle, played as a real one's (`bossMusic`), and null as it goes. Its key stays the same through the script's jumps back
+ * and ahead, so its music plays on. A real battle that starts meanwhile takes over, and this one's end leaves that alone.
+ */
+let demoKey: unknown = null;
+export function demoMusic(b: MusicBattle | null) {
+  const own = demoKey !== null && battle?.key === demoKey;
+  demoKey = b?.key ?? null;
+  if (b || own) bossMusic(b);
+}
+
+/**
  * Called by the app on every render with the boss battle it shows (App.tsx): null when there's none, or at its result. A
  * new battle fetches its theme (if music is wanted); `live` starts it; null (or another battle) ends the last one.
  */
 export function bossMusic(b: MusicBattle | null) {
+  // (The app shows no battle of its own under a tutorial's: that one plays on.)
+  if (!b && demoKey !== null && battle?.key === demoKey) return;
   if (battle && (!b || battle.key !== b.key || battle.boss !== b.boss)) endBattle();
   if (!b) return;
   if (!battle) {

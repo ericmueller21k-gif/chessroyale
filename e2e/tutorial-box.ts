@@ -7,7 +7,7 @@ import { test } from "./helpers.ts";
  * drawn at the new size, and a stretch with none counts as a quarter second at most: a page that stood still for 2 s failed this with nothing
  * wrong (main, Dec 23, `buy at 1536 x 730: null`).
  */
-async function lastingFault(page: Page): Promise<string | null> {
+export async function lastingFault(page: Page): Promise<string | null> {
   const drawn = () => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(performance.now())))));
   let at = await drawn();
   for (let spent = 0; ; ) {
@@ -87,8 +87,17 @@ const look = (page: Page) =>
     };
   });
 
+/** Taps on until he says the line of `step`. */
+export async function toLine(page: Page, step: string) {
+  await expect(async () => {
+    const at = await look(page);
+    if (at.tap && !(at.talking && at.step === step)) await page.mouse.click(at.tap.x, at.tap.y);
+    expect(at.talking && at.step).toBe(step);
+  }).toPass({ intervals: [60], timeout: 60_000 });
+}
+
 /** Waits until the boards, the light and his box have stood still for 100 ms and two frames, 2 s at most: just after a new size the old one's light still shows, and it passed for the new one's. */
-const settled = (page: Page) =>
+export const settled = (page: Page) =>
   page.evaluate(async () => {
     const now = () =>
       [...document.querySelectorAll(".tut-stage .hb-container, .tut-box, .tut-glow, .tut-dim .wt-hole")]
@@ -108,7 +117,7 @@ const settled = (page: Page) =>
   });
 
 /**
- * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; a lit thing or the glow's line off the screen; or the light past a board's squares. The
+ * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; a button at the top over him or a lit thing; a lit thing or the glow's line off the screen; or the light past a board's squares. The
  * light's own boxes are read (its holes' places, not where they're gliding from).
  */
 const boxFault = (page: Page) =>
@@ -139,6 +148,19 @@ const boxFault = (page: Page) =>
     }
     const over = lit.find((l) => Math.min(l.right, b.right) - Math.max(l.left, b.left) > 1 && Math.min(l.bottom, b.bottom) - Math.max(l.top, b.top) > 1);
     if (over) return `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}`;
+    // (The buttons at the top, as drawn: never over what's lit, but as they're lit themselves; and a tap on his box is never one of theirs.)
+    const root = document.querySelector<HTMLElement>(".tut-root")!;
+    const { left: x0, top: y0 } = root.getBoundingClientRect();
+    const strip = document.querySelector(".tut-top-strip")!.getBoundingClientRect().bottom;
+    for (const e of document.querySelectorAll<HTMLElement>(".tut-top button")) {
+      const r = e.getBoundingClientRect();
+      const under = root.dataset.step !== "buttons" && lit.find((l) => Math.min(l.right, r.right - x0) - Math.max(l.left, r.left - x0) > 1 && Math.min(l.bottom, strip - y0) - Math.max(l.top, r.top - y0) > 1);
+      if (under) return `"${e.getAttribute("aria-label") ?? e.textContent}" over what's lit: ${JSON.stringify(under)}`;
+      const x = (r.left + r.right) / 2;
+      if (x > b.left + x0 && x < b.right + x0 && document.elementFromPoint(x, b.top + y0 + 2)?.closest("button")) return `"${e.getAttribute("aria-label") ?? e.textContent}" takes a tap on his box`;
+    }
+    // (Past the opening its black is gone, a return's too.)
+    if (!/^(opening|lights|buttons)$/.test(root.dataset.step!) && !document.querySelector(".tut-opening.gone")) return "the opening's black is still up";
     // (Nor in the opening: the page under its black isn't seen.)
     if (innerWidth < 900 || document.querySelector<HTMLElement>(".tut-root")?.dataset.step === "opening") return null;
     // (On a computer: a button or a clock in view that he's over. Not one behind an open pop-up, under a sheet, scrolled out of its list, or as big as a board.)

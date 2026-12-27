@@ -4,6 +4,7 @@
   "tutorials.home": "Tutorial {n}/{all}",
   "tutorials.play": "Play",
   "tutorials.again": "Play again",
+  "tutorials.continue": "Continue",
   "tutorials.open": "Open",
   "tutorials.close": "Close",
   "tutorials.crowd": "50 v 50",

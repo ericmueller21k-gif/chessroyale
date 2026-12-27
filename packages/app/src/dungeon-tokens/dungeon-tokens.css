@@ -357,6 +357,22 @@
     height: 44px;
   }
 }
+/* The on-screen arrows (town/WalkPad.tsx) in the bottom right corner, Chess Town's sizes: a finger's 44 px, a mouse's 27 px. */
+.dt-keys {
+  --key: 27px;
+  --key-gap: 3px;
+  --key-icon: 12px;
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+}
+@media (pointer: coarse) {
+  .dt-keys {
+    --key: 44px;
+    --key-gap: 4px;
+    --key-icon: 18px;
+  }
+}
 /* A card over the world (a minion's fight, the end), under the line at the top, so you and the minion stay in view below it: on top,
    pushing nothing. */
 .dt-card {

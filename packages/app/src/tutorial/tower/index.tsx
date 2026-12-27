@@ -13,6 +13,7 @@ export const part: TutorialPart<TowerDemo> = {
   load: () => Promise.all([loadLobby(), loadFloor(), loadWords(["town", "tower"])]),
   opening: [k("welcome"), k("climb")],
   keepPawn: true,
+  asInTown: true,
   open: (ctx) => ({ ctx, lobby: new LobbyDemo(ctx), floor: new FloorDemo(ctx), screen: "lobby" }),
   steps,
   View: ({ demo }) => (demo.screen === "floor" ? <FloorView demo={demo.floor} /> : <LobbyView demo={demo.lobby} name={demo.ctx.you.name} />),

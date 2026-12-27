@@ -147,6 +147,8 @@ export interface Place {
    * no world again. Null: none.
    */
   wall: (Tile & { guard: string }) | null;
+  /** You run through it (settings `HOLIDAY_DUNGEON.walk` "run"): it has no presents and nothing to pick up, and a lost fight costs nothing. */
+  run: boolean;
 }
 
 /**
@@ -197,8 +199,9 @@ export const lastOpen = (maze: MazeData, beaten: readonly string[]): boolean => 
 /**
  * The maze as a place. `open` false: without its last stretch (`MazeData.last`), for the screen until the stretch's minion is beaten.
  * `r` counts from the south, so every tile keeps its coordinates either way. The rules, the tests and the balance sim use the whole maze.
+ * `run`: the place you run through (`Place.run`).
  */
-export function placeOf(maze: MazeData, open = true): Place {
+export function placeOf(maze: MazeData, open = true, run = false): Place {
   const full = maze.rows.length;
   const rows = open || !maze.last ? maze.rows : maze.rows.slice(maze.last.rows);
   const d = rows.length;
@@ -236,7 +239,7 @@ export function placeOf(maze: MazeData, open = true): Place {
     }
   });
   const workshop = built.length ? built[built.length >> 1]! : null;
-  return { maze, w, d, full, kind, start, goal, presents, golden, minions, pickups, workshop, wall };
+  return { maze, w, d, full, kind, start, goal, presents: run ? [] : presents, golden: run ? null : golden, minions, pickups: run ? [] : pickups, workshop, wall, run };
 }
 
 export const kindAt = (p: Place, c: number, r: number): Kind => (c >= 0 && r >= 0 && c < p.w && r < p.d ? (p.kind[r * p.w + c] as Kind) : Kind.Wall);
@@ -259,7 +262,8 @@ export interface Board {
 const minionOn = (p: Place, b: Board, c: number, r: number): Minion | undefined => p.minions.find((m) => !b.beaten.has(m.id) && m.c === c && m.r === r);
 /** The wall of ice stands on tile (c, r) this moment. */
 export const wallOn = (p: Place, b: Pick<Board, "wall">, c: number, r: number): boolean => !!b.wall && !!p.wall && p.wall.c === c && p.wall.r === r;
-const open = (p: Place, b: Board, c: number, r: number): boolean => walkable(p, c, r) && !minionOn(p, b, c, r) && !wallOn(p, b, c, r);
+/** Tile (c, r) can be stepped onto this moment. */
+export const open = (p: Place, b: Board, c: number, r: number): boolean => walkable(p, c, r) && !minionOn(p, b, c, r) && !wallOn(p, b, c, r);
 /** You stand next to the wall of ice (one tile any of the four ways) while it stands. */
 export const byWall = (p: Place, b: Pick<Board, "wall">, t: Tile): boolean => !!p.wall && wallOn(p, b, p.wall.c, p.wall.r) && Math.abs(p.wall.c - t.c) + Math.abs(p.wall.r - t.r) === 1;
 
@@ -389,6 +393,21 @@ export function sightOf(m: Minion, p: Place, b: Pick<Board, "wall"> = {}): Tile[
     }
   }
   return out.sort((x, y) => Math.abs(x.c - m.c) + Math.abs(x.r - m.r) - (Math.abs(y.c - m.c) + Math.abs(y.r - m.r)));
+}
+
+/**
+ * Where a tap on `t` runs to from `from`, as the town's path finding asks (`findPath`): the tile itself when it's open, else a tile beside
+ * it (a minion, a wall, the woods). Null: nowhere, as you're beside it already.
+ */
+export function runGoal(p: Place, b: Board, from: Tile, t: Tile): ((c: number, r: number) => boolean) | null {
+  if (open(p, b, t.c, t.r)) return (c, r) => c === t.c && r === t.r;
+  const beside = (c: number, r: number) => Math.abs(c - t.c) + Math.abs(r - t.r) === 1;
+  return beside(from.c, from.r) ? null : beside;
+}
+/** A run's way, cut where a minion not yet beaten first sees you: you stop on that tile, so no run gets past one. */
+export function runWay<T extends Tile>(p: Place, b: Board, way: readonly T[]): T[] {
+  const i = way.findIndex((t) => seenBy(t, p, b));
+  return i < 0 ? [...way] : way.slice(0, i + 1);
 }
 
 /** The minion not yet beaten that sees tile `t`, or null. */

@@ -9,7 +9,7 @@ import { lineText } from "./words.ts";
  * The narrator's box: one box, one type speed. Its size is the same for every line (a long translation's letters get smaller, never the
  * box bigger). The words not typed yet hold their place unseen, so nothing moves as he talks.
  */
-export function Narrator({ text, at, whole, hint, hidden }: { text: string; at: number; whole: boolean; hint: string; hidden: boolean }) {
+export function Narrator({ text, at, whole, hint, hidden, quiet }: { text: string; at: number; whole: boolean; hint: string; hidden: boolean; /** His voice is off. */ quiet: boolean }) {
   const words = useRef<HTMLParagraphElement>(null);
   const letters = text.length;
   const count = () => (whole ? letters : Math.min(letters, Math.floor((deviceNow() - at) / TUTORIAL.typeMs) + 1));
@@ -30,9 +30,9 @@ export function Narrator({ text, at, whole, hint, hidden }: { text: string; at: 
 
   // His mumble goes with the typing, and stops when the line is shown whole or goes.
   useEffect(() => {
-    if (whole || hidden || !text) return;
-    return mumble(text);
-  }, [text, at, whole, hidden]);
+    if (whole || hidden || quiet || !text) return;
+    return mumble(text, Math.max(0, deviceNow() - at));
+  }, [text, at, whole, hidden, quiet]);
 
   // A line too long for the box gets smaller letters, before its first paint.
   useLayoutEffect(() => {

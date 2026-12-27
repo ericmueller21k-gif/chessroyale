@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { keepMazeRun, localSql, pageAccountId, test } from "./helpers.ts";
+import { keepMazeRun, localSql, pageAccountId, test, tokenWalk } from "./helpers.ts";
+
+test.beforeEach(({ context }) => tokenWalk(context));
 
 /**
  * Santa's arrival at the end of the maze's last stretch (Eric, Dec 19; docs/areas/dungeon-tokens.md, "Santa's arrival"). Your walk north

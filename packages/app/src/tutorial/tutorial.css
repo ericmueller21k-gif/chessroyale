@@ -1,6 +1,6 @@
 /* The tutorials' kit (docs/areas/tutorial.md). The part's screen is under one layer that takes every tap. */
-/* "Skip tutorial" has a strip of its own at the top, the same in every part: the real screen starts under it, by the same measure as under
-   the maintenance banner (styles.css, --banner-h), so it never covers a button or a word. */
+/* "Save & exit", "Skip tutorial" and the narrator's voice have a strip of their own at the top, the same in every part: the real screen starts under it, by the same measure as under
+   the maintenance banner (styles.css, --banner-h), so they never cover a button or a word. */
 html.tut-on {
   --maint-h: 28px !important;
   --qbar-h: 0px !important;
@@ -43,8 +43,12 @@ html.tut-on clipPath * {
   cursor: pointer;
   font-family: inherit;
 }
-.tut-dim {
+.tut-dim,
+.tut-edge {
   pointer-events: none;
+}
+.tut-edge .glide {
+  transition: x 250ms ease, y 250ms ease, width 250ms ease, height 250ms ease;
 }
 .tut-dim .wt-half {
   animation: wt-fade-in 250ms ease;
@@ -133,28 +137,47 @@ html.tut-on clipPath * {
   opacity: 1;
 }
 
-/* The skip: one corner of its strip, the same over every part. */
-.tut-skip {
+/* The three buttons: the top right corner of their strip, the same over every part. */
+.tut-top {
   position: absolute;
   top: env(safe-area-inset-top);
-  left: env(safe-area-inset-left);
-  /* (A finger's height; only the strip shows it.) */
-  height: 44px;
-  padding: 0 14px;
+  right: env(safe-area-inset-right);
+  display: flex;
+  padding: 0 4px;
+}
+.tut-top-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 28px;
+  border-radius: 8px;
+}
+.tut-skip {
+  position: relative;
+  /* (To the screen's edge, and a little past the strip: no further, or a tap on the page's own gear or his box is theirs.) */
+  height: 34px;
+  padding: 0 10px;
   border: 0;
   background: none;
   font: inherit;
+  color: #fff;
+  /* (Read on the opening's beam too, on a phone.) */
+  text-shadow: 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000;
   cursor: pointer;
   display: flex;
   align-items: flex-start;
 }
 .tut-skip span {
   padding: 5px 0;
-  color: #fff;
   font-size: 13px;
   line-height: 18px;
   font-weight: 600;
+  white-space: nowrap;
   animation: tut-skip 2.6s ease-in-out infinite;
+}
+.tut-voice {
+  min-width: 44px;
+  padding-top: 5px;
+  justify-content: center;
 }
 @keyframes tut-skip {
   50% {
@@ -335,6 +358,14 @@ html.tut-on clipPath * {
   color: #fff;
   opacity: 0;
 }
+/* (Squads: your seat is empty until your pawn from the beam lands in it.) */
+.tut-root[data-tutorial="squads"]:is([data-step="opening"], [data-step="lights"], [data-step="squad"][data-state="scene"]) [data-tut="sq-seat"] .avatar {
+  visibility: hidden;
+}
+/* (Over a hat that rises past your pawn's square.) */
+.tut-name.tall {
+  top: calc(50% - var(--you) * 0.6 - 34px);
+}
 .tut-opening.beam .tut-beam,
 .tut-opening.beam .tut-pool {
   animation: tut-beam 620ms steps(1) forwards;
@@ -406,6 +437,9 @@ html.tut-on clipPath * {
   .tut-opening.beam .tut-beam,
   .tut-opening.beam .tut-pool {
     opacity: 1;
+  }
+  .tut-edge .glide {
+    transition: none;
   }
   .tut-glow.glide,
   .tut-box {

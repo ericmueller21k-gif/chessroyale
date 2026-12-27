@@ -12,7 +12,7 @@ const drawn = (el: Element): boolean => {
   // (The app under the tutorial is hidden, not gone: its own copy of a screen never counts.)
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
 };
-const named = (name: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-tut~="${CSS.escape(name)}"]`)].filter(drawn);
+export const named = (name: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-tut~="${CSS.escape(name)}"]`)].filter(drawn);
 
 /**
  * The room the light leaves round what it lights (px each side), so it never ends right at a word. None for what has its own edge: a button, a
@@ -46,8 +46,11 @@ function drawnBox(el: HTMLElement, root: HTMLElement): SpotBox {
   const corner = css.borderTopLeftRadius;
   const least = Math.min(r.width, r.height);
   const own = Math.min(least / 2, corner.endsWith("%") ? (parseFloat(corner) / 100) * least : (parseFloat(corner) || 0) * (el.offsetWidth ? r.width / el.offsetWidth : 1));
-  const [top, right, bottom, left] = roomOf(el, css);
-  return { top: r.top - o.top - top, left: r.left - o.left - left, width: r.width + left + right, height: r.height + top + bottom, radius: left > 0 ? Math.max(8, own + top) : own, scale: 1 };
+  const [over, right, bottom, left] = roomOf(el, css);
+  // (Just under the strip at the top, the room stops at it: the buttons' words are up there.)
+  const strip = document.querySelector(".tut-stage")?.getBoundingClientRect().top ?? 0;
+  const top = r.top > strip - 1 ? Math.min(over, Math.max(0, r.top - strip)) : over;
+  return { top: r.top - o.top - top, left: r.left - o.left - left, width: r.width + left + right, height: r.height + top + bottom, radius: left > 0 ? Math.max(8, own + over) : own, scale: 1 };
 }
 
 /** The boxes of `name`, measured from `root`'s corner and in its px. None: it isn't on the screen. */
@@ -105,7 +108,7 @@ export interface Area {
   right: number;
   bottom: number;
 }
-const areaOf = (s: SpotBox, room = 0): Area => ({ left: s.left - room, top: s.top - room, right: s.left + s.width + room, bottom: s.top + s.height + room });
+export const areaOf = (s: SpotBox, room = 0): Area => ({ left: s.left - room, top: s.top - room, right: s.left + s.width + room, bottom: s.top + s.height + room });
 const overlap = (a: Area, b: Area) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 const covered = (p: Area, boxes: readonly SpotBox[], room = 0) => boxes.reduce((n, s) => n + overlap(p, areaOf(s, room)), 0);
 /** Whether the narrator's box there covers any of what's lit. */

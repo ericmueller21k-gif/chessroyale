@@ -1250,7 +1250,7 @@ test("the token maze on a slow phone: moves, glowing tiles, the minions' lines a
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
   // (Any piece, whatever the roll: `?allpieces`, a test switch.)
-  await page.goto("/dungeon-tokens?allpieces");
+  await page.goto("/dungeon-tokens?allpieces&walk=tokens");
   await page.evaluate(() => localStorage.removeItem("hunchess.tokenMaze.holiday.v1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
@@ -1321,7 +1321,7 @@ test("the maze's blizzard at its thickest on a slow phone: the last tiles before
   type W = { __dungeonFrames: (reset?: boolean) => { n: number; mean: number; p95: number; max: number }; __dungeonTile: (c: number, r: number) => { x: number; y: number }; __dungeonTokens: () => { stage: string; you: { c: number; r: number }; storm: number; flakes: number } };
   // (A run with Holly beaten, standing at row `r` of the stretch, kept as the device keeps a run: e2e/dungeon-last-stretch.spec.ts.)
   const standing = async (p: Page, r: number) => {
-    await p.goto("/dungeon-tokens?allpieces");
+    await p.goto("/dungeon-tokens?allpieces&walk=tokens");
     await keepMazeRun(p, { at: { c: 17, r }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
     await p.reload();
     await expect(p.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });

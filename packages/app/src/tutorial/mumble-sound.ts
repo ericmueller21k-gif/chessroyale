@@ -21,8 +21,8 @@ export function warmMumble(): void {
   if (bus) bankFor(bus.ctx);
 }
 
-/** Mumbles a line from its first letter. Answers its stop (the line shown whole, or gone): what's still to come isn't heard. */
-export function mumble(text: string): () => void {
+/** Mumbles a line from its first letter, or from `from` ms into it. Answers its stop (the line shown whole, or gone): what's still to come isn't heard. */
+export function mumble(text: string, from = 0): () => void {
   const bus = gameBus();
   if (!bus || isMuted() || bus.ctx.state !== "running") return () => undefined;
   const { ctx, out } = bus;
@@ -30,14 +30,14 @@ export function mumble(text: string): () => void {
   const all = ctx.createGain();
   all.connect(out);
   const t0 = ctx.currentTime + 0.02;
-  const playing = mumbleLine(text, TUTORIAL.typeMs).map((m) => {
+  const playing = mumbleLine(text, TUTORIAL.typeMs).filter((m) => m.at >= from).map((m) => {
     const src = ctx.createBufferSource();
     src.buffer = sounds[m.n]!;
     src.playbackRate.value = m.rate;
     const g = ctx.createGain();
     g.gain.value = m.level;
     src.connect(g).connect(all);
-    src.start(t0 + m.at / 1000);
+    src.start(t0 + (m.at - from) / 1000);
     return src;
   });
   return () => {

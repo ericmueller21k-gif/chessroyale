@@ -63,7 +63,7 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
 - **The golden present** (the prize; `grantGoldenPresent`): a refereed, vouched, clean win grants one boss crate of every live boss
   (`pickableBossCrates`), unopened, once per account ever (`opKeys.goldenPresent`). A flagged win is held for a person exactly as Santa's
   crate is (`snowman_prize_holds`, source "snowman": `santa-match.ts` `settleWin`, `PrizeKind`). The fair-play case page has its card
-  ("Grant the golden present", "Close without the present"). The present's card in the maze says where its crates are (`presentLine`).
+  ("Grant the golden present", "Close without the present"). The present's card in the maze says where its crates are (`presentLine`). Running through the maze (Dec 26) there's no present, so the message after beating him says it.
 - **GET `/api/dungeon/snowman`**: `{ wall, cost, have, taken?, prize, signedIn }` (`cost`: 5; `have`: boss tokens held; `taken`: what the
   break took, once broken), asked each time the maze shows.
 - **POST `/api/dungeon/snowman/wall`**: `{ wall: "broken", taken }`; 409 with `have` under 5; 401 with no account (a guest can't break it).
@@ -81,7 +81,7 @@ Santa's refereed match, whose code this shares: [santa-match.md](santa-match.md)
 | His scene at 0:00 | `packages/app/src/dungeon/holiday/SnowmanTimeUp.tsx`; its lines `ABOMINABLE_SNOWMAN_TIMEUP_LINES` |
 | The wall, his match, the golden present on the server | `packages/server/src/snowman-quest.ts`, tables `snowman-schema.ts` |
 | The shared refereed-match code (limits, start, holds) | `packages/server/src/santa-match.ts` (`RefereedMatch`, `PrizeKind`) |
-| The wall in the maze | `packages/app/src/dungeon-tokens/` (rules.ts, state.ts, DungeonTokens.tsx, world.ts, art.ts `iceWall`, maze.ts) |
+| The wall in the maze | `packages/app/src/dungeon-tokens/` (rules.ts, state.ts, DungeonTokens.tsx, world.ts, solids.ts `iceAt`, maze.ts) |
 | The app's requests | `packages/app/src/dungeon/holiday/snowman-net.ts`; App.tsx (`snowQuest`, the dungeon's `onFight`) |
 
 ## What a frame costs

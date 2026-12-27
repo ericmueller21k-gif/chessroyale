@@ -6,10 +6,10 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 ## How it works
 
 - **A part** is a folder in `packages/app/src/tutorial/`: its `index.tsx` exports `part` (`types.ts` says what a part may set), and its lines are in
-  `words/<language>.json`. The kit has everything else: the box, his mumble, the light, the glow, the skip, the opening beam, the end card.
+  `words/<language>.json`. The kit has everything else: the box, his mumble, the light, the glow, the three buttons, the opening beam, the end card.
 - **Steps** run in order (`runner.ts`). A line waits for a tap; a step with `only` waits for that one thing. Nothing times out.
 - **The light** (`light.ts`) reads the thing's box as drawn, so a part names it (`data-tut`, `square:e4`) and never gives a position. His box never
-  covers what's lit.
+  covers what's lit. Round it goes a soft gold line (`Edge.tsx`), and the rest of the screen is `DARK` dark, a board less (`BOARD_SPARED`; `Stage.tsx`).
 - **Where he stands on a computer** (`standBy`, windows 900 px and wider) is the cheapest place on the screen, as near what the step is about as
   it can be. The page itself is read for what he should keep off (`thingsIn`, its prices in `COST`): buttons and clocks first, then counts, figures and
   words, then pieces and squares. So a step lists nothing: a new small thing worth keeping clear is a button, `role="timer"`, or has a `data-tut`. A
@@ -21,6 +21,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   he stood, with his words. If what he goes by still changes and he's in its way, he
   moves once, and the walks below fail on it. A scene that moves the camera waits for it to rest before he talks (`town/steps.ts` `walk`).
   A screen that places a card itself, with no animation, has it in its place as it shows (`ShopRoom.tsx` `place`).
+- **Away from the game:** a part may show a page of its own in the game's place (1 v 1's example case, `duel/Case.tsx`), in the front door's frame, with `skipAhead` on the
+  way in and out. A made-up player on it is marked "Example" and has a name longer than an account can have.
 - **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
   fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
@@ -28,7 +30,12 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Room round a lit thing** is 6 x 4 px, and none for a button, a board or a card with its own padding. `data-tut-room="4 6"` on the thing says
   otherwise, in the order of a CSS padding. Nothing lit, nor the glow's line, goes off the screen. What a part scrolled to comes back on the
   screen when the screen changes size; a thing the game itself draws off the screen fails the box rule instead.
-- **The music** under a tutorial plays on at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it.
+- **The opening's pawn** is yours, dressed as the screen under it draws it: White and on foot as in a match, or with `asInTown` as the town has it.
+- **The buttons at the top** (`TopButtons.tsx`): Save & exit, Skip tutorial, and the narrator's voice (his mumble alone). The place is kept on the device
+  (`place.ts`). A return goes ahead in the dark, each step only leaving things as its end does (another piece's are passed over, `piece`): ask `ctx.ahead()`,
+  never a timer. Finishing or skipping forgets the place.
+- **The music** under a tutorial plays at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it. A part's battle has its
+  boss's own (`demoMusic`), one song through the script's jumps.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
   waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). The tower's opens for any other account that has never climbed too,
@@ -50,7 +57,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 
 ## Trying one
 
-`/?tutorial=<part>&at=<step>` opens a part at a step, and `&quick` shortens the scenes' waits. Admins and test servers only.
+`/?tutorial=<part>&at=<step>` opens a part at a step (no place is kept, and it doesn't count), and `&quick` shortens the scenes' waits. Admins and test servers only.
 
 ## Going live
 
@@ -66,6 +73,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 `TUTORIAL` in `packages/core/src/settings.ts`. `packages/app/test/tutorial-kit.test.ts` and `tutorial-progress.test.ts`,
 `packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
 his box covers what it explains, or that is off the screen; a part in `TUTORIAL.parts` is in it by itself.
+For 3 s after a new size he also moves off a button or clock drawn late under him (`Stage.tsx`, Dec 26; checked there with a turned tablet's arrows).
 `e2e/tutorial-still.spec.ts` and `tutorial-still-boss.spec.ts` walk each part at 1366 x 768, 1886 x 959 and 900 x 700, and fail where he covers a button or a
 clock in view, moves while a step is up or on his way out, or is seen with an empty box, where the page is bright before a step in `HANDOVERS`, and where the light
 is on the champion's menu before it shows.

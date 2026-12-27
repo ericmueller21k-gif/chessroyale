@@ -3133,8 +3133,9 @@ export function App() {
       return party ? { kind: "squads", code: party.code } : null;
     },
     // (Nor over a 1 v 1 or an Auto chess game against a person that's still on: a profile's Challenge made a lobby over the 1 v 1, its clock
-    // running. Dec 23.)
-    canCreate: () => !match && !squads && !(duel && duelExit(duel)) && !(showAutoChess && autoExit.playing),
+    // running. Dec 23. Nor over your 50 v 50 party before it answers or while it searches: Invite made a lobby and took you out of the
+    // party. Dec 26.)
+    canCreate: () => !match && !squads && !(crowdParty && !crowdParty.done) && !(duel && duelExit(duel)) && !(showAutoChess && autoExit.playing),
     create: async () => {
       // (In Chess Town it asks first, as every way out does: Eric, Nov 13. A profile's Challenge over the town makes a game.)
       if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ to: "yourGame", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";

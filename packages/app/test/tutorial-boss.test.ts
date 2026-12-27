@@ -40,6 +40,7 @@ function open(busy = false) {
       if (run?.fast && !busy) return Promise.resolve();
       return new Promise<void>((r) => setTimeout(() => r(run?.fast ? void vi.setSystemTime(Date.now() + 60) : undefined), run?.fast ? 1 : ms));
     },
+    ahead: () => !!run?.fast,
     onLeave: (f: () => void) => leaving.push(f),
   } as unknown as TutorialContext;
   fight = new HollowFight(ctx, (demo) => new SoloMatch([], "Ann", SETTINGS, false, false, demo));
@@ -74,6 +75,8 @@ describe("the Boss Battle tutorial", () => {
     expect(fight.match.boss!.level).toBe(bossLevelBase(difficultyMaia(FIRST_DIFFICULTY), fight.match.runner.state.boss!.powers!.seed));
     expect(at["dark"]).toMatchObject({ history: 2, bulbs: 0 });
     expect(at["careful"]).toMatchObject({ history: 4, bulbs: 1 });
+    // (Your move is played as he says "do nothing", and Lights Out hasn't begun.)
+    expect(at["nothing"]).toMatchObject({ history: PLY.lights + 1, found: 0 });
     // (Nobody answered the first Lights Out, so he moved twice; all found in the second, once.)
     expect(at["fast"]!.history).toBe(PLY.lights + 3);
     expect(at["held"]).toMatchObject({ history: PLY.lights + 2, bulbs: 1 });
