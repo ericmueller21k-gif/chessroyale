@@ -64,7 +64,7 @@ export function ChampionsTab() {
   );
   // (A move that comes before its pictures makes its own.)
   useEffect(() => inSlices(ids.flatMap((id) => framesOf(CHAMPIONS[id].ch, SHOWN_MOVES).map((f) => () => void pictures.of(CHAMPIONS[id].ch, f, undefined))), 4), []);
-  return <Display key={shown} ids={ids} pictures={pictures} />;
+  return <Display ids={ids} pictures={pictures} />;
 }
 
 function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {
@@ -108,13 +108,18 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
     });
     for (const c of cells) seen.observe(c);
     loop.current = l;
-    l.wake();
+    // (Under a window: drawn once, and still until it closes.)
+    if (stopped.current) for (const f of figures) f.draw(performance.now());
+    else l.wake();
     return () => {
       l.stop();
       seen.disconnect();
       sized.disconnect();
+      // (One caught in the air comes down.)
+      for (const c of cells) c.querySelector("canvas")!.style.translate = "";
     };
-  }, []);
+    // (Again when a champion joins the row, a buy's answer bringing one you won: the windows and the opening over the row stay up.)
+  }, [ids]);
   // (A window open over the display: it holds its pose until the window closes.)
   const stopped = useRef(false);
   useLayoutEffect(() => {
