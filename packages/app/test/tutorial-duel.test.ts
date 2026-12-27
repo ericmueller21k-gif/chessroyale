@@ -5,7 +5,8 @@ import { move } from "@chessroyale/chess/duel";
 import { RANKED_1V1 } from "@chessroyale/core";
 import en from "../src/tutorial/duel/words/en.json" with { type: "json" };
 import { fill } from "../src/i18n/index.ts";
-import { CHEAT_PATH, DuelDemo, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
+import { CHEAT_PATH, DuelDemo, LINES, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
+import { CASE_GAMES } from "../src/tutorial/duel/case-games.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { DUEL_OPENING, DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
 
@@ -38,11 +39,20 @@ describe("the 1 v 1 tutorial's match", () => {
     expect(forced(applyMove(at.play.state.fen, "e2e4"), "e4e2").split(" ")[0]).toBe(at.play.state.fen.split(" ")[0]);
   });
 
+  it("the engine's three choices are moves they could make, and they play the third", () => {
+    const { state, now } = at.qf3;
+    for (const uci of LINES) expect(move(state, "b", uci, now + 1), uci).toMatchObject({ ok: true });
+    expect(new Set(LINES).size).toBe(3);
+    expect(at.third.state.moves.at(-1)).toBe(LINES[2]);
+    // (The game itself goes on from before it.)
+    expect(at.bc5.state.moves).not.toContain(LINES[2]);
+  });
+
   it("every moment is one the screens can draw, its clock standing still, and nothing is paid", () => {
     const clock = new TutorialClock();
     const d = new DuelDemo({ clock, you: { name: "You" }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined });
     const phases = POINTS.map((p) => (d.show(p), d.snapshot().phase));
-    expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(9).fill("play"), "over"]);
+    expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(10).fill("play"), "over"]);
     d.show("play");
     const s = d.snapshot();
     expect(Math.ceil((s.firstMoveBy! - clock.now()) / 1000)).toBe(RANKED_1V1.firstMoveSeconds);
@@ -65,11 +75,12 @@ describe("the 1 v 1 tutorial's steps", () => {
       expect(line, key).not.toMatch(/[{}]/);
       expect(line.length, `${key}: ${line}`).toBeLessThanOrEqual(92);
     }
-    expect(Object.keys(en).sort()).toEqual([...said].sort());
+    const page = [...new Set([...read("tutorial/duel/Case.tsx").matchAll(/\bw\("(\w+)"/g)].map((m) => m[1]!).concat(CASE_GAMES.map((g) => g.result)))].map((k) => `tutorial.duel.case.${k}`);
+    expect(Object.keys(en).sort()).toEqual([...said, ...page].sort());
   });
 
   it("everything lit or tapped is named on a real screen", () => {
-    const src = ["screens/Duel.tsx", "components/DuelStage.tsx", "components/DuelVote.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx"].map(read).join("\n");
+    const src = ["screens/Duel.tsx", "components/DuelStage.tsx", "components/DuelVote.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx", "tutorial/duel/Case.tsx"].map(read).join("\n");
     const names = DUEL_STEPS.flatMap((s) => [...(s.light ? [s.light].flat() : []), ...(s.only ? [s.only] : [])]);
     for (const name of new Set(names.filter((n) => !/^square:[a-h][1-8]$/.test(n)))) {
       const made = name.replace(/^vote-zone-.*/, "vote-zone-${z}").replace(/^duel-line-.*/, "duel-line-${l.id}");

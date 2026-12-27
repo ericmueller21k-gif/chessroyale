@@ -19,7 +19,7 @@ test("plays to its end by tapping only what glows: the match is a real one's scr
   // (What he's saying never covers the one thing to tap.)
   await walkTutorial(page, ({ step, clear }) => expect.soft(clear, step).toBe(true));
   const seen = await steps();
-  for (const step of ["versus", "vote", "line", "e4-to", "impossible", "undo", "sheet", "back", "mate-to", "points"]) expect(seen).toContain(step);
+  for (const step of ["versus", "vote", "line", "e4-to", "impossible", "undo", "third", "case", "one", "flagged", "sheet", "back", "mate-to", "points"]) expect(seen).toContain(step);
   // The end page behind the card: a win with its points, and nothing paid.
   await expect(page.locator(".tut-stage")).toContainText("Checkmate");
   await expect(page.locator(".tut-stage")).toContainText("No coins for this game.");
