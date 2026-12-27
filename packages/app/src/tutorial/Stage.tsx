@@ -14,7 +14,7 @@ import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
-import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, onKey, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -502,7 +502,13 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     if (fresh || moved) l.spent = false;
     let place = last.current.place;
     const talks = !!step && says.current;
-    const again = !!place && performance.now() - l.since >= REST_MS && !sameBoxes(by, l.then) && (performance.now() < l.until || (!l.spent && (covers(place, [...all, ...clear]) || farFrom(place, about))));
+    let again = !!place && performance.now() - l.since >= REST_MS && !sameBoxes(by, l.then) && (performance.now() < l.until || (!l.spent && (covers(place, [...all, ...clear]) || farFrom(place, about))));
+    // (A new size's last buttons can come after the boards and the lit things have come to rest: looked for under him every 100 ms while it
+    // settles. The turned tablet's arrows, Dec 26.)
+    if (place && wide && talks && !black && !again && performance.now() < l.until && performance.now() - l.since >= REST_MS) {
+      l.since = performance.now();
+      again = onKey(place, thingsIn(root));
+    }
     if (!place || (talks && (fresh || moved || again))) {
       l.then = by;
       // (While a new size is still settling he may follow it as often as it takes.)

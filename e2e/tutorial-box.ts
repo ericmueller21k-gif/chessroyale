@@ -7,7 +7,7 @@ import { test } from "./helpers.ts";
  * drawn at the new size, and a stretch with none counts as a quarter second at most: a page that stood still for 2 s failed this with nothing
  * wrong (main, Dec 23, `buy at 1536 x 730: null`).
  */
-async function lastingFault(page: Page): Promise<string | null> {
+export async function lastingFault(page: Page): Promise<string | null> {
   const drawn = () => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(performance.now())))));
   let at = await drawn();
   for (let spent = 0; ; ) {
@@ -87,8 +87,17 @@ const look = (page: Page) =>
     };
   });
 
+/** Taps on until he says the line of `step`. */
+export async function toLine(page: Page, step: string) {
+  await expect(async () => {
+    const at = await look(page);
+    if (at.tap && !(at.talking && at.step === step)) await page.mouse.click(at.tap.x, at.tap.y);
+    expect(at.talking && at.step).toBe(step);
+  }).toPass({ intervals: [60], timeout: 60_000 });
+}
+
 /** Waits until the boards, the light and his box have stood still for 100 ms and two frames, 2 s at most: just after a new size the old one's light still shows, and it passed for the new one's. */
-const settled = (page: Page) =>
+export const settled = (page: Page) =>
   page.evaluate(async () => {
     const now = () =>
       [...document.querySelectorAll(".tut-stage .hb-container, .tut-box, .tut-glow, .tut-dim .wt-hole")]
