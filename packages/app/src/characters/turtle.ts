@@ -58,7 +58,10 @@ export const TURTLE_PALETTE = {
 export const TURTLE_BLACK = { 1: "#7c86a6", 2: "#555e7e", 3: "#3a4160", 4: "#232840", 5: "#3a4160", 6: "#7c86a6", 7: "#555e7e", 8: "#3a4160", t: "#ffe08a", T: "#f2b632", u: "#b97a1c", U: "#754812" } as const;
 
 type Pt = readonly [number, number];
-const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
+const { y: OY, size: SIZE } = GOD_KING_BOX;
+/** He stands a pixel right of the King's place, so his feet are on the middle of the reveal's base (e2e/champion-open.spec.ts). */
+const ASIDE = 1;
+const OX = GOD_KING_BOX.x + ASIDE;
 const round = Math.round;
 /** Deterministic noise (no trig, so every browser draws the same pixels). */
 function hash(a: number, b: number): number {
@@ -672,6 +675,6 @@ export const TURTLE: Character = {
 };
 
 /** Where his stones leave from, from the top left of his square, in squares: thrown, and off the top of the spoon held up (KING_TIP). */
-export const TURTLE_TIP = { point: [LET_GO[0] / SIZE, LET_GO[1] / SIZE], raised: [bowl(HELD)[0] / SIZE, (bowl(HELD)[1] - 5) / SIZE] } as const;
+export const TURTLE_TIP = { point: [(LET_GO[0] + ASIDE) / SIZE, LET_GO[1] / SIZE], raised: [(bowl(HELD)[0] + ASIDE) / SIZE, (bowl(HELD)[1] - 5) / SIZE] } as const;
 /** The part of him his banners show. */
 export const TURTLE_PORTRAIT = { x: OX - 2, y: OY - 1, w: 50, h: 37 } as const;
