@@ -209,22 +209,14 @@
 .tl-odds-pop {
   width: min(400px, 100%);
 }
-.tl-odds-pop ul {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px 16px;
-  width: 100%;
-  margin: 0;
-  padding: 0 0 0 18px;
-  box-sizing: border-box;
-  text-align: left;
-  font-size: 14px;
-  line-height: 1.35;
-}
 .tl-odds-pop p {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
+}
+.tl-odds-pop .tl-odds-crates {
+  width: 100%;
+  text-align: left;
 }
 @container qo-card (max-width: 345px) {
   .tl-row,

@@ -674,13 +674,13 @@ test("the Welcome Crate's notice is home's alone: never over a Victory screen, a
 });
 
 test("each part's end card names the Welcome Chest and leads to the next part, Squads' to the Battle Tower, whole on the smallest phone", async ({ page }) => {
-  if (test.info().project.name === "phone") await page.setViewportSize({ width: 360, height: 640 });
+  if (test.info().project.name === "phone") await page.setViewportSize({ width: 320, height: 568 });
   const end = page.getByTestId("tut-end");
   for (const [i, part] of TUTORIAL.parts.entries()) {
     await page.goto(`/?nolanding&tutorial=${part}`);
     await page.getByTestId("tut-skip").click({ timeout: 60_000 });
     await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
-    await expect(end).toContainText("Finish all five to open a Welcome Chest.");
+    await expect(end).toContainText("Each tutorial gives you a free crate, and all five give you a Welcome Chest.");
     const b = (await end.boundingBox())!;
     const v = page.viewportSize()!;
     expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, `${part}: ${JSON.stringify(b)}`).toBe(true);

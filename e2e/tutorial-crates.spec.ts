@@ -164,7 +164,7 @@ test("the tutorials' list is whole on every key size with crates waiting, and so
     await page.getByTestId("tutorials-odds").click();
     const odds = page.getByRole("dialog", { name: "Free crate odds" });
     await expect(odds).toContainText("each equally likely");
-    await expect.poll(() => out(".tl-odds-pop, .tl-odds-pop li, .tl-odds-pop button"), { message: `${name}: the odds` }).toEqual([]);
+    await expect.poll(() => out(".tl-odds-pop, .tl-odds-pop p, .tl-odds-pop button"), { message: `${name}: the odds` }).toEqual([]);
     // (Escape closes the odds alone.)
     await page.keyboard.press("Escape");
     await expect(odds).toHaveCount(0);

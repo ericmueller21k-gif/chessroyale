@@ -1,4 +1,4 @@
-import { TUTORIAL, tutorialOddsLine, type TutorialPartId } from "@chessroyale/core";
+import { TUTORIAL, tutorialOddsLine, tutorialPool, type TutorialPartId } from "@chessroyale/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 /** Which finished part's free crate waits, and which is the first (tutorial/crates.ts); the odds' words are core's (tutorial/crate/odds-words.ts). */
@@ -58,7 +58,11 @@ it("nothing waits with the switch off, or from a server that says nothing of cra
   expect([anyCrateWaits(), crateSeen()]).toEqual([false, false]);
 });
 
-it("the odds are core's words", async () => {
-  const { oddsWords } = await import("../src/tutorial/crate/odds-words.ts");
+it("the odds are core's words, and name every crate in the pool", async () => {
+  const { oddsWords, poolWords } = await import("../src/tutorial/crate/odds-words.ts");
   for (const n of [0, 1, 2, 14]) expect(oddsWords(n)).toBe(tutorialOddsLine(n));
+  const [series, boss] = poolWords();
+  expect(series).toMatch(/^Series crates: Beta, Winter, Spring\.$/);
+  expect(boss).toMatch(/^Boss crates: Babur, Puddles, Alfil, Big Boy, /);
+  expect(`${series}${boss}`.split(", ")).toHaveLength(tutorialPool().length - 1);
 });

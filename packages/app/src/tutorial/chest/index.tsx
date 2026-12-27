@@ -1,5 +1,7 @@
 import { itemDef, shownLook, type ItemLook, type LockerCopy, type WornSlot } from "@chessroyale/core";
 import { account, equipLockerItem } from "../../account.ts";
+import { RightPanel, SideMenu, type FrontNav } from "../../components/FrontMenu.tsx";
+import { useMedia } from "../../components/QuickChat.tsx";
 import { t } from "../../i18n/index.ts";
 import { putCrateBoard } from "../../screens/Crates.tsx";
 import { ShopScreen } from "../../screens/Shop.tsx";
@@ -64,6 +66,24 @@ const worn = (): string => {
   return slot === "ride" ? "tutorial.chest.wornRide" : slot === "outfit" ? "tutorial.chest.wornOutfit" : slot === "board" ? "tutorial.chest.wornBoard" : "tutorial.chest.worn";
 };
 
+const noop = () => undefined;
+/** The side menu's taps: nowhere to go in the tutorial. */
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+
+/** The shop's page as it is from the main menu, a computer's side columns too: FrontFrame's, without its boxes that open by themselves. */
+function Locker({ demo: d }: { demo: Demo }) {
+  const computer = useMedia("(min-width: 1024px)");
+  return (
+    <div class="fd-root framed fd-on-shop locker-walk">
+      {computer && <SideMenu page="shop" nav={NO_NAV} />}
+      <main class="fd-center">
+        <ShopScreen initial="locker" onBack={noop} demo={{ items: walk.items, equipped: d.equipped, look: d.look, pick: pick().id }} />
+      </main>
+      {computer && <RightPanel onFriends={noop} />}
+    </div>
+  );
+}
+
 export const part: TutorialPart<Demo> = {
   id: "chest",
   plainEnd: true,
@@ -85,11 +105,5 @@ export const part: TutorialPart<Demo> = {
       { id: "find", before: see("shop-locker"), say: "tutorial.chest.find", vars: () => ({ shop: t("menu.shop") }), light: "shop-locker" },
     ];
   },
-  View: ({ demo: d }) => (
-    <div class="fd-root framed fd-on-shop locker-walk">
-      <main class="fd-center">
-        <ShopScreen initial="locker" onBack={() => undefined} demo={{ items: walk.items, equipped: d.equipped, look: d.look, pick: pick().id }} />
-      </main>
-    </div>
-  ),
+  View: Locker,
 };

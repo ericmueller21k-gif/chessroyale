@@ -4,7 +4,7 @@ import { BackStep } from "../../back-steps.ts";
 import { Fit } from "../../components/Fit.tsx";
 import { t } from "../../i18n/index.ts";
 import { ShopPop } from "../../screens/Shop.tsx";
-import { oddsWords } from "./odds-words.ts";
+import { oddsWords, poolWords } from "./odds-words.ts";
 
 /** "Show odds" on the tutorials' list: how a part's free crate is picked, and every crate it can be. */
 export function CrateOddsPop({ onClose }: { onClose: () => void }) {
@@ -15,11 +15,11 @@ export function CrateOddsPop({ onClose }: { onClose: () => void }) {
         <BackStep onClose={onClose} />
         <h2 class="ff-title shop-pop-title">{t("tutorials.oddsTitle")}</h2>
         <p>{oddsWords(pool.length)}</p>
-        <ul>
-          {pool.map((c) => (
-            <li key={c.id}>{c.name.split(" · ")[0]}</li>
-          ))}
-        </ul>
+        {poolWords(pool).map((line) => (
+          <p key={line} class="tl-odds-crates">
+            {line}
+          </p>
+        ))}
         <p>{t("tutorials.oddsEach", { shop: t("menu.shop") })}</p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" autoFocus onClick={onClose}>

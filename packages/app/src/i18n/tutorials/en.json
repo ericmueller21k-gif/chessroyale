@@ -29,6 +29,8 @@
   "tutorials.odds": "The first time you finish each tutorial, you get a free crate that opens right away. It's one of {n} crates, each equally likely, at that crate's own odds. The item can't be traded or used at the Forge.",
   "tutorials.oddsOne": "The first time you finish each tutorial, you get a free crate that opens right away. It's always the same crate, at that crate's own odds. The item can't be traded or used at the Forge.",
   "tutorials.oddsNone": "The tutorials give no crates for now.",
+  "tutorials.oddsSeries": "Series crates: {names}.",
+  "tutorials.oddsBoss": "Boss crates: {names}.",
   "tutorials.oddsEach": "To see a crate's own odds, open its page in {shop}.",
   "tutorials.freeCrate": "Your free crate",
   "tutorials.freeCrateBanner": "Free crate!",
