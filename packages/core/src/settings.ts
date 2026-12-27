@@ -4028,6 +4028,10 @@ export const WELCOME_CHEST = {
    * would get the same holiday shirt all year round. Without it every chest gives an Epic skin, as the other six are all Epic.
    */
   leaveOut: ["tree-tee"] as readonly string[],
+  /** One of its items is always Legendary or Mythic (Eric, Dec 26). False: each slot rolls its usual odds alone. */
+  sureItem: true as boolean,
+  /** It holds a random champion too, never tradeable, from the Welcome Champion Capsule's list (Eric, Dec 26). False: items only. */
+  champion: true as boolean,
 } as const;
 
 /**
