@@ -35,7 +35,7 @@ Where the plan leaves a gap, the calls are mine and small:
   0:37 / 1:38 / 2:39  the bass and the kit alone
   0:44 / 1:45 / 2:45  the stabs
   0:54 / 1:55 / 2:56  two swoops, ticks, the call and answer, the last stab; air, and the snare's pickup
-  python3 song_au.py <out.wav>
+  python3 song_au.py <out.wav> [speed, e.g. 1.5]
 """
 import sys
 
@@ -89,9 +89,11 @@ STAB_AT = ((0, 0, BB9), (0, 1.5, BB9), (0, 3, BB9), (1, 0.5, BB9), (1, 2, BB9), 
 CALL, ANSWER = "F5:.5 Eb5:.5 C5:.5", "A4:.5 C5:.5 F5:.5"
 
 
-def render() -> np.ndarray:
-    """The song (stereo, at the mix's own level)."""
-    x = Mix(SECS, BEATS, os=2, seed=1228)
+def render(speed: float = 1.0) -> np.ndarray:
+    """The song (stereo, at the mix's own level). `speed`: how many times the plan's pace (Eric, Dec 27: "crank the
+    speed up on #1 to like 1.5x"): the same notes at the same pitch, sooner; each sound keeps its own length."""
+    x = Mix(SECS / speed, BEATS, os=2, seed=1228)
+    beat_s = S / speed
     sr = x.sr
     rng = np.random.default_rng(1228)
     tau = 2 * np.pi
@@ -163,7 +165,7 @@ def render() -> np.ndarray:
     def bass(b, d, m, vol=0.3, pop=False):
         """A note of the bass, `d` beats (it stops short of the next): down to 15% in 95 ms, 25 ms to let go. `pop`: the
         woody pop of a note an octave up."""
-        gate = max(0.07, (sw(b + d) - sw(b)) * S * 0.8)
+        gate = max(0.07, (sw(b + d) - sw(b)) * beat_s * 0.8)
         k = int((gate + 0.03) * sr)
         t = np.arange(k) / sr
         ph = tau * x.hz(m) * t
@@ -223,7 +225,8 @@ def render() -> np.ndarray:
     def swoop(b, low, high, vol=0.1, pan=-0.1):
         """The cheeky voice: up from `low` to `high` in 180 ms, a light wobble at the top; nasal, its mouth opening from
         "oo" to "ee" as it rises."""
-        rise, k = 0.18, int(0.6 * sr)
+        rise, long = 0.18, min(0.6, 1.9 * beat_s)  # (out of the way before the ticks on 3)
+        k = int(long * sr)
         t = np.arange(k) / sr
         u = np.clip(t / rise, 0, 1)
         u = u * u * (3 - 2 * u)
@@ -234,7 +237,7 @@ def render() -> np.ndarray:
         for h in range(1, 12):
             fh = h * f
             w += (0.35 * np.exp(-0.5 * ((fh - 420) / 220) ** 2) + np.exp(-0.5 * ((fh - mouth) / (0.14 * mouth + 90)) ** 2) + 0.05) / np.sqrt(h) * np.sin(h * ph)
-        put("swoop", b, w / np.sqrt(np.mean(w**2)) * np.minimum(1, t / 0.012) * np.clip((0.58 - t) / 0.06, 0, 1) * (0.6 + 0.4 * u) * vol, pan)
+        put("swoop", b, w / np.sqrt(np.mean(w**2)) * np.minimum(1, t / 0.012) * np.clip((long - 0.02 - t) / 0.06, 0, 1) * (0.6 + 0.4 * u) * vol, pan)
 
     # ---- his loop, three times ----
     for p in range(3):
@@ -287,9 +290,9 @@ def render() -> np.ndarray:
     return x.mixdown(levels, lowpass=11000, room=0.05, room_s=0.3)
 
 
-def main(out: str) -> None:
-    write_wav(out, render())
+def main(out: str, speed: str = "1") -> None:
+    write_wav(out, render(float(speed)))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

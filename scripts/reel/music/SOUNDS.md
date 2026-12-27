@@ -1294,3 +1294,12 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   58 Hz) are the plan's; a phone's speaker plays their pluck and overtones, not their depth. What I can't judge:
   whether the swing sits where his does (8ths at 58% is my reading of "58% 8th/16th-note swing"), and whether notes
   this short (the plan's envelopes) sound woody or just clicky.
+- **Faster (Dec 27).** Eric, of version 1: "Can you just crank the speed up on #1 to like 1.5x". Two readings, so two
+  files, the same three passes in 2:01.5 (213 to the minute):
+  - **Same pitch** (`song_au.py <out.wav> 1.5`): the notes played sooner; each sound keeps its own length (the kick,
+    the pluck, the 85 ms stab are what they were), only the bass's note lengths and the swoop's hold follow the beat.
+  - **As a tape sped up**: the first version's mix played at 1.5 times the rate, so everything is a fifth higher and
+    every sound a third shorter (made with ffmpeg from the raw mix; not a setting of the file).
+  - Both -16.0 LUFS, peak -1.0 dBFS, loop points clean. At speed 1 the file still renders the version first sent,
+    sample for sample. Not done until he picks: which reading, and whether a fourth pass should bring the length back
+    (four passes at this pace are 2:42, inside his 2:30 to 2:45).
