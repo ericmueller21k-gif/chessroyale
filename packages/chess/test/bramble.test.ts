@@ -17,6 +17,7 @@ import {
   combNow,
   combRanked,
   combSafeMoves,
+  combStays,
   combSprung,
   honeyLands,
   honeyShape,
@@ -30,6 +31,7 @@ import {
   type EngineLike,
 } from "../src/index.ts";
 import { brambleBattle } from "../src/bosses/bramble.ts";
+import type { Battle } from "../src/bosses/base.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
 /**
@@ -242,6 +244,26 @@ describe("his honeycomb: laying it", () => {
     expect(await combAnswer([likes(good, 0.65)], fen, 0)).toBe(name);
     expect(await combAnswer([likes(good, 0.05)], fen, 0)).toBe(other);
     expect(await combAnswer([], fen, 0)).toBe("");
+  });
+
+  it("on a floor of several, the moves the others' walls and ice leave you are the ones he counts", async () => {
+    // (White: king h1, rook a1 and a pawn on d4. The rook frozen and the king's squares walled off leave d4-d5 alone, a light square.)
+    const fen = "4k3/8/8/8/3P4/8/8/R6K w - - 0 1";
+    const wall = (square: string) => ({ square, kind: "pie" as const, noLand: true, binds: "crowd" as const, by: "clown" });
+    const layer = { crowd: "w" as const, squares: ["g1", "g2", "h2"].map(wall), edges: [], pieces: [{ square: "a1", kind: "frozen" as const, held: true, binds: "crowd" as const, by: "ginger" }] };
+    expect(await combAnswer([likes([], 0.5)], fen, 0)).toBe("light");
+    // (Light would leave no move off it at all.)
+    expect(await combAnswer([likes([], 0.5)], fen, 0, layer)).toBe("dark");
+    expect(await combStays([likes(["d5"], 0.1)], fen, LIGHT, layer)).toBe("");
+    // (Laid by the same count: none of light there, dark there.)
+    for (const [answer, ms] of [["light", 0], ["dark", BRAMBLE_FX.comb]] as const) {
+      const { r } = battle({ test: "honeycomb" });
+      await crowd(r);
+      r.applyBossMove(anyMove(r));
+      await crowd(r);
+      onPosition(r, "4k3/8/8/8/3P4/8/8/R6K b - - 0 1");
+      expect(brambleBattle.lay((r as unknown as { battle: Battle }).battle, "e8e7", answer, layer), answer).toBe(ms);
+    }
   });
 
   it("in check, a move that gets you out stays off the comb", async () => {

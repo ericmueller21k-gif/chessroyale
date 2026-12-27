@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { BRAMBLE_FX, hoopsAnswer, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { BRAMBLE_FX, hoopsAnswer, honeyLands, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { fakeEngine } from "../../chess/test/boss-kit-lib.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
@@ -87,6 +87,27 @@ describe("Bramble online", () => {
     expect(L.runner().boss!.powers!.bramble).toMatchObject({ comb: null });
     expect(L.runner().boss!.powers!.events.map((e) => e.kind)).toContain("combSeal");
     expect(L.runner().combJob()).toBeNull();
+  });
+
+  it("the host's move replaced by another: what came with it is dropped, so a bubble's square for the other position lands nothing", async () => {
+    const secret = Array.from({ length: 200 }, (_, i) => i).find((i) => honeyLands({ secret: i, sent: 0, landed: 0 }))!;
+    const turn = async (played: (move: string) => string) => {
+      const L = lobby({ bossPowerTest: "", bossStageTest: 4 });
+      const { ask } = L.crowdPlays();
+      expect(ask.balloon).toBeTruthy();
+      const r = L.runner();
+      const boss = r.state.boss!;
+      r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, bramble: { ...boss.powers!.bramble!, secret } } } };
+      // (The first of his moves: the one that plays when the host's is refused. The square is right for both, so only the drop tells.)
+      const move = (ask.allowed ?? legalMoves(ask.fen))[0]!;
+      const { land } = await hoopsAnswer([fakeEngine()], applyMove(ask.fen, move), null, ask.balloon!);
+      L.core.message("p1", { t: "bossMove", key: ask.key, move: played(move), balloon: land!.square });
+      expect(L.runner().bossToMove()).toBe(false);
+      return { last: L.runner().boss!.powers!.bramble!.last!.square, square: land!.square };
+    };
+    const own = await turn((m) => m);
+    expect(own.last).toBe(own.square);
+    expect((await turn(() => "a1a1")).last).toBeNull();
   });
 
   it("his bubble: one a minute, asked for with his move, popping with no answer; no message carries his secret or what it will do", () => {

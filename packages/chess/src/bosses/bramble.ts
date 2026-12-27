@@ -29,6 +29,7 @@
  */
 import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type BrambleState, type HoneyComb, type PowerEvent } from "@chessroyale/core";
 import { boardEnd } from "../boards.ts";
+import { layerMoves, type BoardLayer } from "../board-layer.ts";
 import type { EngineLike } from "../runner.ts";
 import { applyMove, exchangeAt, exchangeNet, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece } from "../rules.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
@@ -173,16 +174,23 @@ export function combSafeMoves(fen: string, cells: readonly string[] | null | und
 
 // ---------------- The engine's side ----------------
 
+/** The crowd's moves in `fen` under the other bosses' marks (`only`: those alone, or undefined when nothing stops any). */
+const leftBy = (fen: string, layer: BoardLayer | undefined): { legal: string[]; only: string[] | undefined } => {
+  const all = legalMoves(fen);
+  const legal = layer ? layerMoves(layer, fen, all).moves : all;
+  return { legal, only: legal.length < all.length ? legal : undefined };
+};
+
 /**
  * Which color he lays (`fen`: the crowd to move, after his move), on this device's engines (the host's online, solo's, the sims'): the
  * color more of the crowd's moves land on first (a tie by `order`); the first whose best move off it is at most combLossPawns worse
- * than the crowd's best move of all. "": neither, or no answer.
+ * than the crowd's best move of all. "": neither, or no answer. `layer`: what the other bosses of a floor have on the board (HoopsAsk).
  */
-export async function combAnswer(engines: readonly EngineLike[], fen: string, order: number, s: BrambleSettings = BOSS_POWERS.bramble): Promise<CombColor | ""> {
+export async function combAnswer(engines: readonly EngineLike[], fen: string, order: number, layer?: BoardLayer, s: BrambleSettings = BOSS_POWERS.bramble): Promise<CombColor | ""> {
   const [engine] = engines;
-  const legal = legalMoves(fen);
+  const { legal, only } = leftBy(fen, layer);
   if (!engine || !legal.length) return "";
-  const best = await bestOf(engine, fen, undefined, s.combNodes);
+  const best = await bestOf(engine, fen, only, s.combNodes);
   if (best === null) return "";
   const colors = (["light", "dark"] as const)
     .map((color, i) => ({ color, off: legal.filter((m) => !combSprung(fen, m, CELLS[color])), k: (order + i) % 2 }))
@@ -196,12 +204,12 @@ export async function combAnswer(engines: readonly EngineLike[], fen: string, or
 }
 
 /** A comb already lying there (`cells`; `fen`: the crowd to move, after his move): "dry" when the crowd's best move off it costs over combDryPawns, else "". */
-export async function combStays(engines: readonly EngineLike[], fen: string, cells: readonly string[], s: BrambleSettings = BOSS_POWERS.bramble): Promise<"dry" | ""> {
+export async function combStays(engines: readonly EngineLike[], fen: string, cells: readonly string[], layer?: BoardLayer, s: BrambleSettings = BOSS_POWERS.bramble): Promise<"dry" | ""> {
   const [engine] = engines;
-  const legal = legalMoves(fen);
+  const { legal, only } = leftBy(fen, layer);
   const off = legal.filter((m) => !combSprung(fen, m, cells));
   if (!engine || !off.length || off.length === legal.length) return "";
-  const best = await bestOf(engine, fen, undefined, s.combNodes);
+  const best = await bestOf(engine, fen, only, s.combNodes);
   const got = best === null ? null : await bestOf(engine, fen, off, s.combNodes);
   return best !== null && got !== null && (logit(best) - logit(got)) / s.combPawnLogit > s.combDryPawns ? "dry" : "";
 }
@@ -327,14 +335,16 @@ export const brambleBattle = {
 
   /**
    * What the host's engines need after his move (the boss request's `hoops`, with `comb`): to pick the color of a comb that's due, or
-   * (`cells`) to say whether the one lying there leaves the crowd a sound move. Null: neither.
+   * (`cells`) to say whether the one lying there leaves the crowd a sound move. Null: neither. `layer`: the other bosses' marks as the
+   * crowd's next turn will have them (a floor of several).
    */
-  combAsk(b: Battle): HoopsAsk | null {
+  combAsk(b: Battle, layer?: BoardLayer | null): HoopsAsk | null {
+    const marks = layer ? { layer } : {};
     const lying = live(b)?.bramble?.comb;
-    if (lying && b.bossToMove() && !b.finalGameOver()) return { order: 0, comb: true, cells: combCells(lying) };
+    if (lying && b.bossToMove() && !b.finalGameOver()) return { order: 0, comb: true, cells: combCells(lying), ...marks };
     if (!brambleBattle.combDue(b)) return null;
     const p = live(b)!;
-    return { order: Math.floor(powerRoll(p.seed, "comb-order", p.ults ?? 0) * 2 ** 32), comb: true };
+    return { order: Math.floor(powerRoll(p.seed, "comb-order", p.ults ?? 0) * 2 ** 32), comb: true, ...marks };
   },
 
   /**
@@ -342,10 +352,10 @@ export const brambleBattle = {
    * this device's in solo), if it leaves the crowd a move off it. Returns how long it holds the screen; 0: nothing laid, so with no answer
    * the warning stays and he's asked again next turn.
    */
-  lay(b: Battle, move: string, answer: string | null | undefined): number {
+  lay(b: Battle, move: string, answer: string | null | undefined, layer?: BoardLayer | null): number {
     if (!isColor(answer) || !brambleBattle.combDue(b)) return 0;
     const after = applyMove(boardOf(b).fen, move);
-    if (!legalMoves(after).some((m) => !combSprung(after, m, CELLS[answer]))) return 0;
+    if (!leftBy(after, layer ?? undefined).legal.some((m) => !combSprung(after, m, CELLS[answer]))) return 0;
     const boss = b.state.boss!;
     const { ultNext: _trigger, ...p } = boss.powers!;
     b.state = { ...b.state, boss: { ...boss, powers: unleashed({ ...p, ultAt: boss.crowdMoves }) } };
