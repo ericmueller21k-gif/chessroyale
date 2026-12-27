@@ -173,6 +173,14 @@ export const POWER_REACTS: Readonly<Record<PowerEventKind, Answer | ((m: Facts, 
   hats: null, // (On from the first move.)
   snowball: "stuck",
   avalanche: (m) => (m.squares?.length ? "stuck" : "shrugged"),
+  // Bramble
+  honeyLand: "stronger",
+  honeyPop: null, // (Most of them pop, about one a minute.)
+  comb: "closed",
+  combSeal: "stuck",
+  combEat: "hurt",
+  combWipe: "shrugged",
+  combDry: "shrugged",
   // The Battle Tower's items are yours.
   item: null,
   dice: null,
@@ -182,7 +190,7 @@ export const POWER_REACTS: Readonly<Record<PowerEventKind, Answer | ((m: Facts, 
 /** The ultimates (and what a watering brought): every one is answered, however often it comes. */
 const ULTIMATES: ReadonlySet<PowerEventKind> = new Set([
   "superFreeze", "stackResult", "candle", "extra", "bounce", "boardsaw", "slam", "carrots", "repaint", "flurry", "cheer", "bigCheer", "shrug", "hoops",
-  "crease", "gnaw", "scramble", "goldPlate", "birdieFall", "storm", "gravity", "soulblade", "sleigh", "avalanche", "bullet",
+  "crease", "gnaw", "scramble", "goldPlate", "birdieFall", "storm", "gravity", "soulblade", "sleigh", "avalanche", "bullet", "comb",
 ]);
 
 /** What a power's moment is to the champion (`boss`: who cast it). */

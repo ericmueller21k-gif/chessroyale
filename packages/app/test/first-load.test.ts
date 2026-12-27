@@ -1,4 +1,4 @@
-// What every visitor downloads before home shows (Dec 24; docs/decisions/2026-12-24-load-on-demand.md): seven champions' drawings, lines and
+// What every visitor downloads before home shows (Dec 24; docs/decisions/2026-12-24-load-on-demand.md): champions' drawings, lines and
 // sounds had landed in it, 225 kB, each by one import. Follows the imports from the page's first file, as the build does; `import()` and types don't count.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

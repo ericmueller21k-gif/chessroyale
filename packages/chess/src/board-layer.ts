@@ -25,8 +25,8 @@ type Side = "w" | "b";
 /** Whose moves a mark stops: both sides', the crowd's, or the bosses'. */
 export type Binds = "both" | "crowd" | "bosses";
 
-/** A held piece, by the dock's word for it (packages/app/src/refused.ts): Ginger's ice, Folio's fold, Moo's stun, Chandy's rapid fire. */
-export type HeldKind = "frozen" | "folded" | "stunned" | "dizzy";
+/** A held piece, by the dock's word for it (packages/app/src/refused.ts): Ginger's ice, Folio's fold, Moo's stun, Chandy's rapid fire, Bramble's honey. */
+export type HeldKind = "frozen" | "folded" | "stunned" | "dizzy" | "sealed";
 
 /** A mark that's only drawn (it stops nothing): Boingo's splat, Folio's draft, Chandy's lock. */
 export type DrawnKind = "splat" | "draft" | "lock";

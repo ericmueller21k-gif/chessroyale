@@ -34,7 +34,7 @@ export interface ChampionVoice {
   majesty?: true;
   /** Which champions it stands with in the shop (Eric, Dec 21: "our silly champions line"). */
   line: "classic" | "silly";
-  /** A silly champion who speaks English (the Bunny). The others only make noises, so their lines that teach are subtitled (`onlyNoise`). */
+  /** A silly champion who speaks English (the Bunny, the Turtle). The others only make noises, so their lines that teach are subtitled (`onlyNoise`). */
   talks?: true;
   /** Null: the God King's, or his file isn't in yet (`addChampion`, champions.ts), and then the God King stands in for him (champion-on.ts). */
   lines: ChampionLines | null;
@@ -46,7 +46,7 @@ export interface ChampionVoice {
 /** A silly champion who doesn't speak English. */
 export const onlyNoise = (v: ChampionVoice): boolean => v.line === "silly" && !v.talks;
 
-export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "reina" | "god-queen" | "goose" | "bunny" | "baboon" | "abominable-snowman";
+export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "reina" | "god-queen" | "goose" | "bunny" | "baboon" | "turtle" | "abominable-snowman";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
@@ -58,6 +58,7 @@ export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   goose: { title: "Goose", name: "Goose", pronoun: "he", line: "silly", lines: null, sounds: null },
   bunny: { title: "Bunny", name: "Bunny", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
   baboon: { title: "Baboon", name: "Baboon", pronoun: "he", line: "silly", lines: null, sounds: null },
+  turtle: { title: "Turtle", name: "Turtle", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
   // (Won, never sold: core SNOWMAN_PRIZE.champion.)
   "abominable-snowman": { title: "Abominable Snowman", name: "Snowman", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
 };

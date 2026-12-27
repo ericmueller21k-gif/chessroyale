@@ -158,6 +158,8 @@ export const WARN: MomentUi = {
   },
 };
 
+const NOT_DRAWN: MomentUi = { order: 90, view: () => null };
+
 /** Every kind of power moment, from the bosses' files: a power without one doesn't compile. */
 let momentUis: Record<PowerEventKind, MomentUi> | null = null;
 // (Made on first use, as BOSS_UI.)
@@ -186,6 +188,14 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   ...STRANGER_UI.moments,
   ...SANTA_UI.moments,
   ...SNOWMAN_UI.moments,
+  // (Bramble's draw nothing until his art is wired in; nobody meets him before then.)
+  honeyLand: NOT_DRAWN,
+  honeyPop: NOT_DRAWN,
+  comb: NOT_DRAWN,
+  combSeal: NOT_DRAWN,
+  combEat: NOT_DRAWN,
+  combWipe: NOT_DRAWN,
+  combDry: NOT_DRAWN,
   // (A Battle Tower piece item's landing, Dec 5: not a boss's power; TowerItem.tsx.)
   item: ITEM_MOMENT,
   // (The Dice Block's roll landing, Dec 6: a piece, or a boss move cast for you; DiceBlock.tsx.)

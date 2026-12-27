@@ -1037,6 +1037,14 @@ Plays from the game so far. A beaver builder in an orange hard hat, planks on hi
 - **Gnaw** (ultimate): on his turn after the warning, he plays his move, then gnaws one of your pawns, at random: it's gone, and makes ${n(p.gnawScraps, "scrap")} for his workshop. Never a pawn whose going would put your king in check or leave you without a move. If you have no pawns, there's nothing to gnaw. At most ${n(p.maxUltimates["timber"] ?? 0, "Gnaw")} a battle: after that his rage meter stays empty.`;
   },
   // (Don Dough is in the game for admins first, BOSS_ADMIN_FIRST: his block shows in the FAQ once he's live for everyone.)
+  bramble: (p, b) => {
+    const s = p.bramble;
+    return `
+Plays from the game so far. A honey bear with a glass honey jar and a blue bubble wand. ${b.offset < 0 ? `His powers are why he plays ${Math.abs(b.offset)} under the usual strength.` : b.offset > 0 ? `He plays ${b.offset} over the usual strength.` : "He plays at the usual strength."}
+
+- **Honey bubbles** (passive): every ${n(s.honeyEverySec, "second")} of battle time he blows a bubble with a piece in it. At the end of his next turn it floats over the board. ${num(s.landPct)}% of them land as his piece (at most ${num(s.landMax)} a battle) and the rest pop; nothing shows which it will be. It holds a pawn until one has landed, then a pawn ${num(s.honeyOdds.p)}% of the time, a knight ${num(s.honeyOdds.n)}%, a bishop ${num(s.honeyOdds.b)}% and a rook ${num(s.honeyOdds.r)}%. A landing never gives check or an instant win, is never on a square you attack, and never gives him more pieces than a game starts with; if none fits, the bubble pops.
+- **The Honeycomb** (ultimate): after the warning, at the start of his turn, he lays honey on every other square from b2 to g7, all light or all dark, then plays his move. Your pieces already there are safe. The first piece you move onto a honey square is sealed and he eats it before his move, and the rest of the comb is gone; a capture counts. Your king is never caught and wipes away the square he steps on. A move that ends the game is safe. He only lays it where your best move off it costs you at most ${n(s.combLossPawns, "pawn")}. After each later move of his the engine looks again, and the comb dries up if that cost is over ${n(s.combDryPawns, "pawn")}. It always dries up before a turn on which you'd have no move off it. He can't eat a piece if that would put your king in check, open a check on his own or leave him no move. The piece then stays sealed and can't move until he can eat it; after ${num(s.sealTurns)} of your turns he lets it go. After ${num(s.combTurns)} of your turns with nothing caught, the comb dries up.`;
+  },
   zebra: (p, b) => {
     const t = p.doughTimers;
     return `

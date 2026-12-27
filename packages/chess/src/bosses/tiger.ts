@@ -54,6 +54,7 @@ import type { EngineLike } from "../runner.ts";
 import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { calmNow, eachOn, from, logit, meterFull, moveSquares, other, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { combAnswer, combStays } from "./bramble.ts";
 import { passTurn } from "./hollow.ts";
 
 // ---------------- His moments ----------------
@@ -304,7 +305,11 @@ async function sideBest(engine: EngineLike, fen: string, blocks: readonly string
   const all = legalMoves(fen);
   const ok = blocks.length ? hoopMoves(fen, blocks) : all;
   if (!ok.length) return null;
-  const only = ok.length < all.length ? ok : undefined;
+  return bestOf(engine, fen, ok.length < all.length ? ok : undefined, nodes);
+}
+
+/** The side to move's expected score at `nodes`, over `only` those moves (left out: all of them), on one engine; null: no answer. */
+export async function bestOf(engine: EngineLike, fen: string, only: string[] | undefined, nodes: number): Promise<number | null> {
   if (engine.topMovesAt) return (await engine.topMovesAt(fen, 1, nodes, only))[0]?.expected ?? null;
   if (!only) return (await engine.topMoves(fen, 1))[0]?.expected ?? null;
   const scored = await engine.scoreMoves(fen, only);
@@ -465,6 +470,10 @@ export async function landFrom(
 /** What the host's engines need to place a cast: the order its blocks are tried in (from the battle's seed and the cast). */
 export interface HoopsAsk {
   order: number;
+  /** Bramble's honeycomb instead (bosses/bramble.ts): the answer is the color he lays, "light" or "dark" (combAnswer). */
+  comb?: true;
+  /** With `comb`: the cells of one already lying there; the answer is "dry" when it leaves the crowd no sound move, else "" (combStays). */
+  cells?: string[];
 }
 
 /** A block within ranks 3 to 6 (the inner ranks the brief prefers): its corner on rank 3, 4 or 5. */
@@ -559,11 +568,13 @@ export async function hoopsAnswer(
 ): Promise<{ answer: string; pick: HoopsPick | null; land: LandPick | null }> {
   const clock = now ?? (() => performance.now());
   const start = clock();
-  const pick = ask ? await hoopsFrom(engines, fen, ask, s, clock).catch(() => null) : null;
+  // (Bramble's honeycomb in the hoops' place: the answer is its color.)
+  const comb = ask?.comb ? await (ask.cells ? combStays(engines, fen, ask.cells) : combAnswer(engines, fen, ask.order)).catch(() => "" as const) : "";
+  const pick = ask && !ask.comb ? await hoopsFrom(engines, fen, ask, s, clock).catch(() => null) : null;
   const left = Math.max(0, s.hoopsTimeMs + s.balloonTimeMs - (clock() - start));
   const blocks = pick?.blocks ?? balloon?.blocks ?? [];
   const land = balloon ? await landFrom(engines, fen, { ...balloon, blocks }, s, clock, Math.min(s.balloonTimeMs, left)).catch(() => null) : null;
-  return { answer: pick ? hoopsCode(pick.blocks) : "", pick, land };
+  return { answer: pick ? hoopsCode(pick.blocks) : comb, pick, land };
 }
 
 /**
