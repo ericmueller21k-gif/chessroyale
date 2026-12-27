@@ -3,6 +3,7 @@ import { account, onAccountChange } from "../account.ts";
 import { InventoryLayer } from "../components/PageLayer.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
+import { onMatchStart } from "../tutorial/open.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { chestReloads } from "./unseen.ts";
 
@@ -38,6 +39,8 @@ export function WelcomeChestLayer() {
     back();
     return off;
   }, []);
+  // (A match found while it's open is what you see: a chest whose items haven't all shown still waits.)
+  useEffect(() => onMatchStart(() => (showChest(false), setLocker(false))), []);
   return (
     <>
       {shown && <ChestPage onClose={() => showChest(false)} onLocker={() => setLocker(true)} />}

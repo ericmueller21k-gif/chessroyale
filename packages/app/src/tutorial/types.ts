@@ -21,7 +21,7 @@ export interface TutorialPart<D> {
   keepPawn?: boolean;
   /** The screen under the opening draws you as the town does: in your own pawn color, on your ride. Without this, as a match does: White, on foot. */
   asInTown?: boolean;
-  /** Played or skipped, the part just closes, with no end card (the locker walk: nothing comes after it). */
+  /** Played or skipped, the part just closes, with no end card (the locker walk played from the list; after a part's free crate, that part's end card comes after it). */
   plainEnd?: boolean;
   /** The scripted match behind the part. */
   open(ctx: TutorialContext): D;

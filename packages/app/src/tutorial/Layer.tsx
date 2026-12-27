@@ -8,7 +8,7 @@ import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen, useTutorial
 const kit = lazyGroup(() => import("./Stage.tsx"), GAME_WORDS);
 const Stage = kit.screen("TutorialStage", <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
 
-const list = lazyGroup(() => import("./Checklist.tsx"));
+const list = lazyGroup(() => import("./Checklist.tsx"), ["crates", "shop"]);
 const Checklist = list.screen("Checklist", null);
 
 /** The tutorial open over the app, if one is (main.tsx). `/?tutorial=<part>&at=<step>` opens one as the page loads, where it may. */

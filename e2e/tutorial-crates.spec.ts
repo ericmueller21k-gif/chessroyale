@@ -46,6 +46,14 @@ const layer = (page: Page) => page.locator(".cox-layer");
 /** 1 v 1's last step, tapped through until its crate opens. */
 async function finishDuel(page: Page) {
   await page.goto("/?nolanding&tutorial=duel&quick&tutorialcrate=winter-1");
+  await tapToCrate(page);
+}
+/** The first crate's item card, formed. */
+async function shownCard(page: Page) {
+  await expect(layer(page).getByRole("button", { name: "▶ Go to your locker" })).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+}
+async function tapToCrate(page: Page) {
   await expect(page.locator('.tut-root[data-step="leave"][data-state="line"]')).toBeVisible({ timeout: 40_000 });
   await expect(async () => {
     if (await layer(page).count()) return;
@@ -134,11 +142,88 @@ test("the crate's answer is lost: the card says where it waits, the part still e
   const again = page.waitForResponse("**/api/locker/open");
   await row(page, "duel").click();
   expect(((await (await again).json()) as typeof lost).item).toEqual(lost.item);
-  await layer(page).getByRole("button", { name: "▶ Go to your locker" }).click({ timeout: 30_000 });
+  await shownCard(page);
+  // (Back does what the card's button does.)
+  await page.goBack();
   await expect(walk(page)).toHaveCount(1, { timeout: 15_000 });
   await list(page);
   await expect(row(page, "duel")).toHaveText("Play again");
   await expect(page.getByTestId("tutorials-walk")).toBeEnabled();
+  // (Its item deleted: there's nothing to walk through.)
+  await localSql(page, "DELETE FROM items WHERE id = ?", lost.item!.id);
+  await list(page);
+  await expect(row(page, "duel")).toHaveText("Play again");
+  await expect(page.getByTestId("tutorials-walk")).toBeDisabled();
+});
+
+test("Back on the first crate's item goes on to the walk and the end card, as its button does @phone-only", async ({ page }) => {
+  await account(page);
+  await finishDuel(page);
+  await shownCard(page);
+  await page.goBack();
+  const { seen } = await walked(page);
+  expect(seen).toContain("find");
+  await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
+});
+
+test("the crate's code doesn't load: the part still ends with its card, and the list says it couldn't open @phone-only", async ({ page }) => {
+  await account(page);
+  await page.route("**/FreeCrate*.js*", (route) => route.abort());
+  await page.goto("/?nolanding&tutorial=duel&quick");
+  await expect(page.locator('.tut-root[data-step="leave"][data-state="line"]')).toBeVisible({ timeout: 40_000 });
+  await expect(async () => {
+    if (await page.getByTestId("tut-end").count()) return;
+    await page.mouse.click(12, 300);
+    expect(await page.getByTestId("tut-end").count()).toBe(1);
+  }).toPass({ intervals: [100], timeout: 20_000 });
+  await list(page);
+  await row(page, "duel").click();
+  await expect(page.locator('li[data-part="duel"]').getByRole("status")).toContainText("It couldn't open. Try again.");
+  await expect(layer(page)).toHaveCount(0);
+  await expect(row(page, "duel")).toHaveText("Open crate");
+  await expect(row(page, "duel")).toBeEnabled();
+});
+
+test("a 1 v 1 found meanwhile is what you see: a crate opening from the list or in a tutorial closes and waits, and so does the Welcome Chest's locker @phone-only", async ({ browser }) => {
+  test.setTimeout(240_000);
+  for (const where of ["list", "tutorial", "chest"] as const) {
+    const pool = `c${Math.random().toString(36).slice(2, 9)}`;
+    const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext({ ...test.info().project.use })).newPage()));
+    await account(a!, "crowd");
+    // (The server's answer never comes, so the crate stays on "Opening…".)
+    if (where !== "chest") await a!.route("**/api/locker/open", () => undefined);
+    await a!.goto(`/1v1?nolanding&debug&pool=${pool}${{ list: "", tutorial: "&tutorial=duel&quick", chest: "&chest=earned&championRoll=ninja" }[where]}`);
+    if (where === "list") {
+      await expect(a!.locator(".dv-search")).toContainText("Finding opponent…", { timeout: 30_000 });
+      await a!.getByRole("button", { name: /Back/ }).first().click();
+      await a!.getByRole("button", { name: "Settings" }).first().click();
+      await a!.getByTestId("settings-tutorials").click();
+      await row(a!, "crowd").click();
+    } else if (where === "tutorial") await tapToCrate(a!);
+    else {
+      await a!.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click({ timeout: 30_000 });
+      const hero = a!.getByTestId("champion-open");
+      await expect(async () => {
+        if (!(await hero.count())) await a!.getByTestId("chest-open").getByRole("button", { name: "▶ Next" }).click({ timeout: 1000 });
+        expect(await hero.count()).toBe(1);
+      }).toPass({ timeout: 30_000 });
+      await expect(hero).toHaveClass(/ready/, { timeout: 15_000 });
+      await hero.click({ position: { x: 20, y: 20 } });
+      await a!.getByTestId("champion-open-done").click();
+    }
+    const over = where === "chest" ? a!.locator(".page-layer") : layer(a!);
+    await expect(over, where).toHaveCount(1, { timeout: 15_000 });
+    await b!.goto(`/1v1?nolanding&debug&pool=${pool}`);
+    await expect(a!, where).toHaveURL(/\/1v1\/\w+/, { timeout: 40_000 });
+    await expect(over, where).toHaveCount(0);
+    await expect(a!.locator(".tut-root, .tl-card"), where).toHaveCount(0);
+    if (where !== "chest") {
+      await a!.goto("/settings");
+      await a!.getByTestId("settings-tutorials").click({ timeout: 30_000 });
+      await expect(row(a!, where === "list" ? "crowd" : "duel"), where).toHaveText("Open crate");
+    }
+    await Promise.all([a!.context().close(), b!.context().close()]);
+  }
 });
 
 test("the tutorials' list is whole on every key size with crates waiting, and so are the odds over it", async ({ page }) => {
@@ -164,6 +249,7 @@ test("the tutorials' list is whole on every key size with crates waiting, and so
     await page.getByTestId("tutorials-odds").click();
     const odds = page.getByRole("dialog", { name: "Free crate odds" });
     await expect(odds).toContainText("each equally likely");
+    await expect(odds).toContainText('tick "Show unowned" on the Crates tab in Shop & crates, then open its page.');
     await expect.poll(() => out(".tl-odds-pop, .tl-odds-pop p, .tl-odds-pop button"), { message: `${name}: the odds` }).toEqual([]);
     // (Escape closes the odds alone.)
     await page.keyboard.press("Escape");

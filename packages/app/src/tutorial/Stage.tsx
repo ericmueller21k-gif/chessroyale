@@ -13,6 +13,7 @@ import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { crateWaits } from "./crates.ts";
+import { walkWith } from "../welcome-chest/got.ts";
 import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
 import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, onKey, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
@@ -293,10 +294,13 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     if (!done) return;
     if (part.plainEnd) return after ? setEnd("card") : closeTutorial();
     let live = true;
-    const played = !skipped && !at;
-    void (played ? Promise.race([tutorialFinished(part.id), new Promise((r) => setTimeout(r, CARD_WAIT_MS))]) : Promise.resolve()).then(
-      () => live && setEnd(played && isPart(part.id) && crateWaits(part.id) ? "crate" : "card"),
-    );
+    const late = () => new Promise<null>((r) => setTimeout(r, CARD_WAIT_MS, null));
+    void (async () => {
+      if (!skipped && !at) await Promise.race([tutorialFinished(part.id), late()]);
+      // (Its code didn't load: the card too.)
+      const crate = !skipped && !at && isPart(part.id) && crateWaits(part.id) && !!(await Promise.race([crates.preload(), late()]));
+      if (live) setEnd(crate ? "crate" : "card");
+    })();
     return () => void (live = false);
   }, [done]);
   // (The crate's code on its way as the last step comes up.)
@@ -323,9 +327,10 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     if (state.kind === "line" && !runner.typed()) runner.tap(false);
     setAsking(true);
   };
-  // (The back gesture asks too. On the end card it closes, as "Finish later".)
+  // (The back gesture asks too. On the end card it closes, as "Finish later". Once the free crate's item has shown, it does what the item's button does.)
+  const crateBack = useRef(() => false);
   back.current = () => {
-    if (done) closeTutorial();
+    if (done) crateBack.current() || closeTutorial();
     else if (asking) setAsking(false);
     else ask();
   };
@@ -437,7 +442,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
           <div ref={darkEl} class={`tut-dark${kept ? " on" : ""}`} aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
           {end === "card" && <EndCard part={after ?? part.id} skipped={skipped && !after} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
-          {end === "crate" && isPart(part.id) && <FreeCrate part={part.id} onDone={(walk) => (walk && isPart(part.id) && openTutorial("chest", null, part.id)) || setEnd("card")} />}
+          {end === "crate" && isPart(part.id) && <FreeCrate part={part.id} back={crateBack} onDone={(walk) => (walk && isPart(part.id) && walkWith([walk], part.id)) || setEnd("card")} />}
         </div>,
         document.body,
       )}

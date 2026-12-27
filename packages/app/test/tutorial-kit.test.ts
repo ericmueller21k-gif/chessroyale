@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { TUTORIAL } from "@chessroyale/core";
 import { describe, expect, it, vi } from "vitest";
 import { MatchLink } from "../src/link.ts";
-import { closeTutorial, openTutorial, tutorialOpen } from "../src/tutorial/open.ts";
+import { closeTutorial, onMatchStart, openTutorial, showTutorials, tutorialOpen, tutorialsListed } from "../src/tutorial/open.ts";
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
@@ -289,15 +289,26 @@ describe("the narrator", () => {
 });
 
 describe("a real match", () => {
-  it("closes a tutorial open over it as its socket is made, and lets none open while it goes on", () => {
+  it("closes a tutorial, the tutorials' list and the Welcome Chest open over it as its socket is made, and lets no tutorial open while it goes on", () => {
     vi.stubGlobal("WebSocket", class {});
     vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => undefined, removeEventListener: () => undefined });
     vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined });
     openTutorial("duel");
+    showTutorials(true);
+    const chest = vi.fn();
+    const off = onMatchStart(chest);
     expect(tutorialOpen()).toEqual({ part: "duel", at: null });
     const link = new MatchLink({ url: () => "ws://test", opened: () => undefined, message: () => undefined } as never);
     link.connect();
-    expect(tutorialOpen()).toBeNull();
+    expect([tutorialOpen(), tutorialsListed()]).toEqual([null, false]);
+    expect(chest).toHaveBeenCalledTimes(1);
+    // (The list asked for during it stays through a reconnect.)
+    showTutorials(true);
+    link.connect();
+    expect(tutorialsListed()).toBe(true);
+    expect(chest).toHaveBeenCalledTimes(1);
+    showTutorials(false);
+    off();
     // (And none opens over it, until it's over or left.)
     openTutorial("duel");
     expect(tutorialOpen()).toBeNull();

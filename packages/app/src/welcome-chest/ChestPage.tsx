@@ -15,9 +15,8 @@ import { useAccount } from "../screens/Profile.tsx";
 import { warmCrateSounds } from "../sound.ts";
 import { championRollAsked, testParams } from "../test-switches.ts";
 import { showChest } from "../tutorial/ChestButton.tsx";
-import { openTutorial } from "../tutorial/open.ts";
 import { WelcomeChestArt } from "./ChestArt.tsx";
-import { keepGot } from "./got.ts";
+import { walkWith } from "./got.ts";
 import { chestOpened, chestRefused, chestReloads, chestWaits, setChestUnseen } from "./unseen.ts";
 
 /**
@@ -32,9 +31,10 @@ export function ChestPageLayer({ onClose, onLocker }: { onClose: () => void; onL
   const [opening, setOpening] = useState(chestReloads);
   // (The parts' free crates off: its last button starts the walk through the locker. On, that walk came after the first of them, and it goes to
   // your locker for real.)
+  const got = useRef<LockerCopy[]>([]);
   const walk = () => {
     if (TUTORIAL.crates) onLocker();
-    else openTutorial("chest");
+    else walkWith(got.current);
     showChest(false);
   };
   const close = useRef(onClose);
@@ -45,7 +45,7 @@ export function ChestPageLayer({ onClose, onLocker }: { onClose: () => void; onL
         {opening && (
           <ChestOpening
             onGot={(items) => {
-              keepGot(items);
+              got.current = items;
               // (The back gesture on a card goes on there too: every item is in the locker already.)
               close.current = walk;
             }}

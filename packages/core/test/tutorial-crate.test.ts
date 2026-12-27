@@ -59,7 +59,7 @@ describe("which crate it is", () => {
 
   it("the odds line says the pool's own number, and reads right for one crate and none", () => {
     expect(tutorialOddsLine()).toBe(
-      `The first time you finish each tutorial, you get a free crate that opens right away. It's one of ${tutorialPool().length} crates, each equally likely, at that crate's own odds. The item can't be traded or used at the Forge.`,
+      `The first time you finish each tutorial, you get a free crate that opens right away. It's one of ${tutorialPool().length} crates, each equally likely, at that crate's own odds. The item can't be traded or used at the Forge. It never comes with a bonus item or an etching.`,
     );
     expect(tutorialOddsLine(1)).toContain("It's always the same crate, at that crate's own odds.");
     expect(tutorialOddsLine(0)).toBe("The tutorials give no crates for now.");

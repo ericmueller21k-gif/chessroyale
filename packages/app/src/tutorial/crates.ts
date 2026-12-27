@@ -41,11 +41,11 @@ export const anyCrateWaits = (): boolean => TUTORIAL.parts.some(crateWaits);
 /** Whether this crate is the account's first one shown here, so the walk through the locker comes after it. */
 export const firstCrate = (part: TutorialPartId): boolean => !(opened() ?? []).some((c) => c.part !== part && !unseen().includes(c.part));
 
-/** Whether a crate's item has been shown, so there's a walk to play again. */
-export const crateSeen = (): boolean => (opened() ?? []).some((c) => !unseen().includes(c.part));
+/** Whether a part finished here has its free crate on its way: the server hasn't got the finish yet (no connection, say). */
+export const crateComing = (part: TutorialPartId): boolean => !!opened() && !!account().profile?.locker && !account().profile?.tutorials?.includes(part);
 
-/** The crates' items still in your locker, the first opened first (one newer than this page is left out). */
+/** The crates' items the walk can be played again with: shown, and still in your locker, the first opened first (one newer than this page is left out). */
 export function crateItems(): LockerCopy[] {
   const mine = account().profile?.locker?.items ?? [];
-  return (opened() ?? []).flatMap((c) => mine.find((i) => i.id === c.item && !!itemDef(i.def)) ?? []);
+  return (opened() ?? []).filter((c) => !unseen().includes(c.part)).flatMap((c) => mine.find((i) => i.id === c.item && !!itemDef(i.def)) ?? []);
 }

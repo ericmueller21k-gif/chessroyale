@@ -16,11 +16,9 @@ export function CrateOddsPop({ onClose }: { onClose: () => void }) {
         <h2 class="ff-title shop-pop-title">{t("tutorials.oddsTitle")}</h2>
         <p>{oddsWords(pool.length)}</p>
         {poolWords(pool).map((line) => (
-          <p key={line} class="tl-odds-crates">
-            {line}
-          </p>
+          <p key={line}>{line}</p>
         ))}
-        <p>{t("tutorials.oddsEach", { shop: t("menu.shop") })}</p>
+        <p>{t("tutorials.oddsEach", { unowned: t("crates.showUnowned"), crates: t("shop.tabCrates"), shop: t("menu.shop") })}</p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" autoFocus onClick={onClose}>
             <Fit k="common.ok" />
