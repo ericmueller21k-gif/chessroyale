@@ -8,4 +8,5 @@ Asked for: a free crate that opens by itself after each part, its item never tra
 - **Never lost:** one unopened, or whose item never showed, waits on the list as "Open crate". Parts finished before today have theirs waiting.
 - **The walk** works for an item of any slot. The Welcome Chest's last button now opens the real locker.
 - **My calls:** "Show me around my locker" is its own link on the list, greyed until a first crate has shown. The list is tighter on short screens, so it still fits.
+- **The end card** says what each tutorial gives while any are left. On a computer the walk has the shop's side columns, without FrontFrame's boxes that open by themselves.
 - **Off:** `TUTORIAL.crates` in `settings.ts`; the walk then follows the chest again.
