@@ -1,6 +1,6 @@
 /**
  * The honey bear's board art: the bubble he blows that turns into a honey chess piece, floats over the board, and pops or lands (Dec 27, 2026;
- * drafts, not wired in yet; docs/decisions/2026-12-27-honey-bear-art.md). A square is `HONEY_CELL` of its pixels; the piece stands in the
+ * drafts, not wired in yet; docs/decisions/2026-12-27-bramble-art.md). A square is `HONEY_CELL` of its pixels; the piece stands in the
  * middle of a frame with room round it for its wobble and its drips (`foot`: its base's middle, on the square's foot). The board moves it.
  *
  *   honeyBorn  born<Piece> (once): the round bubble the wand let go of wobbles, stretches and takes the piece's shape; its first look is the
@@ -10,9 +10,9 @@
  *   honeyLand  land<Piece> (ends empty): it settles onto the square with a squash (`land`: put his real piece on the square, under it),
  *              then the honey runs down off the piece (`run`) to a puddle that soaks away. Drawn over the square's piece.
  */
-import { paintBox } from "../bear-paint.ts";
+import { paintBox } from "../bramble-paint.ts";
 import { SQUARE, hitAnims } from "./common.ts";
-import { HONEY_BOX, HONEY_KEYS, HONEY_PIECES, honeyName, honeyPart, type HoneyLook, type HoneyPiece } from "../honey-paint.ts";
+import { HONEY_BOX, HONEY_KEYS, HONEY_PIECES, honeyName, honeyPart, type HoneyLook, type HoneyPiece } from "../bramble-honey.ts";
 import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Speck } from "../sprite.ts";
 
 /** A board square's width in the drawing's pixels. */

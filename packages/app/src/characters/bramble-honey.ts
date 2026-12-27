@@ -5,7 +5,7 @@
  * A look is numbers (`HoneyLook`), so the bubble swells, wobbles, stretches and turns into a piece without a redraw.
  */
 import { inPoly } from "./paint.ts";
-import { paintBox, round, smooth, type Painter, type Pt } from "./bear-paint.ts";
+import { paintBox, round, smooth, type Painter, type Pt } from "./bramble-paint.ts";
 import { onUse, type Part } from "./sprite.ts";
 
 export const HONEY_PIECES = ["pawn", "knight", "bishop", "rook", "queen", "king"] as const;

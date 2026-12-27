@@ -1,45 +1,45 @@
 /**
- * The honey bear (Eric, Dec 27, 2026: "kind of like a cute bear, but like a real looking bear at the same time ... in one hand he holds a pot
- * of honey, the other hand he's got like one of those like things that you dip in bubbles to blow it"). He has no name yet. Eric picked
- * the third of three looks, the shaggy bear: a long sandy coat, dark limbs, a wooden tub of honey and a willow bubble wand with its leaf on.
- * His still is `idle`'s first frame. Facing our left, light from the top left. Art only: he isn't in CHARACTERS, BOSS_KITS or the roster.
+ * Bramble, the honey bear (Eric, Dec 27, 2026: "kind of like a cute bear, but like a real looking bear at the same time ... in one hand he
+ * holds a pot of honey, the other hand he's got like one of those like things that you dip in bubbles to blow it"). Eric picked the shaggy
+ * bear of three looks, a long sandy coat and dark limbs, and had him hold the second one's things: a glass jar of honey, its wooden stopper
+ * hanging from it on a cord, and a blue bubble wand. His still is `idle`'s first frame. Facing our left, light from the top left. Art only:
+ * he isn't in CHARACTERS, BOSS_KITS or the roster (docs/decisions/2026-12-27-bramble-art.md).
  *
  * A pose is numbers (`BearPose`), and an animation is a few poses with the steps between worked out (`act`), so he moves with weight:
  * - his body bends from his hips (`lean`), sinks on his legs (`sink`) and swells with his breath (`breath`); his fur moves with his skin;
  * - his head tips (`tilt`), its jaw opens (`jaw`), its cheeks fill (`cheeks`), his ears turn;
- * - each arm bends at its elbow by itself: the far one goes where the wand's paw is (`wand`), the near one where the tub is (`tub`);
- * - the wand turns (`deg`), its ring turns edge-on (`across`), its film bulges into a bubble (`bubble`); honey hangs from it to the tub
+ * - each arm bends at its elbow by itself: the far one goes where the wand's paw is (`wand`), the near one where the jar is (`jar`);
+ * - the wand turns (`deg`), its ring turns edge-on (`across`), its film bulges into a bubble (`bubble`); honey hangs from it to the jar
  *   (`string`) or drips from it (`drip`).
- * A bubble that leaves the ring is the board's from there (effects/honey-bear.ts), at `BLOW_AT`.
+ * A bubble that leaves the ring is the board's from there (effects/bramble.ts), at `BLOW_AT`.
  */
 import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
-import { boxOf, furry, limb, paintBox, round, smooth, type Box, type Painter, type Pt } from "./bear-paint.ts";
-import { honeyName, honeyPart } from "./honey-paint.ts";
+import { boxOf, furry, limb, paintBox, round, smooth, type Box, type Painter, type Pt } from "./bramble-paint.ts";
+import { honeyName, honeyPart } from "./bramble-honey.ts";
 import { cuedOnce, lazyAnim, lazyParts, lazyTable, onUse, silentLoop, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
-/** The room round the look's own scene: the bubble and the wand's swing to our left, the leaf and his drop over him. */
+/** The room round the look's own scene: the bubble and the wand's swing to our left, his drop over him. */
 const OX = 30;
 const OY = 26;
 const GROUND = 86;
 const W = OX + 90;
 const H = OY + GROUND + 6;
 
-export const HONEY_BEAR_PALETTE: Record<string, string> = {
+export const BRAMBLE_PALETTE: Record<string, string> = {
   k: "#1a0f08", // outline
   "1": "#8a4306", "2": "#c96f0a", "3": "#f0a011", "4": "#ffc832", "5": "#ffe98f", "6": "#fffbe6", // honey, dark to its shine
   u: "#ffbe3aa8", v: "#ffcf4ae0", // the see-through film in the ring
-  "%": "#e08c0ce0", "&": "#f7b21fc8", "~": "#ffcb45b8", "=": "#b8660ad0", // a bubble's film (honey-paint.ts), thicker: he's on the dark page
+  "%": "#e08c0ce0", "&": "#f7b21fc8", "~": "#ffcb45b8", "=": "#b8660ad0", // a bubble's film (bramble-honey.ts), thicker: he's on the dark page
   a: "#50301a", b: "#754823", c: "#9a6530", d: "#bb8242", e: "#d7a35e", f: "#ebc48a", // his sandy coat
   g: "#321d11", h: "#4a2d1a", i: "#653f25", j: "#845634", // his dark limbs
   n: "#1a100e", N: "#54423d", w: "#fff8ea", O: "#9a5a24", // nose, glint, eye
   s: "#b7a78c", S: "#ece0c8", // claws
   U: "#d8707a", V: "#5a1c1f", // tongue, the inside of his mouth
-  A: "#4a2c16", B: "#74481f", C: "#9f6a32", D: "#c8924f", E: "#e6bd7c", // the tub's wood
-  Q: "#4b4a52", R: "#85848f", T: "#c4c3cc", // its iron hoops
-  F: "#4d2f17", G: "#80532b", I: "#b98a55", // the willow
-  K: "#2f6b2a", L: "#4f9a3c", M: "#86cf5e", // its leaf
-  z: "#0d0e12", y: "#7d6c5a", Y: "#b9a88f", // his shadow as he drops in, dust
+  A: "#5f7f8e", B: "#9cc3cf", C: "#dff3f6", // the jar's glass
+  X: "#7e5a34", Y: "#b98a55", Z: "#e3bd86", // its stopper, and the cord
+  F: "#17508f", G: "#2f86d8", I: "#9ad3ff", // the wand, blue
+  z: "#0d0e12", t: "#7d6c5a", T: "#b9a88f", // his shadow as he drops in, dust
   x: "#fff8ea9a", // his breath
 };
 
@@ -76,19 +76,19 @@ export interface BearPose {
   bubble?: number;
   /** The bubble's wobble, a tenth of its width. */
   wobble?: number;
-  /** Honey from the ring down to the tub: how thick, px (0 none). */
+  /** Honey from the ring down to the jar: how thick, px (0 none). */
   string?: number;
   /** How far along it the shine has run. */
   run?: number;
   /** A drip hanging from the ring: its length (0 none). */
   drip?: number;
-  tub?: Pt;
-  /** The honey in the tub heaped by a splash. */
+  jar?: Pt;
+  /** The honey in the jar heaped by a splash. */
   slosh?: number;
   /** Each foot moved and lifted. */
   stepN?: Pt;
   stepF?: Pt;
-  /** Down on his seat, his legs out in front of him; the tub tipped over beside him, honey run out of it this far. */
+  /** Down on his seat, his legs out in front of him; the jar tipped over beside him, honey run out of it this far. */
   sat?: boolean;
   spilt?: number;
   /** Nothing in his paws. */
@@ -100,7 +100,7 @@ const REST_REACH = 31.7;
 const REST: Required<BearPose> = {
   breath: 0, lean: 0, sink: 0, dx: 0, air: 0, head: [0, 0], tilt: 0, jaw: 0, cheeks: 0, eyes: "open", mouth: "smile", earN: 0, earF: 0,
   wand: [0, 0], deg: REST_DEG, reach: REST_REACH, across: 9.5, film: true, bubble: 0, wobble: 0, string: 3, run: 0, drip: 2,
-  tub: [0, 0], slosh: 0, stepN: [0, 0], stepF: [0, 0], sat: false, spilt: 0, dropped: false,
+  jar: [0, 0], slosh: 0, stepN: [0, 0], stepF: [0, 0], sat: false, spilt: 0, dropped: false,
 };
 
 // ---- Painting.
@@ -194,7 +194,7 @@ function elbow(s: Pt, t: Pt, l1: number, l2: number): Pt {
 }
 
 const NEAR = { s: [61, 42], e: [62, 60], p: [33, 64] } as const;
-/** The near arm (it holds the tub), its paw moved (`x`, `y`) from its rest against its shoulder. */
+/** The near arm (it holds the jar), its paw moved (`x`, `y`) from its rest against its shoulder. */
 function armN(x: number, y: number, dx: number, dy: number): Layer {
   const { s, e, p: rest } = NEAR;
   const p: Pt = [rest[0] + x, rest[1] + y];
@@ -305,7 +305,7 @@ function film(p: Painter, cx: number, cy: number, along: number, across: number,
   for (let y = Math.floor(cy - R); y <= cy + R; y++)
     for (let x = Math.floor(cx - R); x <= cx + R; x++) {
       const [px, py] = spin([x + 0.5 - cx, y + 0.5 - cy], [0, 0], -deg);
-      const [dx, dy] = deg ? [px / along, py / across] : [(x + 0.5 - cx) / across, (y + 0.5 - cy) / along];
+      const [dx, dy] = [px / along, py / across];
       const d = dx * dx + dy * dy;
       if (d > 1) continue;
       const turn = Math.atan2(y + 0.5 - cy, x + 0.5 - cx);
@@ -318,31 +318,26 @@ function ring(p: Painter, cx: number, cy: number, along: number, across: number,
   for (let y = Math.floor(cy - R); y <= cy + R; y++)
     for (let x = Math.floor(cx - R); x <= cx + R; x++) {
       const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
-      const [px, py] = deg ? spin([dx, dy], [0, 0], -deg) : [dy, dx];
+      const [px, py] = spin([dx, dy], [0, 0], -deg);
       if ((px / along) ** 2 + (py / across) ** 2 > 1 || (px / (along - 2)) ** 2 + (py / thin) ** 2 <= 1) continue;
-      const l = -(dx / (deg ? along : across)) * 0.6 - (dy / along) * 0.7;
+      const l = -(dx / along) * 0.6 - (dy / along) * 0.7;
       p.dot(x, y, "FGI"[l > 0.35 ? 2 : l > -0.35 ? 1 : 0]!);
     }
 }
 /** Where the ring's middle is from the wand's paw's own rest, for a wand pointing `deg`. */
-const ringAt = (deg: number, reach: number): Pt => (deg === REST_DEG && reach === REST_REACH ? [14.5, 14.5] : [28.3 + reach * Math.cos(rad(deg)), 43 + reach * Math.sin(rad(deg))]);
+const ringAt = (deg: number, reach: number): Pt => [28.3 + reach * Math.cos(rad(deg)), 43 + reach * Math.sin(rad(deg))];
 
-/** The wand: its stick, its ring with the leaf on, the film in it. Drawn from the paw at its rest; the pose moves it. */
-function wand(p: Required<BearPose>, dx: number, dy: number, under: boolean): Layer[] {
+/** The wand: its stick, its ring, the film in it. Drawn from the paw at its rest; the pose moves it. */
+function wand(p: Required<BearPose>, dx: number, dy: number): Layer[] {
   const { deg, reach, across } = p;
-  const rest = deg === REST_DEG && reach === REST_REACH && across === REST.across;
   const [cx, cy] = ringAt(deg, reach);
   const key = id(deg, reach, across);
   const box: Box = [Math.floor(cx) - 12, Math.floor(cy) - 12, 25, 25];
   const dir: Pt = [Math.cos(rad(deg)), Math.sin(rad(deg))];
-  const [a, b]: Pt[] = [[28.3 - dir[0] * 4, 43 - dir[1] * 4], [cx - dir[0] * 8, cy - dir[1] * 8]];
-  const stick: Box = rest ? [17, 21, 15, 27] : boxOf([[[a![0] - 2, a![1] - 2], [a![0] + 2, a![1] + 2], [b![0] - 2, b![1] - 2], [b![0] + 2, b![1] + 2]]], GROUND + 30);
+  const [a, b]: Pt[] = [[28.3 - dir[0] * 5, 43 - dir[1] * 5], [cx - dir[0] * 8, cy - dir[1] * 8]];
+  const stick = boxOf([[[a![0] - 2, a![1] - 2], [a![0] + 2, a![1] + 2], [b![0] - 2, b![1] - 2], [b![0] + 2, b![1] + 2]]], GROUND + 30);
   const out: Layer[] = [
     part(`stick:${key}`, stick, (q) => {
-      if (rest) {
-        for (let i = 0; i < 25; i++) q.stamp(["IGF"], 18 + Math.round(i * 0.42), 22 + i);
-        return;
-      }
       const len = Math.hypot(b![0] - a![0], b![1] - a![1]) || 1;
       const [ux, uy] = [(b![0] - a![0]) / len, (b![1] - a![1]) / len];
       for (let y = stick[1]; y < stick[1] + stick[3]; y++)
@@ -351,20 +346,13 @@ function wand(p: Required<BearPose>, dx: number, dy: number, under: boolean): La
           const t = qx * ux + qy * uy;
           let side = qx * -uy + qy * ux;
           // (Light from the top left, whichever way it points.)
-          if (uy - ux < 0) side = -side;
-          if (t >= 0 && t <= len && Math.abs(side) <= 1.5) q.dot(x, y, side > 0.5 ? "I" : side > -0.5 ? "G" : "F");
+          if (uy - ux > 0) side = -side;
+          if (t >= 0 && t <= len && Math.abs(side) <= 1.5) q.dot(x, y, side < -0.5 ? "I" : side < 0.5 ? "G" : "F");
         }
     }, dx, dy),
+    part(`ring:${key}`, box, (q) => ring(q, cx, cy, 9.5, across, deg), dx, dy),
   ];
-  // (The leaf grows from the ring's far shoulder and goes round with it, a quarter turn at a time.)
-  add("leaf", () => paintBox([0, 0, 7, 5], (q) => q.stamp(["...MMM.", "..MMML.", ".MMLLK.", ".LLKK..", "GK....."], 0, 0)));
-  const quarter = (((Math.round((deg - REST_DEG) / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
-  const spot = spin([cx + across * 1.05 - (9.5 - across) * 0.6, cy - 9 - (9.5 - across) * 0.9], [cx, cy], deg - REST_DEG);
-  const leaf: Layer = { ...at("leaf", rest ? [21, 3] : [Math.round(spot[0] - (quarter % 2 ? 2.5 : 3.5)), Math.round(spot[1] - (quarter % 2 ? 3.5 : 2.5))], dx, dy), rot: quarter };
-  out.push(part(`ring:${key}`, box, (q) => {
-    if (rest) { ring(q, cx, cy, 9.5, 10, 0); q.stamp(["F"], 7, 9); q.stamp(["F"], 21, 21); } else ring(q, cx, cy, 9.75, across, deg);
-  }, dx, dy), ...(under ? [] : [leaf]));
-  if (p.film) out.push(part(`film:${key}`, box, (q) => (rest ? film(q, cx, cy, 7.5, 8, 0) : film(q, cx, cy, 7.75, Math.max(0.8, across - 2), deg)), dx, dy, false));
+  if (p.film) out.push(part(`film:${key}`, box, (q) => film(q, cx, cy, 7.6, Math.max(0.8, across - 1.9), deg), dx, dy, false));
   return out;
 }
 
@@ -378,22 +366,36 @@ function honeyString(x0: number, y0: number, x1: number, y1: number, w: number, 
       const wide = Math.max(1, Math.min(5, w + more));
       const x = Math.round((x0 - x1) * (1 - ease(i / n)));
       const shine = (i + 900 - run) % 9 < 3 && i >= 9;
-      p.stamp([wide === 5 ? "54332" : wide === 4 ? "5432" : wide === 3 ? (shine ? "643" : "543") : wide === 2 ? (shine ? "63" : "43") : "3"], wide === 5 ? x - 1 : x + (3 - Math.min(3, wide)) / 2, i);
+      p.stamp([wide === 5 ? "54332" : wide === 4 ? "5432" : wide === 3 ? (shine ? "643" : "543") : wide === 2 ? (shine ? "63" : "43") : "3"], wide === 5 ? x - 1 : x + (wide < 3 ? 1 : 0), i);
     }
   }, x1, y0);
 }
 
-function tub(slosh: number): Layer {
-  return part(`tub:${slosh}`, [6, 47, 26, 26], (p) => {
-    // Staves, two iron hoops, honey heaped in it where the string lands.
-    p.fill([[7, 55], [31, 55], [29, 72], [9, 72]], { ramp: "BCDE", round: 8 });
-    for (const x of [11, 16, 21, 26]) for (let y = 57; y < 72; y++) p.dot(x, y, "A");
-    p.stamp(["TTTRRRRRRRRRRRRRRQQQQQQQ"], 7, 59);
-    p.stamp(["TTTRRRRRRRRRRRRRQQQQQQ"], 8, 68);
-    if (slosh === 1) p.stamp(["....5544........443.....", "..55444433....4443332..."], 7, 51);
-    if (slosh === 2) p.stamp(["...54.............43....", "..5443....64.....4433...", ".554433..5443...444333.."], 7, 50);
-    if (slosh === 3) p.stamp([".....6544333......", "...55444443333....", "..5544444433333..."], 9, 50);
-    p.stamp([".......44455544333......", "..4445544444433333322...", "444444444433333333332222", ".433..44.......33....22.", ".33....4.......3........", "..3....3................"], 7, 52);
+/** The jar's own box in the scene: its stopper hangs at its left, a splash jumps over its rim. */
+const JAR_BOX: Box = [2, 44, 30, 29];
+/** The glass jar, full of honey and open: its wall, a shine down its side, its neck; its wooden stopper hangs from it on a cord. */
+function jar(slosh: number, tipped = false): Layer {
+  return part(tipped ? "jar:tipped" : `jar:${slosh}`, JAR_BOX, (p) => {
+    p.fill(smooth([[12, 54], [27, 54], [30, 58], [30, 69], [26, 72], [13, 72], [9, 69], [9, 58]]), { ramp: "2333444", round: 8 });
+    p.stamp(["..66..", ".65...", ".65...", ".65...", ".65...", ".65...", "..5..."], 10, 57);
+    p.stamp(["5", "5", "4"], 27, 64);
+    p.stamp(["4"], 22, 67);
+    p.stamp(["55", "54"], 18, 62);
+    // The glass round the honey, clearest where it turns: its left side, its foot.
+    for (const y of [59, 60, 61, 62, 63, 64, 65, 66, 67, 68]) p.stamp([y < 63 ? "C" : "B"], 9, y);
+    p.stamp(["BBBAAAAAAAAA"], 13, 71);
+    // Its neck, the honey up to its lip.
+    p.stamp([".CCCBBBBBBBBBBAAA.", "CC5554444443333BAA", ".AABBBBBBBBBBBAAA.", ".ABCCBBBBBBBBBBAA."], 11, 50);
+    if (tipped) return;
+    if (slosh === 0) p.stamp(["...44433..."], 14, 49);
+    if (slosh === 1) p.stamp(["..44......43...", ".4554...44433.."], 12, 48);
+    if (slosh === 2) p.stamp([".5........4....", ".44...54...43..", "4554.4443.4433."], 12, 47);
+    if (slosh === 3) p.stamp(["...654433...", ".55444433333"], 13, 48);
+    // A run of it over the lip and down the glass.
+    p.stamp(["43", "43", "43", "54", ".3"], 23, 50);
+    // The stopper on its cord.
+    p.stamp(["..XXX", ".X...", ".X..."], 7, 52);
+    p.stamp([".YYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZYYX", ".YXX"], 5, 55);
   });
 }
 
@@ -415,7 +417,7 @@ export function bearLayers(pose: BearPose = {}): Layer[] {
   const jaw = Math.round(p.jaw / 4) * 4;
   const cheeks = Math.round(p.cheeks * 2) / 2;
   const [wx, wy] = p.wand.map(Math.round) as [number, number];
-  const [tx, ty] = p.tub.map(Math.round) as [number, number];
+  const [tx, ty] = p.jar.map(Math.round) as [number, number];
   const step = (s: Pt): Pt => [Math.round(s[0]), Math.round(s[1])];
   const deg = p.deg === REST_DEG ? REST_DEG : Math.round(p.deg / 3) * 3;
   const reach = p.reach === REST_REACH ? REST_REACH : Math.round(p.reach);
@@ -426,7 +428,7 @@ export function bearLayers(pose: BearPose = {}): Layer[] {
   const low: Pt = [Math.floor(c[0]) - 2, Math.round(c[1] + (Math.abs(Math.sin(rad(deg))) > 0.6 ? 9 : Math.max(3, across)))];
   const hangs: Layer[] = [];
   const w = Math.round(p.string);
-  if (!p.dropped && w > 0) hangs.push(honeyString(low[0], low[1] - 1, 12 + tx, Math.max(low[1] + 1, 54 + ty), w, Math.round(p.run)));
+  if (!p.dropped && w > 0) hangs.push(honeyString(low[0], low[1] - 1, 17 + tx, Math.max(low[1] + 1, 52 + ty), w, Math.round(p.run)));
   const d = Math.round(p.drip);
   if (!p.dropped && d > 0) hangs.push(part(`drip:${d}`, [-1, 0, 5, d + 4], (g) => drip(g, 0, 0, d), low[0] - (w && across > 6 ? 5 : -1), low[1] - (w ? 3 : 0)));
   if (!p.dropped && p.bubble > 0) {
@@ -437,8 +439,8 @@ export function bearLayers(pose: BearPose = {}): Layer[] {
     add(honeyName(look), () => honeyPart(look));
     hangs.push(at(honeyName(look), [-26, -26], c[0] - 11 * size + 1, c[1]));
   }
-  const slosh = tub(Math.round(p.slosh));
-  const held: Layer[] = p.dropped ? [] : [{ ...slosh, x: slosh.x + tx, y: slosh.y + ty }];
+  const held0 = jar(Math.round(p.slosh));
+  const held: Layer[] = p.dropped ? [] : [{ ...held0, x: held0.x + tx, y: held0.y + ty }];
   const legs = p.sat ? [satLeg(false), satLeg(true)] : [leg(false, sink, step(p.stepF)), leg(true, sink, step(p.stepN))];
   const tail = part("tail", boxOf([TAIL()], GROUND), (g) => g.fill(TAIL(), { ramp: "abcd", round: 4 }), 0, sink);
   const torso = body(lean, breath, Math.min(GROUND, 80) - (p.sat ? sink - 6 : 0));
@@ -449,8 +451,7 @@ export function bearLayers(pose: BearPose = {}): Layer[] {
     tail,
     { ...torso, y: torso.y + sink },
     legs[1]!,
-    // (The ring down in the honey: its leaf is under too.)
-    ...(p.dropped ? [] : wand(q, wx, wy, c[1] > 56 + ty && Math.abs(c[0] - 19 - tx) < 12)),
+    ...(p.dropped ? [] : wand(q, wx, wy)),
     ...hangs,
     { ...paw(false), x: paw(false).x + wx, y: paw(false).y + wy },
     ...held,
@@ -464,9 +465,9 @@ export function bearLayers(pose: BearPose = {}): Layer[] {
   return layers.map((l) => ({ ...l, x: l.x + Math.round(p.dx), y: l.y - Math.round(p.air) }));
 }
 
-/** The tub on its side on the ground in front of him, its honey run out `n` px; the wand lying by it. */
+/** The jar on its side on the ground in front of him, its honey run out `n` px; the wand lying by it. */
 function spilt(n: number): Layer[] {
-  tub(0);
+  jar(0, true);
   const pool: Layer = part(`pool:${n}`, [-2 - n, GROUND - 6, n + 12, 6], (p) => {
     for (let y = -5; y < 0; y++)
       for (let x = -n; x <= 9; x++) {
@@ -474,7 +475,8 @@ function spilt(n: number): Layer[] {
         if (e <= 1) p.dot(x, GROUND + y, y === -1 ? "2" : e > 0.72 ? "5" : (x + y * 2) % 9 === 0 ? "6" : y < -2 ? "4" : "3");
       }
   }, -18);
-  return [{ part: "tub:0", x: OX - 13, y: OY + GROUND - 25, rot: 3 }, pool];
+  const stopper = part("stopper", [18, GROUND - 11, 4, 11], (p) => p.stamp([".YYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZZYX", "ZYYX", ".YXX"], 18, GROUND - 11));
+  return [stopper, { part: "jar:tipped", x: OX - 13, y: OY + GROUND - 23, rot: 3 }, pool];
 }
 
 // ---- His animations. Each is a few poses and the time to the next: the frames between are worked out, about `STEP` ms each.
@@ -529,7 +531,7 @@ function act(loop: boolean, keys: readonly Key[]): Anim {
 const sp = (x: number, y: number, k: string): Speck => [OX + Math.round(x), OY + Math.round(y), k];
 /** Dust off the ground at both sides of him, `i` frames after a foot or his whole weight lands. */
 const dust = (n = 3, from = 14) => (i: number): Speck[] =>
-  i > 4 ? [] : Array.from({ length: n * 2 }, (_, j) => sp(54 + (j % 2 ? 1 : -1) * (from + i * 3 + (j >> 1) * 4), GROUND - 1 - ((j + i) % 3) - (i === 1 ? 2 : 0), (j + i) % 2 ? "Y" : "y"));
+  i > 4 ? [] : Array.from({ length: n * 2 }, (_, j) => sp(54 + (j % 2 ? 1 : -1) * (from + i * 3 + (j >> 1) * 4), GROUND - 1 - ((j + i) % 3) - (i === 1 ? 2 : 0), (j + i) % 2 ? "T" : "t"));
 /** Drops of honey thrown from (x, y), falling. */
 const drops = (x: number, y: number, vx = 0, n = 6) => (i: number): Speck[] =>
   Array.from({ length: n }, (_, j) => j).flatMap((j) => {
@@ -540,7 +542,7 @@ const drops = (x: number, y: number, vx = 0, n = 6) => (i: number): Speck[] =>
   });
 /** Everything pale: a hit. */
 const FLASH: Record<string, string> = Object.fromEntries(
-  Object.entries(HONEY_BEAR_PALETTE).filter(([k, c]) => !"knxzVNO".includes(k) && c.length === 7).map(([k, c]) => {
+  Object.entries(BRAMBLE_PALETTE).filter(([k, c]) => !"knxzVNO".includes(k) && c.length === 7).map(([k, c]) => {
     const n = parseInt(c.slice(1), 16);
     const pale = (v: number) => Math.round(v + (255 - v) * 0.55).toString(16).padStart(2, "0");
     return [k, `#${pale((n >> 16) & 255)}${pale((n >> 8) & 255)}${pale(n & 255)}`];
@@ -579,12 +581,12 @@ const idle = lazyAnim((): Anim => {
 });
 
 const HOLD: BearPose = { string: 0, drip: 2 };
-/** He lands on the ground from above, sinks on his legs, the honey jumps out of the tub and back in; he shakes his coat out and huffs. */
+/** He lands on the ground from above, sinks on his legs, the honey jumps out of the jar and back in; he shakes his coat out and huffs. */
 const entrance = lazyAnim((): Anim => {
   const drop = act(false, [
-    { ms: 150, pose: { ...HOLD, air: 22, stepN: [2, 4], stepF: [-2, 5], tub: [-1, -4], wand: [-1, -4], eyes: "wide", earN: 2, earF: 2, sink: -1 }, way: "out" },
-    { ms: 90, pose: { ...HOLD, sink: 7, lean: 9, tub: [0, 6], wand: [0, 6], eyes: "shut", earN: -1, earF: -1, slosh: 2 }, cue: "land", shake: [0, 2], specks: (i) => [...dust(4)(i), ...drops(19, 50, 0, 5)(i)] },
-    { ms: 230, pose: { ...HOLD, sink: 8, lean: 10, tub: [0, 7], wand: [0, 7], eyes: "shut", slosh: 1 }, specks: (i) => [...dust(4)(i + 1), ...drops(19, 48, 0, 5)(i + 1)] },
+    { ms: 150, pose: { ...HOLD, air: 22, stepN: [2, 4], stepF: [-2, 5], jar: [-1, -4], wand: [-1, -4], eyes: "wide", earN: 2, earF: 2, sink: -1 }, way: "out" },
+    { ms: 90, pose: { ...HOLD, sink: 7, lean: 9, jar: [0, 6], wand: [0, 6], eyes: "shut", earN: -1, earF: -1, slosh: 2 }, cue: "land", shake: [0, 2], specks: (i) => [...dust(4)(i), ...drops(19, 50, 0, 5)(i)] },
+    { ms: 230, pose: { ...HOLD, sink: 8, lean: 10, jar: [0, 7], wand: [0, 7], eyes: "shut", slosh: 1 }, specks: (i) => [...dust(4)(i + 1), ...drops(19, 48, 0, 5)(i + 1)] },
     { ms: 160, pose: { ...HOLD, sink: 0, lean: -2, breath: 2, tilt: 3 } },
     // (A bear's shake: his head goes first, then his coat after it.)
     { ms: 80, pose: { ...HOLD, head: [-2, 1], tilt: -9, eyes: "shut", earN: 3, earF: -2, lean: 4, dx: -1 }, cue: "shake" },
@@ -616,10 +618,10 @@ const thinking = lazyAnim(() =>
 const move = lazyAnim(() =>
   act(false, [
     { ms: 150, pose: {} },
-    { ms: 160, pose: { lean: -3, stepF: [-3, 5], tub: [1, 0], string: 2, tilt: 3 }, way: "out" },
-    { ms: 170, pose: { lean: 6, sink: 3, stepF: [-4, 0], tub: [-1, 4], wand: [-1, 3], tilt: -3, slosh: 1 }, cue: "step", shake: [0, 1], specks: dust(2, 6) },
-    { ms: 160, pose: { lean: 7, sink: 1, stepF: [-4, 0], stepN: [-2, 5], wand: [-1, 0], tub: [-1, 1] }, way: "out" },
-    { ms: 170, pose: { lean: 5, sink: 3, stepF: [-2, 0], stepN: [-2, 0], tub: [-1, 4], wand: [-1, 3], tilt: -3, slosh: 1 }, cue: "step", shake: [0, 1], specks: dust(2) },
+    { ms: 160, pose: { lean: -3, stepF: [-3, 5], jar: [1, 0], string: 2, tilt: 3 }, way: "out" },
+    { ms: 170, pose: { lean: 6, sink: 3, stepF: [-4, 0], jar: [-1, 4], wand: [-1, 3], tilt: -3, slosh: 1 }, cue: "step", shake: [0, 1], specks: dust(2, 6) },
+    { ms: 160, pose: { lean: 7, sink: 1, stepF: [-4, 0], stepN: [-2, 5], wand: [-1, 0], jar: [-1, 1] }, way: "out" },
+    { ms: 170, pose: { lean: 5, sink: 3, stepF: [-2, 0], stepN: [-2, 0], jar: [-1, 4], wand: [-1, 3], tilt: -3, slosh: 1 }, cue: "step", shake: [0, 1], specks: dust(2) },
     { ms: 200, pose: { lean: 1, breath: 1 } },
     { ms: 90, pose: {} },
   ]),
@@ -630,22 +632,22 @@ const capture = lazyAnim(() =>
   act(false, [
     { ms: 170, pose: { ...HOLD } },
     { ms: 130, pose: { ...HOLD, lean: -8, wand: [6, -14], deg: -76, reach: 28, tilt: 9, eyes: "angry", earN: 2, earF: 2, breath: 2 }, cue: "swing", way: "out" },
-    { ms: 90, pose: { ...HOLD, lean: 18, sink: 4, wand: [-8, 16], deg: -204, reach: 27, across: 6, tilt: -9, tub: [3, 3], eyes: "angry", jaw: 16, mouth: "teeth", film: false, drip: 0 }, cue: "splat", shake: [-2, 1], specks: drops(-4, 66, -0.6, 8) },
-    { ms: 230, pose: { ...HOLD, lean: 17, sink: 4, wand: [-7, 15], deg: -200, reach: 27, across: 6, tilt: -6, tub: [3, 3], eyes: "angry", jaw: 8, mouth: "teeth", film: false, drip: 3 }, specks: (i) => drops(-4, 66, -0.6, 8)(i + 1) },
+    { ms: 90, pose: { ...HOLD, lean: 18, sink: 4, wand: [-8, 16], deg: -204, reach: 27, across: 6, tilt: -9, jar: [3, 3], eyes: "angry", jaw: 16, mouth: "teeth", film: false, drip: 0 }, cue: "splat", shake: [-2, 1], specks: drops(-4, 66, -0.6, 8) },
+    { ms: 230, pose: { ...HOLD, lean: 17, sink: 4, wand: [-7, 15], deg: -200, reach: 27, across: 6, tilt: -6, jar: [3, 3], eyes: "angry", jaw: 8, mouth: "teeth", film: false, drip: 3 }, specks: (i) => drops(-4, 66, -0.6, 8)(i + 1) },
     { ms: 260, pose: { ...HOLD, lean: 4, wand: [-1, 2], deg: -140, film: false, drip: 3 } },
     { ms: 330, pose: { ...HOLD, eyes: "joy", mouth: "lick", tilt: 6, breath: 1, film: false } },
     { ms: 150, pose: { ...HOLD } },
   ]),
 );
 
-/** Hurt: knocked back on his heels, his eyes shut, honey thrown from the tub; he shakes his head and glares. */
+/** Hurt: knocked back on his heels, his eyes shut, honey thrown from the jar; he shakes his head and glares. */
 const hurt = lazyAnim(() =>
   act(false, [
-    { ms: 80, pose: { ...HOLD, dx: 3, lean: -9, tilt: 15, eyes: "shut", earN: 3, earF: 3, jaw: 12, stepF: [0, 4], tub: [0, -3], wand: [3, -3], deg: -96, slosh: 2 }, cue: "hurt", pal: FLASH, shake: [2, 0], specks: drops(18, 46, -0.4, 6) },
-    { ms: 210, pose: { ...HOLD, dx: 4, lean: -10, tilt: 12, eyes: "shut", earN: 3, earF: 3, stepF: [1, 2], tub: [0, -2], wand: [3, -2], deg: -96, slosh: 2 }, specks: (i) => drops(18, 46, -0.4, 6)(i + 1) },
-    { ms: 160, pose: { ...HOLD, dx: 2, lean: 7, sink: 3, tilt: -9, eyes: "shut", earN: 2, earF: 2, tub: [0, 4], wand: [0, 3], slosh: 1 } },
-    { ms: 80, pose: { ...HOLD, dx: 1, lean: 5, sink: 2, head: [-2, 0], tilt: -3, eyes: "shut", earN: 3, earF: 1, tub: [0, 2], wand: [0, 2] } },
-    { ms: 80, pose: { ...HOLD, dx: 1, lean: 5, sink: 1, head: [1, 0], tilt: 3, eyes: "shut", earN: 1, earF: 3, tub: [0, 1], wand: [0, 1] } },
+    { ms: 80, pose: { ...HOLD, dx: 3, lean: -9, tilt: 15, eyes: "shut", earN: 3, earF: 3, jaw: 12, stepF: [0, 4], jar: [0, -3], wand: [3, -3], deg: -96, slosh: 2 }, cue: "hurt", pal: FLASH, shake: [2, 0], specks: drops(18, 46, -0.4, 6) },
+    { ms: 210, pose: { ...HOLD, dx: 4, lean: -10, tilt: 12, eyes: "shut", earN: 3, earF: 3, stepF: [1, 2], jar: [0, -2], wand: [3, -2], deg: -96, slosh: 2 }, specks: (i) => drops(18, 46, -0.4, 6)(i + 1) },
+    { ms: 160, pose: { ...HOLD, dx: 2, lean: 7, sink: 3, tilt: -9, eyes: "shut", earN: 2, earF: 2, jar: [0, 4], wand: [0, 3], slosh: 1 } },
+    { ms: 80, pose: { ...HOLD, dx: 1, lean: 5, sink: 2, head: [-2, 0], tilt: -3, eyes: "shut", earN: 3, earF: 1, jar: [0, 2], wand: [0, 2] } },
+    { ms: 80, pose: { ...HOLD, dx: 1, lean: 5, sink: 1, head: [1, 0], tilt: 3, eyes: "shut", earN: 1, earF: 3, jar: [0, 1], wand: [0, 1] } },
     { ms: 280, pose: { ...HOLD, lean: 4, tilt: -3, eyes: "angry", earN: 2, earF: 2, breath: 1 } },
     { ms: 120, pose: { ...HOLD } },
   ]),
@@ -655,13 +657,13 @@ const hurt = lazyAnim(() =>
 const check = lazyAnim(() =>
   act(false, [
     { ms: 260, pose: { ...HOLD } },
-    { ms: 120, pose: { ...HOLD, breath: 4, lean: -7, tilt: 12, eyes: "shut", earN: 1, earF: 1, tub: [2, -1], wand: [3, -2] }, way: "out" },
-    { ms: 90, pose: { ...HOLD, breath: 3, lean: 11, head: [-3, 2], tilt: 6, jaw: 32, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, tub: [4, 3], wand: [2, 6], deg: -122 }, cue: "roar", shake: [-1, 0] },
-    { ms: 80, pose: { ...HOLD, breath: 3, lean: 12, head: [-3, 2], tilt: 3, jaw: 36, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, tub: [4, 3], wand: [2, 6], deg: -122 }, shake: [1, 0] },
-    { ms: 80, pose: { ...HOLD, breath: 2.5, lean: 12, head: [-3, 2], tilt: 6, jaw: 36, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, tub: [4, 4], wand: [2, 6], deg: -122 }, shake: [-1, 0] },
-    { ms: 80, pose: { ...HOLD, breath: 2, lean: 12, head: [-3, 2], tilt: 3, jaw: 36, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, tub: [4, 3], wand: [2, 6], deg: -122 }, shake: [1, 0] },
-    { ms: 80, pose: { ...HOLD, breath: 1.5, lean: 11, head: [-3, 2], tilt: 6, jaw: 32, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, tub: [4, 3], wand: [2, 6], deg: -122 }, shake: [-1, 0] },
-    { ms: 300, pose: { ...HOLD, lean: 8, tilt: 0, jaw: 12, mouth: "teeth", eyes: "angry", earN: 2, earF: 2, tub: [2, 2], wand: [1, 3] } },
+    { ms: 120, pose: { ...HOLD, breath: 4, lean: -7, tilt: 12, eyes: "shut", earN: 1, earF: 1, jar: [2, -1], wand: [3, -2] }, way: "out" },
+    { ms: 90, pose: { ...HOLD, breath: 3, lean: 11, head: [-3, 2], tilt: 6, jaw: 32, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, jar: [4, 3], wand: [2, 6], deg: -122 }, cue: "roar", shake: [-1, 0] },
+    { ms: 80, pose: { ...HOLD, breath: 3, lean: 12, head: [-3, 2], tilt: 3, jaw: 36, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, jar: [4, 3], wand: [2, 6], deg: -122 }, shake: [1, 0] },
+    { ms: 80, pose: { ...HOLD, breath: 2.5, lean: 12, head: [-3, 2], tilt: 6, jaw: 36, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, jar: [4, 4], wand: [2, 6], deg: -122 }, shake: [-1, 0] },
+    { ms: 80, pose: { ...HOLD, breath: 2, lean: 12, head: [-3, 2], tilt: 3, jaw: 36, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, jar: [4, 3], wand: [2, 6], deg: -122 }, shake: [1, 0] },
+    { ms: 80, pose: { ...HOLD, breath: 1.5, lean: 11, head: [-3, 2], tilt: 6, jaw: 32, mouth: "teeth", eyes: "angry", earN: 3, earF: 3, jar: [4, 3], wand: [2, 6], deg: -122 }, shake: [-1, 0] },
+    { ms: 300, pose: { ...HOLD, lean: 8, tilt: 0, jaw: 12, mouth: "teeth", eyes: "angry", earN: 2, earF: 2, jar: [2, 2], wand: [1, 3] } },
     { ms: 150, pose: { ...HOLD } },
   ]),
 );
@@ -676,20 +678,20 @@ const smug = lazyAnim(() =>
   ]),
 );
 
-/** Rattled: he hugs the tub to him and shivers, his eyes wide and his ears flat; honey spills over its rim. */
+/** Rattled: he hugs the jar to him and shivers, his eyes wide and his ears flat; honey spills over its rim. */
 const rattled = lazyAnim(() =>
-  act(true, [0, 1, 2, 3].map((i): Key => ({ ms: 75, pose: { ...HOLD, dx: i % 2, sink: 3, lean: 4, head: [2, 2], tilt: i % 2 ? -3 : -6, eyes: "wide", earN: 3, earF: 3, tub: [6, i % 2], wand: [4, 2 + (i % 2)], deg: -108, slosh: i % 2 ? 1 : 2, drip: 2 + (i % 2) } }))),
+  act(true, [0, 1, 2, 3].map((i): Key => ({ ms: 75, pose: { ...HOLD, dx: i % 2, sink: 3, lean: 4, head: [2, 2], tilt: i % 2 ? -3 : -6, eyes: "wide", earN: 3, earF: 3, jar: [6, i % 2], wand: [4, 2 + (i % 2)], deg: -108, slosh: i % 2 ? 1 : 2, drip: 2 + (i % 2) } }))),
 );
 
-/** Beaten: he reels, sits down hard, the tub rolls from his paw and its honey runs out; his head sinks to his chest. */
-const DOWN: BearPose = { ...HOLD, sat: true, dropped: true, sink: 12, lean: 10, tub: [14, 7], wand: [16, 25], spilt: 9, eyes: "shut", tilt: -18, head: [-1, 4], earN: 3, earF: 3 };
+/** Beaten: he reels, sits down hard, the jar rolls from his paw and its honey runs out; his head sinks to his chest. */
+const DOWN: BearPose = { ...HOLD, sat: true, dropped: true, sink: 12, lean: 10, jar: [14, 7], wand: [16, 25], spilt: 9, eyes: "shut", tilt: -18, head: [-1, 4], earN: 3, earF: 3 };
 const defeat = lazyAnim(() =>
   act(false, [
-    { ms: 90, pose: { ...HOLD, dx: 3, lean: -10, tilt: 15, eyes: "shut", earN: 3, earF: 3, jaw: 16, tub: [0, -3], wand: [3, -3], deg: -96, slosh: 2 }, cue: "hurt", pal: FLASH, shake: [2, 0], specks: drops(18, 46, -0.4, 6) },
-    { ms: 260, pose: { ...HOLD, dx: 4, lean: -8, tilt: 9, eyes: "wide", earN: 2, earF: 2, stepF: [0, 3], tub: [0, 0], wand: [2, 0], deg: -100 } },
-    { ms: 200, pose: { ...HOLD, dx: 2, lean: 4, sink: 3, tilt: -3, eyes: "half", earN: 2, earF: 2, tub: [0, 3], wand: [0, 4], deg: -122 }, to: { ...HOLD, dx: 1, lean: -2, sink: 9, eyes: "shut", earN: 3, earF: 3, tub: [-2, 8], wand: [2, 8], deg: -130, slosh: 2 }, way: "out" },
-    { ms: 110, pose: { ...DOWN, lean: -4, tilt: 6, eyes: "shut", spilt: 1, head: [0, 2], sink: 13, tub: [8, 0], wand: [8, 8] }, cue: "sit", shake: [0, 2], specks: (i) => [...dust(4)(i), ...drops(14, 70, -0.8, 6)(i)] },
-    { ms: 420, pose: { ...DOWN, lean: 0, tilt: 0, eyes: "half", spilt: 3, head: [0, 2], tub: [12, 5], wand: [14, 20] }, cue: "spill", specks: (i) => [...dust(4)(i + 1), ...drops(14, 70, -0.8, 6)(i + 1)] },
+    { ms: 90, pose: { ...HOLD, dx: 3, lean: -10, tilt: 15, eyes: "shut", earN: 3, earF: 3, jaw: 16, jar: [0, -3], wand: [3, -3], deg: -96, slosh: 2 }, cue: "hurt", pal: FLASH, shake: [2, 0], specks: drops(18, 46, -0.4, 6) },
+    { ms: 260, pose: { ...HOLD, dx: 4, lean: -8, tilt: 9, eyes: "wide", earN: 2, earF: 2, stepF: [0, 3], jar: [0, 0], wand: [2, 0], deg: -100 } },
+    { ms: 200, pose: { ...HOLD, dx: 2, lean: 4, sink: 3, tilt: -3, eyes: "half", earN: 2, earF: 2, jar: [0, 3], wand: [0, 4], deg: -122 }, to: { ...HOLD, dx: 1, lean: -2, sink: 9, eyes: "shut", earN: 3, earF: 3, jar: [-2, 8], wand: [2, 8], deg: -130, slosh: 2 }, way: "out" },
+    { ms: 110, pose: { ...DOWN, lean: -4, tilt: 6, eyes: "shut", spilt: 1, head: [0, 2], sink: 13, jar: [8, 0], wand: [8, 8] }, cue: "sit", shake: [0, 2], specks: (i) => [...dust(4)(i), ...drops(14, 70, -0.8, 6)(i)] },
+    { ms: 420, pose: { ...DOWN, lean: 0, tilt: 0, eyes: "half", spilt: 3, head: [0, 2], jar: [12, 5], wand: [14, 20] }, cue: "spill", specks: (i) => [...dust(4)(i + 1), ...drops(14, 70, -0.8, 6)(i + 1)] },
     { ms: 600, pose: { ...DOWN, lean: 5, tilt: -6, eyes: "half", spilt: 6 } },
     { ms: 1000, pose: DOWN },
   ]),
@@ -698,34 +700,34 @@ const defeat = lazyAnim(() =>
 /** He wins: the wand held high, he dances from foot to foot as a big bear does, a heavy thump for each, his nose to the sky. */
 const victory = lazyAnim(() =>
   act(true, [
-    { ms: 260, pose: { ...HOLD, lean: -6, tilt: 12, eyes: "joy", wand: [2, -10], deg: -106, stepN: [-1, 5], tub: [1, -2], breath: 1 } },
-    { ms: 190, pose: { ...HOLD, lean: 0, sink: 3, tilt: 3, eyes: "joy", wand: [1, -6], deg: -112, stepN: [-1, 0], tub: [0, 3], slosh: 1, drip: 3 }, cue: "step", shake: [0, 1], specks: dust(2) },
-    { ms: 260, pose: { ...HOLD, lean: 5, tilt: 9, eyes: "joy", wand: [-2, -9], deg: -124, stepF: [-1, 5], tub: [-1, -2], breath: 1, jaw: 12, drip: 3 }, cue: "happy" },
-    { ms: 190, pose: { ...HOLD, lean: 1, sink: 3, tilt: 3, eyes: "joy", wand: [0, -6], deg: -116, stepF: [-1, 0], tub: [0, 3], slosh: 1 }, cue: "step", shake: [0, 1], specks: dust(2, 6) },
+    { ms: 260, pose: { ...HOLD, lean: -6, tilt: 12, eyes: "joy", wand: [2, -10], deg: -106, stepN: [-1, 5], jar: [1, -2], breath: 1 } },
+    { ms: 190, pose: { ...HOLD, lean: 0, sink: 3, tilt: 3, eyes: "joy", wand: [1, -6], deg: -112, stepN: [-1, 0], jar: [0, 3], slosh: 1, drip: 3 }, cue: "step", shake: [0, 1], specks: dust(2) },
+    { ms: 260, pose: { ...HOLD, lean: 5, tilt: 9, eyes: "joy", wand: [-2, -9], deg: -124, stepF: [-1, 5], jar: [-1, -2], breath: 1, jaw: 12, drip: 3 }, cue: "happy" },
+    { ms: 190, pose: { ...HOLD, lean: 1, sink: 3, tilt: 3, eyes: "joy", wand: [0, -6], deg: -116, stepF: [-1, 0], jar: [0, 3], slosh: 1 }, cue: "step", shake: [0, 1], specks: dust(2, 6) },
   ]),
 );
 
 // ---- His own: the honey.
 
-/** The wand down in the tub, the ring under the honey: he bends over it, the tub held lower. */
-const IN: BearPose = { ...HOLD, lean: 12, sink: 2, tilt: -12, tub: [1, 9], wand: [3, 3], deg: -242, reach: 27, across: 8, film: false, drip: 0, slosh: 2 };
-/** The wand up before his mouth, its ring turned to his breath; the tub at his hip. */
-const AIM: BearPose = { ...HOLD, tub: [9, 7], wand: [-3, 13], deg: -99, reach: 25, across: 4 };
+/** The wand down in the jar, the ring under the honey: he bends over it, the jar held lower. */
+const IN: BearPose = { ...HOLD, lean: 12, sink: 2, tilt: -12, jar: [1, 9], wand: [3, 3], deg: -242, reach: 27, across: 8, film: false, drip: 0, slosh: 2 };
+/** The wand up before his mouth, its ring turned to his breath; the jar at his hip. */
+const AIM: BearPose = { ...HOLD, jar: [9, 7], wand: [-3, 13], deg: -99, reach: 25, across: 4 };
 
-/** Dip: the wand swung over and pushed down into the tub, stirred round, then pulled up slowly, a thick rope of honey stretching after it. */
+/** Dip: the wand swung over and pushed down into the jar, stirred round, then pulled up slowly, a thick rope of honey stretching after it. */
 const dip = lazyAnim(() =>
   act(false, [
     { ms: 220, pose: {} },
     { ms: 330, pose: { ...HOLD, lean: 2, wand: [1, -4], deg: -122, tilt: 0, breath: 1 }, way: "even" },
-    { ms: 120, pose: { ...HOLD, lean: 10, tilt: -9, wand: [2, -5], deg: -236, reach: 26, across: 8, film: false, tub: [1, 8] }, way: "out" },
+    { ms: 120, pose: { ...HOLD, lean: 10, tilt: -9, wand: [2, -5], deg: -236, reach: 26, across: 8, film: false, jar: [1, 8] }, way: "out" },
     { ms: 200, pose: { ...IN, wand: [3, 5] }, cue: "dip", specks: drops(20, 60, 0, 6) },
     { ms: 200, pose: { ...IN, lean: 13, wand: [6, 6], deg: -238, slosh: 1 }, way: "even" },
     { ms: 200, pose: { ...IN, wand: [1, 6], deg: -246, mouth: "lick" }, way: "even" },
     { ms: 340, pose: { ...IN, wand: [3, 4], slosh: 3 }, cue: "stretch", way: "even" },
-    // (It comes out the way it went in, then turns up: the rope of honey hangs from the ring to the tub.)
-    { ms: 200, pose: { ...HOLD, lean: 8, tilt: -9, tub: [1, 8], wand: [3, -6], deg: -240, reach: 25, across: 8, string: 5, slosh: 3, drip: 0 }, way: "even" },
-    { ms: 260, pose: { ...HOLD, lean: 4, tilt: -3, tub: [1, 6], wand: [1, -2], deg: -170, reach: 24, across: 8, string: 4, slosh: 1 }, way: "even" },
-    { ms: 260, pose: { lean: 0, tilt: 3, wand: [0, -5], tub: [0, 2], string: 4, drip: 4, breath: 1 } },
+    // (It comes out the way it went in, then turns up: the rope of honey hangs from the ring to the jar.)
+    { ms: 200, pose: { ...HOLD, lean: 8, tilt: -9, jar: [1, 8], wand: [3, -6], deg: -240, reach: 25, across: 8, string: 5, slosh: 3, drip: 0 }, way: "even" },
+    { ms: 260, pose: { ...HOLD, lean: 4, tilt: -3, jar: [1, 6], wand: [1, -2], deg: -170, reach: 24, across: 8, string: 4, slosh: 1 }, way: "even" },
+    { ms: 260, pose: { lean: 0, tilt: 3, wand: [0, -5], jar: [0, 2], string: 4, drip: 4, breath: 1 } },
     { ms: 200, pose: { run: 9, drip: 3 } },
   ]),
 );
@@ -754,11 +756,11 @@ const blow = lazyAnim(() => {
 /** A honey piece landed: he bounces on his feet, pleased, his ears up. */
 const cheer = lazyAnim(() =>
   act(false, [
-    { ms: 130, pose: { ...HOLD, sink: 3, lean: 3, eyes: "wide", earN: -2, earF: -2, tub: [0, 3], wand: [0, 3] }, cue: "happy" },
-    { ms: 150, pose: { ...HOLD, sink: -1, air: 3, lean: -4, tilt: 12, eyes: "joy", jaw: 12, wand: [2, -8], deg: -108, tub: [0, -2] } },
-    { ms: 130, pose: { ...HOLD, sink: 3, tilt: 3, eyes: "joy", wand: [1, 0], tub: [0, 4], slosh: 2 }, cue: "step", specks: dust(2) },
-    { ms: 150, pose: { ...HOLD, sink: -1, air: 3, lean: -4, tilt: 12, eyes: "joy", jaw: 12, wand: [2, -8], deg: -108, tub: [0, -2] } },
-    { ms: 160, pose: { ...HOLD, sink: 3, tilt: 3, eyes: "joy", wand: [1, 0], tub: [0, 4], slosh: 1 }, cue: "step", specks: dust(2) },
+    { ms: 130, pose: { ...HOLD, sink: 3, lean: 3, eyes: "wide", earN: -2, earF: -2, jar: [0, 3], wand: [0, 3] }, cue: "happy" },
+    { ms: 150, pose: { ...HOLD, sink: -1, air: 3, lean: -4, tilt: 12, eyes: "joy", jaw: 12, wand: [2, -8], deg: -108, jar: [0, -2] } },
+    { ms: 130, pose: { ...HOLD, sink: 3, tilt: 3, eyes: "joy", wand: [1, 0], jar: [0, 4], slosh: 2 }, cue: "step", specks: dust(2) },
+    { ms: 150, pose: { ...HOLD, sink: -1, air: 3, lean: -4, tilt: 12, eyes: "joy", jaw: 12, wand: [2, -8], deg: -108, jar: [0, -2] } },
+    { ms: 160, pose: { ...HOLD, sink: 3, tilt: 3, eyes: "joy", wand: [1, 0], jar: [0, 4], slosh: 1 }, cue: "step", specks: dust(2) },
     { ms: 260, pose: { ...HOLD, tilt: 6, eyes: "joy", mouth: "lick", breath: 1 } },
     { ms: 100, pose: { ...HOLD } },
   ]),
@@ -779,23 +781,23 @@ function shadow(r: number): Speck[] {
 }
 
 /** The part of him a portrait shows: his head and ears, the wand's ring at its edge, frame pixels. */
-export const HONEY_BEAR_PORTRAIT = { x: OX + 25, y: OY + 2, w: 43, h: 43 } as const;
+export const BRAMBLE_PORTRAIT = { x: OX + 25, y: OY + 2, w: 43, h: 43 } as const;
 /** Where his bubble's middle is as it leaves the ring (`blow`'s `release`), frame pixels, and its size against the board's own bubble. */
 export const BLOW_AT = lazyTable(() => {
   const [x, y] = ringAt(AIM.deg!, AIM.reach!);
   return { x: OX + Math.round(x + AIM.wand![0]) - 11 * 1.1 + 1, y: OY + Math.round(y + AIM.wand![1]), scale: 1.1 };
 });
 
-export const HONEY_BEAR_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "victoryLoop", "dip", "blow", "cheer", "wince"] as const;
+export const BRAMBLE_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "victoryLoop", "dip", "blow", "cheer", "wince"] as const;
 
-export const HONEY_BEAR: Character = {
-  id: "honey-bear",
+export const BRAMBLE: Character = {
+  id: "bramble",
   boss: true,
-  name: "Honey bear",
+  name: "Bramble",
   w: W,
   h: H,
   foot: [OX + 52, OY + GROUND],
-  palette: HONEY_BEAR_PALETTE,
+  palette: BRAMBLE_PALETTE,
   halo: "#6b563f66",
   parts,
   anims: { idle, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory: cuedOnce(victory), victoryLoop: silentLoop(victory), dip, blow, cheer, wince },
@@ -809,9 +811,9 @@ const AW = W + ATTACK_REACH;
 const fa = (f: Frame): Frame => moved(f, ATTACK_REACH, 0, AW, H);
 const landing = (r: number): Speck[] => shadow(r).map(([x, y, k]): Speck => [x + ATTACK_REACH, y, k]);
 const one = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => fa({ ms, layers: bearLayers(pose), ...more });
-const UP: BearPose = { ...HOLD, lean: 2, sink: 1, wand: [0, -9], deg: -122, reach: 27, eyes: "angry", jaw: 8, mouth: "teeth", earN: 2, earF: 2, tub: [3, 2] };
+const UP: BearPose = { ...HOLD, lean: 2, sink: 1, wand: [0, -9], deg: -122, reach: 27, eyes: "angry", jaw: 8, mouth: "teeth", earN: 2, earF: 2, jar: [3, 2] };
 /** The ring on the king: at his head, or a little lower, in turn. */
-const HIT = (i: number): BearPose => ({ ...HOLD, lean: 17, sink: 4, wand: [-8, i % 2 ? 15 : 10], deg: -189, reach: 27, across: 6, eyes: "angry", jaw: 16, mouth: "teeth", earN: 3, earF: 3, tub: [4, 4], drip: 3, slosh: i % 2 });
+const HIT = (i: number): BearPose => ({ ...HOLD, lean: 17, sink: 4, wand: [-8, i % 2 ? 15 : 10], deg: -189, reach: 27, across: 6, eyes: "angry", jaw: 16, mouth: "teeth", earN: 3, earF: 3, jar: [4, 4], drip: 3, slosh: i % 2 });
 const splash = (i: number, late: number): Speck[] => drops(-13, i % 2 ? 64 : 59, 0.2, 7)(late).map(([x, y, k]): Speck => [x + ATTACK_REACH, y, k]);
 const kingAttack = lazyAnim((): Anim => {
   const A = KING_ATTACK;
@@ -820,7 +822,7 @@ const kingAttack = lazyAnim((): Anim => {
     { ms: 100, layers: [], specks: landing(16) },
     one(80, { ...HOLD, air: 22, eyes: "angry", stepN: [2, 4], stepF: [-2, 5] }, { cue: "drop" }),
     one(80, { ...HOLD, air: 8, eyes: "angry", stepN: [1, 2], stepF: [-1, 3] }),
-    one(A.landAt - 360, { ...HOLD, sink: 7, lean: 9, tub: [0, 6], wand: [0, 6], eyes: "shut", slosh: 2 }, { cue: "land", shake: [0, 2], specks: dust(4)(0) }),
+    one(A.landAt - 360, { ...HOLD, sink: 7, lean: 9, jar: [0, 6], wand: [0, 6], eyes: "shut", slosh: 2 }, { cue: "land", shake: [0, 2], specks: dust(4)(0) }),
     one(A.lashAt - A.landAt, UP, { cue: "swing" }),
   ];
   for (let i = 0; i < A.lashes; i++) {
@@ -831,7 +833,7 @@ const kingAttack = lazyAnim((): Anim => {
   const done = A.leaveAt - (A.lashAt + A.lashes * A.lashEveryMs);
   frames.push(one(done, { ...HOLD, eyes: "joy", mouth: "lick", tilt: 9, breath: 2 }, { cue: "huff" }));
   frames.push(
-    one(A.ms - A.leaveAt - 300, { ...HOLD, sink: 6, lean: 6, tub: [0, 5], wand: [0, 5], eyes: "half" }),
+    one(A.ms - A.leaveAt - 300, { ...HOLD, sink: 6, lean: 6, jar: [0, 5], wand: [0, 5], eyes: "half" }),
     one(80, { ...HOLD, air: 8, stepN: [1, 3], stepF: [-1, 3] }, { cue: "drop" }),
     one(80, { ...HOLD, air: 22, stepN: [2, 5], stepF: [-2, 5] }),
     { ms: 80, layers: [], specks: landing(10) },
@@ -840,11 +842,11 @@ const kingAttack = lazyAnim((): Anim => {
   return { loop: false, frames };
 });
 /** The bear for his attack on a king: the same drawing in a wider frame. Its `idle`, one still, is for the preview. */
-export const HONEY_BEAR_ATTACK: Character = {
-  ...HONEY_BEAR,
-  id: "honey-bear-attack",
-  name: "Honey bear (his attack)",
+export const BRAMBLE_ATTACK: Character = {
+  ...BRAMBLE,
+  id: "bramble-attack",
+  name: "Bramble (his attack)",
   w: AW,
-  foot: [HONEY_BEAR.foot[0] + ATTACK_REACH, HONEY_BEAR.foot[1]],
+  foot: [BRAMBLE.foot[0] + ATTACK_REACH, BRAMBLE.foot[1]],
   anims: { idle: lazyAnim(() => ({ loop: true, frames: [one(1000, {})] })), kingAttack },
 };
