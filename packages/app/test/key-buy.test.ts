@@ -220,7 +220,7 @@ describe("the price shown", () => {
     ["key", () => m.buyCrateKey()],
     ["gift", () => m.buyShopCrate("gift")],
     ["bundle", () => m.buyShopCrate("bundle")],
-    ["champion", () => m.buyRandomChampion()],
+    ["champion", () => m.buyRandomChampion(["ninja"])],
     ["forge", () => m.buyForge()],
   ] as const;
   const core = () => import("@chessroyale/core");

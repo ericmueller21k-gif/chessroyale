@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { vi } from "vitest";
-import { BOSS_CRATES, SHOP_ITEMS, TUTORIAL, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, WELCOME_CRATE_ID, XP, boardOfItem, boardPrice, canBuyBoard, championPrice, chatPack, crateDef, itemDef, mulberry32, offerPrice, tokenBosses, type XpGrant } from "@chessroyale/core";
+import { BOSS_CRATES, SHOP, SHOP_ITEMS, TUTORIAL, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, WELCOME_CRATE_ID, XP, boardOfItem, boardPrice, canBuyBoard, championPrice, chatPack, crateDef, itemDef, mulberry32, offerPrice, tokenBosses, type XpGrant } from "@chessroyale/core";
 import { d1Sql, ensureSchema, recordResult, type Sql } from "../src/accounts.ts";
 import { COVERED_TABLES } from "../src/account-data.ts";
 import { forgetSecrets } from "../src/api.ts";
@@ -306,7 +306,7 @@ export async function accountHunt(
       return post(b, "pick", "/api/locker/pick", { crate, request: id() }, { effect: () => [["boss_picks", -1], [`crate:${crate}`, 1]] });
     }],
     [2, (b) => post(b, "boost", "/api/locker/boost", { request: id() }, { cost: [["boost_crates", 1]], effect: () => [["boost_crates", -1], ["boost_minutes", 120]] })],
-    [3, (b) => post(b, "champion", "/api/shop/champion", { request: id(), price: championPrice() }, { cost: [["coins", championPrice()]], effect: (r) => [["coins", -championPrice()], [`champion:${r.bought.champion ?? r.bought.id}:${r.bought.chroma}`, 1]] })],
+    [3, (b) => post(b, "champion", "/api/shop/champion", { request: id(), price: championPrice(), champions: SHOP.champions.roll }, { cost: [["coins", championPrice()]], effect: (r) => [["coins", -championPrice()], [`champion:${r.bought.champion ?? r.bought.id}:${r.bought.chroma}`, 1]] })],
     [2, (b) => post(b, "capsule", "/api/shop/capsule", {}, { key: "capsule", effect: (r) => [[`champion:${r.got.champion ?? r.got.id}:${r.got.chroma}`, 1]] })],
     [3, (b, a) => {
       const gone = keys(a, "item:").filter(() => rand() < 0.3);

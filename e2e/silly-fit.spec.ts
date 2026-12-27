@@ -119,7 +119,7 @@ for (const silly of SILLY) {
 }
 
 // (A champion who talks: placed by all his head reaches, as a silly one's are. The Ninja's words hopped 40 px as he spun. Dec 22.)
-for (const id of ["ninja", "bunny", "abominable-snowman"] as const)
+for (const id of ["ninja", "bunny", "abominable-snowman", "turtle"] as const)
   test(`${id}'s words stay put through his idle`, async ({ page }) => {
     await named(page, "Player");
     await page.goto(`/?debug&boss=clown&clock=1500&laststand=0&champion=${id}`);

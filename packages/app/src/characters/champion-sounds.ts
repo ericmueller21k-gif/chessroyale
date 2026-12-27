@@ -8,6 +8,7 @@ import { NINJA_SOUNDS } from "./ninja-sounds.ts";
 import { REINA_SOUNDS } from "./reina-sounds.ts";
 import { SNOWMAN_SOUNDS } from "./snowman-sounds.ts";
 import { STORM_WIZARD_SOUNDS } from "./storm-wizard-sounds.ts";
+import { TURTLE_SOUNDS } from "./turtle-sounds.ts";
 
 const SOUNDS: Readonly<Record<Exclude<ChampionId, "god-king">, ChampionSounds>> = {
   "storm-wizard": STORM_WIZARD_SOUNDS,
@@ -17,6 +18,7 @@ const SOUNDS: Readonly<Record<Exclude<ChampionId, "god-king">, ChampionSounds>> 
   goose: GOOSE_SOUNDS,
   bunny: BUNNY_SOUNDS,
   baboon: BABOON_SOUNDS,
+  turtle: TURTLE_SOUNDS,
   "abominable-snowman": SNOWMAN_SOUNDS,
 };
 /** The worker's champions have their sounds. */

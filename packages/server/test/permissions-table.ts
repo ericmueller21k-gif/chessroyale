@@ -1,4 +1,4 @@
-import { BUY_LINES, SERVER_LINES, SIGN_UP_LINES, TRADE_LINES } from "@chessroyale/core";
+import { BUY_LINES, PAGE_TOO_OLD, SERVER_LINES, SIGN_UP_LINES, TRADE_LINES } from "@chessroyale/core";
 import { SPEND_RETRY } from "../src/accounts.ts";
 import { TOWER_LINES } from "../src/tower.ts";
 
@@ -73,6 +73,9 @@ const yesNo = field("true or false", unread(NOT_YES_NO));
 const requestId = (status = 400, message: string | null = SPEND_RETRY) => field("8 to 64 letters, digits, - or _", refused([...NOT_TEXT, "", "short", LONG, "has a space in it"], status, message));
 /** The price the app showed: anything but today's is refused with today's, and nothing is charged. */
 const shownPrice = field("today's price, as the page showed it", refused([...NOT_A_NUMBER, 1, -5, 1.5, 1e300, TOO_BIG], 409, null));
+
+/** The champions the app worked its odds out from: any but the ones on sale are refused, and nothing is charged. */
+const shownChampions = field("the champions on sale, in any order", refused([null, true, 5, "", "ninja", [], {}, ["ninja"], [null], [["ninja"]], [{}], LONG], 409, PAGE_TOO_OLD));
 
 const none = (message: string, status = 400) => refused([...NOT_TEXT, "", "x", LONG, "__proto__"], status, message);
 const badTower = TOWER_LINES.bad;
@@ -176,7 +179,7 @@ export const ROUTES: Row[] = [
   { method: "POST", path: "/api/shop/board-off", who: "player", body: {} },
   { method: "POST", path: "/api/shop/key", who: "player", body: { request: "request-key-1", price: "@keyPrice" }, fields: { request: requestId(), price: shownPrice } },
   { method: "POST", path: "/api/shop/crate", who: "player", body: { offer: "boss", request: "request-crate-1", price: "@cratePrice" }, fields: { offer: field("one of the shop's crate offers", none("That isn't on sale yet.")), request: requestId(), price: shownPrice } },
-  { method: "POST", path: "/api/shop/champion", who: "player", body: { request: "request-champ-1", price: "@championPrice" }, fields: { request: requestId(), price: shownPrice } },
+  { method: "POST", path: "/api/shop/champion", who: "player", body: { request: "request-champ-1", price: "@championPrice", champions: "@champions" }, fields: { request: requestId(), price: shownPrice, champions: shownChampions } },
   { method: "POST", path: "/api/shop/forge", who: "player", body: { request: "request-forge-1", price: 1 }, ok: 403 },
   { method: "POST", path: "/api/shop/boss-crate", who: "player", body: { crate: "@bossCrate", way: "tokens", request: "request-bcrate-1" }, ok: 400, fields: { crate: field("a boss's crate", none("No such crate.")) } },
   { method: "POST", path: "/api/shop/claw", who: "player", body: { boss: "@boss", request: "request-claw-1" }, ok: 400, fields: { boss: field("a boss with a crate", none("No such crate.")), request: requestId(400, "No play to make.") } },

@@ -1386,10 +1386,11 @@ export async function buyShopCrate(offer: CrateOffer): Promise<CratesBought> {
 }
 /**
  * Buys a random champion in a random color (Dec 21; server champions.ts buyChampion), as buyInShop says. Answers what the server rolled;
- * a retry answers the first buy's. `roll`: a test's own champions, which only a test server takes. (Tapped through champion-shop/wear.ts.)
+ * a retry answers the first buy's. `champions`: the ones the page's odds are worked out from (wear.ts championRoll); the server refuses
+ * others than those on sale. `roll`: a test's own champions, which only a test server takes. (Tapped through champion-shop/wear.ts.)
  */
-export async function buyRandomChampion(roll?: readonly string[]): Promise<ChampionCopy> {
-  return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", roll ? { roll } : {})).bought;
+export async function buyRandomChampion(champions: readonly string[], roll?: readonly string[]): Promise<ChampionCopy> {
+  return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", { champions, ...(roll ? { roll } : {}) })).bought;
 }
 /**
  * Opens your Welcome Champion Capsule (Dec 21; server champion-capsule.ts), in turn with the coin buys, whose answers carry your champions
