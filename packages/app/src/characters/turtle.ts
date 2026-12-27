@@ -469,6 +469,8 @@ const THROW: Pose = { x: -5, sink: 1, head: [-3, 1], shell: [2, -1], eyes: "wide
 /** The spoon brought down hard before him. */
 const WHACK: Pose = { x: -5, sink: 3, head: [-3, 2], shell: [1, -2], eyes: "fierce", mouth: "shout", arm: [[9, 38], [2, 41]], deg: -118, flag: 4, step: [-4, 0], stepFar: [4, 0] };
 
+/** His castle's place in his portraits. */
+const BESIDE: Pt = [-13, 0];
 const heldFrame = (i: number, p: Partial<Pose> = {}): Drawn => show({ ...HELD, sink: i % 6 >= 3 ? 1 : 0, flag: i, load: i % 3 === 1 ? 1 : 0, mouth: i % 6 >= 3 ? "grit" : "shout", ...p }, { pal: CANDLE[i % 3] });
 
 /** Standing by: slowly he lifts his chin over it all, a lord in front of his castle; then something moves, and he's all eyes. */
@@ -488,17 +490,19 @@ function idleFrame(i: number): Drawn {
 /** The white flag, tied to his spoon under its bowl, waving. */
 const whiteFlag = (phase: number): Layer =>
   part(`white:${phase}`, (put) => {
-    for (let x = 0; x < 16; x++) {
+    for (let x = 0; x < 15; x++) {
       const at = (x + phase * 3) % 18;
       const y = x < 2 ? 0 : [0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, -1, -1, -2, -2, -2, -1, -1][at]!;
-      for (let j = 0; j < 10; j++) put(x, j + y, j === 9 || (at > 5 && at < 9) ? "S" : "O");
+      for (let j = 0; j < 9; j++) put(x, j + y, j === 8 || (at > 5 && at < 9) ? "S" : "O");
     }
   });
 /** Tipped over: flat on his castle, his legs in the air, first one kicking and then the other. `surrender`: with the white flag. */
 function tipped(i: number, { eyes = "dizzy", mouth = "oh", y = 0, surrender = true }: { eyes?: Eyes; mouth?: Mouth; y?: number; surrender?: boolean } = {}): Layer[] {
   const kick = [0, 2, 4, 5, 4, 2][i % 6]!;
-  const hand: Pt = surrender ? [22 + [0, 1, 1, 0, -1, -1][i % 6]!, 4] : [16, 8];
+  // (Held halfway up the handle, so the flag is no higher than his castle's when he stands: over that is the clock on a phone.)
+  const hand: Pt = surrender ? [21 + [0, 1, 1, 0, -1, -1][i % 6]!, 9] : [16, 8];
   const deg = surrender ? [-6, 2, 8, 8, 2, -6][i % 6]! : -50;
+  const held = surrender ? along(hand, deg, -10.5) : hand;
   const foot = (name: string, lift: number, ramp: string, x0: number, y0: number): Layer =>
     part(`${name}:${lift}`, (put) => {
       const [fx, fy] = [x0 - 8 + lift * 0.4, y0 - 7 - lift];
@@ -514,9 +518,9 @@ function tipped(i: number, { eyes = "dizzy", mouth = "oh", y = 0, surrender = tr
     foot("backNear", kick, SKIN, 10, 22),
     armOf("backL", [28, 34], [35, 41], [42, 44]),
     onBack(head(eyes, mouth)),
-    ...(surrender ? [moved(whiteFlag(i % 6), along(hand, deg, 9)[0] + 1, along(hand, deg, 13)[1])] : []),
+    ...(surrender ? [moved(whiteFlag(i % 6), along(held, deg, 13)[0] + 1, along(held, deg, 17)[1])] : []),
     armOf("backR", [25, 18], [24, 11], hand),
-    spoon(hand, deg),
+    spoon(held, deg),
     fist(hand),
   ].map((l) => moved(l, 0, y));
 }
@@ -632,9 +636,9 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
     if (i === 3) return show({ sink: k ? 1 : 4, eyes: "shut", mouth: "smile", flag: 1 }, { specks: dust(k ? 0.8 : 0.2, 43) });
     return heldFrame(k, { mouth: "shout" });
   }, (i) => (i === 0 ? 1 : 2)),
-  // His portraits: the stone up beside his face; and battle-worn, his crown bandaged and his castle in pieces.
-  portrait: like("portrait", () => show({ ...HELD, mouth: "shout", arm: [[8, 34], [4, 30]], deg: -4 })),
-  portraitHurt: like("portraitHurt", () => show({ eyes: "dizzy", mouth: "frown", patch: true, wear: 3, flag: "bent", head: [0, 1], deg: -22 }, { specks: [...chips([38, 6], 9, -70, 70, 6, 51), speck(12, 26, "3"), speck(9, 12, "2"), speck(8, 13, "3")] })),
+  // His portraits, his castle drawn in behind his head, so its edge is in the picture: the stone up beside his face; and battle-worn, his crown bandaged and his castle in pieces.
+  portrait: like("portrait", () => show({ ...HELD, mouth: "shout", arm: [[8, 34], [4, 30]], deg: -4, shell: BESIDE })),
+  portraitHurt: like("portraitHurt", () => show({ eyes: "dizzy", mouth: "frown", patch: true, wear: 3, flag: "bent", head: [0, 1], arm: [[13, 39], [9, 35]], deg: -15, shell: BESIDE }, { specks: [...chips([38, 6], 9, -70, 70, 6, 51), speck(12, 26, "3"), speck(9, 12, "2"), speck(8, 13, "3")] })),
 };
 /** Where the stone leaves his spoon (TURTLE_TIP). */
 const LET_GO: Pt = (() => {
@@ -667,4 +671,4 @@ export const TURTLE: Character = {
 /** Where his stones leave from, from the top left of his square, in squares: thrown, and off the top of the spoon held up (KING_TIP). */
 export const TURTLE_TIP = { point: [LET_GO[0] / SIZE, LET_GO[1] / SIZE], raised: [bowl(HELD)[0] / SIZE, (bowl(HELD)[1] - 5) / SIZE] } as const;
 /** The part of him his banners show. */
-export const TURTLE_PORTRAIT = { x: OX - 4, y: OY - 1, w: 50, h: 37 } as const;
+export const TURTLE_PORTRAIT = { x: OX - 2, y: OY - 1, w: 50, h: 37 } as const;
