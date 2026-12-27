@@ -1303,3 +1303,25 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   - Both -16.0 LUFS, peak -1.0 dBFS, loop points clean. At speed 1 the file still renders the version first sent,
     sample for sample. Not done until he picks: which reading, and whether a fourth pass should bring the length back
     (four passes at this pace are 2:42, inside his 2:30 to 2:45).
+- **A whole song from his loop (Dec 27, `song_av.py`): sent, no verdict yet.** Eric, of the 1.5x files: "it's also a
+  1 min loop I want it to be longer and not loop so might need your help coming up with more, it's honestly just not
+  hitting the way I'd like, speeding up helps the first version of the 2, but should be just slightly lower bpm";
+  then: "I feel like it also just needs more going on in the song, like more instruments and layering".
+  - Read as: the same-pitch one is the right kind of faster; a little under 213; a song that does not just go round
+    his minute; and more playing at once. (Liked, so far: faster. Not liked: his loop bare and three times.)
+  - **His, untouched:** every note of his loop, at the same pitch, from `song_au.py`'s lists (the instruments are
+    that file's too: its `band`). Whole once at the top; again at 1:13 without the kit's two bars and with half the
+    vamp; its break, tune, stabs and reset close the song. His reset keeps its air: nothing is added to it.
+  - **The pace:** 198.5 (1.4 times his 142). 134 bars, 2:42.
+  - **Mine, new stretches:** a second tune (kalimba and steel pan) over his bass line moved to B flat and C; the
+    clavinet and brass calling, marimba and steel pan answering; a run down; four bars of percussion; a half-time
+    tiptoe with a kalimba echo; a marimba solo over his vamp.
+  - **Mine, layers:** shaker, congas, an organ chopping off the beat, a steel pan a third under his tune, a kalimba
+    answering in its rests, brass and organ on his stabs with handclaps and a tambourine, marimba licks between the
+    stabs. They come in by degrees.
+  - Measured: -16.0 LUFS, peak -1.0 dBFS, loop point clean. As mixed: kick -19.4, snare -23.0, bass -20.0, the
+    marimba's tune -21.2, the kalimba's second tune -21.2, stabs -23.7 with brass -26.5, steel pan -25.8, congas
+    -30.3, organ -31.1, shaker -37.5. The sections run from -18 (the kit alone) to -12.7 (the last tune, everything
+    in). `song_au.py` at speed 1 and 1.5 still renders the files sent before, sample for sample.
+  - What I can't judge: whether it "hits" now. If not, the next things to try are the sounds themselves (the plan's
+    very short marimba and bass notes, the dry mix), which he has not been asked about yet.

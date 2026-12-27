@@ -38,6 +38,7 @@ Where the plan leaves a gap, the calls are mine and small:
   python3 song_au.py <out.wav> [speed, e.g. 1.5]
 """
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -89,13 +90,9 @@ STAB_AT = ((0, 0, BB9), (0, 1.5, BB9), (0, 3, BB9), (1, 0.5, BB9), (1, 2, BB9), 
 CALL, ANSWER = "F5:.5 Eb5:.5 C5:.5", "A4:.5 C5:.5 F5:.5"
 
 
-def render(speed: float = 1.0) -> np.ndarray:
-    """The song (stereo, at the mix's own level). `speed`: how many times the plan's pace (Eric, Dec 27: "crank the
-    speed up on #1 to like 1.5x"): the same notes at the same pitch, sooner; each sound keeps its own length."""
-    x = Mix(SECS / speed, BEATS, os=2, seed=1228)
-    beat_s = S / speed
+def band(x, rng, beat_s):
+    """The song's instruments on mix `x`, a beat `beat_s` seconds long: everything below, by name."""
     sr = x.sr
-    rng = np.random.default_rng(1228)
     tau = 2 * np.pi
 
     def put(bus, b, w, pan=0.0):
@@ -139,6 +136,12 @@ def render(speed: float = 1.0) -> np.ndarray:
         t = np.arange(k) / sr
         put("wood", b, (np.tanh(3 * np.sin(tau * 587 * t)) + np.tanh(3 * np.sin(tau * 845 * t))) * np.exp(-t / 0.045) * np.minimum(1, t / 0.0005) * tail(k) * vol, pan)
 
+    def block(b, hi=True, vol=0.12, pan=-0.4):
+        k = int(0.07 * sr)
+        t = np.arange(k) / sr
+        f = 1250 if hi else 880
+        put("wood", b, (np.sin(tau * f * t) + 0.4 * np.sin(tau * 2.4 * f * t + 1)) * np.exp(-t / 0.014) * np.minimum(1, t / 0.0005) * tail(k) * vol, pan)
+
     def tom(b, m, vol=0.3):
         k = int(0.16 * sr)
         t = np.arange(k) / sr
@@ -176,10 +179,10 @@ def render(speed: float = 1.0) -> np.ndarray:
         amp = (0.15 + 0.85 * np.exp(-t / 0.032)) * np.minimum(1, t / 0.0015) * np.clip((gate + 0.025 - t) / 0.025, 0, 1)
         put("bass", b, np.tanh(1.3 * w) * amp * vol * (0.85 if pop else 1.0))
 
-    def line(start, text, vol=0.3):
+    def line(start, text, vol=0.3, up=0):
         last = None
         for b, d, m in notes(start, text):
-            bass(b, d, m, vol, pop=last is not None and m - last == 12)
+            bass(b, d, m + up, vol, pop=last is not None and m - last == 12)
             last = m
 
     # ---- the wood: the FM marimba (gone in a tenth of a second), a kalimba for the call ----
@@ -195,7 +198,7 @@ def render(speed: float = 1.0) -> np.ndarray:
             struck[("m", m)] = (w + 0.25 * hiss(k, 5000, 0.3) * np.exp(-t / 0.002)) * np.minimum(1, t / 0.0006) * tail(k)
         put("marimba", b, struck[("m", m)] * vol, pan)
 
-    def kalimba(b, m, vol=0.1, pan=0.35):
+    def kalimba(b, m, vol=0.1, pan=0.35, bus="marimba"):
         if ("k", m) not in struck:
             k = int(0.6 * sr)
             t = np.arange(k) / sr
@@ -203,11 +206,11 @@ def render(speed: float = 1.0) -> np.ndarray:
             w = np.sin(tau * f * t + 0.5 * np.exp(-t / 0.05) * np.sin(tau * 5.4 * f * t)) * np.exp(-t / (0.12 * (523 / f) ** 0.3))
             w += 0.15 * np.sin(tau * 6.27 * f * t) * np.exp(-t / 0.04) * (6.27 * f < 0.45 * SR)
             struck[("k", m)] = (w + 0.3 * hiss(k, 8000, 0.5) * np.exp(-t / 0.0015)) * np.minimum(1, t / 0.0005) * tail(k)
-        put("marimba", b, struck[("k", m)] * vol, pan)
+        put(bus, b, struck[("k", m)] * vol, pan)
 
-    def play(start, text, voice, **kw):
+    def play(start, text, voice, up=0, **kw):
         for b, _, m in notes(start, text):
-            voice(b, m, **kw)
+            voice(b, m + up, **kw)
 
     # ---- the clavinet, the swoop ----
     def clav(b, ms, vol=0.07, gate=0.085, pan=0.2):
@@ -238,6 +241,17 @@ def render(speed: float = 1.0) -> np.ndarray:
             fh = h * f
             w += (0.35 * np.exp(-0.5 * ((fh - 420) / 220) ** 2) + np.exp(-0.5 * ((fh - mouth) / (0.14 * mouth + 90)) ** 2) + 0.05) / np.sqrt(h) * np.sin(h * ph)
         put("swoop", b, w / np.sqrt(np.mean(w**2)) * np.minimum(1, t / 0.012) * np.clip((long - 0.02 - t) / 0.06, 0, 1) * (0.6 + 0.4 * u) * vol, pan)
+
+    return SimpleNamespace(**{k: v for k, v in locals().items() if callable(v)})
+
+
+def render(speed: float = 1.0) -> np.ndarray:
+    """The song (stereo, at the mix's own level). `speed`: how many times the plan's pace (Eric, Dec 27: "crank the
+    speed up on #1 to like 1.5x"): the same notes at the same pitch, sooner; each sound keeps its own length."""
+    x = Mix(SECS / speed, BEATS, os=2, seed=1228)
+    v = band(x, np.random.default_rng(1228), S / speed)
+    kick, snare, hat, cowbell, tom, crash, pocket = v.kick, v.snare, v.hat, v.cowbell, v.tom, v.crash, v.pocket
+    bass, line, marimba, kalimba, play, clav, swoop = v.bass, v.line, v.marimba, v.kalimba, v.play, v.clav, v.swoop
 
     # ---- his loop, three times ----
     for p in range(3):
