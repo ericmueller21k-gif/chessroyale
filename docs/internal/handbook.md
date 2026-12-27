@@ -616,7 +616,7 @@ Met in Chess Town: up the stairs of his walk-up to the top floor, where up to 4 
 Still to come
 -------------
 
-12 more bosses are waiting for their art and powers: Gingerbread Man, Little Snowman, Little Reindeer, The Pawn Golem, The Bone Archer, The Black Knight, The Storm Witch, The Tower Tyrant, The Frost Dragon, The Grandmaster Wraith, The Demon Lord, The Engine Eternal.
+13 more bosses are waiting for their art and powers: Gingerbread Man, Little Snowman, Little Reindeer, Bramble, The Pawn Golem, The Bone Archer, The Black Knight, The Storm Witch, The Tower Tyrant, The Frost Dragon, The Grandmaster Wraith, The Demon Lord, The Engine Eternal.
 
 
 5. THE GOD KING

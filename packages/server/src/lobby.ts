@@ -3376,8 +3376,8 @@ export class LobbyCore {
     }
     // Chandy's first captures (chandy.teachCaptures): the crosshair locks onto the piece before his move shows (his point, while he
     // still thinks), then the move, held for the moment as your queen banner holds it (bossMinAt, from now: after any queen shot's
-    // hold this turn, thinkMinAt; the same on solo: playBoss's beforeShow).
-    const holdMs = this.runner!.bossMoveMoment(move);
+    // hold this turn, thinkMinAt; the same on solo: playBoss's beforeShow). The Stranger's finisher and Bramble's honeycomb the same way.
+    const holdMs = this.runner!.bossMoveMoment(move, extras.hoops ?? null);
     if (holdMs) {
       this.r.bossMinAt = this.io.now() + holdMs;
       this.r.bossPending = move;
@@ -3599,7 +3599,7 @@ export class LobbyCore {
   private refereeLock(): boolean {
     const jobs = this.r.scoreRequest!.jobs;
     const j = jobs[0];
-    if (jobs.length !== 1 || !j || j.bots.length || j.burn || j.race || j.swap || j.train) {
+    if (jobs.length !== 1 || !j || j.bots.length || j.burn || j.race || j.swap || j.train || j.comb) {
       this.unvouch("a turn only a device can score, in a refereed match");
       return false;
     }
@@ -4039,6 +4039,7 @@ export class LobbyCore {
               ...(runner.raceJob() ? { race: runner.raceJob()! } : {}),
               ...(Object.keys(swap).length ? { swap } : {}),
               ...(runner.trainJob() ? { train: runner.trainJob()! } : {}),
+              ...(runner.combJob() ? { comb: runner.combJob()! } : {}),
             }
           : undefined;
       this.send(this.r.hostId, { t: "prefetch", fens, ...(plan ? { plan } : {}) }, false);
@@ -4498,6 +4499,7 @@ export class LobbyCore {
       ...(this.runner!.raceJob() ? { race: this.runner!.raceJob()! } : {}),
       ...(Object.keys(this.runner!.judgeAfter(boardId)).length ? { swap: this.runner!.judgeAfter(boardId) } : {}),
       ...(this.runner!.trainJob() ? { train: this.runner!.trainJob()! } : {}),
+      ...(this.runner!.combJob() ? { comb: this.runner!.combJob()! } : {}),
     }));
     // Close calls that can decide the cut are re-checked first.
     const bubble = this.cutPriority();
@@ -5058,6 +5060,7 @@ export class LobbyCore {
           ...(runner.raceJob() ? { race: runner.raceJob()! } : {}),
           ...(Object.keys(runner.judgeAfter(firstBoard)).length ? { swap: runner.judgeAfter(firstBoard) } : {}),
           ...(runner.trainJob() ? { train: runner.trainJob()! } : {}),
+          ...(runner.combJob() ? { comb: runner.combJob()! } : {}),
           seed: seedFor(key, firstBoard),
           rules: this.judgeRules(),
         }
@@ -5094,6 +5097,7 @@ export class LobbyCore {
         ...(sj.race ? { race: sj.race } : {}),
         ...(sj.swap ? { swap: sj.swap } : {}),
         ...(sj.train ? { train: sj.train } : {}),
+        ...(sj.comb ? { comb: sj.comb } : {}),
         ...(sj.priority ? { priority: sj.priority } : {}),
       };
       const judges = (planned[String(sj.boardId)] ?? []).filter((id) => devices.some((d) => d.id === id)).slice(0, perJob);

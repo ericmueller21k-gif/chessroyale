@@ -46,6 +46,8 @@ import {
   swapMap,
   swapScores,
   trainEscapes,
+  combRanked,
+  combSafeMoves,
   trainRanked,
   jobEscapes,
   sideToMove,
@@ -614,10 +616,12 @@ export class NetMatch implements GameView {
     // empty line's warning has no piece of yours: nothing to weigh.)
     const warn = here ? this.boss!.powers?.birdie?.warn : undefined;
     const train = warn && !warn.empty ? warn.square : undefined;
-    if (!train) return swapped;
-    const escapes = trainEscapes(fen, train).filter((m) => !swapped.some((x) => x.move === m));
+    // (Bramble's honeycomb: a piece moved onto it counts as gone, and the best moves off it are looked at too.)
+    const comb = here ? this.boss!.powers?.bramble?.comb?.cells : undefined;
+    if (!train && !comb) return swapped;
+    const escapes = [...trainEscapes(fen, train), ...combSafeMoves(fen, comb)].filter((m) => !swapped.some((x) => x.move === m));
     const all = escapes.length ? [...swapped, ...(await engine.scoreMoves(fen, escapes))] : swapped;
-    return trainRanked(all, fen, train, sideToMove(fen));
+    return combRanked(trainRanked(all, fen, train, sideToMove(fen)), fen, comb);
   }
   get inviteUrl() {
     return `${location.origin}/lobby/${this.code}`;
@@ -1455,7 +1459,7 @@ export class NetMatch implements GameView {
         // Many judges: the bots pick from the lobby's seed, exactly as the scoring job will (it checks this plan).
         const top = await this.top.get(engines[0]!, plan.fen);
         const bots = plan.bots.map((b) => ({ skill: b.skill, powerUps: b.powerUps ?? 0 }));
-        const job = { fen: plan.fen, picks: [], bots, seed: plan.seed, rules: plan.rules, ...(plan.barred ? { barred: plan.barred } : {}), ...(plan.allowed ? { allowed: plan.allowed } : {}), ...(plan.burn ? { burn: plan.burn } : {}), ...(plan.race ? { race: plan.race } : {}), ...(plan.swap ? { swap: plan.swap } : {}), ...(plan.train ? { train: plan.train } : {}) } as unknown as JudgeJob;
+        const job = { fen: plan.fen, picks: [], bots, seed: plan.seed, rules: plan.rules, ...(plan.barred ? { barred: plan.barred } : {}), ...(plan.allowed ? { allowed: plan.allowed } : {}), ...(plan.burn ? { burn: plan.burn } : {}), ...(plan.race ? { race: plan.race } : {}), ...(plan.swap ? { swap: plan.swap } : {}), ...(plan.train ? { train: plan.train } : {}), ...(plan.comb ? { comb: plan.comb } : {}) } as unknown as JudgeJob;
         // (A boss power left none of the top moves open: the bots pick from a search over the allowed ones, as the job will.
         // The Carrot Patch's pulls: scored first, the bots' to pick too, as the job's. Sawyer's Saw Swap: its moves scored after it.)
         const open = await allowedSearch(engines[0]!, job, top);
@@ -1471,9 +1475,9 @@ export class NetMatch implements GameView {
       const limits = { ...(plan.barred ? { barred: plan.barred } : {}), ...(plan.allowed ? { allowed: plan.allowed } : {}) };
       // (Grex's fire: the bots count a piece left on a tile ablaze as gone. The Carrot Patch: the race counted.)
       const base = judgeCandidates(limits, all, (await allowedSearch(engines[0]!, { ...limits, fen: plan.fen }, all)) ?? []);
-      const offers = jobOffers({ fen: plan.fen, race: plan.race, train: plan.train, ...limits }).filter((mv) => !base.some((t) => t.move === mv));
+      const offers = jobOffers({ fen: plan.fen, race: plan.race, train: plan.train, comb: plan.comb, ...limits }).filter((mv) => !base.some((t) => t.move === mv));
       const swap = await swapScores((f) => this.top.get(engines[0]!, f), plan.swap);
-      const top = jobRanked({ fen: plan.fen, burn: plan.burn, race: plan.race, train: plan.train }, [...base, ...(offers.length ? await engines[0]!.scoreMoves(plan.fen, offers) : [])], swap);
+      const top = jobRanked({ fen: plan.fen, burn: plan.burn, race: plan.race, train: plan.train, comb: plan.comb }, [...base, ...(offers.length ? await engines[0]!.scoreMoves(plan.fen, offers) : [])], swap);
       const best = top[0]?.expected ?? 0.5;
       const candidates = top.map((mv) => ({ move: mv.move, loss: Math.max(0, (best - mv.expected) * 100) }));
       const legal = plan.allowed ?? legalMoves(plan.fen).filter((mv) => mv !== plan.barred);
@@ -1511,7 +1515,7 @@ export class NetMatch implements GameView {
           const top = judgeCandidates(limits, all, open);
           const best = top[0]!.expected;
           // (The Carrot Patch's pulls: scored first, the bots' to pick too.)
-          const offers = jobOffers({ fen: job.fen, race: job.race, train: job.train, ...limits }).filter((mv) => !top.some((t) => t.move === mv));
+          const offers = jobOffers({ fen: job.fen, race: job.race, train: job.train, comb: job.comb, ...limits }).filter((mv) => !top.some((t) => t.move === mv));
           const offered = offers.length ? await engine.scoreMoves(job.fen, offers) : [];
           // (Sawyer's Saw Swap: each board after it searched (prefetched), the moves that set it off scored there.)
           const swap = await swapScores((f) => this.top.get(engine, f), job.swap);
@@ -1543,7 +1547,7 @@ export class NetMatch implements GameView {
           for (const mv of offered) expectedAfter[mv.move] = mv.expected;
           // (Grex's fire: every move that saves a piece from a tile ablaze is scored too; the Carrot Patch: every move
           // that pulls a carrot.)
-          const escapes = jobEscapes({ fen: job.fen, burn: job.burn, race: job.race, train: job.train, allowed: job.allowed, barred: job.barred });
+          const escapes = jobEscapes({ fen: job.fen, burn: job.burn, race: job.race, train: job.train, comb: job.comb, allowed: job.allowed, barred: job.barred });
           const missing = [...new Set([...Object.values(job.humanPicks), ...Object.values(botPicks), ...escapes])].filter(
             (mv): mv is string => !!mv && expectedAfter[mv] === undefined,
           );

@@ -712,13 +712,14 @@ describe("several bosses: one primary for the powers that add pieces (BATTLE_TOW
     if (b.id === "zebra") return (p.zebra?.drops ?? 0) > 0;
     if (b.id === "sawyer") return !!p.split?.square;
     if (b.id === "gardener") return (p.garden?.water?.rolled ?? []).some(grows);
+    if (b.id === "bramble") return (p.bramble?.sent ?? 0) > 0;
     throw new Error(`no reading for ${b.id}: a boss added to BATTLE_TOWER.addsPieces needs one here`);
   };
   // (Every power early: Babur's balloons ready as they go on, ten seeds at each of Puddles' waterings, the admins' trigger from turn 2.)
   const fast: Partial<Settings> = { bossStageTest: 4, bossSeedTest: 10 };
 
   it("the deal: on a tower floor only the first listed boss in turn order keeps it (not the first boss), whoever else is there; one listed, a lone floor or off the tower: none off; a restored battle keeps it", () => {
-    expect(BATTLE_TOWER.addsPieces).toEqual(["tiger", "gardener", "timber", "zebra", "sawyer"]);
+    expect(BATTLE_TOWER.addsPieces).toEqual(["tiger", "gardener", "timber", "zebra", "sawyer", "bramble"]);
     const offOf = (r: MatchRunner) => r.sideBosses().map((b) => `${b.id}:${!!b.powers!.noAdd}`);
     expect(offOf(runner(["moo", "zebra", "tiger"], "", 5, { towerFloor: 3 }))).toEqual(["moo:false", "zebra:false", "tiger:true"]);
     expect(offOf(runner(["sawyer", "gardener", "timber"], "", 5, { towerFloor: 4 }))).toEqual(["sawyer:false", "gardener:true", "timber:true"]);
@@ -790,7 +791,7 @@ describe("several bosses: a tower floor of three, one ultimate each (BATTLE_TOWE
     return out;
   };
   // (The admins' trigger pulled every turn from turn 2, for every boss: each one's ultimate as soon and as often as it can come.)
-  const floor = (t: string[], patch: Partial<Settings>): KitBattle => ({ boss: t[0]!, bosses: t, seed: 11, side: "w", test: "", triggerFrom: 2, strikes: [], maxMoves: 30, opening: KIT_OPENING, patch });
+  const floor = (t: string[], patch: Partial<Settings>): KitBattle => ({ boss: t[0]!, bosses: t, seed: 11, side: "w", test: "", triggerFrom: 2, strikes: [], maxMoves: 40, opening: KIT_OPENING, patch });
 
   it("the deal: on a floor of three every boss's powers carry ultMax 1 (the view every screen draws, a restored battle); a floor of two, a lone floor and off the tower: none", () => {
     expect(BATTLE_TOWER.ultsOnFloorOf).toEqual({ 3: 1 });

@@ -78,7 +78,7 @@ export interface BossInfo {
 }
 
 /** The boss powers there are: a passive (or opening) and an ultimate per boss. */
-export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm" | "stack" | "naughtynice" | "sleighride" | "snowball" | "avalanche";
+export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm" | "stack" | "naughtynice" | "sleighride" | "snowball" | "avalanche" | "honey" | "honeycomb";
 /**
  * Every power, for the test switch (?power=<id>: a boss's ultimate comes early; its passive as usual, but for Wrangler's
  * drag and Alfil's Tusks, which come sooner and more often, the hopper's Leapfrog, whose battle starts with a hop due
@@ -105,7 +105,7 @@ export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | 
  * never an empty line); ?power=fall brings his fall at the start of his turn after the crowd's second move (the warning's train first,
  * if it rides then).
  */
-export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack", "naughtynice", "sleighride", "snowball", "avalanche"];
+export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack", "naughtynice", "sleighride", "snowball", "avalanche", "honey", "honeycomb"];
 /**
  * Test switches that aren't a power of their own (?power=<id>), for one boss's moments: Dash's stall skit early (`stall`: its slam and
  * fake move a few seconds into the first move it can come on), his lying-down clock tap from the first move (`clocktap`) and his
@@ -335,6 +335,10 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // from the rage meter: his sleigh carries two of his pawns and one other piece into your half; the same file). Once an account has
   // won his refereed match he's in its Boss Battle too (`unlock` "dungeon"; Eric, Dec 19: "later a playable unlock"; Dec 21).
   { id: "santa", name: "Santa", icon: "🎅", kit: "Santa", offset: 0, powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true, unlock: "dungeon" },
+  // Bramble, a honey bear with a jar and a bubble wand (Eric, Dec 27; his rules: bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md):
+  // Honey bubbles, one a minute of battle time, that pop or now and then land as his piece; and the Honeycomb, from the rage meter: a
+  // trap on every other square of b2 to g7 that seals and eats the first piece of yours to move onto it. No kit yet, so nobody meets him.
+  { id: "bramble", name: "Bramble", icon: "🐻", kit: null, offset: -250, powers: { passive: "honey", ultimate: "honeycomb" } },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },
   { id: "knight", name: "The Black Knight", icon: "🐴", kit: null, offset: 0, powers: null },
@@ -843,6 +847,8 @@ export interface BossPowerState {
    * turn `turn` (`target`: the Avalanche's middle piece). Null: none.
    */
   snowman?: { held: { turn: number; squares: string[]; target?: string } | null };
+  /** Bramble's honey bubbles and his honeycomb (Dec 27; chess bosses/bramble.ts). */
+  bramble?: BrambleState;
   /**
    * Big Boy's tower of toy blocks (Nov 18): its square (empty; nothing slides through it, and nothing moves onto it but a crowd
    * piece once it's BOSS_POWERS.towerEnter tall, which topples it, or rarely one of his: hisToppleOpen), its height in blocks (1
@@ -1208,6 +1214,46 @@ export interface GardenState {
   waits?: number;
   water?: WaterResult | null;
   waterings: number;
+}
+
+/** How one of Bramble's bubbles ended, at the end of his turn after crowd move `at` (`square`, `gain`: where it landed, what it gained him; null: popped). */
+export interface HoneyEnd {
+  at: number;
+  shape: "p" | "n" | "b" | "r";
+  square: string | null;
+  gain: number | null;
+}
+
+/**
+ * Bramble's honeycomb while it lies there: its color, the crowd move it was laid after, the crowd moves it still lasts, the cells wiped.
+ * `over`: his engine found the crowd's best move off it too costly, so it dries up as the crowd's turn begins.
+ */
+export interface HoneyComb {
+  color: "light" | "dark";
+  at: number;
+  left: number;
+  wiped: string[];
+  over?: true;
+}
+
+/** Bramble's powers in a battle (chess bosses/bramble.ts). */
+export interface BrambleState {
+  /** The battle's clock as it began (ms): a bubble is blown every `honeyEverySec` from here. */
+  since: number;
+  /** What decides whether a bubble lands: drawn from the match's own random source, never in a view or an ask. */
+  secret: number;
+  /** Bubbles that have gone over the board, and how many of them landed. */
+  sent: number;
+  landed: number;
+  /** His turn's check of the bubble, made once a turn (after crowd move `at`): whether one goes at the end of this turn. */
+  asked?: { at: number; due: boolean };
+  last: HoneyEnd | null;
+  comb: HoneyComb | null;
+  /** The crowd's piece sealed and not eaten yet: it can't move. `waited`: the crowd's turns it has stayed so. */
+  sealed: string | null;
+  waited?: number;
+  /** The last piece he ate, after crowd move `at`. */
+  eaten?: { at: number; square: string; piece: string };
 }
 
 /** A balloon's shape as everyone sees it: a pawn, knight, bishop, rook or queen (a fake queen shows as a queen). */
@@ -2099,6 +2145,17 @@ export type PowerEventKind =
   // for that turn) and his Avalanche (`square`, the piece whose 3 x 3 it froze; `squares`, the crowd's pieces frozen; neither: it missed).
   | "snowball"
   | "avalanche"
+  // Bramble's (Dec 27; chess bosses/bramble.ts). A bubble's end as the crowd's turn after his begins: `honeyLand` (`square`, `shape`) or
+  // `honeyPop` (`shape`). At the start of his turn: `comb`, the honeycomb laid (`squares`), before his move shows; as the crowd's move lands,
+  // `combSeal` (`square`: the piece caught, the rest of the comb gone), `combEat` (`square`, `shape`: he eats it), `combWipe` (`square`:
+  // the cell the king wiped) and `combDry` (`squares`: the cells left as it dries up).
+  | "honeyLand"
+  | "honeyPop"
+  | "comb"
+  | "combSeal"
+  | "combEat"
+  | "combWipe"
+  | "combDry"
   | "split"
   | "cut"
   | "boardsaw"

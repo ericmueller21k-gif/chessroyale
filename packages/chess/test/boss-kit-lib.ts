@@ -807,7 +807,9 @@ export async function runBattle(
   // (Invariant 10: the crowd's pieces kept from moving on its last turn, by the kit's count, and after which crowd move.)
   let keptLast: { at: number; squares: string[] } | null = null;
   const keptAfter = (kept: string[], before: number) => {
-    keptLast = r.boss!.crowdMoves === before + 1 ? { at: r.boss!.crowdMoves, squares: kept } : null;
+    // (With the piece Bramble's honeycomb caught on this very move and he couldn't eat: still standing where it landed.)
+    const caught = r.sideBosses().flatMap((b) => (b.powers?.events ?? []).filter((e) => e.kind === "combSeal" && !b.powers!.events.some((x) => x.kind === "combEat")).map((e) => e.square!));
+    keptLast = r.boss!.crowdMoves === before + 1 ? { at: r.boss!.crowdMoves, squares: [...new Set([...kept, ...caught])] } : null;
   };
   await c.position(r, "the start");
   for (let i = 0; i < 400 && !r.isOver(); i++) {
