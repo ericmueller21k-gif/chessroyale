@@ -55,6 +55,7 @@ import {
   offerLine,
   offerPrice,
   bonusOddsLine,
+  tutorialPool,
   fischerOdds,
   isPrize,
   crateDef,
@@ -530,8 +531,10 @@ function crates(src: HandbookSources): HandbookSection {
   const same = C.capsule.join() === C.roll.join();
   const champion = sold + (C.capsule.length ? `
 - **Every account gets one free Welcome Champion Capsule.** It holds a random champion${same ? " with the same odds" : ""}.${sold ? "" : ` ${fights}`} You can open it from level ${WELCOME_GIFT.openLevel}, in Belgium too${sold ? "" : ", and you can never trade the champion"}.${same ? "" : rolls(C.capsule, "The capsule holds", "Its champion's")}` : "");
-  // (The Welcome Chest, once the tutorials are out for players.)
-  const chest = TUTORIAL.live ? `
+  // (The tutorials' free crates and the Welcome Chest, once the tutorials are out for players.)
+  const pool = TUTORIAL.crates ? tutorialPool().length : 0;
+  const chest = TUTORIAL.live ? `${pool ? `
+- **You get a free crate the first time you finish each tutorial.** It opens right away and needs no key, in Belgium too. It's ${pool === 1 ? "always the same crate" : `one of ${n(pool, "crate")}, each equally likely`}, at that crate's own odds. You can never trade its item.` : ""}
 - **The Welcome Chest** is your prize for finishing every tutorial. It gives ${n(CHEST_SLOTS.length, "item")}${chestSure() ? ", and one of them is always Legendary or Mythic" : ""}.${C.capsule.length && chestChampions().length ? " It also gives a random champion." : ""} None of it can be traded. The chest's page shows every chance.` : "";
   return {
     id: "crates",
@@ -671,7 +674,7 @@ function trades(src: HandbookSources): HandbookSection {
 - **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Each item that's waiting shows its day in the trade, and tapping it says why it waits.
 - **To trade, you need a confirmed email on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address, a Google account or a new password is added to yours.
 - **You can receive ${n(T.checkEvery, "item")} in ${n(T.checkDays, "day")} before we check that it's you.** If a trade or a gift would take you past that, we email you a code to enter first. After that you can receive ${T.checkEvery} more. You never need a code to give items.
-- **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? ` the Welcome Chest's items${src.champions.capsule.length && chestChampions().length ? " and champion" : ""},` : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize,${lockedCrateWords()} and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
+- **Some items never trade:** the Welcome Crate's ride,${TUTORIAL.live ? `${TUTORIAL.crates ? " the items from the tutorials' free crates," : ""} the Welcome Chest's items${src.champions.capsule.length && chestChampions().length ? " and champion" : ""},` : ""}${src.champions.capsule.length ? " the Welcome Champion Capsule's champion," : ""} HunChess rides, the Weekly Cup's prize,${lockedCrateWords()} and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
 - **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
 `,
   };

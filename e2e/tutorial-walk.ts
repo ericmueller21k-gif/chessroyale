@@ -39,12 +39,14 @@ export async function walkTutorial(page: Page, each?: (at: TutorialLook) => void
       const [root, box] = [document.querySelector<HTMLElement>(".tut-root[data-step]"), document.querySelector('[data-testid="tut-box"]')];
       const [g, b] = [document.querySelector('[data-testid="tut-glow"]')?.getBoundingClientRect(), box?.getBoundingClientRect()];
       const on = !!box?.classList.contains("on");
+      // (A signed-in player's free crate, on a machine slow enough for the server to count the part: its one button, then the walk after it.)
+      const crate = document.querySelector(".cox-layer .ff-button")?.getBoundingClientRect();
       return {
         step: root?.dataset.step ?? "",
         state: root?.dataset.state ?? "",
         words: box?.querySelector(".tut-words")?.textContent ?? "",
         clear: !g || !b || !on || g.right <= b.left || b.right <= g.left || g.bottom <= b.top || b.bottom <= g.top,
-        tap: g?.width && g.height ? { x: g.x + g.width / 2, y: g.y + g.height / 2 } : on ? { x: 12, y: 300 } : null,
+        tap: crate?.width ? { x: crate.x + crate.width / 2, y: crate.y + crate.height / 2 } : g?.width && g.height ? { x: g.x + g.width / 2, y: g.y + g.height / 2 } : on ? { x: 12, y: 300 } : null,
       };
     });
     each?.(at);

@@ -23,6 +23,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Since Dec 26 ([2026-12-26-welcome-chest-prizes.md](../decisions/2026-12-26-welcome-chest-prizes.md)) one item is always Legendary or Mythic (core `chestSure`, rolled first over every slot's items; the other slots roll
   as usual; `chestChance` is each item's exact chance, on the page), and a random champion comes in the same op, `no_trade`, by the capsule's roll, list and odds window (`champion-tab/OddsPop.tsx`), shown last with
   the capsule's opening. All owned: the items alone. `WELCOME_CHEST.sureItem` and `.champion` turn each off.
+- **The tutorials' free crates** (Dec 27; [2026-12-27-tutorial-crates.md](../decisions/2026-12-27-tutorial-crates.md), [tutorial.md](tutorial.md)): any crate a bonus can be, each equally likely (core `tutorial-crate.ts`), no key, no bonus.
+  The copy's `crate` is `tutorial:<crate id>`, which the trade and forge rules refuse (`isTutorialCopyCrate`): anything new that reads a copy's crate asks it too.
 - **The locker's All / Tradeable / Not tradeable row** (Dec 23): over the items, on every tab that lists items (Boards and Champions have their own choices there); not remembered.
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
   core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
@@ -673,7 +675,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 
 ## Tests and tools
 
-- The Welcome Chest (Dec 23): unit core and server `welcome-chest.test.ts`; e2e `welcome-chest.spec.ts` (opened, the walk played by its glow, the filter, its page at every key size).
+- The Welcome Chest (Dec 23): unit core and server `welcome-chest.test.ts`; e2e `welcome-chest.spec.ts` (opened, then the real locker, the filter, its page at every key size). The tutorials' crates and the walk: unit `tutorial-crate.test.ts` (core, server), `tutorial-crates.test.ts` (app); e2e `tutorial-crates.spec.ts`.
 - Friend trades (Dec 16; the emailed check: `trades.test.ts`, "the emailed check", and `e2e/trades.spec.ts`): `packages/server/test/trade-stories.test.ts` (random stories beside a model, and requests at once: Dec 24); unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
   a changed offer after Ready, an old version refused, Back clearing confirmations; a retry with the same op id, both confirming at once; two
   trades racing on one copy, a copy gifted or deleted mid-trade; not friends, the switch off for a non-admin, no email, a new sign-in, a new

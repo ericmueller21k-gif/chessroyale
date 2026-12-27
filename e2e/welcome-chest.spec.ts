@@ -4,34 +4,10 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
 import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
 
 /**
- * The Welcome Chest and the locker walk after it (docs/areas/shop.md): opened with `?chest=earned`, the test servers' word that every
- * tutorial is finished, then the walk played by tapping only what glows.
+ * The Welcome Chest and its way to your locker (docs/areas/shop.md): opened with `?chest=earned`, the test servers' word that every tutorial
+ * is finished. The walk through the locker comes after a part's free crate (tutorial-crates.spec.ts).
  */
-const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step", { timeout: 500 });
-
-/**
- * The step whose lit items, item or pawn the narrator's box stands on, once its line is up and nothing moves: the locker glides to what a
- * step is about as the line comes in, and he takes his place as it stops (so both hold still for 300 ms, or 3 s have gone).
- */
-const boxOverLight = async () => {
-  const read = () => {
-    const at = document.querySelector<HTMLElement>(".tut-root[data-step]")?.dataset.step ?? "";
-    const lit = { locker: "locker-items", slots: "locker-tabs", wear: "locker-pick", worn: "locker-pawn", off: "locker-pick", keep: "locker-never", find: "shop-locker" }[at];
-    return { at, box: document.querySelector(".tut-box.on")?.getBoundingClientRect(), el: lit && document.querySelector(`.tut-stage [data-tut="${lit}"]`)?.getBoundingClientRect() };
-  };
-  let now = read();
-  const end = performance.now() + 3000;
-  for (let since = performance.now(); now.box && now.el && performance.now() - since < 300 && performance.now() < end; ) {
-    await new Promise((r) => requestAnimationFrame(r));
-    const next = read();
-    if (JSON.stringify(next) !== JSON.stringify(now)) since = performance.now();
-    now = next;
-  }
-  const { at, box, el } = now;
-  return box && el && el.bottom > box.top + 1 && el.top < box.bottom - 1 && el.right > box.left + 1 && el.left < box.right - 1 ? [`${at}: the box ${[box.left, box.top, box.right, box.bottom].map(Math.round)}, on ${[el.left, el.top, el.right, el.bottom].map(Math.round)}`] : [];
-};
-
-test("the chest opens once with an item a slot, one of them Legendary or Mythic, and a champion; then the walk puts the first one on by its glow and ends", async ({ page }) => {
+test("the chest opens once with an item a slot, one of them Legendary or Mythic, and a champion; then your real locker shows them, with no walk", async ({ page }) => {
   await page.goto("/?nolanding&chest=earned&championRoll=ninja");
   const chest = page.getByTestId("chest-page");
   await expect(chest.getByRole("button", { name: "▶ Open" })).toBeEnabled({ timeout: 30_000 });
@@ -69,30 +45,14 @@ test("the chest opens once with an item a slot, one of them Legendary or Mythic,
 
   expect(new Set(places).size, `the button in one place on every card: ${places.join(" ")}`).toBe(1);
 
-  const glow = page.getByTestId("tut-glow");
-  await expect(page.locator(".tut-root[data-step]")).toHaveCount(1, { timeout: 15_000 });
-  const seen: string[] = [];
-  const covered: string[] = [];
-  await expect(async () => {
-    if (!(await page.locator(".tut-root").count())) return;
-    covered.push(...(await page.evaluate(boxOverLight)));
-    const at = await step(page).catch(() => null);
-    if (at && at !== seen.at(-1)) seen.push(at);
-    if (await glow.isVisible()) await glow.click({ timeout: 1000 });
-    else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
-    expect(await page.locator(".tut-root").count()).toBe(0);
-  }).toPass({ intervals: [80], timeout: 60_000 });
-  expect(seen).toEqual(["opening", "lights", "locker", "slots", "wear", "worn", "off", "keep", "find"]);
-  expect(covered, `the chest gave ${names.join(", ")}`).toEqual([]);
+  await inLocker(page);
   await expect(page.getByTestId("chest-layer")).toHaveCount(0);
 
-  // It's really on, and nothing in the chest trades: the locker's filter.
+  // Nothing in the chest trades: the locker's filter.
   await page.goto("/shop");
   await page.getByRole("tab", { name: "Locker" }).click();
   const items = page.locator(".locker-item");
   await expect(items).toHaveCount(slots);
-  await expect(page.locator(".locker-item.worn")).toHaveCount(1);
-  await expect(page.locator(".locker-item.worn strong")).toHaveText(names[0]!);
   const filter = page.getByTestId("locker-trade");
   await filter.getByRole("button", { name: "Tradeable", exact: true }).click();
   await expect(page.getByText("Nothing here can be traded.")).toBeVisible();
@@ -147,9 +107,13 @@ const cards = async (page: Page, all: number) => {
     await page.getByTestId("chest-open").getByRole("button", { name: i < all ? "▶ Next" : "▶ Go to your locker" }).click();
   }
 };
-const walk = (page: Page) => page.locator('.tut-root[data-tutorial="chest"]');
+/** The locker itself, open over the page with the chest's items in it, and no tutorial. */
+const inLocker = async (page: Page) => {
+  await expect(page.locator(".locker-item")).toHaveCount(CHEST_SLOTS.length, { timeout: 15_000 });
+  await expect(page.locator(".tut-root")).toHaveCount(0);
+};
 
-test("every champion in every color owned: the chest's row says so inside its box, and the last item goes on to the walk @phone-only", async ({ page }) => {
+test("every champion in every color owned: the chest's row says so inside its box, and the last item goes on to your locker @phone-only", async ({ page }) => {
   await page.goto("/?nolanding&chest=earned&championRoll=ninja");
   const row = page.getByTestId("chest-champion");
   await expect(row).toContainText("in a random color", { timeout: 30_000 });
@@ -160,10 +124,10 @@ test("every champion in every color owned: the chest's row says so inside its bo
   await page.setViewportSize({ width: 360, height: 640 });
   expect(await row.evaluate((e) => [e, ...e.querySelectorAll("*")].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== "inline").length)).toBe(0);
   await cards(page, CHEST_SLOTS.length);
-  await expect(walk(page)).toHaveCount(1, { timeout: 15_000 });
+  await inLocker(page);
 });
 
-test("the champion's opening doesn't load: a plain window says who he is, and Done goes on to the walk @phone-only", async ({ page }) => {
+test("the champion's opening doesn't load: a plain window says who he is, and Done goes on to your locker @phone-only", async ({ page }) => {
   await page.route(/\/ChampionOpen-[^/]*\.js/, (route) => route.abort());
   await page.goto("/?nolanding&chest=earned&championRoll=ninja");
   await cards(page, CHEST_SLOTS.length + 1);
@@ -171,7 +135,7 @@ test("the champion's opening doesn't load: a plain window says who he is, and Do
   await expect(plain).toContainText(/You got the Ninja in .+\. The champion is yours to use, but you can never trade it\./);
   await expect(page.getByTestId("champion-open")).toHaveCount(0);
   await plain.getByRole("button", { name: "Done" }).click();
-  await expect(walk(page)).toHaveCount(1, { timeout: 15_000 });
+  await inLocker(page);
 });
 
 test("the walk's pawn wears the item in the light, though home's hidden pawn has the same clip shape", async ({ page }) => {
@@ -311,10 +275,7 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   await open();
   await expect(page.locator(".crate-open-btn")).toHaveText(/You've opened it\.$/);
   await expect(page.locator(".crate-open-btn")).toBeDisabled();
-  // (Opened, the tutorials' list plays its walk again.)
   await list();
   await expect(listed).toContainText("You've opened it.");
-  await page.getByTestId("tutorials-chest").click();
-  await expect(page.locator('.tut-root[data-tutorial="chest"]')).toHaveCount(1, { timeout: 15_000 });
-  await expect(page.getByText("Let me show you around your locker.").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("tutorials-chest")).toBeDisabled();
 });

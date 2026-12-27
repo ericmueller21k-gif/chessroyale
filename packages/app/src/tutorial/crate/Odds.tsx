@@ -4,11 +4,7 @@ import { BackStep } from "../../back-steps.ts";
 import { Fit } from "../../components/Fit.tsx";
 import { t } from "../../i18n/index.ts";
 import { ShopPop } from "../../screens/Shop.tsx";
-
-/** The tutorial crates' odds in exact words (core's tutorialOddsLine: tutorial-crates.test.ts holds the two to each other). */
-export function oddsWords(crates: number): string {
-  return t(crates <= 0 ? "tutorials.oddsNone" : crates === 1 ? "tutorials.oddsOne" : "tutorials.odds", { n: crates });
-}
+import { oddsWords } from "./odds-words.ts";
 
 /** "Show odds" on the tutorials' list: how a part's free crate is picked, and every crate it can be. */
 export function CrateOddsPop({ onClose }: { onClose: () => void }) {

@@ -56,6 +56,7 @@ import {
   COIN_BOOST,
   LEVEL_CRATE_BONUS,
   bonusOddsLine,
+  tutorialOddsLine,
   XP,
   PLAY_COINS,
   bonusMax,
@@ -1399,7 +1400,9 @@ ${onlyCrates}
 
 **The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride.${sureWords}${championWords} None of its items can be traded or forged.
 
-**Bonus items.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can come from: every series crate, retired ones too, and the crate of every boss out for everyone. "BONUS!" shows the crate after the first item's card, and it opens by itself; at the end both items are on the card. Our server rolls and grants both items at once, so leaving part way loses neither, and no crate or key goes into the inventory. Bonus crates given before Dec 23 are still held, open after your other crates of that kind and give no bonus item.
+${TUTORIAL.crates ? `**The tutorials' free crates.** ${tutorialOddsLine()} It needs no key, opens in Belgium too, and never rolls a bonus item. Our server gives one for each finished tutorial, once per account, ever; asked again, it answers with the same item. One that didn't open, or whose item never showed, waits on the tutorials' list behind "Open crate". The walk through the locker comes after the first one.
+
+` : ""}**Bonus items.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can come from: every series crate, retired ones too, and the crate of every boss out for everyone. "BONUS!" shows the crate after the first item's card, and it opens by itself; at the end both items are on the card. Our server rolls and grants both items at once, so leaving part way loses neither, and no crate or key goes into the inventory. Bonus crates given before Dec 23 are still held, open after your other crates of that kind and give no bonus item.
 
 Shiny comes about 1 time in ${num(1 / (shiny || 1), 0)}. Crates are opened by the game's server, never by your device, so nobody can roll themselves a Pearl crown. The shop sells God King effects (the color of his bolts, beam and halo) and quick-chat packs.
 `,
@@ -1489,7 +1492,7 @@ ${T.enabled ? "" : "> Being tested: not open to players yet.\n"}
 - **The Forge:** the walrus blacksmith in the town shop sells one for ${T.forgePrice} coins (earned coins first). Its tier is rolled when you buy it; the etching itself is rolled when you use it on a copy, evenly from that tier's pool, never one the copy already has. A forge you don't use waits in your inventory ("Gold Forge") and is never tradeable. Not sold for coins where crates can't be (Belgium): a paid random reward.
 - **The tiers and every etching:**
 ${tiers}
-- **Which copies:** ${FORGE_LINES.block.tier} Never the Welcome Crate's items, the Welcome Chest's or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
+- **Which copies:** ${FORGE_LINES.block.tier} Never the Welcome Crate's items, the Welcome Chest's, those of the tutorials' free crates or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
 - **Slots:** ${T.slots} a copy. Forged singles take one each, up to two beside the crate's; a forged Transcendent takes all ${T.slots} and replaces every forged etching; a single over a forged Transcendent replaces it; on two forged singles you pick which to replace. A replaced etching's counts are gone. The crate's own etching is never replaced, so a copy can show 4/3.
 - **A crate's etching:** a forgeable item from a crate has a ${p(T.crateChance)} chance of its own, its tier by the Forge's odds. It's the one shown in games: in a 1 v 1 (queue games and the Weekly Cup's, never the test ladder's), when a move adds to it, a small pop by its player's clock shows its name and new count to both players for ${T.popMs / 1000} s (only the mark and the count where the strip is narrow; a Transcendent pops for its piece's captures and checks, never a plain move; a win counts at the end and doesn't pop), and a tap on that player's pawn opens a card with each worn item's crate etching and its count. The count is the server's total at the start plus this game's moves read on the device; the server's write at the end is the truth. Focus mode (Settings → 1 V 1, per device) turns the pops off. No other mode has either.
 - **What counts:** only games our server recorded, against other people, outside private lobbies, not resting on one device's word: ranked 1 v 1 and Weekly Cup games (each move of yours and a win), 50 v 50, online raids and Classic (your picks the crowd played, a win, a boss beaten), and Squads (your own moves, a win). Never solo, bots, the Battle Tower, Boss Battle parties or the test ladder. Only the copies worn when the result is written count.

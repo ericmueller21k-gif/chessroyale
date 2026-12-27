@@ -53,6 +53,10 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
 - **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it, and the server says whether it waits or has been opened (`chestState`).
+- **A finished part's free crate** (Dec 27, `TUTORIAL.crates`; [2026-12-27-tutorial-crates.md](../decisions/2026-12-27-tutorial-crates.md)): it opens by itself between the
+  part and its end card (`Stage.tsx`, `crate/FreeCrate.tsx`), once the server has the finish. One op a part (`tutorial-crate:<account>:<part>`, server `tutorial-crate.ts`)
+  is its state, and asked again it answers the same item. One unopened, or whose item never showed on this device (`crates.ts`), is "Open crate" on the checklist.
+- **The locker walk** (`chest/`) follows the first crate whose item shows, whatever its slot, and the checklist plays it again. With the switch off it follows the Welcome Chest.
 - **Renaming a part's id** renames its rows in the same change, or it drops out of everyone's five.
 
 ## Trying one

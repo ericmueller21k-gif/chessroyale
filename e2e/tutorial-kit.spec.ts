@@ -337,7 +337,8 @@ test("Save & exit leaves with no question; the list says Continue, which goes on
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { tutorials: string[] }).tutorials, { timeout: 40_000 }).toEqual(["duel"]);
   await page.goto("/?nolanding");
   await page.getByTestId("home-tutorials").click();
-  await expect(row("duel")).toHaveText("Play again");
+  // (Its free crate waits on the row: the finish was sooner than the server counts one, so it didn't open at the end. On a slow machine it did.)
+  await expect(row("duel")).toHaveText(/^(Open crate|Play again)$/);
 });
 
 test("the first tutorial: your pawn wears what you wear from the beam on, he says once what the buttons at the top do, and his voice stays off once it's off", async ({ page }) => {
