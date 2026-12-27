@@ -25,8 +25,8 @@ const HONEY = {
   "4": "#ffc832",
   "5": "#ffe98f",
   "6": "#fffbe6",
-  u: "#ffbe3a80",
-  v: "#ffcf4ac8",
+  u: "#ffbe3aa8",
+  v: "#ffcf4ae0",
 } as const;
 
 type Draw = readonly [name: string, draw: (p: Painter) => void, outline?: boolean];
@@ -108,8 +108,8 @@ const GRIZZLY = bear(
       p.stamp(["E", "E", "D"], 27, 58);
     }],
     ["wandStick", (p) => { for (let i = 0; i < 24; i++) p.stamp(["IGF"], 18 + Math.round(i * 0.16), 28 + i); }],
-    ["wand", (p) => { ring(p, 16.5, 20, 9.5, 9.5, "FGI", 1.9); }],
-    ["film", (p) => film(p, 16.5, 20, 7.6, 7.6), false],
+    ["wand", (p) => { ring(p, 16.5, 20.5, 9.5, 9.5, "FGI", 1.9); }],
+    ["film", (p) => film(p, 16.5, 20.5, 7.6, 7.6), false],
     ["honey", (p) => { drip(p, 9, 27, 7, 2); drip(p, 14, 29, 1); }],
     ["pawFar", (p) => { p.fill(smooth(round(22, 43, 5, 4.6)), { ramp: "abcd", round: 5, bias: 0.02 }); for (const y of [40, 43, 46]) p.stamp(["Ss"], 16, y); }],
     ["head", (p) => {
@@ -272,6 +272,9 @@ const SHAPES: Readonly<Record<"knight" | "queen", readonly (readonly Pt[])[]>> =
   ],
 };
 
+/** Honeycomb, one repeat of it. */
+const COMB = ["s.....", "s.....", "s.....", ".s...s", "..s.s.", "...s..", "...s..", "...s..", "..s.s.", ".s...s"];
+
 /** 1 thick and dark at its rim, honey pooled low; 2 thin and clear, little air bubbles in it; 3 raw: honeycomb in its film, dripping most. */
 export type BubbleStyle = 1 | 2 | 3;
 
@@ -279,7 +282,7 @@ const BUBBLE_PALETTE = {
   k: "#5e2c04",
   a: "#8a4306", b: "#c4690a", c: "#ea9a12", d: "#ffc832", e: "#ffe98f", f: "#fffdf0",
   // See-through honey: the pool low in it, its body, its thin middle.
-  p: "#d98207c8", q: "#f5ab18a0", r: "#ffd0526e", s: "#c9780a90",
+  p: "#d98207c8", q: "#f5ab18a0", r: "#ffd0526e", s: "#b8660ab0",
 } as const;
 
 export function honeyBubble(piece: "knight" | "queen", style: BubbleStyle): Character {
@@ -297,9 +300,9 @@ export function honeyBubble(piece: "knight" | "queen", style: BubbleStyle): Char
         const d = depth(x, y);
         const lit = !at(x - 1, y) || !at(x, y - 1);
         const dark = !at(x + 1, y) || !at(x, y + 1);
-        if (d < 1.2) dot(x, y, dark ? (style === 2 ? "b" : "a") : lit ? (style === 1 ? "b" : "c") : "b");
+        if (d < 1.2) dot(x, y, dark ? "a" : lit && style !== 1 ? "c" : "b");
         else if (d < 2.3) dot(x, y, at(x - 2, y) && at(x, y - 2) ? (style === 2 ? "q" : "p") : style === 1 ? "c" : "d");
-        else if (style === 3 && (Math.floor(y / 3) % 2 ? (x + 2) % 4 === 0 : x % 4 === 0 || y % 3 === 0)) dot(x, y, "s");
+        else if (style === 3 && COMB[y % 10]![x % 6] === "s") dot(x, y, "s");
         else dot(x, y, y > (style === 1 ? 19 : 23) ? "p" : d > 3.4 ? "r" : "q");
       }
     // The shine: a white sweep at its top left, a small gold one low on its right.
