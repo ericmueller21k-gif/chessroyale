@@ -46,7 +46,7 @@ export interface ChampionVoice {
 /** A silly champion who doesn't speak English. */
 export const onlyNoise = (v: ChampionVoice): boolean => v.line === "silly" && !v.talks;
 
-export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "reina" | "god-queen" | "goose" | "bunny" | "baboon";
+export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "reina" | "god-queen" | "goose" | "bunny" | "baboon" | "abominable-snowman";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
@@ -58,6 +58,8 @@ export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   goose: { title: "Goose", name: "Goose", pronoun: "he", line: "silly", lines: null, sounds: null },
   bunny: { title: "Bunny", name: "Bunny", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
   baboon: { title: "Baboon", name: "Baboon", pronoun: "he", line: "silly", lines: null, sounds: null },
+  // (Won, never sold: core SNOWMAN_PRIZE.champion.)
+  "abominable-snowman": { title: "Abominable Snowman", name: "Snowman", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
 };
 export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
 

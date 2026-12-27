@@ -21,6 +21,7 @@ const FILES: Readonly<Record<Exclude<ChampionId, "god-king">, { preload(): Promi
   goose: lazyGroup(() => import("./characters/champion-goose.ts")),
   bunny: lazyGroup(() => import("./characters/champion-bunny.ts")),
   baboon: lazyGroup(() => import("./characters/champion-baboon.ts")),
+  "abominable-snowman": lazyGroup(() => import("./characters/champion-abominable-snowman.ts")),
 };
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
