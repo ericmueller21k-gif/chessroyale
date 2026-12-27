@@ -11,3 +11,12 @@ Opus at high. Branch `claude/bear-boss` (it has the looks; merge main first). Re
 
 Deliver to `stills/bear-boss` (replace what's there): a GIF of each animation, a sheet of all of them, one clip (mp4) of dip, blow, flight, pop and a landing over a real board in a battle's layout at 390 x 844 and one at the whole 1536 x 730 page, the sounds (.wav and all-in-order.wav), the ride's sheet and a GIF of each way. Open every one and fix what's off. Keep the frame cost low (the lazy-art tests; measure the flight on the phone project).
 Prove: typecheck, the art tests touched. Push the branch, no stills on its tip, no PR. Report to the director (session_01JuCWRvS8s1R844zXALBNfq) by send_message with the full sha. About two hours; push the bear's clip as soon as it's good, before the ride. Then stop.
+
+## Added ~20:20Z: his ultimate's art (Eric's words and the calls: notes/designs-bramble.md; read it)
+
+After the bubble set and before the ride. Still art only, no rules.
+- **The stroke:** a big dip, then one long painter's sweep of the wand toward the board; a wide ribbon of honey crosses the board and splashes onto 10 squares. **The mark:** a honey splat on a square, clear on light and dark squares and every board color, at 40 px, never like fire or Babur's hoops; its landing, its slow shine, and drying up.
+- **Drenched:** any of the six pieces, white or black, any board set, dripping with honey (an overlay, not twelve drawings).
+- **The wild bear:** a beat of stillness, his nose goes up, then he changes: eyes blank white, a mouth of big teeth, fur on end, bigger in the shoulders, down on all fours. Really scary for a moment, no blood. **The hunt:** he charges onto the board to the piece's square from wherever he stands, grabs it, shakes it, devours it, honey flying. Then **back to himself:** he sits up, licks his nose and paw, looks round as if nothing happened, and is on his side again.
+- All of it in about 5 seconds, each part its own animation so the rules can place it; sounds of its own (the sniff, the snap to wild, a roar, the crunch, a happy lick). Nothing full screen flashes. Under reduced motion, the change and the bite as stills.
+- One clip (mp4) of the whole thing over a real board at 390 x 844 and at the whole 1536 x 730 page, and a large still of the wild bear beside the cute one, on `stills/bear-boss`. Report when they're up.
