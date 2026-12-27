@@ -334,7 +334,7 @@ function wand(p: Required<BearPose>, dx: number, dy: number): Layer[] {
   const key = id(deg, reach, across);
   const box: Box = [Math.floor(cx) - 12, Math.floor(cy) - 12, 25, 25];
   const dir: Pt = [Math.cos(rad(deg)), Math.sin(rad(deg))];
-  const [a, b]: Pt[] = [[28.3 - dir[0] * 5, 43 - dir[1] * 5], [cx - dir[0] * 8, cy - dir[1] * 8]];
+  const [a, b]: Pt[] = [[28.3 - dir[0] * 3, 43 - dir[1] * 3], [cx - dir[0] * 8, cy - dir[1] * 8]];
   const stick = boxOf([[[a![0] - 2, a![1] - 2], [a![0] + 2, a![1] + 2], [b![0] - 2, b![1] - 2], [b![0] + 2, b![1] + 2]]], GROUND + 30);
   const out: Layer[] = [
     part(`stick:${key}`, stick, (q) => {

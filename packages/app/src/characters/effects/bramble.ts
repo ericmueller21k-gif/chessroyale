@@ -1,7 +1,7 @@
 /**
  * The honey bear's board art: the bubble he blows that turns into a honey chess piece, floats over the board, and pops or lands (Dec 27, 2026;
  * drafts, not wired in yet; docs/decisions/2026-12-27-bramble-art.md). A square is `HONEY_CELL` of its pixels; the piece stands in the
- * middle of a frame with room round it for its wobble and its drips (`foot`: its base's middle, on the square's foot). The board moves it.
+ * middle of a frame with room round it for its wobble and its drips (`foot`: the square's foot). The board moves it.
  *
  *   honeyBorn  born<Piece> (once): the round bubble the wand let go of wobbles, stretches and takes the piece's shape; its first look is the
  *              bubble the bear's own `blow` lets go of (BLOW_AT, BLOW_SCALE), its last the flight's first.
@@ -129,7 +129,8 @@ const sprite = (id: string, name: string, make: (p: HoneyPiece) => Anim): Charac
   name: id,
   w: W,
   h: H,
-  foot: [M + HONEY_BOX / 2, M + 28],
+  // (3 px under its base: the board's own pieces stand that far over their square's foot.)
+  foot: [M + HONEY_BOX / 2, M + 31],
   palette: { k: "#5e2c04", ...HONEY_KEYS },
   parts,
   anims: Object.fromEntries(HONEY_PIECES.map((p) => [`${name}${cap(p)}`, lazyAnim(() => make(p))])),

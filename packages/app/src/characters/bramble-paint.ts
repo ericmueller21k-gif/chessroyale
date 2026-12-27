@@ -102,6 +102,26 @@ export function boxOf(outlines: readonly (readonly Pt[])[], ground: number): Box
   return [x, y, Math.max(1, Math.ceil(Math.max(...xs)) + 1 - x), Math.max(1, Math.min(ground, Math.ceil(Math.max(...ys)) + 1) - y)];
 }
 
+/** Which of `m` by `n` pixels from (`x0`, `y0`) are inside an outline (1 in, 0 out), a row at a time. */
+export function scan(poly: readonly Pt[], x0: number, y0: number, m: number, n: number): Uint8Array {
+  const mask = new Uint8Array(m * n);
+  for (let y = 0; y < n; y++) {
+    const yc = y + y0 + 0.5;
+    const xs: number[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [ax, ay] = poly[i]!;
+      const [bx, by] = poly[(i + 1) % poly.length]!;
+      if (ay <= yc !== by <= yc) xs.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
+    }
+    for (let x = 0; x < m; x++) {
+      let right = 0;
+      for (const v of xs) if (x + x0 + 0.5 < v) right++;
+      mask[y * m + x] = right % 2;
+    }
+  }
+  return mask;
+}
+
 /** A part painted in the scene's coordinates over `box`; what's drawn past it is cut. */
 export function paintBox([X0, Y0, W, H]: Box, draw: (p: Painter) => void, outline = true): Part {
   const cv = canvas(W, H);
@@ -116,21 +136,7 @@ export function paintBox([X0, Y0, W, H]: Box, draw: (p: Painter) => void, outlin
     const m = clip(Math.ceil(Math.max(...poly.map((p) => p[0]))), X0, X0 + W) - x0;
     const n = clip(Math.ceil(Math.max(...poly.map((p) => p[1]))), Y0, Y0 + H) - y0;
     if (m <= 0 || n <= 0) return;
-    const mask = new Uint8Array(m * n);
-    for (let y = 0; y < n; y++) {
-      const yc = y + y0 + 0.5;
-      const xs: number[] = [];
-      for (let i = 0; i < poly.length; i++) {
-        const [ax, ay] = poly[i]!;
-        const [bx, by] = poly[(i + 1) % poly.length]!;
-        if (ay <= yc !== by <= yc) xs.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
-      }
-      for (let x = 0; x < m; x++) {
-        let right = 0;
-        for (const v of xs) if (x + x0 + 0.5 < v) right++;
-        mask[y * m + x] = right % 2;
-      }
-    }
+    const mask = scan(poly, x0, y0, m, n);
     const at = (x: number, y: number) => x >= 0 && y >= 0 && x < m && y < n && mask[y * m + x] === 1;
     const spots = nearest(Math.ceil(round));
     const high = new Float64Array(m * n);

@@ -4,17 +4,16 @@
  * shine at its top left, drips under it: never a real piece's flat black or white, nor Babur's round shiny balloons.
  * A look is numbers (`HoneyLook`), so the bubble swells, wobbles, stretches and turns into a piece without a redraw.
  */
-import { inPoly } from "./paint.ts";
-import { paintBox, round, smooth, type Painter, type Pt } from "./bramble-paint.ts";
+import { paintBox, round, scan, smooth, type Painter, type Pt } from "./bramble-paint.ts";
 import { onUse, type Part } from "./sprite.ts";
 
 export const HONEY_PIECES = ["pawn", "knight", "bishop", "rook", "queen", "king"] as const;
 export type HoneyPiece = (typeof HONEY_PIECES)[number];
 
-/** Honey, dark amber to a white shine (1 to 6), and its see-through film: `%` pooled low, `&` its body, `~` its thin middle, `=` the comb. */
+/** Honey, dark amber to a white shine (1 to 6; its darkest rim is the figure's own `k`), and its see-through film: `%` pooled low, `&` its body, `~` its thin middle, `=` the comb. */
 export const HONEY_KEYS = {
   "1": "#8a4306", "2": "#c4690a", "3": "#ea9a12", "4": "#ffc832", "5": "#ffe98f", "6": "#fffdf0",
-  "%": "#d98207c8", "&": "#f5ab18a0", "~": "#ffd0526e", "=": "#b8660ab0",
+  "%": "#dc8609dc", "&": "#f7ad1ac8", "~": "#ffc840b0", "=": "#ae5e08cc",
 } as const;
 
 /** A piece's square of the drawing: the shapes are in it, 32 by 32, their base at its foot. */
@@ -79,15 +78,22 @@ const DEEP = Object.fromEntries(HONEY_PIECES.map((p) => [p, onUse(() => depths(p
 const REACH = 8;
 const FIELD = HONEY_BOX + 2 * REACH;
 function depths(piece: HoneyPiece): Float32Array {
-  const tests = SHAPES[piece]().map((o) => inPoly(o));
   const inside = new Uint8Array(FIELD * FIELD);
-  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) inside[y * FIELD + x] = tests.some((f) => f(x - REACH, y - REACH)) ? 1 : 0;
+  for (const o of SHAPES[piece]()) scan(o, -REACH, -REACH, FIELD, FIELD).forEach((v, i) => v && (inside[i] = 1));
+  // (The nearest spot on the other side is always one at the edge: only those are looked at.)
+  const edge: [number, number][][] = [[], []];
+  for (let y = 0; y < FIELD; y++)
+    for (let x = 0; x < FIELD; x++) {
+      const me = inside[y * FIELD + x]!;
+      if ((x > 0 && inside[y * FIELD + x - 1] !== me) || (x < FIELD - 1 && inside[y * FIELD + x + 1] !== me) || (y > 0 && inside[(y - 1) * FIELD + x] !== me) || (y < FIELD - 1 && inside[(y + 1) * FIELD + x] !== me)) edge[me]!.push([x, y]);
+    }
   const out = new Float32Array(FIELD * FIELD);
   for (let y = 0; y < FIELD; y++)
     for (let x = 0; x < FIELD; x++) {
-      const me = inside[y * FIELD + x];
-      let d = REACH;
-      for (let j = -REACH; j <= REACH; j++) for (let i = -REACH; i <= REACH; i++) if ((inside[(y + j) * FIELD + x + i] ?? 0) !== me) d = Math.min(d, Math.hypot(i, j));
+      const me = inside[y * FIELD + x]!;
+      let near = REACH * REACH;
+      for (const [i, j] of edge[1 - me]!) near = Math.min(near, (i - x) ** 2 + (j - y) ** 2);
+      const d = Math.sqrt(near);
       out[y * FIELD + x] = me ? d - 0.5 : 0.5 - d;
     }
   return out;
@@ -154,7 +160,8 @@ export function paintHoney({ dot, stamp }: Painter, l: HoneyLook, dx = 0, dy = 0
       const dark = !at(x + 1, y) || !at(x, y + 1);
       const [u, v] = back(x, y);
       const [cx, cy] = [Math.floor(u), Math.floor(v)];
-      if (d < 1.2) dot(x + dx, y + dy, dark ? "1" : lit ? "3" : "2");
+      // (A dark rim all round, so it reads on a light square as on a dark one.)
+      if (d < 1.2) dot(x + dx, y + dy, dark ? "k" : lit ? "2" : "1");
       else if (d < 2.3) dot(x + dx, y + dy, at(x - 2, y) && at(x, y - 2) ? "%" : "4");
       else if (COMB[((cy % 10) + 10) % 10]![((cx % 6) + 6) % 6] === "s") dot(x + dx, y + dy, "=");
       else dot(x + dx, y + dy, v > pool ? "%" : d > 3.4 ? "~" : "&");
