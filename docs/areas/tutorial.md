@@ -73,6 +73,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 `TUTORIAL` in `packages/core/src/settings.ts`. `packages/app/test/tutorial-kit.test.ts` and `tutorial-progress.test.ts`,
 `packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
 his box covers what it explains, or that is off the screen; a part in `TUTORIAL.parts` is in it by itself.
+For 3 s after a new size he also moves off a button or clock drawn late under him (`Stage.tsx`, Dec 26; checked there with a turned tablet's arrows).
 `e2e/tutorial-still.spec.ts` and `tutorial-still-boss.spec.ts` walk each part at 1366 x 768, 1886 x 959 and 900 x 700, and fail where he covers a button or a
 clock in view, moves while a step is up or on his way out, or is seen with an empty box, where the page is bright before a step in `HANDOVERS`, and where the light
 is on the champion's menu before it shows.

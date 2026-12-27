@@ -333,7 +333,7 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
                   {t("common.invite")}
                 </FdButton>
               ) : (
-                <InviteButton uid={f.id} onNote={(text) => setSaid({ uid: f.id, text })} {...(party?.full ? { disabled: true, title: t("friends.partyFull") } : {})} />
+                <InviteButton uid={f.id} onNote={(text) => setSaid({ uid: f.id, text })} greyed={!!party} {...(party?.full ? { disabled: true, title: t("friends.partyFull") } : {})} />
               )}
             </FriendRow>
           ))}
