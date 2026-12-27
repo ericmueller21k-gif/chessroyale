@@ -573,6 +573,11 @@ const cant = lazyAnim(() => ({
 }));
 
 const like = (name: GodKingAnim, frame: (b: KingBeat, i: number, k: number) => Drawn, split?: (i: number) => number) => likeKing(name, frame, split);
+/** Two pictures for the gate dropping, and (counted from the end, as the blows before them vary) for his reeling and his going over. */
+const standSplit = (name: GodKingAnim) => (i: number): number => {
+  const left = GOD_KING.anims[name]!.frames.length - i;
+  return i === 1 || i === 2 || (left >= 3 && left <= 7) ? 2 : 1;
+};
 const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   cant,
   idle: like("idle", (_, i) => idleFrame(i)),
@@ -616,8 +621,8 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
     const back: Pt = k % 2 ? [2, 0] : [5, -4];
     return show({ y: i === 1 ? -5 : -8, head: [-1, -1], shell: [0, 2], eyes: "wide", mouth: "shout", arm: [[8, 30], [3, 23]], deg: k % 2 ? -4 : 8, other: [[44, 32], [50, 26]], step: run, stepFar: back, flag: k }, { specks: i === 1 ? dust(0.3 + 0.4 * k, 6) : [] });
   }, (i) => (i === 2 ? 4 : 2)),
-  lastStand: like("lastStand", lastStandFrame, (i) => (i === 1 || i === 2 ? 2 : 1)),
-  lastStandAttacked: like("lastStandAttacked", lastStandFrame, (i) => (i === 1 || i === 2 ? 2 : 1)),
+  lastStand: like("lastStand", lastStandFrame, standSplit("lastStand")),
+  lastStandAttacked: like("lastStandAttacked", lastStandFrame, standSplit("lastStandAttacked")),
   fallen: like("fallen", (_, i) => fallenFrame(i)),
   // He rocks once, twice, flips over onto his feet, and up goes the spoon.
   rise: like("rise", (_, i, k) => {
