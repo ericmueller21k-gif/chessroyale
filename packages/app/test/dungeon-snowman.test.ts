@@ -12,7 +12,7 @@ import { ABOMINABLE_SNOWMAN as ch, ABOMINABLE_SNOWMAN_BOSS as boss } from "../sr
 import { ABOMINABLE_SNOWMAN_KIT as kit } from "../src/dungeon/holiday/abominable-snowman-kit.ts";
 import { ABOMINABLE_SNOWMAN_BATTLE_LINES, ABOMINABLE_SNOWMAN_GOODBYES, ABOMINABLE_SNOWMAN_LINES, ABOMINABLE_SNOWMAN_TIMEUP_LINES } from "../src/dungeon/holiday/abominable-snowman-lines.ts";
 import { loadWords } from "../src/i18n/index.ts";
-import { wallSay } from "../src/dungeon/holiday/snowman-net.ts";
+import { presentLine, wallSay, wonLine, type SnowmanQuest } from "../src/dungeon/holiday/snowman-net.ts";
 import { ABOMINABLE_SNOWMAN_SHEET as sheet } from "../src/dungeon/holiday/abominable-snowman-sheet.ts";
 import { barFit, extentOf, momentOk, restExtent, restOk } from "./bar-fit.ts";
 
@@ -119,6 +119,12 @@ describe("the Abominable Snowman in his match", () => {
     expect(wallSay(null)).toBe("The wall can't be broken right now. Try again soon.");
     // (Signed in: what it costs and what you have, as the server's own line says it.)
     expect(wallSay({ wall: "standing", cost: 5, have: 3, prize: "open", signedIn: true })).toBe(wallLine(3));
+  });
+
+  it("a refereed win not settled yet says nothing of the present; any other win says where it is", () => {
+    const quest = (prize: SnowmanQuest["prize"]): SnowmanQuest => ({ wall: "broken", cost: 5, have: 0, prize, signedIn: true });
+    expect([wonLine(true, quest("open")), wonLine(true, null)]).toEqual(["", ""]);
+    for (const [refereed, prize] of [[true, "granted"], [true, "held"], [false, "open"]] as const) expect(wonLine(refereed, quest(prize))).toBe(presentLine(quest(prize)));
   });
 
   it("is the map's figure with a battle's moments and without the map's own", () => {

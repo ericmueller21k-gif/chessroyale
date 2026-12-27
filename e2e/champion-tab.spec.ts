@@ -1,15 +1,16 @@
 import { expect } from "@playwright/test";
-import { CHAMPION_LINES, CHROMAS, SHOP } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, SNOWMAN_PRIZE } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.js";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
+import { asSignedIn, expectSameBoxes, localSql, test } from "./helpers.js";
 
 /**
  * The shop's Champions tab (Eric, Dec 21; docs/areas/shop.md): "Loading champions" alone until its files are here, then the buy,
  * every champion under his name with one of them moving now and then, the odds from the lists, and the preview: his moves, his two colors,
  * and Back or a tap outside closing it, one step. (A figure's canvas says the move he's in: `data-move`.)
  */
-const NAMES = Object.entries(CHAMPION_VOICES).filter(([id]) => id !== DEFAULT_CHAMPION).map(([, v]) => v.title);
+/** The shop's: every one but the God King and the one that's a prize, who shows only to an account that has him (Dec 27). */
+const NAMES = Object.entries(CHAMPION_VOICES).filter(([id]) => id !== DEFAULT_CHAMPION && id !== SNOWMAN_PRIZE.champion).map(([, v]) => v.title);
 
 test("the Champions tab: loading, the display, the odds, a champion's preview, his colors and Back (Dec 21)", async ({ page }) => {
   await asSignedIn(page, "champtab");
@@ -136,11 +137,14 @@ test("no champion's effect is cut by the preview's edges, at any key size (Dec 2
   // (Drawn at one size, the big phone or a computer's window; how far one reaches, in the square's sides, is the same at every size.)
   const drawn = sizes.find((s) => s.width === (phone ? 430 : 1366))!;
   await page.setViewportSize(drawn);
-  await asSignedIn(page, "champedge");
+  // (An account that has won the prize champion sees him too, last in the row.)
+  const user = await asSignedIn(page, "champedge");
+  await localSql(page, "INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES (?, ?, 'opal', 1, 1)", user, SNOWMAN_PRIZE.champion);
   await page.goto("/shop");
   await page.getByRole("tab", { name: "Champions", exact: true }).click();
   const cells = page.getByRole("button", { name: /^Preview / });
-  await expect(cells).toHaveCount(NAMES.length);
+  await expect(cells).toHaveCount(NAMES.length + 1);
+  await expect(cells.last()).toHaveAccessibleName("Preview the Abominable Snowman");
 
   /** Plays a move of the one in the preview: how far his effect's pixels reach left and up of the square's middle, and the middle's place, in the square's sides. */
   const play = (move: string) =>

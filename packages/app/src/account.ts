@@ -1440,6 +1440,14 @@ export async function grantTestItems(body: { keys?: number; boss?: string; token
   if (body.coins) await refreshProfile().catch(() => undefined);
 }
 
+/** An admin's test grant of the Abominable Snowman as a champion (Dec 27), once an account: what it gave; asked again, the same. */
+export const grantSnowman = (): Promise<ChampionCopy> =>
+  inTurn(async (by) => {
+    const r = await postOnce<{ got: ChampionCopy; shop: ShopState }>("/api/locker/grant/snowman", {});
+    if (by) takeShop(by, r.shop, BOUGHT);
+    return r.got;
+  });
+
 /**
  * A solo boss battle begins: the server notes when (its id; null when this account earns no tokens, or there's no server). `town`:
  * the boss challenged from the town (Nov 2), whose start the server announces in the town's chat ("Ann challenged Alfil!").

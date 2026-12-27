@@ -21,7 +21,7 @@ import { play, warmChampion } from "../sound.ts";
 import { drawEffect } from "./effects.tsx";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
-import { ON_SHOW } from "./odds.ts";
+import { ON_SHOW, onShow } from "./odds.ts";
 import { OddsPop } from "./OddsPop.tsx";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned, priceNow } from "../account.ts";
@@ -48,17 +48,19 @@ const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 
 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
+  const { profile } = useAccount();
+  const shown = onShow(championsOwned(), !!profile?.admin).join();
   // (One whose drawing fails is left out of the display: a champion never breaks a page.)
   const ids = useMemo(
     () =>
-      ON_SHOW.filter((id) => {
+      (shown.split(",") as ChampionId[]).filter((id) => {
         try {
           return !!pictures.of(CHAMPIONS[id].ch, CHAMPIONS[id].ch.anims.idle!.frames[0]!, undefined);
         } catch {
           return false;
         }
       }),
-    [],
+    [shown],
   );
   // (A move that comes before its pictures makes its own.)
   useEffect(() => inSlices(ids.flatMap((id) => framesOf(CHAMPIONS[id].ch, SHOWN_MOVES).map((f) => () => void pictures.of(CHAMPIONS[id].ch, f, undefined))), 4), []);
@@ -106,13 +108,18 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
     });
     for (const c of cells) seen.observe(c);
     loop.current = l;
-    l.wake();
+    // (Under a window: drawn once, and still until it closes.)
+    if (stopped.current) for (const f of figures) f.draw(performance.now());
+    else l.wake();
     return () => {
       l.stop();
       seen.disconnect();
       sized.disconnect();
+      // (One caught in the air comes down.)
+      for (const c of cells) c.querySelector("canvas")!.style.translate = "";
     };
-  }, []);
+    // (Again when a champion joins the row, a buy's answer bringing one you won: the windows and the opening over the row stay up.)
+  }, [ids]);
   // (A window open over the display: it holds its pose until the window closes.)
   const stopped = useRef(false);
   useLayoutEffect(() => {

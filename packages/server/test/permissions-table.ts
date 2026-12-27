@@ -201,6 +201,7 @@ export const ROUTES: Row[] = [
   { method: "POST", path: "/api/locker/delete", who: "player", body: { items: ["x"] }, fields: { items: field("a list of your items' ids", refused([null, true, 5, "x", [], [null], {}], 400, "No such items.")) } },
   { method: "POST", path: "/api/locker/forge", who: "player", by: "boss", body: { forge: "x", item: "x", replace: [] }, others: [403, null], ok: 409, fields: { forge: field("a Forge of yours", refused([...NOT_TEXT, "", LONG], 400, null)), item: field("a copy of yours", refused([...NOT_TEXT, "", LONG], 400, null)) } },
   { method: "POST", path: "/api/locker/grant", who: "admin", body: { keys: 1, request: "request-grant-1" }, stale: "in", fields: { keys: field("a whole number from 1 (more than a grant's most is cut to it)", refused([true, "x", -1, 0, TOO_BIG, {}], 400, "Nothing to give."), unread([1e300])) } },
+  { method: "POST", path: "/api/locker/grant/snowman", who: "admin", body: {}, stale: "in" },
 
   // ---------------- Buying coins, and refunds ----------------
   { method: "GET", path: "/api/buy", who: "player" },
@@ -345,6 +346,7 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/dungeon/snowman", who: "player" },
   { method: "POST", path: "/api/dungeon/snowman", who: "player", body: {}, ok: 403 },
   { method: "POST", path: "/api/dungeon/snowman/wall", who: "player", body: {}, ok: 409 },
+  { method: "POST", path: "/api/dungeon/snowman/shown", who: "player", body: {} },
 
   // ---------------- Playing online: queues, parties, lobbies ----------------
   { method: "POST", path: "/api/play?mode=crowd&type=default", who: "player", body: {}, fields: { "?mode": field('"raid"; anything else is 50 v 50', unread(["", "x", LONG])), "?type": field('"botsoff"; anything else is the usual queue', unread(["", "x"])), "?ticket": field("your place in line: 8 to 64 letters, digits, - or _", unread(["", "x", LONG])), "?from": field("a lobby you're leaving", refused(["x", "ABCDE", LONG], 409, SERVER_LINES.lobbyStarted)) } },

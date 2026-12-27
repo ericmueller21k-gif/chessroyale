@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, shopPrices, PAGE_TOO_OLD } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, shopPrices, PAGE_TOO_OLD, SNOWMAN_PRIZE } from "@chessroyale/core";
 import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sql } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -284,10 +284,10 @@ describe("the routes", () => {
     expect(await call("/api/shop/champion-on", { champion: "storm-wizard", chroma })).toEqual({ status: 400, body: { message: CHAMPION_LINES.notYours } });
   });
 
-  it("outside a test server the app's own roll is ignored: the buy draws from the champions on sale", async () => {
+  it("outside a test server the app's own roll is ignored, the Abominable Snowman asked for by name too: the buy draws from the champions on sale", async () => {
     const { d1, token } = await player(price);
     const origin = "http://localhost";
-    const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), price, roll: ["not-on-sale"] }) });
+    const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), price, roll: [SNOWMAN_PRIZE.champion] }) });
     const res = (await handleAccountApi(req, { DB: d1 } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
     expect(res.status).toBe(200);
     expect(SHOP.champions.roll).toContain(((await res.json()) as { bought: { champion: string } }).bought.champion);
