@@ -456,7 +456,9 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
   await expect(toast).toContainText("Quest done: Regular · +1 Winter Crate · +1 crate key");
   await expect(toast).not.toContainText("Warm Up");
   // (A third prize, as a Coin Boost Crate's drop adds, stays inside the card: three ran 18 px over its right edge, Dec 24.)
-  const inside = await toast.evaluate((card) => {
+  // (Measured once the card is in: it grows from 0.6 of its size, and mid-way its inside read 2 px off, CI, Dec 27.)
+  const inside = await toast.evaluate(async (card) => {
+    await Promise.all(card.getAnimations().map((a) => a.finished));
     const art = card.querySelector(".reward-art")!;
     const third = art.appendChild(art.firstElementChild!.cloneNode(true)) as HTMLElement;
     const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);

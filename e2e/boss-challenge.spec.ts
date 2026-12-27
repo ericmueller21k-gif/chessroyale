@@ -491,15 +491,25 @@ async function folioChallenge(page: Page, opts: { noGl: boolean; gif: boolean })
   const cpu = Number(process.env.FOLIO_CPU ?? 0);
   if (cpu > 1) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: cpu });
   await caster?.send("Page.startScreencast", { format: "jpeg", quality: 85, everyNthFrame: 1 });
+  // (Every frame's look at the intro, kept in the page: the table folds and the board unfolds for about a second each, and on a slow machine
+  // the looks from outside were further apart than that, CI, Dec 27.)
+  await page.evaluate(() => {
+    const w = window as unknown as Hooks & { __looks: unknown[] };
+    w.__looks = [];
+    const each = () => {
+      const i = w.__shopIntro?.();
+      if (i) w.__looks.push(i);
+      if (w.__looks.length < 5000) requestAnimationFrame(each);
+    };
+    requestAnimationFrame(each);
+  });
+  type Look = Intro & { folio: FolioState | null };
+  /** Whether any frame so far showed the table, or the board, like this. */
+  const shown = (what: "table" | "board", is: string) => page.evaluate(([k, v]) => (window as unknown as { __looks: Look[] }).__looks.some((i) => i.folio?.[k as "table" | "board"] === v), [what, is] as const);
   await confirm.getByRole("button", { name: "Fight" }).click();
   await expect(room(page)).toHaveAttribute("data-room", "folio", { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Folio's Folded House" })).toBeVisible();
-  const looks: (Intro & { folio: FolioState | null })[] = [];
-  const look = async () => {
-    const i = (await intro(page)) as (Intro & { folio: FolioState | null }) | null;
-    if (i) looks.push(i);
-    return i;
-  };
+  const look = async () => (await intro(page)) as Look | null;
   const where = (i: Intro) => [i.you[0], i.you[1], i.boss[0], i.boss[1]].map((v) => Math.round(v * 100) / 100);
   // On the clean page's marks (its art's: Folio at 8, you at 11, on row 10.5), facing each other; its line.
   await expect.poll(async () => (await look())?.step, { message: "its line", timeout: 20_000, intervals: [50] }).toBe("line");
@@ -513,11 +523,11 @@ async function folioChallenge(page: Page, opts: { noGl: boolean; gif: boolean })
   // You both step back a pace (no hop): Folio to 2.3 squares west of the table's middle, you to the usual 2.2 east.
   await expect.poll(async () => where((await look())!), { message: "stepped back", intervals: [50] }).toEqual([9.5 + CHALLENGE_FEEL.clear.you, 10.5, 9.5 - 2.3, 10.5]);
   // The stools fold up, west then east, then the table.
-  await expect.poll(async () => (await look())?.folio?.table, { message: "the table folds", intervals: [30] }).toBe("fold");
+  await expect.poll(() => shown("table", "fold"), { message: "the table folds", intervals: [30] }).toBe(true);
   await shot("folio-fold");
   // The plane brings the board; the packet falls, lies and unfolds; then the game's own board.
   await expect.poll(async () => (await look())?.folio?.plane !== null, { message: "the plane", intervals: [30] }).toBe(true);
-  await expect.poll(async () => (await look())?.folio?.board, { message: "the board unfolds", intervals: [30] }).toBe("unfold");
+  await expect.poll(() => shown("board", "unfold"), { message: "the board unfolds", intervals: [30] }).toBe(true);
   await shot("folio-unfold");
   await expect.poll(async () => (await look())?.folio?.real, { message: "the board on the table", intervals: [30] }).toBe(true);
   // It bows, and says one of its five quiet lines.
@@ -525,7 +535,8 @@ async function folioChallenge(page: Page, opts: { noGl: boolean; gif: boolean })
   const quiet = (await look())!;
   expect(introOf("folio")!.chant).toContain(quiet.chant);
   await shot("folio-quiet");
-  // The order, from every look: the west stool first, the east one, the table; nobody moved after the step back; no attack.
+  const looks = await page.evaluate(() => (window as unknown as { __looks: Look[] }).__looks);
+  // The order, from every frame: the west stool first, the east one, the table; nobody moved after the step back; no attack.
   const firstOf = (f: (i: (typeof looks)[number]) => boolean) => looks.findIndex(f);
   const w = firstOf((i) => i.folio?.stools[0] !== "sheet" && !!i.folio);
   const e = firstOf((i) => i.folio?.stools[1] !== "sheet" && !!i.folio);
