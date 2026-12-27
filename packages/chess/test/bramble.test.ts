@@ -353,6 +353,22 @@ describe("his honeycomb: what it catches", () => {
     expect(kinds(held)).toEqual(["combEat"]);
   });
 
+  it("he may take a piece with his own move the turn it's caught, as any piece; from your next turn on it's safe from him until he eats it", async () => {
+    // (The rook on e8 looks at your king through the knight on e4: it can't be eaten.)
+    const r = await on("4r1k1/8/8/8/8/2N5/PPP5/4K3 w - - 0 1", combOn("light"));
+    await crowd(r, "c3e4");
+    expect(r.bossAllowed() ?? legalMoves(fenOf(r))).toContain("e8e4");
+    r.applyBossMove("g8h8");
+    await crowd(r, "a2a3");
+    expect(his(r).sealed).toBe("e4");
+    expect(r.bossAllowed()).not.toContain("e8e4");
+    const taken = await on("4r1k1/8/8/8/8/2N5/PPP5/4K3 w - - 0 1", combOn("light"));
+    await crowd(taken, "c3e4");
+    taken.applyBossMove("e8e4");
+    expect(his(taken).sealed).toBeNull();
+    expect(kinds(taken)).toEqual([]);
+  });
+
   it("a sealed piece is followed or let go when another power moves or removes it; the crowd as Black is caught the same way", async () => {
     const r = await on("4r1k1/8/8/8/4N3/8/PPP5/4K3 w - - 0 1", { sealed: "e4" });
     const rules = bossRules(r.boss)!;
