@@ -791,7 +791,7 @@ describe("several bosses: a tower floor of three, one ultimate each (BATTLE_TOWE
     return out;
   };
   // (The admins' trigger pulled every turn from turn 2, for every boss: each one's ultimate as soon and as often as it can come.)
-  const floor = (t: string[], patch: Partial<Settings>): KitBattle => ({ boss: t[0]!, bosses: t, seed: 11, side: "w", test: "", triggerFrom: 2, strikes: [], maxMoves: 30, opening: KIT_OPENING, patch });
+  const floor = (t: string[], patch: Partial<Settings>): KitBattle => ({ boss: t[0]!, bosses: t, seed: 11, side: "w", test: "", triggerFrom: 2, strikes: [], maxMoves: 40, opening: KIT_OPENING, patch });
 
   it("the deal: on a floor of three every boss's powers carry ultMax 1 (the view every screen draws, a restored battle); a floor of two, a lone floor and off the tower: none", () => {
     expect(BATTLE_TOWER.ultsOnFloorOf).toEqual({ 3: 1 });

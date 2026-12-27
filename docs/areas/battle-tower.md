@@ -730,7 +730,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   On phones every boss's name is whole beside "60 moves left" (Dec 23): `BarName` makes it smaller, down to 11 px, and a name still cut
   there (Boingo's on a small phone, `name-long`) puts "left" on a second row. Check: `namesWhole` in the same spec.
 - **One primary for the powers that add pieces (Eric, Nov 20: "Only one is active during the battle tower").** `BATTLE_TOWER.addsPieces`:
-  Babur's balloons, Puddles' grown pieces, Timber's workshop drops, Don Dough's rising dough, Sawyer's split pawn. On a floor of several,
+  Babur's balloons, Puddles' grown pieces, Timber's workshop drops, Don Dough's rising dough, Sawyer's split pawn, Bramble's bubbles. On a floor of several,
   only the first of them in turn order keeps it; the runner marks the others' powers `noAdd` as the floor starts (`towerNoAdd`, beside
   `towerNoUlt`; solo and the party's room agree; a restore keeps it). Puddles off the primary: his Watering still comes, every seed that
   would grow a piece coming up as nothing. On screen: Babur's pump stays in his part (a computer's beside his figure), empty, greyed,

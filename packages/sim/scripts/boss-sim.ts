@@ -55,7 +55,7 @@
  * whether the walls took away the engine's best move.
  *
  * Bramble (id bramble): his bubbles come on the same clock. Each row logs every bubble's end (its shape, where it landed and his gain by
- * the engine, or popped), every honeycomb (its color, and whether it dried up or what it caught), the turns one was due and not laid,
+ * the engine, or popped; `room`: he could have had one more of that piece), every honeycomb (its color, and whether it dried up or what it caught), the turns one was due and not laid,
  * and the crowd turns with a comb down (`turns`; `changed`: the engine's best move was onto it).
  *
  * Folio (id folio): each row logs its Draft marks, folds and marks answered in time (the attack ended after a crowd move),
@@ -79,6 +79,10 @@
  * best move landing on it costs at most that share of the lump's value in pawns against its best move (the bots' own picks read
  * the judge, which doesn't know about the dough: a crowd that knows the rule squashes when it's cheap enough).
  *
+ * `{"stockfish": true}`: his moves from Stockfish at his UCI_Elo, as every run before Dec 23 had them. Since then a battle without Maia,
+ * as every sim's is, draws the easy stand-in's moves (BOSS_STAND_IN), which this crowd of bots beats nearly every time whoever the boss is
+ * (Dec 27, at the usual 1350: Bramble 20 of 20, Babur 11 of 12 and a draw). The pack's crowd scores are Stockfish's, so a run compared with them needs it.
+ *
  * Every boss's row logs the held pieces' rule (Eric, Dec 4): his moves with a held piece safe, what was safe, each held piece he took and
  * each held pawn's swing (`held`); `{"noHeld": true}` runs without the rule. On the batch runners (`SHARD=i/N`, docs/areas/ops.md) a
  * shard plays the games g with g % N = i, each as in the whole run: reports/boss-sim/raid-held-{before,after}.jsonl (Dec 4).
@@ -87,7 +91,7 @@
  */
 import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, cpFromExpected, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type RepaintResult, type Rng, type Settings, type WaterResult } from "@chessroyale/core";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { KIT_TURN_STEPS, MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, combSprung, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type HopperStep, type Opening, type StepPick, type WaterAsk } from "@chessroyale/chess";
+import { KIT_TURN_STEPS, MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, combSprung, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, landRefused, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type HopperStep, type Opening, type StepPick, type WaterAsk } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 
 /** A hopper row's Turf, finished: his and your squares as the battle ended. */
@@ -291,6 +295,8 @@ interface RaidPatch {
   noTimes?: boolean;
   /** The held pieces' rule off (Eric, Dec 4): his power's held pieces aren't safe from his next move (BossState.heldSafe cleared before it). The run before it. */
   noHeld?: boolean;
+  /** His moves from Stockfish at his UCI_Elo, never the easy stand-in (see the top): the runs the pack is measured by. */
+  stockfish?: boolean;
   powers?: Record<string, unknown>;
   offset?: Record<string, number>;
   counter?: number;
@@ -509,7 +515,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
       // (The clock for the hippo gardener's seeds: the crowd's pick (patch.pickSec), the reveal, his turn and the moments.)
       let clockMs = 0;
       const pickSec = patch.pickSec ?? 10;
-      const runner = new MatchRunner({ settings: s, rng, engines, library, entrants: botRoster(rng, patch.alone ? 1 : s.lobbySize, s), clock: () => clockMs });
+      const runner = new MatchRunner({ settings: s, rng, engines, library, entrants: botRoster(rng, patch.alone ? 1 : s.lobbySize, s), clock: () => clockMs, ...(patch.stockfish ? { scripted: true } : {}) });
       // (Hollow, a player in the dark: patch.darkMiss. The wrong tries, the bulbs out, the forced moves (each one's loss
       // against the best, in points) and a blackout.)
       const darkRng = mulberry32(seed * 49157 + g);
@@ -687,7 +693,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
       };
       // (Bramble: every bubble's end; every comb, with what became of it and the piece it caught; the turns one was due and not laid; the
       // crowd turns with a comb down, and those where it changed the judge's best move.)
-      const bramble = { bubbles: [] as { at: number; shape: string; square: string | null; gain: number | null }[], combs: [] as { at: number; color: string; end?: string; piece?: string; sealedTurns?: number }[], waits: [] as number[], turns: 0, changed: 0 };
+      const bramble = { bubbles: [] as { at: number; shape: string; square: string | null; gain: number | null; room?: boolean }[], combs: [] as { at: number; color: string; end?: string; piece?: string; sealedTurns?: number }[], waits: [] as number[], turns: 0, changed: 0 };
       const brambleLook = () => {
         const st = runner.boss?.powers?.bramble;
         if (!st) return;
@@ -911,6 +917,8 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             // (The circus tiger's hoops come after his move, with it: asked with it, cast at its end.)
             const hoopsAsked = bossId === "tiger" && !!runner.hoopsAsk();
             const combAsked = bossId === "bramble" && !!runner.hoopsAsk();
+            const bubble = bossId === "bramble" ? runner.balloonAsk() : null;
+            const bubbleRoom = !!bubble && !landRefused(boardFen(), bubble.shape, runner.boss!.crowdSide === "w" ? "b" : "w");
             const ultsBefore = runner.boss!.powers?.ults ?? 0;
             const tw = Date.now();
             // (Chandy's hunt: what his move could do with the hunting locks up, before it, and what it did.)
@@ -1012,6 +1020,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
                 ults.push({ kind: "comb", turn: at });
               } else if (combAsked) bramble.waits.push(at);
               brambleLook();
+              if (bubble) bramble.bubbles.at(-1)!.room = bubbleRoom;
             }
             if (bossId === "moo") {
               const m = runner.boss!.powers?.moo;

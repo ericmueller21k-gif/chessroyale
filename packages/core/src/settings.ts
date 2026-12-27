@@ -3054,7 +3054,7 @@ export const BOSS_POWERS = {
    */
   bramble: {
     honeyEverySec: 60,
-    landPct: 12.5,
+    landPct: 20,
     landMax: 3,
     honeyOdds: { p: 80, n: 7.5, b: 7.5, r: 5 } as Readonly<Record<"p" | "n" | "b" | "r", number>>,
     combTurns: 4,
