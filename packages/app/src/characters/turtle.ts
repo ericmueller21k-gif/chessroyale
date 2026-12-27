@@ -490,13 +490,13 @@ function idleFrame(i: number): Drawn {
   return show({ ...p, eyes: i === 18 ? "shut" : "happy", head: [i === 18 ? -2 : 0, 0] }, { pal });
 }
 
-/** The white flag, tied to his spoon under its bowl, waving. */
+/** The white flag, tied to his spoon under its bowl, waving to the left: the power-ups he leaves you are shown on the other side. */
 const whiteFlag = (phase: number): Layer =>
   part(`white:${phase}`, (put) => {
     for (let x = 0; x < 15; x++) {
       const at = (x + phase * 3) % 18;
       const y = x < 2 ? 0 : [0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, -1, -1, -2, -2, -2, -1, -1][at]!;
-      for (let j = 0; j < 9; j++) put(x, j + y, j === 8 || (at > 5 && at < 9) ? "S" : "O");
+      for (let j = 0; j < 9; j++) put(14 - x, j + y, j === 8 || (at > 5 && at < 9) ? "S" : "O");
     }
   });
 /** Tipped over: flat on his castle, his legs in the air, first one kicking and then the other. `surrender`: with the white flag. */
@@ -521,7 +521,7 @@ function tipped(i: number, { eyes = "dizzy", mouth = "oh", y = 0, surrender = tr
     foot("backNear", kick, SKIN, 10, 22),
     armOf("backL", [28, 34], [35, 41], [42, 44]),
     onBack(head(eyes, mouth)),
-    ...(surrender ? [moved(whiteFlag(i % 6), along(held, deg, 13)[0] + 1, along(held, deg, 17)[1])] : []),
+    ...(surrender ? [moved(whiteFlag(i % 6), along(held, deg, 13)[0] - 15, along(held, deg, 17)[1])] : []),
     armOf("backR", [25, 18], [24, 11], hand),
     spoon(held, deg),
     fist(hand),
