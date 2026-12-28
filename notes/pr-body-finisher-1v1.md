@@ -26,11 +26,11 @@ fails never loads the page again, a deploy included.
 - `packages/app/test/handbook.test.ts`, two checks: "…, and only you see it." → "… When you win a 1 v 1, your opponent sees it on the final board too."
 - `packages/server/test/residents.test.ts`, "seeds 0 to 3 common locker items": every ledger op of the account is its items' → its items' and the
   one for its champion, no other.
-- **Waits for Eric's OK, not in this PR:** the same 5 s → 15 s in the pawn vote's guard (`notes/briefs/finisher-1v1-guard-wait.patch.md`).
+- `e2e/ranked-1v1.spec.ts`, "two players: one tap to queue, the vote on the game's own board…" (the pawn vote's guard, OK'd by Eric Dec 28):
+  "Victory!" within 5 s → 15 s. The vote's own checks are the same.
 
 **Tests:** new `e2e/finisher-1v1.spec.ts`, `duel-finisher.test.ts` and `duel-champion.test.ts`, with more in `finisher.test.ts` (every champion with
 the king on every square), `residents.test.ts` and `stale.test.ts`. Typecheck and the app, core, server and duel unit tests pass. The 1 v 1 specs pass on phone and
-computer, except "on a phone at Rapid the names keep one size…", which fails now and then: it measures the board a frame before a resize is drawn.
-That race is on the base too (110 of 300 resizes there, 61 of 300 here).
+computer.
 
 Stills: branch `stills/finisher-1v1-build` (every key size, three moments). Decision: `docs/decisions/2026-12-28-finisher-1v1.md`. Lane: full.
