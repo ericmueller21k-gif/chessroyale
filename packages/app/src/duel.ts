@@ -1,5 +1,5 @@
 import { sayWords } from "./say-words.ts";
-import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
+import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PING,
@@ -67,6 +67,8 @@ export interface DuelSide {
   flag?: string;
   /** Scoresheets (part 3): the crate etching on each copy they wear, as the game began (the server's; missing: none, or a game that doesn't count). */
   etchings?: WornEtching[];
+  /** The champion they wear (Dec 28; the server's read as the game was made), for the final board if they win. Missing: the God King. */
+  champion?: ChampionWorn;
 }
 
 /** Everything a 1 v 1 screen draws, in this device's time. */

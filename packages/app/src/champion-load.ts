@@ -8,9 +8,10 @@
 import { useEffect, useLayoutEffect, useReducer, useRef } from "preact/hooks";
 import { FRONT_DOOR } from "@chessroyale/core";
 import { championPicked, holdChampion, isChampionIn, isHeld, letChampionGo } from "./champion-on.ts";
-import type { ChampionId } from "./characters/champion-voices.ts";
+import { isChampion, type ChampionId } from "./characters/champion-voices.ts";
 import { lazyGroup } from "./lazy.tsx";
-import { afresh } from "./stale.ts";
+import { warmChampion, warmSounds } from "./sound.ts";
+import { MINE, afresh } from "./stale.ts";
 
 /** Each says it's in as it loads (`addChampion`). */
 const FILES: Readonly<Record<Exclude<ChampionId, "god-king">, { preload(): Promise<unknown> }>> = {
@@ -60,6 +61,25 @@ export const championFile = {
   /** Asks for him: settles once he's in or given up on, and never fails. */
   load: (): Promise<void> => load(championPicked()),
 };
+
+/** The files a 1 v 1 is asking for. */
+const quiet = new Set<ChampionId>();
+/**
+ * The champions of a 1 v 1's two players, for the winner's on its final board (Dec 28; duel-finisher.ts): asked for as the players meet, with
+ * their sounds. Nothing waits for one, and one that won't come, tried twice, is left out: never by Vite's own import, whose failure after a
+ * deploy would load the page again in the middle of the game. An id this page doesn't know, or none: the God King, always here.
+ */
+export async function askDuelChampion(champion: string | undefined): Promise<void> {
+  const id = isChampion(champion) ? champion : "god-king";
+  if (quiet.has(id)) return;
+  quiet.add(id);
+  const ask = (again: boolean) => (MINE === "dev" ? bring(id as Exclude<ChampionId, "god-king">) : afresh((names) => names.champions?.[id], again));
+  if (!isChampionIn(id) && !(await ask(false)) && !isChampionIn(id)) await wait(FRONT_DOOR.loadAgainMs).then(() => isChampionIn(id) || ask(true));
+  quiet.delete(id);
+  if (!isChampionIn(id)) return;
+  warmSounds(["gkLastCrash", "gkSlash", "gkHit", "gkLastLeap"]);
+  warmChampion(id);
+}
 
 /** A battle can be drawn: with him, or with the one another battle on screen holds (`load` asks for nobody then, so waiting on it would never end). */
 const canBegin = (): boolean => championFile.here() || isHeld();

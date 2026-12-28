@@ -138,14 +138,15 @@ export async function serverBuild(mine = MINE, ms = APP_CACHE.staleCheckMs): Pro
 /**
  * A file that didn't load, asked for by another address, its name from version.json: an older browser, Safari too, keeps a failed file until
  * the page loads again, so asking for the same one again never got it (Dec 24). Null: no answer, it fails again, or another build's
- * (its files could be other than this page's: a deploy is `chunkFailed`'s to answer).
+ * (its files could be other than this page's: a deploy is `chunkFailed`'s to answer). `again` false: by its own address, for one not
+ * asked for yet whose failure must never load the page again (Vite's event isn't fired for it): a 1 v 1's champions, champion-load.ts.
  */
-export async function afresh<M>(file: (names: { english?: Record<string, string>; champions?: Record<string, string> }) => string | undefined): Promise<M | null> {
+export async function afresh<M>(file: (names: { english?: Record<string, string>; champions?: Record<string, string> }) => string | undefined, again = true): Promise<M | null> {
   try {
     const res = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(APP_CACHE.staleCheckMs) });
     const now = (await res.json()) as { version?: string } & Parameters<typeof file>[0];
     const name = now.version === MINE ? file(now) : undefined;
-    return name ? ((await import(/* @vite-ignore */ `${name}?again=${Date.now()}`)) as M) : null;
+    return name ? ((await import(/* @vite-ignore */ again ? `${name}?again=${Date.now()}` : name)) as M) : null;
   } catch {
     return null;
   }

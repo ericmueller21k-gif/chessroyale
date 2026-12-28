@@ -143,6 +143,7 @@ export function setChampionColors(v: ChampionColors) {
 export function retireChampion(id: ChampionId) {
   failed.add(id);
 }
+export const isRetired = (id: ChampionId): boolean => failed.has(id);
 
 export const championVoice = (): ChampionVoice => CHAMPION_VOICES[championId()];
 /** What the battle calls the crowd's champion: "God King" for the God King. */

@@ -5,6 +5,7 @@
  */
 import { FINISHER as F } from "@chessroyale/core";
 import { clipOf, msOf, type Beat } from "./champion-tab/moves.ts";
+import { GOD_KING_BOX } from "./characters/god-king.ts";
 import type { Character } from "./characters/sprite.ts";
 import type { SoundName } from "./sound.ts";
 
@@ -151,4 +152,58 @@ export function takeFinisher(match: object): boolean {
   if (!fought.has(match) || finished.has(match)) return false;
   finished.add(match);
   return true;
+}
+
+// ---------------- A ranked 1 v 1's final board (docs/decisions/2026-12-28-finisher-1v1.md; components/BoardFinisher.tsx) ----------------
+
+/** A drawing's pixels, on its frame. */
+export interface Drawn {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+/** The frames his box on a board is worked out from: all he does from his landing on, so he stands whole on it whatever he holds up. */
+export const boardFrames = (plan: FinisherPlan): Beat["frame"][] => {
+  let at = 0;
+  return [...new Set(plan.beats.flatMap((b) => ((at += b.ms) > plan.land ? [b.frame] : [])))];
+};
+/** The losing king's square as the board is drawn, from its top left. */
+export function kingAt(fen: string, color: "w" | "b", orientation: "white" | "black"): { col: number; row: number } | null {
+  const rows = fen.split(" ")[0]!.split("/");
+  for (let r = 0; r < rows.length; r++) {
+    let file = 0;
+    for (const ch of rows[r]!) {
+      if (ch === (color === "w" ? "K" : "k")) return orientation === "white" ? { col: file, row: r } : { col: 7 - file, row: 7 - r };
+      file += Number(ch) || 1;
+    }
+  }
+  return null;
+}
+/**
+ * Where he stands, in squares from the board's top left: `side`, 1 on the king's right (as he's drawn, looking left) or -1 on its left
+ * (turned), the side with more room; `x`, `y`, his feet, beside the king on its line, or as near as keeps him whole on the board (on the top
+ * ranks he stands lower than the king); `k`, squares a pixel of his.
+ */
+export function boardPlace(foot: readonly [number, number], drawn: Drawn, king: { col: number; row: number }) {
+  const B = F.board;
+  const [fx, fy] = foot;
+  const k = B.squares / GOD_KING_BOX.size;
+  const side: 1 | -1 = king.col < 4 ? 1 : -1;
+  const [toward, away] = [(fx - drawn.left) * k, (drawn.right - fx) * k];
+  const [left, right] = side === 1 ? [toward, away] : [away, toward];
+  const [up, down] = [(fy - drawn.top) * k, (drawn.bottom - fy) * k];
+  return {
+    k,
+    side,
+    x: Math.max(left, Math.min(8 - right, king.col + 0.5 + side * B.apart)),
+    y: Math.max(up, Math.min(8 - down, king.row + 1 - B.ground)),
+  };
+}
+/** How far over the king is (degrees) `t` ms after the last hit: down past flat, a small bounce, still. */
+export function tipped(t: number): number {
+  const u = Math.max(0, Math.min(1, t / F.board.tipMs));
+  if (u < 0.55) return 90 * (u / 0.55) ** 2;
+  const v = (u - 0.55) / 0.45;
+  return 90 - 11 * Math.sin(Math.PI * v) * (1 - v * 0.4);
 }

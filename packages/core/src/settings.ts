@@ -7461,6 +7461,8 @@ export const FINISHER = {
     joltMs: 240,
     /** On a phone, a tap this soon after the end is the last move's own, so it doesn't skip him. */
     tapAfterMs: 300,
+    /** A phone's end page opens this long after the end whatever becomes of him (his part, begun as late as `lateMs`, is over by then). */
+    mostMs: 6000,
   },
 } as const;
 
