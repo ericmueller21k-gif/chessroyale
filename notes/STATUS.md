@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~11:20Z.** 1 v 1 finisher (claude/finisher-1v1, 833896ba) built, on its stills and PR text. A SECOND guard wait for Eric's OK: `ranked-1v1.spec.ts:238` (the queue-and-vote guard) waits 5 s for the end page, which now comes ~4.3 s after a phone game ends: 15 s. The other four waits in that file aren't in a guard test: the helper edits them. Then: independent review (protocol), PR after #1875.
+
 - **Dec 28 ~10:15Z.** #1875 with the guard's added wait, run locally: "every key size", every boss, phone and computer: 54 passed. Asked Eric (two questions: that wait, the languages helper).
 
 - **Dec 28 ~10:05Z.** **#1875 WAITS FOR ERIC'S OK**: 19 of 20 shards green; `boss-side.spec.ts` (a guard) measures the lose screen while your pawn lies down. Fix = one added wait, briefs/finisher-guard-wait.patch.md. Not worked around in the app on purpose. 1 v 1 clips sent to Eric; the real build started from claude/champion-finisher (brief champion-finisher-1v1-build.md); its PR opens only after #1875 is merged.
