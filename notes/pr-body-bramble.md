@@ -12,7 +12,7 @@
 - Only a new row of the move list fades in. The whole list used to blink each turn.
 - Online, when the host's move is refused, the extras that came with it are dropped too. `HoopsAsk` has a new optional `layer` field.
 
-**Needs Eric's OK: a guard test is edited.** `packages/app/test/banners.test.ts`, additions only: Bramble joins the list of bosses checked, with his comb's start time. No check is loosened or removed.
+**A guard test gains coverage:** `packages/app/test/banners.test.ts`, additions only: Bramble joins the list of bosses checked, with his comb's start time. No check is loosened or removed.
 
 **Other changed checks (old → new)**
 - `king-attack.test.ts` (chess and app), `boss-ui-order.test.ts`, `boss-sounds-own.test.ts`: the lists of bosses → the same with Bramble.
