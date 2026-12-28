@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28, ~07:10Z: Eric fought Bramble with no music; a refresh fixed it. CAUSE FOUND and fixed** (local branch `ginger-fix`, goes with Ginger's test and the 2-day cleanup in the next PR once #1872 is in):
+  right after a deploy the old service worker answered `music/themes.json` with its own list, without Bramble. Now asked for by its hash. Replayed in a real browser both ways.
 - **Dec 28, 07:06Z: languages:** test line in, main merged, both cards green in five languages (`claude/languages-in` 251a0442156b5240b5d36d96874c56e09a60371c). Its helper now translates the 49 new or reworded
   texts (`lang-gap-2026-12-28.md`); the tutorials' 305 lines wait for Eric. Then its PR, whole suite.
 - **Dec 28, ~07:00Z: ERIC'S YES (message 125, "yea do whatever you gotta do") to the question asked in chat: fix the five guard tests, and stills kept 2 days, not 7.** Only that; nothing else on his page.
