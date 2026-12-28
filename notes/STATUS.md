@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28, 06:15Z: bloat sweep done** (`pipeline-audit-2026-12-28.md`, 8cf3c098; its session archived). Quick wins done: full runs on 20 machines (#1870,
+  4bb93ba16d2e05e370b87d5e46934eadc1d81cd4) and this file split. Helper job: `briefs/boss-art-first-download.md`. Asked Eric in chat: the guard fixes (the four, plus
+  boss-powers:158's fixed starting position) and stills kept 2 days instead of 7 (the repo is 3.1 GB). `town-chat.spec.ts:868`'s cause is still unknown.
 - **#1869's run on fb7d193f3:** one real failure, `profile.spec.ts:467` counts 42 rides, now 44 (Honey Wand + its colorway); in the builder's fix round.
 - **Bloat sweep running** (scheduled; session_01JuCWRtrVGfpNd86wXqwPtF, since 05:49Z, read-only, writes notes/pipeline-audit-2026-12-28.md). When it reports: do the quick wins, queue the rest, a short summary to Eric. Slots: it + #1869's builder = 2. Reviewer of #1869 done.
 - **#1869's review (05:39Z): no must fix.** The builder fixes: the bee's lines that can't show (removed), Bramble's rest square off his sign, one challenge check, the ride's description. He messages the sha before pushing; first read the run on fb7d193f3.
