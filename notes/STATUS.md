@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~08:58Z.** #1874 MERGED (07cfeff8; 2,250 passed, 0 flaky): tell Eric when live (equal champions, the real % on the opening, Bramble's honey meter). Its new texts still need five translations. Lose-version clips sent to Eric ~08:20Z; the finisher's helper is on the win, every champion and boss, tests; town and dungeon fights included, tower and raids not. Languages helper still stopped, asked Eric. Read main's runs on d0d73788 and 07cfeff8.
+
 - **Dec 28 ~08:20Z.** #1874's review in: no blocker; its finding (a capsule watched again after later buys) fixed and pushed, full run started over. Kept: the Handbook shows exact odds (28.25%), the windows one place (28.3%). Review's session session_01JuCWRuJJnsujTg9hGVYNBg done. Finisher's helper: session_01JuCWRuqABMjnswuoLj226z.
 
 - **Dec 28 ~08:12Z.** Guard helper finished (session_01JuCWRsBTUxJ7Smdi7VUfAx, idle). Its list of other one-time routes is in chat-off-hold.patch.md: none to change. Watch: `scoresheets.spec.ts:33` failed 1 of 3 on the phone in its container (line 54, the Forge button greyed for 5 s; cause unread). Finisher part 1 (boss win + loss end page) handed to a helper; brief champion-finisher.md.
