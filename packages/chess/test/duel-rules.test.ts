@@ -65,7 +65,7 @@ describe("1 v 1: the vote and the start", () => {
     expect(tick(s, 1000 + VOTE - 1).phase).toBe("vote");
     s = tick(s, 1000 + VOTE);
     expect(s.phase).toBe("overlay");
-    expect(s.control).toBe("rapid");
+    expect(s.control).toBe("rapid-10-0");
     expect(s.clocks).toEqual({ w: 600_000, b: 600_000 });
     expect(pick(s, "w", "bullet", 1000 + VOTE + 10).ok).toBe(false);
     expect(nextDeadline(s)).toBe(1000 + VOTE + OVERLAY);
@@ -87,7 +87,7 @@ describe("1 v 1: the vote and the start", () => {
     expect(tick(s, 4000 + BEAT - 1).phase).toBe("vote");
     s = tick(s, 4000 + BEAT);
     expect(s.phase).toBe("overlay");
-    expect(s.control).toBe("blitz");
+    expect(s.control).toBe("blitz-rapid");
     expect(s.startsAt).toBe(4000 + BEAT + OVERLAY);
     expect(pick(s, "w", "bullet", 4000 + BEAT + 1).ok).toBe(false);
     // The second pick just before time's up: the vote's own end, never later.
@@ -124,8 +124,8 @@ describe("1 v 1: the vote and the start", () => {
     expect(tick(pick(newDuel(0), "w", "blitz", 10).state, VOTE, { ...duelRules(), countdownMs: 0 }).startsAt).toBe(VOTE + RANKED_1V1.overlayMs);
   });
 
-  it("nobody picks: Blitz 3+2; one pick: it counts", () => {
-    expect(tick(newDuel(0), VOTE).control).toBe("blitz");
+  it("nobody picks: Blitz 5+3; one pick: it counts", () => {
+    expect(tick(newDuel(0), VOTE).control).toBe("blitz-rapid");
     expect(tick(pick(newDuel(0), "b", "bullet", 10).state, VOTE).control).toBe("bullet");
   });
 
@@ -141,17 +141,36 @@ describe("1 v 1: first moves and the clocks", () => {
     let { s, t } = playing("blitz", "blitz");
     expect(firstMoveBy(s)).toBe(t + FIRST);
     ({ s, t } = play(s, t, ["e2e4"], 15_000));
-    expect(s.clocks).toEqual({ w: 180_000, b: 180_000 });
+    expect(s.clocks).toEqual({ w: 300_000, b: 300_000 });
     expect(firstMoveBy(s)).toBe(t + FIRST);
     ({ s, t } = play(s, t, ["e7e5"], 19_000));
-    expect(s.clocks).toEqual({ w: 180_000, b: 180_000 });
+    expect(s.clocks).toEqual({ w: 300_000, b: 300_000 });
     expect(firstMoveBy(s)).toBeNull();
-    // White thinks 10 s: 10 s off, 2 s back.
-    expect(clockLeft(s, "w", t + 4000)).toBe(176_000);
-    expect(clockLeft(s, "b", t + 4000)).toBe(180_000);
+    // White thinks 10 s: 10 s off, 3 s back.
+    expect(clockLeft(s, "w", t + 4000)).toBe(296_000);
+    expect(clockLeft(s, "b", t + 4000)).toBe(300_000);
     ({ s, t } = play(s, t, ["g1f3"], 10_000));
-    expect(s.clocks).toEqual({ w: 172_000, b: 180_000 });
+    expect(s.clocks).toEqual({ w: 293_000, b: 300_000 });
     expect(s.times).toEqual([15_000, 19_000, 10_000]);
+  });
+
+  it("Rapid 10+0 (Dec 28): nothing comes back after a move, and the clock runs out at ten minutes of a side's own thinking", () => {
+    let { s, t } = playing("rapid", "rapid");
+    ({ s, t } = play(s, t, ["e2e4", "e7e5"], 5000));
+    ({ s, t } = play(s, t, ["g1f3", "b8c6"], 10_000));
+    expect(s.clocks).toEqual({ w: 590_000, b: 590_000 });
+    expect(nextDeadline(s)).toBe(t + 590_000);
+    expect(tick(s, t + 589_999).phase).toBe("play");
+    expect(tick(s, t + 590_000).end).toMatchObject({ result: "0-1", reason: "timeout", by: "w" });
+  });
+
+  it("a game begun before Dec 28 keeps its own clock (Rapid 10+5, Bullet 2+1): the increment it was voted at", () => {
+    const { s: s0, t } = playing("rapid", "rapid");
+    for (const [control, base, inc] of [["rapid", 600_000, 5000], ["bullet-blitz", 120_000, 1000]] as const) {
+      const g = play({ ...s0, control, clocks: { w: base, b: base } }, t, ["e2e4", "e7e5", "g1f3"], 3000).s;
+      expect(g.clocks, control).toEqual({ w: base - 3000 + inc, b: base });
+      expect(g.control).toBe(control);
+    }
   });
 
   it("a first move that doesn't come aborts: White's from the start, Black's from White's", () => {

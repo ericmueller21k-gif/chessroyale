@@ -440,9 +440,9 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(d.snapshot()).toMatchObject({ phase: "vote", control: null, clock: null });
     // Its close passes and the server says nothing yet: Rapid and Bullet meet on Blitz; play after the result and the countdown (Dec 13).
     vi.setSystemTime(1_001_000);
-    expect(d.snapshot()).toMatchObject({ phase: "overlay", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 }, startsAt: 1_001_000 + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs });
+    expect(d.snapshot()).toMatchObject({ phase: "overlay", control: "blitz-rapid", clock: { baseSeconds: 300, incrementSeconds: 3 }, startsAt: 1_001_000 + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs });
     // The server's play, late: the game.
-    d.onMessage({ t: "game", game: { ...vote, phase: "play", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 }, startsAt: 1_002_500 } });
+    d.onMessage({ t: "game", game: { ...vote, phase: "play", control: "blitz-rapid", clock: { baseSeconds: 300, incrementSeconds: 3 }, startsAt: 1_002_500 } });
     expect(d.snapshot().phase).toBe("play");
     vi.useRealTimers();
   });
@@ -473,10 +473,10 @@ describe("the start (Eric, Dec 13): the vote's result, the countdown, your lines
     expect(duelStartStep(starts, close, starts).secs).toBeNull();
     // (The server's start not known yet: the result only.)
     expect(duelStartStep(close + 9000, close, null)).toEqual({ closed: true, counting: false, secs: null });
-    // Eric's game: Bullet against Rapid meets on Blitz, the middle zone. Neighbors meet on the slower name's speed's control.
+    // Eric's game: Bullet against Rapid meets on Blitz, the middle zone. Neighbors meet on the slower one's (Dec 28: 3+2 is Blitz, 7+2 Rapid).
     expect(duelResultZone(votedControl("bullet", "rapid"))).toBe("blitz");
-    expect(duelResultZone(votedControl("bullet", "blitz"))).toBe("bullet");
-    expect(duelResultZone(votedControl("blitz", "rapid"))).toBe("blitz");
+    expect(duelResultZone(votedControl("bullet", "blitz"))).toBe("blitz");
+    expect(duelResultZone(votedControl("blitz", "rapid"))).toBe("rapid");
     expect(duelResultZone(votedControl("rapid", null))).toBe("rapid");
   });
   it("online, the pawns' lines are the game's chat: the players' own (quick or typed), from the vote's close, never a server line", async () => {

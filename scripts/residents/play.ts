@@ -54,7 +54,8 @@ export interface ThinkInput {
 export function thinkMs(x: ThinkInput, rng: Rng, s: ResidentSettings = RESIDENTS): number {
   const d = s.duel;
   if (x.ply < 2) return Math.round(between(rng, d.firstMoveMs[0], d.firstMoveMs[1]));
-  const movesLeft = Math.max(d.minMovesLeft, d.movesLeft - Math.floor(x.ply / 2) * 0.5);
+  const bare = x.incrementMs === 0;
+  const movesLeft = Math.max(bare ? d.noIncrement.minMovesLeft : d.minMovesLeft, d.movesLeft - Math.floor(x.ply / 2) * 0.5);
   let ms = x.clockMs / movesLeft + x.incrementMs * 0.8;
   // (A lognormal spread around it: most moves near, a few much longer, as people think.)
   const z = Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-9))) * Math.cos(2 * Math.PI * rng());
@@ -63,7 +64,7 @@ export function thinkMs(x: ThinkInput, rng: Rng, s: ResidentSettings = RESIDENTS
   if (x.inCheck) ms *= d.checkFactor;
   if (x.close) ms *= d.closeFactor;
   if (x.behavior === "slow") {
-    ms *= d.slowFactor;
+    if (!bare || x.clockMs > d.noIncrement.hurryMs) ms *= d.slowFactor;
     if (rng() < d.slowFlagChance) return Math.round(x.clockMs + 500);
   }
   const latest = x.clockMs - d.safetyMs;

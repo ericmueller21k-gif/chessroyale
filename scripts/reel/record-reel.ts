@@ -370,7 +370,7 @@ test("ranked", async ({ browser }) => {
   await a.waitForTimeout(800);
   for (const p of [a, b]) {
     await p.locator(".vote-me").click();
-    await p.getByRole("button", { name: "Pick Blitz 3+2" }).click();
+    await p.getByRole("button", { name: "Pick Blitz 5+3" }).click();
   }
   for (const p of [a, b])
     await expect(p.locator(".dv-status")).toContainText(/first move/, {

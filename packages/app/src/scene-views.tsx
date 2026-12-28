@@ -23,6 +23,7 @@ import {
   TRADES,
   mulberry32,
   rankView,
+  votedControl,
   xpGrant,
   type ItemLook,
   type WornEtching,
@@ -201,6 +202,8 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
     said: (_since, now = Date.now()) => (step === "countdown" ? [{ key: "scene", from: "b", text: "Good luck, have fun!", at: now - 600 }] : []),
   };
   const born = Date.now();
+  const picks = { w: "blitz", b: "rapid" } as const;
+  const voted = votedControl(picks.w, picks.b);
   const snapshot = (): DuelSnapshot => {
     const now = Date.now();
     // (The vote's result: closed, the countdown not begun. The countdown: 5, 4, 3, 2, 1 over and over from the scene's opening, each
@@ -216,15 +219,15 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       versusAt: now - 30_000,
       voteAt: now - 20_000,
       voteEndsAt: step === "vote" ? now - 200 : now - 3_000,
-      picks: { w: "blitz", b: "rapid" },
-      control: "blitz",
-      clock: { baseSeconds: 180, incrementSeconds: 2 },
+      picks,
+      control: voted.id,
+      clock: { baseSeconds: voted.baseSeconds, incrementSeconds: voted.incrementSeconds },
       startsAt,
       fen: fenAfter(reconnect ? [...moves(), UCI[4]!] : moves()),
       moves: moves(),
       sans: sans(),
       lastMove: reconnect ? UCI[4]! : (moves().at(-1) ?? null),
-      clocks: { w: ends ? 142_000 : reconnect ? 151_000 : 180_000, b: ends ? 151_000 : reconnect ? 162_000 : 180_000 },
+      clocks: { w: ends ? 142_000 : reconnect ? 151_000 : voted.baseSeconds * 1000, b: ends ? 151_000 : reconnect ? 162_000 : voted.baseSeconds * 1000 },
       turnAt: reconnect ? born - 4_000 : now,
       running: reconnect,
       firstMoveBy: null,

@@ -93,7 +93,7 @@ describe("1 v 1's room: the timeline", () => {
     for (const c of ["w", "b"] as const) expect(r.last(c, "game")?.game).toMatchObject({ phase: "vote", picks: { w: "bullet", b: "rapid" }, voteEndsAt: close });
     expect(r.core().nextAlarm).toBe(close);
     r.at(close);
-    expect(r.last("w", "game")?.game).toMatchObject({ phase: "overlay", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 } });
+    expect(r.last("w", "game")?.game).toMatchObject({ phase: "overlay", control: "blitz-rapid", clock: { baseSeconds: 300, incrementSeconds: 3 } });
     // (Dec 13: the vote's result, then the 5-second countdown; the room's alarm is play's start, and nothing starts before it.)
     expect(r.last("w", "game")?.game.startsAt).toBe(close + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs);
     expect(r.core().nextAlarm).toBe(close + OVERLAY);
@@ -114,7 +114,7 @@ describe("1 v 1's room: the timeline", () => {
     r.at(T0 + VERSUS + VOTE - 1);
     expect(r.core().phase()).toBe("vote");
     r.at(T0 + VERSUS + VOTE);
-    expect(r.last("b", "game")?.game).toMatchObject({ phase: "overlay", control: "rapid" });
+    expect(r.last("b", "game")?.game).toMatchObject({ phase: "overlay", control: "rapid-10-0", clock: { baseSeconds: 600, incrementSeconds: 0 } });
   });
 
   it("nobody, or only one, turned up: called off at the join time (the one who didn't come dodged: L1), closing later", () => {
@@ -374,7 +374,7 @@ describe("1 v 1's room: playing", () => {
     expect(r.last("b", "moveNo")).toMatchObject({ ply: 3, reason: "step" });
     r.set(start + 9000);
     r.send("b", { t: "move", uci: "e7e5", ply: 1 });
-    expect(r.last("w", "move")).toMatchObject({ ply: 1, running: true, turnAt: start + 9000, clocks: { w: 180_000, b: 180_000 } });
+    expect(r.last("w", "move")).toMatchObject({ ply: 1, running: true, turnAt: start + 9000, clocks: { w: 300_000, b: 300_000 } });
     // The same move sent again (a reconnect): nothing.
     const before = r.inbox.w.length;
     r.send("b", { t: "move", uci: "e7e5", ply: 1 });
@@ -392,7 +392,7 @@ describe("1 v 1's room: playing", () => {
     }
     expect(r.last("w", "game")?.game.end).toMatchObject({ result: "0-1", reason: "checkmate", by: "w" });
     const f = r.core().takeFinished();
-    expect(f).toMatchObject({ id: r.record.id, players: { w: "uw", b: "ub" }, control: "blitz", result: "0-1", reason: "checkmate", moves: ["f2f3", "e7e5", "g2g4", "d8h4"], startedAt: start, endedAt: t });
+    expect(f).toMatchObject({ id: r.record.id, players: { w: "uw", b: "ub" }, control: "blitz-rapid", result: "0-1", reason: "checkmate", moves: ["f2f3", "e7e5", "g2g4", "d8h4"], startedAt: start, endedAt: t });
     expect(f!.times).toEqual([2000, 2000, 2000, 2000]);
     // (Not again while that try may still be running.)
     expect(r.core().takeFinished()).toBeNull();
@@ -655,6 +655,15 @@ describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", ()
     expect(r.record.conduct).toEqual({});
     const f = r.core().takeFinished();
     expect(f).toMatchObject({ result: "0-1", event: { id: "wc-2026-12-05", round: 2, board: 3 }, seen: { w: false, b: false } });
+  });
+  it("resigned in its versus moment, before it has a control: stored as the 3+2 it was set up with, not the vote's default", () => {
+    const r = cupRoom();
+    r.conn.w = true;
+    r.core().connect("w");
+    expect(r.core().phase()).toBe("versus");
+    r.core().message("w", { t: "resign" });
+    expect(r.record.game!.control).toBeNull();
+    expect(r.core().takeFinished()).toMatchObject({ result: "0-1", reason: "resign", control: "blitz" });
   });
   it("its round's start shown in advance: the versus moment until then, the room's alarm at it, the first move due 30 s on (the audit's issue 4)", () => {
     const start = T0 + 120_000;
