@@ -101,6 +101,10 @@
   opacity: 0.35;
   cursor: default;
 }
+/* (One you don't have, in the Shop's preview: dimmer than yours, and in full while you look at it.) */
+.champ-color.unowned:not(:disabled, .on) i {
+  opacity: 0.55;
+}
 .champ-color i {
   width: 26px;
   height: 26px;
