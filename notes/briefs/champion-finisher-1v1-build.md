@@ -8,7 +8,7 @@ The mock is on `claude/finisher-1v1-mock` (1c011058; clips on `stills/finisher-1
 - Both players and a town watcher see the winner's champion. Mate, resignation, lost on time: the same. A draw, a called-off game, a bot's or town table's game: nothing.
 - The winner's champion, color and primary/secondary come from the server's own read of the account, fixed as the game is made, as an optional field. Never a device's word. Read only the one worn, in the read PLAY already makes if it can join it.
 - No champion worn, an older server or a field missing: the God King in the winner's side's armor.
-- Practice players (residents) get one the way they get their looks (`bot-looks.ts`): from their own id, the same one every time, about half with the God King and the rest spread over the champions on sale in the common colors.
+- Practice players have one stored with the account, like their items.
 - A champion's file: asked for at the versus moment, both players'. Not in when the game ends: straight to the page, no wait.
 - A reload or a finished game opened again never plays it. Stepping back through the moves ends it and stands the king up.
 - Anything thrown: straight to the page.
@@ -25,7 +25,7 @@ WHAT THE REAL BUILD NEEDS (Duel.tsx lines are origin/main's; paths under package
 2. Town watcher: gets the same `players`, so no extra server work. Add the layer to DuelWatch's board (Duel.tsx:1033). Its result sits under the board, so nothing waits.
 3. No champion worn, or the field missing: the God King, his armor by the winner's color.
 4. Bots: a game against a bot (town or stand-in) has its result card over the board (Duel.tsx:590), so nothing plays. The test ladder's bot (server/src/test-ladder.ts:134) would be the God King.
-5. NEEDS A DECISION, residents: if they own no champions they'd always be the God King, which could tell a resident from a person; ranked.ts:258 avoids exactly that. I didn't check what they own. Either give some of them champions or accept it.
+5. Practice players: their champion is stored with the account, like their items.
 6. Champion's file not loaded: champion-load.ts:20 has the files, but `load` only serves your own pick and `championOn` only the one worn. It needs "load this id" and "get this champion", asked for both players at the versus moment. Not in when the game ends: no hold, straight to the page.
 7. His look: championLook (characters/champions.ts:63) reads this device's choice. It needs a version that takes the color and coloring.
 8. Reduced motion: works in the mock. He fades in, hits once, the king is down, he fades out; the page comes 2.3 s after the game ends.
