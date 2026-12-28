@@ -6,6 +6,7 @@ import { APPEAL_LIFTED, appeal, banCheck, caseOf, decide, decideAppeal, eligible
 import { caseEmail, caseMailer, fairplayFrom } from "../src/fairplay-mail.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAdmin, isAdmin, openCases } from "../src/admin.ts";
+import { recordDuel } from "../src/ranked.ts";
 import { forgetSecrets, handleAccountApi, withSecrets } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -494,6 +495,16 @@ describe("the case page asks before it acts, and reads top to bottom (Dec 23)", 
     const forms = posts(await open(everything)).filter((f) => f.includes('type="text"'));
     expect(forms).toHaveLength(8); // Release, the appeal, the decision, the boss flag, two prizes, the chat, the support code.
     for (const f of forms) expect(f.match(/<button[^>]*>/)![0]).toBe("<button disabled hidden>");
+  });
+
+  it("a 1 v 1's card names its time with its clock, an old game's too (Dec 28: the stored id \"rapid\" is 10+5, today's Rapid is 10+0)", async () => {
+    const page = await open(async ({ sql, p, admin }) => {
+      await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: picks(20) }, T - 1000);
+      for (const [id, control] of [["OLDAA-1", "rapid"], ["NEWAA-1", "rapid-10-0"]] as const)
+        await recordDuel(sql, { id, players: { w: p.id, b: admin.id }, control, result: "1-0", reason: "resign", moves: ["e2e4", "e7e5"], times: [3000, 3000], startedAt: T - 60_000, endedAt: T - 30_000 });
+    });
+    expect(page).toContain(" · Rapid 10+5 · ");
+    expect(page).toContain(" · Rapid 10+0 · ");
   });
 
   it("every button that acts on the account asks first, saying what it does to them", async () => {

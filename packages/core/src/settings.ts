@@ -5119,19 +5119,27 @@ export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
 
 export const RANKED_1V1 = {
   /**
-   * The five time controls, fastest first. The vote's three zones are the first, the middle and the last (Bullet on
-   * the left, Blitz in the middle, Rapid on the right); the two between are what neighbors' picks meet on. The ids are
-   * stored with each game, so they never change; the names and numbers can.
+   * Every time control a game has been played at. The ids are stored with each game (history, scoresheets, PGN, fair play's clocks), so an
+   * id keeps its numbers for good: a new time gets a new id, and an old one stays here though no vote gives it any more (`voted`).
    */
   controls: [
     { id: "bullet", name: "Bullet", baseSeconds: 60, incrementSeconds: 1 },
+    // (Voted until Dec 28.)
     { id: "bullet-blitz", name: "Bullet", baseSeconds: 120, incrementSeconds: 1 },
     { id: "blitz", name: "Blitz", baseSeconds: 180, incrementSeconds: 2 },
     { id: "blitz-rapid", name: "Blitz", baseSeconds: 300, incrementSeconds: 3 },
+    { id: "rapid-7-2", name: "Rapid", baseSeconds: 420, incrementSeconds: 2 },
+    { id: "rapid-10-0", name: "Rapid", baseSeconds: 600, incrementSeconds: 0 },
+    // (Voted until Dec 28.)
     { id: "rapid", name: "Rapid", baseSeconds: 600, incrementSeconds: 5 },
   ] as readonly DuelControl[],
+  /**
+   * What the vote gives, by id, fastest first (Eric, Dec 28; docs/decisions/2026-12-28-duel-times.md). Its three zones are the first, the
+   * middle and the last (Bullet on the left, Blitz in the middle, Rapid on the right); the two between are what neighbors' picks meet on.
+   */
+  voted: ["bullet", "blitz", "blitz-rapid", "rapid-7-2", "rapid-10-0"] as readonly string[],
   /** Neither player picks a zone: this control. */
-  defaultControl: "blitz",
+  defaultControl: "blitz-rapid",
   /**
    * How long both players have to drag their pawn into a zone (Eric, Nov 25: "needs to be like 10s, or when both pick then it
    * instantly ends"; it was 5). Once both have picked, the vote closes `voteBothPickedMs` later (a changed pick still counts until
@@ -6320,7 +6328,7 @@ export const stoolSquare = (table: number, stool: 0 | 1): { c: number; r: number
  */
 export const TOWN_TABLES = {
   /**
-   * A table's match is let go after this long whatever its game says (a lost "it's over"): past the longest real game (rapid 10+5, its
+   * A table's match is let go after this long whatever its game says (a lost "it's over"): past the longest real game (Rapid's ten minutes each, its
    * vote and overlay), so a lost word holds a table and hides its two from the town's walkers for at most this long (#1027's review, N3).
    */
   matchMaxMinutes: 90,
@@ -8235,7 +8243,7 @@ export const FAIRPLAY = {
      * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
      * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
-     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md. Bullet (1+1 and 2+1 alike, by duelSpeedOf) uses blitz's for
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md. Bullet (1+1, and 2+1 until Dec 28, by duelSpeedOf) uses blitz's for
      * want of bullet data, until a new run measures bullet. The scale run's rule 4 (docs/decisions/2026-12-02-anticheat-real-scale.md)
      * was never read: its count needed the run's private key, which went with the scale helper's box. A note for the new run: 2+1 makes
      * fewer instant moves than 1+1, so read 2+1 players under any 1+1 numbers before they apply to 2+1.
@@ -9444,6 +9452,11 @@ export const RESIDENTS = {
     /** Later moves: the clock left spread over this many more moves (never fewer than `minMovesLeft`), plus most of the increment. */
     movesLeft: 35,
     minMovesLeft: 12,
+    /**
+     * With no increment (Rapid 10+0, Dec 28) nothing comes back on the clock, so it's spread over at least `minMovesLeft` moves to the end,
+     * and a slow resident plays at everyone's pace under `hurryMs`. (At 12 every resident lost on time by its 100th move.)
+     */
+    noIncrement: { minMovesLeft: 35, hurryMs: 180_000 },
     /** The book moves (the first plies): quicker, this fraction of the usual think. */
     openingPlies: 10,
     openingFactor: 0.4,

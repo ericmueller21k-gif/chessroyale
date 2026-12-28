@@ -24,7 +24,7 @@ import { FitWords } from "./Fit.tsx";
  * squares and pieces stay exactly where they are.
  *
  * Then the start (Eric, Dec 13; docs/decisions/2026-12-13-duel-start.md), on the same layer so the pawns are never drawn again:
- *   - **the vote's result** (RANKED_1V1.overlayMs): the zone the control belongs to (its name's speed: Bullet 2+1 is Bullet's) flashes
+ *   - **the vote's result** (RANKED_1V1.overlayMs): the zone the control belongs to (its name's speed: Blitz 3+2 is Blitz's) flashes
  *     green with the 50 v 50 vote's pick (`.vote-zone.win`, the "select" sound), its label the control; each pawn stays where it voted (a
  *     pawn that didn't goes to where it talks);
  *   - **the countdown** (RANKED_1V1.countdownMs): the zones fade, each pawn glides to the left end of its own fourth rank (`duelTalkSpot`),
@@ -63,7 +63,7 @@ export const duelPawnHome = (c: Color): BoardSpot => ({ x: 4, y: c === "w" ? 2 :
  */
 export const duelTalkSpot = (c: Color): BoardSpot => (c === "w" ? { x: 0.5, y: 3.5 } : { x: 7.5, y: 4.5 });
 
-/** The zone a control belongs to: its name's speed (Bullet 2+1 is Bullet's, Blitz 5+3 is Blitz's). */
+/** The zone a control belongs to: its name's speed (Blitz 3+2 is Blitz's, Rapid 7+2 is Rapid's). */
 export const duelResultZone = (c: DuelControl): DuelZone | null => {
   const z = c.name.toLowerCase();
   return isDuelZone(z) ? z : null;
@@ -222,7 +222,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
         <div class="vote-labels dv-labels" aria-hidden="true">
           {DUEL_ZONES.map((z, i) => {
             const box = zoneOnScreen(zoneOf(i), orientation);
-            // (The zone that won says the control the vote gave: Bullet's says "Bullet 2+1" when Bullet and Blitz met.)
+            // (The zone that won says the control the vote gave: Blitz's says "Blitz 3+2" when Bullet and Blitz met.)
             const label = () => controlShown(won === z && control ? control : zoneControl(z));
             return (
               <div key={z} data-tut={`vote-zone-${z}`} class={`dv-label${won === z ? " win" : won ? " lose" : mine === z ? " mine" : ""}`} style={{ left: `${box.left + box.width / 2}%`, top: `${box.top}%` }}>

@@ -4,6 +4,7 @@ import {
   romanDivision,
   DUEL_ZONES,
   RANKED_1V1,
+  WEEKLY_CUP,
   RANK_PROTECTION,
   colorHistoryGames,
   divisionsEnd,
@@ -42,42 +43,47 @@ import {
 const DAY = 86_400_000;
 
 describe("1 v 1's time-control vote", () => {
-  it("five controls, fastest first, each named and written as chess writes it", () => {
-    expect(RANKED_1V1.controls.map(controlLabel)).toEqual(["Bullet 1+1", "Bullet 2+1", "Blitz 3+2", "Blitz 5+3", "Rapid 10+5"]);
+  it("the vote's five controls, fastest first (Eric, Dec 28), each named and written as chess writes it", () => {
+    expect(RANKED_1V1.voted.map((id) => controlLabel(duelControl(id)))).toEqual(["Bullet 1+1", "Blitz 3+2", "Blitz 5+3", "Rapid 7+2", "Rapid 10+0"]);
     expect(DUEL_ZONES).toEqual(["bullet", "blitz", "rapid"]);
-    expect(DUEL_ZONES.map((z) => controlLabel(zoneControl(z)))).toEqual(["Bullet 1+1", "Blitz 3+2", "Rapid 10+5"]);
+    expect(DUEL_ZONES.map((z) => controlLabel(zoneControl(z)))).toEqual(["Bullet 1+1", "Blitz 5+3", "Rapid 10+0"]);
   });
 
   it("every pair of picks: the same, that; neighbors, the one between; Bullet against Rapid, Blitz", () => {
     const want: Record<string, string> = {
       "bullet,bullet": "Bullet 1+1",
-      "bullet,blitz": "Bullet 2+1",
-      "bullet,rapid": "Blitz 3+2",
-      "blitz,bullet": "Bullet 2+1",
-      "blitz,blitz": "Blitz 3+2",
-      "blitz,rapid": "Blitz 5+3",
-      "rapid,bullet": "Blitz 3+2",
-      "rapid,blitz": "Blitz 5+3",
-      "rapid,rapid": "Rapid 10+5",
+      "bullet,blitz": "Blitz 3+2",
+      "bullet,rapid": "Blitz 5+3",
+      "blitz,bullet": "Blitz 3+2",
+      "blitz,blitz": "Blitz 5+3",
+      "blitz,rapid": "Rapid 7+2",
+      "rapid,bullet": "Blitz 5+3",
+      "rapid,blitz": "Rapid 7+2",
+      "rapid,rapid": "Rapid 10+0",
     };
     for (const w of DUEL_ZONES) for (const b of DUEL_ZONES) expect(controlLabel(votedControl(w, b)), `${w} v ${b}`).toBe(want[`${w},${b}`]);
   });
 
   it("a missing pick has no say: the other's counts; neither: Blitz", () => {
     for (const z of DUEL_ZONES) {
-      expect(votedControl(z, null).id).toBe(z);
-      expect(votedControl(null, z).id).toBe(z);
-      expect(votedControl(undefined, z).id).toBe(z);
+      expect(votedControl(z, null).id).toBe(zoneControl(z).id);
+      expect(votedControl(null, z).id).toBe(zoneControl(z).id);
+      expect(votedControl(undefined, z).id).toBe(zoneControl(z).id);
     }
-    expect(votedControl(null, null).id).toBe("blitz");
+    expect(votedControl(null, null).id).toBe("blitz-rapid");
     // (Anything that isn't a zone is no pick.)
-    expect(votedControl("fast" as DuelZone, "rapid").id).toBe("rapid");
+    expect(votedControl("fast" as DuelZone, "rapid").id).toBe("rapid-10-0");
   });
 
-  it("a control by its stored id, the default for one it doesn't know", () => {
-    expect(duelControl("blitz-rapid").baseSeconds).toBe(300);
-    expect(duelControl("nope").id).toBe("blitz");
-    expect(duelControl(null).id).toBe("blitz");
+  it("an id stored with a game means the same clock for good (history, PGN, fair play's clocks), the default for one it doesn't know", () => {
+    // (Never change a line here: a new time gets a new id.)
+    const stored = { bullet: "Bullet 1+1", "bullet-blitz": "Bullet 2+1", blitz: "Blitz 3+2", "blitz-rapid": "Blitz 5+3", "rapid-7-2": "Rapid 7+2", "rapid-10-0": "Rapid 10+0", rapid: "Rapid 10+5" };
+    for (const [id, label] of Object.entries(stored)) expect(controlLabel(duelControl(id)), id).toBe(label);
+    expect(RANKED_1V1.controls.map((c) => c.id).sort()).toEqual(Object.keys(stored).sort());
+    // (The Weekly Cup's stays 3+2: Eric, Dec 3.)
+    expect(controlLabel(duelControl(WEEKLY_CUP.control))).toBe("Blitz 3+2");
+    expect(duelControl("nope").id).toBe("blitz-rapid");
+    expect(duelControl(null).id).toBe("blitz-rapid");
   });
 });
 

@@ -32,6 +32,10 @@ describe("a 1 v 1 game as PGN", () => {
     expect(c.getHeaders()).toMatchObject({ White: "Ann", Result: "0-1", TimeControl: "180+2" });
   });
 
+  it("the clock with no increment (Rapid 10+0) is written 600+0, which every chess site reads", () => {
+    expect(gamePgn({ white: "A", black: "B", result: "1-0", reason: "timeout", moves: ["e2e4"], at, control: { baseSeconds: 600, incrementSeconds: 0 } })).toContain('[TimeControl "600+0"]');
+  });
+
   it("a promotion, castling, a flag and an aborted game", () => {
     expect(sanMoves(["e2e4", "d7d5", "e4d5", "g8f6", "f1b5", "c7c6", "g1f3", "c6b5", "e1g1"])).toEqual(["1. e4", "d5", "2. exd5", "Nf6", "3. Bb5+", "c6", "4. Nf3", "cxb5", "5. O-O"]);
     const promo = ["a2a4", "b7b5", "a4b5", "a7a6", "b5a6", "c8b7", "a6b7", "b8c6", "b7a8q"];

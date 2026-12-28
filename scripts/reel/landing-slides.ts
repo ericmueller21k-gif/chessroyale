@@ -216,7 +216,7 @@ test("duel", async ({ browser }) => {
   for (const p of [a, b]) await expect(p.locator(".dv-vote")).toBeVisible({ timeout: 45_000 });
   for (const p of [a, b]) {
     await p.locator(".vote-me").click();
-    await p.getByRole("button", { name: "Pick Blitz 3+2" }).click();
+    await p.getByRole("button", { name: "Pick Blitz 5+3" }).click();
   }
   for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 20_000 });
   const side = async (p: Page) => (await p.locator(".dv-strip.dv-you").getAttribute("data-side")) as "w" | "b";
