@@ -73,6 +73,16 @@ const leavesOf = (page: Page) => page.evaluate(() => fetch("/api/me").then((r) =
 /** Your 1 v 1 record, from the server (your profile). */
 const record = (page: Page) => page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.ranked1v1 as { games: number; wins: number; losses: number; draws: number; rank: { label: string } }));
 
+/**
+ * Resizes the page and waits for the frame that draws it: the board takes its size in a ResizeObserver, which runs only inside a frame,
+ * before its paint, so a read straight after `setViewportSize` can have the new window with the old board's words (no frame paints that).
+ * Two frames on, the first one has run whole. (Not `settled`: with slow frames, reads 50 ms apart can agree before any frame has run.)
+ */
+async function resizeDrawn(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
 /** Which side this page plays (its own strip says). */
 const sideOf = async (page: Page) => (await page.locator(".dv-strip.dv-you").getAttribute("data-side")) as "w" | "b";
 
@@ -729,7 +739,7 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
   const tile = b.locator(".dv-sx-line").first();
   await expect(tile).toBeVisible();
   for (const [width, height] of [[320, 568], [390, 664], [440, 786], [360, 640]] as const) {
-    await b.setViewportSize({ width, height });
+    await resizeDrawn(b, width, height);
     const out = await tile.evaluate((e, phrases) => {
       const was = e.textContent;
       e.style.letterSpacing = "0.06em";
@@ -760,7 +770,7 @@ test("on a phone at Rapid the names keep one size from the vote to 9:59, whole; 
   const rows = async (words?: string) => {
     const out = [];
     for (const [width, height] of [[440, 786], [390, 664], [360, 640], [320, 568]] as const) {
-      await black.setViewportSize({ width, height });
+      await resizeDrawn(black, width, height);
       out.push(
         await black.evaluate((words) => {
           const said = document.querySelector<HTMLElement>(".dv-draw-words");
