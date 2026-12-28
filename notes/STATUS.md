@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~20:43Z.** Main 6132e7f8's full run clean (2,270). **#1881 (1 v 1 times) OPEN**, full run on 5ba47c21; quick read (session_01JuCWRvuMyZw3m2p7PTXNsX) found nothing blocking, its three small points are in. Merge on green, then live check. **#1879:** false green explained: the helper's container draws letters without hinting and has extra fonts, GitHub's image doesn't; the guard must be run with GitHub's letters (hinting on, extra fonts hidden). Fixing.
+
 - **Dec 28 ~20:25Z.** **#1880 LIVE** (6132e7f8; measured on the live site: 50 px button); told Eric; main's full run going. **#1879 (languages) RED**: about 20 languages guard tests over shards 2, 3, 15, 16 (texts too long; Chess Town and the dungeon's floor never held still for 15 s, cause unread). The helper's own 86/86 was a false green: it must find out why first, then fix all and push once. Its head then needs a new full run.
 
 - **Dec 28 ~20:00Z.** #1879 (languages) red on one French title ("Les Blancs gagnent par mat" wraps at 390 px in GitHub's browser): its helper shortens it and looks for others at the edge. **#1880** (Eric's giant Home button on an ended 1 v 1, IMG_1220): run going. 1 v 1 times: Eric OK'd ("Seems good") 1+1 / 3+2 / 5+3 / 7+2 / 10+0; helper session_01JuCWRt9ZQbhyWov54NMX3P on `claude/duel-times`. ASKED: build the clearer vote result ("Meet in the middle: 7+2", stills/duel-vote-result) at 2.5 s when the votes differ.
