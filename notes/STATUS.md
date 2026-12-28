@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 28, ~22:00Z.** Eric: "Yea both fine, for bear as long as he's fully showing on the screens, don't want him getting cut off ever
+anywhere". Yes to Bramble's circus look with the phone title exception (brief `bramble-circus-finish.md`, same helper), and yes to the Last
+Stand test's fix (`last-stand-gutter.patch.md`; the director does it).
+
+
 **Dec 28, ~21:55Z.** Bramble the circus bear: Eric picked the unicycle over the ball (~21:15Z) and wants a clean wand by default, dipped now
 and then (~21:18Z). Pictures sent (stills/bramble-circus 7a6e3f8; code claude/bramble-circus 893aaa8, a mockup). Asked him: the look, and an
 exception to his Nov 12 rule (bosses as tall as their bar) on phones, with "BOSS · move 1" moved over his name in his battles. Cost: small,
