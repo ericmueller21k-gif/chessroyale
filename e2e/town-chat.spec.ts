@@ -790,6 +790,50 @@ test("a guest taps the box and gets the typing line greyed, saying how to chat (
 const rot13 = (t: string) => t.replace(/[a-z]/gi, (c) => String.fromCharCode(((c.charCodeAt(0) - (c <= "Z" ? 65 : 97) + 13) % 26) + (c <= "Z" ? 65 : 97)));
 const lineOf = (p: Page, text: string) => p.locator(".tc-player").filter({ hasText: text });
 
+/**
+ * What `p` asked the live line and its account, each answer, and the log's lines as they came and went, timed in the page (Dec 28: the "chat
+ * off" test once found none of the lines 12 s after chat was turned on, and nothing said whether they were asked for). Call it before the page
+ * opens; a test that fails says it (below).
+ */
+async function recordChat(p: Page): Promise<void> {
+  const rec: string[] = (recorded = []);
+  p.on("console", (m) => void (m.text().startsWith("[rec] ") && rec.push(m.text().slice(6))));
+  await p.addInitScript(() => {
+    const say = (...x: unknown[]) => console.debug("[rec] " + [Math.round(performance.now()), ...x].join(" "));
+    const real = window.fetch;
+    let asks = 0;
+    window.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (!/^\/api\/(live|me|town\/chat)$/.test(url.pathname)) return real(input, init);
+      const ask = `#${++asks} ${init?.method ?? "GET"} ${url.pathname.slice(4)}${url.search}`;
+      say("asked", ask);
+      try {
+        const res = await real(input, init);
+        void res.clone().json().then(
+          (b) => say("answered", ask, res.status, JSON.stringify(b.user ? { chatOn: b.chatOn } : b.town ? { ...b.town, lines: b.town.lines?.map((l: { n: number }) => l.n) } : { town: null })),
+          (e) => say("unread", ask, res.status, String(e)),
+        );
+        return res;
+      } catch (e) {
+        say("failed", ask, String(e));
+        throw e;
+      }
+    };
+    let was = "";
+    new MutationObserver(() => {
+      const now = [...document.querySelectorAll(".tc-line")].map((l) => l.textContent).join(" | ");
+      if (now !== was) say("log:", (was = now) || "empty");
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+let recorded: string[] = [];
+// (Beside the failed check's own message, never in place of it: only a test that failed anyway says it.)
+test.afterEach(({}, info) => {
+  const said = recorded;
+  recorded = [];
+  if (said.length && info.status !== info.expectedStatus) throw new Error(`What the chat asked and was answered (ms since the page opened):\n${said.join("\n")}`);
+});
+
 test("two signed-in players see each other's lines within a few seconds; a guest reads them too (Eric, on #542), its typing line greyed with the way to an account", { tag: "@phone-only" }, async ({ page, browser }, info) => {
   test.setTimeout(150_000);
   const phone = info.project.name === "phone";
@@ -870,6 +914,7 @@ test("chat off (Dec 3, the town audit's S3): a signed-in account that hasn't tur
   await openSignedIn(page);
   // Bo: signed in, chat never turned on.
   const bo = await anotherPlayer(browser);
+  await recordChat(bo);
   await asSignedIn(bo, "town");
   await open(bo);
   const asked: string[] = [];
