@@ -1326,7 +1326,7 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
   - What I can't judge: whether it "hits" now. If not, the next things to try are the sounds themselves (the plan's
     very short marimba and bass notes, the dry mix), which he has not been asked about yet.
 
-## The neon bio-lab chase (Dec 27, song_aw.py): sent, no verdict yet; what it is for is his to say
+## The neon bio-lab chase (Dec 27, song_aw.py): APPROVED as Bramble's theme (Dec 28), handed over
 
 - **The brief.** His plan, bar by bar ("Hyper-Kinetic Neon Bio-Lab Techno-Rock & Playful Arcade Jazz-Fusion": 160, A
   minor and C major, 52 bars, "architect and generate an original, seamless looping" track), and: "make the song 2:45 +-
@@ -1373,3 +1373,8 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     into what was there. At 0:25 to 0:37 it is back at the first version's level. Only the sparkle's track changed.
   - He wondered about a longer plain stretch ("Even if that beat could be like extend. Yeah, I don't know"): not done.
   - **Worth reusing:** a groove heard bare first, then a bright 16th line dropped in over it.
+- **APPROVED as Bramble's theme, handed over (Dec 28).** Eric, of the go with the sparkle from 0:53: "good send it to the
+  director chat \"master\" and add it as bramble's theme". The first version's voices (not the piano, not the square lead).
+  - `handoff.py`'s SONGS has `("bramble", "song_aw", 0, "Bramble")` (his roster id): one loop of 162.0 s, no intro piece;
+    the roll on the two beats before bar 1 is the loop's own end, so every pass opens on it. Built at the game's rate
+    (`--stereo --kbps 128`), not re-encoded from 192.
