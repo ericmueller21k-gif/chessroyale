@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { WELCOME_OPEN_XP } from "@chessroyale/core";
+import { CHROMAS, WELCOME_OPEN_XP } from "@chessroyale/core";
+import { chance } from "../packages/app/src/components/buy-odds.js";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
 
@@ -89,6 +90,8 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await expect(opening).toHaveAttribute("data-ended", "");
   // (The skip is at the end, not playing over from the start: his name and the tag show at once.)
   await expect(opening.locator(".cho-words")).toHaveCSS("opacity", "1", { timeout: 1000 });
+  // (A new account's odds: the color's weight, a percentage.)
+  await expect(opening.locator(".cho-chance")).toHaveText(`${chance(CHROMAS.find((c) => c.id === chroma)!.weight / 100)} chance`);
   // (The tag is clear of the button under it.)
   const tag = (await opening.locator(".not-tradeable").boundingBox())!;
   expect(tag.y + tag.height).toBeLessThanOrEqual((await page.getByTestId("champion-open-done").boundingBox())!.y);

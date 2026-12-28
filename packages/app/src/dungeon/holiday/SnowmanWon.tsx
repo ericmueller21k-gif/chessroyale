@@ -28,5 +28,5 @@ export function SnowmanWon({ got, up, onUp, onSeen }: { got: ChampionCopy; up: b
     onUp(true);
     return () => onUp(false);
   }, [out]);
-  return out && isChampion(got.champion) ? <ChampionGot champion={got.champion} chroma={got.chroma} noTrade won onDone={onSeen} /> : null;
+  return out && isChampion(got.champion) ? <ChampionGot champion={got.champion} chroma={got.chroma} roll={[got.champion]} noTrade won onDone={onSeen} /> : null;
 }

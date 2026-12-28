@@ -278,6 +278,8 @@
   "boss.ragePausedTitle": "Rage: empty until the boss's ultimate is over",
   "boss.ragePct": "Rage {pct}%",
   "boss.rageTitle": "Rage: when it's full, the boss's ultimate is coming",
+  "boss.honeyPct": "Honey {pct}%",
+  "boss.honeyTitle": "Honey: when it's full, the boss blows a bubble",
   "boss.sleighRide": "THE ULTIMATE SLEIGH RIDE!",
   "boss.ultSleigh": "the Ultimate Sleigh Ride",
   "boss.nobodyRode": "Nobody rode.",

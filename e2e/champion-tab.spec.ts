@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { CHAMPION_LINES, CHROMAS, SHOP, SNOWMAN_PRIZE } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.js";
+import { chance } from "../packages/app/src/components/buy-odds.js";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, expectSameBoxes, localSql, test } from "./helpers.js";
 
@@ -67,8 +68,8 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   const odds = page.getByRole("dialog", { name: "Champion odds" });
   const all = CHROMAS.reduce((t, c) => t + c.weight, 0);
   const rows = await odds.locator("dl > div").evaluateAll((els) => els.map((e) => [e.querySelector("dt")!.textContent, e.querySelector("dd")!.textContent]));
-  expect(rows.slice(0, NAMES.length).sort()).toEqual(NAMES.map((n) => [n, `${Number((100 / NAMES.length).toFixed(2))}%`]).sort());
-  expect(rows.slice(NAMES.length)).toEqual(CHROMAS.map((c) => [c.name, `${Number(((100 * c.weight) / all).toFixed(2))}%`]));
+  expect(rows.slice(0, NAMES.length).sort()).toEqual(NAMES.map((n) => [n, chance(1 / NAMES.length)]).sort());
+  expect(rows.slice(NAMES.length)).toEqual(CHROMAS.map((c) => [c.name, chance(c.weight / all)]));
   await expect(odds).toContainText(CHAMPION_LINES.again);
   await page.goBack();
   await expect(odds).toHaveCount(0);

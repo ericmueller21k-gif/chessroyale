@@ -793,17 +793,17 @@
 }
 /* (A split bar's card is lower than a lone bar: with a count or a meter in it, its boxes are shorter still, and Puddles' seed bar goes beside
    "Seeds 5", so every word ends under them. Dec 23, the layout audit's 75.) */
-.tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
+.tw-bar:has(:where(.seed-meter, .honey-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
   padding-top: 2px;
   padding-bottom: 1px;
 }
-.tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble::after {
+.tw-bar:has(:where(.seed-meter, .honey-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble::after {
   left: -8px;
   top: calc(50% - 4.5px);
   width: 6px;
   height: 6px;
 }
-.tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble.wide3 {
+.tw-bar:has(:where(.seed-meter, .honey-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble.wide3 {
   padding-top: 1px;
   padding-bottom: 1px;
   /* (Three rows and their pixel of room above and below: the box a pixel lower, its shadow a pixel shorter, inside his outline as before.) */
