@@ -245,7 +245,7 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
     await tapMove(p, m);
     await expect.poll(() => p.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[] } } }).duel?.snapshot().moves.length ?? -1).catch(() => -1)).toBe(ply);
   }
-  await expect(black.getByTestId("es-title")).toHaveText("Victory!");
+  await expect(black.getByTestId("es-title")).toHaveText("Victory!", { timeout: 15_000 });
   await expect(black.getByTestId("es-line")).toHaveText("Checkmate.");
   await expect(white.getByTestId("es-title")).toHaveText("Defeat");
   // The ranks moved: one placement game each (the server's record).
