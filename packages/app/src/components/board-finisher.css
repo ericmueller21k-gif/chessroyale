@@ -1,0 +1,52 @@
+/* The winner's champion on a ranked 1 v 1's final board (BoardFinisher.tsx, Dec 28): exactly the board's squares, over its pieces, cut off at
+   its edges, so he never covers a name, a clock or a button. It takes no tap and has no size of its own in the page. */
+.board-finisher {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--board-size, 100%);
+  aspect-ratio: 1;
+  z-index: 12;
+  overflow: hidden;
+  pointer-events: none;
+}
+.board-finisher > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bf-king {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+}
+.bf-king.hb-pieces piece {
+  width: 100%;
+  height: 100%;
+}
+.bf-him {
+  position: absolute;
+  visibility: hidden;
+  image-rendering: pixelated;
+}
+.bf-dust rect {
+  fill: #cdbfa4;
+  stroke: #6d5f47;
+  stroke-width: 1px;
+}
+/* The board's own king is hidden while the layer draws him, standing just where he stood. */
+.board-wrap:has(> .board-finisher.lost-w) .hb-board piece.king.white,
+.board-wrap:has(> .board-finisher.lost-b) .hb-board piece.king.black {
+  opacity: 0;
+}
+/* A phone's board while he plays (Duel.tsx): a tap anywhere skips him, on a greyed button too, which takes no tap itself; and an iPhone sends
+   the page a tap on plain ground only where the pointer is a hand. */
+body:has(.dv-holding) {
+  cursor: pointer;
+}
+.dv-holding :disabled {
+  pointer-events: none;
+}

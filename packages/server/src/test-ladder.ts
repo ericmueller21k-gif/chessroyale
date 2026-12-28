@@ -26,7 +26,7 @@ import { openLobbyCode } from "./codes.ts";
 import { adminSession, isAdmin, staleAdmin, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
-import { lockerState } from "./locker.ts";
+import { wornInDuel } from "./locker.ts";
 import { markOf, peakAfter, rankedRecordOf, recordDodges, streakAfter, type FinishedDuel } from "./ranked.ts";
 import { rankOf } from "./ranked-schema.ts";
 import { seatName } from "./text-filter.ts";
@@ -127,7 +127,7 @@ export function testBotMove(fen: string, x: number): string | null {
 }
 
 /**
- * The bot's seat as the tester sees it: a resident's name, look and flag (read only, picked at random, nothing of it written), at the rank
+ * The bot's seat as the tester sees it: a resident's name, look, flag and champion (read only, picked at random, nothing of it written), at the rank
  * its rating places (`botRating`); TEST_LADDER.fallbackName on a server with no residents. Its seat id is TEST_LADDER.botId, which no
  * account has, so no one can ever connect to it.
  */
@@ -138,10 +138,10 @@ export async function testBotView(sql: Sql, botRating: number): Promise<DuelPlay
   const res =
     (await pickFrom("SELECT id, name FROM users WHERE resident = 1 AND closed_at IS NULL AND id >= ? ORDER BY id LIMIT 1", start)) ??
     (await pickFrom("SELECT id, name FROM users WHERE resident = 1 AND closed_at IS NULL ORDER BY id LIMIT 1"));
-  const look = res ? await lockerState(sql, res.id).then((l) => l.look, () => null) : null;
+  const { look, champion } = res ? await wornInDuel(sql, res.id) : { look: null, champion: null };
   const flag = res ? await flagsOf(sql, [res.id]).then((f) => f.get(res.id) ?? null, () => null) : null;
   const rank = await rankOf(sql, { games: TEST_LADDER.botGames, ladder: placeLadder(botRating) });
-  return { uid: TEST_LADDER.botId, name: res ? seatName(res.name, TEST_LADDER.fallbackName) : TEST_LADDER.fallbackName, look, rank, ...(flag ? { flag } : {}) };
+  return { uid: TEST_LADDER.botId, name: res ? seatName(res.name, TEST_LADDER.fallbackName) : TEST_LADDER.fallbackName, look, rank, ...(flag ? { flag } : {}), ...(champion ? { champion } : {}) };
 }
 
 // ---------------- The queue ----------------

@@ -46,6 +46,33 @@ describe("a chunk gone after a deploy (the town square opened on an old page)", 
   });
 });
 
+describe("a file asked for by another address that fails too (afresh)", () => {
+  /** A page of build "b1", its server on the same one, in a place it comes back to. */
+  const page = async () => {
+    const reloads = tab();
+    vi.stubGlobal("__APP_VERSION__", "b1");
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ version: "b1", champions: { ninja: "/assets/not-there.js" } })));
+    const s = await stale();
+    s.setPlace(() => ({ raid: true }));
+    const ask = async (how?: { again?: boolean; quiet?: boolean }) => {
+      expect(await s.afresh((n) => n.champions?.ninja, how)).toBeNull();
+      await new Promise((ok) => setTimeout(ok, 20));
+      return reloads.n;
+    };
+    return { reloads, s, ask };
+  };
+  it("counts as a failed chunk: the second on the same build loads the page again", async () => {
+    const { ask } = await page();
+    expect(await ask()).toBe(0);
+    expect(await ask()).toBe(1);
+  });
+  it("quiet: never loads the page again, and a file dropped once later doesn't either", async () => {
+    const { s, ask } = await page();
+    for (const again of [false, true, true]) expect(await ask({ again, quiet: true })).toBe(0);
+    expect(await s.chunkFailed(new Error("dropped once"), async () => "same")).toBe(false);
+  });
+});
+
 describe("the reload keeps your place (Nov 15: back in the town at its center, the challenge gone)", () => {
   const place = { town: { stand: { c: 12, r: 30, facing: -1, view: 0 }, open: { home: "pig", challenge: true } } };
 

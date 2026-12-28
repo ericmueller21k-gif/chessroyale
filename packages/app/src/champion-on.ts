@@ -5,7 +5,7 @@ import { lang } from "./i18n/index.ts";
 import { CHAMPION_ASKED, CHROMA_ASKED, COLORS_ASKED, testSwitchesAllowed } from "./test-switches.ts";
 
 /**
- * Which champion this player sees in the God King's place (characters/champions.ts): a look on their own screen, nobody else's.
+ * Which champion this player sees in the God King's place (characters/champions.ts): a look on their own screen, nobody else's (but a ranked 1 v 1's winner's, which the server names to both: duel-finisher.ts).
  * The one worn on the account (bought in the Shop: account.ts `championWorn`), so it follows them between devices; else the God King.
  * A tester's choice wins on its device: kept there (Settings, Testing) or asked for by the address (`?champion=storm-wizard`), counting
  * only where the test switches do.
@@ -143,6 +143,7 @@ export function setChampionColors(v: ChampionColors) {
 export function retireChampion(id: ChampionId) {
   failed.add(id);
 }
+export const isRetired = (id: ChampionId): boolean => failed.has(id);
 
 export const championVoice = (): ChampionVoice => CHAMPION_VOICES[championId()];
 /** What the battle calls the crowd's champion: "God King" for the God King. */

@@ -245,7 +245,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const said = (roll: readonly string[], id = "crates", capsule: readonly string[] = []) => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll, capsule } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
     expect(said([])).not.toContain("champion");
     const t = said(["ninja", "storm-wizard"]);
-    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You can't trade champions. In Belgium, the Shop doesn't sell them.");
+    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles. When you win a 1 v 1, your opponent sees it on the final board too. You can't trade champions. In Belgium, the Shop doesn't sell them.");
     expect(t).toContain("You get one of 2 champions, each equally likely: Ninja or Storm Wizard. You never get the same champion and color twice, so the odds change as you collect.");
     expect(said(["ninja"])).toContain("You get Ninja. You never get the same champion and color twice");
     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
@@ -265,7 +265,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const said = (roll: readonly string[], capsule: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll, capsule } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
     const two = ["ninja", "storm-wizard"];
     const alone = said([], two);
-    expect(alone).toContain("Every account gets one free Welcome Champion Capsule. It holds a random champion. Your champion fights in the God King's place in your boss battles, and only you see it. You can open it from level 5, in Belgium too, and you can never trade the champion. The capsule holds one of 2 champions, each equally likely: Ninja or Storm Wizard.");
+    expect(alone).toContain("Every account gets one free Welcome Champion Capsule. It holds a random champion. Your champion fights in the God King's place in your boss battles. When you win a 1 v 1, your opponent sees it on the final board too. You can open it from level 5, in Belgium too, and you can never trade the champion. The capsule holds one of 2 champions, each equally likely: Ninja or Storm Wizard.");
     for (const c of CHROMAS) expect(alone).toContain(`${c.name} (${c.weight}%)`);
     expect(alone).not.toContain("costs 500 coins");
     const both = said(two, two);
