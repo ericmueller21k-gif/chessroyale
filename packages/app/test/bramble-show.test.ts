@@ -57,6 +57,17 @@ describe("Bramble's bubble", () => {
     expect(honeyFen(LANDED, T)).toBe(LANDED);
   });
 
+  it("blows none while his honey is on the board: the next comes once it's gone", () => {
+    const honey = (comb: unknown, sealed: string | null) => {
+      const b = boss({ sealed });
+      (b.powers!.bramble as unknown as { comb: unknown }).comb = comb;
+      return b;
+    };
+    expect(look(honey({ cells: ["d4"], left: 3 }, null), T).bubble).toBeNull();
+    expect(look(honey(null, "d4"), T + 10).bubble).toBeNull();
+    expect(look(honey(null, null), T + 20).rec!.bubble).toMatchObject({ n: 0 });
+  });
+
   it("pops over an empty square, the same one on every device", () => {
     for (let i = 0; i < 40; i++) {
       const sq = popSquare(LANDED, `k${i}`);

@@ -29726,6 +29726,8 @@ body.mo-on .mm-scrim {
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.mv-row.mv-new {
   animation: mv-in 220ms ease-out;
 }
 .mv-row:nth-child(even) {

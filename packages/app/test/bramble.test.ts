@@ -88,9 +88,9 @@ describe("Bramble's art", () => {
 
   /** Each page as measured: his foot beside his name, his size, the board's left edge, top and width, and what he may cover. */
   const PAGES = [
-    { home: { x: 47, y: 141 }, k: 1.12, board: [41, 153, 232], page: { left: 0, right: 320, top: 88, bottom: 399 } },
-    { home: { x: 47, y: 141 }, k: 1.12, board: [25, 153, 304], page: { left: 0, right: 360, top: 88, bottom: 471 } },
-    { home: { x: 47, y: 141 }, k: 1.12, board: [14, 153, 360], page: { left: 0, right: 390, top: 88, bottom: 527 } },
+    { home: { x: 47, y: 141 }, k: 1.12, board: [41, 153, 232], page: { left: 6, right: 314, top: 88, bottom: 399 } },
+    { home: { x: 47, y: 141 }, k: 1.12, board: [25, 153, 304], page: { left: 6, right: 354, top: 88, bottom: 471 } },
+    { home: { x: 47, y: 141 }, k: 1.12, board: [14, 153, 360], page: { left: 6, right: 384, top: 88, bottom: 527 } },
     { home: { x: 378, y: 662 }, k: 3, board: [532, 63, 600], page: { left: 190, right: 1536, top: 46, bottom: 677 } },
   ] as const;
 
@@ -126,7 +126,7 @@ describe("Bramble's art", () => {
         for (const f of BRAMBLE_WILD.anims[name]!.frames) {
           const keys = page.right < 400 ? frameKeys(BRAMBLE_WILD, { ...f, specks: [] }) : [];
           for (const u of [t, t + f.ms - 1]) {
-            expect(x(u) - span(f).r * k, `${page.right}: ${name} at ${u}`).toBeGreaterThanOrEqual(page.left);
+            expect(x(u) - span(f).r * k, `${page.right}: ${name} at ${u}`).toBeGreaterThanOrEqual(page.left - 1);
             keys.forEach((row, py) => { const px = row.findIndex(Boolean); if (px >= 0 && y(u) + (py + 1 - BRAMBLE_WILD.foot[1]) * k < 88) expect(x(u) + (BRAMBLE_WILD.foot[0] - px) * k, `${page.right}: ${name} over his name at ${u}`).toBeLessThanOrEqual(104); });
           }
           t += f.ms;

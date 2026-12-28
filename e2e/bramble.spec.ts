@@ -32,6 +32,8 @@ type Seen = {
   lump: string | null;
   banner: boolean;
   pieces: string[];
+  /** The faintest row of the move list but the newest. */
+  rows: number;
 };
 const watch = (page: Page) =>
   recordFrames<Seen>(
@@ -52,6 +54,7 @@ const watch = (page: Page) =>
         lump: document.querySelector<HTMLElement>(".bm-lump")?.dataset.square ?? null,
         banner: [...document.querySelectorAll(".fight-banner")].some((e) => /HONEYCOMB!/.test(e.textContent ?? "")),
         pieces: [...document.querySelectorAll(".hb-board piece[data-square]:not(.fading)")].map((e) => e.getAttribute("data-square")!),
+        rows: Math.min(1, ...[...document.querySelectorAll(".mv-row")].slice(0, -1).map((e) => Number(getComputedStyle(e).opacity))),
       };
     },
     { max: 9000 },
@@ -218,6 +221,8 @@ test("Bramble's catch: the net, the lump, the wild bear eating your knight, hims
   expect(rec[calm]!.now - rec[hunt]!.now).toBeLessThan(HUNT.total + 500);
   expect(Math.max(...rec.map((s) => s.out)), "never under the page's edge").toBeLessThanOrEqual(1);
   expect(rec.at(-1)!.comb, "the comb went into the net").toEqual([]);
+  // (The list is mounted anew at every turn: only its new row may fade in, Dec 28.)
+  expect(Math.min(...rec.map((s) => s.rows)), "the move list never blinks").toBe(1);
   const history = await page.evaluate(() => (window as any).match.phase.board.history as string[]);
   expect(history, "your move, then his").toHaveLength(2);
   expect(errors).toEqual([]);

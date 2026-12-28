@@ -144,10 +144,10 @@ export function noteBramble(boss: BossLike, now: number, clock: number, moments:
     }
   }
   rec.sealed = v.sealed;
-  // The bubble beside him: the next one once the last has left. (At the first look one that's there is just there.)
+  // The bubble beside him: the next one once the last has left. (At the first look one that's there is just there. None is blown while his honey is on the board: it would have to wait there.)
   const going = goingNow(rec, v, now);
   if (boss.result || p.noAdd) rec.bubble = going ? rec.bubble : null;
-  else if (!going && honeyBobs(v, clock) && rec.bubble?.n !== v.sent) rec.bubble = { n: v.sent, at: first ? -Infinity : null, dueAt: now };
+  else if (!going && !v.comb && !v.sealed && honeyBobs(v, clock) && rec.bubble?.n !== v.sent) rec.bubble = { n: v.sent, at: first ? -Infinity : null, dueAt: now };
   if (moved) changed();
   return rec;
 }

@@ -95,6 +95,12 @@ function shownRows(match: GameView, boss: BossView): { rows: Shown[]; opening: n
   return { rows, opening: start };
 }
 
+/**
+ * The newest move the list has drawn, for each match: a row that comes after it fades in. The screens of a battle mount the list anew at
+ * every turn, and its other rows are just there (Dec 28: all of them faded in again each time, so the list blinked).
+ */
+const newest = new WeakMap<object, number>();
+
 /** A piece drawn with the board's own pieces. */
 const Pc = ({ color, type }: { color: "w" | "b"; type: PieceType }) => (
   <span class="mv-pc hb-pieces" aria-hidden="true">
@@ -133,7 +139,7 @@ function Who({ mover, boss: inView, by, alone, face: live }: { mover: Mover; bos
 const WHO_WORD: Record<Exclude<Mover, "king">, Key> = { boss: "match.moverBoss", crowd: "match.crowd", opening: "match.moverOpening" };
 
 type LiveFace = ReturnType<typeof useLiveFace>;
-type RowProps = { s: Shown; boss: BossView; alone: boolean; hush: boolean; struck: boolean; face: LiveFace };
+type RowProps = { s: Shown; boss: BossView; alone: boolean; hush: boolean; struck: boolean; face: LiveFace; fresh: boolean };
 /** (Drawn again only when what it shows changes: its PlyRow is the cache's, the same object from draw to draw.) */
 const sameRow = (a: RowProps, b: RowProps) =>
   a.s.row === b.s.row &&
@@ -151,15 +157,17 @@ const sameRow = (a: RowProps, b: RowProps) =>
   a.boss.name === b.boss.name &&
   a.boss.crowdSide === b.boss.crowdSide;
 
-const MoveRow = memo(function MoveRow({ s, boss, alone, hush, struck, face }: RowProps) {
+const MoveRow = memo(function MoveRow({ s, boss, alone, hush, struck, face, fresh }: RowProps) {
   const { row } = s;
+  // (As it was first drawn: it stays while the row does.)
+  const [comes] = useState(fresh);
   const other = row.color === "w" ? "b" : "w";
   const who = s.by ? s.by.name : s.mover === "crowd" && alone ? t("match.you") : s.mover === "king" ? championName() : t(WHO_WORD[s.mover]);
   const words = hush
     ? `${rowNumber(row)} ${who}`
     : `${rowNumber(row)} ${who}: ${row.castle ?? t("match.pieceTo", { piece: t(PIECE_WORD[s.piece]), to: row.to })}${s.captured ? `, ${t("match.takes", { piece: t(PIECE_WORD[s.captured]) })}` : ""}${s.ms !== null ? `, ${timeShown(s.ms)}` : ""}${struck ? `, ${t("match.crossedOut")}` : ""}`;
   return (
-    <li class={`mv-row mv-${s.mover}${struck ? " mv-struck" : ""}`} aria-label={words}>
+    <li class={`mv-row mv-${s.mover}${struck ? " mv-struck" : ""}${comes ? " mv-new" : ""}`} aria-label={words}>
       <Who mover={s.mover} boss={boss} by={s.by} alone={alone} face={face} />
       <span class="mv-no">{rowNumber(row)}</span>
       {hush ? (
@@ -207,6 +215,9 @@ export function MoveList({ match, hushLast = false, scroll = true, onOpen }: { m
   const data = boss ? shownRows(match, boss) : null;
   const n = data?.rows.length ?? 0;
   const face = useLiveFace(boss ?? { name: "", icon: "" });
+  const before = newest.get(match) ?? Infinity;
+  const last = data?.rows.at(-1)?.row.ply ?? -1;
+  useLayoutEffect(() => void newest.set(match, last), [match, last]);
   // Kept at the newest row, unless the reader scrolled up.
   useLayoutEffect(() => {
     const el = box.current;
@@ -257,7 +268,7 @@ export function MoveList({ match, hushLast = false, scroll = true, onOpen }: { m
             </li>
           )}
           {rows.map((s, i) => (
-            <MoveRow key={s.row.ply} s={s} boss={who} alone={alone} hush={hushLast && i === rows.length - 1 && s.mover === "boss"} struck={struck.has(s.row.ply)} face={face} />
+            <MoveRow key={s.row.ply} s={s} boss={who} alone={alone} hush={hushLast && i === rows.length - 1 && s.mover === "boss"} struck={struck.has(s.row.ply)} face={face} fresh={s.row.ply > before} />
           ))}
           {!rows.length && <li class="mv-empty">{t("match.noMoves")}</li>}
         </ol>

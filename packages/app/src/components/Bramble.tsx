@@ -102,9 +102,14 @@ interface Beside {
   ring: Point;
   scale: number;
 }
-/** His words on a computer (styles.css `.place-side .bc-bubble`): how far over his feet they start (sprite px) and three lines of them (px). */
-const WORDS_UP = 77;
-const WORDS_TALL = 72;
+/** The wild bear keeps this far in from the page's sides (px). */
+const EDGE = 6;
+/** His words on a computer stand a tail's length over his head (speech-place.ts): his height with his breath (sprite px) and that length (px). */
+const HEAD_UP = 85;
+const WORDS_OVER = 16;
+/** His longest line's box there (px): three rows, or more where his room is narrower (`--side-room`) than `ROOMY`. */
+const wordsTall = (room: number) => (room < ROOMY ? 104 : 68);
+const ROOMY = 120;
 /** Where it bobs without his figure on screen: over the board's top left. */
 const NOWHERE: Beside = { at: { x: 0.1, y: -0.08 }, ring: { x: 0.1, y: -0.08 }, scale: 0.8 };
 
@@ -123,7 +128,8 @@ function besideHim(root: HTMLElement | null, kit: BossKit, name: string): Beside
   if (onComputer()) {
     const left = (root!.closest(".board-row")?.querySelector(".eval-bar") ?? root!.closest(".board-wrap"))!.getBoundingClientRect().left;
     const feet = figurePoint(fig, kit.ch, kit.ch.foot[0], kit.ch.foot[1]);
-    at = { x: Math.min(ring.x, left - size * 0.7), y: Math.max(size, feet.y - WORDS_UP * k - WORDS_TALL * board.zoom - size * 0.6) };
+    const room = parseFloat(getComputedStyle(fig).getPropertyValue("--side-room")) || 220;
+    at = { x: Math.min(ring.x, left - size * 0.7), y: Math.max(size, feet.y - HEAD_UP * k - WORDS_OVER - wordsTall(room) - size * 0.8) };
   } else at = { x: ring.x + size * 0.75, y: Math.max(Math.min(ring.y, board.top - size * 0.72), wordsBottom() + size * 0.55) };
   const units = (p: Point): Point => ({ x: (p.x - board.left) / board.size, y: (p.y - board.top) / board.size });
   return { at: units(at), ring: units(ring), scale: (size * 8) / board.size };
@@ -390,7 +396,8 @@ function groundOf(root: HTMLElement | null, kit: BossKit, id: string): Ground | 
   const bar = document.querySelector(".boss-bar")?.getBoundingClientRect();
   const menu = document.querySelector(".gm-frame > .fd-side")?.getBoundingClientRect();
   const bottom = Math.max(board.top + board.size, dock && dock.width && dock.top > board.top ? dock.top : 0);
-  const page: WildPage = { left: menu?.width && menu.left <= 0 ? menu.right : 0, right: width, top: onComputer() ? (bar?.bottom ?? 0) : wordsBottom(), bottom };
+  // (EDGE px in from each side: a pixel in, he looked cut by it.)
+  const page: WildPage = { left: (menu?.width && menu.left <= 0 ? menu.right : 0) + EDGE, right: width - EDGE, top: onComputer() ? (bar?.bottom ?? 0) : wordsBottom(), bottom };
   const k = fig ? fig.getBoundingClientRect().width / kit.ch.w : board.size / 8 / 36;
   const home = fig ? figurePoint(fig, kit.ch, kit.ch.foot[0], kit.ch.foot[1]) : { x: board.left + board.size / 8, y: board.top };
   return { home, mirrored: fig ? drawnMirrored(fig) : true, k, page, board };
