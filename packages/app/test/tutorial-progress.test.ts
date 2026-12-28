@@ -298,15 +298,17 @@ describe("a finished tutorial", () => {
     expect(kept.size).toBe(0);
   });
 
-  it("two finished one after the other both arrive, and the fifth asks for the account again (its chest)", async () => {
+  it.each([true, false])("two finished one after the other both arrive, and the fifth asks for the account again (its chest); free crates on: %s", async (crates) => {
+    // (The one the page loaded afresh reads.)
+    ((await import("@chessroyale/core")).TUTORIAL as { crates: boolean }).crates = crates;
     profile!.tutorials = TUTORIAL.parts.slice(0, 3);
-    // (Its end card waits for the answer; the ones before don't.)
+    // (Its end card waits for the answer; the ones before do only for their free crate.)
     let up = "";
     void tutorialFinished("squads").then(() => (up += "squads "));
     const five = tutorialFinished("tower").then(() => (up += `tower, asked ${refreshed.mock.calls.length} `));
     await Promise.resolve();
     await Promise.resolve();
-    expect(up).toBe("squads ");
+    expect(up).toBe(crates ? "" : "squads ");
     await five;
     expect(up).toBe("squads tower, asked 1 ");
     expect(profile!.tutorials).toEqual(TUTORIAL.parts);

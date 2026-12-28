@@ -25,6 +25,7 @@ import * as smudgy from "../src/town/shops/smudgy-art.ts";
 import * as boingo from "../src/town/shops/boingo-art.ts";
 import * as chandy from "../src/town/shops/chandy-art.ts";
 import * as birdie from "../src/town/shops/birdie-art.ts";
+import * as bramble from "../src/town/shops/bramble-art.ts";
 import * as zebra from "../src/town/shops/zebra-art.ts";
 import * as tower from "../src/town/shops/tower-art.ts";
 
@@ -59,6 +60,7 @@ const ARTS: Record<string, Art> = {
   clown: { layout: boingo.SHOP_BOINGO_LAYOUT, n: boingo.SHOP_BOINGO_N },
   chandy: { layout: chandy.SHOP_CHANDY_LAYOUT, n: chandy.SHOP_CHANDY_N },
   birdie: { layout: birdie.SHOP_BIRDIE_ROOM_LAYOUT, n: birdie.SHOP_BIRDIE_ROOM_N },
+  bramble: { layout: bramble.SHOP_BRAMBLE_LAYOUT, n: bramble.SHOP_BRAMBLE_N },
   zebra: { layout: zebra.SHOP_ZEBRA_LAYOUT, floor: zebra.SHOP_ZEBRA_FLOOR, standing: zebra.SHOP_ZEBRA_GUARDS.map((g) => g.square) },
   tower: { layout: tower.SHOP_TOWER_LAYOUT, n: tower.SHOP_TOWER_N },
 };

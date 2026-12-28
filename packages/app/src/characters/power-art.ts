@@ -379,6 +379,11 @@ export const POWER_ANIMS = [
   "hop",
   "wince",
   "hoops",
+  // Bramble's: his wand dipped, a bubble blown, his honey thrown over the board, and the sniff before he goes wild.
+  "dip",
+  "blow",
+  "sweep",
+  "notice",
 ] as const;
 export type PowerAnim = (typeof POWER_ANIMS)[number];
 
@@ -522,6 +527,16 @@ export const POWER_MOMENTS: Record<string, BossPowerMoments> = {
     ultimateHit: { anim: "cheer", effects: ["balloonFly", "balloonLand"] },
     more: { bigCheer: { anim: "bigCheer" }, wince: { anim: "wince" }, hop: { anim: "hop" } },
   },
+  "Bramble": {
+    // A bubble (components/Bramble.tsx): he dips his wand, then blows, and at `release` it leaves the ring.
+    power: { anim: "blow", hit: "release", effects: ["honeyBorn", "honeyFly"] },
+    ultimateWarn: { anim: "check" },
+    // The comb: at `sweep` he throws his jar's honey over the board, and it runs out cell by cell.
+    ultimate: { anim: "sweep", hit: "sweep", effects: ["honeyComb"] },
+    // The bubble landed: a cheer; it popped: a wince. The catch: he sniffs (`notice`) as the net closes round the piece.
+    ultimateHit: { anim: "cheer", effects: ["honeyPop", "honeyLand"] },
+    more: { dip: { anim: "dip" }, wince: { anim: "wince" }, notice: { anim: "notice" } },
+  },
   "Alfil": {
     power: { anim: "tusksCast", hit: "cast" },
     powerHit: { anim: "tusksFuse", hit: "flash" },
@@ -660,6 +675,17 @@ export const EFFECTS: Record<EffectName, Effect> = {
   hoopFly: { ch: EFFECT_SPRITES.hoopFly, covers: "square", loop: "fly", sounds: {} },
   hoopRing: { ch: EFFECT_SPRITES.hoopRing, covers: "strip", start: "land", loop: "burn", end: "out", sounds: { whoosh: "tigerWhoosh", thump: "tigerThump", flame: "tigerFlame", puff: "tigerPoof" } },
   balloonHit: { ch: EFFECT_SPRITES.balloonHit, covers: "square", start: "hitHL", sounds: {} },
+  // Bramble's bubble (the board names its piece's animation): let go of the ring, afloat, popped or landed; his attack's splat.
+  honeyBorn: { ch: EFFECT_SPRITES.honeyBorn, covers: "strip", end: "bornPawn", next: { effect: "honeyFly", anim: "flyPawn" }, sounds: { born: "brambleWobble" } },
+  honeyFly: { ch: EFFECT_SPRITES.honeyFly, covers: "strip", loop: "flyPawn", sounds: { drip: "brambleDrip" } },
+  honeyPop: { ch: EFFECT_SPRITES.honeyPop, covers: "strip", start: "popPawn", sounds: { pop: "bramblePop" } },
+  honeyLand: { ch: EFFECT_SPRITES.honeyLand, covers: "strip", start: "landPawn", sounds: { land: "brambleLanding", run: "brambleRun" } },
+  // His comb, a cell a square under the pieces (all but one drawn quiet: `spread` and `dry` are one sound for the whole of it), the net
+  // as it pulls in, and the lump round the piece caught.
+  honeyComb: { ch: EFFECT_SPRITES.honeyComb, covers: "square", start: "spread15", loop: "hold15", end: "dry15", sounds: { spread: "brambleComb", dry: "brambleDry", wipe: "brambleRun" } },
+  honeyNet: { ch: EFFECT_SPRITES.honeyNet, covers: "board", start: "net33", sounds: { net: "brambleNet" } },
+  honeyLump: { ch: EFFECT_SPRITES.honeyLump, covers: "strip", start: "seal", loop: "held", end: "torn", sounds: { seal: "brambleSplat", torn: "brambleSplat" } },
+  honeyHit: { ch: EFFECT_SPRITES.honeyHit, covers: "square", start: "hitHL", sounds: {} },
   // Folio's (Oct 27): its ink mark and the attack's line under the piece, its paper over a folded one, the crease and the pencil
   // line warning of it, Revision's strike-through, the ink on a king (effects/folio.ts).
   inkMark: { ch: EFFECT_SPRITES.inkMark, covers: "square", start: "blot", loop: "mark", end: "fade", sounds: { ink: "folioScratch" } },
@@ -936,6 +962,11 @@ export function waterItem(square: string, i: number, from: "L" | "R", since: num
 /** Babur's i-th balloon bonking on the king's square (on its head, then a little lower, in turn), from his side, and popping. */
 export function balloonItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
   return { square, name: "balloonHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
+}
+
+/** Bramble's i-th swing of his sticky wand on the king's square (at its head, then a little lower, in turn), from his side. */
+export function honeyItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
+  return { square, name: "honeyHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
 }
 
 /** Folio's i-th flick of ink splashing on the king's square (on its head, then a little lower, in turn), from its side. */

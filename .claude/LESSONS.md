@@ -92,6 +92,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A page left under a layer doesn't draw again when the layer comes up or its answer lands: memoize the part that doesn't change.
   - Read sizes before making animations: a paused animation with a delay (`fill: both`) already holds its first keyframe.
   - An element's CSS is its animation's first frame, or it changes as the animation is made after the first paint.
+- **A beam that stood without its card** (Dec 27, [story](../docs/history/lessons.md#the-beam-that-stood-without-its-card-dec-27-2026)):
+  - Things that only make sense together (a light and what hides its foot) start in the same frame and move by `transform` and `opacity` alone:
+    an animation of `visibility` waits for a busy page while the others go on. Show the group only once all of it is decoded and ready.
 
 ## Measure what's on screen; don't trust a screenshot
 
@@ -827,3 +830,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **What's kept to save time needs a time to go** (Dec 24, [story](../docs/decisions/2026-12-24-long-evening.md)):
   a `WeakMap` keyed by something the module keeps (a boss's frame, a part) never lets go. A boss's drawings go in `drawings()` (`characters/drawn.ts`).
   A wait that may never end is given a way to stop waiting. Check a new store with many different ones on one page (`e2e/long-play.spec.ts`), not one twice.
+- **Not ready yet is greyed, never another way through** (Dec 26, [story](../docs/decisions/2026-12-26-invite-waits-for-the-party.md)):
+  a button that acts on something still connecting waits for it; falling back to "nothing there" did something else. A check of a short moment notes
+  it inside the page from before the tap, and a phone is imitated with its own pixel ratio, set with its size.

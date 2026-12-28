@@ -32,6 +32,12 @@ export function exitFor(m: GameView): MatchExit | null {
 /** A maze's fight left before your first move: who wins it (Santa; a pair's match, `pair`, "Cocoa and Nutmeg"). */
 export const leftMazeFight = (who: string, pair = false) => t(pair ? "match.exitMazePair" : "match.exitMaze", { who });
 
+/** You're out of this match (online, every phase 2 board decided too: everyone's result stands, and the results are on their way. The
+ * scoreboard shows its board players still in until then: phase2Standings). */
+const isOut = (m: Pick<GameView, "serverPaced" | "simul" | "standings">): boolean => !!m.standings().find((s) => s.isYou)?.out || (!!m.serverPaced && !!m.simul?.decided);
+/** Cut from an online 50 v 50: leaving now goes home, and what you earned comes at the match's end (cut-reward.ts). */
+export const cutFromCrowd = (m: Pick<GameView, "serverPaced" | "simul" | "standings" | "settings">): boolean => !!m.serverPaced && m.settings.mode === "crowd" && !m.settings.raid && isOut(m);
+
 /** The confirm's line: what happens if you go now. */
 export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" | "totalPlayers" | "standings" | "simul" | "tower" | "towerParty" | "modeRanked" | "settings" | "fromMaze">, kind: ExitKind): string {
   const online = !!m.serverPaced;
@@ -45,11 +51,9 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
   // your board on, from the phase change on.)
   if (online && m.simul && kind === "resign") return t("match.exitBoardBot");
   if (!online && m.simul?.playing) return kind === "resign" ? t("match.exitBoardLost") : t("match.exitBattleEnds");
-  // (Online, every phase 2 board decided: everyone's result stands, the results on their way. The scoreboard shows its board
-  // players still in until then: phase2Standings.)
-  const out = !!m.standings().find((s) => s.isYou)?.out || (online && !!m.simul?.decided);
   if (kind === "leave") {
-    if (out) return online ? t("match.exitOutHome") : t("match.exitOutSee");
+    if (cutFromCrowd(m)) return t("match.exitOutCrowd");
+    if (isOut(m)) return online ? t("match.exitOutHome") : t("match.exitOutSee");
     // (A token dungeon's fight, on the device or refereed with nobody else in it: left before your first move, it's a loss in the maze.)
     if (m.fromMaze && m.boss) return leftMazeFight(bossIn(m.boss.name));
     if (!online || oneSeat(m)) return t("match.exitHome");

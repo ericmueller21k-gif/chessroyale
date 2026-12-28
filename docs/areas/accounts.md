@@ -271,7 +271,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Residents** (Nov 25; `residents.ts`, [the decision](../decisions/2026-11-25-residents-server.md)): `/api/admin/residents` (an admin, the e2e's
   key, or Access with `RESIDENTS_CLIENT_ID`'s token, or `TEST_ACCOUNTS_CLIENT_ID`'s until PR 3): POST `{name, look?}` makes `<slug>@resident.hunchess`
   (`users.resident` = 1; new: its look and 0-3 common items, op `resident-seed:<ledger id>`) and signs the program in (its live cookie kept, else a
-  new session ending its others); GET reports; POST `/beat` keeps the heartbeat in `meta`. Unlike test accounts they count in search; since Dec 3 they're off the 1 v 1 ladder and its top tiers' counts. Their
+  new session ending its others); GET reports; POST `/beat` keeps the heartbeat in `meta`. With `RESIDENTS_PLAY` "0" (Dec 26) nobody can make one or sign one in, and a session one still has is ended. Unlike test accounts they count in search and on the 1 v 1 ladder. Their
   1 v 1 games are rated for everyone, and the Handbook and the terms say the queue includes computer practice players we run ([ranked.md](ranked.md), "Rules").
 - **Bans** (from [fairplay.md](fairplay.md), "A ban means you can't sign in"; Eric, Nov 13): a banned account can't sign in at all.
   Each sign-in's finish (the emailed code checked, Google's callback, a test account's script) asks `signInBan` before anything is

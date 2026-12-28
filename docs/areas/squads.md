@@ -595,7 +595,7 @@ door's look; every class is `sq-`.
   In that narrow panel the bracket is three equal columns, its cards 11 px, and in the standings' column a Mercenary row is 12 px (who it plays
   11), so nothing in them is cut (Dec 22; `e2e/squads-mercenary.spec.ts`, "who each squad plays…").
 - **A match** (`screens/SquadsMatch.tsx`): the score and round on top, the strip, every board in the lobby as tiny
-  boards (`TinyBoard`, match by match, your squad's ringed, YOU on your board and NEXT on the next board you'll move on (Relay skips a finished one, as the quick jump does: Nov 18); tappable only once
+  boards (`TinyBoard`, match by match, your squad's on a gold tint, YOU on your board and NEXT on the next board you'll move on (Relay skips a finished one, as the quick jump does: Nov 18); tappable only once
   you've moved or locked in: one opens full size with "Back to my board"; a new half that asks something of you brings
   you back), your board full size with « » through its moves (from its own start), and under it both squads' clocks
   with the free seconds counting down between them. The timer bar over the board is your move's deadline (no ticks).
@@ -623,15 +623,17 @@ door's look; every class is `sq-`.
     and nothing else (each pawn memoized), never the whole screen; a clock tick or a move doesn't redraw them.
   - **Relay:** your move shows on your board at once and stays (no snap-back); "Moved · waiting for the half to end".
   - **Relay's match screen** (Eric, Nov 5; docs/decisions/2026-11-05-squads-three-boards.md):
-    - **The tiny boards**: each match's 3 side by side, centered. A finished board isn't grayed: a border and a check
-      mark in the winning squad's color (`wonBy`, `.sq-done`); a drawn one a neutral border and "½".
+    - **The tiny boards**: each match's 3 side by side, centered. A finished board isn't grayed: its border and foot in the winning squad's
+      color with a check mark (`wonBy`, `.sq-done`); a drawn one neutral with "½". Every mark (YOU, NEXT, the check) sits in the board's own foot
+      (`.sq-foot`), never over its squares or a neighbor (Dec 26).
     - **The top line**: the test-only "Next round" a tiny icon hard left (admins and test lobbies), and on a phone (every
       format since Dec 17, so it never pushes Lock in down) Cheat lines a tiny icon beside it (grayed when there's nothing to choose; its lines the arrows on the board).
     - **Under the board** only the move arrows (with the clocks' line) and **the turn order** (`TurnOrderBox`,
       `boardQueue`, `queueLine`, `whenText` in squads-view.ts; Eric's correction): one queue for the board on screen,
       all 8 players in the order they'll move on it, the next there on top (lit while it's their move now), each with
       their squad's color, a badge after the name (a person's 1 v 1 tier emblem and rating, read as they connect,
-      `badgeOf` in squads-do.ts; a bot's 🤖), when they move there ("now", "next", "in 2" … "in 8": `TurnRow.ahead`, from
+      `badgeOf` in squads-do.ts; a bot's 🤖, or a person's seat a bot plays for now: `client.botPlays`, `BotMark`, the same in every
+      list, the "Pick with" line and the picks since Dec 26), when they move there ("now", "next", "in 2" … "in 8": `TurnRow.ahead`, from
       the schedule) and the move they last played (`lastMovesBy`; "—" before their first; a column wide enough for
       "exd8=Q+"; 5.4em at a computer's 14 px); a tap on a row shows that board at the position after it. Whole names, cut with an ellipsis. Your row:
       a bold "You", always whole, "Your turn · play now" while your move there is on, else "next" / "in N". All 8 everywhere (Eric,

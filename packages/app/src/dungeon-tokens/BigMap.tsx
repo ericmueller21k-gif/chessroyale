@@ -118,15 +118,15 @@ export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: numb
   return tile;
 }
 
-/** What a mark on the big map means: its legend. */
-const LEGEND: readonly { label: Key; cls: string }[] = [
+/** What a mark on the big map means: its legend (`tokens`: a mark only where you move by tokens; a maze you run through has none). */
+const LEGEND: readonly { label: Key; cls: string; tokens?: boolean }[] = [
   { label: "dungeon.keyYou", cls: "dt-k-you" },
   { label: "dungeon.keyTrail", cls: "dt-k-trail" },
   { label: "dungeon.keyMinion", cls: "dt-k-minion" },
   { label: "dungeon.keyBeaten", cls: "dt-k-beaten" },
-  { label: "dungeon.keyPresent", cls: "dt-k-present" },
-  { label: "dungeon.keyOpened", cls: "dt-k-opened" },
-  { label: "dungeon.keyPickup", cls: "dt-k-pickup" },
+  { label: "dungeon.keyPresent", cls: "dt-k-present", tokens: true },
+  { label: "dungeon.keyOpened", cls: "dt-k-opened", tokens: true },
+  { label: "dungeon.keyPickup", cls: "dt-k-pickup", tokens: true },
 ];
 
 /** (Tests) How many times the big map was drawn since the page loaded. */
@@ -159,7 +159,7 @@ export function BigMap({ place, run, onClose }: { place: Place; run: Run; onClos
         <canvas ref={cv} data-testid="dt-bigmap" />
       </div>
       <ul class="dt-bigmap-key">
-        {LEGEND.map((k) => (
+        {LEGEND.filter((k) => !k.tokens || !place.run).map((k) => (
           <li key={k.cls}>
             <span class={`dt-k ${k.cls}`} />
             {t(k.label)}

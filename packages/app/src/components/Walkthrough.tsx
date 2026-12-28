@@ -276,7 +276,8 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
       ))}
       <div class={`wt-dock wt-dock-${dock}${moving ? " wt-moving" : ""}`}>
         {!isLast && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
-        <div class="wt-bubble" onClick={(e) => e.stopPropagation()}>
+        {/* (A tap on the box goes on like a tap anywhere else, except on its own controls.) */}
+        <div class={`wt-bubble${isLast ? "" : " wt-goes"}`} onClick={(e) => (e.target as Element).closest("button, a, label, input") && e.stopPropagation()}>
           <div class="wt-text" key={step}>
             <div class={`wt-row${slide.kind === "handbook" || slide.kind === "anywhere" ? " wt-prose" : ""}`}>
               <div class="wt-lead">

@@ -546,6 +546,18 @@
     column-gap: 3px;
     padding-right: 4px;
   }
+  /* (The rating a size smaller and its flame closer, so the top row's flame and four digits stay in the 34 px column, clear of the bank; an
+     average of two digits before the point, "−12.34", a size smaller again in its 36 px. No column moves.) */
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-elo {
+    font-size: 11px;
+  }
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-elo .glyph-fire {
+    font-size: 7px;
+    margin: -0.15em -1.5px;
+  }
+  .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-avg.long {
+    font-size: 10px;
+  }
   /* (The streak's fire on the rank square's corner reaches 4 px into the gap after it (styles.css, .t-pos .streak-fire), so that gap stays
      4 px, the name's cell 1 px further right; and a two-digit rank keeps clear of the fire's left edge in the 28 px square.) */
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .t-name {
@@ -741,11 +753,11 @@
     grid-column: 2;
     grid-row: 2;
     align-self: start;
-    --tb: calc((var(--side-w) - 32px) / 4);
+    --tb: calc((var(--side-w) - 34px) / 4);
   }
   /* (A Relay's twelve: two matches of three a row.) */
   .screen.game.sq-game > .sq-boards:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15, .n16) {
-    --tb: calc((var(--side-w) - 36px) / 6);
+    --tb: calc((var(--side-w) - 40px) / 6);
   }
   .screen.game.sq-game > .sq-panel {
     grid-column: 2;

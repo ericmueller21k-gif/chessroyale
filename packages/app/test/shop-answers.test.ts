@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHAMPION_LINES, SHOP_ITEMS } from "@chessroyale/core";
+import { CHAMPION_LINES, PAGE_TOO_OLD, SHOP_ITEMS, championOdds } from "@chessroyale/core";
 
 /**
  * Shop answers that land in another order than they were asked (Dec 21, #1605's review): a save's late answer changes only what it saved, so
@@ -17,13 +17,13 @@ const me = (id: string, shop: object) => ({ user: { id, name: "P", icon: "", sig
 async function open(loading = false) {
   let arrive = () => {};
   const here = loading ? new Promise<void>((r) => (arrive = r)) : null;
-  const asked: { path: string; body: { item?: string } | null; answer: (shop: object | "fail") => Promise<void> }[] = [];
+  const asked: { path: string; body: { item?: string; champions?: string[] } | null; answer: (shop: object | "fail", status?: number) => Promise<void> }[] = [];
   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
     if (path.startsWith("/api/me")) return (await here, Response.json(me("u", SHOP)));
     if (path.startsWith("/api/auth/logout")) return Response.json(me("next", { ...SHOP, coins: 7, board: null }));
-    return new Promise<Response>((r) => asked.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null, answer: (a) => (r(a === "fail" ? Response.json({ message: "no" }, { status: 400 }) : Response.json(a)), tick()) }));
+    return new Promise<Response>((r) => asked.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null, answer: (a, status = 200) => (r(a === "fail" ? Response.json({ message: "no" }, { status: 400 }) : Response.json(a, { status })), tick()) }));
   });
   vi.resetModules();
   const account = await import("../src/account.ts");
@@ -60,7 +60,7 @@ describe("a save's late answer, after a buy", () => {
       const o = await open();
       const saving = save(o.account);
       const slow = await o.to(path);
-      const buying = o.account.buyRandomChampion();
+      const buying = o.account.buyRandomChampion(["ninja"]);
       await (await o.to("/api/shop/champion")).answer({ shop: AFTER_BUY, bought: BOUGHT });
       expect(await buying).toEqual(BOUGHT);
       // (Read before the buy: its coins and champions are the old ones.)
@@ -72,7 +72,7 @@ describe("a save's late answer, after a buy", () => {
 
 it("a buy's late answer leaves the champion and the board picked meanwhile", async () => {
   const o = await open();
-  const buying = o.account.buyRandomChampion();
+  const buying = o.account.buyRandomChampion(["ninja"]);
   const slow = await o.to("/api/shop/champion");
   const saving = [o.account.wearChampion(ON), o.account.putOnBoard("board-oak")];
   await (await o.to("/api/shop/champion-on")).answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
@@ -127,6 +127,24 @@ it("a champion or a color newer than the open page is bought and yours, with the
   }
 });
 
+it("a champion's buy sends the champions its odds are for; refused as the page is out of date, it says to reload and sends no other", async () => {
+  const o = await open();
+  const { buyChampion, championRoll, reloadLine } = await import("../src/champion-shop/wear.ts");
+  const shown = championOdds([], championRoll()).champions.map((c) => c.id);
+  expect(shown.length).toBeGreaterThan(1);
+  const buying = buyChampion().catch((e: Error) => e.message);
+  const sent = await o.to("/api/shop/champion");
+  expect(sent.body!.champions).toEqual(shown);
+  expect(reloadLine()).toBeNull();
+  await sent.answer({ message: PAGE_TOO_OLD, price: 500 }, 409);
+  expect(await buying).toBe(PAGE_TOO_OLD);
+  expect(reloadLine()).toBe(PAGE_TOO_OLD);
+  await expect(buyChampion()).rejects.toThrow(PAGE_TOO_OLD);
+  await o.tick();
+  expect(o.asked.filter((a) => a.path === "/api/shop/champion")).toEqual([]);
+  expect(o.shop().coins).toBe(1000);
+});
+
 describe("two coin buys at once", () => {
   type Opened = Awaited<ReturnType<typeof open>>;
   const FIRST: [string, string, (a: Opened["account"]) => Promise<unknown>, (shop: object) => object, object][] = [
@@ -138,7 +156,7 @@ describe("two coin buys at once", () => {
   for (const [name, path, buy, answer, got] of FIRST)
     it(`${name}, then a champion: the second waits its turn, and the screen ends with both paid for and both yours`, async () => {
       const o = await open();
-      const both = [buy(o.account), o.account.buyRandomChampion()];
+      const both = [buy(o.account), o.account.buyRandomChampion(["ninja"])];
       const first = await o.to(path);
       expect(o.asked).toEqual([]);
       // (A champion put on while the first is out stays on.)
@@ -154,12 +172,12 @@ describe("two coin buys at once", () => {
 
   it("one refused doesn't stop the next; one still waiting as you sign out is never sent", async () => {
     const o = await open();
-    const [no, yes] = [o.account.buyShopItem("fx-b").catch((e: Error) => e.message), o.account.buyRandomChampion()];
+    const [no, yes] = [o.account.buyShopItem("fx-b").catch((e: Error) => e.message), o.account.buyRandomChampion(["ninja"])];
     await (await o.to("/api/shop/buy")).answer("fail");
     expect(await no).toBe("no");
     await (await o.to("/api/shop/champion")).answer({ shop: AFTER_BUY, bought: BOUGHT });
     await yes;
-    const out = [o.account.buyBoard("board-snow"), o.account.buyRandomChampion()].map((p) => p.catch((e: Error) => e.message));
+    const out = [o.account.buyBoard("board-snow"), o.account.buyRandomChampion(["ninja"])].map((p) => p.catch((e: Error) => e.message));
     const slow = await o.to("/api/shop/buy");
     await o.account.signOut();
     await slow.answer({ ...SHOP, coins: 1 });
@@ -240,11 +258,11 @@ it("a buy that got no answer reads your account again, and that read, late, neve
     await vi.waitFor(() => expect(waiting.map((w) => w.path.split("?")[0])).toContain(path), { timeout: 3000 });
     return waiting.splice(waiting.findIndex((w) => w.path.startsWith(path)), 1)[0]!;
   };
-  const lost = o.account.buyRandomChampion().catch((e: Error) => e.message);
+  const lost = o.account.buyRandomChampion(["ninja"]).catch((e: Error) => e.message);
   for (let i = 0; i < 2; i++) (await next("/api/shop/champion")).answer({ message: "no" }, 500);
   expect(await lost).toBe(o.account.KEY_LOST_LINE);
   const read = await next("/api/me");
-  const buying = o.account.buyRandomChampion();
+  const buying = o.account.buyRandomChampion(["ninja"]);
   (await next("/api/shop/champion")).answer({ shop: AFTER_BUY, bought: BOUGHT });
   await buying;
   // (Read before the buy: dropped, and asked again.)

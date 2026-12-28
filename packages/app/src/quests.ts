@@ -6,6 +6,7 @@ import { account, fetchQuests, mustSignInToPlayOnline, rerollQuestNow, setTestQu
 import { sayWhy } from "./said.ts";
 import { testParams } from "./test-switches.ts";
 import { popupFree, takePopup } from "./first-games.ts";
+import { tutorialsHeld } from "./tutorial/open.ts";
 
 /**
  * Quests on home (Nov 9, phase 3; the server deals and pays them: server/quests.ts): the overlay's data, its once-a-day showing, the
@@ -170,8 +171,8 @@ export function otherNoticeUp(): boolean {
  * Home's quests: fetched as home shows (whenever quests are yours), opened by itself on the day's first visit, at most once per
  * `QUESTS.autoOpenGapHours` (48: Eric, Dec 17), and from the Quests button any time. A game that moved a quest doesn't open it (Dec 17):
  * the button's green dot shows, and the next opening slides each moved quest from its old count to its new one (`from`; Nov 10).
- * `reroll`: today's free reroll (the answer replaces the list). `busy` (queueing, or another notice up; review of #575,
- * m3): as the answer comes in, the overlay doesn't open by itself and the day isn't marked seen, so it stays due until the next
+ * `reroll`: today's free reroll (the answer replaces the list). `busy` (queueing), another notice up (review of #575,
+ * m3), or a window you opened or an invite (`tutorialsHeld`, Dec 26): as the answer comes in, the overlay doesn't open by itself and the day isn't marked seen, so it stays due until the next
  * home visit; inside the gap the same. `manual`: the card is already showing (Chess Town's layer).
  * `wait` (the first-time walkthrough is up; Eric, Dec 8: "it just should take priority"): nothing is decided until it closes, then the
  * overlay opens if it's still due, in the same visit.
@@ -250,7 +251,7 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
       if (due) markQuestsSeen(a);
       setFrom(any ? moved : null);
       rememberShown(user, a);
-    } else if (due && !busy && !otherNoticeUp() && popupFree("quests") && !autoOpenWaits(questsClosedAt(user), Date.now())) {
+    } else if (due && !busy && !tutorialsHeld() && !otherNoticeUp() && popupFree("quests") && !autoOpenWaits(questsClosedAt(user), Date.now())) {
       // (Home's one pop-up a visit, after a first finished game: first-games.ts. Its 48 hours start now too, so it can't open by itself
       // again before then even if it's never closed: left open as you leave home.)
       markQuestsSeen(a);

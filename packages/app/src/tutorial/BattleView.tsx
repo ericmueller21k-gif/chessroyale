@@ -1,8 +1,10 @@
+import { useLayoutEffect } from "preact/hooks";
 import { BoardFoot } from "../board-foot.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
 import { championFile, useBattleChampion } from "../champion-load.ts";
 import { game } from "../lazy-game.ts";
+import { demoMusic, themeKnown } from "../music.ts";
 import type { SoloMatch } from "../solo.ts";
 
 type Screens = NonNullable<Awaited<ReturnType<typeof game.preload>>>;
@@ -17,9 +19,20 @@ export async function loadBattle(): Promise<Screens> {
 const noop = () => undefined;
 const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
-/** A scripted battle (solo-demo.ts) on the game's own screens, in the frame App.tsx gives a battle alone. */
-export function BattleView({ match }: { match: SoloMatch }) {
+/**
+ * A scripted battle (solo-demo.ts) on the game's own screens, in the frame App.tsx gives a battle alone, with its boss's music from his entrance's
+ * end to the battle's (App.tsx `musicBattle`; Eric, Dec 26). `song` is the same for every match the script makes of it.
+ */
+export function BattleView({ match, song }: { match: SoloMatch; song: unknown }) {
   useRedrawOn(match);
+  useLayoutEffect(() => {
+    const p = match.phase;
+    const boss = p.kind === "boss" ? p.boss : match.boss;
+    const floor = match.tower;
+    const theme = floor ? floor.music(themeKnown()) : boss?.id;
+    demoMusic(boss && !boss.result && theme && p.kind !== "results" ? { key: song, boss: theme, live: !(p.kind === "boss" && (p.intro || p.loading)), ...(floor ? { playlist: [theme, ...floor.bosses] } : {}) } : null);
+  });
+  useLayoutEffect(() => () => demoMusic(null), []);
   const ready = useBattleChampion(true);
   const S = screens;
   const p = match.phase;

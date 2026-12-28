@@ -1,0 +1,9 @@
+/* A finished tutorial's free crate (FreeCrate.tsx): the frame its layer is placed by has no box, and the layer is over the tutorial,
+   its top strip too. */
+.free-crate.fd-root {
+  display: contents;
+}
+html.tut-on .cox-layer.crate-opening {
+  top: 0;
+  z-index: 2147482600;
+}

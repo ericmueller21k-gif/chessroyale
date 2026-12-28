@@ -97,7 +97,7 @@ import {
 
 /** Items in no crate yet (Oct 31: the rides; admins have them, and their crate comes later). One by one, never a whole slot. */
 // (Every ride, Nov 1: admins only until their crate comes.)
-const NO_CRATE_YET = ["riding-chirp", "moon-ride", "hollow-bulb", "smudgy-brush", "alfil-howdah", "balloon-pup", "bigboy-buggy", "boingo-pogo", "folio-crane", "ginger-sled", "jefferson-giraffe", "puddles-mower", "sawyer-dozer", "rodeo-bull", "cheetah-shoes", "log-roller", "pen-pony", "birdie-train"];
+const NO_CRATE_YET = ["riding-chirp", "moon-ride", "hollow-bulb", "smudgy-brush", "alfil-howdah", "balloon-pup", "bigboy-buggy", "boingo-pogo", "folio-crane", "ginger-sled", "jefferson-giraffe", "puddles-mower", "sawyer-dozer", "rodeo-bull", "cheetah-shoes", "log-roller", "pen-pony", "birdie-train", "honey-wand"];
 
 const crate = crateDef("winter-1")!;
 const beta = crateDef("beta-001")!;
@@ -625,6 +625,7 @@ describe("rides (Oct 31)", () => {
       ["log-roller", "The Log Roller", "mythic"],
       ["pen-pony", "Pen Pony", "mythic"],
       ["birdie-train", "Birdie's Train", "mythic"],
+      ["honey-wand", "Honey Wand", "mythic"],
       // (Nov 27: the crate riders, no boss's: docs/decisions/2026-11-27-crate-riders.md.)
       ["shopping-cart", "Shopping Cart", "mythic"],
       ["robot-vacuum", "Robo Vac", "mythic"],

@@ -321,14 +321,15 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The Abominable Snowman's side quest (snowman-quest.ts, Dec 21), as Santa's: a win whose golden present waits for a person's look, or
     // waited, and the matches against him started in the last day (snowman-schema.ts). His wall broken, and the present once granted,
-    // are in the ledger and their items.
+    // are in the ledger and their items (the champion it gives is in `champions`; `snowman_champion_shown`: when its opening was watched).
     name: "snowmanQuest",
-    tables: ["snowman_prize_holds", "snowman_matches"],
+    tables: ["snowman_prize_holds", "snowman_matches", "snowman_champion_shown"],
     export: async (sql, u) => ({
       goldenPresentHold: await sql.first("SELECT match_id, held_at, status, decided_at FROM snowman_prize_holds WHERE user_id = ?", u.id),
       snowmanMatches: await all(sql, "SELECT lobby, at AS started_at, over_at FROM snowman_matches WHERE user_id = ? ORDER BY at", u.id),
+      snowmanChampionShown: await sql.first("SELECT shown_at FROM snowman_champion_shown WHERE user_id = ?", u.id),
     }),
-    erase: (u) => [stmt("DELETE FROM snowman_prize_holds WHERE user_id = ?", u.id), stmt("DELETE FROM snowman_matches WHERE user_id = ?", u.id)],
+    erase: (u) => [stmt("DELETE FROM snowman_prize_holds WHERE user_id = ?", u.id), stmt("DELETE FROM snowman_matches WHERE user_id = ?", u.id), stmt("DELETE FROM snowman_champion_shown WHERE user_id = ?", u.id)],
   },
   {
     // The Weekly Cup (events.ts, Dec 3): each event the player signed up for (the name they played under, when they signed up and checked

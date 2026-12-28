@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { Chess } from "chess.js";
 import { KING_ATTACK, LAST_STAND } from "@chessroyale/chess";
 import { BOSS_ROSTER } from "@chessroyale/core";
+import { BRAMBLE_LINES } from "../packages/app/src/characters/bramble-lines.ts";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
 import { BOARD_SEL, asAdmin, test, bossAloneFromHome } from "./helpers.ts";
 import { phase, yourMove } from "./boss-battle.ts";
@@ -111,6 +112,26 @@ test("Hollow's mate: he lashes your king, it topples into the dark, then the res
   await expect(page.getByText(/Hollow wins/)).toBeVisible();
 });
 
+test("Bramble's mate: he drops in and beats your king with his wand, then the result (Dec 28)", { tag: "@phone-only" }, async ({ page }) => {
+  await asAdmin(page);
+  await page.goto("/?debug&clock=60&boss=bramble&mate=1");
+  await page.evaluate(() => ((window as any).__soundLog = []));
+  await bossAloneFromHome(page);
+  const samples = await sample(page);
+  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("results");
+  const s = await samples();
+  const during = s.filter((x) => x.start && x.now >= x.start && x.now < x.start + ATTACK_MS && x.phase === "boss");
+  expect(during.length).toBeGreaterThan(20);
+  expect(s.find((x) => x.phase === "results")!.now).toBeGreaterThanOrEqual(during[0].start + ATTACK_MS);
+  expectEveryLash(during);
+  expect(during.every((x) => x.boss)).toBe(true);
+  expect(during.filter((x) => x.on).every((x) => x.corner === "hidden")).toBe(true);
+  expect(s.some((x) => BRAMBLE_LINES.kingAttack!.includes(x.said)), "one of his three lines").toBe(true);
+  const heard = await page.evaluate(() => ((window as any).__soundLog as string[]).map((n) => n.split(":")[0]));
+  expect(heard).toEqual(expect.arrayContaining(["brambleSwing", "brambleSplat"]));
+  await expect(page.getByText(/Bramble wins/)).toBeVisible();
+});
+
 test("the God King's Last Stand against Hollow: Hollow lashes him, then he falls and you pick again", async ({ page }) => {
   await page.goto("/?debug&clock=60&boss=hollow&laststand=1");
   await bossAloneFromHome(page);
@@ -174,6 +195,8 @@ const ASSAULTS = [
   // (Don Dough, Nov 11: "firing off a bunch of shots with this loaf of bread": ten pops of his roll. Faces our right, as drawn. Admins
   // first, as Timber.)
   { id: "zebra", name: "Don Dough", facesLeft: false, sounds: ["zebraPop"], admin: true },
+  // (Bramble, Dec 28: his sticky wand. Admins first, as Timber.)
+  { id: "bramble", name: "Bramble", facesLeft: true, sounds: ["brambleSwing", "brambleSplat"], admin: true },
 ];
 /** How many squares wide a boss's attack figure is drawn (its kit's: before the shrink near the board's top). */
 const attackWidth = (id: string) => {

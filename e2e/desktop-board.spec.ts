@@ -662,6 +662,44 @@ test("a computer's 50 v 50: the widest numbers and the clock each whole and clea
     if (g.framed) expect(g.steady, `${at}: the numbers' places, whatever they say`).toBe(1);
     expect(Math.abs(g.board - board), `${at}: the board's size (${g.board})`).toBeLessThanOrEqual(1);
   }
+  // The standings' widest row (Dec 26: the top rating's flame and four digits ran 5 px into the bank): every number clear of the next.
+  for (const [w, h] of [[1100, 700], [1366, 768], [1536, 730], [1920, 1080]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(400);
+    const g = await page.evaluate(async () => {
+      const m = (window as any).match;
+      const top = m.runner.leaderboard()[0].id;
+      for (const p of m.runner.state.players) {
+        if (p.id !== top) continue;
+        // (A long run of perfect moves: the top rating, with its flame; 10 in a row.)
+        Object.assign(p, { stageScore: 13.16, stageKept: 25.5, stageRounds: 1, bankMs: 777_000, streak: 12, lossesByStage: [Array(200).fill(0)] });
+      }
+      m.emit();
+      await new Promise((ok) => setTimeout(ok, 1500));
+      const row = document.querySelector<HTMLElement>(`.tower-side .tower-rows .tower-row:has(.t-elo .glyph-fire)`)!;
+      const copy = row.cloneNode(true) as HTMLElement;
+      row.after(copy);
+      copy.querySelector(".t-rank")!.textContent = "34";
+      copy.querySelector(".t-elo")!.lastChild!.textContent = "3400";
+      const ink = (s: string) => {
+        const r = document.createRange();
+        r.selectNodeContents(copy.querySelector(s)!);
+        return r.getBoundingClientRect();
+      };
+      const cells = [".t-pts", ".t-avg", ".t-elo", ".t-bank", ".t-pu"].map((s) => ({ l: ink(s).left, r: ink(s).right }));
+      const rank = ink(".t-rank").right;
+      const fire = copy.querySelector(".t-pos .streak-fire svg")!.getBoundingClientRect().left;
+      const text = copy.innerText.split("\n").filter(Boolean).join(" ");
+      const columns = getComputedStyle(copy).gridTemplateColumns.split(" ").filter((_, i) => i !== 1).join(" ");
+      copy.remove();
+      return { gaps: cells.slice(1).map((c, i) => Math.round((c.l - cells[i]!.r) * 10) / 10), rank: fire - rank, text, columns };
+    });
+    const at = `${w} × ${h}: ${g.text}`;
+    expect(g.text, at).toMatch(/34 12 .*\+13\.16 [-−]12\.34 3400 12:57/);
+    expect(g.columns, `${at}: the number columns, as they were`).toBe("28px 42px 36px 34px 34px 14px");
+    expect(Math.min(...g.gaps), `${at}: each number clear of the next (${g.gaps.join(", ")})`).toBeGreaterThanOrEqual(2);
+    expect(g.rank, `${at}: a two-digit place clear of its fire`).toBeGreaterThanOrEqual(0);
+  }
   await ctx.close();
 });
 

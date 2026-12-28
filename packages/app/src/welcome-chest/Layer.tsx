@@ -1,11 +1,13 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { account, onAccountChange } from "../account.ts";
+import { InventoryLayer } from "../components/PageLayer.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
+import { onMatchStart } from "../tutorial/open.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { chestReloads } from "./unseen.ts";
 
-const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker", "scoresheets"]).screen("ChestPageLayer", "over home");
+const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker", "scoresheets", "champions"]).screen("ChestPageLayer", "over home");
 
 /**
  * The Welcome Chest's page over the app, once asked for (main.tsx; the last end card, the checklist, the Crates tab). On a test server
@@ -13,6 +15,7 @@ const ChestPage = lazyGroup(() => import("./ChestPage.tsx"), ["crates", "locker"
  */
 export function WelcomeChestLayer() {
   const shown = useChestShown();
+  const [locker, setLocker] = useState(false);
   useEffect(() => {
     let used = false;
     const look = () => {
@@ -36,5 +39,12 @@ export function WelcomeChestLayer() {
     back();
     return off;
   }, []);
-  return shown && <ChestPage onClose={() => showChest(false)} />;
+  // (A match found while it's open is what you see. A chest still waits if the server hadn't answered yet; after that its items are in the locker.)
+  useEffect(() => onMatchStart(() => (showChest(false), setLocker(false))), []);
+  return (
+    <>
+      {shown && <ChestPage onClose={() => showChest(false)} onLocker={() => setLocker(true)} />}
+      {locker && <InventoryLayer initial="locker" onClose={() => setLocker(false)} />}
+    </>
+  );
 }

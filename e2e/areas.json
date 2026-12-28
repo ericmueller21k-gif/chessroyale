@@ -180,6 +180,7 @@
     "packages/server/src/test-accounts.ts",
     "packages/server/src/residents.ts",
     "packages/server/src/residents-host.ts",
+    "packages/server/src/residents-host-plan.ts",
     "packages/app/scripts/**",
     "packages/app/stockfish-source/**",
     "packages/app/public/licenses/**",
@@ -241,7 +242,7 @@
     },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
-      "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/dungeon-last-stretch.spec.ts", "e2e/dungeon-santa-arrival.spec.ts", "e2e/dungeon-save.spec.ts"]
+      "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/dungeon-last-stretch.spec.ts", "e2e/dungeon-santa-arrival.spec.ts", "e2e/dungeon-save.spec.ts", "e2e/dungeon-run.spec.ts"]
     },
     "The dungeon's saving (Dec 18, step 4): the server's copy of a run (/api/dungeon/run), the download and deleting": {
       "paths": ["packages/server/src/dungeon.ts"],
@@ -447,6 +448,8 @@
         "packages/app/src/characters/goose*.ts",
         "packages/app/src/characters/bunny*.ts",
         "packages/app/src/characters/baboon*.ts",
+        "packages/app/src/characters/snowman*.ts",
+        "packages/app/src/characters/turtle*.ts",
         "packages/app/src/champion-on.ts",
         "packages/app/src/champion-load.ts",
         "packages/app/public/sounds/god-king/**",
@@ -464,7 +467,7 @@
       ]
     },
     "Opening a champion (Dec 21; docs/areas/god-king.md)": {
-      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts"],
+      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts", "packages/app/src/characters/snowman.ts", "packages/app/src/characters/turtle.ts"],
       "specs": ["e2e/champion-open.spec.ts"]
     },
     "Power tips (docs/decisions/2026-11-24-power-tips.md: a tip replaces its boss's line for that moment, so every tipped boss's spec)": {
@@ -646,6 +649,19 @@
       ],
       "specs": ["e2e/folio.spec.ts", "e2e/king-attack.spec.ts"]
     },
+    "Bramble (bramble)": {
+      "paths": [
+        "packages/chess/src/bosses/bramble.ts",
+        "packages/app/src/characters/bramble*.ts",
+        "packages/app/src/characters/effects/bramble*.ts",
+        "packages/app/src/components/Bramble.tsx",
+        "packages/app/src/bramble-show.ts"
+      ],
+      "specs": ["e2e/bramble.spec.ts", "e2e/king-attack.spec.ts"]
+    },
+    "Bramble's Honey Tree (Dec 28: the hollow tree on Meadow Street, the room inside it, the bee, his challenge, his ride and token)": {
+      "paths": ["packages/app/src/town/houses/bramble.ts", "packages/app/src/town/houses/honey-kit.ts", "packages/app/src/town/shops/bramble-*.ts", "packages/app/src/town/shops/intros/bramble.ts", "packages/app/src/characters/sidekicks/bramblebee.ts", "packages/app/src/town/sidekicks/bramblebee.png", "packages/app/src/town/shops/boss-crates/bramble.png", "packages/app/src/components/rides/honey-wand.tsx", "packages/app/src/components/tokens/token-bramble.ts", "packages/app/public/sounds/rides/honey-wand.wav"],
+      "specs": ["e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts"]    },
     "The circus tiger (tiger)": {
       "paths": [
         "packages/chess/src/bosses/tiger.ts",
@@ -809,6 +825,7 @@
         "packages/app/src/wake-lock.ts",
         "packages/app/src/screens/Home.tsx",
         "packages/app/src/first-games.ts",
+        "packages/app/src/cut-reward.ts",
         "packages/app/src/components/BotLevelBox.tsx",
         "packages/app/src/components/Walkthrough.tsx",
         "packages/app/src/components/SpotLight.tsx",
@@ -1087,9 +1104,9 @@
       ],
       "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
     },
-    "The Welcome Chest (Dec 23): its page and opening, and the locker walk after it": {
-      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/server/src/welcome-chest.ts"],
-      "specs": ["e2e/welcome-chest.spec.ts"]
+    "The Welcome Chest (Dec 23): its page and opening, and the tutorials' free crates with the locker walk": {
+      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/app/src/champion-tab/OddsPop.tsx", "packages/app/src/champion-tab/odds-pop.css", "packages/app/src/champion-shop/ChampionGot.tsx", "packages/app/src/champion-open/**", "packages/server/src/welcome-chest.ts", "packages/server/src/tutorial-crate.ts"],
+      "specs": ["e2e/welcome-chest.spec.ts", "e2e/tutorial-crates.spec.ts"]
     },
     "the shop, crates and icons": {
       "paths": [
@@ -1281,7 +1298,7 @@
       "paths": [
         "packages/app/src/dungeon/holiday/abominable-snowman*",
         "packages/app/src/dungeon/holiday/SnowmanPowers.tsx",
-        "packages/app/src/dungeon/holiday/SnowmanTimeUp.tsx",
+        "packages/app/src/dungeon/holiday/SnowmanTimeUp.tsx", "packages/app/src/dungeon/holiday/SnowmanWon.tsx",
         "packages/app/src/dungeon/holiday/snowman-net.ts",
         "packages/chess/src/bosses/snowman.ts",
         "scripts/bake-dungeon-snowman.ts"

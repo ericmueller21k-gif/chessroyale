@@ -29,6 +29,7 @@ import { dashSound, type DashSound } from "./characters/dash-sounds.ts";
 import { zebraSound, type ZebraSound } from "./characters/zebra-sounds.ts";
 import { chandySound, type ChandySound } from "./characters/chandy-sounds.ts";
 import { birdieSound, type BirdieSound } from "./characters/birdie-sounds.ts";
+import { brambleSound, type BrambleSound } from "./characters/bramble-sounds.ts";
 import { strangerSound, type StrangerSound } from "./characters/stranger-sounds.ts";
 import { santaSound, type SantaSound } from "./dungeon/holiday/santa-sounds.ts";
 import { clawSound, type ClawSound } from "./claw/sounds.ts";
@@ -565,6 +566,7 @@ const dashBoss = (name: DashSound) => (t: number) => buffer(dashSound(name, ctx!
 const zebraBoss = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, ctx!.sampleRate), t);
 const chandyBoss = (name: ChandySound) => (t: number) => buffer(chandySound(name, ctx!.sampleRate), t);
 const birdieBoss = (name: BirdieSound) => (t: number) => buffer(birdieSound(name, ctx!.sampleRate), t);
+const brambleBoss = (name: BrambleSound) => (t: number) => buffer(brambleSound(name, ctx!.sampleRate), t);
 const strangerBoss = (name: StrangerSound) => (t: number) => buffer(strangerSound(name, ctx!.sampleRate), t);
 const santaBoss = (name: SantaSound) => (t: number) => buffer(santaSound(name, ctx!.sampleRate), t);
 const zebraRoom = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, ctx!.sampleRate), t);
@@ -1249,6 +1251,37 @@ export type SoundName =
   | "birdieSmash"
   | "birdieWhoosh"
   | "birdieClank"
+  // Bramble, the honey bear (a raid boss): synthesized, see characters/bramble-sounds.ts.
+  | "brambleGrowl"
+  | "brambleSniff"
+  | "brambleHuff"
+  | "brambleHurt"
+  | "brambleHum"
+  | "brambleStep"
+  | "brambleThud"
+  | "brambleSlosh"
+  | "brambleSwing"
+  | "brambleSplat"
+  | "brambleSpill"
+  | "brambleDip"
+  | "brambleStretch"
+  | "brambleInhale"
+  | "brambleBlow"
+  | "brambleRelease"
+  | "brambleWobble"
+  | "brambleDrip"
+  | "bramblePop"
+  | "brambleLanding"
+  | "brambleRun"
+  | "brambleSweep"
+  | "brambleComb"
+  | "brambleNet"
+  | "brambleWild"
+  | "brambleGallop"
+  | "brambleRoar"
+  | "brambleCrunch"
+  | "brambleLick"
+  | "brambleDry"
   // Puddles, the hippo gardener (a raid boss): synthesized, see characters/gardener-sounds.ts.
   | "gardenerGrunt"
   | "gardenerBellow"
@@ -1767,6 +1800,36 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   birdieSmash: birdieBoss("smash"),
   birdieWhoosh: birdieBoss("whoosh"),
   birdieClank: birdieBoss("clank"),
+  brambleGrowl: brambleBoss("growl"),
+  brambleSniff: brambleBoss("sniff"),
+  brambleHuff: brambleBoss("huff"),
+  brambleHurt: brambleBoss("hurt"),
+  brambleHum: brambleBoss("hum"),
+  brambleStep: brambleBoss("step"),
+  brambleThud: brambleBoss("thud"),
+  brambleSlosh: brambleBoss("slosh"),
+  brambleSwing: brambleBoss("swing"),
+  brambleSplat: brambleBoss("splat"),
+  brambleSpill: brambleBoss("spill"),
+  brambleDip: brambleBoss("dip"),
+  brambleStretch: brambleBoss("stretch"),
+  brambleInhale: brambleBoss("inhale"),
+  brambleBlow: brambleBoss("blow"),
+  brambleRelease: brambleBoss("release"),
+  brambleWobble: brambleBoss("wobble"),
+  brambleDrip: brambleBoss("drip"),
+  bramblePop: brambleBoss("pop"),
+  brambleLanding: brambleBoss("landing"),
+  brambleRun: brambleBoss("run"),
+  brambleSweep: brambleBoss("sweep"),
+  brambleComb: brambleBoss("comb"),
+  brambleNet: brambleBoss("net"),
+  brambleWild: brambleBoss("wild"),
+  brambleGallop: brambleBoss("gallop"),
+  brambleRoar: brambleBoss("roar"),
+  brambleCrunch: brambleBoss("crunch"),
+  brambleLick: brambleBoss("lick"),
+  brambleDry: brambleBoss("dry"),
   chandyBeam: chandyBoss("beam"),
   chandyCrack: chandyBoss("crack"),
   chandyCrackle: chandyBoss("crackle"),
@@ -2191,6 +2254,36 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   birdieSmash: [["birdie", "smash"]],
   birdieWhoosh: [["birdie", "whoosh"]],
   birdieClank: [["birdie", "clank"]],
+  brambleGrowl: [["bramble", "growl"]],
+  brambleSniff: [["bramble", "sniff"]],
+  brambleHuff: [["bramble", "huff"]],
+  brambleHurt: [["bramble", "hurt"]],
+  brambleHum: [["bramble", "hum"]],
+  brambleStep: [["bramble", "step"]],
+  brambleThud: [["bramble", "thud"]],
+  brambleSlosh: [["bramble", "slosh"]],
+  brambleSwing: [["bramble", "swing"]],
+  brambleSplat: [["bramble", "splat"]],
+  brambleSpill: [["bramble", "spill"]],
+  brambleDip: [["bramble", "dip"]],
+  brambleStretch: [["bramble", "stretch"]],
+  brambleInhale: [["bramble", "inhale"]],
+  brambleBlow: [["bramble", "blow"]],
+  brambleRelease: [["bramble", "release"]],
+  brambleWobble: [["bramble", "wobble"]],
+  brambleDrip: [["bramble", "drip"]],
+  bramblePop: [["bramble", "pop"]],
+  brambleLanding: [["bramble", "landing"]],
+  brambleRun: [["bramble", "run"]],
+  brambleSweep: [["bramble", "sweep"]],
+  brambleComb: [["bramble", "comb"]],
+  brambleNet: [["bramble", "net"]],
+  brambleWild: [["bramble", "wild"]],
+  brambleGallop: [["bramble", "gallop"]],
+  brambleRoar: [["bramble", "roar"]],
+  brambleCrunch: [["bramble", "crunch"]],
+  brambleLick: [["bramble", "lick"]],
+  brambleDry: [["bramble", "dry"]],
   chandyBeam: [["chandy", "beam"]],
   chandyCrack: [["chandy", "crack"]],
   chandyCrackle: [["chandy", "crackle"]],
@@ -2458,12 +2551,14 @@ export function warmChampionOpen(names: readonly string[], id: ChampionId, capMs
  * Resolves once the opening's first sounds (the whirr, the flaps, the rest) are made, or after `capMs` (a slow worker), whichever is
  * first; at once without sound. The strip waits on it with the server's answer, so none of them is made on its frames.
  */
-export function crateSoundsReady(capMs: number): Promise<void> {
+export function crateSoundsReady(capMs: number, bonus = false): Promise<void> {
   const t0 = nowMs();
+  const all: BossSound[] = CRATE_SOUNDS.map((n) => ["crate", n]);
+  if (bonus) all.push(["godKing", "start"]);
   return new Promise((done) => {
     const look = () => {
       const c = ctx;
-      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || CRATE_SOUNDS.every((n) => cached(["crate", n], c.sampleRate))) done();
+      if (!c || muted || c.state !== "running" || nowMs() - t0 >= capMs || all.every((s) => cached(s, c.sampleRate))) done();
       else setTimeout(look, 40);
     };
     look();

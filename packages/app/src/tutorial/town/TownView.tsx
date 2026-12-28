@@ -88,7 +88,7 @@ export function TownView({ demo: d }: { demo: TownDemo }) {
           <Room
             room={d.room.room}
             youArt={() => scene?.pawn.art ?? null}
-            youRider={() => null}
+            youRider={() => scene?.pawn.rider ?? null}
             youName={() => d.ctx.you.name}
             onZoom={() => {}}
             onOut={() => {}}

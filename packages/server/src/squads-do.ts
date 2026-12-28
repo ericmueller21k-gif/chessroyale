@@ -24,7 +24,7 @@ import { serverJudgeAt } from "./engine.ts";
 import { countCall } from "./ops.ts";
 import { LiveReporter } from "./live.ts";
 import { liveHub } from "./live-hub.ts";
-import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
+import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsRefused } from "./kill-switches.ts";
 import { TOWER_LINES, commitPartyFloor, preparePartyFloor, towerUnlocks, type LobbyGone, type PartyFloorPrep, type PartyRefusal } from "./tower.ts";
 import { partyOpenText } from "./town-chat.ts";
 import { chatRoomOf, townPartyPoster } from "./town-chat-api.ts";
@@ -516,9 +516,9 @@ export class SquadsLobby extends DurableObject<Env> {
     }
     if (!msg || typeof msg !== "object" || typeof msg.t !== "string") return;
     const attached = (ws.deserializeAttachment() as Attached | null) ?? {};
-    // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs closes
+    // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts): a resident's hello is refused, and any other message of theirs closes
     // their socket (their seat goes on as anyone's who leaves).
-    if (attached.resident && residentsPaused(this.env))
+    if (attached.resident && residentsRefused(this.env))
       return refuseResident(ws, attached, (id) => this.socketsOf(id), async (id) => {
         const core = this.core();
         core.disconnect(id);
@@ -745,8 +745,8 @@ export class SquadsParty extends DurableObject<Env> {
     }
     if (!msg || typeof msg !== "object" || typeof msg.t !== "string") return;
     const attached = (ws.deserializeAttachment() as Attached | null) ?? {};
-    // The residents' kill switch (PAUSE_RESIDENTS; residents.ts), as the lobby's above.
-    if (attached.resident && residentsPaused(this.env))
+    // The residents' switches (PAUSE_RESIDENTS, or RESIDENTS_PLAY "0"; residents.ts), as the lobby's above.
+    if (attached.resident && residentsRefused(this.env))
       return refuseResident(ws, attached, (id) => this.socketsOf(id), async (id) => {
         const core = this.core();
         core.disconnect(id);

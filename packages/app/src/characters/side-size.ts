@@ -82,6 +82,8 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   timber: [38, 84, 46, 4],
   dash: [39, 95, 28, 4],
   zebra: [33, 96, 51, 2],
+  // (Bramble: his wand out toward the board. The honey his jar spills as he's beaten lies over it: OVER_BOARD.)
+  bramble: [50, 95, 28, 3],
   recluse: [30, 135, 30, 2],
   // (Chandy at rest: his frames with the rifle held level, aiming and firing, lie over the board: OVER_BOARD.)
   chandy: [57, 117, 43, 3],
@@ -125,6 +127,7 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   timber: [44, 47],
   dash: [39, 64],
   zebra: [33, 58],
+  bramble: [73, 35],
   recluse: [31, 30],
   chandy: [57, 98],
   birdie: [37, 36],
@@ -140,10 +143,10 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
 
 /**
  * Animations whose drawing lies over the board on a computer, left out of a boss's SIDE_REACH (his room is his rest's): Chandy's level
- * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself; Santa's pose at the reins (Dec 18), drawn only in his sleigh on the board. Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
+ * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself; Santa's pose at the reins (Dec 18), drawn only in his sleigh on the board; Bramble's jar spilled as he's beaten (Dec 28). Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
  * whole in the window.
  */
-export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/, santa: /^drive$/ };
+export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/, santa: /^drive$/, bramble: /^defeat$/ };
 /** Scenes a boss plays only on the board, never in the phone's bar, so they don't size or place his bar (test/bar-fit.ts): the Stranger's Soul Blade (Dec 14); Santa's pose at the reins, drawn only in his sleigh (Dec 18). */
 export const BOARD_SCENES: Readonly<Record<string, RegExp>> = { stranger: /^soul[A-Z]\w*$/, santa: /^drive$/ };
 /** The God King's the same (characters/god-king.ts: his frame 108 × 104, his feet at 64, 99), measured by the same test. */

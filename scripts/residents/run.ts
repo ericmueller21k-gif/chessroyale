@@ -24,12 +24,21 @@
  *   --force              start even though another program sent a heartbeat moments ago (two at once sign each other's residents
  *                        out, so without it the program won't start: stop the other first; DEPLOY.md, "Residents")
  *
+ * Residents play, or the host only checks (wrangler.jsonc `RESIDENTS_PLAY`): read from the server at the start (`play` in the residents'
+ * route's answer). "0": no account is made or signed in, nobody queues, the residents' own Maia never loads, and only fair play's check
+ * loops run (judge.ts, human.ts with the deep check, replay.ts), with the heartbeat (`play: false`). Switched to "0" while residents
+ * play, the server refuses them all as in a pause: the program ends their games and exits, and the host's next start only checks. The
+ * other way, the heartbeat's answer says they play again (at most RESIDENTS.beatSeconds later) and a program that only checks exits with
+ * 75, so the host starts it over and it plays. (Not left to the new version alone: a program already on that commit, started while the
+ * old server was still live, sees no new version.)
+ *
  * Stopping: SIGTERM or Ctrl-C stops every resident cleanly (out of the queue, a game in progress resigned), sends a last heartbeat
  * and exits; a second one exits at once. The kill switch PAUSE_RESIDENTS is the server's: while it's on the program won't start, and
  * when it comes on (any answer "Residents are paused.", or a socket refused and the route saying so) every resident stops and the
  * program exits.
  *
- * Exit codes (lifecycle.ts; the host's start.sh acts on them): 0 stopped, 75 a new version is live and its games are done, 78 Access
+ * Exit codes (lifecycle.ts; the host's start.sh acts on them): 0 stopped, 75 a new version is live and its games are done (or residents
+ * play again), 78 Access
  * turned the service token away (at the start or later), 1 anything else (another program playing, Maia, no answer, …).
  *
  * Logs: one line per event on stdout (never a cookie or token), and a summary every RESIDENTS.summaryMinutes.
@@ -39,7 +48,7 @@ import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { RESIDENTS, mulberry32 } from "@chessroyale/core";
 import { AccessRefused, Api, CookieJar, isPausedAnswer, targetFrom, type Answer, type Target } from "./client.ts";
-import { humanLoop, humanStats } from "./human.ts";
+import { deepStats, humanLoop, humanStats } from "./human.ts";
 import { judgeLoop, judgeLoops, judgeStats } from "./judge.ts";
 import { replayLoop, replayStats } from "./replay.ts";
 import { MoveSource } from "./engine.ts";
@@ -127,10 +136,14 @@ const admin = new Api(target!, new CookieJar());
 
 /** Whether the residents' route's answer says residents are paused (null: no answer). */
 const pausedIn = (r: Answer): boolean | null => (isPausedAnswer(r) ? true : r.status === 200 && typeof r.body?.paused === "boolean" ? r.body.paused : null);
-/** The residents' route: whether residents are paused (null: no answer). */
-async function pausedNow(): Promise<boolean | null> {
-  return pausedIn(await admin.request("GET", "/api/admin/residents", { admin: true }));
+/** The residents' route: whether residents are refused now, paused or no longer playing (RESIDENTS_PLAY "0"). */
+async function refusedNow(): Promise<boolean> {
+  const r = await admin.request("GET", "/api/admin/residents", { admin: true });
+  return pausedIn(r) === true || (play && r.status === 200 && r.body?.play === false);
 }
+
+/** Residents play (the server's RESIDENTS_PLAY, read at the start); false: only the check loops run. */
+let play = true;
 
 let checkingPause = false;
 const world: World = {
@@ -147,11 +160,11 @@ const world: World = {
     if (stopping || checkingPause) return;
     checkingPause = true;
     // (Any answer "Residents are paused." is the switch; a refused socket is checked with the route first.)
-    void pausedNow()
+    void refusedNow()
       .then((p) => {
         if (p || /^(GET|POST|PATCH|DELETE) /.test(how)) {
           pausedSeen = true;
-          log(`the server paused the residents (seen on ${how}): stopping everyone`);
+          log(`the server refuses the residents, paused or no longer playing (seen on ${how}): stopping everyone`);
           void shutdown("paused", 0);
         }
       })
@@ -162,7 +175,8 @@ const world: World = {
 };
 world.engine.onNote = (l) => log(l);
 
-const residents = profiles!.map((p) => new Resident(p, world));
+/** Every resident (none when they don't play). */
+let residents: Resident[] = [];
 
 let shuttingDown: Promise<void> | null = null;
 function shutdown(why: string, code: number): Promise<void> {
@@ -174,7 +188,8 @@ function shutdown(why: string, code: number): Promise<void> {
     log(`stopping (${why})`);
     if (pausedSeen) for (const r of residents) r.pausedNow();
     await Promise.race([Promise.all(residents.map((r) => r.stopNow())), new Promise((r) => setTimeout(r, 15_000))]);
-    if (!pausedSeen) await beat(true).catch(() => undefined);
+    // (Paused, the server refuses it. No longer playing, it says this program is gone, so the next one starts at once and checks.)
+    await beat(true).catch(() => undefined);
     log(summary());
     world.engine.close();
     process.exit(code);
@@ -234,9 +249,11 @@ async function beat(last = false): Promise<void> {
     stopped: last,
     at: Date.now(),
     startedAt: t0,
+    // (Residents play, or this program only checks games: the health view says which.)
+    play,
     accounts: residents.length,
     signedIn: world.residentIds.size,
-    targetOnline,
+    targetOnline: play ? targetOnline : 0,
     flat,
     modes,
     online: residents.length - c.offline,
@@ -248,11 +265,14 @@ async function beat(last = false): Promise<void> {
     judged: { games: judgeStats.games, plies: judgeStats.plies, msPerPly: judgeStats.plies ? Math.round(judgeStats.ms / judgeStats.plies) : null },
     // (The human-move check's pricing: human.ts.)
     priced: { sides: humanStats.sides, plies: humanStats.plies, msPerPly: humanStats.plies ? Math.round(humanStats.ms / humanStats.plies) : null },
+    // (The deep check: deep-check.ts.)
+    deepRead: { sides: deepStats.sides, plies: deepStats.plies, msPerPly: deepStats.plies ? Math.round(deepStats.ms / deepStats.plies) : null },
     // (The judges' checks replayed after the day's were spent: replay.ts.)
     replayed: { jobs: replayStats.jobs, searches: replayStats.searches, msPerJob: replayStats.jobs ? Math.round(replayStats.ms / replayStats.jobs) : null },
     sessions: s.sessions,
     errors: s.errors,
-    maia: world.engine.ready(),
+    // (The residents' own Maia; the checks' is human.ts's, started on its first job.)
+    maia: play ? world.engine.ready() : null,
     queueGate: { waiting: world.gate.waiting, inLine: world.gate.queued },
     // (Where it runs from: the host's commit of main, the live version it follows, and whether it's winding down for a new one.)
     commit: own,
@@ -261,7 +281,9 @@ async function beat(last = false): Promise<void> {
   const r = await admin.request("POST", "/api/admin/residents/beat", { admin: true, body });
   if (isPausedAnswer(r)) return world.paused("POST /api/admin/residents/beat");
   if (r.status === 200) lastBeatOk = Date.now();
-  else world.stats.error(`beat-${r.status}`);
+  // (Turned back on while this program only checks: start over, as it reads the switch only at its start.)
+  if (r.status === 200 && !play && !last && r.body?.play === true) return void shutdown("residents play again (RESIDENTS_PLAY)", NEW_VERSION_EXIT);
+  if (r.status !== 200) world.stats.error(`beat-${r.status}`);
 }
 
 function summary(): string {
@@ -272,10 +294,14 @@ function summary(): string {
   const errs = Object.entries(s.errors)
     .map(([k, n]) => `${k} ${n}`)
     .join(", ");
+  const checks = `  checks: ${judgeStats.games} games judged, ${humanStats.sides} sides priced, ${deepStats.sides} read deep, ${replayStats.jobs} replayed`;
+  const beatAgo = lastBeatOk ? `${Math.round((Date.now() - lastBeatOk) / 1000)} s ago` : "never";
+  if (!play) return [`summary after ${Math.round((Date.now() - t0) / 60_000)} min: only checking games, last heartbeat ${beatAgo}`, checks, `  errors: ${errs || "none"}`].join("\n");
   return [
     `summary after ${Math.round((Date.now() - t0) / 60_000)} min: ${residents.length - c.offline} online (home ${c.home}, queue ${c.queue}, game ${c.game}), target ${targetOnline}${flat ? " flat" : ""}`,
     `  games: ${g.started} started, ${g.over} over (${g.wins} won, ${g.losses} lost, ${g.draws} drawn, ${g.aborted} aborted), ${g.vsPeople} against people, ${g.left} walked away, ${g.gone} gone, ${g.failed} failed`,
-    `  moves ${s.moves} (${s.fallbackMoves} not Maia's), queue waits ${waits.n ? `median ${Math.round(waits.medianMs! / 1000)} s, max ${Math.round(waits.maxMs! / 1000)} s over ${waits.n}` : "none"}, maia ${world.engine.ready() ? "ready" : "DOWN"}, last heartbeat ${lastBeatOk ? `${Math.round((Date.now() - lastBeatOk) / 1000)} s ago` : "never"}`,
+    `  moves ${s.moves} (${s.fallbackMoves} not Maia's), queue waits ${waits.n ? `median ${Math.round(waits.medianMs! / 1000)} s, max ${Math.round(waits.maxMs! / 1000)} s over ${waits.n}` : "none"}, maia ${world.engine.ready() ? "ready" : "DOWN"}, last heartbeat ${beatAgo}`,
+    checks,
     `  errors: ${errs || "none"}`,
   ].join("\n");
 }
@@ -287,6 +313,8 @@ try {
   const p = pausedIn(r);
   if (p === null) fail("the residents' route didn't answer (not deployed there yet, or this caller isn't let in: the Access token / E2E_SQL_KEY).");
   if (p) fail("residents are paused on the server (PAUSE_RESIDENTS): not starting.");
+  // (A server from before RESIDENTS_PLAY says nothing: they play.)
+  play = r.body?.play !== false;
   // (Two programs at once sign each other's residents out, every sign-in ending the account's other sessions: one at a time.)
   const other = otherProgram(r.body?.beat, Date.now(), RESIDENTS.beatSeconds);
   if (other && !force) fail(`another residents program is playing (${other}; if it's this host's own last run, stopped without its last beat, this passes in about 2 minutes): stop it first (the host: RESIDENTS_HOST_ON "0", or PAUSE_RESIDENTS; DEPLOY.md, "Residents"), or start with --force.`);
@@ -295,19 +323,21 @@ try {
   if (e instanceof AccessRefused) fail(e.message, ACCESS_REFUSED_EXIT);
   fail(`couldn't reach ${target!.origin}: ${String(e)}`);
 }
+if (play) residents = profiles!.map((p) => new Resident(p, world));
 // (A first heartbeat at once, so a program starting from now on sees this one, during Maia's load and the sign-ins too.)
 await beat().catch(() => undefined);
-log(`residents: ${residents.length} accounts, about ${targetOnline} online${flat ? " (flat)" : ""}, ${hours ? `for ${hours} h` : "until stopped"}, modes ${modes.join(",")}, at ${target!.origin}, instance ${instance}`);
+if (!play) log(`only checking games (RESIDENTS_PLAY is 0 on the server): no resident signs in, ${hours ? `for ${hours} h` : "until stopped"}, at ${target!.origin}, instance ${instance}`);
+else log(`residents: ${residents.length} accounts, about ${targetOnline} online${flat ? " (flat)" : ""}, ${hours ? `for ${hours} h` : "until stopped"}, modes ${modes.join(",")}, at ${target!.origin}, instance ${instance}`);
 if (follow) {
   const live = await liveVersion().catch(() => null);
   startVersion = firstVersion(live, own);
   log(`following deploys: the live version is ${live ?? `unknown${own ? ` (counted as this program's own, ${own})` : " (read again in a moment)"}`}${own ? `, this program is ${own}` : ""}`);
 }
 
-if (!(await world.engine.start())) fail("Maia didn't load: residents play Maia's moves, so not starting (packages/maia-worker: npm run build -w maia-worker?).");
+if (play && !(await world.engine.start())) fail("Maia didn't load: residents play Maia's moves, so not starting (packages/maia-worker: npm run build -w maia-worker?).");
 
 // Every account made (or found) and signed in, four at a time.
-{
+if (play) {
   let next = 0;
   let made = 0;
   const failures: string[] = [];
@@ -374,6 +404,8 @@ while (!stopping) {
       await shutdown(`a new version is live (${drain.to}), ${over === "finished" ? "every game finished" : `${RESIDENTS.host.drainMinutes} min are up`}`, NEW_VERSION_EXIT);
       break;
     }
+  } else if (!play) {
+    // (The check loops run by themselves.)
   } else if (flat) {
     for (const r of residents.slice(0, targetOnline)) if (r.id && !r.busy && r.lockedUntil <= now) r.startSession(endAt === Infinity ? now + 365 * 86_400_000 : endAt);
   } else {

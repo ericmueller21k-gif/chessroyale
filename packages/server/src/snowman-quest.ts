@@ -1,6 +1,7 @@
-import { SNOWMAN_MATCH, SNOWMAN_PRIZE, WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, pickWallTokens, pickableBossCrates, snowmanClockSeconds, snowmanMatchSettings, wallCost, wallHave } from "@chessroyale/core";
+import { SNOWMAN_MATCH, SNOWMAN_PRIZE, WALL_NOT_BROKEN, WALL_SHORT, WALL_SIGN_IN, pickWallTokens, pickableBossCrates, snowmanClockSeconds, snowmanMatchSettings, championOfAsset, rollChampion, wallCost, wallHave, type ChampionCopy } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
-import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, opKeys } from "./ledger.ts";
+import { championsOf } from "./champions-schema.ts";
+import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, opKeys, type LedgerAccount, type OpKey, type Leg } from "./ledger.ts";
 import { serverRandom } from "./boss-tokens.ts";
 import { prizeOf, settleWin, startRefereedMatch, type PrizeKind, type RefereedMatch, type SantaFair, type SantaLimits, type SantaLobbyMaker } from "./santa-match.ts";
 
@@ -19,8 +20,8 @@ import { prizeOf, settleWin, startRefereedMatch, type PrizeKind, type RefereedMa
  *   never stops), refused until the account's wall is broken. The lobby referees it as Santa's (lobby.ts, "A refereed match") and keeps
  *   his clock by its own (lobby.ts, "The battle's one clock").
  * - **The golden present behind him** (settleSnowmanWin, from the lobby's result writer): a refereed, clean win grants one boss crate of
- *   every live boss (core SNOWMAN_PRIZE, pickableBossCrates), once per account ever; a flagged win holds it for a person, as Santa's
- *   crate is held (santa-match.ts settleWin, `snowman_prize_holds`).
+ *   every live boss (core SNOWMAN_PRIZE, pickableBossCrates) and him as a champion in a random color (Eric, Dec 27), all in one ledger op,
+ *   once per account ever; a flagged win holds it all for a person, as Santa's crate is held (santa-match.ts settleWin, `snowman_prize_holds`).
  */
 
 /** The fair-play case log's `by` for a golden present held (an automatic source: fairplay.ts AUTOMATIC; santa-match.ts PRIZE_SOURCES). */
@@ -115,19 +116,82 @@ export async function breakWallResponse(sql: Sql | null, userId: string | undefi
 /** The golden present's boss crates' row ids for a match: unique, and naming the match, so a retried grant says which match won it. */
 const presentRow = (matchId: string, slot: string) => `golden:${matchId}:${slot}`;
 
+/** How often a grant rolls his color again when another grant at the same moment gave the account the one it rolled. */
+const CHAMPION_TRIES = 5;
+
 /**
- * Grants the golden present for `matchId`: one boss crate of every live boss (SNOWMAN_PRIZE.cratesPerBoss each), unopened, in one ledger
- * op keyed by the account alone, so once ever. `granted`: this match won it (a retry of its save answers true again), false: the
- * account had it from another match, or has no ledger account.
+ * One op that gives him as a champion after `legs`: in a random color by the free capsule's own roll (core rollChampion, `random` the
+ * server's), never one the account has, and never tradeable. With all his colors owned already, `legs` alone.
  */
-export async function grantGoldenPresent(sql: Sql, userId: string, matchId: string, now: number): Promise<{ granted: boolean }> {
+async function applyWithHim(sql: Sql, me: LedgerAccount, key: OpKey, reason: string, legs: readonly Leg[], now: number, random: () => number): Promise<"applied" | "replay" | "refused"> {
+  for (let i = 0; i < CHAMPION_TRIES; i++) {
+    const him = rollChampion(random, (await championsOf(sql, me.user)).owned, [SNOWMAN_PRIZE.champion]);
+    if (!him && !legs.length) return "refused";
+    const done = await applyOp(sql, me, {
+      id: keyFor(key, me),
+      reason,
+      now,
+      legs: [...legs, ...(him ? [leg.champion(me.user, { ...him, noTrade: true }, now)] : [])],
+      ...(him ? { when: cond("NOT EXISTS (SELECT 1 FROM champions WHERE user_id = ? AND champion = ? AND chroma = ?)", me.user, him.champion, him.chroma) } : {}),
+    });
+    if (done !== "refused") return done;
+  }
+  return "refused";
+}
+/** The champion the op `id` gave, as stored (null: none). */
+async function championBy(sql: Sql, id: string): Promise<ChampionCopy | null> {
+  const row = await sql.first<{ asset_id: string }>("SELECT asset_id FROM ledger WHERE op_id = ? AND asset_kind = 'champion'", id);
+  const c = row && championOfAsset(row.asset_id);
+  return c ? { ...c, noTrade: true } : null;
+}
+
+/**
+ * Grants the golden present for `matchId`: one boss crate of every live boss (SNOWMAN_PRIZE.cratesPerBoss each), unopened, and him as a
+ * champion, in one ledger op keyed by the account alone, so all of it or none, once ever. `granted`: this match won it (a retry of its save
+ * answers true again), false: the account had it from another match, or has no ledger account. (Refused each time: it throws, and the
+ * save's retry tries again.)
+ */
+export async function grantGoldenPresent(sql: Sql, userId: string, matchId: string, now: number, random: () => number = serverRandom): Promise<{ granted: boolean }> {
   const me = await ledgerAccount(sql, userId);
   if (!me) return { granted: false };
-  const op = keyFor(opKeys.goldenPresent, me);
+  // (The crates' legs first: the first one says which match won it.)
   const legs = pickableBossCrates().flatMap((c) => Array.from({ length: SNOWMAN_PRIZE.cratesPerBoss }, (_, i) => leg.bossCrateIn(userId, presentRow(matchId, `${c.id}:${i}`), c.id, now)));
-  const done = await applyOp(sql, me, { id: op, reason: "golden present", now, legs });
-  if (done !== "replay") return { granted: done === "applied" };
-  return { granted: !!(await firstLeg(sql, op))?.source_id?.startsWith(presentRow(matchId, "")) };
+  const done = await applyWithHim(sql, me, opKeys.goldenPresent, "golden present", legs, now, random);
+  if (done === "applied") return { granted: true };
+  // (Refused with the account deleted meanwhile: nothing to give. Else its colors kept going: said, so it's tried again.)
+  if (done === "refused") {
+    if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", userId))) return { granted: false };
+    throw new Error("golden present: the champion's color kept going");
+  }
+  return { granted: !!(await firstLeg(sql, keyFor(opKeys.goldenPresent, me)))?.source_id?.startsWith(presentRow(matchId, "")) };
+}
+
+/**
+ * The champion the account's golden present gave, while its owner hasn't watched his opening (championShownResponse): the maze plays it. Null: not
+ * won yet, watched, or a present from before he came with it (Dec 27).
+ */
+export async function presentChampion(sql: Sql, userId: string): Promise<ChampionCopy | null> {
+  if (await sql.first("SELECT 1 AS n FROM snowman_champion_shown WHERE user_id = ?", userId)) return null;
+  const a = await sql.first<{ account: string }>("SELECT account FROM ledger_accounts WHERE user_id = ?", userId);
+  return a && championBy(sql, keyFor(opKeys.goldenPresent, { user: userId, account: a.account }));
+}
+
+/** POST /api/dungeon/snowman/shown: his opening was watched to its end, so it doesn't play again. Written only for an account whose present gave him. */
+export async function championShownResponse(sql: Sql | null, userId: string | undefined, now = Date.now()): Promise<Response> {
+  if (!sql || !userId) return json({ message: SIGN_IN_FOR_SNOWMAN }, 401);
+  if (await presentChampion(sql, userId)) await sql.run("INSERT INTO snowman_champion_shown (user_id, shown_at) SELECT id, ? FROM users WHERE id = ? ON CONFLICT (user_id) DO NOTHING", now, userId);
+  return json({ ok: true });
+}
+
+/**
+ * An admin's test grant (the API checks it's an admin): him as a champion to their own account, once: a second ask answers the same one.
+ * Null: no such account, or every color of his is theirs. His match's prize is apart: it gives him in another color.
+ */
+export async function giveSnowmanTest(sql: Sql, userId: string, now: number, random: () => number = serverRandom): Promise<ChampionCopy | null> {
+  const me = await ledgerAccount(sql, userId);
+  if (!me) return null;
+  await applyWithHim(sql, me, opKeys.snowmanTest, "admin grant", [], now, random);
+  return championBy(sql, keyFor(opKeys.snowmanTest, me));
 }
 
 /** Whether the account has won its golden present (the op is in), opened since or not. */
@@ -173,11 +237,12 @@ export async function startSnowmanMatch(userId: string | undefined, make: SantaL
 /**
  * GET /api/dungeon/snowman: the account's quest for the maze: its wall ("broken" or "standing"), what the wall costs (`cost`: how many boss
  * tokens) and how many the account has (`have`), the tokens breaking it took once it's broken (`taken`), and where the golden present is
- * (`prize`). With no account: a standing wall and none held.
+ * (`prize`), with the champion it gave (`champion`) until his opening has been watched. With no account: a standing wall and none held.
  */
 export async function snowmanQuestResponse(sql: Sql | null, userId: string | undefined): Promise<Response> {
   const cost = wallCost();
   if (!sql || !userId) return json({ wall: "standing", cost, have: 0, prize: "open", signedIn: false });
   const [taken, held, prize] = await Promise.all([wallTaken(sql, userId), tokensHeld(sql, userId), prizeOf(GOLDEN_PRESENT, sql, userId)]);
-  return json({ wall: taken ? "broken" : "standing", cost, have: wallHave(held), ...(taken ? { taken } : {}), prize, signedIn: true });
+  const champion = prize === "granted" ? await presentChampion(sql, userId) : null;
+  return json({ wall: taken ? "broken" : "standing", cost, have: wallHave(held), ...(taken ? { taken } : {}), prize, ...(champion ? { champion } : {}), signedIn: true });
 }

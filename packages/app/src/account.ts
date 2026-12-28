@@ -1,8 +1,8 @@
-import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
-import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
+import { devicePawnColor, searchPuzzlesHidden, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
@@ -86,6 +86,8 @@ export interface Profile {
    * its account (the device's). Missing from an older server.
    */
   flag?: Flag;
+  /** The search screens' puzzles hidden (Dec 26; components/SearchPuzzle.tsx). Missing: never chosen (or an older server), so the device's own choice stands. */
+  puzzlesHidden?: boolean;
   /** You've beaten Santa in the Holiday Dungeon (Dec 19: your Claus Crate granted): the board keeper sells you his winter boards. Missing from an older server. */
   beatSanta?: boolean;
   /** The tutorials finished, of the five (Dec 23; tutorial/progress.ts). Missing from an older server. */
@@ -1090,6 +1092,8 @@ export interface Locker {
   welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string; /** The Welcome Champion Capsule (Dec 21), while there's one to show. */ capsule?: CapsuleState };
   /** The Welcome Chest (Dec 23; server welcome-chest.ts): it waits to be opened, or it has been. Missing: not every tutorial is finished. */
   chest?: "ready" | "opened";
+  /** The tutorials' free crates opened so far, the first first: the part and the copy it gave (Dec 27; server tutorial-crate.ts). Missing: none here. */
+  tutorialCrates?: { part: TutorialPartId; item: string }[];
   /**
    * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
    * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that
@@ -1201,12 +1205,33 @@ export async function openForgeCrate(etch = false): Promise<ForgeCrateOpened> {
 
 /**
  * Opens the Welcome Chest (Dec 23; server welcome-chest.ts): once ever; a retry answers the same items. `seen`: the locker walk asking for
- * them again, which never opens one. `earned` (test servers only): as if every tutorial were finished. Throws the server's line.
+ * them again, which never opens one. `earned` (test servers only): as if every tutorial were finished; `roll`: as a champion buy's. Throws
+ * the server's line. In turn with the coin buys, whose answers carry your champions too. `champion`: none if you had them all.
  */
-export async function openWelcomeChest(ask: { seen?: true; earned?: true } = {}): Promise<LockerCopy[]> {
-  const r = await api<{ items: ItemInstance[]; locker: Locker }>("/api/locker/open", { method: "POST", body: JSON.stringify({ crate: WELCOME_CHEST_ID, ...ask }) });
-  if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
-  return r.items.map((i) => ({ ...i, noTrade: true }));
+export const openWelcomeChest = (ask: { seen?: true; earned?: true; roll?: readonly string[] } = {}): Promise<{ items: LockerCopy[]; champion?: ChampionCopy }> =>
+  inTurn(async (by) => {
+    const r = await api<{ items: ItemInstance[]; champion?: ChampionCopy; shop: ShopState; locker: Locker }>("/api/locker/open", { method: "POST", body: JSON.stringify({ crate: WELCOME_CHEST_ID, ...ask }) });
+    if (by) takeShop(by, r.shop, BOUGHT);
+    if (state.profile && state.profile.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
+    return { items: r.items.map((i) => ({ ...i, noTrade: true })), ...(r.champion ? { champion: r.champion } : {}) };
+  });
+
+/** A tutorial's free crate, opened: the crate it was, and its item. */
+export type TutorialCrateGot = Opened & { crate: string };
+/**
+ * Opens a finished part's free crate (Dec 27; server tutorial-crate.ts): once ever; a retry answers the same item. Null: it was opened before
+ * and the item is gone from the locker. `from` (test servers only): the crate it is. Throws the server's line.
+ */
+export async function openTutorialCrate(part: TutorialPartId, from: string | null = null): Promise<TutorialCrateGot | null> {
+  const user = state.profile?.user.id;
+  const r = await api<{ crate: string; roll: Opened["roll"]; item: ItemInstance | null; locker: Locker }>("/api/locker/open", { method: "POST", body: JSON.stringify({ crate: TUTORIAL_CRATE_ID, part, user, ...(from ? { from } : {}) }) });
+  if (state.profile && state.profile.user.id === user) {
+    // (A test server's player who isn't an admin isn't told which are opened: noted here, so its list goes on as an admin's.)
+    const was = (state.profile.locker?.tutorialCrates ?? []).filter((c) => c.part !== part);
+    const locker = r.locker.tutorialCrates ? r.locker : { ...r.locker, tutorialCrates: [...was, { part, item: r.item?.id ?? "" }] };
+    set({ profile: { ...state.profile, locker } });
+  }
+  return r.item && { crate: r.crate, roll: r.roll, item: r.item };
 }
 
 /** Closes the Item Forger's "Quest complete!" pop-up for good (Dec 17; the server keeps that it was seen). */
@@ -1361,10 +1386,11 @@ export async function buyShopCrate(offer: CrateOffer): Promise<CratesBought> {
 }
 /**
  * Buys a random champion in a random color (Dec 21; server champions.ts buyChampion), as buyInShop says. Answers what the server rolled;
- * a retry answers the first buy's. `roll`: a test's own champions, which only a test server takes. (Tapped through champion-shop/wear.ts.)
+ * a retry answers the first buy's. `champions`: the ones the page's odds are worked out from (wear.ts championRoll); the server refuses
+ * others than those on sale. `roll`: a test's own champions, which only a test server takes. (Tapped through champion-shop/wear.ts.)
  */
-export async function buyRandomChampion(roll?: readonly string[]): Promise<ChampionCopy> {
-  return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", roll ? { roll } : {})).bought;
+export async function buyRandomChampion(champions: readonly string[], roll?: readonly string[]): Promise<ChampionCopy> {
+  return (await buyInShop<{ shop: ShopState; bought: ChampionCopy }>("champion", "/api/shop/champion", { champions, ...(roll ? { roll } : {}) })).bought;
 }
 /**
  * Opens your Welcome Champion Capsule (Dec 21; server champion-capsule.ts), in turn with the coin buys, whose answers carry your champions
@@ -1414,6 +1440,14 @@ export async function grantTestItems(body: { keys?: number; boss?: string; token
   // (Only the count: a read that fails says nothing of the grant, which is in.)
   if (body.coins) await refreshProfile().catch(() => undefined);
 }
+
+/** An admin's test grant of the Abominable Snowman as a champion (Dec 27), once an account: what it gave; asked again, the same. */
+export const grantSnowman = (): Promise<ChampionCopy> =>
+  inTurn(async (by) => {
+    const r = await postOnce<{ got: ChampionCopy; shop: ShopState }>("/api/locker/grant/snowman", {});
+    if (by) takeShop(by, r.shop, BOUGHT);
+    return r.got;
+  });
 
 /**
  * A solo boss battle begins: the server notes when (its id; null when this account earns no tokens, or there's no server). `town`:
@@ -1633,6 +1667,30 @@ export async function saveFlag(patch: { show?: boolean; country?: string }): Pro
   if (n !== flagAsked || !now || now.user.id !== p.user.id) return;
   // (Two quick changes that both failed go back to before the first, never to the first's unsaved state: #1290's review.)
   set({ profile: { ...now, flag: flag ?? flagStored ?? p.flag } });
+}
+
+/**
+ * "Hide puzzles" and "Show puzzles" on the search screens (Eric, Dec 26: "it should stay there forever … a switch on your account"): shown
+ * at once and saved, one at a time. Not saved (offline, an error): it goes back to what's stored, and says why.
+ */
+let puzzleSaves: Promise<unknown> = Promise.resolve();
+let puzzlesAsked = 0;
+/** While saves are in flight: how many, and the choice as the server last had it (as saveFlag's). */
+let puzzlesPending = 0;
+let puzzlesStored = false;
+export async function savePuzzlesHidden(hidden: boolean): Promise<void> {
+  const p = state.profile;
+  if (!p || !hasAccount()) return;
+  // (Never chosen on the account: what this device had stands, so a first change that isn't saved goes back too.)
+  if (!puzzlesPending++) puzzlesStored = p.puzzlesHidden ?? searchPuzzlesHidden();
+  const n = ++puzzlesAsked;
+  set({ profile: { ...p, puzzlesHidden: hidden } });
+  const save = puzzleSaves.then(() => api("/api/me/puzzles", { method: "POST", body: JSON.stringify({ hidden }) }));
+  puzzleSaves = save.catch(() => undefined);
+  await save.then(() => (puzzlesStored = hidden), sayWhy);
+  puzzlesPending--;
+  const now = state.profile;
+  if (n === puzzlesAsked && now?.user.id === p.user.id) set({ profile: { ...now, puzzlesHidden: puzzlesStored } });
 }
 
 /** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */
@@ -2032,8 +2090,8 @@ async function sendUnsentResult(waitPosted = false): Promise<void> {
  * Your XP from an online game (its lobby's code), once its room has written it (null until then), and a 50 v 50's or Squads' rank
  * beside it (missing: none, or not written yet).
  */
-export async function onlineGameXp(code: string): Promise<{ xp: XpGrant | null; rank?: ModeRankResult }> {
-  return api<{ xp: XpGrant | null; rank?: ModeRankResult }>(`/api/xp?game=${encodeURIComponent(code)}`);
+export async function onlineGameXp(code: string, ago?: number): Promise<{ xp: XpGrant | null; rank?: ModeRankResult }> {
+  return api<{ xp: XpGrant | null; rank?: ModeRankResult }>(`/api/xp?game=${encodeURIComponent(code)}${ago === undefined ? "" : `&ago=${ago}`}`);
 }
 
 /** The test switch ?xp=<n> (test servers only, since Nov 9: review of #574 M1): sets your XP, then your profile again. */

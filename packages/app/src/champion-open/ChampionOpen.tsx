@@ -21,7 +21,7 @@ import { CHAMPIONS } from "../characters/champions-all.ts";
 import { GOD_KING, kingFrameAt } from "../characters/god-king.ts";
 import { renderFrame, type Frame } from "../characters/sprite.ts";
 import { OpenLayer, animator, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
-import { maskVars } from "../crate-open/masks.ts";
+import { maskVars, masksDrawn } from "../crate-open/masks.ts";
 import { TIER_POWER, isBig } from "../crate-open/timeline.ts";
 import { playChampion, playCrateCues, warmChampionOpen } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
@@ -98,9 +98,10 @@ function figure(id: ChampionId, chroma: ChromaId) {
 
 /**
  * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `noTrade`: a champion that can
- * never be traded (the Welcome Champion Capsule's) says so. `still`: a scene's moment, `at` ms in, everything held there.
+ * never be traded (the Welcome Champion Capsule's) says so. `won`: a boss you beat, now your champion: a line says it in place of his color's
+ * chance. `still`: a scene's moment, `at` ms in, everything held there.
  */
-export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; noTrade?: boolean; onDone: () => void; onUse?: () => void; still?: number }) {
+export function ChampionOpen({ champion, chroma, noTrade, won, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; noTrade?: boolean; won?: boolean; onDone: () => void; onUse?: () => void; still?: number }) {
   const stage = useRef<HTMLDivElement>(null);
   const lit = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
@@ -135,7 +136,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
   useEffect(() => {
     let here = true;
     const names = openCues(chroma).map((c) => c.sound);
-    void Promise.all([fig.warm(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
+    void Promise.all([fig.warm(), masksDrawn(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
       if (!here) return;
       const first = fig.at(0, reduced);
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
@@ -302,7 +303,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
               {title}
             </h2>
             <strong class="cho-color">{colorWord(chroma)}</strong>
-            <span class="cho-chance">{t("champions.chance", { chance: percent(CHROMAS.find((c) => c.id === chroma)!.weight) })}</span>
+            <span class="cho-chance">{won ? t("champions.beaten") : t("champions.chance", { chance: percent(CHROMAS.find((c) => c.id === chroma)!.weight) })}</span>
             {noTrade && <span class="not-tradeable"><Fit k="locker.notTradeable" hold /></span>}
           </div>
           <div class="cho-done" onPointerDown={(e) => ended && e.stopPropagation()}>

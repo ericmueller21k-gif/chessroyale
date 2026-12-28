@@ -13,6 +13,7 @@ import { health } from "../src/health.ts";
 import { LiveBoard, LiveReporter, type LobbySummary } from "../src/live.ts";
 import { handleOpsAdmin } from "../src/ops-admin.ts";
 import { ErrorTally } from "../src/problems.ts";
+import { keepBeat } from "../src/residents.ts";
 import { squadsLiveKey, squadsLiveSummary, type SquadsRecord } from "../src/squads-lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -323,6 +324,7 @@ describe("the health view", () => {
     expect(h.fairplay).toEqual({ searches: 120, cap: FAIRPLAY.deep.dailySearches });
     expect(h.engine).toMatchObject({ on: false, searches: 0, lastOk: null, lastFail: null });
     expect(h.d1.ok).toBe(true);
+    expect(h.residents).toMatchObject({ play: true, host: { action: "none" }, beat: null, says: "There is no host here." });
   });
 
   it("the town's WebGL fallbacks: page loads by reason, the last 24 hours and 7 days, apart from the errors; a made-up reason isn't counted", async () => {
@@ -407,6 +409,13 @@ describe("the health view", () => {
     expect(page).toContain("<b>Town WebGL fallbacks</b>");
     // Alerts to Discord (alerts.ts): off with no ALERT_WEBHOOK, said on the page and in the JSON.
     expect(page).toContain("<b>Alerts:</b> alerts off: no ALERT_WEBHOOK");
+    // The residents' host in plain words, and a program that hasn't followed the switch yet (RESIDENTS_PLAY, Dec 26).
+    expect(page).toContain("<b>Residents' host:</b> There is no host here. Last heartbeat");
+    await keepBeat(sql, JSON.stringify({ play: true }), "access:residents", Date.now());
+    const checksOnly = { ...e, RESIDENTS_HOST: {} as never, RESIDENTS_HOST_IMAGE: "1", RESIDENTS_HOST_ON: "1", RESIDENTS_CLIENT_ID: "id.access", RESIDENTS_CLIENT_SECRET: "not-real", RESIDENTS_PLAY: "0" };
+    const page0 = await (await handleOpsAdmin(new Request("https://hunchess.com/admin/ops", { headers: { cookie: `hc_session=${adminToken}` } }), checksOnly))!.text();
+    expect(page0).toContain("Residents don&#39;t play. The host only checks games. Last heartbeat");
+    expect(page0).toContain("from a program that still had residents playing");
     expect(((await (await get({ cookie: `hc_session=${adminToken}` }))!.json()) as { alerts: unknown }).alerts).toEqual({ on: false, why: "no ALERT_WEBHOOK", paging: [] });
   });
 });

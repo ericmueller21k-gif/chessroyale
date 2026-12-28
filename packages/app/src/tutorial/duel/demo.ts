@@ -21,15 +21,18 @@ const lineOf = (id: string): string => {
 
 export const THEM = "Knightowl";
 /** You have White: 1. e4 e5 2. Bc4 Nc6 3. Qf3 (Ra8xf3, impossible, put back) Bc5 4. Qxf7#. */
-export const MOVES = { e4: "e2e4", e5: "e7e5", bc4: "f1c4", nc6: "b8c6", qf3: "d1f3", cheat: "a8f3", bc5: "f8c5", mate: "f3f7" } as const;
+export const MOVES = { e4: "e2e4", e5: "e7e5", bc4: "f1c4", nc6: "b8c6", qf3: "d1f3", cheat: "a8f3", third: "f7f5", bc5: "f8c5", mate: "f3f7" } as const;
 /** The rook's way to your queen: the square it leaves, those it slides over (three have a piece on them), and the one it lands on. */
 export const CHEAT_PATH = ["a8", "b7", "c6", "d5", "e4", "f3"] as const;
 /** What the countdown's first line is: the one you say, and theirs back. */
 export const YOUR_LINE = "good-luck";
 const THEIR_LINE = "have-fun";
 
+/** Stockfish's first three choices for Black after 3. Qf3, best first (the test lobby's cheat lines, 300,000 positions searched). */
+export const LINES = ["d8f6", "g8f6", MOVES.third] as const;
+
 /** The match's moments, in order. Each is a whole position, so a step can open at any of them (`&at=`). */
-export const POINTS = ["versus", "vote", "mine", "both", "result", "count", "play", "e4", "e5", "bc4", "nc6", "qf3", "cheat", "bc5", "declined", "mate"] as const;
+export const POINTS = ["versus", "vote", "mine", "both", "result", "count", "play", "e4", "e5", "bc4", "nc6", "qf3", "cheat", "third", "bc5", "declined", "mate"] as const;
 export type Point = (typeof POINTS)[number];
 
 interface Moment {
@@ -54,8 +57,8 @@ export function moments(): Record<Point, Moment> {
   let s = newDuel(voteAt);
   put("versus", s, voteAt - IN);
   put("vote", s, voteAt + IN);
-  put("mine", (s = played(pick(s, "w", "blitz", voteAt + IN))), voteAt + IN);
-  put("both", (s = played(pick(s, "b", "rapid", voteAt + 2 * IN))), voteAt + 2 * IN);
+  put("mine", (s = played(pick(s, "w", "rapid", voteAt + IN))), voteAt + IN);
+  put("both", (s = played(pick(s, "b", "bullet", voteAt + 2 * IN))), voteAt + 2 * IN);
   const closed = s.voteEndsAt;
   put("result", (s = tick(s, closed + IN)), closed + IN);
   const counting = s.startsAt! - RANKED_1V1.countdownMs + IN;
@@ -72,6 +75,7 @@ export function moments(): Record<Point, Moment> {
   go("nc6", "b", MOVES.nc6, 3_000);
   go("qf3", "w", MOVES.qf3, 5_000);
   put("cheat", s, now + 4_000);
+  put("third", played(move(s, "b", MOVES.third, now + 4_000)), now + 4_000);
   go("bc5", "b", MOVES.bc5, 4_000);
   put("bc5", (s = played(offerDraw(s, "b", now))), now);
   put("declined", (s = played(declineDraw(s, "w", now))), now);
@@ -131,6 +135,10 @@ export class DuelDemo implements DuelSession {
   }
   /** The pop-up over the game: the Ranks list, or the report's. */
   sheet: "ranks" | "report" | null = null;
+  /** The engine's choices are drawn on the board. */
+  lines = false;
+  /** The example case is up in the game's place, and whether its stamp has landed. */
+  page: "case" | "flagged" | null = null;
 
   readonly chat = new MatchChat({ code: () => "TUTORIAL", me: () => "w", send: () => undefined, emit: () => this.emit(), local: (at) => at, teams: () => false, picks: () => null });
   readonly talk: DuelTalk = {
@@ -157,8 +165,32 @@ export class DuelDemo implements DuelSession {
     if (p === "mate") this.ctx.clock.run();
     else this.ctx.clock.hold();
     this.sheet = null;
+    this.lines = false;
+    this.page = null;
     // (His line from the countdown never comes back with an earlier moment.)
     if (p !== "count") this.spoken = [];
+    this.emit();
+  }
+
+  /** The engine's choices for their next move. */
+  helped() {
+    this.show("qf3");
+    this.lines = true;
+    this.emit();
+  }
+
+  /** They play its third. */
+  async third() {
+    this.show("third");
+    this.lines = true;
+    this.emit();
+    await this.ctx.wait(500);
+  }
+
+  /** The example case. */
+  file(page: DuelDemo["page"]) {
+    this.show("qf3");
+    this.page = page;
     this.emit();
   }
 

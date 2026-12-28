@@ -7,6 +7,7 @@ import { CLAIM_MS, HOLLOW_FX, HOLLOW_FX_EXTRA } from "./bosses/hollow.ts";
 import { BIGBOY_FX, SNACK_MS } from "./bosses/bigboy.ts";
 import { SANTA_FX, SANTA_MISSING } from "./bosses/santa.ts";
 import { SNOWMAN_FX } from "./bosses/snowman.ts";
+import { BRAMBLE_BEATS, BRAMBLE_FX } from "./bosses/bramble.ts";
 import { SAW_SWAP, SAWYER_FX } from "./bosses/sawyer.ts";
 import { PIG_FX } from "./bosses/pig.ts";
 import { RECLUSE_FX } from "./bosses/recluse.ts";
@@ -86,7 +87,7 @@ export function bossShowMs(lastMove: { captured?: string } | null | undefined, a
  * step, `spin`: its banner, then the board turns again); the Roman candle: Grex drops onto the board, slams the candle down and fires
  * its 24 shots (see the app's PowerMoment for the beats).
  */
-export const POWER_FX = { warn: 1700, rushWarn: 1700, ...GINGER_FX, ...BOINGO_FX, ...GREX_FX, ...HOLLOW_FX, ...BIGBOY_FX, ...SAWYER_FX, ...PIG_FX, ...RECLUSE_FX, ...ALFIL_FX, ...HOPPER_FX, ...SMUDGY_FX, ...MOO_FX, ...GARDENER_FX, ...TIGER_FX, ...FOLIO_FX, ...TIMBER_FX, ...DASH_FX, ...ZEBRA_FX, ...CHANDY_FX, ...BIRDIE_FX, ...STRANGER_FX, ...ITEM_FX, ...DICE_FX, ...SANTA_FX, ...SNOWMAN_FX } as const;
+export const POWER_FX = { warn: 1700, rushWarn: 1700, ...GINGER_FX, ...BOINGO_FX, ...GREX_FX, ...HOLLOW_FX, ...BIGBOY_FX, ...SAWYER_FX, ...PIG_FX, ...RECLUSE_FX, ...ALFIL_FX, ...HOPPER_FX, ...SMUDGY_FX, ...MOO_FX, ...GARDENER_FX, ...TIGER_FX, ...FOLIO_FX, ...TIMBER_FX, ...DASH_FX, ...ZEBRA_FX, ...CHANDY_FX, ...BIRDIE_FX, ...STRANGER_FX, ...ITEM_FX, ...DICE_FX, ...SANTA_FX, ...SNOWMAN_FX, ...BRAMBLE_FX } as const;
 
 /** What a moment's length reads of its event: its kind, Hollow's first cover, the hippo gardener's watering's outcomes. */
 type FxEvent = { kind: keyof typeof POWER_FX; first?: boolean; growth?: readonly { kind: string }[] };
@@ -150,6 +151,8 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   turfHop: [[0, 720]],
   doubleHop: [[0, 1500]],
   carrots: [[0, 1100]],
+  // (Bramble's HONEYCOMB!, Dec 28: off the board as his honey spreads.)
+  comb: [[0, BRAMBLE_BEATS.comb.spreadAt]],
   carrotWin: [[0, 1500]],
   camouflage: [[0, 1500]],
   repaint: [[0, 1500]],
@@ -641,11 +644,11 @@ export const lastStandAttackHits = (): number[] => kingAttackHits().map((t) => L
  * The bosses whose character has a `kingAttack` (the app's BOSS_KITS: a unit test keeps the two the same), by
  * BOSS_ROSTER id, in the kits' order. Hollow first (Eric, Oct 10: to try it before the others get theirs); Alfil's ankus
  * jabs (Oct 17); Boingo's pies, Sawyer's saw and Wrangler's lasso (Eric, Oct 18); Ginger's cane, Grex's Roman
- * candle and Big Boy's lollipop (Eric, Oct 18); Chub & Chirp's carrots (Oct 18); Smudgy's paint (Oct 19); Moo & Moon's moonbeams (Oct 20); Puddles' hose (Oct 23); Babur's balloons (Oct 24); Folio's ink (Oct 27); Timber's hammer and plank (Nov 2); Dash's claws (Nov 6); Don Dough's bread rifle (Nov 11): every playable boss but the Hidden Boss.
+ * candle and Big Boy's lollipop (Eric, Oct 18); Chub & Chirp's carrots (Oct 18); Smudgy's paint (Oct 19); Moo & Moon's moonbeams (Oct 20); Puddles' hose (Oct 23); Babur's balloons (Oct 24); Folio's ink (Oct 27); Timber's hammer and plank (Nov 2); Dash's claws (Nov 6); Don Dough's bread rifle (Nov 11); Bramble's wand (Dec 27): every playable boss but the Hidden Boss.
  * Last, the holiday dungeon's minions (Dec 18): the gingerbread man's tags, the little snowman's snowballs, the little reindeer's charge.
  * And the dungeon's boss (Dec 18): Santa's presents from his bag.
  */
-export const KING_ATTACKERS: readonly string[] = ["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman", "santa"];
+export const KING_ATTACKERS: readonly string[] = ["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "bramble", "gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman", "santa"];
 export const hasKingAttack = (bossId: string | null | undefined): boolean => !!bossId && KING_ATTACKERS.includes(bossId);
 
 /** The crowd is checkmated on this board (the boss's move mated it). */

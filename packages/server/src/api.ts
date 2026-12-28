@@ -16,15 +16,17 @@ import { isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
 import { jsonBody } from "./body.ts";
 import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate, startSoloBattle } from "./boss-tokens.ts";
+import { giveSnowmanTest } from "./snowman-quest.ts";
 import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
 import { openWelcomeChest } from "./welcome-chest.ts";
+import { openTutorialCrate } from "./tutorial-crate.ts";
 import { requestId } from "./ledger.ts";
 import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
 import { joinTester } from "./testers.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
-import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { ASK_WITHIN_MS, askWithin, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
 import { accountRow, busyAnswer, orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
@@ -47,7 +49,7 @@ import { callerNetwork } from "./limits.ts";
 import { supportCode } from "./support-code.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, TUTORIAL_CRATE_ID, tutorialPool, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, CONFIRM_EMAIL_LINES, GUEST, GUEST_LINES, HIDDEN_ROOM, BUY_LINES, PASSWORD, PLAYER_AGE, SIGN_UP_LINES, TOO_YOUNG, ageClosedLine, minAgeIn, noAccountLine, FAIRPLAY, REFUND_LINES, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, shopPrices, SERVER_LINES, type RankMode, CROWD_LOBBY_SIZE } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -75,6 +77,7 @@ import {
   randomToken,
   recordResult,
   setChatOn,
+  setPuzzlesHidden,
   setFlag,
   setChatPicks,
   shopState,
@@ -1169,6 +1172,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ flag: { country: cleanCountry(row?.country), show: row?.flag_off !== 1 } });
   }
 
+  // POST /api/me/puzzles {hidden}: "Hide puzzles" / "Show puzzles" on the 1 v 1 search and Auto chess's start (Eric, Dec 26: "a switch on
+  // your account"). Any account's, a guest's too.
+  if (path === "/api/me/puzzles" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { hidden?: unknown } | null;
+    if (typeof b?.hidden !== "boolean") return json({ message: SERVER_LINES.nothingToChange }, 400);
+    await setPuzzlesHidden(sql, current.id, b.hidden);
+    return json({ puzzlesHidden: b.hidden });
+  }
+
   // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)
   // are shown (rank-protection.ts), so one paid since still shows next time.
   if (path === "/api/me/points-back" && request.method === "POST") {
@@ -1300,14 +1312,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
   const testRollOf = (roll: unknown) =>
     (env as AdminEnv).TEST_SWITCHES === "1" && Array.isArray(roll) ? roll.filter((id): id is string => typeof id === "string" && /^[a-z-]{1,32}$/.test(id)) : undefined;
-  // POST /api/shop/champion {request, price}: buys a random champion in a random color for coins (Dec 21; champions.ts buyChampion): one
+  // POST /api/shop/champion {request, price, champions}: buys a random champion in a random color for coins (Dec 21; champions.ts buyChampion): one
   // transaction, once per request id, rolled by the server and stored with the buy. Answers {shop, bought: {champion, chroma}}; short of
-  // coins, a 402 with the line. Refused where a crate's buy is. (`roll`: the e2e's own champions, only where TEST_SWITCHES is "1".)
+  // coins, a 402 with the line. Refused where a crate's buy is. `champions`: the ids the page's odds were worked out from; others than those on
+  // sale, or none, is a 409 with PAGE_TOO_OLD, nothing charged. (`roll`: the e2e's own champions, only where TEST_SWITCHES is "1".)
   if (path === "/api/shop/champion" && request.method === "POST") {
     if (!crateBuyingHere(countryOf(request))) return json({ message: CHAMPION_LINES.noBuying }, 403);
-    const b = (await jsonBody(request)) as { request?: unknown; roll?: unknown; price?: unknown };
+    const b = (await jsonBody(request)) as { request?: unknown; roll?: unknown; price?: unknown; champions?: unknown };
     const testRoll = testRollOf(b?.roll);
-    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, shown: shownPrice(b), ...(testRoll ? { roll: testRoll } : {}) });
+    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, shown: shownPrice(b), champions: b?.champions ?? null, ...(testRoll ? { roll: testRoll } : {}) });
     return r.ok ? json({ shop: r.shop, bought: r.bought }) : buyRefused(r);
   }
   // POST /api/shop/capsule: opens your Welcome Champion Capsule (Dec 21; champion-capsule.ts openCapsule), once ever, from level 5; free, so
@@ -1483,7 +1496,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // with the last it read to say what a game added). Empty where scoresheets aren't open to you (TRACKERS.enabled, or an admin while off).
   if (path === "/api/scoresheets" && request.method === "GET") return json({ etchings: trackersOpen(admin) ? await etchingsOf(sql, current.id) : {} });
   if (path === "/api/locker/open" && request.method === "POST") {
-    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown; roll?: unknown; part?: unknown; user?: unknown; from?: unknown };
     const testing = (env as AdminEnv).TEST_SWITCHES === "1";
     const force = testing ? { fischer: b.fischer === true, shiny: b.shiny === true } : {};
     // The bonus crate (Nov 24; core bonus-crate.ts): the server's roll on every opening. Where TEST_SWITCHES is "1" (local, e2e,
@@ -1504,8 +1517,23 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (The Welcome Chest, Dec 23: every tutorial finished, opened once, the server's roll: welcome-chest.ts. `earned`: a test's own word.)
     if (b.crate === WELCOME_CHEST_ID) {
       if (!TUTORIAL.live && !admin && !testing) return json({ message: "Not found" }, 404);
-      const w = await openWelcomeChest(sql, current.id, now, { seen: b.seen === true, earned: testing && b.earned === true });
-      return w.ok ? json({ items: w.items, again: w.again, locker: await lockerState(sql, current.id, admin) }) : json({ message: w.message }, 400);
+      // (`roll`: a test's own champions, as the capsule's.)
+      const roll = testRollOf(b.roll);
+      const w = await openWelcomeChest(sql, current.id, now, { seen: b.seen === true, earned: testing && b.earned === true, ...(roll ? { roll } : {}) });
+      if (!w.ok) return json({ message: w.message }, 400);
+      const [shop, locker] = await Promise.all([shopState(sql, current.id, admin), lockerState(sql, current.id, admin)]);
+      return json({ items: w.items, champion: w.champion, again: w.again, shop, locker });
+    }
+    // (A finished tutorial's free crate, Dec 27: `part`'s, once ever, the server's roll: tutorial-crate.ts. `user`: whose, as the finish says.
+    // `from`: a test's own crate.)
+    if (b.crate === TUTORIAL_CRATE_ID) {
+      if (!TUTORIAL.live && !admin && !testing) return json({ message: "Not found" }, 404);
+      if (b.user !== current.id) return json({ message: SERVER_LINES.otherAccount }, 409);
+      if (!isTutorialPart(b.part)) return json({ message: "Bad part" }, 400);
+      const pool = testing ? tutorialPool().filter((c) => c.id === b.from) : [];
+      const c = await openTutorialCrate(sql, current.id, b.part, now, pool.length ? { pool } : {});
+      if (!c.ok) return json({ message: SERVER_LINES.noTutorialCrate }, 400);
+      return json({ ...c, locker: await lockerState(sql, current.id, admin) });
     }
     const once = requestId(b.request);
     // Scoresheets (Dec 17): a forgeable item's own etching, TRACKERS.crateChance, where they're open to the account (TRACKERS.enabled, or an
@@ -1557,6 +1585,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown };
     const r = await grantTestItems(sql, current.id, b && typeof b === "object" ? b : {}, now);
     return r.ok ? json(await lockerState(sql, current.id, admin)) : json({ message: r.message }, 400);
+  }
+  // POST /api/locker/grant/snowman: an admin's test grant of the Abominable Snowman as a champion to their own account, once (Dec 27;
+  // snowman-quest.ts giveSnowmanTest); for anyone else it isn't there. Answers {got, shop}.
+  if (path === "/api/locker/grant/snowman" && request.method === "POST") {
+    if (!admin) return json({ message: "Not found" }, 404);
+    const got = await giveSnowmanTest(sql, current.id, now);
+    return got ? json({ got, shop: await shopState(sql, current.id, admin) }) : json({ message: CHAMPION_LINES.all }, 400);
   }
   if (path === "/api/locker/delete" && request.method === "POST") {
     const b = (await jsonBody(request)) as { items?: unknown };
@@ -1677,7 +1712,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // mode's rank is recorded.)
     const game = url.searchParams.get("game");
     const on = (mode: RankMode) => modeRanksOn(env, mode, now);
-    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now), on("crowd") || on("squads") ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now, on) : null]);
+    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now, askWithin(url.searchParams.get("ago"))), on("crowd") || on("squads") ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now, on) : null]);
     return json({ xp, ...(rank ? { rank } : {}) });
   }
   if (path === "/api/xp/test" && request.method === "POST") {

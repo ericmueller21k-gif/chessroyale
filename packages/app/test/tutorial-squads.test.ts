@@ -163,7 +163,7 @@ describe("the Squads tutorial's steps", () => {
   /** Plays every step up to and with `id`, as `&at=` does, on a clock that stands still. */
   async function at(id: string): Promise<SquadsDemo> {
     let now = 1_000_000;
-    const ctx = { you: { name: "You" }, reduced: false, clock: new TutorialClock(() => {}, () => now), pawn: { flyTo: async () => {}, off() {} }, wait: async () => {}, redraw() {}, onLeave() {} } satisfies TutorialContext;
+    const ctx = { you: { name: "You" }, reduced: false, clock: new TutorialClock(() => {}, () => now), pawn: { flyTo: async () => {}, off() {} }, wait: async () => {}, ahead: () => false, redraw() {}, onLeave() {} } satisfies TutorialContext;
     const d = new SquadsDemo(ctx);
     const part = { id: "squads", open: () => d, steps: SQUADS_STEPS, View: () => null as never } satisfies TutorialPart<SquadsDemo>;
     const runner = new Runner(part, d, { changed() {}, now: () => now, typeMs: () => 0, failed: (e) => { throw e; }, dark: async () => {} });

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, DUNGEON_TOKENS, stackBeats, stackRowStarts, stackTapMs, RAID_SETTINGS, SOLO_ABANDON, ownMoves, soloPartySettings, type Settings } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, DUNGEON_TOKENS, HOLIDAY_DUNGEON, stackBeats, stackRowStarts, stackTapMs, RAID_SETTINGS, SOLO_ABANDON, ownMoves, soloPartySettings, type Settings } from "@chessroyale/core";
 import { BIRDIE_BEATS, MatchRunner, birdieTurnLayout, START_FEN, chooseRush, dodgeArena, dodgeTimeline, legalMoves, lightsOutTimeline, lineSquares, powerWinShowMs, rushBeats, rushTimeline, type UciEngine } from "@chessroyale/chess";
 import { KEPT_ENDED, KEPT_NOT_LOADED, account, askForfeitFirst, forfeitKeptSolo, keptSoloOpen, loadAccount, offerKeptSolo, reofferKeptSolo, takeKeptSolo } from "../src/account.ts";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
@@ -1326,9 +1326,23 @@ describe("the card's answers and the load (step 2)", () => {
     };
     const run = () => JSON.parse(store.get(RUN)!);
     const FIGHT = { dungeon: { minion: "jingle", theme: "" } };
-    afterEach(() => vi.doUnmock("../src/dungeon-tokens/forfeit.ts"));
+    /** How you move through the dungeon, for one check (the setting's own way after it). */
+    const walks = (way: "run" | "tokens") => void ((HOLIDAY_DUNGEON as { walk: string }).walk = way);
+    const WAY = HOLIDAY_DUNGEON.walk;
+    afterEach(() => (walks(WAY), void vi.doUnmock("../src/dungeon-tokens/forfeit.ts")));
+
+    it("past the mark, running (Dec 26): back on the last tile before he saw you, no life spent", async () => {
+      const d = device(kept(FIGHT));
+      walks("run");
+      theirs(waiting("jingle", 0));
+      await loadAccount();
+      expect(await forfeitKeptSolo(account().soloKept!)).toBeNull();
+      expect(run()).toMatchObject({ at: { c: 17, r: 7 }, lives: 0, beaten: [], fight: null });
+      expect(d.held()).toBe(false);
+    });
 
     it("past the mark: the life goes as the game is dropped, never one without the other; with none left, the run starts over", async () => {
+      walks("tokens");
       const d = device(kept(FIGHT));
       theirs(waiting());
       await loadAccount();

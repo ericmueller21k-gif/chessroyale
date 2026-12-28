@@ -119,7 +119,7 @@ for (const silly of SILLY) {
 }
 
 // (A champion who talks: placed by all his head reaches, as a silly one's are. The Ninja's words hopped 40 px as he spun. Dec 22.)
-for (const id of ["ninja", "bunny"] as const)
+for (const id of ["ninja", "bunny", "abominable-snowman", "turtle"] as const)
   test(`${id}'s words stay put through his idle`, async ({ page }) => {
     await named(page, "Player");
     await page.goto(`/?debug&boss=clown&clock=1500&laststand=0&champion=${id}`);
@@ -189,8 +189,9 @@ test("a champion's longest tip with Chat open: off the field you type in from th
       expect(all.frames, `${at}: measured`).toBeGreaterThan(10);
       expect(all, `${at}: ${JSON.stringify(all)}`).toMatchObject({ hidden: 0, fieldFrames: 0 });
       // (At 320 x 568 alone his longest tip has no room between the clock's row and the newest message, now that the feed shows it whole
-      // (Dec 24; it had 8 px): he lies over it, 13 px on a message of one row and 40 on one of two, as measured, and never on the field.)
-      expect(all.line, `${at}: px over the newest line, ${JSON.stringify(all)}`).toBeLessThanOrEqual(width === 320 && height === 568 ? 40 : 0.5);
+      // (Dec 24; it had 8 px): he lies over it, 13 px on a message of one row and 40 on one of two, as measured, and never on the field. The half pixel
+      // is every size's: the feed scrolls by whole pixels, so its rows land up to half of one off, 40.16 at the most. Dec 27.)
+      expect(all.line, `${at}: px over the newest line, ${JSON.stringify(all)}`).toBeLessThanOrEqual(width === 320 && height === 568 ? 40.5 : 0.5);
       await page.locator(".dk-panel .qtype-row input").fill("");
     }
   }

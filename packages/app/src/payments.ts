@@ -19,6 +19,12 @@ import { fromServer } from "./i18n/server-line.ts";
  */
 export type BuyAnswer = BuyStatus & { headsUp: boolean; checkout?: "stripe" | "stand-in" | "none"; testMode?: boolean };
 
+/**
+ * The coin screen's answer once the birthday question is answered: the server's new status (POST /api/buy/band, core's BuyStatus alone),
+ * with what only GET /api/buy says kept from before. Without `checkout`, a first purchase opened the test servers' stand-in (Dec 26).
+ */
+export const afterBand = (old: BuyAnswer | null, s: BuyStatus): BuyAnswer => ({ ...s, headsUp: old?.headsUp ?? false, checkout: old?.checkout, testMode: old?.testMode });
+
 /** The heads-up's words, in English for the Handbook, which isn't translated yet. The coin screen's own lines are in i18n/coins (Eric's words of Dec 2). */
 export const COIN_WORDS = {
   headsUp: "Everything in HunChess can be earned by playing. Buying coins only gets you there faster, and it helps pay for running the game.",

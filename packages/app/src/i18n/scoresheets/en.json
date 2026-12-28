@@ -136,7 +136,7 @@
   "scoresheets.waits": "If you close this, it waits in your inventory as a {forge}.",
   "scoresheets.pickItem": "Pick an item",
   "scoresheets.no": "Can't be forged",
-  "scoresheets.noWelcome": "Welcome items can't be forged.",
+  "scoresheets.noWelcome": "Welcome and tutorial items can't be forged.",
   "scoresheets.noCup": "The Weekly Cup's prize can't be forged.",
   "scoresheets.etched": "{n}/{of} etched",
   "scoresheets.stays": "This one came with the item from its crate, so it stays.",

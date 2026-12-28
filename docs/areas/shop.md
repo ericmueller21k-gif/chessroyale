@@ -20,6 +20,11 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   crate, the Forge Crate and the Welcome Chest say "Reload to see your new item.", with Reload in Done's place; each one's reveal shows by itself after it. A champion's window has Reload in Buy's place, the capsule's in Open's.
 - **The Welcome Chest** (Dec 23, behind `TUTORIAL.live`; [2026-12-23-welcome-chest.md](../decisions/2026-12-23-welcome-chest.md)): for finishing all five tutorials, once an account ever:
   a random item a slot, never a ride, never tradeable or forged. No table: its one op, `welcome-chest:<ledger id>`, is its state. `/?chest=earned` opens it on a test server.
+  Since Dec 26 ([2026-12-26-welcome-chest-prizes.md](../decisions/2026-12-26-welcome-chest-prizes.md)) one item is always Legendary or Mythic (core `chestSure`, rolled first over every slot's items; the other slots roll
+  as usual; `chestChance` is each item's exact chance, on the page), and a random champion comes in the same op, `no_trade`, by the capsule's roll, list and odds window (`champion-tab/OddsPop.tsx`), shown last with
+  the capsule's opening. All owned: the items alone. `WELCOME_CHEST.sureItem` and `.champion` turn each off.
+- **The tutorials' free crates** (Dec 27; [2026-12-27-tutorial-crates.md](../decisions/2026-12-27-tutorial-crates.md), [tutorial.md](tutorial.md)): any crate a bonus can be, each equally likely (core `tutorial-crate.ts`), no key, no bonus.
+  The copy's `crate` is `tutorial:<crate id>`, which the trade and forge rules refuse (`isTutorialCopyCrate`): anything new that reads a copy's crate asks it too.
 - **The locker's All / Tradeable / Not tradeable row** (Dec 23): over the items, on every tab that lists items (Boards and Champions have their own choices there); not remembered.
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
   core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
@@ -172,7 +177,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **Crates and the bundle for coins** (Dec 13; [2026-12-13-crates-for-coins.md](../decisions/2026-12-13-crates-for-coins.md)): the same pop-up (`BuyPop`) on the Boss,
   Winter and Beta cards and the bundle, its odds under the question (core's `offerLine`); `POST /api/shop/crate {offer, request}`, `buyShopCrates`: core's `offerPrice`,
   op `crate:`/`bundle:<ledger id>:<request>`, the roll (`rollShopBoss`, `rollBundle`) stored as its legs, so a retry answers it. Each offer keeps its own request id
-  (account.ts `buyInShop`). What each card sells: `SHOP.cardCrates` (none for HunChess yet: "Buying opens soon"). Tests: server `crate-buy.test.ts`, shop.spec "crates and the bundle".
+  (account.ts `buyInShop`). What each card sells: `SHOP.cardCrates` (none for HunChess yet: "This crate isn't out yet."). Tests: server `crate-buy.test.ts`, shop.spec "crates and the bundle".
 - **The blue buy pop-up** (Dec 13; [2026-12-13-blue-buy-pop.md](../decisions/2026-12-13-blue-buy-pop.md)): `BuyPop` and `ShopPop` are the crate screens' blue
   window (`ff-window locker-dialog`, as `RewardBox` and `TokenBox`). A buy shows the item's name, its card's art, a line in a four-line box, the rows (your coins,
   price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; none for the key) and ▶ Buy / ▶ Cancel
@@ -207,10 +212,11 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen". Back from Stripe's page (`/shop?paid=…`, PR 8) the shop opens with it showing how the payment went.
 - **The Champions tab** (Dec 21; [2026-12-21-champion-tab.md](../decisions/2026-12-21-champion-tab.md); `champion-tab/`, a chunk of its own): one random champion in a random color
   (`SHOP.champions.price`, the buy: "Champions for coins", below), "Show odds" (core `championOdds` with your own champions), and every champion but the God King standing idle, one at a time doing a
-  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds; a strike's and a played move's effects are the battle's own, `effects.tsx`, on a board square beside him), his colors, "Swap colors" and Use. Two a row on a phone and at 1024 to 1239 px; his window is one column at 1024 to 1299 px, or the friends panel covers it. It shows at
+  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds; a strike's and a played move's effects are the battle's own, `effects.tsx`, on a board square beside him), his colors (any can be tapped to look at; one you don't have is dimmer and says "Unowned" where Use is, Dec 28), "Swap colors" and Use. Two a row on a phone and at 1024 to 1239 px; his window is one column at 1024 to 1299 px, or the friends panel covers it. It shows at
   once, every champion standing, and makes the pictures of their moves a few a frame after that (Dec 22; his longer moves as his preview opens); one loop (`figures.ts`) moves only the figures on screen and rests under a window or on a hidden page. Test: `e2e/champion-tab.spec.ts`.
+- **The champion that's a prize** (Dec 27; core `SNOWMAN_PRIZE.champion`, `championShown`): the Abominable Snowman is never in `READY_CHAMPIONS`, and the tab stands him up only for an account that has him, or an admin (`champion-tab/odds.ts` `onShow`). [snowman-quest.md](snowman-quest.md).
 - **Champions for coins** (Dec 21; [2026-12-21-champion-shop.md](../decisions/2026-12-21-champion-shop.md)): on sale since Dec 22 ([2026-12-22-champions-on-sale.md](../decisions/2026-12-22-champions-on-sale.md)). Core `champions.ts` rolls (`SHOP.champions`: the price, and `roll`, the ones on sale; empty, nothing is; settings.ts `READY_CHAMPIONS` is that list and the capsule's: a new champion joins both there), server `champions.ts`
-  buys (`POST /api/shop/champion`: one ledger op per request id, `leg.champion`; two buys that roll the same: one lands, the other rolls again, uncharged) and wears (`/api/shop/champion-on`, on the account; it
+  buys (`POST /api/shop/champion`: one ledger op per request id, `leg.champion`; two buys that roll the same: one lands, the other rolls again, uncharged; the buy sends the `champions` its odds are for, wear.ts `championRoll`, and others than those on sale, or none: 409, `PAGE_TOO_OLD`, nothing charged, and Reload in Buy's place, Dec 27) and wears (`/api/shop/champion-on`, on the account; it
   works while the shop rests). Tables `champions` (`no_trade` 1: never tradeable) and `champion_on`. The app: `champion-shop/` (the locker's Champions tab, the colors and "Swap colors", the buy's window `ChampionBuy.tsx`, which waits for the opening's files before it pays, then `ChampionGot.tsx`: `ChampionOpen` with Use, or a plain window if that fails; `wear.ts`), then `champion-on.ts` gives the battle
   the one worn. Tests: `champion-shop.test.ts`, core `champions.test.ts`, app `champion-worn.test.ts`, `e2e/champion-shop.spec.ts`. A test server takes the buy's own `roll` (`?championRoll=ninja`).
 - **The Welcome Champion Capsule** (Dec 21; [2026-12-21-champion-capsule.md](../decisions/2026-12-21-champion-capsule.md)): one free random champion per account, given beside the first Welcome Crate, opened from
@@ -218,7 +224,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   ledger `champion_capsule`): `POST /api/shop/capsule` opens it once (again: the same champion), `/shown` once it's watched, and the card goes. The champion is `no_trade`: whatever comes to trade champions asks core
   `championTradeable`. Tests: server `champion-capsule.test.ts`, `e2e/champion-capsule.spec.ts`.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
-  `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on
+  `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "This crate isn't out yet." (who may buy coins is decided on
   the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs (a sale's line first, while one is on): the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
@@ -269,7 +275,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Welcome Crate or the champion capsule, which roll none either; not an admins-first boss's crate, except for admins). The server rolls the
   crate, its item and that item's etching in the open's one ledger op (`bonusOpening`: two item legs), so both items are in the locker at once, a retry answers the same
   two (`openedItem`), and no crate or key is ever held. A bonus never rolls another. **Shown:** `BONUS.afterCardMs` after the first item's
-  card, "BONUS!" with the crate over it (`BonusStage`, no button), then `CrateOpening` plays again with that crate; the end card has a tile
+  card, "BONUS!" with the crate over it (`BonusStage`, no button; nothing of it shows until its picture, the fonts, the light's masks and its sound are
+  ready, then card and beam start in the same frame: [Dec 27](../decisions/2026-12-27-tutorial-crate-start.md)), then `CrateOpening` plays again with that crate; the end card has a tile
   for each item. Before "BONUS!", Wear wears the item, and Done and Open another bring the bonus at once. An opening left part way
   comes back to the end card with both.
   **Shown once, taken once (Dec 24):** a reveal that came back after a reload is cleared as it closes, so the next Open opens the next
@@ -351,8 +358,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   twice as fast in the town), **The Log Roller** (Timber's), **Pen Pony** (Wrangler's, Nov 4, in his crate from the start: a pen
   knight saddled, the knight your pawn's color, only its blanket the item's color) and **Birdie's Train** (Nov 23, in his crate from the
   start: his little diesel, long and low, its body the item's color, Yellow his train's own; its moving sound his own train run, made in
-  code: [2026-11-23-birdie-ride-crate.md](../decisions/2026-11-23-birdie-ride-crate.md)), and **Santa's Sleigh** (Dec 17, only from the Claus
-  Crate: above). Their names and lines are the drawings' own. **In no crate yet** (the
+  code: [2026-11-23-birdie-ride-crate.md](../decisions/2026-11-23-birdie-ride-crate.md)), **Santa's Sleigh** (Dec 17, only from the Claus
+  Crate: above) and the **Honey Wand** (Dec 28, the only Mythic in Bramble's crate: ridden on its handle, which is the item's color; it borrows the
+  Magic Carpet's sound). Their names and lines are the drawings' own. **In no crate yet** (the
   crate comes later): only admins have them, as admin copies (red, emerald second color, 100%: "Admins own one of every item", below).
   **Where the drawings came from:** copied as drawn from `claude/boss-art` (`scripts/boss-art/out/<ride>/<ride>.tsx`; their
   `summary.md`, `views-summary.md` and `trail-summary.md` there have the artist's notes; Nov 1; Moon's Ride redrawn as a rounded star Nov 17, from `out/star-ride/`, its id kept; the same day its pawn sunk into a hollowed-out seat, cut 70, and the edge round the seat curved so nothing beside the pawn is cut straight; then the star drawn once, behind the pawn, which a ride's `pose.hide` clips below the seat's lip: nothing of a ride's drawing over the pawn, [2026-11-17-star-seat-one-layer.md](../decisions/2026-11-17-star-seat-one-layer.md)) into
@@ -439,10 +447,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   - **The token pictures** are the drawings from `claude/boss-art` (`scripts/boss-art/out/token-<name>/`), copied into
     `components/tokens/` (only their import lines changed, and the `!`s the app's typecheck asks for), one chunk loaded the first time a
     token shows (`TokenArt.tsx`: 40 × 40 crisp; `animate` plays its idle, the result box's; a plain gold coin for a boss with none). Every
-    live boss, Timber, Dash and Birdie (Nov 23, from `claude/boss-art` at 0746234e) have one (Dash's is the art's `TOKEN_BLITZ`).
+    live boss, Timber, Dash, Birdie (Nov 23, from `claude/boss-art` at 0746234e) and Bramble (Dec 28) have one (Dash's is the art's `TOKEN_BLITZ`).
   - **The crates** (`BOSS_CRATES` in core's crates.ts, beside `CRATES` but never in it, so the Crates tab can't open one free; Timber's and
     Dash's, Nov 3, and Birdie's, Nov 23, listed to admins and whoever holds one while they're in the game for admins first, and not in the FAQ; Dash's ride
-    is Cheetah Shoes): Babur's
+    is Cheetah Shoes; Bramble's since Dec 28, for admins first too): Babur's
     and Puddles', each the boss's ride (the only Mythic, the only item behind Fischer Random: 2%) and the Beta Crate's 24 Common to
     Epic items in its boxes, at the existing crates' odds; rolled on the server as every crate.
   - **Buying** (`POST /api/shop/boss-crate {crate, way}`, `buyBossCrate`): one D1 batch, as the coin shop's: the crate goes into your
@@ -603,7 +611,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   light masks are made in the app's first idle moment (Dec 2, [2026-12-02-crate-open-start.md](../decisions/2026-12-02-crate-open-start.md)). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
   column's width and height, at most 1.5× (Nov 25, Eric: "on the desktop, the present is too small"); the phone's is as it was (scaled
   down only on a short window). The stage's middle line (the strip's, `STAGE_FOCUS`) stands on the layer's middle, its top under the title and the box's foot
-  inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
+  inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds, the fonts, the light's masks and its rides' drawings (`stripRides`, at most `PICTURE_WAIT_MS`, 10 s), then shows and
   holds still `CRATE_OPEN.stillMs` (400 ms, the same every opening: Dec 2, Eric's "consistent feel"), then pulls back
   `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
   cubic slowdown, a blurred copy fading as it slows, and stops just past the winning tile's near edge, runs a few pixels over and settles.
@@ -670,7 +678,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 
 ## Tests and tools
 
-- The Welcome Chest (Dec 23): unit core and server `welcome-chest.test.ts`; e2e `welcome-chest.spec.ts` (opened, the walk played by its glow, the filter).
+- The Welcome Chest (Dec 23): unit core and server `welcome-chest.test.ts`; e2e `welcome-chest.spec.ts` (opened, then the real locker, the filter, its page at every key size). The tutorials' crates and the walk: unit `tutorial-crate.test.ts` (core, server), `tutorial-crates.test.ts` (app); e2e `tutorial-crates.spec.ts`.
 - Friend trades (Dec 16; the emailed check: `trades.test.ts`, "the emailed check", and `e2e/trades.spec.ts`): `packages/server/test/trade-stories.test.ts` (random stories beside a model, and requests at once: Dec 24); unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
   a changed offer after Ready, an old version refused, Back clearing confirmations; a retry with the same op id, both confirming at once; two
   trades racing on one copy, a copy gifted or deleted mid-trade; not friends, the switch off for a non-admin, no email, a new sign-in, a new
@@ -718,7 +726,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   the pick, +100 keys). The test helper `stockCrates` (server) and `giveCrates` (e2e) give crates and keys.
 - Unit (Nov 6): `packages/server/test/welcome.test.ts` (the Welcome Crate: 5 not 4, abandoned games, races, the backfill, opening once, never tradeable, no purity, old lockers), `packages/app/test/hunchess-rides.test.ts` (every ride's colorway draws).
 - The Shop page (Nov 9): unit `packages/core/test/shop.test.ts` (the discount, the key's price); `shop-buy.test.ts` (the key's buy); e2e `e2e/shop.spec.ts`, "the Shop
-  tab's page" (the banner, the cards at full price with no ribbon or clock, "Buying opens soon", the key bought or refused short, nothing moves; 2 a
+  tab's page" (the banner, the cards at full price with no ribbon or clock, "This crate isn't out yet.", the key bought or refused short, nothing moves; 2 a
   row on a phone, 4 on a computer; `SHOP_PAGE_SHOTS=<dir>` its stills) and "the shop page's width" (its Shop case is back).
 - e2e: `e2e/welcome-crate.spec.ts` (the Welcome Crate end to end, Nov 6); `e2e/shop.spec.ts` (round 2: an admin's grants and both buys, the counts following; a counted Boss alone battle's token box,
   its start pushed back in the local database by `backdateSoloBattle`), `e2e/icon-editor.spec.ts`, `crate-banner.spec.ts`, `profile.spec.ts` (an admin's locker too; rides: the locker's Ride tab, the preview

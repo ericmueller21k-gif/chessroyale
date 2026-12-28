@@ -522,6 +522,8 @@ export interface BossRules {
     rank(boss: BossState, top: readonly MoveScore[], fen: string): MoveScore[];
     evaluation<E extends JudgedEvaluation>(boss: BossState, evaluation: E, fen: string): E;
   };
+  /** A move the God King never plays for the crowd (`fen`: the crowd to move), whatever its score: Bramble's honeycomb would catch its piece. */
+  kingAvoids?(boss: BossState, fen: string, move: string): boolean;
   /**
    * The judge's look past the crowd's move (Sawyer's Saw Swap, Eric, Nov 21): of `allowed` (the crowd's moves this turn, the crowd to
    * move), those that set off a power as they land, each with the board after it (the boss to move). The judge scores such a move on

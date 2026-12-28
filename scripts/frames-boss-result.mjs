@@ -24,7 +24,7 @@ await p.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", 
 const sw = kind === "loss" ? "mate=1" : kind === "win" ? "win=1" : kind === "resign" ? "" : "bossMoves=1";
 // (A boss in the game for admins first (BOSS_ADMIN_FIRST) is met only with ?wip=1; any other unknown id meets a random boss: the boss met
 // is printed below, so a run is never read as the wrong boss's. HOP=0: no level reached, so no hop.)
-const adminFirst = ["timber", "dash", "zebra", "chandy", "birdie"].includes(boss) ? "&wip=1" : "";
+const adminFirst = ["timber", "dash", "zebra", "chandy", "birdie", "bramble"].includes(boss) ? "&wip=1" : "";
 const xp = process.env.HOP === "0" ? "xp=10" : "xp=990";
 await p.goto(`${base}/?debug&pace=quick&${sw}&boss=${boss}${adminFirst}&${xp}&xpgame=12`);
 await p.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).click();

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { finishTutorial, startTutorial } from "../src/tutorial.ts";
-import { CRATES, GLOBAL_CHAT, SHOP_ITEMS, championPrice, floorTickets } from "@chessroyale/core";
+import { CRATES, GLOBAL_CHAT, SHOP_FREE, SHOP_ITEMS, championPrice, floorTickets } from "@chessroyale/core";
 import {
   DELETED_ID,
   buyItem,
@@ -84,8 +84,9 @@ async function world() {
   await recordResult(sql, a.id, { mode: "boss", online: false, placement: 1, players: 20 }, T0 + 2);
   await recordResult(sql, bo.user.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "ABCDE" }, T0 + 1);
   // The shop, the locker, coins and crates.
-  await grantReward(sql, a.id, 50, 2);
   const pack = SHOP_ITEMS.find((i) => i.slot === "chat" && !i.starter)!;
+  // (50 left after the pack, free or not.)
+  await grantReward(sql, a.id, 50 + (SHOP_FREE ? 0 : pack.price), 2);
   expect((await buyItem(sql, a.id, pack.id, T0 + 3)).ok).toBe(true);
   await setChatPicks(sql, a.id, { emoji: null });
   // (A crate takes one you hold and a key since Nov 9.)
@@ -181,6 +182,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   // (The Abominable Snowman's side quest, Dec 21: snowman-schema.ts, the store "snowmanQuest".)
   snowman_prize_holds: "user_id match_id held_at why status decided_at decided_by",
   snowman_matches: "user_id lobby at over_at",
+  snowman_champion_shown: "user_id shown_at",
   closed_identities: "kind hash at",
   dungeon_runs: "user_id dungeon run saved_at santa_lives",
   payment_counts: "kind hash refund_count chargebacks hold_until at debt debt_id",
@@ -263,7 +265,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   trades: "id a b status version a_ready b_ready a_ok b_ok nonce created_at updated_at ended_at ended_by",
   tutorials: "user_id part started_at finished_at",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at pass_at name_changed_at pick_name",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off puzzles_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at pass_at name_changed_at pick_name",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus tickets",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };

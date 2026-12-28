@@ -403,6 +403,56 @@ test("one card at a time after a sign-up with an email: Confirm your email, then
   }
 });
 
+test.describe("a friend who makes an account from an invite link (Dec 26)", () => {
+  test.use({ tutorialSeen: false, tutorialsTaken: false });
+
+  test("nothing opens over \"Join lobby\" but what it asks: the walkthrough, the email's code and the first tutorial wait for home with no invite, in turn; signed in and closed, they come then", async ({ page, browser }) => {
+    const host = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await host.goto("/?nolanding");
+    const lobby = () => host.evaluate(() => fetch("/api/lobby", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json()).then((l) => l.code as string));
+    const join = (p: Page) => p.getByRole("dialog", { name: /^Join lobby/ });
+    const tour = (p: Page) => p.getByRole("dialog", { name: "Welcome walkthrough" });
+    const card = (p: Page) => p.getByRole("dialog", { name: "Confirm your email" });
+    const tutorial = (p: Page) => p.locator(".tut-root");
+    const alone = async (p: Page) => {
+      await expect(join(p)).toBeVisible({ timeout: 20_000 });
+      await p.waitForTimeout(1500);
+      for (const other of [tour(p), card(p), tutorial(p)]) await expect(other).toHaveCount(0);
+    };
+    await signInOn(page);
+    await page.goto(`/lobby/${await lobby()}`);
+    const name = `Eve${tag()}`;
+    await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(name);
+    await page.getByLabel(SIGN_UP_LINES.password, { exact: true }).fill(PASS);
+    await page.getByLabel(SIGN_UP_LINES.email, { exact: true }).fill(`${name}@example.com`);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await alone(page);
+    await join(page).getByRole("button", { name: "Join lobby" }).click();
+    await expect(page.locator(".lobby")).toBeVisible({ timeout: 30_000 });
+    await expect(tour(page)).toHaveCount(0);
+    // Out of the lobby, home: the code first, then the walkthrough, then the first tutorial.
+    await page.getByRole("button", { name: /^(Leave|Exit|Back)/ }).first().click();
+    await expect(card(page)).toBeVisible({ timeout: 20_000 });
+    await expect(tour(page)).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Close" }).click();
+    await expect(tour(page)).toBeVisible();
+    await tour(page).getByRole("button", { name: "Skip" }).click();
+    await expect(tutorial(page)).toBeVisible({ timeout: 15_000 });
+
+    // The same account signed in from the link on another device, and the invite closed: the walkthrough is on home then.
+    const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await signInOn(other);
+    await other.goto(`/lobby/${await lobby()}`);
+    await other.getByRole("button", { name: SIGN_UP_LINES.have, exact: true }).click();
+    await other.getByLabel(SIGN_UP_LINES.who, { exact: true }).fill(name);
+    await other.getByLabel("Password", { exact: true }).fill(PASS);
+    await other.locator(".landing-signin").getByRole("button", { name: "Sign in", exact: true }).click();
+    await alone(other);
+    await join(other).getByRole("button", { name: "Close" }).click();
+    await expect(tour(other)).toBeVisible();
+  });
+});
+
 test("the phone's keyboard never covers the field being filled or its button: every form and card with a text box, at each phone's size @phone-only", async ({ page }) => {
   test.setTimeout(120_000);
   // (No real keyboard here: the part of the screen it leaves, visualViewport, gets shorter, as a phone's does.)

@@ -68,6 +68,10 @@ export const KING_POWER_LINES: PowerLines = {
   // Birdie
   trainSmash: ["Flattened by a toy train. Absurd."],
   birdieFall: ["The bird has armor now. Lovely."],
+  // Bramble
+  honeyLand: ["He blows bubbles at my army. How sweet."],
+  comb: ["Keep off the honey! That is an order!"],
+  combEat: ["He ate our piece whole! Nobody move!"],
   // The Stranger
   frostfire: ["Ice, then fire? Pick one, Stranger."],
   gravity: ["Nobody drags my army around!"],

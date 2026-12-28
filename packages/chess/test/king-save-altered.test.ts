@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, DEFAULT_SETTINGS, mulberry32, type BossPowerState, type BossState } from "@chessroyale/core";
-import { FOLIO_FRESH, MatchRunner, applyMove, boardAltered, bossRules, legalMoves, lineSquares, pieceAt, type BossRules, type EngineLike } from "../src/index.ts";
+import { BOSS_ROSTER, DEFAULT_SETTINGS, mulberry32, type BossPowerState, type BossState, type BrambleState, type HoneyComb } from "@chessroyale/core";
+import { FOLIO_FRESH, MatchRunner, applyMove, boardAltered, bossRules, honeyLands, legalMoves, lineSquares, materialOf, pieceAt, type BossRules, type EngineLike } from "../src/index.ts";
 import { KIT_OPENING, kitSettings } from "./boss-kit-lib.ts";
 
 /**
@@ -47,11 +47,12 @@ function battle(id: string, patch: Patch = () => ({}), fen?: string) {
   return {
     r,
     fen: at,
-    /** The crowd plays `move` (else its first allowed move), which the judge calls a blunder: the Last Stand, if he came. */
-    async play(move?: string) {
+    /** The crowd plays `move` (else its first allowed move), which the judge calls a blunder unless `bad` is false: the Last Stand, if he came. */
+    async play(move?: string, bad = true) {
       r.deal();
-      blunder = move ?? (r.crowdAllowed() ?? legalMoves(at))[0]!;
-      const res = await r.score(new Map([["h0", { move: blunder, thinkMs: 1000 }]]));
+      const pick = move ?? (r.crowdAllowed() ?? legalMoves(at))[0]!;
+      blunder = bad ? pick : "";
+      const res = await r.score(new Map([["h0", { move: pick, thinkMs: 1000 }]]));
       return res.boards[0]!.lastStand;
     },
   };
@@ -105,6 +106,7 @@ describe("the God King's Last Stand on a board a boss has changed: Eric's case",
  * Every boss with powers, by its BOSS_ROSTER id: the states of his that change the board (each: the save sits out while
  * it's on, and comes again once it's gone), or why none does. A new boss fails "every boss is audited" until it's here.
  */
+const BRAMBLE_FRESH: BrambleState = { since: Number.MAX_SAFE_INTEGER, secret: 0, sent: 0, landed: 0, last: null, comb: null, sealed: null };
 const TIMBER_FRESH = { prog: [0, 0, 0, 0, 0], done: [], n: 0, since: 0, wseed: 1, drops: 0, gnaws: 0 };
 // (`fen`: the board the boss's case needs, where the kit's opening can't show it: Santa's, whose battle starts from his own opening, with no capture yet.)
 const AUDIT: Record<string, { on: Record<string, Patch>; off: Patch; fen?: string } | { none: string }> = {
@@ -236,6 +238,17 @@ const AUDIT: Record<string, { on: Record<string, Patch>; off: Patch; fen?: strin
     on: { "a piece of yours frozen": (f) => ({ snowman: { held: { turn: 1, squares: [crowdPiece(f)] } } }) },
     off: () => ({ snowman: { held: null } }),
   },
+  // (Bramble, Dec 27: the honeycomb takes the piece that steps on it, a sealed piece can't move and is eaten outside a move, and a bubble
+  // that landed changed the board outside one: the save sits those turns out. A warning, a bubble that popped, or a piece eaten before his
+  // last move leaves plain chess. His save played through: the describe below.)
+  bramble: {
+    on: {
+      "his honeycomb": () => ({ bramble: { ...BRAMBLE_FRESH, comb: { color: "light", at: 0, left: 4, wiped: [] } } }),
+      "a sealed piece waiting": (f) => ({ bramble: { ...BRAMBLE_FRESH, sealed: crowdPiece(f) } }),
+      "the turn a bubble of his landed": () => ({ bramble: { ...BRAMBLE_FRESH, sent: 1, landed: 1, last: { at: 0, shape: "p", square: "a6", gain: null } } }),
+    },
+    off: () => ({ warnAt: 0, bramble: { ...BRAMBLE_FRESH, sent: 1, last: { at: 0, shape: "p", square: null, gain: null }, eaten: { at: 0, square: "e4", piece: "n" } } }),
+  },
 };
 
 describe("the God King's Last Stand on a board a boss has changed: every boss", () => {
@@ -257,6 +270,100 @@ describe("the God King's Last Stand on a board a boss has changed: every boss", 
     expect(await saves("alfil", () => ({ elephants: ["c8"] }))).toBe(true);
     expect(await saves("folio", (f) => ({ folio: { ...FOLIO_FRESH, mark: { square: crowdPiece(f), piece: "n", attacker: "a6", by: "p", line: [], at: 1, until: 2 } } }))).toBe(true);
     expect(await saves("moo", () => ({ moo: { moves: 3, stun: null, full: { at: 0, left: 2 } } }))).toBe(true);
+  });
+});
+
+describe("the God King's Last Stand around Bramble's powers, played through", () => {
+  const his = (r: MatchRunner) => r.boss!.powers!.bramble!;
+  const fenOf = (r: MatchRunner) => r.boards.get(r.state.boards[0]!)!.fen;
+  const COMB: HoneyComb = { color: "light", at: 0, left: 4, wiped: [] };
+  const on = (bramble: Partial<BrambleState>, fen: string, more: Partial<BossPowerState> = {}) =>
+    battle("bramble", () => ({ material: materialOf(fen, "b"), ...more, bramble: { ...BRAMBLE_FRESH, ...bramble } }), fen);
+
+  it("called by his test switch over a comb: the move taken back springs nothing, and the piece is back on its cell, safe", async () => {
+    // (The knight stands on e4, a cell; the queen's move to d3 lands on one.)
+    const FEN = "4k3/pppppppp/8/8/4N3/8/PPP2PPP/3QK3 w - - 0 1";
+    const b = on({ comb: COMB }, FEN, { ultAt: 0 });
+    b.r.forceLastStand = true;
+    expect(await b.play("d1d3")).toMatchObject({ move: "d1d3" });
+    expect(fenOf(b.r)).toBe(FEN);
+    expect(his(b.r)).toMatchObject({ comb: COMB, sealed: null });
+    expect(b.r.boss!.powers!.events.filter((e) => e.kind.startsWith("comb"))).toEqual([]);
+    // (The re-pick is off the comb: it counts as one of its turns, and the knight still stands on its cell.)
+    expect(b.r.crowdAllowed()).not.toContain("d1d3");
+    expect(await b.play("h2h3")).toBeUndefined();
+    expect(his(b.r)).toMatchObject({ comb: { left: 3 }, sealed: null });
+    expect(pieceAt(fenOf(b.r), "e4")).toEqual({ color: "w", type: "n" });
+  });
+
+  it("called by his test switch over a sealed piece: it stays sealed where it is, and is eaten after the re-pick", async () => {
+    // (The knight on e4 shields your king from the rook on e8: it can go once the king has left the file.)
+    const FEN = "4r1k1/8/8/8/4N3/8/PPP5/4K3 w - - 0 1";
+    const b = on({ sealed: "e4" }, FEN, { ultAt: 0 });
+    b.r.forceLastStand = true;
+    expect(await b.play("e1d1")).toMatchObject({ move: "e1d1" });
+    expect(fenOf(b.r)).toBe(FEN);
+    expect(his(b.r).sealed).toBe("e4");
+    expect(await b.play("e1f1")).toBeUndefined();
+    expect(his(b.r).sealed).toBeNull();
+    expect(pieceAt(fenOf(b.r), "e4")).toBeNull();
+  });
+
+  it("the turn after he ate a piece: a save takes your move back to that board, and never brings the piece back", async () => {
+    const b = on({ comb: COMB }, "4k3/pppppppp/8/8/8/2N5/PPP2PPP/3QK3 w - - 0 1", { ultAt: 0 });
+    expect(await b.play("c3e4"), "no save while the comb is down").toBeUndefined();
+    expect(his(b.r)).toMatchObject({ comb: null, sealed: null });
+    b.r.applyBossMove("a7a6");
+    const before = fenOf(b.r);
+    expect(pieceAt(before, "e4")).toBeNull();
+    expect(await b.play("d1d7")).toMatchObject({ move: "d1d7" });
+    expect(fenOf(b.r)).toBe(before);
+    expect(legalMoves(before).some((m) => m.startsWith("e4"))).toBe(false);
+    expect(await b.play("h2h3")).toBeUndefined();
+    expect(fenOf(b.r)).toBe(applyMove(before, "h2h3"));
+  });
+
+  it("the turn the comb is warned: the save lays nothing, and the comb comes once, before his move after the re-pick", async () => {
+    const FEN = "4k3/pppppppp/8/8/8/2N5/PPP2PPP/3QK3 w - - 0 1";
+    const b = on({}, FEN, { warnAt: 0 });
+    expect(await b.play("d1d7")).toMatchObject({ move: "d1d7" });
+    expect(fenOf(b.r)).toBe(FEN);
+    expect(his(b.r).comb).toBeNull();
+    expect(b.r.boss!.powers).toMatchObject({ warnAt: 0 });
+    expect(await b.play("h2h3")).toBeUndefined();
+    expect(b.r.bossMoveMoment("h7h6", "light")).toBeGreaterThan(0);
+    b.r.applyBossMove("h7h6");
+    expect(his(b.r).comb).toMatchObject({ color: "light", left: 4, wiped: [] });
+    expect(b.r.boss!.powers!.ults).toBe(1);
+  });
+
+  // (He's a pawn short, so a bubble may land.)
+  const SHORT = "4k3/1ppppppp/8/8/8/2N5/PPP2PPP/3QK3 w - - 0 1";
+  const secret = Array.from({ length: 200 }, (_, i) => i).find((i) => honeyLands({ sent: 0, landed: 0, secret: i }))!;
+
+  it("a bubble waiting: the save doesn't send it; it goes once, at the end of his turn after the re-pick", async () => {
+    const b = on({ since: -1e9, secret }, SHORT);
+    expect(await b.play("d1d7")).toMatchObject({ move: "d1d7" });
+    expect(fenOf(b.r)).toBe(SHORT);
+    expect(his(b.r)).toMatchObject({ sent: 0, landed: 0, last: null });
+    expect(await b.play("h2h3")).toBeUndefined();
+    expect(b.r.balloonAsk()).not.toBeNull();
+    b.r.applyBossMove("h7h6", false, { balloon: "a5" });
+    expect(his(b.r)).toMatchObject({ sent: 1, landed: 1, last: { square: "a5" } });
+    expect(pieceAt(fenOf(b.r), "a5")).toEqual({ color: "b", type: "p" });
+  });
+
+  it("a bubble just landed: no save that turn; the save on the next leaves his new piece where it stands", async () => {
+    const b = on({ since: -1e9, secret }, SHORT);
+    expect(await b.play("h2h3", false)).toBeUndefined();
+    expect(b.r.balloonAsk()).not.toBeNull();
+    b.r.applyBossMove("h7h6", false, { balloon: "a5" });
+    expect(await b.play("c3e4"), "the turn it landed").toBeUndefined();
+    b.r.applyBossMove("g7g6");
+    const before = fenOf(b.r);
+    expect(await b.play("d1d7")).toMatchObject({ move: "d1d7" });
+    expect(fenOf(b.r)).toBe(before);
+    expect(pieceAt(before, "a5")).toEqual({ color: "b", type: "p" });
   });
 });
 

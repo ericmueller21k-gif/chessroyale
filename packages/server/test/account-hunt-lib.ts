@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { vi } from "vitest";
-import { BOSS_CRATES, SHOP_ITEMS, TUTORIAL, WELCOME_CHEST_ID, WELCOME_CRATE_ID, XP, boardOfItem, boardPrice, canBuyBoard, championPrice, chatPack, crateDef, itemDef, mulberry32, offerPrice, tokenBosses, type XpGrant } from "@chessroyale/core";
+import { BOSS_CRATES, SHOP, SHOP_ITEMS, TUTORIAL, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, WELCOME_CRATE_ID, XP, boardOfItem, boardPrice, canBuyBoard, championPrice, chatPack, crateDef, itemDef, mulberry32, offerPrice, tokenBosses, type XpGrant } from "@chessroyale/core";
 import { d1Sql, ensureSchema, recordResult, type Sql } from "../src/accounts.ts";
 import { COVERED_TABLES } from "../src/account-data.ts";
 import { forgetSecrets } from "../src/api.ts";
@@ -306,7 +306,7 @@ export async function accountHunt(
       return post(b, "pick", "/api/locker/pick", { crate, request: id() }, { effect: () => [["boss_picks", -1], [`crate:${crate}`, 1]] });
     }],
     [2, (b) => post(b, "boost", "/api/locker/boost", { request: id() }, { cost: [["boost_crates", 1]], effect: () => [["boost_crates", -1], ["boost_minutes", 120]] })],
-    [3, (b) => post(b, "champion", "/api/shop/champion", { request: id(), price: championPrice() }, { cost: [["coins", championPrice()]], effect: (r) => [["coins", -championPrice()], [`champion:${r.bought.champion ?? r.bought.id}:${r.bought.chroma}`, 1]] })],
+    [3, (b) => post(b, "champion", "/api/shop/champion", { request: id(), price: championPrice(), champions: SHOP.champions.roll }, { cost: [["coins", championPrice()]], effect: (r) => [["coins", -championPrice()], [`champion:${r.bought.champion ?? r.bought.id}:${r.bought.chroma}`, 1]] })],
     [2, (b) => post(b, "capsule", "/api/shop/capsule", {}, { key: "capsule", effect: (r) => [[`champion:${r.got.champion ?? r.got.id}:${r.got.chroma}`, 1]] })],
     [3, (b, a) => {
       const gone = keys(a, "item:").filter(() => rand() < 0.3);
@@ -341,7 +341,11 @@ export async function accountHunt(
       return post(b, "wear champion", "/api/shop/champion-on", { champion, chroma });
     }],
     [4, (b, a) => post(b, "tutorial", `/api/tutorial/${pick(["start", "finish"])}`, { part: pick(TUTORIAL.parts), user: a.id })],
-    [2, (b) => ({ name: "welcome chest", key: "chest", send: () => call(b, "/api/locker/open", { crate: WELCOME_CHEST_ID }), effect: (r) => items(r.items) })],
+    [2, (b) => ({ name: "welcome chest", key: "chest", send: () => call(b, "/api/locker/open", { crate: WELCOME_CHEST_ID }), effect: (r) => [...items(r.items), ...(r.champion ? [[`champion:${r.champion.champion}:${r.champion.chroma}`, 1] as [string, number]] : [])] })],
+    [2, (b, a) => {
+      const part = pick(TUTORIAL.parts);
+      return { name: "tutorial crate", key: `crate ${part}`, send: () => call(b, "/api/locker/open", { crate: TUTORIAL_CRATE_ID, part, user: a.id }), effect: (r) => (r.item ? items([r.item]) : []) };
+    }],
     [3, (b) => post(b, "tower", `/api/tower/${pick(["run", "end", "floor/start", "shop/visit"])}`, { device: "hunt", confirm: true })],
     [3, (b) => {
       let battle = "";

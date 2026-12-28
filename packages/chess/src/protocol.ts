@@ -16,6 +16,7 @@ import type { ZebraView } from "./bosses/zebra.ts";
 import type { ChandyView } from "./bosses/chandy.ts";
 import type { BirdieView } from "./bosses/birdie.ts";
 import type { StormAsk, StrangerView } from "./bosses/stranger.ts";
+import type { BrambleView } from "./bosses/bramble.ts";
 import type { Phase2Result } from "./bosses/recluse-phase2.ts";
 import type { MoveScore } from "./uci.ts";
 import type { MoveRecord } from "./my-moves.ts";
@@ -192,6 +193,11 @@ export interface ScoreJob {
    * The moves that save it are scored too, and the bots count it as gone (trainRanked); the lobby's runner does the scoring.
    */
   train?: string;
+  /**
+   * Boss battle, Bramble's honeycomb (missing otherwise and from older servers; an older app ignores it, and a piece moved onto it is
+   * scored as plain chess has it): its cells. The best moves off them are scored too, and the bots count a caught piece as gone.
+   */
+  comb?: string[];
   /** Picks that can decide the cut (players near the cut line): re-checked first (recheckCut* in settings). */
   priority?: string[];
 }
@@ -601,6 +607,8 @@ export interface NetBossPowers {
    * tile, the piece it struck, its last frozen crowd turn, the crowd move it burns after) and the last burn.
    */
   stranger?: StrangerView | null;
+  /** Bramble (missing for other bosses and from older servers; an older app ignores it): his bubbles, his honeycomb and the piece sealed. */
+  bramble?: BrambleView | null;
   /**
    * The circus tiger (missing for other bosses and from older servers; an older app ignores them): the balloon on his
    * nozzle (`balloon`: its shape as everyone sees it, a fake queen's "q"; its color; when it went on and when it's fully
@@ -1043,6 +1051,8 @@ export type ServerMessage = { now: number } & (
         swap?: Record<string, string>;
         /** Boss battle, Birdie's train: the warned square (the bots count a piece left there as gone; trainRanked). */
         train?: string;
+        /** Boss battle, Bramble's honeycomb: its cells (the bots count a piece moved onto one as gone; combRanked). */
+        comb?: string[];
         /** Many judges: the bots pick from this seed and these rules (judgeBotPicks), so the scoring job agrees. */
         seed?: number;
         rules?: JudgeRules;

@@ -1,4 +1,4 @@
-import { OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan } from "@chessroyale/core";
+import { OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /**
@@ -162,13 +162,17 @@ export const opKeys = {
    * boss), once per account ever. The op itself is the wall's state: broken once it's in.
    */
   snowmanWall: ((a) => `snowman-wall:${a}`) as OpKey,
-  /** The golden present behind him (snowman-quest.ts grantGoldenPresent): a boss crate of each live boss, once per account ever. */
+  /** The golden present behind him (snowman-quest.ts grantGoldenPresent): a boss crate of each live boss, and him as a champion, once per account ever. */
   goldenPresent: ((a) => `golden-present:${a}`) as OpKey,
+  /** The Abominable Snowman as a champion, an admin's test grant to their own account (Dec 27; snowman-quest.ts giveSnowmanTest): once each. */
+  snowmanTest: ((a) => `snowman-test:${a}`) as OpKey,
   /** The Welcome Champion Capsule given, and opened (Dec 21; champion-capsule.ts): each once per account ever. */
   capsule: ((a) => `capsule:${a}`) as OpKey,
   capsuleOpen: ((a) => `capsule-open:${a}`) as OpKey,
   /** The Welcome Chest opened (Dec 23; welcome-chest.ts), once per account ever. The op itself is the chest's state: opened once it's in. */
   welcomeChest: ((a) => `welcome-chest:${a}`) as OpKey,
+  /** The free crate of a finished tutorial part, opened (Dec 27; tutorial-crate.ts): once per account and part ever. The op itself is its state. */
+  tutorialCrate: (part: TutorialPartId): OpKey => (a) => `tutorial-crate:${a}:${part}`,
 };
 
 /** One leg of an op: its ledger row, and the balance write that goes with it (written only if the op applies: `ours`). */

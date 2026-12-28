@@ -1,4 +1,4 @@
-import { BUY_LINES, SERVER_LINES, SIGN_UP_LINES, TRADE_LINES } from "@chessroyale/core";
+import { BUY_LINES, PAGE_TOO_OLD, SERVER_LINES, SIGN_UP_LINES, TRADE_LINES } from "@chessroyale/core";
 import { SPEND_RETRY } from "../src/accounts.ts";
 import { TOWER_LINES } from "../src/tower.ts";
 
@@ -40,8 +40,8 @@ export interface Row {
   body?: Record<string, unknown>;
   ok?: number;
   others?: Answer;
-  /** Whose session, when not an ordinary player's ("boss": an admin's; friend trades are the admins' alone until TRADES.enabled). */
-  by?: "boss";
+  /** Whose session, when not an ordinary player's ("boss": an admin's; "trader": an admin's until TRADES.enabled, then a player's past the waits). */
+  by?: "boss" | "trader";
   /** Sent as a form (the admin pages'). */
   form?: true;
   /** By the field's name; "?name" is in the address. */
@@ -73,6 +73,9 @@ const yesNo = field("true or false", unread(NOT_YES_NO));
 const requestId = (status = 400, message: string | null = SPEND_RETRY) => field("8 to 64 letters, digits, - or _", refused([...NOT_TEXT, "", "short", LONG, "has a space in it"], status, message));
 /** The price the app showed: anything but today's is refused with today's, and nothing is charged. */
 const shownPrice = field("today's price, as the page showed it", refused([...NOT_A_NUMBER, 1, -5, 1.5, 1e300, TOO_BIG], 409, null));
+
+/** The champions the app worked its odds out from: any but the ones on sale are refused, and nothing is charged. */
+const shownChampions = field("the champions on sale, in any order", refused([null, true, 5, "", "ninja", [], {}, ["ninja"], [null], [["ninja"]], [{}], LONG], 409, PAGE_TOO_OLD));
 
 const none = (message: string, status = 400) => refused([...NOT_TEXT, "", "x", LONG, "__proto__"], status, message);
 const badTower = TOWER_LINES.bad;
@@ -159,6 +162,10 @@ export const ROUTES: Row[] = [
     fields: { show: yesNo, country: field("a country code from the list", refused([...NOT_TEXT, "", "ZZ", LONG], 400, SERVER_LINES.pickCountry)) },
   },
   {
+    method: "POST", path: "/api/me/puzzles", who: "player", body: { hidden: true },
+    fields: { hidden: field("true or false", refused(NOT_YES_NO, 400, SERVER_LINES.nothingToChange)) },
+  },
+  {
     method: "POST", path: "/api/me/points-back", who: "player", body: { upTo: 1 },
     fields: { upTo: field("the notice's number", refused(["x", {}, ["x"], TOO_BIG], 400, "Which notice?")) },
   },
@@ -172,7 +179,7 @@ export const ROUTES: Row[] = [
   { method: "POST", path: "/api/shop/board-off", who: "player", body: {} },
   { method: "POST", path: "/api/shop/key", who: "player", body: { request: "request-key-1", price: "@keyPrice" }, fields: { request: requestId(), price: shownPrice } },
   { method: "POST", path: "/api/shop/crate", who: "player", body: { offer: "boss", request: "request-crate-1", price: "@cratePrice" }, fields: { offer: field("one of the shop's crate offers", none("That isn't on sale yet.")), request: requestId(), price: shownPrice } },
-  { method: "POST", path: "/api/shop/champion", who: "player", body: { request: "request-champ-1", price: "@championPrice" }, fields: { request: requestId(), price: shownPrice } },
+  { method: "POST", path: "/api/shop/champion", who: "player", body: { request: "request-champ-1", price: "@championPrice", champions: "@champions" }, fields: { request: requestId(), price: shownPrice, champions: shownChampions } },
   { method: "POST", path: "/api/shop/forge", who: "player", body: { request: "request-forge-1", price: 1 }, ok: 403 },
   { method: "POST", path: "/api/shop/boss-crate", who: "player", body: { crate: "@bossCrate", way: "tokens", request: "request-bcrate-1" }, ok: 400, fields: { crate: field("a boss's crate", none("No such crate.")) } },
   { method: "POST", path: "/api/shop/claw", who: "player", body: { boss: "@boss", request: "request-claw-1" }, ok: 400, fields: { boss: field("a boss with a crate", none("No such crate.")), request: requestId(400, "No play to make.") } },
@@ -197,6 +204,7 @@ export const ROUTES: Row[] = [
   { method: "POST", path: "/api/locker/delete", who: "player", body: { items: ["x"] }, fields: { items: field("a list of your items' ids", refused([null, true, 5, "x", [], [null], {}], 400, "No such items.")) } },
   { method: "POST", path: "/api/locker/forge", who: "player", by: "boss", body: { forge: "x", item: "x", replace: [] }, others: [403, null], ok: 409, fields: { forge: field("a Forge of yours", refused([...NOT_TEXT, "", LONG], 400, null)), item: field("a copy of yours", refused([...NOT_TEXT, "", LONG], 400, null)) } },
   { method: "POST", path: "/api/locker/grant", who: "admin", body: { keys: 1, request: "request-grant-1" }, stale: "in", fields: { keys: field("a whole number from 1 (more than a grant's most is cut to it)", refused([true, "x", -1, 0, TOO_BIG, {}], 400, "Nothing to give."), unread([1e300])) } },
+  { method: "POST", path: "/api/locker/grant/snowman", who: "admin", body: {}, stale: "in" },
 
   // ---------------- Buying coins, and refunds ----------------
   { method: "GET", path: "/api/buy", who: "player" },
@@ -265,23 +273,23 @@ export const ROUTES: Row[] = [
 
   // ---------------- Trades ----------------
   { method: "GET", path: "/api/trades", who: "player" },
-  { method: "POST", path: "/api/trades", who: "player", by: "boss", body: { with: "@ann" }, ok: 403, fields: { with: field("a friend's id", refused(NOT_TEXT, 400, "Bad request")) } },
-  { method: "GET", path: "/api/trades/:trade", who: "owner", by: "boss", others: [404, TRADE_LINES.gone] },
-  { method: "GET", path: "/api/trades/:trade/pulse", who: "owner", by: "boss", others: [404, TRADE_LINES.gone] },
+  { method: "POST", path: "/api/trades", who: "player", by: "trader", body: { with: "@ann" }, ok: 403, fields: { with: field("a friend's id", refused(NOT_TEXT, 400, "Bad request")) } },
+  { method: "GET", path: "/api/trades/:trade", who: "owner", by: "trader", others: [404, TRADE_LINES.gone] },
+  { method: "GET", path: "/api/trades/:trade/pulse", who: "owner", by: "trader", others: [404, TRADE_LINES.gone] },
   {
-    method: "PUT", path: "/api/trades/:trade", who: "owner", by: "boss", body: { version: "@tradeVersion", give: [], get: [] }, others: [404, TRADE_LINES.gone],
+    method: "PUT", path: "/api/trades/:trade", who: "owner", by: "trader", body: { version: "@tradeVersion", give: [], get: [] }, others: [404, TRADE_LINES.gone],
     fields: {
       give: field("a list of your copies' ids (null: none)", unread([null]), refused([true, 5, "x", {}, [5]], 400, null)),
       get: field("a list of your friend's copies' ids (null: none)", unread([null]), refused([true, 5, "x", {}, [5]], 400, null)),
       version: field("the version on screen", refused([...NOT_A_NUMBER, 1.5, 99], 409, null)),
     },
   },
-  { method: "POST", path: "/api/trades/:trade/ready", who: "owner", by: "boss", body: { version: "@tradeVersion", ready: false }, others: [404, TRADE_LINES.gone], fields: { version: field("the version on screen", refused([...NOT_A_NUMBER, 1.5, 99], 409, null)) } },
-  { method: "POST", path: "/api/trades/:trade/confirm", who: "owner", by: "boss", body: { version: "@tradeVersion" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { version: field("the version you see", refused([...NOT_A_NUMBER, 0, -1, 1.5, 99, TOO_BIG], 409, null)) } },
+  { method: "POST", path: "/api/trades/:trade/ready", who: "owner", by: "trader", body: { version: "@tradeVersion", ready: false }, others: [404, TRADE_LINES.gone], fields: { version: field("the version on screen", refused([...NOT_A_NUMBER, 1.5, 99], 409, null)) } },
+  { method: "POST", path: "/api/trades/:trade/confirm", who: "owner", by: "trader", body: { version: "@tradeVersion" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { version: field("the version you see", refused([...NOT_A_NUMBER, 0, -1, 1.5, 99, TOO_BIG], 409, null)) } },
   // (No check is due on it, so each answers that: the code itself is trades.test.ts's.)
-  { method: "POST", path: "/api/trades/:trade/code", who: "owner", by: "boss", body: {}, others: [404, TRADE_LINES.gone], ok: 409 },
-  { method: "POST", path: "/api/trades/:trade/check", who: "owner", by: "boss", body: { code: "123456" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { code: field("the emailed code", refused([5, "x"], 409, TRADE_LINES.noCheck)) } },
-  { method: "POST", path: "/api/trades/:trade/cancel", who: "owner", by: "boss", body: {}, others: [404, TRADE_LINES.gone] },
+  { method: "POST", path: "/api/trades/:trade/code", who: "owner", by: "trader", body: {}, others: [404, TRADE_LINES.gone], ok: 409 },
+  { method: "POST", path: "/api/trades/:trade/check", who: "owner", by: "trader", body: { code: "123456" }, others: [404, TRADE_LINES.gone], ok: 409, fields: { code: field("the emailed code", refused([5, "x"], 409, TRADE_LINES.noCheck)) } },
+  { method: "POST", path: "/api/trades/:trade/cancel", who: "owner", by: "trader", body: {}, others: [404, TRADE_LINES.gone] },
 
   // ---------------- Solo games: results, XP, boss tokens, quests, the tutorials ----------------
   {
@@ -341,6 +349,7 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/dungeon/snowman", who: "player" },
   { method: "POST", path: "/api/dungeon/snowman", who: "player", body: {}, ok: 403 },
   { method: "POST", path: "/api/dungeon/snowman/wall", who: "player", body: {}, ok: 409 },
+  { method: "POST", path: "/api/dungeon/snowman/shown", who: "player", body: {} },
 
   // ---------------- Playing online: queues, parties, lobbies ----------------
   { method: "POST", path: "/api/play?mode=crowd&type=default", who: "player", body: {}, fields: { "?mode": field('"raid"; anything else is 50 v 50', unread(["", "x", LONG])), "?type": field('"botsoff"; anything else is the usual queue', unread(["", "x"])), "?ticket": field("your place in line: 8 to 64 letters, digits, - or _", unread(["", "x", LONG])), "?from": field("a lobby you're leaving", refused(["x", "ABCDE", LONG], 409, SERVER_LINES.lobbyStarted)) } },

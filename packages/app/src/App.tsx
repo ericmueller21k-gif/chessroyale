@@ -16,7 +16,8 @@ import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
 import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
-import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch } from "./match-exit.ts";
+import { cutFromCrowd, exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch } from "./match-exit.ts";
+import { noteCutLeave } from "./cut-reward.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { AcAccept, AcExit } from "./screens/AutoChess.tsx";
@@ -38,7 +39,7 @@ import { useTrialOver } from "./trial.ts";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
+import { postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -93,7 +94,7 @@ import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, u
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
-import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, presentLine, snowClockAsked, snowmanQuestNow, wallCan, wallSay, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
+import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, championSeen, presentLine, questAfterWin, snowClockAsked, snowmanQuestNow, wallCan, wallSay, wonLine, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
 import { showUnlockNotice, strangerUltsNow } from "./unlocks.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
@@ -720,6 +721,15 @@ export function App() {
     void snowmanQuestNow().then((q) => alive && q && setSnowQuest(q));
     return () => void (alive = false);
   }, [showingMaze]);
+  /** His fight won: the golden present's words once the server has settled it. */
+  const snowWon = async () => {
+    const { refereed } = santaFought.current;
+    const q = await questAfterWin(refereed);
+    if (q) setSnowQuest(q);
+    // (The match's own profile read can come before the present lands: your crates and champions again, now it has.)
+    if (q?.prize === "granted") void refreshProfile().catch(() => undefined);
+    return wonLine(refereed, q ?? snowQuest);
+  };
   const breakSnowWall = async (): Promise<{ taken: string[] } | string> => {
     const r = await breakWallNow();
     // (Broken: the maze knows at once, and what it took. Refused: the quest is asked again, so its card says how many you have now.)
@@ -2784,6 +2794,8 @@ export function App() {
         const home = m.exitHome;
         // (Gone on purpose: opening the app again doesn't bring you back.)
         setCurrentMatch(null);
+        // (Cut from a 50 v 50: home tells you what you earned once the match has ended.)
+        if (home && m instanceof NetMatch && cutFromCrowd(m)) noteCutLeave({ code: m.code, place: m.placement ?? m.standings().find((s) => s.isYou)?.placement ?? null, of: m.totalPlayers, at: Date.now() });
         m.resign();
         if (home) leave();
       }),
@@ -3130,8 +3142,9 @@ export function App() {
       return party ? { kind: "squads", code: party.code } : null;
     },
     // (Nor over a 1 v 1 or an Auto chess game against a person that's still on: a profile's Challenge made a lobby over the 1 v 1, its clock
-    // running. Dec 23.)
-    canCreate: () => !match && !squads && !(duel && duelExit(duel)) && !(showAutoChess && autoExit.playing),
+    // running. Dec 23. Nor over your 50 v 50 party before it answers or while it searches: Invite made a lobby and took you out of the
+    // party. Dec 26.)
+    canCreate: () => !match && !squads && !(crowdParty && !crowdParty.done) && !(duel && duelExit(duel)) && !(showAutoChess && autoExit.playing),
     create: async () => {
       // (In Chess Town it asks first, as every way out does: Eric, Nov 13. A profile's Challenge over the town makes a game.)
       if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ to: "yourGame", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";
@@ -3652,7 +3665,7 @@ export function App() {
       onPrizeSaid={(line) => {
         if (santaJustUnlocked(line, santaFought.current)) void showUnlockNotice(SANTA_MATCH.boss);
       }}
-      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: () => wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: () => presentLine(snowQuest), refresh: askSnowQuest }}
+      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: () => wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: () => presentLine(snowQuest), won: snowWon, champion: snowQuest?.champion, onChampionSeen: () => (setSnowQuest((q) => q && { ...q, champion: undefined }), void championSeen()), refresh: askSnowQuest }}
     />
   );
   // Chess Town, and the Holiday Dungeon in the town's own frame (Eric, Dec 22): one frame at one place, so its columns stay put between them.
@@ -3928,7 +3941,7 @@ export function App() {
     return (
     // (A phone's queue is the whole screen: no hidden menu or panel to draw again with every arrival.)
     // (A 1 v 1 found, its versus screen up: leaving is leaving the game, so the menu asks first, as on the board.)
-    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} nav={!queue ? nav : !computer ? undefined : duel ? duelNav : queueNav}>
+    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} invited={!!inviteCode || partyOpen} nav={!queue ? nav : !computer ? undefined : duel ? duelNav : queueNav}>
       <HomeScreen
         queue={queue}
         search={awaySearchNow}
@@ -3955,6 +3968,7 @@ export function App() {
         loading={loading}
         error={error}
         joinCode={mustSignInToPlayOnline() ? undefined : inviteCode}
+        onInviteClosed={() => setInvite(null)}
         notice={
           leavesShown
             ? { text: leavesShown, onDismiss: () => dismissLeaves(leavesKey) }

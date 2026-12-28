@@ -30,7 +30,7 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   await walkTutorial(page);
   const seen = await steps();
   expect(seen[0]).toMatch(/^(opening|hollow)$/);
-  for (const id of ["bulbs", "dark", "careful", "queen", "fast", "king", "held", "play", "won", "others"]) expect(seen).toContain(id);
+  for (const id of ["bulbs", "dark", "careful", "queen", "nothing", "fast", "king", "held", "play", "won", "others"]) expect(seen).toContain(id);
   await expect(page.locator(".tut-stage .boss-bar")).toContainText("Defeated!");
   expect(posts.filter((p) => /solo|match|battle|challenge/.test(p))).toEqual([]);
   await page.getByRole("button", { name: "Finish later" }).click();
@@ -39,13 +39,41 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   expect(errors).toEqual([]);
 });
 
+test("Hollow's own song plays through the fight as in a real battle, on through the script's jumps, and ends as you leave; with Music off there's no song and no line about it @phone-only", async ({ page }) => {
+  await page.addInitScript(() => void ((window as unknown as { __soundLog: string[] }).__soundLog = []));
+  const log = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => /^music:(start|end|out)/.test(l)));
+  const says = page.locator(".tut-words");
+  await page.goto("/?nolanding&quick&tutorial=boss&at=look");
+  await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+  await page.mouse.click(12, 300);
+  await expect.poll(log, { timeout: 30_000 }).toEqual(["music:start:hollow"]);
+  for (let i = 0; i < 200 && (await step(page)) !== "smashed"; i++) {
+    const glow = await page.getByTestId("tut-glow").boundingBox({ timeout: 50 }).catch(() => null);
+    if (glow) await page.mouse.click(glow.x + glow.width / 2, glow.y + glow.height / 2);
+    else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
+    await page.waitForTimeout(150);
+  }
+  // (Back to before Lights Out, a new match of the script: the song plays on.)
+  expect(await step(page)).toBe("smashed");
+  expect(await log()).toEqual(["music:start:hollow"]);
+  await page.getByRole("button", { name: "Save & exit" }).click();
+  await expect.poll(log).toEqual(["music:start:hollow", "music:end:hollow"]);
+  await page.goto("/?nolanding&quick&tutorial=boss&at=song");
+  await expect(says).toContainText("Every boss has their own song.", { timeout: 30_000 });
+  await page.evaluate(() => localStorage.setItem("brc.music", "0"));
+  await page.goto("/?nolanding&quick&tutorial=boss&at=song");
+  await expect(page.locator('.tut-root[data-step="bar"][data-state="line"]')).toBeVisible({ timeout: 30_000 });
+  expect(await log()).toEqual([]);
+});
+
 test("the box never covers what a step lights, and Skip leaves the fight for the end card", async ({ page }) => {
   for (const at of ["yours", "clock", "champion"]) {
     await page.goto(`/?nolanding&tutorial=boss&at=${at}`);
     const box = page.locator(".tut-box.on");
     await expect(box).toBeVisible({ timeout: 30_000 });
     expect(await step(page)).toBe(at);
-    // (The opening's own pawn, which the town would have taken, is off the board.)
+    // (The opening's black is gone, and its own pawn, which the town would have taken, is off the board.)
+    await expect(page.locator(".tut-opening")).toHaveClass(/gone/);
     await expect(page.locator(".tut-you")).toBeHidden();
     const b = (await box.boundingBox())!;
     for (const lit of at === "yours" ? ["you-pawn", "champion", "your-side"] : [at]) {
@@ -92,12 +120,14 @@ test("skipped in the middle of Hollow's power or of a move, the battle stops: 5 
   const sounds = () => page.evaluate(() => ((window as any).__soundLog as string[]).length);
   const drawn = () => page.locator(".tut-stage").evaluate((el) => el.innerHTML);
   for (const [at, begun] of [
-    ["watch-to", ".lo-dock"], // Your move, then Lights Out.
+    ["nothing", ".lo-dock"], // Your move is played; then Lights Out.
     ["e4-to", ".tut-stage"], // Your move, his answer still to come.
   ] as const) {
     await page.goto(`/?nolanding&tutorial=boss&at=${at}`);
-    await expect(page.getByTestId("tut-glow")).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId("tut-glow").click();
+    await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+    // (Its glow; or, with nothing to tap, anywhere: his line shown whole, then on.)
+    if (at === "nothing") await page.mouse.dblclick(12, 300);
+    else await page.getByTestId("tut-glow").click();
     await expect(page.locator(".tut-root")).toHaveAttribute("data-state", "scene");
     await expect(page.locator(begun).first()).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("tut-skip").click();

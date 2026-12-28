@@ -7,7 +7,7 @@
  * rest of the pictures the display uses are made a few each frame while they stand (Dec 22). Its figures and their one loop: figures.ts; what each move is: moves.ts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+import { ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions-all.ts";
@@ -17,12 +17,12 @@ import { Coin } from "../components/Coin.tsx";
 import { Go, ShopPop } from "../screens/Shop.tsx";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
-import { colorWord, percent } from "../i18n/shop-parts.tsx";
 import { play, warmChampion } from "../sound.ts";
 import { drawEffect } from "./effects.tsx";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
-import { ON_SHOW } from "./odds.ts";
+import { ON_SHOW, onShow } from "./odds.ts";
+import { OddsPop } from "./OddsPop.tsx";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned, priceNow } from "../account.ts";
 import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
@@ -48,17 +48,19 @@ const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 
 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
+  const { profile } = useAccount();
+  const shown = onShow(championsOwned(), !!profile?.admin).join();
   // (One whose drawing fails is left out of the display: a champion never breaks a page.)
   const ids = useMemo(
     () =>
-      ON_SHOW.filter((id) => {
+      (shown.split(",") as ChampionId[]).filter((id) => {
         try {
           return !!pictures.of(CHAMPIONS[id].ch, CHAMPIONS[id].ch.anims.idle!.frames[0]!, undefined);
         } catch {
           return false;
         }
       }),
-    [],
+    [shown],
   );
   // (A move that comes before its pictures makes its own.)
   useEffect(() => inSlices(ids.flatMap((id) => framesOf(CHAMPIONS[id].ch, SHOWN_MOVES).map((f) => () => void pictures.of(CHAMPIONS[id].ch, f, undefined))), 4), []);
@@ -106,13 +108,18 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
     });
     for (const c of cells) seen.observe(c);
     loop.current = l;
-    l.wake();
+    // (Under a window: drawn once, and still until it closes.)
+    if (stopped.current) for (const f of figures) f.draw(performance.now());
+    else l.wake();
     return () => {
       l.stop();
       seen.disconnect();
       sized.disconnect();
+      // (One caught in the air comes down.)
+      for (const c of cells) c.querySelector("canvas")!.style.translate = "";
     };
-  }, []);
+    // (Again when a champion joins the row, a buy's answer bringing one you won: the windows and the opening over the row stay up.)
+  }, [ids]);
   // (A window open over the display: it holds its pose until the window closes.)
   const stopped = useRef(false);
   useLayoutEffect(() => {
@@ -160,39 +167,6 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
   );
 }
 
-function OddsPop({ roll, onClose }: { roll: readonly string[]; onClose: () => void }) {
-  const odds = championOdds(championsOwned(), roll);
-  const list = (title: string, rows: readonly { name: string; chance: number }[]) => (
-    <section>
-      <h3>{title}</h3>
-      <dl>
-        {rows.map((r) => (
-          <div key={r.name}>
-            <dt>{r.name}</dt>
-            <dd>{percent(Number((100 * r.chance).toFixed(2)))}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-  return (
-    <ShopPop label={t("champions.odds")} class="ct-odds" onClose={onClose}>
-      <BackStep onClose={onClose} />
-      <h2 class="ff-title shop-pop-title">{t("champions.odds")}</h2>
-      <div class="ct-odds-lists">
-        {list(t("champions.title"), odds.champions.map((c) => ({ name: isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id, chance: c.chance })))}
-        {list(t("champions.colors"), odds.chromas.map((c) => ({ name: colorWord(c.id), chance: c.chance })))}
-      </div>
-      <p>{t("champions.again")}</p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" autoFocus onClick={onClose}>
-          <Fit k="common.ok" />
-        </button>
-      </div>
-    </ShopPop>
-  );
-}
-
 /** Drops the pictures of every look but the display's, the worn champion's and the one shown (`ch` in `chroma`), in both colorings. */
 function keepLooks(pictures: Pictures, ch?: Character, chroma: ChromaId | null = null) {
   const worn = championWorn();
@@ -219,6 +193,7 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const owned = championsOwned();
   const worn = championWorn();
   const [on, setOn] = useState<ChampionWorn>(() => (worn?.champion === id ? worn : { champion: id, chroma: null, colors: "primary" }));
+  const mine = ownsChampion(owned, id, on.chroma);
   const inUse = worn?.champion === id && worn.chroma === on.chroma && worn.colors === on.colors;
   useLayoutEffect(() => {
     const el = stage.current!;
@@ -275,11 +250,11 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
           </button>
         ))}
       </div>
-      <ChampionColorsPick champion={id} owned={owned} chroma={on.chroma} colors={on.colors} onPick={pick} />
+      <ChampionColorsPick champion={id} owned={owned} chroma={on.chroma} colors={on.colors} tryAll onPick={pick} />
       <div class="ct-foot">
-        <button type="button" class="ff-button small" disabled={inUse || !ownsChampion(owned, id, on.chroma)} onClick={() => (play("menuSelect"), void wear(on).catch(() => undefined))}>
+        <button type="button" class="ff-button small" disabled={inUse || !mine} onClick={() => (play("menuSelect"), void wear(on).catch(() => undefined))}>
           <Go />
-          <Fit k={inUse ? "champions.inUse" : "champions.use"} />
+          <Fit k={!mine ? "champions.unowned" : inUse ? "champions.inUse" : "champions.use"} />
         </button>
         <button type="button" class="ff-button small" autoFocus onClick={onClose}>
           <Go />

@@ -285,53 +285,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.town-keys {
-  display: grid;
-  grid-template-columns: repeat(3, var(--key));
-  grid-template-rows: repeat(2, var(--key));
-  gap: var(--key-gap);
-}
-/* A key: see-through white, a thin dark outline, a chevron; held (a press or a key), dark with a white chevron, a pixel lower. */
-.town-key {
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(31, 37, 48, 0.55);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.55);
-  color: #1f2530;
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.town-key svg {
-  display: block;
-  width: var(--key-icon);
-  height: var(--key-icon);
-}
-.town-key.on {
-  background: rgba(31, 37, 48, 0.72);
-  border-color: rgba(31, 37, 48, 0.8);
-  color: #fff;
-  transform: translateY(1px);
-}
-.town-key-up {
-  grid-column: 2;
-  grid-row: 1;
-}
-.town-key-left {
-  grid-column: 1;
-  grid-row: 2;
-}
-.town-key-down {
-  grid-column: 2;
-  grid-row: 2;
-}
-.town-key-right {
-  grid-column: 3;
-  grid-row: 2;
-}
 .town-hud {
   display: flex;
   align-items: center;
@@ -392,9 +345,6 @@
     --key: 44px;
     --key-gap: 4px;
     --key-icon: 18px;
-  }
-  .town-key {
-    border-radius: 10px;
   }
   /* Inside a shop the keys stay their old 27 px for now (Dec 4): the rooms' cards (the Battle Tower's clerk) were laid out above
      keys that size and don't fit above 44 px ones on a phone. docs/decisions/2026-12-04-shop-keys-stay.md. */

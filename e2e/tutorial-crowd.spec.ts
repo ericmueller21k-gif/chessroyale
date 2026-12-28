@@ -16,7 +16,7 @@ async function playThrough(page: Page): Promise<Map<string, string[]>> {
   return said;
 }
 
-test("the 50 v 50 tutorial plays from the beam to its end by tapping only what glows, and saves nothing", async ({ page }) => {
+test("the 50 v 50 tutorial plays from the beam to its end by tapping only what glows, and saves nothing", async ({ page }, info) => {
   test.setTimeout(WALK_TEST_MS);
   // (The helpers start every test as coached already: this one starts as a new player's device, so a count would show.)
   const kept = ["hunchess.crowdCoached", "brc.voteHintSeen"];
@@ -30,13 +30,32 @@ test("the 50 v 50 tutorial plays from the beam to its end by tapping only what g
   const said = await playThrough(page);
   // (The match is the same in every browser as in the unit test: 16 out on each side, and you're through.)
   expect(said.get("cut")?.[0]).toBe("32 players are out, and you're still in.");
-  expect([...said.keys()]).toEqual(expect.arrayContaining(["shrink", "vote-pick", "pick", "power", "cut", "mate", "podium", "rank"]));
+  expect([...said.keys()]).toEqual(expect.arrayContaining(["shrink", "vote-pick", "pick", "power", "moved", "streak", "cut", "mate", "podium", "rank", "rank-lost", "rank-won", "rank-practice"]));
+  // (A phone's list opens at a tap; a computer has it all beside the board.)
+  expect(said.has("list-tap")).toBe(info.project.name === "phone");
   expect([...said.values()].flat().filter((t) => /[{}]|tutorial\.|undefined|NaN/.test(t))).toEqual([]);
   expect(errors).toEqual([]);
   expect(sent).toEqual([]);
   expect(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), kept)).toEqual([null, null]);
   await page.getByRole("button", { name: "Finish later" }).click();
   await expect(page.locator(".tut-root")).toHaveCount(0);
+});
+
+test("the rank's example: three of the losing team who gained, one of the winning team who lost, whole on the screen, then gone", async ({ page }) => {
+  await page.goto("/?nolanding&quick&tutorial=crowd&at=rank-lost");
+  const at = (step: string) => page.locator(`.tut-root[data-step="${step}"][data-state="line"]`);
+  await expect(at("rank-lost")).toBeVisible({ timeout: 60_000 });
+  const card = page.locator('[data-tut="rank-ex"]');
+  await expect(card.locator('[data-tut="rank-ex-b"] .crowd-ex-row > strong')).toHaveText([/^\+\d+ RP$/, /^\+\d+ RP$/, /^\+\d+ RP$/]);
+  await expect(card.locator('[data-tut="rank-ex-w"] .crowd-ex-row > strong')).toHaveText([/^−\d+ RP$/]);
+  await expect(card).toBeInViewport({ ratio: 1 });
+  // (Every name whole, and no words under 11 px.)
+  expect(await card.locator("*").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" || (e.textContent && parseFloat(getComputedStyle(e).fontSize) < 11)).map((e) => e.outerHTML.slice(0, 120)))).toEqual([]);
+  await expect(async () => {
+    if (!(await at("rank-practice").count())) await page.mouse.click(12, 300);
+    await expect(at("rank-practice")).toBeVisible({ timeout: 400 });
+  }).toPass({ intervals: [50], timeout: 15_000 });
+  await expect(card).toHaveCount(0);
 });
 
 test("skipping the 50 v 50 tutorial goes to its end card", async ({ page }) => {
@@ -65,6 +84,8 @@ test("at each vote his box stands by the glow, off every choice", async ({ page 
       for (const zone of await page.locator('.tut-stage [data-tut^="vote-zone-"]').all()) {
         const z = (await zone.boundingBox())!;
         expect(z.x + z.width <= b.x || b.x + b.width <= z.x || z.y + z.height <= b.y || b.y + b.height <= z.y, `${at} at ${size.width}: ${await zone.getAttribute("data-tut")}`).toBe(true);
+        // (He says an option's name there: the names, a square high over the zones, are in view.)
+        if (at === "vote-start") expect(z.x + z.width <= b.x || b.x + b.width <= z.x || z.y <= b.y || b.y + b.height <= z.y - z.height / 2, `${at} at ${size.width}: the names`).toBe(true);
       }
     }
   }

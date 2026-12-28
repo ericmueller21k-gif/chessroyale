@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asSignedIn, bossAloneFromHome, endGaps, oneXpDay, pickMode, playAsGuest, leaveQueue, submitMove, test } from "./helpers.ts";
+import { asSignedIn, bossAloneFromHome, endGaps, oneXpDay, openPlayWithFriends, pickMode, playAsGuest, leaveQueue, submitMove, test } from "./helpers.ts";
 import { SIGN_UP_PROMPT } from "@chessroyale/core";
 
 /**
@@ -364,6 +364,32 @@ test.describe("the day's first home visit", () => {
     await page.reload();
     await expect(dialog(page)).toBeVisible({ timeout: 20_000 });
   });
+
+  test("not by itself over Play with friends (Dec 26): the answer coming in while its window is open keeps the day due for the next home visit", async ({ page }) => {
+    await page.goto("/");
+    await expect(entry(page)).toBeEnabled({ timeout: 20_000 });
+    await asSignedIn(page);
+    // (A slow network: the quests' answer held until the window is open.)
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/quests", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.reload();
+    await openPlayWithFriends(page);
+    const came = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
+    release();
+    await came;
+    await page.waitForTimeout(1_000);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Play with friends" })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("hunchess.quests.seenDay"))).toBeNull();
+    // (The next home visit: it opens.)
+    await page.unroute("**/api/quests");
+    await page.goto("/");
+    await expect(dialog(page)).toBeVisible({ timeout: 20_000 });
+  });
 });
 
 test.describe("a new player's first visits (Dec 3, the first-hour review)", () => {
@@ -430,7 +456,9 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
   await expect(toast).toContainText("Quest done: Regular · +1 Winter Crate · +1 crate key");
   await expect(toast).not.toContainText("Warm Up");
   // (A third prize, as a Coin Boost Crate's drop adds, stays inside the card: three ran 18 px over its right edge, Dec 24.)
-  const inside = await toast.evaluate((card) => {
+  // (Measured once the card is in: it grows from 0.6 of its size, and mid-way its inside read 2 px off, CI, Dec 27.)
+  const inside = await toast.evaluate(async (card) => {
+    await Promise.all(card.getAnimations().map((a) => a.finished));
     const art = card.querySelector(".reward-art")!;
     const third = art.appendChild(art.firstElementChild!.cloneNode(true)) as HTMLElement;
     const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);

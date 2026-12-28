@@ -29,7 +29,7 @@ export function EndCard({ part, skipped, onNext, onClose }: { part: TutorialId; 
             {tt("tutorial.kit.count", { n: done.length, all: TUTORIAL.parts.length })}
           </p>
         )}
-        {part !== "sample" && done.length < TUTORIAL.parts.length && <p class="tut-prize">{tt("tutorial.kit.prize")}</p>}
+        {part !== "sample" && done.length < TUTORIAL.parts.length && <p class="tut-prize">{tt(TUTORIAL.crates ? "tutorial.kit.prizeCrates" : "tutorial.kit.prize")}</p>}
         <p>{tt("tutorial.kit.again")}</p>
         <div class="tut-buttons">
           <WelcomeChestButton />

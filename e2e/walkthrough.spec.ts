@@ -212,6 +212,7 @@ test("the last slide only: taps and spam taps never finish it; OK does, and tick
   await page.goto("/");
   await toLastSlide(page, testInfo);
   for (let n = 0; n < 6; n++) await tapOn(page);
+  await dialogOf(page).locator(".wt-title").click();
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowRight");
   await expect(dialogOf(page).locator(".wt-count")).toHaveText(`${SLIDES.length} of ${SLIDES.length}`);
@@ -235,8 +236,11 @@ test("the box starts ticked, so OK closes it for good (Dec 3); unticked, OK clos
   await expect(dialogOf(page)).toBeVisible();
 });
 
-test("Skip on an earlier slide closes it for good (Dec 3, the first-hour review): it doesn't show again next visit", async ({ page }) => {
+test("Skip on an earlier slide closes it for good (Dec 3, the first-hour review): it doesn't show again next visit; before it, a tap on the box itself goes on, as anywhere else", async ({ page }) => {
   await page.goto("/");
+  await expect(dialogOf(page).locator(".wt-count")).toHaveText(`1 of ${SLIDES.length}`);
+  await dialogOf(page).locator(".wt-title").click();
+  await expect(dialogOf(page).locator(".wt-count")).toHaveText(`2 of ${SLIDES.length}`);
   await dialogOf(page).getByRole("button", { name: "Skip" }).click();
   await expect(dialogOf(page)).toHaveCount(0);
   await page.reload();

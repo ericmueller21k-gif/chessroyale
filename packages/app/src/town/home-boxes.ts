@@ -41,13 +41,14 @@ import type { LightSpot } from "./houses/kit.ts";
 import { HOUSES } from "./houses/index.ts";
 import { HOUSE_CHANDY_DOOR } from "./houses/chandy.ts";
 import { HOUSE_BIRDIE_DOOR } from "./houses/birdie.ts";
+import { HOUSE_BRAMBLE_DOOR } from "./houses/bramble.ts";
 import { HOUSE_TOWER_DOOR } from "./houses/tower.ts";
 import {
   BASE, blockF, domeRoof, flatRoof, gableRoof, hipRoof, hipWideRoof, quadF, sideArt, SQ, vaultRoof,
   type Face, type SideSpec, type TownBox,
 } from "./town-kit.ts";
 
-export type HomeId = "tiger" | "gingerbread" | "grex" | "hollow" | "moo" | "clown" | "bigboy" | "sawyer" | "pig" | "smudgy" | "hopper" | "gardener" | "alfil" | "folio" | "timber" | "blitz" | "zebra" | "recluse" | "chandy" | "birdie" | "tower";
+export type HomeId = "tiger" | "gingerbread" | "grex" | "hollow" | "moo" | "clown" | "bigboy" | "sawyer" | "pig" | "smudgy" | "hopper" | "gardener" | "alfil" | "folio" | "timber" | "blitz" | "zebra" | "recluse" | "chandy" | "birdie" | "bramble" | "tower";
 
 /** A home's box: its sides (null: its roof runs to the ground there), roof, palette, and where its door is on its front. */
 interface HomeSpec {
@@ -194,6 +195,14 @@ export const HOME_SPECS: Record<HomeId, HomeSpec> = {
     side: { mat: "plank", rows: [{ y: 30, h: 18 }], every: 34, trim: [0], plinth: 8 },
     roof: [...hipWideRoof(6, 137, 105, 26, 118, 130, 0.5, "shingle"), ...blockF(8, 136, 0.08, 0.62, 118, 168, "hedge")],
     pal: { ...ramp("#7a4a26", "#a8683a", "#c98a52"), ...roofRamp("#25272c", "#34373e", "#4a4e57"), r: "#c9a46a", s: "#7a5530", S: "#5a3c20", g: "#f6e7c4", G: "#c9b48a" },
+  },
+  // (Bramble's Honey Tree, Dec 28: the trunk x 40 to 110, bark (planks in its colors) up its sides to its crown, a box of leaves from 118 to
+  // 168 px over its foot.)
+  bramble: {
+    body: [40, 110], eave: [120, 120], door: HOUSE_BRAMBLE_DOOR,
+    side: { mat: "plank", corner: false },
+    roof: blockF(34, 110, 0.05, 0.6, 118, 168, "hedge"),
+    pal: { ...ramp("#2f1c10", "#6f4727", "#926238"), r: "#86b04a", s: "#56893a", S: "#33602b" },
   },
   chandy: {
     body: [4, 140], eave: [118, 118], door: HOUSE_CHANDY_DOOR,

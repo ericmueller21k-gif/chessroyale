@@ -17,6 +17,9 @@
  */
 import {
   CHEST_SLOTS,
+  chestChampions,
+  chestSure,
+  itemChance,
   TUTORIAL,
   WELCOME_CHEST,
   ownColorsLine,
@@ -53,6 +56,7 @@ import {
   COIN_BOOST,
   LEVEL_CRATE_BONUS,
   bonusOddsLine,
+  tutorialPool,
   XP,
   PLAY_COINS,
   bonusMax,
@@ -474,7 +478,7 @@ export function ranked1v1(R: typeof RANKED_1V1, L: typeof LEAVES = LEAVES, P: ty
   const example = R.tiers[Math.min(2, R.tiers.length - 1)]!.name;
   return `### 1 v 1 · Classic chess {#mode-1v1}
 
-- **Normal chess against one other person, ranked.** Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on **1 v 1** finds you an opponent near your strength; the longer you wait, the wider the search, and after ${n(R.fewPlayersSeconds, "second")} the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; **Hide puzzles** turns them off until you uncheck it), go **Back** or to your **Locker** with the search going on, or start a **Random boss fight** on your device (not recorded; a found game ends it).
+- **Normal chess against one other person, ranked.** Checkmate wins, the clocks are real, and nothing else: no power-ups, no scoring of your moves. One tap on **1 v 1** finds you an opponent near your strength; the longer you wait, the wider the search, and after ${n(R.fewPlayersSeconds, "second")} the search screen says it's expanding. While you wait you can solve puzzles on the small board under the pawns (100 from Lichess, 1 to 5 stars, a new one after each solve; **Hide puzzles** takes them away for good, until you tap **Show puzzles**), go **Back** or to your **Locker** with the search going on, or start a **Random boss fight** on your device (not recorded; a found game ends it).
 - **Colors:** the game gives each player White and Black in turn, as evenly as it can, so nobody is stuck on one color. Nobody gets the same color more than ${n(R.colors.maxInRow, "game")} in a row unless it can't be helped; otherwise White goes to whichever of you has had Black more often in your last ${n(R.colors.recentGames, "ranked game")} (if that's even, whoever had Black last). Your rating doesn't change by color: over many games each color evens out.
 - **The time control, voted on the board:** before move 1, three zones appear in the middle of the board, **${z("bullet")}** on the left, **${z("blitz")}** in the middle and **${z("rapid")}** on the right, and you both have ${n(R.voteSeconds, "second")} to drag your pawn into one (or tap one); once you've both picked, the vote ends a moment later, and you can still change your pick until then. The same pick plays that control. Picks next to each other meet in between: Bullet and Blitz make ${meet("bullet", "blitz")}, Blitz and Rapid ${meet("blitz", "rapid")}. Bullet against Rapid makes ${meet("bullet", "rapid")}. If only one of you picks, that pick counts; if neither does, it's **${controlLabel(def)}**.
 - **The start:** as the vote closes, the zone the result belongs to flashes green and the line under the board says the time control (Bullet 2+1 flashes in Bullet's zone, Blitz 5+3 in Blitz's). Then a ${num(R.countdownMs / 1000)}-second countdown runs over the middle of the board before White's first move; both pawns stand at the left end of their own fourth rank, and your ${n(QUICK_CHAT.maxLines, "quick line")} are buttons along your third rank, one a square. A tap says the line from your pawn in a speech bubble and in the chat; your opponent's lines come from their pawn. They follow chat's rules (chat on, signed in, one line every ${n(QUICK_CHAT.minGapMs / 1000, "second")}). Leaving during the countdown is a dodge, as during the vote.
@@ -1033,6 +1037,14 @@ Plays from the game so far. A beaver builder in an orange hard hat, planks on hi
 - **Gnaw** (ultimate): on his turn after the warning, he plays his move, then gnaws one of your pawns, at random: it's gone, and makes ${n(p.gnawScraps, "scrap")} for his workshop. Never a pawn whose going would put your king in check or leave you without a move. If you have no pawns, there's nothing to gnaw. At most ${n(p.maxUltimates["timber"] ?? 0, "Gnaw")} a battle: after that his rage meter stays empty.`;
   },
   // (Don Dough is in the game for admins first, BOSS_ADMIN_FIRST: his block shows in the FAQ once he's live for everyone.)
+  bramble: (p, b) => {
+    const s = p.bramble;
+    return `
+Plays from the game so far. A honey bear with a glass honey jar and a blue bubble wand. ${b.offset < 0 ? `His powers are why he plays ${Math.abs(b.offset)} under the usual strength.` : b.offset > 0 ? `He plays ${b.offset} over the usual strength.` : "He plays at the usual strength."}
+
+- **Honey bubbles** (passive): every ${n(s.honeyEverySec, "second")} of battle time he blows a bubble with a piece in it. At the end of his next turn it floats over the board. ${num(s.landPct)}% of them land as his piece (at most ${num(s.landMax)} a battle) and the rest pop; nothing shows which it will be. It holds a pawn until one has landed, then a pawn ${num(s.honeyOdds.p)}% of the time, a knight ${num(s.honeyOdds.n)}%, a bishop ${num(s.honeyOdds.b)}% and a rook ${num(s.honeyOdds.r)}%. A landing never gives check or an instant win, is never on a square you attack, and never gives him more pieces than a game starts with; if none fits, the bubble pops.
+- **The Honeycomb** (ultimate): after the warning, at the start of his turn, he lays honey on every other square from b2 to g7, all light or all dark, then plays his move. Your pieces already there are safe. The first piece you move onto a honey square is sealed and he eats it before his move, and the rest of the comb is gone; a capture counts. Your king is never caught and wipes away the square he steps on. A move that ends the game is safe. He only lays it where your best move off it costs you at most ${n(s.combLossPawns, "pawn")}. After each later move of his the engine looks again, and the comb dries up if that cost is over ${n(s.combDryPawns, "pawn")}. It always dries up before a turn on which you'd have no move off it. He can't eat a piece if that would put your king in check, open a check on his own or leave him no move. The piece then stays sealed and can't move until he can eat it; after ${num(s.sealTurns)} of your turns he lets it go. After ${num(s.combTurns)} of your turns with nothing caught, the comb dries up.`;
+  },
   zebra: (p, b) => {
     const t = p.doughTimers;
     return `
@@ -1350,6 +1362,13 @@ function crates(src: FaqSources): FaqSection {
     .filter((c) => c.only)
     .map((c) => `\n**The ${c.name.split(" · ")[0]}.** Its items come from no other crate: the Mythic Crate, the Forge Crate, the Welcome Crate and the Welcome Chest leave them out.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}\n`)
     .join("");
+  // (The Welcome Chest's sure item and its champion, Dec 26, each by its switch.)
+  const sure = chestSure();
+  const sureOf = (t: string) => (sure ? sure.items.filter((d) => itemDef(d)!.tier === t) : []);
+  const sureWords = sure
+    ? ` **One item is always Legendary or Mythic**, rolled first: ${listOf(["legendary", "mythic"].filter((t) => sureOf(t).length).map((t) => `${n(sureOf(t).length, `${t[0]!.toUpperCase()}${t.slice(1)} item`)} at ${pct(itemChance(sure, sureOf(t)[0]!), 1)} each`), "and")}. The other places then roll as usual, so more than one can come. The chest's page shows each item's chance with this counted.`
+    : "";
+  const championWords = chestChampions().length ? " It also gives a random champion in a random color, with the Welcome Champion Capsule's list and odds and never one the account has. That champion can never be traded, and an account that has every one gets the items alone." : "";
   const chestSlots = listOf(CHEST_SLOTS.map((c) => `${c.slot} (${n(c.items.length, "item")})`), "and");
   return {
     id: "crates",
@@ -1387,9 +1406,11 @@ ${purity}
 ${onlyCrates}
 **The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prizes.length ? `; and its own prizes, Mythic and in no other crate: ${clausPrizes}` : ""}. Its other items are ${clausItems}, in the ordinary colors. Beating Santa also lets the board keeper sell you his three winter boards (Peppermint, Snow and Cranberry, at a basic board's price; core \`WINTER_BOARDS\`, Dec 19): until then they show greyed in his list with "Complete the Holiday Dungeon to unlock", and the server refuses them (\`clausCrateWon\`). An opening still rolls a bonus item, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`) but Santa's Board (\`TRADES.lockedCratesExcept\`, Eric, Dec 19), which trades like any crate item. Its row and page say "Only Santa's Board can be traded" (\`crateTradeLine\`), and the reveal of any other item says "Not tradeable".
 
-**The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride. None of its items can be traded or forged.
+**The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride.${sureWords}${championWords} None of its items can be traded or forged.
 
-**Bonus items.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can come from: every series crate, retired ones too, and the crate of every boss out for everyone. "BONUS!" shows the crate after the first item's card, and it opens by itself; at the end both items are on the card. Our server rolls and grants both items at once, so leaving part way loses neither, and no crate or key goes into the inventory. Bonus crates given before Dec 23 are still held, open after your other crates of that kind and give no bonus item.
+${TUTORIAL.crates ? `**The tutorials' free crates.** Each is one of ${tutorialPool().length} crates, each equally likely, at that crate's own odds, and its item can't be traded or used at the Forge. It opens right away, needs no key, opens in Belgium too, and never comes with a bonus item or an etching. Our server gives one for each finished tutorial, once per account, ever; asked again, it answers with the same item. One that didn't open, or whose item never showed, waits on the tutorials' list behind "Open crate". The walk through the locker comes after the first one.
+
+` : ""}**Bonus items.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can come from: every series crate, retired ones too, and the crate of every boss out for everyone. "BONUS!" shows the crate after the first item's card, and it opens by itself; at the end both items are on the card. Our server rolls and grants both items at once, so leaving part way loses neither, and no crate or key goes into the inventory. Bonus crates given before Dec 23 are still held, open after your other crates of that kind and give no bonus item.
 
 Shiny comes about 1 time in ${num(1 / (shiny || 1), 0)}. Crates are opened by the game's server, never by your device, so nobody can roll themselves a Pearl crown. The shop sells God King effects (the color of his bolts, beam and halo) and quick-chat packs.
 `,
@@ -1479,7 +1500,7 @@ ${T.enabled ? "" : "> Being tested: not open to players yet.\n"}
 - **The Forge:** the walrus blacksmith in the town shop sells one for ${T.forgePrice} coins (earned coins first). Its tier is rolled when you buy it; the etching itself is rolled when you use it on a copy, evenly from that tier's pool, never one the copy already has. A forge you don't use waits in your inventory ("Gold Forge") and is never tradeable. Not sold for coins where crates can't be (Belgium): a paid random reward.
 - **The tiers and every etching:**
 ${tiers}
-- **Which copies:** ${FORGE_LINES.block.tier} Never the Welcome Crate's items, the Welcome Chest's or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
+- **Which copies:** ${FORGE_LINES.block.tier} Never the Welcome Crate's items, the Welcome Chest's, those of the tutorials' free crates or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
 - **Slots:** ${T.slots} a copy. Forged singles take one each, up to two beside the crate's; a forged Transcendent takes all ${T.slots} and replaces every forged etching; a single over a forged Transcendent replaces it; on two forged singles you pick which to replace. A replaced etching's counts are gone. The crate's own etching is never replaced, so a copy can show 4/3.
 - **A crate's etching:** a forgeable item from a crate has a ${p(T.crateChance)} chance of its own, its tier by the Forge's odds. It's the one shown in games: in a 1 v 1 (queue games and the Weekly Cup's, never the test ladder's), when a move adds to it, a small pop by its player's clock shows its name and new count to both players for ${T.popMs / 1000} s (only the mark and the count where the strip is narrow; a Transcendent pops for its piece's captures and checks, never a plain move; a win counts at the end and doesn't pop), and a tap on that player's pawn opens a card with each worn item's crate etching and its count. The count is the server's total at the start plus this game's moves read on the device; the server's write at the end is the truth. Focus mode (Settings → 1 V 1, per device) turns the pops off. No other mode has either.
 - **What counts:** only games our server recorded, against other people, outside private lobbies, not resting on one device's word: ranked 1 v 1 and Weekly Cup games (each move of yours and a win), 50 v 50, online raids and Classic (your picks the crowd played, a win, a boss beaten), and Squads (your own moves, a win). Never solo, bots, the Battle Tower, Boss Battle parties or the test ladder. Only the copies worn when the result is written count.

@@ -210,6 +210,20 @@ test("the turn order: one queue for the board on screen, one size on every board
   expect(await page.locator(".sq-to-move", { hasText: "—" }).count()).toBeGreaterThan(0);
   // Every bot's row has its 🤖 badge after the name (you're the one person here).
   await expect(page.locator(".sq-to-row .sq-to-badge.bot")).toHaveCount(7);
+  // So does a person's whose seat a bot plays for now (Dec 26), until they're back.
+  const badges = await page.evaluate(async () => {
+    const s = (window as any).squads;
+    const p = s.lobby.players.find((x: any) => x.id === document.querySelector<HTMLElement>(".sq-to-row:not(.you)")!.dataset.id);
+    const out: number[] = [];
+    for (const now of [{ isBot: false, botPlays: true }, { isBot: false, botPlays: false }, { isBot: true, botPlays: true }]) {
+      Object.assign(p, now);
+      s.emit();
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      out.push(document.querySelectorAll(".sq-to-row .sq-to-badge.bot").length);
+    }
+    return out;
+  });
+  expect(badges).toEqual([7, 6, 7]);
   const box = page.locator(".sq-to");
   const size = (await box.boundingBox())!;
   await play(page, quiet(s.fen!));
@@ -670,6 +684,18 @@ test("long names (Dec 23, the layout audit's 87 and 88): \"Pick with …\" stays
         const cut = await page.locator(".sq-status").evaluate((el) => [el, ...el.querySelectorAll("*:not(.sq-status-name)")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").length);
         expect.soft(cut, `the words, ${width} × ${height}`).toBe(0);
       }
+      // Your partner a person, a bot playing their seat for now: marked as a bot's own seat is, in the line above the board and beside
+      // their pick. Back in it, no mark.
+      const marks = (botPlays: boolean) =>
+        page.evaluate(async (botPlays) => {
+          const s = (window as any).squads;
+          for (const p of s.lobby.players) if (p.id !== s.myId) Object.assign(p, { isBot: false, botPlays });
+          s.emit();
+          await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+          return { line: document.querySelector(".sq-status")!.textContent!.includes("(bot)"), pick: document.querySelectorAll(".sq-choice.partner .sq-bot-mark").length };
+        }, botPlays);
+      expect(await marks(true), "a bot plays your partner's seat").toEqual({ line: true, pick: 1 });
+      expect(await marks(false), "your partner is back").toEqual({ line: false, pick: 0 });
       await page.context().close();
     })(),
     (async () => {

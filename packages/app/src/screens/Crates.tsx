@@ -78,6 +78,7 @@ import {
   boardNeverTrades,
   crateBoardOf,
   type BossCrateDef,
+  type ChampionCopy,
   type CrateDef,
   type CrateLook,
   type ItemInstance,
@@ -93,8 +94,9 @@ import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { sayWhy } from "../said.ts";
-import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
+import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantSnowman, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
+import { SnowmanWon } from "../dungeon/holiday/SnowmanWon.tsx";
 import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
 import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
@@ -108,7 +110,8 @@ import { Confirm } from "../components/MatchMenu.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
-import { BONUS, STRIPS } from "../crate-open/timeline.ts";
+import { BONUS, PICTURE_WAIT_MS, STRIPS } from "../crate-open/timeline.ts";
+import { decodePicture, masksDrawn } from "../crate-open/masks.ts";
 import { TEASES, rollTease, rollTeaseWay, teasePath, teaseTiles, type Tease } from "../crate-open/tease.ts";
 import { useAccount } from "./Profile.tsx";
 import { testParams } from "../test-switches.ts";
@@ -674,6 +677,8 @@ function AdminGrants() {
   const [crate, setCrate] = useState(CRATES[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The Abominable Snowman as a champion (Eric, Dec 27), as a win over him brings him out. */
+  const [him, setHim] = useState<ChampionCopy | null>(null);
   const give = (body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }) => {
     setBusy(true);
     setError(null);
@@ -695,6 +700,22 @@ function AdminGrants() {
         <button type="button" class="btn btn-secondary btn-small" disabled={busy} onClick={() => give({ coins: BOSS_TOKENS.coinsGrantMax })}>
           +{BOSS_TOKENS.coinsGrantMax.toLocaleString("en-US")} coins
         </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-small"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            void grantSnowman()
+              .then(setHim)
+              .catch((e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong."))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Snowman champion
+        </button>
+        {him && <SnowmanWon got={him} up onUp={() => undefined} onSeen={() => setHim(null)} />}
       </div>
       <div class="admin-grants-row">
         <select aria-label="Boss" value={boss} onChange={(e) => setBoss((e.target as HTMLSelectElement).value)}>
@@ -758,6 +779,7 @@ const BOSS_ROOM_TINT: Record<string, string> = {
   smudgy: "#4a505e",
   clown: "#8a2a7c",
   birdie: "#24689c",
+  bramble: "#a8660f",
 };
 const roomTint = (c: CrateDef) => (isBossCrate(c) ? (BOSS_ROOM_TINT[c.boss] ?? ROOM_TINT.beta) : ROOM_TINT[c.look]);
 
@@ -1458,10 +1480,16 @@ export function openTap() {
 }
 
 /**
- * The longest the second strip waits for its ride drawings, from the answer (ms): about 2.5 s past its banner on a first strip's 4.7 s and
- * the banner's 2.7 s (Dec 6, my call: long enough for a slow phone's chunks, short enough that a hung one never strands the opening).
+ * Every ride drawing the first strip and the item that follows it show (Dec 27: a rider tile came up as the pawn alone, its ride a moment
+ * later): the crate's rider tiles', and the item's, but for one won on Transcendent, which the second strip waits for. One that fails or
+ * takes longer than PICTURE_WAIT_MS doesn't hold the crate up.
  */
-const TWO_WAIT_MS = 10_000;
+export const stripRides = (crate: CrateDef, got: Pick<Opened, "roll" | "item">): Promise<unknown> =>
+  Promise.race([Promise.all([...(crate.riders ?? []), ...(got.roll.fischer ? [] : [got.item.def])].map(loadRide)), new Promise((ok) => setTimeout(ok, PICTURE_WAIT_MS))]);
+/** A boss's drawn crate decoded ahead of its card. */
+const decodeCrate = (c: CrateDef): void => void (isBossCrate(c) && BOSS_CRATE_PICS[c.boss] && decodePicture(BOSS_CRATE_PICS[c.boss]!));
+/** Every boss's crate drawn ahead (a few hundred bytes each), while a tutorial that ends in a crate plays its last step. */
+export const warmBossCrates = (): void => Object.values(BOSS_CRATE_PICS).forEach((src) => void decodePicture(src));
 
 /**
  * A crate opening (the Crates tab's, the Welcome Crate's, a boss crate's: from its page, its shop's "Open now" or Boingo's claw machine):
@@ -1477,6 +1505,9 @@ export function CrateOpening({
   onClose,
   opener = openCrate,
   tease,
+  free = false,
+  only,
+  onSeen,
 }: {
   crate: CrateDef;
   force: OpenForce;
@@ -1487,6 +1518,12 @@ export function CrateOpening({
   opener?: (crate: string, force: OpenForce) => Promise<Opened>;
   /** The dev preview page's tease, for its frames (a box's landing, or the way a rider landing teases); the game rolls its own. */
   tease?: Tease;
+  /** A tutorial's free crate (tutorial/crate/FreeCrate.tsx): its item never trades, and there's no other to open. */
+  free?: boolean;
+  /** One button on its card in place of Wear and Done, with these words. */
+  only?: string;
+  /** Its item has shown. */
+  onSeen?: () => void;
 }) {
   const forceTease = tease ?? (crateSwitchesHere() ? TEASE_ASKED : undefined);
   const [result, setResult] = useState<Opened | null>(resume ?? null);
@@ -1531,12 +1568,9 @@ export function CrateOpening({
     setStripUp(false);
     setRound((r) => r + 1);
   };
-  const showBonus = () => {
-    setBonusUp(bonus!.crate);
-    play("bannerStart");
-  };
-  // (Its item's ride drawing on its way while the first plays: its own chunk.)
-  useEffect(() => void loadRide(bonus?.got.item.def), [result]);
+  const showBonus = () => setBonusUp(bonus!.crate);
+  // (Its picture, its strip's ride drawings and its item's on their way while the first plays: each its own chunk.)
+  useEffect(() => void (bonus && (stripRides(bonus.crate, bonus.got), loadRide(bonus.got.item.def), decodeCrate(bonus.crate))), [result]);
   useEffect(() => {
     if (!shown || !bonus || bonusUp || still) return;
     const t = setTimeout(showBonus, BONUS.afterCardMs);
@@ -1554,6 +1588,7 @@ export function CrateOpening({
   // next visit to the crates then resumed this reveal over the list.
   const seen = () => {
     if (kept && result && (!bonus || still)) setUnseen(null);
+    if (result) onSeen?.();
   };
   useEffect(() => {
     if (shown) seen();
@@ -1579,8 +1614,9 @@ export function CrateOpening({
     setShown(false);
     // (Its sounds made ahead in the sound worker, while the server answers: none is made on the opening's frames.)
     warmCrateSounds();
-    // (Under "Opening…": the server's answer, the strip's first sounds made in the worker (up to a short wait) and the fonts.)
-    const ready = Promise.all([crateSoundsReady(1500), document.fonts?.ready]);
+    // (Under "Opening…": the server's answer, the strip's first sounds made in the worker (up to a short wait), the fonts, the light's
+    // masks and the ride drawings.)
+    const ready = Promise.all([crateSoundsReady(1500), document.fonts?.ready, masksDrawn()]);
     (second ? Promise.resolve<Opened>(second.got) : opener(base.id, force))
       .then(async (r) => {
         // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it). (The bonus crate's is in the first's.)
@@ -1589,7 +1625,7 @@ export function CrateOpening({
         // (An item newer than this page, an update while it's open: yours, its reveal waiting for the page loaded again. Dec 24.)
         if (!def) throw new Error(t("crates.reload"));
         warmCrateSounds(def.tier);
-        await ready;
+        await Promise.all([ready, stripRides(crate, r)]);
         if (here) setResult(r);
       })
       .catch((e) => here && setError(wordsOf(e, "crates.cantOpen")));
@@ -1648,7 +1684,7 @@ export function CrateOpening({
   }, [result]);
   // What the second strip waits for, unseen, before it shows and holds still as the first does (Dec 6, Eric on the Mythic Crate: "it
   // actually waits ... before it spins and properly loads"): its tiles' ride drawings (each its own chunk, loaded on demand), so none
-  // comes in mid-spin. A chunk that fails resolves empty; one that hangs is waited on at most TWO_WAIT_MS from the answer.
+  // comes in mid-spin. A chunk that fails resolves empty; one that hangs is waited on at most PICTURE_WAIT_MS from the answer.
   const [twoReady, setTwoReady] = useState(false);
   // (The first strip stays until the second has shown, in the same frame: between them the room showed empty for a few frames.)
   const [twoUp, setTwoUp] = useState(false);
@@ -1658,7 +1694,7 @@ export function CrateOpening({
     if (!strips?.two.length) return;
     let here = true;
     const defs = [...new Set(strips.two.flatMap((t) => (t.kind === "item" ? [t.def] : [])))];
-    void Promise.race([Promise.all(defs.map(loadRide)), new Promise((ok) => setTimeout(ok, TWO_WAIT_MS))]).then(() => here && setTwoReady(true));
+    void Promise.race([Promise.all(defs.map(loadRide)), new Promise((ok) => setTimeout(ok, PICTURE_WAIT_MS))]).then(() => here && setTwoReady(true));
     return () => {
       here = false;
     };
@@ -1673,8 +1709,8 @@ export function CrateOpening({
   const on = at ?? (still ? 0 : 1);
   const card = both ? both[on]! : result && { crate, got: result };
   const props = card && {
-    ...{ item: card.got.item, etching: card.got.etching, noTrade: neverTrades(card.crate.id, card.got.item.def) },
-    ...{ again: more, quiet, onAgain, onClose: onDone, onWear: seen },
+    ...{ item: card.got.item, etching: card.got.etching, noTrade: free || neverTrades(card.crate.id, card.got.item.def) },
+    ...{ free, only, again: more, quiet, onAgain, onClose: onDone, onWear: seen },
     pair: both ? { items: both.map((b) => b.got.item), at: on, onPick: (i: number) => setAt(i as 0 | 1) } : undefined,
   };
   const details = props && <RevealDetails {...props} />;
@@ -1777,13 +1813,13 @@ export function CrateOpening({
  * "BONUS!" (Nov 24; Dec 23): the crate's art (a boss crate with no drawn crate yet: the Beta look and his token) and its name. No
  * button: it opens by itself (docs/decisions/2026-12-23-bonus-crate-opens.md).
  */
-export function BonusCard({ crate }: { crate: CrateDef }) {
+export function BonusCard({ crate, says = t("crates.bonusBanner") }: { crate: CrateDef; /** (A tutorial's free crate says so.) */ says?: string }) {
   const { Crate } = CRATE_LOOKS[crate.look];
   const boss = isBossCrate(crate) ? crate.boss : null;
   const drawn = boss && BOSS_CRATE_PICS[boss] ? boss : null;
   return (
     <>
-      <span class="reveal-tier">{t("crates.bonusBanner")}</span>
+      <span class="reveal-tier">{says}</span>
       <span class="reveal-art cox-bonus-art">
         {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
         {!drawn && boss && (
@@ -1813,7 +1849,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-export function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+export function Reveal({ item, etching, again = true, quiet = false, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const cls = revealClass(item);
   useEffect(() => {
@@ -1825,7 +1861,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} free={free} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1836,7 +1872,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
  * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
  * `only`: one button in place of the three, with these words (the Welcome Chest's "Next": its items are put on in the walk after it).
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, free = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; free?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1897,8 +1933,8 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
             >
               {d.slot === "board" ? (worn ? t("crates.isOn") : t("crates.putOn")) : worn ? t("crates.wearing") : t("crates.wear")}
             </button>
-            {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done.) */}
-            {!forge && (
+            {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done. A tutorial's free crate, Dec 27, the same.) */}
+            {!forge && !free && (
               <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
                 {t("crates.another")}
               </button>
@@ -2202,7 +2238,7 @@ function wornOf(locker: { equipped: Partial<Record<WornSlot, string>> }, slot: I
  * Puts a crate board's copy on your boards (Dec 19), or (null) takes the board on them off, back to your device's free colors. Every board
  * changes at once; a failed save puts the account's board back.
  */
-function putCrateBoard(copy: string | null): Promise<void> {
+export function putCrateBoard(copy: string | null): Promise<void> {
   setAccountBoard(copy ? (crateBoardOf(account().profile?.locker?.items.find((i) => i.id === copy)?.def)?.id ?? null) : null);
   return putOnBoard(copy).catch((e: unknown) => {
     setAccountBoard(accountBoardColors());

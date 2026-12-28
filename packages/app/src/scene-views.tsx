@@ -52,7 +52,7 @@ import { BuyPop } from "./screens/Shop.tsx";
 import { ChestFrame, ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
 import { AcceptedToast } from "./components/Friends.tsx";
-import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene } from "./scoresheets/scenes.tsx";
+import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene, BonusOpeningScene, FreeCrateScene } from "./scoresheets/scenes.tsx";
 import { ChampionOpenScene, OPEN_STILLS } from "./champion-open/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
@@ -261,7 +261,7 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
     st = autoMove(tryMove(st, p.moves.split(" ")[1]!));
     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
   });
-  const wait = { onLocker: noop, onBoss: noop, puzzle: step === "hidden" ? <SearchPuzzle initialHidden /> : <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
+  const wait = { onLocker: noop, onBoss: noop, puzzles: { hidden: step === "hidden", hide: noop, show: noop }, puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
   const stage = searchStage({ state: { kind: "searching", since } }, since + waited, step !== "start", noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) });
   return (
     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
@@ -853,6 +853,7 @@ export const VIEWS: Record<string, () => VNode> = {
       <BonusOpeningScene />
     </FrontFrame>
   ),
+  freeCrate: () => <FreeCrateScene />,
   welcomeChest: () => (
     <ChestFrame>
       <ChestPage onBack={noop} onOpen={noop} scene />

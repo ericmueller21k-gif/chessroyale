@@ -338,6 +338,9 @@ function exchangeOn(b: XBoard, t: number, white: boolean): number {
   return Math.max(0, EXCHANGE_VALUE[kind(victim)]! + (promotes ? 8 : 0) - back);
 }
 
+/** What the side to move wins by capturing on `square`, the exchange there played out (0 or more): exchangeOn, from a FEN. */
+export const exchangeAt = (fen: string, square: string): number => exchangeOn(xBoard(fen), sqIndex(square), sideToMove(fen) === "w");
+
 /**
  * The material a move nets by a static exchange check: what it takes (a promotion counting its gain too), less the
  * most the opponent can then win by one capture and the exchange on that square (en passant included). Pawn 1, knight

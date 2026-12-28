@@ -1,6 +1,6 @@
 import { TRACKERS, TRADES, WEEKLY_CUP } from "./settings.ts";
 import { heldAt } from "./payments.ts";
-import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, WELCOME_TEXT, tradeable } from "./welcome.ts";
+import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, WELCOME_TEXT, isTutorialCopyCrate, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
 import { itemDef, type ItemInstance } from "./crates.ts";
 
@@ -15,6 +15,8 @@ const DAY = 24 * HOUR;
 
 /** Crates whose items never trade, whatever the settings: the Welcome Crate's ride and the Welcome Chest's items are everyone's starters (core welcome.ts `tradeable` too). */
 export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID, WELCOME_CHEST_ID];
+/** Those, and a finished tutorial's free crate, whichever it was (Dec 27). */
+const neverCrate = (crate: string): boolean => NEVER_CRATES.includes(crate) || isTutorialCopyCrate(crate);
 
 /**
  * Whether a crate's items never trade: NEVER_CRATES, or a crate in TRADES.lockedCrates (the Claus Crate's, Dec 17). The trade rules ask it
@@ -23,7 +25,7 @@ export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID, WELCOME_CHEST_
  * a locked crate all the same (Dec 19: the Claus Crate's Santa's Board, Eric: "this Santa one would be an example of a tradable one").
  */
 export const neverTrades = (crate: string, def?: string): boolean =>
-  NEVER_CRATES.includes(crate) || (TRADES.lockedCrates.includes(crate) && !(def !== undefined && TRADES.lockedCratesExcept.includes(def)));
+  neverCrate(crate) || (TRADES.lockedCrates.includes(crate) && !(def !== undefined && TRADES.lockedCratesExcept.includes(def)));
 
 /**
  * The line on the row and page of a crate whose items never trade (neverTrades; the app's "Not tradeable" tag): "Not tradeable", or, where
@@ -111,7 +113,7 @@ export function copyHold(copy: TradeCopy, paid: readonly number[], givenAt: numb
 /** Which rule keeps a copy from ever trading (neverTradeable's), for its line. (Only the Forge Crate's copies are marked `noTrade`.) */
 function neverWhy(copy: TradeCopy): CopyWhy {
   if (copy.noTrade) return "forgeCrate";
-  if (NEVER_CRATES.includes(copy.crate)) return "starter";
+  if (neverCrate(copy.crate)) return "starter";
   if (copy.crate === WEEKLY_CUP.chestCrate) return "cup";
   return tradeable(copy.def) ? "crate" : "ride";
 }

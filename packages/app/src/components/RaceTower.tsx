@@ -146,6 +146,8 @@ export function RaceTower({
     keys.set(r.id, n ? `${r.id}:${n}` : r.id);
   }
   const shown = new Set(rows.map((r) => r.id));
+  // (For the tutorial's light: the first player on a full list with the fire, you aside.)
+  const hot = mini ? undefined : rows.find((r) => !r.out && !r.isYou && r.streak !== undefined)?.id;
   const away = floats ? [...floats].filter(([id]) => !shown.has(id)).map(([, f]) => f).slice(-3) : [];
   /** A row's cells: its place, name, points, average, rating, bank and power-ups (the list's rows and the pinned one). */
   const cells = (r: Standing & { rank: number }) => (
@@ -176,7 +178,7 @@ export function RaceTower({
         )}
       </span>
       <span class="t-pts">{r.out ? t("match.outShort") : <LiveNumber value={r.points} format={pts} />}</span>
-      <span class="t-avg">{r.out ? "" : pts(r.avg)}</span>
+      <span class={`t-avg${!r.out && pts(r.avg).length > 5 ? " long" : ""}`}>{r.out ? "" : pts(r.avg)}</span>
       <span class={`t-elo${r.rating !== null && r.rating === topRating ? " top" : ""}`}>
         {r.rating !== null && r.rating === topRating && <Glyph id="fire" />}
         {r.rating ?? "—"}
@@ -201,7 +203,7 @@ export function RaceTower({
 
   return (
     <div
-      data-tut="scoreboard"
+      data-tut={mini ? "scoreboard" : "scoreboard full-list"}
       class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${avg ? "" : " tower-noavg"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
       style={{ "--row": `${ROW}px` }}
     >
@@ -242,6 +244,7 @@ export function RaceTower({
             return (
               <div
                 key={keys.get(r.id)}
+                data-tut={r.id === hot ? "streak-row" : undefined}
                 class={`tower-row${keys.get(r.id) !== r.id ? " jump" : ""}${r.isYou ? " you" : ""}${done?.has(r.id) ? " done" : ""}${done && !r.out && !done.has(r.id) ? " thinking" : ""}${zone ? " zone" : ""}${bubble ? " bubble" : ""}${r.out ? " out" : ""}${podium}`}
                 style={{ transform: `translateY(${ys.get(r.id)}px)` }}
               >

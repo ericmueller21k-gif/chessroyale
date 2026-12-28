@@ -10,7 +10,7 @@ import { play, warmSounds } from "../sound.ts";
 import { spriteCanvas } from "../characters/sprite-kit.ts";
 import type { Character } from "../characters/sprite.ts";
 import { pickLine } from "./shops/zebra-lines.ts";
-import { SEAL_CLOSED, sealBuyLine, sealHint, sealSellLine, sealStart } from "./seal-lines.ts";
+import { SEAL_CLOSED, SEAL_HINT, sealBuyLine, sealSellLine, sealStart } from "./seal-lines.ts";
 import { TIER_WORD, itemLine, itemName, itemNote } from "../tower-words.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
@@ -102,7 +102,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
     setDealt(a.ok && spot !== undefined && said.shop?.items[spot] && said.shop.items[spot]!.id !== shop.items[spot]?.id ? spot : null);
     // (The first item used from the God King's menu bought in a run: the seal says where it's used, once a run (the server keeps the flag).)
     if (said.hint) {
-      setLine(sealHint());
+      setLine(SEAL_HINT);
       setTalked(true);
     } else if (a.ok && says) {
       setLine(says);

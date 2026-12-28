@@ -5,6 +5,8 @@ import {
   MYTHIC_CRATE,
   SHOP,
   SHOP_FREE,
+  SHOP_ITEMS,
+  shopPrices,
   bundleCrates,
   cardCrate,
   crateDef,
@@ -51,7 +53,9 @@ describe("the crate key's price (Dec 3: the Shop's Crate Key card sells for coin
     expect(SHOP.discount).toBe(0);
     expect(discountLabel()).toBeNull();
     expect(SHOP.limited).toEqual([]);
-    expect(SHOP_FREE).toBe(true);
+    // (The free shop is the catalog items' alone.)
+    for (const i of SHOP_ITEMS.filter((x) => x.slot !== "board")) expect(shopPrices()[`item:${i.id}`], i.id).toBe(SHOP_FREE ? 0 : i.price);
+    expect(shopPrices().key).toBe(keyPrice());
     expect(keyPrice()).toBe(SHOP.prices.key);
     expect(keyPrice()).toBe(100);
   });

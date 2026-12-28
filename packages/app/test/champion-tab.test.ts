@@ -5,18 +5,27 @@ import { Pictures } from "../src/champion-tab/figures.ts";
 import { FX_MS } from "../src/characters/champion-fx.tsx";
 import { renderFrame } from "../src/characters/sprite.ts";
 import { beatAt, clipOf, HEADROOM, MOVES, msOf } from "../src/champion-tab/moves.ts";
-import { ON_SHOW } from "../src/champion-tab/odds.ts";
+import { SHOP, SNOWMAN_PRIZE, capsuleRoll } from "@chessroyale/core";
+import { ON_SHOW, onShow } from "../src/champion-tab/odds.ts";
 
 /** The shop's Champions tab (Eric, Dec 21): who is on it, and each move of the preview, from the champions' own lists and animations. */
 describe("the champions shown", () => {
-  it("every champion but the God King, the classics first", () => {
-    expect([...ON_SHOW].sort()).toEqual(Object.keys(CHAMPIONS).filter((id) => id !== DEFAULT_CHAMPION).sort());
-    const lines = ON_SHOW.map((id) => CHAMPION_VOICES[id].line);
+  it("every champion but the God King and the prize, the classics first", () => {
+    expect([...ON_SHOW].sort()).toEqual(Object.keys(CHAMPIONS).filter((id) => id !== DEFAULT_CHAMPION && id !== SNOWMAN_PRIZE.champion).sort());
+    const lines = onShow([], true).map((id) => CHAMPION_VOICES[id].line);
     expect(lines).toEqual([...lines].sort());
+  });
+  it("the prize only to an account that has him, in any color, or an admin; and he's never on sale or in the capsule (Eric, Dec 27)", () => {
+    const him = SNOWMAN_PRIZE.champion;
+    expect(onShow([], false)).toEqual(ON_SHOW);
+    expect(onShow([{ champion: "ninja", chroma: "red" }], false)).toEqual(ON_SHOW);
+    expect([...onShow([{ champion: him, chroma: "red", noTrade: true }], false)].sort()).toEqual([...ON_SHOW, him].sort());
+    expect([...onShow([], true)].sort()).toEqual([...ON_SHOW, him].sort());
+    expect([...SHOP.champions.roll, ...capsuleRoll()]).not.toContain(him);
   });
 });
 
-for (const id of ON_SHOW)
+for (const id of onShow([], true))
   describe(`${CHAMPION_VOICES[id].title}'s moves`, () => {
     const { ch } = CHAMPIONS[id];
     const clips = Object.fromEntries(MOVES.map((m) => [m.id, clipOf(ch, m.id)]));

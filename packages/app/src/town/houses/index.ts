@@ -23,6 +23,7 @@ import { HOUSE_BLITZ, HOUSE_BLITZ_SIGN, HOUSE_BLITZ_LIGHTS, HOUSE_BLITZ_POOLS } 
 import { HOUSE_ZEBRA, HOUSE_ZEBRA_SIGN, HOUSE_ZEBRA_LIGHTS } from "./zebra.ts";
 import { HOUSE_CHANDY, HOUSE_CHANDY_SIGN, HOUSE_CHANDY_LIGHTS } from "./chandy.ts";
 import { HOUSE_BIRDIE, HOUSE_BIRDIE_SIGN, HOUSE_BIRDIE_LIGHTS, HOUSE_BIRDIE_POOLS } from "./birdie.ts";
+import { HOUSE_BRAMBLE, HOUSE_BRAMBLE_SIGN, HOUSE_BRAMBLE_LIGHTS, HOUSE_BRAMBLE_POOLS } from "./bramble.ts";
 import { HOUSE_TOWER, HOUSE_TOWER_SIGN, HOUSE_TOWER_LIGHTS, HOUSE_TOWER_POOLS } from "./tower.ts";
 import { HOUSE_RECLUSE, HOUSE_RECLUSE_SIGN, HOUSE_RECLUSE_LIGHTS, HOUSE_RECLUSE_POOLS } from "./recluse.ts";
 
@@ -64,6 +65,8 @@ export const HOUSES: Record<HomeId, HouseArt> = {
   chandy: { ch: HOUSE_CHANDY, sign: HOUSE_CHANDY_SIGN, lights: HOUSE_CHANDY_LIGHTS, pools: [] },
   // (Birdie's Station, Nov 23; in an admin's town only while he's in the game for admins first.)
   birdie: { ch: HOUSE_BIRDIE, sign: HOUSE_BIRDIE_SIGN, lights: HOUSE_BIRDIE_LIGHTS, pools: HOUSE_BIRDIE_POOLS },
+  // (Bramble's Honey Tree, Dec 28; in an admin's town only while he's in the game for admins first.)
+  bramble: { ch: HOUSE_BRAMBLE, sign: HOUSE_BRAMBLE_SIGN, lights: HOUSE_BRAMBLE_LIGHTS, pools: HOUSE_BRAMBLE_POOLS },
   // (The Battle Tower, Nov 19: the game writes its name on the board over its glass door.)
   tower: { ch: HOUSE_TOWER, sign: HOUSE_TOWER_SIGN, lights: HOUSE_TOWER_LIGHTS, pools: HOUSE_TOWER_POOLS },
 };

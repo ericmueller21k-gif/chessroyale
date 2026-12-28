@@ -260,6 +260,8 @@ const RIDE_ITEM_DEFS = [
   // (Nov 23: Birdie's, his little yellow diesel, long and low, its body the item's color (Yellow is his train's); in his crate from the
   // start. Its line is the drawing's.)
   { id: "birdie-train", name: "Birdie's Train", tier: "mythic", slot: "ride", description: "A little yellow diesel that always runs on time. The tracks are imaginary; the punctuality is not." },
+  // (Dec 28: Bramble's, his bubble wand dipped in honey, the wand the item's color; in his crate from the start. Its line is the drawing's.)
+  { id: "honey-wand", name: "Honey Wand", tier: "mythic", slot: "ride", description: "Fresh out of the honey jar, and it still drips." },
   // Crate riders (Nov 27; Eric, Nov 9-10: "a few riders that have nothing to do with the bosses"; "I want 5 riders... crate
   // exclusives"; he liked the shopping cart): since Dec 5 only from boss crates' rider tile (CRATE_RIDES), no HunChess colorway.
   // docs/decisions/2026-11-27-crate-riders.md, 2026-12-05-boss-crate-riders.md. Their names and lines are the drawings'.
@@ -724,7 +726,7 @@ const bossCrate = (boss: string, name: string, ride: string): BossCrateDef => ({
  * with Hollow's Bulb, Hollow's Smog since Nov 28), Wrangler's (Nov 4, with Pen Pony; `pig`, his home's id), Grex's (Nov 4, with Giraffe Gallop; `grex`,
  * his home's id) and Ginger's (Nov 5, with the Candy Cane Sled; `gingerbread`, his home's id and his boss id: its crate's id is
  * `boss-gingerbread`, never the Gingerbread Man skin's `gingerbread`) and Folio's (Nov 5, with the Paper Crane). Timber's
- * and Dash's (Nov 3), and Birdie's (Nov 23, with Birdie's Train), are shown and sold to admins only while they're in the game for admins
+ * and Dash's (Nov 3), Birdie's (Nov 23, with Birdie's Train) and Bramble's (Dec 28, with the Honey Wand), are shown and sold to admins only while they're in the game for admins
  * first (BOSS_ADMIN_FIRST): only an admin holds their tokens.
  */
 export const BOSS_CRATES: readonly BossCrateDef[] = [
@@ -742,6 +744,7 @@ export const BOSS_CRATES: readonly BossCrateDef[] = [
   bossCrate("smudgy", "Smudgy's Boss Crate", "smudgy-brush"),
   bossCrate("clown", "Boingo's Boss Crate", "boingo-pogo"),
   bossCrate("birdie", "Birdie's Boss Crate", "birdie-train"),
+  bossCrate("bramble", "Bramble's Boss Crate", "honey-wand"),
 ];
 
 export const bossCrateDef = (id: string) => BOSS_CRATES.find((c) => c.id === id);

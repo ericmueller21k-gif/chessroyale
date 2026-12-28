@@ -42,8 +42,8 @@ const fight: TutorialPiece<HollowFight> = {
   },
   open: (ctx) => new HollowFight(ctx, (demo) => new Solo([], ctx.you.name, SETTINGS, false, false, demo)),
   steps,
-  View: ({ demo }) => (demo.black ? <div style={{ height: "100%", background: "#000" }} /> : <><BattleView match={demo.match} />{demo.side && <SideFrame />}</>),
+  View: ({ demo }) => (demo.black ? <div style={{ height: "100%", background: "#000" }} /> : <><BattleView match={demo.match} song={demo} />{demo.side && <SideFrame />}</>),
 };
 
 /** The Boss Battle tutorial: the walk through the town to his home (town/), then the battle. With no WebGL there's no town: just the battle. */
-export const part = inARow("boss", [town, fight], { opening: TOWN_OPENING, keepPawn: true });
+export const part = inARow("boss", [town, fight], { opening: TOWN_OPENING, keepPawn: true, asInTown: true });

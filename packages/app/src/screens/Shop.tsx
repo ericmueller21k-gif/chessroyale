@@ -275,7 +275,7 @@ const POP = {
 /**
  * The Shop tab's page (Eric's mockup, Nov 9, in our own art): the special offer, then the crates and the key. Every price on sale buys
  * for coins in BuyPop (the key since Dec 3; the Boss, Winter and Beta crates and the bundle since Dec 13); a card with nothing to sell
- * yet (the HunChess Crate: core's offerOnSale) says "Buying opens soon" (the buttons are there, nothing hidden). With SHOP.discount on
+ * yet (the HunChess Crate: core's offerOnSale) says "This crate isn't out yet." (the buttons are there, nothing hidden). With SHOP.discount on
  * (0 since Dec 3), every card and the bundle wear its red ribbon ("50% OFF") and their pills strike the full price through beside the
  * discounted one. `onCrates`: the Crates tab, where what you bought waits to be opened.
  */
@@ -360,7 +360,7 @@ function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
 }
 
 /**
- * The shop's pop-up (the limited clock's words, "Buying opens soon", every buy): the crate screens' blue window (`ff-window`, the
+ * The shop's pop-up (the limited clock's words, "This crate isn't out yet.", every buy): the crate screens' blue window (`ff-window`, the
  * locker's dialog over its dimmed back, as the reward card and the token box; Eric, Dec 13: "same kind of blue visual style"). Its words
  * and ▶ OK, or `children` (a buy's own contents). Escape or a tap outside closes it.
  */

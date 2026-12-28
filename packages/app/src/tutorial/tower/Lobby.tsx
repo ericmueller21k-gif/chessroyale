@@ -5,7 +5,7 @@
  */
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { yourFigure, type YouFigure } from "../../town/you-figure.ts";
+import { riderReady, yourFigure, type YouFigure } from "../../town/you-figure.ts";
 import { ShopRoom, loadRoom, type LoadedRoom, type RoomFx, type ShopCtl } from "../../town/shops/ShopRoom.tsx";
 import { towerLobbyFx } from "../../town/shops/tower-scene.ts";
 import type { RoomKit } from "../../town/shops/room-kit.ts";
@@ -31,6 +31,7 @@ let loaded: { room: LoadedRoom; you: YouFigure; done: () => void } | null = null
 export async function loadLobby(): Promise<void> {
   const figure = yourFigure();
   const [room, you] = await Promise.all([loadRoom("tower"), figure.ready]);
+  await riderReady(you);
   loaded = { room, you, done: figure.done };
 }
 
@@ -141,7 +142,7 @@ export function LobbyView({ demo, name }: { demo: LobbyDemo; name: string }) {
           youName={() => name}
           onZoom={() => {}}
           onOut={() => {}}
-          onReady={() => demo.roomReady()}
+          onReady={() => (demo.ctl.current?.sideOn?.(), demo.roomReady())}
           ctl={demo.ctl}
           at={START}
           fx={fx}

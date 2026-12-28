@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { account } from "../account.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 
-/** A part, the locker walk after the Welcome Chest (chest/: on the checklist, not one of the five), or the kit's own sample (sample/index.tsx: the admins' switch alone opens it). */
+/** A part, the walk through the locker (chest/: after the first free crate, and on the checklist; not one of the five), or the kit's own sample (sample/index.tsx: the admins' switch alone opens it). */
 export type TutorialId = TutorialPartId | "chest" | "sample";
 
 /** Which tutorial is open, if any (light: home, Settings and the tower open one from here; the kit itself loads with the first). */
@@ -11,6 +11,8 @@ export interface Opened {
   part: TutorialId;
   /** The step it starts at (`&at=`, a test switch). */
   at: string | null;
+  /** The locker's walk after a part's free crate: that part, whose end card comes as the walk ends. */
+  after?: TutorialPartId;
 }
 let opened: Opened | null = null;
 const subs = new Set<() => void>();
@@ -27,14 +29,28 @@ export const hasTutorials = (): boolean => testSwitchesAllowed() || (TUTORIAL.li
 export const tutorialOpen = (): Opened | null => opened;
 /** The matches with a socket of their own (link.ts). A tutorial never opens over one: the match goes on, and a tutorial stops the clock on the screen. */
 export const realMatches = new Set<{ closed: boolean }>();
-function matchOn(): boolean {
+export function matchOn(): boolean {
   for (const m of realMatches) if (m.closed) realMatches.delete(m);
   return realMatches.size > 0;
 }
+const onMatch = new Set<() => void>();
+/** Told as a real match starts: what's open over the app by itself closes, so the match is what you see (welcome-chest/Layer.tsx). */
+export function onMatchStart(f: () => void): () => void {
+  onMatch.add(f);
+  return () => void onMatch.delete(f);
+}
+/** A real match's socket is made (link.ts), the first time or again: as it starts, a tutorial and the tutorials' list close, and with them a free crate opening over either (it waits on the list). */
+export function matchStarts(m: { closed: boolean }): void {
+  if (realMatches.has(m)) return;
+  realMatches.add(m);
+  if (opened) closeTutorial();
+  if (listed) showTutorials(false);
+  for (const f of [...onMatch]) f();
+}
 /** False: it didn't open, for a match is on. */
-export function openTutorial(part: TutorialId, at: string | null = null): boolean {
+export function openTutorial(part: TutorialId, at: string | null = null, after?: TutorialPartId): boolean {
   if (matchOn()) return false;
-  set({ part, at });
+  set({ part, at, ...(after ? { after } : {}) });
   return true;
 }
 export function closeTutorial(): void {
@@ -67,6 +83,13 @@ export function busyChanged(): void {
   if (wasBusy === (wasBusy = tutorialsHeld())) return;
   for (const f of [...subs]) f();
 }
+/** `tutorialsHeld`, redrawn as it changes: for home's walkthrough and pop-ups, which don't open over any of it either (Dec 26). */
+export function useTutorialsHeld(): boolean {
+  const held = useStore(tutorialsHeld);
+  // (What it read as it drew is what the next change is told from.)
+  useEffect(busyChanged);
+  return held;
+}
 
 /** What's still to come has changed by itself (the tower's door has its answer): those waiting look again. */
 export const tutorialsChanged = (): void => [...subs].forEach((f) => f());
@@ -82,7 +105,8 @@ export function showTutorials(on: boolean): void {
   listed = on;
   for (const f of [...subs]) f();
 }
-export const useTutorialsListed = (): boolean => useStore(() => listed);
+export const tutorialsListed = (): boolean => listed;
+export const useTutorialsListed = (): boolean => useStore(tutorialsListed);
 
 /** "Don't show this on my home page" (Eric, Dec 24), ticked on the list: home's button goes, and Settings keeps the list. Kept on the device. */
 const HIDDEN_KEY = "hunchess.tutorials.hidden";

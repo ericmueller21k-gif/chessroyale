@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { TRAIL_LINES } from "../packages/app/src/town/candy-trail.ts";
 import { DUNGEON_PLACE, onDungeonGate } from "../packages/app/src/town/world.ts";
-import { keepMazeRun, tapInTown, test, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
+import { keepMazeRun, tapInTown, test, tokenWalk, townLetGo, townTapPoint, type TownThing } from "./helpers.ts";
+
+test.beforeEach(({ context }) => tokenWalk(context));
 
 /**
  * The Holiday Dungeon's way in from Chess Town (Dec 18; docs/areas/dungeon-gate.md): the west gate, on a phone and a computer. Open

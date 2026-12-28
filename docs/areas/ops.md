@@ -107,8 +107,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     (`node e2e/ci-select.mjs unmapped`, Nov 10): add it to its area, to `none`, or to `full` if every screen shares it). **To force it**, add the `full-e2e` label to the
     PR (that starts a new run, and every push after runs everything until the label is removed): the full lane's PRs
     do. Or Actions → e2e → Run workflow on the PR's branch (a manual run tests everything).
-  - **On every push to main: the whole suite**, both projects, on 15 shards since Nov 9 (Eric: "Sure try it"; on 10, about 28 minutes, Nov 6: the slowest
-    shard's tests about 26, setup about 1 in Playwright's image): the full run after each merge, which the director checks before the next merge.
+  - **On every push to main: the whole suite**, both projects, on 20 shards since Dec 28 (on 15 the slowest took about 37 minutes;
+    `docs/decisions/2026-12-28-twenty-shards.md`): the full run after each merge, which the director checks before the next merge.
     **One main run at a time** (Nov 1; `check` too): a push while main's run is going waits (the run going is never
     cancelled), and a newer push replaces the one waiting. A merge whose own run was skipped is tested by the next run,
     which runs every spec on main with every merge since the last run; its summary starts with "The merges this run
@@ -327,7 +327,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     `testSwitches` where the server has them on, `/api/me` says `admin`): all of the above, and `debug` (the match on
     `window`), `nolanding`, `boss=<id>` (skips the boss menu), `win`, `mate`, `lateStart=MS` (Dec 9: a town challenge's battle starts that much later under its transition, for the late card), `spare` (Dec 7: `spare=0` or `1`; solo, the boss never plays a move that ends the game while he has another; on in every e2e page without it, the harness's `bossesSpare` in `e2e/helpers.ts`), `phase`, `cutscene=SECONDS` (1 to 120: the Hidden Boss's
     cutscene sped up into that long, solo), `laststand`, `cheer=ahead|streak|thin|nearly` (Dec 23: your champion gives that cheer from your second move), `side`, `wip` and
-    `kit`, a crate page's `fischer`, `shiny` and `bonus` (`bonus=1` or `bonus=<crate id>`) and its "Testing:" boxes, `tease=shoot|back|miss` (Dec 6: a boss crate's opening teases that way, as the page opened; the app's alone, the server never sees it), and 1 v 1's `fewAfter=SECONDS` (the "Few players
+    `kit`, `walk=tokens|run` (Dec 26: how you move through the Holiday Dungeon, kept for the tab), a crate page's `fischer`, `shiny` and `bonus` (`bonus=1` or `bonus=<crate id>`) and its "Testing:" boxes, `tease=shoot|back|miss` (Dec 6: a boss crate's opening teases that way, as the page opened; the app's alone, the server never sees it), and 1 v 1's `fewAfter=SECONDS` (the "Few players
     online" choice sooner) and `clock` (the bot game's clock too), and `quests=mock|done|entry` (the daily quests overlay mockup over home with fake data, Nov 9: `quests-mock.ts`), and `cardMs=MS` (home's Boss Battle card turns to the
   next boss this often instead of every 30 s), and `town=A` or `town=B` (home's Chess Town button shows that picture instead of a random one: not gated, anyone's address), and `barslot=1` (the boss bar's free room for a boss's own prop drawn with a
   dashed outline, so a screenshot shows it; nothing else changes), and `bannerplus=SECONDS` (0 to 3: the extra time on
@@ -503,10 +503,13 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     think times, resigning, draws, chat). The names: `scripts/residents/names.json` (200 handles, reviewed: never a real person's
     name or a hint of one, never "bot" or "resident"). Tests: `packages/server/test/residents-program.test.ts` (names, profiles, the
     schedule's waves and caps, think times, behaviors).
-- **Residents, the host** (Nov 25; `residents-host.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
+- **Residents, the host** (Nov 25; `residents-host.ts`, its plain logic `residents-host-plan.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
   `main` and runs the program `--follow-deploys` (a deploy: games finish, exit 75, start again). Once `RESIDENTS_HOST_IMAGE` is "1",
   the cron keeps it up while `RESIDENTS_HOST_ON` is "1", else stops it; a new secret restarts it; Access refusing it ends the container
-  (exit 78). One program at a time (`--force`). About $52 a month. Residents past Maia's top (2,500) play a share of Stockfish's moves
+  (exit 78). One program at a time (`--force`). About $52 a month. **`RESIDENTS_PLAY` "0"** (Dec 26, for the opening; "1" today;
+  [note](../decisions/2026-12-26-host-checks-only.md)): the program reads it at its start (`play`, `GET /api/admin/residents`), signs nobody in,
+  loads no player engine and runs only fair play's checks; the server refuses residents as in a pause (`residentsRefused`) and makes none.
+  `/admin/ops` and the health view (`residents`) say which it is. Residents past Maia's top (2,500) play a share of Stockfish's moves
   (`RESIDENTS.strength`: 50,000 nodes, about 0.1 s a search on one core; about 1% of a core with ~4 of them online), in one more Stockfish
   process beside Maia: the same host (Dec 2). Tests: `residents-host`, `residents-start`, `residents-program`.
 - **Errors and player reports** (below): every device reports its errors, the server its own, players report bugs

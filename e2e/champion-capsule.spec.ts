@@ -38,11 +38,11 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await card.click();
   await expect(window_).toContainText("The champion is yours to use, but you can never trade it.");
   await expect(open).toBeDisabled();
-  // Its odds: the seven it can give, over its window; Escape, then Back, closes only them.
+  // Its odds: the eight it can give, over its window; Escape, then Back, closes only them.
   await window_.getByRole("button", { name: "Show odds" }).click();
   const odds = page.getByRole("dialog", { name: "Champion odds" });
-  await expect(odds.locator("section").first().locator("dt")).toHaveText(["Storm Wizard", "Ninja", "Reina", "God Queen", "Goose", "Bunny", "Baboon"]);
-  await expect(odds.locator("section").first().locator("dd")).toHaveText(Array(7).fill("14.29%"));
+  await expect(odds.locator("section").first().locator("dt")).toHaveText(["Storm Wizard", "Ninja", "Reina", "God Queen", "Goose", "Bunny", "Baboon", "Turtle"]);
+  await expect(odds.locator("section").first().locator("dd")).toHaveText(Array(8).fill("12.5%"));
   for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
     await leave();
     await expect(odds).toHaveCount(0);

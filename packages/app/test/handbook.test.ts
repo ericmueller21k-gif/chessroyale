@@ -23,7 +23,7 @@ const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.b
 
 describe("the Handbook's contents", () => {
   it("Chess first comes first, then the modes, bosses, fair play, crates, XP, prices and refunds; the privacy policy, the terms and Contact close it", () => {
-    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", ...(TRADES.enabled ? ["trades"] : []), "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
   it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2) and AntiCheat's two points under their own headings (Dec 3: the landing's Read more opens them), at most 410 words, and names no engine or signal", () => {
@@ -33,7 +33,7 @@ describe("the Handbook's contents", () => {
     expect(words(t)).toBeLessThanOrEqual(410);
     expect(anchorsOf(page.sections.find((s) => s.id === "chess-first")!.blocks)).toEqual(["anticheat", "rank-protection"]);
     for (const claim of ["HunChess AntiCheat", "getting help only now and then still adds up", "an engine's second and third choices"]) expect(t).toContain(claim);
-    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "A ban covers the player's email or Google account too"]) expect(t).toContain(claim);
+    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged automatically", "Nothing is pay-to-win", "Every ban can be appealed", "It acts on obvious cheaters by itself, without waiting for anyone", "A ban covers the player's email or Google account too"]) expect(t).toContain(claim);
     // (50 v 50 and Squads have had ranks since Dec 5: MODE_RANKS_LIVE.)
     expect(t).not.toContain("ranked yet");
     // (Eric, Dec 1: never which signals, nor where the checks run.)
@@ -85,13 +85,21 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
   it("no engine internals: no engine names (but the credits), depths, thresholds or which device checks a move", () => {
     expect(own).not.toMatch(/Maia|Stockfish|centipawn|depth|nodes|temperature|threshold|handover|judge/i);
     // (A device is named only as cheating: another device's help. Crates are opened by our server.)
-    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual(["- Help from an engine, another device or another person is cheating."]);
+    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual([
+      "- Help from an engine, another device or another person is cheating.",
+      // (And a new device's wait to trade, once trading is open.)
+      ...(TRADES.enabled ? [expect.stringMatching(/^A device can trade \d+ days after you sign in on it, /)] : []),
+    ]);
     expect(text("crates")).toContain("Our server opens every crate.");
   });
 
-  it("never names the Hidden Boss", () => {
-    expect(own).toContain("A hidden boss waits somewhere in town.");
-    expect(own).not.toMatch(/Hidden Boss|Recluse/);
+  it("never tells of the Hidden Boss, and of a boss unlocked by a win only to whoever has unlocked him (Eric, Dec 26)", () => {
+    expect(own).not.toMatch(/hidden boss|Recluse/i);
+    expect(own).not.toMatch(/The Stranger|\*\*Santa\*\*|^- Santa:|to unlock him/m);
+    const known = handbookPlainText({ ...HANDBOOK_DEFAULTS, unlocked: ["stranger"] });
+    expect(known).toMatch(/The Stranger: /);
+    expect(known).not.toMatch(/Santa: /);
+    expect(handbookPlainText({ ...HANDBOOK_DEFAULTS, unlocked: ["santa"] })).toMatch(/Santa: /);
   });
 });
 
@@ -142,7 +150,10 @@ describe("the Handbook's numbers come from the settings", () => {
   it("50 v 50's two votes during the game, with Extra time's numbers from the settings (CROWD_MIDGAME, Eric, Dec 3)", () => {
     const t = text("crowd");
     expect(t).toContain("Two more votes come during the game, and only the players still in vote.");
-    expect(t).toContain("Everyone keeps their score.");
+    expect(t).toContain("The choice doesn't change anyone's score.");
+    expect(t).toContain("After each cut, everyone still in keeps half of their score.");
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, crowd: { ...HANDBOOK_DEFAULTS.crowd, crowdCarry: 0.4 } }).sections.find((s) => s.id === "crowd")!;
+    expect(other.body).toContain("keeps 40% of their score.");
     expect(t).toContain(`When 4 are left on each side, you vote on the time: keep it the same, double it, or give each player ${CROWD_MIDGAME.extraTimes} extra ${CROWD_MIDGAME.extraSeconds}-second periods`);
   });
 
@@ -245,7 +256,7 @@ describe("the Handbook's numbers come from the settings", () => {
     // (The page as it is: the champions on sale and their price, from the settings.)
     const now = text("crates");
     expect(now).toContain(`A random champion costs ${SHOP.champions.price} coins.`);
-    expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each equally likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny or Baboon.`);
+    expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each equally likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny, Baboon or Turtle.`);
     expect(said([], "refunds")).toContain("and get those coins back. Crates and crate keys can't be returned.");
     expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crates, crate keys and random champions can't be returned.");
   });
@@ -308,10 +319,10 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).not.toContain("Everything in the shop is priced in coins");
     expect(t).toContain(COIN_WORDS.headsUp);
     expect(t).toContain("Prices are in US dollars, before tax.");
-    expect(P.live).toBe(false);
-    expect(t).toContain("Coin packs aren't on sale yet.");
-    const open = handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, live: true } });
-    expect(plainText(open.sections.find((s) => s.id === "prices")!.blocks)).not.toContain("on sale yet");
+    const prices = (live: boolean) => plainText(handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, live } }).sections.find((s) => s.id === "prices")!.blocks);
+    expect(prices(false)).toContain("Coin packs aren't on sale yet.");
+    expect(prices(true)).not.toContain("on sale yet");
+    expect(t).toBe(prices(P.live));
   });
 
   it("the refund policy: the days, the item returns, the pause and its line, the email path, each from the settings", () => {
@@ -464,7 +475,8 @@ describe("the Handbook's addresses (handbook/route.ts)", () => {
 describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, only once trading is open to players", () => {
   it("off (TRADES.enabled false): no Trades section and the terms' old line; on: the section, final trades, deals outside the game the players' own, every number from TRADES", () => {
     const T = TRADES as { enabled: boolean };
-    expect(T.enabled).toBe(false);
+    const set = T.enabled;
+    T.enabled = false;
     expect(handbookSections().map((s) => s.id)).not.toContain("trades");
     expect(legal(Terms)).toContain("can't be sold, traded or exchanged for money, in the game or outside it.");
     T.enabled = true;
@@ -488,7 +500,7 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
       expect(t).toContain(`Before a trade or a gift takes you past ${TRADES.checkEvery} items received in ${TRADES.checkDays} days, we email you a code to enter.`);
       expect(t).toContain("Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We aren't part of it, we can't see it, and we can't refund or reverse it.");
     } finally {
-      T.enabled = false;
+      T.enabled = set;
     }
   });
 });

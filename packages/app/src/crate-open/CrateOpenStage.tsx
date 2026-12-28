@@ -21,11 +21,11 @@ import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
-import { maskVars } from "./masks.ts";
+import { maskVars, masksDrawn } from "./masks.ts";
 import { t } from "../i18n/index.ts";
-import { playCrateCues } from "../sound.ts";
+import { crateSoundsReady, play, playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
-import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
+import { BONUS, OVERSHOOT, PICTURE_WAIT_MS, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
 import { pathClicks, travel, type StripPath } from "./tease.ts";
 import { ShockLayer, ShockReelDark, buildShockwave } from "./shockwave.tsx";
 import { media, UPRIGHT_TOUCH } from "../media";
@@ -367,36 +367,62 @@ export function CrateStage({
  * (Crates.tsx `BonusCard`'s crate and name) as the item's card formed; it holds a moment and goes by itself, and `onGone` starts that crate's
  * opening (the dim stays until its strip shows: Crates.tsx takes this away then). Web Animations on transform and opacity, as the
  * opening's; reduced motion: fades alone. Its beats: timeline.ts `BONUS`.
+ *
+ * Nothing of it shows until all of it can be drawn (Dec 27, docs/decisions/2026-12-27-tutorial-crate-start.md): the card's picture, the
+ * fonts, the light's masks and its sound. Then the stage fades in as one, the solid card over the beam's foot, on one clock. Transform and
+ * opacity alone, which go on in step while the page is busy (the card was un-hidden by the page itself, so the beam stood there without it).
+ * `onUp`: it starts. `clear`: there's no item's stage under it, so its dim goes with its card.
  */
-export function BonusStage({ children, onGone }: { children: ComponentChildren; onGone: () => void }) {
+export function BonusStage({ children, clear = false, onUp, onGone }: { children: ComponentChildren; clear?: boolean; onUp?: () => void; onGone: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
+  const [up, setUp] = useState(false);
   useEffect(() => {
+    let here = true;
+    const pictures = [...stage.current!.querySelectorAll("img")].map((i) => i.decode().catch(() => undefined));
+    const all = Promise.all([...pictures, masksDrawn(), document.fonts?.ready, crateSoundsReady(1500, true)]);
+    void Promise.race([all, new Promise((ok) => setTimeout(ok, PICTURE_WAIT_MS))]).then(() => here && setUp(true));
+    return () => void (here = false);
+  }, []);
+  useEffect(() => {
+    if (!up) return;
     const root = stage.current!;
-    for (const [k, v] of Object.entries(maskVars())) root.style.setProperty(k, v);
     const reduced = reducedMotion();
     const out: Animation[] = [];
     const at = animator(out);
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
-    const goAt = BONUS.cardAt + BONUS.cardMs + BONUS.holdMs;
-    at($(".cox-bonus-dim"), [{ opacity: 0 }, { opacity: 1 }], 0, 220, { easing: "ease-out" });
+    const goAt = BONUS.cardMs + BONUS.holdMs;
+    at(root, [{ opacity: 0 }, { opacity: 1 }], 0, reduced ? 300 : BONUS.inMs, { easing: "ease-out" });
     const beam = $(".cox-beam");
-    if (reduced) at(beam, [{ opacity: 0, transform: "none" }, { opacity: 1, transform: "none" }], 60, 300, { easing: "ease-out" });
-    else at(beam, [{ transform: "scaleY(0) scaleX(0.5)", opacity: 1 }, { transform: "scaleY(1.04) scaleX(1.15)", opacity: 1, offset: 0.55 }, { transform: "scaleY(1) scaleX(1)", opacity: 1 }], 60, BONUS.beamMs, { easing: "cubic-bezier(.1,.9,.3,1)" });
-    at(beam, [{ opacity: 1 }, { opacity: 0.35 }], BONUS.cardAt + BONUS.cardMs, 500, { fill: "forwards", easing: "ease-out", composite: "replace" });
-    at(beam, [{ opacity: 0.35 }, { opacity: 0 }], goAt, BONUS.outMs, { fill: "forwards" });
+    if (reduced) at(beam, [{ transform: "none" }, { transform: "none" }], 0, 1);
+    else at(beam, [{ transform: "scaleY(0) scaleX(0.5)" }, { transform: "scaleY(1.04) scaleX(1.15)", offset: 0.55 }, { transform: "scaleY(1) scaleX(1)" }], 0, BONUS.beamMs, { easing: "cubic-bezier(.1,.9,.3,1)" });
+    at(beam, [{ opacity: 1 }, { opacity: 0.35 }], BONUS.cardMs, 500, { easing: "ease-out" });
+    // (Gone while the card over its foot is still nearly solid.)
+    at(beam, [{ opacity: 0.35 }, { opacity: 0 }], goAt, BONUS.outMs / 2, { fill: "forwards" });
     const card = $(".cox-card");
-    at(card, [{ visibility: "hidden" }, { visibility: "visible" }], BONUS.cardAt, 1, { easing: "steps(1, start)" });
-    at(card, [{ opacity: 0, transform: reduced ? "none" : "translateY(40px) scale(0.86)" }, { opacity: 1, transform: "none" }], BONUS.cardAt, BONUS.cardMs, { easing: "cubic-bezier(.2,1.3,.4,1)" });
+    if (!reduced) at(card, [{ transform: "translateY(40px) scale(0.86)" }, { transform: "none" }], 0, BONUS.cardMs, { easing: "cubic-bezier(.2,1.3,.4,1)" });
     at(card, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: reduced ? "none" : "scale(1.12)" }], goAt, BONUS.outMs, { fill: "forwards", easing: "ease-in" });
-    // (A timer, not the animation's end: a hidden tab's animations may not finish, and the opening must go on.)
-    const t = setTimeout(onGone, goAt + BONUS.outMs);
+    if (clear) at($(".cox-bonus-dim"), [{ opacity: 1 }, { opacity: 0 }], goAt, BONUS.outMs, { fill: "forwards" });
+    for (const a of out) a.pause();
+    // (Its first frame drawn, all still unseen; then one start for them all.)
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        const start = performance.now();
+        for (const a of out) a.startTime = start;
+        play("bannerStart");
+        onUp?.();
+        // (A timer, not the animation's end: a hidden tab's animations may not finish, and the opening must go on.)
+        t = setTimeout(onGone, goAt + BONUS.outMs);
+      });
+    });
     return () => {
+      cancelAnimationFrame(raf);
       clearTimeout(t);
       out.forEach((a) => a.cancel());
     };
-  }, []);
+  }, [up]);
   return (
-    <div class="cox-stage cox-bonus" ref={stage} style={{ "--tier": "#fbbf24", "--power": "0.55", "--lid": "0.5" }} data-testid="crate-bonus" role="status">
+    <div class={`cox-stage cox-bonus${up ? "" : " cox-wait"}`} ref={stage} style={{ ...maskVars(), "--tier": "#fbbf24", "--power": "0.55", "--lid": "0.5" }} data-testid="crate-bonus" role="status">
       <div class="cox-bonus-dim" />
       <div class="cox-light cox-beam">
         <div class="cox-beam-shaft" />

@@ -63,5 +63,18 @@ export const pausedResponse = (what: Pausable): Response =>
  */
 export const residentsPaused = (env: object): boolean => on((env as Record<string, unknown>).PAUSE_RESIDENTS);
 
-/** The refusal's line while PAUSE_RESIDENTS is on (the residents route's POSTs, a resident's requests and sockets). */
+/**
+ * Whether residents play (wrangler.jsonc `RESIDENTS_PLAY`; docs/areas/ops.md, "Residents, the host"). "0" (or false, no, off): none is
+ * made or signed in and every resident is refused as while paused, but the host stays up and its check loops go on (residents.ts).
+ * Unset or anything else: they play.
+ */
+export const residentsPlay = (env: object): boolean => {
+  const v = (env as Record<string, unknown>).RESIDENTS_PLAY;
+  return !(v === false || v === 0 || (typeof v === "string" && /^(0|false|no|off)$/i.test(v.trim())));
+};
+
+/** Whether a resident's sessions and sockets are refused: paused, or residents don't play. */
+export const residentsRefused = (env: object): boolean => residentsPaused(env) || !residentsPlay(env);
+
+/** The refusal's line while PAUSE_RESIDENTS is on or RESIDENTS_PLAY is "0" (a resident's requests and sockets, and the residents route's POSTs). */
 export const RESIDENTS_PAUSED = "Residents are paused.";

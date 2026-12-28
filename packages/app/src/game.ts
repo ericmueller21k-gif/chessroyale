@@ -1,7 +1,7 @@
 import type { FloorPlay, TowerStripInfo } from "./tower.ts";
 import type { ChallengeTracker } from "./match-challenges.ts";
 import { type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type MoveRecord, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
-import { timeoutRandom, type MaterialSlip } from "@chessroyale/core";
+import { CRYSTAL_BALL, timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, sameScore, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
 import { dec, t } from "./i18n/index.ts";
@@ -536,6 +536,23 @@ export interface GameView {
   resign(): void;
 }
 
+/**
+ * The battle as everything beside the board reads it in solo (SoloMatch.boss): `live`, but while he thinks with his move already in the game
+ * and not on his screen yet (its board isn't the one his screen shows), the battle as his screen shows it, so nothing gives his move away
+ * before he plays it (2026-12-28-held-move.md). What you can change in that time still shows at once: a Crystal Ball the server allowed
+ * after your move went in, and the admins' trigger (`triggered`: the turn it was pressed in while he thought).
+ */
+export function bossOnScreen(phase: Phase, live: BossView | null, triggered: number | null = null): BossView | null {
+  if (!live || phase.kind !== "boss" || !phase.thinking) return live;
+  const shown = phase.boss;
+  if (shown.board.fen === live.board.fen && shown.board.history.length === live.board.history.length) return live;
+  const ball = live.towerItems?.find((i) => i.item === CRYSTAL_BALL && i.used);
+  return {
+    ...shown,
+    ...(ball && shown.towerItems ? { towerItems: shown.towerItems.map((i) => (i.item === ball.item && i.holder === ball.holder ? ball : i)) } : {}),
+    ...(shown.powers && shown.powers.turn === triggered ? { powers: { ...shown.powers, ultNext: true } } : {}),
+  };
+}
 /**
  * Boss alone: you against a boss, nobody else (a raid of one). Its screens speak to you, never to a crowd: no pick
  * count, no place in a crowd of one, no crowd table.

@@ -43,6 +43,8 @@ export const ABOMINABLE_SNOWMAN_PALETTE: Record<string, string> = {
   B: "#a9cdf0",
   b: "#7fa9da",
   d: "#5a80b6",
+  // His fangs (white whatever color his fur is: his champion's chromas).
+  f: "#ffffff",
   // Eyes and brow, their glint; inside his mouth, his tongue; his cheeks.
   c: "#1c2233",
   x: "#ffffff",
@@ -62,7 +64,7 @@ export const ABOMINABLE_SNOWMAN_PALETTE: Record<string, string> = {
 };
 
 /** The bulbs that are dark on a frame: the odd pair, or the even pair (a frame's `pal`). */
-const DARK = {
+export const DARK = {
   odd: { "1": "#8a2f2a", "3": "#2a6e38" },
   even: { "2": "#8a6f1e", "4": "#2a568a" },
   none: {},
@@ -70,7 +72,7 @@ const DARK = {
   all: { "1": "#8a2f2a", "3": "#2a6e38", "2": "#8a6f1e", "4": "#2a568a" },
 } as const;
 
-interface Pose {
+export interface SnowmanPose {
   /** His body and head rise this many pixels (a breath is 1; his feet stay). */
   rise?: number;
   blink?: boolean;
@@ -91,9 +93,13 @@ interface Pose {
   muffs?: readonly [number, number];
   /** A step: 1 lifts his right foot (on our left), 2 his left. */
   step?: 1 | 2;
+  /** His champion's alone (characters/snowman.ts): taller by this much (an even number), and how far his face sits right of his head's middle (2). */
+  tall?: number;
+  face?: number;
 }
+type Pose = SnowmanPose;
 
-type Hand = readonly [number, number, ("up" | "down")?];
+export type Hand = readonly [number, number, ("up" | "down")?];
 
 const FUR = "SswwWW";
 const SKIN = "dbbBB";
@@ -120,7 +126,7 @@ function limb(cv: Canvas, x0: number, y0: number, x1: number, y1: number, r0: nu
 function tufts(cv: Canvas, at: readonly (readonly [number, number, string])[]): void {
   const filled = (x: number, y: number) => (cv[y]?.[x] ?? ".") !== ".";
   for (const [x, y, k] of at)
-    if (y >= 0 && y < H && x >= 0 && x < W && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) cv[y]![x] = k;
+    if (y >= 0 && y < cv.length && x >= 0 && x < cv[0]!.length && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) cv[y]![x] = k;
 }
 
 /** Short strokes of shade in lit fur, on a fixed pattern, so the fur has a nap without noise. */
@@ -135,10 +141,20 @@ function nap(cv: Canvas, x0: number, y0: number, x1: number, y1: number): void {
     }
 }
 
-function draw(p: Pose): Canvas[] {
+/** Where he's drawn: the canvases' size and the ground between his feet on them. */
+interface Room {
+  w: number;
+  h: number;
+  foot: readonly [number, number];
+}
+const HIS: Room = { w: W, h: H, foot: [FX, FY] };
+
+/** His canvases, back to front: feet, body, head, earmuffs, arms (`apart`: each arm on its own, our left one first). */
+export function draw(p: SnowmanPose, { w: W, h: H, foot: [FX, FY] }: Room = HIS, apart = false): Canvas[] {
   const sit = p.sit ?? 0;
-  const up = (p.rise ?? 0) - 2 * sit;
-  const by = FY - 20 - (p.rise ?? 0) + sit; // his body's middle
+  const tall = p.tall ?? 0;
+  const up = (p.rise ?? 0) + tall - 2 * sit;
+  const by = FY - 20 - (p.rise ?? 0) - tall / 2 + sit; // his body's middle
   const hx = FX + 1 + (p.lean ?? 0);
   const hy = FY - 37 - up; // his head's middle
 
@@ -156,7 +172,7 @@ function draw(p: Pose): Canvas[] {
   // His body: a pear of fur, the lights slung from his left shoulder (our right) to his hip.
   const body = canvas(W, H);
   const brx = 17.4 + sit * 0.5;
-  const bry = 17 - sit;
+  const bry = 17 + tall / 2 - sit;
   shade(body, inEllipse(FX, by, brx, bry), FUR, roundLight(FX, by, brx, bry, 0.1));
   nap(body, FX - 13, by - 9, FX + 12, by + 10);
   tufts(body, [
@@ -181,7 +197,7 @@ function draw(p: Pose): Canvas[] {
     [hx - 3, hy - 11, "W"], [hx + 1, hy - 11, "W"], [hx + 5, hy - 11, "w"], [hx - 13, hy + 2, "w"], [hx - 12, hy + 6, "s"],
     [hx + 12, hy + 5, "S"], [hx + 13, hy + 1, "s"],
   ]);
-  const fx = hx + 2;
+  const fx = hx + (p.face ?? 2);
   const fy = hy + 2;
   shade(head, inEllipse(fx, fy, 8.2, 6.2), SKIN, roundLight(fx, fy, 8.2, 6.2, 0.14));
   // The brow: fur hanging over the top of his face, a dark line under it.
@@ -220,20 +236,20 @@ function draw(p: Pose): Canvas[] {
     head[fy + 5]![fx + 1] = "p";
     head[fy + 5]![fx - 1] = "p";
     for (const tx of [fx - 3, fx + 3]) {
-      head[fy + 4]![tx] = "W";
-      head[fy + 3]![tx] = "W";
+      head[fy + 4]![tx] = "f";
+      head[fy + 3]![tx] = "f";
     }
   } else if (p.mouth === "o") {
     for (const [ox, oy] of [[0, 3], [1, 3], [0, 4], [1, 4]] as const) head[fy + oy]![fx + ox] = "m";
-    for (const tx of [fx - 2, fx + 3]) head[fy + 3]![tx] = "W";
+    for (const tx of [fx - 2, fx + 3]) head[fy + 3]![tx] = "f";
   } else {
     // The underbite: his lower lip's line, a fang standing up from each end of it. A frown turns the line's ends down.
     const wide = p.mouth === "grin" ? 4 : 3;
     const ends = p.mouth === "frown" ? 5 : 3;
     for (let x = fx - wide; x <= fx + wide; x++) head[fy + (Math.abs(x - fx) === wide ? ends : 4)]![x] = "c";
     for (const tx of [fx - wide + 1, fx + wide - 1]) {
-      head[fy + 3]![tx] = "W";
-      head[fy + 2]![tx] = "W";
+      head[fy + 3]![tx] = "f";
+      head[fy + 2]![tx] = "f";
     }
   }
 
@@ -252,10 +268,12 @@ function draw(p: Pose): Canvas[] {
   }
 
   // His arms, in front: fur from each shoulder to a blue hand.
-  const arms = canvas(W, H);
+  const both = canvas(W, H);
+  const armsOf = apart ? [both, canvas(W, H)] : [both];
   const l: Hand = p.left ?? [-3, 19];
   const r: Hand = p.right ?? [3, 19];
   for (const [sx, [ox, oy, dir], side] of [[FX - 16, l, -1], [FX + 16, r, 1]] as const) {
+    const arms = side > 0 ? armsOf.at(-1)! : both;
     const sy = FY - 27 - up;
     const ex = sx + ox;
     const ey = sy + oy;
@@ -272,7 +290,7 @@ function draw(p: Pose): Canvas[] {
       arms[Math.round(tip)]![Math.round(ex + f) + (f < 0 ? 1 : f > 0 ? -1 : 0)] = "b";
     }
   }
-  return [feet, body, head, muffs, arms];
+  return [feet, body, head, muffs, ...armsOf];
 }
 
 const PARTS: Record<string, Part> = {};

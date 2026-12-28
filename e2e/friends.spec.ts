@@ -722,6 +722,12 @@ test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the 
   test.setTimeout(120_000);
   const [ann, bo] = await Promise.all([player(browser, "Gwendolyn Mammow"), player(browser, "Maximilian Wommo")]);
   await befriend(ann, bo);
+  // (The party's own connection answers only once `answer` is called.)
+  let answer = () => {};
+  const answered = new Promise<void>((ok) => (answer = ok));
+  await ann.page.routeWebSocket(/\/api\/crowd\/party\/[A-Z2-9]{5}\/ws/, (ws) => {
+    ws.connectToServer().onMessage(async (m) => (await answered, ws.send(m)));
+  });
   const q = `names-${test.info().project.name[0]}${Date.now().toString(36).slice(-5)}`;
   for (const p of [ann.page, bo.page]) await p.goto(`/?nolanding&pool=${q}`);
   await pickMode(ann.page, "50 v 50");
@@ -735,11 +741,22 @@ test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the 
   await sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
   const boxes = async () => [await sheet.boundingBox(), await row.boundingBox()];
   const before = await boxes();
-  await row.getByRole("button", { name: "Invite" }).click();
+  // (Greyed in its place until the party answers: tapped then, it made a lobby, took you out of the party and invited to that. Dec 26.)
+  const invite = row.getByRole("button", { name: "Invite" });
+  await expect(invite).toBeDisabled();
+  answer();
+  await expect(invite).toBeEnabled();
+  expect(await boxes(), "the sheet and its rows, once the party answers").toEqual(before);
+  await invite.click();
   await expect(sheet.getByText("Invited. The invite lasts 10 minutes.")).toBeVisible();
   expect(await boxes(), "the sheet and its rows, as they were").toEqual(before);
-  await ann.page.keyboard.press("Escape");
+  await expect(bo.page.locator(".fr-toast")).toContainText("to their 50 v 50 party", NEWS);
   await bo.page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click(NEWS);
+  // (Once he's in the party, the line about his invite goes; nothing moves.)
+  await expect(row.getByRole("button", { name: "In party" })).toBeVisible(NEWS);
+  await expect(sheet.getByText("Invited. The invite lasts 10 minutes.")).toBeHidden();
+  expect(await boxes(), "the sheet and its rows, once he's in").toEqual(before);
+  await ann.page.keyboard.press("Escape");
   const button = bo.page.getByRole("button", { name: "Waiting for Gwendolyn Mammow" });
   await expect(button).toBeDisabled();
   const whole = async (text: ReturnType<Page["locator"]>, at: string) => {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, shopPrices, PAGE_TOO_OLD } from "@chessroyale/core";
+import { describe, expect, it, vi } from "vitest";
+import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved, shopPrices, PAGE_TOO_OLD, SNOWMAN_PRIZE } from "@chessroyale/core";
 import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sql } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -7,6 +7,9 @@ import { buyChampion, wearChampion } from "../src/champions.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { returnItem } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
+
+// (The shop free here, whatever the setting says: a champion costs its coins all the same.)
+vi.mock("@chessroyale/core", async (real) => ({ ...(await real<typeof import("@chessroyale/core")>()), SHOP_FREE: true }));
 
 /**
  * A random champion in a random color for coins (Dec 21; champions.ts): one ledger op per request id with its roll stored in it, never one
@@ -233,7 +236,7 @@ describe("wearing a champion", () => {
 describe("the routes", () => {
   it("a champion, a crate and a key: a buy that says another price than the server's is refused with the price now, nothing charged; at that price it's bought; a retry is answered whatever price it says", async () => {
     for (const [path, body, now] of [
-      ["/api/shop/champion", {}, price],
+      ["/api/shop/champion", { champions: SHOP.champions.roll }, price],
       ["/api/shop/crate", { offer: "gift" }, offerPrice("gift")],
       ["/api/shop/crate", { offer: "bundle" }, offerPrice("bundle")],
       ["/api/shop/key", {}, keyPrice()],
@@ -260,6 +263,29 @@ describe("the routes", () => {
     }
   });
 
+  it("a champion's buy says which champions its odds were worked out from: others, none or nonsense is refused with the line to reload, nothing charged; the same ones in any order buy; a retry is answered whatever list it says", async () => {
+    const { sql, db, d1, id, token } = await player(price * 2);
+    const origin = "http://localhost";
+    const on = SHOP.champions.roll;
+    const call = async (champions?: unknown, shown = price) => {
+      const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), price: shown, champions }) });
+      const res = (await handleAccountApi(req, { DB: d1 } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    const refused = { status: 409, body: { message: PAGE_TOO_OLD, price, prices: shopPrices() } };
+    // (The page from before a champion went on sale, and one from before a champion left.)
+    for (const list of [on.slice(0, -1), [...on, "someone-gone"], [...on.slice(0, -1), "someone-gone"], [...on.slice(0, -1), on[0]]]) expect(await call(list), String(list)).toEqual(refused);
+    // (Both changed: the list's line, as only a reload shows the new odds.)
+    expect(await call(on.slice(0, -1), price - 1)).toEqual(refused);
+    for (const bad of [undefined, null, [], {}, "ninja", on.join(","), 8, true, [...on.slice(0, -1), null], on.map((c) => [c]), { ...on, length: on.length }]) expect(await call(bad), JSON.stringify(bad)).toEqual(refused);
+    expect([(await shopState(sql, id)).coins, rowsOf(db, id), opsOf(db)]).toEqual([price * 2, [], []]);
+    const got = await call([...on].reverse());
+    expect(got).toMatchObject({ status: 200, body: { shop: { coins: price } } });
+    for (const old of [on.slice(0, -1), undefined, "nonsense"]) expect(await call(old)).toMatchObject({ status: 200, body: { bought: got.body.bought, shop: { coins: price } } });
+    expect(rowsOf(db, id)).toHaveLength(1);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
   it("buy and wear; short is a 402; refused in Belgium; the shop resting", async () => {
     const { d1, token } = await player(price);
     const origin = "http://localhost";
@@ -269,7 +295,7 @@ describe("the routes", () => {
       const res = (await handleAccountApi(req, { DB: d1, ...env } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
       return { status: res.status, body: (await res.json()) as Record<string, unknown> };
     };
-    const buy = { request: tap(1), roll: ["ninja"], price };
+    const buy = { request: tap(1), roll: ["ninja"], champions: ["ninja"], price };
     expect(await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" }, "BE")).toEqual({ status: 403, body: { message: CHAMPION_LINES.noBuying } });
     expect((await call("/api/shop/champion", buy, { TEST_SWITCHES: "1", PAUSE_SHOP: "1" })).status).toBe(503);
     const got = await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" });
@@ -281,10 +307,10 @@ describe("the routes", () => {
     expect(await call("/api/shop/champion-on", { champion: "storm-wizard", chroma })).toEqual({ status: 400, body: { message: CHAMPION_LINES.notYours } });
   });
 
-  it("outside a test server the app's own roll is ignored: the buy draws from the champions on sale", async () => {
+  it("outside a test server the app's own roll is ignored, the Abominable Snowman asked for by name too: the buy draws from the champions on sale", async () => {
     const { d1, token } = await player(price);
     const origin = "http://localhost";
-    const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), price, roll: ["not-on-sale"] }) });
+    const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), price, champions: SHOP.champions.roll, roll: [SNOWMAN_PRIZE.champion] }) });
     const res = (await handleAccountApi(req, { DB: d1 } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
     expect(res.status).toBe(200);
     expect(SHOP.champions.roll).toContain(((await res.json()) as { bought: { champion: string } }).bought.champion);

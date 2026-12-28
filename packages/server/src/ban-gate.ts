@@ -55,7 +55,7 @@ function banHeaders(userId: string): Headers {
 }
 
 /** Ends this browser's session (its row, and this instance's cached answers for it). */
-async function endSession(sql: Sql, token: string | null): Promise<void> {
+export async function endSession(sql: Sql, token: string | null): Promise<void> {
   if (!token) return;
   await endForgotten(
     () => (forgetToken(token), forgetBanCheck(`s:${token}`)),
@@ -102,7 +102,7 @@ async function accountBanned(sql: Sql, userId: string, now: number): Promise<boo
  * and the routes that read it would otherwise still serve the banned account: the review of #687, M2). A read made here brings the
  * account too, for `request`'s own route to use instead of a read of its own (accounts.ts userOfRequest, Dec 22).
  */
-async function sessionBanned(sql: Sql, request: Request, token: string, now: number): Promise<{ userId: string | null; banned: boolean; signedIn?: boolean }> {
+async function sessionBanned(sql: Sql, request: Request, token: string, now: number): Promise<{ userId: string | null; banned: boolean; signedIn?: boolean; resident?: boolean }> {
   const key = `s:${token}`;
   const hit = cachedBanCheck(key, now);
   if (hit) return hit;
@@ -120,7 +120,7 @@ async function sessionBanned(sql: Sql, request: Request, token: string, now: num
   if (!live) forgetToken(token);
   // (The live line's and the friends' polls know the account from this read too, unless a session ended while it was on its way back.)
   else if (account.id !== null && closed_at === null && s.status !== "banned" && ended === sessionsEndedSoFar()) keepToken(token, s.user_id, s.expires_at, now);
-  const answer = { userId: live ? s.user_id : null, banned: live && s.status === "banned", signedIn: live && !!s.signed_in };
+  const answer = { userId: live ? s.user_id : null, banned: live && s.status === "banned", signedIn: live && !!s.signed_in, resident: live && s.resident === 1 };
   if (!answer.banned) keepBanCheck(key, { ...answer, until: now + FAIRPLAY.banCheckMs });
   return answer;
 }
@@ -141,6 +141,12 @@ async function sessionBanned(sql: Sql, request: Request, token: string, now: num
 export async function sessionSignedIn(sql: Sql, db: object, request: Request, token: string, now: number): Promise<boolean> {
   await ensureSchema(sql, db);
   return !!(await sessionBanned(sql, request, token, now)).signedIn;
+}
+
+/** Whether this session token is a resident's live session (the residents' gate: residents.ts), from the same kept read. */
+export async function sessionResident(sql: Sql, db: object, request: Request, token: string, now: number): Promise<boolean> {
+  await ensureSchema(sql, db);
+  return !!(await sessionBanned(sql, request, token, now)).resident;
 }
 
 export async function banGate(sql: Sql, db: object, request: Request, now: number): Promise<{ refused: Response } | { unmark: true } | null> {

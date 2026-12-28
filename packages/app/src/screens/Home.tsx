@@ -4,11 +4,12 @@ import { asEnglish, lang, t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
+import { CutRewardCard } from "../components/RewardBox.tsx";
+import { useCutReward } from "../cut-reward.ts";
 import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
-import { championText } from "../champion-on.ts";
 import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
 import { isAdmin, maiaAllowed, maiaLikely, maiaEarly } from "../boss-brain.ts";
@@ -37,7 +38,7 @@ import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
-import { useTutorialOpen } from "../tutorial/open.ts";
+import { tutorialsHeld, useTutorialOpen, useTutorialsHeld } from "../tutorial/open.ts";
 import { useHoldTutorials, useTakeIn } from "../tutorial/take-in.ts";
 import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
@@ -63,7 +64,7 @@ import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY, TOWN_SNOW } from "../home-art/town.
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
-import { hasFinishedGame, popupFree, startHomeVisit, takePopup } from "../first-games.ts";
+import { hasFinishedGame, popupFree, popupVisitFree, startHomeVisit, takePopup } from "../first-games.ts";
 import { JoinCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
@@ -283,7 +284,7 @@ export function BossMenu({
                     <span class="br-skulls">
                       <Skulls n={bossThreat(elo)} />
                     </span>
-                    <span class="br-powers">{championText(powersLine(b, strangerUltsNow() ?? undefined))}</span>
+                    <span class="br-powers">{powersLine(b, strangerUltsNow() ?? undefined)}</span>
                   </span>
                 </span>
                 <span class="br-elo">
@@ -614,6 +615,7 @@ export function HomeScreen({
   loading,
   error,
   joinCode,
+  onInviteClosed,
   notice,
   onlineLocked,
   onPlay,
@@ -659,6 +661,8 @@ export function HomeScreen({
   error?: string | null;
   /** An invite link's code: the join form opens with it. */
   joinCode?: string;
+  /** That form was closed: the invite is no longer in hand. */
+  onInviteClosed?: () => void;
   /** A lobby you opened has closed: the note (and your result, if you played). */
   notice?: HomeNotice;
   /** Online play needs signing in, and you're a guest: PLAY plays bots. */
@@ -758,7 +762,8 @@ export function HomeScreen({
   };
   // Squads: Solo queue (false) or Party (true), the panel's pick; PLAY then queues alone or opens the party.
   const [party, setParty] = useState(false);
-  const [friends, setFriends] = useState(!!joinCode);
+  // (Open from the first draw where home opens for it, so nothing that opens by itself gets in first.)
+  const [friends, setFriends] = useState(!!joinCode || intent?.kind === "friends");
   // (A phone's chat: the top bar's chat button opens it as a sheet over home, Nov 11.)
   const [chatSheet, setChatSheet] = useState(false);
   // Play with friends: a lobby in the row's pick (1 v 1 has none: 50 v 50's), or a raid from the Boss raid screen.
@@ -800,7 +805,7 @@ export function HomeScreen({
     if (!off) rememberBossPick(id);
   };
   // Boss alone's menu ("solo": the difficulty for the tiles' pick) or the full picker (/bosses: "pick").
-  const [bossMenu, setBossMenu] = useState<null | "solo" | "pick">(null);
+  const [bossMenu, setBossMenu] = useState<null | "solo" | "pick">(intent?.kind === "boss" && !rest("solo") ? "pick" : null);
   // Boss alone's difficulty (remembered on this device): its menu changes it, the stage's number follows it.
   const [difficulty, setDifficulty] = useState(chosenDifficulty);
   const pickDifficulty = (d: BossDifficultyId) => {
@@ -972,6 +977,8 @@ export function HomeScreen({
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);
+  // (What a tutorial doesn't open over, nothing here does by itself: an invite, a party's sheet, a window you opened. It waits; Dec 26.)
+  const inHand = useTutorialsHeld() || friends;
   // The Item Forger's "Quest complete!" (Dec 17, scoresheets part 4; ItemForger.tsx), once the server says it's due: after the quests card
   // closes in this visit (the card shows the quest finishing first), or by itself as the visit's one pop-up once the card has decided not
   // to open. Never over the walkthrough, the queue or the card.
@@ -981,25 +988,27 @@ export function HomeScreen({
     setQuestsClosed(true);
   }, [quests.close]);
   const forgerUp =
-    profile?.locker?.scoresheets?.crate?.notice === true && !tourUp && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+    profile?.locker?.scoresheets?.crate?.notice === true && !tourUp && !inHand && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
   useLayoutEffect(() => {
     if (forgerUp && !questsClosed) takePopup("forger");
   }, [forgerUp]);
+  // What you earned in a 50 v 50 you were cut from and left, once it has ended (Dec 26, cut-reward.ts): one of home's pop-ups too.
+  const cut = useCutReward(!tourUp && !inHand && !queueing && !quests.open && !otherNoticeUp() && popupVisitFree("cut"));
   // The Weekly Cup (Eric, Dec 3; docs/areas/events.md): the list the Events card and its pop-up read, and the pop-up, open by itself once a
   // week at most (events.ts popDue; Eric, Dec 17), never for an event you've already seen it for, by itself or a tap, and never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
-  useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || chatSheet || quests.open || eventsOpen);
+  useHoldTutorials(carded || queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
   const finished = hasFinishedGame();
   useEffect(() => {
-    if (!due || eventsOpen || tourUp || queueing || notice || !popupFree("cup") || testParams().has("noevents")) return;
+    if (!due || eventsOpen || tourUp || queueing || tutorialsHeld() || notice || !popupFree("cup") || testParams().has("noevents")) return;
     takePopup("cup");
     markPopSeen(due, true);
     setEventsOpen(true);
-  }, [due, tourUp, queueing, !!notice, finished]);
+  }, [due, tourUp, queueing, inHand, !!notice, finished]);
   // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
   useEffect(() => {
     if (intent?.kind === "quests") quests.show();
@@ -1077,7 +1086,10 @@ export function HomeScreen({
             setFriends(false);
             onFriends();
           }}
-          onClose={() => setFriends(false)}
+          onClose={() => {
+            setFriends(false);
+            if (joinCode) onInviteClosed?.();
+          }}
         />
       )}
       {botBox && (
@@ -1094,7 +1106,7 @@ export function HomeScreen({
         <BossMenu only={bossMenu === "solo" ? pick : undefined} value={bossMenu === "solo" ? pick : chosenBoss(isAdmin())} rating={profile?.rating ?? null} difficulty={difficulty} onDifficulty={pickDifficulty} onPick={pickBoss} onClose={() => setBossMenu(null)} />
       )}
       {/* (Your account's one-time notices, each until you close it; under the walkthrough or a card they wait for it to close, as every pop-up here: Dec 9.) */}
-      {!tourUp && (
+      {!tourUp && !friends && !cut.reward && (
         <>
           {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
           <ChatNotice />
@@ -1105,9 +1117,10 @@ export function HomeScreen({
         </>
       )}
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
-      <WelcomeNotice held={tourUp} onShop={onShop} />
+      <WelcomeNotice held={tourUp || inHand} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
       {forgerUp && <ItemForgerDone onGo={onChessTown} />}
+      {cut.reward && <CutRewardCard reward={cut.reward} onClose={cut.close} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
       {chatSheet && !computer && (
         <>
@@ -1409,8 +1422,8 @@ export function HomeScreen({
        * through Profile). No coins: the shop and your profile show them. A computer has the logo, the shop, Play with
        * friends and Settings in its side menu, your pawn top right, and friends in its live panel.)
        */}
-      {/* (Never over a pop-up already up, one you tapped open: it shows once that closes.) */}
-      <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen} />
+      {/* (Never over a pop-up already up, one you tapped open, nor over an invite: it shows once that closes.) */}
+      <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />
       <header class="fd-top">
         {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
             under the side menu's logo.) */}

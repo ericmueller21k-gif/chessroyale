@@ -11,7 +11,6 @@
  */
 import type { StopReason } from "@chessroyale/core";
 import { stopReason, heldIn, type StopFields } from "@chessroyale/chess";
-import { championText } from "./champion-on.ts";
 import { dockSay, dockTold } from "./dock-lines.ts";
 import { pieceWord } from "./boss-words.ts";
 import { birdieClearLine } from "./characters/birdie-lines.ts";
@@ -23,7 +22,7 @@ import { birdieClearLine } from "./characters/birdie-lines.ts";
 export const REFUSED_MS = 3000;
 
 /** Why a move of yours was refused: a power that stops it, your frozen, folded or moonstruck piece, or the move the God King took back. */
-export const REFUSED: Record<StopReason | "frozen" | "folded" | "stunned" | "dizzy" | "barred", string> = {
+export const REFUSED: Record<StopReason | "frozen" | "folded" | "stunned" | "dizzy" | "sealed" | "barred", string> = {
   boardsaw: "The board saw blocks that move.",
   cut: "The saw cut blocks that move.",
   pie: "A pie blocks that square.",
@@ -39,13 +38,14 @@ export const REFUSED: Record<StopReason | "frozen" | "folded" | "stunned" | "diz
   frozen: "That piece is frozen.",
   folded: "That piece is folded.",
   stunned: "Moonlight holds that piece.",
-  // (Said with the champion's own name: refusedLine.)
-  barred: "The God King took that move back.",
+  barred: "Your champion took that move back.",
   // (Chandy's: the beam (its walls, or one of your pieces in it), a scatter shot's square, a shield, a dizzy piece.)
   beam: "The beam blocks that move.",
   scatter: "Scatter shot blocks that square.",
   shield: "A shield guards that piece.",
   dizzy: "That piece is dizzy.",
+  // (Bramble's honey: a piece his comb caught that he hasn't got to yet.)
+  sealed: "It's stuck in the honey.",
   // (Never said: the Roadblock item only stops his pieces.)
   roadblock: "A roadblock is on that square.",
   // (Santa's nice pawn, while his naughty pawn is on the board.)
@@ -80,7 +80,7 @@ export const THROUGH: Record<StopReason, string> = {
 };
 
 /** The boss as the screens see it, as far as these words need (on a floor of several, each boss's own part: `side`). */
-type BossLike = { id?: string; barred?: string | null; powers?: (StopFields & { iced?: readonly string[]; folded?: readonly string[]; stunned?: readonly string[]; chandy?: { dizzy?: readonly string[] } | null }) | null; lastMove?: { through?: StopReason } | null; side?: { bosses: readonly BossLike[] } };
+type BossLike = { id?: string; barred?: string | null; powers?: (StopFields & { iced?: readonly string[]; folded?: readonly string[]; stunned?: readonly string[]; chandy?: { dizzy?: readonly string[] } | null; bramble?: { sealed?: string | null; comb?: { cells: readonly string[] } | null } | null }) | null; lastMove?: { through?: StopReason } | null; side?: { bosses: readonly BossLike[] } };
 
 /**
  * Why `move` (legal in chess, not allowed now) was refused, in the dock's words. On a floor of several, every boss on the side is asked
@@ -92,7 +92,7 @@ function whyRefused(boss: BossLike, fen: string, move: string): string {
     const line = whyRefused({ ...b, side: undefined }, fen, move);
     if (line !== REFUSED_OTHER) return line;
   }
-  if (boss.barred && boss.barred === move) return championText(REFUSED.barred);
+  if (boss.barred && boss.barred === move) return REFUSED.barred;
   // (Ginger's ice: the frozen piece's own move, or castling with a frozen rook.)
   if (boss.powers?.iced?.length && heldIn(fen, move, boss.powers.iced)) return REFUSED.frozen;
   // (Folio's folded piece: its own move, or castling with a folded rook.)
@@ -102,6 +102,9 @@ function whyRefused(boss: BossLike, fen: string, move: string): string {
   // (Chandy's rapid fire: a dizzy piece's own move, or castling with a dizzy rook.)
   const dizzy = boss.powers?.chandy?.dizzy;
   if (dizzy?.length && heldIn(fen, move, dizzy)) return REFUSED.dizzy;
+  // (Bramble's honey: the caught piece's own move.)
+  const sealed = boss.powers?.bramble?.sealed;
+  if (sealed && heldIn(fen, move, [sealed])) return REFUSED.sealed;
   const why = stopReason(boss, fen, move);
   return why ? REFUSED[why] : REFUSED_OTHER;
 }
@@ -142,3 +145,9 @@ export const stormLine = (boss: { id?: string; powers?: { turn?: number; strange
 
 /** The boss's last move went through a power (his only move): the dock's words, or null. */
 export const throughLine = (boss: BossLike | null | undefined): string | null => (boss?.lastMove?.through ? dockTold(THROUGH[boss.lastMove.through]) : null);
+
+/** Bramble's honeycomb lies on the board (or holds a piece of yours): the dock's words through your turn, in place of "Your move.", or null. */
+export const honeyLine = (boss: BossLike | null | undefined): string | null => {
+  const v = boss?.powers?.bramble;
+  return v?.comb?.cells.length ? dockSay("boss.offTheHoney") : null;
+};

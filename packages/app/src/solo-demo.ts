@@ -21,6 +21,8 @@ export interface SoloDemo {
   tries?: readonly string[];
   /** A try into the dark made on the turn that begins this many half moves in, so a skip past it (`skipTo`) has its bulb out too. */
   tried?: Readonly<Record<number, string>>;
+  /** Nobody is watching now (the screen is dark): your champion's move shows for no time at all. */
+  unseen?: () => boolean;
   /** Asked before everything the battle does: it goes on once this settles, the screen holding what it shows meanwhile. */
   wait?: (next: DemoNext) => Promise<void> | void;
 }

@@ -470,6 +470,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // again), then the player's own pick in Settings; and 1 once they turned "Show my flag" off (NULL: on). NULL country: no flag.
   { table: "users", column: "country", type: "TEXT" },
   { table: "users", column: "flag_off", type: "INTEGER" },
+  // The search screens' puzzles (Eric, Dec 26; docs/decisions/2026-12-26-hide-puzzles-whole.md): 1 hidden, 0 shown again, NULL never chosen.
+  { table: "users", column: "puzzles_off", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
@@ -974,6 +976,11 @@ export async function flagsOf(sql: Sql, ids: readonly string[]): Promise<Map<str
 export async function setFlag(sql: Sql, userId: string, patch: { show?: boolean; country?: string }): Promise<void> {
   if (patch.show !== undefined) await sql.run("UPDATE users SET flag_off = ? WHERE id = ?", patch.show ? null : 1, userId);
   if (patch.country !== undefined) await sql.run("UPDATE users SET country = ? WHERE id = ?", patch.country, userId);
+}
+
+/** The search screens' puzzles, hidden or shown (POST /api/me/puzzles): users.puzzles_off, 1 hidden, 0 shown, NULL never chosen. */
+export async function setPuzzlesHidden(sql: Sql, userId: string, hidden: boolean): Promise<void> {
+  await sql.run("UPDATE users SET puzzles_off = ? WHERE id = ?", hidden ? 1 : 0, userId);
 }
 
 /** The chat's opt-in (Eric, Nov 7: off by default, "stored per account"): users.chat_on, 1 on, NULL off. */
@@ -1575,6 +1582,8 @@ export interface Profile {
    * guest's too: its account is this device's.
    */
   flag: { country: string | null; show: boolean };
+  /** The search screens' puzzles hidden (users.puzzles_off, Dec 26). Left out: never chosen, so the device's own choice from before stands. */
+  puzzlesHidden?: boolean;
   /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
   chargebackNotice?: true;
   /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
@@ -1739,6 +1748,7 @@ export async function profile(
     ...(streak ? { streak } : {}),
     chatOn,
     flag: { country, show: chatOnRow?.flag_off !== 1 },
+    ...(chatOnRow?.puzzles_off == null ? {} : { puzzlesHidden: chatOnRow.puzzles_off === 1 }),
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
     ...(isSignedIn(user) ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
     ...(chatOnRow && (chatOnRow.chargebacks ?? 0) > (chatOnRow.chargeback_seen ?? 0) ? { chargebackNotice: true as const } : {}),

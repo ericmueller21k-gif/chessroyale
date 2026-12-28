@@ -505,6 +505,26 @@ describe("the 50 v 50 rework (C2): one game to its end, cuts to a 1 v 1, no endi
     if (left.includes("b0")) expect(res.players["b0"]!.outAtMove).toBe(at);
   });
 
+  it("AVG is this stage's moves alone: after a cut, the half kept from before isn't in it", async () => {
+    const settings: Settings = { ...rework, stageRounds: [], firstStageRounds: 2, roundsPerStage: 2, crowdMoveLimit: 10 };
+    const runner = new MatchRunner({ settings, rng: mulberry32(3), engines: [fake], library, entrants: crowdOf(100) });
+    while (!runner.stageComplete()) {
+      runner.deal();
+      await runner.score(new Map());
+    }
+    runner.endStage();
+    const kept = new Map(runner.alive().map((p) => [p.id, p.stageScore]));
+    // (Nobody has moved in the stage yet.)
+    expect(runner.leaderboard().filter((r) => !r.out).every((r) => r.avg === 0)).toBe(true);
+    runner.deal();
+    await runner.score(new Map());
+    const moved = runner.alive().filter((p) => p.stageRounds === 1);
+    expect(moved.filter((p) => kept.get(p.id) !== 0).length).toBeGreaterThan(20);
+    const rows = new Map(runner.leaderboard().map((r) => [r.id, r]));
+    // One move in: the average is that move's score, what it added to the points.
+    for (const p of moved) expect(rows.get(p.id)!.avg).toBeCloseTo(p.stageScore - kept.get(p.id)!, 2);
+  });
+
   it("the mode ranks' windows: every person's points a move and counted moves kept at each cut they were in for, keyed by its move, then at the end", async () => {
     // A short game for the test (a cut every 2 plies, the limit at move 10), everyone a person; bots keep none.
     const settings: Settings = { ...rework, stageRounds: [], firstStageRounds: 2, roundsPerStage: 2, crowdMoveLimit: 10 };

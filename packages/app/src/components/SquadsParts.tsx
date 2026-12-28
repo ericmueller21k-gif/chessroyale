@@ -160,6 +160,17 @@ function LeaveButton({ client, onLeave, exit }: { client: SquadsClient; onLeave:
   );
 }
 
+/** The robot beside a name whose seat a bot plays: a bot's own, or a person's it took over (until they're back). */
+export function BotMark({ client, id }: { client: SquadsClient; id: string }) {
+  if (!client.botPlays(id)) return null;
+  const own = client.lobby!.players.find((p) => p.id === id)!.isBot;
+  return (
+    <small class="sq-bot-mark" {...(own ? { "aria-label": t("squads.bot") } : { title: t("squads.botPlays") })}>
+      <Glyph id="robot" />
+    </small>
+  );
+}
+
 /** A member's name ("You" for you; a bot marked): a tap opens their profile. */
 export function Member({ client, id }: { client: SquadsClient; id: string }) {
   const p = client.lobby?.players.find((x) => x.id === id);
@@ -170,15 +181,7 @@ export function Member({ client, id }: { client: SquadsClient; id: string }) {
       <PlayerName name={p.name} uid={p.uid} you={you} bot={p.isBot}>
         {you ? <Fit k="squads.you" hold /> : p.name}
       </PlayerName>
-      {p.isBot ? (
-        <small aria-label={t("squads.bot")}>
-          <Glyph id="robot" />
-        </small>
-      ) : p.botPlays ? (
-        <small title={t("squads.botPlays")}>
-          <Glyph id="robot" />
-        </small>
-      ) : null}
+      <BotMark client={client} id={id} />
     </span>
   );
 }
@@ -263,19 +266,22 @@ const SquadTiny = memo(
   const body = (
     <>
       <TinyBoard fen={fen} lastMove={lastMove} />
-      {won === "draw" ? (
-        <span class="sq-done draw" aria-hidden="true">
-          ½
-        </span>
-      ) : won ? (
-        <span class="sq-done" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="14" height="14">
-            <path d="M3.2 8.4l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </span>
-      ) : null}
-      {you && <span class="sq-mark you">{t("squads.youCaps")}</span>}
-      {!you && next && <span class="sq-mark next">{t("squads.nextCaps")}</span>}
+      {/* (Its marks stand in a line of their own under it, always there: nothing lies on the board or on the one beside it.) */}
+      <span class="sq-foot">
+        {you && <span class="sq-mark you">{t("squads.youCaps")}</span>}
+        {!you && next && <span class="sq-mark next">{t("squads.nextCaps")}</span>}
+        {won === "draw" ? (
+          <span class="sq-done draw" aria-hidden="true">
+            ½
+          </span>
+        ) : won ? (
+          <span class="sq-done" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="9" height="9">
+              <path d="M2.6 8.6l3.4 3.4 7.4-8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        ) : null}
+      </span>
     </>
   );
   const cls = `sq-tiny${on ? " on" : ""}${over ? " over" : ""}${you ? " is-you" : ""}${won ? (won === "draw" ? " is-draw" : " is-won") : ""}`;

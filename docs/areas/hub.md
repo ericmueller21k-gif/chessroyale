@@ -68,11 +68,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Home's pop-ups wait for a first game (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
   the ones that open by themselves (the Welcome Crate's notice, Daily Quests, the Weekly Cup) never open before the player's first
   finished game (`first-games.ts`: this device's count, `hunchess.gamesFinished`, or the account's `locker.welcome.games`), and after it at
-  most one opens by itself per home visit (each mount of home); the others stay due for a later visit. Taps (the Quests button, the
+  most one opens by itself per home visit (each mount of home); the others stay due for a later visit. The reward of a 50 v 50 you were cut from and left (Dec 26, [crowd.md](crowd.md)) takes its turn too. Taps (the Quests button, the
   Events card) always open theirs. e2e starts every context past the first games (`newPlayer: false`). Guard: `e2e/quests.spec.ts`,
   "a new player's first visits".
 - **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 13 slides; each lights every visible
-  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again",
+  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). A tap anywhere goes on, the box too (Dec 26). Only the last slide has OK and "Don't show me this again",
   ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
   Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
@@ -80,7 +80,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   **It comes first (Eric, Dec 8; [2026-12-09-walkthrough-first.md](../decisions/2026-12-09-walkthrough-first.md)):** home knows it's due from its first draw
   (`walkthroughDue`, so `tourUp` is never late), and every pop-up that opens by itself waits under it: Daily Quests decides only once it closes
   (`useQuests`'s `wait`) and then opens if still due, in the same visit; the Weekly Cup and the Welcome Crate's notice as before, and your account's one-time notices (chat moderation's, points back, a chargeback) aren't drawn while it's up. It never opens over a
-  pop-up already up (Daily Quests or the Cup opened by a tap or a link: its `held`); it shows once that closes. Guard: `e2e/walkthrough.spec.ts`,
+  pop-up already up (Daily Quests or the Cup opened by a tap or a link: its `held`); it shows once that closes. **Nor over an invite or a window you
+  opened** (Dec 26, [decision](../decisions/2026-12-26-invite-first.md)): home's `inHand` is the tutorials' own check (`tutorialsHeld`), and every pop-up here that opens by itself asks it;
+  the account's cards wait for an invite too (FrontFrame's `invited`). Guards: `e2e/signup.spec.ts`, "a friend who makes an account from an invite link"; `e2e/quests.spec.ts`, "not by itself over Play with friends". Guard: `e2e/walkthrough.spec.ts`,
   "Eric's window, 2000 × 1090 …" (the walkthrough alone, then the quests; the page never scrolls sideways on any slide).
 
 - **Kill switches and the maintenance banner** ([ops.md](ops.md) "Kill switches"): a mode, Solo and Boss alone, or
@@ -97,6 +99,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Its box (Dec 24, [note](../decisions/2026-12-24-sign-up.md)): **Create your account** (Google; username, password, optional email; Play; the age and
   terms under it), "I already have an account" and "Email me a code" in its place, all the same height, an error in a line that's always there. On a phone the
   carousel shrinks so all of it fits (`--lp-rest`). Under 900 px tall the mode's name and the dots share one row and its sentence is for screen readers alone ([2026-12-25-bigger-board.md](../decisions/2026-12-25-bigger-board.md)). [accounts.md](accounts.md), "Making an account".
+  An invite's heading gets smaller, then takes two lines, to stay in the box (`useFitLines`, Dec 26). Check: `landing.spec.ts`, "a friend's invite link".
   **The page (Dec 3; [-overhaul](../decisions/2026-12-03-landing-overhaul.md), [-one-way-in](../decisions/2026-12-03-landing-one-way-in.md), [-guest-quiet](../decisions/2026-12-03-landing-guest-quiet.md)):** the wordmark, the mode carousel, one sign-up box (a quiet "Play as a guest" inside it, `after`, that opens the guest pop-up first (Dec 15: only its "I understand" takes a guest in; Escape or a tap outside closes it and sends nothing: `screens/Landing.tsx`, the words in `GUEST_LINES.popup`); taps and sign-ups counted per day on `/admin/ops`, server `funnel.ts`), then Chess first, HunChess AntiCheat and Rank Protection on the tan ground, three points each and Read more to their Handbook headings (text: `handbook/chess-first.ts`), the links and the sound credit. A computer (from 900 px wide since Dec 22, so a small window shows a way in without scrolling): the 16:9 demo left, the wordmark level with its top and the sign-in under it, the promises just under the caption and never on the links and credit (`fitComputer` measures `--lp-top`, `--lp-lift`); no page scroll down to the height it needs (`--lp-h`, about 706 px at 1280 wide, 760 at 1024), and a shorter window scrolls the page, laid out as at that height (Dec 4, [-review-fixes](../decisions/2026-12-04-landing-review-fixes.md)). The sign-in box asks the age question when a way in is tapped on a device that hasn't answered, before anything is sent ([accounts.md](accounts.md), "The age gate"); the box keeps one size through every step, a too-young answer and a returning device's email boxes included (`landing.spec.ts`, "Sign in's age question …").
   **The carousel** (`landing-slides.ts`): 50 v 50, 1 v 1, Squads, Boss Battle, Chess Town, muted loops in the page's theme (`/media/landing/<id>-<theme>[-wide].*`: square on a phone, 16:9 on a computer), one blurb box; dots, a swipe, every `FRONT_DOOR.landingSlideMs` until a tap; only the slide on show loads, in view. A clip asked to play that hasn't started when its slide's time is up is dropped and the slides after it show stills (a slow connection), until a tap on a dot or a swipe. Remake: `scripts/reel/landing.config.ts` (`LP_WIDE=1` for a computer's), then `scripts/encode-landing.sh`.
 - **Home** (built from the approved mockups in `docs/mockups/front-door/`; the RANKED row and the Boss raid card, Eric,
@@ -414,7 +417,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     Report; Remove and Block ask for a second tap. Blocked: Unblock and Report only.
   - **Inviting:** to your private lobby while it waits, or your Squads party; at the front door with neither, the
     server is asked whether they'd take an invite, then a lobby (or, with Squads picked, a party) is made in the home
-    screen's mode and they're invited into it. Not during a match, a 1 v 1 too (Dec 23): Challenge is greyed. A lobby and a party have "Invite friends" (a sheet
+    screen's mode and they're invited into it. Not during a match, a 1 v 1 too (Dec 23): Challenge is greyed. Nor over a 50 v 50 party that
+    hasn't answered yet or is searching (Dec 26, [decision](../decisions/2026-12-26-invite-waits-for-the-party.md)): its sheet's Invite is greyed. A lobby and a party have "Invite friends" (a sheet
     of your friends) under their link.
   - **A new invite or friend request** shows in one small box at the top right of a front-door page (never over a match or the queue;
     Eric, Nov 16; requests too since Dec 17, [decision](../decisions/2026-12-17-friend-notices.md)), on top, pushing nothing, for

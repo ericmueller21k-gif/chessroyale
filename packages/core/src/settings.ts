@@ -243,7 +243,8 @@ export interface Settings {
   /**
    * Test switches, solo (with ?boss=tiger; docs/decisions/2026-10-23-tiger-rules.md): ?balloon=<pawn|knight|bishop|rook|queen|fakequeen>,
    * every balloon of the circus tiger's that shape (never a dud, but the fake queen, which always pops); ?stage=N (1 to 4),
-   * every balloon goes on N stages blown already (4: ready at once, so it lands or pops at the end of that same turn).
+   * every balloon goes on N stages blown already (4: ready at once, so it lands or pops at the end of that same turn);
+   * with ?boss=bramble, any stage (or ?power=honey) has a honey bubble waiting at every turn, and ?balloon=pawn lands each that can (fakequeen: none).
    */
   bossBalloonTest?: "pawn" | "knight" | "bishop" | "rook" | "queen" | "fakequeen";
   bossStageTest?: number;
@@ -1609,8 +1610,12 @@ export const SNOWMAN_WALL = { tokens: 5, brokePopMs: 4500 } as const;
  * dungeon, ever"; Dec 19: "it'll be worth it if you beat him"; docs/decisions/2026-12-21-snowman-match-and-prize.md): a refereed, clean
  * win against him grants one boss crate of every live boss (core pickableBossCrates), unopened in your inventory, once per account ever.
  * A flagged win holds it for a person, as Santa's Claus Crate is held.
+ *
+ * `champion`: with it comes the Abominable Snowman himself as a champion, in a random color, never tradeable (Eric, Dec 27: "if you beat
+ * him, then you get him, unlock him as a champion"; docs/decisions/2026-12-27-snowman-champion.md). He comes from nowhere else, so he's
+ * never in READY_CHAMPIONS, and only an account that has him, or an admin, is shown that he exists (core champions.ts `championShown`).
  */
-export const SNOWMAN_PRIZE = { cratesPerBoss: 1 } as const;
+export const SNOWMAN_PRIZE = { cratesPerBoss: 1, champion: "abominable-snowman" } as const;
 
 /**
  * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
@@ -1832,7 +1837,7 @@ export const BATTLE_TOWER = {
    * Watering still comes but every seed that would grow a piece comes up as nothing (the director's call: Eric named the hippo).
    * Each boss's own code reads `noAdd`. docs/decisions/2026-11-20-tower-primary-boss.md.
    */
-  addsPieces: ["tiger", "gardener", "timber", "zebra", "sawyer"] as readonly string[],
+  addsPieces: ["tiger", "gardener", "timber", "zebra", "sawyer", "bramble"] as readonly string[],
   apart: [["hollow", "smudgy"], ["smudgy", "alfil"], ["alfil", "grex"], ["dash", "smudgy"]] as readonly (readonly [string, string])[],
   maxBosses: 3,
 } as const;
@@ -1895,14 +1900,14 @@ export const TOWER_SHOP = {
     hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 8, tier: "common", weight: 14, unlockAfter: 0, use: "lands", ready: true },
     "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: true },
-    "extra-strike": { name: "Extra Strike", line: "The God King gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    "extra-strike": { name: "Extra Strike", line: "Your champion gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     roadblock: { name: "Roadblock", line: "Blocks the square the bosses most want to move to, for one move.", price: 8, tier: "uncommon", weight: 8, unlockAfter: 0, use: "king", ready: true },
     freeze: { name: "Freeze", line: "The piece the bosses most want to move is frozen for 2 of their turns.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 0, use: "king", ready: true },
     lullaby: { name: "Lullaby", line: "The bosses' ultimate meters go back to empty.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "king", ready: true },
     "sleepy-bosses": { name: "Sleepy Bosses", line: "The bosses play their first 10 moves a little worse.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "start", ready: true },
     // (25 since Eric, Dec 11: "This pawn pair should probably cost about 25, not 14"; it sells back for 12.)
     "pawn-pair": { name: "Pawn Pair", line: "A pawn joins your third rank each time you lose one, twice.", price: 25, tier: "uncommon", weight: 6, unlockAfter: 5, use: "lands", ready: true },
-    "second-stand": { name: "Second Stand", line: "The God King's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
+    "second-stand": { name: "Second Stand", line: "Your champion's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
     // (Held one at a time, Eric, Dec 9: "Only allow 1 dice block in your inventory at a time": docs/decisions/2026-12-10-dice-one-held.md.)
@@ -2130,7 +2135,7 @@ export const BOSS_POWERS = {
    * the time"): the raid sim at 2.3 saw both in 25 of 40 battles (reports/boss-sim/raid-stranger-storm.jsonl; his Frostfire's strike holds
    * the warning, first storm at turn 12, the second at 23, battles of 29 moves), so 2.5 by estimate for about 70%.
    */
-  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5, "abominable-snowman": 1.5 } as Readonly<Record<string, number>>,
+  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5, "abominable-snowman": 1.5, bramble: 1 } as Readonly<Record<string, number>>,
   /**
    * The Hidden Boss's ultimate, the bullet clock (Eric, Oct 14: "Meter builds starting turn 1, about 7 turns in he says
    * something about how you're thinking too much and to just play pure chess etc, true to him, then for the rest of phase 1
@@ -3041,6 +3046,27 @@ export const BOSS_POWERS = {
    */
   snowman: { snowballEvery: 3, avalancheMax: 2 },
   /**
+   * Bramble (bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md). **Honey bubbles:** one every `honeyEverySec` of battle time;
+   * `landPct` percent of them land, at most `landMax` a battle, the rest pop. A bubble's shape by `honeyOdds` (percent), a pawn until the
+   * first has landed. **The honeycomb:** it lasts `combTurns` of your turns. It's laid only where your best move off it, searched at
+   * `combNodes`, costs you at most `combLossPawns` against your best move of all; once laid, it dries up when that cost passes
+   * `combDryPawns`. A sealed piece he can't eat is let go after `sealTurns` of your turns. The judge weighs an eaten piece at `combPawnLogit`
+   * log-odds a pawn, and always scores the `combSafe` moves off the comb that look best by a quick exchange check.
+   */
+  bramble: {
+    honeyEverySec: 60,
+    landPct: 20,
+    landMax: 3,
+    honeyOdds: { p: 80, n: 7.5, b: 7.5, r: 5 } as Readonly<Record<"p" | "n" | "b" | "r", number>>,
+    combTurns: 4,
+    combNodes: 60_000,
+    combLossPawns: 1,
+    combDryPawns: 3,
+    sealTurns: 2,
+    combPawnLogit: 1,
+    combSafe: 4,
+  },
+  /**
    * Chandy (bosses/chandy.ts; Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md).
    * - **The locks** (L1-L6): none before his first capture; on that move and his next capture (`teachCaptures` 2; Eric, Nov 18) the
    *   crosshair locks onto the piece he takes (his engine's own move; any piece but the king) right before it shows, an upgrade; then at
@@ -3288,7 +3314,7 @@ export const BOSS_POWERS = {
 // (Nov 23: "birdie": his rules, art and the fall's cutscene wiring, his armored power and the cutscene's art still to come: an admin's
 // in every mode until Eric says go, as Chandy.)
 // (Nov 27: "stranger" was here until his ultimate, the Storm of Two Worlds, landed the same day: live for everyone since.)
-export const BOSS_ADMIN_FIRST: readonly string[] = ["timber", "dash", "zebra", "chandy", "birdie"];
+export const BOSS_ADMIN_FIRST: readonly string[] = ["timber", "dash", "zebra", "chandy", "birdie", "bramble"];
 
 /**
  * How Sawyer's split pawn looks (packages/app/src/components/Sawyer.tsx). Looks only: the rules, the engine and the
@@ -4004,6 +4030,11 @@ export const TUTORIAL = {
   parts: ["crowd", "duel", "boss", "squads", "tower"],
   /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
   minPlaySec: 20,
+  /**
+   * Each part finished gives a free crate that opens right away (Eric, Dec 27; core tutorial-crate.ts), and the walk through the locker comes
+   * after the first. False: no crates, and the walk comes after the Welcome Chest.
+   */
+  crates: true as boolean,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
   /** The music under a tutorial, as a share of its normal level, so the narrator is clearly heard over it (about 8 dB over the tower's theme). */
@@ -4028,6 +4059,10 @@ export const WELCOME_CHEST = {
    * would get the same holiday shirt all year round. Without it every chest gives an Epic skin, as the other six are all Epic.
    */
   leaveOut: ["tree-tee"] as readonly string[],
+  /** One of its items is always Legendary or Mythic (Eric, Dec 26). False: each slot rolls its usual odds alone. */
+  sureItem: true as boolean,
+  /** It holds a random champion too, never tradeable, from the Welcome Champion Capsule's list (Eric, Dec 26). False: items only. */
+  champion: true as boolean,
 } as const;
 
 /**
@@ -5731,12 +5766,12 @@ export const CLAUS_CRATE_ODDS = {
  * The champions that are ready for players, by their ids in the app's champion-voices.ts: the Shop's random champion (`SHOP.champions.roll`)
  * and the Welcome Champion Capsule (`WELCOME_GIFT.championCapsule`) both draw from them. To change one alone, give it its own list there.
  */
-const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon"];
+const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon", "turtle"];
 
 /**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
  * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); the crate cards and the bundle since Dec 13 (core's
- * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) still says "Buying opens soon".
+ * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) says "This crate isn't out yet."
  */
 export const SHOP = {
   /**
@@ -5771,8 +5806,8 @@ export const SHOP = {
   bundle: { keys: 3, crates: 3 },
   /**
    * The series crate each crate card sells (Dec 13; docs/decisions/2026-12-13-crates-for-coins.md), by its price's id: the Winter Crate
-   * (the card called "Gift Crate" until Dec 13) and the Beta Crate. No HunChess Crate exists yet, so its card has none and still says
-   * "Buying opens soon"; give it one here (a CRATES id) once it does. The bundle draws its crates from these. The Boss Crate card sells a
+   * (the card called "Gift Crate" until Dec 13) and the Beta Crate. No HunChess Crate exists yet, so its card has none and says
+   * "This crate isn't out yet."; give it one here (a CRATES id) once it does. The bundle draws its crates from these. The Boss Crate card sells a
    * random boss's crate (core's rollShopBoss).
    */
   cardCrates: { gift: "winter-1", beta: "beta-001", spring: "spring-1" } as Readonly<Partial<Record<"hunchess" | "gift" | "beta" | "spring", string>>>,
@@ -6448,9 +6483,9 @@ export const TESTERS = {
 
 /**
  * Launch (Dec 3, the accounts audit): `launched` turns true in the PR that opens the game to players (ROADMAP.md, "Launch readiness"). While
- * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets a test's service token in (TEST_ACCOUNTS_CLIENT_ID,
- * RESIDENTS_CLIENT_ID), the test switches are on, or the health view shares a test token: "back to empty before launch" stops being a
- * comment to remember.
+ * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets the test accounts' service token in
+ * (TEST_ACCOUNTS_CLIENT_ID), residents still play (RESIDENTS_PLAY isn't "0"), the test switches are on, or the health view shares a test
+ * token: "back to empty before launch" stops being a comment to remember.
  */
 export const LAUNCH = {
   launched: false,
@@ -7000,6 +7035,8 @@ export const RIDE_SOUND = {
     "boingo-pogo": { kind: "steps", level: 0.3, boings: [0, 0.245, 0.49, 0.735], lengthS: 0.245, on: "takeoff" },
     /** Birdie's Train (Nov 23): his own train run, made in code as his sounds are (birdie-sounds.ts BIRDIE_RIDE_LOOP), no file. */
     "birdie-train": { kind: "loop", rate: 1, synth: "birdie" },
+    /** Honey Wand (Dec 28): the Magic Carpet's twinkle (its file a copy of the carpet's); both float. */
+    "honey-wand": { kind: "loop", rate: 1 },
     // (Dec 2: the rides that had none, made in code by scripts/ride-sounds.ts into files (scripts/ride-synths.ts says how each is
     // made); Eric's OK on these eight, and on the last five on Dec 6 (Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
     // Paper Crane): docs/decisions/2026-12-02-ride-sounds-all.md, docs/decisions/2026-12-06-ride-sounds-five.md.)
@@ -7149,6 +7186,16 @@ export const BOSS_TOKENS = {
   cratesGrantMax: 10,
   coinsGrantMax: 100_000,
 } as const;
+
+/**
+ * A player cut from a 50 v 50 who left is told on home what they earned, once the match has ended and paid them (Dec 26; the app's
+ * cut-reward.ts). Home asks `GET /api/xp` first `firstAskMs` after they left (a match with nobody left in it ends at once), then every
+ * `askMs`, only while home is in view with nothing over it: the first cut is at move 14 and a match can go to move 60 at up to 20 s a turn,
+ * so about 30 minutes, 30 requests at most, and one or two for someone who comes back later. Past `overHours` the
+ * match is long over: one ask each time the app opens. `keepDays`: how long the device keeps the match and the server answers for it
+ * (server/xp.ts askWithin), so someone who comes back days later is told too (Eric, Dec 26: "if they come back like a day later").
+ */
+export const CUT_REWARD = { firstAskMs: 10_000, askMs: 60_000, overHours: 3, keepDays: 7 } as const;
 
 /**
  * XP and levels (Eric, Nov 9; the approved design, notes/briefs/design-xp-quests.md v2; docs/decisions/2026-11-09-xp-*.md; core's
@@ -8693,8 +8740,12 @@ export const SNOW: { readonly from: string; readonly until: string } = { from: "
  * each, as `SNOW`'s); either empty: the gate is plain for everyone. `/town?dungeon=1` or `?dungeon=0` forces it either way (for Eric
  * and the tests). `from` stays empty until launch, so each part of the dungeon can merge as it is ready. At launch set both, `until`
  * 59 days after `from` (60 days, both included). `name`: what its card calls it.
+ *
+ * `walk`: how you move through its maze (docs/decisions/2026-12-26-dungeon-simple-walk.md). "run": you run as in Chess Town (a tap, the
+ * arrow keys, the on-screen arrows), with no pieces, no presents and no lives. "tokens": a move a time, each on a piece's token. The test
+ * switch `?walk=tokens` or `?walk=run` picks either (the app's test-switches.ts `dungeonWalk`).
  */
-export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string } = { name: "Holiday Dungeon", from: "", until: "" };
+export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string; readonly walk: "run" | "tokens" } = { name: "Holiday Dungeon", from: "", until: "", walk: "run" };
 
 /**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
@@ -9608,8 +9659,9 @@ export const DUNGEON_TOKENS = {
   saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,
-  /** How long your pawn takes to walk one tile (ms). */
+  /** How long your pawn takes to walk one tile (ms): a token's move, and a run (`HOLIDAY_DUNGEON.walk` "run"). */
   stepMs: 170,
+  runMs: 130,
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,

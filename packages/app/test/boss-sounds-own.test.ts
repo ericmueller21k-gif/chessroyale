@@ -25,6 +25,8 @@ import * as fxAlfil from "../src/characters/effects/alfil.ts";
 import * as fxBigboy from "../src/characters/effects/bigboy.ts";
 import * as fxBigboyTower from "../src/characters/effects/bigboy-tower.ts";
 import * as fxBoingo from "../src/characters/effects/boingo.ts";
+import * as fxBramble from "../src/characters/effects/bramble.ts";
+import * as fxBrambleTrap from "../src/characters/effects/bramble-trap.ts";
 import * as fxChandy from "../src/characters/effects/chandy.ts";
 import * as fxBirdie from "../src/characters/effects/birdie.ts";
 import * as fxStranger from "../src/characters/effects/stranger.ts";
@@ -69,6 +71,7 @@ const PACKS: Record<string, { prefix: string; module: string }> = {
   chandy: { prefix: "chandy", module: "chandy" },
   birdie: { prefix: "birdie", module: "birdie" },
   stranger: { prefix: "stranger", module: "stranger" },
+  bramble: { prefix: "bramble", module: "bramble" },
   recluse: { prefix: "recluse", module: "recluse" },
   // (The holiday dungeon's minions, Dec 17: no sounds yet. A sound of theirs would be named after these and made from its own module.)
   "gingerbread-man": { prefix: "gingerbreadMan", module: "gingerbreadMan" },
@@ -85,6 +88,7 @@ const FX_FILES: Record<string, readonly object[]> = {
   alfil: [fxAlfil],
   bigboy: [fxBigboy, fxBigboyTower],
   clown: [fxBoingo],
+  bramble: [fxBramble, fxBrambleTrap],
   chandy: [fxChandy],
   birdie: [fxBirdie],
   stranger: [fxStranger],

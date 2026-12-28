@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { musicUrl, townFiles, type MusicThemes } from "../src/music.ts";
 
 // Santa's fight music (Eric, Dec 18, to the music helper: "this one's good to go, but it's for Santa, who's the boss in this dungeon"):
 // one loop keyed by his roster id, so his battle plays it with no code of its own (music.ts reads themes.json). This checks the entry
@@ -36,5 +37,31 @@ describe("Santa's fight music", () => {
     const want = themes.pad + santa.loopSeconds + themes.pad;
     expect(seconds).toBeGreaterThanOrEqual(want);
     expect(seconds).toBeLessThan(want + 0.2);
+  });
+});
+
+// Bramble's theme (Eric, Dec 28: "add it as bramble's theme"), the same way: keyed by his roster id, its file as long as its entry says.
+describe("Bramble's fight music", () => {
+  const bramble = themes.themes.bramble!;
+
+  it("is one loop with no intro, its file the game's kind and as long as its entry says", () => {
+    expect(bramble).toMatchObject({ boss: "Bramble", intro: null, loop: "bramble-loop", introSeconds: 0, loopSeconds: 162 });
+    const bytes = new Uint8Array(readFileSync(new URL(`${bramble.loop}.mp3`, dir)));
+    const h = mp3Header(bytes);
+    expect({ kbps: h.kbps, hz: h.hz, channels: h.channels }).toEqual({ kbps: 128, hz: 48000, channels: 2 });
+    const seconds = (bytes.length - h.at) / 16000;
+    const want = themes.pad + bramble.loopSeconds + themes.pad;
+    expect(seconds).toBeGreaterThanOrEqual(want);
+    expect(seconds).toBeLessThan(want + 0.2);
+  });
+});
+
+describe("a boss's theme on a device that hasn't met him", () => {
+  it("is never fetched by the town: his battle, his door or his challenge brings it (Bramble's 2.6 MB while he's the admins' alone)", () => {
+    const town = townFiles(themes as unknown as MusicThemes);
+    const bosses = Object.values(themes.themes as Record<string, { intro: string | null; loop: string }>).flatMap((t) => [t.intro, t.loop].filter(Boolean).map((f) => musicUrl(f!)));
+    expect(bosses).toContain("/music/bramble-loop.mp3");
+    expect(town.length).toBeGreaterThan(0);
+    expect(town.filter((f) => bosses.includes(f))).toEqual([]);
   });
 });
