@@ -22,7 +22,11 @@ the plan's own sections gone round again and changed (all of it written here, or
   - the bridge at half pace with an electric piano solo; its climb turns at the last bar (G7 where E7 was);
   - the main tune a minor third up (C minor), whose last bar turns to an A7 that brings it home, then in A minor with everything
     in; four bars where the band slips away before the pickup.
-  python3 song_aw.py <out.wav> [bus,bus...]   (with buses: only those, to measure one voice by itself)
+Two more to hear (Eric, Dec 27): "a piano is the main instrument ... in the whole song", and "an old video game kind of
+synth sound". `voice` "piano" (a grand, struck hard) or "chip" (the old consoles' square lead) plays every line the
+lead has, the voice under it and the riff's stabs: he said "that first one that kind of comes in", which is the stabs
+at 0:01 or the lead at 0:13, so both. The notes, their lengths and every other part are the first version's.
+  python3 song_aw.py <out.wav> [reed|piano|chip] [bus,bus...]   (with buses: only those, to measure one voice by itself)
 
   pickup         0:00  the roll
   bars   1-8     0:01  the riff
@@ -136,8 +140,9 @@ for _line, _beats in ((TUNE, 32), (TUNE_HIGH, 32), (UNDER_TUNE, 32), (UNDER_HIGH
     assert size(_line) == _beats, (_line[:30], size(_line))
 
 
-def render(only=None) -> np.ndarray:
-    """The song as heard (stereo, at the mix's own level). `only`: the buses to hear, to measure a voice by itself."""
+def render(only=None, voice="reed") -> np.ndarray:
+    """The song as heard (stereo, at the mix's own level). `only`: the buses to hear, to measure a voice by itself.
+    `voice`: what plays the lead's lines and the stabs (the docstring)."""
     x = Mix(SECS, BEATS, seed=404)
     sr, tau, beat_s = x.sr, 2 * np.pi, x.beat_s
     rng = np.random.default_rng(160)  # the noises' dice
@@ -253,6 +258,36 @@ def render(only=None) -> np.ndarray:
             snare(b + i / 4, lean) if what == "S" else tom(b + i / 4, 55 - i, lean * 1.1, 0.4 - 0.1 * i)
         snare(b + 1.875, 0.7)
 
+    # ---- the other two voices for the lead and the stabs ----
+    def grand(m, secs, damp):
+        """A grand piano's note (song_ao.py's, struck harder): three strings a hair apart, overtones a little sharp, a
+        quick first fall and a long ring, the hammer's knock; the damper falls after `secs`."""
+        t = clock(secs + damp)
+        f0 = x.hz(m)
+        h = np.arange(1, int(np.clip(13000 / f0, 3, 36)) + 1)
+        sharp = np.sqrt(1 + min(0.006, 0.00028 * (f0 / 262) ** 1.3) * h * h)
+        loud = np.exp(-h * f0 / 5200) / h * (0.35 + 0.65 * np.abs(np.sin(np.pi * h / 8.3)))
+        ring = 2.0 * (262 / f0) ** 0.6 / (1 + 0.12 * (h - 1))
+        fall = 0.6 * np.exp(-np.outer(5 / ring, t)) + 0.4 * np.exp(-np.outer(1 / ring, t))
+        w = sum(share * (loud[:, None] * np.sin(np.outer(h * sharp, tau * f0 * 2 ** (off / 1200) * t) + (1.9 * h)[:, None]) * fall).sum(axis=0)
+                for off, share in ((0.0, 1.0), (-0.4, 0.7), (0.6, 0.5)))
+        knock = grain(len(t), 5000, 0.0, np.random.default_rng(1000 + m)) * np.exp(-t / 0.005) + 0.4 * np.sin(tau * (70 + f0 / 6) * t) * np.exp(-t / 0.02)
+        w = w / np.max(np.abs(w)) * np.minimum(1, t / 0.002) + 0.14 * knock
+        return w * np.minimum(1, (len(t) - 1 - np.arange(len(t))) / (damp * sr))
+
+    def chip(m, secs, fall=0.2, held=0.6):
+        """The old console's square lead (`Mix.chip`: a quarter pulse, a square an octave under it, vibrato on a long
+        note), summed from its harmonics up to 15 kHz, so nothing folds back as fizz at this rate."""
+        t = clock(secs + 0.008)
+        wave = 0.0
+        for note_, duty, share in ((m, 0.25, 1.0), (m - 12, 0.5, 0.4)):
+            f = x.hz(note_) * (1 + (0.012 if secs >= 0.3 else 0.0) * np.sin(tau * 6 * t) * np.clip((t - 0.12) / 0.15, 0, 1))
+            ph = tau * np.cumsum(f) / sr
+            for h in range(1, min(40, int(15000 / x.hz(note_))) + 1):
+                if abs(level := 4 / (np.pi * h) * np.sin(np.pi * h * duty)) > 1e-6:
+                    wave = wave + share * level * np.cos(h * (ph - np.pi * duty))
+        return wave * (held + (1 - held) * np.exp(-t / fall)) * np.minimum(1, t / 0.003) * shut(t, 0.008)
+
     # ---- the patches ----
     def stab(b, names, d, vol=1.0, low=True, bus="stab"):
         """Patch 1: FM brass and sawtooth strings together, on in 5 ms, dying in 110; dead air after it. (A quarter's
@@ -266,6 +301,12 @@ def render(only=None) -> np.ndarray:
             brass = np.sin(ph + (0.5 + 2.4 * np.exp(-t / 0.05)) * np.sin(ph) + 0.6 * np.exp(-t / 0.03) * np.sin(2 * ph))
             bow = sum(np.sin(h * ph * 2 ** (c / 1200) + 0.7 * h) / h * (0.3 + 0.7 * np.exp(-t * h / 0.35)) for c in (-9, 8) for h in range(1, 13) if h * x.hz(m) < 11000) / 2
             return (0.6 * brass + 0.55 * bow) * np.minimum(1, t / 0.005) * np.exp(-t / fall) * shut(t, 0.02)
+
+        def other(m):
+            secs = min(0.62 * d * beat_s + 0.03, 0.25) if d >= 0.5 else 0.09
+            return STAB_LEVEL[voice] * (grand(m, secs, 0.045) if voice == "piano" else chip(m, secs, fall, 0.0))
+        if voice != "reed":
+            make = other
         lean = hand(vol * (1.15 if b % 1 else 1.05 if (b - PICKUP) % 4 == 0 else 1.0), 0.03)
         for j, m in enumerate(ms):
             side = 0.0 if len(ms) == 1 else -0.45 + 0.9 * j / (len(ms) - 1)
@@ -299,7 +340,13 @@ def render(only=None) -> np.ndarray:
             w += 0.22 * np.sin(ph * 1.0035 + 1.8 * bite * np.sin(2 * ph * 1.0035))
             w += (0.35 * np.sin(tau * 2400 * t) * np.exp(-t / 0.003) + 0.2 * grain(len(t), 12000, 0.5) * np.exp(-t / 0.002))
             return w * np.minimum(1, t / 0.0025) * (0.68 + 0.32 * np.exp(-t / 0.055)) * np.exp(-t / 1.8) * shut(t, 0.012)
-        x.put(bus, b, note(("reed", m, d, gate, slide), make) * 0.17 * vol, pan)
+        w = note(("reed", m, d, gate, slide), make)  # (made whatever plays, so every other part's dice fall the same)
+        secs = d * beat_s * gate
+        if voice == "piano":  # (an octave under it, softly, for weight; the damper lets a note ring a little past its length)
+            w = note(("grand", m, d, gate), lambda: LEAD_LEVEL[voice] * (grand(m, secs, 0.07) + 0.35 * grand(m - 12, secs, 0.07)))
+        elif voice == "chip":
+            w = note(("chip", m, d, gate), lambda: LEAD_LEVEL[voice] * chip(m, secs))
+        x.put(bus, b, w * 0.17 * vol, pan)
 
     def say(start, text, voice, vol=1.0, up=0, **kw):
         """A line on a voice: each note's length, weight and joins from its marks and its place in the bar."""
@@ -653,8 +700,11 @@ LEVELS = {"kick": 0.9, "snare": 2.15, "hats": 2.8, "crash": 2.0, "bass": 1.1, "s
           "spark": 3.4, "trill": 2.8, "pad": 3.1, "climb": 2.7}
 
 
-def main(out: str, *only: str) -> None:
-    write_wav(out, render(only[0].split(",") if only else None))
+LEAD_LEVEL, STAB_LEVEL = {"piano": 1.9, "chip": 0.75}, {"piano": 1.1, "chip": 0.55}  # the other voices beside the first one
+
+
+def main(out: str, voice: str = "reed", only: str = "") -> None:
+    write_wav(out, render(only.split(",") if only else None, voice))
 
 
 if __name__ == "__main__":

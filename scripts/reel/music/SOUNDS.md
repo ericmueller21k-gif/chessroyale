@@ -1347,3 +1347,13 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
 - **Caught by measuring:** the first mix had the stabs 10 dB too quiet and, as a phone plays it (300 Hz to 8 kHz), the
   bass, pads and chops 15 dB or more under the lead. Rule: check the balance in a phone's band too, not only the whole one.
 - What I can't judge: whether the lead's nasal bite is right or too much, and whether 160 with a kick on every beat hits.
+- **Two more voices to hear (Dec 27).** Eric, after the first go: "I want to hear one where a piano is the main instrument
+  that's playing, replacing kind of whatever that first one that kind of comes in is, and replace that in the whole song,
+  and then do another one where instead it's a synth, like an old video game kind of synth sound. I think Fable's used it
+  a few times." Sent whole (a full render takes about as long as 30 seconds of it).
+  - `song_aw.py <out.wav> piano`: song_ao.py's grand struck harder, a soft octave under the tune. `... chip`: the square
+    lead (`Mix.chip`'s sound, summed from its harmonics so it doesn't fizz at this song's sample rate).
+  - "That first one" can be the stabs at 0:01 or the lead at 0:13, so the new voice plays both, and the voice under the
+    lead. Told him so. The bridge's electric piano, the glass mallets and the climb's guitar are as they were.
+  - Levels: the tune at -23 dB RMS and the stabs at -24 in both, as the first version's lead. The default still renders
+    the first version sample for sample.
