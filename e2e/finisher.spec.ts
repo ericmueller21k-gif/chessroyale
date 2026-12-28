@@ -13,6 +13,8 @@ interface Shot {
   down: boolean;
   /** How far down the screen the champion's drawing starts (px). */
   top: number | null;
+  /** How much wider than the screen the page is (px). */
+  wider: number;
   boxes: Record<string, number[]>;
 }
 /** Every frame of the end page from its first: the finisher's state and the box of each of the page's parts. */
@@ -36,6 +38,7 @@ async function watch(page: Page) {
           boss: duo.querySelector(".boss-char")?.getAttribute("data-anim") ?? null,
           down: !!duo.querySelector(".fin-down"),
           top: him?.dataset.does ? him.getBoundingClientRect().top : null,
+          wider: document.documentElement.scrollWidth - innerWidth,
           boxes,
         });
       }
@@ -57,6 +60,7 @@ async function played(page: Page): Promise<Shot[]> {
 }
 const still = (all: Shot[]) => {
   expect(Object.keys(all[0]!.boxes).length, "the page's parts were found").toBe(8);
+  expect(Math.max(...all.map((s) => s.wider)), "never a sideways scroll").toBeLessThanOrEqual(0);
   for (const s of all) expectSameBoxes(s.boxes, all[0]!.boxes, `every part of the page where it first showed (${s.does}, ${s.jolt})`);
 };
 

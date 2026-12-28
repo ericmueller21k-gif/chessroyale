@@ -71,15 +71,26 @@
     filter: none;
   }
 }
-/* Your pawn after a loss: knocked over by the last blow until he helps it up. Its box stays; only its drawing turns, all it wears with it, onto
-   the line it stood on (`--fin-laid`, ResultDuo.tsx layDown). */
+/* Your pawn after a loss: knocked over by the last blow until he helps it up. Its box stays; only its drawing turns, all it wears with it, on
+   the corner it stands on, and slides under itself (ResultDuo.tsx layDown). The slide keeps just behind the turn, down and up: ahead of it, it
+   came nearer the boss than it stands; far behind, a tall hat went past a phone's edge. (With something on, its pace is the turn's: `--fin-pace`.) (`rotate`: finisher.ts LAID_DEG.) */
 .rd-pawn {
-  transform-origin: 50% 100%;
-  transition: transform 260ms cubic-bezier(0.3, 1.5, 0.6, 1);
+  transition:
+    rotate 240ms linear,
+    translate 240ms var(--fin-pace, cubic-bezier(0.3, 0.45, 0.65, 0.9));
 }
 .rd-pawn.fin-down {
-  transform: var(--fin-laid);
-  transition: transform 200ms ease-in;
+  rotate: 84deg;
+  translate: var(--fin-slide) 0;
+  transition:
+    rotate 200ms linear,
+    translate 200ms var(--fin-pace, cubic-bezier(0.35, 0.1, 0.7, 0.55));
+}
+/* (A phone's page never gets wider as its art's empty corners swing past the edge.) */
+@media (max-width: 600px) {
+  .boss-results:has(.finisher) {
+    overflow-x: clip;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .results-duo[data-jolt] .boss-char-sprite {

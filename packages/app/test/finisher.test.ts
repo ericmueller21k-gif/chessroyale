@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FINISHER } from "@chessroyale/core";
 import { CHAMPIONS } from "../src/characters/champions-all.ts";
@@ -66,11 +67,15 @@ describe("your pawn knocked over", () => {
     const pawn = { left: -40, right: 40, top: -110, bottom: -4 };
     for (const [name, drawn] of Object.entries({ bare: pawn, "a tall hat": { ...pawn, top: -160 }, "a long staff": { ...pawn, right: 85 } }))
       for (const edge of [60, 100, 400]) {
-        const { x, y } = laidDown(drawn, edge);
-        const corners = [drawn.left, drawn.right].flatMap((cx) => [drawn.top, drawn.bottom].map((cy) => [cx * Math.cos(a) - cy * Math.sin(a) + x, cx * Math.sin(a) + cy * Math.cos(a) + y]));
+        const x = laidDown(drawn, edge);
+        const [r, f] = [drawn.right, drawn.bottom];
+        const corners = [drawn.left, r].flatMap((cx) => [drawn.top, f].map((cy) => [r + (cx - r) * Math.cos(a) - (cy - f) * Math.sin(a) + x, f + (cx - r) * Math.sin(a) + (cy - f) * Math.cos(a)]));
         expect(Math.max(...corners.map((c) => c[0]!)), `${name}, ${edge}: its right`).toBeLessThanOrEqual(edge + 1e-6);
-        expect(Math.max(...corners.map((c) => c[1]!)), `${name}, ${edge}: its foot`).toBeCloseTo(drawn.bottom);
+        expect(Math.max(...corners.map((c) => c[1]!)), `${name}, ${edge}: its foot`).toBeCloseTo(f);
       }
+  });
+  it("turns as far as the page's style says", () => {
+    expect(readFileSync(new URL("../src/components/finisher.css", import.meta.url), "utf8")).toContain(`rotate: ${LAID_DEG}deg;`);
   });
 });
 

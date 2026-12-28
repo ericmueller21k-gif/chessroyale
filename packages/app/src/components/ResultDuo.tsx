@@ -8,7 +8,7 @@ import { bossKitOf, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { championPicked, isChampionIn } from "../champion-on.ts";
 import { reducedMotion } from "../crate-open/CrateOpenStage.tsx";
-import { LAID_DEG, laidDown, takeFinisher } from "../finisher.ts";
+import { laidDown, takeFinisher } from "../finisher.ts";
 import { pawnLook } from "../looks.ts";
 import { BossCharacter, beatSeen, bossStage, restsIn, resultFigures } from "./BossCharacter.tsx";
 import { YourPawn } from "./BossDock.tsx";
@@ -46,22 +46,23 @@ const LAID_EDGE_PX = 8;
 const PAWN_IN_BOX = { left: 0.228, right: 0.772, top: 0.183, bottom: 0.894 };
 /** Where your pawn goes as it's knocked over (`fin-down`, finisher.css), from what it wears now. */
 function layDown(el: HTMLElement) {
+  // (Its jolts are over, and the last one's end would hold its place.)
+  el.style.animation = "none";
   const box = el.getBoundingClientRect();
   const art = el.querySelector(".you-pawn-hop")!.getBoundingClientRect();
   const z = box.width / el.offsetWidth || 1;
   // (Its items by their outlines: the shine rolling across one is drawn past its edges.)
   const parts = [...el.querySelectorAll(".avatar svg [stroke]")].filter((g) => !g.closest("defs, clipPath, .item-shine")).map((g) => g.getBoundingClientRect()).filter((r) => r.width);
   const [px, py] = [box.left + box.width / 2, box.bottom];
-  const { x, y } = laidDown(
-    {
-      left: (Math.min(art.left + art.width * PAWN_IN_BOX.left, ...parts.map((r) => r.left)) - px) / z,
-      right: (Math.max(art.left + art.width * PAWN_IN_BOX.right, ...parts.map((r) => r.right)) - px) / z,
-      top: (Math.min(art.top + art.height * PAWN_IN_BOX.top, ...parts.map((r) => r.top)) - py) / z,
-      bottom: (art.top + art.height * PAWN_IN_BOX.bottom - py) / z,
-    },
-    (document.documentElement.clientWidth - LAID_EDGE_PX - px) / z,
-  );
-  el.style.setProperty("--fin-laid", `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${LAID_DEG}deg)`);
+  const drawn = {
+    left: (Math.min(art.left + art.width * PAWN_IN_BOX.left, ...parts.map((r) => r.left)) - px) / z,
+    right: (Math.max(art.left + art.width * PAWN_IN_BOX.right, ...parts.map((r) => r.right)) - px) / z,
+    top: (Math.min(art.top + art.height * PAWN_IN_BOX.top, ...parts.map((r) => r.top)) - py) / z,
+    bottom: (art.top + art.height * PAWN_IN_BOX.bottom - py) / z,
+  };
+  el.style.transformOrigin = `calc(50% + ${drawn.right.toFixed(1)}px) calc(100% + ${drawn.bottom.toFixed(1)}px)`;
+  if (parts.length) el.style.setProperty("--fin-pace", "linear");
+  el.style.setProperty("--fin-slide", `${laidDown(drawn, (document.documentElement.clientWidth - LAID_EDGE_PX - px) / z).toFixed(1)}px`);
 }
 
 /** His body and the rows under his feet are never drawn less tall than this on a phone (px; Dec 6, a 640 px tall window's). */
