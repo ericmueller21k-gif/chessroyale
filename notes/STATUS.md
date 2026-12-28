@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~13:30Z.** #1876 (the Rapid names test) merged: main 4bfdb87e, its full run watched. No helper running. All that's left waits for Eric: the pawn size guard's wait (#1875), ranked-1v1.spec.ts:238's 15 s (1 v 1 finisher, 7c1115e5; it conflicts with main in app/test/handbook.test.ts only: merge main in when the PR opens), the languages helper.
+
 - **1 v 1 finisher READY at 7c1115e5 (~13:00Z): reviewed, delta-reviewed, all its tests pass. Next: after #1875 merges and Eric OKs line 238, apply finisher-1v1-guard-wait.patch.md, open the PR (full-e2e).**
 - **Dec 28 ~12:55Z.** Delta re-review of the 1 v 1 finisher: fine, two small phone faults left; I fixed both (briefs/finisher-1v1-hold.patch, on fbf9d179; finisher-1v1.spec.ts 10/10 and the phone tests 18/18 over 6 repeats). The fixes helper (session_01JuCWRuVmcsvF7FVk66nu2W) applies and pushes it. After it's live: look that practice players have their stored champions (their program must sign in again).
 
