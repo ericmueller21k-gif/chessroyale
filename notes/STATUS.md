@@ -20,6 +20,7 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28, 06:06Z:** the drawings helper runs (session_01JuCWRskijQ5KaGsawQkjga). #1870 has the full-e2e label: its run on 4bb93ba1 is the proof of 20 machines.
 - **Dec 28, 06:15Z: bloat sweep done** (`pipeline-audit-2026-12-28.md`, 8cf3c098; its session archived). Quick wins done: full runs on 20 machines (#1870,
   4bb93ba16d2e05e370b87d5e46934eadc1d81cd4) and this file split. Helper job: `briefs/boss-art-first-download.md`. Asked Eric in chat: the guard fixes (the four, plus
   boss-powers:158's fixed starting position) and stills kept 2 days instead of 7 (the repo is 3.1 GB). `town-chat.spec.ts:868`'s cause is still unknown.
