@@ -5,9 +5,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Where things stand (Dec 28, 06:15Z)
 
-- **Main** 1e80c82b (Bramble's battle and the color preview, live). Green after one re-run; `town-tags.spec.ts:86` had failed, a known test fault whose fix waits for Eric's yes.
-- **Open PRs:** #1869 Bramble's Honey Tree (full lane; after its fix round: delta re-review, green run, merge, look, tell Eric); #1870 full
-  e2e runs on 20 machines; #1846 opening day (draft, never merged without Eric's go that day); #1679 wide boss columns (waits for his tick).
+- **Main** 7adacd74 (20 machines); live game 1e80c82b (Bramble's battle and the color preview). Green after one re-run; `town-tags.spec.ts:86` had failed, a known test fault whose fix waits for Eric's yes.
+- **Open PRs:** #1869 Bramble's Honey Tree (full lane; after its fix round: delta re-review, green run, merge, look, tell Eric); #1871 boss drawings
+  off the first download; #1846 opening day (draft, never merged without Eric's go that day); #1679 wide boss columns (waits for his tick).
 - **No PR:** `claude/languages-in` (five languages; needs the new texts translated; PR text `pr-body-languages-in.md`).
 - **Waiting on Eric:** his setup page "Opening HunChess: your steps" (claude.ai/artifact/EL6rZyiYdgDowGyNcRct2F, doc 6bf18ad1-2cca-49b1-9272-c1632bae828c, read at
   rev 36): ten "Tick for yes" items and "Try these". What each yes starts, by session or patch: his font session_01JuCWRugVYLwajbCi37cV6K; held
@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28, 06:34Z: #1870 MERGED = main 7adacd74abd54e29d613c2d6f35f34590e86882e** (full runs on 20 machines; its own run 2,242/0/0, slowest machine 27 minutes, 28 in all). A full run is
+  whole when `flaky.sh` shows **20** artifacts now, not 15 (runs of branches without this merge still show 15). Main's run on it is going. My branch is restarted from it.
 - **Dec 28, 06:31Z: #1871** (drawings off the first download, claude/boss-art-first-download ae8c72845aa6a2bec2ccfef18d9437459958b375; read by the director; 4.2% smaller). Merge on
   green. Leftover for the next PR that runs everything: `match-load.ts` leaves `effects/recluse.ts` out of its pieces and its comment is out of date (one line).
 - **Dec 28, 06:15Z: #1869's delta re-review is clean** (c2b33031). Only its run is left.
