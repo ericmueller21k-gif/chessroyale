@@ -1,6 +1,4 @@
 import { BOSS_BANNER, RECLUSE_PHASE2, bannerPlusMs } from "@chessroyale/core";
-import { RECLUSE } from "./characters/recluse.ts";
-import { animLength, cueAt } from "./characters/sprite.ts";
 import { lazyTable } from "./characters/sprite.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
 import { pacedLine } from "./paced-line.ts";
@@ -31,6 +29,12 @@ import {
 } from "@chessroyale/chess";
 
 /**
+ * How long his `pickup` and `leap2` last and when `pickup` has the book (its `catch` cue), ms: numbers, as this file is on the first load
+ * and his drawing isn't (test/recluse-phase2.test.ts keeps them the same as his drawing's).
+ */
+export const CHANGE_ART = { pickup: 880, catch: 400, leap2: 680 } as const;
+
+/**
  * The phase change (Eric, Oct 14; since Nov 14 his transformation by the book's light, no God King: docs/decisions/
  * 2026-11-14-recluse-transformation.md), ms from its start, which follows his cutscene with no break: the man still kneeling in its
  * light beside the child (components/RecluseTransform.tsx draws it over the board; screens/Recluse2.tsx the board, the split and
@@ -51,8 +55,6 @@ import {
  * The God King stays in his place, greyed, throughout (Eric, Nov 14).
  */
 export const PHASE_CHANGE = lazyTable(() => {
-  const a = RECLUSE.anims;
-  const len = (n: string) => animLength(a[n]!);
   const pace = RECLUSE_PHASE2.change;
   // (The beats are settings from the transformation theme's start, `musicAtMs` in: here, from the phase change's.)
   const { musicAtMs, introMs, riseMs, leapMs, line2AfterMs, ...beats } = pace.transform;
@@ -78,11 +80,11 @@ export const PHASE_CHANGE = lazyTable(() => {
   const arcAt = crackAt - 200;
   const arcEnd = growAt + growMs - 100;
   const pickupAt = growAt + growMs + 100;
-  const catchAt = pickupAt + (cueAt(a.pickup!, "catch") ?? 0);
+  const catchAt = pickupAt + CHANGE_ART.catch;
   const shuffleAt = pickupAt + 150;
   const shuffleMs = 900;
-  const backAt = pickupAt + len("pickup");
-  const homeAt = backAt + len("leap2");
+  const backAt = pickupAt + CHANGE_ART.pickup;
+  const homeAt = backAt + CHANGE_ART.leap2;
   const bannerAt = Math.max(homeAt, shuffleAt + shuffleMs) + 100;
   // ("PHASE 2": a boss's banner, 1.4 s; Eric, Oct 16, a second shorter again; Oct 24, the banners' extra on top
   // (bannerPlusMs). The clocks start after it.)

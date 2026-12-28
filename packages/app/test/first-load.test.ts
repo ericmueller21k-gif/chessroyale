@@ -1,5 +1,5 @@
 // What every visitor downloads before home shows (Dec 24; docs/decisions/2026-12-24-load-on-demand.md): champions' drawings, lines and
-// sounds had landed in it, 225 kB, each by one import. Follows the imports from the page's first file, as the build does; `import()` and types don't count.
+// sounds had landed in it, 225 kB, each by one import; then two bosses' drawings, 87 kB (Dec 28). Follows the imports from the page's first file, as the build does; `import()` and types don't count.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,10 @@ function loadedWith(entry: string): Map<string, string> {
 }
 const ids = Object.keys(CHAMPION_VOICES).filter((id) => id !== DEFAULT_CHAMPION);
 const champions = new RegExp(`^characters/(?:champions-all|champion-sounds|(?:champion-)?(?:${ids.join("|")})(?:-(?:fx|lines|sounds))?)\\.tsx?$`);
+/** A drawing's file: it makes animations or paints parts (sprite.ts, paint.ts), whoever it draws, or it's a power's effects. */
+const drawing = (file: string) =>
+  /^characters\//.test(file) && file !== "characters/sprite.ts" && (/^characters\/effects\//.test(file) || /\blazyAnim\(|\blazyParts\(|\bpartsOnUse\(|from "[^"]*\bpaint\.ts"/.test(readFileSync(join(SRC, file), "utf8")));
+const drawings = (entry: string) => [...loadedWith(entry)].filter(([file]) => drawing(file)).map(([file, by]) => `${file}, imported by ${by}`);
 const found = (entry: string, not: RegExp) => [...loadedWith(entry)].filter(([file]) => not.test(file)).map(([file, by]) => `${file}, imported by ${by}`);
 
 describe("the first load", () => {
@@ -34,6 +38,13 @@ describe("the first load", () => {
   });
   it("has no champion's drawing, effects, lines or sounds", () => {
     expect(found("main.tsx", champions)).toEqual([]);
+  });
+  it("has no boss's drawing or effects, nor has what draws every board, runs an online match or keeps the Hidden Boss's phase 2: they come with the match (lazy-game.ts)", () => {
+    for (const entry of ["main.tsx", "components/Board.tsx", "net.ts", "bramble-show.ts", "recluse-phase2.ts"]) expect(drawings(entry), entry).toEqual([]);
+    // (It knows one when it sees one: with the match come every boss's.)
+    const match = drawings("characters/kits.ts").map((f) => f.split(",")[0]);
+    for (const id of ["alfil", "bigboy", "birdie", "bramble", "chandy", "clown", "dash-figure", "folio", "gardener", "gingerbread", "grex", "hollow", "hopper", "moo", "pig", "recluse", "sawyer", "smudgy", "stranger", "tiger", "timber", "zebra"])
+      expect(match, id).toContain(`characters/${id}.ts`);
   });
   it("has not the two-board match nor the trade page", () => {
     expect(found("main.tsx", /^(?:two-boards|two-boards-xp|components\/Trade)\.tsx?$/)).toEqual([]);

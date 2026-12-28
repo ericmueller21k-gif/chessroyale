@@ -1541,7 +1541,7 @@ Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-1
 
 ### Bramble on screen (Dec 28, admins first)
 
-`components/Bramble.tsx`, its clock and places in `bramble-show.ts` (pure): the bubble and the comb are board layers on the page's own clock, the comb and
+`components/Bramble.tsx`, its clock in `bramble-show.ts` and his hunt's places in `characters/bramble-hunt.ts` (pure): the bubble and the comb are board layers on the page's own clock, the comb and
 the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them); the wild bear is drawn ahead from the comb's first turn (`drawWild`). The comb's canvas lies under the pieces and every square's marks (z-index 1).
 His song is `bramble` in themes.json. His home, crate, token and ride: docs/areas/town-square.md, "Bramble's Honey Tree". Left to do: the Battle Tower, the God King's drawings. [Decision](../decisions/2026-12-27-bramble-wired.md).
 
@@ -1602,7 +1602,9 @@ battle draws ahead asks `drawAhead(key)` first, never a flag of its own (`test/d
 tiles, the menus, quests and profiles draw his portrait from `characters/portraits.gen.ts`, not his kit. After adding a kit or changing his
 drawing or `portrait`, run `npx tsx packages/app/scripts/portraits.ts` (`test/portraits.test.ts` fails until then). His drawings, effects and
 powers' screens load with the match's screens (`lazy-game.ts`); nothing on the first load (`main.tsx`'s imports: Home, net, sound, speech)
-imports his drawing's file: a name it needs goes in a small file of its own (as `moo-icons.ts`, `tiger-names.ts`). His `characters/effects/`
+imports his drawing's file: a name it needs goes in a small file of its own (as `moo-icons.ts`, `tiger-names.ts`). The same for a
+length or a point: a number with a test against his drawing (`CHANGE_ART`, `recluse-phase2.ts`), or what reads the drawing in a file only his
+screens import (`characters/bramble-hunt.ts`). What `Board.tsx`, `net.ts` and `recluse-phase2.ts` import counts: `test/first-load.test.ts`. His `characters/effects/`
 file is its own chunk, loaded first (`match-load.ts`, Dec 11); his figure loads with the screens (no art paints as it loads, Dec 11).
 
 **Admins first** (Nov 1, Timber): a new boss can go in for admins before players. His id in `BOSS_ADMIN_FIRST` (settings.ts)

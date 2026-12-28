@@ -8,10 +8,9 @@
  *   view already counts. Then the same flight for a landing and a pop, to a square either way: nothing in it says which.
  * - **The board** (`honeyFen`): a landed bubble's piece isn't on its square until the bubble touches it.
  * - **The comb** (`combShown`): its cells from the view, spreading in the sweep; wiped and dried cells play their end once.
- * - **The hunt** (`huntAt`): where the wild bear is and what he does at each moment of the catch, from his place to the piece and back.
+ * - **The hunt**'s stretches (`HUNT`). Where the wild bear is in them is characters/bramble-hunt.ts: it reads his drawing, and every board imports this file.
  */
 import { BRAMBLE_BEATS, honeyBobs, withoutPiece, type BrambleView, type HoneyShape } from "@chessroyale/chess";
-import { BRAMBLE_JAWS, BRAMBLE_WILD, WILD_LEAP, wildLanding, wildStand, type WildPage } from "./characters/bramble-wild.ts";
 import type { HoneyPiece } from "./characters/bramble-honey.ts";
 
 const B = BRAMBLE_BEATS;
@@ -232,93 +231,5 @@ export function firstSeen(boss: Pick<BossLike, "id" | "startMove" | "board">, tu
   return at;
 }
 
-const msOf = (anim: string) => BRAMBLE_WILD.anims[anim]!.frames.reduce((t, f) => t + f.ms, 0);
 /** The hunt's stretches, ms from its start: he turns, runs, bites, calms, comes back and settles. */
 export const HUNT = { run: B.turn, bite: B.turn + B.run, calm: B.turn + B.run + B.bite, back: B.turn + B.run + B.bite + 400, settle: B.turn + B.run + B.bite + 400 + B.back, total: B.turn + B.run + B.bite + B.back + B.calm } as const;
-/** In the bite: the piece leaves its square for his jaws, they shut on it, and it's eaten (its honey torn). */
-const TAKE_AT = 80;
-const SHUT_AT = 140;
-const EATEN_AT = 330 + 455 + 90;
-/** When the board's own piece goes (its hunt's ms). */
-export const PIECE_OFF_AT = HUNT.bite + TAKE_AT;
-/** When he has his jar and wand again: the frame he takes them up. */
-export const THINGS_BACK_AT = HUNT.settle + 860;
-
-type Point = { x: number; y: number };
-export interface HuntShow {
-  /** His foot, page px, and whether he faces our left (as he's drawn) or our right. */
-  x: number;
-  y: number;
-  left: boolean;
-  anim: string;
-  /** Page px a pixel of his art. */
-  k: number;
-  /** When it began, ms into the hunt. */
-  since: number;
-  /** The caught piece in his jaws: its middle, its tilt (degrees), and whether its honey is coming off. */
-  prey: (Point & { tilt: number; torn: number | null }) | null;
-  /** His own figure again (a hunt told in stills). */
-  himself?: true;
-}
-const part = (a: number, b: number, u: number) => a + (b - a) * Math.max(0, Math.min(1, u));
-const ease = (u: number) => {
-  const v = Math.max(0, Math.min(1, u));
-  return v * v * (3 - 2 * v);
-};
-
-/**
- * The hunt at `t` ms: from his foot beside his name (`home`) to the piece whose middle is at `at`, his art at `small` px a pixel, on `page`
- * (wildLanding, wildStand: whole on the page, never over his name). `still` (reduced motion): two stills, wild where he comes down and
- * with the piece in his jaws, then himself. `k`: his scale on the board, when it's bigger than the scale he stands at (`small`): he grows in his leap
- * down and shrinks in his leap back.
- */
-export function huntAt(t: number, home: Point, at: Point, small: number, page: WildPage, still = false, k = small): HuntShow {
-  const land = wildLanding(home, k, page);
-  const stand = wildStand(at, k, page);
-  const jaws = (anim: string, since: number): Point & { tilt: number } => {
-    const frames = BRAMBLE_WILD.anims[anim]!.frames;
-    let i = 0;
-    for (let end = frames[0]!.ms; t - since >= end && i < frames.length - 1; ) end += frames[++i]!.ms;
-    const [jx, jy, tilt] = BRAMBLE_JAWS[anim]![i]!;
-    const way = stand.turned ? 1 : -1;
-    return { x: stand.x + way * (jx - BRAMBLE_WILD.foot[0]) * k, y: stand.y + (jy - BRAMBLE_WILD.foot[1]) * k, tilt: way * tilt };
-  };
-  if (still) {
-    if (t < HUNT.bite) return { ...land, left: false, anim: "stillChange", since: 0, prey: null, k };
-    const [jx, jy, tilt] = BRAMBLE_JAWS.grab![2]!;
-    const way = stand.turned ? 1 : -1;
-    const prey = t >= PIECE_OFF_AT && t < HUNT.calm ? { x: stand.x + way * (jx - BRAMBLE_WILD.foot[0]) * k, y: stand.y + (jy - BRAMBLE_WILD.foot[1]) * k, tilt: way * tilt, torn: null } : null;
-    return { x: stand.x, y: stand.y, left: stand.turned, anim: "stillBite", since: HUNT.bite, prey, k, ...(t >= HUNT.calm ? { himself: true as const } : {}) };
-  }
-  if (t < HUNT.run) {
-    const u = (t - WILD_LEAP.from) / (WILD_LEAP.to - WILD_LEAP.from);
-    return { x: part(home.x, land.x, u), y: part(home.y, land.y, ease(u)), left: false, anim: "turn", since: 0, prey: null, k: part(small, k, u) };
-  }
-  if (t < HUNT.bite) {
-    const u = ease((t - HUNT.run) / B.run);
-    return { x: part(land.x, stand.x, u), y: part(land.y, stand.y, u), left: stand.x < land.x - 1, anim: "charge", since: HUNT.run, prey: null, k };
-  }
-  const there = { x: stand.x, y: stand.y, left: stand.turned, k };
-  if (t < HUNT.calm) {
-    const into = t - HUNT.bite;
-    const [anim, since] = into < 330 ? [stand.bite, 0] : into < 785 ? ["thrash", 330] : ["devour", 785];
-    const torn = into >= EATEN_AT ? HUNT.bite + EATEN_AT : null;
-    let prey: HuntShow["prey"] = null;
-    if (into >= TAKE_AT && into < EATEN_AT + TORN_MS) {
-      const j = jaws(anim, HUNT.bite + since);
-      const u = (into - TAKE_AT) / (SHUT_AT - TAKE_AT);
-      prey = { x: part(at.x, j.x, u), y: part(at.y, j.y, u), tilt: part(0, j.tilt, u), torn };
-    }
-    return { ...there, anim, since: HUNT.bite + since, prey };
-  }
-  if (t < HUNT.back) return { ...there, anim: "calm", since: HUNT.calm, prey: null };
-  if (t < HUNT.settle) {
-    const u = ease((t - HUNT.back) / B.back);
-    return { x: part(stand.x, land.x, u), y: part(stand.y, land.y, u), left: stand.x > land.x + 1, anim: "lope", since: HUNT.back, prey: null, k };
-  }
-  const u = (t - HUNT.settle) / WILD_LEAP.back;
-  return { x: part(land.x, home.x, u), y: part(land.y, home.y, ease(u)), left: false, anim: "settle", since: HUNT.settle, prey: null, k: part(k, small, u) };
-}
-
-/** The hunt's own lengths against his art's (a test keeps them the same). */
-export const huntLengths = () => ({ turn: msOf("turn"), bite: msOf("grab") + msOf("thrash") + msOf("devour"), reach: msOf("reach") + msOf("thrash") + msOf("devour"), calm: msOf("calm") + msOf("settle") });

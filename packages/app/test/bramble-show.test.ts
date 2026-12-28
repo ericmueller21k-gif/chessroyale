@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BRAMBLE_BEATS, START_FEN } from "@chessroyale/chess";
+import { huntAt, huntLengths, PIECE_OFF_AT } from "../src/characters/bramble-hunt.ts";
 import { WILD_REACH } from "../src/characters/bramble-wild.ts";
-import { BORN_MS, bubbleNow, combShown, DRY_MS, FLY_MS, honeyFen, HONEY_ON, HUNT, huntAt, huntLengths, LAND_MS, noteBramble, PIECE_OFF_AT, POP_MS, popSquare, resetBramble, SPREAD_MS, WIPE_MS } from "../src/bramble-show.ts";
+import { BORN_MS, bubbleNow, combShown, DRY_MS, FLY_MS, honeyFen, HONEY_ON, HUNT, LAND_MS, noteBramble, POP_MS, popSquare, resetBramble, SPREAD_MS, WIPE_MS } from "../src/bramble-show.ts";
 
 /** Bramble's bubbles, comb and hunt on a screen (bramble-show.ts; docs/decisions/2026-12-27-bramble-wired.md). */
 const T = 1_000_000;
