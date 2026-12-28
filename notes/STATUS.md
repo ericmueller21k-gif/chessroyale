@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~14:25Z. ERIC SAID YES to all three:** the pawn size guard's wait (#1875: its author applies it), ranked-1v1.spec.ts:238's 15 s (1 v 1 finisher: the fixes helper applies it, merges main in; PR after #1875), and the languages helper goes on (session_01JuCWRtnGXsfP9u5UEav24e).
+
 - **Dec 28 ~14:15Z.** #1877 merged: main 4d929241, its full run watched. Nothing else running; all else waits for Eric (three questions).
 
 - **Dec 28 ~14:15Z.** Main 4bfdb87e: 2,249 passed, 1 retry (crate-banner.spec.ts:464: a rolled Smiley Face is named with its expression). Fixed at its cause on claude/gallant-hamilton-laoi45, PR text pr-body-smiley-name.md. Main counts as red until it merges.
