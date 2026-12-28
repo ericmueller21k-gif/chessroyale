@@ -12,6 +12,7 @@ import { BoardsStrip } from "../components/TinyBoard.tsx";
 import { bossAlone, cutCountdown, isCrowd, isCrowdFifty, nextCutValue, oneEach, shortCountdown, myBoardId, towerView, type GameView } from "../game.ts";
 import { roundsInStage } from "@chessroyale/core";
 import { sideToMove } from "@chessroyale/chess";
+import { bossKit } from "../characters/kits.ts";
 import { BossBar } from "./Boss.tsx";
 import { TowerBar, TowerColTitle, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
 import { dec, t, told } from "../i18n/index.ts";
@@ -155,9 +156,11 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
       </>
     );
   }
+  // (A boss who rises over a phone's bar, Bramble: the line starts level with his name, clear of him. Eric, Dec 28: kits.ts barOver.)
+  const over = boss && !sideOf(boss) ? bossKit(boss.name) : null;
   return (
     <>
-      <div class="hud-row">
+      <div class={`hud-row${over?.barOver ? " hud-past" : ""}`} style={over?.barOver ? { "--bc-name": `${over.barName ?? 0}px` } : undefined}>
         <button type="button" class="hud" onClick={() => setOpen(true)} aria-label={t("match.showLeaderboard")}>
           <span class="hud-stage">
             {match.final ? (

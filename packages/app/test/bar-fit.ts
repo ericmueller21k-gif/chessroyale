@@ -100,8 +100,8 @@ export function extentOf(ch: Ch, anims: string[], above?: number): Extent {
 export const besideAbove = (under: number, s: number): number => (FEET_Y - (BAR_TOP + under + 2)) / s;
 
 /** The room at rest: every rest frame inside the bar (2 px in from its left edge, under its top, in its bottom padding, 2 px short of the name column). */
-export function restOk(rest: Extent, s: number, shift: number, name = 0): boolean {
-  return rest.left * s - shift <= REST_LEFT && rest.right * s + shift <= REST_RIGHT + name && rest.up * s <= REST_UP && rest.down * s <= BAR_PAD_BOTTOM;
+export function restOk(rest: Extent, s: number, shift: number, name = 0, over = 0): boolean {
+  return rest.left * s - shift <= REST_LEFT && rest.right * s + shift <= REST_RIGHT + name && (rest.up - over) * s <= REST_UP && rest.down * s <= BAR_PAD_BOTTOM;
 }
 
 /** A one-shot moment stays on the screen (not above it, not off either side). */
@@ -114,9 +114,10 @@ export function momentOk(all: Extent, s: number, shift: number): boolean {
  * (and stay in the bottom padding); its drawing's shift, the least whole px that keeps every rest frame 2 px in from the bar's left edge
  * (a drawing that reaches further left than the box moves right) and every frame of `all` on the screen; and the name column's offset, the least whole px that keeps it 2 px clear.
  */
-export function barFit(rest: Extent, all?: Extent, beside: Extent = rest): { barScale: number; barShift: number; barName: number } {
+export function barFit(rest: Extent, all?: Extent, beside: Extent = rest, over = 0): { barScale: number; barShift: number; barName: number } {
   // (`rest` is its body's, for a kit with props (kits.ts barProps): a prop may rise over the bar's top, never off the screen's, `all`.)
-  const cap = Math.min((REST_UP - BAR_TOP_GAP) / rest.up, BAR_PAD_BOTTOM / Math.max(rest.down, 1e-9), all ? MOMENT_UP / all.up : Infinity);
+  // (`over`: what of it rises over the bar, kits.ts barOver, Bramble's hat and wheel: the rest of him sizes him.)
+  const cap = Math.min((REST_UP - BAR_TOP_GAP) / (rest.up - over), BAR_PAD_BOTTOM / Math.max(rest.down, 1e-9), all ? MOMENT_UP / all.up : Infinity);
   const barScale = Math.floor(cap * 100 + 1e-9) / 100;
   // (And never a moment off the screen's left edge (`all`, every frame): Nov 17, Wrangler's lasso and Dash's entrance, turned to face the
   // board, reach that way.)
@@ -165,7 +166,7 @@ export function barRows() {
     const as = placeFacing(kit, ch, "bar").mirror ? mirrored : (e: Extent) => e;
     const rest = as(restExtent(body));
     const all = as(extentOf(ch, Object.keys(ch.anims)));
-    const above = kit.barUnder === undefined ? undefined : besideAbove(kit.barUnder, barFit(rest, all).barScale);
+    const above = kit.barUnder === undefined ? undefined : besideAbove(kit.barUnder, barFit(rest, all, rest, kit.barOver).barScale);
     const beside = above === undefined ? as(restExtent(ch)) : either(rest, as(restExtent(ch, above)));
     const under = above === undefined ? all : as(extentOf(ch, Object.keys(ch.anims), above));
     return { name: def.kit!, kit, idle: as(extentOf(body, idle)), rest, all, beside, under };

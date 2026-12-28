@@ -28,7 +28,7 @@ import { FOLIO } from "../characters/folio.ts";
 import { BOSS_BEAVER } from "../characters/timber.ts";
 import { BOSS_BLITZ } from "../characters/boss-blitz.ts";
 import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
-import { BRAMBLE } from "../characters/bramble.ts";
+import { BRAMBLE } from "../characters/bramble-circus.ts";
 import { BIRDIE_TOWN } from "../characters/birdie-figure.ts";
 import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
 import { lotArt, streetBoxes, twinCh, type BoxInst } from "./boxes.ts";

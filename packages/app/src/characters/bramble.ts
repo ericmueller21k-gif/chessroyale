@@ -410,7 +410,7 @@ const UNDER_NAME = 39;
 /** How far from the ring's middle its bubble's is, at full size: it bulges away from his breath, and no farther out than the ring at rest. */
 const BULGE = 6;
 
-/** How far his neck and his head have moved in a pose, and his head's tip (what the circus mockup hangs on him: bramble-circus.ts). */
+/** How far his neck and his head have moved in a pose, and his head's tip (where his hat and collar hang: bramble-circus.ts). */
 export function neckOf(pose: BearPose): { neck: Pt; head: Pt; tilt: number } {
   const p = { ...REST, ...pose };
   const [x, y] = bend(Math.round(p.lean), 0)(NECK);
@@ -419,7 +419,7 @@ export function neckOf(pose: BearPose): { neck: Pt; head: Pt; tilt: number } {
   return { neck: [dx, dy], head: [dx + p.head[0], dy + p.head[1]], tilt: Math.round(p.tilt / 3) * 3 };
 }
 
-/** The pose each drawing was made from, so the mockup can dress his whole present set as it is (bramble-circus.ts). */
+/** The pose each drawing was made from, so his hat, collar and wheel go on every animation as it is (bramble-circus.ts). */
 const poses = new WeakMap<readonly Layer[], BearPose>();
 export const poseOf = (layers: readonly Layer[]): BearPose | undefined => poses.get(layers);
 const withPose = (from: readonly Layer[], to: Layer[]): Layer[] => {
@@ -587,10 +587,9 @@ const FLASH: Record<string, string> = Object.fromEntries(
 );
 
 /**
- * Idle: his first frame is the look Eric picked, the wand clean. Slow breaths: his ribs fill, an ear turns, he blinks and sniffs at the honey.
- * Once a loop, about every 12 s, he dips the wand (`idleDip`, Eric, Dec 28: "he should just sometimes dip it over the top").
+ * One slow breath (his idle is built from these: bramble-circus.ts): his first frame is the look Eric picked, the wand clean. His ribs
+ * fill, an ear turns, he blinks and sniffs at the honey.
  */
-const IDLE_BREATHS = 3;
 const idlePose = (i: number): BearPose => {
   const breath = 2 * ease(1 - Math.abs(((i / 12) % 1) * 2 - 1));
   const sniff = i >= 14 && i <= 18;
@@ -605,8 +604,11 @@ const idlePose = (i: number): BearPose => {
 };
 /** A drop of the strand falling back in the jar as it lets go. */
 const letGo = (i: number): Speck[] => (i > 3 ? [] : [0, 1, 2].map((j) => sp(17, 31 + i * 5 + j, j === 1 ? "4" : "3")));
-/** The wand swung over the jar, in at its top and out; the honey stretches after it, thins and lets go, and the wand is clean again. */
-const idleDip = lazyAnim((): Anim => {
+/**
+ * Now and then in his idle (Eric, Dec 28: "he should just sometimes dip it over the top"): the wand swung over the jar, in at its top and
+ * out; the honey stretches after it, thins and lets go, and the wand is clean again.
+ */
+export const idleDip = lazyAnim((): Anim => {
   const over: BearPose = { lean: 9, tilt: -9, wand: [2, -5], deg: -236, reach: 26, across: 8, film: false, jar: [1, 8] };
   return act(false, [
     { ms: 260, pose: {} },
@@ -624,10 +626,7 @@ const idleDip = lazyAnim((): Anim => {
     { ms: 300, pose: { eyes: "joy", mouth: "lick", breath: 1 } },
   ]);
 });
-const idle = lazyAnim((): Anim => ({
-  loop: true,
-  frames: [...Array.from({ length: 24 * IDLE_BREATHS }, (_, i): Frame => ({ ms: 125, layers: bearLayers(idlePose(i % 24)) })), ...idleDip.frames],
-}));
+const idle = lazyAnim((): Anim => ({ loop: true, frames: Array.from({ length: 24 }, (_, i): Frame => ({ ms: 125, layers: bearLayers(idlePose(i)) })) }));
 
 /** (His wand is clean at rest, no honey from it: Eric, Dec 28. A strand only while he dips.) */
 const HOLD: BearPose = {};
@@ -882,8 +881,6 @@ function shadow(r: number): Speck[] {
   return groundShadow(OX + 54, OY + GROUND - 1, r);
 }
 
-/** The part of him a portrait shows: his head and ears, the wand's ring at its edge, frame pixels. */
-export const BRAMBLE_PORTRAIT = { x: OX + 25, y: OY + 2, w: 43, h: 43 } as const;
 /** Where his bubble's middle is as it leaves the ring (`blow`'s `release`), frame pixels, and its size against the board's own bubble. */
 export const BLOW_AT = lazyTable(() => {
   const [x, y] = ringAt(AIM.deg!, AIM.reach!);
@@ -892,7 +889,8 @@ export const BLOW_AT = lazyTable(() => {
 
 export const BRAMBLE_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "victoryLoop", "dip", "blow", "cheer", "wince", "sweep", "notice"] as const;
 
-export const BRAMBLE: Character = {
+/** The bear without his circus things: what the game draws is him dressed (bramble-circus.ts `BRAMBLE`). */
+export const BEAR: Character = {
   id: "bramble",
   boss: true,
   name: "Bramble",
@@ -944,11 +942,11 @@ const kingAttack = lazyAnim((): Anim => {
   return { loop: false, frames };
 });
 /** The bear for his attack on a king: the same drawing in a wider frame. Its `idle`, one still, is for the preview. */
-export const BRAMBLE_ATTACK: Character = {
-  ...BRAMBLE,
+export const BEAR_ATTACK: Character = {
+  ...BEAR,
   id: "bramble-attack",
   name: "Bramble (his attack)",
   w: AW,
-  foot: [BRAMBLE.foot[0] + ATTACK_REACH, BRAMBLE.foot[1]],
+  foot: [BEAR.foot[0] + ATTACK_REACH, BEAR.foot[1]],
   anims: { idle: lazyAnim(() => ({ loop: true, frames: [one(1000, {})] })), kingAttack },
 };

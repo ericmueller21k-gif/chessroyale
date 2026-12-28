@@ -4,7 +4,8 @@
  */
 import { BRAMBLE_BEATS } from "@chessroyale/chess";
 import { HUNT, TORN_MS } from "../bramble-show.ts";
-import { BRAMBLE_JAWS, BRAMBLE_WILD, WILD_LEAP, wildLanding, wildStand, type WildPage } from "./bramble-wild.ts";
+import { BRAMBLE_WILD } from "./bramble-circus-wild.ts";
+import { BRAMBLE_JAWS, WILD_LEAP, wildLanding, wildStand, type WildPage } from "./bramble-wild.ts";
 
 const B = BRAMBLE_BEATS;
 const msOf = (anim: string) => BRAMBLE_WILD.anims[anim]!.frames.reduce((t, f) => t + f.ms, 0);
@@ -54,13 +55,13 @@ export function huntAt(t: number, home: Point, at: Point, small: number, page: W
     for (let end = frames[0]!.ms; t - since >= end && i < frames.length - 1; ) end += frames[++i]!.ms;
     const [jx, jy, tilt] = BRAMBLE_JAWS[anim]![i]!;
     const way = stand.turned ? 1 : -1;
-    return { x: stand.x + way * (jx - BRAMBLE_WILD.foot[0]) * k, y: stand.y + (jy - BRAMBLE_WILD.foot[1]) * k, tilt: way * tilt };
+    return { x: stand.x + way * jx * k, y: stand.y + jy * k, tilt: way * tilt };
   };
   if (still) {
     if (t < HUNT.bite) return { ...land, left: false, anim: "stillChange", since: 0, prey: null, k };
     const [jx, jy, tilt] = BRAMBLE_JAWS.grab![2]!;
     const way = stand.turned ? 1 : -1;
-    const prey = t >= PIECE_OFF_AT && t < HUNT.calm ? { x: stand.x + way * (jx - BRAMBLE_WILD.foot[0]) * k, y: stand.y + (jy - BRAMBLE_WILD.foot[1]) * k, tilt: way * tilt, torn: null } : null;
+    const prey = t >= PIECE_OFF_AT && t < HUNT.calm ? { x: stand.x + way * jx * k, y: stand.y + jy * k, tilt: way * tilt, torn: null } : null;
     return { x: stand.x, y: stand.y, left: stand.turned, anim: "stillBite", since: HUNT.bite, prey, k, ...(t >= HUNT.calm ? { himself: true as const } : {}) };
   }
   if (t < HUNT.run) {

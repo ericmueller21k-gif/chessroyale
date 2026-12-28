@@ -1,19 +1,19 @@
 /**
- * A mockup (Dec 28; Eric picked the unicycle): Bramble as the circus bear who ran away with Babur. Today's bear (bramble.ts), same size and
- * same poses, with a crooked party hat and a big ruffled clown collar, on a unicycle. Built for reuse: the hat and the collar hang on his head
- * and neck, the wheel and his legs are one lower half, and `dress` puts them on any of his animations. His frame is taller by `rise`.
+ * Bramble, the circus bear who ran away with Babur (Eric, Dec 28; docs/decisions/2026-12-28-bramble-circus.md): the bear of bramble.ts, his
+ * size and his poses, in a crooked party hat and a big ruffled clown collar, on a unicycle. The hat and the collar hang on his head and neck,
+ * the wheel and his legs are one lower half, and `dress` puts them on any of his animations. His frame is taller by the wheel's `rise`.
+ * Gone wild, with his hat and collar on: bramble-circus-wild.ts.
  */
 import { boxOf, scan, smooth, type Box, type Painter, type Pt } from "./bramble-paint.ts";
-import { BRAMBLE_THINGS, BRAMBLE_WILD, MORE, NAPE, wildAt } from "./bramble-wild.ts";
-import { ATTACK_REACH, BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PALETTE, GROUND, NECK, bearLayers, neckOf, part, poseOf, rad, spin, type BearPose } from "./bramble.ts";
+import { ATTACK_REACH, BEAR, BEAR_ATTACK, BRAMBLE_PALETTE, GROUND, NECK, OX, OY, bearLayers, idleDip, neckOf, part, poseOf, rad, spin, type BearPose } from "./bramble.ts";
 import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Speck } from "./sprite.ts";
 
 export const CIRCUS_PALETTE: Record<string, string> = {
   ...BRAMBLE_PALETTE,
-  l: "#0d4a48", m: "#14716a", o: "#1f9c8c", p: "#66d6bf", // teal: his hat, the ball
-  q: "#b7a184", r: "#efdfbd", y: "#fff8e6", // cream: dots, the ball, the tire
+  l: "#0d4a48", m: "#14716a", o: "#1f9c8c", p: "#66d6bf", // teal: his hat
+  q: "#b7a184", r: "#efdfbd", y: "#fff8e6", // cream: the hat's dots, the tire
   D: "#8388a6", E: "#b9bed3", H: "#e4e7f1", J: "#ffffff", // the collar's white
-  K: "#7a1424", L: "#b5243a", M: "#e04850", P: "#ff9a8c", // berry red: the pom-pom, the ball, the cycle's fork
+  K: "#7a1424", L: "#b5243a", M: "#e04850", P: "#ff9a8c", // berry red: the pom-pom, the wheel's rim, fork and saddle
   Q: "#8a5a10", R: "#d3941c", W: "#ffc94a", X: "#fff0b0", // brass
   Y: "#3a3d4e", Z: "#7d8399", "0": "#c5cbdb", // steel
 };
@@ -25,7 +25,7 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 /** Light from the top left, toward us. */
 const LIGHT = unit3([-0.55, -0.7, 0.5]);
 const pick = (ramp: string, v: number) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length)))]!;
-const r1 = (v: number) => Math.round(v * 10) / 10;
+export const r1 = (v: number) => Math.round(v * 10) / 10;
 
 // ---- The collar: two frills round his neck, each a ring in space whose edge goes up and down in pleats, seen from a little above.
 
@@ -34,9 +34,9 @@ const FRILLS: readonly Frill[] = [
   { r: 20.5, inner: 9, droop: 5, wave: 2.7, n: 11, up: -1.5 },
   { r: 16.5, inner: 8, droop: 2.5, wave: 2.4, n: 11, up: 2.5 },
 ];
-const COLLAR_AT: Pt = [54.5, 35.5];
+export const COLLAR_AT: Pt = [54.5, 35.5];
 /** `turn`: degrees it's tipped off its rest; `flap`: how far its edge is thrown up (its pleats open), `sway` the pleats run round it. */
-function frill(i: number, turn: number, flap: number, sway: number, dx: number, dy: number): Layer {
+export function frill(i: number, turn: number, flap: number, sway: number, dx: number, dy: number): Layer {
   const f = FRILLS[i]!;
   const box: Box = [24, 8, 62, 56];
   return part(`collar${i}:${turn},${flap},${sway}`, box, (p) => {
@@ -72,9 +72,9 @@ function frill(i: number, turn: number, flap: number, sway: number, dx: number, 
 
 // ---- The hat: a tall cone with dots, its brass band, a pom-pom of ribbon, and the string under his chin.
 
-const HAT_AT: Pt = [50.5, 11.5];
+export const HAT_AT: Pt = [50.5, 11.5];
 const HAT = { half: 8.2, high: 22, lean: 17 };
-function hat(tilt: number, tip: number, dx: number, dy: number, about: Pt = NECK): Layer {
+export function hat(tilt: number, tip: number, dx: number, dy: number, about: Pt = NECK): Layer {
   const at = (p: Pt): Pt => spin(spin([HAT_AT[0] + p[0], HAT_AT[1] - p[1]], HAT_AT, HAT.lean + tip), about, tilt);
   const { half, high } = HAT;
   const brim = Array.from({ length: 9 }, (_, i): Pt => { const a = (Math.PI * i) / 8; return at([half * Math.cos(a), -2.6 * Math.sin(a)]); });
@@ -101,7 +101,7 @@ function hat(tilt: number, tip: number, dx: number, dy: number, about: Pt = NECK
   }, dx, dy);
 }
 /** The pom-pom, thrown `swing` degrees off the hat's tip as he moves. */
-function pom(tilt: number, tip: number, swing: number, dx: number, dy: number, about: Pt = NECK): Layer {
+export function pom(tilt: number, tip: number, swing: number, dx: number, dy: number, about: Pt = NECK): Layer {
   const top: Pt = [HAT_AT[0], HAT_AT[1] - HAT.high - 3.2];
   const [cx, cy] = spin(spin(spin(top, [HAT_AT[0], HAT_AT[1] - HAT.high + 1], swing), HAT_AT, HAT.lean + tip), about, tilt);
   const loops = Array.from({ length: 18 }, (_, i): Pt => { const a = (i * Math.PI) / 9 + rad(swing); const r = i % 2 ? 4.2 : 6.3; return [cx + r * Math.cos(a), cy + r * 0.95 * Math.sin(a)]; });
@@ -116,7 +116,7 @@ function pom(tilt: number, tip: number, swing: number, dx: number, dy: number, a
   }, dx, dy);
 }
 /** The thin string from the hat's band, over the ear it holds down, round his cheek to his chin. */
-function string(tilt: number, dx: number, dy: number): Layer {
+export function string(tilt: number, dx: number, dy: number): Layer {
   const pts = ([[58.5, 13.5], [60.5, 20], [58.5, 28], [53.5, 35], [47, 39.5]] as Pt[]).map((q) => spin(q, NECK, tilt));
   return part(`hatstring:${tilt}`, boxOf([pts], GROUND), (p) => {
     for (let i = 0; i + 1 < pts.length; i++)
@@ -126,7 +126,7 @@ function string(tilt: number, dx: number, dy: number): Layer {
 
 // ---- What he rides.
 
-const WHEEL = { x: 57, r: 18, crank: 8, rise: 24 };
+export const WHEEL = { x: 57, r: 18, crank: 8, rise: 24 };
 const wheelY = GROUND + WHEEL.rise - WHEEL.r;
 /** The near pedal, `roll` degrees round from its rest (behind the hub, a little up); the far one is across from it. */
 const NEAR_PEDAL = -22;
@@ -145,7 +145,8 @@ const bar = (p: Painter, a: Pt, b: Pt, w: number, ramp: string) => {
       if (t >= 0 && t <= len && Math.abs(side) <= w / 2) p.dot(x, y, pick(ramp, 0.98 - (side / w + 0.5)));
     }
 };
-function unicycle(roll: number, dx: number): { behind: Layer[]; front: Layer[] } {
+/** `seat`: how far his seat has moved with him, over the wheel that has rolled `dx`: the fork leans between the two. */
+function unicycle(roll: number, dx: number, seat = 0): { behind: Layer[]; front: Layer[] } {
   const { x: cx, r } = WHEEL;
   const cy = wheelY;
   const box: Box = [cx - r - 1, cy - r - 1, 2 * r + 2, 2 * r + 2];
@@ -173,12 +174,13 @@ function unicycle(roll: number, dx: number): { behind: Layer[]; front: Layer[] }
     }
   }, dx, 0, false);
   const hub = part("hub", [cx - 4, cy - 4, 8, 8], (p) => p.stamp([".WW.", "WXWR", "WWRR", ".RQ."], cx - 2, cy - 2), dx, 0);
-  const fork = part("fork", [cx - 3, 70, 16, cy - 68], (p) => bar(p, [cx + 9, 74], [cx, cy], 3.4, "KLMP"), dx, 0);
+  const top = cx + 9 + seat - dx;
+  const fork = part(`fork:${top - cx}`, [Math.min(top, cx) - 4, 70, Math.abs(top - cx) + 9, cy - 68], (p) => bar(p, [top, 74], [cx, cy], 3.4, "KLMP"), dx, 0);
   // The saddle under his seat, its back curled up behind him.
   const saddle = part("saddle", [60, 68, 27, 16], (p) => {
     p.fill(smooth([[62, 76], [70, 75.5], [77, 73.5], [83, 72.5], [85, 74.5], [82, 77.5], [74, 80], [64, 81]]), { ramp: "KLMMP", round: 4 });
     for (let x = 71; x < 84; x++) p.dot(x, Math.round(80.5 - (x - 71) * 0.27), x % 3 ? "R" : "X");
-  }, dx, 0);
+  }, seat, 0);
   return { behind: [...crank(false, far)], front: [spokes, wheel, fork, saddle, ...crank(true, near), hub] };
 }
 
@@ -190,10 +192,10 @@ export interface CircusPose extends BearPose, Thrown {
   /** The wheel, moved along the ground: it turns as it rolls, and his feet go round with its pedals. */
   along?: number;
 }
-const round = (v: number, to: number) => Math.round(v / to) * to;
+export const round = (v: number, to: number) => Math.round(v / to) * to;
 
 /** Collar and hat on any drawing of him: put his collar under his head, his hat over it. `at`: how far his neck and head have moved. */
-function wear(layers: Layer[], pose: BearPose, { hatTip = 0, pom: swing = 0, collar = 0, flap = 0, sway = 0 }: Thrown): Layer[] {
+export function wear(layers: Layer[], pose: BearPose, { hatTip = 0, pom: swing = 0, collar = 0, flap = 0, sway = 0 }: Thrown): Layer[] {
   const { neck, head, tilt } = neckOf(pose);
   const face = layers.filter((l) => l.part.startsWith("head:") || l.part.startsWith("eartrue"));
   const [turn, fl, sw, tip] = [round(collar, 2), Math.round(flap), r1(round(sway, 0.4)), round(hatTip, 2)];
@@ -210,12 +212,9 @@ export function ridingLayers({ along = 0, ...pose }: CircusPose): Layer[] {
   const dx = Math.round(along);
   const bx = Math.round(pose.dx ?? 0);
   const roll = round((along / WHEEL.r) * 57.3, 5);
-  if (pose.sat) {
-    // Off it, down on the ground; it rolls away behind him.
-    const { behind, front } = unicycle(roll, dx);
-    return [...behind, ...front, ...wear(bearLayers({ earN: 3, ...pose }), { earN: 3, ...pose }, pose).map((l) => ({ ...l, y: l.y + WHEEL.rise }))];
-  }
-  const { behind, front } = unicycle(roll, dx);
+  // Off it, down on the ground, the wheel standing behind his back.
+  if (pose.sat) return [...parked(15), ...footLayers(pose).map((l) => ({ ...l, y: l.y + WHEEL.rise }))];
+  const { behind, front } = unicycle(roll, dx, bx);
   const [n, f] = [pedal(true, roll), pedal(false, roll)];
   // (His feet's middles at rest: 60.5 and 42.5; a step's second number is up. On the seat he sinks only a little.)
   const base: BearPose = {
@@ -234,29 +233,8 @@ export const footLayers = (pose: CircusPose): Layer[] => wear(bearLayers({ ...po
 
 /** He never hops higher than this on the wheel: his hat's tip is on a phone's screen. */
 const HOP = 6;
-/** The wheel by itself at his place while he's off it, stopped where he left it. */
-const parked = (): Layer[] => { const { behind, front } = unicycle(0, 0); return [...behind, ...front]; };
-
-// ---- On all fours (his wild change, the hunt, the bite, the way back): the hat on his wild skull, the collar round his neck.
-
-/** From his own head to the wild one: where the hat's foot goes, and how far more it leans back. */
-const WILD_HAT = { at: [28, 17.5] as Pt, tip: 10 };
-const WILD_COLLAR = { at: [43, 41] as Pt, turn: -46 };
-function wearWild(layers: readonly Layer[], { hatTip = 0, pom: swing = 0, collar = 0, flap = 0, sway = 0 }: Thrown): Layer[] {
-  const at = wildAt(layers);
-  if (!at) return [...layers];
-  if ("up" in at) return wear(bearLayers({ ...at.up, earN: 3 }), { ...at.up, earN: 3 }, { hatTip, pom: swing, collar, flap, sway }).map((l) => ({ ...l, x: l.x + MORE }));
-  const { head, tilt, pitch, neck, wild } = at;
-  const turn = round(WILD_COLLAR.turn - pitch + tilt * 0.3 + collar, 2);
-  const [cx, cy] = [Math.round(WILD_COLLAR.at[0] - COLLAR_AT[0] + neck[0]), Math.round(WILD_COLLAR.at[1] - COLLAR_AT[1] + neck[1])];
-  const frills = [0, 1].map((i) => frill(i, turn, Math.round(flap), r1(round(sway, 0.4)), cx, cy));
-  const from = layers.findIndex((l) => /^(wild|head|ear)/.test(l.part));
-  const tip = round(hatTip + (wild ? WILD_HAT.tip : 0), 2);
-  const [mx, my] = wild ? [Math.round(WILD_HAT.at[0] - HAT_AT[0]), Math.round(WILD_HAT.at[1] - HAT_AT[1])] : [0, 0];
-  const about: Pt = wild ? [NAPE[0] - mx, NAPE[1] - my] : NECK;
-  const [x, y] = [head[0] + mx, head[1] + my];
-  return [...layers.slice(0, from), ...frills, ...layers.slice(from), pom(tilt, tip, round(swing, 5), x, y, about), hat(tilt, tip, x, y, about), ...(wild ? [] : [string(tilt, x, y)])];
-}
+/** The wheel by itself at his place while he's off it, standing up, its saddle right over it: whole while he's away, and all behind him when he stands there. */
+export const parked = (dx = 0): Layer[] => { const { behind, front } = unicycle(0, dx, dx - 16); return [...behind, ...front]; };
 
 interface Dress {
   /** He's off the wheel. */
@@ -265,6 +243,10 @@ interface Dress {
   roll?: (t: number) => number;
   /** He keeps his balance: how many times in the animation the wheel rocks back and forth under him, his feet going with the pedals. */
   rock?: number;
+  /** A pose changed on the wheel: 24 px up, his arm comes down lower for a blow to land on the ground. */
+  pose?: (p: BearPose) => BearPose;
+  /** What flies lands on the ground, under the wheel (a blow's honey). */
+  splat?: boolean;
 }
 /** How far the wheel rocks each way, px (16 degrees of a turn). */
 const ROCK = 5;
@@ -272,18 +254,19 @@ const ROCK = 5;
  * One of his animations as it is, dressed: each drawing's own pose, on the wheel; the wheel goes against his lean; the hat, the pom-pom and
  * the collar are thrown by a spring from how his head moved since the frame before, so nobody draws them.
  */
-export function dress(anim: Anim, { foot = false, roll, rock = 0 }: Dress = {}): Anim {
+export function dress(anim: Anim, { foot = false, roll, rock = 0, pose: change = (p) => p, splat = false }: Dress = {}): Anim {
   let [angle, speed, flap] = [0, 0, 0];
   let last: Pt | null = null;
   const total = anim.frames.reduce((t, f) => t + f.ms, 0);
   let since = 0;
-  let fell = 0;
   const run = (): Frame[] =>
     anim.frames.map((f) => {
-      const pose = poseOf(f.layers);
+      const drawn = poseOf(f.layers);
+      const pose = drawn && change(drawn);
+      const specks = f.specks && { specks: f.specks.map(splat ? down : low) };
       const t = since / total;
       since += f.ms;
-      if (!pose) return foot ? f : { ...f, ...(f.specks ? { specks: f.specks.map(low) } : {}) };
+      if (!pose) return foot ? f : { ...f, ...specks };
       const { head, tilt } = neckOf(pose);
       const now: Pt = [head[0] - tilt * 0.35, head[1]];
       const steps = Math.max(1, Math.min(4, Math.round(f.ms / 75)));
@@ -294,21 +277,21 @@ export function dress(anim: Anim, { foot = false, roll, rock = 0 }: Dress = {}):
       for (let k = 0; k < steps; k++) { speed = (speed - angle * 0.4) * 0.62; angle = Math.max(-40, Math.min(40, angle + speed)); }
       const thrown: Thrown = { pom: angle, hatTip: angle * 0.22, collar: angle * 0.2, flap: Math.max(0, flap), sway: angle / 30 };
       if (foot) return { ...f, layers: footLayers({ ...pose, ...thrown }).map((l) => ({ ...l, x: l.x + ATTACK_REACH })) };
-      if (pose.sat) fell++;
       const go = roll?.(t) ?? 0;
-      const along = pose.sat ? Math.min(9, 4 + fell) : go - (pose.lean ?? 0) * 0.25 + ROCK * Math.sin(2 * Math.PI * rock * t);
+      const along = pose.sat ? 0 : go - (pose.lean ?? 0) * 0.25 + ROCK * Math.sin(2 * Math.PI * rock * t);
       const layers = ridingLayers({ ...pose, ...thrown, dx: (pose.dx ?? 0) + go, air: Math.min(HOP, pose.air ?? 0), along });
-      return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh"))], ...(f.specks ? { specks: f.specks.map(low) } : {}) };
+      return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh"))], ...specks };
     });
   // (A loop is run twice, so its first frame follows its last.)
   if (anim.loop) { run(); since = 0; }
   return { loop: anim.loop, frames: run() };
 }
 /** Dust and his landing's shadow are on the ground, under the wheel. */
-const low = ([x, y, k]: Speck): Speck => ("tTz".includes(k) ? [x, y + WHEEL.rise, k] : [x, y, k]);
+const down = ([x, y, k]: Speck): Speck => [x, y + WHEEL.rise, k];
+const low = (s: Speck): Speck => ("tTz".includes(s[2]) ? down(s) : s);
 
 /**
- * The wobble (a picture's loop; in the game now and then between his breaths): he sways, goes too far back, throws his arms up, swings over
+ * The wobble (now and then in his idle, between two breaths): he sways, goes too far back, throws his arms up, swings over
  * to the front, catches himself, and stands proud.
  */
 const KEYS: readonly { ms: number; pose: CircusPose }[] = [
@@ -342,83 +325,45 @@ const wobble = lazyAnim((): Anim => {
       frames.push({ ms: Math.round(k.ms / n / 10) * 10, layers: ridingLayers(pose as CircusPose) });
     }
   });
-  return { loop: true, frames };
+  return { loop: false, frames };
 });
 
+/** On the ground he brings the wand down from over his head; from the seat he bends farther and reaches lower (the wand pointing at the ground). */
+const reach = (p: BearPose): BearPose =>
+  (p.deg ?? 0) <= -186 && p.film === false && !p.string && (p.lean ?? 0) > 12
+    ? { ...p, lean: 26, tilt: (p.tilt ?? 0) - 6, wand: [(p.wand?.[0] ?? 0) + 5, (p.wand?.[1] ?? 0) + 13], deg: -240, reach: 30, jar: [(p.jar?.[0] ?? 0) + 4, (p.jar?.[1] ?? 0) + 2] }
+    : p;
 /** Beside the board he rides: his present animations, dressed, none redrawn. */
 const HOW: Readonly<Record<string, Dress>> = {
-  idle: { rock: 7 },
   thinking: { rock: 2 },
+  capture: { pose: reach, splat: true },
+  sweep: { pose: reach },
   move: { roll: (t) => -7 * Math.sin(Math.PI * Math.min(1, t * 1.15)) },
   victory: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
   victoryLoop: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
 };
-export const BRAMBLE_CIRCUS: Character = {
-  ...BRAMBLE,
-  id: "bramble-circus",
-  w: BRAMBLE.w + 8,
-  h: BRAMBLE.h + WHEEL.rise,
-  foot: [BRAMBLE.foot[0], BRAMBLE.foot[1] + WHEEL.rise],
+/**
+ * His idle, about 25 s round: slow breaths, the wheel rocking twice in each to keep his balance; every 12 s or so he dips the wand (Eric,
+ * Dec 28), and once a round he wobbles. (A breath's drawings are the same ones every time: only what's new costs a drawing.)
+ */
+const idle = lazyAnim((): Anim => {
+  const breath = dress(BEAR.anims.idle!, { rock: 2 }).frames;
+  const dip = dress(idleDip, { rock: 2 }).frames;
+  return { loop: true, frames: [...breath, ...breath, ...breath, ...dip, ...breath, ...wobble.frames, ...breath, ...dip] };
+});
+export const BRAMBLE: Character = {
+  ...BEAR,
+  w: BEAR.w + 8,
+  h: BEAR.h + WHEEL.rise,
+  foot: [BEAR.foot[0], BEAR.foot[1] + WHEEL.rise],
   palette: CIRCUS_PALETTE,
-  anims: { ...Object.fromEntries(Object.entries(BRAMBLE.anims).map(([n, a]) => [n, lazyAnim(() => dress(a, HOW[n]))])), wobble },
+  anims: { ...Object.fromEntries(Object.entries(BEAR.anims).map(([n, a]) => [n, lazyAnim(() => dress(a, HOW[n]))])), idle },
 };
+/** The part of him a portrait shows: from his chest up, his hat to its pom-pom's tip, the wand's ring at its edge, frame pixels. */
+export const BRAMBLE_PORTRAIT = { x: OX + 6, y: OY - 23, w: 68, h: 68 } as const;
 
 /** His attack on a king: on the board he's on foot. */
-export const BRAMBLE_CIRCUS_ATTACK: Character = {
-  ...BRAMBLE_ATTACK, id: "bramble-circus-attack", palette: CIRCUS_PALETTE,
-  anims: Object.fromEntries(Object.entries(BRAMBLE_ATTACK.anims).map(([n, a]) => [n, lazyAnim(() => dress(a, { foot: true }))])),
-};
-
-/** His wild change, the hunt and the bite: his present animations, his hat and collar on them, each thrown by his head as beside the board. */
-function dressWild(name: string, anim: Anim): Anim {
-  let [angle, speed] = [0, 0];
-  let last: Pt | null = null;
-  const run = (): Frame[] => anim.frames.map((f, i) => {
-    const at = wildAt(f.layers);
-    const specks = f.specks?.map(([x, y, k]): Speck => [x, y + WHEEL.rise, k]);
-    const upright = at && "up" in at ? neckOf(at.up) : null;
-    const [head, tilt] = upright ? [upright.head, upright.tilt] : at && "head" in at ? [at.head, at.tilt] : [[0, 0] as Pt, 0];
-    const now: Pt = [head[0] - tilt * 0.35, head[1]];
-    // (From standing to all fours his head is somewhere else: no throw from that.)
-    const vx = last && Math.abs(now[0] - last[0]) < 16 ? now[0] - last[0] : 0;
-    last = now;
-    speed -= vx * 5;
-    speed = (speed - angle * 0.4) * 0.62;
-    angle = Math.max(-35, Math.min(35, angle + speed));
-    const thrown: Thrown = { pom: angle, hatTip: angle * 0.2, collar: angle * 0.15, flap: Math.min(3, Math.abs(angle) / 12), sway: angle / 30 };
-    // He's still on the wheel for the first two drawings of the change; he leaves it with the leap he already makes.
-    const onWheel = name === "turn" && i < 2 && at && "up" in at;
-    const layers = onWheel
-      ? ridingLayers({ ...at.up, ...thrown }).map((l) => ({ ...l, x: l.x + MORE }))
-      : wearWild(f.layers, thrown).map((l) => ({ ...l, y: l.y + WHEEL.rise }));
-    return { ...f, layers, ...(specks ? { specks } : {}) };
-  });
-  if (anim.loop) run();
-  const frames = run();
-  if (name !== "settle") return { loop: anim.loop, frames };
-  // He has his things again: down, up, and back on the wheel standing behind him.
-  const wheel = parked().map((l) => ({ ...l, x: l.x + MORE }));
-  const foot = (pose: CircusPose, up: number): Layer[] => footLayers(pose).map((l) => ({ ...l, x: l.x + MORE, y: l.y + WHEEL.rise - up }));
-  const ride = (pose: CircusPose): Layer[] => ridingLayers(pose).map((l) => ({ ...l, x: l.x + MORE }));
-  return {
-    loop: false,
-    frames: [
-      ...frames.map((f) => ({ ...f, layers: [...wheel, ...f.layers] })),
-      { ms: 90, layers: [...wheel, ...foot({ sink: 7, lean: 5, eyes: "open", flap: 1 }, 0)] },
-      { ms: 70, layers: [...wheel, ...foot({ lean: -3, eyes: "wide", flap: 2, pom: 10, stepN: [2, 6], stepF: [4, 8] }, 18)] },
-      { ms: 80, layers: ride({ lean: -4, air: 6, eyes: "wide", flap: 4, pom: 25, hatTip: 4 }) },
-      { ms: 90, layers: ride({ lean: 8, sink: 3, along: 2, eyes: "shut", flap: 0, pom: -25, hatTip: -4 }) },
-      { ms: 100, layers: ride({ lean: -5, along: -1, tilt: 3, eyes: "wide", pom: 15 }) },
-      { ms: 120, layers: ride({ lean: 0, eyes: "joy" }) },
-    ],
-  };
-}
-export const BRAMBLE_CIRCUS_WILD: Character = {
-  ...BRAMBLE_WILD, id: "bramble-circus-wild", h: BRAMBLE_WILD.h + WHEEL.rise, foot: [BRAMBLE_WILD.foot[0], BRAMBLE_WILD.foot[1] + WHEEL.rise], palette: CIRCUS_PALETTE,
-  anims: Object.fromEntries(Object.entries(BRAMBLE_WILD.anims).map(([n, a]) => [n, lazyAnim(() => dressWild(n, a))])),
-};
-/** While he's away: his jar and wand, and the wheel standing behind them. */
-export const BRAMBLE_CIRCUS_THINGS: Character = {
-  ...BRAMBLE_CIRCUS, id: "bramble-circus-things",
-  anims: Object.fromEntries(Object.entries(BRAMBLE_THINGS.anims).map(([n, a]) => [n, lazyAnim(() => ({ ...a, frames: a.frames.map((f) => ({ ...f, layers: [...parked(), ...f.layers.map((l) => ({ ...l, y: l.y + WHEEL.rise }))] })) }))])),
+export const BRAMBLE_ATTACK: Character = {
+  ...BEAR_ATTACK, palette: CIRCUS_PALETTE,
+  anims: Object.fromEntries(Object.entries(BEAR_ATTACK.anims).map(([n, a]) => [n, lazyAnim(() => dress(a, { foot: true }))])),
 };

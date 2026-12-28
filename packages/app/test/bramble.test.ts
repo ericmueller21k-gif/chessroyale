@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { KING_ATTACK, kingAttackHits } from "@chessroyale/chess";
-import { BRAMBLE, BRAMBLE_ANIMS, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "../src/characters/bramble.ts";
+import { BRAMBLE_ANIMS } from "../src/characters/bramble.ts";
+import { BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "../src/characters/bramble-circus.ts";
+import { BRAMBLE_THINGS, BRAMBLE_WILD } from "../src/characters/bramble-circus-wild.ts";
 import { HONEY_PIECES } from "../src/characters/bramble-honey.ts";
 import { BRAMBLE_CUES, BRAMBLE_FX_CUES, BRAMBLE_SOUNDS, BRAMBLE_TRAP_CUES, BRAMBLE_WILD_CUES, brambleSound } from "../src/characters/bramble-sounds.ts";
-import { BRAMBLE_JAWS, BRAMBLE_THINGS, BRAMBLE_WILD, BRAMBLE_WILD_ANIMS, WILD_LEAP, WILD_REACH, wildLanding, wildStand } from "../src/characters/bramble-wild.ts";
+import { BRAMBLE_JAWS, BRAMBLE_WILD_ANIMS, WILD_LEAP, WILD_REACH, wildLanding, wildStand } from "../src/characters/bramble-wild.ts";
 import { ALL_CORNERS, combAnim, combCells, HONEY_COMB, HONEY_LUMP, HONEY_NET, netAnim } from "../src/characters/effects/bramble-trap.ts";
 import { HONEY_BORN, HONEY_FLY, HONEY_HIT, HONEY_LAND, HONEY_POP } from "../src/characters/effects/bramble.ts";
 import { frameKeys, type Character } from "../src/characters/sprite.ts";
@@ -118,7 +120,7 @@ describe("Bramble's art", () => {
           // His jaws are on the piece, or within half a square of its middle.
           const [jx, jy] = BRAMBLE_JAWS[s.bite]![2]!;
           const side = s.turned ? 1 : -1;
-          expect(Math.hypot(s.x + side * (jx - BRAMBLE_WILD.foot[0]) * k - at.x, s.y + (jy - BRAMBLE_WILD.foot[1]) * k - at.y), why).toBeLessThan(q / 2);
+          expect(Math.hypot(s.x + side * jx * k - at.x, s.y + jy * k - at.y), why).toBeLessThan(q / 2);
         }
       // Down from beside his name in `turn`, and back up in `settle`, moved as `WILD_LEAP` says: never past the left edge, nor over his name (on a phone: 104 px in, 88 down).
       const go = (name: string, x: (t: number) => number, y: (t: number) => number) => {

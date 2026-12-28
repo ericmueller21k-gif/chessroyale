@@ -18881,6 +18881,10 @@ img.qicon {
     /* (A figure that reaches past the usual name column moves it right: kits.ts barName, set on the bar as --bc-name.) */
     padding-left: var(--bc-name, 0px);
   }
+  /* (The line over the bar of a boss who rises over it, Bramble: from his name's left edge, 89 px from the screen's, the line's own 16; Eric, Dec 28.) */
+  .hud-past > .hud {
+    margin-left: calc(73px + var(--bc-name, 0px));
+  }
   .boss-bar.has-char .boss-name {
     justify-content: flex-start;
   }
