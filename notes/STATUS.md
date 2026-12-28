@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~07:35Z. Eric's newest:** (a) "why didn't my baboon save my ass" = queen given on move 5; his Nov 2 rule (first five moves) held; he's fine with it, **the rule stays**. (b) Castling after an earlier check is legal; told him. (c) **Honey meter for Bramble**, one minute, honey yellow, under his bar: built, commit 3885b2d2c on local branch `honey-meter` (worktree scratchpad/ginger, on top of #1872's 1040ce0de), goes up as its own PR once #1872 merges; it also fixes `bramble.spec.ts:114` (main's 2 retries on 7adacd74: the flight can show a frame before your turn; harmless). Picture sent. (d) **Champions worth 500 coins:** he leans to a finisher on the end page as its own layer (your champion drops in, attacks the boss, leaves). Ideas sent; next: a mockup clip, phone and computer, before building.
+- #1872 (head 1040ce0de) now also carries the song fix, Ginger's test and the 2-day picture cleanup; its first run's 2 failures were two old checks saying the opposite of the new rule: rewritten.
+- `claude/guard-fixes` (c83422cb1) read, good; its helper is adding a town of its own to the name tags test and looking into the "chat off" test, then I open the PR.
+
 - **Dec 28, ~07:10Z: Eric fought Bramble with no music; a refresh fixed it. CAUSE FOUND and fixed** (local branch `ginger-fix`, goes with Ginger's test and the 2-day cleanup in the next PR once #1872 is in):
   right after a deploy the old service worker answered `music/themes.json` with its own list, without Bramble. Now asked for by its hash. Replayed in a real browser both ways.
 - **Dec 28, 07:06Z: languages:** test line in, main merged, both cards green in five languages (`claude/languages-in` 251a0442156b5240b5d36d96874c56e09a60371c). Its helper now translates the 49 new or reworded
