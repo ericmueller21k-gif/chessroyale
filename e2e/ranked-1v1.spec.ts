@@ -228,7 +228,7 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   expect(closed.timer, "Blitz's zone flashed with \"Blitz 5+3\" on Ann's board").toBeDefined();
   expect(closed.timer! - closed.up!, "the vote closed a beat after both picks, well before its 10 s").toBeLessThan(RANKED_1V1.voteBothPickedMs + 4_000);
   await expect(a.locator(".dv-control")).toHaveText("Blitz 5+3");
-  await expect(a.locator(".dv-clock").first()).toHaveText("3:00");
+  await expect(a.locator(".dv-clock").first()).toHaveText("5:00");
   // The board never moved from the vote to the game.
   const boardAfter = (await a.locator(`.board-area ${BOARD_SEL.wrap}`).boundingBox())!;
   expectSameBoxes(boardAfter, boardBefore);
