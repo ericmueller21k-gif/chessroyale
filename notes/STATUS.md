@@ -5,7 +5,7 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Where things stand (Dec 28, 06:15Z)
 
-- **Main** 1e80c82b (Bramble's battle and the color preview, live). Its run failed only on `town-tags.spec.ts:86`, a known test fault; the fix waits for Eric's yes.
+- **Main** 1e80c82b (Bramble's battle and the color preview, live). Green after one re-run; `town-tags.spec.ts:86` had failed, a known test fault whose fix waits for Eric's yes.
 - **Open PRs:** #1869 Bramble's Honey Tree (full lane; after its fix round: delta re-review, green run, merge, look, tell Eric); #1870 full
   e2e runs on 20 machines; #1846 opening day (draft, never merged without Eric's go that day); #1679 wide boss columns (waits for his tick).
 - **No PR:** `claude/languages-in` (five languages; needs the new texts translated; PR text `pr-body-languages-in.md`).
@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28, 06:10Z: #1869's fix round is up at 81c1c889d1be24f24e5f43ffd8bd65115613ef59** (read by the director; town looked at in all 8 sizes, sign and door clear; pictures sent to
+  Eric). Full run going; delta re-review with session_01JuCWRtpe9jUE5V3yCVbZnt. Clean run + clean delta = merge. Nit for a later push: one missing line break in `e2e/areas.json`.
+- **Dec 28, 06:04Z: main 1e80c82b is green** after the one re-run (2,242 passed, 0 failed, 0 flaky).
 - **Dec 28, 06:06Z:** the drawings helper runs (session_01JuCWRskijQ5KaGsawQkjga). #1870 has the full-e2e label: its run on 4bb93ba1 is the proof of 20 machines.
 - **Dec 28, 06:15Z: bloat sweep done** (`pipeline-audit-2026-12-28.md`, 8cf3c098; its session archived). Quick wins done: full runs on 20 machines (#1870,
   4bb93ba16d2e05e370b87d5e46934eadc1d81cd4) and this file split. Helper job: `briefs/boss-art-first-download.md`. Asked Eric in chat: the guard fixes (the four, plus
