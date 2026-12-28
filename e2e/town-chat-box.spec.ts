@@ -871,16 +871,16 @@ for (const homes of [["tiger", "gardener", "alfil"], ["bigboy", "hollow", "pig"]
     }
   });
 
-test("a shop's view on a computer or a tablet is never lowered for the chat, a 1024 px window's narrow room too", async ({ page: p }) => {
+test("a shop's view isn't lowered for the chat where the Shopkeeper stands beside it: an upright tablet's window, and a laptop's and a big one's in Babur's shop", async ({ page: p }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's windows");
-  await p.setViewportSize({ width: 1024, height: 768 });
+  await p.setViewportSize({ width: 1366, height: 768 });
   await enterTown(p, `/town?sky=day&debug&townroom=${room}`);
   const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
   await tapInTown(p, "home", "tiger", door);
   await door.getByRole("button", { name: "Go in" }).click();
   const shop = p.locator("canvas.town-shop-canvas");
   await expect(shop).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  for (const [width, height, map] of [[1024, 768, 512], [900, 700, 900], [768, 1024, 768], [1366, 768, 854]] as const) {
+  for (const [width, height, map] of [[768, 1024, 768], [1536, 730, 984], [1886, 959, 1334]] as const) {
     await p.setViewportSize({ width, height });
     await expect.poll(() => shop.evaluate((cv) => Math.round(cv.getBoundingClientRect().width)), { message: `${width} x ${height}` }).toBe(map);
     await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

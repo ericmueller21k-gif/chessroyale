@@ -3097,11 +3097,13 @@ function startRoom(
   let boxRight = Infinity;
   let boxW = 0;
   let boxH = 0;
-  /** Read again only when the room's size changes (never a look at the page each frame). */
+  let boxFor = false;
+  /** Read again only when the room's size or the chat's layout changes (never a look at the page each frame). */
   const boxNow = () => {
-    if (W === boxW && H === boxH) return;
+    if (W === boxW && H === boxH && computerChat.matches === boxFor) return;
     boxW = W;
     boxH = H;
+    boxFor = computerChat.matches;
     boxRight = Infinity;
     if (!computerChat.matches) return void (boxFoot = W < S.keeperClear.belowW ? phoneChatFoot(H) : 0);
     const framed = !!cv.closest(".in-frame");
