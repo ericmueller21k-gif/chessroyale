@@ -90,9 +90,10 @@ const BLUR_MS = 300;
 
 /**
  * A phone's board held for him (`on`), until he's done or a tap: what it takes to open the end page. A tap in the chat or in a window is its
- * own; any other opens the page and does nothing else. Someone typing in the chat when he's done keeps the board until they leave the field.
+ * own; any other opens the page and does nothing else. Words being typed in the chat when he's done keep the board until they're sent or
+ * cleared, or the field is left; the field alone, empty, as after a line sent, doesn't.
  */
-export function useHold(on: boolean): { held: boolean; done: () => void } {
+export function useHold(on: boolean, chat: Pick<MatchChat, "typeBar"> | null | undefined): { held: boolean; done: () => void } {
   const [open, setOpen] = useState(false);
   // (Held once: a tablet turned to a computer's layout has its end page, and keeps it when it's turned back.)
   const was = useRef(false);
@@ -101,9 +102,10 @@ export function useHold(on: boolean): { held: boolean; done: () => void } {
   const held = on && !open && !turned.current;
   if (held) was.current = true;
   const over = useRef(false);
+  const writing = () => typing() && !!chat?.typeBar.draft.trim();
   const done = () => {
     over.current = true;
-    if (!typing()) setOpen(true);
+    if (!writing()) setOpen(true);
   };
   useEffect(() => {
     if (!held) return;
@@ -114,20 +116,22 @@ export function useHold(on: boolean): { held: boolean; done: () => void } {
       e.stopPropagation();
       if (performance.now() - from >= FINISHER.board.tapAfterMs) setOpen(true);
     };
-    let blurred: ReturnType<typeof setTimeout> | undefined;
-    const blur = () => {
-      clearTimeout(blurred);
-      blurred = setTimeout(() => over.current && !typing() && setOpen(true), BLUR_MS);
+    // (The field left, its words changed or sent: looked at a moment later, once they're in the chat.)
+    let look: ReturnType<typeof setTimeout> | undefined;
+    const written = () => {
+      clearTimeout(look);
+      look = setTimeout(() => over.current && !writing() && setOpen(true), BLUR_MS);
     };
+    const signs = ["focusout", "input", "submit"] as const;
     // (Whatever becomes of his drawing, a page hidden all along too: the end page opens.)
     const late = setTimeout(done, FINISHER.board.mostMs);
     document.addEventListener("click", tap, true);
-    document.addEventListener("focusout", blur);
+    for (const s of signs) document.addEventListener(s, written);
     return () => {
       clearTimeout(late);
-      clearTimeout(blurred);
+      clearTimeout(look);
       document.removeEventListener("click", tap, true);
-      document.removeEventListener("focusout", blur);
+      for (const s of signs) document.removeEventListener(s, written);
     };
   }, [held]);
   return { held, done };

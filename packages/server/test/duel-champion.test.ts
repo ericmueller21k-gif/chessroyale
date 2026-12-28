@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false, countRecluseNoResult: async () => undefined, serverAllMovesAt: async () => null }));
-import { WEEKLY_CUP, botChampion, cupId, startOnOrAfter, type ChampionWorn } from "@chessroyale/core";
+import { WEEKLY_CUP, cupId, startOnOrAfter, type ChampionWorn } from "@chessroyale/core";
 import { DUEL_PROTOCOL, type Color, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { championsWornBy } from "../src/champions-schema.ts";
@@ -77,21 +77,21 @@ describe("the queue's entrant", () => {
     expect("champion" in player).toBe(false);
   });
 
-  it("a practice player's is its own, the same in every game; the test ladder's bot has the resident's", async () => {
-    const { sql } = await world();
-    const seen = new Set<string>();
-    for (let i = 0; i < 12; i++) {
-      const { user } = await createGuest(sql, T0, `R${i}`);
-      await sql.run("UPDATE users SET resident = 1 WHERE id = ?", user.id);
-      const him = (await getUser(sql, user.id))!;
-      const first = (await duelEntrant(sql, him, T0)).player.champion;
-      expect(first ?? null).toEqual(botChampion(user.id));
-      expect((await duelEntrant(sql, him, T0 + 1)).player.champion).toEqual(first);
-      seen.add(JSON.stringify(first ?? null));
-    }
-    expect(seen.size).toBeGreaterThan(2);
-    const ids = (await sql.all<{ id: string }>("SELECT id FROM users WHERE resident = 1")).map((r) => JSON.stringify(botChampion(r.id) ?? undefined));
-    for (let i = 0; i < 5; i++) expect(ids).toContain(JSON.stringify((await testBotView(sql, 1500)).champion));
+  it("a practice player's is read as anyone's, in as many reads: the one its account owns and wears; the test ladder's bot has it too", async () => {
+    const { sql, users } = await world("Ann", "Res");
+    const [ann, res] = users as [(typeof users)[0], (typeof users)[0]];
+    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", res.id);
+    const him = (await getUser(sql, res.id))!;
+    let reads = 0;
+    const counted = { ...sql, all: (q: string, ...p: unknown[]) => (reads++, sql.all(q, ...p)), first: (q: string, ...p: unknown[]) => (reads++, sql.first(q, ...p)) } as Sql;
+    const entrant = async (u: typeof ann) => ((reads = 0), { champion: (await duelEntrant(counted, u, T0)).player.champion, reads });
+    expect((await entrant(him)).champion).toBeUndefined();
+    expect((await testBotView(sql, 1500)).champion).toBeUndefined();
+    for (const id of [ann.id, res.id]) await own(sql, id, "goose", "sage").then(() => wear(sql, id, "goose", null, "secondary"));
+    const worn = { champion: "goose", chroma: null, colors: "secondary" };
+    expect((await entrant(him)).champion).toEqual(worn);
+    expect(await entrant(him)).toEqual(await entrant(ann));
+    expect((await testBotView(sql, 1500)).champion).toEqual(worn);
   });
 });
 

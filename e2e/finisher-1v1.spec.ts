@@ -214,6 +214,84 @@ test("his file doesn't come: straight to the end page, no wait and no reload", a
   expect(await white.evaluate(() => (window as unknown as { __same?: boolean }).__same), "the same page all along").toBe(true);
 });
 
+test("a deploy lands as his file fails for the second time, in the middle of the game: the page stays, the game goes on, and the end page opens straight", async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  const ann = await player(browser, "Ann Deploy", { champion: "ninja", chroma: "red", colors: "primary" });
+  const bo = await player(browser, "Bo Deploy", null);
+  // (Bo's page alone: it asks for Ann's champion only as they meet. The server says another build from the retry on.)
+  let tries = 0;
+  let deployed = false;
+  let told = 0;
+  await bo.route(/\/champion-ninja-/, (r) => (tries++, (deployed ||= r.request().url().includes("?again=")), r.abort()));
+  await bo.route("**/version.json", async (r) => {
+    if (!deployed) return r.continue();
+    told++;
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...((await res.json()) as object), version: "another-build" } });
+  });
+  const { white, black } = await meet(ann, bo);
+  let loads = 0;
+  bo.on("request", (r) => void (r.isNavigationRequest() && r.frame() === bo.mainFrame() && loads++));
+  await play(white, black, ["e2e4", "e7e5"], false);
+  await expect.poll(() => deployed, { timeout: 20_000 }).toBe(true);
+  await bo.waitForTimeout(1_500);
+  expect({ tries, loads, told }, "asked for twice; the page never loaded again, nor asked whether it should").toEqual({ tries: 2, loads: 0, told: 0 });
+  await act(bo, null);
+  await expect(title(bo)).toHaveText("Defeat", { timeout: 2_500 });
+  expect((await shots(bo)).filter((s) => s.who)).toEqual([]);
+  // (Ann's file came: hers plays.)
+  await expect(layer(ann)).toHaveAttribute("data-who", "ninja");
+  expect(loads).toBe(0);
+});
+
+test("the chat on a phone once he's done: a line sent leaves the field empty, and the page opens by itself; unfinished words keep it until they're sent or cleared", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const ann = await player(browser, "Ann Sends", null, true);
+  const bo = await player(browser, "Bo Sends", null, true);
+  const field = (p: Page) => p.locator(".dv-chat").getByRole("textbox", { name: "Send a message" });
+  const said = (p: Page, text: string) => p.locator(".dv-chat .qline.you", { hasText: text });
+  /** `p` has words in the field when he's done: the page waits, the words and the field as they were. */
+  const waits = async (p: Page, words: string) => {
+    await expect(layer(p)).toHaveAttribute("data-does", "gone", { timeout: 10_000 });
+    await p.waitForTimeout(3_000);
+    await expect(title(p), "the page waits for the words").toHaveCount(0);
+    await expect(field(p)).toBeFocused();
+    await expect(field(p)).toHaveValue(words);
+  };
+  const { white, black } = await meet(ann, bo);
+  await play(white, black, ["e2e4", "e7e5"], false);
+  await act(black, null);
+  for (const p of [white, black]) await expect(layer(p)).toBeAttached();
+  // Black sends "gg", hands off: the field still has the focus, empty.
+  await field(black).tap();
+  await field(black).fill("gg");
+  await field(black).press("Enter");
+  await expect(said(black, "gg")).toBeVisible();
+  await expect(field(black)).toBeFocused();
+  // White hasn't finished: the page waits, and opens once it's sent.
+  await field(white).tap();
+  await field(white).fill("well played");
+  await expect(title(black)).toHaveText("Defeat", { timeout: 8_000 });
+  expect((await shots(black)).filter((s) => s.does).every((s) => !s.page), "never before he's done").toBe(true);
+  await expect(said(black, "gg")).toBeVisible();
+  await waits(white, "well played");
+  await field(white).press("Enter");
+  await expect(title(white)).toHaveText("Victory!", { timeout: 1_500 });
+  await expect(said(white, "well played")).toBeVisible();
+
+  // Again, the words cleared instead.
+  for (const p of [ann, bo]) await p.getByRole("button", { name: "Play again" }).click();
+  const g = await begin(ann, bo);
+  await play(g.white, g.black, ["e2e4", "e7e5"], false);
+  await act(g.white, null);
+  await expect(layer(g.white)).toBeAttached();
+  await field(g.white).tap();
+  await field(g.white).fill("aga");
+  await waits(g.white, "aga");
+  await field(g.white).fill("");
+  await expect(title(g.white)).toHaveText("Defeat", { timeout: 1_500 });
+});
+
 test("a watcher in the town sees the winner's champion too, and reduced motion fades him in and out with the king down", async ({ page }) => {
   await watch(page);
   await page.goto("/?scene=duel-loss&finisher&watch&who=reina");

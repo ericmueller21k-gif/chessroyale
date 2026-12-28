@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_LOOKS, CHROMAS, ITEM_DEFS, SHOP, botChampion, botLook, isShiny, itemDef, purityLook, type BotLook } from "../src/index.ts";
+import { BOT_LOOKS, ITEM_DEFS, botLook, isShiny, itemDef, purityLook, type BotLook } from "../src/index.ts";
 
 /** How many things a look puts on: each crate item. */
 const things = (l: BotLook) => Object.keys(l.look).length;
@@ -50,19 +50,5 @@ describe("bots' outfits", () => {
     // Every listed item turns up somewhere.
     for (const id of [...BOT_LOOKS.head, ...BOT_LOOKS.face, ...BOT_LOOKS.weapon]) expect(used.has(id)).toBe(true);
     expect(ITEM_DEFS.filter((d) => used.has(d.id)).every((d) => d.slot !== "skin")).toBe(true);
-  });
-});
-
-describe("a practice player's champion in a 1 v 1 (Dec 28)", () => {
-  const worn = Array.from({ length: 4000 }, (_, i) => botChampion(`id-${i}`));
-  it("the same every time; about half the God King, the rest spread evenly over the champions on sale, in the common colors", () => {
-    expect(botChampion("id-7")).toEqual(botChampion("id-7"));
-    const him = worn.filter((w) => w !== null);
-    expect(him.length / worn.length).toBeCloseTo(0.5, 1);
-    for (const id of SHOP.champions.roll) expect(him.filter((w) => w.champion === id).length / him.length, id).toBeCloseTo(1 / SHOP.champions.roll.length, 1);
-    expect(new Set(him.map((w) => w.champion))).toEqual(new Set(SHOP.champions.roll));
-    // (The common colors: the three likeliest a champion rolls.)
-    const common = [...CHROMAS].sort((a, b) => b.weight - a.weight).slice(0, 3);
-    expect(new Set(him.map((w) => w.chroma))).toEqual(new Set(common.map((c) => c.id)));
   });
 });

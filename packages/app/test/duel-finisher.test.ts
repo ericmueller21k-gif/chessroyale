@@ -49,11 +49,13 @@ describe("asking for his file", () => {
     vi.resetModules();
     vi.useFakeTimers();
     stubPage();
+    /** Each ask: by its own address, or another (`again`). */
     const asked: boolean[] = [];
     vi.doMock("../src/stale.ts", async (real) => ({
       ...(await real<typeof import("../src/stale.ts")>()),
       MINE: "a-build",
-      afresh: (file: (n: object) => string | undefined, again = true) => {
+      afresh: (file: (n: object) => string | undefined, { again = true, quiet = false } = {}) => {
+        expect(quiet, "never a failure that loads the page again").toBe(true);
         asked.push(again);
         const name = file({ champions: { ninja: "/assets/champion-ninja-x.js" } });
         return Promise.resolve(answers.shift() === "in" && name ? (champion.championIn("ninja"), {}) : null);

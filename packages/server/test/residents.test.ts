@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ITEM_DEFS, RANKED_1V1, mulberry32, modeSettings, pairUp, residentCountry } from "@chessroyale/core";
+import { BOT_LOOKS, CHROMAS, ITEM_DEFS, RANKED_1V1, SHOP, championTradeable, mulberry32, modeSettings, pairUp, residentCountry } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import { DUEL_PROTOCOL } from "@chessroyale/chess/duel";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
@@ -14,8 +14,9 @@ import { ledgerMismatches } from "../src/ledger.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { ladderTop } from "../src/ladder.ts";
 import { forgetTopPlaces, rankedSummary, topPlace } from "../src/ranked-schema.ts";
+import { championsOf } from "../src/champions-schema.ts";
 import { duelEntrant, rankedRecordOf } from "../src/ranked.ts";
-import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, hostHealth, residentEmail, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
+import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, hostHealth, residentEmail, seedChampion, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -188,7 +189,7 @@ describe("residents: making one and signing in", () => {
       for (const def of body.seeded) expect(ITEM_DEFS.find((d) => d.id === def)!.tier).toBe("common");
       const items = await sql.all<{ def: string }>("SELECT def FROM items WHERE user_id = ? ORDER BY def", body.id);
       expect(items.map((i) => i.def)).toEqual([...body.seeded].sort());
-      const ops = await sql.all<{ op_id: string }>("SELECT DISTINCT l.op_id FROM ledger l JOIN ledger_accounts a ON a.account = l.account WHERE a.user_id = ?", body.id);
+      const ops = await sql.all<{ op_id: string }>("SELECT DISTINCT l.op_id FROM ledger l JOIN ledger_accounts a ON a.account = l.account WHERE a.user_id = ? AND l.asset_kind = 'item'", body.id);
       expect(ops.map((o) => o.op_id)).toEqual(body.seeded.length ? [expect.stringMatching(/^resident-seed:/)] : []);
       expect(await ledgerMismatches(sql, body.id)).toEqual([]);
       // (Found again: nothing more.)
@@ -196,6 +197,65 @@ describe("residents: making one and signing in", () => {
       expect(await sql.all("SELECT id FROM items WHERE user_id = ?", body.id)).toHaveLength(body.seeded.length);
     }
     expect(counts.size).toBeGreaterThan(1);
+  });
+
+  it("a champion picked once and stored with the account, like its items: the shop's champions and color odds, his own look and secondary colors too; about half the God King", async () => {
+    const { sql, make } = await world();
+    type Kept = { on: Awaited<ReturnType<typeof championsOf>>["on"]; owned: number };
+    const kept = new Map<string, Kept>();
+    const read = async (id: string): Promise<Kept> => championsOf(sql, id).then((c) => ({ on: c.on, owned: c.owned.length }));
+    const rng = mulberry32(28);
+    for (let i = 0; i < 600; i++) {
+      const { user } = await createGuest(sql, T0, `P${i}`);
+      await seedChampion(sql, user.id, T0, rng);
+      kept.set(user.id, await read(user.id));
+    }
+    const on = [...kept.values()].flatMap((k) => (k.on ? [k.on] : []));
+    const odds = BOT_LOOKS.champion;
+    const near = (got: number, want: number, what: string) => expect(Math.abs(got - want), what).toBeLessThan(0.08);
+    near(on.length / kept.size, 1 - odds.godKing, "with a champion");
+    // (One copy each, the one worn; the God King's have none.)
+    for (const k of kept.values()) expect(k.owned).toBe(k.on ? 1 : 0);
+    expect(new Set(on.map((w) => w.champion))).toEqual(new Set(SHOP.champions.roll));
+    const share = (f: (w: (typeof on)[number]) => boolean) => on.filter(f).length / on.length;
+    near(share((w) => w.chroma === null), odds.ownLook, "his own look");
+    near(share((w) => w.colors === "secondary"), odds.secondary, "secondary colors");
+    // (The colors rolled, his own look's too, by the shop's weights: the common ones the most, more than three of them seen.)
+    const rows = await sql.all<{ chroma: string; no_trade: number }>("SELECT chroma, no_trade FROM champions");
+    const total = CHROMAS.reduce((s, c) => s + c.weight, 0);
+    for (const c of CHROMAS) near(rows.filter((r) => r.chroma === c.id).length / rows.length, c.weight / total, c.id);
+    expect(new Set(rows.map((r) => r.chroma)).size).toBeGreaterThan(3);
+    // Never tradeable, nothing charged, the ledger balanced.
+    expect(rows.every((r) => r.no_trade === 1)).toBe(true);
+    expect(championTradeable({ champion: "ninja", chroma: "red", noTrade: true })).toBe(false);
+    expect(await sql.all("SELECT reason FROM ledger WHERE asset_kind = 'champion' GROUP BY reason")).toEqual([{ reason: "resident champion" }]);
+    expect(await sql.all("SELECT 1 FROM ledger WHERE asset_kind <> 'champion'")).toEqual([]);
+    for (const id of [...kept.keys()].slice(0, 20)) expect(await ledgerMismatches(sql, id)).toEqual([]);
+    // Picked again, however it rolls: the same, the God King's too.
+    let n = 0;
+    for (const [id, was] of [...kept].slice(0, 60)) {
+      await seedChampion(sql, id, T0 + 1, mulberry32(++n));
+      expect(await read(id)).toEqual(was);
+    }
+    // Through the route: an account made before it had one gets its own at its next sign-in, by the server's own randomness when none is given.
+    const first = await make("Before Him", undefined, 3);
+    await sql.batch([
+      { sql: "DELETE FROM meta WHERE key = ?", params: [`resident-champion:${first.body.id}`] },
+      { sql: "DELETE FROM champions WHERE user_id = ?", params: [first.body.id] },
+      { sql: "DELETE FROM champion_on WHERE user_id = ?", params: [first.body.id] },
+      { sql: "DELETE FROM ledger WHERE op_id LIKE 'resident-champion:%' AND account = (SELECT account FROM ledger_accounts WHERE user_id = ?)", params: [first.body.id] },
+    ]);
+    expect((await make("Before Him", undefined, 3)).body.created).toBe(false);
+    expect(await sql.first("SELECT value FROM meta WHERE key = ?", `resident-champion:${first.body.id}`)).not.toBeNull();
+    // Two sign-ins at once: one pick, whichever, whole.
+    for (let i = 0; i < 20; i++) {
+      const { user } = await createGuest(sql, T0, `T${i}`);
+      await Promise.all([seedChampion(sql, user.id, T0, mulberry32(i)), seedChampion(sql, user.id, T0, mulberry32(i + 1000))]);
+      const k = await read(user.id);
+      expect(k.owned).toBe(k.on ? 1 : 0);
+      const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", `resident-champion:${user.id}`);
+      expect(row!.value === "god-king").toBe(!k.on);
+    }
   });
 
   it("reuses the program's live session; a new one ends the resident's others, so restarts never pile up sessions", async () => {

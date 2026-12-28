@@ -594,7 +594,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const who = useFinisher(snap, () => computer || boardFree(session.chat));
   const onPhone = useRef<boolean | null>(null);
   if (who) onPhone.current ??= !computer;
-  const { held, done } = useHold(!!who && !!onPhone.current && !computer);
+  const { held, done } = useHold(!!who && !!onPhone.current && !computer, session.chat);
   const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted" && !held;
   const cardOver = over && !!snap.end && !endPage && !held;
   const board = (

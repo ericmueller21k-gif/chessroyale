@@ -4736,10 +4736,11 @@ export const BOT_LOOKS = {
    */
   purity: [55, 79.9],
   /**
-   * The champion a practice player brings to a 1 v 1's final board (Dec 28; docs/decisions/2026-12-28-finisher-1v1.md): the God King this
-   * share of the time, else one of the champions on sale (SHOP.champions.roll) in one of these, the crates' common colors.
+   * A practice player's champion, picked once and stored with its account (Dec 28; server residents.ts `seedChampion`): the God King this
+   * share of the time, else one rolled as the shop rolls (its champions on sale, its color odds), worn in his own look (`ownLook`) instead of
+   * the color rolled, and in the look's secondary colors (`secondary`), these shares of the time.
    */
-  champion: { godKing: 0.5, chromas: ["red", "yellow", "sage"] },
+  champion: { godKing: 0.5, ownLook: 0.25, secondary: 0.25 },
 } as const;
 
 /**

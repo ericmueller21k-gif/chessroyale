@@ -19,14 +19,14 @@
  * Logged with the account id only.
  */
 import { Chess } from "chess.js";
-import { LEAVES, RANKED_1V1, TEST_LADDER, botChampion, firstGetsWhite, ladderAfterFee, placeLadder, rankedGame, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, TEST_LADDER, firstGetsWhite, ladderAfterFee, placeLadder, rankedGame, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
 import { other, type Color, type DuelOutcome, type DuelPlayerView, type DuelResult } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, flagsOf, randomToken, stmt, userFromToken, type Sql, type User } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
 import { adminSession, isAdmin, staleAdmin, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
-import { lockerState } from "./locker.ts";
+import { wornInDuel } from "./locker.ts";
 import { markOf, peakAfter, rankedRecordOf, recordDodges, streakAfter, type FinishedDuel } from "./ranked.ts";
 import { rankOf } from "./ranked-schema.ts";
 import { seatName } from "./text-filter.ts";
@@ -138,10 +138,9 @@ export async function testBotView(sql: Sql, botRating: number): Promise<DuelPlay
   const res =
     (await pickFrom("SELECT id, name FROM users WHERE resident = 1 AND closed_at IS NULL AND id >= ? ORDER BY id LIMIT 1", start)) ??
     (await pickFrom("SELECT id, name FROM users WHERE resident = 1 AND closed_at IS NULL ORDER BY id LIMIT 1"));
-  const look = res ? await lockerState(sql, res.id).then((l) => l.look, () => null) : null;
+  const { look, champion } = res ? await wornInDuel(sql, res.id) : { look: null, champion: null };
   const flag = res ? await flagsOf(sql, [res.id]).then((f) => f.get(res.id) ?? null, () => null) : null;
   const rank = await rankOf(sql, { games: TEST_LADDER.botGames, ladder: placeLadder(botRating) });
-  const champion = res ? botChampion(res.id) : null;
   return { uid: TEST_LADDER.botId, name: res ? seatName(res.name, TEST_LADDER.fallbackName) : TEST_LADDER.fallbackName, look, rank, ...(flag ? { flag } : {}), ...(champion ? { champion } : {}) };
 }
 

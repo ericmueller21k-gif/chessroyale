@@ -67,13 +67,13 @@ const quiet = new Set<ChampionId>();
 /**
  * The champions of a 1 v 1's two players, for the winner's on its final board (Dec 28; duel-finisher.ts): asked for as the players meet, with
  * their sounds. Nothing waits for one, and one that won't come, tried twice, is left out: never by Vite's own import, whose failure after a
- * deploy would load the page again in the middle of the game. An id this page doesn't know, or none: the God King, always here.
+ * deploy would load the page again in the middle of the game (`quiet`). An id this page doesn't know, or none: the God King, always here.
  */
 export async function askDuelChampion(champion: string | undefined): Promise<void> {
   const id = isChampion(champion) ? champion : "god-king";
   if (quiet.has(id)) return;
   quiet.add(id);
-  const ask = (again: boolean) => (MINE === "dev" ? bring(id as Exclude<ChampionId, "god-king">) : afresh((names) => names.champions?.[id], again));
+  const ask = (again: boolean) => (MINE === "dev" ? bring(id as Exclude<ChampionId, "god-king">) : afresh((names) => names.champions?.[id], { again, quiet: true }));
   if (!isChampionIn(id) && !(await ask(false)) && !isChampionIn(id)) await wait(FRONT_DOOR.loadAgainMs).then(() => isChampionIn(id) || ask(true));
   quiet.delete(id);
   if (!isChampionIn(id)) return;

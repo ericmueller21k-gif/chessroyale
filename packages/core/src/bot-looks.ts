@@ -1,7 +1,6 @@
-import type { ChampionWorn } from "./champions.ts";
 import { ITEM_COLORS, itemDef, type ItemLook } from "./crates.ts";
 import { mulberry32, weightedIndex, type Rng } from "./rng.ts";
-import { BOT_LOOKS, SHOP } from "./settings.ts";
+import { BOT_LOOKS } from "./settings.ts";
 import { idHash } from "./votes.ts";
 
 /** What a bot wears: crate items, drawn like anyone's (the app's Avatar). */
@@ -52,14 +51,4 @@ export function botLook(seed: string): BotLook {
       break;
   }
   return { look };
-}
-
-/**
- * The champion a practice player wears (Dec 28), from its own account's id as its look is from its name: the same one in every game. Null:
- * the God King. Its own stream, so no bot's look moved.
- */
-export function botChampion(id: string): ChampionWorn | null {
-  const rng = mulberry32(idHash(`champion:${id}`));
-  if (rng() < BOT_LOOKS.champion.godKing) return null;
-  return { champion: pickOne(rng, SHOP.champions.roll), chroma: pickOne(rng, BOT_LOOKS.champion.chromas), colors: "primary" };
 }
