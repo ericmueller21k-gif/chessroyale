@@ -98,8 +98,8 @@ writing any game text, Handbook, legal page or line a player sees.
     to specs; a shared foundation (package.json, the lockfile, the Playwright config, `packages/core/src/index.ts`, the runner, the
     protocol, the board, …) or a path it doesn't know runs the whole suite, and so does the `full-e2e` label. Every `packages/core/src` module but
     `index.ts` (new ones too, Nov 10), `e2e/helpers.ts`, a few server modules and shared app modules are traced instead (Nov 1; Nov 6, #530): the specs of whatever uses what the diff changes; a new file `areas.json` doesn't place fails `check`. Every push to
-    `main` runs the whole suite, both projects, on 15 runners since Nov 9 (on 10, about 28 minutes: measured Nov 6, the slowest shard's
-    tests 26 and a minute of setup, plus any wait for runners), one run at a time (a newer push
+    `main` runs the whole suite, both projects, on 20 runners since Dec 28 (on 15 the slowest took about 37 minutes, plus any
+    wait for runners), one run at a time (a newer push
     waiting replaces an older one; the next run covers both). `docs/areas/ops.md`, "CI e2e". A new boss (or any new
     area) adds its paths and spec to `e2e/areas.json`, or its PRs keep running everything. CI retries a failed test
     once, for its trace; on main a test that passed only on the retry turns the run red (Nov 10), so a flake is fixed
