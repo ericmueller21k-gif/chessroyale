@@ -54,6 +54,7 @@ async function accountCard(page: Page, row: "Password" | "Email", card: string) 
   await expect(page.locator(".fd-settings[data-settled]")).toBeAttached({ timeout: 15_000 });
   await page.locator(".settings-row > button").nth(row === "Password" ? 0 : 1).click();
   await expect(page.locator(card)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
 }
 
 measureScreens([
