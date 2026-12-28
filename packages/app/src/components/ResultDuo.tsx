@@ -1,14 +1,19 @@
-import { useEffect, useState } from "preact/hooks";
-import { KING_ATTACK } from "@chessroyale/chess";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { KING_ATTACK, kingAttackHits } from "@chessroyale/chess";
+import { FINISHER } from "@chessroyale/core";
 import type { GameView } from "../game.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { bodyHeight, soleRows } from "../characters/body.ts";
 import { bossKitOf, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
+import { championPicked, isChampionIn } from "../champion-on.ts";
+import { reducedMotion } from "../crate-open/CrateOpenStage.tsx";
+import { laidDown, takeFinisher } from "../finisher.ts";
 import { pawnLook } from "../looks.ts";
-import { BossCharacter, bossStage, restsIn, resultFigures } from "./BossCharacter.tsx";
+import { BossCharacter, beatSeen, bossStage, restsIn, resultFigures } from "./BossCharacter.tsx";
 import { YourPawn } from "./BossDock.tsx";
 import { SpriteAnim } from "./BossEffect.tsx";
+import { Finisher } from "./Finisher.tsx";
 import { pxOf, usePhoneRoom } from "./phone-room.ts";
 
 /**
@@ -22,6 +27,9 @@ import { pxOf, usePhoneRoom } from "./phone-room.ts";
  * stands, from his landing to his laugh (KING_ATTACK.landAt to leaveAt: he's already here, so no drop-in and no leap off), his
  * usual figure hidden meanwhile; your pawn jolts back and flashes at each lash (the king's jolt and flash at a mate, in CSS). Then
  * his usual figure again (his victory). A win: his defeat as before. A draw: both stand.
+ *
+ * Boss alone, your champion comes too (`finisher`; Finisher.tsx, Eric, Dec 28), on a layer of his own: a win holds the boss standing until
+ * his third hit; a loss leaves your pawn knocked over until he helps it up. Without him (his file or his pictures late), both are as above.
  */
 
 /** When the attack starts after the screen shows (ms): a beat to take in the screen first. */
@@ -29,10 +37,38 @@ const ATTACK_DELAY_MS = 250;
 /** How long it plays here: from his landing to his laugh's end. */
 export const RESULT_ATTACK_MS = KING_ATTACK.leaveAt - KING_ATTACK.landAt;
 
+/** When his last lash's jolt is over (the pawn's, styles.css `rd-knock`: 170 ms each). */
+const LASHED_MS = kingAttackHits().at(-1)! + 170 - KING_ATTACK.landAt;
+
+/** The page's side kept free of your pawn as it lies (px). */
+const LAID_EDGE_PX = 8;
+/** Your pawn's own drawing in its art box (a pawn on a square: end-screen.css), as shares of the box. */
+const PAWN_IN_BOX = { left: 0.228, right: 0.772, top: 0.183, bottom: 0.894 };
+/** Where your pawn goes as it's knocked over (`fin-down`, finisher.css), from what it wears now. */
+function layDown(el: HTMLElement) {
+  // (Its jolts are over, and the last one's end would hold its place.)
+  el.style.animation = "none";
+  const box = el.getBoundingClientRect();
+  const art = el.querySelector(".you-pawn-hop")!.getBoundingClientRect();
+  const z = box.width / el.offsetWidth || 1;
+  // (Its items by their outlines: the shine rolling across one is drawn past its edges.)
+  const parts = [...el.querySelectorAll(".avatar svg [stroke]")].filter((g) => !g.closest("defs, clipPath, .item-shine")).map((g) => g.getBoundingClientRect()).filter((r) => r.width);
+  const [px, py] = [box.left + box.width / 2, box.bottom];
+  const drawn = {
+    left: (Math.min(art.left + art.width * PAWN_IN_BOX.left, ...parts.map((r) => r.left)) - px) / z,
+    right: (Math.max(art.left + art.width * PAWN_IN_BOX.right, ...parts.map((r) => r.right)) - px) / z,
+    top: (Math.min(art.top + art.height * PAWN_IN_BOX.top, ...parts.map((r) => r.top)) - py) / z,
+    bottom: (art.top + art.height * PAWN_IN_BOX.bottom - py) / z,
+  };
+  el.style.transformOrigin = `calc(50% + ${drawn.right.toFixed(1)}px) calc(100% + ${drawn.bottom.toFixed(1)}px)`;
+  if (parts.length) el.style.setProperty("--fin-pace", "linear");
+  el.style.setProperty("--fin-slide", `${laidDown(drawn, (document.documentElement.clientWidth - LAID_EDGE_PX - px) / z).toFixed(1)}px`);
+}
+
 /** His body and the rows under his feet are never drawn less tall than this on a phone (px; Dec 6, a 640 px tall window's). */
 const MIN_BODY_PX = 54;
 
-export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; result: "crowd" | "boss" | "draw"; hopAt?: number }) {
+export function ResultDuo({ match, result, hopAt = 0, finisher = false }: { match: GameView; result: "crowd" | "boss" | "draw"; hopAt?: number; /** This page may have your champion's finisher. */ finisher?: boolean }) {
   const boss = match.boss!;
   // (The kit of the form he's in: the Hidden Boss's child has no attack, so none on his loss screen.)
   const kit = bossKitOf(boss);
@@ -56,6 +92,25 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   const reads = mirrored && !!ka?.ch.reads?.length;
   const ch = ka ? (reads ? turned(ka.ch) : ka.ch) : undefined;
   const attacking = stage === "on" && !!ka && !!ch;
+  // (Your champion's finisher, decided as the page first draws: `fallen`, the boss fell on the board already, so he isn't stood up again.)
+  const [fin, setFin] = useState(() =>
+    finisher && kit && result !== "draw" && takeFinisher(match) && isChampionIn(championPicked()) ? { kind: result === "boss" ? ("loss" as const) : beatSeen("over:crowd") ? ("fallen" as const) : ("win" as const), still: reducedMotion() } : null,
+  );
+  const [stands, setStands] = useState(fin?.kind === "win");
+  const [jolt, setJolt] = useState("");
+  const [down, setDown] = useState(false);
+  const pawn = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ka || fin?.kind !== "loss" || fin.still) return;
+    const t = setTimeout(() => (layDown(pawn.current!), setDown(true)), Math.max(0, at + LASHED_MS - Date.now()));
+    return () => clearTimeout(t);
+  }, [fin]);
+  const finished = () => {
+    setFin(null);
+    setStands(false);
+    setDown(false);
+    setJolt("");
+  };
   // (The pawn's jolts, by CSS, from the first lash: its delay from its first drawing, decided once, so a redraw never moves it.)
   const [lashIn] = useState(() => at + (KING_ATTACK.lashAt - KING_ATTACK.landAt) - Date.now());
   // (How far right of his feet he's drawn in any figure this result shows him in, his frame's px: the row's gap keeps 16 px from it to
@@ -102,13 +157,14 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
         ref={row}
         class={`results-duo rd-is-${result}${attacking ? " rd-attacking" : ""}`}
         data-attack={ka ? stage : undefined}
+        data-jolt={jolt || undefined}
         style={{ "--rd-below": below, "--rd-reach": reach, "--rd-l": Math.max(back, hitBack), "--rd-bh": body, "--rd-sole": sole }}
       >
         {/* (`--rd-below`: his frame's rows under his feet, which hang under his box; the end screen keeps room for them under the row.) */}
         {/* (`--rd-top`: the first drawn row of his idle in his frame: the end screen's box starts at his head, not at the frame's empty top,
             Nov 25. His frame stays anchored at his feet.) */}
         <div class="rd-boss" style={{ "--rd-top": top }}>
-          <BossCharacter match={match} place="results" />
+          <BossCharacter match={match} place="results" stands={stands} />
           {attacking && (
             <span
               class={`rd-attack${mirrored && !reads ? " flip" : ""}`}
@@ -120,11 +176,27 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
           )}
         </div>
         <div class="rd-you">
-          <div class={`rd-pawn${ka && stage !== "done" ? " rd-hit" : ""}`} style={ka && stage !== "done" ? { animationDelay: `${Math.round(lashIn)}ms` } : undefined}>
+          <div ref={pawn} class={`rd-pawn${ka && stage !== "done" ? " rd-hit" : ""}${down ? " fin-down" : ""}`} style={ka && stage !== "done" ? { animationDelay: `${Math.round(lashIn)}ms` } : undefined}>
             <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt} />
           </div>
         </div>
       </div>
+      {fin && (
+        <Finisher
+          kind={fin.kind}
+          still={fin.still}
+          side={boss.crowdSide}
+          startAt={ka ? at + RESULT_ATTACK_MS + FINISHER.lossAt : at - ATTACK_DELAY_MS + FINISHER.winAt}
+          body={body}
+          onLand={() => setJolt("land")}
+          onHit={(i, last) => {
+            setJolt(`hit${i}`);
+            if (last) setStands(false);
+          }}
+          onUp={() => setDown(false)}
+          onDone={finished}
+        />
+      )}
     </div>
   );
 }

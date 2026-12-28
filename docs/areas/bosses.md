@@ -1265,6 +1265,10 @@ top part is left and the review right. "Est. rating" counts only your moves made
 Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
 ("Boss alone: Cancel keeps playing...", the result page's checks).
 
+- **Your champion's finisher (Dec 28):** alone against one boss (the town's and the dungeon's fights too), he drops in on a layer of his own
+  (`components/Finisher.tsx`): three hits on a win, a hand up for your pawn on a loss. His frames and times are `finisher.ts`'s, the numbers
+  `FINISHER`; `ResultDuo` holds the boss up until the third hit. It plays once, on the page the battle was fought on. `&finisher` on a
+  boss end scene shows it. [2026-12-28-champion-finisher.md](../decisions/2026-12-28-champion-finisher.md). Tests: `e2e/finisher.spec.ts`.
 - **On a phone (Dec 24):** Play again is on the screen with two quest rows, whose room is kept from the start. First the gaps, the coin
   strip and the quest rows get smaller (end-screen.css, by the window's height). Then the boss and your pawn, together, give up only the
   px still missing: `components/phone-room.ts` measures them and `ResultDuo` sets `--rd-kh`. At 650 px tall or less it's Home that has to
