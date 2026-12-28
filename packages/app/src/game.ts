@@ -537,6 +537,11 @@ export interface GameView {
 }
 
 /**
+ * The battle as the boss's screen shows it while he thinks, or null when it's shown as it is. His next move is held back until his moments
+ * have played, so everything drawn beside the board (the move list, his mood, the dock) reads this position and never gives it away.
+ */
+export const heldBoss = (phase: Phase): BossView | null => (phase.kind === "boss" && phase.thinking ? phase.boss : null);
+/**
  * Boss alone: you against a boss, nobody else (a raid of one). Its screens speak to you, never to a crowd: no pick
  * count, no place in a crowd of one, no crowd table.
  */

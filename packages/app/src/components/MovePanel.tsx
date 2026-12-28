@@ -2,7 +2,6 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal, memo } from "preact/compat";
 import { aloneFrame, bossAlone, cutLabel, roundLive, scoreDp, towerView, type BossView, type GameView } from "../game.ts";
-import { popOffHolding, sawSwapHolding } from "@chessroyale/chess";
 import { crossedOut } from "./Folio.tsx";
 import { battleStartPly, moverOf, rowNumber, newPlyCache, noteTurns, pieceOn, plyRows, timeShown, turnBook, turnMs, type Mover, type PieceType, type PlyCache, type PlyRow } from "../move-list.ts";
 import { camoHidden, seenFen } from "../camo.ts";
@@ -89,9 +88,6 @@ function shownRows(match: GameView, boss: BossView): { rows: Shown[]; opening: n
     const mover = moverOf(row, boss.crowdSide, start, boss.kingMoves ?? []);
     rows.push({ row, mover, piece, captured, ms: match.scripted ? null : turnMs(book, row.ply), picks: mover === "crowd" || mover === "king" ? (book.picks.get(row.ply) ?? null) : null, ...(mover === "boss" && sideOf(boss) ? { by: plyMoverOf(boss, row.ply) } : {}) });
   }
-  // (Dash's pop-off and Sawyer's Saw Swap, while he thinks for the move he's about to play: that move isn't on the board yet, so not in
-  // the list.)
-  if (match.phase.kind === "boss" && match.phase.thinking && (popOffHolding(boss) || sawSwapHolding(boss)) && rows.at(-1)?.mover === "boss") rows.pop();
   return { rows, opening: start };
 }
 

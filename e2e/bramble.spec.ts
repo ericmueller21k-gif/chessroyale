@@ -34,6 +34,8 @@ type Seen = {
   pieces: string[];
   /** The faintest row of the move list but the newest. */
   rows: number;
+  /** He's thinking, and the move list's newest row is a move of his. */
+  early: boolean;
 };
 const watch = (page: Page) =>
   recordFrames<Seen>(
@@ -55,6 +57,7 @@ const watch = (page: Page) =>
         banner: [...document.querySelectorAll(".fight-banner")].some((e) => /HONEYCOMB!/.test(e.textContent ?? "")),
         pieces: [...document.querySelectorAll(".hb-board piece[data-square]:not(.fading)")].map((e) => e.getAttribute("data-square")!),
         rows: Math.min(1, ...[...document.querySelectorAll(".mv-row")].slice(0, -1).map((e) => Number(getComputedStyle(e).opacity))),
+        early: !!(window as any).match?.phase?.thinking && !!document.querySelector(".mv-list > .mv-row:last-child.mv-boss"),
       };
     },
     { max: 9000 },
@@ -223,6 +226,9 @@ test("Bramble's catch: the net, the lump, the wild bear eating your knight, hims
   expect(rec.at(-1)!.comb, "the comb went into the net").toEqual([]);
   // (The list is mounted anew at every turn: only its new row may fade in, Dec 28.)
   expect(Math.min(...rec.map((s) => s.rows)), "the move list never blinks").toBe(1);
+  // (His move's row comes in with his move, however soon he had it: 2026-12-28-held-move.md.)
+  expect(rec.slice(net, calm).some((s) => s.early), "his move isn't in the list while he hunts").toBe(false);
+  await expect(page.locator(".mv-list > .mv-row").last()).toHaveClass(/mv-boss/);
   const history = await page.evaluate(() => (window as any).match.phase.board.history as string[]);
   expect(history, "your move, then his").toHaveLength(2);
   expect(errors).toEqual([]);
