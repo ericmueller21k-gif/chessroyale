@@ -46,6 +46,7 @@ Use these words everywhere, so the same thing always has the same name.
 | move | jugada |
 | power-up | potenciador |
 | power, ultimate, rage | poder, definitiva, furia |
+| honey, the Honeycomb (Bramble) | miel, el panal |
 | clock, time control | reloj, ritmo |
 | Bullet, Blitz, Rapid | Bullet, Blitz, Rapid on buttons ("Rápidas" is too wide there) |
 | premove | premove (what Spanish-speaking online players say) |
@@ -81,6 +82,7 @@ Use these words everywhere, so the same thing always has the same name.
 | purity, shiny | pureza ("puro 85%" in tight rows), brillante |
 | locker, inventory | armario, inventario |
 | ride, outfit, skin, rider | montura, traje, skin, jinete |
+| starter item (a welcome or tutorial item) | objeto inicial (on the forge's small tiles) |
 | top-spin item, Transcendent spin | objeto del giro Trascendente, giro Trascendente |
 | trade (to swap items) | intercambiar, intercambio |
 | tradeable, not tradeable (tags) | transferible, intransferible |

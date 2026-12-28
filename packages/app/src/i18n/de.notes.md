@@ -93,6 +93,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | your balance, left after | Guthaben, Rest | |
 | trade, tradeable | Tausch, tauschbar | |
 | refund, return, chargeback | Erstattung, Rückgabe, Rückbuchung | Legal words: keep them apart. |
+| starter item (a welcome or tutorial item) | Starter-Item | On the forge's small tiles; elsewhere "Willkommens- und Tutorial-Items". |
 | **Boss battles, the tower and the town** | | |
 | floor, run, climb | Etage, Run, Aufstieg | |
 | ticket, extra life | Ticket, Extraleben | |
@@ -103,6 +104,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | frozen, iced, dizzy, stunned | eingefroren, vereist, benommen, betäubt | |
 | Blizzard, Super Freeze | Blizzard, Superfrost | |
 | Funhouse, Big Top Tower | Spaßhaus, Zirkusturm | |
+| Honey, the Honeycomb (Bramble) | Honig, die Honigwabe | A piece in it is "sie" (die Figur): "Sie klebt im Honig." The dock at 320 px has room for about 20 letters. |
 | Roman candle, fireball | Römerlicht, Feuerball | |
 | Lights Out | Licht aus | |
 | carrots, turf | Möhren, Revier | |

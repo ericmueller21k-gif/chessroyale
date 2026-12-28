@@ -118,6 +118,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | top-spin item | предмет из высшего спина | |
 | purity, shiny | чистота, с блеском | "блестящий" is a brilliant move |
 | etching | гравировка | |
+| starter item (welcome, tutorial) | стартовый предмет | on the forge's small tiles |
 | forge (the shop) | кузница | the item is a "горн" |
 | Crate + Key Bundle | «Кейсы + ключи» | in a sentence, набор «Кейсы + ключи» |
 | refund / return (an item) | возврат денег / вернуть предмет | |
@@ -127,6 +128,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | ultimate | ульта | |
 | rage | ярость | |
 | Lights Out, Funhouse, Blizzard and the bosses' other powers | translated (Без света, Зал смеха, Вьюга, …) | they say what happens on the board |
+| honey, the Honeycomb (Bramble) | мёд, соты | |
 | move meter, move (Chandy's) | шкала приёма, приём | |
 | dizzy / frozen | оглушена / во льду | |
 | climb (the tower) | подъём | one run up; "забег" is the saved run |

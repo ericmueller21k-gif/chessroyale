@@ -88,6 +88,7 @@ in the fonts.
 | ride | monture | a rider with no boss = monture sans boss |
 | etching | gravure | |
 | not tradeable | lié à vous | "Non échangeable" ran wider than "Not tradeable" |
+| starter item (welcome, tutorial) | objet de départ | on the forge's small tiles |
 | forge | forge | |
 | trade | échange | |
 | purity | pureté | |
@@ -145,6 +146,7 @@ Second baroud, Fou de renfort, Cavalier du retour, Boule de cristal, Tour de ré
 | strike, Last Stand | Frappe, Baroud |
 | ultimate, rage | ultime, rage |
 | Funhouse, Big Top Tower, toy block | Foire, Tour chapiteau, cube |
+| honey, the Honeycomb | miel, le Rayon de miel |
 | PIE!, Splat | TARTE !, Paf ! |
 | Big Bounce | Grand bond |
 | freeze, thaw, Super Freeze | gel, dégel, Super gel |

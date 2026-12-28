@@ -122,6 +122,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | HunChess gold and black | ouro e preto HunChess | |
 | Head, Face, Ride, Outfit (the locker's tabs) | Cabeça, Rosto, Montaria, Roupa | |
 | etching / forge (verb) / blacksmith | gravura / forjar / ferreiro | |
+| starter item (welcome, tutorial) | item inicial | on the forge's small tiles |
 | coin boost / crate bonus | boost de moedas / bônus de caixas | |
 | refund / return (an item) / chargeback | reembolso / devolução / contestação | the first mention adds "(chargeback)" |
 | odds | chances | |
@@ -140,6 +141,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | charred / burnt | em brasa / em cinzas | both work for any piece |
 | Blizzard, Super Freeze | Nevasca, Supergelo | |
 | Funhouse, Big Top Tower | Casa Maluca, Torre do Circo | |
+| Honey, the Honeycomb (Bramble) | mel, o Favo de Mel | |
 | Lights Out | Apagão | |
 | Board Saw, saw cut, Saw Swap | Serra Geral, corte da serra, Inversão | |
 | Mammoth Slam, Tusks | Pancada Mamute, Presas | |
