@@ -47,6 +47,9 @@ function lasts(board: { fen: string; history: string[] | null }, mv: string): bo
   return !c.isGameOver() && !seen.has(key(c));
 }
 
+/** The boss's replies, his checks first: they're what leaves the king alone to move, so a move that won't do is found out at once. */
+const replies = (c: Chess) => c.moves({ verbose: true }).sort((a, b) => Number(b.san.includes("+")) - Number(a.san.includes("+")));
+
 /**
  * Whether the freeze can come as the crowd's next turn begins, whatever the boss answers `mv` with: after every reply the crowd
  * has a piece the freeze may take (ginger.ts `chooseFreeze`: never the king, never a piece without a move). Checked by every
@@ -55,10 +58,24 @@ function lasts(board: { fen: string; history: string[] | null }, mv: string): bo
 function freezeCanCome(fen: string, mv: string): boolean {
   const c = new Chess(fen);
   c.move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] ?? "q" });
-  return c.moves({ verbose: true }).every((r) => {
+  return replies(c).every((r) => {
     const n = new Chess(c.fen());
     n.move(r.lan);
     return n.isGameOver() || chooseFreeze(n.fen(), n.turn(), 0, 0) !== null;
+  });
+}
+
+/**
+ * The same a turn earlier: whatever the boss answers `mv` with, the crowd's next turn has a move after which the freeze can come. Without
+ * it the boss could leave the crowd in check with three moves, none of which would do (CI, Dec 24 and 25).
+ */
+function freezeCanComeInTwo(fen: string, mv: string): boolean {
+  const c = new Chess(fen);
+  c.move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] ?? "q" });
+  return replies(c).every((r) => {
+    const n = new Chess(c.fen());
+    n.move(r.lan);
+    return n.isGameOver() || n.moves({ verbose: true }).some((m) => freezeCanCome(n.fen(), m.lan));
   });
 }
 
@@ -265,7 +282,8 @@ test("the gingerbread man (Freeze): the rage warning, the blizzard (one random p
   await expect(page.locator(".power-board .pw-ice")).toHaveCount(0);
   expect(p5.paused).toBe(true);
   expect(p5.ultAt).not.toBeNull();
-  await playBest(page);
+  // (A move that leaves the next one a choice after which the freeze can come: see there.)
+  await playBest(page, false, freezeCanComeInTwo);
   // Over as the next turn begins: the meter has emptied and fills again (it's not gone). The turn after the blizzard is quiet: no freeze.
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   const p6 = await powers(page);
