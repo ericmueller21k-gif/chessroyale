@@ -1,6 +1,6 @@
 /**
  * Wearing a champion you own (Eric, Dec 21; docs/areas/shop.md, "Champions"): the colors to pick from, used by the Shop's preview and the
- * locker, and the locker's Champions tab. What's worn is on your account (wear.ts) and only you see it.
+ * locker, and the locker's Champions tab. What's worn is on your account (wear.ts); in a boss battle only you see it, and a 1 v 1's opponent does as you win.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CHROMAS, championTradeable, ownsChampion, type ChampionColors, type ChampionCopy, type ChampionWorn, type ChromaId } from "@chessroyale/core";

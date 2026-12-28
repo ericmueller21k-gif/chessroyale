@@ -14,6 +14,7 @@ import {
   rollBonus,
   rollCrate,
   rollCrateEtching,
+  type ChampionWorn,
   type CrateDef,
   type CrateRoll,
   type EtchTier,
@@ -27,6 +28,7 @@ import {
   SERVER_LINES,
 } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
+import { WORN_CHAMPION, championWorn } from "./champions-schema.ts";
 import { CLAUS_OP, orElse, profileOps, stockRows, wearRows } from "./reads.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { coinsGivenAt } from "./testers.ts";
@@ -242,6 +244,31 @@ export async function wornLook(sql: Sql | null, userId: string | undefined, admi
       console.log(`wornLook: ${userId}'s look couldn't be read (${String(e)})`);
       return undefined;
     });
+}
+
+/**
+ * What one player wears into a 1 v 1 (ranked.ts): their look as `looksOf` reads it and their champion (Dec 28), in the same one statement, so
+ * PLAY asks the database no more than before he was shown. A read that fails: neither.
+ */
+export async function wornInDuel(sql: Sql, userId: string): Promise<{ look: ItemLook; champion: ChampionWorn | null }> {
+  // (The champion's row under the item's columns: his id, his coloring and his chroma where the item's def and two colors are.)
+  const rows = await sql
+    .all<{ slot: WornSlot | "champion" } & Omit<ItemInstance, "id">>(
+      `SELECT e.slot, i.def, i.color, i.color2, i.blemish, i.seed FROM equipped_items e JOIN items i ON i.id = e.item_id AND i.user_id = e.user_id WHERE e.user_id = ?1
+       UNION ALL SELECT 'champion', o.champion, o.colors, o.chroma, 0, 0 ${WORN_CHAMPION} AND o.user_id = ?1`,
+      userId,
+    )
+    .catch((e: unknown) => {
+      console.log(`wornInDuel: ${userId}'s look couldn't be read (${String(e)})`);
+      return [];
+    });
+  const look: ItemLook = {};
+  let champion: ChampionWorn | null = null;
+  for (const r of rows) {
+    if (r.slot === "champion") champion = championWorn({ champion: r.def, colors: r.color, chroma: r.color2 ?? null });
+    else if (itemDef(r.def)?.slot === r.slot) look[r.slot] = { def: r.def, color: r.color, blemish: r.blemish, seed: r.seed, ...(r.color2 ? { color2: r.color2 } : {}) };
+  }
+  return { look, champion };
 }
 
 /**

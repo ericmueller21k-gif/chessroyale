@@ -31,7 +31,7 @@
  * in is refused the same way, whoever asks; the check routes and the heartbeat work as ever.
  */
 
-import { CRATES, JUDGE_REPLAY, RANKED_1V1, residentCountry, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
+import { BOT_LOOKS, CRATES, JUDGE_REPLAY, RANKED_1V1, championAsset, residentCountry, rollChampion, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
 import { cleanName, createSession, d1Sql, ensureSchema, getUser, sessionEnded, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { adminSession, type AdminEnv } from "./admin.ts";
@@ -42,7 +42,7 @@ import { JUDGE_BODY_MAX, residentDeep, residentHuman, residentJudging, residents
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { RESIDENTS_PAUSED, residentsPaused, residentsPlay, residentsRefused } from "./kill-switches.ts";
 import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host-plan.ts";
-import { applyOp, keyFor, leg, ledgerAccount } from "./ledger.ts";
+import { applyOp, cond, keyFor, leg, ledgerAccount } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
 import { replayList, replayQueue, replayVerdict } from "./judge-replays.ts";
 import { claimIfFree } from "./names.ts";
@@ -274,6 +274,36 @@ export async function seedLocker(sql: Sql, userId: string, now: number, rng: Rng
 }
 
 /**
+ * A practice player's champion, picked once and stored with its account, like its items (Dec 28): the God King or one rolled as the shop rolls,
+ * at BOT_LOOKS.champion's shares. Owned and worn as anyone's (`champions`, `champion_on`), through one ledger op, `resident-champion:<ledger id>`,
+ * its copy never tradeable; read as anyone's. Asked at every sign-in, so an account made before this gets its own at its next one: D1 `meta`,
+ * `resident-champion:<id>`, says it's been picked (the God King leaves no other row), written in the same batch.
+ */
+export async function seedChampion(sql: Sql, userId: string, now: number, rng: Rng = openingRng()): Promise<void> {
+  const key = `resident-champion:${userId}`;
+  if (await sql.first("SELECT value FROM meta WHERE key = ?", key)) return;
+  const odds = BOT_LOOKS.champion;
+  const got = rng() < odds.godKing ? null : rollChampion(rng, []);
+  if (!got) return void (await sql.run("INSERT INTO meta (key, value) VALUES (?, 'god-king') ON CONFLICT (key) DO NOTHING", key));
+  const chroma = rng() < odds.ownLook ? null : got.chroma;
+  const colors = rng() < odds.secondary ? "secondary" : "primary";
+  const me = await ledgerAccount(sql, userId);
+  if (!me) return;
+  await applyOp(sql, me, {
+    id: keyFor((a) => `resident-champion:${a}`, me),
+    reason: "resident champion",
+    now,
+    // (Two sign-ins at once: the first pick stands, the God King too.)
+    when: cond("NOT EXISTS (SELECT 1 FROM meta WHERE key = ?)", key),
+    legs: [leg.champion(userId, { ...got, noTrade: true }, now)],
+    also: (ours) => [
+      stmt(`INSERT INTO champion_on (user_id, champion, chroma, colors) SELECT ?, ?, ?, ? WHERE ${ours.sql} ON CONFLICT (user_id) DO NOTHING`, userId, got.champion, chroma, colors, ...ours.params),
+      stmt(`INSERT INTO meta (key, value) SELECT ?, ? WHERE ${ours.sql} ON CONFLICT (key) DO NOTHING`, key, championAsset(got), ...ours.params),
+    ],
+  });
+}
+
+/**
  * Makes the named resident, or finds it. Refused for a name with no usable address, one the name filter refuses, or an address a
  * non-resident account has. A new one gets `look` (its pawn color and icon, as PATCH /api/me checks them) and its seeded items.
  */
@@ -492,6 +522,7 @@ export async function handleResidents(
   const r = await residentAccount(sql, body?.name, body?.look, now, opts.rng);
   if ("error" in r) return json({ message: r.error }, r.status);
   await residentLabel(sql, r.user.id, body?.label, body?.before, now);
+  await seedChampion(sql, r.user.id, now, opts.rng);
   // (Its 1 v 1 flag's country, once: its own (core's residentCountry, from its name, as the program's profile is), saved before the
   // program's first GET /api/me, so the first-seen guess never gives every resident the residents' host's country. A player in fair
   // play's silent pool meets mostly residents, and one flag on nearly every opponent would tell them so. The review of #1290, M1.)

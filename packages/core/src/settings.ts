@@ -4735,6 +4735,12 @@ export const BOT_LOOKS = {
    * never passes for a lucky roll (Dec 5; was 55 to 88, when that read as lightly blotched).
    */
   purity: [55, 79.9],
+  /**
+   * A practice player's champion, picked once and stored with its account (Dec 28; server residents.ts `seedChampion`): the God King this
+   * share of the time, else one rolled as the shop rolls (its champions on sale, its color odds), worn in his own look (`ownLook`) instead of
+   * the color rolled, and in the look's secondary colors (`secondary`), these shares of the time.
+   */
+  champion: { godKing: 0.5, ownLook: 0.25, secondary: 0.25 },
 } as const;
 
 /**
@@ -7440,6 +7446,25 @@ export const FINISHER = {
    */
   least: 1,
   most: 1.39,
+  /**
+   * A ranked 1 v 1's final board (docs/decisions/2026-12-28-finisher-1v1.md): the winner's champion and the losing king. `phoneAt`,
+   * `pageAt`: after the game ends on a phone's board, and after the end page shows on a computer. Sizes in squares: `squares`, his body's
+   * box; `apart`, from his feet to the middle of the king; `ground`, how far over the foot of a square figures stand.
+   */
+  board: {
+    phoneAt: 250,
+    pageAt: 500,
+    squares: 1.55,
+    apart: 1,
+    ground: 0.07,
+    /** The king's fall on the third hit, and how long each hit before it pushes him. */
+    tipMs: 420,
+    joltMs: 240,
+    /** On a phone, a tap this soon after the end is the last move's own, so it doesn't skip him. */
+    tapAfterMs: 300,
+    /** A phone's end page opens this long after the end whatever becomes of him (his part, begun as late as `lateMs`, is over by then). */
+    mostMs: 6000,
+  },
 } as const;
 
 /**

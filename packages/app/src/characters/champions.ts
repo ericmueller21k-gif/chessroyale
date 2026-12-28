@@ -51,6 +51,8 @@ export function addChampion(c: Champion, voice: Pick<ChampionVoice, "lines" | "p
   return c;
 }
 
+/** Any champion whose file is in. */
+export const championHere = (id: ChampionId): Champion | undefined => IN.get(id);
 export const championOn = (): Champion => IN.get(championId()) ?? godKing;
 
 /**

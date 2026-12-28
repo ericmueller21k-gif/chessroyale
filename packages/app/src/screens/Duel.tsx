@@ -5,7 +5,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
-import { RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
+import { FINISHER, RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
 import { useRedrawOn } from "../hooks.ts";
@@ -19,11 +19,13 @@ import { Fit, useFitLines } from "../components/Fit.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
+import { BoardFinisher } from "../components/BoardFinisher.tsx";
 import { DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { SearchPuzzle, ShowPuzzles, usePuzzles } from "../components/SearchPuzzle.tsx";
 import { clockAt, controlShown, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
+import { boardFree, useDuelChampions, useFinisher, useHold, type FinisherWho } from "../duel-finisher.ts";
 import { account, fetchProfile } from "../account.ts";
 import { duelExit, ranked1v1Rank, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -418,6 +420,7 @@ export function DuelFront({
   const first = session?.snapshot();
   const live = first ? !first.end && !first.gone : queue!.state.kind === "searching";
   const now = useSession(src, live, session ? 100 : 500);
+  useDuelChampions(first);
   // ("Keep waiting" is the queue's: it holds while you browse and come back. This redraws for it.)
   const [, redraw] = useState(0);
   // (PLAY's search was on this stage, with its puzzles or without: its versus moment keeps that frame, so the pawns stay put as the
@@ -586,8 +589,14 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
   // (A played ranked game ends on its own page, below; any other ends with its result over the board.)
-  const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted";
-  const cardOver = over && !!snap.end && !endPage;
+  // (The winner's champion finishes the losing king first, Dec 28, duel-finisher.ts: on a phone here, the board held for him until he's done or
+  // a tap; on a computer on the end page's board, which is there at once.)
+  const who = useFinisher(snap, () => computer || boardFree(session.chat));
+  const onPhone = useRef<boolean | null>(null);
+  if (who) onPhone.current ??= !computer;
+  const { held, done } = useHold(!!who && !!onPhone.current && !computer, session.chat);
+  const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted" && !held;
+  const cardOver = over && !!snap.end && !endPage && !held;
   const board = (
     <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
@@ -626,11 +635,12 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
         />
       )}
       {layer}
+      {held && <BoardFinisher who={who!} fen={snap.fen} orientation={orientation} after={FINISHER.board.phoneAt} onDone={done} onFail={done} />}
     </Board>
   );
   // (A ranked game that was played (not aborted): its own end page, as the boss battles' (Eric, Nov 20), its move-by-move below.)
   if (endPage)
-    return <DuelEndPage session={session} snap={snap} people={people} computer={computer} wide={wide} title={clockLine} exit={exit} onHome={onHome} onAgain={onAgain} home={home} />;
+    return <DuelEndPage finisher={onPhone.current === false ? who : null} session={session} snap={snap} people={people} computer={computer} wide={wide} title={clockLine} exit={exit} onHome={onHome} onAgain={onAgain} home={home} />;
   const chat = session.chat && session.chat.enabled && (
     <div class="lchat dv-chat" data-tut="duel-chat">
       <ChatPanel people={people} chat={session.chat} variant={computer ? "side" : "full"} />
@@ -688,7 +698,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
     );
   }
   return (
-    <div class={`screen game duel-screen${over ? " over" : ""}`}>
+    <div class={`screen game duel-screen${over ? " over" : ""}${held ? " dv-holding" : ""}`}>
       <div class="hud-row">
         <div class="hud dv-title">
           <h1>{modeName(snap)}</h1>
@@ -709,7 +719,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
         {/* (Once it's over (an aborted game, a bot's or the town's) both stay, the line empty and Offer a draw greyed: the result is over the
             board, Dec 17.) */}
         <p data-tut="duel-status" class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
-          {status ?? " "}
+          {held ? resultReason(snap.end!, you, theirName, snap.left, snap.outcome, !!snap.event) : (status ?? " ")}
         </p>
         <div class="dv-draw-slot">
           {!over && snap.drawOffer === them ? (
@@ -741,7 +751,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
  * over the board): "Victory!" / "Defeat" / t("duel.aDraw") and why, then RP EARNED (or RP LOST) counting up and lobbing into the division's bar,
  * then XP EARNED and its bar, the coin strip, the quests, Play again and Home; the game's moves under it (GameSteps).
  */
-function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHome, onAgain, home }: { session: DuelSession; snap: DuelSnapshot; people: ChatPeople; computer: boolean; wide: boolean; title: string | null; exit: MatchExit | null; onHome: () => void; onAgain: () => void; home: string }) {
+function DuelEndPage({ finisher, session, snap, people, computer, wide, title, exit, onHome, onAgain, home }: { finisher: FinisherWho | null; session: DuelSession; snap: DuelSnapshot; people: ChatPeople; computer: boolean; wide: boolean; title: string | null; exit: MatchExit | null; onHome: () => void; onAgain: () => void; home: string }) {
   const end = snap.end!;
   const you = snap.you;
   const them = other(you);
@@ -753,6 +763,14 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
   // (An unranked game moved nothing: your rank as the game began is your rank as it stands.)
   const now = o?.unranked ? yourRankShown(snap.players[you].rank) : ranked1v1Rank();
   const steps = useSteps(snap.moves);
+  // (He plays once, on the final position as the page opens: a step back stands the king up and ends it for good, and so does a window made
+  // another layout's size.)
+  const layout = `${computer}${wide}`;
+  const [born] = useState(layout);
+  const [off, setOff] = useState(false);
+  const finishing = !off && finisher && steps.at === steps.last && layout === born;
+  useEffect(() => void (finisher && !finishing && setOff(true)), [finishing]);
+  const layer = finishing && <BoardFinisher who={finisher} fen={snap.fen} orientation={you === "w" ? "white" : "black"} after={FINISHER.board.pageAt} onFail={() => setOff(true)} />;
   // (The strips on a computer (Dec 17, F17): each player's rank once the result has landed, never the one from the game's start beside the
   // panel's new one. Yours from your outcome; theirs from their profile.)
   const ranked = !snap.town && !snap.bot;
@@ -816,7 +834,11 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
         class=" over dv-ended"
         exit={exit}
         top={<DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
-        board={<Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false} />}
+        board={
+          <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false}>
+            {layer}
+          </Board>
+        }
         bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
       />
@@ -838,7 +860,9 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
         <div class="board-area">
           <DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
           <div class="board-row">
-            <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false} />
+            <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false}>
+              {layer}
+            </Board>
           </div>
           <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />
         </div>
@@ -1001,6 +1025,9 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
   const first = session.snapshot();
   const now = useSession(session, !first.end && !first.gone, 100);
   const snap = session.snapshot();
+  useDuelChampions(snap);
+  const who = useFinisher(snap);
+  const [off, setOff] = useState(false);
   const toMove: Color = snap.moves.length % 2 === 0 ? "w" : "b";
   const over = !!snap.end || snap.phase === "over";
   const control = snap.control ? duelControl(snap.control) : null;
@@ -1030,7 +1057,9 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
       <div class="board-area">
         {strip("b")}
         <div class="board-row">
-          <Board fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false} />
+          <Board fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false}>
+            {who && !off && <BoardFinisher who={who} fen={snap.fen} orientation="white" after={FINISHER.board.pageAt} onFail={() => setOff(true)} />}
+          </Board>
         </div>
         {strip("w")}
       </div>

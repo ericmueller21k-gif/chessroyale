@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { TRACKERS, WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor, type WornEtching } from "@chessroyale/core";
+import { TRACKERS, WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor, type ChampionWorn, type WornEtching } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, flagsOf, type Sql } from "./accounts.ts";
+import { championsWornBy } from "./champions-schema.ts";
 import { openLobbyCode } from "./codes.ts";
 import { BOARD_STUCK, NO_ANSWER, STEP_FAILED, applyResult, boardOrder, entriesOf, eventRow, finishEvent, gamesOf, logEvent, openGames, pairable, planRound, playersOf, pointsOf, startRound, type EventRow, type GameReport } from "./events.ts";
 import { isPaused } from "./kill-switches.ts";
@@ -166,11 +167,14 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
   // (Scoresheets, part 3, Dec 17: each player's worn crate etchings, for the pop and the tap view; only once the switch is on (an admin's
   // while it's off is left out here: the Cup reads no one's admin rights). A read that fails: none.)
   const worn = TRACKERS.enabled ? await wornEtchingsOf(sql, [...people.keys()]).catch(() => new Map<string, WornEtching[]>()) : new Map<string, WornEtching[]>();
+  // (The champion each wears, for the final board, Dec 28. A read that fails: the God King.)
+  const champions = await championsWornBy(sql, [...people.keys()]).catch(() => new Map<string, ChampionWorn>());
   const view = (uid: string): DuelPlayerView => {
     const p = people.get(uid);
     const flag = flags.get(uid);
     const etchings = worn.get(uid);
-    return { uid, name: p?.name ?? "Player", look: p?.look ?? null, rank: p!.rank, ...(flag ? { flag } : {}), ...(etchings?.length ? { etchings } : {}) };
+    const champion = champions.get(uid);
+    return { uid, name: p?.name ?? "Player", look: p?.look ?? null, rank: p!.rank, ...(flag ? { flag } : {}), ...(etchings?.length ? { etchings } : {}), ...(champion ? { champion } : {}) };
   };
   const boards: { board: number; white: string; black: string; code: string }[] = [];
   // (By points, at random within the same points: board numbers never show the hidden ratings.)

@@ -1,4 +1,4 @@
-import type { DuelZone, ItemLook, RankChange, RankView, WornEtching, XpGrant } from "@chessroyale/core";
+import type { ChampionWorn, DuelZone, ItemLook, RankChange, RankView, WornEtching, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, ChatRefusal, NetChatLine } from "../protocol.ts";
 import type { Color, DuelConduct, DuelEnd } from "./rules.ts";
 
@@ -36,6 +36,11 @@ export interface DuelPlayerView {
    * scoresheets aren't open to them (TRACKERS.enabled; an admin's while it's off), or a game that doesn't count (the test ladder's).
    */
   etchings?: WornEtching[];
+  /**
+   * The champion they wear, in his color (Dec 28; docs/decisions/2026-12-28-finisher-1v1.md), from the server's own read of their account as
+   * the game was made: he finishes the losing king on the final board if they win. Missing: the God King, or an older server.
+   */
+  champion?: ChampionWorn;
 }
 
 /** Where a game is: waiting for both players, the versus moment, the vote, the overlay, play, over. */
