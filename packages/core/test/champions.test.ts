@@ -87,13 +87,15 @@ describe("a random champion", () => {
     for (const c of odds.chromas) near(got.filter((g) => g.chroma === c.id).length, c.chance, c.id);
   });
 
-  it("the opening's chance is the window's from just before, whether the new one is in your list yet or not", () => {
+  it("the opening's chance is the window's from just before, whether the new one is in your list yet or not, and however many you got since", () => {
     const owned: ChampionCopy[] = [{ champion: "ninja", chroma: "red" }, { champion: "knight", chroma: "yellow" }];
     const got: ChampionCopy = { champion: "ninja", chroma: "inferno" };
     const before = championOdds(owned, ROLL).chromas.find((c) => c.id === "inferno")!.chance;
     expect(chanceOfColor(got, owned, ROLL)).toBe(before);
     expect(chanceOfColor(got, [...owned, got], ROLL)).toBe(before);
     expect(before).toBeGreaterThan(0.01);
+    // (A capsule's opening left before its end and watched again after more buys: Dec 28's review.)
+    expect(chanceOfColor(got, [...owned, got, { champion: "storm-wizard", chroma: "red" }, { champion: "ninja", chroma: "yellow" }], ROLL)).toBe(before);
   });
 
   it("costs SHOP.champions.price whatever SHOP_FREE says; its stored id reads back; the God King is never in the roll", () => {

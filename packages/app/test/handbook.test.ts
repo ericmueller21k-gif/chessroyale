@@ -246,7 +246,7 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(said([])).not.toContain("champion");
     const t = said(["ninja", "storm-wizard"]);
     expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You can't trade champions. In Belgium, the Shop doesn't sell them.");
-    expect(t).toContain("You get one of 2 champions, each equally likely: Ninja or Storm Wizard. You never get the same champion and color twice, so the color odds change as you collect.");
+    expect(t).toContain("You get one of 2 champions, each equally likely: Ninja or Storm Wizard. You never get the same champion and color twice, so the odds change as you collect.");
     expect(said(["ninja"])).toContain("You get Ninja. You never get the same champion and color twice");
     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
     // (Short points, however many are on sale: eight here, each with a name of two words.)

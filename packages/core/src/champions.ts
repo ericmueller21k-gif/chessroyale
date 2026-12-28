@@ -72,9 +72,14 @@ export function championOdds(owned: readonly ChampionCopy[] = [], roll: readonly
   };
 }
 
-/** What the odds window said, just before you got it, for the color of the one you got (0 to 1): its opening shows it. `owned`: yours, with it or without. */
-export const chanceOfColor = (got: ChampionCopy, owned: readonly ChampionCopy[], roll: readonly string[]): number =>
-  championOdds(owned.filter((o) => championAsset(o) !== championAsset(got)), roll).chromas.find((c) => c.id === got.chroma)!.chance;
+/**
+ * What the odds window said, just before you got it, for the color of the one you got (0 to 1): its opening shows it. `owned`: yours, in the
+ * order you got them, with it (and any since: a capsule's opening watched again later) or without it yet.
+ */
+export function chanceOfColor(got: ChampionCopy, owned: readonly ChampionCopy[], roll: readonly string[]): number {
+  const at = owned.findIndex((o) => championAsset(o) === championAsset(got));
+  return championOdds(at < 0 ? owned : owned.slice(0, at), roll).chromas.find((c) => c.id === got.chroma)?.chance ?? 0;
+}
 
 /** Whether you may wear this: a champion you own in that chroma, or his own look once you own him in any. */
 export const ownsChampion = (owned: readonly ChampionCopy[], champion: string, chroma: ChromaId | null): boolean =>
@@ -97,7 +102,7 @@ export const CHAMPION_LINES = {
   soon: "Champions aren't on sale yet.",
   notYours: "You don't have that champion in that color.",
   noBuying: "Champions can't be bought with coins in your country.",
-  again: "You never get the same champion and color twice, so the color odds change as you collect.",
+  again: "You never get the same champion and color twice, so the odds change as you collect.",
   /** Bought, but newer than the page that's open (left open over an update): it can't be drawn until a reload. */
   reload: "Reload to see your new champion.",
   /** The opening's file didn't come, so no buy was sent. */
