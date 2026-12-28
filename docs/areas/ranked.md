@@ -180,11 +180,13 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     `voteBothPickedMs` (1 s) after the second pick, never later than its own end (a change in that beat counts and doesn't put the
     close back); the room sends both the game with its new close. Residents and the bot pick 1.5-5 s in (`RESIDENTS.duel.pickMs`).
     [docs/decisions/2026-11-25-duel-vote-and-chat.md](../decisions/2026-11-25-duel-vote-and-chat.md);
-    The control is halfway between the two picks (`votedControl`): the same pick, that control; neighbors, the one
-    between (Bullet 2+1, Blitz 5+3); Bullet against Rapid, Blitz 3+2; one pick counts alone; none: Blitz 3+2;
+    The control is halfway between the two picks (`votedControl`, over `RANKED_1V1.voted`; the times since Dec 28,
+    [2026-12-28-duel-times.md](../decisions/2026-12-28-duel-times.md)): both Bullet 1+1, Blitz 5+3 or Rapid 10+0; neighbors, the one
+    between (Bullet and Blitz 3+2, Blitz and Rapid 7+2); Bullet against Rapid, or no pick, Blitz 5+3; one pick counts alone. The control's id is
+    stored with the game, so an id keeps its numbers for good and a new time gets a new id (`controls` keeps the old 2+1 and 10+5);
   - **the start** (Eric, Dec 13; [2026-12-13-duel-start.md](../decisions/2026-12-13-duel-start.md); the protocol's phase `overlay`;
     `DuelVote` keeps its layer from the vote, so the pawns are never drawn again; classes `dv-sx-`):
-    - **the vote's result** (`overlayMs`, 1.5 s): the zone the control belongs to (its name's speed: Bullet 2+1 is Bullet's) flashes
+    - **the vote's result** (`overlayMs`, 1.5 s): the zone the control belongs to (its name's speed: Blitz 3+2 is Blitz's, Rapid 7+2 Rapid's) flashes
       green with the 50 v 50 vote's pick (`.vote-zone.win`, the "select" sound), its label the control, the others faded; the line
       (your strip's chip on a computer) says the control ("Blitz 3+2"). Each pawn stays where it voted; one with no pick goes to where it
       talks. It replaced "Timer: Blitz 3+2" over the board;

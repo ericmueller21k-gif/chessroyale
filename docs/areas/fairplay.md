@@ -483,7 +483,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       - **Timing** (anticheat `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`, the first two moves untimed as the game's clocks are: Dec 4): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
-        spread of think times, each against clean real players' (`timing.clean`, by speed; bullet, 1+1 and 2+1 alike, uses blitz's until
+        spread of think times, each against clean real players' (`timing.clean`, by speed: since Dec 28 1+1 is bullet, 3+2 and 5+3 blitz, 7+2 and 10+0 rapid; bullet, 1+1 and the old 2+1 alike, uses blitz's until
         a new run measures bullet: the scale run's rule 4 was never read, since its count needed the run's private key, which is gone;
         that run should read 2+1 players under any 1+1 numbers before they apply to 2+1), added up; a window of mixed speeds reads the
         games at the newest game's speed. Shown as a fact and never a flag (`timing.watch` null; the score has no ceiling, so a finite

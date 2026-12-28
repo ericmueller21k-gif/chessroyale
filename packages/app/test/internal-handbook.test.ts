@@ -803,7 +803,7 @@ describe("the FAQ: 1 v 1", () => {
     const t = text();
     expect(faqAnchors(faqPage())).toContain("mode-1v1");
     expect(t).toContain("Bullet 1+1 on the left, Blitz 5+3 in the middle and Rapid 10+0 on the right");
-    expect(t).toContain("Bullet and Blitz make Blitz 3+2, Blitz and Rapid Rapid 7+2. Bullet against Rapid makes Blitz 5+3.");
+    expect(t).toContain("Bullet and Blitz make Blitz 3+2, Blitz and Rapid make Rapid 7+2. Bullet against Rapid makes Blitz 5+3.");
     expect(t).toContain(`you both have ${RANKED_1V1.voteSeconds} seconds to drag your pawn`);
     expect(t).toContain(`Each side has ${RANKED_1V1.firstMoveSeconds} seconds for its first move`);
     expect(t).toContain("Wood, Silver, Gold, Paragon, Illustrious, Sublime and Radiant, each with divisions V (the lowest) to I. A division is 80 rank points (RP)");
@@ -836,7 +836,7 @@ describe("the FAQ: 1 v 1", () => {
     };
     const changed = text({ ...FAQ_DEFAULTS, ranked: R });
     expect(changed).toContain("you both have 7 seconds");
-    expect(changed).toContain("Blitz and Rapid Rapid 8+2");
+    expect(changed).toContain("Blitz and Rapid make Rapid 8+2");
     expect(changed).toContain("more than 3 games in a row unless it can't be helped; otherwise White goes to whichever of you has had Black more often in your last 20 ranked games");
   });
 });
