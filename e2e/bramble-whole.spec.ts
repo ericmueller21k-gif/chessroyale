@@ -1,6 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import { frameKeys, type Character } from "../packages/app/src/characters/sprite.ts";
 import { BRAMBLE } from "../packages/app/src/characters/bramble-circus.ts";
+import { BRAMBLE_WILD } from "../packages/app/src/characters/bramble-circus-wild.ts";
+import { huntAt } from "../packages/app/src/characters/bramble-hunt.ts";
+import { WILD_REACH } from "../packages/app/src/characters/bramble-wild.ts";
+import { HUNT } from "../packages/app/src/bramble-show.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { test, asAdmin, bossAloneFromHome } from "./helpers.ts";
 import { yourMove } from "./boss-battle.ts";
@@ -11,7 +15,7 @@ import { yourMove } from "./boss-battle.ts";
  * the page is asked where that canvas is, how big, turned or not, and what clips it, and every pixel of every frame of every animation he
  * plays there is checked against it: inside the screen and every box that clips him, and over no word, button or number.
  */
-const SIZES = [...KEY_SIZES, { name: "Laptop", width: 1536, height: 730, mobile: false }, { name: "Small phone", width: 360, height: 640, mobile: true }].filter((s, i, a) => a.findIndex((o) => o.width === s.width && o.height === s.height) === i);
+const SIZES = [...KEY_SIZES, { name: "Laptop", width: 1536, height: 730, mobile: false }, { name: "Small phone", width: 360, height: 640, mobile: true }].concat((process.env.WHOLE_MORE ?? "").split(",").filter(Boolean).map((v) => ({ name: v, width: Number(v.split("x")[0]), height: Number(v.split("x")[1]), mobile: false }))).filter((s, i, a) => a.findIndex((o) => o.width === s.width && o.height === s.height) === i);
 
 type Rect = [left: number, top: number, right: number, bottom: number];
 interface Place { at: Rect; turned: boolean; clips: { by: string; box: Rect }[]; words: { text: string; box: Rect }[] }
@@ -23,17 +27,28 @@ const places = (page: Page, w: number, h: number) =>
     const name = (e: Element) => `${e.tagName.toLowerCase()}.${[...e.classList].join(".")}`;
     const seen = (e: Element) => (e as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const words: Place["words"] = [];
+    // (Only what shows of a word: a folded menu hides its labels by its edge.)
+    const add = (e: Element, text: string, b: DOMRect) => {
+      const box = rect(b);
+      for (let p: Element | null = e; p && p !== document.body; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.overflowX === "visible" && s.overflowY === "visible" && s.clipPath === "none") continue;
+        const c = p.getBoundingClientRect();
+        box.splice(0, 4, Math.max(box[0], c.left), Math.max(box[1], c.top), Math.min(box[2], c.right), Math.min(box[3], c.bottom));
+      }
+      if (box[2] - box[0] > 1 && box[3] - box[1] > 1) words.push({ text, box });
+    };
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const p = n.parentElement;
       if (!n.textContent?.trim() || !p || !seen(p) || p.closest("script, style, noscript")) continue;
       const r = document.createRange();
       r.selectNodeContents(n);
-      for (const b of r.getClientRects()) if (b.width > 1 && b.height > 1) words.push({ text: `"${n.textContent.trim().slice(0, 30)}" (${name(p)})`, box: rect(b) });
+      for (const b of r.getClientRects()) add(p, `"${n.textContent.trim().slice(0, 30)}" (${name(p)})`, b);
     }
-    for (const b of document.querySelectorAll("button, a[href], [role=button]")) if (seen(b)) words.push({ text: `${name(b)} ${b.getAttribute("aria-label") ?? ""}`, box: rect(b.getBoundingClientRect()) });
+    for (const b of document.querySelectorAll("button, a[href], [role=button]")) if (seen(b)) add(b, `${name(b)} ${b.getAttribute("aria-label") ?? ""}`, b.getBoundingClientRect());
     // (A select tile shows him from the chest up, as a portrait: its hat is checked with the portraits, bramble.test.ts.)
-    return [...document.querySelectorAll<HTMLCanvasElement>("canvas:not(.bs-art)")]
+    return [...document.querySelectorAll<HTMLCanvasElement>("canvas:not(.bs-tile canvas)")]
       .filter((c) => c.width === w && c.height === h && c.getBoundingClientRect().width > 0 && seen(c))
       .map((c) => {
         let turned = false;
@@ -85,6 +100,68 @@ function faults(p: Place, ch: Character, anims: readonly string[], slack = 0.5):
   }
   return [...out].map(([what, [by, frame]]) => `${what}, ${by.toFixed(1)} px (${frame})`);
 }
+/** His hunt from this page's battle, as components/Bramble.tsx measures it: where he stands, the board, what he keeps clear of, and the words off the board. */
+const hunting = (page: Page) =>
+  page.evaluate(() => {
+    const box = (e: Element | null | undefined) => { const b = e?.getBoundingClientRect(); return b?.width ? b : null; };
+    const cv = document.querySelector(".boss-char-sprite canvas, canvas.boss-char-sprite")!.getBoundingClientRect();
+    const board = box(document.querySelector(".hb-board"))!;
+    const bar = document.querySelector(".boss-bar")!;
+    const dock = box(document.querySelector(".boss-dock"));
+    const menu = box(document.querySelector(".gm-frame > .fd-side"));
+    const names = [...bar.querySelectorAll(".boss-name > :not(.boss-passive), .boss-next")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+    const beside = matchMedia("(min-width: 760px)").matches && cv.bottom > board.top + board.height / 2;
+    const words = [...names, ...[...document.querySelectorAll(".nav-btn, .fd-side button, .fd-side a")].map((e) => e.getBoundingClientRect())].filter((b) => b.width > 0).map((b) => [b.left, b.top, b.right, b.bottom]);
+    return {
+      cv: [cv.left, cv.top, cv.right, cv.bottom], board: [board.left, board.top, board.width], beside, words,
+      page: { left: (menu && menu.left <= 0 ? menu.right : 0) + 6, right: document.documentElement.clientWidth - 6, top: beside ? bar.getBoundingClientRect().bottom : Math.max(bar.getBoundingClientRect().top, ...names.map((b) => b.bottom)), bottom: Math.max(board.bottom, dock && dock.top > board.top ? dock.top : 0) },
+      screen: [0, 0, innerWidth, innerHeight],
+    };
+  });
+const outlines = new Map<object, { keys: ReturnType<typeof frameKeys>; box: Rect }>();
+function outline(f: Parameters<typeof frameKeys>[1]) {
+  let o = outlines.get(f);
+  if (!o) {
+    const keys = frameKeys(BRAMBLE_WILD, { ...f, specks: undefined });
+    const box: Rect = [1e6, 1e6, -1, -1];
+    keys.forEach((row, y) => row.forEach((k, x) => k && ([box[0], box[1], box[2], box[3]] = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x + 1), Math.max(box[3], y + 1)])));
+    outlines.set(f, (o = { keys, box }));
+  }
+  return o;
+}
+/** The hunt on every square, every 40 ms of it: what cuts the wild bear or what he covers off the board. */
+function huntFaults(g: Awaited<ReturnType<typeof hunting>>): string[] {
+  const k = (g.cv[2]! - g.cv[0]!) / BRAMBLE.w;
+  const home = { x: g.cv[2]! - BRAMBLE.foot[0] * k, y: g.cv[1]! + BRAMBLE.foot[1] * k };
+  const sq = g.board[2]! / 8;
+  // (Three squares long at least: components/Bramble.tsx WILD_SQUARES.)
+  const big = Math.max(k, (sq * 3) / (WILD_REACH.nose + WILD_REACH.rump));
+  const out = new Map<string, number>();
+  const say = (what: string, by: number) => { if (by > (out.get(what) ?? 1)) out.set(what, by); };
+  for (let i = 0; i < 64; i++)
+    for (let t = 0; t < HUNT.total; t += 40) {
+      if (i && (t < HUNT.run || t >= HUNT.settle)) continue;
+      const h = huntAt(t, home, { x: g.board[0]! + ((i % 8) + 0.5) * sq, y: g.board[1]! + (Math.floor(i / 8) + 0.5) * sq }, k, g.page, false, big);
+      const a = BRAMBLE_WILD.anims[h.anim]!;
+      const long = a.frames.reduce((n, f) => n + f.ms, 0);
+      let left = a.loop ? (t - h.since) % long : Math.min(t - h.since, long - 1);
+      const f = a.frames.find((f) => (left -= f.ms) < 0)!;
+      const { keys, box } = outline(f);
+      const X = (x: number) => (h.left ? h.x + (x - BRAMBLE_WILD.foot[0]) * h.k : h.x - (x - BRAMBLE_WILD.foot[0]) * h.k);
+      const Y = (y: number) => h.y + (y - BRAMBLE_WILD.foot[1]) * h.k;
+      const [l, r] = [Math.min(X(box[0]), X(box[2])), Math.max(X(box[0]), X(box[2]))];
+      const [u, d] = [Y(box[1]), Y(box[3])];
+      say(`the hunt (${h.anim}) cut by the screen`, Math.max(-l, -u, r - g.screen[2]!, d - g.screen[3]!));
+      for (const [wl, wt, wr, wb] of g.words as Rect[]) {
+        if (r <= wl || l >= wr || d <= wt || u >= wb) continue;
+        keys.forEach((row, y) => Y(y + 1) > wt && Y(y) < wb && row.forEach((c, x) => {
+          const [pl, pr] = [Math.min(X(x), X(x + 1)), Math.max(X(x), X(x + 1))];
+          if (c && pr > wl && pl < wr) say(`the hunt (${h.anim}) over a word or button at ${Math.round(wl)}, ${Math.round(wt)}`, Math.min(pr - wl, wr - pl, Y(y + 1) - wt, wb - Y(y)));
+        }));
+      }
+    }
+  return [...out].map(([what, by]) => `${what}, ${by.toFixed(1)} px`);
+}
 const ALL = Object.keys(BRAMBLE.anims);
 
 test.skip(({ isMobile }) => !isMobile, "one project: it sets each size itself");
@@ -97,14 +174,18 @@ for (const s of SIZES) {
       const here = await expect.poll(async () => (await places(page, BRAMBLE.w, BRAMBLE.h)).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1).then(() => true, () => false);
       if (!here) found.push(`${where}: he isn't on the page`);
       if (process.env.WHOLE_STILLS) await page.screenshot({ path: `${process.env.WHOLE_STILLS}/${where.replace(/\W+/g, "-")}-${s.width}.png` });
+      const at = found.length;
       for (const p of await places(page, BRAMBLE.w, BRAMBLE.h)) for (const f of faults(p, BRAMBLE, anims)) found.push(`${where}: ${f}`);
+      for (const f of found.slice(at)) console.log(`${s.width}x${s.height} ${f}`);
     };
     await asAdmin(page);
     await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=bramble");
     await bossAloneFromHome(page);
     await yourMove(page);
     await look("battle", ALL);
-    for (const scene of ["boss-win", "boss-loss", "raid"]) {
+    for (const f of huntFaults(await hunting(page))) { found.push(f); console.log(`${s.width}x${s.height} ${f}`); }
+    if (process.env.WHOLE_BATTLE) { await ctx.close(); return void expect(found).toEqual([]); }
+    for (const scene of ["boss-win", "boss-win&finisher", "boss-loss", "boss-win&draw", "raid"]) {
       await page.goto(`/?scene=${scene}&boss=bramble`);
       await look(scene, ["idle", "defeat", "victory", "victoryLoop", "smug"]);
     }

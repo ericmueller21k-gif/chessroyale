@@ -1403,8 +1403,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     // (His hat and the wheel, 44 px, rise over the bar: Eric's exception, Dec 28. The bear is the size he was.)
     barOver: 44,
     barScale: 1.02,
-    barShift: 5,
-    barName: 25,
+    barShift: 6,
+    barName: 18,
     ch: BRAMBLE,
     anims: {
       strike: "capture",

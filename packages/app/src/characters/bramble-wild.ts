@@ -288,7 +288,7 @@ export interface WildPage { left: number; right: number; top: number; bottom: nu
 /** Where he comes down from beside his name (`home`: his foot there), and where he goes back to it from: on the page, under the words. */
 export const wildLanding = (home: { x: number; y: number }, k: number, page: WildPage): { x: number; y: number } => ({
   x: Math.max(home.x, page.left + (WILD_REACH.rump + 1) * k),
-  y: Math.max(home.y, page.top + WILD_REACH.up * k),
+  y: Math.max(Math.min(home.y, page.bottom - WILD_REACH.down * k), page.top + WILD_REACH.up * k),
 });
 
 /**

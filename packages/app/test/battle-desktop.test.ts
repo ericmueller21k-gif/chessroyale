@@ -101,8 +101,10 @@ describe("the figures beside the board on a computer (sideSizes)", () => {
         const lc = reach[0]!, rc = reach[2]!;
         // (Chandy, wider at rest than the one size allows for: over the menu beside the empty column where he must, whole in the window.)
         if (SIDE_FEEL.overMenu.includes(id)) expect(p.bossMid! - lc * p.s, `${id}: whole in the window`).toBeGreaterThanOrEqual(SIDE_FEEL.margin - 0.2);
+        // (Bramble, never over the board: where his room is short he hangs a little over the empty column's edge, whole in the window. Eric, Dec 28.)
+        else if (SIDE_FEEL.offBoard.includes(id)) expect(p.bossMid! - lc * p.s, `${id}: over his room's edge by at most ${over}`).toBeGreaterThanOrEqual(r.limit - over);
         else expect(p.bossMid! - lc * p.s, `${id}: in his room`).toBeGreaterThanOrEqual(r.limit + SIDE_FEEL.margin - 0.2);
-        expect(p.bossMid! + rc * p.s, `${id}: over the board by at most ${over}`).toBeLessThanOrEqual(r.left + over + 0.2);
+        expect(p.bossMid! + rc * p.s, `${id}: over the board by at most ${over}`).toBeLessThanOrEqual(r.left + (SIDE_FEEL.offBoard.includes(id) ? 0 : over) + 0.2);
         expect(r.bottom - reach[1]! * p.s, `${id}: under the window's top`).toBeGreaterThanOrEqual(SIDE_FEEL.margin - 0.2);
         // Your pawn over the board by at most `over`, the God King's drawing inside the window.
         expect(p.firstMid! - 57 * p.k, "your pawn").toBeGreaterThanOrEqual(r.left + r.board - over - 0.2);

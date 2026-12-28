@@ -78,6 +78,8 @@ removed (old → new) and says whether any of them guards a rule here.
     2000 × 1250: every frame it rests in and the last frame of every animation, drawn where it stands, inside the window (and your pawn),
     and no sideways scroll (a figure's frame past the window's edge scrolls the page).
   - Decision: [2026-11-04-battle-desktop-fixes.md](../decisions/2026-11-04-battle-desktop-fixes.md).
+  - **Bramble (Eric, Dec 28):** "don't want him getting cut off ever anywhere". The one exception to every boss being as tall as his bar (Nov 12): on a
+    phone, in his own battles, he rises over it. Guards: `e2e/bramble-whole.spec.ts`, `packages/app/test/boss-bar-same.test.ts`. [Decision](../decisions/2026-12-28-bramble-circus.md).
 
 - **Every screen change is looked at in every key size, and the idea holds in all of them (Eric, Dec 4, a standing rule).**
   "For any UI change, it has to go through every single thing we've discussed. The tablet, the phone sizes, the desktop sizes ...

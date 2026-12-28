@@ -213,7 +213,7 @@ export function ridingLayers({ along = 0, ...pose }: CircusPose): Layer[] {
   const bx = Math.round(pose.dx ?? 0);
   const roll = round((along / WHEEL.r) * 57.3, 5);
   // Off it, down on the ground, the wheel standing behind his back.
-  if (pose.sat) return [...parked(7), ...footLayers(pose).map((l) => ({ ...l, x: l.x + (/^(jar|pool)/.test(l.part) ? 21 : 0), y: l.y + WHEEL.rise }))];
+  if (pose.sat) return [...parked(7), ...footLayers(pose).map((l) => ({ ...l, x: l.x + (/^(jar|pool)/.test(l.part) ? 26 : 0), y: l.y + WHEEL.rise }))];
   const { behind, front } = unicycle(roll, dx, bx);
   const [n, f] = [pedal(true, roll), pedal(false, roll)];
   // (His feet's middles at rest: 60.5 and 42.5; a step's second number is up. On the seat he sinks only a little.)
@@ -230,6 +230,11 @@ export function ridingLayers({ along = 0, ...pose }: CircusPose): Layer[] {
 }
 /** On foot (on the board: his attack on a king), dressed. */
 export const footLayers = (pose: CircusPose): Layer[] => wear(bearLayers({ ...pose, earN: 3 }), { ...pose, earN: 3 }, pose);
+/** The wand held out level, his hand comes in with it: it never reaches farther from him than it does at rest. */
+const tucked = (p: BearPose): BearPose => {
+  const out = Math.min(1, Math.max(0, 1 - (Math.abs((p.deg ?? -240) + 200) - 14) / 22));
+  return out > 0 ? { ...p, wand: [(p.wand?.[0] ?? 0) + Math.round(7 * out), p.wand?.[1] ?? 0] } : p;
+};
 
 /** He never hops higher than this on the wheel: his hat's tip is on a phone's screen. */
 const HOP = 4;
@@ -279,15 +284,15 @@ export function dress(anim: Anim, { foot = false, roll, rock = 0, pose: change =
       if (foot) return { ...f, layers: footLayers({ ...pose, ...thrown }).map((l) => ({ ...l, x: l.x + ATTACK_REACH })) };
       const go = roll?.(t) ?? 0;
       const along = pose.sat ? 0 : go - (pose.lean ?? 0) * 0.25 + ROCK * Math.sin(2 * Math.PI * rock * t);
-      const layers = ridingLayers({ ...pose, ...thrown, dx: (pose.dx ?? 0) + go, air: Math.min(HOP, pose.air ?? 0), along });
-      return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh")).map((l) => ({ ...l, x: l.x + 7 }))], ...specks };
+      const layers = ridingLayers({ ...tucked(pose), ...thrown, dx: (pose.dx ?? 0) + go, air: Math.min(HOP, pose.air ?? 0), along });
+      return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh")).map((l) => ({ ...l, x: l.x + 14 }))], ...specks };
     });
   // (A loop is run twice, so its first frame follows its last.)
   if (anim.loop) { run(); since = 0; }
   return { loop: anim.loop, frames: run() };
 }
 /** What flies from him is gone before it's farther out than his wand ever is, so nothing of it lies over the board's numbers. */
-const FARTHEST = BEAR.foot[0] - 56;
+const FARTHEST = BEAR.foot[0] - 50;
 /** Dust and his landing's shadow are on the ground, under the wheel. */
 const down = ([x, y, k]: Speck): Speck => [x, y + WHEEL.rise, k];
 const low = (s: Speck): Speck => ("tTz".includes(s[2]) ? down(s) : s);
@@ -333,7 +338,7 @@ const wobble = lazyAnim((): Anim => {
 /** On the ground he brings the wand down from over his head; from the seat he bends farther and reaches lower (the wand pointing at the ground). */
 const reach = (p: BearPose): BearPose =>
   (p.deg ?? 0) <= -186 && p.film === false && !p.string && (p.lean ?? 0) > 12
-    ? { ...p, lean: 26, tilt: (p.tilt ?? 0) - 6, wand: [(p.wand?.[0] ?? 0) + 5, (p.wand?.[1] ?? 0) + 13], deg: -240, reach: 30, jar: [(p.jar?.[0] ?? 0) + 4, (p.jar?.[1] ?? 0) + 2] }
+    ? { ...p, lean: 26, tilt: (p.tilt ?? 0) - 6, wand: [(p.wand?.[0] ?? 0) + 8, (p.wand?.[1] ?? 0) + 13], deg: -240, reach: 30, jar: [(p.jar?.[0] ?? 0) + 4, (p.jar?.[1] ?? 0) + 2] }
     : p;
 /** The sweep's the same; brought back up past level, the wand points a little toward us, so it reaches no farther over the board. */
 const sweepReach = (p: BearPose): BearPose => { const q = reach(p); return q === p && p.film === false && (p.deg ?? 0) < -150 && (p.wand?.[0] ?? 0) < 0 ? { ...p, reach: 17 } : q; };
@@ -342,7 +347,7 @@ const steady = (p: BearPose): BearPose => ({ ...p, dx: Math.min(0, p.dx ?? 0), l
 /** Down on the ground, his jar and his wand lie by his feet, so all of it fits beside the board. */
 const near = (p: BearPose): BearPose => {
   const { dx, lean } = steady(p);
-  return p.sat ? { ...p, dx: 0, spilt: Math.min(6, p.spilt ?? 0) } : { ...p, dx, lean };
+  return p.sat ? { ...p, dx: 0, spilt: Math.min(4, p.spilt ?? 0) } : { ...p, dx, lean };
 };
 /** Beside the board he rides: his present animations, dressed, none redrawn. */
 const HOW: Readonly<Record<string, Dress>> = {
@@ -350,8 +355,8 @@ const HOW: Readonly<Record<string, Dress>> = {
   hurt: { pose: steady },
   defeat: { pose: near },
   capture: { pose: reach, splat: true },
-  sweep: { pose: sweepReach },
-  move: { roll: (t) => -7 * Math.sin(Math.PI * Math.min(1, t * 1.15)) },
+  sweep: { pose: sweepReach, roll: (t) => 2 * Math.min(1, t * 20, (1 - t) * 20) },
+  move: { roll: (t) => -4 * Math.sin(Math.PI * Math.min(1, t * 1.15)) },
   victory: { roll: (t) => 2 * Math.sin(2 * Math.PI * t) },
   victoryLoop: { roll: (t) => 2 * Math.sin(2 * Math.PI * t) },
 };
