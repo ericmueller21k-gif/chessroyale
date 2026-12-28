@@ -6,7 +6,7 @@ he cheers and leaves. Checkmate, a resignation and lost on time are the same; a 
 **What a player sees**
 - On a phone he plays on the board and the end page opens after him, about 4.3 s after the end. A tap anywhere outside the chat opens it at once.
   If you're typing in the chat as the game ends, he doesn't play. Words you're typing when he's done keep the page waiting until they're sent,
-  cleared or left; a sent line's empty field doesn't.
+  cleared or left (the chat's emoji or lines open count as typing); a sent line's empty field doesn't. It waits 1.5 s after a tap or key in the chat.
 - On a computer the end page is there at once and he plays on its board. A step back ends it. A watcher from the town sees him too.
 - With no champion worn, it's the God King in the winner's armor. A practice player's champion is picked once and
   stored with its account, like its items: about half the God King, the rest by the shop's own roll.
@@ -24,8 +24,8 @@ fails never loads the page again, a deploy included.
 - Same file, "real screens": the end page measured 0.5 s after the quests → the same, once he has left the board (his picture is above the window as
   he leaves, cut off at the board's edge).
 - `packages/app/test/handbook.test.ts`, two checks: "…, and only you see it." → "… When you win a 1 v 1, your opponent sees it on the final board too."
-- `packages/server/test/residents.test.ts`, "seeds 0 to 3 common locker items": every ledger op of the account → its item ops (the champion has its
-  own op and test).
+- `packages/server/test/residents.test.ts`, "seeds 0 to 3 common locker items": every ledger op of the account is its items' → its items' and the
+  one for its champion, no other.
 - **Waits for Eric's OK, not in this PR:** the same 5 s → 15 s in the pawn vote's guard (`notes/briefs/finisher-1v1-guard-wait.patch.md`).
 
 **Tests:** new `e2e/finisher-1v1.spec.ts`, `duel-finisher.test.ts` and `duel-champion.test.ts`, with more in `finisher.test.ts` (every champion with
