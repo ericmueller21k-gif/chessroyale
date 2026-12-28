@@ -12,7 +12,7 @@ import { LoadFailed, lazyGroup } from "../lazy.tsx";
 import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
-import { crateWaits } from "./crates.ts";
+import { crateComing, crateWaits } from "./crates.ts";
 import { walkWith } from "../welcome-chest/got.ts";
 import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
@@ -303,9 +303,9 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     })();
     return () => void (live = false);
   }, [done]);
-  // (The crate's code on its way as the last step comes up.)
+  // (The crate's code on its way as the last step comes up, and what it draws: crate/FreeCrate.tsx `warmFreeCrate`.)
   useEffect(() => {
-    if (runner.index === runner.part.steps.length - 1 && TUTORIAL.crates && !at) void crates.preload();
+    if (runner.index === runner.part.steps.length - 1 && TUTORIAL.crates && !at) void crates.preload().then((m) => isPart(part.id) && (crateComing(part.id) || crateWaits(part.id)) && m?.warmFreeCrate());
   }, [runner.index]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);

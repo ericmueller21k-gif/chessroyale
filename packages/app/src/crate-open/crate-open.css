@@ -40,6 +40,12 @@
   max-width: 430px;
   text-align: center;
 }
+/* (A tutorial's free crate, Dec 27: its title over its card's beam and dim, which lay over it for two seconds.) */
+.cox-head.over {
+  position: relative;
+  z-index: 1;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
 /* (Always two lines tall, a one-line name's too: the stage under it stays put when a bonus crate's name takes its place, Dec 23.) */
 .cox-head .ff-title {
   min-height: 28px;
@@ -481,11 +487,12 @@
 /* ---- 5. The bonus crate's card (Nov 24): over the item's stage, which dims behind it and takes no tap; a short gold beam ---- */
 .cox-stage.cox-bonus {
   z-index: 9;
+  /* (All of it fades in as one, Dec 27: the card is solid over the beam's foot from the first frame.) */
+  opacity: 0;
 }
 .cox-bonus-dim {
   position: absolute;
   inset: -600px;
-  opacity: 0;
   background: rgba(5, 8, 36, 0.86);
 }
 /* (The beam's base behind the card's middle: it shoots up behind the card and out over its top.) */
@@ -509,6 +516,8 @@
 }
 /* (Opaque: the item's card under it doesn't show through.) */
 .cox-card.reveal-card.cox-bonus-card {
+  opacity: 1;
+  visibility: inherit;
   background: linear-gradient(180deg, #2a3cbd 0%, #13207a 55%, #0a1150 100%);
 }
 /* (The item's buttons while the bonus card is up: `inert`, and this for a browser without it (Safari before 15.5).) */

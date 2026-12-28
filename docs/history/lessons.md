@@ -1916,3 +1916,10 @@ visible too. The browser hunt found it by comparing the screen before a reload w
 A 1 v 1 left open is gone back into from the front page, once the account has loaded. Nothing said what happens if it never does: with no
 connection, or our server silent, the app stayed on its logo, with no way home and no games against bots. It went live. Its
 tests held the match's messages back, and never the account's. The way home on the waiting page hid it too: that page is kept for 2 minutes only.
+
+## The beam that stood without its card (Dec 27, 2026)
+
+Eric opened a tutorial's free crate on his iPhone and saw a gold beam cut off flat in the dark, with no crate. The beam's foot belongs behind
+the crate's card. The beam moved by `transform`, which goes on while the page is busy, but the card was un-hidden by an animation of
+`visibility`, which only the page can run, and 100 ms later. Holding the page for 0.9 s at that moment gave his picture exactly, and even at full speed
+the beam was alone for about five frames. The tests waited for the card to be visible, which it always was in the end.

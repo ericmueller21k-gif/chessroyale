@@ -54,7 +54,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
 - **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it, and the server says whether it waits or has been opened (`chestState`).
 - **A finished part's free crate** (Dec 27, `TUTORIAL.crates`; [2026-12-27-tutorial-crates.md](../decisions/2026-12-27-tutorial-crates.md)): it opens by itself between the
-  part and its end card (`Stage.tsx`, `crate/FreeCrate.tsx`), once the server has the finish. One op a part (`tutorial-crate:<account>:<part>`, server `tutorial-crate.ts`)
+  part and its end card (`Stage.tsx`, `crate/FreeCrate.tsx`; what it draws is made ready during the last step, `warmFreeCrate`; scene `free-crate`), once the server has the finish. One op a part (`tutorial-crate:<account>:<part>`, server `tutorial-crate.ts`)
   is its state, and asked again it answers the same item. One unopened, or whose item never showed on this device (`crates.ts`), is "Open crate" on the checklist.
   A real match that starts closes the checklist and the Welcome Chest too, with any crate opening over them (`matchStarts`, `open.ts`): the crate waits. If its code doesn't
   load, the end card comes and the checklist's row says so. Once the item has shown, Back does what the card's button does.

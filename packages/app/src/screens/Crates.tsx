@@ -110,7 +110,8 @@ import { Confirm } from "../components/MatchMenu.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
-import { BONUS, STRIPS } from "../crate-open/timeline.ts";
+import { BONUS, PICTURE_WAIT_MS, STRIPS } from "../crate-open/timeline.ts";
+import { decodePicture, masksDrawn } from "../crate-open/masks.ts";
 import { TEASES, rollTease, rollTeaseWay, teasePath, teaseTiles, type Tease } from "../crate-open/tease.ts";
 import { useAccount } from "./Profile.tsx";
 import { testParams } from "../test-switches.ts";
@@ -1478,10 +1479,16 @@ export function openTap() {
 }
 
 /**
- * The longest the second strip waits for its ride drawings, from the answer (ms): about 2.5 s past its banner on a first strip's 4.7 s and
- * the banner's 2.7 s (Dec 6, my call: long enough for a slow phone's chunks, short enough that a hung one never strands the opening).
+ * Every ride drawing the first strip and the item that follows it show (Dec 27: a rider tile came up as the pawn alone, its ride a moment
+ * later): the crate's rider tiles', and the item's, but for one won on Transcendent, which the second strip waits for. One that fails or
+ * takes longer than PICTURE_WAIT_MS doesn't hold the crate up.
  */
-const TWO_WAIT_MS = 10_000;
+export const stripRides = (crate: CrateDef, got: Pick<Opened, "roll" | "item">): Promise<unknown> =>
+  Promise.race([Promise.all([...(crate.riders ?? []), ...(got.roll.fischer ? [] : [got.item.def])].map(loadRide)), new Promise((ok) => setTimeout(ok, PICTURE_WAIT_MS))]);
+/** A boss's drawn crate decoded ahead of its card. */
+const decodeCrate = (c: CrateDef): void => void (isBossCrate(c) && BOSS_CRATE_PICS[c.boss] && decodePicture(BOSS_CRATE_PICS[c.boss]!));
+/** Every boss's crate drawn ahead (a few hundred bytes each), while a tutorial that ends in a crate plays its last step. */
+export const warmBossCrates = (): void => Object.values(BOSS_CRATE_PICS).forEach((src) => void decodePicture(src));
 
 /**
  * A crate opening (the Crates tab's, the Welcome Crate's, a boss crate's: from its page, its shop's "Open now" or Boingo's claw machine):
@@ -1560,12 +1567,9 @@ export function CrateOpening({
     setStripUp(false);
     setRound((r) => r + 1);
   };
-  const showBonus = () => {
-    setBonusUp(bonus!.crate);
-    play("bannerStart");
-  };
-  // (Its item's ride drawing on its way while the first plays: its own chunk.)
-  useEffect(() => void loadRide(bonus?.got.item.def), [result]);
+  const showBonus = () => setBonusUp(bonus!.crate);
+  // (Its picture, its strip's ride drawings and its item's on their way while the first plays: each its own chunk.)
+  useEffect(() => void (bonus && (stripRides(bonus.crate, bonus.got), loadRide(bonus.got.item.def), decodeCrate(bonus.crate))), [result]);
   useEffect(() => {
     if (!shown || !bonus || bonusUp || still) return;
     const t = setTimeout(showBonus, BONUS.afterCardMs);
@@ -1609,8 +1613,9 @@ export function CrateOpening({
     setShown(false);
     // (Its sounds made ahead in the sound worker, while the server answers: none is made on the opening's frames.)
     warmCrateSounds();
-    // (Under "Opening…": the server's answer, the strip's first sounds made in the worker (up to a short wait) and the fonts.)
-    const ready = Promise.all([crateSoundsReady(1500), document.fonts?.ready]);
+    // (Under "Opening…": the server's answer, the strip's first sounds made in the worker (up to a short wait), the fonts, the light's
+    // masks and the ride drawings.)
+    const ready = Promise.all([crateSoundsReady(1500), document.fonts?.ready, masksDrawn()]);
     (second ? Promise.resolve<Opened>(second.got) : opener(base.id, force))
       .then(async (r) => {
         // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it). (The bonus crate's is in the first's.)
@@ -1619,7 +1624,7 @@ export function CrateOpening({
         // (An item newer than this page, an update while it's open: yours, its reveal waiting for the page loaded again. Dec 24.)
         if (!def) throw new Error(t("crates.reload"));
         warmCrateSounds(def.tier);
-        await ready;
+        await Promise.all([ready, stripRides(crate, r)]);
         if (here) setResult(r);
       })
       .catch((e) => here && setError(wordsOf(e, "crates.cantOpen")));
@@ -1678,7 +1683,7 @@ export function CrateOpening({
   }, [result]);
   // What the second strip waits for, unseen, before it shows and holds still as the first does (Dec 6, Eric on the Mythic Crate: "it
   // actually waits ... before it spins and properly loads"): its tiles' ride drawings (each its own chunk, loaded on demand), so none
-  // comes in mid-spin. A chunk that fails resolves empty; one that hangs is waited on at most TWO_WAIT_MS from the answer.
+  // comes in mid-spin. A chunk that fails resolves empty; one that hangs is waited on at most PICTURE_WAIT_MS from the answer.
   const [twoReady, setTwoReady] = useState(false);
   // (The first strip stays until the second has shown, in the same frame: between them the room showed empty for a few frames.)
   const [twoUp, setTwoUp] = useState(false);
@@ -1688,7 +1693,7 @@ export function CrateOpening({
     if (!strips?.two.length) return;
     let here = true;
     const defs = [...new Set(strips.two.flatMap((t) => (t.kind === "item" ? [t.def] : [])))];
-    void Promise.race([Promise.all(defs.map(loadRide)), new Promise((ok) => setTimeout(ok, TWO_WAIT_MS))]).then(() => here && setTwoReady(true));
+    void Promise.race([Promise.all(defs.map(loadRide)), new Promise((ok) => setTimeout(ok, PICTURE_WAIT_MS))]).then(() => here && setTwoReady(true));
     return () => {
       here = false;
     };

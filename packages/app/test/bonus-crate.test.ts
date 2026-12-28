@@ -51,7 +51,8 @@ describe("the bonus crate's card", () => {
 
   it("comes a beat after the item's card has formed, and stays long enough to read before its crate opens", () => {
     expect(BONUS.afterCardMs).toBeGreaterThanOrEqual(1000);
-    expect(BONUS.cardAt).toBeLessThan(BONUS.beamMs);
+    // (Its card and beam start together since Dec 27: e2e/tutorial-crates.spec.ts.)
+    expect(BONUS.inMs).toBeLessThan(BONUS.beamMs);
     expect(BONUS.holdMs).toBeGreaterThanOrEqual(1200);
   });
 });
