@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28, ~07:00Z: ERIC'S YES (message 125, "yea do whatever you gotta do") to the question asked in chat: fix the five guard tests, and stills kept 2 days, not 7.** Only that; nothing else on his page.
+  - Name tags, Squads replay, town chat typing: session_01JuCWRsBTUxJ7Smdi7VUfAx, branch `claude/guard-fixes`. Languages' line + main merged in + a count of untranslated texts: session_01JuCWRtnGXsfP9u5UEav24e.
+  - Ginger's Freeze and the 2-day cleanup: mine, local branch `ginger-fix` (scratchpad/ginger), PR'd from my branch once #1872 is in.
 - **Dec 28, ~06:57Z: #1872 OPEN (draft, mine, `claude/gallant-hamilton-laoi45` edd9dcda):** the Shopkeeper clear of the town's chat on a computer (15 of 18 shops had him covered at 1536x730; now none
   at six windows). Whole suite. Merge on its own green. **#1871 is LIVE** (bbc67e9c; site looked at). Main's runs on 7adacd74 and bbc67e9c being read.
 - **Dec 28, 06:44Z: #1871 (drawings off the first download) MERGED = main bbc67e9cda29da4b37958941efa14831f2cd8b5e** (115 passed, 0 flaky). Going live. **Bramble's house is LIVE** (9777c0ce,
