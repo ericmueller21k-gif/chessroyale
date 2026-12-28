@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~19:25Z.** Languages: **PR #1879** (5bf29304, full run going; helper session_01JuCWRt3Wn8zXnXHbgzvf3o done). Eric tried the 1 v 1 finisher: "It worked". He thought the time vote doesn't average (Blitz + Rapid gave "Blitz 5+3", so the Blitz box flashed). ASKED, waiting for his answer: switch 1 v 1 times to 1+1 / 3+2 / 5+3 / 10+0 / 10+5 (now 1+1 / 2+1 / 3+2 / 5+3 / 10+5), with a fair-play check of the timing numbers first, and a picture of a clearer vote result (both boxes lit, "Meet in the middle: 5+3") for his OK. Lichess count (833,019 rated games, first hours of Jun, Sep, Oct, Nov 2026): 1+0 27.8%, 3+0 19.9, 10+0 12.5, 5+0 12.3, 3+2 8.6, 2+1 5.9, 5+3 4.4, 10+5 2.0; under 1200: 10+0 21.1, 5+0 17.3, 1+0 14.4, 3+0 12.4, 5+3 8.3, 3+2 8.3.
+
 - **Dec 28 ~16:45Z.** Main 9a5a9ee8's full run clean (2,270). All 200 practice players have a stored champion (97 God King, 103 others), their program is back on the new version, no new server errors. Nothing open on the finishers but Eric's own try; tower and raids are the later part. Languages helper on its checks.
 
 - **Dec 28 ~16:20Z.** 1 v 1 finisher LIVE (9a5a9ee8), Eric told. The practice players' program is ending its games to start again on the new version by itself (36 in a game, none searching); when it has, `SELECT COUNT(*) FROM meta WHERE key LIKE 'resident-champion:%'` should be 200, about half `god-king`. Look when main's full run comes back.
