@@ -836,3 +836,5 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Right after a deploy the page is new but the old service worker still answers its files.** A file with one name in every version whose contents the
   new page depends on (a list, a manifest) is asked for by its contents' hash, never by its plain name (Dec 28: a new boss's song missing until a reload;
   `docs/decisions/2026-12-28-song-list-by-hash.md`).
+- **A box measured around a turned drawing isn't the drawing.** When something starts to turn or tip, look for the tests that read its box and
+  measure its outline while it's turned (Dec 28: the knocked-over pawn; `docs/decisions/2026-12-28-last-stand-turned-pawn.md`).
