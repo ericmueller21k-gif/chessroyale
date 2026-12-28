@@ -162,6 +162,8 @@ export const HOUSE_BRAMBLE_C: Character = { id: "house-bramble-c", name: "Brambl
 export const SIGN_C = { x: LX + 4, y: LY + 4 + SKY, w: LW - 8, h: LH - 8 } as const;
 export const DOOR_C = CX;
 export const LIGHTS_C: readonly LightSpot[] = [
-  { x: CX - HALF, y: LEVEL - 6 + SKY, w: 2 * HALF, h: BOT - LEVEL + 4, keys: "123456", color: "#ffb02e", strength: 0.75, flicker: true },
+  { x: CX - HALF, y: LEVEL - 6 + SKY, w: 2 * HALF, h: BOT - LEVEL + 4, keys: "1234", color: "#ff9a1f", strength: 0.3 },
+  { x: 20, y: 138 + SKY, w: 100, h: 32, keys: "456", color: WARM, strength: 0.75 }, // the windows, the door's glass
+  { x: LX, y: LY + SKY, w: LW, h: LH, keys: "UwWFG", color: "#ffe2b0", strength: 0.16 }, // the label, so the name reads
 ];
 export const POOLS_C: readonly LightPool[] = [{ x: CX, y: FOOT - 2 + SKY, rx: 46, ry: 6, color: "#ffb02e", strength: 0.35 }];
