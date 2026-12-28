@@ -20,7 +20,7 @@ A hub restart wasn't tried. It would post "entered the town" again within second
 **Checks changed or removed:** none. Added to the guard file: the recorder and an `afterEach` that speaks only when the test has already
 failed.
 
-**Tests:** typecheck passes. The recorder was seen working in a failure made on purpose.
+**Tests:** the e2e typecheck passes (no other package changed; CI runs them all). The recorder was seen working in a failure made on purpose.
 
 **Lane:** light (one test file and a note).
 
