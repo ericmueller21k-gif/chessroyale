@@ -35,7 +35,7 @@
   "champions.newOne": "Votre nouveau champion",
   "champions.got": "Voici {name} en {color}.",
   "champions.chance": "{chance} de chances",
-  "champions.beaten": "Vous l'avez battu : c'est maintenant votre champion.",
+  "champions.beaten": "Vous l'avez battu : c'est votre champion.",
   "champions.open": "Ouvrir",
   "champions.opening": "Ouverture…",
   "champions.capsule": "Welcome Champion Capsule",

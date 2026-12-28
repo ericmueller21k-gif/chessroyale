@@ -136,7 +136,7 @@
   "scoresheets.waits": "Si cierras esto, queda en tu inventario como una {forge}.",
   "scoresheets.pickItem": "Elige un objeto",
   "scoresheets.no": "No se puede forjar",
-  "scoresheets.noWelcome": "Los objetos de bienvenida y de tutorial no se pueden forjar.",
+  "scoresheets.noWelcome": "Los objetos iniciales no se forjan.",
   "scoresheets.noCup": "El premio de la Copa semanal no se puede forjar.",
   "scoresheets.etched": "{n}/{of} grabados",
   "scoresheets.stays": "Este vino con el objeto en su caja, así que se queda.",

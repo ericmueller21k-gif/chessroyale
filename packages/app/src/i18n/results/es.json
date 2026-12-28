@@ -176,7 +176,7 @@
   "results.questDone": "¡Misión cumplida!",
   "results.questsDone": "¡Misiones cumplidas!",
   "results.cutTitle": "50 v 50 terminado",
-  "results.cutLeft": "Saliste de esta partida el {date} a las {time}.",
+  "results.cutLeft": "Saliste el {date} a las {time}.",
   "results.cutPlace": "Quedaste {place} de {of}.",
   "results.cutEarned": "Ganaste {xp} XP y {coins} {coins|moneda|monedas}.",
   "results.cutEarnedXp": "Ganaste {xp} XP.",

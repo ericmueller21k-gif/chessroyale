@@ -136,7 +136,7 @@
   "scoresheets.waits": "Если закрыть это окно, в инвентаре останется {forge}.",
   "scoresheets.pickItem": "Выбери предмет",
   "scoresheets.no": "Нельзя ковать",
-  "scoresheets.noWelcome": "Предметы новичка и награды за обучение нельзя ковать.",
+  "scoresheets.noWelcome": "Стартовые предметы не куются.",
   "scoresheets.noCup": "Приз Кубка недели нельзя ковать.",
   "scoresheets.etched": "Гравировки: {n}/{of}",
   "scoresheets.stays": "Эта гравировка была на предмете из кейса, поэтому она остаётся.",

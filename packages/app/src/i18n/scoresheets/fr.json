@@ -136,7 +136,7 @@
   "scoresheets.waits": "Si vous fermez, elle attend dans votre inventaire : {forge}.",
   "scoresheets.pickItem": "Choisissez un objet",
   "scoresheets.no": "Impossible à forger",
-  "scoresheets.noWelcome": "Les objets d'accueil et de tutoriel ne se forgent pas.",
+  "scoresheets.noWelcome": "Les objets de départ ne se forgent pas.",
   "scoresheets.noCup": "Le prix de la Coupe hebdo ne peut pas être forgé.",
   "scoresheets.etched": "{n}/{of} gravées",
   "scoresheets.stays": "Celle-ci est venue de la caisse avec l'objet : elle reste.",

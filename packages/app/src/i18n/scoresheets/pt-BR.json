@@ -136,7 +136,7 @@
   "scoresheets.waits": "Se você fechar, ela espera no seu inventário: {forge}.",
   "scoresheets.pickItem": "Escolha um item",
   "scoresheets.no": "Não pode ser forjado",
-  "scoresheets.noWelcome": "Itens de boas-vindas e de tutoriais não podem ser forjados.",
+  "scoresheets.noWelcome": "Itens iniciais não podem ser forjados.",
   "scoresheets.noCup": "O prêmio da Copa Semanal não pode ser forjado.",
   "scoresheets.etched": "{n}/{of} com gravura",
   "scoresheets.stays": "Esta veio da caixa junto com o item, então fica.",
