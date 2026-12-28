@@ -12,9 +12,9 @@
 /**
  * The pieces: every boss's power effects (characters/effects/; a new boss's file is a piece by itself). The figures stay with the
  * screens: since Dec 11 no art paints as it loads (test/lazy-art-paint.test.ts), so none is a long task of its own. (The effects'
- * shared helpers come first, on their own; the Hidden Boss's effects are on the first load.)
+ * shared helpers come first, on their own.)
  */
-const EFFECTS = import.meta.glob(["./characters/effects/*.ts", "!./characters/effects/common.ts", "!./characters/effects/recluse.ts"]);
+const EFFECTS = import.meta.glob(["./characters/effects/*.ts", "!./characters/effects/common.ts"]);
 
 /**
  * `last` (the screens or solo's code) once the art is in. The shared helpers first, on their own: a piece then waits for no file another

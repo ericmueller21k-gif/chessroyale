@@ -7,7 +7,11 @@ import { BAKED_NAME, TOWN_FILE_PATH } from "../src/town/manifest.ts";
  * until it loads again, and a version no open tab runs goes. The real template, run against a pretend browser.
  */
 const ORIGIN = "https://hunchess.com";
-const pathOf = (req: string | { url: string }) => new URL(typeof req === "string" ? req : req.url, ORIGIN).pathname;
+/** What a cache keeps a file by: its path and its query (a request with another query is another file, as in a browser). */
+const pathOf = (req: string | { url: string }) => {
+  const u = new URL(typeof req === "string" ? req : req.url, ORIGIN);
+  return u.pathname + u.search;
+};
 
 class FakeCache {
   readonly files = new Map<string, Response>();
@@ -62,7 +66,7 @@ function worker(current: string, store: FakeCaches, tabs: ReturnType<typeof tab>
     .replace("__VERSION__", current)
     .replace("__FILES__", JSON.stringify(files))
     .replace("__HASHES__", "{}")
-    .replace("__MUSIC_HASHES__", JSON.stringify({ "/music/kept.mp3": "aaaaaaaaaaaa" }))
+    .replace("__MUSIC_HASHES__", JSON.stringify({ "/music/kept.mp3": "aaaaaaaaaaaa", "/music/themes.json": "cccccccccccc" }))
     .replace("__TOWN_FILES__", JSON.stringify(townFiles))
     // (As the build fills it in: vite.config.ts.)
     .replace("__TOWN_FILE_PATH__", String(TOWN_FILE_PATH))
@@ -239,6 +243,26 @@ describe("the Maia box and the music (audit pass 3, item 30: a page kept in thei
       process.off("unhandledRejection", failed);
     }
     expect(failed).not.toHaveBeenCalled();
+  });
+});
+
+describe("the song list right after a deploy (Dec 28: Bramble's battle was silent until a reload)", () => {
+  it("a new page whose files the old worker still answers gets the new list: asked for by its hash, never the one the old version kept", async () => {
+    const old = V("a");
+    const store = await device([old]);
+    await store.named.get("brc-music")!.put("/music/themes.json", new Response("the old list", { headers: { "x-brc-hash": "cccccccccccc" } }));
+    const sw = worker(old, store, [], () => new Response("the new list"));
+    // (The cause: by its plain name, the old worker's own.)
+    expect(await (await sw.get("/music/themes.json"))!.text()).toBe("the old list");
+    expect(await (await sw.get("/music/themes.json?v=dddddddddddd"))!.text()).toBe("the new list");
+  });
+
+  it("the game asks for it so: the build gives the list's hash, and nothing in the app asks by the plain name", () => {
+    expect(readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8")).toMatch(/__THEMES_HASH__: JSON\.stringify\(createHash\("sha256"\)\.update\(readFileSync\(join\(APP, "public\/music\/themes\.json"\)\)\)/);
+    const music = readFileSync(new URL("../src/music.ts", import.meta.url), "utf8");
+    expect(music).toContain("`/music/themes.json?v=${__THEMES_HASH__}`");
+    expect(music).not.toContain("fetch(\"/music/themes.json");
+    expect(music).toContain("fetch(THEMES_URL)");
   });
 });
 

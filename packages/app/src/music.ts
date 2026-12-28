@@ -364,12 +364,20 @@ export function onMusicChange(fn: () => void): () => void {
 // ---- The player: one battle at a time. ----
 const log = (line: string) => (globalThis as { __soundLog?: string[] }).__soundLog?.push(line);
 
+/**
+ * The song list, asked for by its contents' hash (vite.config.ts's `__THEMES_HASH__`), so a page never gets another version's. Right after a
+ * deploy the page is the new one while the old service worker still answers its files: asked for by its plain name, it gave the list it had
+ * kept, without a new boss, and his battle was silent until a reload (Eric, Dec 28: Bramble).
+ */
+declare const __THEMES_HASH__: string | undefined;
+export const THEMES_URL = typeof __THEMES_HASH__ === "string" ? `/music/themes.json?v=${__THEMES_HASH__}` : "/music/themes.json";
+
 let themesFile: Promise<MusicThemes | null> | null = null;
 /** themes.json once it's in. */
 let themesNow: MusicThemes | null = null;
 function loadThemes(): Promise<MusicThemes | null> {
   if (!themesFile) {
-    const p = fetch("/music/themes.json")
+    const p = fetch(THEMES_URL)
       .then((r) => (r.ok ? (r.json() as Promise<MusicThemes>) : null))
       .catch(() => null)
       // (A failure is asked again next time.)

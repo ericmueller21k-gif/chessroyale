@@ -38,7 +38,7 @@ import { artFacing } from "../../characters/sprites.ts";
 import { TOWN_ASKED, testSwitchesAllowed } from "../../test-switches.ts";
 import { setHooks } from "../../window-hooks.ts";
 import { keepSeen, newPt, newView, proj, setView, type CamPair } from "../camera.ts";
-import { CHAT, phoneChatFoot } from "../chat.ts";
+import { CHAT, COMPUTER_CHAT_RIGHT, computerChatFoot, phoneChatFoot } from "../chat.ts";
 import { media } from "../../media.ts";
 import { SHOP_FEEL, TOWN_FEEL, type CamSet } from "../feel.ts";
 import { F as RF, FPS, P as RP, REC } from "../frame-report.ts";
@@ -3079,17 +3079,37 @@ function startRoom(
   if (typeof scene === "function") roomFx = scene(R);
   /** The moment the last frame was drawn for (a frame drawn again for a copy or a test's read is that same frame). */
   let drawnAt = 0;
-  // ---- A phone's view, lowered for the Shopkeeper (Dec 24, layout finding 137): as you walked in, the town's chat box lay over him and
+  // ---- The view, lowered for the Shopkeeper (Dec 24, layout finding 137, a phone; Dec 28, a computer): as you walked in, the town's chat box lay over him and
   // took the tap meant for him. So the room is drawn lower by just what he and his tag need to be under the box's foot
-  // (chat.ts `phoneChatFoot`: its own place, whether the chat is on, off or moved, so nothing jumps with it). Walking up brings him
+  // (chat.ts `phoneChatFoot`, `computerChatFoot`: its own place, whether the chat is on, off or moved, so nothing jumps with it). Walking up brings him
   // down the screen by itself, so it eases to nothing by the counter. Never more than as you walk in, so your pawn stays in view; at
-  // Close, in a challenge and on a wider screen, none.
+  // Close, in a challenge, on an upright tablet, and on a computer where he stands beside the box, none.
   /** Who must be under the box: the keeper and the room's second one. `head`: how high the figure's top is over its square, in squares. */
   const clearFigs: { c: number; r: number; head: number }[] = [];
   if (!ci && !def.hideKid) clearFigs.push({ c: def.at[0], r: def.at[1], head: (def.lift ?? 0) / SQ + (kidSquares * (sheet.foot[1] - sheet.top.idle)) / sheet.h });
   if (!ci && def.aside && asideFr?.idle && asideCh) clearFigs.push({ c: def.aside.at[0], r: def.aside.at[1], head: (asideCh.foot[1] - asideFr.idle.top[0]!) / SQ });
-  /** The chat is laid out as a computer's (its own test): a 1024 px window's room is as narrow as a phone's, and stays as it was. */
+  /** The chat is laid out as a computer's (its own test: a 1024 px window's room is as narrow as a phone's). */
   const computerChat = matchMedia(media(CHAT.computerQuery));
+  /** With a mouse and no frame, the computer's box is a little shorter (town-chat.css); a touch screen with no frame keeps its tall box, and the room its place. */
+  const mouse = matchMedia("(hover: hover) and (pointer: fine)");
+  /** The box's foot and right edge for this layout; a foot of 0: the room stays as it is. */
+  let boxFoot = 0;
+  let boxRight = Infinity;
+  let boxW = 0;
+  let boxH = 0;
+  let boxFor = false;
+  /** Read again only when the room's size or the chat's layout changes (never a look at the page each frame). */
+  const boxNow = () => {
+    if (W === boxW && H === boxH && computerChat.matches === boxFor) return;
+    boxW = W;
+    boxH = H;
+    boxFor = computerChat.matches;
+    boxRight = Infinity;
+    if (!computerChat.matches) return void (boxFoot = W < S.keeperClear.belowW ? phoneChatFoot(H) : 0);
+    const framed = !!cv.closest(".in-frame");
+    boxFoot = framed || mouse.matches ? computerChatFoot(H, framed) : 0;
+    boxRight = COMPUTER_CHAT_RIGHT;
+  };
   const startX = camX;
   const startY = camY;
   /** `low`: how far down the view is moved this frame; `lowWas`: the same before the zoom's share; `lowGap`: what a drag has it off its place by (it glides back). */
@@ -3101,14 +3121,18 @@ function startRoom(
     let need = 0;
     for (let i = 0; i < clearFigs.length; i++) {
       const a = clearFigs[i]!;
-      if (proj(v, a.c - cx, cy - a.r, 0, pt)) need = Math.max(need, phoneChatFoot(H) + S.keeperClear.gapPx + S.keeperClear.tagPx + a.head * pt.k - pt.y);
+      // (Under the box, or beside it: by where they are as you walk in, so it can't change on the way.)
+      if (!proj(v, a.c - startX, startY - a.r, 0, pt) || pt.x - S.keeperClear.tagHalfPx >= boxRight) continue;
+      if (proj(v, a.c - cx, cy - a.r, 0, pt)) need = Math.max(need, boxFoot + S.keeperClear.gapPx + S.keeperClear.tagPx + a.head * pt.k - pt.y);
     }
     return need;
   };
   /** Moves the plain view just set; `e`: how much of it (1 the zoom you walk in at, 0 at Close or closed in on something). */
   const lowerView = (e: number) => {
     low = 0;
-    if (!clearFigs.length || computerChat.matches || W >= S.keeperClear.belowW) return;
+    if (!clearFigs.length) return;
+    boxNow();
+    if (!boxFoot) return;
     // (In a very short window, never so far that your feet go under its bottom edge: the camera starts on your square, the view's own middle.)
     const most = proj(v, 0, 0, 0, pt) ? Math.max(0, H - S.keeperClear.gapPx - pt.y) : 0;
     const at = Math.min(most, lowAt(startX, startY), lowAt(camX, camY));

@@ -63,6 +63,11 @@ export const CHAT = {
    * rooms' view, which keeps the Shopkeeper under it (shops/ShopRoom.tsx). e2e/town-chat-box.spec.ts checks the two agree.
    */
   phoneBox: { top: 8, share: 0.23, min: 150, max: 230 },
+  /**
+   * The same on a computer: its width, and its height in the frame or (from 900 to 1023 px, with a mouse and no frame) a share of the map's
+   * height between two sizes.
+   */
+  computerBox: { left: 8, top: 8, width: 500, frame: 190, share: 0.27, min: 150, max: 190 },
   /** Where the box's place, and its mode, are remembered on this device. */
   storageKey: "brc.townChat",
   modeKey: "brc.townChatMode",
@@ -543,6 +548,16 @@ export const CHAT_BOX: Rect = { x: 0, y: 0, w: 0, h: 0 };
 
 /** How far down a phone's map of height `h` the chat box reaches in its corner, whether it's on, off or moved. */
 export const phoneChatFoot = (h: number): number => CHAT.phoneBox.top + Math.max(CHAT.phoneBox.min, Math.min(CHAT.phoneBox.max, h * CHAT.phoneBox.share));
+
+/**
+ * How far down and across a computer's map of height `h` the chat box reaches in its corner, whether it's on, off or moved (`framed`: the
+ * town in the frame, its side columns beside it).
+ */
+export const computerChatFoot = (h: number, framed: boolean): number => {
+  const b = CHAT.computerBox;
+  return b.top + (framed ? b.frame : Math.max(b.min, Math.min(b.max, h * b.share)));
+};
+export const COMPUTER_CHAT_RIGHT = CHAT.computerBox.left + CHAT.computerBox.width;
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
