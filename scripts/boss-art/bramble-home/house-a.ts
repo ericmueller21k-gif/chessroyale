@@ -42,7 +42,7 @@ const bough = paint(98, 86, 44, 26, (x, y) => {
   if (Math.abs(d) > hw || x > 140) return null;
   return d < -hw * 0.35 ? "d" : d > hw * 0.4 ? "a" : (x * 3 + y) % 9 === 0 ? "b" : "c";
 });
-const crownBack = leaves(0, 0, 144, 92, [[26, 58, 21, 24], [117, 56, 21, 25], [72, 26, 34, 24], [44, 34, 28, 25], [104, 34, 28, 25]], "gghi", 21);
+const crownBack = leaves(0, 0, 144, 92, [[29, 58, 20, 24], [114, 56, 20, 25], [72, 26, 34, 24], [45, 34, 27, 25], [101, 34, 27, 25]], "gghi", 21);
 const crown = leaves(0, 0, 144, 100, [[72, 48, 34, 28], [28, 70, 24, 19], [116, 70, 23, 18], [52, 70, 25, 18], [96, 70, 25, 18], [74, 74, 20, 15]], "ghijJ", 22);
 
 // ---- The knothole, honey brimming out of it and down the bark.

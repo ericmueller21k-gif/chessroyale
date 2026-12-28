@@ -59,12 +59,12 @@ const rug = (X: number, Y: number): string => {
 };
 for (let r = 0; r < RUG.h; r++) for (let c = 0; c < RUG.w; c++) def(`ring-${r}${c}`, T, T, [18, 18], [[paint(0, 0, T, T, (x, y) => rug(x + c * T, y + r * T), false)]]);
 /** Sticky paw prints, and a spill: flat on the floor. */
-const paw = (cx: number, cy: number): Placed => paint(cx - 6, cy - 7, 12, 13, (x, y) => {
-  const at = (px: number, py: number, rx: number, ry: number) => ((x + 0.5 - px) / rx) ** 2 + ((y + 0.5 - py) / ry) ** 2 <= 1;
-  if (at(cx, cy + 2, 4, 3.2)) return x + y < cx + cy ? "4" : "3";
-  return at(cx - 4, cy - 2, 1.5, 1.7) || at(cx - 1.4, cy - 4.4, 1.4, 1.8) || at(cx + 1.6, cy - 4.4, 1.4, 1.8) || at(cx + 4.2, cy - 2, 1.5, 1.7) ? "3" : null;
+const paw = (cx: number, cy: number): Placed => paint(cx - 8, cy - 8, 16, 16, (x, y) => {
+  const at = (px: number, py: number, rx: number, ry: number) => ((x + 0.5 - cx - px) / rx) ** 2 + ((y + 0.5 - cy - py) / ry) ** 2 <= 1;
+  if (at(0, 3.5, 4.4, 3)) return x + y < cx + cy + 2 ? "4" : "3";
+  return at(-5.5, -1, 1.5, 1.8) || at(-2, -4.5, 1.5, 1.9) || at(2, -4.5, 1.5, 1.9) || at(5.5, -1, 1.5, 1.8) ? "3" : null;
 }, false);
-def("paws", T, 2 * T, [18, 55], [[paw(11, 14), paw(25, 32), paw(11, 50), paw(25, 68)]]);
+def("paws", T, 2 * T, [18, 55], [[paw(10, 18), paw(27, 55)]]);
 def("spill", 2 * T, T, [T, 18], [[paint(4, 4, 66, 30, (x, y) => {
   const a = Math.atan2((y - 19) / 12, (x - 37) / 30);
   const d = Math.hypot((x + 0.5 - 37) / 30, (y + 0.5 - 19) / 12) / (1 + 0.12 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 7));

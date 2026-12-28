@@ -21,7 +21,7 @@ const edit = (file, ...pairs) => {
 };
 // Each look's body on its front (px), its walls and roof (rough: seen edge on in the pictures), its door.
 const SPEC = {
-  a: `{ body: [40, 110], eave: [120, 120], door: DOOR_A, side: { mat: "plank", corner: false }, roof: blockF(8, 138, 0.05, 1, 118, 190, "hedge"), pal: { ...ramp("#2f1c10", "#6f4727", "#926238"), r: "#86b04a", s: "#56893a", S: "#33602b" } }`,
+  a: `{ body: [40, 110], eave: [120, 120], door: DOOR_A, side: { mat: "plank", corner: false }, roof: blockF(34, 110, 0.05, 0.6, 118, 168, "hedge"), pal: { ...ramp("#2f1c10", "#6f4727", "#926238"), r: "#86b04a", s: "#56893a", S: "#33602b" } }`,
   b: `{ body: [20, 128], eave: null, door: DOOR_B, roof: domeRoof(20, 128, 8, 142, "crumb", 10, 5), pal: { ...ramp("#8f5f1b", "#c08a2c", "#e2b346"), t: "#e2b346", u: "#f8dd8a", j: "#c08a2c", G: "#8f5f1b" } }`,
   c: `{ body: [16, 124], eave: [130, 130], door: DOOR_C, side: { mat: "plaster", corner: false }, roof: flatRoof(16, 124, 164, "tar"), pal: { ...ramp("#c96f0a", "#f0a011", "#ffc832"), d: "#17508f", e: "#2f86d8", f: "#9ad3ff" } }`,
 }[look];
