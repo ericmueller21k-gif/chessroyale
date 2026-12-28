@@ -124,6 +124,9 @@ describe("Bramble's hunt", () => {
         last = h;
       }
     // Reduced motion: two stills, then himself.
+    // (On a tablet, whose bar is a phone's: he grows in his leap down and is his own size again as he's back. Dec 28.)
+    const grown = (t: number) => huntAt(t, home, { x: 200, y: 400 }, 1, page, false, 1.5).k;
+    expect([0, HUNT.run, HUNT.bite, HUNT.calm, HUNT.back, HUNT.total].map(grown)).toEqual([1, 1.5, 1.5, 1.5, 1.5, 1]);
     const still = [0, HUNT.bite, HUNT.calm].map((t) => huntAt(t, home, { x: 200, y: 400 }, 1, page, true));
     expect(still.map((h) => [h.anim, !!h.himself])).toEqual([["stillChange", false], ["stillBite", false], ["stillBite", true]]);
   });

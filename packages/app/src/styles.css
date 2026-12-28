@@ -29650,6 +29650,10 @@ body.mo-on .mm-scrim {
   z-index: 9;
   pointer-events: none;
 }
+/* (His words beside the board stay in front of him as he leaps past them.) */
+.screen:has(.pm-hunt) .board-row > .boss-side {
+  z-index: 10;
+}
 .bm-fig,
 .bm-prey {
   position: absolute;

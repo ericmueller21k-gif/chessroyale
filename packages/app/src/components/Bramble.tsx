@@ -10,7 +10,7 @@ import { pickLine } from "../characters/boss-beats.ts";
 import { rejoinedAt } from "../characters/moo-state.ts";
 import { bossKit, type BossKit } from "../characters/kits.ts";
 import { BLOW_AT } from "../characters/bramble.ts";
-import { BRAMBLE_THINGS, BRAMBLE_WILD, type WildPage } from "../characters/bramble-wild.ts";
+import { WILD_REACH, BRAMBLE_THINGS, BRAMBLE_WILD, type WildPage } from "../characters/bramble-wild.ts";
 import { HONEY_CELL } from "../characters/effects/bramble.ts";
 import { combAnim, netAnim } from "../characters/effects/bramble-trap.ts";
 import { EFFECTS } from "../characters/power-art.ts";
@@ -102,6 +102,9 @@ interface Beside {
   ring: Point;
   scale: number;
 }
+/** The wild bear is at least this many squares long on the board: a tablet's bar is a phone's, its board twice the size (Dec 28). */
+const WILD_SQUARES = 3;
+const wildScale = (k: number, square: number) => Math.max(k, (square * WILD_SQUARES) / (WILD_REACH.nose + WILD_REACH.rump));
 /** The wild bear keeps this far in from the page's sides (px). */
 const EDGE = 6;
 /** His words on a computer stand a tail's length over his head (speech-place.ts): his height with his breath (sprite px) and that length (px). */
@@ -440,7 +443,7 @@ function Hunt({ boss, moment, t, orientation, kit }: { boss: BossView; moment: M
     const { board, k, home, page, mirrored } = ground;
     const { col, row } = cellOf(moment.square!, orientation);
     const sq = board.size / 8;
-    const h = huntAt(t, home, { x: board.left + (col + 0.5) * sq, y: board.top + (row + 0.5) * sq }, k, page, still);
+    const h = huntAt(t, home, { x: board.left + (col + 0.5) * sq, y: board.top + (row + 0.5) * sq }, k, page, still, wildScale(k, sq));
     himself = !!h.himself;
     /** A sprite with its foot at a page point, `s` page px a pixel, mirrored about its foot. */
     const put = (ch: { w: number; h: number; foot: readonly [number, number] }, at: Point, s: number, flip: boolean) => ({
@@ -463,7 +466,7 @@ function Hunt({ boss, moment, t, orientation, kit }: { boss: BossView; moment: M
         </span>,
       );
     }
-    if (!himself) drawn.push(<SpriteAnim key="wild" ch={BRAMBLE_WILD} anim={h.anim} since={at0 + h.since} sounds={WILD_SOUNDS} id={`wild:${moment.key}`} class="bm-fig bm-wild boss-moment" style={put(BRAMBLE_WILD, h, k, !h.left)} />);
+    if (!himself) drawn.push(<SpriteAnim key="wild" ch={BRAMBLE_WILD} anim={h.anim} since={at0 + h.since} sounds={WILD_SOUNDS} id={`wild:${moment.key}`} class="bm-fig bm-wild boss-moment" style={put(BRAMBLE_WILD, h, h.k, !h.left)} />);
   }
   return (
     <div class={`power-moment pm-hunt${himself ? " pm-stay" : ""}`} data-hunt={Math.round(t)}>
