@@ -20014,6 +20014,11 @@ img.qicon {
   border-color: #fdba74;
   box-shadow: 0 0 0 3px #0b0b1a, 0 0 26px rgba(251, 146, 60, 0.6), 0 10px 30px rgba(0, 0, 0, 0.55);
 }
+.fight-banner.power-cut.honey .fb-band {
+  background: linear-gradient(90deg, #1a0f00, #a15c07 22%, #7a4306 50%, #a15c07 78%, #1a0f00);
+  border-color: #fcd34d;
+  box-shadow: 0 0 0 3px #0b0b1a, 0 0 26px rgba(251, 191, 36, 0.55), 0 10px 30px rgba(0, 0, 0, 0.55);
+}
 .fight-banner.power-cut.fire .kc-label {
   color: #fed7aa;
 }
@@ -29545,6 +29550,125 @@ body.mo-on .mm-scrim {
   100% {
     translate: 0 0;
   }
+}
+/* Bramble's (Bramble.tsx). His comb: the shared board canvas under the pieces and every mark on the squares (z-index 1, theirs 2). */
+.board-wrap > .fx-board.bm-comb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 1;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+/* The net over the whole board. */
+.bm-net {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  pointer-events: none;
+}
+/* His bubble, and the honey round a caught piece: a frame placed in board units (--x1, --y1), --bs of the board wide. */
+.bm-bubble {
+  position: absolute;
+  left: calc(var(--board-size, 100%) * var(--x1));
+  top: calc(var(--board-size, 100%) * var(--y1));
+  width: calc(var(--board-size, 100%) * var(--bs));
+  aspect-ratio: 56 / 64;
+  /* (The middle of its piece: effects/bramble.ts.) */
+  transform-origin: 50% 40.6%;
+  scale: var(--s0, 1);
+  pointer-events: none;
+  z-index: 9;
+}
+.bm-bubble.bm-lump {
+  aspect-ratio: 1;
+  z-index: 4;
+}
+/* Off the ring to its place beside him. */
+.bm-born {
+  animation-name: bm-born;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.4, 1);
+  animation-fill-mode: both;
+}
+@keyframes bm-born {
+  from {
+    translate: calc(var(--dx) * 100%) calc(var(--dy) * 100%);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+/* From beside him to its square: down to the board first, then over it. */
+.bm-fly {
+  animation-name: bm-fly-x;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  animation-fill-mode: both;
+}
+.bm-fly-in {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 40.6%;
+  animation-name: bm-fly-y;
+  animation-fill-mode: both;
+}
+@keyframes bm-fly-x {
+  from {
+    translate: calc(var(--dx) * 100%) 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes bm-fly-y {
+  0% {
+    translate: 0 calc(var(--dy) * 100%);
+    scale: var(--s0, 1);
+    animation-timing-function: ease-in-out;
+  }
+  35% {
+    translate: 0 calc(var(--dyo) * 100%);
+    scale: 1;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+}
+/* His hunt (Hunt): the wild bear, his things where he stood and the piece in his jaws, over the board and its banner's layer. */
+.bm-hunt {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 9;
+  pointer-events: none;
+}
+.bm-fig,
+.bm-prey {
+  position: absolute;
+  pointer-events: none;
+}
+.bm-prey > piece {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+}
+/* (Its honey's frame: 1.5 squares, the square's foot at the frame's.) */
+.bm-prey > .bm-prey-honey {
+  position: absolute;
+  left: -25%;
+  top: -25%;
+  width: 150%;
+  height: 150%;
 }
 /* A burning hoop's ring: its 2 x 2 block and half a square round it (HOOP_SIZE, 96 frame pixels), over the pieces; the four squares
    inside stay clear in the art. */

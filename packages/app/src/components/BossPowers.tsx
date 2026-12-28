@@ -27,6 +27,7 @@ import { TIMBER_UI } from "./Timber.tsx";
 import { DASH_UI } from "./Dash.tsx";
 import { ZEBRA_UI } from "./Zebra.tsx";
 import { CHANDY_UI } from "./Chandy.tsx";
+import { BRAMBLE_UI } from "./Bramble.tsx";
 import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { santaDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SANTA_UI, hatsShown } from "../dungeon/holiday/SantaSleigh.tsx";
@@ -87,7 +88,7 @@ export { kingBlocked } from "./Recluse.tsx";
 let bossUis: ReadonlyMap<string, BossUi> | null = null;
 // (Made on first use, not as this file loads: a boss's own file can load first (its figure, BossCharacter, asks this file for his
 // prewarm), before his sheet exists.)
-const BOSS_UI = (): ReadonlyMap<string, BossUi> => (bossUis ??= new Map(([CHANDY_UI, STRANGER_UI, GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, ZEBRA_UI, BIRDIE_UI, DASH_UI, SANTA_UI, SNOWMAN_UI] as BossUi[]).map((u) => [u.id, u])));
+const BOSS_UI = (): ReadonlyMap<string, BossUi> => (bossUis ??= new Map(([CHANDY_UI, STRANGER_UI, GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, ZEBRA_UI, BIRDIE_UI, BRAMBLE_UI, DASH_UI, SANTA_UI, SNOWMAN_UI] as BossUi[]).map((u) => [u.id, u])));
 /** A boss's own UI (its moments, bar pieces, props); null without one. */
 export const bossUi = (boss: Pick<BossView, "id"> | null | undefined): BossUi | null => (boss?.id ? (BOSS_UI().get(boss.id) ?? null) : null);
 /** Every boss's screen, in the screens' order. */
@@ -158,7 +159,6 @@ export const WARN: MomentUi = {
   },
 };
 
-const NOT_DRAWN: MomentUi = { order: 90, view: () => null };
 
 /** Every kind of power moment, from the bosses' files: a power without one doesn't compile. */
 let momentUis: Record<PowerEventKind, MomentUi> | null = null;
@@ -188,14 +188,7 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   ...STRANGER_UI.moments,
   ...SANTA_UI.moments,
   ...SNOWMAN_UI.moments,
-  // (Bramble's draw nothing until his art is wired in; nobody meets him before then.)
-  honeyLand: NOT_DRAWN,
-  honeyPop: NOT_DRAWN,
-  comb: NOT_DRAWN,
-  combSeal: NOT_DRAWN,
-  combEat: NOT_DRAWN,
-  combWipe: NOT_DRAWN,
-  combDry: NOT_DRAWN,
+  ...BRAMBLE_UI.moments,
   // (A Battle Tower piece item's landing, Dec 5: not a boss's power; TowerItem.tsx.)
   item: ITEM_MOMENT,
   // (The Dice Block's roll landing, Dec 6: a piece, or a boss move cast for you; DiceBlock.tsx.)

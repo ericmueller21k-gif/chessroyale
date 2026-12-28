@@ -2529,7 +2529,8 @@ export class MatchRunner {
     if (!(this.bossAllowed() ?? legalMoves(fen)).includes(move)) return 0;
     if (chandyBattle.firstLock(this.battle, move)) return CHANDY_FX.lockOn;
     // (The Stranger's finisher on a piece of yours that isn't a pawn: his leap, the strike, then the move.)
-    return strangerBattle.finisher(this.battle, move) || brambleBattle.lay(this.battle, move, hoops, this.othersMarks());
+    // (Bramble's comb: his sweep, with its banner's time before it.)
+    return strangerBattle.finisher(this.battle, move) || (brambleBattle.lay(this.battle, move, hoops, this.othersMarks()) && powerMomentMs([{ kind: "comb" }]));
   }
 
   /** His fusion's look ahead: its squares weighed with the Slam's pieces down when they land right after it (alfilBattle.fusionAhead); null: none. */

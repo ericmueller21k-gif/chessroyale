@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { BRAMBLE_FX, hoopsAnswer, honeyLands, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { powerMomentMs, hoopsAnswer, honeyLands, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { fakeEngine } from "../../chess/test/boss-kit-lib.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
@@ -11,6 +11,8 @@ import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
  */
 
 type Msg = ServerMessage;
+/** His sweep, with its banner's time before it. */
+const COMB_MS = powerMomentMs([{ kind: "comb" }]);
 const line = sanLineToUci(["e4", "d5", "exd5", "Qxd5", "Nc3", "Qa5", "d4", "Nf6", "Nf3", "c6", "Bc4", "Bf5", "Bd2", "e6", "Qe2", "Bb4"]);
 const library: Opening[] = Array.from({ length: 30 }, (_, i) => ({ id: `o${i}`, eco: "B01", name: `O${i}`, family: `F${i}`, unusual: false, moves: line, namedPlies: line.length, expected: Object.fromEntries(line.map((_, p) => [p + 1, 0.5])) }) as unknown as Opening);
 
@@ -68,7 +70,7 @@ describe("Bramble online", () => {
     expect(shown.boss.powers!.events.map((e) => e.kind)).toContain("comb");
     expect(shown.boss.powers!.bramble!.comb!.cells).toHaveLength(18);
     expect(L.runner().bossToMove()).toBe(true);
-    L.advance(BRAMBLE_FX.comb);
+    L.advance(COMB_MS);
     expect(L.runner().bossToMove()).toBe(false);
     expect(L.runner().boss!.powers!.bramble!.comb).toMatchObject({ color: answer, left: BOSS_POWERS.bramble.combTurns });
     // (Off it: his next move asks whether it still leaves you a sound one, naming its cells. An old app's answer, a color, changes nothing.)
@@ -122,7 +124,7 @@ describe("Bramble online", () => {
         expect(Object.keys(ask.balloon).sort()).toEqual(["blocks", "order", "shape"]);
       }
       L.core.message("p1", { t: "bossMove", key: ask.key, move: (ask.allowed ?? legalMoves(ask.fen))[0]! });
-      L.advance(BRAMBLE_FX.comb);
+      L.advance(COMB_MS);
       if (L.runner().boss?.result) break;
     }
     expect(asked).toBeGreaterThan(0);

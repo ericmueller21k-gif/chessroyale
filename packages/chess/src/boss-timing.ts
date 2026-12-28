@@ -7,7 +7,7 @@ import { CLAIM_MS, HOLLOW_FX, HOLLOW_FX_EXTRA } from "./bosses/hollow.ts";
 import { BIGBOY_FX, SNACK_MS } from "./bosses/bigboy.ts";
 import { SANTA_FX, SANTA_MISSING } from "./bosses/santa.ts";
 import { SNOWMAN_FX } from "./bosses/snowman.ts";
-import { BRAMBLE_FX } from "./bosses/bramble.ts";
+import { BRAMBLE_BEATS, BRAMBLE_FX } from "./bosses/bramble.ts";
 import { SAW_SWAP, SAWYER_FX } from "./bosses/sawyer.ts";
 import { PIG_FX } from "./bosses/pig.ts";
 import { RECLUSE_FX } from "./bosses/recluse.ts";
@@ -151,6 +151,8 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   turfHop: [[0, 720]],
   doubleHop: [[0, 1500]],
   carrots: [[0, 1100]],
+  // (Bramble's HONEYCOMB!, Dec 28: off the board as his honey spreads.)
+  comb: [[0, BRAMBLE_BEATS.comb.spreadAt]],
   carrotWin: [[0, 1500]],
   camouflage: [[0, 1500]],
   repaint: [[0, 1500]],

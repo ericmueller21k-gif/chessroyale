@@ -307,7 +307,7 @@ const samePlace = (a: PumpPlace, b: PumpPlace) => a.at === b.at && Math.abs(a.sc
 // ---------------- The pump ----------------
 
 /** Redraws the component when each of `times` (Date.now() time) comes, and as the page comes back into view. */
-function useWake(times: readonly (number | null)[]): void {
+export function useWake(times: readonly (number | null)[]): void {
   const [tick, bump] = useState(0);
   const key = times.join();
   useEffect(() => {
