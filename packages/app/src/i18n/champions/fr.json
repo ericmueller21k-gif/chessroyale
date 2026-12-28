@@ -11,7 +11,7 @@
   "champions.odds": "Chances",
   "champions.preview": "Aperçu de {name}",
   "champions.colors": "Couleurs",
-  "champions.again": "Jamais deux fois le même champion dans la même couleur : les chances changent avec votre collection.",
+  "champions.again": "Un champion ne sort jamais deux fois dans la même couleur : les chances changent.",
   "champions.moves": "Actions",
   "champions.moveStrike": "Frappe",
   "champions.movePlay": "Jouer un coup",
