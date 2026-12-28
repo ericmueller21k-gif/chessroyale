@@ -10,7 +10,7 @@ expected the base name, so it failed each time one came up.
 expression has to be the item's own. No guard of `docs/rules/eric.md` is touched.
 
 **Proof:** scratch copies with the crate's item made a Smiley Face in the server's answers: the old test failed 6 of 6, the new one passed 6 of
-6, over all six expressions. With the crate's own rolls, 48 of 48 passed (none of them a Smiley Face). Typecheck passes.
+6 (the 12 runs together had all six expressions). With the crate's own rolls, 48 of 48 passed (none of them a Smiley Face). Typecheck passes.
 
 Decision: `docs/decisions/2026-12-28-flake-smiley-name.md`. Lane: light (a test's expectation).
 
