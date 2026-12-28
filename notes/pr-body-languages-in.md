@@ -1,12 +1,12 @@
 # The game in German, Russian, Brazilian Portuguese, French and Spanish
 
-**The game speaks German, Russian, Brazilian Portuguese, French and Spanish all the way through.** The five translations were finished on their own branches from an older main. This brings them up to today's main in one branch: every text of the game's 38 word folders (5,141 a language) is in all five.
+**The game speaks German, Russian, Brazilian Portuguese, French and Spanish all the way through.** The five translations were finished on their own branches from an older main. This brings them up to today's main in one branch: every text of the game's 38 word folders (5,175 a language) is in all five.
 
 **What changed**
-- 304 new English texts, the trade check's 8 among them, are translated, 59 reworded ones are redone, and 102 that English no longer has are out.
+- 304 new English texts, the trade check's 8 among them, are translated, 59 reworded ones are redone, and 102 that English no longer has are out. The 52 texts main added or reworded since Dec 25 are in too.
 - Labels that drew under 9 px got a shorter natural word where there is one, and words cut short for space are whole again where they fit.
 - A reader who never saw the English went through each language. The worst finds are fixed: "banned for fair play" read as banned for playing fair (four languages), Portuguese said owned champions could come out again, French payment texts could sound as if the payment went through, and Portuguese "missed" moves read as "lost the game".
-- Five labels shrink to the English box instead of growing it (`Fit`): the leaderboard's "You" tag, Sign out, the opening screen's mode names, the icon's Draw button, and the profile's chat headings. English looks the same.
+- Six labels shrink to the English box instead of growing it (`Fit`): the Welcome Chest's "Show odds", the leaderboard's "You" tag, Sign out, the opening screen's mode names, the icon's Draw button, and the profile's chat headings. English looks the same.
 - Settings' Install note took a line more than English on computers and Android phones, where the guard never looked. It's reworded, and the guard now measures it.
 - "Sign in to play online" said guests can play solo against bots. It now says guests can only play the bosses, in English too.
 
@@ -16,13 +16,13 @@
 
 **Checks changed**
 - `packages/app/test/i18n.test.ts`: a text missing from a language was only listed → it fails, for every folder in `i18n/`. The tutorials' folder still only lists them.
-- `e2e/languages.spec.ts`: Settings is also measured as any other browser shows it. Only added lines. ERIC-LINE
+- `e2e/languages.spec.ts`: Settings is also measured as any other browser shows it. And the two account cards (Set a password, Confirm your email) were measured wherever the page behind them had scrolled → with it at its top (Eric's yes, Dec 28). Only added lines.
 - `e2e/languages-coins.spec.ts`: the trade's emailed check wasn't measured → its four states are. Only added lines.
 
-**Tests:** the words tests (83) and the typecheck pass. The languages guard's 86 screens were measured in all five languages at every key size. RESULT-LINE
+**Tests:** the typecheck and the app's whole test folder (5,240) pass. The languages guard passed on all 86 screens in one run, five languages at every key size, no retries. After both, ten champion and Welcome Chest translations were reworded: the words tests and the guard on those screens ran again and pass. The rest of the e2e suite wasn't run here; this PR's run covers it. Stills: branch `claude/languages-in-stills`.
 
-**Lane:** light (words), plus the small test change and the five labels.
+**Lane:** light (words), plus the small test change and the six labels.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRtnGXsfP9u5UEav24e
+https://claude.ai/code/session_01JuCWRt3Wn8zXnXHbgzvf3o
