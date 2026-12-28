@@ -874,7 +874,7 @@ export const BRAMBLE: Character = {
 // ---- His attack on a king (the ten shared beats, KING_ATTACK): he drops in beside the king and beats him with the sticky wand.
 
 /** The king is 1.8 squares of 36 px to our left: the frame is this much wider on that side. */
-const ATTACK_REACH = 24;
+const ATTACK_REACH = 18;
 const AW = W + ATTACK_REACH;
 const fa = (f: Frame): Frame => moved(f, ATTACK_REACH, 0, AW, H);
 const landing = (r: number): Speck[] => shadow(r).map(([x, y, k]): Speck => [x + ATTACK_REACH, y, k]);

@@ -102,12 +102,15 @@ interface Beside {
   ring: Point;
   scale: number;
 }
+/** His words on a computer (styles.css `.place-side .bc-bubble`): how far over his feet they start (sprite px) and three lines of them (px). */
+const WORDS_UP = 77;
+const WORDS_TALL = 72;
 /** Where it bobs without his figure on screen: over the board's top left. */
 const NOWHERE: Beside = { at: { x: 0.1, y: -0.08 }, ring: { x: 0.1, y: -0.08 }, scale: 0.8 };
 
 /**
  * The bubble's place beside him (board units): off his ring's side, under his name and the words with it on a phone, over the board's edge
- * nowhere; on a computer over his wand, left of the board.
+ * nowhere; on a computer up over his wand, left of the board, clear of the words he says over his head.
  */
 function besideHim(root: HTMLElement | null, kit: BossKit, name: string): Beside | null {
   const board = boardBox(root);
@@ -119,7 +122,8 @@ function besideHim(root: HTMLElement | null, kit: BossKit, name: string): Beside
   let at: Point;
   if (onComputer()) {
     const left = (root!.closest(".board-row")?.querySelector(".eval-bar") ?? root!.closest(".board-wrap"))!.getBoundingClientRect().left;
-    at = { x: Math.min(ring.x + size * 0.4, left - size * 0.75), y: ring.y - size * 1.1 };
+    const feet = figurePoint(fig, kit.ch, kit.ch.foot[0], kit.ch.foot[1]);
+    at = { x: Math.min(ring.x, left - size * 0.7), y: Math.max(size, feet.y - WORDS_UP * k - WORDS_TALL * board.zoom - size * 0.6) };
   } else at = { x: ring.x + size * 0.75, y: Math.max(Math.min(ring.y, board.top - size * 0.72), wordsBottom() + size * 0.55) };
   const units = (p: Point): Point => ({ x: (p.x - board.left) / board.size, y: (p.y - board.top) / board.size });
   return { at: units(at), ring: units(ring), scale: (size * 8) / board.size };

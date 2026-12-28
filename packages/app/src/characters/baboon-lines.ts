@@ -3,7 +3,7 @@
  * each about as long as his, since the bubbles and the banners are sized for his. He speaks no English, only baboon (Eric, Dec 21): the
  * capitals and the punctuation carry the mood of the God King's line. No word is over 10 characters (his narrowest bubble).
  */
-import type { ChampionLines, PowerLines } from "./champion-voices.ts";
+import type { ChampionLines } from "./champion-voices.ts";
 
 export const BABOON_LINES: ChampionLines = {
   intro: [
@@ -178,10 +178,4 @@ export const BABOON_LINES: ChampionLines = {
     "Ooh ooh ooh ooh... OOH OOH! SKREEE! HAA!",
     "Eek eek! Ooh ooh! HOO-HAA HOO-HAA! HRRAAAH!",
   ],
-};
-
-/** Its answers to single powers, in plain words: said as a short noise of its own with these under it (godKing.ts `kingWords`). */
-export const BABOON_POWER_LINES: PowerLines = {
-  // Bramble
-  comb: ["Stay off the honey!"],
 };

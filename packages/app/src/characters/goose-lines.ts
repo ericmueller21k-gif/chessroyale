@@ -3,7 +3,7 @@
  * each about as long as his, since the bubbles and the banners are sized for his. He only quacks (Eric, Dec 21: "just quacks, no
  * words"): capitals, length and punctuation carry the mood.
  */
-import type { ChampionLines, PowerLines } from "./champion-voices.ts";
+import type { ChampionLines } from "./champion-voices.ts";
 
 export const GOOSE_LINES: ChampionLines = {
   intro: [
@@ -168,10 +168,4 @@ export const GOOSE_LINES: ChampionLines = {
     "Quack-quack! Quack-quack! QUAAAAACK!",
     "QUACK QUACK! Quack-quack QUACK QUAAAACK!",
   ],
-};
-
-/** Its answers to single powers, in plain words: said as a short noise of its own with these under it (godKing.ts `kingWords`). */
-export const GOOSE_POWER_LINES: PowerLines = {
-  // Bramble
-  comb: ["Stay off the honey!"],
 };
