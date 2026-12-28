@@ -193,6 +193,7 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const owned = championsOwned();
   const worn = championWorn();
   const [on, setOn] = useState<ChampionWorn>(() => (worn?.champion === id ? worn : { champion: id, chroma: null, colors: "primary" }));
+  const mine = ownsChampion(owned, id, on.chroma);
   const inUse = worn?.champion === id && worn.chroma === on.chroma && worn.colors === on.colors;
   useLayoutEffect(() => {
     const el = stage.current!;
@@ -249,11 +250,11 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
           </button>
         ))}
       </div>
-      <ChampionColorsPick champion={id} owned={owned} chroma={on.chroma} colors={on.colors} onPick={pick} />
+      <ChampionColorsPick champion={id} owned={owned} chroma={on.chroma} colors={on.colors} tryAll onPick={pick} />
       <div class="ct-foot">
-        <button type="button" class="ff-button small" disabled={inUse || !ownsChampion(owned, id, on.chroma)} onClick={() => (play("menuSelect"), void wear(on).catch(() => undefined))}>
+        <button type="button" class="ff-button small" disabled={inUse || !mine} onClick={() => (play("menuSelect"), void wear(on).catch(() => undefined))}>
           <Go />
-          <Fit k={inUse ? "champions.inUse" : "champions.use"} />
+          <Fit k={!mine ? "champions.unowned" : inUse ? "champions.inUse" : "champions.use"} />
         </button>
         <button type="button" class="ff-button small" autoFocus onClick={onClose}>
           <Go />
