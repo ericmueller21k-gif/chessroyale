@@ -20,7 +20,7 @@ Your champion finishes a Boss Battle on its end page (Eric, Dec 28; part 1: a wi
 **Results:** typecheck clean. Unit: finisher 43 of 43; first-load, scenes and boss-character 159 of 159. e2e on phone and computer: the new spec and `boss-result.spec.ts`'s win and loss tests, 14 of 14 on the final code. Its other layout tests passed before the last change to the pawn's fall. The eric.md guards (`xp`, `boss-side`, `formats`, `match-menu`, `boss-powers`) were not run locally: CI runs them.
 `boss-result.spec.ts` caught one bug on the way: the pawn swung to 14.9 px from the boss instead of 16. The fall was fixed; the check is unchanged.
 
-**Looked at:** all 10 champions, win and loss; 24 bosses, win and loss; all 8 key sizes, light and dark; outfits; real town and dungeon fights. Not checked: the sound by ear, and a real phone.
+**Looked at:** all 10 champions, win and loss; 24 bosses, win and loss (before the last changes to the pawn's fall and his least size; the Stranger and the Hidden Boss again after); all 8 key sizes, every other one dark; outfits; real town and dungeon fights. Not checked: the sound by ear, and a real phone.
 **Stills:** branch `stills/champion-finisher` (3 clips, 3 key-size sheets).
 
 **Lane:** targeted. The impact map hints "full" only because `settings.ts` is shared; this adds the `FINISHER` numbers alone. Decision: `docs/decisions/2026-12-28-champion-finisher.md`.
