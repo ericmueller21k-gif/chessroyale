@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~14:15Z.** #1877 merged: main 4d929241, its full run watched. Nothing else running; all else waits for Eric (three questions).
+
 - **Dec 28 ~14:15Z.** Main 4bfdb87e: 2,249 passed, 1 retry (crate-banner.spec.ts:464: a rolled Smiley Face is named with its expression). Fixed at its cause on claude/gallant-hamilton-laoi45, PR text pr-body-smiley-name.md. Main counts as red until it merges.
 
 - **Dec 28 ~13:30Z.** #1876 (the Rapid names test) merged: main 4bfdb87e, its full run watched. No helper running. All that's left waits for Eric: the pawn size guard's wait (#1875), ranked-1v1.spec.ts:238's 15 s (1 v 1 finisher, 7c1115e5; it conflicts with main in app/test/handbook.test.ts only: merge main in when the PR opens), the languages helper.
