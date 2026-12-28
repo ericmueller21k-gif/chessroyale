@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~15:45Z.** Boss Battle finisher LIVE (0e7d22e7), Eric told. #1878 (1 v 1) at 9ecb0141 (main merged in again), full run going. Languages: the old helper (session_01JuCWRtnGXsfP9u5UEav24e) wants Eric's word in its own chat; its work is pushed (46490a5f), so a FRESH helper goes on with briefs/languages-finish.md (Eric's yes to the director, 15:04Z). The old one stays paused.
+
 - **Dec 28 ~15:50Z.** #1875 (Boss Battle finisher) MERGED: main 0e7d22e7 (2,260 passed on the PR). The 1 v 1 finisher is **PR #1878**, full run going.
 
 - **Dec 28 ~15:20Z.** #1875 at 31c38093 (the guard's wait in), full run going. 1 v 1 finisher ready at 5bf57a71 (guard's 15 s, main merged in): open its PR (pr-body-finisher-1v1.md, full-e2e) as soon as #1875 is merged. Main 4d929241: 19 of 20 shards green, shard 11 sat on a dead machine, re-run. Languages helper going.
