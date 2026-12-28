@@ -22,4 +22,4 @@ PY
 done
 [ -n "$ERIC_LOG" ] && [ -d "$ERIC_LOG" ] && grep -rihE "$q" "$ERIC_LOG" | tail -40
 echo "== Notes =="
-cd "$(dirname "$0")/.." && grep -niE "$q" ERIC-SETUP.md RULES.md STATUS.md CHANGELOG.md 2>/dev/null | cut -c1-300 | tail -40
+cd "$(dirname "$0")/.." && grep -niE "$q" ERIC-SETUP.md RULES.md STATUS.md STATUS-archive.md CHANGELOG.md 2>/dev/null | cut -c1-300 | tail -40

@@ -29,7 +29,7 @@ There is one director at a time. Any other chat works only in its own lane (CLAU
    - `notes/RULES.md`: every standing rule (usage, models, merging, security, talking to Eric). They bind you.
    - This file.
    - `notes/ERIC-SETUP.md`: what Eric has already done (accounts, LLC, EIN, Stripe test key...). Never ask him for these again.
-   - `notes/STATUS.md`: see section 4 for how it is laid out (it is not simply "newest at the bottom").
+   - `notes/STATUS.md`: newest entry first since Dec 28; older entries are in `STATUS-archive.md`, to search.
    - `notes/ASKS.md` and `notes/SMALL.md` (section 10 explains their state).
    - On main: `CLAUDE.md` (loaded automatically), `buildspec.md`, `.claude/LESSONS.md`, `docs/rules/eric.md`,
      `docs/rules/writing.md`, `docs/areas/README.md`.
@@ -127,7 +127,7 @@ What a player finds (each has a page in `docs/areas/`, which is the truth for ho
 | File | State on Dec 11 |
 | --- | --- |
 | `notes/RULES.md` | **Current.** Every standing rule, newest at the end of each section. |
-| `notes/STATUS.md` (3,400+ lines) | **Current but tangled.** The newest lines are at the **top** (prepended since early December; Dec 11 08:05 UTC first), and there is also a dated block at the **bottom** ("## Dec 10, late", running into Dec 11). Read the top ~70 lines and the bottom ~45. The middle is history. Pick one place for new entries and say so at the top. |
+| `notes/STATUS.md` | **Current.** Newest entry first, with where things stand at the top (split on Dec 28; everything before Dec 26 is in `STATUS-archive.md`). |
 | `notes/ERIC-SETUP.md` | Current to Dec 4. |
 | `notes/ASKS.md` | **Stale since Nov 28.** The rule (Nov 26) says every Eric ask lives here until live; it stopped being kept. See section 10. |
 | `notes/SMALL.md` | Eric's small-changes list (Dec 2). **Don't bring these up unless he says "pull up my notes of small changes".** |
