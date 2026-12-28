@@ -1,6 +1,6 @@
 # The finisher: one added wait in a guard test (needs Eric's OK)
 
-For #1875. `boss-side.spec.ts` "every key size" measures the lose screen while the pawn is still knocked over. Apply on claude/champion-finisher after his yes, list it under "Checks changed" in the PR, full run, merge.
+For #1875. Tested in the director's copy at 50199f65 plus this patch (result in STATUS). `boss-side.spec.ts` "every key size" measures the lose screen while the pawn is still knocked over. Apply on claude/champion-finisher after his yes, list it under "Checks changed" in the PR, full run, merge.
 
 ```diff
 diff --git a/e2e/boss-side.spec.ts b/e2e/boss-side.spec.ts

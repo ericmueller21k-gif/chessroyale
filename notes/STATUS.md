@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~10:15Z.** #1875 with the guard's added wait, run locally: "every key size", every boss, phone and computer: 54 passed. Asked Eric (two questions: that wait, the languages helper).
+
 - **Dec 28 ~10:05Z.** **#1875 WAITS FOR ERIC'S OK**: 19 of 20 shards green; `boss-side.spec.ts` (a guard) measures the lose screen while your pawn lies down. Fix = one added wait, briefs/finisher-guard-wait.patch.md. Not worked around in the app on purpose. 1 v 1 clips sent to Eric; the real build started from claude/champion-finisher (brief champion-finisher-1v1-build.md); its PR opens only after #1875 is merged.
 
 - **Dec 28 ~09:45Z.** 07cfeff8 LIVE and told; its main run clean (2,250). **#1875 open** (champion's finisher, Boss Battle win and loss, 50199f65, full run; author session_01JuCWRuqABMjnswuoLj226z done). Next: a 1 v 1 mockup for Eric (brief champion-finisher-1v1.md: on the final board, as its end page has no room), a fresh helper.
