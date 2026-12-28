@@ -12,7 +12,7 @@ import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Speck
 // ---- On all fours (his wild change, the hunt, the bite, the way back): the hat on his wild skull, the collar round his neck.
 
 /** From his own head to the wild one: where the hat's foot goes, and how far more it leans back. */
-const WILD_HAT = { at: [28, 17.5] as Pt, tip: 10 };
+const WILD_HAT = { at: [28, 17.5] as Pt, tip: 54 };
 const WILD_COLLAR = { at: [43, 41] as Pt, turn: -46 };
 function wearWild(layers: readonly Layer[], { hatTip = 0, pom: swing = 0, collar = 0, flap = 0, sway = 0 }: Thrown): Layer[] {
   const at = wildAt(layers);
@@ -46,7 +46,7 @@ function dressWild(name: string, anim: Anim): Anim {
     speed -= vx * 5;
     speed = (speed - angle * 0.4) * 0.62;
     angle = Math.max(-35, Math.min(35, angle + speed));
-    const thrown: Thrown = { pom: angle, hatTip: angle * 0.2, collar: angle * 0.15, flap: Math.min(3, Math.abs(angle) / 12), sway: angle / 30 };
+    const thrown: Thrown = { pom: angle, hatTip: angle * 0.2 + (name === "lope" ? 16 : 0), collar: angle * 0.15, flap: Math.min(3, Math.abs(angle) / 12), sway: angle / 30 };
     // He's still on the wheel for the first two drawings of the change; he leaves it with the leap he already makes.
     const onWheel = name === "turn" && i < 2 && at && "up" in at;
     const layers = onWheel

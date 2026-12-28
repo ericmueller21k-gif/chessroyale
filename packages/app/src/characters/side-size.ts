@@ -83,7 +83,7 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   dash: [39, 95, 28, 4],
   zebra: [33, 96, 51, 2],
   // (Bramble: his wand out toward the board. The honey his jar spills as he's beaten lies over it: OVER_BOARD.)
-  bramble: [50, 95, 28, 3],
+  bramble: [50, 132, 37, 3],
   recluse: [30, 135, 30, 2],
   // (Chandy at rest: his frames with the rifle held level, aiming and firing, lie over the board: OVER_BOARD.)
   chandy: [57, 117, 43, 3],
@@ -127,7 +127,7 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   timber: [44, 47],
   dash: [39, 64],
   zebra: [33, 58],
-  bramble: [73, 35],
+  bramble: [58, 37],
   recluse: [31, 30],
   chandy: [57, 98],
   birdie: [37, 36],

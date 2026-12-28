@@ -281,7 +281,7 @@ export const BRAMBLE_JAWS = lazyTable((): Record<string, readonly Jaws[]> =>
 );
 
 /** How far his outline goes from his foot on all fours, art px: past his nose, past his rump, up and down (the test measures every frame). */
-export const WILD_REACH = { nose: 70, rump: 58, up: 91, down: 4 } as const;
+export const WILD_REACH = { nose: 70, rump: 58, up: 98, down: 4 } as const;
 /** What he may cover, in the page's px: the page's sides, the lowest words over the board and the highest under it. */
 export interface WildPage { left: number; right: number; top: number; bottom: number }
 

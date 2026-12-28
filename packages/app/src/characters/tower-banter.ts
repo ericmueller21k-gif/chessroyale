@@ -289,7 +289,7 @@ export const TOWER_BANTER: Record<string, Record<string, readonly string[]>> = {
     zebra: ["Don Dough, my stripes came first.", "A balloon baguette, Don. My finest work."],
     chandy: ["Chandy, aim that away from my balloons.", "You sit still for hours. I like you, gator."],
     birdie: ["Birdie, enough with the whistle. Please.", "Is there a quiet car? I'll take all of it."],
-    bramble: ["Bramble, a bubble is just a wet balloon.", "You sleep all winter. Teach me, bear.", "Not bad, bear. Yours float better than mine."],
+    bramble: ["Bramble, a bubble is just a wet balloon.", "You sleep all winter. Teach me, bear.", "Not bad, bear. Yours float better than mine.", "I planned a quiet escape. You brought a unicycle.", "We're free now. You can take the hat off, you know.", "Nobody chased us, bear. You waved goodbye to everyone."],
   },
   folio: {
     gingerbread: ["Ginger, your icing is lovely. Keep the frost on.", "Cold, but kind. I like you, Ginger."],

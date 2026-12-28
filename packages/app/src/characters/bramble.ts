@@ -911,18 +911,20 @@ const AW = W + ATTACK_REACH;
 const fa = (f: Frame): Frame => moved(f, ATTACK_REACH, 0, AW, H);
 const landing = (r: number): Speck[] => shadow(r).map(([x, y, k]): Speck => [x + ATTACK_REACH, y, k]);
 const one = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => { const from = bearLayers(pose); const f = fa({ ms, layers: from, ...more }); return { ...f, layers: withPose(from, [...f.layers]) }; };
-const UP: BearPose = { ...HOLD, lean: 2, sink: 1, wand: [0, -9], deg: -122, reach: 27, eyes: "angry", jaw: 8, mouth: "teeth", earN: 2, earF: 2, jar: [3, 2] };
+const UP: BearPose = { ...HOLD, lean: 11, sink: 10, wand: [0, -9], deg: -122, reach: 27, eyes: "angry", jaw: 8, mouth: "teeth", earN: 2, earF: 2, jar: [3, 2] };
 /** The ring on the king: at his head, or a little lower, in turn. */
-const HIT = (i: number): BearPose => ({ ...HOLD, lean: 17, sink: 4, wand: [-8, i % 2 ? 15 : 10], deg: -189, reach: 27, across: 6, eyes: "angry", jaw: 16, mouth: "teeth", earN: 3, earF: 3, jar: [4, 4], drip: 3, slosh: i % 2 });
+const HIT = (i: number): BearPose => ({ ...HOLD, lean: 17, sink: 7, wand: [-8, i % 2 ? 15 : 10], deg: -189, reach: 27, across: 6, eyes: "angry", jaw: 16, mouth: "teeth", earN: 3, earF: 3, jar: [4, 4], drip: 3, slosh: i % 2 });
+/** Coming and going he's low, in a small hop, so his whole hat fits over the board's top row (Eric, Dec 28: never cut off anywhere). */
+const LOW: BearPose = { ...HOLD, sink: 10, lean: 14, jar: [0, 7], wand: [0, 7] };
 const splash = (i: number, late: number): Speck[] => drops(-13, i % 2 ? 64 : 59, 0.2, 7)(late).map(([x, y, k]): Speck => [x + ATTACK_REACH, y, k]);
 const kingAttack = lazyAnim((): Anim => {
   const A = KING_ATTACK;
   const frames: Frame[] = [
     { ms: 100, layers: [], specks: landing(8) },
     { ms: 100, layers: [], specks: landing(16) },
-    one(80, { ...HOLD, air: 22, eyes: "angry", stepN: [2, 4], stepF: [-2, 5] }, { cue: "drop" }),
-    one(80, { ...HOLD, air: 8, eyes: "angry", stepN: [1, 2], stepF: [-1, 3] }),
-    one(A.landAt - 360, { ...HOLD, sink: 7, lean: 9, jar: [0, 6], wand: [0, 6], eyes: "shut", slosh: 2 }, { cue: "land", shake: [0, 2], specks: dust(4)(0) }),
+    one(80, { ...LOW, air: 2, eyes: "angry", stepN: [2, 4], stepF: [-2, 5] }, { cue: "drop" }),
+    one(80, { ...LOW, air: 1, eyes: "angry", stepN: [1, 2], stepF: [-1, 3] }),
+    one(A.landAt - 360, { ...HOLD, sink: 8, lean: 12, jar: [0, 6], wand: [0, 6], eyes: "shut", slosh: 2 }, { cue: "land", shake: [0, 2], specks: dust(4)(0) }),
     one(A.lashAt - A.landAt, UP, { cue: "swing" }),
   ];
   for (let i = 0; i < A.lashes; i++) {
@@ -931,11 +933,11 @@ const kingAttack = lazyAnim((): Anim => {
     frames.push({ ...hit, specks: splash(i, 0) }, { ...back, specks: splash(i, 1) });
   }
   const done = A.leaveAt - (A.lashAt + A.lashes * A.lashEveryMs);
-  frames.push(one(done, { ...HOLD, eyes: "joy", mouth: "lick", tilt: 9, breath: 2 }, { cue: "huff" }));
+  frames.push(one(done, { ...HOLD, sink: 10, lean: 9, jar: [0, 5], wand: [0, 5], eyes: "joy", mouth: "lick", tilt: 9, breath: 2 }, { cue: "huff" }));
   frames.push(
-    one(A.ms - A.leaveAt - 300, { ...HOLD, sink: 6, lean: 6, jar: [0, 5], wand: [0, 5], eyes: "half" }),
-    one(80, { ...HOLD, air: 8, stepN: [1, 3], stepF: [-1, 3] }, { cue: "drop" }),
-    one(80, { ...HOLD, air: 22, stepN: [2, 5], stepF: [-2, 5] }),
+    one(A.ms - A.leaveAt - 300, { ...HOLD, sink: 9, lean: 9, jar: [0, 5], wand: [0, 5], eyes: "half" }),
+    one(80, { ...LOW, air: 1, stepN: [1, 3], stepF: [-1, 3] }, { cue: "drop" }),
+    one(80, { ...LOW, air: 2, stepN: [2, 5], stepF: [-2, 5] }),
     { ms: 80, layers: [], specks: landing(10) },
     { ms: 60, layers: [] },
   );

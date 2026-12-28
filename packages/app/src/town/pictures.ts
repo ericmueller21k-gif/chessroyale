@@ -28,7 +28,7 @@ import { FOLIO } from "../characters/folio.ts";
 import { BOSS_BEAVER } from "../characters/timber.ts";
 import { BOSS_BLITZ } from "../characters/boss-blitz.ts";
 import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
-import { BRAMBLE } from "../characters/bramble-circus.ts";
+import { BRAMBLE_TOWN } from "../characters/bramble-circus.ts";
 import { BIRDIE_TOWN } from "../characters/birdie-figure.ts";
 import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
 import { lotArt, streetBoxes, twinCh, type BoxInst } from "./boxes.ts";
@@ -73,7 +73,8 @@ export const BOSS_ART: Record<TownBossId, Character> = {
   chandy: CHANDY_TOWN,
   // (Young Birdie on his toy diesel, as drawn: birdie-figure.ts.)
   birdie: BIRDIE_TOWN,
-  bramble: BRAMBLE,
+  // (On his unicycle, one breath of his long idle: bramble-circus.ts.)
+  bramble: BRAMBLE_TOWN,
 };
 /** A home whose boss is inside: its stand-in's sprite out front (world.ts STAND_IN). Rolling Dough's guard (Nov 11): the front room's
  * flat-cap door guard, his roll at port arms; Don's size, as drawn. */

@@ -488,13 +488,15 @@ function BossEndScene({ end, stand, dungeon, finisher }: { end: BossEnd; stand?:
   return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeTo={dungeon ? "dungeon" : undefined} />;
 }
 
-/** A Battle Tower floor won (or lost: `won`), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
+/** The floor's bosses the address asks for (`&boss=tiger,bramble`, the first in front), or `usual`. */
+const bossesAsked = (usual: readonly string[]): readonly string[] => new URLSearchParams(location.search).get("boss")?.split(",") ?? usual;
+/** A Battle Tower floor won (or lost: `won`, `&lost` in the address), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
  *  server's (no request: `settle` answers at once). `out`: the climb's last life spent on floor 22 (Dec 20: its summary), a new best
  *  with `newBest`. */
-function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false }: { ids?: readonly string[]; won?: boolean; out?: boolean; newBest?: boolean }) {
+function TowerScene({ ids = bossesAsked(["clown"]), won = !new URLSearchParams(location.search).has("lost"), out = false, newBest = false }: { ids?: readonly string[]; won?: boolean; out?: boolean; newBest?: boolean }) {
   const [match] = useState(() => {
     const n = out ? 22 : 4;
-    const settings = bossSettings(ids[0]!, { towerFloor: n, ...(ids.length > 1 ? { bossIds: ids } : {}) });
+    const settings = bossSettings(ids[0]!, { towerFloor: n, ...(ids.length > 1 || new URLSearchParams(location.search).has("boss") ? { bossIds: ids } : {}) });
     const boss = bossAtEnd(settings, 1);
     // (A long climb's floors won: the summary's portraits, the last 9 and the rest counted.)
     const long = ["gingerbread", "grex", "clown", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio"];

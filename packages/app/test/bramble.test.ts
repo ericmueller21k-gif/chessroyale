@@ -8,6 +8,8 @@ import { BRAMBLE_CUES, BRAMBLE_FX_CUES, BRAMBLE_SOUNDS, BRAMBLE_TRAP_CUES, BRAMB
 import { BRAMBLE_JAWS, BRAMBLE_WILD_ANIMS, WILD_LEAP, WILD_REACH, wildLanding, wildStand } from "../src/characters/bramble-wild.ts";
 import { ALL_CORNERS, combAnim, combCells, HONEY_COMB, HONEY_LUMP, HONEY_NET, netAnim } from "../src/characters/effects/bramble-trap.ts";
 import { HONEY_BORN, HONEY_FLY, HONEY_HIT, HONEY_LAND, HONEY_POP } from "../src/characters/effects/bramble.ts";
+import { BOSS_KITS } from "../src/characters/kits.ts";
+import { SELECT_FRAMING } from "../src/characters/boss-select.ts";
 import { frameKeys, type Character } from "../src/characters/sprite.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 
@@ -25,6 +27,28 @@ describe("Bramble's art", () => {
     expect(p.y + p.h).toBeLessThanOrEqual(BRAMBLE.h);
   });
 
+  it("shows his whole hat in his portrait and in his select tile, his nose and his collar too (Eric, Dec 28: never cut off)", () => {
+    // (The picture's foot is his chest: only its top and its sides hold him whole.)
+    const { x, y, w, h, anim, frame } = BOSS_KITS.Bramble!.portrait;
+    const f = BRAMBLE.anims[anim]!.frames[frame]!;
+    const box = (names: RegExp) => {
+      const [xs, ys]: [number[], number[]] = [[], []];
+      frameKeys(BRAMBLE, { ...f, layers: f.layers.filter((l) => names.test(l.part)) }).forEach((row, j) => row.forEach((k, i) => k && (xs.push(i), ys.push(j))));
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1] as const;
+    };
+    const head = box(/^(hat|pom|head|ear)/);
+    expect([head[0] >= x, head[1] >= y, head[2] <= x + w]).toEqual([true, true, true]);
+    // (The rows of him in the picture: none reaches past its sides.)
+    frameKeys(BRAMBLE, f).slice(y, y + h).forEach((row, j) => row.forEach((k, i) => k && expect(i >= x && i < x + w, `${i}, ${y + j}`).toBe(true)));
+    // The tile's shape: `span` across, as tall as wide, 2 px of line round it at its smallest (56 px), its left edge slanted by a fifth.
+    const { neck, span, at } = SELECT_FRAMING.bramble!;
+    const [left, top, line] = [neck[0] - span / 2, neck[1] - at * span, (2 / 56) * span];
+    const hat = box(/^(hat|pom)/);
+    expect(hat[1]).toBeGreaterThanOrEqual(top + line);
+    expect(hat[0]).toBeGreaterThanOrEqual(left + line + 0.2 * span);
+    expect(hat[2]).toBeLessThanOrEqual(left + span - line - 0.2 * span * ((hat[3] - top) / span));
+  });
+
   it("touches no edge of its frame, in colors its palette holds", () => {
     for (const ch of [...FIGURES, BRAMBLE_WILD, BRAMBLE_THINGS, ...HONEY, HONEY_HIT, HONEY_LUMP]) {
       for (const [name, a] of Object.entries(ch.anims))
@@ -39,8 +63,8 @@ describe("Bramble's art", () => {
   });
 
   it("keeps clear of his name in a phone's bar: beside it nothing reaches farther out than he does standing still", () => {
-    // The name is 104 px in and ends (with his level's bar) 87 px down; his foot is at (47, 141) and a pixel of his is 1.12 (measured at 360 and 390 wide).
-    const [far, down] = [(104 - 47) / 1.12, BRAMBLE.foot[1] - (141 - 87) / 1.12];
+    // The name is 114 px in and ends (with his level's bar) 87 px down; his foot is at (53, 141) and a pixel of his is 1.02 (measured at 360 and 390 wide).
+    const [far, down] = [(114 - 53) / 1.02, BRAMBLE.foot[1] - (141 - 87) / 1.02];
     for (const [name, a] of Object.entries(BRAMBLE.anims))
       a.frames.forEach((f, i) => {
         const reach = Math.max(0, ...frameKeys(BRAMBLE, f).slice(0, Math.floor(down)).map((r) => { const x = r.findIndex(Boolean); return x < 0 ? 0 : BRAMBLE.foot[0] - x; }));
@@ -81,9 +105,9 @@ describe("Bramble's art", () => {
 
   it("takes him wild and back: he has dropped from beside his name as he goes down on all fours, and his jaws are known on every frame of the bite", () => {
     expect(Object.keys(BRAMBLE_WILD.anims)).toEqual([...BRAMBLE_WILD_ANIMS]);
-    // (Standing he's 27 px behind his foot; on all fours far more.)
+    // (On his wheel he's 36 px behind his foot; on all fours far more.)
     const frames = BRAMBLE_WILD.anims.turn!.frames;
-    const down = frames.findIndex((f) => span(f).r > 30);
+    const down = frames.findIndex((f) => span(f).r > 40);
     expect(frames.slice(0, down).reduce((t, f) => t + f.ms, 0)).toBe(WILD_LEAP.to);
     for (const n of ["grab", "reach", "thrash", "devour"]) expect(BRAMBLE_JAWS[n]).toHaveLength(BRAMBLE_WILD.anims[n]!.frames.length);
   });

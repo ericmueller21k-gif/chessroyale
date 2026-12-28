@@ -213,7 +213,7 @@ export function ridingLayers({ along = 0, ...pose }: CircusPose): Layer[] {
   const bx = Math.round(pose.dx ?? 0);
   const roll = round((along / WHEEL.r) * 57.3, 5);
   // Off it, down on the ground, the wheel standing behind his back.
-  if (pose.sat) return [...parked(15), ...footLayers(pose).map((l) => ({ ...l, y: l.y + WHEEL.rise }))];
+  if (pose.sat) return [...parked(7), ...footLayers(pose).map((l) => ({ ...l, x: l.x + (/^(jar|pool)/.test(l.part) ? 21 : 0), y: l.y + WHEEL.rise }))];
   const { behind, front } = unicycle(roll, dx, bx);
   const [n, f] = [pedal(true, roll), pedal(false, roll)];
   // (His feet's middles at rest: 60.5 and 42.5; a step's second number is up. On the seat he sinks only a little.)
@@ -232,7 +232,7 @@ export function ridingLayers({ along = 0, ...pose }: CircusPose): Layer[] {
 export const footLayers = (pose: CircusPose): Layer[] => wear(bearLayers({ ...pose, earN: 3 }), { ...pose, earN: 3 }, pose);
 
 /** He never hops higher than this on the wheel: his hat's tip is on a phone's screen. */
-const HOP = 6;
+const HOP = 4;
 /** The wheel by itself at his place while he's off it, standing up, its saddle right over it: whole while he's away, and all behind him when he stands there. */
 export const parked = (dx = 0): Layer[] => { const { behind, front } = unicycle(0, dx, dx - 16); return [...behind, ...front]; };
 
@@ -263,7 +263,7 @@ export function dress(anim: Anim, { foot = false, roll, rock = 0, pose: change =
     anim.frames.map((f) => {
       const drawn = poseOf(f.layers);
       const pose = drawn && change(drawn);
-      const specks = f.specks && { specks: f.specks.map(splat ? down : low) };
+      const specks = f.specks && { specks: f.specks.map(splat ? down : low).filter(([x]) => foot || x >= FARTHEST) };
       const t = since / total;
       since += f.ms;
       if (!pose) return foot ? f : { ...f, ...specks };
@@ -280,12 +280,14 @@ export function dress(anim: Anim, { foot = false, roll, rock = 0, pose: change =
       const go = roll?.(t) ?? 0;
       const along = pose.sat ? 0 : go - (pose.lean ?? 0) * 0.25 + ROCK * Math.sin(2 * Math.PI * rock * t);
       const layers = ridingLayers({ ...pose, ...thrown, dx: (pose.dx ?? 0) + go, air: Math.min(HOP, pose.air ?? 0), along });
-      return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh"))], ...specks };
+      return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh")).map((l) => ({ ...l, x: l.x + 7 }))], ...specks };
     });
   // (A loop is run twice, so its first frame follows its last.)
   if (anim.loop) { run(); since = 0; }
   return { loop: anim.loop, frames: run() };
 }
+/** What flies from him is gone before it's farther out than his wand ever is, so nothing of it lies over the board's numbers. */
+const FARTHEST = BEAR.foot[0] - 56;
 /** Dust and his landing's shadow are on the ground, under the wheel. */
 const down = ([x, y, k]: Speck): Speck => [x, y + WHEEL.rise, k];
 const low = (s: Speck): Speck => ("tTz".includes(s[2]) ? down(s) : s);
@@ -333,14 +335,25 @@ const reach = (p: BearPose): BearPose =>
   (p.deg ?? 0) <= -186 && p.film === false && !p.string && (p.lean ?? 0) > 12
     ? { ...p, lean: 26, tilt: (p.tilt ?? 0) - 6, wand: [(p.wand?.[0] ?? 0) + 5, (p.wand?.[1] ?? 0) + 13], deg: -240, reach: 30, jar: [(p.jar?.[0] ?? 0) + 4, (p.jar?.[1] ?? 0) + 2] }
     : p;
+/** The sweep's the same; brought back up past level, the wand points a little toward us, so it reaches no farther over the board. */
+const sweepReach = (p: BearPose): BearPose => { const q = reach(p); return q === p && p.film === false && (p.deg ?? 0) < -150 && (p.wand?.[0] ?? 0) < 0 ? { ...p, reach: 17 } : q; };
+/** Knocked back, the wheel keeps him nearer where he was: he's no wider than at rest behind him. */
+const steady = (p: BearPose): BearPose => ({ ...p, dx: Math.min(0, p.dx ?? 0), lean: Math.max(-6, p.lean ?? 0) });
+/** Down on the ground, his jar and his wand lie by his feet, so all of it fits beside the board. */
+const near = (p: BearPose): BearPose => {
+  const { dx, lean } = steady(p);
+  return p.sat ? { ...p, dx: 0, spilt: Math.min(6, p.spilt ?? 0) } : { ...p, dx, lean };
+};
 /** Beside the board he rides: his present animations, dressed, none redrawn. */
 const HOW: Readonly<Record<string, Dress>> = {
   thinking: { rock: 2 },
+  hurt: { pose: steady },
+  defeat: { pose: near },
   capture: { pose: reach, splat: true },
-  sweep: { pose: reach },
+  sweep: { pose: sweepReach },
   move: { roll: (t) => -7 * Math.sin(Math.PI * Math.min(1, t * 1.15)) },
-  victory: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
-  victoryLoop: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
+  victory: { roll: (t) => 2 * Math.sin(2 * Math.PI * t) },
+  victoryLoop: { roll: (t) => 2 * Math.sin(2 * Math.PI * t) },
 };
 /**
  * His idle, about 25 s round: slow breaths, the wheel rocking twice in each to keep his balance; every 12 s or so he dips the wand (Eric,
@@ -359,8 +372,17 @@ export const BRAMBLE: Character = {
   palette: CIRCUS_PALETTE,
   anims: { ...Object.fromEntries(Object.entries(BEAR.anims).map(([n, a]) => [n, lazyAnim(() => dress(a, HOW[n]))])), idle },
 };
-/** The part of him a portrait shows: from his chest up, his hat to its pom-pom's tip, the wand's ring at its edge, frame pixels. */
-export const BRAMBLE_PORTRAIT = { x: OX + 6, y: OY - 23, w: 68, h: 68 } as const;
+/** Out front in the town (it draws a boss's `idle` only): one of his breaths on the wheel, so the town's pictures of him stay few. */
+export const BRAMBLE_TOWN: Character = {
+  ...BRAMBLE,
+  id: "bramble-town",
+  anims: { idle: lazyAnim(() => dress(BEAR.anims.idle!, { rock: 2 })) },
+};
+/**
+ * The part of him a portrait shows, frame pixels: from his chest up, his hat to its pom-pom's tip, his nose to his collar's back, nothing of
+ * them cut (Eric, Dec 28). It's his dip's drawing with the wand down in the jar (kits.ts), so the wand isn't cut by the picture's edge.
+ */
+export const BRAMBLE_PORTRAIT = { x: OX + 16, y: OY - 20, w: 62, h: 65 } as const;
 
 /** His attack on a king: on the board he's on foot. */
 export const BRAMBLE_ATTACK: Character = {

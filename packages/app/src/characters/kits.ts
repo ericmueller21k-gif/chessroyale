@@ -1404,7 +1404,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barOver: 44,
     barScale: 1.02,
     barShift: 5,
-    barName: 49,
+    barName: 25,
     ch: BRAMBLE,
     anims: {
       strike: "capture",
@@ -1444,7 +1444,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     },
     lines: BRAMBLE_LINES,
     chance: BRAMBLE_CHANCE,
-    portrait: { ...BRAMBLE_PORTRAIT, anim: "idle", frame: 0 },
+    portrait: { ...BRAMBLE_PORTRAIT, anim: "dip", frame: 8 },
     tall: true,
     wide: true,
     // He drops in and beats the king with his sticky wand (bramble.ts BRAMBLE_ATTACK). Facing our left, 36 frame pixels a square, 1.8 off.

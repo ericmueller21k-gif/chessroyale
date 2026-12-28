@@ -46,7 +46,7 @@ export type CombColor = "light" | "dark";
  * rushes in (`net`) and closes on it (`seal`), he goes wild (`turn`), runs to it (`run`), bites (`bite`), comes back (`back`) and settles
  * (`calm`, on both sides of his way back). A piece sealed on an earlier turn skips the first two.
  */
-export const BRAMBLE_BEATS = { comb: { spreadAt: 1110, total: 2040 }, net: 500, seal: 545, turn: 1000, run: 420, bite: 1355, back: 420, calm: 1490 } as const;
+export const BRAMBLE_BEATS = { comb: { spreadAt: 1110, total: 2040 }, net: 500, seal: 545, turn: 1000, run: 420, bite: 1355, back: 420, calm: 2040 } as const;
 /** (Only the comb holds the screen as a moment: a catch plays while he thinks, brambleTurnMs; the rest hold nothing up.) */
 export const BRAMBLE_FX = { honeyLand: 0, honeyPop: 0, comb: BRAMBLE_BEATS.comb.total, combSeal: 0, combEat: 0, combWipe: 0, combDry: 0 } as const;
 

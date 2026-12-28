@@ -106,7 +106,9 @@ export const SELECT_LINES: Readonly<Record<string, readonly string[]>> = {
   chandy: ["You're already in my sights.", "Hold still. This won't take long.", "One shot. That's all I need."],
   // (Placeholders for Eric.)
   birdie: ["All aboard!", "Next stop: checkmate!", "Tickets, please!"],
-  bramble: ["Oh, hello! Don't mind the honey.", "I think best with a snack.", "Every bubble comes out different."],
+  bramble: ["Oh, hello! Don't mind the honey.", "I think best with a snack.", "Every bubble comes out different.",
+    // (The circus he and Babur ran away from: Eric, Dec 28.)
+    "We left the circus at night. I stopped for snacks twice.", "I kept the hat. It's polite to dress up for company.", "The tiger said run, so I pedaled. Slowly."],
   // The Hidden Boss (Eric's own first line; never named on screen): the two in turn.
   recluse: ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."],
   // Santa (Dec 21): his own lines that read right outside a match, his entrance's two and his smug look's two (santa-lines.ts).
@@ -228,8 +230,8 @@ export const SELECT_FRAMING: Readonly<Record<string, Framing>> = {
   chandy: { neck: [62, 72], span: 60, at: 0.56 },
   // (His cap and face in the tile, his train's roof under him.)
   birdie: { neck: [30, 45], span: 58, at: 0.5 },
-  // (His face in the tile, the jar held against his belly below it.)
-  bramble: { neck: [80, 60], span: 60, at: 0.5 },
+  // (His whole party hat in the tile, pom-pom and all, his face under it and his collar at its foot: Eric, Dec 28, he's never cut off.)
+  bramble: { neck: [77, 62], span: 84, at: 0.69 },
   // (His crown and white hair in the tile, his coat's shoulders below; his card on an admin's picker until he's live, Nov 27.)
   stranger: { neck: [64, 39], span: 58, at: 0.5 },
   recluse: { neck: [33, 47], span: 61, at: 0.5 },
