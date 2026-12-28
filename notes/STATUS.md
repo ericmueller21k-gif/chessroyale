@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~08:10Z.** d0d73788 LIVE (Bramble's song list by hash checked on the site; Shopkeeper). **The languages helper (session_01JuCWRtnGXsfP9u5UEav24e) was stopped by Eric himself from the app at 07:08:28Z, mid-job, with unpushed work: do NOT restart it until he answers whether he meant to.** Odds reviewer started (#1874).
+
 - **Dec 28 ~08:00Z.** #1872 (song + Shopkeeper) and #1873 (guard tests) MERGED: main d0d73788; tell Eric when live. **#1874 open** (honey meter + equal champions + real odds on the opening; full run; review brief review-champion-odds.md, start the reviewer when a helper slot is free: the guard helper is finishing a small search). Finisher's build brief: notes/briefs/champion-finisher.md; waits for Eric's word on the videos.
 
 - **Dec 28 ~07:56Z.** Finisher mock videos sent to Eric (phone: Ninja, Pearl Turtle, Inferno God Queen; computer: God Queen). The working draft: notes/briefs/finisher-mock.patch.md (applies on champion-odds). Champion odds + honey meter: 60 local browser tests pass; both go on my branch as one PR once #1872 merges; reviewer's brief notes/briefs/review-champion-odds.md. #1873: e2e 77 passed, 0 flaky, `check` still running.
