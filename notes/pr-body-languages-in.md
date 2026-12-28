@@ -14,7 +14,7 @@
 
 **From now on** whoever adds or rewords an English text adds its five translations in the same PR: a missing one fails `check`. The tutorials' lines, the Handbook's sections, legal pages, characters' speech and admin pages stay English and are outside that check.
 
-**Player-visible:** the five languages, and that one English line.
+**Player-visible:** the five languages, that one English line, and the trade's Ready mark at 72 px.
 
 **Checks changed**
 - `packages/app/test/i18n.test.ts`: a text missing from a language was only listed → it fails, for every folder in `i18n/`. The tutorials' folder still only lists them.
@@ -22,7 +22,7 @@
 - `e2e/languages-places.spec.ts`: Chess Town and the dungeon's floor were measured while still drawing → once their map is up they stop drawing, and the dungeon waits for its loading view to go. They timed out on GitHub: with no graphics chip, one look at the page took up to 11 s. What's measured is the same.
 - `e2e/languages-coins.spec.ts`: the trade's emailed check wasn't measured → its four states are. Only added lines.
 
-**Tests:** on `68ffdcb49`: the typecheck passes, and the languages guard passed on all 86 screens in one run with GitHub's letters, five languages at every key size, no retries. The same run with the plain letters (phones and Macs) is under way. The app's whole test folder (5,240) passed just before main was merged in; after it, the words and 1 v 1 tests ran again. The rest of the e2e suite wasn't run here; this PR's run covers it. Stills: branch `claude/languages-in-stills`.
+**Tests:** on `68ffdcb49`: the typecheck passes, and the languages guard passed on all 86 screens in one run with GitHub's letters, five languages at every key size, no retries. With the plain letters (phones and Macs) 85 of 86 passed in one run, with no text-size miss: "a dungeon minion beaten" was measured before its XP count had run, and passed when run again. With one German text made far too long on Chess Town and one on the dungeon's floor, both screens fail on it, so the guard still catches a fault there. The app's whole test folder (5,240) passed just before main was merged in; after it, the words and 1 v 1 tests ran again. The rest of the e2e suite wasn't run here; this PR's run covers it. Stills: branch `claude/languages-in-stills`.
 
 **Lane:** light (words), plus the small test changes, the labels and the three small page fixes.
 
