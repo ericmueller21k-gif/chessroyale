@@ -3,7 +3,7 @@
 **His words:** "on the end game screen, it could just sort of fall down from the top of the screen … they could each have their own like appearing animation there on that screen, and then their own attack animation … when they're done, they have like an exit … if it's just its own layer on the screen, then nothing could possibly get moved, because it won't push anything." Then: "definitely we can start with the 1v1 and the lose one. We can probably do the other ones later. For the end game screen … whatever you think. Something good, something cool."
 
 **What's decided (director):**
-- **A working draft** is in `finisher-mock.patch.md` (it applies on #1874's branch, or main once that's merged): `Finisher.tsx`, `ResultDuo.tsx`, a `hold` that keeps the boss standing until the third hit. Videos went to Eric on Dec 28. Keep its look and times; replace what's marked MOCK.
+- **A working draft** is in `finisher-mock.patch.md` (`git apply notes/briefs/finisher-mock.patch.md` from a copy of the file: it applies on main; open `?scene=boss-win&finisher&who=ninja&boss=gingerbread` with vite): `Finisher.tsx`, `ResultDuo.tsx`, a `hold` that keeps the boss standing until the third hit. Videos went to Eric on Dec 28. Keep its look and times; replace what's marked MOCK.
 - **Part 1, one PR: a Boss Battle's end page, win and loss.** Your worn champion (the God King if none), on your device only.
   - Win: he drops in, lands (the boss jolts), three hits of his own (`fxIn(c, "strike", …)`), the boss falls on the third, a cheer, he leaps off. About 4 s.
   - Loss: after the boss's attack on your pawn, he drops in beside your pawn, helps it up, shakes a fist at the boss (`raise`/`cant`), leaps off. Nothing hits the boss. The boss keeps his victory.
@@ -25,3 +25,5 @@
 
 **Tests:** one spec (`e2e/finisher.spec.ts`, placed in `e2e/areas.json`): nothing on the page moves during it (boxes before, during, after), Play again works mid-way, win and loss, reduced motion. A unit test of its timeline for every champion.
 **Deliver:** key-size sheet of the landing and the third hit, a phone and a computer clip, PR text.
+
+**You build part 1 only** (branch `claude/champion-finisher`, from main). Report after the loss version's first clip so the director can look before you polish. Read `notes/briefs/rules-common.md` first. The town, tower and raid pages stay as they are.

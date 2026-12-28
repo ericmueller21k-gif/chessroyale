@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~08:12Z.** Guard helper finished (session_01JuCWRsBTUxJ7Smdi7VUfAx, idle). Its list of other one-time routes is in chat-off-hold.patch.md: none to change. Watch: `scoresheets.spec.ts:33` failed 1 of 3 on the phone in its container (line 54, the Forge button greyed for 5 s; cause unread). Finisher part 1 (boss win + loss end page) handed to a helper; brief champion-finisher.md.
+
 - **Dec 28 ~08:10Z.** d0d73788 LIVE (Bramble's song list by hash checked on the site; Shopkeeper). **The languages helper (session_01JuCWRtnGXsfP9u5UEav24e) was stopped by Eric himself from the app at 07:08:28Z, mid-job, with unpushed work: do NOT restart it until he answers whether he meant to.** Odds reviewer started (#1874).
 
 - **Dec 28 ~08:00Z.** #1872 (song + Shopkeeper) and #1873 (guard tests) MERGED: main d0d73788; tell Eric when live. **#1874 open** (honey meter + equal champions + real odds on the opening; full run; review brief review-champion-odds.md, start the reviewer when a helper slot is free: the guard helper is finishing a small search). Finisher's build brief: notes/briefs/champion-finisher.md; waits for Eric's word on the videos.
