@@ -18,6 +18,16 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 28, ~21:55Z.** Bramble the circus bear: Eric picked the unicycle over the ball (~21:15Z) and wants a clean wand by default, dipped now
+and then (~21:18Z). Pictures sent (stills/bramble-circus 7a6e3f8; code claude/bramble-circus 893aaa8, a mockup). Asked him: the look, and an
+exception to his Nov 12 rule (bosses as tall as their bar) on phones, with "BOSS · move 1" moved over his name in his battles. Cost: small,
+nothing redrawn; the full list is in the helper's message of 21:50Z: lower arm for capture and sweep, wobble's place in the idle, hunt's room
+and timing, phone title and size rules, 2 to 3 px in from the left edge in defeat and wobble, and the new look in town, house, intro, select
+stage, portraits, token. Seat floats behind him in "His things again" (told the helper).
+New 1 v 1 times: 14 finished games on 5 of the clocks, no fault. Main 039d0caf's full run: 2,269 passed, 1 passed on its retry (the Last
+Stand test, cause known: `briefs/last-stand-gutter.patch.md`, waits for Eric's OK since it's a guard test). Not a fault players see.
+
+
 - **Dec 28 ~21:15Z.** **#1881 (1 v 1 times) MERGED** (039d0caf; 2,270 clean), deploy and main run watched. Eric on Bramble: "just needs more character": party hat, ruffled clown collar, on a unicycle or a beach ball; his story: he escaped the circus with Babur. Mockup helper on `notes/briefs/bramble-circus-looks.md` (branch claude/bramble-circus, stills/bramble-circus). He picks, then the animations.
 
 - **Dec 28 ~20:43Z.** Main 6132e7f8's full run clean (2,270). **#1881 (1 v 1 times) OPEN**, full run on 5ba47c21; quick read (session_01JuCWRvuMyZw3m2p7PTXNsX) found nothing blocking, its three small points are in. Merge on green, then live check. **#1879:** false green explained: the helper's container draws letters without hinting and has extra fonts, GitHub's image doesn't; the guard must be run with GitHub's letters (hinting on, extra fonts hidden). Fixing.
