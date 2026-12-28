@@ -47,7 +47,7 @@ type Orientation = "white" | "black";
 type Point = { x: number; y: number };
 const r4 = (v: number) => String(Math.round(v * 1e4) / 1e4);
 
-/** His words for you: the dock's through a moment without a banner of its own, whole in a phone's dock at 320 px. */
+/** His words for you: the dock's through a moment without a banner of its own, whole in the dock at 320 px (it has 105: these take 88, and 101 for a knight). */
 export const BRAMBLE_WORDS = {
   get stuck() {
     return dockSay("boss.stuckInHoney");
