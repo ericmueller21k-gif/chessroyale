@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~09:45Z.** 07cfeff8 LIVE and told; its main run clean (2,250). **#1875 open** (champion's finisher, Boss Battle win and loss, 50199f65, full run; author session_01JuCWRuqABMjnswuoLj226z done). Next: a 1 v 1 mockup for Eric (brief champion-finisher-1v1.md: on the final board, as its end page has no room), a fresh helper.
+
 - **Dec 28 ~08:58Z.** #1874 MERGED (07cfeff8; 2,250 passed, 0 flaky): tell Eric when live (equal champions, the real % on the opening, Bramble's honey meter). Its new texts still need five translations. Lose-version clips sent to Eric ~08:20Z; the finisher's helper is on the win, every champion and boss, tests; town and dungeon fights included, tower and raids not. Languages helper still stopped, asked Eric. Read main's runs on d0d73788 and 07cfeff8.
 
 - **Dec 28 ~08:20Z.** #1874's review in: no blocker; its finding (a capsule watched again after later buys) fixed and pushed, full run started over. Kept: the Handbook shows exact odds (28.25%), the windows one place (28.3%). Review's session session_01JuCWRuJJnsujTg9hGVYNBg done. Finisher's helper: session_01JuCWRuqABMjnswuoLj226z.
