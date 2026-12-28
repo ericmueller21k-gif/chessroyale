@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { FINISHER } from "@chessroyale/core";
+import { CHAMPIONS } from "../src/characters/champions-all.ts";
+import { beatAt, clipOf, msOf } from "../src/champion-tab/moves.ts";
+import { FX_MS } from "../src/characters/champion-fx.tsx";
+import { LAID_DEG, finisherPlan, foughtHere, laidDown, takeFinisher, type FinisherKind } from "../src/finisher.ts";
+
+/** The champion's finisher on a Boss Battle's end page (Eric, Dec 28): what each champion does and when. */
+for (const [id, { ch }] of Object.entries(CHAMPIONS))
+  describe(`${id}'s finisher`, () => {
+    const plan = (kind: FinisherKind, still = false) => finisherPlan(ch, kind, still);
+    const cues = (kind: FinisherKind, still = false) => plan(kind, still).beats.map((b) => b.frame.cue);
+    it("drops from out of sight, lands, and is out of sight again as it ends; its frames fill it and its sounds are in order", () => {
+      for (const kind of ["win", "fallen", "loss"] as const) {
+        const p = plan(kind);
+        expect(p.ms, kind).toBe(msOf(p.beats));
+        expect([p.high(0), p.high(p.land), p.high(p.leave), p.high(p.ms)], kind).toEqual([1, 0, 0, 1]);
+        for (let t = p.land; t < p.leave; t += 50) expect(p.high(t), `${kind} ${t}`).toBe(0);
+        expect(p.land, kind).toBe(FINISHER.dropMs);
+        expect(p.sounds.map((s) => s.at), kind).toEqual(p.sounds.map((s) => s.at).sort((a, b) => a - b));
+        expect(p.sounds.every((s) => s.at >= p.land && s.at < p.ms), kind).toBe(true);
+        expect(p.ms, kind).toBeLessThan(5000);
+      }
+    });
+    it("a win: his own strike's three hits, with as long between them, all before he goes; the last one's thud is the boss's fall", () => {
+      const p = plan("win");
+      const own = clipOf(ch, "strike").fx!.at;
+      expect(p.hits).toHaveLength(3);
+      expect(p.hits.map((h) => h - p.hits[0]!)).toEqual(own.map((h) => h - own[0]!));
+      expect(p.hits[0]!).toBeGreaterThanOrEqual(p.land + FINISHER.landMs);
+      // (Each hit is on its own blow's frame, and its drawing is over before he leaps.)
+      for (const h of p.hits) expect(beatAt(p.beats, h).beat.frame.cue).toBe("slash");
+      expect(p.hits[2]! + FX_MS.strike).toBeLessThan(p.leave);
+      expect(p.sounds.filter((s) => s.name === "gkHit" && s.at >= p.hits[2]!)).toEqual([]);
+      expect(p.sounds.filter((s) => s.name === "gkSlash")).toHaveLength(3);
+      expect([p.up, p.turned]).toEqual([null, null]);
+    });
+    it("a loss, or a boss already down: no blow; on a loss he turns to your pawn, helps it up, and turns back", () => {
+      for (const kind of ["fallen", "loss"] as const) {
+        expect(plan(kind).hits, kind).toEqual([]);
+        expect(cues(kind), kind).not.toContain("slash");
+        expect(plan(kind).sounds.some((s) => s.name === "gkSlash" || s.name === "gkHit"), kind).toBe(false);
+      }
+      const p = plan("loss");
+      expect(p.turned!.from).toBeGreaterThanOrEqual(p.land);
+      expect(p.up!).toBeGreaterThan(p.turned!.from);
+      expect(p.up!).toBeLessThan(p.turned!.to);
+      expect(p.turned!.to).toBeLessThan(p.leave);
+      expect(plan("fallen").up).toBeNull();
+    });
+    it("reduced motion: never off the ground, faded in and out, one hit on a win and none on a loss", () => {
+      for (const kind of ["win", "fallen", "loss"] as const) {
+        const p = plan(kind, true);
+        expect(p.ms, kind).toBe(msOf(p.beats));
+        expect(p.hits, kind).toHaveLength(kind === "win" ? 1 : 0);
+        expect([p.alpha(0), p.alpha(FINISHER.fadeMs), p.alpha(p.leave), p.alpha(p.ms)], kind).toEqual([0, 1, 1, 0]);
+        for (let t = 0; t <= p.ms; t += 50) expect(p.high(t), `${kind} ${t}`).toBe(0);
+        expect([p.up, p.turned], kind).toEqual([null, null]);
+      }
+    });
+  });
+
+describe("your pawn knocked over", () => {
+  it("lies on the line it stood on and inside the edge, whatever it wears or holds", () => {
+    const a = (LAID_DEG * Math.PI) / 180;
+    const pawn = { left: -40, right: 40, top: -110, bottom: -4 };
+    for (const [name, drawn] of Object.entries({ bare: pawn, "a tall hat": { ...pawn, top: -160 }, "a long staff": { ...pawn, right: 85 } }))
+      for (const edge of [60, 100, 400]) {
+        const { x, y } = laidDown(drawn, edge);
+        const corners = [drawn.left, drawn.right].flatMap((cx) => [drawn.top, drawn.bottom].map((cy) => [cx * Math.cos(a) - cy * Math.sin(a) + x, cx * Math.sin(a) + cy * Math.cos(a) + y]));
+        expect(Math.max(...corners.map((c) => c[0]!)), `${name}, ${edge}: its right`).toBeLessThanOrEqual(edge + 1e-6);
+        expect(Math.max(...corners.map((c) => c[1]!)), `${name}, ${edge}: its foot`).toBeCloseTo(drawn.bottom);
+      }
+  });
+});
+
+describe("which end page has a finisher", () => {
+  it("the page the battle was fought on, once; never one opened later or reloaded", () => {
+    const [here, later] = [{}, {}];
+    foughtHere(here);
+    expect(takeFinisher(here)).toBe(true);
+    expect(takeFinisher(here)).toBe(false);
+    expect(takeFinisher(later)).toBe(false);
+  });
+});
