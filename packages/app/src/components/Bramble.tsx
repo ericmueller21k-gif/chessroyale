@@ -14,7 +14,7 @@ import { BRAMBLE_THINGS, BRAMBLE_WILD, type WildPage } from "../characters/bramb
 import { HONEY_CELL } from "../characters/effects/bramble.ts";
 import { combAnim, netAnim } from "../characters/effects/bramble-trap.ts";
 import { EFFECTS } from "../characters/power-art.ts";
-import type { SoundName } from "../sound.ts";
+import { warmSounds, type SoundName } from "../sound.ts";
 import type { BossView } from "../game.ts";
 import { gardenNow, realMs } from "../garden-clock.ts";
 import { CRITICAL, NORMAL, bossVoice } from "../speech.tsx";
@@ -249,29 +249,49 @@ function CombLayer({ boss, p, orientation, moments }: BoardLayerProps) {
   return <BoardEffects items={items} orientation={orientation} class="bm-comb" />;
 }
 
-/** The net and the wild bear drawn while the comb lies there: him once a battle, the net for each cell a move of yours can land on. */
+type Draw = readonly [BossKit["ch"], readonly BossKit["ch"]["anims"][string][]];
+/** These animations' parts, then their frames, a slice at a time. Returns a cancel. */
+function drawnAhead(list: readonly Draw[], done?: () => void): () => void {
+  const steps = list.flatMap(([ch, anims]) => artSteps([{ ...ch, anims: Object.fromEntries(anims.map((a, i) => [String(i), a])) }]));
+  let stop = () => {};
+  const next = (i: number) => {
+    const d = list[i];
+    if (d) stop = prewarmSprite(d[0], d[1].flatMap((a) => a.frames), undefined, () => next(i + 1));
+    else done?.();
+  };
+  const cancel = prewarmAnims(steps, () => next(0));
+  return () => (cancel(), stop());
+}
+
+/** The wild bear, what he puts down and the honey round your piece are drawn: once a battle, from the comb's first turn. */
+let wildDrawn: Promise<void> | null = null;
+/** (Nothing stops it: his screen is mounted again at each turn, and a quick move left him to be drawn during the hunt. Dec 28.) */
+function drawWild(): Promise<void> {
+  warmSounds(Object.values(WILD_SOUNDS));
+  if (drawAhead("bramble-wild") || !wildDrawn) {
+    const all = (ch: BossKit["ch"]): Draw => [ch, Object.values(ch.anims)];
+    wildDrawn = new Promise((done) => drawnAhead([all(BRAMBLE_WILD), all(EFFECTS.honeyLump.ch), all(BRAMBLE_THINGS)], done));
+  }
+  return wildDrawn;
+}
+
+/** The catch drawn while the comb lies there: him first, then the net for each cell a move of yours can land on. */
 function usePrewarmCatch(boss: BossView, cells: readonly string[] | null, orientation: Orientation): void {
   const fen = boss.board.fen;
-  const key = cells?.length && sideToMove(fen) === boss.crowdSide ? `${fen}|${orientation}` : "";
+  const lies = !!cells?.length;
+  useEffect(() => void (lies && !reducedMotion() && drawWild()), [lies]);
+  const key = lies && sideToMove(fen) === boss.crowdSide ? `${fen}|${orientation}` : "";
   useEffect(() => {
     if (!key || reducedMotion()) return;
     const reach = [...new Set(legalMoves(fen).filter((m) => cells!.includes(m.slice(2, 4)) && pieceAt(fen, m.slice(0, 2))?.type !== "k").map((m) => m.slice(2, 4)))];
     const net = EFFECTS.honeyNet.ch;
     const nets = reach.map((sq) => cellOf(sq, orientation)).map(({ col, row }) => net.anims[netAnim(col, row)]!);
-    const lump = EFFECTS.honeyLump.ch;
-    let stop = () => {};
-    const first = drawAhead("bramble-wild");
-    const cancel = prewarmAnims([...(first ? artSteps([BRAMBLE_WILD, BRAMBLE_THINGS, lump]) : []), ...artSteps([{ ...net, anims: Object.fromEntries(nets.map((a, i) => [String(i), a])) }])], () => {
-      const draws = [...(first ? [[BRAMBLE_WILD, Object.values(BRAMBLE_WILD.anims).flatMap((a) => a.frames)], [BRAMBLE_THINGS, Object.values(BRAMBLE_THINGS.anims).flatMap((a) => a.frames)], [lump, Object.values(lump.anims).flatMap((a) => a.frames)]] as const : []), [net, nets.flatMap((a) => a.frames)] as const];
-      const next = (i: number) => {
-        const d = draws[i];
-        if (d) stop = prewarmSprite(d[0], d[1], undefined, () => next(i + 1));
-      };
-      next(0);
-    });
+    let stop: (() => void) | null = null;
+    let off = false;
+    void drawWild().then(() => void (off || (stop = drawnAhead([[net, nets]]))));
     return () => {
-      cancel();
-      stop();
+      off = true;
+      stop?.();
     };
   }, [key]);
 }
