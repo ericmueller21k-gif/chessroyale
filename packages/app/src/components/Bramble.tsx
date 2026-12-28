@@ -10,6 +10,7 @@ import { pickLine } from "../characters/boss-beats.ts";
 import { rejoinedAt } from "../characters/moo-state.ts";
 import { bossKit, type BossKit } from "../characters/kits.ts";
 import { BLOW_AT } from "../characters/bramble.ts";
+import { PIECE_OFF_AT, THINGS_BACK_AT, huntAt } from "../characters/bramble-hunt.ts";
 import { WILD_REACH, BRAMBLE_THINGS, BRAMBLE_WILD, type WildPage } from "../characters/bramble-wild.ts";
 import { HONEY_CELL } from "../characters/effects/bramble.ts";
 import { combAnim, netAnim } from "../characters/effects/bramble-trap.ts";
@@ -20,8 +21,8 @@ import { gardenNow, realMs } from "../garden-clock.ts";
 import { CRITICAL, NORMAL, bossVoice } from "../speech.tsx";
 import { reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import {
-  BLOW_WAIT_MS, BORN_MS, FLY_MS, HONEY_ON, HONEY_PIECE, HUNT, LEAVE_AT, PIECE_OFF_AT, THINGS_BACK_AT, TORN_MS,
-  bubbleNow, combShown, firstSeen, huntAt, noteBramble, resetBramble, type BrambleShow, type BubbleShow, type HoneyEnd,
+  BLOW_WAIT_MS, BORN_MS, FLY_MS, HONEY_ON, HONEY_PIECE, HUNT, LEAVE_AT, TORN_MS,
+  bubbleNow, combShown, firstSeen, noteBramble, resetBramble, type BrambleShow, type BubbleShow, type HoneyEnd,
 } from "../bramble-show.ts";
 import { BoardEffects, BossEffect, SpriteAnim, artSteps, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { drawnMirrored, figureBusy, figurePoint, playInPlace, stopInPlace } from "./BossCharacter.tsx";

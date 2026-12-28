@@ -3,7 +3,7 @@ import { loadAllWords } from "../src/i18n/index.ts";
 import { readFileSync } from "node:fs";
 import { DEFAULT_SETTINGS, RAID_SETTINGS, RECLUSE_PHASE2, finishBoss } from "@chessroyale/core";
 import { PHASE2_WIN_FEN, applyMove, chess960Fen, fenAtPly, legalMoves, phase2Numbers, slowJudgeMs, type MoveScore } from "@chessroyale/chess";
-import { ARC_LIFE, ARC_STRIKES, PHASE_CHANGE, Phase2Game, arcPoints, boardSteps, phase2Follows, phase2Headline, heartDrain, phase2Mates, phaseChangeRun, slashLine, slashLook, smoothPath } from "../src/recluse-phase2.ts";
+import { ARC_LIFE, ARC_STRIKES, CHANGE_ART, PHASE_CHANGE, Phase2Game, arcPoints, boardSteps, phase2Follows, phase2Headline, heartDrain, phase2Mates, phaseChangeRun, slashLine, slashLook, smoothPath } from "../src/recluse-phase2.ts";
 import { SLASH_CUT_S } from "../src/characters/recluse-sounds.ts";
 import { RECLUSE, RECLUSE_BUST, coated } from "../src/characters/recluse.ts";
 import { CHANGE_HANDS, RECLUSE_CHANGE, RECLUSE_CHANGE_BOOK } from "../src/characters/recluse-transform.ts";
@@ -13,6 +13,7 @@ import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
 import { KING_LINES, kingLine, kingSay, resetKingSpeech } from "../src/godKing.ts";
 import { KING_VS_RECLUSE, RECLUSE_LINES } from "../src/characters/recluse-lines.ts";
 import { animLength } from "../src/characters/power-art.ts";
+import { cueAt } from "../src/characters/sprite.ts";
 import { boardEndWords } from "../src/components/Breakdown.tsx";
 
 beforeAll(() => loadAllWords());
@@ -50,6 +51,11 @@ describe("when phase 2 follows, and who plays it beside you", () => {
 });
 
 describe("the phase change", () => {
+  it("times his pickup, his catch and his leap home as they're drawn (CHANGE_ART: numbers, so his drawing stays off the first load)", () => {
+    const { pickup, leap2 } = RECLUSE.anims;
+    expect(CHANGE_ART).toEqual({ pickup: animLength(pickup!), catch: cueAt(pickup!, "catch"), leap2: animLength(leap2!) });
+  });
+
   it("is about 23 s from his cutscene's end to the end of \"PHASE 2\" (Eric, Nov 14: his transformation by the book's light), its beats in order: the book, the light taking him, the rise, the light growing, the white-out, the reveal, his first line, the leap, the crack, the split, the book back, the leap home", () => {
     const C = PHASE_CHANGE;
     expect(C.fallMs).toBeGreaterThanOrEqual(1500);
