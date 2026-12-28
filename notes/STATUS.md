@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~11:45Z.** The 1 v 1 finisher's review is back: nothing the game waits for; three fixes with a fresh helper ("1 v 1 finisher, fixes after its review", branch claude/finisher-1v1): practice players' champions stored like their items, a champion file's failed retry never reloads the page, the phone's end page waits only for words in the chat's box. Then a delta re-review by the same reviewer (session_01JuCWRroQgfhv8KUUDRx8ri), then the PR (after #1875 and Eric's OK on line 238).
+
 - **Dec 28 ~11:30Z.** 1 v 1 finisher BUILT: claude/finisher-1v1 0f51c55a (stills looked at: good; no PR yet). Independent review started (briefs/finisher-1v1-review.md). Waits for: #1875 (Eric's OK), Eric's OK on ranked-1v1.spec.ts:238, the review. New English text for the languages: `champions.pick`, the Handbook's champion line. Old flake to fix at its cause: ranked-1v1.spec.ts:747 (names keep one size at Rapid) measures a frame before a resize is drawn.
 
 - **Dec 28 ~11:20Z.** 1 v 1 finisher (claude/finisher-1v1, 833896ba) built, on its stills and PR text. A SECOND guard wait for Eric's OK: `ranked-1v1.spec.ts:238` (the queue-and-vote guard) waits 5 s for the end page, which now comes ~4.3 s after a phone game ends: 15 s. The other four waits in that file aren't in a guard test: the helper edits them. Then: independent review (protocol), PR after #1875.
