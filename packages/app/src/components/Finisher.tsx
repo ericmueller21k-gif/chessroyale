@@ -25,6 +25,9 @@ const LATE_SOUND_MS = 300;
 /** How far he stands from the middle of the boss on a win, and of your pawn on a loss: half of either, and this many of his own pixels. */
 const APART = { boss: 23, pawn: 10 };
 
+/** Your pawn's drawing's share of its art box's height (end-screen.css). */
+const PAWN_DRAWN = 0.711;
+
 export interface FinisherProps {
   kind: FinisherKind;
   still: boolean;
@@ -94,14 +97,15 @@ export function Finisher(props: FinisherProps) {
         const b = row.querySelector(".boss-char")!.getBoundingClientRect();
         const pawn = row.querySelector<HTMLElement>(".you-pawn-bob")!;
         const p = row.querySelector(".rd-you")!.getBoundingClientRect();
-        // (At the boss's own scale, as in a battle: two of the screen's pixels to one of each there.)
-        const s = boss.offsetHeight / boss.height;
+        // (At the boss's own scale; beside a tall boss, whose scale is small, as tall as your pawn's drawing: in a battle the two are one size.)
+        const k = boss.offsetHeight / boss.height;
+        const s = Math.max(k, (pawn.offsetWidth * PAWN_DRAWN) / GOD_KING_BOX.size);
         const bossX = (b.left + b.width / 2 - r.left) / z;
         const foot = (b.bottom - r.top) / z;
         const least = (fx - rest.left) * s - r.left / z;
         const most = (document.documentElement.clientWidth - r.left) / z - (rest.right - fx) * s;
-        const by = kind === "loss" ? (p.left + p.width / 2 - r.left) / z - pawn.offsetWidth / 2 - APART.pawn * s : bossX + (body / 2 + APART.boss) * s;
-        return { s, foot, bossX, x: Math.max(least, Math.min(most, by)), over: r.top / z + foot };
+        const by = kind === "loss" ? (p.left + p.width / 2 - r.left) / z - pawn.offsetWidth / 2 - APART.pawn * s : bossX + (body / 2) * k + APART.boss * s;
+        return { s, k, foot, bossX, x: Math.max(least, Math.min(most, by)), over: r.top / z + foot };
       };
       let from = 0;
       let shown: ImageData | null = null;
@@ -119,7 +123,7 @@ export function Finisher(props: FinisherProps) {
         const t = t0 - from;
         const gone = t >= plan.ms;
         const at = place();
-        const { s } = at;
+        const { s, k } = at;
         const el = him.current!;
         const img = pictures.of(ch, beatAt(plan.beats, t).beat.frame, look);
         if (img !== shown) g.putImageData((shown = img), 0, 0);
@@ -142,12 +146,12 @@ export function Finisher(props: FinisherProps) {
         }
         // (His own hits, as on a battle's board, at the middle of the boss.)
         const tip = { x: at.x + (GOD_KING_BOX.x + c.tip.raised[0] * GOD_KING_BOX.size - fx) * s, y: at.foot + (GOD_KING_BOX.y + c.tip.raised[1] * GOD_KING_BOX.size - fy) * s };
-        const mid = { x: at.bossX, y: at.foot - body * s * 0.52 };
+        const mid = { x: at.bossX, y: at.foot - body * k * 0.52 };
         render(
           <>
             {plan.hits.map((h, i) => {
               const ft = t - h;
-              return ft < -FX_MS.lead || ft > FX_MS.strike ? null : <g key={i}>{fxIn(c, "strike", look, { t: ft, i, from: tip, at: mid, u: (body * s * 0.8) / 100, flight: !still })}</g>;
+              return ft < -FX_MS.lead || ft > FX_MS.strike ? null : <g key={i}>{fxIn(c, "strike", look, { t: ft, i, from: tip, at: mid, u: (body * k * 0.8) / 100, flight: !still })}</g>;
             })}
           </>,
           hits.current!,

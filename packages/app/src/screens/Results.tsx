@@ -198,8 +198,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
       ) : pair ? (
         <EndDuo names={pair.names} result={tone} hopAt={hopAt} side={boss.crowdSide} />
       ) : (
-        // (Your champion's finisher: a Boss Battle of your own, not the town's or the dungeon's fight, a raid or a lesson.)
-        <ResultDuo match={match} result={bossResult!} hopAt={hopAt} finisher={bossAlone(match) && !homeTo && !practice && !tutorial} />
+        // (Your champion's finisher: a fight of your own, not a raid's or a lesson's.)
+        <ResultDuo match={match} result={bossResult!} hopAt={hopAt} finisher={bossAlone(match) && !practice && !tutorial} />
       )
     ) : podium ? (
       <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} asking={asking} />

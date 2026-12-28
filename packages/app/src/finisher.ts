@@ -124,6 +124,19 @@ export function finisherPlan(ch: Character, kind: FinisherKind, still = false): 
   };
 }
 
+/** How far your pawn is tipped over, clockwise. */
+export const LAID_DEG = 84;
+/**
+ * Your pawn knocked over: how far its drawing moves (px) as it turns by LAID_DEG about the foot of its box, so that all it has on lies on the
+ * line it stood on, whatever it wears or holds, and ends before `edge`. `drawn`: its drawing's box from that point (right and down are positive).
+ */
+export function laidDown(drawn: { left: number; right: number; top: number; bottom: number }, edge: number): { x: number; y: number } {
+  const [sin, cos] = [Math.sin((LAID_DEG * Math.PI) / 180), Math.cos((LAID_DEG * Math.PI) / 180)];
+  const far = drawn.right * cos - drawn.top * sin;
+  const low = drawn.right * sin + drawn.bottom * cos;
+  return { x: Math.min(-0.34 * (drawn.bottom - drawn.top), edge - far), y: drawn.bottom - low };
+}
+
 /** The battles drawn on this page, and those whose end page has had its finisher. */
 const fought = new WeakSet<object>();
 const finished = new WeakSet<object>();
