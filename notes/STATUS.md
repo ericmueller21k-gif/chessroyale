@@ -5,9 +5,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Where things stand (Dec 28, 06:15Z)
 
-- **Main** 7adacd74 (20 machines); live game 1e80c82b (Bramble's battle and the color preview). Green after one re-run; `town-tags.spec.ts:86` had failed, a known test fault whose fix waits for Eric's yes.
-- **Open PRs:** #1871 boss drawings
-  off the first download; #1846 opening day (draft, never merged without Eric's go that day); #1679 wide boss columns (waits for his tick).
+- **Main** bbc67e9c (Bramble's house, smaller first download). Green after one re-run; `town-tags.spec.ts:86` had failed, a known test fault whose fix waits for Eric's yes.
+- **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide boss columns (waits for his tick).
 - **No PR:** `claude/languages-in` (five languages; needs the new texts translated; PR text `pr-body-languages-in.md`).
 - **Waiting on Eric:** his setup page "Opening HunChess: your steps" (claude.ai/artifact/EL6rZyiYdgDowGyNcRct2F, doc 6bf18ad1-2cca-49b1-9272-c1632bae828c, read at
   rev 36): ten "Tick for yes" items and "Try these". What each yes starts, by session or patch: his font session_01JuCWRugVYLwajbCi37cV6K; held
@@ -15,11 +14,14 @@ passes about 400 lines, move everything older than a week to the top of the arch
   #1679; champion's save session_01JuCWRvSHoGo7nhdAWUgQQY; guard tests session_01JuCWRsBTUxJ7Smdi7VUfAx and languages session_01JuCWRtnGXsfP9u5UEav24e; bots in
   ranked, the tower's stalemate rule and the free Epic skin are settings.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
-- **To do after these:** the town's chat box covers the Shopkeeper as you enter a shop on a computer; Bramble's and the Hidden Boss's drawings
-  out of the first download (sweep of Dec 28); raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
+- **To do after these:** the town's chat box covers the Shopkeeper as you enter a shop on a computer; raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
 
 ## Newest first
 
+- **Dec 28, 06:44Z: #1871 (drawings off the first download) MERGED = main bbc67e9cda29da4b37958941efa14831f2cd8b5e** (115 passed, 0 flaky). Going live. **Bramble's house is LIVE** (9777c0ce,
+  site looked at; told Eric). Main's run on 7adacd74 going, then one on bbc67e9c covers both merges.
+- **Next, by the director:** on a computer the chat covers the Shopkeeper as you walk in: measuring all shops at six windows (scratchpad `keep/`). The phone's fix is `lowerView`
+  (ShopRoom.tsx) with `SHOP_FEEL.keeperClear`; the same for a computer is the likely fix. Put the `match-load.ts` line and `areas.json`'s line break in the same PR.
 - **Dec 28, 06:40Z: #1869 (Bramble's Honey Tree) MERGED = main 9777c0ce7295326a3e480d28c0f64791447da027** (2,245 passed, 0 failed, 0 flaky; delta re-review clean). Going live; then tell Eric
   (admins only: house, crate, token, ride). Main's run on 7adacd74 going; 9777c0ce's waits behind it.
 - **Dec 28, 06:34Z: #1870 MERGED = main 7adacd74abd54e29d613c2d6f35f34590e86882e** (full runs on 20 machines; its own run 2,242/0/0, slowest machine 27 minutes, 28 in all). A full run is
