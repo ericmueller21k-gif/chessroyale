@@ -1,7 +1,7 @@
 # Languages
 
-American English is the source. Spanish (`es`), Brazilian Portuguese (`pt-BR`), French (`fr`), German (`de`) and Russian (`ru`) come
-next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18-languages.md).
+American English is the source. The game's own texts are in Spanish (`es`), Brazilian Portuguese (`pt-BR`), French (`fr`), German (`de`)
+and Russian (`ru`) too (Eric, Dec 18), each with its word list in `packages/app/src/i18n/<code>.notes.md`. Decision: [2026-12-18-languages.md](../decisions/2026-12-18-languages.md).
 
 ## How it works
 
@@ -81,9 +81,11 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   beside it moves (a neighbor with words of its own may be wider or narrower as they are, on its line and still starting, centered or ending there). It also lists the texts that run long (below),
   each with whether a screen it measures showed it. A pull request that changes only languages' own files measures those languages
   (`E2E_LANGS`, set by `ci-select.mjs`); main measures all of them.
+  Its pages say they're an iPhone at every size: a text another device words differently (Settings' Install note) needs its own entry.
 - `packages/app/test/i18n.test.ts`: in every folder, each file has English's keys only, the same placeholders and its language's number of
-  counted forms. A key not translated yet is listed, never failed. (At the end of this wave, once the translators are done, "has every key"
-  comes back as a failing check for every language, so a new English text can't go out with a language missing it.) A text more than
+  counted forms. In `i18n/`, a text missing from any of the five languages fails, so whoever adds or rewords an English text adds its five
+  translations in the same change. The tutorials' lines, the Handbook's sections, the legal pages, characters' speech and the admin pages
+  stay English and are outside that check. A text more than
   `LONGER_BY` (a fifth)
   longer than its English in letters is listed for the layout check, never failed (`packages/app/src/i18n/longer.ts`, the one threshold).
 - `packages/app/test/no-english.test.ts`: English words written straight into a screen (text, labels, titles) fail; what stays English on
@@ -101,3 +103,7 @@ the banners' Inter use their own Cyrillic (`LICENSE.md` there). The line height 
 ## Running the guard locally
 
 `E2E_LANGS=de npx playwright test e2e/languages --project phone` (under the shared e2e lock; without `E2E_LANGS`, every language). It skips when no language file exists.
+
+In a cloud session, use `-c scripts/github-letters/playwright.config.ts` (Dec 28): that browser draws letters narrower than GitHub's, with font
+hinting off and more fonts, so a run without it was green on all 86 screens and red on GitHub on 29. `LETTERS=plain` in front runs it with the
+session's own letters, as phones and Macs draw them: a text has to fit in both.

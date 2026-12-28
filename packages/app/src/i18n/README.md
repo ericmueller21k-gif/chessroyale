@@ -8,7 +8,9 @@ player-visible strings, keyed by a stable id. Each other language is `<code>.jso
 
 `<area>.<name>`, in camelCase: `menu.settings`, `settings.premovesInfo`, `home.randomBoss`. The area is the folder's
 name; `common` is for words several areas share (Back, Try again). A key never changes meaning: when the English changes
-its meaning, it gets a new key. A key missing from a language shows the English.
+its meaning, it gets a new key. Whoever adds an English text adds its five
+translations in the same change, with the words in each language's `<code>.notes.md`: `test/i18n.test.ts` fails for a missing one. (If one is
+ever missing, the game shows the English.)
 
 ## Placeholders
 
@@ -56,6 +58,11 @@ Keep the shortest reading short: at most about 21 letters. The 50 v 50's top row
   A text more than a fifth longer than its English in letters is listed by `npx vitest run packages/app/test/i18n.test.ts` (`LONGER_BY`
   in `longer.ts`), never failed: it's the list of texts to look at on screen. The guard says for each whether a screen it opens showed
   it; one that isn't on such a screen yet, look at by hand.
+- **Run the check with both kinds of letters** (Dec 28). GitHub's browser draws letters a little wider than a cloud session's: it fits each to
+  whole pixels, and has fewer fonts for a sign ours don't have (`✓`). Phones and Macs draw them the session's way, so a text has to fit in
+  both. Build once (`npm run build`), then
+  `E2E_PREBUILT=1 npx playwright test -c scripts/github-letters/playwright.config.ts e2e/languages --project phone` for GitHub's letters, and
+  the same with `LETTERS=plain` in front for the plain ones.
 - Headings in capitals stay in capitals (`"SOUND"` → `"SONIDO"`).
 - Keep a leading space or ` · ` where the English has one (`" · Party"` joins the mode's name).
 - Keep `›` at the end of a row link, and keep symbols such as `…`, `&` and `·` where they fit the language.

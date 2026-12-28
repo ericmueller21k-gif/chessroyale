@@ -1,6 +1,7 @@
 import { rankShown } from "../rank-words.ts";
 import { t, num } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Fit } from "../components/Fit.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
@@ -164,7 +165,7 @@ function LadderPage({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => 
             <span class="ld-who">
               <strong class="ld-name">
                 <span class="ld-name-text">{playerName()}</span>
-                <span class="ld-tag">{t("common.you")}</span>
+                <span class="ld-tag"><Fit k="common.you" /></span>
               </strong>
               <span class="ld-sub">{placementLine(you.placement, places)}</span>
             </span>
@@ -226,7 +227,7 @@ function Row({ r, you = false, pin = false, places = false, onOpen }: { r: Ladde
       <span class="ld-who">
         <strong class="ld-name">
           <span class="ld-name-text">{r.name}</span>
-          {you && <span class="ld-tag">{t("common.you")}</span>}
+          {you && <span class="ld-tag"><Fit k="common.you" /></span>}
         </strong>
         <RankWords rank={r.rank} />
       </span>

@@ -1,8 +1,10 @@
 {
-  "handbook.title": "HunChess Handbuch",
+  "handbook.title": "HunChess-Handbuch",
   "handbook.contents": "Inhalt",
   "handbook.toContents": "↑ Inhalt",
   "handbook.privacy": "Datenschutz",
   "handbook.terms": "AGB",
-  "handbook.contact": "Kontakt"
+  "handbook.contact": "Kontakt",
+  "handbook.backToTop": "Nach oben",
+  "handbook.credits": "Mitwirkende und Lizenzen"
 }

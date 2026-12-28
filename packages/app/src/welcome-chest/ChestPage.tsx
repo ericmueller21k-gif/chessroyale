@@ -5,6 +5,7 @@ import { championsOwned, openWelcomeChest } from "../account.ts";
 import { ChampionGot, loadOpening } from "../champion-shop/ChampionGot.tsx";
 import { OddsPop } from "../champion-tab/OddsPop.tsx";
 import { isChampion } from "../characters/champion-voices.ts";
+import { Fit } from "../components/Fit.tsx";
 import { ItemArt } from "../components/Items.tsx";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
@@ -115,7 +116,9 @@ function ChampionRow({ onOdds }: { onOdds: () => void }) {
         <strong>{t("champions.random")}</strong>
         <span class="tier-line">{t(all ? "champions.all" : "champions.inColor")}</span>
       </span>
-      <span class="tier-line">{t("champions.showOdds")}</span>
+      <span class="tier-line">
+        <Fit k="champions.showOdds" hold />
+      </span>
       <span class="tier-chev" aria-hidden="true">
         ›
       </span>

@@ -15,9 +15,9 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Squads (the mode) | Times | |
 | squad | time | |
 | team (50 v 50's sides) | equipe | kept apart from "time" (a squad) |
-| Relay | Revezamento | |
+| Relay (Squads) | Rodízio | one name everywhere |
 | Pairs | Duplas | |
-| Daily Quests | Missões | "Missões diárias" where room allows |
+| Daily Quests | Missões diárias | "Missões" on the side menu |
 | Handbook | Manual | |
 | Settings | Ajustes | "Configurações" is too long |
 | Shop | Loja | |
@@ -36,7 +36,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | Default (the queue's bots-on option) | Padrão | |
 | Bots off | Sem bots | |
 | bots | bots | |
-| Unranked | Casual | |
+| Unranked (a game) | Casual | a player without a rank is "Sem rank" |
 | Classic (the mode) | Clássico | |
 | Crowd (the mode) | Povo | "Multidão" is too long beside "· 50 v 50" |
 | lobby | sala | |
@@ -58,12 +58,110 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | ultimate / rage meter | ultimate / barra de fúria | |
 | guest | convidado | |
 | sign in / sign out | entrar / sair | |
+| missed (a move not played in time) | não jogou | "perdeu" reads as "lost the game" |
+| banned "for fair play" | banida por violar o fair play | |
 | device | aparelho | |
 | fair play | fair play | common in Brazil (from soccer) |
 | cheater | trapaceiro | |
 | ban | banimento | |
 | report (a player) | denunciar | |
 | email | email | |
+| Placement (the first ranked games) | Provisório, partidas provisórias | what chess sites call a first rating |
+| tiers | Madeira, Prata, Ouro, Exemplar, Ilustre, Sublime, Radiante, Perolado, Transcendente | |
+| Rank Protection | Proteção de Rank | |
+| Battle Tower | Torre de Batalha | never "Torre" alone where it could read as the rook; the profile's line is the one exception |
+| floor (of the tower) | andar | |
+| Holiday Dungeon | Masmorra Natalina | |
+| Boss alone | Chefe solo | |
+| Chess first | Xadrez primeiro | the link under the logo is "Xadrez 1º" until it can shrink |
+| crowd (your side's players) | povo | "Povo das brancas" |
+| White / Black (the side) | brancas / pretas | "joga de brancas"; "Deu brancas" for "White wins", as Brazilians say a result |
+| streak | série | |
+| win / loss / draw | vitória / derrota / empate | V, D, E in a record |
+| leaves (leaving games) | abandonos | |
+| resign | abandonar | |
+| forfeit, withdraw | desistir | |
+| mute / unmute | mutar / desmutar | |
+| quick chat's line | frase | the tab that says only "Lines" is "Falas" |
+| blunder | capivarada | the Brazilian chess word |
+| brilliant | brilhante | |
+| reroll, swap, trade | trocar, troca | |
+| standings | classificação | |
+| pairing | emparceiramento | |
+| ride | montaria | |
+| locker / inventory | armário / inventário | |
+| Forge (the thing you spend) | Forja | the Forge Crate, Welcome Crate and Champion Capsule are names, so they stay English, feminine: "uma Welcome Crate" |
+| Welcome Chest | Baú de Boas-vindas | |
+| Last Stand / Strike | Última Defesa / Golpe | |
+| last seen | visto | |
+| sponsors | patrocinadores | "patrocínios" where the line is tight |
+| stage (50 v 50) | fase | |
+| cut / knockouts | corte / cortes | |
+| pick (a move, a vote) | escolha, voto | "escolha" for the move you chose, "voto" for the count |
+| the moves' judge | juiz | |
+| Relay / Pairs / Team vote | Rodízio / Duplas / Votação | |
+| Round 1, Round 2 (Squads) | Rodada 1, Rodada 2 | |
+| Rooks, Knights, Towers (squads' names) | Torres, Cavalos, Castelos | |
+| same-move token / Stockfish token | ficha de lance igual / ficha Stockfish | |
+| Time chip / shield / block points | chip de tempo / escudo / pontos de bloqueio | |
+| the coin that breaks a tie | a moeda | "a moeda deu {move}" |
+| Mercenary / its shop | Mercenário / Loja Mercenária | |
+| sudden death / Armageddon | morte súbita / Armageddon | |
+| Auto chess / bench / gold | Auto chess / banco / ouro | |
+| income / interest | renda / juros | |
+| lock in | confirmar | |
+| time bank / extra time | reserva / tempo extra | |
+| opening allowance | desconto da abertura | |
+| boss crate / crate key | caixa de chefe / chave de caixa | |
+| full coins | moedas completas | |
+| the item tiers | Comum, Incomum, Raro, Épico, Lendário, Mítico | |
+| Transcendent (ranks, items, forges, etchings) | Transcendente | the spin is "Giro Transcendente" |
+| top-spin item | item do Giro Supremo | |
+| rider | cavaleiro | |
+| purity / shiny | pureza / reluzente | |
+| HunChess gold and black | ouro e preto HunChess | |
+| Head, Face, Ride, Outfit (the locker's tabs) | Cabeça, Rosto, Montaria, Roupa | |
+| etching / forge (verb) / blacksmith | gravura / forjar / ferreiro | |
+| starter item (welcome, tutorial) | item inicial | on the forge's small tiles |
+| coin boost / crate bonus | boost de moedas / bônus de caixas | |
+| refund / return (an item) / chargeback | reembolso / devolução / contestação | the first mention adds "(chargeback)" |
+| odds | chances | |
+| Ready (a trade) | Pronto | |
+| boss token | ficha de chefe | |
+| run / climb | jornada / subida | a run in the tower or the dungeon; one way up the tower |
+| ticket (the tower) | bilhete | |
+| squad climb / squad best | subida em grupo / recorde em grupo | "Em grupo: andar 12" on the end page |
+| clerk / the seal | atendente / a foca | |
+| minion / sidekick | capanga / ajudante | |
+| extra life | vida extra | |
+| turn (powers) / your move | turno / sua vez | |
+| rank and file (the board) | fileira e coluna | |
+| frozen | congelou, no gelo | a piece's name comes in without gender: "Congelou: torre", "Torre já era!" |
+| dizzy / stunned | tontura, tonta / atordoou, atordoada | "peça" is feminine; with a name, "Tontura: torre" |
+| charred / burnt | em brasa / em cinzas | both work for any piece |
+| Blizzard, Super Freeze | Nevasca, Supergelo | |
+| Funhouse, Big Top Tower | Casa Maluca, Torre do Circo | |
+| Honey, the Honeycomb (Bramble) | mel, o Favo de Mel | |
+| Lights Out | Apagão | |
+| Board Saw, saw cut, Saw Swap | Serra Geral, corte da serra, Inversão | |
+| Mammoth Slam, Tusks | Pancada Mamute, Presas | |
+| Crease (Folio) | Vinco | |
+| Gold Plate, dough | Banho de Ouro, massa | |
+| Time Scramble / Scramble Rush | Apuro de Tempo / Arrumação | |
+| The Fall | a Queda | |
+| Storm of Two Worlds, Soul Blade | Tempestade dos Dois Mundos, Lâmina da Alma | |
+| Lock-on Shot, Scatter shot, Beam, Rapid fire | Tiro Teleguiado, Tiro espalhado, Raio, Rajada | |
+| Move meter / a boss's move | Barra de golpe / golpe | |
+| challenge (of a match) / Required | desafio / Principal | |
+| naughty / nice pawn | peão travesso / peão bonzinho | "levado" also means "taken" |
+| town square / Colosseum | praça da vila / Coliseu | |
+| Dice Block, Roadblock, Lullaby | Bloco-Dado, Barreira, Cantiga | the tower's items are translated; crate items aren't |
+| claw machine | máquina de garra | |
+| checkout / Pay | pagamento / Pagar | |
+| charged back (in a sentence) | contestada no cartão | the chargeback row above |
+| appeal | recurso | |
+| That didn't go through | Não foi possível concluir | |
+| Sign in to … | Entre na sua conta para … | |
 
 ## Measured, not only counted
 

@@ -16,7 +16,8 @@ import { LONGER_BY, longerKeys } from "../src/i18n/longer.ts";
  * The words' files (docs/areas/languages.md), in every area's folder and the tutorials': each language's file has only English's keys and the
  * same placeholders. A translation may run longer than its English (Eric, Dec 18): what it may never do is move or grow its box, which
  * e2e/languages.spec.ts measures on the screens themselves. So length isn't failed here: a text more than LONGER_BY longer than its English is
- * only listed, as one the layout check should see. A key missing is fine (it shows the English), and is counted in the same list.
+ * only listed, as one the layout check should see. In the game's own areas (i18n/) every language has every key, so an English text goes in with its
+ * five translations. The tutorials' lines are English for now: a key missing there is only listed.
  */
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const dirs = (at: string) => readdirSync(SRC + at, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
@@ -155,12 +156,21 @@ describe("i18n", () => {
         }
         // (Listed, never failed: the layout guard is the check. Eric, Dec 18.)
         const missing = Object.keys(en).filter((k) => !(k in theirs));
-        if (missing.length) console.info(`${at}${f}: ${missing.length} shown in English until they're translated: ${missing.join(", ")}`);
+        if (!at.startsWith("i18n/") && missing.length) console.info(`${at}${f}: ${missing.length} shown in English until they're translated: ${missing.join(", ")}`);
         const long = code === "en" ? [] : longerKeys(en, theirs);
         if (long.length) console.info(`${at}${f}: ${long.length} more than ${LONGER_BY * 100}% longer than the English, for the layout check (e2e/languages.spec.ts):\n${long.map((l) => `  ${l.key}: "${l.theirs}" (English "${l.english}")`).join("\n")}`);
       }
     });
   }
+
+  it("every language has every one of the game's texts: a new or renamed English text goes in with its five translations", () => {
+    const missing = AREAS.flatMap((a) => LANGUAGES.flatMap(({ code }) => {
+      const f = `i18n/${a}/${code}.json`;
+      const theirs = existsSync(SRC + f) ? read(f) : {};
+      return Object.keys(read(`i18n/${a}/en.json`)).filter((k) => !theirs[k]?.trim()).map((k) => `${f}: ${k}`);
+    }));
+    expect(missing, "texts with no translation: add them to that language's file (packages/app/src/i18n/README.md)").toEqual([]);
+  });
 
   it("lists a translation that runs well past its English, and only that", () => {
     // (Settings: 8 letters, so up to 9 isn't listed and 10 is. A letter with an accent counts once.)

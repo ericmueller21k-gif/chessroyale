@@ -691,7 +691,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
                   void signOut().catch(sayWhy).finally(() => setBusy(false));
                 }}
               >
-                <Fit k="settings.signOut" />
+                <Fit k="settings.signOut" hold="least" />
               </button>
             </div>
           ) : config.google || config.email ? (

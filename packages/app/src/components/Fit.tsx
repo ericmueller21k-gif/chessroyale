@@ -324,5 +324,6 @@ function fit(el: HTMLElement, en: string, hold: Hold, room?: Room): void {
     el.style.lineHeight = `${line}px`;
     if (px <= size * SMALLEST) break;
   }
-  if (hold) el.style.minWidth = `${own}px`;
+  // (And what it took of the padding, which its margins give back: else its box ends up a px narrower than the English. Dec 28.)
+  if (hold) el.style.minWidth = `${own + took}px`;
 }
