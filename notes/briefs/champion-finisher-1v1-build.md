@@ -1,6 +1,6 @@
 # Build: the champion's finisher in 1 v 1
 
-The mock is on `claude/finisher-1v1-mock` (1c011058; clips on `stills/finisher-1v1`, sent to Eric Dec 28). Keep what the clips show. Its author's list of what a real build needs, by file and line, is under "Findings" below. Branch `claude/finisher-1v1` from main, after #1875 is merged.
+The mock is on `claude/finisher-1v1-mock` (1c011058; clips on `stills/finisher-1v1`, sent to Eric Dec 28). Keep what the clips show. Its author's list of what a real build needs, by file and line, is under "Findings" below. Branch `claude/finisher-1v1`, started from `claude/champion-finisher` (#1875, waiting on one answer from Eric). Your PR opens only after that one is merged; until then don't merge main or that branch in unless the director says so.
 
 **Decided (director):**
 - Phone: on the board before the end page, 4.2 s, a tap anywhere outside the chat goes straight to the page. A tap or typing in the chat never skips and is never lost: with the chat's box in use as the game ends, he doesn't play and the page opens as today.
