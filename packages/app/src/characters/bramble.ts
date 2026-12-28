@@ -2,8 +2,8 @@
  * Bramble, the honey bear (Eric, Dec 27, 2026: "kind of like a cute bear, but like a real looking bear at the same time ... in one hand he
  * holds a pot of honey, the other hand he's got like one of those like things that you dip in bubbles to blow it"). Eric picked the shaggy
  * bear of three looks, a long sandy coat and dark limbs, and had him hold the second one's things: an open glass jar
- * of honey and a blue bubble wand. His still is `idle`'s first frame. Facing our left, light from the top left. Art only:
- * he isn't in CHARACTERS, BOSS_KITS or the roster (docs/decisions/2026-12-27-bramble-art.md).
+ * of honey and a blue bubble wand. His still is `idle`'s first frame. Facing our left, light from the top left. His kit:
+ * kits.ts; his powers on screen: components/Bramble.tsx (docs/decisions/2026-12-27-bramble-art.md).
  *
  * A pose is numbers (`BearPose`), and an animation is a few poses with the steps between worked out (`act`), so he moves with weight:
  * - his body bends from his hips (`lean`), sinks on his legs (`sink`) and swells with his breath (`breath`); his fur moves with his skin;

@@ -1,5 +1,5 @@
 /**
- * Bramble's ultimate on the board: the honeycomb trap (Dec 27, 2026; drafts, not wired in yet; docs/decisions/2026-12-27-bramble-art.md).
+ * Bramble's ultimate on the board: the honeycomb trap (Dec 27, 2026; played by components/Bramble.tsx; docs/decisions/2026-12-27-bramble-art.md).
  * A cell of comb on every other square of b2 to g7 (18 of them, on either color), joined corner to corner by thin strands, so it reads as
  * one net. All of it is an overlay: the board and its pieces stay as they are.
  *

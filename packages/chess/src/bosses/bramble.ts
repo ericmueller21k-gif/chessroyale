@@ -231,6 +231,9 @@ export function honeyShape(seed: number, st: Pick<BrambleState, "sent" | "landed
 export const honeyLands = (st: Pick<BrambleState, "sent" | "landed" | "secret">, s: Pick<BrambleSettings, "landPct" | "landMax"> = BOSS_POWERS.bramble): boolean =>
   st.landed < s.landMax && powerRoll(st.secret, "honey-land", st.sent) * 100 < s.landPct;
 
+/** The test links' ?balloon= (its pawn lands every bubble that can, its fake queen pops them all), else the battle's secret. */
+const testLands = (b: Battle, st: BrambleState): boolean => (b.settings.bossBalloonTest ? b.settings.bossBalloonTest !== "fakequeen" : honeyLands(st));
+
 /** A bubble bobs beside him at clock time `now`: more were blown than have gone. */
 export const honeyBobs = (st: Pick<BrambleState, "since" | "sent">, now: number, s: Pick<BrambleSettings, "honeyEverySec"> = BOSS_POWERS.bramble): boolean =>
   ticksAt(st.since, now, s.honeyEverySec * 1000).ticks > st.sent;
@@ -290,7 +293,7 @@ export const BRAMBLE: BossRules = {
   opening: {
     // (What a bubble does is a draw of its own from the match's random source, kept from every device.)
     // (The test switches ?stage= and ?power=honey: a bubble waiting at every turn, as Babur's balloons come ready. ?balloon=pawn: Babur's
-    // opening, a pawn gone from each side, and every bubble that can land does.)
+    // opening, a pawn gone from each side, and every bubble that can land does; ?balloon=fakequeen: the same, and every one pops.)
     setUp(b, at) {
       const waiting = b.settings.bossStageTest || b.settings.bossPowerTest === "honey";
       if (b.settings.bossBalloonTest) b.boards.set(at.boardId, newBoard(at.boardId, { ...BOSS_OPENING, moves: [...BALLOON_TEST_MOVES] }, BALLOON_TEST_MOVES.length, at.generation));
@@ -463,7 +466,7 @@ export const brambleBattle = {
     // (The battle is over on the board: nothing more happens.)
     if (sideToMove(fen) !== crowd || boardEnd(boardOf(b)) !== null) return;
     const shape = honeyShape(p.seed, st);
-    const after = square && (honeyLands(st) || b.settings.bossBalloonTest === "pawn") && !landRefused(fen, shape, other(crowd)) ? landCheck(fen, shape, square, []) : null;
+    const after = square && testLands(b, st) && !landRefused(fen, shape, other(crowd)) ? landCheck(fen, shape, square, []) : null;
     if (after) setFen(b, after);
     setHim(b, { sent: st.sent + 1, landed: st.landed + (after ? 1 : 0), asked: { at, due: false }, last: { at, shape, square: after ? square : null, gain: after ? gain : null } });
   },

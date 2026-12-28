@@ -195,8 +195,6 @@
     "packages/app/crate-open-preview.html",
     "packages/app/banner-sheet.html",
     "packages/app/src/dev/**",
-    "packages/app/src/characters/bramble*.ts",
-    "packages/app/src/characters/effects/bramble*.ts",
     "packages/maia-worker/LICENSE",
     "packages/maia-worker/licenses/**",
     "packages/maia-worker/scripts/convert.py",
@@ -652,8 +650,14 @@
       "specs": ["e2e/folio.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "Bramble (bramble)": {
-      "paths": ["packages/chess/src/bosses/bramble.ts"],
-      "specs": ["e2e/tiger.spec.ts"]
+      "paths": [
+        "packages/chess/src/bosses/bramble.ts",
+        "packages/app/src/characters/bramble*.ts",
+        "packages/app/src/characters/effects/bramble*.ts",
+        "packages/app/src/components/Bramble.tsx",
+        "packages/app/src/bramble-show.ts"
+      ],
+      "specs": ["e2e/bramble.spec.ts", "e2e/king-attack.spec.ts"]
     },
     "The circus tiger (tiger)": {
       "paths": [

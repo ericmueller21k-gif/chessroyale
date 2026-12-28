@@ -1,6 +1,6 @@
 /**
  * Bramble gone wild: what his ultimate makes of him (Dec 27, 2026; Eric: "his eyes roll to white eyes with his mouth being like big sharp
- * teeth… everything's crazy looking for a moment"; drafts, not wired in yet; docs/decisions/2026-12-27-bramble-art.md). Down on all fours,
+ * teeth… everything's crazy looking for a moment"; played by components/Bramble.tsx; docs/decisions/2026-12-27-bramble-art.md). Down on all fours,
  * bigger in the shoulders, his fur on end, his eyes blank, his mouth all teeth. No blood: what flies is honey. Facing our left, as he does.
  *
  * In order: `turn` (from his own `notice`: he drops his things, changes, comes down on his front feet and roars), `charge` (loop, the board

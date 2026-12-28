@@ -676,7 +676,7 @@ export const EFFECTS: Record<EffectName, Effect> = {
   hoopRing: { ch: EFFECT_SPRITES.hoopRing, covers: "strip", start: "land", loop: "burn", end: "out", sounds: { whoosh: "tigerWhoosh", thump: "tigerThump", flame: "tigerFlame", puff: "tigerPoof" } },
   balloonHit: { ch: EFFECT_SPRITES.balloonHit, covers: "square", start: "hitHL", sounds: {} },
   // Bramble's bubble (the board names its piece's animation): let go of the ring, afloat, popped or landed; his attack's splat.
-  honeyBorn: { ch: EFFECT_SPRITES.honeyBorn, covers: "strip", start: "bornPawn", sounds: { born: "brambleWobble" } },
+  honeyBorn: { ch: EFFECT_SPRITES.honeyBorn, covers: "strip", end: "bornPawn", next: { effect: "honeyFly", anim: "flyPawn" }, sounds: { born: "brambleWobble" } },
   honeyFly: { ch: EFFECT_SPRITES.honeyFly, covers: "strip", loop: "flyPawn", sounds: { drip: "brambleDrip" } },
   honeyPop: { ch: EFFECT_SPRITES.honeyPop, covers: "strip", start: "popPawn", sounds: { pop: "bramblePop" } },
   honeyLand: { ch: EFFECT_SPRITES.honeyLand, covers: "strip", start: "landPawn", sounds: { land: "brambleLanding", run: "brambleRun" } },

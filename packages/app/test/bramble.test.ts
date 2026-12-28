@@ -9,7 +9,7 @@ import { HONEY_BORN, HONEY_FLY, HONEY_HIT, HONEY_LAND, HONEY_POP } from "../src/
 import { frameKeys, type Character } from "../src/characters/sprite.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 
-/** Bramble, the honey bear: his art and his sounds (drafts, Dec 27, wired to nothing; docs/decisions/2026-12-27-bramble-art.md). */
+/** Bramble, the honey bear: his art and his sounds (Dec 27; docs/decisions/2026-12-27-bramble-art.md). */
 const FIGURES = [BRAMBLE, BRAMBLE_ATTACK];
 const HONEY = [HONEY_BORN, HONEY_FLY, HONEY_POP, HONEY_LAND];
 const cuesOf = (ch: Character) => [...new Set(Object.values(ch.anims).flatMap((a) => a.frames.flatMap((f) => f.cue ?? [])))];

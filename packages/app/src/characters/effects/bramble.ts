@@ -1,6 +1,6 @@
 /**
  * The honey bear's board art: the bubble he blows that turns into a honey chess piece, floats over the board, and pops or lands (Dec 27, 2026;
- * drafts, not wired in yet; docs/decisions/2026-12-27-bramble-art.md). A square is `HONEY_CELL` of its pixels; the piece stands in the
+ * played by components/Bramble.tsx; docs/decisions/2026-12-27-bramble-art.md). A square is `HONEY_CELL` of its pixels; the piece stands in the
  * middle of a frame with room round it for its wobble and its drips (`foot`: the square's foot). The board moves it.
  *
  *   honeyBorn  born<Piece> (once): the round bubble the wand let go of wobbles, stretches and takes the piece's shape; its first look is the
@@ -55,15 +55,19 @@ function fly(piece: HoneyPiece): Anim {
 /** How it takes its shape: how far, wider, taller, leaning. */
 const BIRTH: readonly (readonly [shaped: number, wide: number, tall: number, lean: number])[] = [
   [0, 0.1, -0.1, 0], [0, -0.12, 0.14, 1], [0, 0.12, -0.1, -1], [0.12, -0.1, 0.12, 1], [0.25, 0.1, -0.06, 2], [0.4, -0.04, 0.12, 1],
-  [0.55, 0.08, -0.05, -1], [0.7, -0.08, 0.12, -1], [0.85, 0.1, -0.08, 0], [1, -0.08, 0.1, 1], [1, 0.05, -0.05, 0],
+  [0.55, 0.08, -0.05, -1], [0.7, -0.08, 0.12, -1], [0.85, 0.1, -0.08, 0], [1, -0.08, 0.1, 1],
 ];
 const born = (piece: HoneyPiece): Anim => ({
   loop: false,
-  frames: BIRTH.map(([shaped, wide, tall, lean], i): Frame => ({
-    ms: 90,
-    layers: [honey(shaped ? { piece, shaped, wide, tall, lean, drips: shaped > 0.6 ? [[0, 2]] : [] } : { wide, tall, lean })],
-    ...(i === 0 ? { cue: "born" } : {}),
-  })),
+  frames: [
+    ...BIRTH.map(([shaped, wide, tall, lean], i): Frame => ({
+      ms: 90,
+      layers: [honey(shaped ? { piece, shaped, wide, tall, lean, drips: shaped > 0.6 ? [[0, 2]] : [] } : { wide, tall, lean })],
+      ...(i === 0 ? { cue: "born" } : {}),
+    })),
+    // (Then as it bobs.)
+    { ...fly(piece).frames[0]!, ms: 90 },
+  ],
 });
 
 /** Drops thrown out as it bursts, `i` frames after, falling. */

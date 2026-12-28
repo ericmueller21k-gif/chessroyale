@@ -244,7 +244,7 @@ export interface Settings {
    * Test switches, solo (with ?boss=tiger; docs/decisions/2026-10-23-tiger-rules.md): ?balloon=<pawn|knight|bishop|rook|queen|fakequeen>,
    * every balloon of the circus tiger's that shape (never a dud, but the fake queen, which always pops); ?stage=N (1 to 4),
    * every balloon goes on N stages blown already (4: ready at once, so it lands or pops at the end of that same turn);
-   * with ?boss=bramble, any stage (or ?power=honey) has a honey bubble waiting at every turn, and ?balloon=pawn lands each that can.
+   * with ?boss=bramble, any stage (or ?power=honey) has a honey bubble waiting at every turn, and ?balloon=pawn lands each that can (fakequeen: none).
    */
   bossBalloonTest?: "pawn" | "knight" | "bishop" | "rook" | "queen" | "fakequeen";
   bossStageTest?: number;

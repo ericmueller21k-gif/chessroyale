@@ -1,6 +1,6 @@
 /**
- * Bramble's, the honey bear's, sounds, synthesized (no files, no licenses), as the other bosses' are (Dec 27, 2026: drafts, not wired in
- * yet). Two things make them his: a real bear's voice (`bear`: a slow, uneven buzz deep in the throat, a second one an octave under it,
+ * Bramble's, the honey bear's, sounds, synthesized (no files, no licenses), as the other bosses' are (Dec 27, 2026; played through
+ * his kit and components/Bramble.tsx). Two things make them his: a real bear's voice (`bear`: a slow, uneven buzz deep in the throat, a second one an octave under it,
  * through a long muzzle's formants, with a lot of breath) and wet honey (`goo`: small bubbles of sound opening in something thick, and
  * `strand`: its sticky stretch). His ultimate has its own: the honeycomb's crackle as it sets, the net's rush, the sniff, his change, the
  * charge, the roar, the crunch and a happy lick.
