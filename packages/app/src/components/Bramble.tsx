@@ -80,7 +80,7 @@ function figureOf(name: string): HTMLElement | null {
 function wordsBottom(): number {
   const bar = document.querySelector(".boss-bar");
   if (!bar) return 0;
-  const words = [...bar.querySelectorAll(".boss-name > *, .boss-next")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+  const words = [...bar.querySelectorAll(".boss-name > :not(.boss-passive), .boss-next")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
   return Math.max(bar.getBoundingClientRect().top, ...words.map((r) => r.bottom));
 }
 /** The board's own box (page px) and how many page px a layout px is (a transform on the screen). */
