@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~16:45Z.** Main 9a5a9ee8's full run clean (2,270). All 200 practice players have a stored champion (97 God King, 103 others), their program is back on the new version, no new server errors. Nothing open on the finishers but Eric's own try; tower and raids are the later part. Languages helper on its checks.
+
 - **Dec 28 ~16:20Z.** 1 v 1 finisher LIVE (9a5a9ee8), Eric told. The practice players' program is ending its games to start again on the new version by itself (36 in a game, none searching); when it has, `SELECT COUNT(*) FROM meta WHERE key LIKE 'resident-champion:%'` should be 200, about half `god-king`. Look when main's full run comes back.
 
 - **Dec 28 ~16:15Z.** #1878 (1 v 1 finisher) MERGED: main 9a5a9ee8 (2,270 passed on the PR; main 0e7d22e7 clean, 2,260). Then: live check, tell Eric, look that practice players have stored champions. Only the languages helper runs (session_01JuCWRt3Wn8zXnXHbgzvf3o).
