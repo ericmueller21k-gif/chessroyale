@@ -181,7 +181,7 @@ export function wildLayers(pose: WildPose = {}): Layer[] {
   return layers.map((l) => ({ ...l, x: l.x + MORE + Math.round(q.dx) }));
 }
 /** Him on his hind legs, as his own pose, in this frame. */
-const standing = (pose: BearPose): Layer[] => bearLayers({ string: 0, dropped: true, ...pose }).map((l) => ({ ...l, x: l.x + MORE }));
+const standing = (pose: BearPose): Layer[] => bearLayers({ dropped: true, ...pose }).map((l) => ({ ...l, x: l.x + MORE }));
 
 const moved = (s: readonly Speck[], dx = 0): Speck[] => s.map(([x, y, k]): Speck => [x + MORE + dx, y, k]).filter(([x, y]) => x > 1 && y > 1 && x < W - 2 && y < H - 2);
 const dust = (n: number, i: number, dx = 0) => moved(dustAt(n)(i), dx);
@@ -314,7 +314,7 @@ const settle = lazyAnim((): Anim => {
   const f = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: standing(pose), ...more });
   /** The wand's paw up at his mouth. */
   const PAW: BearPose = { wand: [2, -8], jar: [6, 2], tilt: -6 };
-  const held = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: bearLayers({ string: 0, drip: 2, film: false, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), ...more });
+  const held = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: bearLayers({ film: false, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), ...more });
   return {
     loop: false,
     frames: [

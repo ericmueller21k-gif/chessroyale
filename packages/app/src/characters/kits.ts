@@ -29,7 +29,7 @@ import { GARDENER_BAR } from "./gardener-bar.ts";
 import { GARDENER_CHANCE, GARDENER_LINES } from "./gardener-lines.ts";
 import { TIGER_ATTACK, TIGER_PORTRAIT } from "./tiger.ts";
 import { BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "./bramble.ts";
-import { BRAMBLE_BALL, BRAMBLE_UNICYCLE } from "./bramble-circus.ts";
+import { BRAMBLE_CIRCUS } from "./bramble-circus.ts";
 import { BRAMBLE_CHANCE, BRAMBLE_LINES } from "./bramble-lines.ts";
 import { TIGER_FIGURE } from "./tiger-figure.ts";
 import { TIGER_CHANCE, TIGER_LINES } from "./tiger-lines.ts";
@@ -337,9 +337,8 @@ const FOLIO_BAR: Character = (() => {
   return { ...FOLIO, id: "folio-bar", halo: undefined, w: FOLIO.w - cut, foot: [FOLIO.foot[0] - cut, FOLIO.foot[1]], anims };
 })();
 
-// (The circus mockup, Dec 28, never on main: `?circus=a` or `b` draws Bramble in that look.)
-const circus = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("circus");
-const CIRCUS = circus === "a" ? BRAMBLE_UNICYCLE : circus === "b" ? BRAMBLE_BALL : null;
+// (The circus mockup, Dec 28, never on main: `?circus=a` draws Bramble on his unicycle; by his own id, so he faces and stands as he does today.)
+const CIRCUS = typeof location !== "undefined" && new URLSearchParams(location.search).get("circus") === "a" ? { ...BRAMBLE_CIRCUS, id: "bramble" } : null;
 
 export const BOSS_KITS: Record<string, BossKit> = {
   "Boingo the Clown": {
@@ -1441,7 +1440,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     },
     lines: BRAMBLE_LINES,
     chance: BRAMBLE_CHANCE,
-    portrait: { ...BRAMBLE_PORTRAIT, anim: "idle", frame: 0 },
+    portrait: { ...BRAMBLE_PORTRAIT, ...(CIRCUS ? { x: BRAMBLE_PORTRAIT.x - 3, y: BRAMBLE_PORTRAIT.y - 14, w: 53, h: 53 } : {}), anim: "idle", frame: 0 },
     tall: true,
     wide: true,
     // He drops in and beats the king with his sticky wand (bramble.ts BRAMBLE_ATTACK). Facing our left, 36 frame pixels a square, 1.8 off.

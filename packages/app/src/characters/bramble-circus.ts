@@ -1,11 +1,11 @@
 /**
- * A mockup (Dec 28): Bramble as the circus bear who ran away with Babur, two looks, for Eric to pick from. Today's bear (bramble.ts), same
- * size, with a crooked party hat and a big ruffled clown collar, riding A a unicycle or B a beach ball, which stand under him: his frame is
- * taller by `rise`, nothing of him is smaller. One loop only (`idle`): he wobbles and catches himself.
+ * A mockup (Dec 28; Eric picked the unicycle): Bramble as the circus bear who ran away with Babur. Today's bear (bramble.ts), same size and
+ * same poses, with a crooked party hat and a big ruffled clown collar, on a unicycle. Built for reuse: the hat and the collar hang on his head
+ * and neck, the wheel and his legs are one lower half, and `dress` puts them on any of his animations. His frame is taller by `rise`.
  */
 import { boxOf, scan, smooth, type Box, type Painter, type Pt } from "./bramble-paint.ts";
-import { BRAMBLE, BRAMBLE_PALETTE, GROUND, NECK, bearLayers, neckOf, part, rad, spin, type BearPose } from "./bramble.ts";
-import { lazyAnim, type Anim, type Character, type Frame, type Layer } from "./sprite.ts";
+import { BRAMBLE, BRAMBLE_PALETTE, GROUND, NECK, bearLayers, neckOf, part, poseOf, rad, spin, type BearPose } from "./bramble.ts";
+import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Speck } from "./sprite.ts";
 
 export const CIRCUS_PALETTE: Record<string, string> = {
   ...BRAMBLE_PALETTE,
@@ -92,9 +92,9 @@ function hat(tilt: number, tip: number, dx: number, dy: number): Layer {
     // Its band, round the front of the cone.
     for (let i = 0; i <= 60; i++) {
       const a = (Math.PI * i) / 60;
-      for (const up of [0, 0.8, 1.6]) {
+      for (const up of [-1.2, -0.6, 0, 0.8, 1.6]) {
         const [x, y] = at([half * 0.97 * Math.cos(a), -2.5 * Math.sin(a) + up + 0.3]);
-        if (inside(Math.floor(x), Math.floor(y))) p.dot(Math.floor(x), Math.floor(y), up > 1 ? (i > 34 ? "X" : "W") : i > 20 ? "W" : "R");
+        if (inside(Math.floor(x), Math.floor(y))) p.dot(Math.floor(x), Math.floor(y), up > 1 ? (i > 34 ? "X" : "W") : up >= 0 && i > 20 ? "W" : "R");
       }
     }
   }, dx, dy);
@@ -174,120 +174,128 @@ function unicycle(roll: number, dx: number): { behind: Layer[]; front: Layer[] }
   const hub = part("hub", [cx - 4, cy - 4, 8, 8], (p) => p.stamp([".WW.", "WXWR", "WWRR", ".RQ."], cx - 2, cy - 2), dx, 0);
   const fork = part("fork", [cx - 3, 70, 16, cy - 68], (p) => bar(p, [cx + 9, 74], [cx, cy], 3.4, "KLMP"), dx, 0);
   // The saddle under his seat, its back curled up behind him.
-  const saddle = part("saddle", [52, 68, 33, 17], (p) => {
-    p.fill(smooth([[54, 75], [66, 75], [73, 73.5], [78, 70], [82, 70.5], [82.5, 75.5], [77, 81], [66, 83], [56, 82]]), { ramp: "KLMMP", round: 5 });
-    for (const [x, y] of [[80, 77], [77, 79], [74, 80]]) p.dot(x!, y!, "W");
+  const saddle = part("saddle", [60, 68, 27, 16], (p) => {
+    p.fill(smooth([[62, 76], [70, 75.5], [77, 73.5], [83, 72.5], [85, 74.5], [82, 77.5], [74, 80], [64, 81]]), { ramp: "KLMMP", round: 4 });
+    for (let x = 71; x < 84; x++) p.dot(x, Math.round(80.5 - (x - 71) * 0.27), x % 3 ? "R" : "X");
   }, dx, 0);
   return { behind: [...crank(false, far)], front: [spokes, wheel, fork, saddle, ...crank(true, near), hub] };
 }
 
-const BALL = { x: 53, rx: 23.2, ry: 16.5, rise: 29 };
-/** The beach ball, squashed by him (`press`, px lower and wider), rolled `roll` degrees. */
-function ball(roll: number, press: number, dx: number): Layer {
-  const [rx, ry] = [BALL.rx + press * 0.8, BALL.ry - press / 2];
-  const [cx, cy] = [BALL.x, GROUND + BALL.rise - ry];
-  const box: Box = [Math.floor(cx - rx) - 1, Math.floor(cy - ry) - 1, Math.ceil(rx * 2) + 3, Math.ceil(ry * 2) + 2];
-  const E = 2.3;
-  return part(`ball:${roll},${press}`, box, (p) => {
-    // Its pole, where its six panels meet, toward us and up to the left; it turns with the ball.
-    const a = rad(roll - 112);
-    const pole = unit3([Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.82]);
-    const east = unit3(cross(pole, [Math.sin(a), -Math.cos(a), 0]));
-    const north = cross(pole, east);
-    for (let y = box[1]; y < box[1] + box[3]; y++)
-      for (let x = box[0]; x < box[0] + box[2]; x++) {
-        let [u, v] = [(x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry];
-        const d = (Math.abs(u) ** E + Math.abs(v) ** E) ** (1 / E);
-        if (d > 1) continue;
-        const l = Math.hypot(u, v) || 1;
-        [u, v] = [(u / l) * d, (v / l) * d];
-        const n: V3 = [u, v, Math.sqrt(Math.max(0, 1 - d * d))];
-        const lit = 0.5 + 0.5 * dot3(n, LIGHT);
-        const from = dot3(n, pole);
-        const lon = ((Math.atan2(dot3(n, north), dot3(n, east)) / (2 * Math.PI)) * 6 + 6) % 6;
-        const ramp = from > 0.96 ? "RWWX" : ["KLMMP", "qrryy", "lmoop", "KLMMP", "qrryy", "lmoop"][Math.floor(lon)]!;
-        p.dot(x, y, pick(ramp, lit * 1.02 - 0.06));
-      }
-    // Its shine.
-    const [sx, sy] = [Math.round(cx - rx * 0.66), Math.round(cy - ry * 0.42)];
-    p.stamp([".JJJ", "JJJ.", "JJ..", "J..."], sx, sy);
-  }, dx, 0);
-}
-
 // ---- Him, dressed and riding.
 
-export interface CircusPose extends BearPose {
-  /** Degrees the hat tips past its rest, and its pom-pom past the hat. */
-  hatTip?: number;
-  pom?: number;
-  /** The collar tipped, its edge thrown up, its pleats run round. */
-  collar?: number;
-  flap?: number;
-  sway?: number;
-  /** The wheel or ball under him, moved along the ground (it turns as it rolls), and the ball's squash. */
+/** What hangs on his head and neck, and how it's thrown: worked out from how he moves (`dress`), never drawn for a pose. */
+export interface Thrown { hatTip?: number; pom?: number; collar?: number; flap?: number; sway?: number }
+export interface CircusPose extends BearPose, Thrown {
+  /** The wheel, moved along the ground: it turns as it rolls, and his feet go round with its pedals. */
   along?: number;
-  press?: number;
 }
-export type Ride = "unicycle" | "ball" | null;
+const round = (v: number, to: number) => Math.round(v / to) * to;
 
-export function circusLayers(ride: Ride, pose: CircusPose = {}): Layer[] {
-  const { hatTip = 0, pom: swing = 0, collar = 0, flap = 0, sway = 0, along = 0, press = 0, ...bear } = pose;
-  const dx = Math.round(along);
-  const base: BearPose = { earN: 3, ...bear };
-  const bx = Math.round(bear.dx ?? 0);
-  let behind: Layer[] = [];
-  let front: Layer[] = [];
-  if (ride === "unicycle") {
-    const roll = Math.round((along / WHEEL.r) * 57.3 / 5) * 5;
-    ({ behind, front } = unicycle(roll, dx));
-    const [n, f] = [pedal(true, roll), pedal(false, roll)];
-    // (His feet's middles at rest: 60.5 and 42.5; a step's second number is up.)
-    base.stepN = [Math.round(n[0] - 60.5) + dx - bx, GROUND - Math.round(n[1])];
-    base.stepF = [Math.round(f[0] - 42.5) + dx - bx, GROUND - Math.round(f[1])];
-  } else if (ride === "ball") {
-    const roll = Math.round((along / BALL.ry) * 57.3 / 5) * 5;
-    behind = [ball(roll, Math.round(press), dx)];
-    base.stepN = [-2 + dx - bx, -1 - Math.round(press / 2)];
-    base.stepF = [3 + dx - bx, -1 - Math.round(press / 2)];
-  }
-  const layers = bearLayers(base);
-  const { neck, head, tilt } = neckOf(base);
-  const is = (l: Layer, ...names: string[]) => names.some((n) => l.part.startsWith(n));
-  const face = layers.filter((l) => is(l, "head:", "eartrue"));
-  const rest = layers.filter((l) => !face.includes(l));
-  const legs = rest.findIndex((l) => is(l, "tail"));
-  const farLeg = rest.findIndex((l) => is(l, "legF"));
-  const [turn, fl, sw] = [Math.round(collar / 2) * 2, Math.round(flap), r1(sway)];
-  const tip = Math.round(hatTip / 2) * 2;
-  const throwN = Math.round(swing / 5) * 5;
+/** Collar and hat on any drawing of him: put his collar under his head, his hat over it. `at`: how far his neck and head have moved. */
+function wear(layers: Layer[], pose: BearPose, { hatTip = 0, pom: swing = 0, collar = 0, flap = 0, sway = 0 }: Thrown): Layer[] {
+  const { neck, head, tilt } = neckOf(pose);
+  const face = layers.filter((l) => l.part.startsWith("head:") || l.part.startsWith("eartrue"));
+  const [turn, fl, sw, tip] = [round(collar, 2), Math.round(flap), r1(round(sway, 0.4)), round(hatTip, 2)];
   return [
-    ...rest.slice(0, farLeg), ...behind, ...rest.slice(farLeg, legs), ...front, ...rest.slice(legs),
+    ...layers.filter((l) => !face.includes(l)),
     frill(0, turn, fl, sw, ...neck), frill(1, turn, fl, sw, ...neck),
     ...face,
-    pom(tilt, tip, throwN, ...head), hat(tilt, tip, ...head), string(tilt, ...head),
+    pom(tilt, tip, round(swing, 5), ...head), hat(tilt, tip, ...head), string(tilt, ...head),
   ];
 }
 
-const W2 = 16;
+/** The lower half: the unicycle and his legs on its pedals, under any pose of his. */
+export function ridingLayers({ along = 0, ...pose }: CircusPose): Layer[] {
+  const dx = Math.round(along);
+  const bx = Math.round(pose.dx ?? 0);
+  const roll = round((along / WHEEL.r) * 57.3, 5);
+  if (pose.sat) {
+    // Off it, down on the ground; it rolls away behind him.
+    const { behind, front } = unicycle(roll, dx);
+    return [...behind, ...front, ...wear(bearLayers({ earN: 3, ...pose }), { earN: 3, ...pose }, pose).map((l) => ({ ...l, y: l.y + WHEEL.rise }))];
+  }
+  const { behind, front } = unicycle(roll, dx);
+  const [n, f] = [pedal(true, roll), pedal(false, roll)];
+  // (His feet's middles at rest: 60.5 and 42.5; a step's second number is up. On the seat he sinks only a little.)
+  const base: BearPose = {
+    ...pose, sink: Math.min(3, pose.sink ?? 0), air: 0, earN: Math.max(3, pose.earN ?? 3),
+    stepN: [Math.round(n[0] - 60.5) + dx - bx, GROUND - Math.round(n[1])],
+    stepF: [Math.round(f[0] - 42.5) + dx - bx, GROUND - Math.round(f[1])],
+  };
+  const all = wear(bearLayers(base), base, pose);
+  const at = (name: string) => all.findIndex((l) => l.part.startsWith(name));
+  const [legF, tail] = [at("legF"), at("tail")];
+  const up = Math.round(pose.air ?? 0);
+  return [...all.slice(0, legF), ...behind, ...all.slice(legF, tail), ...front, ...all.slice(tail)].map((l) => (up ? { ...l, y: l.y - up } : l));
+}
+/** On foot (on the board: his attack on a king), dressed. */
+export const footLayers = (pose: CircusPose): Layer[] => wear(bearLayers({ ...pose, earN: 3 }), { ...pose, earN: 3 }, pose);
+
+/** He never hops higher than this on the wheel: his hat's tip is on a phone's screen. */
+const HOP = 6;
+interface Dress {
+  /** He's off the wheel. */
+  foot?: boolean;
+  /** Where he and the wheel have rolled to, `t` of the way through. */
+  roll?: (t: number) => number;
+}
 /**
- * The loop: he sways, goes too far back, throws his arms up, swings over to the front, catches himself, and stands proud. What he rides
- * rolls the other way under him; the hat, its pom-pom and the collar come after him.
+ * One of his animations as it is, dressed: each drawing's own pose, on the wheel; the wheel goes against his lean; the hat, the pom-pom and
+ * the collar are thrown by a spring from how his head moved since the frame before, so nobody draws them.
+ */
+export function dress(anim: Anim, { foot = false, roll }: Dress = {}): Anim {
+  let [angle, speed, flap] = [0, 0, 0];
+  let last: Pt | null = null;
+  const total = anim.frames.reduce((t, f) => t + f.ms, 0);
+  let since = 0;
+  let fell = 0;
+  const run = (): Frame[] =>
+    anim.frames.map((f) => {
+      const pose = poseOf(f.layers);
+      const t = since / total;
+      since += f.ms;
+      if (!pose) return { ...f, specks: f.specks?.map(low) };
+      const { head, tilt } = neckOf(pose);
+      const now: Pt = [head[0] - tilt * 0.35, head[1]];
+      const steps = Math.max(1, Math.min(4, Math.round(f.ms / 75)));
+      const [vx, vy] = last ? [now[0] - last[0], now[1] - last[1]] : [0, 0];
+      last = now;
+      speed -= vx * 7;
+      flap = Math.max(-1, Math.min(4, flap * 0.5 + vy * 0.6));
+      for (let k = 0; k < steps; k++) { speed = (speed - angle * 0.4) * 0.62; angle = Math.max(-40, Math.min(40, angle + speed)); }
+      const thrown: Thrown = { pom: angle, hatTip: angle * 0.22, collar: angle * 0.2, flap: Math.max(0, flap), sway: angle / 30 };
+      if (foot) return { ...f, layers: footLayers({ ...pose, ...thrown }) };
+      if (pose.sat) fell++;
+      const go = roll?.(t) ?? 0;
+      const along = pose.sat ? Math.min(9, 4 + fell) : go - (pose.lean ?? 0) * 0.25;
+      const layers = ridingLayers({ ...pose, ...thrown, dx: (pose.dx ?? 0) + go, air: Math.min(HOP, pose.air ?? 0), along });
+      return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh"))], ...(f.specks ? { specks: f.specks.map(low) } : {}) };
+    });
+  // (A loop is run twice, so its first frame follows its last.)
+  if (anim.loop) { run(); since = 0; }
+  return { loop: anim.loop, frames: run() };
+}
+/** Dust and his landing's shadow are on the ground, under the wheel. */
+const low = ([x, y, k]: Speck): Speck => ("tTz".includes(k) ? [x, y + WHEEL.rise, k] : [x, y, k]);
+
+/**
+ * The wobble (a picture's loop; in the game now and then between his breaths): he sways, goes too far back, throws his arms up, swings over
+ * to the front, catches himself, and stands proud.
  */
 const KEYS: readonly { ms: number; pose: CircusPose }[] = [
   { ms: 420, pose: {} },
-  { ms: 380, pose: { lean: 3, breath: 1, along: 1, pom: -10, sway: 0.4, run: 2 } },
-  { ms: 340, pose: { lean: -3, along: -2, dx: -1, hatTip: 2, pom: 10, collar: 2, sway: -0.4, wand: [0, -1], run: 4 } },
-  { ms: 300, pose: { lean: 5, along: 3, dx: 1, tilt: -3, hatTip: -4, pom: -20, collar: -4, sway: 0.8, eyes: "wide", jar: [0, 2], wand: [-1, 1], press: 1, run: 5 } },
-  { ms: 260, pose: { lean: -11, along: -5, dx: 0, tilt: 9, hatTip: 8, pom: 35, collar: 8, flap: 3, sway: -1.2, eyes: "wide", jaw: 12, jar: [-1, -5], wand: [2, -4], deg: -104, earF: 2, slosh: 2, string: 2, press: 0, run: 6 } },
-  { ms: 260, pose: { lean: 12, along: 5, dx: 1, tilt: -9, hatTip: -10, pom: -40, collar: -10, flap: 4, sway: 1.4, eyes: "wide", jaw: 12, jar: [-2, 5], wand: [-2, 4], deg: -122, earF: 2, slosh: 1, string: 2, press: 3, run: 7 } },
-  { ms: 240, pose: { lean: -5, along: -2, tilt: 3, hatTip: 6, pom: 25, collar: 4, flap: 2, sway: -0.8, eyes: "shut", jar: [0, -2], wand: [1, -1], deg: -114, slosh: 1, press: 1, run: 9 } },
-  { ms: 240, pose: { lean: 3, along: 1, tilt: 0, hatTip: -4, pom: -15, collar: -2, flap: 1, sway: 0.4, eyes: "half", press: 2, run: 11 } },
-  { ms: 520, pose: { lean: -2, breath: 2, tilt: 6, hatTip: 2, pom: 5, eyes: "joy", run: 14 } },
-  { ms: 420, pose: { lean: -1, breath: 1, tilt: 3, eyes: "joy", run: 16 } },
+  { ms: 380, pose: { lean: 3, breath: 1, along: 1, pom: -10, sway: 0.4 } },
+  { ms: 340, pose: { lean: -3, along: -2, dx: -1, hatTip: 2, pom: 10, collar: 2, sway: -0.4, wand: [0, -1] } },
+  { ms: 300, pose: { lean: 5, along: 3, dx: 1, tilt: -3, hatTip: -4, pom: -20, collar: -4, sway: 0.8, eyes: "wide", jar: [0, 2], wand: [-1, 1] } },
+  { ms: 260, pose: { lean: -11, along: -5, dx: 0, tilt: 9, hatTip: 8, pom: 35, collar: 8, flap: 3, sway: -1.2, eyes: "wide", jaw: 12, jar: [-1, -5], wand: [2, -4], deg: -104, earF: 2, slosh: 2 } },
+  { ms: 260, pose: { lean: 12, along: 5, dx: 1, tilt: -9, hatTip: -10, pom: -40, collar: -10, flap: 4, sway: 1.4, eyes: "wide", jaw: 12, jar: [-2, 5], wand: [-2, 4], deg: -122, earF: 2, slosh: 1 } },
+  { ms: 240, pose: { lean: -5, along: -2, tilt: 3, hatTip: 6, pom: 25, collar: 4, flap: 2, sway: -0.8, eyes: "shut", jar: [0, -2], wand: [1, -1], deg: -114, slosh: 1 } },
+  { ms: 240, pose: { lean: 3, along: 1, tilt: 0, hatTip: -4, pom: -15, collar: -2, flap: 1, sway: 0.4, eyes: "half" } },
+  { ms: 520, pose: { lean: -2, breath: 2, tilt: 6, hatTip: 2, pom: 5, eyes: "joy" } },
+  { ms: 420, pose: { lean: -1, breath: 1, tilt: 3, eyes: "joy" } },
 ];
-const NONE: Required<Pick<CircusPose, "lean" | "breath" | "along" | "dx" | "tilt" | "hatTip" | "pom" | "collar" | "flap" | "sway" | "jaw" | "earF" | "slosh" | "press" | "deg" | "string" | "jar" | "wand" | "run">> =
-  { lean: 0, breath: 0, along: 0, dx: 0, tilt: 0, hatTip: 0, pom: 0, collar: 0, flap: 0, sway: 0, jaw: 0, earF: 0, slosh: 0, press: 0, deg: -116, string: 3, jar: [0, 0], wand: [0, 0], run: 0 };
-function wobble(ride: Ride): Anim {
+const NONE = { lean: 0, breath: 0, along: 0, dx: 0, tilt: 0, hatTip: 0, pom: 0, collar: 0, flap: 0, sway: 0, jaw: 0, earF: 0, slosh: 0, deg: -116, jar: [0, 0], wand: [0, 0] };
+const wobble = lazyAnim((): Anim => {
   const frames: Frame[] = [];
   KEYS.forEach((k, i) => {
     const [a, b] = [k.pose, KEYS[(i + 1) % KEYS.length]!.pose] as Record<string, unknown>[];
@@ -297,23 +305,29 @@ function wobble(ride: Ride): Anim {
       const e = t * t * (3 - 2 * t);
       const pose: Record<string, unknown> = { ...a };
       for (const [name, zero] of Object.entries(NONE)) {
-        const [v, w] = [a![name] ?? zero, b![name] ?? (name === "run" ? 18 : zero)];
+        const [v, w] = [a![name] ?? zero, b![name] ?? zero];
         pose[name] = typeof v === "number" ? (name === "slosh" ? v : v + ((w as number) - v) * e) : (v as number[]).map((c, m) => c + ((w as number[])[m]! - c) * e);
       }
       // (At rest exactly: his wand's own numbers, as Eric picked it.)
       if (Math.abs((pose.deg as number) + 116) < 1) delete pose.deg;
-      frames.push({ ms: Math.round(k.ms / n), layers: circusLayers(ride, pose as CircusPose) });
+      frames.push({ ms: Math.round(k.ms / n / 10) * 10, layers: ridingLayers(pose as CircusPose) });
     }
   });
   return { loop: true, frames };
-}
+});
 
-function circus(id: string, name: string, ride: Ride, rise: number): Character {
-  const idle = lazyAnim(() => wobble(ride));
-  // (Every other beat plays the loop too: a mockup.)
-  const anims = Object.fromEntries(Object.keys(BRAMBLE.anims).map((n) => [n, idle]));
-  const [fx, fy] = BRAMBLE.foot;
-  return { ...BRAMBLE, id, name, h: BRAMBLE.h + rise + W2, foot: [fx, fy + rise], palette: CIRCUS_PALETTE, anims: { ...anims, idle } };
-}
-export const BRAMBLE_UNICYCLE = circus("bramble-unicycle", "Bramble A: the unicycle", "unicycle", WHEEL.rise);
-export const BRAMBLE_BALL = circus("bramble-ball", "Bramble B: the beach ball", "ball", BALL.rise);
+/** Beside the board he rides: his present animations, dressed, none redrawn. */
+const HOW: Readonly<Record<string, Dress>> = {
+  move: { roll: (t) => -7 * Math.sin(Math.PI * Math.min(1, t * 1.15)) },
+  victory: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
+  victoryLoop: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
+};
+export const BRAMBLE_CIRCUS: Character = {
+  ...BRAMBLE,
+  id: "bramble-circus",
+  w: BRAMBLE.w + 8,
+  h: BRAMBLE.h + WHEEL.rise,
+  foot: [BRAMBLE.foot[0], BRAMBLE.foot[1] + WHEEL.rise],
+  palette: CIRCUS_PALETTE,
+  anims: { ...Object.fromEntries(Object.entries(BRAMBLE.anims).map(([n, a]) => [n, lazyAnim(() => dress(a, HOW[n]))])), wobble },
+};
