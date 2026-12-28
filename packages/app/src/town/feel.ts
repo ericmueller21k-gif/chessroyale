@@ -937,10 +937,11 @@ export const SHOP_FEEL = {
    */
   startZoom: 1 as 0 | 1,
   /**
-   * A phone's room as you walk in (Dec 24): the Shopkeeper and his tag (`tagPx` tall) stand `gapPx` under the chat box's foot, the
-   * view lowered by what that takes, in a phone's layout narrower than `belowW` (an upright tablet is wider).
+   * The room as you walk in (Dec 24, a phone; Dec 28, a computer): the Shopkeeper and his tag (`tagPx` tall) stand `gapPx` under the chat
+   * box's foot, the view lowered by what that takes. In a phone's layout narrower than `belowW` (an upright tablet is wider); on a
+   * computer, where he or his tag (`tagHalfPx` each side of him) would be under the box, not beside it.
    */
-  keeperClear: { belowW: 600, gapPx: 6, tagPx: 23 },
+  keeperClear: { belowW: 600, gapPx: 6, tagPx: 23, tagHalfPx: 45 },
   /**
    * A door's picture inside a room (the way out, a door to another room, the Battle Tower's elevator) as a finger finds it (Eric, Nov 20:
    * "you should be able to tap on the door, like no matter where you're standing, and then hit go in"): its box as drawn, grown this many

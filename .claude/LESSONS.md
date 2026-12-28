@@ -833,3 +833,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Not ready yet is greyed, never another way through** (Dec 26, [story](../docs/decisions/2026-12-26-invite-waits-for-the-party.md)):
   a button that acts on something still connecting waits for it; falling back to "nothing there" did something else. A check of a short moment notes
   it inside the page from before the tap, and a phone is imitated with its own pixel ratio, set with its size.
+- **Right after a deploy the page is new but the old service worker still answers its files.** A file with one name in every version whose contents the
+  new page depends on (a list, a manifest) is asked for by its contents' hash, never by its plain name (Dec 28: a new boss's song missing until a reload;
+  `docs/decisions/2026-12-28-song-list-by-hash.md`).

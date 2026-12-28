@@ -7406,6 +7406,43 @@ export const LEVEL_CRATE_BONUS = {
 } as const;
 
 /**
+ * The champion's finisher on a Boss Battle's end page (Eric, Dec 28; docs/decisions/2026-12-28-champion-finisher.md; the app's
+ * finisher.ts): your champion drops in from the top of the screen, finishes a beaten boss, or helps your pawn up after a loss, and leaps
+ * off. Only a picture over the page: nothing on it waits for him. Times in ms.
+ */
+export const FINISHER = {
+  /** After the page shows on a win, before he drops in. On a loss: after the boss's attack on your pawn is over. */
+  winAt: 900,
+  lossAt: 150,
+  /** His fall, and how long he stays low where he landed. */
+  dropMs: 380,
+  landMs: 420,
+  /** How long before his first hit his strike's animation starts here (a battle's wind-up is longer). */
+  windUpMs: 420,
+  /** A win: his cheer after the third hit. */
+  cheerMs: 750,
+  /** A loss: turned to your pawn as it gets up, and each of the two times he shakes his fist at the boss. */
+  helpMs: 520,
+  fistMs: 420,
+  /** His leap off the screen. */
+  offMs: 520,
+  /** Your pawn, knocked over by the boss's last blow, is up again this long after he turns to it. */
+  upAt: 180,
+  /** Reduced motion: he fades in and out where he stands, with one hit. */
+  fadeMs: 250,
+  stillMs: 600,
+  /** His pictures are drawn ahead this many ms of work a frame; not ready this long after he was due, the page plays without him. */
+  sliceMs: 4,
+  lateMs: 1500,
+  /**
+   * How tall he may be, in your pawn's heights: the boss's own scale, held between these. `most`: what he is beside Ginger, the smallest boss
+   * of an ordinary Boss Battle (1.38; the rest are less). Beside a dungeon's little minions the boss's scale alone made him 2.1 to 2.2.
+   */
+  least: 1,
+  most: 1.39,
+} as const;
+
+/**
  * The end screen (Eric, Nov 20; docs/decisions/2026-11-20-end-screen.md; the app's components/EndScreen.tsx): every match's result
  * shows "XP EARNED" (and on ranked 1 v 1, "RP EARNED" first) counting up from 0, the number lobbing into its bar, the bar filling from
  * where you were (a level or a division reached: the bar flashes full and goes on from 0), then the quests the match moved sliding to

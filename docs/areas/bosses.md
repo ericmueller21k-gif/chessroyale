@@ -64,6 +64,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   item 30; the Maia box's cache the same): a deploy fetches again only the songs it changed:
   [decision](../decisions/2026-11-14-town-load-fast.md)), never at app start, not precached; **decoded** when
   the battle is picked (or its room or splash needs it), one theme at a time (`forgetTheme` after); late, it starts when it arrives.
+  The song list is asked for by its hash (`THEMES_URL`), so right after a deploy the old service worker can't give its own, without a new boss
+  (Dec 28: Bramble silent until a reload, [decision](../decisions/2026-12-28-song-list-by-hash.md)).
   A theme let go stays let go (Dec 6, audit pass 3 item 45: [decision](../decisions/2026-12-06-audit-e.md)): a decode that finishes
   after its file was let go isn't kept (sound.ts `loadFile`), a theme let go while its intro decodes never decodes its loop
   (`loadTheme`), and the theme a door (`roomMusicLoad`) or a battle's `next` loaded is let go when another replaces it.
@@ -1263,6 +1265,10 @@ top part is left and the review right. "Est. rating" counts only your moves made
 Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
 ("Boss alone: Cancel keeps playing...", the result page's checks).
 
+- **Your champion's finisher (Dec 28):** alone against one boss (the town's and the dungeon's fights too), he drops in on a layer of his own
+  (`components/Finisher.tsx`): three hits on a win, a hand up for your pawn on a loss. His frames and times are `finisher.ts`'s, the numbers
+  `FINISHER`; `ResultDuo` holds the boss up until the third hit. It plays once, on the page the battle was fought on. `&finisher` on a
+  boss end scene shows it. [2026-12-28-champion-finisher.md](../decisions/2026-12-28-champion-finisher.md). Tests: `e2e/finisher.spec.ts`.
 - **On a phone (Dec 24):** Play again is on the screen with two quest rows, whose room is kept from the start. First the gaps, the coin
   strip and the quest rows get smaller (end-screen.css, by the window's height). Then the boss and your pawn, together, give up only the
   px still missing: `components/phone-room.ts` measures them and `ResultDuo` sets `--rd-kh`. At 650 px tall or less it's Home that has to
@@ -1543,6 +1549,8 @@ Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-1
 
 `components/Bramble.tsx`, its clock in `bramble-show.ts` and his hunt's places in `characters/bramble-hunt.ts` (pure): the bubble and the comb are board layers on the page's own clock, the comb and
 the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them); the wild bear is drawn ahead from the comb's first turn (`drawWild`). The comb's canvas lies under the pieces and every square's marks (z-index 1).
+**His honey meter** (Eric, Dec 28; [2026-12-28-bramble-honey-meter.md](../decisions/2026-12-28-bramble-honey-meter.md)): under the rage meter
+and its size, in the color of his honey (`HoneyMeter`, `honeyFill`): a minute to his next bubble, empty again as he dips his wand, full while one that's due can't come yet.
 His song is `bramble` in themes.json. His home, crate, token and ride: docs/areas/town-square.md, "Bramble's Honey Tree". Left to do: the Battle Tower, the God King's drawings. [Decision](../decisions/2026-12-27-bramble-wired.md).
 
 ### Adding a boss

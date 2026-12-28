@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { CHAT, phoneChatFoot } from "../packages/app/src/town/chat.ts";
+import { CHAT, COMPUTER_CHAT_RIGHT, computerChatFoot, phoneChatFoot } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
 import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, holdClock, settled, tapInTown } from "./helpers.ts";
 
@@ -871,16 +871,16 @@ for (const homes of [["tiger", "gardener", "alfil"], ["bigboy", "hollow", "pig"]
     }
   });
 
-test("a shop's view on a computer or a tablet is never lowered for the chat, a 1024 px window's narrow room too", async ({ page: p }) => {
+test("a shop's view isn't lowered for the chat where the Shopkeeper stands beside it: an upright tablet's window, and a laptop's and a big one's in Babur's shop", async ({ page: p }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's windows");
-  await p.setViewportSize({ width: 1024, height: 768 });
+  await p.setViewportSize({ width: 1366, height: 768 });
   await enterTown(p, `/town?sky=day&debug&townroom=${room}`);
   const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
   await tapInTown(p, "home", "tiger", door);
   await door.getByRole("button", { name: "Go in" }).click();
   const shop = p.locator("canvas.town-shop-canvas");
   await expect(shop).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  for (const [width, height, map] of [[1024, 768, 512], [900, 700, 900], [768, 1024, 768], [1366, 768, 854]] as const) {
+  for (const [width, height, map] of [[768, 1024, 768], [1536, 730, 984], [1886, 959, 1334]] as const) {
     await p.setViewportSize({ width, height });
     await expect.poll(() => shop.evaluate((cv) => Math.round(cv.getBoundingClientRect().width)), { message: `${width} x ${height}` }).toBe(map);
     await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -918,3 +918,52 @@ test("a shop drawn without the world engine keeps its back while the view rests,
   const plain = await rests(lowered.made);
   expect(plain.focus, "the camera stood still").toBe(lowered.focus);
 });
+
+/**
+ * The same on a computer (Dec 28): in most shops he stood fully under the 500 px box in a laptop's window, so a click on him opened typing. A room far
+ * to the left (Hollow's), one drawn high (Wrangler's), Moo & Moon's and Folio's, at the windows from 900 px to a big one, where he's beside the box
+ * and the room stays as it was.
+ */
+const WINDOWS = [[900, 700], [1024, 768], [1366, 768], [1536, 730], [1886, 959]] as const;
+for (const home of ["hollow", "pig", "moo", "folio"])
+  test(`the Shopkeeper stands clear of the chat box as you walk in, and a click on him walks you to him, on a computer: ${home}`, async ({ page: p }) => {
+    test.skip(test.info().project.name !== "desktop", "a computer's windows");
+    test.setTimeout(120_000);
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await enterTown(p, `/town?sky=day&debug&townroom=${room}`);
+    const shop = p.locator("canvas.town-shop-canvas");
+    const door = p.locator(".town-card[role=dialog]").filter({ has: p.getByRole("button", { name: "Go in" }) });
+    await tapInTown(p, "home", home, door);
+    await door.getByRole("button", { name: "Go in" }).click();
+    await expect(shop).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    const look = () =>
+      p.evaluate(() => {
+        const w = window as any;
+        const map = document.querySelector("canvas.town-shop-canvas")!.getBoundingClientRect();
+        const chat = document.querySelector(".town-chat")!.getBoundingClientRect();
+        const cam = w.__shopCam();
+        return { x: map.left, y: map.top, w: map.width, h: map.height, framed: !!document.querySelector(".town-screen.in-frame"), chat: { right: chat.right - map.left, bottom: chat.bottom - map.top }, keeper: cam.keeper as { x0: number; x1: number; hy: number; y1: number }, low: cam.low as number, foot: w.__shopRide().foot[1] as number };
+      });
+    for (const [width, height] of WINDOWS) {
+      const where = `${home}, ${width} x ${height}`;
+      await p.setViewportSize({ width, height });
+      await expect.poll(async () => { const a = await look(); return Math.abs(a.y + a.h - height) < 2 && a.w <= width; }, { message: where }).toBe(true);
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const at = await look();
+      expect(computerChatFoot(at.h, at.framed), `the room's idea of the box's foot (${where})`).toBeCloseTo(at.chat.bottom, 0);
+      expect(at.chat.right, `and of its right edge (${where})`).toBeLessThanOrEqual(COMPUTER_CHAT_RIGHT);
+      const middle = (at.keeper.x0 + at.keeper.x1) / 2;
+      // (His tag's pill is 21 px tall over his head.)
+      if (middle - 45 < at.chat.right) expect(at.keeper.hy - 21, `his tag's top is under the chat box (${where})`).toBeGreaterThanOrEqual(at.chat.bottom);
+      else expect(at.low, `beside the box, the room is where it always was (${where})`).toBe(0);
+      expect(at.foot, `your feet are above the bottom edge (${where})`).toBeLessThanOrEqual(at.h - 5);
+    }
+    await p.setViewportSize({ width: 1536, height: 730 });
+    await expect.poll(async () => { const a = await look(); return Math.abs(a.y + a.h - 730) < 2 && a.w < 1100; }).toBe(true);
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const b = await look();
+    await p.mouse.click(b.x + (b.keeper.x0 + b.keeper.x1) / 2, b.y + (b.keeper.hy + b.keeper.y1) / 2);
+    await expect(p.getByRole("dialog", { name: "Shopkeeper", exact: true }), `his card, in ${home}`).toBeVisible({ timeout: 15_000 });
+    await expect(p.locator(".town-chat"), `typing never opened, in ${home}`).toHaveAttribute("data-typing", "0");
+    expect((await look()).low, `the view is where it always was at the counter, in ${home}`).toBe(0);
+  });

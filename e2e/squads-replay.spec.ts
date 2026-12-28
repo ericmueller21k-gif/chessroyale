@@ -88,8 +88,14 @@ async function move(page: Page, fen: string) {
   await expect.poll(async () => (await seen(page)).mine, { timeout: 5_000 }).toBe(mv.from + mv.to);
 }
 
+/**
+ * Every board's start: the pawns locked from side to side, only kings and rooks behind them, so no board ends in the few turns these tests
+ * play. From a drawn opening your squad could lose two boards by turn 5: knocked out, and no next move came (#1700's run, Dec 23).
+ */
+const LOCKED = "r3k2r/8/8/1p1p1p1p/pPpPpPpP/P1P1P1P1/8/R3K2R w - - 0 1";
+
 /** A Relay test lobby (Classic, White on your first board, 3 s free, a 60 s cap), past the votes. */
-async function relayLobby(page: Page, extra = "") {
+async function relayLobby(page: Page, extra = `&fen=${encodeURIComponent(LOCKED)}`) {
   await page.goto(`/squads/test/relay?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic${extra}`);
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 40_000 });
 }

@@ -4,7 +4,8 @@ import { BackStep } from "../back-steps.ts";
 import { CHAMPION_VOICES, isChampion } from "../characters/champion-voices.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
-import { colorWord, percent } from "../i18n/shop-parts.tsx";
+import { chance } from "../components/buy-odds.ts";
+import { colorWord } from "../i18n/shop-parts.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
 import "./odds-pop.css";
 
@@ -18,7 +19,7 @@ export function OddsPop({ roll, onClose }: { roll: readonly string[]; onClose: (
         {rows.map((r) => (
           <div key={r.name}>
             <dt>{r.name}</dt>
-            <dd>{percent(Number((100 * r.chance).toFixed(2)))}</dd>
+            <dd>{chance(r.chance)}</dd>
           </div>
         ))}
       </dl>

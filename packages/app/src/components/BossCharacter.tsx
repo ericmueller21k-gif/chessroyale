@@ -25,6 +25,7 @@ import { seenFen } from "../camo.ts";
 import { KING_REACH, SIDE_FEEL, SIDE_REACH, SIDE_SWING, sideSizes } from "../characters/side-size.ts";
 import { championOn, championSteps, withChampion } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
+import { foughtHere } from "../finisher.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
@@ -53,6 +54,8 @@ const startOf = (key: string, now = Date.now()) => {
   if (t === undefined) started.set(key, (t = now));
   return t;
 };
+/** Whether a moment has shown already (a boss who fell on the board, before his result's page: ResultDuo.tsx). */
+export const beatSeen = (key: string): boolean => started.has(key);
 /** Sounds already played: the phone and computer placements, or a new screen, never play one twice. */
 const played = new Set<string>();
 
@@ -339,8 +342,10 @@ export function bossStage(phase: Phase, boss: BossView): Stage {
 /** Whether this battle's boss has a character (else the screens keep its emoji). */
 export const hasCharacter = (match: GameView) => !!bossKit(match.boss?.name);
 
-export function BossCharacter({ match, place }: { match: GameView; place: "bar" | "side" | "results" }) {
+/** `stands`: beaten, he stands at rest until your champion's finisher has struck him (ResultDuo.tsx). */
+export function BossCharacter({ match, place, stands = false }: { match: GameView; place: "bar" | "side" | "results"; stands?: boolean }) {
   const boss = match.boss;
+  if (match.phase.kind !== "results") foughtHere(match);
   // (Beaten with his phase change next (the Hidden Boss's `toPhase2`): his cutscene comes 1.8 s in and hushes him, so his fall's mumbling
   // only ever flashed its first line in his bar before it: none then (Eric, Nov 16: "get rid of that line").)
   const p = match.phase;
@@ -348,7 +353,7 @@ export function BossCharacter({ match, place }: { match: GameView; place: "bar" 
   // (Chandy: a tap on him opens his weapon screen, his figure's only tap; ChandyWeapon.tsx.)
   const look = boss?.id === "chandy" && place !== "results" ? <ChandyLook match={match} place={place} /> : null;
   return boss && bossKitOf(boss) ? (
-    <Character boss={boss} stage={bossStage(match.phase, boss)} result={bossOver(p, boss)} place={place} muteFall={mute} yourTurn={p.kind === "play"}>
+    <Character boss={boss} stage={stands ? "loading" : bossStage(match.phase, boss)} result={stands ? null : bossOver(p, boss)} place={place} muteFall={mute} yourTurn={p.kind === "play"}>
       {look}
     </Character>
   ) : null;

@@ -11,6 +11,7 @@
  * - **The hunt**'s stretches (`HUNT`). Where the wild bear is in them is characters/bramble-hunt.ts: it reads his drawing, and every board imports this file.
  */
 import { BRAMBLE_BEATS, honeyBobs, withoutPiece, type BrambleView, type HoneyShape } from "@chessroyale/chess";
+import { BOSS_POWERS } from "@chessroyale/core";
 import type { HoneyPiece } from "./characters/bramble-honey.ts";
 
 const B = BRAMBLE_BEATS;
@@ -81,6 +82,17 @@ const changed = () => listeners.forEach((l) => l());
 export function onBrambleChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+/**
+ * How full his honey meter is (0 to 1) on the battle's clock: the way to his next bubble. It starts over as he dips to blow one, and stays
+ * full while one that's due can't come yet (honey on the board, or the last one still beside him).
+ */
+export function honeyFill(boss: BossLike, clock: number): number {
+  const v = boss.powers?.bramble;
+  if (!v) return 0;
+  const b = shows.get(battleKey(boss))?.bubble;
+  const next = b?.n === v.sent && b.at !== null ? v.sent + 1 : v.sent;
+  return Math.max(0, Math.min(1, (clock - v.since) / (BOSS_POWERS.bramble.honeyEverySec * 1000) - next));
 }
 /** A new battle (BossUi.reset): nothing seen yet. */
 export function resetBramble(): void {

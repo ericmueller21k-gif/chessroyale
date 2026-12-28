@@ -528,6 +528,8 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 30_000 }).toBe("results");
     // (His attack where he stands plays first, on a loss; then his victory, at rest.)
     await expect(page.locator(".results-duo")).not.toHaveAttribute("data-attack", /^(wait|on)$/, { timeout: 15_000 });
+    // (Then your champion helps your pawn up and goes: finisher.spec.ts. Measured once everyone is at rest.)
+    await expect(page.getByTestId("finisher")).toHaveCount(0, { timeout: 15_000 });
     await check("the result", () => result, () => kit.ch);
   });
 }

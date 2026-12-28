@@ -1,7 +1,7 @@
 import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
 import { MiniBoard } from "../components/MiniBoard.tsx";
-import { bossEndAlone, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
+import { bossAlone, bossEndAlone, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
@@ -198,7 +198,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
       ) : pair ? (
         <EndDuo names={pair.names} result={tone} hopAt={hopAt} side={boss.crowdSide} />
       ) : (
-        <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
+        // (Your champion's finisher: a fight of your own, not a raid's or a lesson's.)
+        <ResultDuo match={match} result={bossResult!} hopAt={hopAt} finisher={bossAlone(match) && !practice && !tutorial} />
       )
     ) : podium ? (
       <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} asking={asking} />
