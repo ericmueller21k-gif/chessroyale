@@ -8,3 +8,4 @@ Eric: "it could just sort of fall down from the top of the screen … if it's ju
 - Your pawn is knocked over on a loss, so there's something to help up. It lies on its own line with everything it wears.
 - Pictures late, or an error: the page as before.
 - Town and dungeon fights too. The tower and raids wait: several bosses.
+- The guard `e2e/boss-side.spec.ts` waits until the champion has gone before it measures the lose screen (OK'd by Eric, Dec 28); every measurement and limit is as before.
