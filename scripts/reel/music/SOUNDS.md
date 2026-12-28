@@ -1325,3 +1325,25 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     in). `song_au.py` at speed 1 and 1.5 still renders the files sent before, sample for sample.
   - What I can't judge: whether it "hits" now. If not, the next things to try are the sounds themselves (the plan's
     very short marimba and bass notes, the dry mix), which he has not been asked about yet.
+
+## The neon bio-lab chase (Dec 27, song_aw.py): sent, no verdict yet; what it is for is his to say
+
+- **The brief.** His plan, bar by bar ("Hyper-Kinetic Neon Bio-Lab Techno-Rock & Playful Arcade Jazz-Fusion": 160, A
+  minor and C major, 52 bars, "architect and generate an original, seamless looping" track), and: "make the song 2:45 +-
+  15s or so". A plan that says "original" and names no source is his own, so bars 1-52 are built as written.
+- **His, untouched:** every note the plan names (the docstring lists them). Read back out of the rendered voices against
+  the plan's own lists: the tune, the high turn in bar 22, the riff's bass and stabs, the trill and the climb all match.
+- **Mine, where it leaves a gap:** the riff's bass is four notes a bar (as bars 3-4 and 7-8 are barred), on the beats, with
+  the patch's octave pops between; the stabs' rhythm in bars 3, 4 and 7; the lead's answers in bars 25-32; the file opens
+  on the two-beat pickup, so the roll is the first thing heard and the loop comes back to it.
+- **Mine, bars 53-108** (his 52 bars are 1:18, and of song_au.py he turned down a minute going round and asked for more
+  layers): a second tune on glass mallets over the same chords, then both tunes at once; the bridge at half pace with an
+  electric piano solo; the main tune a minor third up, turned home by an A7 its last three notes already fit; everything
+  in for the last pass. The trickster is in how it runs: the fourth rising stab held back once, the climb's last chord
+  swapped the second time.
+- **Measured, not heard.** 162 s, -16.0 LUFS, peak -1.0 dBFS; the loop point falls in the silence before the roll. Lead
+  -23 dB RMS, stabs -25, bass -24, kick -25, snare -28, the mallets' tune -23, the solo -26, pads and chops -33 to -34,
+  sparkle -34 to -40. The bridge is 2 to 3 dB under the tune; the last pass is the loudest.
+- **Caught by measuring:** the first mix had the stabs 10 dB too quiet and, as a phone plays it (300 Hz to 8 kHz), the
+  bass, pads and chops 15 dB or more under the lead. Rule: check the balance in a phone's band too, not only the whole one.
+- What I can't judge: whether the lead's nasal bite is right or too much, and whether 160 with a kick on every beat hits.
