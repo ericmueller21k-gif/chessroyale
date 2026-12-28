@@ -28,13 +28,13 @@
  * a move onto the comb (kingAvoids). A turn with the comb down, a piece sealed or a bubble just landed doesn't count for fair play.
  */
 import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type BrambleState, type HoneyComb, type PowerEvent } from "@chessroyale/core";
-import { boardEnd } from "../boards.ts";
+import { BOSS_OPENING, boardEnd, newBoard } from "../boards.ts";
 import { layerMoves, type BoardLayer } from "../board-layer.ts";
 import type { EngineLike } from "../runner.ts";
 import { applyMove, exchangeAt, exchangeNet, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece } from "../rules.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
 import { VALUE, calmNow, from, heldBy, logit, meterFull, other, powerRoll, testSwitch, ticksAt, to, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side } from "./base.ts";
-import { bestOf, landCheck, landRefused, type BalloonAsk, type HoopsAsk } from "./tiger.ts";
+import { BALLOON_TEST_MOVES, bestOf, landCheck, landRefused, type BalloonAsk, type HoopsAsk } from "./tiger.ts";
 
 export const BRAMBLE_ID = "bramble";
 type BrambleSettings = BossPowerSettings["bramble"];
@@ -289,8 +289,13 @@ export const BRAMBLE: BossRules = {
   turnHoldMs: (view) => brambleTurnMs(view),
   opening: {
     // (What a bubble does is a draw of its own from the match's random source, kept from every device.)
-    // (The test switch ?stage=: a bubble waiting at every turn, as Babur's balloons come ready.)
-    setUp: (b) => ({ bramble: fresh(b.now() - (b.settings.bossStageTest ? 1000 * BOSS_POWERS.bramble.honeyEverySec * 1000 : 0), Math.floor(b.random() * 2 ** 32)) }),
+    // (The test switches ?stage= and ?power=honey: a bubble waiting at every turn, as Babur's balloons come ready. ?balloon=pawn: Babur's
+    // opening, a pawn gone from each side, and every bubble that can land does.)
+    setUp(b, at) {
+      const waiting = b.settings.bossStageTest || b.settings.bossPowerTest === "honey";
+      if (b.settings.bossBalloonTest) b.boards.set(at.boardId, newBoard(at.boardId, { ...BOSS_OPENING, moves: [...BALLOON_TEST_MOVES] }, BALLOON_TEST_MOVES.length, at.generation));
+      return { bramble: fresh(b.now() - (waiting ? 1000 * BOSS_POWERS.bramble.honeyEverySec * 1000 : 0), Math.floor(b.random() * 2 ** 32)) };
+    },
   },
   afterCrowdMove: (b, move) => brambleBattle.afterCrowdMove(b, move),
   afterBossMove(b, move, extras) {
@@ -458,7 +463,7 @@ export const brambleBattle = {
     // (The battle is over on the board: nothing more happens.)
     if (sideToMove(fen) !== crowd || boardEnd(boardOf(b)) !== null) return;
     const shape = honeyShape(p.seed, st);
-    const after = square && honeyLands(st) && !landRefused(fen, shape, other(crowd)) ? landCheck(fen, shape, square, []) : null;
+    const after = square && (honeyLands(st) || b.settings.bossBalloonTest === "pawn") && !landRefused(fen, shape, other(crowd)) ? landCheck(fen, shape, square, []) : null;
     if (after) setFen(b, after);
     setHim(b, { sent: st.sent + 1, landed: st.landed + (after ? 1 : 0), asked: { at, due: false }, last: { at, shape, square: after ? square : null, gain: after ? gain : null } });
   },
