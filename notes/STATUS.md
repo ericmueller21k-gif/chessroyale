@@ -18,6 +18,13 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 28, ~23:50Z.** Languages LIVE (#1879, main 2e9ba4b7; clean full run 2,275; looked at live in all five, phone and computer). Main 8c0c7f80's run
+was clean too. From now on every new English text needs its five translations in the same PR. Asked Eric to look at fitted words on his iPhone.
+The languages helper leaves `briefs/languages-xp-wait.patch.md` (a boss end page measured before its XP count: a rare false red; guard list, needs
+Eric's OK). Bramble: battle whole in every frame at 360 to 768; other pages running; tower floors with several bosses on a phone draw everyone at
+0.58 with him (shared scale, decided). `claude/lang-*` branches can go now (ask before deleting).
+
+
 **Dec 28, ~23:00Z.** Languages (#1879): fixed head 68ffdcb4, full run going. Its two changed entries in `e2e/languages-places.spec.ts` (a guard's
 screens: the test page stops drawing the map in Chess Town and the dungeon before it measures the words): Eric's OK, "it sounds like it's fine, right?"
 after it was made clear nothing freezes in the game. Asked the helper to show the guard still catches a fault on both. Merge when green, then ask Eric
