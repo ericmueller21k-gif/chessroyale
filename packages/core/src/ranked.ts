@@ -22,13 +22,13 @@ export function duelControl(id: string | null | undefined, s: Settings = RANKED_
   return s.controls.find((c) => c.id === id) ?? s.controls.find((c) => c.id === s.defaultControl) ?? s.controls[0]!;
 }
 
-/** A zone's place in the list of controls: Bullet the first, Blitz the middle, Rapid the last. */
+/** A zone's place in what the vote gives (`voted`): Bullet the first, Blitz the middle, Rapid the last. */
 function zonePlace(z: DuelZone, n: number): number {
   return z === "bullet" ? 0 : z === "rapid" ? n - 1 : (n - 1) / 2;
 }
 
-/** The control a zone stands for (Bullet 1+1, Blitz 3+2, Rapid 10+5). */
-export const zoneControl = (z: DuelZone, s: Settings = RANKED_1V1): DuelControl => s.controls[zonePlace(z, s.controls.length)]!;
+/** The control a zone stands for (Bullet 1+1, Blitz 5+3, Rapid 10+0). Zone ids and control ids are two lists: the control "rapid" is the old 10+5. */
+export const zoneControl = (z: DuelZone, s: Settings = RANKED_1V1): DuelControl => duelControl(s.voted[zonePlace(z, s.voted.length)], s);
 
 /**
  * The time control two picks give (Eric, Oct 16): halfway between them. The same pick: that control; picks next to
@@ -36,10 +36,9 @@ export const zoneControl = (z: DuelZone, s: Settings = RANKED_1V1): DuelControl 
  * pick counts; neither picked: the default (Blitz).
  */
 export function votedControl(white: DuelZone | null | undefined, black: DuelZone | null | undefined, s: Settings = RANKED_1V1): DuelControl {
-  const n = s.controls.length;
-  const picks = [white, black].filter(isDuelZone).map((z) => zonePlace(z, n));
+  const picks = [white, black].filter(isDuelZone).map((z) => zonePlace(z, s.voted.length));
   if (!picks.length) return duelControl(s.defaultControl, s);
-  return s.controls[Math.round(picks.reduce((a, x) => a + x, 0) / picks.length)]!;
+  return duelControl(s.voted[Math.round(picks.reduce((a, x) => a + x, 0) / picks.length)], s);
 }
 
 /** Minutes as chess writes them in a time control ("3" in 3+2; "1.5" for 90 s). */

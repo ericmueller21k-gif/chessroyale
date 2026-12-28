@@ -5119,19 +5119,27 @@ export const MATCH_LINK = { quickTries: 8, slowMs: 8_000, lateMs: 3_000 };
 
 export const RANKED_1V1 = {
   /**
-   * The five time controls, fastest first. The vote's three zones are the first, the middle and the last (Bullet on
-   * the left, Blitz in the middle, Rapid on the right); the two between are what neighbors' picks meet on. The ids are
-   * stored with each game, so they never change; the names and numbers can.
+   * Every time control a game has been played at. The ids are stored with each game (history, scoresheets, PGN, fair play's clocks), so an
+   * id keeps its numbers for good: a new time gets a new id, and an old one stays here though no vote gives it any more (`voted`).
    */
   controls: [
     { id: "bullet", name: "Bullet", baseSeconds: 60, incrementSeconds: 1 },
+    // (Voted until Dec 28.)
     { id: "bullet-blitz", name: "Bullet", baseSeconds: 120, incrementSeconds: 1 },
     { id: "blitz", name: "Blitz", baseSeconds: 180, incrementSeconds: 2 },
     { id: "blitz-rapid", name: "Blitz", baseSeconds: 300, incrementSeconds: 3 },
+    { id: "rapid-7-2", name: "Rapid", baseSeconds: 420, incrementSeconds: 2 },
+    { id: "rapid-10-0", name: "Rapid", baseSeconds: 600, incrementSeconds: 0 },
+    // (Voted until Dec 28.)
     { id: "rapid", name: "Rapid", baseSeconds: 600, incrementSeconds: 5 },
   ] as readonly DuelControl[],
+  /**
+   * What the vote gives, by id, fastest first (Eric, Dec 28; docs/decisions/2026-12-28-duel-times.md). Its three zones are the first, the
+   * middle and the last (Bullet on the left, Blitz in the middle, Rapid on the right); the two between are what neighbors' picks meet on.
+   */
+  voted: ["bullet", "blitz", "blitz-rapid", "rapid-7-2", "rapid-10-0"] as readonly string[],
   /** Neither player picks a zone: this control. */
-  defaultControl: "blitz",
+  defaultControl: "blitz-rapid",
   /**
    * How long both players have to drag their pawn into a zone (Eric, Nov 25: "needs to be like 10s, or when both pick then it
    * instantly ends"; it was 5). Once both have picked, the vote closes `voteBothPickedMs` later (a changed pick still counts until
