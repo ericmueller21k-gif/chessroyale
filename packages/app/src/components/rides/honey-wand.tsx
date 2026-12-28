@@ -151,7 +151,7 @@ function Splash({ p2: _p2, f, n }: TrailProps) {
   );
 }
 
-const shared = { tier: "mythic", description: "Fresh out of the honey jar. Hold on: it drips.", idle: { ms: Array(N).fill(190) }, move: { ms: Array(N).fill(90) }, trail: { ms: [180, 180, 180, 160], w: 28, h: 18, Mark: Splash } } satisfies Partial<RiderDraft>;
+const shared = { tier: "mythic", description: "Fresh out of the honey jar, and it still drips.", idle: { ms: Array(N).fill(190) }, move: { ms: Array(N).fill(90) }, trail: { ms: [180, 180, 180, 160], w: 28, h: 18, Mark: Splash } } satisfies Partial<RiderDraft>;
 
 /** On the handle, as on a broom. */
 export const honeyWand: RiderDraft = {

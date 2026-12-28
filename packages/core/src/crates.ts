@@ -261,7 +261,7 @@ const RIDE_ITEM_DEFS = [
   // start. Its line is the drawing's.)
   { id: "birdie-train", name: "Birdie's Train", tier: "mythic", slot: "ride", description: "A little yellow diesel that always runs on time. The tracks are imaginary; the punctuality is not." },
   // (Dec 28: Bramble's, his bubble wand dipped in honey, the wand the item's color; in his crate from the start. Its line is the drawing's.)
-  { id: "honey-wand", name: "Honey Wand", tier: "mythic", slot: "ride", description: "Fresh out of the honey jar. Hold on: it drips." },
+  { id: "honey-wand", name: "Honey Wand", tier: "mythic", slot: "ride", description: "Fresh out of the honey jar, and it still drips." },
   // Crate riders (Nov 27; Eric, Nov 9-10: "a few riders that have nothing to do with the bosses"; "I want 5 riders... crate
   // exclusives"; he liked the shopping cart): since Dec 5 only from boss crates' rider tile (CRATE_RIDES), no HunChess colorway.
   // docs/decisions/2026-11-27-crate-riders.md, 2026-12-05-boss-crate-riders.md. Their names and lines are the drawings'.

@@ -1163,9 +1163,9 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 
 ## Bramble's Honey Tree (Dec 28; an admin's town only, as Bramble is admins first; [decision](../decisions/2026-12-28-bramble-home.md))
 
-- **Front** (`houses/bramble.ts`, `houses/honey-kit.ts`): a hollow tree with a round door, on Meadow Street 45-48. The street's lamp at 44 is gone, as no square near it was clear of a home's front.
+- **Front** (`houses/bramble.ts`, `houses/honey-kit.ts`): a hollow tree with a round door, on Meadow Street 45-48. The street's lamp at 44 is gone, as no square near it was clear of a home's front. He rests at 48, right of the door: his sign is low at the front left.
 - **Room** (`shops/bramble-art.ts`): the inside of the tree, its back wall one picture cut into a piece a square; the bee (`bramblebee`) keeps the counter, on a step so it shows over it, and sells his crate.
-- **Challenge** (`shops/intros/bramble.ts`): the stump table and its stools are the battle spot; his line, the pieces' pop, his God King attack, the default wipe. e2e `shop.spec.ts`.
+- **Challenge** (`shops/intros/bramble.ts`): the stump table and its stools are the battle spot; his line, the pieces' pop, his God King attack, the default wipe. e2e `boss-challenge.spec.ts`; his crate's card `shop.spec.ts`.
 
 ## Challenging a boss (Nov 2: Pokémon-gym style)
 

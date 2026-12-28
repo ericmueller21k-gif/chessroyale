@@ -1409,7 +1409,8 @@ function bossesRoam(t: Town, now: number): void {
 
 /**
  * A boss's walk in the street town (Nov 5): from its rest square out to a free square of its wander box and back, so it stops only
- * on its rest square (the art's: the end of its box farther from its door, so its door, its sign and most of its home stay in view).
+ * on its rest square (the art's: the end of its box farther from its door, so its door, its sign and most of its home stay in view;
+ * Bramble's is the nearer end, as his sign is low at the far one).
  * Away from its rest (held there while its card was open, or a test hook moved it), it walks back to it.
  */
 function streetRoam(t: Town, b: Boss): void {
