@@ -9,7 +9,7 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, isTowerItem, towerItem } from "@chessroyale/core";
+import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, controlLabel, duelControl, isTowerItem, towerItem } from "@chessroyale/core";
 import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, playerLevel, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
@@ -1211,7 +1211,7 @@ function duelReadHtml(title: string, r: DuelRead): string {
 /** One ranked 1 v 1 game on the case page: who, how it ended, and the checks of the player's moves (the devices' and the deep check's). */
 function duelCard(g: CaseDetail["duels"][number]): string {
   const ratings = g.rating !== null && g.opp !== null ? ` · rated ${g.rating} against ${g.opp}` : "";
-  const head = `<b>1 v 1</b> ${esc(g.id.slice(0, 5))}${g.reported ? ' <span class="pill review">reported</span>' : ""} · ${when(g.endedAt)} · ${g.color === "w" ? "White" : "Black"} against <a href="/admin/fairplay/case/${esc(g.opponent.id)}">${esc(g.opponent.name)}</a>${ratings} · ${esc(g.control)} · ${esc(g.result)} (${esc(g.reason)}) · ${g.moves} plies`;
+  const head = `<b>1 v 1</b> ${esc(g.id.slice(0, 5))}${g.reported ? ' <span class="pill review">reported</span>' : ""} · ${when(g.endedAt)} · ${g.color === "w" ? "White" : "Black"} against <a href="/admin/fairplay/case/${esc(g.opponent.id)}">${esc(g.opponent.name)}</a>${ratings} · ${esc(controlLabel(duelControl(g.control)))} · ${esc(g.result)} (${esc(g.reason)}) · ${g.moves} plies`;
   const c = g.check;
   if (!c) return `<div class="card">${head}<br><span class="muted">Not checked yet.</span></div>`;
   const n = c.n;

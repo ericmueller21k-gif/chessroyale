@@ -9456,7 +9456,7 @@ export const RESIDENTS = {
      * With no increment (Rapid 10+0, Dec 28) nothing comes back on the clock, so it's spread over at least `minMovesLeft` moves to the end,
      * and a slow resident plays at everyone's pace under `hurryMs`. (At 12 every resident lost on time by its 100th move.)
      */
-    noIncrement: { minMovesLeft: 35, hurryMs: 120_000 },
+    noIncrement: { minMovesLeft: 35, hurryMs: 180_000 },
     /** The book moves (the first plies): quicker, this fraction of the usual think. */
     openingPlies: 10,
     openingFactor: 0.4,

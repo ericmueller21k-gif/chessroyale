@@ -656,6 +656,15 @@ describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", ()
     const f = r.core().takeFinished();
     expect(f).toMatchObject({ result: "0-1", event: { id: "wc-2026-12-05", round: 2, board: 3 }, seen: { w: false, b: false } });
   });
+  it("resigned in its versus moment, before it has a control: stored as the 3+2 it was set up with, not the vote's default", () => {
+    const r = cupRoom();
+    r.conn.w = true;
+    r.core().connect("w");
+    expect(r.core().phase()).toBe("versus");
+    r.core().message("w", { t: "resign" });
+    expect(r.record.game!.control).toBeNull();
+    expect(r.core().takeFinished()).toMatchObject({ result: "0-1", reason: "resign", control: "blitz" });
+  });
   it("its round's start shown in advance: the versus moment until then, the room's alarm at it, the first move due 30 s on (the audit's issue 4)", () => {
     const start = T0 + 120_000;
     const r = cupRoom(start);

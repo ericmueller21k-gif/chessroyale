@@ -528,7 +528,8 @@ export class DuelCore {
     return {
       id: r.id,
       players: { w: r.players.w.uid, b: r.players.b.uid },
-      control: g?.control ?? RANKED_1V1.defaultControl,
+      // (A Weekly Cup game resigned in its versus moment has no control yet: the one it was set up with.)
+      control: g?.control ?? g?.fixed ?? RANKED_1V1.defaultControl,
       result: end.result,
       reason: end.reason,
       moves: g?.moves ?? [],
