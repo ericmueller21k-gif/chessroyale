@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATE_OPEN, ETCHINGS, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
+import { CRATE_OPEN, ETCHINGS, bonusOddsLine, crateDef, itemDef, itemName } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
@@ -360,7 +360,7 @@ test("crates: the opening covers the whole phone screen or the computer's middle
  * place all along, and at the end both items on the card, a tap away from each other. Both are in the locker from the start, and no crate or
  * key ever is. CRATE_SHOTS=<dir> saves its stills.
  */
-type LockerNow = { items: { id: string; def: string }[]; equipped: Record<string, string>; seriesCrates: Record<string, number>; bossCrates: Record<string, number>; bonusCrates: Record<string, number>; keys: number };
+type LockerNow = { items: { id: string; def: string; seed: number }[]; equipped: Record<string, string>; seriesCrates: Record<string, number>; bossCrates: Record<string, number>; bonusCrates: Record<string, number>; keys: number };
 const lockerOf = (page: Page) => page.evaluate(async () => (await (await fetch("/api/locker")).json()) as LockerNow);
 const UNSEEN = "hunchess-crate-unseen";
 /** The bonus's parts in the opening: the first card (or the end's), "BONUS!" and the two items' tiles. */
@@ -474,10 +474,10 @@ test("crates: Done on the first card goes to the bonus, and leaving during its o
   await expect(layer.locator(".cox-stage:not(.cox-wait) .present-art").first()).toBeVisible({ timeout: 15_000 });
   const locker = await lockerOf(page);
   expect(locker.items).toHaveLength(2);
-  // Left during the bonus's strip: both wait, and are on the card at once.
+  // Left during the bonus's strip: both wait, and are on the card at once (a Smiley Face by its expression too, `itemName`).
   await page.reload();
   await expect(pair).toBeVisible({ timeout: 15_000 });
-  expect((await pair.getByRole("button").allTextContents()).sort()).toEqual(locker.items.map((i) => itemDef(i.def)!.name).sort());
+  expect((await pair.getByRole("button").allTextContents()).sort()).toEqual(locker.items.map((i) => itemName(i)).sort());
   expect(await page.evaluate((k) => localStorage.getItem(k), UNSEEN), "seen now").toBeNull();
   await page.waitForTimeout(1800);
   await expect(bonus, "it isn't opened again").toHaveCount(0);
