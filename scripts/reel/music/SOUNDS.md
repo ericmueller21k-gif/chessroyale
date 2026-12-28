@@ -1325,3 +1325,56 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     in). `song_au.py` at speed 1 and 1.5 still renders the files sent before, sample for sample.
   - What I can't judge: whether it "hits" now. If not, the next things to try are the sounds themselves (the plan's
     very short marimba and bass notes, the dry mix), which he has not been asked about yet.
+
+## The neon bio-lab chase (Dec 27, song_aw.py): APPROVED as Bramble's theme (Dec 28), handed over
+
+- **The brief.** His plan, bar by bar ("Hyper-Kinetic Neon Bio-Lab Techno-Rock & Playful Arcade Jazz-Fusion": 160, A
+  minor and C major, 52 bars, "architect and generate an original, seamless looping" track), and: "make the song 2:45 +-
+  15s or so". A plan that says "original" and names no source is his own, so bars 1-52 are built as written.
+- **His, untouched:** every note the plan names (the docstring lists them). Read back out of the rendered voices against
+  the plan's own lists: the tune, the high turn in bar 22, the riff's bass and stabs, the trill and the climb all match.
+- **Mine, where it leaves a gap:** the riff's bass is four notes a bar (as bars 3-4 and 7-8 are barred), on the beats, with
+  the patch's octave pops between; the stabs' rhythm in bars 3, 4 and 7; the lead's answers in bars 25-32; the file opens
+  on the two-beat pickup, so the roll is the first thing heard and the loop comes back to it.
+- **Mine, bars 53-108** (his 52 bars are 1:18, and of song_au.py he turned down a minute going round and asked for more
+  layers): a second tune on glass mallets over the same chords, then both tunes at once; the bridge at half pace with an
+  electric piano solo; the main tune a minor third up, turned home by an A7 its last three notes already fit; everything
+  in for the last pass. The trickster is in how it runs: the fourth rising stab held back once, the climb's last chord
+  swapped the second time.
+- **Measured, not heard.** 162 s, -16.0 LUFS, peak -1.0 dBFS; the loop point falls in the silence before the roll. Lead
+  -23 dB RMS, stabs -25, bass -24, kick -25, snare -28, the mallets' tune -23, the solo -26, pads and chops -33 to -34,
+  sparkle -34 to -40. The bridge is 2 to 3 dB under the tune; the last pass is the loudest.
+- **Caught by measuring:** the first mix had the stabs 10 dB too quiet and, as a phone plays it (300 Hz to 8 kHz), the
+  bass, pads and chops 15 dB or more under the lead. Rule: check the balance in a phone's band too, not only the whole one.
+- What I can't judge: whether the lead's nasal bite is right or too much, and whether 160 with a kick on every beat hits.
+- **Two more voices to hear (Dec 27).** Eric, after the first go: "I want to hear one where a piano is the main instrument
+  that's playing, replacing kind of whatever that first one that kind of comes in is, and replace that in the whole song,
+  and then do another one where instead it's a synth, like an old video game kind of synth sound. I think Fable's used it
+  a few times." Sent whole (a full render takes about as long as 30 seconds of it).
+  - `song_aw.py <out.wav> piano`: song_ao.py's grand struck harder, a soft octave under the tune. `... chip`: the square
+    lead (`Mix.chip`'s sound, summed from its harmonics so it doesn't fizz at this song's sample rate).
+  - "That first one" can be the stabs at 0:01 or the lead at 0:13, so the new voice plays both, and the voice under the
+    lead. Told him so. The bridge's electric piano, the glass mallets and the climb's guitar are as they were.
+  - Levels: the tune at -23 dB RMS and the stabs at -24 in both, as the first version's lead. The default still renders
+    the first version sample for sample.
+- **The sparkle brought up (Dec 28).** Eric, on the first version: "there's this really nice quiet sound that's playing
+  ... 1 minute and 12 seconds onward a bit, or maybe even a little before ... a quick little background beat going, but
+  it's really quiet ... it's really good, but it's not mixed well ... Not as loud as the main like beat or whatever, but
+  a lot like louder so I can actually hear it."
+  - Taken to be the 16th-note sparkle (`spark`: 0:25 to 0:37, 0:58 to 1:19, 1:43 to 2:37); a clip of it alone went with
+    the song so he can say if it's another part. His plan asked for it at 30 to 40% under the lead.
+  - Up 7 to 10 dB, the quiet places most: its hits are now 3 to 5 dB under the lead's and the kick's in the full parts.
+    No other part's level or notes changed. The piano and chip versions get it too if rendered again.
+- **The sparkle in from 0:53 (Dec 28).** It was the right sound. Eric: first "about the 50 to 51 second mark ... keeps
+  playing just like you're adding more", then "closer to like ... the 53 or 54 second mark. I actually like how it starts
+  out just sort of plain and then it just sort of like comes in. It sounds way cooler that way." And of 0:25: "make that
+  one much quieter like the original, but just for that one ... I think it doesn't need to be in that part."
+  - The bridge's beat runs plain for three bars (0:48.75), the sparkle enters on its fourth (0:53.25) and carries on
+    into what was there. At 0:25 to 0:37 it is back at the first version's level. Only the sparkle's track changed.
+  - He wondered about a longer plain stretch ("Even if that beat could be like extend. Yeah, I don't know"): not done.
+  - **Worth reusing:** a groove heard bare first, then a bright 16th line dropped in over it.
+- **APPROVED as Bramble's theme, handed over (Dec 28).** Eric, of the go with the sparkle from 0:53: "good send it to the
+  director chat \"master\" and add it as bramble's theme". The first version's voices (not the piano, not the square lead).
+  - `handoff.py`'s SONGS has `("bramble", "song_aw", 0, "Bramble")` (his roster id): one loop of 162.0 s, no intro piece;
+    the roll on the two beats before bar 1 is the loop's own end, so every pass opens on it. Built at the game's rate
+    (`--stereo --kbps 128`), not re-encoded from 192.
