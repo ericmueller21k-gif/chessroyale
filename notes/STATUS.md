@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~20:00Z.** #1879 (languages) red on one French title ("Les Blancs gagnent par mat" wraps at 390 px in GitHub's browser): its helper shortens it and looks for others at the edge. **#1880** (Eric's giant Home button on an ended 1 v 1, IMG_1220): run going. 1 v 1 times: Eric OK'd ("Seems good") 1+1 / 3+2 / 5+3 / 7+2 / 10+0; helper session_01JuCWRt9ZQbhyWov54NMX3P on `claude/duel-times`. ASKED: build the clearer vote result ("Meet in the middle: 7+2", stills/duel-vote-result) at 2.5 s when the votes differ.
+
 - **Dec 28 ~19:25Z.** Languages: **PR #1879** (5bf29304, full run going; helper session_01JuCWRt3Wn8zXnXHbgzvf3o done). Eric tried the 1 v 1 finisher: "It worked". He thought the time vote doesn't average (Blitz + Rapid gave "Blitz 5+3", so the Blitz box flashed). ASKED, waiting for his answer: switch 1 v 1 times to 1+1 / 3+2 / 5+3 / 10+0 / 10+5 (now 1+1 / 2+1 / 3+2 / 5+3 / 10+5), with a fair-play check of the timing numbers first, and a picture of a clearer vote result (both boxes lit, "Meet in the middle: 5+3") for his OK. Lichess count (833,019 rated games, first hours of Jun, Sep, Oct, Nov 2026): 1+0 27.8%, 3+0 19.9, 10+0 12.5, 5+0 12.3, 3+2 8.6, 2+1 5.9, 5+3 4.4, 10+5 2.0; under 1200: 10+0 21.1, 5+0 17.3, 1+0 14.4, 3+0 12.4, 5+3 8.3, 3+2 8.3.
 
 - **Dec 28 ~16:45Z.** Main 9a5a9ee8's full run clean (2,270). All 200 practice players have a stored champion (97 God King, 103 others), their program is back on the new version, no new server errors. Nothing open on the finishers but Eric's own try; tower and raids are the later part. Languages helper on its checks.
