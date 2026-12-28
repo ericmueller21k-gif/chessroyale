@@ -1542,8 +1542,8 @@ Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-1
 ### Bramble on screen (Dec 28, admins first)
 
 `components/Bramble.tsx`, its clock and places in `bramble-show.ts` (pure): the bubble and the comb are board layers on the page's own clock, the comb and
-the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them). The comb's canvas lies under the pieces and every square's marks (z-index 1).
-Left to do: his song, home in the town, crate, tokens, ride, the Battle Tower and its banter, the God King's drawings. [Decision](../decisions/2026-12-27-bramble-wired.md).
+the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them); the wild bear is drawn ahead from the comb's first turn (`drawWild`). The comb's canvas lies under the pieces and every square's marks (z-index 1).
+His song is `bramble` in themes.json. Left to do: his home in the town, crate, tokens, ride, the Battle Tower and its banter, the God King's drawings. [Decision](../decisions/2026-12-27-bramble-wired.md).
 
 ### Adding a boss
 
