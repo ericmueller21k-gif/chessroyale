@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHROMAS, SHOP, championAsset, championTradeable, championOdds, championOfAsset, championPool, championPrice, mulberry32, ownsChampion, rollChampion, type ChampionCopy } from "../src/index.ts";
+import { CHROMAS, SHOP, championAsset, championTradeable, championOdds, championOfAsset, championPool, championPrice, chanceOfColor, mulberry32, ownsChampion, rollChampion, type ChampionCopy } from "../src/index.ts";
 
 /** A random champion in a random color (Dec 21; champions.ts). */
 const ROLL = ["ninja", "storm-wizard", "knight"];
@@ -22,11 +22,12 @@ describe("a random champion", () => {
     for (const c of CHROMAS) near(chromas.get(c.id) ?? 0, c.weight / 100);
   });
 
-  it("is the same as rolling again whenever you have it already", () => {
+  it("is a champion evenly from those with a color left, then his color, rolled again while you have it", () => {
     const owned = every().filter((c) => c.champion === "ninja" || c.chroma === "red" || c.chroma === "cobalt");
     const again = (rng: () => number) => {
+      const left = ROLL.filter((champion) => CHROMAS.some((c) => !ownsChampion(owned, champion, c.id)));
+      const champion = left[Math.floor(rng() * left.length)]!;
       for (;;) {
-        const champion = ROLL[Math.floor(rng() * ROLL.length)]!;
         let at = rng() * 100;
         const chroma = (CHROMAS.find((c) => (at -= c.weight) < 0) ?? CHROMAS.at(-1)!).id;
         if (!ownsChampion(owned, champion, chroma)) return championAsset({ champion, chroma });
@@ -63,11 +64,36 @@ describe("a random champion", () => {
     for (const c of fresh.champions) expect(c.chance).toBeCloseTo(1 / 3, 10);
     for (const c of fresh.chromas) expect(c.chance).toBeCloseTo(CHROMAS.find((x) => x.id === c.id)!.weight / 100, 10);
     const some = championOdds(every().filter((c) => c.champion === "ninja" || c.chroma === "red"), ROLL);
-    expect(some.champions.map((c) => c.chance)).toEqual([0, 0.5, 0.5]);
+    for (const [i, p] of [0, 0.5, 0.5].entries()) expect(some.champions[i]!.chance).toBeCloseTo(p, 10);
     expect(some.chromas.find((c) => c.id === "red")!.chance).toBe(0);
     expect(some.chromas.reduce((s, c) => s + c.chance, 0)).toBeCloseTo(1, 10);
     const all = championOdds(every(), ROLL);
     expect([...all.champions, ...all.chromas].every((c) => c.chance === 0)).toBe(true);
+  });
+
+  it("every champion is as likely as the next, however many of his colors you have (Eric, Dec 28)", () => {
+    // (His own collection that day, over the eight on sale: they ran from 8% to 19.5% before.)
+    const his = "god-queen:yellow baboon:red storm-wizard:yellow goose:royal reina:red ninja:sage bunny:red ninja:opal storm-wizard:red goose:red goose:cobalt baboon:royal reina:yellow baboon:yellow".split(" ").map((x) => championOfAsset(x)!);
+    const roll = SHOP.champions.roll;
+    const odds = championOdds(his, roll);
+    for (const c of odds.champions) expect(c.chance, c.id).toBeCloseTo(1 / roll.length, 10);
+    expect(odds.chromas.reduce((s, c) => s + c.chance, 0)).toBeCloseTo(1, 10);
+    // The server's roll gives what the window says.
+    const rng = mulberry32(28);
+    const n = 60_000;
+    const got = Array.from({ length: n }, () => rollChampion(rng, his, roll)!);
+    const near = (count: number, p: number, what: string) => expect(Math.abs(count - n * p), what).toBeLessThan(4.5 * Math.sqrt(n * p * (1 - p)));
+    for (const c of odds.champions) near(got.filter((g) => g.champion === c.id).length, c.chance, c.id);
+    for (const c of odds.chromas) near(got.filter((g) => g.chroma === c.id).length, c.chance, c.id);
+  });
+
+  it("the opening's chance is the window's from just before, whether the new one is in your list yet or not", () => {
+    const owned: ChampionCopy[] = [{ champion: "ninja", chroma: "red" }, { champion: "knight", chroma: "yellow" }];
+    const got: ChampionCopy = { champion: "ninja", chroma: "inferno" };
+    const before = championOdds(owned, ROLL).chromas.find((c) => c.id === "inferno")!.chance;
+    expect(chanceOfColor(got, owned, ROLL)).toBe(before);
+    expect(chanceOfColor(got, [...owned, got], ROLL)).toBe(before);
+    expect(before).toBeGreaterThan(0.01);
   });
 
   it("costs SHOP.champions.price whatever SHOP_FREE says; its stored id reads back; the God King is never in the roll", () => {

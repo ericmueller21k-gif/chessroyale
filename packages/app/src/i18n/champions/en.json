@@ -11,7 +11,7 @@
   "champions.odds": "Champion odds",
   "champions.preview": "Preview {name}",
   "champions.colors": "Colors",
-  "champions.again": "A champion and color you already have rolls again, so the odds move as you collect them.",
+  "champions.again": "You never get the same champion and color twice, so the color odds change as you collect.",
   "champions.moves": "Moves",
   "champions.moveStrike": "Strike",
   "champions.movePlay": "Play a move",

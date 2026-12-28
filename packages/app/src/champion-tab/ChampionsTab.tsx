@@ -162,7 +162,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       ) : (
         open && <Preview id={open} pictures={pictures} onClose={close} />
       )}
-      {got && <ChampionGot {...got} onDone={() => (got.noTrade && void capsuleShown(), setGot(null))} />}
+      {got && <ChampionGot {...got} roll={got.noTrade ? freeRoll() : championRoll()} onDone={() => (got.noTrade && void capsuleShown(), setGot(null))} />}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/character
 import { CHAMPIONS } from "../packages/app/src/characters/champions-all.ts";
 import { renderFrame } from "../packages/app/src/characters/sprite.ts";
 import { beatAt, clipOf, MOVES } from "../packages/app/src/champion-tab/moves.ts";
+import { chance } from "../packages/app/src/components/buy-odds.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, bossAloneFromHome, localSql, pageAccountId, setCoins, test } from "./helpers.ts";
 
@@ -116,7 +117,7 @@ test("the champions on sale, as a player buys them: the odds, a connection lost 
   await page.getByRole("button", { name: "Show odds" }).click();
   const shown = () => page.getByRole("dialog", { name: "Champion odds" }).locator("dl > div").evaluateAll((all) => all.map((e) => [e.querySelector("dt")!.textContent, e.querySelector("dd")!.textContent]));
   const odds = championOdds([free as ChampionCopy], roll);
-  expect(await shown()).toEqual([...odds.champions.map((c) => [CHAMPION_VOICES[c.id as keyof typeof CHAMPION_VOICES].title, c.chance]), ...odds.chromas.map((c) => [c.name, c.chance])].map(([n, c]) => [n, `${Number((100 * (c as number)).toFixed(2))}%`]));
+  expect(await shown()).toEqual([...odds.champions.map((c) => [CHAMPION_VOICES[c.id as keyof typeof CHAMPION_VOICES].title, c.chance]), ...odds.chromas.map((c) => [c.name, c.chance])].map(([n, c]) => [n, chance(c as number)]));
   await page.getByRole("dialog", { name: "Champion odds" }).getByRole("button", { name: "OK" }).click();
 
   // The connection gone before the buy goes out: nothing is bought. Back, but its answers are lost: bought, and the next tap shows that one.
@@ -221,6 +222,8 @@ test("buying a champion: the window's price and coins, one charge, his opening w
   await expect(opening.locator(".cho-name")).toHaveText("Ninja");
   const color = (await opening.locator(".cho-color").textContent())!;
   const chroma = CHROMAS.find((c) => c.name === color)!.id;
+  // (Its chance is the odds window's from before the buy: Eric, Dec 28.)
+  await expect(opening.locator(".cho-chance")).toHaveText(`${chance(championOdds([], ["ninja"]).chromas.find((c) => c.id === chroma)!.chance)} chance`);
   const [use, done] = [page.getByTestId("champion-open-use"), page.getByTestId("champion-open-done")];
   for (const b of [use, done]) await expect(b).toBeInViewport({ ratio: 0.99 });
   await expect(opening.locator(".cho-words")).toHaveCSS("opacity", "1");

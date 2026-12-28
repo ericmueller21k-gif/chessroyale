@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { CHROMAS, CRATE_BONUS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bonusOddsLine, bundleCrates, centsForCoins, championPool, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
+import { CHROMAS, CRATE_BONUS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bonusOddsLine, bundleCrates, centsForCoins, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
 import { chance, championFacts, crateFacts, forgeRows, inDollars } from "../src/components/buy-odds.ts";
 import { handbookSections } from "../src/handbook/content.ts";
 import { loadAllWords, t } from "../src/i18n/index.ts";
@@ -49,10 +49,12 @@ describe("the buy pop-ups' odds", () => {
     const rarest = least.filter((c) => c.weight === least[0]!.weight);
     const owned = rarest.flatMap((c) => roll.map((champion): ChampionCopy => ({ champion, chroma: c.id })));
     const next = least[rarest.length]!;
-    const total = championPool(owned, roll).reduce((s, p) => s + p.weight, 0);
+    // (Each champion is one in two, and his colors left share his half by their weights.)
+    const half = (weight: number, left: number) => weight / left / 2;
+    const left = CHROMAS.reduce((s, c) => s + c.weight, 0) - rarest.reduce((s, c) => s + c.weight, 0);
     const { rows, gems } = championFacts(owned, roll, 500);
-    expect(row(rows, "Rarest champion and color")).toBe(chance(next.weight / total));
-    expect(chance(next.weight / total)).not.toBe(chance(least[0]!.weight / total));
+    expect(row(rows, "Rarest champion and color")).toBe(chance(half(next.weight, left)));
+    expect(chance(half(next.weight, left))).not.toBe(chance(half(least[0]!.weight, left)));
     for (const c of rarest) expect(gems.find((g) => g.name === c.name)!.chance).toBe(0);
   });
   it("the bundle and the key say whose odds they show, and a Mythic Crate is always Transcendent", () => {
