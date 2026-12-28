@@ -18,6 +18,9 @@ export const PIECE_OFF_AT = HUNT.bite + TAKE_AT;
 /** When he has his jar and wand again: the frame he takes them up. */
 export const THINGS_BACK_AT = HUNT.settle + 860;
 
+/** How long he takes to grow, once down on the board. */
+const GROW_MS = 120;
+
 type Point = { x: number; y: number };
 export interface HuntShow {
   /** His foot, page px, and whether he faces our left (as he's drawn) or our right. */
@@ -43,8 +46,8 @@ const ease = (u: number) => {
 /**
  * The hunt at `t` ms: from his foot beside his name (`home`) to the piece whose middle is at `at`, his art at `small` px a pixel, on `page`
  * (wildLanding, wildStand: whole on the page, never over his name). `still` (reduced motion): two stills, wild where he comes down and
- * with the piece in his jaws, then himself. `k`: his scale on the board, when it's bigger than the scale he stands at (`small`): he grows in his leap
- * down and shrinks in his leap back.
+ * with the piece in his jaws, then himself. `k`: his scale on the board, when it's bigger than the scale he stands at (`small`): he grows once he's
+ * down, clear of the words, and shrinks before he's back up.
  */
 export function huntAt(t: number, home: Point, at: Point, small: number, page: WildPage, still = false, k = small): HuntShow {
   const land = wildLanding(home, k, page);
@@ -66,7 +69,7 @@ export function huntAt(t: number, home: Point, at: Point, small: number, page: W
   }
   if (t < HUNT.run) {
     const u = (t - WILD_LEAP.from) / (WILD_LEAP.to - WILD_LEAP.from);
-    return { x: part(home.x, land.x, u), y: part(home.y, land.y, ease(u)), left: false, anim: "turn", since: 0, prey: null, k: part(small, k, u) };
+    return { x: part(home.x, land.x, u), y: part(home.y, land.y, ease(u)), left: false, anim: "turn", since: 0, prey: null, k: part(small, k, (t - WILD_LEAP.to) / GROW_MS) };
   }
   if (t < HUNT.bite) {
     const u = ease((t - HUNT.run) / B.run);
@@ -90,8 +93,9 @@ export function huntAt(t: number, home: Point, at: Point, small: number, page: W
     const u = ease((t - HUNT.back) / B.back);
     return { x: part(stand.x, land.x, u), y: part(stand.y, land.y, u), left: stand.x > land.x + 1, anim: "lope", since: HUNT.back, prey: null, k };
   }
+  // (Himself again in size before he's up beside his name, for the same reason.)
   const u = (t - HUNT.settle) / WILD_LEAP.back;
-  return { x: part(land.x, home.x, u), y: part(land.y, home.y, ease(u)), left: false, anim: "settle", since: HUNT.settle, prey: null, k: part(k, small, u) };
+  return { x: part(land.x, home.x, u), y: part(land.y, home.y, ease((u - 0.35) / 0.65)), left: false, anim: "settle", since: HUNT.settle, prey: null, k: part(k, small, u / 0.4) };
 }
 
 /** The hunt's own lengths against his art's (a test keeps them the same). */

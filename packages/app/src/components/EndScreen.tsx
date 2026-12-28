@@ -107,7 +107,9 @@ function lineupFigure(name: string, result: EndTone, box: { w: number; h: number
   const kit = bossKit(name);
   if (!kit) return null;
   const idleName = kit.anims.idle ?? "idle";
-  const idle = drawnBox(name, kit.ch, idleName);
+  const drawn = drawnBox(name, kit.ch, idleName);
+  // (Bramble: his hat rises over his place as it does over his bar, so he's as big as he was beside the others; `lineupRoom` keeps its room. Dec 28.)
+  const idle = { ...drawn, top: drawn.top + (kit.barOver ?? 0) };
   const all = drawnBox(name, kit.ch, [...new Set([idleName, ...resultFigures(kit, overOf(result))])]);
   const scale = Math.min(FX.bossMaxScale, box.w / (idle.right - idle.left), box.h / (idle.bottom - idle.top));
   return { kit, idle, all, scale, mirror: placeFacing(kit, kit.ch, "results").mirror };

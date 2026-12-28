@@ -387,7 +387,7 @@ export const BRAMBLE_TOWN: Character = {
  * The part of him a portrait shows, frame pixels: from his chest up, his hat to its pom-pom's tip, his nose to his collar's back, nothing of
  * them cut (Eric, Dec 28). It's his dip's drawing with the wand down in the jar (kits.ts), so the wand isn't cut by the picture's edge.
  */
-export const BRAMBLE_PORTRAIT = { x: OX + 16, y: OY - 20, w: 62, h: 65 } as const;
+export const BRAMBLE_PORTRAIT = { x: OX + 14, y: OY - 22, w: 66, h: 66 } as const;
 
 /** His attack on a king: on the board he's on foot. */
 export const BRAMBLE_ATTACK: Character = {
