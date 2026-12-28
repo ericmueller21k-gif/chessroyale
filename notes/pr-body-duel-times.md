@@ -15,13 +15,16 @@ The Weekly Cup and the Colosseum stay 3+2. The tutorial and the Handbook read th
 **How.** `RANKED_1V1.voted` lists what a vote can give; `controls` keeps every id ever stored. 7+2 and 10+0 are new ids
 (`rapid-7-2`, `rapid-10-0`), and 2+1 and 10+5 stay known for old games. The protocol is unchanged. A downloaded PGN takes the clock the server sent.
 Practice players spread a clock with no increment over more moves (`RESIDENTS.duel.noIncrement`).
+A Weekly Cup game resigned in its versus moment, before it has a control, is stored as the 3+2 it is (the default is now 5+3).
+The fair play case card prints a 1 v 1's time with its clock ("Rapid 10+5") instead of the stored id; the data download keeps the ids.
 
 **Checks changed (old → new)**
 - Guard test, `ranked-1v1.spec.ts` "two players…": labels "Blitz 3+2", "Rapid 10+5" → "Blitz 5+3", "Rapid 10+0" (Eric's table); the first
   clock "3:00" → "5:00" (the same table, confirmed by the director). Nothing else in it.
 - `ranked-1v1.spec.ts` "the start (Eric, Dec 13)": "Pick Blitz 3+2" → "Pick Blitz 5+3"; Bullet and Blitz give "Bullet 2+1" → "Blitz 3+2".
 - Unit tests (core ranked, duel-rules, duel-pgn, duel-room, app duel, tutorial-duel, internal-handbook, duel-fairplay): the old times → the
-  new ones. Added: 10+0 adds nothing and runs out, an old game keeps its 2+1 or 10+5, PGN `600+0`, a 90-move resident game at 10+0 and 7+2.
+  new ones. Added: 10+0 adds nothing and runs out, an old game keeps its 2+1 or 10+5, PGN `600+0`, a 90-move resident game at 10+0 and 7+2,
+  a slow one at 10+0 (guards `hurryMs`), the Weekly Cup game resigned early, and the case card's times (old and new ids).
 
 **Proof**
 - Typecheck, the area's unit tests (361) and, locally, the two edited e2e tests, the vote's others and `tutorial-duel` (phone and desktop).
