@@ -18,6 +18,7 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **1 v 1 finisher READY at 7c1115e5 (~13:00Z): reviewed, delta-reviewed, all its tests pass. Next: after #1875 merges and Eric OKs line 238, apply finisher-1v1-guard-wait.patch.md, open the PR (full-e2e).**
 - **Dec 28 ~12:55Z.** Delta re-review of the 1 v 1 finisher: fine, two small phone faults left; I fixed both (briefs/finisher-1v1-hold.patch, on fbf9d179; finisher-1v1.spec.ts 10/10 and the phone tests 18/18 over 6 repeats). The fixes helper (session_01JuCWRuVmcsvF7FVk66nu2W) applies and pushes it. After it's live: look that practice players have their stored champions (their program must sign in again).
 
 - **Dec 28 ~11:45Z.** The 1 v 1 finisher's review is back: nothing the game waits for; three fixes with a fresh helper ("1 v 1 finisher, fixes after its review", branch claude/finisher-1v1): practice players' champions stored like their items, a champion file's failed retry never reloads the page, the phone's end page waits only for words in the chat's box. Then a delta re-review by the same reviewer (session_01JuCWRroQgfhv8KUUDRx8ri), then the PR (after #1875 and Eric's OK on line 238).
