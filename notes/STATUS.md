@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~08:00Z.** #1872 (song + Shopkeeper) and #1873 (guard tests) MERGED: main d0d73788; tell Eric when live. **#1874 open** (honey meter + equal champions + real odds on the opening; full run; review brief review-champion-odds.md, start the reviewer when a helper slot is free: the guard helper is finishing a small search). Finisher's build brief: notes/briefs/champion-finisher.md; waits for Eric's word on the videos.
+
 - **Dec 28 ~07:56Z.** Finisher mock videos sent to Eric (phone: Ninja, Pearl Turtle, Inferno God Queen; computer: God Queen). The working draft: notes/briefs/finisher-mock.patch.md (applies on champion-odds). Champion odds + honey meter: 60 local browser tests pass; both go on my branch as one PR once #1872 merges; reviewer's brief notes/briefs/review-champion-odds.md. #1873: e2e 77 passed, 0 flaky, `check` still running.
 
 - **Dec 28 ~07:50Z.** Eric (132): champions' finisher GO for the end page's win, the 1 v 1 and the lose version (town button and rare-color finishers later); **champion odds: all champions equal, the opening's % = the odds window's %**. Built on local branch champion-odds (on top of honey-meter); PR text notes/pr-body-champion-odds.md; full lane, needs an independent review. The roll was right (2 million rolls matched the window). Main bbc67e9c's full run clean. #1872: only `unit (2)`'s machine died at checkout, re-run once. #1873 = guard fixes, open. "Chat off" guard: cause proven (`times: 1`), patch waits for Eric's OK.
