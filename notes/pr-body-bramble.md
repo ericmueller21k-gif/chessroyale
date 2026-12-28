@@ -8,7 +8,7 @@
 - Left for later: his home in town, crate, tokens, ride, the Battle Tower and the God King's drawings.
 
 **What changes for every boss**
-- A boss's move held back until his moments have played no longer shows early in the move list, his mood or the dock (solo: `bossOnScreen`). What you do while he thinks still shows at once. It replaces Dash's and Sawyer's own rules. His time in the list now runs until his move shows.
+- A boss's move held back until his moments have played no longer shows early in the move list, his mood or the dock (solo: `bossOnScreen`). It replaces Dash's and Sawyer's own rules. What you do while he thinks still shows at once. His time in the list now runs until his move shows.
 - Only a new row of the move list fades in, and none does with reduced motion. The whole list used to blink each turn.
 - The Battle Tower's banter for Bramble, Timber, Dash, Don Dough, Chandy and Birdie is written both ways (400 lines), ready for when they join.
 - Online, when the host's move is refused, the extras that came with it are dropped too. `HoopsAsk` has a new optional `layer` field.
