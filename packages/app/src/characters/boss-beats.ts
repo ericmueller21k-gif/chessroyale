@@ -97,6 +97,10 @@ export type Beat =
   // Babur's, the circus tiger's: a new balloon on his pump, and a balloon popped (a landing's reactions are `cheer` and `bigCheer`).
   | "place"
   | "wince"
+  // Bramble's: the net closing on what stepped in his comb (he's wild), himself again after the bite, and a comb nobody touched dried up.
+  | "caught"
+  | "sorry"
+  | "dryUp"
   // Folio's: a marked piece folded, and its Revision (its Draft's mark is `power`, the Crease's warning `ultimateWarn`).
   | "fold"
   // Ginger's Super Freeze (Nov 18): his line as its moment begins, while he thinks.

@@ -21,6 +21,7 @@ import { dashSound } from "./dash-sounds.ts";
 import { zebraSound } from "./zebra-sounds.ts";
 import { chandySound } from "./chandy-sounds.ts";
 import { birdieSound } from "./birdie-sounds.ts";
+import { brambleSound } from "./bramble-sounds.ts";
 import { strangerSound } from "./stranger-sounds.ts";
 import { santaSound } from "../dungeon/holiday/santa-sounds.ts";
 import { clawSound } from "../claw/sounds.ts";
@@ -59,6 +60,7 @@ const MAKERS = {
   zebra: zebraSound,
   chandy: chandySound,
   birdie: birdieSound,
+  bramble: brambleSound,
   stranger: strangerSound,
   santa: santaSound,
   // (Boingo's claw machine's, not a boss's: the same cache, worker and ahead-of-time making.)

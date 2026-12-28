@@ -33,6 +33,7 @@ const ART_FACING: Readonly<Record<string, ArtFacing>> = {
   zebra: "right",
   // (Birdie, Nov 23: his train's nose and his face to our left.)
   birdie: "left",
+  bramble: "left",
   recluse: "front",
   // (The Stranger, Nov 27: drawn facing front, as the God King.)
   stranger: "front",

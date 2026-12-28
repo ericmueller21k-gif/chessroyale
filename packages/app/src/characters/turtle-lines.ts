@@ -220,6 +220,8 @@ export const TURTLE_POWER_LINES: PowerLines = {
   upgrade: ["That's a lot of rifle for one small castle."],
   // Birdie
   trainSmash: ["A train, through my front yard?"],
+  // Bramble
+  comb: ["I'm slow enough already. Stay off the honey!"],
   // The Stranger
   cyclone: ["Hold on to my flag, somebody!"],
   // The Abominable Snowman

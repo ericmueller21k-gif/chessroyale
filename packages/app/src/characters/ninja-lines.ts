@@ -218,6 +218,8 @@ export const NINJA_POWER_LINES: PowerLines = {
   upgrade: ["A bigger rifle is a louder rifle."],
   // Birdie
   trainSmash: ["How did we not hear a train coming?"],
+  // Bramble
+  comb: ["A trap that smells good. Step around it."],
   // The Stranger
   frostfire: ["Frost and fire on one blade. I want one."],
   // Santa

@@ -219,6 +219,8 @@ export const STORM_WIZARD_POWER_LINES: PowerLines = {
   upgrade: ["More parts on that rifle? My staff has one."],
   // Birdie
   trainSmash: ["A train indoors, run by a bird. I'm too old."],
+  // Bramble
+  comb: ["Honey, laid like a net. Walk around it!"],
   // The Stranger
   frostfire: ["That ice has fire in it. Nice work, sadly."],
   // Santa

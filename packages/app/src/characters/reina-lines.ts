@@ -219,6 +219,8 @@ export const REINA_POWER_LINES: PowerLines = {
   upgrade: ["That rifle has more sparkle than my wand!"],
   // Birdie
   trainSmash: ["That bird needs to learn the brakes!"],
+  // Bramble
+  comb: ["These are new shoes. Go around the honey!"],
   // The Stranger
   frostfire: ["Cold, then hot? I'd send that soup back."],
   // Santa

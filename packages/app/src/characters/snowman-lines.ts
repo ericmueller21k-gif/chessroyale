@@ -222,6 +222,8 @@ export const SNOWMAN_POWER_LINES: PowerLines = {
   lockOn: ["Is that red dot on me? I'm a big target."],
   // Birdie
   trainSignal: ["Trains stop for snow. They stop for me."],
+  // Bramble
+  comb: ["Don't step in it. It never comes out of fur."],
   // The Stranger
   frostfire: ["Hot and cold at once? Pick one, pal."],
   // The Abominable Snowman
