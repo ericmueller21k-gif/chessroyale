@@ -214,7 +214,7 @@ test("his file doesn't come: straight to the end page, no wait and no reload", a
   expect(await white.evaluate(() => (window as unknown as { __same?: boolean }).__same), "the same page all along").toBe(true);
 });
 
-test("a deploy lands as his file fails for the second time, in the middle of the game: the page stays, the game goes on, and the end page opens straight", async ({ browser }) => {
+test("a deploy lands as his file fails for the second time, the game under way: the page stays, the game goes on, and the end page opens straight", async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   const ann = await player(browser, "Ann Deploy", { champion: "ninja", chroma: "red", colors: "primary" });
   const bo = await player(browser, "Bo Deploy", null);
@@ -229,19 +229,20 @@ test("a deploy lands as his file fails for the second time, in the middle of the
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...((await res.json()) as object), version: "another-build" } });
   });
-  const { white, black } = await meet(ann, bo);
+  // (From before they meet: the retry comes 5 s after, while they vote. The one load is `meet`'s own.)
   let loads = 0;
   bo.on("request", (r) => void (r.isNavigationRequest() && r.frame() === bo.mainFrame() && loads++));
+  const { white, black } = await meet(ann, bo);
   await play(white, black, ["e2e4", "e7e5"], false);
   await expect.poll(() => deployed, { timeout: 20_000 }).toBe(true);
   await bo.waitForTimeout(1_500);
-  expect({ tries, loads, told }, "asked for twice; the page never loaded again, nor asked whether it should").toEqual({ tries: 2, loads: 0, told: 0 });
+  expect({ tries, loads, told }, "asked for twice; the page never loaded again, nor asked whether it should").toEqual({ tries: 2, loads: 1, told: 0 });
   await act(bo, null);
   await expect(title(bo)).toHaveText("Defeat", { timeout: 2_500 });
   expect((await shots(bo)).filter((s) => s.who)).toEqual([]);
   // (Ann's file came: hers plays.)
   await expect(layer(ann)).toHaveAttribute("data-who", "ninja");
-  expect(loads).toBe(0);
+  expect(loads).toBe(1);
 });
 
 test("the chat on a phone once he's done: a line sent leaves the field empty, and the page opens by itself; unfinished words keep it until they're sent or cleared", { tag: "@phone-only" }, async ({ browser }) => {
