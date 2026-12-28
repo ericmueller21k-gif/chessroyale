@@ -949,8 +949,8 @@ describe("timing: time against quality, each player their own control (Dec 2, re
 });
 
 describe("a game's speed and each move's clock (timing's inputs, from the game's control and think times)", () => {
-  it("speeds by Lichess's estimated duration; HunChess's 1+1 and 2+1 are bullet, 3+2 and 5+3 blitz, 10+5 rapid", () => {
-    expect([duelSpeedOf(60, 1), duelSpeedOf(120, 1), duelSpeedOf(180, 2), duelSpeedOf(300, 3), duelSpeedOf(600, 5)]).toEqual(["bullet", "bullet", "blitz", "blitz", "rapid"]);
+  it("speeds by Lichess's estimated duration; HunChess's 1+1 is bullet, 3+2 and 5+3 blitz, 7+2 and 10+0 rapid (and the old 2+1 bullet, 10+5 rapid)", () => {
+    expect([duelSpeedOf(60, 1), duelSpeedOf(120, 1), duelSpeedOf(180, 2), duelSpeedOf(300, 3), duelSpeedOf(600, 5), duelSpeedOf(420, 2), duelSpeedOf(600, 0)]).toEqual(["bullet", "bullet", "blitz", "blitz", "rapid", "rapid", "rapid"]);
   });
   it("the mover's bank before each ply: the first moves untimed, then less their earlier thinks (held at 0), plus an increment for each earlier timed move", () => {
     // (The clocks start after Black's first move (duel/rules.ts clocksRun): the outside audit of Dec 4, finding 8.)

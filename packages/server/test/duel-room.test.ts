@@ -93,7 +93,7 @@ describe("1 v 1's room: the timeline", () => {
     for (const c of ["w", "b"] as const) expect(r.last(c, "game")?.game).toMatchObject({ phase: "vote", picks: { w: "bullet", b: "rapid" }, voteEndsAt: close });
     expect(r.core().nextAlarm).toBe(close);
     r.at(close);
-    expect(r.last("w", "game")?.game).toMatchObject({ phase: "overlay", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 } });
+    expect(r.last("w", "game")?.game).toMatchObject({ phase: "overlay", control: "blitz-rapid", clock: { baseSeconds: 300, incrementSeconds: 3 } });
     // (Dec 13: the vote's result, then the 5-second countdown; the room's alarm is play's start, and nothing starts before it.)
     expect(r.last("w", "game")?.game.startsAt).toBe(close + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs);
     expect(r.core().nextAlarm).toBe(close + OVERLAY);
@@ -114,7 +114,7 @@ describe("1 v 1's room: the timeline", () => {
     r.at(T0 + VERSUS + VOTE - 1);
     expect(r.core().phase()).toBe("vote");
     r.at(T0 + VERSUS + VOTE);
-    expect(r.last("b", "game")?.game).toMatchObject({ phase: "overlay", control: "rapid" });
+    expect(r.last("b", "game")?.game).toMatchObject({ phase: "overlay", control: "rapid-10-0", clock: { baseSeconds: 600, incrementSeconds: 0 } });
   });
 
   it("nobody, or only one, turned up: called off at the join time (the one who didn't come dodged: L1), closing later", () => {
@@ -374,7 +374,7 @@ describe("1 v 1's room: playing", () => {
     expect(r.last("b", "moveNo")).toMatchObject({ ply: 3, reason: "step" });
     r.set(start + 9000);
     r.send("b", { t: "move", uci: "e7e5", ply: 1 });
-    expect(r.last("w", "move")).toMatchObject({ ply: 1, running: true, turnAt: start + 9000, clocks: { w: 180_000, b: 180_000 } });
+    expect(r.last("w", "move")).toMatchObject({ ply: 1, running: true, turnAt: start + 9000, clocks: { w: 300_000, b: 300_000 } });
     // The same move sent again (a reconnect): nothing.
     const before = r.inbox.w.length;
     r.send("b", { t: "move", uci: "e7e5", ply: 1 });
@@ -392,7 +392,7 @@ describe("1 v 1's room: playing", () => {
     }
     expect(r.last("w", "game")?.game.end).toMatchObject({ result: "0-1", reason: "checkmate", by: "w" });
     const f = r.core().takeFinished();
-    expect(f).toMatchObject({ id: r.record.id, players: { w: "uw", b: "ub" }, control: "blitz", result: "0-1", reason: "checkmate", moves: ["f2f3", "e7e5", "g2g4", "d8h4"], startedAt: start, endedAt: t });
+    expect(f).toMatchObject({ id: r.record.id, players: { w: "uw", b: "ub" }, control: "blitz-rapid", result: "0-1", reason: "checkmate", moves: ["f2f3", "e7e5", "g2g4", "d8h4"], startedAt: start, endedAt: t });
     expect(f!.times).toEqual([2000, 2000, 2000, 2000]);
     // (Not again while that try may still be running.)
     expect(r.core().takeFinished()).toBeNull();

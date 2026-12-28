@@ -225,6 +225,22 @@ describe("how a resident plays", () => {
     }
   });
 
+  it("gets through a 90-move game on Rapid 10+0, with no increment to live on, and on 7+2 (Dec 28: at 12 moves to the end every one lost on time)", () => {
+    for (const [clock, incrementMs] of [[600_000, 0], [420_000, 2000]] as const) {
+      let flagged = 0;
+      for (let g = 0; g < 200; g++) {
+        let clockMs = clock;
+        // (Each move takes at least 250 ms with the network, and 60 ms on top of its think.)
+        for (let m = 1; m < 90 && clockMs > 0; m++) {
+          clockMs -= Math.max(250, thinkMs({ ...base, ply: 2 * m, clockMs, incrementMs, inCheck: m % 16 === 0, close: m % 3 === 0 }, rng)) + 60;
+          if (clockMs > 0) clockMs += incrementMs;
+        }
+        if (clockMs <= 0) flagged++;
+      }
+      expect(flagged, `${clock / 60_000}+${incrementMs / 1000}`).toBeLessThanOrEqual(2);
+    }
+  });
+
   it("spends more of its clock in a long game than a short one, and a slow resident more again", () => {
     const avg = (x: Partial<Parameters<typeof thinkMs>[0]>) => {
       let sum = 0;

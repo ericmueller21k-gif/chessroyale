@@ -892,7 +892,8 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
 /** The game as PGN, saved as a file (Eric, Dec 13): built here from its moves, its players and how it ended. */
 function downloadGame(snap: DuelSnapshot) {
   const end = snap.end!;
-  const c = snap.control ? duelControl(snap.control) : null;
+  // (The clock the game was played with, as the server sent it: right too for a control this page doesn't know, begun after an update.)
+  const c = snap.clock;
   const game = {
     white: snap.players.w.name,
     black: snap.players.b.name,

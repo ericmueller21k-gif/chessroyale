@@ -165,7 +165,7 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   // Bullet, Blitz, Rapid from left to right whichever side you play.
   for (const p of [a, b]) {
     const labels = await p.locator(".dv-label").allTextContents();
-    expect(labels).toEqual(["Bullet 1+1", "Blitz 3+2", "Rapid 10+5"]);
+    expect(labels).toEqual(["Bullet 1+1", "Blitz 5+3", "Rapid 10+0"]);
     const xs = await p.locator(".dv-label").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().x));
     expect(xs[0]!).toBeLessThan(xs[1]!);
     expect(xs[1]!).toBeLessThan(xs[2]!);
@@ -184,8 +184,8 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   // 5, 4, 3, 2, 1 over the board's middle.)
   const start = await watchFor(a, {
     flash: { selector: ".vote-zone:nth-child(2).win" },
-    label: { selector: ".dv-label.win", text: /^Blitz 3\+2$/ },
-    line: { selector: ".dv-status", text: /^Blitz 3\+2$/ },
+    label: { selector: ".dv-label.win", text: /^Blitz 5\+3$/ },
+    line: { selector: ".dv-status", text: /^Blitz 5\+3$/ },
     five: { selector: '.dv-sx-timer[data-secs="5"]' },
     one: { selector: '.dv-sx-timer[data-secs="1"]' },
   });
@@ -209,7 +209,7 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
     const t = (w.__closeAt = {} as { up?: number; timer?: number });
     window.addEventListener("pointerup", () => (t.up ??= Date.now()), { capture: true });
     const check = () => {
-      if (t.timer === undefined && document.querySelector(".dv-label.win")?.textContent === "Blitz 3+2") t.timer = Date.now();
+      if (t.timer === undefined && document.querySelector(".dv-label.win")?.textContent === "Blitz 5+3") t.timer = Date.now();
     };
     new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
@@ -225,9 +225,9 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   expect(await start.seen()).toEqual({ flash: true, label: true, line: true, five: true, one: true });
   const closed = await a.evaluate(() => (window as unknown as { __closeAt: { up?: number; timer?: number } }).__closeAt);
   expect(closed.up, "Ann's release reached her page").toBeDefined();
-  expect(closed.timer, "Blitz's zone flashed with \"Blitz 3+2\" on Ann's board").toBeDefined();
+  expect(closed.timer, "Blitz's zone flashed with \"Blitz 5+3\" on Ann's board").toBeDefined();
   expect(closed.timer! - closed.up!, "the vote closed a beat after both picks, well before its 10 s").toBeLessThan(RANKED_1V1.voteBothPickedMs + 4_000);
-  await expect(a.locator(".dv-control")).toHaveText("Blitz 3+2");
+  await expect(a.locator(".dv-control")).toHaveText("Blitz 5+3");
   await expect(a.locator(".dv-clock").first()).toHaveText("3:00");
   // The board never moved from the vote to the game.
   const boardAfter = (await a.locator(`.board-area ${BOARD_SEL.wrap}`).boundingBox())!;
@@ -346,10 +346,10 @@ test("the start (Eric, Dec 13): the vote's result, the countdown, and your lines
   await expect(a.locator(".vote-me.can")).toBeVisible();
   // Watched on Bo's page from before it can come: Ann's line over her pawn (her pawn is the other one on his board).
   const heard = await watchFor(b, { bubble: { selector: ".dv-pawn:not(.vote-me) .dv-sx-say", text: /^Good luck!$/ }, timer: { selector: ".dv-sx-timer" } });
-  // Bullet and Blitz meet on Bullet 2+1: Bullet's zone flashes, its label the control.
-  await b.getByRole("button", { name: "Pick Blitz 3+2" }).click();
+  // Bullet and Blitz meet on Blitz 3+2: Blitz's zone flashes, its label the control.
+  await b.getByRole("button", { name: "Pick Blitz 5+3" }).click();
   await a.getByRole("button", { name: "Pick Bullet 1+1" }).click();
-  for (const p of [a, b]) await expect(p.locator(".dv-label.win")).toHaveText("Bullet 2+1");
+  for (const p of [a, b]) await expect(p.locator(".dv-label.win")).toHaveText("Blitz 3+2");
   await expect(a.locator(".vote-zone.win")).toHaveCount(1);
   // Ann's 8 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, a to h, one a square, clear of the zones; on a phone's board
   // (under 420 px, Dec 17: a square was 33 px with 8 px words) two rows of four on her third and second ranks, two squares each, one line each.

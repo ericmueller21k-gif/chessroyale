@@ -6328,7 +6328,7 @@ export const stoolSquare = (table: number, stool: 0 | 1): { c: number; r: number
  */
 export const TOWN_TABLES = {
   /**
-   * A table's match is let go after this long whatever its game says (a lost "it's over"): past the longest real game (rapid 10+5, its
+   * A table's match is let go after this long whatever its game says (a lost "it's over"): past the longest real game (Rapid's ten minutes each, its
    * vote and overlay), so a lost word holds a table and hides its two from the town's walkers for at most this long (#1027's review, N3).
    */
   matchMaxMinutes: 90,
@@ -8243,7 +8243,7 @@ export const FAIRPLAY = {
      * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
      * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
-     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md. Bullet (1+1 and 2+1 alike, by duelSpeedOf) uses blitz's for
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md. Bullet (1+1, and 2+1 until Dec 28, by duelSpeedOf) uses blitz's for
      * want of bullet data, until a new run measures bullet. The scale run's rule 4 (docs/decisions/2026-12-02-anticheat-real-scale.md)
      * was never read: its count needed the run's private key, which went with the scale helper's box. A note for the new run: 2+1 makes
      * fewer instant moves than 1+1, so read 2+1 players under any 1+1 numbers before they apply to 2+1.
@@ -9452,6 +9452,11 @@ export const RESIDENTS = {
     /** Later moves: the clock left spread over this many more moves (never fewer than `minMovesLeft`), plus most of the increment. */
     movesLeft: 35,
     minMovesLeft: 12,
+    /**
+     * With no increment (Rapid 10+0, Dec 28) nothing comes back on the clock, so it's spread over at least `minMovesLeft` moves to the end,
+     * and a slow resident plays at everyone's pace under `hurryMs`. (At 12 every resident lost on time by its 100th move.)
+     */
+    noIncrement: { minMovesLeft: 35, hurryMs: 120_000 },
     /** The book moves (the first plies): quicker, this fraction of the usual think. */
     openingPlies: 10,
     openingFactor: 0.4,
