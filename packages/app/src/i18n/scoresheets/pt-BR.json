@@ -120,7 +120,7 @@
   "scoresheets.forge.platinum": "Forja Platina",
   "scoresheets.forge.transcendent": "Forja Transcendente",
   "scoresheets.odds": "Chances",
-  "scoresheets.oddsLike": "{n} {n|gravura|gravuras}: {etching}",
+  "scoresheets.oddsLike": "{n} {n|tipo|tipos}: {etching}",
   "scoresheets.needsAccount": "Crie uma conta grátis para forjar.",
   "scoresheets.off": "A forja ainda não abriu.",
   "scoresheets.noForgeable": "Você precisa de um item Lendário, Mítico, cavaleiro ou do Giro Transcendente para forjar.",

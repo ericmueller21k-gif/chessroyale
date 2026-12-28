@@ -212,11 +212,11 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
               {m.brilliant ? " !!" : ""}
               {m.usedPowerUp && <Glyph id="bolt" label={t("results.powerUp")} class="glyph-after" />} ·
             </span>{" "}
-            <span>{same ? t("results.isBest") : t("results.bestIs", { best })} ·</span>{" "}
+            <span>{same ? t("results.isBest") : <Fit k="results.bestIs" vars={{ best }} />} ·</span>{" "}
             {!solo && (
               <>
                 <span>
-                  {t("results.found", { n: m.found ?? 0, of: m.pickers ?? 0 })} ·
+                  <Fit k="results.found" vars={{ n: m.found ?? 0, of: m.pickers ?? 0 }} /> ·
                 </span>{" "}
               </>
             )}

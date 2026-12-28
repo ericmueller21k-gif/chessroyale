@@ -28,7 +28,7 @@
   "champions.get": "Ter campeões",
   "champions.random": "Um campeão",
   "champions.buyAsk": "Comprar um campeão surpresa em uma cor surpresa por {n} {n|moeda|moedas}?",
-  "champions.noReturns": "Campeões surpresa não têm devolução nem troca.",
+  "champions.noReturns": "Campeão surpresa: sem devolução nem troca.",
   "champions.noOpening": "Confira sua conexão, recarregue a página e tente de novo. Nenhuma moeda foi gasta.",
   "champions.reload": "Recarregue para ver seu novo campeão.",
   "champions.noBuying": "Campeões não podem ser comprados com moedas no seu país.",

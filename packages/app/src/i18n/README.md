@@ -58,6 +58,11 @@ Keep the shortest reading short: at most about 21 letters. The 50 v 50's top row
   A text more than a fifth longer than its English in letters is listed by `npx vitest run packages/app/test/i18n.test.ts` (`LONGER_BY`
   in `longer.ts`), never failed: it's the list of texts to look at on screen. The guard says for each whether a screen it opens showed
   it; one that isn't on such a screen yet, look at by hand.
+- **Run the check with both kinds of letters** (Dec 28). GitHub's browser draws letters a little wider than a cloud session's: it fits each to
+  whole pixels, and has fewer fonts for a sign ours don't have (`✓`). Phones and Macs draw them the session's way, so a text has to fit in
+  both. Build once (`npm run build`), then
+  `E2E_PREBUILT=1 npx playwright test -c scripts/github-letters/playwright.config.ts e2e/languages --project phone` for GitHub's letters, and
+  the same with `LETTERS=plain` in front for the plain ones.
 - Headings in capitals stay in capitals (`"SOUND"` → `"SONIDO"`).
 - Keep a leading space or ` · ` where the English has one (`" · Party"` joins the mode's name).
 - Keep `›` at the end of a row link, and keep symbols such as `…`, `&` and `·` where they fit the language.

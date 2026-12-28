@@ -103,3 +103,7 @@ the banners' Inter use their own Cyrillic (`LICENSE.md` there). The line height 
 ## Running the guard locally
 
 `E2E_LANGS=de npx playwright test e2e/languages --project phone` (under the shared e2e lock; without `E2E_LANGS`, every language). It skips when no language file exists.
+
+In a cloud session, use `-c scripts/github-letters/playwright.config.ts` (Dec 28): that browser draws letters narrower than GitHub's, with font
+hinting off and more fonts, so a run without it was green on all 86 screens and red on GitHub on 29. `LETTERS=plain` in front runs it with the
+session's own letters, as phones and Macs draw them: a text has to fit in both.

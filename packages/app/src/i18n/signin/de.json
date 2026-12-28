@@ -79,7 +79,7 @@
   "signin.up.joinCode": "Melde dich mit einem Code an für die Lobby {code}",
   "signin.up.agree": "{age} {terms} und {privacy}.",
   "signin.up.terms": "AGB",
-  "signin.up.privacy": "Datenschutzerklärung",
+  "signin.up.privacy": "Datenschutz",
   "signin.passwordOnly": "Passwort",
   "signin.confirm.minutes": "Ein Code gilt {n} Minuten.",
   "signin.confirm.go": "Bestätigen",

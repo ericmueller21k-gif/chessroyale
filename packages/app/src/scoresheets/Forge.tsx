@@ -46,7 +46,7 @@ import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
 import { maskVars } from "../crate-open/masks.ts";
 import { play, playCrateCues, warmForgeSounds } from "../sound.ts";
-import { num, t } from "../i18n/index.ts";
+import { enRows, num, t } from "../i18n/index.ts";
 import { listed, percent } from "../i18n/shop-parts.tsx";
 import { EtchRow, TIER_COLOR, TierGem, etchingCounts, etchingWord, tierName } from "./etchings.tsx";
 import { SWORD_H, SWORD_W, swordSilhouette, type SwordLook } from "./forge-swords.ts";
@@ -105,6 +105,7 @@ const example = (tier: EtchTier) => etchingWord(etchingDef(EXAMPLE[tier])?.id ??
 const pct = (x: number) => percent(Number((x * 100).toFixed(2)));
 /** A tier's forge as the inventory names it ("Gold Forge"). */
 const forgeWord = (tier: EtchTier) => t(`scoresheets.forge.${tier}`);
+const oddsLike = (tier: EtchTier) => t("scoresheets.oddsLike", { n: tierEtchings(tier).length, etching: example(tier) });
 
 /** The odds, as every paid random reward shows them (the crates' panels): each tier's gem, name, chance, and how many etchings it holds. */
 function Odds() {
@@ -115,7 +116,9 @@ function Odds() {
           <TierGem tier={tier} />
           <span class="fg-odds-name">
             <span class={tier === "transcendent" ? "ss-prism-light" : ""}>{tierName(tier)}</span>
-            <small>{t("scoresheets.oddsLike", { n: tierEtchings(tier).length, etching: example(tier) })}</small>
+            <small data-en-rows={enRows(() => oddsLike(tier))}>
+              <span>{oddsLike(tier)}</span>
+            </small>
           </span>
           <b>{pct(tierChance(tier))}</b>
         </li>

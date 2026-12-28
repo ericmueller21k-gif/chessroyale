@@ -18,7 +18,7 @@
   "ladder.of": "de {n}",
   "ladder.streakOf": "V{n}",
   "ladder.total": "{shown} {n|jugador|jugadores} con rango",
-  "ladder.placementGames": "Juega {n} {n|partida|partidas} más de colocación para entrar en la tabla",
-  "ladder.placementMatches": "Juega {n} {n|partida|partidas} más de colocación para entrar en la tabla",
+  "ladder.placementGames": "{n|Te falta|Te faltan} {n} {n|partida|partidas} de colocación para la tabla",
+  "ladder.placementMatches": "{n|Te falta|Te faltan} {n} {n|partida|partidas} de colocación para la tabla",
   "ladder.signIn": "Entra para estar en la tabla"
 }

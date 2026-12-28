@@ -71,8 +71,10 @@
     column-gap: 4px;
   }
 }
+/* (Its own width: "✓" isn't in our fonts, and the browser's stand-in for it is 9 to 12 px wide, page by page. Dec 28.) */
 .trade-ready {
   flex: none;
+  min-width: 72px;
   padding: 4px 9px;
   border-radius: 999px;
   background: var(--fd-panel-2);

@@ -26,7 +26,7 @@
   "shop.price": "{n} {n|moneda|monedas}",
   "shop.priceWas": "{n} {n|moneda|monedas}, antes {full}",
   "shop.aCrate": "una {crate}",
-  "shop.aKey": "una llave de caja",
+  "shop.aKey": "una llave",
   "shop.theBundle": "el Pack caja + llave",
   "shop.nCrates": "{n} {crate}s",
   "shop.nKeys": "{n} {n|llave|llaves} de caja",

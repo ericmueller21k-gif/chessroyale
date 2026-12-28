@@ -18,7 +18,7 @@
   "ladder.of": "de {n}",
   "ladder.streakOf": "V{n}",
   "ladder.total": "{shown} {n|jogador ranqueado|jogadores ranqueados}",
-  "ladder.placementGames": "Jogue mais {n} {n|partida provisória|partidas provisórias} para entrar na Tabela",
-  "ladder.placementMatches": "Jogue mais {n} {n|partida provisória|partidas provisórias} para entrar na Tabela",
+  "ladder.placementGames": "{n|Falta|Faltam} {n} {n|partida provisória|partidas provisórias} para a Tabela",
+  "ladder.placementMatches": "{n|Falta|Faltam} {n} {n|partida provisória|partidas provisórias} para a Tabela",
   "ladder.signIn": "Entre para aparecer na Tabela"
 }

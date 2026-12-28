@@ -107,7 +107,7 @@
   "results.noMove": "нет хода",
   "results.powerUp": "усиление",
   "results.isBest": "лучший ход",
-  "results.bestIs": "лучший {best}",
+  "results.bestIs": "топ: {best}",
   "results.found": "нашли {n}/{of}",
   "results.previousMove": "Предыдущий ход",
   "results.nextMove": "Следующий ход",

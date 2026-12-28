@@ -44,7 +44,7 @@
   "coins.returnsUsed": "Você já usou suas {n} devoluções de item.",
   "coins.play": "ou umas {n} {n|partida|partidas} jogando",
   "coins.earn": "Jogue e ganhe umas {coins} moedas por hora.",
-  "coins.profileLine": "Total de moedas {coins} · Reembolsável {refundable}",
+  "coins.profileLine": "Moedas {coins} · Reembolsável {refundable}",
   "coins.status.paid": "Pago",
   "coins.status.refunded": "Reembolsado",
   "coins.status.part_refunded": "Reembolso parcial",

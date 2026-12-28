@@ -1,4 +1,4 @@
-import { t, type Key } from "../i18n/index.ts";
+import { asEnglish, t, type Key } from "../i18n/index.ts";
 import { groupWords, packWords, sayWords } from "../say-words.ts";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -22,7 +22,7 @@ import { account, limitedGuest, onAccountChange, saveChatPicks } from "../accoun
 import { useRedrawOn } from "../hooks.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { play } from "../sound.ts";
-import { Fit } from "./Fit.tsx";
+import { Fit, FitWords } from "./Fit.tsx";
 import { Glyph } from "./Glyph.tsx";
 
 /**
@@ -191,7 +191,7 @@ function PickBlock({
             <li key={s.id}>
               <button type="button" class="qp-chip" aria-label={t("profile.chatTakeOut", { what: sayLabel(s) })} onClick={() => onToggle(s.id)}>
                 <span class="qp-chip-text">
-                  <ChatText text={sayWords(s)} />
+                  <FitWords words={sayWords(s)} en={asEnglish(() => sayWords(s))} drawn={<ChatText text={sayWords(s)} />} />
                 </span>
                 <span class="qp-x" aria-hidden="true">
                   ✕

@@ -120,7 +120,7 @@
   "scoresheets.forge.platinum": "Forja de Platino",
   "scoresheets.forge.transcendent": "Forja Trascendente",
   "scoresheets.odds": "Probabilidades",
-  "scoresheets.oddsLike": "{n} {n|grabado|grabados} como {etching}",
+  "scoresheets.oddsLike": "{n} {n|tipo|tipos}: {etching}",
   "scoresheets.needsAccount": "Crea una cuenta gratis para forjar.",
   "scoresheets.off": "La herrería aún no está abierta.",
   "scoresheets.noForgeable": "Para forjar necesitas un objeto legendario, mítico, de jinete o del giro Trascendente.",
