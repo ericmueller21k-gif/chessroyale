@@ -277,7 +277,7 @@ test("the test ladder (Eric, Dec 11: \"bots sit and join ... a button that just 
   await expect.poll(async () => (await snap()).moves.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Win this game (test ladder)" }).click();
-  await expect(page.getByTestId("es-title")).toHaveText("Victory!");
+  await expect(page.getByTestId("es-title")).toHaveText("Victory!", { timeout: 15_000 });
   // The end page shows the rank change as a real win's: RP earned, and the division crossed (Wood V – 70 → Wood IV).
   await expect(page.getByTestId("es-earned-rp")).toContainText("RP EARNED");
   await expect(page.getByTestId("es-who-rp")).toHaveText("Wood IV", { timeout: 15_000 });
@@ -438,7 +438,7 @@ test("resigning, then a flag: Play again queues both again; each game counts", {
   for (const f of footer) f.forEach((v, i) => expect(Math.abs(v - footer[0]![i]!), "the footer and the chat keep their box").toBeLessThanOrEqual(1));
   // Before your 3rd move it's a leave (L1); in placements there are no rank points to take, so it goes on the record.
   await resign(white, "Resign", "It counts as a loss, and resigning this early goes on your record.");
-  await expect(black.getByTestId("es-title")).toHaveText("Victory!");
+  await expect(black.getByTestId("es-title")).toHaveText("Victory!", { timeout: 15_000 });
   await expect(black.getByTestId("es-line")).toHaveText(/ resigned\.$/);
   await expect(white.getByTestId("es-line")).toHaveText("You resigned.");
   for (const p of [white, black]) await expect(p.getByTestId("es-now-rp")).toHaveText("1 of 5 placement games", { timeout: 15_000 });
@@ -505,7 +505,7 @@ test("every change is drawn, even in the same millisecond as the last draw (the 
   await expect(white.locator(".dv-status")).toHaveText("Your move", { timeout: 10_000 });
   for (const p of [white, black]) await p.clock.setFixedTime(await p.evaluate(() => Date.now()));
   await resign(white);
-  await expect(black.getByTestId("es-title")).toHaveText("Victory!");
+  await expect(black.getByTestId("es-title")).toHaveText("Victory!", { timeout: 15_000 });
   await expect(white.getByTestId("es-line")).toHaveText("You resigned.");
   for (const p of [white, black]) await expect(p.getByTestId("es-now-rp")).toHaveText("1 of 5 placement games", { timeout: 15_000 });
 });
@@ -1596,6 +1596,9 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
     await expect(white.getByTestId("es-title")).toHaveText("Defeat");
     await expect(white.getByTestId("es-now-rp")).toHaveText("1 of 5 placement games", { timeout: 15_000 });
     await expect(white.getByTestId("es-quests")).toHaveText("Quests No quests this game.", { timeout: 10_000 });
+    // (The winner's champion gone from the board first, Dec 28: he comes and goes by its top, cut off at its edge, his picture above the window.
+    // Nothing moves while he plays: finisher-1v1.spec.ts.)
+    await expect(white.getByTestId("board-finisher")).toHaveAttribute("data-does", "gone", { timeout: 15_000 });
     await white.waitForTimeout(500);
     const e = await realLayout(white);
     expect(e.scrollX, `${at}, the end page: no scrolling across`).toBeLessThanOrEqual(0);
