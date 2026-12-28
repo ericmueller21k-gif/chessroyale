@@ -60,6 +60,9 @@ import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { PartyClient, SquadsClient } from "./squads.ts";
 import { championFile } from "./champion-load.ts";
+import { isChroma } from "@chessroyale/core";
+import { CHAMPIONS } from "./characters/champions-all.ts";
+import { chromaLook } from "./characters/champion-chromas.ts";
 import { foughtHere } from "./finisher.ts";
 import { sceneGame } from "./xp.ts";
 import { account } from "./account.ts";
@@ -123,6 +126,23 @@ const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(
 
 // ---------------- 1 v 1 ----------------
 
+/** MOCK (the 1 v 1 finisher's video): games made by the engine, each named by where the losing king ends. Black's: edge, corner, middle; White's: low, lowcorner. */
+const FIN_GAMES: Record<string, string> = {
+  edge: "e2e4 c7c5 f1e2 b8c6 g1f3 e7e5 b1c3 g8f6 e2c4 f8e7 d2d3 h7h6 c3d5 f6d5 e4d5 c6d4 f3d4 d8a5 c1d2 a5c7 d4b5 c7b8 e1g1 a7a6 b5a3 b7b6 c4b3 d7d6 f2f4 e5f4 d1f3 b8a7 g1h1 b6b5 d2f4 h6h5 h2h3 e8d8 f4d2 c8g4 f3e3 c5c4 e3a7 a8c8 a1e1 g4d7 b3c4 c8c7 d2a5 f7f5 a7b8 d7c8 b8c7 d8e8 c7e7",
+  corner: "g1f3 b8c6 d2d4 e7e6 e2e4 g8f6 f1d3 d7d6 c2c3 f8e7 e1g1 e8g8 h2h3 a7a5 f1e1 e6e5 b1d2 c8d7 d2f1 f8e8 f1g3 e7f8 c1g5 a5a4 d3c2 a4a3 d4d5 c6a7 g3h5 a3b2 a1b1 a7b5 g5f6 d8b8 b1b2 b8a7 e1e3 g7g6 c2b3 f8h6 f6g5 h6g7 h5f6 g8h8 f6d7 h8g8 d7f6 g8h8 f6e8 a7a3 b2b1 a3a7 c3c4 b5a3 b1c1 a7b8 e8f6 b8c8 f6g4 f7f5 e4f5 c8f5 d1e2 h7h5 g4h6 f5f8 f3h4 g7h6 h4g6 h8g7 g6f8 a8e8 e2h5 e8f8 g5h6 g7h7 h6f8 h7g8 h5g6 g8h8 g6g7",
+  middle: "e2e4 e7e5 g1f3 d8e7 b1c3 g8f6 f1e2 b8c6 d2d4 a7a6 c1g5 e7d6 d4e5 c6e5 f3e5 d6d1 a1d1 h7h6 g5f6 a6a5 e5f7 g7f6 f7h8 b7b6 e2h5 e8d8 h8f7 d8e8 f7h8 e8e7 c3d5 e7d6 d5b6 d6e5 b6a8 e5e4 a8c7 f8b4 e1e2 d7d5 h5f3 e4e5 d1d5 e5f4 g2g3",
+  low: "g1f3 g8f6 c2c4 c7c5 b1c3 b8c6 e2e3 e7e6 d2d4 d7d5 c4d5 f6d5 f1b5 c8d7 b5e2 c5d4 e3d4 f8d6 e2d3 c6b4 d3e4 a8c8 e4d5 b4d5 d1b3 d7c6 c1e3 e8g8 e1g1 d5c3 f1c1 c3d5 h2h4 d6b8 e3g5 f7f6 g5e3 d8d7 a2a4 a7a6 c1e1 d5e3 e1c1 e3f5 b3d1 c6f3 d1d3 f3c6 b2b4 g7g6 c1c5 c6a4 a1a4 d7a4 b4b5 a4a1 c5c1 c8c1 d3f1 c1f1",
+  lowcorner: "d2d4 d7d5 g1f3 g8f6 b1c3 c8f5 a2a3 e7e6 c1f4 c7c6 e2e3 d8b6 a1b1 b8d7 f1e2 f6h5 e1g1 h5f4 f3h4 f4e2 g1h1 e2d4 f2f4 f5c2 d1d4 c2b1 d4d1 b1e4 b2b4 f8e7 h4f3 e4g6 h2h3 e8g8 b4b5 f8c8 e3e4 g6h5 g2g4 c6b5 c3d5 e6d5 e4d5 h5g6 g4g5 c8c3 f3d2 b6d6 h1g2 d6d5 d1f3 d5d2 f3f2 d2d5 g2h2 c3a3 h3h4 a3d3 f2g1 a7a5 g1h1 a5a4 f1c1 d5a2 c1c2 a2c2 h1g2 c2c4 g2g3 d3d2 h2h1 c4c1 g3e1 c1e1",
+};
+const FIN = (() => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("finisher")) return null;
+  const c = CHAMPIONS[(q.get("who") ?? "ninja") as keyof typeof CHAMPIONS] ?? CHAMPIONS.ninja;
+  const colors = q.get("colors") === "secondary" ? "secondary" : "primary";
+  const chroma = q.get("chroma");
+  return { who: { c, look: isChroma(chroma) ? chromaLook(chroma, colors) : colors === "secondary" ? "black" : undefined }, game: q.get("king"), by: q.get("end") ?? "checkmate", wait: q.has("hold") };
+})();
+
 type DuelStep = "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect";
 
 /**
@@ -147,6 +167,19 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const etch = step === "etch" || step === "etchLive";
   const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: etch ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
   const them: DuelSide = { uid: null, name: "Knightowl", look: etch ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
+  const fin = (step === "win" || step === "loss") && !move ? FIN : null;
+  const finMoves = fin ? (FIN_GAMES[fin.game ?? (step === "win" ? "edge" : "low")] ?? FIN_GAMES.edge!).split(" ") : [];
+  const mated = fin?.by === "checkmate";
+  const finBorn = Date.now();
+  // (MOCK: 0, in play; 1, your mating move on its way to the server; 2, over. `&hold` waits for the camera's "go".)
+  let act = fin ? 0 : 2;
+  let ran = 0;
+  if (fin) {
+    const next = (n: number) => ((act = n), (ran ||= Date.now() - finBorn), listeners.forEach((l) => l()));
+    const go = () => (step === "win" && mated ? (setTimeout(() => next(1), 1000), setTimeout(() => next(2), 1090)) : setTimeout(() => next(2), 1000));
+    if (fin.wait) addEventListener("go", go, { once: true });
+    else setTimeout(go, 800);
+  }
   const over = step === "win" || step === "loss";
   const reconnect = step === "reconnect";
   // (The scoresheets' scene: 3 plies, then all 7 once its listeners hear, so both captures are new to the screen and pop.)
@@ -155,7 +188,8 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   // (Live, for the frame budget: the captures 2 s in, the pops then playing out as in a game.)
   if (etch) setTimeout(() => ((played = ETCH_GAME.length), listeners.forEach((l) => l())), step === "etchLive" ? 2000 : 300);
   const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
-  const moves = () => etchMoves() ?? (over ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
+  const finPlayed = () => (act === 2 && mated ? finMoves : finMoves.slice(0, -1));
+  const moves = () => (fin ? finPlayed() : etchMoves()) ?? (over ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect ? UCI.slice(0, 4) : []);
   const sans = () => (etch ? ETCH_SAN.slice(0, played) : over ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
@@ -169,6 +203,8 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   };
   const born = Date.now();
   const snapshot = (): DuelSnapshot => {
+    const over = (step === "win" || step === "loss") && act === 2;
+    const inPlay = !!fin && !over;
     const now = Date.now();
     // (The vote's result: closed, the countdown not begun. The countdown: 5, 4, 3, 2, 1 over and over from the scene's opening, each
     // second's number popping in as in the game: a still taken a set time after the page opens catches the same number.)
@@ -178,7 +214,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       code: "SCENE",
       bot: false,
       you: "w",
-      phase: over ? "over" : etch || reconnect ? "play" : "overlay",
+      phase: over ? "over" : etch || reconnect || inPlay ? "play" : "overlay",
       players: { w: you, b: them },
       versusAt: now - 30_000,
       voteAt: now - 20_000,
@@ -187,19 +223,21 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       control: "blitz",
       clock: { baseSeconds: 180, incrementSeconds: 2 },
       startsAt,
-      fen: fenAfter(reconnect ? [...moves(), UCI[4]!] : moves()),
+      ...(fin ? { finisher: fin.who } : {}),
+      fen: fenAfter(act === 1 ? finMoves : reconnect ? [...moves(), UCI[4]!] : moves()),
       moves: moves(),
       sans: sans(),
-      lastMove: reconnect ? UCI[4]! : (moves().at(-1) ?? null),
-      clocks: { w: over ? 142_000 : reconnect ? 151_000 : 180_000, b: over ? 151_000 : reconnect ? 162_000 : 180_000 },
-      turnAt: reconnect ? born - 4_000 : now,
-      running: reconnect,
+      lastMove: act === 1 ? finMoves.at(-1)! : reconnect ? UCI[4]! : (moves().at(-1) ?? null),
+      clocks: fin ? { w: 42_000 - (step === "win" ? ran : 0), b: 51_000 - (step === "win" ? 0 : ran) } : { w: over ? 142_000 : reconnect ? 151_000 : 180_000, b: over ? 151_000 : reconnect ? 162_000 : 180_000 },
+      turnAt: reconnect ? born - 4_000 : inPlay ? finBorn : now,
+      running: reconnect || (inPlay && act === 0),
       firstMoveBy: null,
       drawOffer: null,
       canOffer: { w: reconnect, b: reconnect },
       connected: { w: true, b: true },
+      ...(act === 1 ? { pending: { move: finMoves.at(-1)!, at: now } } : {}),
       ...(reconnect ? { pending: { move: UCI[4]!, at: born - 3_000 }, reconnecting: true } : {}),
-      end: over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
+      end: over && fin ? { result: step === "win" ? "1-0" : "0-1", reason: fin.by as "checkmate", by: mated ? null : step === "win" ? "b" : "w", at: now } : over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
       outcome: over
         ? {
             change: move?.unranked ? null : { before: you.rank, after, points: move ? move.points : step === "win" ? 18 : -16, placed: false },

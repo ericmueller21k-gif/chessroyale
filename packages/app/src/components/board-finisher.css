@@ -1,0 +1,43 @@
+/* MOCK (BoardFinisher.tsx): exactly the board's squares, over its pieces, cut off at its edges. It takes no tap. */
+.board-finisher {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--board-size, 100%);
+  aspect-ratio: 1;
+  z-index: 12;
+  overflow: hidden;
+  pointer-events: none;
+}
+.board-finisher > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bf-king {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+}
+.bf-king.hb-pieces piece {
+  width: 100%;
+  height: 100%;
+}
+.bf-him {
+  position: absolute;
+  visibility: hidden;
+  image-rendering: pixelated;
+}
+.bf-dust rect {
+  fill: #cdbfa4;
+  stroke: #6d5f47;
+  stroke-width: 1px;
+}
+/* The board's own king is hidden while the layer draws him. */
+.board-wrap:has(> .board-finisher.lost-w) .hb-board piece.king.white,
+.board-wrap:has(> .board-finisher.lost-b) .hb-board piece.king.black {
+  opacity: 0;
+}

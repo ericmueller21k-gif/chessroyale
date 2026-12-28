@@ -71,6 +71,8 @@ export interface DuelSide {
 
 /** Everything a 1 v 1 screen draws, in this device's time. */
 export interface DuelSnapshot {
+  /** MOCK (the 1 v 1 finisher's video): the winner's champion and his look. */
+  finisher?: import("./components/BoardFinisher.tsx").FinisherWho;
   /** The game's code (null: the bot game). */
   code: string | null;
   bot: boolean;
