@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 28, ~23:00Z.** Languages (#1879): fixed head 68ffdcb4, full run going. Its two changed entries in `e2e/languages-places.spec.ts` (a guard's
+screens: the test page stops drawing the map in Chess Town and the dungeon before it measures the words): Eric's OK, "it sounds like it's fine, right?"
+after it was made clear nothing freezes in the game. Asked the helper to show the guard still catches a fault on both. Merge when green, then ask Eric
+to look at fitted words on his iPhone.
+
+
 **Dec 28, ~22:28Z.** #1882 merged (main 8c0c7f80): the Last Stand test's fix, tests and docs only; `last-stand-gutter.patch.md` is done. Bramble's
 helper started the finish (the "never cut off" test first). Languages (#1879) still being fixed by its helper. Open question to Eric: the 1 v 1
 "Meet in the middle" result, 2.5 s when the votes differ.
