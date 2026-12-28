@@ -229,6 +229,11 @@ test("Bramble's catch: the net, the lump, the wild bear eating your knight, hims
   // (His move's row comes in with his move, however soon he had it: 2026-12-28-held-move.md.)
   expect(rec.slice(net, calm).some((s) => s.early), "his move isn't in the list while he hunts").toBe(false);
   await expect(page.locator(".mv-list > .mv-row").last()).toHaveClass(/mv-boss/);
+  // (With reduced motion a new row is just there, for every boss.)
+  const fade = () => page.locator(".mv-list > .mv-new").last().evaluate((e) => getComputedStyle(e).animationName);
+  expect(await fade()).toBe("mv-in");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await fade()).toBe("none");
   const history = await page.evaluate(() => (window as any).match.phase.board.history as string[]);
   expect(history, "your move, then his").toHaveLength(2);
   expect(errors).toEqual([]);

@@ -235,6 +235,23 @@ describe("his honeycomb: laying it", () => {
     return { topMoves: async (fen, n) => ranked(fen).slice(0, n), topMovesAt: async (fen, n, _k, only) => ranked(fen, only).slice(0, n), scoreMoves: async (fen, m) => ranked(fen, m) };
   };
 
+  it("a kept battle resumed in his sweep: it plays again, so his move waits for it again", async () => {
+    const { r } = battle({ test: "honeycomb" });
+    await crowd(r);
+    r.applyBossMove(anyMove(r));
+    await crowd(r);
+    expect(r.bossMoveMoment(anyMove(r), "dark")).toBe(COMB_MS);
+    const back = MatchRunner.restore(structuredClone(r.snapshot()), { settings: r.settings, rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING] });
+    const holds: number[] = [];
+    await back.playBoss(fakeEngine(), async (ms) => void holds.push(ms));
+    expect(holds).toEqual([COMB_MS]);
+    expect(his(back).comb!.color).toBe("dark");
+    // (His next move, the comb lying: no sweep, no wait.)
+    await crowd(back);
+    await back.playBoss(fakeEngine(), async (ms) => void holds.push(ms));
+    expect(holds).toHaveLength(1);
+  });
+
   it("the color more of your moves land on, unless your best move off it costs too much; then the other; no engine: he waits", async () => {
     // (Knights on c3 and f3, pawns on e4 and d4: more of White's moves land on dark cells or light ones, counted here.)
     const fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 0 4";

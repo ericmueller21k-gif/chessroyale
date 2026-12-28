@@ -143,7 +143,7 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
 
 /**
  * Animations whose drawing lies over the board on a computer, left out of a boss's SIDE_REACH (his room is his rest's): Chandy's level
- * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself; Santa's pose at the reins (Dec 18), Bramble's jar spilled as he's beaten (Dec 28), drawn only in his sleigh on the board. Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
+ * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself; Santa's pose at the reins (Dec 18), drawn only in his sleigh on the board; Bramble's jar spilled as he's beaten (Dec 28). Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
  * whole in the window.
  */
 export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/, santa: /^drive$/, bramble: /^defeat$/ };

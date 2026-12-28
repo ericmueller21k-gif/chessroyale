@@ -337,7 +337,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   { id: "santa", name: "Santa", icon: "🎅", kit: "Santa", offset: 0, powers: { passive: "naughtynice", ultimate: "sleighride" }, dungeon: true, unlock: "dungeon" },
   // Bramble, a honey bear with a jar and a bubble wand (Eric, Dec 27; his rules: bosses/bramble.ts; docs/decisions/2026-12-27-bramble-rules.md):
   // Honey bubbles, one a minute of battle time, that pop or now and then land as his piece; and the Honeycomb, from the rage meter: a
-  // trap on every other square of b2 to g7 that seals and eats the first piece of yours to move onto it. No kit yet, so nobody meets him.
+  // trap on every other square of b2 to g7 that seals and eats the first piece of yours to move onto it. Admins first (BOSS_ADMIN_FIRST).
   { id: "bramble", name: "Bramble", icon: "🐻", kit: "Bramble", offset: -250, powers: { passive: "honey", ultimate: "honeycomb" } },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
   { id: "archer", name: "The Bone Archer", icon: "💀", kit: null, offset: 0, powers: null },

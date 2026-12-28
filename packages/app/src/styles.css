@@ -29743,7 +29743,7 @@ body.mo-on .mm-scrim {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mv-row {
+  .mv-row.mv-new {
     animation: none;
   }
 }

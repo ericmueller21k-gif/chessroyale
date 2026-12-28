@@ -2053,7 +2053,8 @@ export class MatchRunner {
     const line = crease ? await creasePick(this.opts.engines.length ? this.opts.engines : [engine], applyMove(fen, move), crease).catch(() => null) : null;
     const gust = storm ? await stormAnswer(this.opts.engines.length ? this.opts.engines : [engine], applyMove(fen, move), storm).catch(() => "") : null;
     // (A moment that plays with his move known, before it shows: a taught capture's lock, Chandy's. Solo shows it and waits; the sims don't.)
-    const holdMs = this.bossMoveMoment(move, end.hoops);
+    // (A kept battle resumed in Bramble's sweep: his comb is laid already, and it plays again, so his move waits for it again.)
+    const holdMs = this.bossMoveMoment(move, end.hoops) || (brambleBattle.sweeping(this.battle) ? powerMomentMs([{ kind: "comb" }]) : 0);
     if (holdMs && beforeShow) await beforeShow(holdMs);
     // (Staggered only by a real Strike (staggerNext): Sleepy Bosses' weaker moves are no Strike of his, so the God King never claims one;
     // the review of #1318, m3.)

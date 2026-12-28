@@ -371,6 +371,8 @@ export const brambleBattle = {
     setHim(b, { comb }, [{ kind: "comb", turn: p.turn, squares: combCells(comb) }]);
     return BRAMBLE_FX.comb;
   },
+  /** Whether his comb was laid this very turn, his move still to come. */
+  sweeping: (b: Battle): boolean => !!b.state.boss?.powers?.events.some((e) => e.kind === "comb" && e.turn === b.state.boss!.powers!.turn),
 
   /**
    * As the crowd's turn begins, every boss's marks on the board (`allowed`: the moves it may play): the comb dries up when none of them

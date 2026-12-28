@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_ROSTER, TOWER_BANTER_PACE, towerPool } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ADMIN_FIRST, BOSS_ROSTER, TOWER_BANTER_PACE, towerPool } from "@chessroyale/core";
 import { CLERK_LINES, TOWER_BANTER } from "../src/characters/tower-banter.ts";
 import { pagesOf, rowsOf } from "../src/tower-banter.ts";
 
 /**
  * The tower's bosses who share floors: the playable ones (towerPool), but a boss of his own floors (the Stranger: alone on 10, 30 and 50,
- * never beside another, so never in banter). The Hidden Boss is never among them.
+ * never beside another, so never in banter); and the ones for admins first, who join them once open (Dec 28: written before that day). The
+ * Hidden Boss is never among them.
  */
-const pool = towerPool().filter((id) => !Object.values(BATTLE_TOWER.bossFloors).includes(id));
+const pool = [...new Set([...towerPool(), ...BOSS_ADMIN_FIRST])].filter((id) => !Object.values(BATTLE_TOWER.bossFloors).includes(id));
 /** The Hidden Boss's name, read from the roster (never written here). */
 const hidden = BOSS_ROSTER.find((b) => b.id === "recluse")!.name.toLowerCase();
 
 describe("tower banter", () => {
-  it("covers only the tower's playable bosses, never the Hidden Boss", () => {
-    expect(pool.length).toBeGreaterThan(1);
+  it("covers the tower's bosses and those for admins first, never the Hidden Boss", () => {
+    expect(pool).toEqual(expect.arrayContaining(["gingerbread", ...BOSS_ADMIN_FIRST]));
     expect(pool).not.toContain("recluse");
   });
 
