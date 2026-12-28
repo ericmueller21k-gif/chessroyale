@@ -1365,3 +1365,11 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     the song so he can say if it's another part. His plan asked for it at 30 to 40% under the lead.
   - Up 7 to 10 dB, the quiet places most: its hits are now 3 to 5 dB under the lead's and the kick's in the full parts.
     No other part's level or notes changed. The piano and chip versions get it too if rendered again.
+- **The sparkle in from 0:53 (Dec 28).** It was the right sound. Eric: first "about the 50 to 51 second mark ... keeps
+  playing just like you're adding more", then "closer to like ... the 53 or 54 second mark. I actually like how it starts
+  out just sort of plain and then it just sort of like comes in. It sounds way cooler that way." And of 0:25: "make that
+  one much quieter like the original, but just for that one ... I think it doesn't need to be in that part."
+  - The bridge's beat runs plain for three bars (0:48.75), the sparkle enters on its fourth (0:53.25) and carries on
+    into what was there. At 0:25 to 0:37 it is back at the first version's level. Only the sparkle's track changed.
+  - He wondered about a longer plain stretch ("Even if that beat could be like extend. Yeah, I don't know"): not done.
+  - **Worth reusing:** a groove heard bare first, then a bright 16th line dropped in over it.

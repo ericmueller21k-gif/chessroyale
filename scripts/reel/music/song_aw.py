@@ -166,8 +166,8 @@ def render(only=None, voice="reed") -> np.ndarray:
         r = dice.uniform(-1, 1, k // hold + 2)
         return np.repeat(r[1:] - hp * r[:-1], hold)[:k]
 
-    def hand(vol, spread=0.05):
-        return vol * (1 + spread * feel.uniform(-1, 1))
+    def hand(vol, spread=0.05, dice=feel):
+        return vol * (1 + spread * dice.uniform(-1, 1))
 
     kicks = []  # when the kick falls, for the others to make room
 
@@ -400,7 +400,7 @@ def render(only=None, voice="reed") -> np.ndarray:
         x.put("trill", b, note(("fl", m, d), lambda: x.tone(m, d * 0.8, [1, 0.3, 0.12, 0.04], 1.0, scoop=0.3, scoop_s=0.01, attack=0.008, release=0.02)) * 0.11 * vol, 0.2)
         mallet(b, d, m + 12, 1, 0.28 * vol, bus="trill", pan=-0.2, long=0.12)
 
-    def spark(bar, name, vol=1.0, up=0, thin=False):
+    def spark(bar, name, vol=1.0, up=0, thin=False, dice=feel):
         """Patch 5, the sparkle: 16ths with holes in them, a filtered square with a bell on it, side to side."""
         pcs = {(n(c + "4") + up) % 12 for c in GRID[name][1].split()}
         steps = [m for m in range(72, 90) if m % 12 in pcs]
@@ -415,7 +415,7 @@ def render(only=None, voice="reed") -> np.ndarray:
                 ph = tau * x.hz(m) * t
                 w = np.sin(ph) + 0.33 * np.sin(3 * ph) + 0.1 * np.sin(5 * ph) + 0.4 * np.sin(2 * ph) * np.exp(-t / 0.02)
                 return w * np.minimum(1, t / 0.002) * np.exp(-t / 0.045) * shut(t)
-            x.put("spark", bar0(bar) + i / 4, note(("spark", m), make) * hand(0.05 * vol * (1.2 if i % 4 == 2 else 0.85)), 0.6 * np.sin(0.85 * i + bar))
+            x.put("spark", bar0(bar) + i / 4, note(("spark", m), make) * hand(0.05 * vol * (1.2 if i % 4 == 2 else 0.85), dice=dice), 0.6 * np.sin(0.85 * i + bar))
 
     def pad(bar, name, vol=1.0, up=0, start=0, length=4):
         for j, c in enumerate(GRID[name][0].split()):
@@ -535,7 +535,7 @@ def render(only=None, voice="reed") -> np.ndarray:
     crash(bar0(9), 0.8)
     circle(9, [(TUNE, reed, 1.0, lead())], last="A7b9", split=True)
     crash(bar0(17), 0.7)
-    circle(17, [(TUNE_HIGH, reed, 1.0, lead()), (UNDER_HIGH, reed, 0.5, second)], sparks=1.0, shaker=0.8, claps=0.5)
+    circle(17, [(TUNE_HIGH, reed, 1.0, lead()), (UNDER_HIGH, reed, 0.5, second)], sparks=0.4, shaker=0.8, claps=0.5)
 
     # The riff, answered (bars 25-32).
     drop(25, vol=0.85)
@@ -550,14 +550,15 @@ def render(only=None, voice="reed") -> np.ndarray:
         else:
             kit(bar, BREAK[(bar + 1) % 2], ("....X..-.-..X..-", "....X..-....X-..")[(bar + 1) % 2], TIGHT, 0.95, hats)
 
+    added = np.random.default_rng(34)
     for bar, figure, name in zip(range(33, 41), (D_1, D_2, G_1, G_2, F_1, E_1, D_2, G_2), ("Dm9", "Dm9", "G13", "G13", "Fmaj9", "Em7", "Dm9", "G13")):
         pocket(bar)
         slap(bar, figure)
         for at in (0.5, 1.5, 3.0):
             if bar >= 37 or at != 1.5:
                 chop(bar0(bar) + at, name, 1.7 if bar >= 37 else 1.3, 0.12 if at < 3 else 0.2)
-        if bar >= 39:
-            spark(bar, name, 1.1, thin=True)
+        if bar >= 36:  # (from 0:53, Eric's mark, after the beat alone; the bars added for him have their own dice, so no other part moves)
+            spark(bar, name, 1.1, thin=True, dice=feel if bar >= 39 else added)
 
     def climb(first, chords, upper, lower, last_bass):
         """Four bars up: the guitar and brass a step a bar, the bass in 8ths then 16ths, a roll of 16ths swelling
