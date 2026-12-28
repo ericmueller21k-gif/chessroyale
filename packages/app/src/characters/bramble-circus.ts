@@ -263,12 +263,16 @@ interface Dress {
   foot?: boolean;
   /** Where he and the wheel have rolled to, `t` of the way through. */
   roll?: (t: number) => number;
+  /** He keeps his balance: how many times in the animation the wheel rocks back and forth under him, his feet going with the pedals. */
+  rock?: number;
 }
+/** How far the wheel rocks each way, px (16 degrees of a turn). */
+const ROCK = 5;
 /**
  * One of his animations as it is, dressed: each drawing's own pose, on the wheel; the wheel goes against his lean; the hat, the pom-pom and
  * the collar are thrown by a spring from how his head moved since the frame before, so nobody draws them.
  */
-export function dress(anim: Anim, { foot = false, roll }: Dress = {}): Anim {
+export function dress(anim: Anim, { foot = false, roll, rock = 0 }: Dress = {}): Anim {
   let [angle, speed, flap] = [0, 0, 0];
   let last: Pt | null = null;
   const total = anim.frames.reduce((t, f) => t + f.ms, 0);
@@ -292,7 +296,7 @@ export function dress(anim: Anim, { foot = false, roll }: Dress = {}): Anim {
       if (foot) return { ...f, layers: footLayers({ ...pose, ...thrown }).map((l) => ({ ...l, x: l.x + ATTACK_REACH })) };
       if (pose.sat) fell++;
       const go = roll?.(t) ?? 0;
-      const along = pose.sat ? Math.min(9, 4 + fell) : go - (pose.lean ?? 0) * 0.25;
+      const along = pose.sat ? Math.min(9, 4 + fell) : go - (pose.lean ?? 0) * 0.25 + ROCK * Math.sin(2 * Math.PI * rock * t);
       const layers = ridingLayers({ ...pose, ...thrown, dx: (pose.dx ?? 0) + go, air: Math.min(HOP, pose.air ?? 0), along });
       return { ...f, layers: [...layers, ...f.layers.filter((l) => l.part.startsWith("swoosh"))], ...(f.specks ? { specks: f.specks.map(low) } : {}) };
     });
@@ -309,13 +313,13 @@ const low = ([x, y, k]: Speck): Speck => ("tTz".includes(k) ? [x, y + WHEEL.rise
  */
 const KEYS: readonly { ms: number; pose: CircusPose }[] = [
   { ms: 420, pose: {} },
-  { ms: 380, pose: { lean: 3, breath: 1, along: 1, pom: -10, sway: 0.4 } },
-  { ms: 340, pose: { lean: -3, along: -2, dx: -1, hatTip: 2, pom: 10, collar: 2, sway: -0.4, wand: [0, -1] } },
-  { ms: 300, pose: { lean: 5, along: 3, dx: 1, tilt: -3, hatTip: -4, pom: -20, collar: -4, sway: 0.8, eyes: "wide", jar: [0, 2], wand: [-1, 1] } },
-  { ms: 260, pose: { lean: -11, along: -5, dx: 0, tilt: 9, hatTip: 8, pom: 35, collar: 8, flap: 3, sway: -1.2, eyes: "wide", jaw: 12, jar: [-1, -5], wand: [2, -4], deg: -104, earF: 2, slosh: 2 } },
-  { ms: 260, pose: { lean: 12, along: 5, dx: 1, tilt: -9, hatTip: -10, pom: -40, collar: -10, flap: 4, sway: 1.4, eyes: "wide", jaw: 12, jar: [-2, 5], wand: [-2, 4], deg: -122, earF: 2, slosh: 1 } },
-  { ms: 240, pose: { lean: -5, along: -2, tilt: 3, hatTip: 6, pom: 25, collar: 4, flap: 2, sway: -0.8, eyes: "shut", jar: [0, -2], wand: [1, -1], deg: -114, slosh: 1 } },
-  { ms: 240, pose: { lean: 3, along: 1, tilt: 0, hatTip: -4, pom: -15, collar: -2, flap: 1, sway: 0.4, eyes: "half" } },
+  { ms: 380, pose: { lean: 3, breath: 1, along: 2, pom: -10, sway: 0.4 } },
+  { ms: 340, pose: { lean: -3, along: -4, dx: -1, hatTip: 2, pom: 10, collar: 2, sway: -0.4, wand: [0, -1] } },
+  { ms: 300, pose: { lean: 5, along: 5, dx: 1, tilt: -3, hatTip: -4, pom: -20, collar: -4, sway: 0.8, eyes: "wide", jar: [0, 2], wand: [-1, 1] } },
+  { ms: 260, pose: { lean: -11, along: -7, dx: 0, tilt: 9, hatTip: 8, pom: 35, collar: 8, flap: 3, sway: -1.2, eyes: "wide", jaw: 12, jar: [-1, -5], wand: [2, -4], deg: -104, earF: 2, slosh: 2 } },
+  { ms: 260, pose: { lean: 12, along: 9, dx: 1, tilt: -9, hatTip: -10, pom: -40, collar: -10, flap: 4, sway: 1.4, eyes: "wide", jaw: 12, jar: [-2, 5], wand: [-2, 4], deg: -122, earF: 2, slosh: 1 } },
+  { ms: 240, pose: { lean: -5, along: -4, tilt: 3, hatTip: 6, pom: 25, collar: 4, flap: 2, sway: -0.8, eyes: "shut", jar: [0, -2], wand: [1, -1], deg: -114, slosh: 1 } },
+  { ms: 240, pose: { lean: 3, along: 2, tilt: 0, hatTip: -4, pom: -15, collar: -2, flap: 1, sway: 0.4, eyes: "half" } },
   { ms: 520, pose: { lean: -2, breath: 2, tilt: 6, hatTip: 2, pom: 5, eyes: "joy" } },
   { ms: 420, pose: { lean: -1, breath: 1, tilt: 3, eyes: "joy" } },
 ];
@@ -343,6 +347,8 @@ const wobble = lazyAnim((): Anim => {
 
 /** Beside the board he rides: his present animations, dressed, none redrawn. */
 const HOW: Readonly<Record<string, Dress>> = {
+  idle: { rock: 7 },
+  thinking: { rock: 2 },
   move: { roll: (t) => -7 * Math.sin(Math.PI * Math.min(1, t * 1.15)) },
   victory: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
   victoryLoop: { roll: (t) => 5 * Math.sin(2 * Math.PI * t) },
