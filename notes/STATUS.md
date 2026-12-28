@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~21:15Z.** **#1881 (1 v 1 times) MERGED** (039d0caf; 2,270 clean), deploy and main run watched. Eric on Bramble: "just needs more character": party hat, ruffled clown collar, on a unicycle or a beach ball; his story: he escaped the circus with Babur. Mockup helper on `notes/briefs/bramble-circus-looks.md` (branch claude/bramble-circus, stills/bramble-circus). He picks, then the animations.
+
 - **Dec 28 ~20:43Z.** Main 6132e7f8's full run clean (2,270). **#1881 (1 v 1 times) OPEN**, full run on 5ba47c21; quick read (session_01JuCWRvuMyZw3m2p7PTXNsX) found nothing blocking, its three small points are in. Merge on green, then live check. **#1879:** false green explained: the helper's container draws letters without hinting and has extra fonts, GitHub's image doesn't; the guard must be run with GitHub's letters (hinting on, extra fonts hidden). Fixing.
 
 - **Dec 28 ~20:25Z.** **#1880 LIVE** (6132e7f8; measured on the live site: 50 px button); told Eric; main's full run going. **#1879 (languages) RED**: about 20 languages guard tests over shards 2, 3, 15, 16 (texts too long; Chess Town and the dungeon's floor never held still for 15 s, cause unread). The helper's own 86/86 was a false green: it must find out why first, then fix all and push once. Its head then needs a new full run.
