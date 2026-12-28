@@ -85,7 +85,8 @@ async function threeFar(page: Page) {
 
 test("name tags show only near you by default: a far figure has none, a near one has one, yours is always there; Everyone shows them all as before; the setting is in Town settings under Chat and survives a reload", async ({ page }) => {
   test.setTimeout(120_000);
-  await open(page);
+  // (Its own town, `?townroom=`: no other test's player stands or walks in its picture.)
+  await open(page, `&crowd=50&townroom=tags${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
   // The sheet: "Names" under Chat, two choices, "Near you" picked, and its line.
   await page.getByRole("button", { name: "Town settings" }).click();
   const names = sheet(page).getByRole("radiogroup", { name: "Names" });
@@ -109,8 +110,18 @@ test("name tags show only near you by default: a far figure has none, a near one
   expect(BOTS[botIndex(side)]!.boss, `${side} is a boss's sidekick`).toBeTruthy();
   await called(page, side);
   await expect.poll(async () => (await read(page)).bots[botIndex(side)]!.moving, { timeout: 15_000 }).toBe(false);
-  await page.waitForTimeout(600);
-  const near = await read(page);
+  // (Whoever was already walking walks on to the end: read until the tags stay where they are. One walked out of the picture between
+  // the two readings below, its tag with it: run 51320656772.)
+  let near = await read(page);
+  const places = () => near.tags.map((t) => `${t.text} ${Math.round(t.x)},${Math.round(t.y)}`).join("|");
+  await expect
+    .poll(async () => {
+      const was = places();
+      await page.waitForTimeout(600);
+      near = await read(page);
+      return places() === was;
+    }, { timeout: 30_000 })
+    .toBe(true);
   const youTag = near.tags.find((t) => t.kind === "you");
   expect(youTag, "your own tag").toBeTruthy();
   expect(youTag!.alpha).toBe(1);
