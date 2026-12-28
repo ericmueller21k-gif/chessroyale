@@ -16,7 +16,7 @@ import { BRAMBLE, BRAMBLE_PALETTE, BRAMBLE_PARTS, GROUND, NECK, OX, OY, bearLaye
 import { lazyAnim, lazyTable, onUse, type Anim, type Character, type Frame, type Layer, type Speck } from "./sprite.ts";
 
 /** How much farther right than in his own frame he's drawn: on all fours he's longer. */
-const MORE = 26;
+export const MORE = 26;
 const W = OX + MORE + 120;
 const H = OY + GROUND + 6;
 
@@ -48,7 +48,7 @@ const PIVOT: Pt = [62, 52];
 /** His shoulder, his hip and where his neck leaves his chest. */
 const SHOULDER: Pt = [40, 50];
 const HIP: Pt = [84, 52];
-const NAPE: Pt = [30, 42];
+export const NAPE: Pt = [30, 42];
 const CALM = onUse(() => furry([[33, 31], [43, 27], [54, 29], [65, 33], [77, 32], [88, 36], [95, 45], [96, 57], [90, 66], [78, 68], [64, 69], [50, 70], [38, 68], [28, 60], [25, 49], [27, 38]], 3.6, 1.7));
 const WILD = onUse(() => furry([[31, 24], [43, 17], [55, 22], [65, 31], [77, 31], [88, 35], [95, 45], [96, 57], [90, 66], [78, 66], [64, 67], [50, 71], [36, 71], [23, 62], [20, 47], [23, 33]], 4.4, 3));
 /** The fur standing up along his back: each spike's foot, and its tip. */
@@ -145,6 +145,12 @@ const mouthOf = (q: Required<WildPose>): Pt => {
   return [x + n[0] - NAPE[0] + q.head[0] + q.dx, y + n[1] - NAPE[1] + q.head[1] - q.up];
 };
 
+/** How each drawing of him here is posed (for what he wears): `up`, on his hind legs, or his head and neck on all fours. */
+export type WildAt = { up: BearPose } | { head: Pt; tilt: number; pitch: number; neck: Pt; wild: boolean };
+const drawnAt = new WeakMap<readonly Layer[], WildAt>();
+export const wildAt = (layers: readonly Layer[]): WildAt | undefined => drawnAt.get(layers);
+const note = (layers: Layer[], at: WildAt): Layer[] => { drawnAt.set(layers, at); return layers; };
+
 /** The layers of him on all fours, back to front. */
 export function wildLayers(pose: WildPose = {}): Layer[] {
   const q = { ...REST, ...pose };
@@ -171,17 +177,20 @@ export function wildLayers(pose: WildPose = {}): Layer[] {
   }));
   layers.push(leg4(false, true, hip, step(q.nearH), is), leg4(true, true, sh, step(q.nearF), is));
   const [dx, dy] = [nape[0] - NAPE[0] + q.head[0], nape[1] - NAPE[1] + q.head[1]];
+  const nx = MORE + Math.round(q.dx);
+  let at: WildAt = { head: [dx + nx, dy], tilt, pitch, neck: [nape[0] - NAPE[0] + nx, nape[1] - NAPE[1]], wild: true };
   if (is) layers.push(wildHead(tilt, jaw, Math.round(q.drool), dx, dy));
   else {
     // (His own head, low in front of him.)
     const [hx, hy] = [dx + NAPE[0] - NECK[0] + 1, dy + NAPE[1] - NECK[1] + 4];
     const eyes = q.eyes === "blank" ? "open" : q.eyes;
+    at = { ...at, head: [hx + nx, hy], wild: false };
     layers.push(ear(false, tilt, 0, hx, hy), head(tilt, jaw, 0, eyes, "smile", hx, hy), ear(true, tilt, 0, hx, hy));
   }
-  return layers.map((l) => ({ ...l, x: l.x + MORE + Math.round(q.dx) }));
+  return note(layers.map((l) => ({ ...l, x: l.x + nx })), at);
 }
 /** Him on his hind legs, as his own pose, in this frame. */
-const standing = (pose: BearPose): Layer[] => bearLayers({ dropped: true, ...pose }).map((l) => ({ ...l, x: l.x + MORE }));
+const standing = (pose: BearPose): Layer[] => note(bearLayers({ dropped: true, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), { up: { dropped: true, ...pose } });
 
 const moved = (s: readonly Speck[], dx = 0): Speck[] => s.map(([x, y, k]): Speck => [x + MORE + dx, y, k]).filter(([x, y]) => x > 1 && y > 1 && x < W - 2 && y < H - 2);
 const dust = (n: number, i: number, dx = 0) => moved(dustAt(n)(i), dx);
@@ -314,7 +323,7 @@ const settle = lazyAnim((): Anim => {
   const f = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: standing(pose), ...more });
   /** The wand's paw up at his mouth. */
   const PAW: BearPose = { wand: [2, -8], jar: [6, 2], tilt: -6 };
-  const held = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: bearLayers({ film: false, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), ...more });
+  const held = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: note(bearLayers({ film: false, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), { up: { film: false, ...pose } }), ...more });
   return {
     loop: false,
     frames: [

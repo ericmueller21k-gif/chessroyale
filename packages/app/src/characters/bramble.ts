@@ -908,11 +908,11 @@ export const BRAMBLE: Character = {
 // ---- His attack on a king (the ten shared beats, KING_ATTACK): he drops in beside the king and beats him with the sticky wand.
 
 /** The king is 1.8 squares of 36 px to our left: the frame is this much wider on that side. */
-const ATTACK_REACH = 18;
+export const ATTACK_REACH = 18;
 const AW = W + ATTACK_REACH;
 const fa = (f: Frame): Frame => moved(f, ATTACK_REACH, 0, AW, H);
 const landing = (r: number): Speck[] => shadow(r).map(([x, y, k]): Speck => [x + ATTACK_REACH, y, k]);
-const one = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => fa({ ms, layers: bearLayers(pose), ...more });
+const one = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => { const from = bearLayers(pose); const f = fa({ ms, layers: from, ...more }); return { ...f, layers: withPose(from, [...f.layers]) }; };
 const UP: BearPose = { ...HOLD, lean: 2, sink: 1, wand: [0, -9], deg: -122, reach: 27, eyes: "angry", jaw: 8, mouth: "teeth", earN: 2, earF: 2, jar: [3, 2] };
 /** The ring on the king: at his head, or a little lower, in turn. */
 const HIT = (i: number): BearPose => ({ ...HOLD, lean: 17, sink: 4, wand: [-8, i % 2 ? 15 : 10], deg: -189, reach: 27, across: 6, eyes: "angry", jaw: 16, mouth: "teeth", earN: 3, earF: 3, jar: [4, 4], drip: 3, slosh: i % 2 });
