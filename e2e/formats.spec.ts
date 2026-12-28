@@ -344,9 +344,25 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
             if (v) rects[k] = v;
           };
           put("boss", ".results-duo .boss-char");
-          put("pawn", ".results-duo .rd-you .you-pawn");
-          // (Its art box as it hops, at the hop's widest 1.13 wide: inside the gutters too.)
-          put("pawnHop", ".results-duo .rd-you .you-pawn-hop");
+          // (A lost battle knocks your pawn over until your champion helps it up (Dec 28). Its art box is a square: tipped by 84 degrees, the
+          // box's empty corners pass the gutter though the pawn doesn't (main, Dec 28: 376 of 374 px). Turned, it's its outline that's measured.)
+          const turn = parseFloat(getComputedStyle(document.querySelector(".results-duo .rd-pawn")!).rotate) || 0;
+          if (turn) {
+            const el = document.querySelector<HTMLElement>(".results-duo .you-pawn-hop")!;
+            const b = el.getBoundingClientRect();
+            const a = (turn * Math.PI) / 180;
+            // The row's own zoom, from the box as it lies: a square turned by `a` is this many times wider.
+            const side = b.width / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
+            // (The pawn's outline in its box, as shares of it: its head, collar and foot.)
+            const xs = [[0.5, 0.183], [0.39, 0.24], [0.61, 0.24], [0.33, 0.42], [0.67, 0.42], [0.228, 0.8], [0.772, 0.8], [0.228, 0.894], [0.772, 0.894]].map(
+              ([x, y]) => (b.left + b.right) / 2 + side * ((x! - 0.5) * Math.cos(a) - (y! - 0.5) * Math.sin(a)),
+            );
+            rects.pawnTurned = { x: Math.min(...xs), r: Math.max(...xs) };
+          } else {
+            put("pawn", ".results-duo .rd-you .you-pawn");
+            // (Its art box as it hops, at the hop's widest 1.13 wide: inside the gutters too.)
+            put("pawnHop", ".results-duo .rd-you .you-pawn-hop");
+          }
           if (boss) put("bossBubble", ".results-duo .boss-char .bc-bubble");
           const cv = document.querySelector<HTMLCanvasElement>(".rd-attack canvas") ?? document.querySelector<HTMLCanvasElement>(".results-duo .boss-char-sprite");
           const p = cv ? painted(cv) : null;
@@ -385,10 +401,11 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   const boss0 = samples.find((x) => x.rects.boss)!.rects.boss!;
   const pawn0 = samples.find((x) => x.rects.pawn)!.rects.pawn!;
   expect((boss0.x + boss0.r) / 2 < (pawn0.x + pawn0.r) / 2, "the boss on the left of your pawn").toBe(true);
-  // Eric, Nov 11 (your pawn sat right of the column under it): at rest (his attack's knock is over), your pawn's art box is centered
+  // Eric, Nov 11 (your pawn sat right of the column under it): at rest (his attack's knock is over, and the champion gone), your pawn's art box is centered
   // in its column within 2 px (the XP under it until the end screen, Nov 20, moved it to the bar under the row), on the phone (390)
   // and the computer (1440: its project's window is 1280, so it's set wider here).
   await page.waitForFunction(() => !["wait", "on"].includes(document.querySelector(".results-duo")?.getAttribute("data-attack") ?? "done"));
+  await expect(page.getByTestId("finisher")).toHaveCount(0, { timeout: 20_000 });
   const vp = page.viewportSize()!;
   if (testInfo.project.name === "desktop") await page.setViewportSize({ width: 1440, height: 900 });
   const centers = await page.evaluate(() => {
