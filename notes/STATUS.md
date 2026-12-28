@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 28, ~22:28Z.** #1882 merged (main 8c0c7f80): the Last Stand test's fix, tests and docs only; `last-stand-gutter.patch.md` is done. Bramble's
+helper started the finish (the "never cut off" test first). Languages (#1879) still being fixed by its helper. Open question to Eric: the 1 v 1
+"Meet in the middle" result, 2.5 s when the votes differ.
+
+
 **Dec 28, ~22:00Z.** Eric: "Yea both fine, for bear as long as he's fully showing on the screens, don't want him getting cut off ever
 anywhere". Yes to Bramble's circus look with the phone title exception (brief `bramble-circus-finish.md`, same helper), and yes to the Last
 Stand test's fix (`last-stand-gutter.patch.md`; the director does it).
