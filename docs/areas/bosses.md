@@ -64,6 +64,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   item 30; the Maia box's cache the same): a deploy fetches again only the songs it changed:
   [decision](../decisions/2026-11-14-town-load-fast.md)), never at app start, not precached; **decoded** when
   the battle is picked (or its room or splash needs it), one theme at a time (`forgetTheme` after); late, it starts when it arrives.
+  The song list is asked for by its hash (`THEMES_URL`), so right after a deploy the old service worker can't give its own, without a new boss
+  (Dec 28: Bramble silent until a reload, [decision](../decisions/2026-12-28-song-list-by-hash.md)).
   A theme let go stays let go (Dec 6, audit pass 3 item 45: [decision](../decisions/2026-12-06-audit-e.md)): a decode that finishes
   after its file was let go isn't kept (sound.ts `loadFile`), a theme let go while its intro decodes never decodes its loop
   (`loadTheme`), and the theme a door (`roomMusicLoad`) or a battle's `next` loaded is let go when another replaces it.

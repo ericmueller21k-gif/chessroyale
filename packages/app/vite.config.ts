@@ -312,6 +312,7 @@ export default defineConfig(async ({ command }) => {
     define: {
       __MAIA_FILE_BYTES__: JSON.stringify(maiaFileBytes()),
       __APP_VERSION__: JSON.stringify(VERSION),
+      __THEMES_HASH__: JSON.stringify(createHash("sha256").update(readFileSync(join(APP, "public/music/themes.json"))).digest("hex").slice(0, 12)),
       __TOWN_PICTURES__: JSON.stringify(baked?.manifestName ?? "order.json"),
       __TOWN_TEST_PLAN__: JSON.stringify(doubled?.manifestName ?? ""),
       __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
