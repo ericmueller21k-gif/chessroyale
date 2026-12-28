@@ -13,7 +13,7 @@ import { trackCamo } from "./camo.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { RoundProgress } from "./progress.ts";
 import { ownEngine, pauseEngines, warmEngineServer, withServerRecheck } from "./engine.ts";
-import { heldBoss, moveRecordFrom, type GroupReveal } from "./game.ts";
+import { bossOnScreen, moveRecordFrom, type GroupReveal } from "./game.ts";
 import { kingSay, resetKingSpeech } from "./godKing.ts";
 import { sayMove } from "./champion-reacts.ts";
 import { CRITICAL, LOW, NORMAL, bossVoice } from "./speech.tsx";
@@ -1797,17 +1797,20 @@ export class SoloMatch implements GameView {
     if (!BOSS_POWERS.ultimateTestButton || !account().profile?.admin) return;
     // (The Hidden Boss's phase 2 has no ultimate since Nov 16: the trigger cuts one of your hearts now, the slash on demand.)
     if (this.phase.kind === "simul") return void (this.phase2Playing && this.phase2?.slash());
-    if (this.runner.triggerUltimate()) this.emit();
+    if (!this.runner.triggerUltimate()) return;
+    if (this.phase.kind === "boss" && this.phase.thinking) this.triggered = this.phase.boss.powers?.turn ?? null;
+    this.emit();
   }
+  /** The turn the trigger was last pressed in while he thought (bossOnScreen). */
+  private triggered: number | null = null;
   get boss(): BossView | null {
-    // (While he thinks, the battle as his screen shows it: his move is often in the game already, held back until his moments have played,
-    // and the move list, his mood and the dock gave it away. Online the server holds it. Dec 28, 2026-12-28-held-move.md.)
-    const held = heldBoss(this.phase);
-    if (held) return held;
     const v = this.runner?.bossView();
-    const boss = v ? { ...v, board: v.board } : null;
-    // (What its screens draw of a hidden rook, Smudgy's: camo.ts is told each time the view is made.)
-    trackCamo(boss);
+    const live = v ? { ...v, board: v.board } : null;
+    // (While he thinks his move is often in the game already, held back until his moments have played, and the move list, his mood and the
+    // dock gave it away. Online the server holds it. Dec 28, 2026-12-28-held-move.md.)
+    const boss = bossOnScreen(this.phase, live, this.triggered);
+    // (What its screens draw of a hidden rook, Smudgy's: camo.ts is told each time the view is made; his screen's own view told it already.)
+    if (boss === live) trackCamo(boss);
     return boss;
   }
   private bossSnapshot(justKilled: string | null = null): BossView {
