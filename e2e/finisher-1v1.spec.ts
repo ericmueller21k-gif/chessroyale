@@ -289,8 +289,17 @@ test("the chat on a phone once he's done: a line sent leaves the field empty, an
   await field(g.white).tap();
   await field(g.white).fill("aga");
   await waits(g.white, "aga");
+  // Its emoji opened with words in the box: they're still at it. Then the words cleared.
+  await g.white.locator(".dv-chat").getByRole("button", { name: /emoji/i }).first().tap();
+  await g.white.waitForTimeout(2_500);
+  await expect(title(g.white), "the page waits with the emoji open").toHaveCount(0);
+  await expect.poll(() => g.white.evaluate(() => !!document.querySelector(".dv-holding"))).toBe(true);
+  await field(g.white).tap();
   await field(g.white).fill("");
-  await expect(title(g.white)).toHaveText("Defeat", { timeout: 1_500 });
+  // (A moment after the last key, in case they go on.)
+  await g.white.waitForTimeout(700);
+  await expect(title(g.white)).toHaveCount(0);
+  await expect(title(g.white)).toHaveText("Defeat", { timeout: 3_000 });
 });
 
 test("a watcher in the town sees the winner's champion too, and reduced motion fades him in and out with the king down", async ({ page }) => {

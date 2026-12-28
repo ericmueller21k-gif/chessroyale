@@ -3,7 +3,7 @@
  * plays. Only a picture: the result, the rank, the rewards and the next search never wait for him, only a phone's end page, which any tap
  * outside the chat opens. components/BoardFinisher.tsx draws him.
  */
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { FINISHER } from "@chessroyale/core";
 import type { Color } from "@chessroyale/chess/duel";
 import type { MatchChat } from "./chat.ts";
@@ -87,51 +87,59 @@ export const boardFree = (chat: Pick<MatchChat, "typeBar"> | null | undefined): 
 
 /** A phone's keyboard closes a moment before the tap that closed it is a click: the page waits this long, so that tap never lands on it. */
 const BLUR_MS = 300;
+/** After a tap or a key in the chat, the page waits this long: the player's next one is likely the chat's too. */
+const CHAT_MS = 1_500;
 
 /**
  * A phone's board held for him (`on`), until he's done or a tap: what it takes to open the end page. A tap in the chat or in a window is its
  * own; any other opens the page and does nothing else. Words being typed in the chat when he's done keep the board until they're sent or
- * cleared, or the field is left; the field alone, empty, as after a line sent, doesn't.
+ * cleared, or the field is left (its emoji or its lines open count as the field); the field alone, empty, as after a line sent, doesn't.
  */
 export function useHold(on: boolean, chat: Pick<MatchChat, "typeBar"> | null | undefined): { held: boolean; done: () => void } {
   const [open, setOpen] = useState(false);
   // (Held once: a tablet turned to a computer's layout has its end page, and keeps it when it's turned back.)
-  const was = useRef(false);
+  const from = useRef(0);
   const turned = useRef(false);
-  if (was.current && !on) turned.current = true;
+  if (from.current && !on) turned.current = true;
   const held = on && !open && !turned.current;
-  if (held) was.current = true;
+  // (From the first drawing: the listeners can come much later on a busy phone, and a tap was then taken for the last move's own.)
+  if (held) from.current ||= performance.now();
   const over = useRef(false);
-  const writing = () => typing() && !!chat?.typeBar.draft.trim();
+  const chatUntil = useRef(0);
+  const writing = () => !!chat?.typeBar.draft.trim() && (typing() || chat.typeBar.picker || chat.typeBar.quick);
   const done = () => {
     over.current = true;
-    if (!writing()) setOpen(true);
+    if (!writing() && performance.now() >= chatUntil.current) setOpen(true);
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!held) return;
-    const from = performance.now();
+    // (The chat used, or its field left: looked at a moment later, once its words are in the chat.)
+    let look: ReturnType<typeof setTimeout> | undefined;
+    const after = (ms: number) => {
+      chatUntil.current = performance.now() + ms;
+      clearTimeout(look);
+      look = setTimeout(() => over.current && !writing() && setOpen(true), ms);
+    };
     const tap = (e: MouseEvent) => {
-      if ((e.target as Element | null)?.closest?.(`.dv-chat, ${WINDOW}`)) return;
+      const at = (e.target as Element | null)?.closest?.(`.dv-chat, ${WINDOW}`);
+      if (at) return void (at.matches(".dv-chat") && after(CHAT_MS));
       e.preventDefault();
       e.stopPropagation();
-      if (performance.now() - from >= FINISHER.board.tapAfterMs) setOpen(true);
+      if (performance.now() - from.current >= FINISHER.board.tapAfterMs) setOpen(true);
     };
-    // (The field left, its words changed or sent: looked at a moment later, once they're in the chat.)
-    let look: ReturnType<typeof setTimeout> | undefined;
-    const written = () => {
-      clearTimeout(look);
-      look = setTimeout(() => over.current && !writing() && setOpen(true), BLUR_MS);
-    };
-    const signs = ["focusout", "input", "submit"] as const;
+    const typed = () => after(CHAT_MS);
+    const left = () => after(BLUR_MS);
     // (Whatever becomes of his drawing, a page hidden all along too: the end page opens.)
     const late = setTimeout(done, FINISHER.board.mostMs);
     document.addEventListener("click", tap, true);
-    for (const s of signs) document.addEventListener(s, written);
+    document.addEventListener("input", typed);
+    for (const s of ["focusout", "submit"]) document.addEventListener(s, left);
     return () => {
       clearTimeout(late);
       clearTimeout(look);
       document.removeEventListener("click", tap, true);
-      for (const s of signs) document.removeEventListener(s, written);
+      document.removeEventListener("input", typed);
+      for (const s of ["focusout", "submit"]) document.removeEventListener(s, left);
     };
   }, [held]);
   return { held, done };

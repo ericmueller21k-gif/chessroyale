@@ -189,8 +189,10 @@ describe("residents: making one and signing in", () => {
       for (const def of body.seeded) expect(ITEM_DEFS.find((d) => d.id === def)!.tier).toBe("common");
       const items = await sql.all<{ def: string }>("SELECT def FROM items WHERE user_id = ? ORDER BY def", body.id);
       expect(items.map((i) => i.def)).toEqual([...body.seeded].sort());
-      const ops = await sql.all<{ op_id: string }>("SELECT DISTINCT l.op_id FROM ledger l JOIN ledger_accounts a ON a.account = l.account WHERE a.user_id = ? AND l.asset_kind = 'item'", body.id);
-      expect(ops.map((o) => o.op_id)).toEqual(body.seeded.length ? [expect.stringMatching(/^resident-seed:/)] : []);
+      const ops = await sql.all<{ op_id: string }>("SELECT DISTINCT l.op_id FROM ledger l JOIN ledger_accounts a ON a.account = l.account WHERE a.user_id = ? ORDER BY l.op_id", body.id);
+      // (Its items' op and its champion's, each only if it got any: no other op at all.)
+      const champion = (await championsOf(sql, body.id)).owned.length > 0;
+      expect(ops.map((o) => o.op_id)).toEqual([...(champion ? [expect.stringMatching(/^resident-champion:/)] : []), ...(body.seeded.length ? [expect.stringMatching(/^resident-seed:/)] : [])]);
       expect(await ledgerMismatches(sql, body.id)).toEqual([]);
       // (Found again: nothing more.)
       expect((await make(`Res ${seed}`, undefined, seed)).body.seeded).toEqual([]);
