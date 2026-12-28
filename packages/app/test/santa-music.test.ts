@@ -38,3 +38,19 @@ describe("Santa's fight music", () => {
     expect(seconds).toBeLessThan(want + 0.2);
   });
 });
+
+// Bramble's theme (Eric, Dec 28: "add it as bramble's theme"), the same way: keyed by his roster id, its file as long as its entry says.
+describe("Bramble's fight music", () => {
+  const bramble = themes.themes.bramble!;
+
+  it("is one loop with no intro, its file the game's kind and as long as its entry says", () => {
+    expect(bramble).toMatchObject({ boss: "Bramble", intro: null, loop: "bramble-loop", introSeconds: 0, loopSeconds: 162 });
+    const bytes = new Uint8Array(readFileSync(new URL(`${bramble.loop}.mp3`, dir)));
+    const h = mp3Header(bytes);
+    expect({ kbps: h.kbps, hz: h.hz, channels: h.channels }).toEqual({ kbps: 128, hz: 48000, channels: 2 });
+    const seconds = (bytes.length - h.at) / 16000;
+    const want = themes.pad + bramble.loopSeconds + themes.pad;
+    expect(seconds).toBeGreaterThanOrEqual(want);
+    expect(seconds).toBeLessThan(want + 0.2);
+  });
+});
