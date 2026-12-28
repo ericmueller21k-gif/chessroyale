@@ -1,4 +1,4 @@
-import { isChroma, ownsChampion, type ChampionCopy, type ChampionsState } from "@chessroyale/core";
+import { isChroma, ownsChampion, type ChampionCopy, type ChampionWorn, type ChampionsState } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 
 /**
@@ -38,4 +38,24 @@ export async function championsOf(sql: Sql, userId: string): Promise<ChampionsSt
   const on = rows.find((r) => r.worn);
   const chroma = isChroma(on?.chroma) ? on.chroma : null;
   return { owned, on: on && ownsChampion(owned, on.champion, chroma) ? { champion: on.champion, chroma, colors: on.n === "secondary" ? "secondary" : "primary" } : null };
+}
+
+/**
+ * From the champion an account wears (`o`), only one it owns: in that chroma, or his own look with any copy of him (core's ownsChampion).
+ * For a statement that reads what players wear into a 1 v 1.
+ */
+export const WORN_CHAMPION = `FROM champion_on o WHERE EXISTS (SELECT 1 FROM champions c WHERE c.user_id = o.user_id AND c.champion = o.champion AND (o.chroma IS NULL OR c.chroma = o.chroma))`;
+export const championWorn = (r: { champion: string; chroma: string | null; colors: string }): ChampionWorn => ({
+  champion: r.champion,
+  chroma: isChroma(r.chroma) ? r.chroma : null,
+  colors: r.colors === "secondary" ? "secondary" : "primary",
+});
+/** The champions several players wear, in one read. Missing from the map: the God King. */
+export async function championsWornBy(sql: Sql, userIds: readonly string[]): Promise<Map<string, ChampionWorn>> {
+  if (!userIds.length) return new Map();
+  const rows = await sql.all<{ user_id: string; champion: string; chroma: string | null; colors: string }>(
+    `SELECT o.user_id, o.champion, o.chroma, o.colors ${WORN_CHAMPION} AND o.user_id IN (SELECT value FROM json_each(?))`,
+    JSON.stringify(userIds),
+  );
+  return new Map(rows.map((r) => [r.user_id, championWorn(r)]));
 }

@@ -19,7 +19,7 @@
  * Logged with the account id only.
  */
 import { Chess } from "chess.js";
-import { LEAVES, RANKED_1V1, TEST_LADDER, firstGetsWhite, ladderAfterFee, placeLadder, rankedGame, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, TEST_LADDER, botChampion, firstGetsWhite, ladderAfterFee, placeLadder, rankedGame, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
 import { other, type Color, type DuelOutcome, type DuelPlayerView, type DuelResult } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, flagsOf, randomToken, stmt, userFromToken, type Sql, type User } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -127,7 +127,7 @@ export function testBotMove(fen: string, x: number): string | null {
 }
 
 /**
- * The bot's seat as the tester sees it: a resident's name, look and flag (read only, picked at random, nothing of it written), at the rank
+ * The bot's seat as the tester sees it: a resident's name, look, flag and champion (read only, picked at random, nothing of it written), at the rank
  * its rating places (`botRating`); TEST_LADDER.fallbackName on a server with no residents. Its seat id is TEST_LADDER.botId, which no
  * account has, so no one can ever connect to it.
  */
@@ -141,7 +141,8 @@ export async function testBotView(sql: Sql, botRating: number): Promise<DuelPlay
   const look = res ? await lockerState(sql, res.id).then((l) => l.look, () => null) : null;
   const flag = res ? await flagsOf(sql, [res.id]).then((f) => f.get(res.id) ?? null, () => null) : null;
   const rank = await rankOf(sql, { games: TEST_LADDER.botGames, ladder: placeLadder(botRating) });
-  return { uid: TEST_LADDER.botId, name: res ? seatName(res.name, TEST_LADDER.fallbackName) : TEST_LADDER.fallbackName, look, rank, ...(flag ? { flag } : {}) };
+  const champion = res ? botChampion(res.id) : null;
+  return { uid: TEST_LADDER.botId, name: res ? seatName(res.name, TEST_LADDER.fallbackName) : TEST_LADDER.fallbackName, look, rank, ...(flag ? { flag } : {}), ...(champion ? { champion } : {}) };
 }
 
 // ---------------- The queue ----------------

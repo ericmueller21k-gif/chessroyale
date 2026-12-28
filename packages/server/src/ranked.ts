@@ -5,11 +5,12 @@
  * the game, never from anything an app sends. The tables and the profile's read are in
  * ranked-schema.ts (accounts.ts includes them; this file needs accounts.ts).
  */
-import { FAIRPLAY, LEAVES, RANKED_1V1, TEST_LADDER, colorHistoryGames, duelControl, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor, type ItemLook, type WornEtching } from "@chessroyale/core";
+import { FAIRPLAY, LEAVES, RANKED_1V1, TEST_LADDER, botChampion, colorHistoryGames, duelControl, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor, type ChampionWorn, type ItemLook, type WornEtching } from "@chessroyale/core";
 import { gamePgn, pgnFileName, type Color, type DuelConduct, type DuelOutcome, type DuelPlayerView, type DuelResult, type DuelReason } from "@chessroyale/chess/duel";
 import { DELETED_ID, flagsOf, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { GAME_COLS, keptOfGame, type GameRow } from "./fairplay-duel.ts";
-import { lockerState, wornLook } from "./locker.ts";
+import { championsWornBy } from "./champions-schema.ts";
+import { lockerState, wornInDuel } from "./locker.ts";
 import { RANKED_ROW, marksOf, rankOf } from "./ranked-schema.ts";
 export { marksOf, rankedLeaves } from "./ranked-schema.ts";
 import { seatName } from "./text-filter.ts";
@@ -71,19 +72,19 @@ export const streakAfter = (streak: number, score: number): number => (score >= 
  */
 export async function duelEntrant(
   sql: Sql,
-  user: Pick<User, "id" | "name">,
+  user: Pick<User, "id" | "name"> & { resident?: number | null },
   now = Date.now(),
   admin = false,
 ): Promise<{ player: DuelPlayerView; rating: number; rd: number; games: number; colors: SeatColor[] }> {
   // (Asked in the same moment, so `readTogether` makes them one trip. The colors: a read that fails is no history, a coin flip, as before Nov 25.
   // The 1 v 1 flag, Dec 6: the account's country unless "Show my flag" is off; off or none, or a read that fails: no field.)
-  const [{ record }, colors, shown, { look, etchings }] = await Promise.all([
+  const [{ record }, colors, shown, { look, etchings, champion }] = await Promise.all([
     rankedRecordOf(sql, user.id),
     recentColors(sql, user.id).catch((): SeatColor[] => []),
     flagsOf(sql, [user.id])
       .then((f) => f.get(user.id) ?? null)
       .catch(() => null),
-    wornBy(sql, user.id, admin),
+    wornBy(sql, user.id, admin, user.resident === 1),
   ]);
   const { rating, rd } = ratingNow(record, now);
   const player: DuelPlayerView = {
@@ -93,6 +94,7 @@ export async function duelEntrant(
     rank: await rankOf(sql, record),
     ...(shown ? { flag: shown } : {}),
     ...(etchings.length ? { etchings } : {}),
+    ...(champion ? { champion } : {}),
   };
   return { player, rating, rd: Math.round(rd), games: record.games, colors };
 }
@@ -100,15 +102,21 @@ export async function duelEntrant(
 /**
  * What a player wears into a 1 v 1, and (scoresheets, part 3, Dec 17) the crate etching on each worn copy where scoresheets are open to the
  * account: the worn copies alone (two reads; one while they're closed), not the whole locker, which cost PLAY 13 (Dec 23). An admin's is the
- * locker's own, for their admin copies. A read that fails: nothing worn.
+ * locker's own, for their admin copies. A read that fails: nothing worn. And the champion they wear (Dec 28; null: the God King), read with
+ * the look; a practice player's is its own (core's botChampion), as its look is.
  */
-async function wornBy(sql: Sql, userId: string, admin: boolean): Promise<{ look: ItemLook; etchings: WornEtching[] }> {
-  if (admin)
-    return lockerState(sql, userId, true)
-      .then((l) => ({ look: l.look, etchings: wornCrateEtchings(l.equipped, l.scoresheets?.etchings) }))
-      .catch(() => ({ look: {}, etchings: [] }));
-  const [look, etchings] = await Promise.all([wornLook(sql, userId), trackersOpen(false) ? wornEtchingsOf(sql, [userId]).then((m) => m.get(userId) ?? [], () => []) : []]);
-  return { look: look ?? {}, etchings };
+async function wornBy(sql: Sql, userId: string, admin: boolean, resident: boolean): Promise<{ look: ItemLook; etchings: WornEtching[]; champion: ChampionWorn | null }> {
+  if (admin) {
+    const [worn, champions] = await Promise.all([
+      lockerState(sql, userId, true)
+        .then((l) => ({ look: l.look, etchings: wornCrateEtchings(l.equipped, l.scoresheets?.etchings) }))
+        .catch(() => ({ look: {}, etchings: [] })),
+      championsWornBy(sql, [userId]).catch(() => null),
+    ]);
+    return { ...worn, champion: champions?.get(userId) ?? null };
+  }
+  const [{ look, champion }, etchings] = await Promise.all([wornInDuel(sql, userId), trackersOpen(false) ? wornEtchingsOf(sql, [userId]).then((m) => m.get(userId) ?? [], () => []) : []]);
+  return { look, etchings, champion: resident ? botChampion(userId) : champion };
 }
 
 /** A player's color in each of their last ranked games (colorHistoryGames), newest first: "w" where they had White. */

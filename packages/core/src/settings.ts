@@ -4735,6 +4735,11 @@ export const BOT_LOOKS = {
    * never passes for a lucky roll (Dec 5; was 55 to 88, when that read as lightly blotched).
    */
   purity: [55, 79.9],
+  /**
+   * The champion a practice player brings to a 1 v 1's final board (Dec 28; docs/decisions/2026-12-28-finisher-1v1.md): the God King this
+   * share of the time, else one of the champions on sale (SHOP.champions.roll) in one of these, the crates' common colors.
+   */
+  champion: { godKing: 0.5, chromas: ["red", "yellow", "sage"] },
 } as const;
 
 /**
@@ -7440,6 +7445,23 @@ export const FINISHER = {
    */
   least: 1,
   most: 1.39,
+  /**
+   * A ranked 1 v 1's final board (docs/decisions/2026-12-28-finisher-1v1.md): the winner's champion and the losing king. `phoneAt`,
+   * `pageAt`: after the game ends on a phone's board, and after the end page shows on a computer. Sizes in squares: `squares`, his body's
+   * box; `apart`, from his feet to the middle of the king; `ground`, how far over the foot of a square figures stand.
+   */
+  board: {
+    phoneAt: 250,
+    pageAt: 500,
+    squares: 1.55,
+    apart: 1,
+    ground: 0.07,
+    /** The king's fall on the third hit, and how long each hit before it pushes him. */
+    tipMs: 420,
+    joltMs: 240,
+    /** On a phone, a tap this soon after the end is the last move's own, so it doesn't skip him. */
+    tapAfterMs: 300,
+  },
 } as const;
 
 /**
