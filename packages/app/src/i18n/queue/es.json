@@ -67,5 +67,6 @@
   "queue.difficulty": "Dificultad",
   "queue.stars": "Nivel: {n} de 5 estrellas",
   "queue.hidePuzzles": "Ocultar",
+  "queue.showPuzzles": "Ver puzles",
   "queue.squads": "Squads · 8 equipos de 4"
 }

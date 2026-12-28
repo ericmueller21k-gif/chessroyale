@@ -87,6 +87,7 @@
   "crates.forgeBlurb": "Um item Lendário ou Mítico que você pode forjar",
   "crates.haveOne": "Você tem 1 · Não precisa de chave",
   "crates.chestBlurb": "Prêmio por terminar todos os tutoriais",
+  "crates.chestSure": "Um dos seus itens é sempre Lendário ou Mítico.",
   "crates.cantOpenIt": "Não deu para abrir.",
   "crates.cantOpen": "Não deu para abrir a caixa.",
   "crates.reload": "Recarregue para ver seu novo item.",

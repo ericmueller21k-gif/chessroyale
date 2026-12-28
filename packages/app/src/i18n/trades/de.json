@@ -11,7 +11,7 @@
   "trades.whyGiven": "Du hast das bekommen, nachdem wir dir Münzen geschenkt haben, darum ist es nicht tauschbar.",
   "trades.whyGivenForged": "Du hast hierauf eine Schmiede benutzt, nachdem wir dir Münzen geschenkt haben, darum ist es nicht tauschbar.",
   "trades.whyRide": "HunChess-Reittiere sind nicht tauschbar.",
-  "trades.whyStarter": "Das war ein kostenloses Willkommens-Item, darum ist es nicht tauschbar.",
+  "trades.whyStarter": "Das war ein kostenloses Willkommens- oder Tutorial-Item, darum ist es nicht tauschbar.",
   "trades.whyCup": "Preise aus dem Wochencup sind nicht tauschbar.",
   "trades.whyCrate": "Das kam aus einer Kiste, deren Items nicht tauschbar sind.",
   "trades.whyForgeCrate": "Items aus der Forge Crate sind nicht tauschbar.",

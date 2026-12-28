@@ -37,7 +37,7 @@
   "friends.dismissInvite": "Refuser l'invitation de {name}",
   "friends.inviteFriends": "Inviter des amis",
   "friends.partyOf": "Jusqu'à {n} amis dans la file avec vous, tous dans votre équipe.",
-  "friends.noneYet": "Pas encore d'amis. Touchez le nom d'un joueur, puis Ajouter.",
+  "friends.noneYet": "Pas encore d'amis. Ajoutez-en d'abord sur la page Amis.",
   "friends.noneYetLink": "Pas encore d'amis. Touchez le nom d'un joueur, puis Ajouter. Ou partagez le lien.",
   "friends.inParty": "Dans le groupe",
   "friends.partyFull": "Groupe complet",

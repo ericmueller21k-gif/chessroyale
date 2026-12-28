@@ -136,7 +136,7 @@
   "scoresheets.waits": "Schließt du das, wartet es als {forge} in deinem Inventar.",
   "scoresheets.pickItem": "Wähle ein Item",
   "scoresheets.no": "Nicht schmiedbar",
-  "scoresheets.noWelcome": "Willkommens-Items lassen sich nicht schmieden.",
+  "scoresheets.noWelcome": "Willkommens- und Tutorial-Items lassen sich nicht schmieden.",
   "scoresheets.noCup": "Der Preis des Wochencups lässt sich nicht schmieden.",
   "scoresheets.etched": "{n}/{of} graviert",
   "scoresheets.stays": "Diese kam mit dem Item aus der Kiste, sie bleibt also.",

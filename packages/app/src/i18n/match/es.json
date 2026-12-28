@@ -115,6 +115,7 @@
   "match.exitBoardLost": "Tu tablero está perdido. Los demás siguen, pero hay que ganar los cuatro.",
   "match.exitBattleEnds": "La batalla termina aquí y la gana el jefe.",
   "match.exitOutHome": "Ya estás fuera, así que tu resultado se mantiene. Irás al inicio.",
+  "match.exitOutCrowd": "Ya estás fuera, así que tu resultado se mantiene. Irás al inicio, y lo que hayas ganado llegará cuando termine la partida.",
   "match.exitOutSee": "Ya estás fuera, así que tu resultado se mantiene. Lo verás ahora.",
   "match.exitHome": "No queda nada en tu historial.",
   "match.exitLoss": "Cuenta como derrota.",

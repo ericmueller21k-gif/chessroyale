@@ -67,5 +67,6 @@
   "queue.difficulty": "Сложность",
   "queue.stars": "Сложность: {n} из 5 звёзд",
   "queue.hidePuzzles": "Убрать задачи",
+  "queue.showPuzzles": "Показать задачи",
   "queue.squads": "Отряды · 8 отрядов × 4"
 }

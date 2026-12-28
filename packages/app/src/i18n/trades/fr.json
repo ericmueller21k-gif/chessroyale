@@ -11,7 +11,7 @@
   "trades.whyGiven": "Vous avez eu cet objet après que nous vous avons donné des écus : il ne peut pas être échangé.",
   "trades.whyGivenForged": "Vous avez utilisé une forge sur cet objet après que nous vous avons donné des écus : il ne peut pas être échangé.",
   "trades.whyRide": "Les montures HunChess ne peuvent pas être échangées.",
-  "trades.whyStarter": "C'était un objet d'accueil gratuit : il ne peut pas être échangé.",
+  "trades.whyStarter": "C'était un objet gratuit d'accueil ou de tutoriel : il ne peut pas être échangé.",
   "trades.whyCup": "Les prix de la Coupe hebdo ne peuvent pas être échangés.",
   "trades.whyCrate": "Cet objet vient d'une caisse dont les objets ne peuvent pas être échangés.",
   "trades.whyForgeCrate": "Les objets de la Forge Crate ne peuvent pas être échangés.",

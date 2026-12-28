@@ -8,7 +8,7 @@
   "vote.inDrag": "Stimme drin. Zieh, um sie zu ändern.",
   "vote.inWatch": "Stimme drin. Sieh, was die Menge will.",
   "vote.tapZone": "Tippe jetzt auf ein Feld.",
-  "vote.scoreSame": "Deine Punkte bleiben, egal was gewinnt.",
+  "vote.scoreSame": "Cuts halbieren Punkte, diese Abstimmung nicht.",
   "vote.dragOrTap": "Bauer ziehen, Karte tippen.",
   "vote.step": "Wahl {n}/{of}",
   "vote.soon": "Bald",

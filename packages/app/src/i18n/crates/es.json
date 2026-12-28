@@ -87,6 +87,7 @@
   "crates.forgeBlurb": "Un objeto legendario o mítico que puedes forjar",
   "crates.haveOne": "Tienes 1 · Sin llave",
   "crates.chestBlurb": "Tu premio por terminar todos los tutoriales",
+  "crates.chestSure": "Uno de tus objetos siempre es Legendario o Mítico.",
   "crates.cantOpenIt": "No se pudo abrir.",
   "crates.cantOpen": "No se pudo abrir la caja.",
   "crates.reload": "Recarga para ver tu nuevo objeto.",

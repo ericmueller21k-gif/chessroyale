@@ -11,7 +11,7 @@
   "trades.whyGiven": "Lo recibiste después de que te diéramos monedas, así que no se puede intercambiar.",
   "trades.whyGivenForged": "Usaste una forja en esto después de que te diéramos monedas, así que no se puede intercambiar.",
   "trades.whyRide": "Las monturas HunChess no se pueden intercambiar.",
-  "trades.whyStarter": "Fue un objeto de bienvenida gratis, así que no se puede intercambiar.",
+  "trades.whyStarter": "Fue un objeto gratis de bienvenida o de tutorial, así que no se puede intercambiar.",
   "trades.whyCup": "Los premios de la Copa semanal no se pueden intercambiar.",
   "trades.whyCrate": "Salió de una caja cuyos objetos no se pueden intercambiar.",
   "trades.whyForgeCrate": "Los objetos de la Forge Crate no se pueden intercambiar.",

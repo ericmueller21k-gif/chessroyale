@@ -8,7 +8,7 @@
   "vote.inDrag": "Votaste. Arrastra para cambiar.",
   "vote.inWatch": "Votaste. Mira qué decide la multitud.",
   "vote.tapZone": "Ahora toca una zona.",
-  "vote.scoreSame": "Tu puntuación no cambia, gane lo que gane.",
+  "vote.scoreSame": "Los cortes parten los puntos a la mitad. Este voto no.",
   "vote.dragOrTap": "Arrastra tu peón o toca una carta.",
   "vote.step": "Voto {n}/{of}",
   "vote.soon": "Pronto",

@@ -87,6 +87,7 @@
   "crates.forgeBlurb": "Ein legendäres oder mythisches Item zum Schmieden",
   "crates.haveOne": "Du hast 1 · Ohne Schlüssel",
   "crates.chestBlurb": "Dein Preis für alle Tutorials",
+  "crates.chestSure": "Eines deiner Items ist immer Legendär oder Mythisch.",
   "crates.cantOpenIt": "Öffnen nicht möglich.",
   "crates.cantOpen": "Die Kiste konnte nicht geöffnet werden.",
   "crates.reload": "Lade die Seite neu, um dein neues Item zu sehen.",

@@ -67,5 +67,6 @@
   "queue.difficulty": "Dificuldade",
   "queue.stars": "Dificuldade: {n} de 5 estrelas",
   "queue.hidePuzzles": "Esconder",
+  "queue.showPuzzles": "Ver puzzles",
   "queue.squads": "Times · 8 times de 4"
 }

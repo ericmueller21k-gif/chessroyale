@@ -11,7 +11,7 @@
   "trades.whyGiven": "Você recebeu isto depois que demos moedas a você, então não pode ser trocado.",
   "trades.whyGivenForged": "Você usou uma Forja nisto depois que demos moedas a você, então não pode ser trocado.",
   "trades.whyRide": "Montarias HunChess não podem ser trocadas.",
-  "trades.whyStarter": "Este foi um item grátis de boas-vindas, então não pode ser trocado.",
+  "trades.whyStarter": "Este foi um item grátis de boas-vindas ou de tutorial, então não pode ser trocado.",
   "trades.whyCup": "Prêmios da Copa Semanal não podem ser trocados.",
   "trades.whyCrate": "Isto veio de uma caixa cujos itens não podem ser trocados.",
   "trades.whyForgeCrate": "Itens da Forge Crate não podem ser trocados.",

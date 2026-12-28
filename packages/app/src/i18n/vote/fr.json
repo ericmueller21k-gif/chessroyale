@@ -8,7 +8,7 @@
   "vote.inDrag": "Voté. Glissez pour changer.",
   "vote.inWatch": "Voté. La foule décide.",
   "vote.tapZone": "Touchez une zone.",
-  "vote.scoreSame": "Votre score ne change pas, quel que soit le vote.",
+  "vote.scoreSame": "Les éliminations divisent les scores par deux. Pas ce vote.",
   "vote.dragOrTap": "Glissez ou touchez une carte.",
   "vote.step": "Vote {n}/{of}",
   "vote.soon": "Bientôt",

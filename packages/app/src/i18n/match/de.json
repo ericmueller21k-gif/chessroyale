@@ -115,6 +115,7 @@
   "match.exitBoardLost": "Dein Brett ist verloren. Die anderen Bretter laufen weiter, aber alle vier müssen gewonnen werden.",
   "match.exitBattleEnds": "Der Kampf endet hier, und der Boss gewinnt.",
   "match.exitOutHome": "Du bist schon raus, dein Ergebnis steht also fest. Du kommst zur Startseite.",
+  "match.exitOutCrowd": "Du bist schon raus, dein Ergebnis steht also fest. Du kommst zur Startseite, und was du verdient hast, bekommst du am Ende des Matches.",
   "match.exitOutSee": "Du bist schon raus, dein Ergebnis steht also fest. Du siehst es jetzt.",
   "match.exitHome": "Nichts davon wird vermerkt.",
   "match.exitLoss": "Es zählt als Niederlage.",
