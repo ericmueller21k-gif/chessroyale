@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28, 06:31Z: #1871** (drawings off the first download, claude/boss-art-first-download ae8c72845aa6a2bec2ccfef18d9437459958b375; read by the director; 4.2% smaller). Merge on
+  green. Leftover for the next PR that runs everything: `match-load.ts` leaves `effects/recluse.ts` out of its pieces and its comment is out of date (one line).
+- **Dec 28, 06:15Z: #1869's delta re-review is clean** (c2b33031). Only its run is left.
 - **Dec 28, 06:10Z: #1869's fix round is up at 81c1c889d1be24f24e5f43ffd8bd65115613ef59** (read by the director; town looked at in all 8 sizes, sign and door clear; pictures sent to
   Eric). Full run going; delta re-review with session_01JuCWRtpe9jUE5V3yCVbZnt. Clean run + clean delta = merge. Nit for a later push: one missing line break in `e2e/areas.json`.
 - **Dec 28, 06:04Z: main 1e80c82b is green** after the one re-run (2,242 passed, 0 failed, 0 flaky).
