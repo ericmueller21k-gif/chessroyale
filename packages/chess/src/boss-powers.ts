@@ -15,7 +15,7 @@
  * Turns are the crowd's: turn N is the crowd's Nth move of the battle (crowdMoves + 1 while it's being picked).
  */
 import { BATTLE_TOWER, BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type PowerEvent, type StopReason } from "@chessroyale/core";
-import { bindsBosses, heldNow, layerStop, mergeLayers, movePaths, takesHeld } from "./board-layer.ts";
+import { bindsBosses, heldNow, layerStop, mergeLayers, movePaths, takesHeld, wearLayer, type BoardLayer } from "./board-layer.ts";
 import { legalMoves, pieceAt, sideToMove } from "./rules.ts";
 import type { EngineLike } from "./runner.ts";
 import type { MoveScore } from "./uci.ts";
@@ -640,6 +640,13 @@ export function sideCrowdAllowed(side: readonly BossState[], fen: string): strin
     if (!allowed.length) allowed = legal;
   }
   return allowed.length === legal.length ? null : allowed;
+}
+
+/** A floor of several: the marks of every boss but `side[0]` that are still there on the crowd's turn `turn`; null: none, or one boss. */
+export function othersLayer(side: readonly BossState[], fen: string, turn: number): BoardLayer | null {
+  if (side.length < 2) return null;
+  const layer = wearLayer(mergeLayers(side[0]!.crowdSide, side.slice(1).map((b) => (b.powers ? bossRules(b)?.layer?.(b, fen) : null))), turn);
+  return layer.squares.length + layer.edges.length + layer.pieces.length ? layer : null;
 }
 
 /**

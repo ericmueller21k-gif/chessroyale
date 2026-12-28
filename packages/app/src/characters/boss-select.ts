@@ -53,6 +53,8 @@ export const SELECT_SOUND: Readonly<Record<string, SoundName>> = {
   chandy: "chandyShot",
   // Birdie: his "hello", the chirps he greets a challenger with (Eric, Nov 23; his own: birdie-sounds.ts).
   birdie: "birdieHello",
+  // Bramble: the hum he hums over his honey (his own: bramble-sounds.ts).
+  bramble: "brambleHum",
   // The Hidden Boss: his low, ominous hum (the stare).
   recluse: "recluseHum",
   // Santa (Dec 21, his card once his dungeon match is won): a few low sleigh bells shaken slowly (his own: santa-sounds.ts).
@@ -104,6 +106,7 @@ export const SELECT_LINES: Readonly<Record<string, readonly string[]>> = {
   chandy: ["You're already in my sights.", "Hold still. This won't take long.", "One shot. That's all I need."],
   // (Placeholders for Eric.)
   birdie: ["All aboard!", "Next stop: checkmate!", "Tickets, please!"],
+  bramble: ["Oh, hello! Don't mind the honey.", "I think best with a snack.", "Every bubble comes out different."],
   // The Hidden Boss (Eric's own first line; never named on screen): the two in turn.
   recluse: ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."],
   // Santa (Dec 21): his own lines that read right outside a match, his entrance's two and his smug look's two (santa-lines.ts).
@@ -225,6 +228,8 @@ export const SELECT_FRAMING: Readonly<Record<string, Framing>> = {
   chandy: { neck: [62, 72], span: 60, at: 0.56 },
   // (His cap and face in the tile, his train's roof under him.)
   birdie: { neck: [30, 45], span: 58, at: 0.5 },
+  // (His face in the tile, the jar held against his belly below it.)
+  bramble: { neck: [80, 60], span: 60, at: 0.5 },
   // (His crown and white hair in the tile, his coat's shoulders below; his card on an admin's picker until he's live, Nov 27.)
   stranger: { neck: [64, 39], span: 58, at: 0.5 },
   recluse: { neck: [33, 47], span: 61, at: 0.5 },
@@ -265,6 +270,8 @@ export const SELECT_TINT: Readonly<Record<string, string>> = {
   chandy: "#8a3a52",
   // (His cap's blue: apart from his brown and the train's yellow.)
   birdie: "#4a60a8",
+  // (A forest blue-green, across from his amber honey and away from his brown fur.)
+  bramble: "#2f8f7a",
   // (His fire sword's deep ember: apart from his indigo coat, his white hair and his ice.)
   stranger: "#bf3216",
   // (His mittens' green: across the wheel from his red suit, and dark enough for his white fur and beard.)
@@ -296,6 +303,7 @@ export const GOODBYE_LINES: Readonly<Record<string, readonly string[]>> = {
   zebra: ["Good game, kid. Come back for fresh bread anytime.", "Thanks, kid. The bread's always warm.", "Come back, the back room's open. Knock first."],
   // (A placeholder for Eric, Nov 16.)
   chandy: ["Good game. I'll keep you in my sights.", "Good game. You won't see me leave.", "Watch your back out there. I'll be looking."],
+  bramble: ["Bye! You've got a little honey on your sleeve.", "Come back soon. I'll save you a lick. A small one.", "Thanks for the game. The door handle is sticky. Sorry."],
   birdie: ["Good game! Next train leaves soon.", "Thanks for riding! Hold on to your ticket. Coo!", "Watch the gap on the way out. Coo!"],
   recluse: ["Good game. Come back and bring a better opening.", "Study the endgame. Then come back.", "Think about it. I'll be here."],
   // (The Stranger, Nov 27: no building of his own; said wherever a town goodbye plays.)
@@ -344,6 +352,7 @@ export const SAY_AT: Readonly<Record<string, { x: number; y: number }>> = {
   chandy: { x: 0.5, y: 0.47 },
   // (Birdie, Nov 23: his beak, left of his head, estimated from his art.)
   birdie: { x: 0.25, y: 0.42 },
+  bramble: { x: 0.35, y: 0.4 },
   // (Santa, Dec 21: his mouth under his mustache, from his art: characters/santa.ts, his head's middle and the beard's mouth.)
   santa: { x: 0.46, y: 0.45 },
 };

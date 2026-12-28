@@ -30,6 +30,8 @@ import { ZEBRA_DOUGH } from "./zebra-dough.ts";
 import { GOLD_FX } from "./zebra-gold.ts";
 import { CHANDY_FX, ZAP_HIT } from "./effects/chandy.ts";
 import { BIRDIE_CROSSING, BIRDIE_SMASH, BUMP_HIT } from "./effects/birdie.ts";
+import { HONEY_BORN, HONEY_FLY, HONEY_HIT, HONEY_LAND, HONEY_POP } from "./effects/bramble.ts";
+import { HONEY_COMB, HONEY_LUMP, HONEY_NET } from "./effects/bramble-trap.ts";
 import { CUT_HIT, STRANGER_SQUARE } from "./effects/stranger.ts";
 import { PAGE_HIT } from "./effects/recluse.ts";
 import { BIG_SNOW_HIT, CRUMB_HIT, HOOF_HIT, SNOW_HIT } from "../dungeon/holiday/effects.ts";
@@ -132,6 +134,15 @@ export const EFFECT_SPRITES = {
   // Birdie's (effects/birdie.ts): the crossing on his warned line, and his train's smash.
   birdieCrossing: BIRDIE_CROSSING,
   birdieSmash: BIRDIE_SMASH,
+  // Bramble's (effects/bramble.ts, effects/bramble-trap.ts): his bubble, his comb, its net and the lump round what it caught.
+  honeyBorn: HONEY_BORN,
+  honeyFly: HONEY_FLY,
+  honeyPop: HONEY_POP,
+  honeyLand: HONEY_LAND,
+  honeyComb: HONEY_COMB,
+  honeyNet: HONEY_NET,
+  honeyLump: HONEY_LUMP,
+  honeyHit: HONEY_HIT,
   // The Stranger's (effects/stranger.ts; his rules wire it in their own job): a square struck by fire and ice.
   strangerSquare: STRANGER_SQUARE,
   // Their attacks on a king (Nov 28): Chandy's shots, Birdie's train bumps, the Stranger's cuts.

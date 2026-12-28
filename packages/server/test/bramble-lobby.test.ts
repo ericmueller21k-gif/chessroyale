@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { BRAMBLE_FX, hoopsAnswer, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { powerMomentMs, hoopsAnswer, honeyLands, applyMove, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { fakeEngine } from "../../chess/test/boss-kit-lib.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
@@ -11,6 +11,8 @@ import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
  */
 
 type Msg = ServerMessage;
+/** His sweep, with its banner's time before it. */
+const COMB_MS = powerMomentMs([{ kind: "comb" }]);
 const line = sanLineToUci(["e4", "d5", "exd5", "Qxd5", "Nc3", "Qa5", "d4", "Nf6", "Nf3", "c6", "Bc4", "Bf5", "Bd2", "e6", "Qe2", "Bb4"]);
 const library: Opening[] = Array.from({ length: 30 }, (_, i) => ({ id: `o${i}`, eco: "B01", name: `O${i}`, family: `F${i}`, unusual: false, moves: line, namedPlies: line.length, expected: Object.fromEntries(line.map((_, p) => [p + 1, 0.5])) }) as unknown as Opening);
 
@@ -68,7 +70,7 @@ describe("Bramble online", () => {
     expect(shown.boss.powers!.events.map((e) => e.kind)).toContain("comb");
     expect(shown.boss.powers!.bramble!.comb!.cells).toHaveLength(18);
     expect(L.runner().bossToMove()).toBe(true);
-    L.advance(BRAMBLE_FX.comb);
+    L.advance(COMB_MS);
     expect(L.runner().bossToMove()).toBe(false);
     expect(L.runner().boss!.powers!.bramble!.comb).toMatchObject({ color: answer, left: BOSS_POWERS.bramble.combTurns });
     // (Off it: his next move asks whether it still leaves you a sound one, naming its cells. An old app's answer, a color, changes nothing.)
@@ -89,6 +91,27 @@ describe("Bramble online", () => {
     expect(L.runner().combJob()).toBeNull();
   });
 
+  it("the host's move replaced by another: what came with it is dropped, so a bubble's square for the other position lands nothing", async () => {
+    const secret = Array.from({ length: 200 }, (_, i) => i).find((i) => honeyLands({ secret: i, sent: 0, landed: 0 }))!;
+    const turn = async (played: (move: string) => string) => {
+      const L = lobby({ bossPowerTest: "", bossStageTest: 4 });
+      const { ask } = L.crowdPlays();
+      expect(ask.balloon).toBeTruthy();
+      const r = L.runner();
+      const boss = r.state.boss!;
+      r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, bramble: { ...boss.powers!.bramble!, secret } } } };
+      // (The first of his moves: the one that plays when the host's is refused. The square is right for both, so only the drop tells.)
+      const move = (ask.allowed ?? legalMoves(ask.fen))[0]!;
+      const { land } = await hoopsAnswer([fakeEngine()], applyMove(ask.fen, move), null, ask.balloon!);
+      L.core.message("p1", { t: "bossMove", key: ask.key, move: played(move), balloon: land!.square });
+      expect(L.runner().bossToMove()).toBe(false);
+      return { last: L.runner().boss!.powers!.bramble!.last!.square, square: land!.square };
+    };
+    const own = await turn((m) => m);
+    expect(own.last).toBe(own.square);
+    expect((await turn(() => "a1a1")).last).toBeNull();
+  });
+
   it("his bubble: one a minute, asked for with his move, popping with no answer; no message carries his secret or what it will do", () => {
     const L = lobby({ bossPowerTest: "" });
     let asked = 0;
@@ -101,7 +124,7 @@ describe("Bramble online", () => {
         expect(Object.keys(ask.balloon).sort()).toEqual(["blocks", "order", "shape"]);
       }
       L.core.message("p1", { t: "bossMove", key: ask.key, move: (ask.allowed ?? legalMoves(ask.fen))[0]! });
-      L.advance(BRAMBLE_FX.comb);
+      L.advance(COMB_MS);
       if (L.runner().boss?.result) break;
     }
     expect(asked).toBeGreaterThan(0);

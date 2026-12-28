@@ -28,6 +28,8 @@ import { GARDENER, GARDENER_ATTACK, GARDENER_PORTRAIT } from "./gardener.ts";
 import { GARDENER_BAR } from "./gardener-bar.ts";
 import { GARDENER_CHANCE, GARDENER_LINES } from "./gardener-lines.ts";
 import { TIGER_ATTACK, TIGER_PORTRAIT } from "./tiger.ts";
+import { BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "./bramble.ts";
+import { BRAMBLE_CHANCE, BRAMBLE_LINES } from "./bramble-lines.ts";
 import { TIGER_FIGURE } from "./tiger-figure.ts";
 import { TIGER_CHANCE, TIGER_LINES } from "./tiger-lines.ts";
 import { FOLIO } from "./folio.ts";
@@ -60,7 +62,7 @@ import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, RECLUSE_ATTACK, STRANGER
 import { HOLIDAY_MINION_KITS } from "../dungeon/holiday/kits.ts";
 import { HOLIDAY_SANTA_KIT } from "../dungeon/holiday/santa-kit.ts";
 import { HOLIDAY_SNOWMAN_KIT } from "../dungeon/holiday/abominable-snowman-kit.ts";
-import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
+import { honeyItem, ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, pageItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -1389,6 +1391,56 @@ export const BOSS_KITS: Record<string, BossKit> = {
     // is on our left (`facesLeft`), a square from his feet: he stands a square off, so it rams the king while he sits back, clear of it.
     // The God King's save and the loss screen only.
     kingAttack: { ch: BIRDIE_ATTACK, anim: "kingAttack", poweredAnim: "p_kingAttack", perSquare: 36, stand: 1, facesLeft: true, hit: bumpItem },
+  },
+  // Bramble, the honey bear: docs/decisions/2026-12-27-bramble-wired.md. His wild self is drawn by components/Bramble.tsx (bramble-wild.ts).
+  "Bramble": {
+    barScale: 1.02,
+    barShift: -3,
+    barName: 41,
+    ch: BRAMBLE,
+    anims: {
+      strike: "capture",
+      // A bubble (components/Bramble.tsx: `dip`, then `blow`), and what became of it (`cheer`, a rook the same; `wince`).
+      power: "blow",
+      place: "blow",
+      ultimateWarn: "check",
+      // His comb laid; and the sniff as somebody steps in it, before he goes wild.
+      ultimate: "sweep",
+      ultimateHit: "notice",
+      cheer: "cheer",
+      bigCheer: "cheer",
+      wince: "wince",
+    },
+    loops: { victory: "victoryLoop" },
+    // (bramble-sounds.ts BRAMBLE_CUES, by name.)
+    sounds: {
+      drop: "brambleSwing",
+      land: "brambleThud",
+      shake: "brambleSlosh",
+      huff: "brambleHuff",
+      step: "brambleStep",
+      swing: "brambleSwing",
+      splat: "brambleSplat",
+      hurt: "brambleHurt",
+      roar: "brambleGrowl",
+      sit: "brambleThud",
+      spill: "brambleSpill",
+      happy: "brambleHum",
+      dip: "brambleDip",
+      stretch: "brambleStretch",
+      breath: "brambleInhale",
+      blow: "brambleBlow",
+      release: "brambleRelease",
+      sweep: "brambleSweep",
+      sniff: "brambleSniff",
+    },
+    lines: BRAMBLE_LINES,
+    chance: BRAMBLE_CHANCE,
+    portrait: { ...BRAMBLE_PORTRAIT, anim: "idle", frame: 0 },
+    tall: true,
+    wide: true,
+    // He drops in and beats the king with his sticky wand (bramble.ts BRAMBLE_ATTACK). Facing our left, 36 frame pixels a square, 1.8 off.
+    kingAttack: { ch: BRAMBLE_ATTACK, anim: "kingAttack", perSquare: 36, stand: 1.8, facesLeft: true, hit: honeyItem },
   },
   // The Stranger (docs/decisions/2026-11-27-stranger-art.md; his rules 2026-11-27-stranger-rules.md, admins first until his ult): the fire-and-ice swordsman, his swords on his back at rest, drawn for a
   // capture, a check or his strike (draw, the double slash, sheathe) and for his power (draw, the twin-tip cast, sheathe). His sounds are

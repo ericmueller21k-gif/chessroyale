@@ -35,6 +35,7 @@ const PASSIVE_EVENTS: Partial<Record<PowerId, PowerEventKind[]>> = {
   frostfire: ["frostfire"],
   // (Santa's hats, as the first turn begins: Dec 21, his card in Boss Battle once his dungeon match is won.)
   naughtynice: ["hats"],
+  honey: ["honeyLand", "honeyPop"],
 };
 
 // (A boss in the game for admins first, Timber and Dash, is checked too: the test plays as an admin.)

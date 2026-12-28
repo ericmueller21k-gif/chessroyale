@@ -218,8 +218,8 @@ in `BOSS_ROSTER` (`packages/core/src/boss.ts`) that isn't admins-first or the Hi
 ## Admins-first bosses (not in the tower yet)
 
 These are complete characters, live for admins first (`BOSS_ADMIN_FIRST` in `packages/core/src/settings.ts`). They don't
-deal in the Battle Tower yet (`isPlayable` leaves them out). When Eric says go, each one joins `towerPool()` and needs its
-banter; the test in `packages/app/test/tower-banter.test.ts` will fail until it does.
+deal in the Battle Tower yet (`isPlayable` leaves them out). When Eric says go, each one joins `towerPool()`. Their
+banter is written already, both ways (Dec 28); `packages/app/test/tower-banter.test.ts` fails for a new one without it.
 
 ### Timber (`timber`)
 

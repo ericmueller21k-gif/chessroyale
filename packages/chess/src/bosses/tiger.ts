@@ -52,6 +52,7 @@ import { BOSS_POWERS, type Balloon, type BalloonResult, type BalloonShape, type 
 import { applyMove, attackedSquares, keptEnPassant, kingAttacked, kingAttackers, legalMoves, matingMoves, pieceAt, sideToMove, withPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { BOSS_OPENING, newBoard } from "../boards.ts";
+import type { BoardLayer } from "../board-layer.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { calmNow, eachOn, from, logit, meterFull, moveSquares, other, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
 import { combAnswer, combStays } from "./bramble.ts";
@@ -474,6 +475,8 @@ export interface HoopsAsk {
   comb?: true;
   /** With `comb`: the cells of one already lying there; the answer is "dry" when it leaves the crowd no sound move, else "" (combStays). */
   cells?: string[];
+  /** With `comb`, on a floor of several: the other bosses' marks as the crowd's next turn has them, so its moves are the ones they leave. */
+  layer?: BoardLayer;
 }
 
 /** A block within ranks 3 to 6 (the inner ranks the brief prefers): its corner on rank 3, 4 or 5. */
@@ -569,7 +572,7 @@ export async function hoopsAnswer(
   const clock = now ?? (() => performance.now());
   const start = clock();
   // (Bramble's honeycomb in the hoops' place: the answer is its color.)
-  const comb = ask?.comb ? await (ask.cells ? combStays(engines, fen, ask.cells) : combAnswer(engines, fen, ask.order)).catch(() => "" as const) : "";
+  const comb = ask?.comb ? await (ask.cells ? combStays(engines, fen, ask.cells, ask.layer) : combAnswer(engines, fen, ask.order, ask.layer)).catch(() => "" as const) : "";
   const pick = ask && !ask.comb ? await hoopsFrom(engines, fen, ask, s, clock).catch(() => null) : null;
   const left = Math.max(0, s.hoopsTimeMs + s.balloonTimeMs - (clock() - start));
   const blocks = pick?.blocks ?? balloon?.blocks ?? [];

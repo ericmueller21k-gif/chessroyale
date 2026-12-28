@@ -18,9 +18,9 @@ music. Made in code by `scripts/reel/music/` on branch `claude/trailer-v2` (no s
    (`grex`, `bigboy`, `hollow`…): `intro` (a name, or `null` for a loop-only song), `loop`, `introSeconds`,
    `loopSeconds`. Keep `pad` as the handoff has it. A longer version of a theme: replace its files and its entry.
 
-The lengths are read from `themes.json`, never from the code. These files aren't precached (vite.config.ts): every theme in
-`themes.json` but the Hidden Boss's (`RECLUSE_MUSIC` in settings.ts: fetched as his fight starts, Nov 13) is fetched during the town's loading bar ("Loading music…", Nov 12) and kept by the service worker; a theme is decoded
-only when its battle, room or splash needs it.
+The lengths are read from `themes.json`, never from the code. These files aren't precached (vite.config.ts): a
+boss's theme is fetched as you challenge him, head for his door or pick his battle (Nov 29; the town fetches only its own music), and
+kept by the service worker; a theme is decoded only when its battle, room or splash needs it.
 
 ## The Hidden Boss's four themes (Nov 13)
 
@@ -114,3 +114,11 @@ about fourteen quiet seconds of a pad, wind, far sleigh bells and chimes before 
 he called that opening "the best part". Every sound is made in code, so there is nothing to credit. This is his fight's music only: the
 dungeon's walking music is another song, still to come. Like every boss's theme it is fetched when his battle is picked, never at the
 town's start.
+
+## Dec 28: Bramble's theme
+
+`bramble-loop`: one seamless loop, no intro (as Chandy's), 162 s at 160 bpm, song `song_aw.py` on `claude/trailer-v2`, built straight at
+128 kbps by `handoff.py --stereo --kbps 128 <folder> bramble` (not re-encoded from 192; lined up with the version Eric approved at 0.8 s,
+15 s, 30 s, 53.5 s, 100 s and 161.2 s, offset 0 at each). Keyed `bramble` (the roster id). Eric, Dec 28: "good send it to the director chat
+"master" and add it as bramble's theme". Its opening roll (0.75 s) is the loop's own last two beats, so every pass opens on it. Every sound
+is made in code, so there is nothing to credit.

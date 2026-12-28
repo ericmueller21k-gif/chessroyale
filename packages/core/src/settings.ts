@@ -244,7 +244,7 @@ export interface Settings {
    * Test switches, solo (with ?boss=tiger; docs/decisions/2026-10-23-tiger-rules.md): ?balloon=<pawn|knight|bishop|rook|queen|fakequeen>,
    * every balloon of the circus tiger's that shape (never a dud, but the fake queen, which always pops); ?stage=N (1 to 4),
    * every balloon goes on N stages blown already (4: ready at once, so it lands or pops at the end of that same turn);
-   * with ?boss=bramble, any stage has a honey bubble waiting at every turn.
+   * with ?boss=bramble, any stage (or ?power=honey) has a honey bubble waiting at every turn, and ?balloon=pawn lands each that can (fakequeen: none).
    */
   bossBalloonTest?: "pawn" | "knight" | "bishop" | "rook" | "queen" | "fakequeen";
   bossStageTest?: number;
@@ -3314,7 +3314,7 @@ export const BOSS_POWERS = {
 // (Nov 23: "birdie": his rules, art and the fall's cutscene wiring, his armored power and the cutscene's art still to come: an admin's
 // in every mode until Eric says go, as Chandy.)
 // (Nov 27: "stranger" was here until his ultimate, the Storm of Two Worlds, landed the same day: live for everyone since.)
-export const BOSS_ADMIN_FIRST: readonly string[] = ["timber", "dash", "zebra", "chandy", "birdie"];
+export const BOSS_ADMIN_FIRST: readonly string[] = ["timber", "dash", "zebra", "chandy", "birdie", "bramble"];
 
 /**
  * How Sawyer's split pawn looks (packages/app/src/components/Sawyer.tsx). Looks only: the rules, the engine and the

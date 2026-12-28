@@ -200,8 +200,9 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       expect(stray, `${file.name}: pixels drawn outside its pictures`).toBe(0);
     });
     // A boss in the game for admins first (its home's front, the figure out front) is on an admin's file; a player's town fetches none of it.
+    // (Bramble has no home yet: docs/areas/bosses.md, "Bramble on screen".)
     const groupsOf = (kind: TownKind) => new Set(filesOf(manifest, kind).map((i) => manifest.files[i]!.group));
-    for (const id of BOSS_ADMIN_FIRST) {
+    for (const id of BOSS_ADMIN_FIRST.filter((b) => b !== "bramble")) {
       const its = [`house-${id}#0`, `${id}#0`].flatMap((n) => (manifest.pictures[n] ? [manifest.files[manifest.pictures[n][0]]!.towns] : []));
       expect([its.length > 0, its.filter((t) => String(t) !== "admin")], id).toEqual([true, []]);
     }

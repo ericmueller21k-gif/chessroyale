@@ -111,6 +111,7 @@ import {
   sideBoardAltered,
   sideBossAllowed,
   sideBossStopped,
+  othersLayer,
   sideCrowdAllowed,
   ultimateNow,
   sideEvaluation,
@@ -215,7 +216,7 @@ import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
 import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, itemsAlter, rollDice, type DiceRefusal } from "./tower-dice.ts";
 import { carries, helpedTurn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
 import { bestMoveFound } from "./tower-best.ts";
-import { layerStop, mergeLayers } from "./board-layer.ts";
+import { layerStop, mergeLayers, type BoardLayer } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState, SantaHats } from "@chessroyale/core";
 import { quietOf, ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, botsUnderBest, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
@@ -2052,7 +2053,8 @@ export class MatchRunner {
     const line = crease ? await creasePick(this.opts.engines.length ? this.opts.engines : [engine], applyMove(fen, move), crease).catch(() => null) : null;
     const gust = storm ? await stormAnswer(this.opts.engines.length ? this.opts.engines : [engine], applyMove(fen, move), storm).catch(() => "") : null;
     // (A moment that plays with his move known, before it shows: a taught capture's lock, Chandy's. Solo shows it and waits; the sims don't.)
-    const holdMs = this.bossMoveMoment(move, end.hoops);
+    // (A kept battle resumed in Bramble's sweep: his comb is laid already, and it plays again, so his move waits for it again.)
+    const holdMs = this.bossMoveMoment(move, end.hoops) || (brambleBattle.sweeping(this.battle) ? powerMomentMs([{ kind: "comb" }]) : 0);
     if (holdMs && beforeShow) await beforeShow(holdMs);
     // (Staggered only by a real Strike (staggerNext): Sleepy Bosses' weaker moves are no Strike of his, so the God King never claims one;
     // the review of #1318, m3.)
@@ -2153,7 +2155,7 @@ export class MatchRunner {
    * of date or tampered with gets here). Then the crowd's next turn begins: its powers are set (a freeze, a pie, the
    * ultimate).
    */
-  applyBossMove(move: string, staggered = !!this.state.boss?.staggerNext, extras: BossMoveExtras = {}): string {
+  applyBossMove(move: string, staggered = !!this.state.boss?.staggerNext, given: BossMoveExtras = {}): string {
     // (The battle already lost on time (its one clock ran out while he thought, solo's matchClockOut): his move comes too late to play.)
     if (this.bossTimedOut && this.state.boss?.result) return move;
     const id = this.state.boards[0]!;
@@ -2163,7 +2165,10 @@ export class MatchRunner {
     const boss = this.state.boss;
     const special = boss?.powers ? (bossRules(boss)?.specialMove?.(boss, board.fen, move) ?? null) : null;
     const m = special && legal.includes(special.play) ? special.play : legal.includes(move) ? move : legal[0]!;
-    if (m !== move && !(special && m === special.play)) console.error(`boss move refused: ${move} isn't one he may play in ${board.fen}; ${m} instead`);
+    const refused = m !== move && !(special && m === special.play);
+    // (Another move in its place: what came with it (a bubble's square, a comb's answer) was worked out on a position that never comes.)
+    const extras = refused ? {} : given;
+    if (refused) console.error(`boss move refused: ${move} isn't one he may play in ${board.fen}; ${m} instead`);
     const shown = special && m === special.play ? move : m;
     const played = playOnBoard(board, m, 1 - board.expected);
     this.boards.set(id, played);
@@ -2525,7 +2530,8 @@ export class MatchRunner {
     if (!(this.bossAllowed() ?? legalMoves(fen)).includes(move)) return 0;
     if (chandyBattle.firstLock(this.battle, move)) return CHANDY_FX.lockOn;
     // (The Stranger's finisher on a piece of yours that isn't a pawn: his leap, the strike, then the move.)
-    return strangerBattle.finisher(this.battle, move) || brambleBattle.lay(this.battle, move, hoops);
+    // (Bramble's comb: his sweep, with its banner's time before it.)
+    return strangerBattle.finisher(this.battle, move) || (brambleBattle.lay(this.battle, move, hoops, this.othersMarks()) && powerMomentMs([{ kind: "comb" }]));
   }
 
   /** His fusion's look ahead: its squares weighed with the Slam's pieces down when they land right after it (alfilBattle.fusionAhead); null: none. */
@@ -2587,7 +2593,13 @@ export class MatchRunner {
    * the same way (`comb`), for its color.
    */
   hoopsAsk(): HoopsAsk | null {
-    return tigerBattle.hoopsAsk(this.battle) ?? brambleBattle.combAsk(this.battle);
+    return tigerBattle.hoopsAsk(this.battle) ?? brambleBattle.combAsk(this.battle, this.othersMarks());
+  }
+
+  /** A floor of several, the bosses to move: what the others than the one moving will have on the board on the crowd's next turn. */
+  private othersMarks(): BoardLayer | null {
+    const boss = this.state.boss;
+    return boss && this.several() ? othersLayer(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen, boss.crowdMoves + 1) : null;
   }
 
   /**

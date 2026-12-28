@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_POWERS, bossDef, isPlayable, mulberry32, type BossPowerState, type BossState, type BrambleState, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ADMIN_FIRST, BOSS_POWERS, bossDef, isPlayable, mulberry32, type BossPowerState, type BossState, type BrambleState, type Settings } from "@chessroyale/core";
 import {
   BRAMBLE_BEATS,
-  BRAMBLE_FX,
   MatchRunner,
   applyMove,
   bossRules,
@@ -17,6 +16,7 @@ import {
   combNow,
   combRanked,
   combSafeMoves,
+  combStays,
   combSprung,
   honeyLands,
   honeyShape,
@@ -25,11 +25,13 @@ import {
   legalMoves,
   materialOf,
   pieceAt,
+  powerMomentMs,
   powerTurn,
   sideToMove,
   type EngineLike,
 } from "../src/index.ts";
 import { brambleBattle } from "../src/bosses/bramble.ts";
+import type { Battle } from "../src/bosses/base.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
 /**
@@ -39,6 +41,8 @@ import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.
  */
 
 const S = BOSS_POWERS.bramble;
+/** His sweep, with its banner's time before it. */
+const COMB_MS = powerMomentMs([{ kind: "comb" }]);
 const LIGHT = combCells({ color: "light", wiped: [] });
 const DARK = combCells({ color: "dark", wiped: [] });
 
@@ -75,10 +79,11 @@ async function crowd(r: MatchRunner, move?: string) {
 const anyMove = (r: MatchRunner) => (r.bossAllowed() ?? legalMoves(fenOf(r)))[0]!;
 
 describe("Bramble on the roster", () => {
-  it("has his two powers and his rules, isn't playable yet, and is one of the bosses that add pieces", () => {
+  it("has his two powers, his kit and his rules, is met by admins alone, and is one of the bosses that add pieces", () => {
     const def = bossDef("bramble")!;
-    expect(def).toMatchObject({ name: "Bramble", kit: null, powers: { passive: "honey", ultimate: "honeycomb" } });
+    expect(def).toMatchObject({ name: "Bramble", kit: "Bramble", powers: { passive: "honey", ultimate: "honeycomb" } });
     expect(isPlayable(def)).toBe(false);
+    expect(BOSS_ADMIN_FIRST).toContain("bramble");
     expect(bossRules({ id: "bramble" })?.id).toBe("bramble");
     expect(BATTLE_TOWER.addsPieces).toContain("bramble");
   });
@@ -210,7 +215,7 @@ describe("his honeycomb: laying it", () => {
     expect(r.bossMoveMoment(move, null)).toBe(0);
     expect(r.bossMoveMoment(move, "purple")).toBe(0);
     expect(his(r).comb).toBeNull();
-    expect(r.bossMoveMoment(move, "dark")).toBe(BRAMBLE_FX.comb);
+    expect(r.bossMoveMoment(move, "dark")).toBe(COMB_MS);
     expect(fenOf(r)).toBe(before);
     expect(r.bossView()!.powers!.bramble!.comb).toEqual({ cells: DARK, left: S.combTurns });
     expect(kinds(r)).toEqual(["comb"]);
@@ -230,6 +235,23 @@ describe("his honeycomb: laying it", () => {
     return { topMoves: async (fen, n) => ranked(fen).slice(0, n), topMovesAt: async (fen, n, _k, only) => ranked(fen, only).slice(0, n), scoreMoves: async (fen, m) => ranked(fen, m) };
   };
 
+  it("a kept battle resumed in his sweep: it plays again, so his move waits for it again", async () => {
+    const { r } = battle({ test: "honeycomb" });
+    await crowd(r);
+    r.applyBossMove(anyMove(r));
+    await crowd(r);
+    expect(r.bossMoveMoment(anyMove(r), "dark")).toBe(COMB_MS);
+    const back = MatchRunner.restore(structuredClone(r.snapshot()), { settings: r.settings, rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING] });
+    const holds: number[] = [];
+    await back.playBoss(fakeEngine(), async (ms) => void holds.push(ms));
+    expect(holds).toEqual([COMB_MS]);
+    expect(his(back).comb!.color).toBe("dark");
+    // (His next move, the comb lying: no sweep, no wait.)
+    await crowd(back);
+    await back.playBoss(fakeEngine(), async (ms) => void holds.push(ms));
+    expect(holds).toHaveLength(1);
+  });
+
   it("the color more of your moves land on, unless your best move off it costs too much; then the other; no engine: he waits", async () => {
     // (Knights on c3 and f3, pawns on e4 and d4: more of White's moves land on dark cells or light ones, counted here.)
     const fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 0 4";
@@ -242,6 +264,26 @@ describe("his honeycomb: laying it", () => {
     expect(await combAnswer([likes(good, 0.65)], fen, 0)).toBe(name);
     expect(await combAnswer([likes(good, 0.05)], fen, 0)).toBe(other);
     expect(await combAnswer([], fen, 0)).toBe("");
+  });
+
+  it("on a floor of several, the moves the others' walls and ice leave you are the ones he counts", async () => {
+    // (White: king h1, rook a1 and a pawn on d4. The rook frozen and the king's squares walled off leave d4-d5 alone, a light square.)
+    const fen = "4k3/8/8/8/3P4/8/8/R6K w - - 0 1";
+    const wall = (square: string) => ({ square, kind: "pie" as const, noLand: true, binds: "crowd" as const, by: "clown" });
+    const layer = { crowd: "w" as const, squares: ["g1", "g2", "h2"].map(wall), edges: [], pieces: [{ square: "a1", kind: "frozen" as const, held: true, binds: "crowd" as const, by: "ginger" }] };
+    expect(await combAnswer([likes([], 0.5)], fen, 0)).toBe("light");
+    // (Light would leave no move off it at all.)
+    expect(await combAnswer([likes([], 0.5)], fen, 0, layer)).toBe("dark");
+    expect(await combStays([likes(["d5"], 0.1)], fen, LIGHT, layer)).toBe("");
+    // (Laid by the same count: none of light there, dark there.)
+    for (const [answer, ms] of [["light", 0], ["dark", BRAMBLE_BEATS.comb.total]] as const) {
+      const { r } = battle({ test: "honeycomb" });
+      await crowd(r);
+      r.applyBossMove(anyMove(r));
+      await crowd(r);
+      onPosition(r, "4k3/8/8/8/3P4/8/8/R6K b - - 0 1");
+      expect(brambleBattle.lay((r as unknown as { battle: Battle }).battle, "e8e7", answer, layer), answer).toBe(ms);
+    }
   });
 
   it("in check, a move that gets you out stays off the comb", async () => {
@@ -271,7 +313,7 @@ describe("his honeycomb: what it catches", () => {
     expect(r.bossToMove()).toBe(true);
     // (His thinking lasts at least for it.)
     const B = BRAMBLE_BEATS;
-    expect(bossTurnHoldMs(r.bossView()!, r.boss!)).toBe(B.net + B.seal + B.turn + B.bite + B.calm);
+    expect(bossTurnHoldMs(r.bossView()!, r.boss!)).toBe(B.net + B.seal + B.turn + B.run + B.bite + B.back + B.calm);
     r.applyBossMove("e7e5");
     expect(sideToMove(fenOf(r))).toBe("w");
     expect(powerTurn(r.boss!, fenOf(r))).toBe(false);

@@ -58,7 +58,7 @@ describe("the kit's kingAttack", () => {
     const withAttack = Object.entries(BOSS_KITS)
       .filter(([, k]) => k.kingAttack)
       .map(([name]) => BOSS_ROSTER.find((b) => b.kit === name)!.id);
-    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "stranger", "gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman", "santa"]);
+    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "bramble", "stranger", "gingerbread-man", "little-snowman", "little-reindeer", "abominable-snowman", "santa"]);
     // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once; the Hidden Boss's has no attack.
     // Only the save and the loss screen.)
     expect(withAttack.filter((id) => !["chandy", "birdie", "stranger", "recluse"].includes(id))).toEqual([...KING_ATTACKERS]);
@@ -544,6 +544,8 @@ const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze
   "Don Dough": { keys: "nN", head: "zk:head" },
   // (Chandy in profile, facing our right as he fires: his teeth along his snout, toward the king.)
   Chandy: { keys: "wW" },
+  // (Bramble's face is turned to our left, toward the board, as all his art is: his nose at his muzzle's end.)
+  Bramble: { keys: "n" },
   // (Birdie in profile on his train, facing our left: his eye, toward the front of his head and body.)
   Birdie: { keys: "x", head: "bird:" },
   // (The Stranger faces front, as all his art does: his ember and ice eyes either side of his face.)

@@ -28,12 +28,13 @@
  * a move onto the comb (kingAvoids). A turn with the comb down, a piece sealed or a bubble just landed doesn't count for fair play.
  */
 import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type BrambleState, type HoneyComb, type PowerEvent } from "@chessroyale/core";
-import { boardEnd } from "../boards.ts";
+import { BOSS_OPENING, boardEnd, newBoard } from "../boards.ts";
+import { layerMoves, type BoardLayer } from "../board-layer.ts";
 import type { EngineLike } from "../runner.ts";
 import { applyMove, exchangeAt, exchangeNet, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece } from "../rules.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
 import { VALUE, calmNow, from, heldBy, logit, meterFull, other, powerRoll, testSwitch, ticksAt, to, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side } from "./base.ts";
-import { bestOf, landCheck, landRefused, type BalloonAsk, type HoopsAsk } from "./tiger.ts";
+import { BALLOON_TEST_MOVES, bestOf, landCheck, landRefused, type BalloonAsk, type HoopsAsk } from "./tiger.ts";
 
 export const BRAMBLE_ID = "bramble";
 type BrambleSettings = BossPowerSettings["bramble"];
@@ -42,10 +43,10 @@ export type CombColor = "light" | "dark";
 
 /**
  * His moments (ms), from his art's own lengths. `comb`: he sweeps his wand and the comb spreads from `spreadAt`. A caught piece: the comb
- * rushes in (`net`) and closes on it (`seal`), he goes wild (`turn`), bites (`bite`) and settles (`calm`). A piece sealed on an earlier
- * turn skips the first two.
+ * rushes in (`net`) and closes on it (`seal`), he goes wild (`turn`), runs to it (`run`), bites (`bite`), comes back (`back`) and settles
+ * (`calm`, on both sides of his way back). A piece sealed on an earlier turn skips the first two.
  */
-export const BRAMBLE_BEATS = { comb: { spreadAt: 1110, total: 2040 }, net: 500, seal: 545, turn: 1000, bite: 1355, calm: 1490 } as const;
+export const BRAMBLE_BEATS = { comb: { spreadAt: 1110, total: 2040 }, net: 500, seal: 545, turn: 1000, run: 420, bite: 1355, back: 420, calm: 1490 } as const;
 /** (Only the comb holds the screen as a moment: a catch plays while he thinks, brambleTurnMs; the rest hold nothing up.) */
 export const BRAMBLE_FX = { honeyLand: 0, honeyPop: 0, comb: BRAMBLE_BEATS.comb.total, combSeal: 0, combEat: 0, combWipe: 0, combDry: 0 } as const;
 
@@ -53,7 +54,7 @@ export const BRAMBLE_FX = { honeyLand: 0, honeyPop: 0, comb: BRAMBLE_BEATS.comb.
 export function brambleTurnMs(view: { powers?: { events: readonly { kind: string }[] } | null }): number {
   const has = (kind: string) => !!view.powers?.events.some((e) => e.kind === kind);
   const B = BRAMBLE_BEATS;
-  return (has("combSeal") ? B.net + B.seal : 0) + (has("combEat") ? B.turn + B.bite + B.calm : 0);
+  return (has("combSeal") ? B.net + B.seal : 0) + (has("combEat") ? B.turn + B.run + B.bite + B.back + B.calm : 0);
 }
 
 // ---------------- The honeycomb: its squares and what it does ----------------
@@ -173,16 +174,23 @@ export function combSafeMoves(fen: string, cells: readonly string[] | null | und
 
 // ---------------- The engine's side ----------------
 
+/** The crowd's moves in `fen` under the other bosses' marks (`only`: those alone, or undefined when nothing stops any). */
+const leftBy = (fen: string, layer: BoardLayer | undefined): { legal: string[]; only: string[] | undefined } => {
+  const all = legalMoves(fen);
+  const legal = layer ? layerMoves(layer, fen, all).moves : all;
+  return { legal, only: legal.length < all.length ? legal : undefined };
+};
+
 /**
  * Which color he lays (`fen`: the crowd to move, after his move), on this device's engines (the host's online, solo's, the sims'): the
  * color more of the crowd's moves land on first (a tie by `order`); the first whose best move off it is at most combLossPawns worse
- * than the crowd's best move of all. "": neither, or no answer.
+ * than the crowd's best move of all. "": neither, or no answer. `layer`: what the other bosses of a floor have on the board (HoopsAsk).
  */
-export async function combAnswer(engines: readonly EngineLike[], fen: string, order: number, s: BrambleSettings = BOSS_POWERS.bramble): Promise<CombColor | ""> {
+export async function combAnswer(engines: readonly EngineLike[], fen: string, order: number, layer?: BoardLayer, s: BrambleSettings = BOSS_POWERS.bramble): Promise<CombColor | ""> {
   const [engine] = engines;
-  const legal = legalMoves(fen);
+  const { legal, only } = leftBy(fen, layer);
   if (!engine || !legal.length) return "";
-  const best = await bestOf(engine, fen, undefined, s.combNodes);
+  const best = await bestOf(engine, fen, only, s.combNodes);
   if (best === null) return "";
   const colors = (["light", "dark"] as const)
     .map((color, i) => ({ color, off: legal.filter((m) => !combSprung(fen, m, CELLS[color])), k: (order + i) % 2 }))
@@ -196,12 +204,12 @@ export async function combAnswer(engines: readonly EngineLike[], fen: string, or
 }
 
 /** A comb already lying there (`cells`; `fen`: the crowd to move, after his move): "dry" when the crowd's best move off it costs over combDryPawns, else "". */
-export async function combStays(engines: readonly EngineLike[], fen: string, cells: readonly string[], s: BrambleSettings = BOSS_POWERS.bramble): Promise<"dry" | ""> {
+export async function combStays(engines: readonly EngineLike[], fen: string, cells: readonly string[], layer?: BoardLayer, s: BrambleSettings = BOSS_POWERS.bramble): Promise<"dry" | ""> {
   const [engine] = engines;
-  const legal = legalMoves(fen);
+  const { legal, only } = leftBy(fen, layer);
   const off = legal.filter((m) => !combSprung(fen, m, cells));
   if (!engine || !off.length || off.length === legal.length) return "";
-  const best = await bestOf(engine, fen, undefined, s.combNodes);
+  const best = await bestOf(engine, fen, only, s.combNodes);
   const got = best === null ? null : await bestOf(engine, fen, off, s.combNodes);
   return best !== null && got !== null && (logit(best) - logit(got)) / s.combPawnLogit > s.combDryPawns ? "dry" : "";
 }
@@ -222,6 +230,9 @@ export function honeyShape(seed: number, st: Pick<BrambleState, "sent" | "landed
 /** Whether bubble number `sent` lands, from the battle's secret. */
 export const honeyLands = (st: Pick<BrambleState, "sent" | "landed" | "secret">, s: Pick<BrambleSettings, "landPct" | "landMax"> = BOSS_POWERS.bramble): boolean =>
   st.landed < s.landMax && powerRoll(st.secret, "honey-land", st.sent) * 100 < s.landPct;
+
+/** The test links' ?balloon= (its pawn lands every bubble that can, its fake queen pops them all), else the battle's secret. */
+const testLands = (b: Battle, st: BrambleState): boolean => (b.settings.bossBalloonTest ? b.settings.bossBalloonTest !== "fakequeen" : honeyLands(st));
 
 /** A bubble bobs beside him at clock time `now`: more were blown than have gone. */
 export const honeyBobs = (st: Pick<BrambleState, "since" | "sent">, now: number, s: Pick<BrambleSettings, "honeyEverySec"> = BOSS_POWERS.bramble): boolean =>
@@ -281,8 +292,13 @@ export const BRAMBLE: BossRules = {
   turnHoldMs: (view) => brambleTurnMs(view),
   opening: {
     // (What a bubble does is a draw of its own from the match's random source, kept from every device.)
-    // (The test switch ?stage=: a bubble waiting at every turn, as Babur's balloons come ready.)
-    setUp: (b) => ({ bramble: fresh(b.now() - (b.settings.bossStageTest ? 1000 * BOSS_POWERS.bramble.honeyEverySec * 1000 : 0), Math.floor(b.random() * 2 ** 32)) }),
+    // (The test switches ?stage= and ?power=honey: a bubble waiting at every turn, as Babur's balloons come ready. ?balloon=pawn: Babur's
+    // opening, a pawn gone from each side, and every bubble that can land does; ?balloon=fakequeen: the same, and every one pops.)
+    setUp(b, at) {
+      const waiting = b.settings.bossStageTest || b.settings.bossPowerTest === "honey";
+      if (b.settings.bossBalloonTest) b.boards.set(at.boardId, newBoard(at.boardId, { ...BOSS_OPENING, moves: [...BALLOON_TEST_MOVES] }, BALLOON_TEST_MOVES.length, at.generation));
+      return { bramble: fresh(b.now() - (waiting ? 1000 * BOSS_POWERS.bramble.honeyEverySec * 1000 : 0), Math.floor(b.random() * 2 ** 32)) };
+    },
   },
   afterCrowdMove: (b, move) => brambleBattle.afterCrowdMove(b, move),
   afterBossMove(b, move, extras) {
@@ -327,14 +343,16 @@ export const brambleBattle = {
 
   /**
    * What the host's engines need after his move (the boss request's `hoops`, with `comb`): to pick the color of a comb that's due, or
-   * (`cells`) to say whether the one lying there leaves the crowd a sound move. Null: neither.
+   * (`cells`) to say whether the one lying there leaves the crowd a sound move. Null: neither. `layer`: the other bosses' marks as the
+   * crowd's next turn will have them (a floor of several).
    */
-  combAsk(b: Battle): HoopsAsk | null {
+  combAsk(b: Battle, layer?: BoardLayer | null): HoopsAsk | null {
+    const marks = layer ? { layer } : {};
     const lying = live(b)?.bramble?.comb;
-    if (lying && b.bossToMove() && !b.finalGameOver()) return { order: 0, comb: true, cells: combCells(lying) };
+    if (lying && b.bossToMove() && !b.finalGameOver()) return { order: 0, comb: true, cells: combCells(lying), ...marks };
     if (!brambleBattle.combDue(b)) return null;
     const p = live(b)!;
-    return { order: Math.floor(powerRoll(p.seed, "comb-order", p.ults ?? 0) * 2 ** 32), comb: true };
+    return { order: Math.floor(powerRoll(p.seed, "comb-order", p.ults ?? 0) * 2 ** 32), comb: true, ...marks };
   },
 
   /**
@@ -342,10 +360,10 @@ export const brambleBattle = {
    * this device's in solo), if it leaves the crowd a move off it. Returns how long it holds the screen; 0: nothing laid, so with no answer
    * the warning stays and he's asked again next turn.
    */
-  lay(b: Battle, move: string, answer: string | null | undefined): number {
+  lay(b: Battle, move: string, answer: string | null | undefined, layer?: BoardLayer | null): number {
     if (!isColor(answer) || !brambleBattle.combDue(b)) return 0;
     const after = applyMove(boardOf(b).fen, move);
-    if (!legalMoves(after).some((m) => !combSprung(after, m, CELLS[answer]))) return 0;
+    if (!leftBy(after, layer ?? undefined).legal.some((m) => !combSprung(after, m, CELLS[answer]))) return 0;
     const boss = b.state.boss!;
     const { ultNext: _trigger, ...p } = boss.powers!;
     b.state = { ...b.state, boss: { ...boss, powers: unleashed({ ...p, ultAt: boss.crowdMoves }) } };
@@ -353,6 +371,8 @@ export const brambleBattle = {
     setHim(b, { comb }, [{ kind: "comb", turn: p.turn, squares: combCells(comb) }]);
     return BRAMBLE_FX.comb;
   },
+  /** Whether his comb was laid this very turn, his move still to come. */
+  sweeping: (b: Battle): boolean => !!b.state.boss?.powers?.events.some((e) => e.kind === "comb" && e.turn === b.state.boss!.powers!.turn),
 
   /**
    * As the crowd's turn begins, every boss's marks on the board (`allowed`: the moves it may play): the comb dries up when none of them
@@ -448,7 +468,7 @@ export const brambleBattle = {
     // (The battle is over on the board: nothing more happens.)
     if (sideToMove(fen) !== crowd || boardEnd(boardOf(b)) !== null) return;
     const shape = honeyShape(p.seed, st);
-    const after = square && honeyLands(st) && !landRefused(fen, shape, other(crowd)) ? landCheck(fen, shape, square, []) : null;
+    const after = square && testLands(b, st) && !landRefused(fen, shape, other(crowd)) ? landCheck(fen, shape, square, []) : null;
     if (after) setFen(b, after);
     setHim(b, { sent: st.sent + 1, landed: st.landed + (after ? 1 : 0), asked: { at, due: false }, last: { at, shape, square: after ? square : null, gain: after ? gain : null } });
   },

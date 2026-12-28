@@ -309,6 +309,43 @@ test("Big Boy on a slow phone: his snack, his toy block and the whole Big Bounce
   }
 });
 
+test("Bramble on a slow phone: his comb and the whole catch stay within budget, the first time they show (Dec 28)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(4 * 60_000);
+  await asAdmin(page);
+  await page.addInitScript(instrument);
+  await page.goto("/?debug&nolanding&clock=60&boss=bramble&power=honeycomb&laststand=0");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  const him = () => page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, cells: ((window as any).match.boss.powers.bramble.comb?.cells ?? []) as string[] }));
+  /** Your move, then the frames until your next turn (and `more` ms of it). */
+  const turn = async (onto: boolean, more: number) => {
+    const { fen, cells } = await him();
+    const legal = new Chess(fen).moves({ verbose: true }).filter((m) => m.piece !== "k" && !m.captured && cells.includes(m.to) === onto);
+    expect(legal.length, "a move to play").toBeGreaterThan(0);
+    await page.evaluate(() => ((window as any).__perf.frames = []));
+    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.lan);
+    await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+    await page.waitForTimeout(more);
+    return frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  };
+  let comb = await turn(false, 0);
+  for (let i = 0; i < 4 && !(await him()).cells.length; i++) comb = await turn(false, 0);
+  expect((await him()).cells.length, "his comb laid").toBeGreaterThan(0);
+  // (The net and the wild bear are drawn ahead while the comb lies there and you think.)
+  await page.waitForTimeout(4000);
+  const caught = await turn(true, 500);
+  expect((await him()).cells, "it caught a piece").toEqual([]);
+  console.log(`Bramble (slowed phone): comb ${f(comb)}; catch ${f(caught)}`);
+  for (const [what, s] of [["comb", comb], ["catch", caught]] as const) {
+    expect(s.p95, `${what}: 95th percentile frame (ms)`).toBeLessThan(50);
+    expect(s.slow, `${what}: share of dropped frames`).toBeLessThan(0.15);
+  }
+});
+
 test("Santa on a slow phone: his missing piece's scene and the whole Ultimate Sleigh Ride stay within budget, the first time they show (Dec 18)", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(4 * 60_000);

@@ -41,7 +41,7 @@ import { duelCount, duelTurn } from "../components/Pig.tsx";
 import { bulletControl, bulletIncrementOn, bulletOn, kingBlocked } from "../components/Recluse.tsx";
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { useReplay } from "../hooks.ts";
-import { REFUSED_MS, refusedLine, stormLine, swapLine, throughLine, trainLine } from "../refused.ts";
+import { REFUSED_MS, honeyLine, refusedLine, stormLine, swapLine, throughLine, trainLine } from "../refused.ts";
 import { Hud } from "./Hud.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { notTwice } from "../characters/said.ts";
@@ -267,8 +267,8 @@ export function PlayScreen({
   const [refused, setRefused] = useState<{ line: string; fen: string; at: number } | null>(null);
   const refusedNow = refused && refused.fen === board.fen && now - refused.at < REFUSED_MS ? refused.line : null;
   // (Sawyer's Saw Swap before his last move: said the same way, through your turn: swapLine. Birdie's train's warning: trainLine.)
-  // (The Stranger's storm, a turn of it: stormLine.)
-  const through = match.boss ? (throughLine(match.boss) ?? swapLine(match.boss) ?? trainLine(match.boss) ?? stormLine(match.boss)) : null;
+  // (The Stranger's storm, a turn of it: stormLine. Bramble's honeycomb while it lies there: honeyLine.)
+  const through = match.boss ? (throughLine(match.boss) ?? swapLine(match.boss) ?? trainLine(match.boss) ?? stormLine(match.boss) ?? honeyLine(match.boss)) : null;
   // The God King strikes from his spot (or, the old way behind settings.kingOnBoard, summoned onto your king's square).
   const onBoardKing = !!match.settings.kingOnBoard;
   const command = useMemo(() => {

@@ -57,6 +57,8 @@ const record = (page: Page) =>
     const p = w.match?.boss?.powers;
     return {
       t: Date.now(),
+      // (He's thinking, and the move list's newest row is a move of his: 2026-12-28-held-move.md.)
+      early: !!w.match?.phase?.thinking && !!document.querySelector(".mv-list > .mv-row:last-child.mv-boss"),
       anim: bar?.getAttribute("data-anim") ?? null,
       barGold: gold(bar?.querySelector("canvas") ?? null),
       casterGold: gold(document.querySelector<HTMLCanvasElement>(".pm-caster canvas, canvas.mo-cine-fig")),
@@ -107,6 +109,7 @@ const record = (page: Page) =>
     };
   });
 type Rec = {
+  early: boolean;
   t: number;
   anim: string | null;
   barGold: number | null;
@@ -329,6 +332,7 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
   // The Full Moon's cinematic (Nov 17): the field over the board and the boss bar, the close-up with their eyes normal, then white,
   // then the field again; all of it gone again before the flurry, and the turn goes on to yours.
   const cine = rec.flatMap((r, i) => (r.cine ? [{ i, pics: r.cine }] : []));
+  expect(cine.some((c) => rec[c.i]!.early), "his move isn't in the list before he plays it").toBe(false);
   const shown = new Set(cine.flatMap((c) => c.pics.filter((p) => p.endsWith(":1")).map((p) => p.split(":").slice(0, 2).join(":"))));
   expect([...shown].some((p) => p.startsWith("field:")), `the field shows: ${[...shown]}`).toBe(true);
   expect(shown.has("close:4") && shown.has("close:8"), `the close-up, eyes normal then white: ${[...shown]}`).toBe(true);

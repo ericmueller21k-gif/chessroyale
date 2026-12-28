@@ -220,6 +220,8 @@ export const BUNNY_POWER_LINES: PowerLines = {
   lockOn: ["Please point that somewhere else, sir."],
   // Birdie
   trainSignal: ["I don't have a ticket for that train!"],
+  // Bramble
+  comb: ["It smells so good! Paws off it, everyone!"],
   // The Stranger
   frostfire: ["Brr! Please hop away as soon as you thaw."],
   // The Abominable Snowman

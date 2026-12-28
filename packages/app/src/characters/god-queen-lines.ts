@@ -221,6 +221,8 @@ export const GOD_QUEEN_POWER_LINES: PowerLines = {
   lockOn: ["Lower that rifle. This is a royal court."],
   // Birdie
   trainSignal: ["Who laid tracks through my kingdom?"],
+  // Bramble
+  comb: ["No one of mine sets foot in that honey!"],
   // The Stranger
   frostfire: ["Our finest, frozen! He knew who to pick."],
   // The Abominable Snowman
