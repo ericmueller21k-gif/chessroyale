@@ -14,10 +14,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
   #1679; champion's save session_01JuCWRvSHoGo7nhdAWUgQQY; guard tests session_01JuCWRsBTUxJ7Smdi7VUfAx and languages session_01JuCWRtnGXsfP9u5UEav24e; bots in
   ranked, the tower's stalemate rule and the free Epic skin are settings.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
-- **To do after these:** the town's chat box covers the Shopkeeper as you enter a shop on a computer; raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
+- **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
 
 ## Newest first
 
+- **Dec 28, ~06:57Z: #1872 OPEN (draft, mine, `claude/gallant-hamilton-laoi45` edd9dcda):** the Shopkeeper clear of the town's chat on a computer (15 of 18 shops had him covered at 1536x730; now none
+  at six windows). Whole suite. Merge on its own green. **#1871 is LIVE** (bbc67e9c; site looked at). Main's runs on 7adacd74 and bbc67e9c being read.
 - **Dec 28, 06:44Z: #1871 (drawings off the first download) MERGED = main bbc67e9cda29da4b37958941efa14831f2cd8b5e** (115 passed, 0 flaky). Going live. **Bramble's house is LIVE** (9777c0ce,
   site looked at; told Eric). Main's run on 7adacd74 going, then one on bbc67e9c covers both merges.
 - **Next, by the director:** on a computer the chat covers the Shopkeeper as you walk in: measuring all shops at six windows (scratchpad `keep/`). The phone's fix is `lowerView`
