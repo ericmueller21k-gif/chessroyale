@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~15:20Z.** #1875 at 31c38093 (the guard's wait in), full run going. 1 v 1 finisher ready at 5bf57a71 (guard's 15 s, main merged in): open its PR (pr-body-finisher-1v1.md, full-e2e) as soon as #1875 is merged. Main 4d929241: 19 of 20 shards green, shard 11 sat on a dead machine, re-run. Languages helper going.
+
 - **Dec 28 ~14:25Z. ERIC SAID YES to all three:** the pawn size guard's wait (#1875: its author applies it), ranked-1v1.spec.ts:238's 15 s (1 v 1 finisher: the fixes helper applies it, merges main in; PR after #1875), and the languages helper goes on (session_01JuCWRtnGXsfP9u5UEav24e).
 
 - **Dec 28 ~14:15Z.** #1877 merged: main 4d929241, its full run watched. Nothing else running; all else waits for Eric (three questions).
