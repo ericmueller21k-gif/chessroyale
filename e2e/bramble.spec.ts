@@ -139,8 +139,11 @@ for (const [name, link, end] of [["pops", "fakequeen", "pop"], ["lands as his pa
     const from = rec.findLastIndex((s, i) => i < over && s.bubble === "fly" && rec[i - 1]?.bubble !== "fly");
     expect(from, `it flew (${JSON.stringify(stalls)})`).toBeGreaterThan(-1);
     expect(order(rec.slice(from), (s) => s.bubble).slice(0, 2)).toEqual(["fly", end]);
-    // Your clock runs as it flies: it holds nothing up.
-    expect(rec[from]!.phase).toBe("play");
+    // Your clock runs as it flies: it holds nothing up. (Both begin at once, but the screen can show the flight a frame before your turn: 36 to
+    // 74 ms measured on Dec 28. So your turn is on within its first quarter.)
+    const mine = rec.findIndex((s, i) => i >= from && s.phase === "play");
+    expect(mine, "your turn begins with its flight").toBeGreaterThan(-1);
+    expect(rec[mine]!.now - rec[from]!.now, `your turn begins with its flight (${JSON.stringify(stalls)})`).toBeLessThan(FLY_MS / 4);
     const last = (await him(page)).last!;
     const flying = rec.slice(from, over);
     expect(rec[over]!.now - rec[from]!.now, `its flight (${JSON.stringify(stalls)})`).toBeLessThan(FLY_MS + 500);

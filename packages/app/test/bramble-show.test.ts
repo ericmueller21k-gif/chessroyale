@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BRAMBLE_BEATS, START_FEN } from "@chessroyale/chess";
 import { huntAt, huntLengths, PIECE_OFF_AT } from "../src/characters/bramble-hunt.ts";
 import { WILD_REACH } from "../src/characters/bramble-wild.ts";
-import { BORN_MS, bubbleNow, combShown, DRY_MS, FLY_MS, honeyFen, HONEY_ON, HUNT, LAND_MS, noteBramble, POP_MS, popSquare, resetBramble, SPREAD_MS, WIPE_MS } from "../src/bramble-show.ts";
+import { BORN_MS, bubbleNow, combShown, DRY_MS, FLY_MS, honeyFen, honeyFill, HONEY_ON, HUNT, LAND_MS, noteBramble, POP_MS, popSquare, resetBramble, SPREAD_MS, WIPE_MS } from "../src/bramble-show.ts";
 
 /** Bramble's bubbles, comb and hunt on a screen (bramble-show.ts; docs/decisions/2026-12-27-bramble-wired.md). */
 const T = 1_000_000;
@@ -77,6 +77,29 @@ describe("Bramble's bubble", () => {
       expect(sq).not.toBe("d5");
     }
     expect(BORN_MS).toBeLessThan(FLY_MS);
+  });
+});
+
+describe("Bramble's honey meter", () => {
+  const MIN = 60_000;
+  it("fills over a minute, starts over as he blows, and stays full while the next one can't come yet", () => {
+    // (Blown on a visible page: `look` leaves it due, his figure's part sets when it leaves the ring.)
+    const b = boss({});
+    noteBramble(b, T, 0);
+    expect([0, MIN / 4, MIN / 2, MIN - 1].map((c) => Math.round(honeyFill(b, c) * 100))).toEqual([0, 25, 50, 100]);
+    const rec = noteBramble(b, T, MIN)!;
+    expect(rec.bubble).toMatchObject({ n: 0, at: null });
+    expect(honeyFill(b, MIN + 500)).toBe(1);
+    rec.bubble!.at = T + 4000;
+    expect(honeyFill(b, MIN)).toBe(0);
+    expect(honeyFill(b, MIN * 1.5)).toBe(0.5);
+    // A long think: the first bubble still beside him as the second is due.
+    expect(honeyFill(b, MIN * 2.4)).toBe(1);
+    // It flies as your turn begins; the meter goes on from where it was, and never past full.
+    const gone = boss({ sent: 1, last: { shape: "p", square: null, at: 0 }, events: [{ kind: "honeyPop", turn: 1, shape: "p" }] });
+    noteBramble(gone, T + 100, MIN * 1.6);
+    expect(honeyFill(gone, MIN * 1.6)).toBeCloseTo(0.6);
+    expect(honeyFill(gone, MIN * 9)).toBe(1);
   });
 });
 
