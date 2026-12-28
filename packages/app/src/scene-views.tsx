@@ -34,7 +34,7 @@ import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening }
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import { MatchChat } from "./chat.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
-import { DuelFront, searchStage } from "./screens/Duel.tsx";
+import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { QueueScreen, type QueueView } from "./screens/Queue.tsx";
@@ -126,7 +126,7 @@ const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(
 
 /**
  * `&finisher` on the end page's two scenes (Dec 28): the game's last moment, then its end with the winner's champion on the board. `&who=ninja`,
- * `&chroma=opal`, `&colors=secondary`: whose; `&king=corner`: where the losing king ends; `&end=resign`; `&chat`: with its chat. Games made by
+ * `&chroma=opal`, `&colors=secondary`: whose; `&king=corner`: where the losing king ends; `&end=resign`; `&chat`: with its chat; `&watch`: a watcher's view. Games made by
  * the engine, each named by its king's place: Black's on its edge, in its corner, in the middle; White's low, and in its corner.
  */
 const FINISHER_GAMES: Record<string, string> = {
@@ -262,6 +262,8 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
     const t = setTimeout(() => document.querySelector<HTMLButtonElement>(".dv-them [data-testid=etch-pawn]")?.click(), 600);
     return () => clearTimeout(t);
   }, []);
+  // (`&finisher&watch`: as a watcher from the town sees it.)
+  if (new URLSearchParams(location.search).has("watch")) return <DuelWatch session={session} onBack={noop} />;
   return (
     <DuelFront
       queue={null}

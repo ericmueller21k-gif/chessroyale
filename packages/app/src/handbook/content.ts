@@ -524,7 +524,7 @@ function crates(src: HandbookSources): HandbookSection {
 - **${who} ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each equally likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
 - **${whose} color is random:** ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}.`;
   };
-  const fights = "Your champion fights in the God King's place in your boss battles, and only you see it.";
+  const fights = "Your champion fights in the God King's place in your boss battles. When you win a 1 v 1, your opponent sees it on the final board too.";
   const sold = C.roll.length ? `
 - **A random champion costs ${n(C.price, "coin")}.** ${fights} You can't trade champions. In Belgium, the Shop doesn't sell them.${rolls(C.roll, "You get", "The champion's")}` : "";
   // (Its own odds only where they aren't the Shop's, said just above.)
