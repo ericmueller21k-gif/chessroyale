@@ -11,7 +11,7 @@
   "champions.odds": "Шансы чемпионов",
   "champions.preview": "Посмотреть: {name}",
   "champions.colors": "Цвета",
-  "champions.again": "Если выпадет то, что уже есть, бросок повторится, поэтому шансы меняются.",
+  "champions.again": "Один и тот же чемпион в одном цвете дважды не выпадает, поэтому шансы меняются.",
   "champions.moves": "Движения",
   "champions.moveStrike": "Удар",
   "champions.movePlay": "Сделать ход",

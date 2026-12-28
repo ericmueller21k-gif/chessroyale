@@ -11,7 +11,7 @@
   "champions.odds": "Alle Chancen",
   "champions.preview": "Vorschau: {name}",
   "champions.colors": "Farben",
-  "champions.again": "Was du schon hast, wird neu gelost. Die Chancen ändern sich mit deiner Sammlung.",
+  "champions.again": "Kein Champion kommt zweimal in derselben Farbe, darum ändern sich die Chancen beim Sammeln.",
   "champions.moves": "Aktionen",
   "champions.moveStrike": "Schlag",
   "champions.movePlay": "Zug spielen",

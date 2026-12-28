@@ -278,6 +278,8 @@
   "boss.ragePausedTitle": "Ярость: пуста, пока не закончится ульта босса",
   "boss.ragePct": "Ярость {pct}%",
   "boss.rageTitle": "Ярость: когда шкала полна, скоро ульта босса",
+  "boss.honeyPct": "Мёд {pct}%",
+  "boss.honeyTitle": "Мёд: когда шкала полна, босс выдувает пузырь",
   "boss.sleighRide": "УЛЬТРАКАТАНИЕ НА САНЯХ!",
   "boss.ultSleigh": "Ультракатание на санях",
   "boss.nobodyRode": "Никто не прокатился.",

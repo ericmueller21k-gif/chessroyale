@@ -278,6 +278,8 @@
   "boss.ragePausedTitle": "Rage : vide jusqu'à la fin de l'ultime du boss",
   "boss.ragePct": "Rage {pct}%",
   "boss.rageTitle": "Rage : quand elle est pleine, l'ultime du boss arrive",
+  "boss.honeyPct": "Miel {pct}%",
+  "boss.honeyTitle": "Miel : quand la jauge est pleine, le boss fait une bulle",
   "boss.sleighRide": "LE TOUR EN TRAÎNEAU ULTIME !",
   "boss.ultSleigh": "le Tour en traîneau ultime",
   "boss.nobodyRode": "Personne à bord.",

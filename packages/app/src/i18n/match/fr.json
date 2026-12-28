@@ -115,7 +115,7 @@
   "match.exitBoardLost": "Votre plateau est perdu. Les autres continuent, mais il faut gagner les quatre.",
   "match.exitBattleEnds": "Le combat s'arrête ici, et le boss le gagne.",
   "match.exitOutHome": "Déjà éliminé, vous gardez votre résultat. Retour à l'accueil.",
-  "match.exitOutCrowd": "Déjà éliminé, vous gardez votre résultat. Retour à l'accueil : ce que vous avez gagné arrivera à la fin de la partie.",
+  "match.exitOutCrowd": "Déjà éliminé, vous gardez votre résultat. Retour à l'accueil : vos gains arriveront à la fin de la partie.",
   "match.exitOutSee": "Déjà éliminé, vous gardez votre résultat. Vous allez le voir.",
   "match.exitHome": "Rien n'est noté dans votre historique.",
   "match.exitLoss": "Cela compte comme une défaite.",

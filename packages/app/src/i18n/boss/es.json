@@ -278,6 +278,8 @@
   "boss.ragePausedTitle": "Furia: vacía hasta que acabe la definitiva del jefe",
   "boss.ragePct": "Furia {pct}%",
   "boss.rageTitle": "Furia: cuando se llena, llega la definitiva del jefe",
+  "boss.honeyPct": "Miel {pct}%",
+  "boss.honeyTitle": "Miel: cuando se llena, el jefe hace una burbuja",
   "boss.sleighRide": "¡EL GRAN PASEO EN TRINEO!",
   "boss.ultSleigh": "Gran paseo en trineo",
   "boss.nobodyRode": "Nadie subió.",

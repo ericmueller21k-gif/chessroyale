@@ -278,6 +278,8 @@
   "boss.ragePausedTitle": "Wut: leer, bis die Ultimate des Bosses vorbei ist",
   "boss.ragePct": "Wut {pct}%",
   "boss.rageTitle": "Wut: Ist sie voll, kommt die Ultimate des Bosses",
+  "boss.honeyPct": "Honig {pct}%",
+  "boss.honeyTitle": "Honig: Ist die Leiste voll, pustet der Boss eine Blase",
   "boss.sleighRide": "DIE ULTIMATIVE SCHLITTENFAHRT!",
   "boss.ultSleigh": "ultimative Schlittenfahrt",
   "boss.nobodyRode": "Keiner fuhr mit.",

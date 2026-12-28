@@ -11,7 +11,7 @@
   "champions.odds": "Probabilidades",
   "champions.preview": "Vista previa de {name}",
   "champions.colors": "Colores",
-  "champions.again": "Si ya tienes el campeón y color, se sortea otro, y las probabilidades cambian.",
+  "champions.again": "Nunca te toca dos veces el mismo campeón y color, así que las probabilidades van cambiando.",
   "champions.moves": "Movimientos",
   "champions.moveStrike": "Golpe",
   "champions.movePlay": "Hacer una jugada",
