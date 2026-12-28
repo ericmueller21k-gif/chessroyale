@@ -125,6 +125,127 @@ test("a finished part's crate opens by itself and the first one leads to the wal
   await expect(page.getByText("Let me show you around your locker.").first()).toBeVisible({ timeout: 15_000 });
 });
 
+/**
+ * The free crate's card and its beam on every frame from now on (Dec 27): what a player sees of each, where the beam's foot is against the
+ * card, whether the title is over the beam, whether "Opening…" and the crate's strip show.
+ */
+type CardFrame = { t: number; beam: boolean; card: boolean; foot: boolean; title: boolean; opening: boolean; strip: boolean };
+const watchCard = (page: Page) =>
+  page.evaluate(() => {
+    const frames: unknown[] = ((window as any).__card = []);
+    const seen = (el: Element | null | undefined) => {
+      if (!el || getComputedStyle(el).visibility !== "visible") return false;
+      let o = 1;
+      for (let e: Element | null = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+      return o > 0.01 && el.getBoundingClientRect().height > 1;
+    };
+    const tick = () => {
+      const l = document.querySelector(".cox-layer");
+      const [beam, card, title] = [".cox-bonus .cox-beam", ".cox-bonus-card", ".cox-head .ff-title"].map((s) => l?.querySelector(s));
+      if (l && title) {
+        const [b, c, h] = [beam, card, title].map((e) => e?.getBoundingClientRect());
+        frames.push({
+          t: performance.now(),
+          beam: seen(beam),
+          card: seen(card),
+          foot: !!b && !!c && b.bottom > c.top && b.bottom < c.bottom && Number(getComputedStyle(card!).opacity) === 1,
+          title: title.contains(document.elementFromPoint(h!.left + h!.width / 2, h!.top + h!.height / 2)),
+          opening: l.querySelector(".cox-status")?.textContent === "Opening…",
+          strip: !!l.querySelector(".cox-stage:not(.cox-bonus):not(.cox-wait):not(.cox-ahead)"),
+        });
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+const cardFrames = (page: Page) => page.evaluate(() => (window as any).__card as CardFrame[]);
+/** The card and the beam from the same frame, the beam's foot behind the solid card and the title over it until the card goes. */
+function together(frames: CardFrame[]) {
+  const first = frames.findIndex((f) => f.beam || f.card);
+  expect(first, "the card came up").toBeGreaterThan(0);
+  expect(frames.slice(first).filter((f) => f.beam && !f.card), "the beam without its card").toEqual([]);
+  // (The card fades at the very end of its time, over a beam as good as gone.)
+  const up = frames.slice(first).filter((f) => f.beam && f.t < frames[first]!.t + 1800);
+  expect(up.length).toBeGreaterThan(10);
+  expect(up.filter((f) => !f.card || !f.foot || !f.title), "the foot behind the solid card, the title over the beam").toEqual([]);
+}
+/** Holds what waits on `open` until `resolve`. */
+const gate = () => {
+  let resolve = () => undefined as void;
+  return { open: new Promise<void>((r) => (resolve = r)), resolve: () => resolve() };
+};
+/** A boss crate's riders' drawings. */
+const RIDES = /\/assets\/(shopping-cart|robot-vacuum|magic-carpet|skateboard|rocket)-[^/]*\.js/;
+/** The picture on the crate's card is never drawn until `__drawPicture()` (it's inlined in the code, so what comes late on a phone is its decoding). */
+const holdPicture = (page: Page) =>
+  page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    const drawn = new Promise<void>((r) => ((window as any).__drawPicture = r));
+    HTMLImageElement.prototype.decode = function () {
+      return this.matches(".cox-bonus-card .boss-crate-pic") ? (((window as any).__pictureHeld = true), drawn.then(() => decode.call(this))) : decode.call(this);
+    };
+  });
+
+/** Eric, Dec 27: "when you open a tutorial crate it's glitchy, let it load properly first" (the beam alone, cut off flat, no card). */
+for (const reduced of [false, true])
+  test(`nothing of the crate's card shows until its picture is in, then card and beam from the same frame; its strip waits for its rides${reduced ? ", with reduced motion" : ""} @phone-only`, async ({ page }) => {
+    await account(page);
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    const rides = gate();
+    await holdPicture(page);
+    await page.route(RIDES, async (r) => (await rides.open, await r.continue()));
+    await page.goto("/?nolanding&tutorial=duel&quick&tutorialcrate=boss-bigboy");
+    await watchCard(page);
+    await tapToCrate(page);
+    await expect(page.getByTestId("crate-bonus")).toHaveCount(1, { timeout: 15_000 });
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as any).__pictureHeld), "it waits for the picture").toBe(true);
+    const waiting = await cardFrames(page);
+    expect(waiting.filter((f) => f.beam || f.card || !f.opening), "only the title and Opening… while it waits").toEqual([]);
+    await page.evaluate(() => (window as any).__drawPicture());
+    await expect(page.getByTestId("crate-bonus")).toBeVisible();
+    // (Transform and opacity alone: they go on together while the page is busy.)
+    const moved = await page.getByTestId("crate-bonus").evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))))]);
+    expect(moved.filter((k) => !["offset", "computedOffset", "easing", "composite", "opacity", "transform"].includes(k))).toEqual([]);
+    await expect(page.getByTestId("crate-bonus")).toHaveCount(0, { timeout: 10_000 });
+    await page.waitForTimeout(800);
+    const card = await cardFrames(page);
+    together(card);
+    expect(card.at(-1), "the strip waits for its rides").toMatchObject({ strip: false, opening: true });
+    rides.resolve();
+    await expect.poll(async () => (await cardFrames(page)).at(-1)!.strip).toBe(true);
+  });
+
+test("a crate whose picture never comes opens all the same, after its wait @phone-only", async ({ page }) => {
+  await account(page);
+  await holdPicture(page);
+  await page.goto("/?nolanding&tutorial=duel&quick&tutorialcrate=boss-bigboy");
+  await watchCard(page);
+  await tapToCrate(page);
+  await page.waitForTimeout(5000);
+  expect((await cardFrames(page)).filter((f) => f.beam || f.card), "still waiting at 5 s").toEqual([]);
+  await expect(page.getByTestId("crate-bonus")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId("crate-bonus")).toContainText("Big Boy's Boss Crate");
+  await expect(page.getByTestId("crate-bonus")).toHaveCount(0, { timeout: 10_000 });
+  together(await cardFrames(page));
+  await shownCard(page);
+});
+
+/** Its card whole on every key size, under the title. */
+test("the free crate's card is whole and under its title on every key size @phone-only", async ({ page }) => {
+  for (const { name, width, height } of [{ name: "the smallest phone", width: 320, height: 568 }, ...KEY_SIZES]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?scene=free-crate");
+    await expect(page.getByTestId("crate-bonus")).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(() => page.evaluate(() => {
+        const [c, h] = [".cox-bonus-card", ".cox-head .ff-title"].map((s) => document.querySelector(s)!.getBoundingClientRect());
+        return c!.top >= h!.bottom && c!.left >= 0 && c!.right <= innerWidth && c!.bottom <= innerHeight;
+      }), { message: name, timeout: 1500 })
+      .toBe(true);
+  }
+});
+
 test("the crate's answer is lost: the card says where it waits, the part still ends, and the list opens it with the same item @phone-only", async ({ page }) => {
   await account(page);
   let lost: { item?: { id: string } } = {};

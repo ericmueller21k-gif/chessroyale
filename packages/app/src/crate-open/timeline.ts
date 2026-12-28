@@ -45,10 +45,13 @@ export type Timeline = ReturnType<typeof timeline>;
 
 /**
  * "BONUS!" (Nov 24; Dec 23: the crate opens itself, docs/decisions/2026-12-23-bonus-crate-opens.md): the item's card has its moment
- * (`afterCardMs`), then its stage dims, a short gold beam shoots up (`beamMs`) and the crate's card forms over it (`cardAt`, `cardMs`), stays
- * `holdMs` and goes (`outMs`), and that crate's own opening starts. In ms from the bonus's own start, but `afterCardMs`.
+ * (`afterCardMs`), then its stage dims (`inMs`) as a short gold beam shoots up (`beamMs`) and the crate's card forms over its foot (`cardMs`),
+ * both from the first frame (Dec 27: the card came 100 ms after the beam, whose foot showed cut off flat), stays `holdMs` and goes (`outMs`),
+ * and that crate's own opening starts. In ms from the bonus's own start, but `afterCardMs`.
  */
-export const BONUS = { afterCardMs: 1300, beamMs: 320, cardAt: 160, cardMs: 340, holdMs: 1700, outMs: 220 } as const;
+export const BONUS = { afterCardMs: 1300, inMs: 160, beamMs: 320, cardMs: 340, holdMs: 1860, outMs: 220 } as const;
+/** The longest an opening waits for a picture of its own that doesn't come, before it goes on without it (ms). */
+export const PICTURE_WAIT_MS = 10_000;
 
 /**
  * How far the strip has moved at `u` (0 to 1 of the spin), as a share of the distance: a cubic ease-out (the old strip's quartic left

@@ -21,7 +21,7 @@ import { CHAMPIONS } from "../characters/champions-all.ts";
 import { GOD_KING, kingFrameAt } from "../characters/god-king.ts";
 import { renderFrame, type Frame } from "../characters/sprite.ts";
 import { OpenLayer, animator, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
-import { maskVars } from "../crate-open/masks.ts";
+import { maskVars, masksDrawn } from "../crate-open/masks.ts";
 import { TIER_POWER, isBig } from "../crate-open/timeline.ts";
 import { playChampion, playCrateCues, warmChampionOpen } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
@@ -136,7 +136,7 @@ export function ChampionOpen({ champion, chroma, noTrade, won, onDone, onUse, st
   useEffect(() => {
     let here = true;
     const names = openCues(chroma).map((c) => c.sound);
-    void Promise.all([fig.warm(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
+    void Promise.all([fig.warm(), masksDrawn(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
       if (!here) return;
       const first = fig.at(0, reduced);
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
