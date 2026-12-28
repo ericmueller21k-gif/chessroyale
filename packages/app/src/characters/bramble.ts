@@ -161,7 +161,7 @@ function leg(near: boolean, sink: number, step: Pt): Layer {
   };
   const line = (near ? LEG_N() : LEG_F()).map(move);
   const sole = (near ? foot(70, 19, 7.4) : foot(51, 17, 7)).map(([x, y]): Pt => [x + step[0], y - step[1]]);
-  return part(`leg${near ? "N" : "F"}:${id(sink, ...step)}`, boxOf([line, sole], GROUND), (p) => {
+  return part(`leg${near ? "N" : "F"}:${id(sink, ...step)}`, boxOf([line, sole], GROUND + Math.max(0, -step[1])), (p) => {
     if (near) p.fill(line, { ramp: "abcde", round: 8, fur: 0.7, at: move, patch: (x, y) => (y + step[1] > 70 + 1.5 * Math.sin(x * 1.9) ? "ghij" : null) });
     else p.fill(line, { ramp: "ghij", round: 6, fur: 0.4, bias: -0.1, at: move });
     p.fill(sole, { ramp: "ghij", round: 5, bias: near ? 0.08 : 0 });
@@ -409,6 +409,15 @@ export function thingsLayers(up: number, slosh: number): Layer[] {
 const UNDER_NAME = 39;
 /** How far from the ring's middle its bubble's is, at full size: it bulges away from his breath, and no farther out than the ring at rest. */
 const BULGE = 6;
+
+/** How far his neck and his head have moved in a pose, and his head's tip (what the circus mockup hangs on him: bramble-circus.ts). */
+export function neckOf(pose: BearPose): { neck: Pt; head: Pt; tilt: number } {
+  const p = { ...REST, ...pose };
+  const [x, y] = bend(Math.round(p.lean), 0)(NECK);
+  const up = -Math.round(Math.round(p.breath * 2) / 4) + Math.round(p.sink);
+  const [dx, dy] = [Math.round(x - NECK[0]) + Math.round(p.dx), Math.round(y - NECK[1]) + up - Math.round(p.air)];
+  return { neck: [dx, dy], head: [dx + p.head[0], dy + p.head[1]], tilt: Math.round(p.tilt / 3) * 3 };
+}
 
 /** The layers of a pose, back to front. */
 export function bearLayers(pose: BearPose = {}): Layer[] {

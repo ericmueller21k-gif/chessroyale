@@ -29,6 +29,7 @@ import { GARDENER_BAR } from "./gardener-bar.ts";
 import { GARDENER_CHANCE, GARDENER_LINES } from "./gardener-lines.ts";
 import { TIGER_ATTACK, TIGER_PORTRAIT } from "./tiger.ts";
 import { BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "./bramble.ts";
+import { BRAMBLE_BALL, BRAMBLE_UNICYCLE } from "./bramble-circus.ts";
 import { BRAMBLE_CHANCE, BRAMBLE_LINES } from "./bramble-lines.ts";
 import { TIGER_FIGURE } from "./tiger-figure.ts";
 import { TIGER_CHANCE, TIGER_LINES } from "./tiger-lines.ts";
@@ -335,6 +336,10 @@ const FOLIO_BAR: Character = (() => {
   const anims = mapFrames(FOLIO.anims, (f) => ({ ...f, layers: f.layers.map((l) => ({ ...l, x: l.x - cut })), ...(f.specks ? { specks: f.specks.map(([x, y, c]) => [x - cut, y, c] as const).filter(([x]) => x >= 0) } : {}) }));
   return { ...FOLIO, id: "folio-bar", halo: undefined, w: FOLIO.w - cut, foot: [FOLIO.foot[0] - cut, FOLIO.foot[1]], anims };
 })();
+
+// (The circus mockup, Dec 28, never on main: `?circus=a` or `b` draws Bramble in that look.)
+const circus = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("circus");
+const CIRCUS = circus === "a" ? BRAMBLE_UNICYCLE : circus === "b" ? BRAMBLE_BALL : null;
 
 export const BOSS_KITS: Record<string, BossKit> = {
   "Boingo the Clown": {
@@ -1397,7 +1402,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barScale: 1.02,
     barShift: -3,
     barName: 41,
-    ch: BRAMBLE,
+    ch: CIRCUS ?? BRAMBLE,
     anims: {
       strike: "capture",
       // A bubble (components/Bramble.tsx: `dip`, then `blow`), and what became of it (`cheer`, a rook the same; `wince`).
