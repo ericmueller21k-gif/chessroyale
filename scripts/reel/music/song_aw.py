@@ -557,7 +557,7 @@ def render(only=None, voice="reed") -> np.ndarray:
             if bar >= 37 or at != 1.5:
                 chop(bar0(bar) + at, name, 1.7 if bar >= 37 else 1.3, 0.12 if at < 3 else 0.2)
         if bar >= 39:
-            spark(bar, name, 0.9, thin=True)
+            spark(bar, name, 1.1, thin=True)
 
     def climb(first, chords, upper, lower, last_bass):
         """Four bars up: the guitar and brass a step a bar, the bass in 8ths then 16ths, a roll of 16ths swelling
@@ -618,7 +618,7 @@ def render(only=None, voice="reed") -> np.ndarray:
     crash(bar0(61), 0.75)
     circle(61, [(GLASS, mallet, 1.35, dict(long=0.34))], last="A7b9", split=True, shaker=1.0, claps=0.9, pads=0.9, chops=0.8)
     crash(bar0(69), 0.75)
-    circle(69, [(TUNE, reed, 1.0, lead()), (SHADE, mallet, 1.05, dict(pan=0.3, long=0.3))], last="A7b9", split=True, sparks=0.7, shaker=0.9, claps=0.7)
+    circle(69, [(TUNE, reed, 1.0, lead()), (SHADE, mallet, 1.05, dict(pan=0.3, long=0.3))], last="A7b9", split=True, sparks=0.9, shaker=0.9, claps=0.7)
 
     # The bridge again (bars 77-88): half pace for four bars, the pocket for four, the solo over both; the climb turned.
     crash(bar0(77), 0.6)
@@ -628,7 +628,7 @@ def render(only=None, voice="reed") -> np.ndarray:
         pad(bar, name, 0.8 if bar < 81 else 0.6)
         for at in (0.5, 3.0) if bar < 81 else (0.5, 1.5, 3.0):
             chop(bar0(bar) + at, name, 0.6, 0.12)
-        spark(bar, name, 0.7, thin=True)
+        spark(bar, name, 0.85, thin=True)
     say(bar0(77), SOLO, solo, 1.25)
     climb(85, ("Fmaj7", "G6", "Abmaj7", "G7sus4,G7#9"), CLIMB_2, CLIMB_2_LOW, True)
 
@@ -637,7 +637,7 @@ def render(only=None, voice="reed") -> np.ndarray:
     drop(89, "F2 C3 Ab3 C4 Eb4 G4")
     circle(89, [(TUNE, reed, 1.0, lead()), (UNDER_TUNE, reed, 0.6, second)], up=3, last="A7b9", split=True, sparks=1.0, shaker=0.9, claps=0.9, pads=1.2, end="none", level=1.0)
     drop(97, ON_D, 1.1)
-    circle(97, [(TUNE_HIGH, reed, 1.08, lead()), (UNDER_HIGH, reed, 0.62, second), (SHADE, mallet, 0.9, dict(pan=0.35, long=0.3))], sparks=1.3, shaker=1.0, claps=1.0, pads=1.3, chops=0.8)
+    circle(97, [(TUNE_HIGH, reed, 1.08, lead()), (UNDER_HIGH, reed, 0.62, second), (SHADE, mallet, 0.9, dict(pan=0.35, long=0.3))], sparks=1.2, shaker=1.0, claps=1.0, pads=1.3, chops=0.8)
     for j, names in enumerate(("A4 C5 F5", "B4 D5 F5", "G4 B4 E5", "A4 C5 E5", "A4 B4 F5", "G#4 B4 D5", "G4 C5 E5", "A4 C5 E5")):
         for at in (0, 1.5) if j % 2 == 0 else (0.5, 1.5):
             stab(bar0(97 + j) + at, names, 0.25, 0.55, low=False)
@@ -697,7 +697,7 @@ def render(only=None, voice="reed") -> np.ndarray:
 
 
 LEVELS = {"kick": 0.9, "snare": 2.15, "hats": 2.8, "crash": 2.0, "bass": 1.1, "stab": 3.8, "hit": 2.4, "lead": 1.7, "lead2": 1.5, "glass": 1.35, "keys": 1.6,
-          "spark": 3.4, "trill": 2.8, "pad": 3.1, "climb": 2.7}
+          "spark": 8.5, "trill": 2.8, "pad": 3.1, "climb": 2.7}
 
 
 LEAD_LEVEL, STAB_LEVEL = {"piano": 1.9, "chip": 0.75}, {"piano": 1.1, "chip": 0.55}  # the other voices beside the first one

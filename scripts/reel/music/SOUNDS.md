@@ -1357,3 +1357,11 @@ maybe even a glockenspiel, but more like almost like a wooden one ... maybe just
     lead. Told him so. The bridge's electric piano, the glass mallets and the climb's guitar are as they were.
   - Levels: the tune at -23 dB RMS and the stabs at -24 in both, as the first version's lead. The default still renders
     the first version sample for sample.
+- **The sparkle brought up (Dec 28).** Eric, on the first version: "there's this really nice quiet sound that's playing
+  ... 1 minute and 12 seconds onward a bit, or maybe even a little before ... a quick little background beat going, but
+  it's really quiet ... it's really good, but it's not mixed well ... Not as loud as the main like beat or whatever, but
+  a lot like louder so I can actually hear it."
+  - Taken to be the 16th-note sparkle (`spark`: 0:25 to 0:37, 0:58 to 1:19, 1:43 to 2:37); a clip of it alone went with
+    the song so he can say if it's another part. His plan asked for it at 30 to 40% under the lead.
+  - Up 7 to 10 dB, the quiet places most: its hits are now 3 to 5 dB under the lead's and the kick's in the full parts.
+    No other part's level or notes changed. The piano and chip versions get it too if rendered again.
