@@ -210,7 +210,7 @@
   "server.capsuleLow": "Llega al nivel {n} para abrir tu Welcome Champion Capsule.",
   "server.capsuleOff": "Algo salió mal. Vuelve a intentarlo.",
   "server.crateLow": "Llega al nivel {n} para abrir tu Welcome Crate.",
-  "server.chestLocked": "Termina los cinco tutoriales para abrir tu Cofre de bienvenida.",
+  "server.chestLocked": "Termina los cinco tutoriales para abrir tu Cofre inicial.",
   "server.allChampions": "Tienes todos los campeones en todos los colores.",
   "server.championsSoon": "Los campeones aún no están a la venta.",
   "server.notYourChampion": "No tienes ese campeón en ese color.",

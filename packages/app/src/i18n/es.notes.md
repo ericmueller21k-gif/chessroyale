@@ -74,7 +74,7 @@ Use these words everywhere, so the same thing always has the same name.
 | crate key | llave de caja ("llave" in the shop's card) |
 | boss crate, boss token | caja de jefe, ficha de jefe |
 | Crate + Key Bundle | Pack caja + llave |
-| Welcome Chest | Cofre de bienvenida |
+| Welcome Chest | Cofre inicial |
 | Welcome Crate, Champion Capsule, Forge Crate, Mythic Crate and every crate's name | stay in English |
 | boost, coin boost, Crate Bonus | bono, bono de monedas, bono de cajas |
 | odds | probabilidades |

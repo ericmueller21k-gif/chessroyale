@@ -132,7 +132,7 @@
   "crates.firstVisit": "Regalo de tu primera visita",
   "crates.finish": "Termina {n} partidas para ganarla",
   "crates.levelMeter": "Nivel {done} /{goal}",
-  "crates.chestLocked": "Termina los cinco tutoriales para abrir tu Cofre de bienvenida.",
+  "crates.chestLocked": "Termina los cinco tutoriales para abrir tu Cofre inicial.",
   "crates.oneOf": "Uno de {n} objetos",
   "crates.nth": "{at} de {n}",
   "crates.toLocker": "▶ Ir a tu armario",
