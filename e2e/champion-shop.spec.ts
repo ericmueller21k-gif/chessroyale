@@ -239,12 +239,25 @@ test("buying a champion: the window's price and coins, one charge, his opening w
   await expect(row("Ninja")).toHaveText("100%");
   await page.goBack();
 
-  // His preview opens in what you wear, "In use"; the other coloring can be put on; a color you don't have can't.
+  // His preview opens in what you wear, "In use"; the other coloring can be put on; a color you don't have can only be looked at (Eric, Dec 28).
   await page.getByRole("button", { name: "Preview the Ninja" }).click();
   const preview = page.getByRole("dialog", { name: "Ninja" });
   await expect(preview.getByRole("button", { name: "In use" })).toBeDisabled();
   await expect(preview.locator(`[data-chroma="${chroma}"]`)).toHaveAttribute("aria-checked", "true");
-  await expect(preview.locator(`[data-chroma="${CHROMAS.find((c) => c.id !== chroma)!.id}"]`)).toBeDisabled();
+  const drawn = preview.locator("canvas");
+  const wornLook = (await drawn.getAttribute("data-look"))!;
+  const foot = await preview.locator(".ct-foot").boundingBox();
+  for (const c of CHROMAS.filter((c) => c.id !== chroma)) {
+    await preview.locator(`[data-chroma="${c.id}"]`).click();
+    await expect(preview.locator(".champ-colors-name")).toContainText(c.name);
+    await expect(drawn).not.toHaveAttribute("data-look", wornLook);
+    await expect(preview.getByRole("button", { name: "Unowned", exact: true })).toBeDisabled();
+  }
+  expect(await preview.locator(".ct-foot").boundingBox()).toEqual(foot);
+  await shot(page, "preview-unowned");
+  expect((await champions(page)).champions.on).toEqual({ champion: "ninja", chroma, colors: "primary" });
+  await preview.locator(`[data-chroma="${chroma}"]`).click();
+  await expect(drawn).toHaveAttribute("data-look", wornLook);
   await preview.getByRole("button", { name: "Swap colors" }).click();
   await shot(page, "preview");
   await preview.getByRole("button", { name: "Use", exact: true }).click();
@@ -255,7 +268,9 @@ test("buying a champion: the window's price and coins, one charge, his opening w
   // One you don't have can be looked at, and not put on.
   await page.getByRole("button", { name: "Preview the Storm Wizard" }).click();
   const other = page.getByRole("dialog", { name: "Storm Wizard" });
-  await expect(other.getByRole("button", { name: "Use", exact: true })).toBeDisabled();
+  await expect(other.getByRole("button", { name: "Unowned", exact: true })).toBeDisabled();
+  await other.locator('[data-chroma="opal"]').click();
+  await expect(other.getByRole("button", { name: "Unowned", exact: true })).toBeDisabled();
   await other.getByRole("button", { name: "Close" }).click();
 
   // The last color left, then none: the button is greyed and says so.

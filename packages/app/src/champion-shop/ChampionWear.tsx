@@ -27,9 +27,10 @@ export const swapped = (c: ChampionColors): ChampionColors => (c === "primary" ?
 
 /**
  * His original colors and every chroma as dots, the picked one's name over them; one you don't have is greyed. Beside the name, "Swap colors" turns the picked one to its
- * other coloring. `champion` null (the God King): all greyed, he has only his own.
+ * other coloring. `champion` null (the God King): all greyed, he has only his own. `tryAll` (the Shop's preview, Eric, Dec 28): one you
+ * don't have can be picked too, to look at; it's only dimmer than yours.
  */
-export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: { champion: ChampionId | null; owned: readonly ChampionCopy[]; chroma: ChromaId | null; colors: ChampionColors; onPick: (chroma: ChromaId | null, colors: ChampionColors) => void }) {
+export function ChampionColorsPick({ champion, owned, chroma, colors, tryAll = false, onPick }: { champion: ChampionId | null; owned: readonly ChampionCopy[]; chroma: ChromaId | null; colors: ChampionColors; tryAll?: boolean; onPick: (chroma: ChromaId | null, colors: ChampionColors) => void }) {
   const tap = (c: ChromaId | null, to: ChampionColors) => (play("menuSelect"), onPick(c, to));
   return (
     <div class="champ-colors">
@@ -45,17 +46,19 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: 
       <div class="champ-colors-list" role="radiogroup" aria-label={t("champions.colors")}>
         {[null, ...CHROMAS].map((c) => {
           const on = !!champion && chroma === (c?.id ?? null);
+          const mine = !c || (!!champion && ownsChampion(owned, champion, c.id));
+          const name = c ? colorWord(c.id) : t("champions.original");
           return (
             <button
               type="button"
               role="radio"
               key={c?.id ?? "original"}
               data-chroma={c?.id ?? "original"}
-              aria-label={c ? colorWord(c.id) : t("champions.original")}
-              title={c ? colorWord(c.id) : t("champions.original")}
+              aria-label={tryAll && !mine ? `${name}, ${t("champions.unowned")}` : name}
+              title={name}
               aria-checked={on}
-              class={`champ-color${on ? " on" : ""}`}
-              disabled={!champion || (!!c && !ownsChampion(owned, champion, c.id))}
+              class={`champ-color${on ? " on" : ""}${mine ? "" : " unowned"}`}
+              disabled={!champion || (!mine && !tryAll)}
               onClick={() => tap(c?.id ?? null, colors)}
             >
               <i class={c ? "" : "original"} style={c ? { background: c.hex2 ? `linear-gradient(135deg, ${c.hex} 30%, ${c.hex2} 70%)` : c.hex } : undefined} />
