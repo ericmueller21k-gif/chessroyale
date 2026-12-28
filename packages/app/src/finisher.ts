@@ -124,6 +124,9 @@ export function finisherPlan(ch: Character, kind: FinisherKind, still = false): 
   };
 }
 
+/** His scale: the boss's, but never less tall or taller than FINISHER.least and most of your pawn's heights. `pawn`: your pawn's drawing's height, `body`: his own body's in his pixels. */
+export const championScale = (boss: number, pawn: number, body: number): number => Math.max((F.least * pawn) / body, Math.min((F.most * pawn) / body, boss));
+
 /** How far your pawn is tipped over, clockwise. */
 export const LAID_DEG = 84;
 /**

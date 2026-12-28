@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FINISHER } from "@chessroyale/core";
+import { BOSS_ROSTER, FINISHER, dungeonOnly } from "@chessroyale/core";
 import { CHAMPIONS } from "../src/characters/champions-all.ts";
 import { beatAt, clipOf, msOf } from "../src/champion-tab/moves.ts";
 import { FX_MS } from "../src/characters/champion-fx.tsx";
-import { LAID_DEG, finisherPlan, foughtHere, laidDown, takeFinisher, type FinisherKind } from "../src/finisher.ts";
+import { bodyHeight } from "../src/characters/body.ts";
+import { GOD_KING_BOX } from "../src/characters/god-king.ts";
+import { bossKitOf } from "../src/characters/kits.ts";
+import { LAID_DEG, championScale, finisherPlan, foughtHere, laidDown, takeFinisher, type FinisherKind } from "../src/finisher.ts";
 
 /** The champion's finisher on a Boss Battle's end page (Eric, Dec 28): what each champion does and when. */
 for (const [id, { ch }] of Object.entries(CHAMPIONS))
@@ -60,6 +63,31 @@ for (const [id, { ch }] of Object.entries(CHAMPIONS))
       }
     });
   });
+
+describe("his size beside your pawn", () => {
+  // (On the end page your pawn is drawn 3/4 as tall as the boss's body: end-screen.css, `--rd-q`.)
+  const SCALE = 2;
+  const beside = (name: string) => {
+    const kit = bossKitOf({ name })!;
+    const pawn = 0.75 * bodyHeight(kit.ch, kit.anims.idle ?? "idle") * SCALE;
+    const own = (SCALE * GOD_KING_BOX.size) / pawn;
+    return { own, drawn: (championScale(SCALE, pawn, GOD_KING_BOX.size) * GOD_KING_BOX.size) / pawn };
+  };
+  const drawn = BOSS_ROSTER.filter((b) => b.kit);
+  it("never shorter than your pawn, never taller than beside Ginger, with every boss", () => {
+    for (const { name } of drawn) {
+      const { drawn: tall } = beside(name);
+      expect(tall, name).toBeGreaterThanOrEqual(FINISHER.least - 1e-9);
+      expect(tall, name).toBeLessThanOrEqual(FINISHER.most + 1e-9);
+    }
+  });
+  it("the cap changes no ordinary Boss Battle: the most is the largest there, to 0.02; a dungeon's minions reach it", () => {
+    const own = drawn.filter((b) => !dungeonOnly(b)).map(({ name }) => beside(name).own);
+    expect(Math.max(...own)).toBeLessThan(FINISHER.most);
+    expect(Math.max(...own)).toBeGreaterThan(FINISHER.most - 0.02);
+    for (const { name } of drawn.filter((b) => b.minion)) expect(beside(name).drawn, name).toBeCloseTo(FINISHER.most);
+  });
+});
 
 describe("your pawn knocked over", () => {
   it("lies on the line it stood on and inside the edge, whatever it wears or holds", () => {

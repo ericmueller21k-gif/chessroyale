@@ -7434,6 +7434,12 @@ export const FINISHER = {
   /** His pictures are drawn ahead this many ms of work a frame; not ready this long after he was due, the page plays without him. */
   sliceMs: 4,
   lateMs: 1500,
+  /**
+   * How tall he may be, in your pawn's heights: the boss's own scale, held between these. `most`: what he is beside Ginger, the smallest boss
+   * of an ordinary Boss Battle (1.38; the rest are less). Beside a dungeon's little minions the boss's scale alone made him 2.1 to 2.2.
+   */
+  least: 1,
+  most: 1.39,
 } as const;
 
 /**

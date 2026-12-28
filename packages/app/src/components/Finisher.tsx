@@ -13,7 +13,7 @@ import { Pictures, inSlices } from "../champion-tab/figures.ts";
 import { FX_MS } from "../characters/champion-fx.tsx";
 import { championLook, championOn, fxIn } from "../characters/champions.ts";
 import { GOD_KING_BOX } from "../characters/god-king.ts";
-import { finisherPlan, type FinisherKind } from "../finisher.ts";
+import { championScale, finisherPlan, type FinisherKind } from "../finisher.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
 import { playChampion } from "../sound.ts";
 import "./finisher.css";
@@ -97,9 +97,9 @@ export function Finisher(props: FinisherProps) {
         const b = row.querySelector(".boss-char")!.getBoundingClientRect();
         const pawn = row.querySelector<HTMLElement>(".you-pawn-bob")!;
         const p = row.querySelector(".rd-you")!.getBoundingClientRect();
-        // (At the boss's own scale; beside a tall boss, whose scale is small, as tall as your pawn's drawing: in a battle the two are one size.)
+        // (At the boss's own scale, within your pawn's limits: a tall boss's scale is small, and a minion's would make him twice your pawn.)
         const k = boss.offsetHeight / boss.height;
-        const s = Math.max(k, (pawn.offsetWidth * PAWN_DRAWN) / GOD_KING_BOX.size);
+        const s = championScale(k, pawn.offsetWidth * PAWN_DRAWN, GOD_KING_BOX.size);
         const bossX = (b.left + b.width / 2 - r.left) / z;
         const foot = (b.bottom - r.top) / z;
         const least = (fx - rest.left) * s - r.left / z;
