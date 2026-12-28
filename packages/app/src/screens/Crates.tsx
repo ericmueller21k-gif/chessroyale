@@ -779,6 +779,7 @@ const BOSS_ROOM_TINT: Record<string, string> = {
   smudgy: "#4a505e",
   clown: "#8a2a7c",
   birdie: "#24689c",
+  bramble: "#a8660f",
 };
 const roomTint = (c: CrateDef) => (isBossCrate(c) ? (BOSS_ROOM_TINT[c.boss] ?? ROOM_TINT.beta) : ROOM_TINT[c.look]);
 

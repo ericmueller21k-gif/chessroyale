@@ -260,6 +260,7 @@ describe("buying a boss's crate", () => {
       ["smudgy", "smudgy-brush"],
       ["clown", "boingo-pogo"],
       ["birdie", "birdie-train"],
+      ["bramble", "honey-wand"],
     ]);
     for (const c of BOSS_CRATES) expect(c.items).toContain(c.ride);
     const { sql, id } = await account();

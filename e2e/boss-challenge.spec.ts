@@ -1439,3 +1439,38 @@ test("challenging Puddles in the town (Dec 17): his own intro in his garden (his
   await expect(page.locator(BOARD_SEL.wrap).first()).toBeVisible({ timeout: 60_000 });
   expect(errors).toEqual([]);
 });
+
+test("challenging Bramble in an admin's town (Dec 28): into his Honey Tree, his line at the stump table, the board, his attack, the wipe and the battle", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await asAdmin(page);
+  // (Whether his attack was drawn, noted every frame: it's short, and a look now and then can pass it by.)
+  await page.addInitScript(() => {
+    const w = window as unknown as Hooks & { __swung?: boolean };
+    const tick = () => {
+      const s = w.__shopIntro?.();
+      if (s?.step === "swing" && s.attack) w.__swung = true;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.goto("/town?sky=day");
+  await expect(town(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const { confirm } = await toConfirm(page, "bramble", "Bramble");
+  await confirm.getByRole("button", { name: "Fight" }).click();
+  await expect(room(page)).toHaveAttribute("data-room", "bramble", { timeout: 20_000 });
+  const step = async () => (await intro(page))?.step ?? "";
+  await expect.poll(step, { message: "on their marks: his line", timeout: 20_000, intervals: [50] }).toBe("line");
+  const atLine = (await intro(page))!;
+  expect(atLine.line, "his line shows").toBe(true);
+  // (At the table: Bramble west, you east, facing each other.)
+  expect(atLine.boss[0]).toBeLessThan(atLine.you[0]);
+  expect(atLine.facing).toEqual({ you: -1, boss: 1 });
+  expect(introOf("bramble")!.line).toBe("Sit down, friend. Sorry about the sticky chair.");
+  await expect(page.locator('canvas.boss-wipe[data-boss="bramble"]')).toHaveCount(1, { timeout: 20_000 });
+  expect(await page.evaluate(() => (window as unknown as { __swung?: boolean }).__swung ?? false), "his attack was drawn").toBe(true);
+  await expect(page.locator(BOARD_SEL.wrap).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("canvas.boss-wipe")).toHaveCount(0, { timeout: 10_000 });
+  expect(errors).toEqual([]);
+});

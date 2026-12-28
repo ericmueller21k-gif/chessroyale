@@ -273,6 +273,9 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       tableTop: m.SHOP_BIRDIE_TABLE_TOP,
       plays: m.SHOP_BIRDIE_GATE_PLAYS,
     })),
+  // (Bramble's Honey Tree, Dec 28: a 16 x 16 box room as Moo & Moon's, the stump table's flat top the renderer's as Birdie's.)
+  bramble: () =>
+    chunk(import("./bramble-art.ts")).then((m) => ({ n: m.SHOP_BRAMBLE_N, layout: m.SHOP_BRAMBLE_LAYOUT, pieces: m.SHOP_BRAMBLE_PIECES, crateAt: m.SHOP_BRAMBLE_CRATE_AT, lights: m.SHOP_BRAMBLE_LIGHTS, pools: m.SHOP_BRAMBLE_POOLS, marks: m.SHOP_BRAMBLE_MARKS, tableTop: m.SHOP_BRAMBLE_TABLE_TOP, seeThru: ["entrance", "hem-0", "hem-1"] })),
   // (The town shop, Dec 12: the board keeper's room, a 10 x 10 box room seen whole as the Battle Tower's lobby is; its side walls, shoppers
   // and display items are its scene's, pawnshop-scene.ts. The game writes on the board wall's head, the counter's plaque and the stalls' cards.)
   shop: () =>
