@@ -218,7 +218,7 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
           )}
         </div>
       </div>
-      {items && !it && champion && isChampion(champion.champion) && <ChampionGot champion={champion.champion} chroma={champion.chroma} noTrade onDone={onDone} />}
+      {items && !it && champion && isChampion(champion.champion) && <ChampionGot champion={champion.champion} chroma={champion.chroma} roll={roll()} noTrade onDone={onDone} />}
     </OpenLayer>
   );
 }

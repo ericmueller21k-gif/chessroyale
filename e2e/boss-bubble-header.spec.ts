@@ -64,7 +64,7 @@ for (const w of [320, 390]) {
  * A boss with a count or a meter of his own in his bar (Dec 23, the layout audit's 75: Puddles' words lay over the lower half of "Seeds 7"):
  * his longest words, two rows, end under all of it on the three phones. A split bar's: battle-tower-shared.spec.ts, Puddles and Babur.
  */
-for (const [boss, own] of [["gardener", ".seed-meter"], ["hollow", ".bulb-strip"], ["chandy", ".ch-bar"], ["hopper", ".hp-turfbar"]] as const) {
+for (const [boss, own] of [["gardener", ".seed-meter"], ["hollow", ".bulb-strip"], ["chandy", ".ch-bar"], ["hopper", ".hp-turfbar"], ["bramble", ".honey-meter"]] as const) {
   test(`${boss}: his words never cover the count or the meter in his bar, on the three phones`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "phone", "the phone project only");
     test.setTimeout(120_000);

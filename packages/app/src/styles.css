@@ -19171,7 +19171,7 @@ img.qicon {
 }
 /* (A bar with a count or a meter under his LVL and his meter: the same words in a shorter box, two rows in 33 px, so it ends under them.
    Dec 23, the layout audit's 75; e2e/boss-bubble-header.spec.ts.) */
-.boss-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
+.boss-bar:has(:where(.seed-meter, .honey-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
   padding: 3px 8px 2px;
   line-height: 1.2;
 }
@@ -19186,7 +19186,7 @@ img.qicon {
   border-left: 3px solid #1a1406;
 }
 /* (In the shorter box, a smaller one: a one-row box is 16 px inside, and nothing of its tail lies past it.) */
-.boss-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble::after {
+.boss-bar:has(:where(.seed-meter, .honey-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble::after {
   left: -9px;
   top: calc(50% - 5.5px);
   width: 8px;
@@ -19812,6 +19812,30 @@ img.qicon {
 @keyframes rage-pulse {
   to {
     box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.85);
+  }
+}
+/* Bramble's honey meter, under the rage meter and always its size: the color of his honey, sliding between its half-second steps. */
+.honey-meter {
+  display: block;
+  position: relative;
+  width: 44px;
+  height: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.honey-meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #f2a91b, #ffd24a);
+  transition: width 500ms linear;
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .boss-bar .honey-meter {
+    width: 88px;
+    height: 10px;
+    border-radius: 5px;
   }
 }
 /* An ultimate's effect still running: the meter has emptied (its bar slides down to nothing) and is held there, dimmed. */

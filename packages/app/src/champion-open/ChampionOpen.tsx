@@ -11,7 +11,8 @@
  */
 import { Fit } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
-import { colorWord, percent } from "../i18n/shop-parts.tsx";
+import { chance } from "../components/buy-odds.ts";
+import { colorWord } from "../i18n/shop-parts.tsx";
 import "./champion-open.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHROMAS, type ChromaId } from "@chessroyale/core";
@@ -97,11 +98,12 @@ function figure(id: ChampionId, chroma: ChromaId) {
 }
 
 /**
+ * `odds`: his color's chance as the odds window had it before you got him (left out: a new account's).
  * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `noTrade`: a champion that can
  * never be traded (the Welcome Champion Capsule's) says so. `won`: a boss you beat, now your champion: a line says it in place of his color's
  * chance. `still`: a scene's moment, `at` ms in, everything held there.
  */
-export function ChampionOpen({ champion, chroma, noTrade, won, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; noTrade?: boolean; won?: boolean; onDone: () => void; onUse?: () => void; still?: number }) {
+export function ChampionOpen({ champion, chroma, odds, noTrade, won, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; odds?: number; noTrade?: boolean; won?: boolean; onDone: () => void; onUse?: () => void; still?: number }) {
   const stage = useRef<HTMLDivElement>(null);
   const lit = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
@@ -303,7 +305,7 @@ export function ChampionOpen({ champion, chroma, noTrade, won, onDone, onUse, st
               {title}
             </h2>
             <strong class="cho-color">{colorWord(chroma)}</strong>
-            <span class="cho-chance">{won ? t("champions.beaten") : t("champions.chance", { chance: percent(CHROMAS.find((c) => c.id === chroma)!.weight) })}</span>
+            <span class="cho-chance">{won ? t("champions.beaten") : t("champions.chance", { chance: chance(odds ?? CHROMAS.find((c) => c.id === chroma)!.weight / 100) })}</span>
             {noTrade && <span class="not-tradeable"><Fit k="locker.notTradeable" hold /></span>}
           </div>
           <div class="cho-done" onPointerDown={(e) => ended && e.stopPropagation()}>

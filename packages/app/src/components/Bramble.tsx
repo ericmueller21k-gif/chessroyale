@@ -22,7 +22,7 @@ import { CRITICAL, NORMAL, bossVoice } from "../speech.tsx";
 import { reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import {
   BLOW_WAIT_MS, BORN_MS, FLY_MS, HONEY_ON, HONEY_PIECE, HUNT, LEAVE_AT, TORN_MS,
-  bubbleNow, combShown, firstSeen, noteBramble, resetBramble, type BrambleShow, type BubbleShow, type HoneyEnd,
+  bubbleNow, combShown, firstSeen, honeyFill, noteBramble, resetBramble, type BrambleShow, type BubbleShow, type HoneyEnd,
 } from "../bramble-show.ts";
 import { BoardEffects, BossEffect, SpriteAnim, artSteps, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { drawnMirrored, figureBusy, figurePoint, playInPlace, stopInPlace } from "./BossCharacter.tsx";
@@ -80,7 +80,7 @@ function figureOf(name: string): HTMLElement | null {
 function wordsBottom(): number {
   const bar = document.querySelector(".boss-bar");
   if (!bar) return 0;
-  const words = [...bar.querySelectorAll(".boss-name > *, .boss-next")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+  const words = [...bar.querySelectorAll(".boss-name > :not(.boss-passive), .boss-next")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
   return Math.max(bar.getBoundingClientRect().top, ...words.map((r) => r.bottom));
 }
 /** The board's own box (page px) and how many page px a layout px is (a transform on the screen). */
@@ -561,10 +561,39 @@ function prewarmBramble(kit: BossKit): void {
   next(0);
 }
 
+/** How often his honey meter is drawn again (its width slides between: styles.css). */
+const METER_MS = 500;
+/**
+ * His honey meter, under the rage meter and its size (Eric, Dec 28): it fills in the color of his honey toward his next bubble, a minute
+ * on the battle's clock, and starts over as he dips his wand. It draws itself (the bar around it draws only now and then), and stops where
+ * it is as the battle ends.
+ */
+function HoneyMeter({ boss }: { boss: BossView }) {
+  const [, bump] = useState(0);
+  const over = !!boss.result;
+  const last = useRef(0);
+  const on = !!boss.powers?.bramble && !boss.powers.noAdd;
+  useEffect(() => {
+    if (!on || over) return;
+    const id = window.setInterval(() => bump((n) => n + 1), METER_MS);
+    return () => clearInterval(id);
+  }, [on, over]);
+  // (No bubbles this battle, a tower floor led by another boss: no meter.)
+  if (!on) return null;
+  if (!over) last.current = honeyFill(boss, gardenNow());
+  const pct = Math.round(last.current * 1000) / 10;
+  return (
+    <span class="honey-meter" role="meter" aria-label={say("boss.honeyPct", { pct: Math.round(pct) })} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} title={say("boss.honeyTitle")}>
+      <i style={{ width: `${pct}%` }} />
+    </span>
+  );
+}
+
 export const BRAMBLE_UI = {
   id: "bramble",
   ultimate: ultimate("boss.ultHoneycomb", "boss.afterYourMove"),
   moments: MOMENTS,
+  bar: ({ boss }) => <HoneyMeter boss={boss} />,
   board: (p) => ({ under: <CombLayer {...p} />, over: <BrambleLayer {...p} /> }),
   turnMoments: (b) => brambleTurnMoments(b),
   shownBoard: (p) => brambleBoard(p),
