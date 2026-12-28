@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 28 ~11:30Z.** 1 v 1 finisher BUILT: claude/finisher-1v1 0f51c55a (stills looked at: good; no PR yet). Independent review started (briefs/finisher-1v1-review.md). Waits for: #1875 (Eric's OK), Eric's OK on ranked-1v1.spec.ts:238, the review. New English text for the languages: `champions.pick`, the Handbook's champion line. Old flake to fix at its cause: ranked-1v1.spec.ts:747 (names keep one size at Rapid) measures a frame before a resize is drawn.
+
 - **Dec 28 ~11:20Z.** 1 v 1 finisher (claude/finisher-1v1, 833896ba) built, on its stills and PR text. A SECOND guard wait for Eric's OK: `ranked-1v1.spec.ts:238` (the queue-and-vote guard) waits 5 s for the end page, which now comes ~4.3 s after a phone game ends: 15 s. The other four waits in that file aren't in a guard test: the helper edits them. Then: independent review (protocol), PR after #1875.
 
 - **Dec 28 ~10:15Z.** #1875 with the guard's added wait, run locally: "every key size", every boss, phone and computer: 54 passed. Asked Eric (two questions: that wait, the languages helper).
