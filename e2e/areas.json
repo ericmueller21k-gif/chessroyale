@@ -806,6 +806,9 @@
       "paths": [
         "packages/app/src/pixel-type.ts", "packages/app/src/screens/Results.tsx",
         "packages/app/src/components/ResultDuo.tsx",
+        "packages/app/src/components/Finisher.tsx",
+        "packages/app/src/components/finisher.css",
+        "packages/app/src/finisher.ts",
         "packages/app/src/characters/body.ts",
         "packages/app/src/match-exit.ts",
         "packages/app/src/components/MatchMenu.tsx"

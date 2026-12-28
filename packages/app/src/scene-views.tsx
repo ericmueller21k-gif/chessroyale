@@ -59,6 +59,8 @@ import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { PartyClient, SquadsClient } from "./squads.ts";
+import { championFile } from "./champion-load.ts";
+import { foughtHere } from "./finisher.ts";
 import { sceneGame } from "./xp.ts";
 import { account } from "./account.ts";
 import type { ShownModeRank } from "./ranked.ts";
@@ -405,7 +407,15 @@ function sceneChat(): MatchChat {
   return chat;
 }
 
-function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /** A dungeon fight's: "Back to the dungeon" alone. */ dungeon?: boolean }) {
+/** `&finisher` in the address (`&champion=ninja`: which one): the page with your champion's finisher, once his file is in. */
+function BossScene(props: { end: BossEnd; stand?: boolean; dungeon?: boolean }) {
+  const [finisher] = useState(() => new URLSearchParams(location.search).has("finisher"));
+  const [here, setHere] = useState(!finisher);
+  useEffect(() => void (finisher && championFile.load().then(() => setHere(true))), []);
+  return here ? <BossEndScene {...props} finisher={finisher} /> : null;
+}
+
+function BossEndScene({ end, stand, dungeon, finisher }: { end: BossEnd; stand?: boolean; /** A dungeon fight's: "Back to the dungeon" alone. */ dungeon?: boolean; finisher: boolean }) {
   const [match] = useState(() => {
     const raid = end === "raid";
     // (Ginger, or the boss in the address's `boss` (its id: `&boss=recluse`, an admin's hidden one too), for one boss's sheet: Dec 17.)
@@ -434,6 +444,7 @@ function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /**
       standings,
     );
     sceneGame(m, sampleXp(won));
+    if (finisher) foughtHere(m);
     return m;
   });
   return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeTo={dungeon ? "dungeon" : undefined} />;

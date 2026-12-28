@@ -1,0 +1,88 @@
+/* The champion's finisher (Finisher.tsx, Eric, Dec 28): a layer over the end page's boss and pawn (`.rd-room`, which holds its places). It
+   takes no tap and has no size of its own in the page. Under the boss's words (`.bc-bubble`, 12), over everything else in the row. */
+.finisher {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.finisher > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fin-him {
+  position: absolute;
+  visibility: hidden;
+  image-rendering: pixelated;
+}
+.fin-dust rect {
+  fill: #cdbfa4;
+  stroke: #6d5f47;
+  stroke-width: 1px;
+}
+/* The boss jumps as he lands and is knocked back by each hit. (`translate`: his drawing's `transform` may mirror him.) */
+.results-duo[data-jolt="land"] .boss-char-sprite {
+  animation: fin-land 260ms steps(6);
+}
+.results-duo[data-jolt="hit0"] .boss-char-sprite {
+  animation: fin-hit 260ms ease-out;
+  --fin-by: -9px;
+}
+.results-duo[data-jolt="hit1"] .boss-char-sprite {
+  animation: fin-hit-again 260ms ease-out;
+  --fin-by: -10px;
+}
+.results-duo[data-jolt="hit2"] .boss-char-sprite {
+  animation: fin-hit 360ms ease-out;
+  --fin-by: -15px;
+}
+@keyframes fin-land {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: -2px -5px;
+  }
+  60% {
+    translate: 2px 2px;
+  }
+}
+@keyframes fin-hit {
+  0% {
+    translate: var(--fin-by) 0;
+    filter: brightness(2.4);
+  }
+  100% {
+    translate: 0 0;
+    filter: none;
+  }
+}
+@keyframes fin-hit-again {
+  0% {
+    translate: var(--fin-by) 0;
+    filter: brightness(2.4);
+  }
+  100% {
+    translate: 0 0;
+    filter: none;
+  }
+}
+/* Your pawn after a loss: knocked over by the last blow until he helps it up. Its box stays; only its drawing turns, over the middle of
+   where it stood, so it lies whole on the screen. */
+.rd-pawn {
+  transform-origin: 50% 100%;
+  transition: transform 260ms cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+.rd-pawn.fin-down {
+  transform: translate(calc(var(--rd-p) * -0.24), calc(var(--rd-p) * -0.24)) rotate(84deg);
+  transition: transform 200ms ease-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  .results-duo[data-jolt] .boss-char-sprite {
+    animation: none;
+  }
+}
