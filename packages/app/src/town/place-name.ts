@@ -25,6 +25,7 @@ const PLACE: Readonly<Record<PlaceId, Key>> = {
   recluse: "town.placeRecluse",
   chandy: "town.placeChandy",
   birdie: "town.placeBirdie",
+  bramble: "town.placeBramble",
   tower: "town.placeTower",
   coliseum: "town.placeColiseum",
   shop: "town.shop",

@@ -253,7 +253,7 @@ export const tableAt = (c: number, r: number): Table | null => TABLES.find((t) =
 /** Your square when the page opens: the street town's start (its plan's). */
 export const START: Sq = STREET_START;
 
-export type HomeId = "tiger" | "gingerbread" | "grex" | "hollow" | "moo" | "clown" | "bigboy" | "sawyer" | "pig" | "smudgy" | "hopper" | "gardener" | "alfil" | "folio" | "timber" | "dash" | "zebra" | "recluse" | "chandy" | "birdie" | "tower";
+export type HomeId = "tiger" | "gingerbread" | "grex" | "hollow" | "moo" | "clown" | "bigboy" | "sawyer" | "pig" | "smudgy" | "hopper" | "gardener" | "alfil" | "folio" | "timber" | "dash" | "zebra" | "recluse" | "chandy" | "birdie" | "bramble" | "tower";
 /**
  * The homes whose boss isn't out in the town: Rolling Dough (Nov 11, Eric's design: Don Dough is the kingpin "in the back room (not
  * out in the town)"; you meet him in his bakery's back room). They're last in ALL_HOMES, so the town's bosses keep the homes' order.
@@ -372,6 +372,10 @@ export const ALL_HOMES: readonly Home[] = (
     // Meadow Street between Wrangler's Stall and Chandy's Swamp (street-plan.json). He roams out front as any boss. Its ring his train's
     // yellow. In an admin's town only while he's in the game for admins first (core's BOSS_ADMIN_FIRST). docs/decisions/2026-11-23-birdie-home.md.)
     { id: "birdie", boss: "Birdie", name: "Birdie's Station", color: "#e0a81c", cx: 17, cy: 9 },
+    // (Dec 28: Bramble's Honey Tree, the honey bear's: a hollow oak, honey running out of its knothole. The street town: its lot on
+    // Meadow Street between Hollow Peak and Seam Avenue (street-plan.json). He roams out front as any boss. Its ring his honey. In an
+    // admin's town only while he's in the game for admins first (core's BOSS_ADMIN_FIRST). docs/decisions/2026-12-28-bramble-home.md.)
+    { id: "bramble", boss: "Bramble", name: "Bramble's Honey Tree", color: "#f0a011", cx: 46, cy: 9 },
     // (Nov 11: Rolling Dough, Don Dough's bakery, Big Boy's size (Eric: "the total size will be like the other ones"). Today's town:
     // (9, 1), in the north-west between Puddles' Garden, Moo & Moon Meadow (across the wrap) and Chub & Chirp's, 7.1 to 7.6 squares
     // from each, the best open ground left, as Dash's. The street town: its lot on South Street between Puddles' Garden and Smudgy's

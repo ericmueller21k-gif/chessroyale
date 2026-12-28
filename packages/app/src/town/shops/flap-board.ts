@@ -48,6 +48,7 @@ export const BOARD_NAMES: Readonly<Record<string, string>> = {
   dash: "DASH'S KICKS",
   zebra: "ROLLING DOUGH",
   chandy: "CHANDY'S SWAMP",
+  bramble: "HONEY TREE",
 };
 /** Homes never on the board: the Hidden Boss's walk-up (never anything of his), and the station itself. */
 const NEVER: ReadonlySet<string> = new Set(["recluse", "birdie"]);

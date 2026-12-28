@@ -425,6 +425,15 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
     custom: true,
     cues: { hello: "birdieHello", table: "pop", wipe: "birdieTrainToot" },
   },
+  // (Dec 28: his own, shops/intros/bramble.ts: the stump table and its stools are there from the walk in; he hums as he says his line; the
+  // board pops onto the stump; his God King attack, honey splattering as the wipe.)
+  bramble: {
+    name: "Bramble",
+    line: "Sit down, friend. Sorry about the sticky chair.",
+    layout: "across",
+    custom: true,
+    cues: { hello: "brambleHum", table: "pop", wipe: "brambleSplat" },
+  },
   zebra: {
     name: "Don Dough",
     line: ZEBRA_BATTLE_START.don,

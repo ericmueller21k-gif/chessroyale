@@ -97,7 +97,7 @@ export interface ShopDef {
    */
   talkAt?: readonly Sq[];
   /** The Shopkeeper: the boss's kid (its sheet's name in town/sidekicks/), drawn at `at` (a square, fractions allowed). */
-  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "sawyer" | "blitz" | "hollowdog" | "chubchirp" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper" | "moo";
+  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "sawyer" | "blitz" | "hollowdog" | "chubchirp" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "bramblebee" | "pawnkeeper" | "moo";
   at: readonly [number, number];
   /**
    * Drawn at the art's own size, this many of the room's pixels (37 a square) from its feet to the top of its idle, rather than the
@@ -223,6 +223,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
         return (R) => ({ ...birds, ...f.birdieFlapsFx(R) });
       }),
   },
+  // Bramble's Honey Tree (Dec 28; an admin's town only while he's in the game for admins first): the bee in the bow tie behind the counter's
+  // middle, drawn at its art's size. It has no name: "Shopkeeper". Roots overhead (the burrow's roof); a warm, lit room: the day tone.
+  bramble: { home: "bramble", boss: "Bramble", crate: "Bramble's Boss Crate", says: ["Everything's fresh. It's always fresh.", "Please don't lean on the counter. You'll be there a while.", "He naps, I run the shop. It works out."], kid: "bramblebee", at: [7.5, 2.4], tall: 62, keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }], prizes: ["honey-wand"], roof: "burrow", chatTone: "day" },
   // The Battle Tower's lobby (Nov 19): its clerk, a penguin bellhop (nobody's kid), behind the counter at the back left, drawn at his art's
   // size (57 px: his face and bow tie clear the 30 px counter). His tag and card say "Clerk"; his card starts or continues your climb
   // (town/TowerDesk.tsx, the only way in: Eric, Nov 19). No crate. Its theme: the tower's own (`tower`, its home's: Nov 19), as in its floor

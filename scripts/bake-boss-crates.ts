@@ -19,6 +19,7 @@ import { SHOP_BIGBOY_PIECES } from "../packages/app/src/town/shops/bigboy-art.ts
 import { SHOP_BIRDIE_ROOM_PIECES } from "../packages/app/src/town/shops/birdie-art.ts";
 import { SHOP_BLITZ_PIECES } from "../packages/app/src/town/shops/blitz-art.ts";
 import { SHOP_BOINGO_PIECES } from "../packages/app/src/town/shops/boingo-art.ts";
+import { SHOP_BRAMBLE_PIECES } from "../packages/app/src/town/shops/bramble-art.ts";
 import { SHOP_FOLIO_PIECES } from "../packages/app/src/town/shops/folio-art.ts";
 import { SHOP_GINGER_PIECES } from "../packages/app/src/town/shops/ginger-art.ts";
 import { SHOP_GREX_PIECES } from "../packages/app/src/town/shops/grex-art.ts";
@@ -47,6 +48,7 @@ export const BOSS_CRATE_ART: Readonly<Record<string, Character>> = {
   smudgy: SHOP_SMUDGY_PIECES.crate!,
   clown: SHOP_BOINGO_PIECES.crate!,
   birdie: SHOP_BIRDIE_ROOM_PIECES.crate!,
+  bramble: SHOP_BRAMBLE_PIECES.crate!,
 };
 
 /** A room crate's first idle frame's pixels (what the shop's card shows). */

@@ -1,9 +1,9 @@
 /**
- * Look A, "the honey tree": a big old hollow oak with a round door, its knothole brimming over with honey that runs down the bark into a jar,
- * a hive hanging from its bough, two round windows. Pictures only (honey-kit.ts).
+ * Bramble's Honey Tree (Dec 28; Eric picked it of three): a big old hollow oak with a round door, its knothole brimming over with honey
+ * that runs down the bark into a jar, a hive hanging from its bough, two round windows, bees going round. Its colors: honey-kit.ts.
  */
-import type { Character, Frame, Layer, Part } from "../../../packages/app/src/characters/sprite.ts";
-import { grain, groundShadow, paint, signBoard, signFace, signPost, tuft, WARM, type LightPool, type LightSpot, type Pt } from "../../../packages/app/src/town/houses/kit.ts";
+import type { Character, Frame, Layer, Part } from "../../characters/sprite.ts";
+import { grain, groundShadow, paint, signBoard, signFace, signPost, tuft, WARM, type LightPool, type LightSpot, type Pt } from "./kit.ts";
 import { band, bees, bloom, hexIn, honeyRuns, HONEY_PAL, jar, leaves, type Placed } from "./honey-kit.ts";
 
 const W = 144;
@@ -140,13 +140,13 @@ const names = [
 const layers: Layer[] = names.map((part) => ({ part, x: at[part]![0], y: at[part]![1] }));
 const N = 12;
 const frames: Frame[] = Array.from({ length: N }, (_, f) => ({ ms: 150, layers, specks: bees(f, N, [[125, 118, 14, 7, 0], [110, 98, 12, 5, 0.4], [60, 104, 14, 4, 0.7]]) }));
-export const HOUSE_BRAMBLE_A: Character = { id: "house-bramble-a", name: "Bramble's home, look A", w: W, h: H, foot: [72, FOOT], palette: HONEY_PAL, parts, anims: { idle: { loop: true, frames } } };
-export const SIGN_A = signFace(BOARD[0], BOARD[1], BW, BH);
-export const DOOR_A = DX;
-export const LIGHTS_A: readonly LightSpot[] = [
+export const HOUSE_BRAMBLE: Character = { id: "house-bramble", name: "Bramble's Honey Tree", w: W, h: H, foot: [72, FOOT], palette: HONEY_PAL, parts, anims: { idle: { loop: true, frames } } };
+export const HOUSE_BRAMBLE_SIGN = signFace(BOARD[0], BOARD[1], BW, BH);
+export const HOUSE_BRAMBLE_DOOR = DX;
+export const HOUSE_BRAMBLE_LIGHTS: readonly LightSpot[] = [
   { x: DX - 9, y: DY - 14, w: 18, h: 20, keys: "456", color: WARM, strength: 0.85 },
   { x: 76, y: 118, w: 14, h: 14, keys: "456", color: WARM, strength: 0.8 },
   { x: 93, y: 140, w: 12, h: 12, keys: "456", color: WARM, strength: 0.8 },
   { x: 40, y: KY - 1, w: 34, h: 86, keys: "23456", color: "#ffb02e", strength: 0.35 },
 ];
-export const POOLS_A: readonly LightPool[] = [{ x: DX, y: FOOT - 2, rx: 18, ry: 4, color: WARM, strength: 0.3 }];
+export const HOUSE_BRAMBLE_POOLS: readonly LightPool[] = [{ x: DX, y: FOOT - 2, rx: 18, ry: 4, color: WARM, strength: 0.3 }];

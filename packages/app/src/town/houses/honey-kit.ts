@@ -1,9 +1,9 @@
 /**
- * What Bramble's home drawings share (Dec 28, looks for Eric to pick; wired to nothing): his colors, honey running down a thing, a
- * honeycomb's cells, a bee, a dipper. The houses' own helpers are the game's (town/houses/kit.ts); light from the top left as every home.
+ * What Bramble's drawings share (Dec 28): his tree (houses/bramble.ts), its inside and his crate (shops/bramble-art.ts), his token and his
+ * clerk. His colors, honey running down a thing, a honeycomb's cells, bees, a dipper. Light from the top left, as every home's.
  */
-import type { Part, Speck } from "../../../packages/app/src/characters/sprite.ts";
-import { grain, paint, type Pt } from "../../../packages/app/src/town/houses/kit.ts";
+import type { Part, Speck } from "../../characters/sprite.ts";
+import { grain, paint, type Pt } from "./kit.ts";
 
 export type Placed = { part: Part; at: Pt };
 
@@ -22,7 +22,7 @@ export const HONEY_PAL: Record<string, string> = {
   x: "#26140a", // the dark inside
   R: "#d8506a", P: "#f3a3b4", V: "#8d6bc4", // flowers
   y: "#f7cf3a", Y: "#ffe98f", // brass
-  "8": "#e8e4dc", "9": "#b7b0a6", // smoke
+  "9": "#b7b0a6", // a crock's shade
   "-": "#0d0e1280", "+": "#0d0e1244",
 };
 
@@ -165,20 +165,3 @@ export const bloom = (cx: number, foot: number, h: number, petal: string, heart 
     if (j < 3) return dx === 0 && j === 1 ? heart : Math.abs(dx) + Math.abs(j - 1) === 1 ? petal : null;
     return dx === 0 ? "i" : j === h - 3 && dx === 1 ? "j" : j === h - 2 && dx === -1 ? "j" : null;
   });
-/** Smoke puffs rising from (x, y), frame `f` of `n`. */
-export function smoke(x0: number, y0: number, rise: number, f: number, n: number): Placed {
-  const puffs = [0, 1, 2].map((i) => {
-    const t = (f / n + i / 3) % 1;
-    return { t, x: x0 + t * 13 + Math.sin(t * 7) * 1.5, y: y0 - t * rise, r: 1.8 + t * 2.4 };
-  });
-  return paint(x0 - 5, y0 - rise - 5, 26, rise + 6, (x, y) => {
-    for (const p of puffs) {
-      const dx = x + 0.5 - p.x;
-      const dy = y + 0.5 - p.y;
-      if (Math.hypot(dx, dy) > p.r) continue;
-      if (p.t > 0.8 && grain(x, y, 30 + f) < 0.45) return null;
-      return dx + dy > p.r * 0.35 ? "9" : "8";
-    }
-    return null;
-  }, false);
-}

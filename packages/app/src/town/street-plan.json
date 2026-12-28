@@ -1124,6 +1124,36 @@
   },
   {
    "kind": "home",
+   "id": "bramble",
+   "v": 0,
+   "c0": 45,
+   "r0": 8,
+   "w": 4,
+   "d": 3,
+   "facing": "S",
+   "street": "meadow-st",
+   "side": false,
+   "art": "homeBox(\"bramble\")",
+   "name": "Bramble's Honey Tree",
+   "inset": 0.45,
+   "depth": 2.3,
+   "door": {
+    "c": 47,
+    "r": 7
+   },
+   "rest": {
+    "c": 45,
+    "r": 7
+   },
+   "wander": {
+    "x0": 44.7,
+    "x1": 48.3,
+    "y0": 6.7,
+    "y1": 7.85
+   }
+  },
+  {
+   "kind": "home",
    "id": "chandy",
    "v": 0,
    "c0": 26,
