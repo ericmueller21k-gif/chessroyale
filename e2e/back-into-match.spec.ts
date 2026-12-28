@@ -370,6 +370,8 @@ test("back to a game that ended meanwhile: it says so, with the way home, and th
     await page.goto(path);
     await expect(page.getByText(words), path).toBeVisible({ timeout: 15_000 });
     await expect(page.locator(".match-wait"), path).toHaveCount(0);
+    // (The 1 v 1's own page: its Home is a button's height, never the rest of the screen, Eric's iPhone, Dec 28. The others go home with a notice.)
+    if (path.startsWith("/1v1/")) expect((await page.locator(".dv-gone > .btn").boundingBox())!.height, "Home's height").toBeLessThanOrEqual(60);
   }
 });
 
