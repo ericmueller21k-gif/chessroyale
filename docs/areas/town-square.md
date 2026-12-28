@@ -1161,6 +1161,12 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 - **Challenge** (`shops/intros/birdie.ts`): the table and its stools (`ring-` floor) are the battle spot, the table and its flat top there from the walk in (the `top` prop: `paintTable` without pieces); his hello with his line, the pieces' pop, the default wipe (his toot). e2e `birdie-home.spec.ts`.
 - **His crate** (Nov 23, [decision](../decisions/2026-11-23-birdie-ride-crate.md)): the bartender's Talk opens Birdie's Boss Crate, his Train first, as every Shopkeeper's. Since Nov 23 the crate stands on the bar's run before his talk squares, the room's own (`SHOP_BIRDIE_CRATE`, `SHOP_BIRDIE_CRATE_AT` in `birdie-art.ts`; ShopRoom's `crateAt` as Babur's on his counter; [decision](../decisions/2026-11-23-birdie-crate-bar.md)): the houses kit's crate in his navy, burgundy and gold, a gold diamond on its front, his feather on the lid, the same slow glint; the card and its pop-up show it, in the same 90 × 81 box. Unit `shop-birdie.test.ts`; e2e `shop.spec.ts`.
 
+## Bramble's Honey Tree (Dec 28; an admin's town only, as Bramble is admins first; [decision](../decisions/2026-12-28-bramble-home.md))
+
+- **Front** (`houses/bramble.ts`, `houses/honey-kit.ts`): a hollow tree with a round door, on Meadow Street 45-48. The street's lamp at 44 is gone, as no square near it was clear of a home's front.
+- **Room** (`shops/bramble-art.ts`): the inside of the tree, its back wall one picture cut into a piece a square; the bee (`bramblebee`) keeps the counter, on a step so it shows over it, and sells his crate.
+- **Challenge** (`shops/intros/bramble.ts`): the stump table and its stools are the battle spot; his line, the pieces' pop, his God King attack, the default wipe. e2e `shop.spec.ts`.
+
 ## Challenging a boss (Nov 2: Pokémon-gym style)
 
 Eric, Nov 2: challenge a boss in the town and it walks into its home with you; you each walk to your start mark on its battle

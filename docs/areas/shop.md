@@ -358,8 +358,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   twice as fast in the town), **The Log Roller** (Timber's), **Pen Pony** (Wrangler's, Nov 4, in his crate from the start: a pen
   knight saddled, the knight your pawn's color, only its blanket the item's color) and **Birdie's Train** (Nov 23, in his crate from the
   start: his little diesel, long and low, its body the item's color, Yellow his train's own; its moving sound his own train run, made in
-  code: [2026-11-23-birdie-ride-crate.md](../decisions/2026-11-23-birdie-ride-crate.md)), and **Santa's Sleigh** (Dec 17, only from the Claus
-  Crate: above). Their names and lines are the drawings' own. **In no crate yet** (the
+  code: [2026-11-23-birdie-ride-crate.md](../decisions/2026-11-23-birdie-ride-crate.md)), **Santa's Sleigh** (Dec 17, only from the Claus
+  Crate: above) and the **Honey Wand** (Dec 28, the only Mythic in Bramble's crate: ridden on its handle, which is the item's color; it borrows the
+  Magic Carpet's sound). Their names and lines are the drawings' own. **In no crate yet** (the
   crate comes later): only admins have them, as admin copies (red, emerald second color, 100%: "Admins own one of every item", below).
   **Where the drawings came from:** copied as drawn from `claude/boss-art` (`scripts/boss-art/out/<ride>/<ride>.tsx`; their
   `summary.md`, `views-summary.md` and `trail-summary.md` there have the artist's notes; Nov 1; Moon's Ride redrawn as a rounded star Nov 17, from `out/star-ride/`, its id kept; the same day its pawn sunk into a hollowed-out seat, cut 70, and the edge round the seat curved so nothing beside the pawn is cut straight; then the star drawn once, behind the pawn, which a ride's `pose.hide` clips below the seat's lip: nothing of a ride's drawing over the pawn, [2026-11-17-star-seat-one-layer.md](../decisions/2026-11-17-star-seat-one-layer.md)) into
@@ -446,10 +447,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   - **The token pictures** are the drawings from `claude/boss-art` (`scripts/boss-art/out/token-<name>/`), copied into
     `components/tokens/` (only their import lines changed, and the `!`s the app's typecheck asks for), one chunk loaded the first time a
     token shows (`TokenArt.tsx`: 40 × 40 crisp; `animate` plays its idle, the result box's; a plain gold coin for a boss with none). Every
-    live boss, Timber, Dash and Birdie (Nov 23, from `claude/boss-art` at 0746234e) have one (Dash's is the art's `TOKEN_BLITZ`).
+    live boss, Timber, Dash, Birdie (Nov 23, from `claude/boss-art` at 0746234e) and Bramble (Dec 28) have one (Dash's is the art's `TOKEN_BLITZ`).
   - **The crates** (`BOSS_CRATES` in core's crates.ts, beside `CRATES` but never in it, so the Crates tab can't open one free; Timber's and
     Dash's, Nov 3, and Birdie's, Nov 23, listed to admins and whoever holds one while they're in the game for admins first, and not in the FAQ; Dash's ride
-    is Cheetah Shoes): Babur's
+    is Cheetah Shoes; Bramble's since Dec 28, for admins first too): Babur's
     and Puddles', each the boss's ride (the only Mythic, the only item behind Fischer Random: 2%) and the Beta Crate's 24 Common to
     Epic items in its boxes, at the existing crates' odds; rolled on the server as every crate.
   - **Buying** (`POST /api/shop/boss-crate {crate, way}`, `buyBossCrate`): one D1 batch, as the coin shop's: the crate goes into your

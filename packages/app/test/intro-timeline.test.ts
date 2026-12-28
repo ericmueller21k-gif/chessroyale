@@ -26,6 +26,7 @@ const logOf = (id: string): Log => JSON.parse(readFileSync(new URL(`./intro-logs
 const { ZEBRA_INTRO } = await import("../src/town/shops/intros/zebra.ts");
 const { CHANDY_INTRO } = await import("../src/town/shops/intros/chandy.ts");
 const { BIRDIE_INTRO } = await import("../src/town/shops/intros/birdie.ts");
+const { BRAMBLE_INTRO } = await import("../src/town/shops/intros/bramble.ts");
 const { HOPPER_INTRO } = await import("../src/town/shops/intros/hopper.ts");
 const { SAWYER_INTRO } = await import("../src/town/shops/intros/sawyer.ts");
 const { MOO_INTRO } = await import("../src/town/shops/intros/moo.ts");
@@ -122,8 +123,8 @@ describe("intros as data: each moved intro plays as it did on main (its beat log
     // play them.)
     // (Birdie's, Nov 23, too: shop-birdie.test.ts plays it. Babur's, Dec 17: boss-challenge.test.ts. Chub & Chirp's, Dec 17: shop-hopper.test.ts.
     // Puddles', Dec 17: intro-gardener.test.ts. Boingo's, Dec 17: shop-boingo.test.ts. Moo's, Dec 17: shop-moo.test.ts. Sawyer's, Dec 17: shop-sawyer.test.ts.)
-    expect(homes).toEqual([...Object.keys(ROOMS), "zebra", "chandy", "birdie", "hopper", "moo", "sawyer", "tiger", "gardener", "clown"].sort());
-    const OWN: Record<string, IntroData> = { zebra: ZEBRA_INTRO, chandy: CHANDY_INTRO, birdie: BIRDIE_INTRO, hopper: HOPPER_INTRO, moo: MOO_INTRO, sawyer: SAWYER_INTRO, tiger: TIGER_INTRO, gardener: GARDENER_INTRO, clown: CLOWN_INTRO };
+    expect(homes).toEqual([...Object.keys(ROOMS), "zebra", "chandy", "birdie", "bramble", "hopper", "moo", "sawyer", "tiger", "gardener", "clown"].sort());
+    const OWN: Record<string, IntroData> = { zebra: ZEBRA_INTRO, chandy: CHANDY_INTRO, birdie: BIRDIE_INTRO, bramble: BRAMBLE_INTRO, hopper: HOPPER_INTRO, moo: MOO_INTRO, sawyer: SAWYER_INTRO, tiger: TIGER_INTRO, gardener: GARDENER_INTRO, clown: CLOWN_INTRO };
     for (const h of homes) {
       expect(files[`../src/town/shops/intros/${h}.ts`], h).toBe(ROOMS[h]?.data ?? OWN[h]);
       expect(introOf(h as HomeId)?.custom, h).toBe(true);

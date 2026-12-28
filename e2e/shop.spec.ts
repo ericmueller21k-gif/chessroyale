@@ -2037,6 +2037,28 @@ test("Birdie's Station (Nov 23): his bartender sells Birdie's Boss Crate, his Tr
 });
 
 /**
+ * Bramble's Honey Tree (Dec 28), on a phone and a computer: in an admin's town, in at its round door, the bee sells Bramble's Boss Crate,
+ * the Honey Wand first, at every boss crate's price; its picture is the crate on his counter.
+ */
+test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Boss Crate, the Honey Wand first, the counter's crate its picture", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await asAdmin(page);
+  await page.goto("/town?sky=day");
+  await townReady(page);
+  await goIn(page, "bramble", "Bramble's Honey Tree");
+  await expect(room(page)).toHaveAttribute("data-room", "bramble");
+  await talk(page);
+  const crate = page.getByRole("dialog", { name: "Bramble's Boss Crate", exact: true });
+  await expect(crate).toBeVisible();
+  await expect(crate.locator(".shop-prize-name").first()).toHaveText("Honey Wand");
+  await expect(crate.locator(".shop-prize-kind").first()).toHaveText("Mythic ride");
+  await expect(crate.locator(".shop-room-price")).toHaveText("3 Bramble tokens, or 1 Bramble token + 1 crate key");
+  expect(await crate.locator(".shop-crate-pic").evaluate((c: HTMLCanvasElement) => [c.width, c.height]), "his counter's crate, 3x").toEqual([96, 90]);
+  expect(errors).toEqual([]);
+});
+
+/**
  * The shop's screens (Eric, Nov 7), on a phone and a computer: no "Shop" title on any tab (the tab row says where you are); the
  * locker's tabs are All, Head, Face, Skin, Weapon and Ride (the God King tab is gone; its effects stay under All); the preview is
  * one pawn in a box twice its old height (126 px with its frame before, 252 now), with W and B bottom right. B makes the pawn black

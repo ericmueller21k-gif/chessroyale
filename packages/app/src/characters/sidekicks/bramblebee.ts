@@ -2,7 +2,7 @@
  * Bramble's clerk (id "sidekick-bramble-bee", Dec 28; Eric picked it of two): a stout bumblebee in a blue bow tie and a counter apron with a
  * cell of comb on it, a honey dipper in its hand. Not a town bot. Facing our right, as every shopkeeper's drawn. Its colors: town/houses/honey-kit.ts.
  */
-import type { Character, Frame, Layer, Part } from "../sprite.ts";
+import { lazyAnim, type Character, type Frame, type Layer, type Part } from "../sprite.ts";
 import { groundShadow, paint, type Pt } from "../../town/houses/kit.ts";
 import { hexIn, HONEY_PAL, type Placed } from "../../town/houses/honey-kit.ts";
 
@@ -97,7 +97,8 @@ const beeBits = ({ up = 0, shut = false, beat = false, feet = [[0, 0], [0, 0]], 
 };
 
 const parts: Record<string, Part> = {};
-const anim = (name: string, poses: readonly (readonly [ms: number, pose: Pose])[]) => ({
+/** (Painted the first time it's drawn, its parts with it.) */
+const anim = (name: string, poses: readonly (readonly [ms: number, pose: Pose])[]) => lazyAnim(() => ({
   loop: true,
   frames: poses.map(([ms, pose], f): Frame => ({
     ms,
@@ -106,7 +107,7 @@ const anim = (name: string, poses: readonly (readonly [ms: number, pose: Pose])[
       return { part: `${name}${f}p${i}`, x: b.at[0], y: b.at[1] + 2 };
     }),
   })),
-});
+}));
 const WAVE: readonly Pt[] = [[12, 31], [9, 29], [12, 27], [9, 29], [12, 27], [9, 29]];
 
 export const sidekickBrambleBee: Character = {

@@ -659,6 +659,10 @@
       ],
       "specs": ["e2e/bramble.spec.ts", "e2e/king-attack.spec.ts"]
     },
+    "Bramble's Honey Tree (Dec 28: the hollow tree on Meadow Street, the room inside it, the bee, his challenge, his ride and token; its test in shop.spec.ts)": {
+      "paths": ["packages/app/src/town/houses/bramble.ts", "packages/app/src/town/houses/honey-kit.ts", "packages/app/src/town/shops/bramble-*.ts", "packages/app/src/town/shops/intros/bramble.ts", "packages/app/src/characters/sidekicks/bramblebee.ts", "packages/app/src/town/sidekicks/bramblebee.png", "packages/app/src/town/shops/boss-crates/bramble.png", "packages/app/src/components/rides/honey-wand.tsx", "packages/app/src/components/tokens/token-bramble.ts", "packages/app/public/sounds/rides/honey-wand.wav"],
+      "specs": ["e2e/shop.spec.ts"]
+    },
     "The circus tiger (tiger)": {
       "paths": [
         "packages/chess/src/bosses/tiger.ts",

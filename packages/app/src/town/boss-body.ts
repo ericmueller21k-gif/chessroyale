@@ -29,7 +29,7 @@ export const BOSS_BODY: Readonly<Record<Exclude<HomeId, NoFigureId>, readonly [n
   dash: [22, 12, 50, 98],
   chandy: [28, 46, 73, 121],
   birdie: [16, 31, 63, 73],
-  bramble: [40, 26, 104, 112],
+  bramble: [39, 31, 102, 112],
   zebra: [29, 29, 45, 101],
 };
 
