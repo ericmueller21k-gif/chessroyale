@@ -11,3 +11,6 @@ whatever letters the device has.
   it can't load, the device's letters show.
 - **Unchanged:** the pixel font, the banners' face, characters' speech and subtitles, and the letters on the board's edge. Signs Archivo
   lacks (✓, ▶) still come from the device.
+- **Kept in place:** Squads' names and rules and an end page's title on a phone are up to 1.5 px smaller, so they take the lines they
+  took. The Russian trial's sentence is shorter. The vote cards' counts share one line. Buttons use `--face` too: a
+  browser gives them Arial.

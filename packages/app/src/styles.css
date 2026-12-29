@@ -5407,6 +5407,10 @@ button.history-label {
 .vote-card:disabled {
   cursor: default;
 }
+/* (The counts share one line, whichever card's words are a line shorter. Squads' cards, taller than their words, keep theirs under them.) */
+.vote-screen:not(:has(> .sq-strip)) .vote-card:not(.disabled) {
+  grid-template-rows: auto 1fr auto;
+}
 .vote-card.on {
   border-color: #3b82f6;
 }
