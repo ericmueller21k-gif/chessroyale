@@ -34,7 +34,7 @@ import { loadServerWords } from "./i18n/server-line.ts";
 import { warmWords } from "./lazy.tsx";
 import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
-import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
+import { LETTERS_WAIT_MS, mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
 import { askChampion, championFile } from "./champion-load.ts";
 import { setAccountChampion } from "./champion-on.ts";
@@ -178,9 +178,11 @@ async function openApp() {
   if ((window as { hcLoadFailed?: boolean }).hcLoadFailed) return;
   const asked = new URLSearchParams(location.search);
   // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
-  // (With the page's letters, so no screen shows the device's own first; Russian's too. A font that won't load leaves the device's.)
+  // (With the page's letters, so no screen shows the device's own first; Russian's too. A font that won't load, or is slower than
+  // LETTERS_WAIT_MS, leaves the device's until it lands.)
   const lang = matchLang(asked.get("lang")) ?? chosenLang();
-  await Promise.all([loadLang(lang), document.fonts?.load('16px "Archivo Game"', lang === "ru" ? "Aя" : "A").catch(() => [])]);
+  const letters = document.fonts?.load('16px "Archivo Game"', lang === "ru" ? "Aя" : "A").catch(() => []);
+  await Promise.all([loadLang(lang), Promise.race([letters, new Promise((done) => setTimeout(done, LETTERS_WAIT_MS))])]);
   void loadServerWords();
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);

@@ -9857,3 +9857,9 @@ export const DUNGEON_TOKENS = {
    */
   outOfTokens: "play" as "play" | "over",
 } as const;
+
+/**
+ * How long the first screen waits for the page's letters (Archivo, `archivo-game.woff2`; main.tsx), in ms. On a stalled download it shows in
+ * the device's letters after this, and Archivo takes over when it lands. docs/decisions/2026-12-29-game-lettering.md
+ */
+export const LETTERS_WAIT_MS = 1500;
