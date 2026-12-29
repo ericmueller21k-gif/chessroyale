@@ -1,3 +1,15 @@
+/**
+ * The T-Rex, a champion (champions.ts), the fifth silly one: the proud king of the dinosaurs, very excited about his toy airplane and touchy
+ * about his arms (Eric, Dec 29: "slightly like cute looking, but like still realistic, so he doesn't just look like a psycho";
+ * docs/decisions/2026-12-29-t-rex-champion.md). A big animal, heavy in the hip and the tail, with friendly eyes and two very small arms.
+ *
+ * In the God King's frame (60 x 60, feet at the bottom center), light from the top left, turned toward the board. Only the God King's timing
+ * is his (`likeKing`: the frames' times and cues); the moves are his own. His arms can't lift the airplane over his head, so he holds it up
+ * on the end of his nose. In his Last Stand he digs in and the blows bounce off his hide, until he goes over on his back, his feet in the air.
+ *
+ * His hide (`1a234`) is the cloth of a chroma; his stripes (`567`) and his airplane (`tTu`, its wings `890`) are the trim. His belly, teeth,
+ * claws, eyes and tongue keep their colors. The `black` look, his own secondary colors, is a dark forest hide with amber stripes.
+ */
 import { canvas, toGrid, type Canvas } from "./paint.ts";
 import { chromaLooks, oklab, type Ramp } from "./champion-chromas.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
