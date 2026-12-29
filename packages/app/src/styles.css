@@ -63,6 +63,10 @@
   font-family: var(--face);
   color-scheme: dark;
 }
+/* (A browser gives these its own face, never the page's: a button's words with no rule for them, as Squads' small boards'.) */
+:where(button, input, select, textarea) {
+  font-family: var(--face);
+}
 
 /*
  * Light mode. The page always says which theme it shows, <html data-theme="light|dark"> (theme.ts; set before the
@@ -22305,6 +22309,9 @@ img.qicon {
 .sq-bot-mark {
   font-size: 10px;
 }
+.sq-row-members .sq-bot-mark {
+  line-height: normal;
+}
 .sq-arena .sq-side {
   padding-right: 6px;
 }
@@ -23344,9 +23351,10 @@ button.sq-tiny {
   }
 }
 .sq-banner-rules {
-  font-size: 12px;
+  /* (Three lines on a 360 px phone, as 12 px of the device's letters took: Dec 29. The line's height is that one's too.) */
+  font-size: 11.5px;
   color: #c7ccd6;
-  line-height: 1.35;
+  line-height: 16.2px;
 }
 .sq-banner-count {
   font-family: "Archivo Black", Archivo, sans-serif;
