@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, 10:16Z: #1886 MERGED and LIVE (38a0c405): the Sumo Wrestler and the T-Rex, ten champions at 10% each.** Reviewed (MERGE), PR run 2,305/0/0, both found in the live site's files, no new errors, practice bots playing. Nobody has listened to their sounds: ask Eric. **#1887** open (c. 10:12Z): the finisher's hits end at the ground above the name (four champions crossed it), three lines reworded; merge when green. Main's full run on 38a0c405 being watched. Helpers for both champions and their reviewer are done and idle.
+
 - **Dec 29, 09:29Z: the Sumo Wrestler and the T-Rex are joined in #1886** (my branch, cd945ce2; full-e2e). Pictures looked at, both fine. Reviewer session_01JuCWRrpyw64S8mAsQfH4fY running (brief review-sumo-trex.md). Merge when green and reviewed: Eric asked for both live overnight without waiting for him, 10% each. T-Rex helper session_01JuCWRs919eyBd1KwwHKRMK still sends his last report.
 
 **Dec 29, ~07:30Z. Eric tested Bramble: "Seems fine for now."** Then: two more champions overnight, live with no mockups to him (`notes/briefs/eric-dec29-sumo-trex.md`):
