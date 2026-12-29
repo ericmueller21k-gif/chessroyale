@@ -52,7 +52,7 @@ const MOVING = ".ia, .ia-twist";
  * A layer of the live Avatar as an SVG standing alone: its animated parts' styles as they are now (their transform, opacity and dash, from
  * the page's styles.css, which an SVG made into an image doesn't have) written onto them, in the padded view box at S px.
  */
-function standAlone(el: SVGSVGElement, vb: string, S: number, at: number | null = null): string {
+function standAlone(el: SVGSVGElement, vb: string, S: number, at: number | null = null, leave = ""): string {
   const svg = el.cloneNode(true) as SVGSVGElement;
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   svg.setAttribute("viewBox", vb);
@@ -73,6 +73,8 @@ function standAlone(el: SVGSVGElement, vb: string, S: number, at: number | null 
   });
   // (A shiny item's moving glint is CSS only. The sparkle goes with it, so the town never shows an 80% item finer than a 95% one.)
   svg.querySelectorAll(".item-shine, .item-sparkle").forEach((n) => n.remove());
+  // (`leave`: the parts left out, a ride's split picture: `dressedPawn`.)
+  if (leave) svg.querySelectorAll(leave).forEach((n) => n.remove());
   return new XMLSerializer().serializeToString(svg);
 }
 const svgImg = (text: string): Promise<CanvasImageSource> => {
@@ -89,8 +91,10 @@ const svgImg = (text: string): Promise<CanvasImageSource> => {
  * With `play` and an item that plays in the town (`loopOf`, Nov 27), its loop's frames too (`YouArt.loop`): the Avatar is put in the page
  * (off screen, where styles.css reaches it), the item's own CSS animations stopped at each frame's moment and its moving parts' styles
  * written onto a copy of its layer, the other layers drawn once. The still picture is every part at rest, as anywhere an item isn't the focus.
+ *
+ * With `split` (a pawn on a ride, Dec 29) and something held, the picture in two as well (`YouArt.split`): a ride's seat hides the pawn, never what it holds.
  */
-export async function dressedPawn(look: ItemLook | null | undefined, pawn: PlainPawn | null, px: number, side: "w" | "b" = "w", play = false): Promise<YouArt | null> {
+export async function dressedPawn(look: ItemLook | null | undefined, pawn: PlainPawn | null, px: number, side: "w" | "b" = "w", play = false, split = false): Promise<YouArt | null> {
   if (!lookKey(look)) return null;
   const spec = play && !reducedMotion() ? loopOf(look) : null;
   const host = document.createElement("div");
@@ -128,7 +132,8 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: Plain
     const layers = await Promise.all(els.map((el) => (el.tagName.toLowerCase() !== "svg" ? Promise.resolve(null) : svgImg(standAlone(el as SVGSVGElement, vb, S)))));
     const frameLayers = await Promise.all(frameTexts.map((texts) => Promise.all(texts.map(svgImg))));
     const units = 100 * (1 + 2 * PAD);
-    const svg = els.map((el) => (el.tagName.toLowerCase() !== "svg" ? (pawn ? pawnSvg(pawn) : "") : standAlone(el as SVGSVGElement, vb, units, -100 * PAD))).join("");
+    const shapes = (some: Element[], leave = "") => some.map((el) => (el.tagName.toLowerCase() !== "svg" ? (pawn ? pawnSvg(pawn) : "") : standAlone(el as SVGSVGElement, vb, units, -100 * PAD, leave))).join("");
+    const svg = shapes(els);
     const compose = (swap: CanvasImageSource[] | null) => {
       const c = document.createElement("canvas");
       c.width = c.height = S;
@@ -147,6 +152,23 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: Plain
     const d = g.getImageData(0, 0, S, S).data;
     const box = drawnIn(d, S);
     const art: YouArt = { img: c, pad: PAD, top: box[1], box, svg, ...(px === PAWN_PX ? {} : { px }) };
+    const holding = split ? els.find((el) => el.querySelector(HELD)) : undefined;
+    if (holding) {
+      const [rest, held] = await Promise.all([OFF_BODY, OFF_HELD].map((leave) => svgImg(standAlone(holding as SVGSVGElement, vb, S, null, leave))));
+      // (The layer with the held item swapped for itself without it: the item is the last thing drawn, so the two make the whole.)
+      const body = canvasOf(S, (g) =>
+        layers.forEach((l, i) => {
+          if (els[i] === holding) g.drawImage(rest!, 0, 0, S, S);
+          else if (l) g.drawImage(l, 0, 0, S, S);
+          else if (pawn) paintPawn(g, pawn, (100 * PAD * S) / units, (100 * PAD * S) / units, (100 * S) / units);
+        }),
+      );
+      const hand = canvasOf(S, (g) => g.drawImage(held!, 0, 0, S, S));
+      art.split = {
+        body: { img: body, svg: shapes(els, OFF_BODY) },
+        held: { img: hand, svg: shapes([holding], OFF_HELD), box: drawnIn(art2d(hand).getImageData(0, 0, S, S).data, S) },
+      };
+    }
     if (spec && frameLayers.length) art.loop = { ...patches(d, frameLayers.map(compose), S), loopMs: spec.loopMs, fromMs: spec.fromMs, toMs: spec.toMs };
     return art;
   } catch {
@@ -155,6 +177,18 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: Plain
     render(null, host);
     host.remove();
   }
+}
+
+/** What a pawn holds in its Avatar (Items.tsx, `data-part`), and what's left out of each half of a split picture: the held item, or all but it. */
+const HELD = "[data-part=held]";
+const OFF_BODY = HELD;
+const OFF_HELD = "[data-part=worn]";
+/** A canvas S pixels a side, drawn by `draw`. */
+function canvasOf(S: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  draw(art2d(c));
+  return c;
 }
 
 /** The part of a picture S pixels a side that anything is drawn in (its pixels `d`), as shares of it: left, top, right, bottom. */

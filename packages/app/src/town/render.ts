@@ -320,11 +320,18 @@ export interface YouArt {
   box?: readonly [number, number, number, number];
   /** The same shapes as SVG, on the pawn's 100 x 100 square: a ride's frame that tilts the pawn draws them turned (rides.ts). */
   svg?: string;
+  /** (Dec 29) On a ride, holding something: the same picture in two, for its frames (rides.ts): what the seat hides, and what's held. */
+  split?: SplitPawn;
   /**
    * (Nov 27) An item that plays in the town: its loop's frames, painted once as it was dressed (you-look.ts), each the size of `img`; they
    * cover `fromMs` to `toMs` of every `loopMs`, the still `img` the rest (TOWN_ITEM_FRAMES).
    */
   loop?: ItemLoop;
+}
+/** A dressed pawn's picture in two, each the size of the whole one and with its shapes: the pawn and what it wears, and what it holds (`box`: the part drawn in). */
+export interface SplitPawn {
+  body: { img: HTMLCanvasElement; svg: string };
+  held: { img: HTMLCanvasElement; svg: string; box: readonly [number, number, number, number] };
 }
 /**
  * (Nov 27) An item's loop as patches over the still picture (you-look.ts `patches`): each frame only the box of pixels the loop changes, at
