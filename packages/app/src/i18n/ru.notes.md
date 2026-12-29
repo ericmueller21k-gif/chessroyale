@@ -137,6 +137,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | minion / sidekick | миньон / помощник | |
 | Holiday Dungeon | Праздничное подземелье | |
 | the Colosseum | Колизей | |
+| the big map's names: the park, Dungeon | Парк, Подземелье | |
 | boss token | жетон босса | |
 | places in Chess Town | the kind of place in Russian, the boss's name in English | "Цирк Babur", "Болото Chandy" |
 

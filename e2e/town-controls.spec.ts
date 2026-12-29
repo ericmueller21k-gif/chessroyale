@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
+import { BOSS_ROSTER, adminFirst } from "@chessroyale/core";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asAdmin, test, lookDrag, townTap } from "./helpers.ts";
 
 /** Every home in the street plan: an admin's town (this spec's) shows them all, so the minimap's portraits follow the plan, not a number to edit per new home. */
@@ -449,7 +451,7 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   await page.getByRole("button", { name: "Map", exact: true }).click();
   await expect(small).toBeVisible();
 
-  // A tap opens it large in the middle: the whole town, every boss home with its portrait, the Colosseum and the park; no names.
+  // A tap opens it large in the middle: the whole town, every boss home with its portrait, the Colosseum and the park, each with its name.
   const at = await you(page);
   await small.click();
   const big = page.getByRole("dialog", { name: "Map of the town" });
@@ -475,7 +477,7 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   await expect(page.locator(".tm-big [data-icon=park]")).toHaveCount(1);
   await expect(page.locator(".tm-big [data-icon=colosseum]")).toHaveCount(1);
   await expect(page.locator(".tm-big .tm-you")).toHaveCount(1);
-  expect((await big.innerText()).trim(), "no names").toBe("");
+  await expect(page.locator(".tm-name[data-name=park], .tm-name[data-name=colosseum], .tm-name[data-name=shop]"), "their names").toHaveText(["The park", "Colosseum", "Shop"]);
   // A tap on it closes it, and walks you nowhere.
   await page.locator(".tm-big").click();
   await expect(big).toHaveCount(0);
@@ -536,6 +538,69 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   const inPark = await you(page);
   expect(off(inPark[0], parkSq[0]!), `in the park across (${inPark} vs ${parkSq})`).toBeLessThanOrEqual(3);
   expect(off(inPark[1], parkSq[1]!), `in the park along (${inPark} vs ${parkSq})`).toBeLessThanOrEqual(3);
+});
+
+/**
+ * (Eric, Dec 29, his approved picture.) Every face and door on the large map has its name on a plate. An admin's town is the fullest one
+ * (every home), so the plates are measured there, in each language at every key size; a player's names no boss who isn't out yet.
+ */
+test("the large map's names: a plate each, none over a face, another plate or the map's edge, at every key size in six languages; a player's town names no boss who isn't out @phone-only", async ({ browser }) => {
+  test.setTimeout(420_000);
+  type Names = { names: Record<string, string>; bad: string[] };
+  const read = (page: Page) =>
+    page.evaluate((): Names => {
+      const rect = (e: Element) => e.getBoundingClientRect();
+      const map = rect(document.querySelector(".tm-big > canvas")!);
+      const plates = [...document.querySelectorAll<HTMLElement>(".tm-name")];
+      const marks = [...document.querySelectorAll<HTMLElement>(".tm-face, .tm-icon")];
+      const idOf = (m: HTMLElement) => m.dataset.home ?? m.dataset.icon!;
+      const bad: string[] = [];
+      for (const m of marks) if (!plates.some((p) => p.dataset.name === idOf(m))) bad.push(`${idOf(m)} has no name`);
+      for (const [i, p] of plates.entries()) {
+        const a = rect(p);
+        const id = p.dataset.name!;
+        if (a.left < map.left || a.right > map.right || a.top < map.top || a.bottom > map.bottom) bad.push(`${id} past the edge`);
+        for (const line of p.children) if (line.scrollWidth > p.clientWidth) bad.push(`${id}'s words past its plate`);
+        for (const q of plates.slice(i + 1)) {
+          const b = rect(q);
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${id} over ${q.dataset.name}`);
+        }
+        // (A mark is a circle in a 2 px ring: the picture inside the ring is what a plate keeps off.)
+        for (const m of marks) {
+          const c = rect(m);
+          const [x, y] = [c.left + c.width / 2, c.top + c.height / 2];
+          if (Math.hypot(x - Math.max(a.left, Math.min(a.right, x)), y - Math.max(a.top, Math.min(a.bottom, y))) < c.width / 2 - 2) bad.push(`${id} over ${idOf(m)}'s picture`);
+        }
+      }
+      return { names: Object.fromEntries(plates.map((p) => [p.dataset.name!, p.innerText.replace(/\s+/g, " ").trim()])), bad };
+    });
+  const openMap = async (lang: string, admin: boolean) => {
+    const ctx = await browser.newContext({ viewport: { width: KEY_SIZES[0]!.width, height: KEY_SIZES[0]!.height } });
+    const page = await ctx.newPage();
+    if (admin) await asAdmin(page);
+    await page.goto(`/town?sky=day&lang=${lang}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    await page.locator(".tm-small").click();
+    await expect(page.locator(".tm-big")).toBeVisible();
+    return page;
+  };
+  for (const lang of ["en", "es", "pt-BR", "fr", "de", "ru"]) {
+    const page = await openMap(lang, true);
+    for (const { name, width, height } of KEY_SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const { names, bad } = await read(page);
+      expect(bad, `${lang}, ${name}`).toEqual([]);
+      expect(names, `${lang}, ${name}: a boss's name stays English`).toMatchObject({ hopper: "Chub & Chirp", clown: "Boingo" });
+    }
+    await page.context().close();
+  }
+  const page = await openMap("en", false);
+  const { names } = await read(page);
+  expect(names).toMatchObject({ recluse: "The Walk-up", tower: "Battle Tower" });
+  const closed = BOSS_ROSTER.filter((b) => adminFirst(b) || b.adminOnly).map((b) => b.name);
+  expect(Object.values(names).filter((n) => closed.includes(n)), "no name of a boss who isn't out").toEqual([]);
+  await page.context().close();
 });
 
 /**

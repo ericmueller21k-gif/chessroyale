@@ -106,6 +106,7 @@ Use these words everywhere, so the same thing always has the same name.
 | tower climb, run, floor, ticket, lives | subida, recorrido, piso, ticket, vidas |
 | clerk, seal (the tower's) | recepción, foca |
 | dungeon, maze, minion, present | mazmorra, laberinto, esbirro, regalo |
+| the big map's names: Colosseum, the park, Dungeon | Coliseo, El parque, Mazmorra |
 | the town | la villa |
 | sidekick | ayudante |
 | resting (switched off for a while) | en pausa un rato |

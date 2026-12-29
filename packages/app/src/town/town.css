@@ -867,6 +867,10 @@ button.town-pic.player {
   white-space: nowrap;
   pointer-events: none;
 }
+/* (Over your dot's arrow, as in his picture: you start just south of it. Your dot is over every other name, so you're seen at a door.) */
+.tm-name[data-name="park"] {
+  z-index: 1;
+}
 /* A boss's portrait on the large map: the chip's face in a ring of its home's color, its middle on the home. */
 .tm-face {
   position: absolute;

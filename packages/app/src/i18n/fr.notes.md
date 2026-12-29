@@ -132,7 +132,7 @@ bouclier; block = blocage; sudden death = mort subite; bracket = tableau. The sq
 
 **Auto chess:** HP = PV; bench = banc; reroll = relancer; lock in = valider; planning = préparation.
 
-**Places:** Holiday Dungeon = Donjon des fêtes; The Colosseum = Le Colisée; claw machine = machine à pince; the town square = la grand-place. A
+**Places:** Holiday Dungeon = Donjon des fêtes; The Colosseum = Le Colisée; on the big map: Colisée, Le parc, Donjon; claw machine = machine à pince; the town square = la grand-place. A
 boss's building is its kind, then the boss: Cirque de Babur, Galerie de Smudgy. minion = sbire, sidekick = acolyte.
 
 **The Battle Tower:** floor = étage; run, climb = montée; clerk = guichetier; life = vie; Loss {last} = la défaite nº {last}. Its items: Bloc Dé,
