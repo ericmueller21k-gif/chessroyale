@@ -92,8 +92,8 @@ type Eyes = "open" | "shut" | "wide" | "set" | "hurt" | "happy";
 type Mouth = "smile" | "grin" | "shout" | "grit" | "flat" | "oh";
 /** Brows and eyes, 16 wide, from the row under his headband. */
 const EYES: Record<Eyes, readonly string[]> = {
-  open: ["..uuuu....uuuu..", ".kkkkk....kkkkk.", ".kOooO....OooOk.", "..OooO....OooO..", "...cc......cc..."],
-  wide: [".uuuu......uuuu.", ".kkkk......kkkk.", ".OooOk....kOooO.", ".OooOk....kOooO.", ".OOOO......OOOO."],
+  open: [".uuuu......uuuu.", "................", "..OooO....OooO..", "..OooO....OooO..", "..OooO....OooO.."],
+  wide: [".uuuu......uuuu.", "................", ".OooOk....kOooO.", ".OooOk....kOooO.", ".OOOO......OOOO."],
   set: [".uuu........uuu.", "..uuuu....uuuu..", ".kkkkuu..uukkkk.", ".kOooO....OooOk.", "..OooO....OooO.."],
   shut: ["..uuuu....uuuu..", "................", ".k...k....k...k.", "..kkk......kkk..", "................"],
   happy: [".uuuu......uuuu.", "................", "..kkk......kkk..", ".k...k....k...k.", "................"],
@@ -138,7 +138,7 @@ const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
 };
 
 /** His topknot: tied at the back of his crown and folded forward. A part of its own, so it can bounce. */
-const knot: Part = { grid: ["..hhhHHu..", ".hhHHHHHu.", "hhHHHHHHuu", ".uHHHHHuu.", "...1223...", "...HHHu..."] };
+const knot: Part = { grid: ["..hhhHHu..", "hhhHHHHHuu", ".uHHHHHuu.", "...1223...", "...HHHu..."] };
 
 /** The two short ends of his headband, from its knot; `lift` 0 hanging to 3 flying. */
 const paintTails = (lift: number, phase: number): Part => {
@@ -384,13 +384,13 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
   const layers: Layer[] = [
     ...(backR ? armR : []),
     ...(backL ? armL : []),
-    at(plain(`tails:${lift}:${ph}`, () => paintTails(lift, ph)), 40 + sx + nx, -1 + sy + ny),
+    at(plain(`tails:${lift}:${ph}`, () => paintTails(lift, ph)), 40 + sx + nx, 1 + sy + ny),
     ...(p.seated ? [] : legs),
     at(plain(`trunk:${lean}:${swell}:${rows}`, () => paintTrunk(lean, swell, rows)), 30 - TRUNK_MID + x, 19 + y - swell),
     at(plain(`strings:${hung}`, () => ({ grid: STRINGS.slice(0, hung), outline: false })), 26 + x + (p.swing ?? 0) / 2, 46 + y, { wave: { along: "rows", amp: Math.min(2, Math.abs(p.swing ?? 0)), len: 30, phase: (p.swing ?? 0) < 0 ? Math.PI : 0, pin: "top" } }),
     ...(p.seated ? legs : []),
-    at(plain(`head:${eyes}:${mouth}`, () => paintHead(eyes, mouth)), 30 - HEAD_MID + sx + nx, -5 + sy + ny),
-    at(plain("knot", () => knot), 25 + sx + nx, -5 + sy + ny - (p.bounce ?? 0)),
+    at(plain(`head:${eyes}:${mouth}`, () => paintHead(eyes, mouth)), 30 - HEAD_MID + sx + nx, -3 + sy + ny),
+    at(plain("knot", () => knot), 25 + sx + nx, -1 + sy + ny - (p.bounce ?? 0)),
     ...(backL ? [] : armL),
     ...(backR ? [] : armR),
   ];
