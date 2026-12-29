@@ -256,7 +256,7 @@ describe("the Handbook's numbers come from the settings", () => {
     // (The page as it is: the champions on sale and their price, from the settings.)
     const now = text("crates");
     expect(now).toContain(`A random champion costs ${SHOP.champions.price} coins.`);
-    expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each equally likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny, Baboon or Turtle.`);
+    expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each equally likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny, Baboon, Turtle, Sumo Wrestler or T-Rex.`);
     expect(said([], "refunds")).toContain("and get those coins back. Crates and crate keys can't be returned.");
     expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crates, crate keys and random champions can't be returned.");
   });

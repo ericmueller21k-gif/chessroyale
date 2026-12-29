@@ -23,6 +23,8 @@ const FILES: Readonly<Record<Exclude<ChampionId, "god-king">, { preload(): Promi
   bunny: lazyGroup(() => import("./characters/champion-bunny.ts")),
   baboon: lazyGroup(() => import("./characters/champion-baboon.ts")),
   turtle: lazyGroup(() => import("./characters/champion-turtle.ts")),
+  sumo: lazyGroup(() => import("./characters/champion-sumo.ts")),
+  "t-rex": lazyGroup(() => import("./characters/champion-t-rex.ts")),
   "abominable-snowman": lazyGroup(() => import("./characters/champion-abominable-snowman.ts")),
 };
 
