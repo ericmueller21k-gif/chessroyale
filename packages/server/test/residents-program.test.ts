@@ -429,15 +429,25 @@ describe("the program on the host (lifecycle.ts)", () => {
 
 describe("the program, started with RESIDENTS_PLAY 0", () => {
   /** Runs it as the host does against a stand-in server whose heartbeat answers `play`: every request, and its exit code. `stop`: SIGTERM once all three check lists were asked for. */
-  async function run(beatSays: boolean, stop: boolean, play = false) {
+  async function run(beatSays: boolean, stop: boolean, play = false, slowBeat = false) {
     const asked: string[] = [];
     const beats: Record<string, unknown>[] = [];
+    let sent = 0;
     const server = createServer((req, res) => {
       const path = req.url!.split("?")[0]!;
       asked.push(`${req.method} ${path}`);
       let body = "";
       req.on("data", (b: Buffer) => (body += b.toString()));
       req.on("end", () => {
+        const at = path.replace("/api/admin/residents", "");
+        // (`slowBeat`: SIGTERM comes while the second beat is on its way, and it lands a second later.)
+        if (at === "/beat" && slowBeat && ++sent === 2) {
+          child.kill("SIGTERM");
+          return void setTimeout(land, 1000);
+        }
+        land();
+      });
+      const land = () => {
         const at = path.replace("/api/admin/residents", "");
         if (at === "/beat") beats.push(JSON.parse(body) as Record<string, unknown>);
         const answer = at === "" ? { paused: false, play, beat: null } : at === "/beat" ? { ok: true, at: 1, play: beatSays } : at === "/version.json" ? { version: "aaaaaaaaaaaa" } : { games: [], sides: [], jobs: [] };
@@ -447,7 +457,7 @@ describe("the program, started with RESIDENTS_PLAY 0", () => {
         res.end(JSON.stringify(answer));
         // (Once: a second SIGTERM makes the program exit at once, with 1.)
         if (stop && !child.killed && ["/judge", "/human", "/replay"].every((p) => asked.includes(`GET /api/admin/residents${p}`))) child.kill("SIGTERM");
-      });
+      };
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -476,6 +486,12 @@ describe("the program, started with RESIDENTS_PLAY 0", () => {
     for (const a of asked) expect(a).toMatch(/^(GET \/version\.json|GET \/api\/admin\/residents(\/(judge|human|deep|replay))?|POST \/api\/admin\/residents\/beat)$/);
     for (const b of beats) expect(b).toMatchObject({ play: false, accounts: 0, signedIn: 0, targetOnline: 0, online: 0, maia: null });
     expect(beats.map((b) => b.stopped)).toEqual([...beats.slice(1).map(() => false), true]);
+  }, 60_000);
+
+  it("stopped while a heartbeat is on its way: the last one waits for it, so the server's newest word is that it stopped", async () => {
+    const { beats, code, out } = await run(false, false, false, true);
+    expect(code, out).toBe(0);
+    expect(beats.map((b) => b.stopped)).toEqual([false, false, true]);
   }, 60_000);
 
   it("the heartbeat's answer says residents play again: it ends as for a new version (75), so the host starts it over", async () => {

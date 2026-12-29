@@ -59,7 +59,7 @@ sets `RESIDENTS_HOST_IMAGE` to `"1"` (until then the cron never touches the host
 - **Stop at once:** `PAUSE_RESIDENTS` = `1` (dashboard, Save and deploy; "Kill switches" below). The server refuses every
   resident within seconds, the program ends its games and exits, and the next cron run (within 15 minutes) stops the container.
   Delete it to bring them back. `RESIDENTS_HOST_ON` = `"0"`: the next cron run stops it (the program ends its games).
-- **Checks only (the public opening):** `RESIDENTS_PLAY` = `"0"` in `wrangler.jsonc` (a PR; not the dashboard: the program follows deploys).
+- **Checks only** (not planned for the opening since Dec 29: residents stay on): `RESIDENTS_PLAY` = `"0"` in `wrangler.jsonc` (a PR; not the dashboard: the program follows deploys).
   The server turns every resident away and makes none, the program ends its games and starts again about a minute later, and from then it
   only checks games for fair play. It needs no new image. The host, its token and `RESIDENTS_CLIENT_SECRET` must stay. `/admin/ops` says which it
   is. Memory and disk stay about $41 a month, and the CPU part (about $11 with the residents) goes down to what the checks use.
