@@ -56,8 +56,17 @@
   --col: min(100vw, 560px);
   /* The window's width the game screens lay out in: all of it, less the side menu on a computer (game-frame.css). */
   --win-w: 100vw;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* The page's letters, the game screens' with it (Eric, Dec 29): Archivo, fitted to the room those screens were laid out with: a little
+     narrower, no bolder than 700, Arial's line height and digits of one width (`scripts/build-game-font.py`). The device's own letters draw
+     only the signs Archivo lacks (✓, ▶). main.tsx has it in before the first screen. A rule that writes a whole `font:` uses
+     `var(--face)`. docs/decisions/2026-12-29-game-lettering.md */
+  --face: "Archivo Game", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--face);
   color-scheme: dark;
+}
+/* (A browser gives these its own face, never the page's: a button's words with no rule for them, as Squads' small boards'.) */
+:where(button, input, select, textarea) {
+  font-family: var(--face);
 }
 
 /*
@@ -1800,6 +1809,8 @@ p {
   text-overflow: ellipsis;
   font-variant-numeric: normal;
   font-size: clamp(11px, calc((100cqw - var(--keep) - 1px) / var(--ems, 1)), 1em);
+  /* (As wide as worked out: some computers round each letter to a whole pixel, and a name ran 1 px past its room. Dec 29.) */
+  text-rendering: geometricPrecision;
 }
 /* A finished player's ✓ goes after the name, so the name never jumps right as the round's players finish (Dec 11, nothing shifts). */
 .t-name > .t-check {
@@ -5398,6 +5409,10 @@ button.history-label {
 }
 .vote-card:disabled {
   cursor: default;
+}
+/* (The counts share one line, whichever card's words are a line shorter. Squads' cards, taller than their words, keep theirs under them.) */
+.vote-screen:not(:has(> .sq-strip)) .vote-card:not(.disabled) {
+  grid-template-rows: auto 1fr auto;
 }
 .vote-card.on {
   border-color: #3b82f6;
@@ -11606,7 +11621,7 @@ body:has(.gk-command) > .dk-plus {
   border-radius: 50%;
   background: #d62a2a;
   color: #fff;
-  font: 900 2.9cqw/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 900 2.9cqw/1 var(--face);
   letter-spacing: -0.04em;
   box-shadow: 0 0 0 0.35cqw #fff, 0 0.4cqw 0.9cqw rgba(0, 0, 0, 0.55);
   animation: ls-badge-pop 340ms cubic-bezier(0.3, 1.7, 0.5, 1) both;
@@ -12191,6 +12206,12 @@ body:has(.gk-command) > .dk-plus {
   font-display: swap;
 }
 @font-face {
+  font-family: "Archivo Game";
+  src: url("/fonts/archivo-game.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+@font-face {
   font-family: "Archivo Black";
   src: url("/fonts/archivo-black.woff2") format("woff2");
   font-weight: 400;
@@ -12203,6 +12224,13 @@ body:has(.gk-command) > .dk-plus {
   font-family: "Archivo";
   src: url("/fonts/archivo-cyrillic.woff2") format("woff2");
   font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0400-045F, U+0490-0491;
+}
+@font-face {
+  font-family: "Archivo Game";
+  src: url("/fonts/archivo-cyrillic.woff2") format("woff2");
+  font-weight: 100 700;
   font-display: swap;
   unicode-range: U+0400-045F, U+0490-0491;
 }
@@ -15816,7 +15844,7 @@ a.fd-row-link {
 .results-unranked {
   margin: 0 auto;
   max-width: 34em;
-  padding: 6px 12px;
+  padding: 6px 15px;
   border-radius: 12px;
   background: var(--surface-2);
   color: var(--muted);
@@ -17928,6 +17956,8 @@ img.qicon {
 }
 .mini-tower.narrow .t-pts {
   padding-right: 6px;
+  /* ("+45.67" in its 38 px: Dec 29.) */
+  font-size: 11px;
 }
 .mini-tower.narrow .mini-tower-title {
   overflow: hidden;
@@ -19933,7 +19963,7 @@ img.qicon {
 /* The countdown on a burning tile (the crowd moves left before it burns: 3, 2, 1; 0 as it burns): small, a little
    see-through and outlined, in the middle, so it reads on any tile and the piece under it still shows what it is. */
 .pw-count {
-  font: 800 calc(var(--board-size, 100%) / 8 * 0.34) / 1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 800 calc(var(--board-size, 100%) / 8 * 0.34) / 1 var(--face);
   color: rgba(255, 248, 230, 0.86);
   -webkit-text-stroke: max(1.5px, calc(var(--board-size, 100%) / 8 * 0.05)) rgba(42, 13, 5, 0.82);
   paint-order: stroke fill;
@@ -20711,7 +20741,7 @@ img.qicon {
   display: grid;
   place-items: center;
   z-index: 6;
-  font: 800 calc(var(--board-size, 100%) / 8 * 0.42) / 1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 800 calc(var(--board-size, 100%) / 8 * 0.42) / 1 var(--face);
   color: #fecdd3;
   -webkit-text-stroke: max(1.5px, calc(var(--board-size, 100%) / 8 * 0.05)) #4c0519;
   paint-order: stroke fill;
@@ -21794,7 +21824,7 @@ img.qicon {
   padding: 0 6px;
   border: 0;
   border-radius: 10px;
-  font: 800 11px/1 system-ui, -apple-system, sans-serif;
+  font: 800 11px/1 var(--face);
   white-space: nowrap;
   color: rgba(243, 236, 224, 0.45);
   background: rgba(255, 255, 255, 0.06);
@@ -21832,7 +21862,7 @@ img.qicon {
   display: flex;
   align-items: center;
   gap: 7px;
-  font: 700 11.5px/1 system-ui, -apple-system, sans-serif;
+  font: 700 11.5px/1 var(--face);
   color: #f3ece0;
   white-space: nowrap;
 }
@@ -21866,7 +21896,7 @@ img.qicon {
   border-radius: 10px;
   background: #1f1a14;
   color: #f3ece0;
-  font: 500 12.5px/1.35 system-ui, -apple-system, sans-serif;
+  font: 500 12.5px/1.35 var(--face);
   text-align: left;
   white-space: normal;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px #f79a3d;
@@ -24860,7 +24890,7 @@ button.sq-tiny {
   z-index: 10;
   translate: -50% -50%;
   color: #fff;
-  font: 900 min(30px, calc(var(--board-size, 100%) * 0.12)) / 1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 900 min(30px, calc(var(--board-size, 100%) * 0.12)) / 1 var(--face);
   letter-spacing: 0.08em;
   white-space: nowrap;
   text-shadow:
@@ -26453,6 +26483,10 @@ button.sq-tiny {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+}
+/* (A phone's line under the board is as wide as its panel, so longer words in it never move what's beside them.) */
+p.dv-status {
+  align-self: stretch;
 }
 .dv-status {
   margin: 0;
@@ -34878,7 +34912,7 @@ body.cs-on .mm-scrim {
   border-radius: 8px;
   background: #0b0b1a;
   color: #fff;
-  font: 700 10px/1.2 system-ui, sans-serif;
+  font: 700 10px/1.2 var(--face);
   text-align: center;
 }
 .cd-hud {

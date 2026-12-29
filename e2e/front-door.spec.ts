@@ -22,6 +22,19 @@ test("a path under /admin/ that isn't an admin page is the app, under the app's 
   expect(again.headers()["content-security-policy"]).toBe(csp);
 });
 
+test("the page's letters never answer: the first screen comes in the device's after LETTERS_WAIT_MS, and Archivo takes over when it lands", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Eric");
+  let land = () => {};
+  const held = new Promise<void>((done) => (land = done));
+  await page.route("**/fonts/archivo-game.woff2", async (r) => (await held, r.continue()));
+  const here = () => page.evaluate(() => document.fonts.check('16px "Archivo Game"', "A"));
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
+  expect(await here()).toBe(false);
+  land();
+  await expect.poll(here).toBe(true);
+});
+
 test("home: the live line comes from the server, the RANKED row changes the line above PLAY", async ({ page, browser }) => {
   await named(page, "Eric");
   await page.goto("/");

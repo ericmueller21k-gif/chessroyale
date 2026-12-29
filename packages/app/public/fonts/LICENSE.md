@@ -2,6 +2,10 @@
 
 - `press-start-2p.woff2`: Press Start 2P by CodeMan38, SIL Open Font License 1.1 (https://fonts.google.com/specimen/Press+Start+2P). Latin subset, from Google Fonts. Used for the God King's speech bubble and menus.
 - `archivo.woff2`: Archivo by Omnibus-Type, SIL Open Font License 1.1 (https://fonts.google.com/specimen/Archivo). Variable weight, latin subset, from Google Fonts. The front door's text.
+- `archivo-game.woff2`: Archivo by The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1, version
+  2.001 (from `@fontsource-variable/archivo` 6.0.1, its Latin file with a width axis). Modified: width 99, weights 100 to 700, Arial's line
+  height, digits of one width, and `archivo.woff2`'s characters only (`scripts/build-game-font.py`). The game screens' text (the family
+  "Archivo Game").
 - `inter-black-italic.woff2`: Inter Black Italic by Rasmus Andersson (The Inter Project Authors), SIL Open Font License 1.1
   (https://rsms.me/inter/). Latin subset (pyftsubset, from Inter 4.000). Every banner's title (`.fb-text`, the family "Banner Inter").
 - `archivo-black.woff2`: Archivo Black by Omnibus-Type, SIL Open Font License 1.1 (https://fonts.google.com/specimen/Archivo+Black). Latin subset, from Google Fonts. The logo, PLAY and big numbers.

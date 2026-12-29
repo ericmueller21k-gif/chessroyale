@@ -1194,7 +1194,7 @@
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid var(--line);
-  font: 700 9px/12px system-ui, sans-serif;
+  font: 700 9px/12px var(--face);
   letter-spacing: 0.04em;
   pointer-events: none;
 }
