@@ -255,6 +255,9 @@ The dashboard does the same: **Workers & Pages → chessroyale → Deployments �
 lasts until the next merge to `main` deploys again: revert or fix the bad change there first. A version carries its
 own variables, so check the `PAUSE_` variables and the banner after (docs/areas/ops.md, "Rolling back").
 
+After a rollback to a version from before the practice players' roster (Dec 29, 2026), practice players don't play until the site rolls
+forward again. Everything else carries on.
+
 ## Load testing (staging only, never production)
 
 Simulated players (`scripts/load/`) speak the app's real protocol: a guest account, the home screen's live line, PLAY,

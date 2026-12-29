@@ -236,6 +236,20 @@ const across = (ws: string[]) =>
 // ---- Swearing (Eric, Oct 28: "it's family-friendly chat", so a word that isn't allowed just isn't allowed; names too since Dec 3),
 // with rules of its own for a swear word split up inside a sentence.
 
+/** Every listed word of three letters or more, but contact details, scams and staff's words. */
+const LISTED = [LIST.hate, LIST.selfHarm, LIST.threats, LIST.sexual, SWEARS]
+  .flatMap((e: Entries & { masked?: string[] }) => [...(e.anywhere ?? []), ...(e.words ?? []), ...(e.masked ?? [])])
+  .map((w) => w.replace(/ /g, ""))
+  .filter((w) => w.length >= 3);
+/**
+ * Whether a name we make ourselves (resident-names.ts) holds a listed word anywhere in its letters read as one run, across its words and
+ * inside ordinary ones too: far stricter than a player's own name is read.
+ */
+export const holdsListed = (name: string): boolean => {
+  const run = name.toLowerCase().replace(/[^a-z]/g, "");
+  return LISTED.some((w) => run.includes(w));
+};
+
 /**
  * The longest chat message read, in UTF-16 units: the longest message any caller lets through. A message is at most `maxChars`
  * characters as people count them and 3 code points a character in all (town-chat.ts TOWN_MAX_PARTS, typed-chat.ts `typedText`), and a

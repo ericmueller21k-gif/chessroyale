@@ -273,6 +273,11 @@ describe("who may trade, and which copies", () => {
     const [ann, bo, cy] = ids as [string, string, string];
     await befriend(sql, ann, bo);
     expect(await openTrade(sql, ann, cy, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.notFriends });
+    // (The same for a resident; one who is a friend can't trade.)
+    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", cy);
+    expect(await openTrade(sql, ann, cy, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.notFriends });
+    await befriend(sql, ann, cy);
+    expect(await openTrade(sql, ann, cy, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.cantTrade("Cy") });
     expect(await openTrade(sql, ann, ann, ctx())).toMatchObject({ ok: false });
     // The switch off (TRADES.enabled false): only admins, on both sides.
     tradingFor(false);

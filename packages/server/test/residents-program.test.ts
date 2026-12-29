@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { COUNTRY_CODES, RESIDENTS, botRatingOf, mulberry32, residentCountry } from "@chessroyale/core";
 import { ICONS, cleanName } from "../src/accounts.ts";
+import { residentName } from "../src/resident-names.ts";
 import { lineBandOf, nextInLine, profileOf, profilesFor, stockfishShare } from "../../../scripts/residents/profiles.ts";
 import { QueueGate } from "../../../scripts/residents/gate.ts";
 import { DAY, HOUR, MINUTE, Scheduler, isWeekend, localDay, localHour, planDay, targetAt } from "../../../scripts/residents/schedule.ts";
@@ -17,23 +17,28 @@ import { maiaEnv } from "../../sim/src/maia-process.ts";
 // program itself started with RESIDENTS_PLAY "0" against a stand-in server. Residents playing over the network are proven by a run
 // against a local server (the PR's proof), not here.
 
-const names = JSON.parse(readFileSync(new URL("../../../scripts/residents/names.json", import.meta.url), "utf8")) as string[];
-const profiles = profilesFor(names, RESIDENTS.accounts);
+// (A made-up roster: the real one is the server's, residents.test.ts.)
+const roster = Array.from({ length: RESIDENTS.accounts }, (_, i) => ({ name: `Test${i}`, seed: `test-seed-${i}` }));
+const profiles = profilesFor(roster, RESIDENTS.accounts);
 // (A fixed Wednesday, so the tests don't move with the calendar: 2026-11-25.)
 const DAY0 = Math.floor(Date.UTC(2026, 10, 25) / DAY);
 
 describe("residents' names", () => {
-  it("are 200 handles, all different, each one the server keeps as it is", () => {
-    expect(names).toHaveLength(RESIDENTS.accounts);
-    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(names.length);
-    for (const n of names) {
-      expect(n).toMatch(/^[A-Za-z0-9_]{3,16}$/);
-      expect(cleanName(n)).toBe(n);
-    }
+  // (Made as the server makes them, by fixed draws.)
+  const rng = mulberry32(29);
+  const names = Array.from({ length: 3000 }, () => residentName(rng));
+
+  it("are ordinary handles of every kind, hardly ever the same twice, nearly all of them ones the name filter keeps", () => {
+    for (const n of names) expect(n).toMatch(/^[A-Za-z0-9_]{4,16}$/);
+    expect(new Set(names.map((n) => n.toLowerCase())).size).toBeGreaterThan(names.length * 0.97);
+    expect(names.filter((n) => cleanName(n) === n).length).toBeGreaterThan(names.length * 0.9);
+    const share = (f: RegExp) => names.filter((n) => f.test(n)).length / names.length;
+    for (const f of [/\d$/, /^[a-z]+$/, /^[A-Z]/, /_/]) expect(share(f), String(f)).toBeGreaterThan(0.05);
+    expect(share(/\d$/)).toBeLessThan(0.7);
   });
 
   it("never say what they are", () => {
-    for (const n of names) expect(n.toLowerCase()).not.toMatch(/bot|resident|npc|fake/);
+    for (const n of names) expect(n.toLowerCase()).not.toMatch(/bot|resident|npc|fake|engine|cpu|dummy|^ai|ai\d*$/);
   });
 
   it("use icons from the free set every account may pick", () => {
@@ -42,14 +47,19 @@ describe("residents' names", () => {
 });
 
 describe("residents' profiles", () => {
-  it("are fixed by the name", () => {
-    expect(profileOf("quietrook", 2)).toEqual(profileOf("quietrook", 2));
-    expect(profilesFor(names, 5).map((p) => p.name)).toEqual(names.slice(0, 5));
+  it("are fixed by the seed, never the name", () => {
+    const one = { name: "quietrook", seed: "a" };
+    expect(profileOf(one, 2)).toEqual(profileOf(one, 2));
+    expect(profilesFor(roster, 5).map((p) => p.name)).toEqual(roster.slice(0, 5).map((r) => r.name));
+    // (The name says nothing: another name with the seed is the same person, another seed with the name isn't.)
+    const { name: _, ...rest } = profileOf(one, 2);
+    expect(profileOf({ ...one, name: "Else" }, 2)).toMatchObject(rest);
+    expect(profileOf({ ...one, seed: "b" }, 2).seed).not.toBe(rest.seed);
   });
 
   it("rate along the bots' bell curve (600 to 2200 in steps of 100, around 1150, each as before), or evenly over the top spread (Dec 2)", () => {
     const { top } = RESIDENTS.ratings;
-    const bell = profiles.filter((p) => p.rating === botRatingOf(`resident:${p.name}`, { ratings: RESIDENTS.ratings }));
+    const bell = profiles.filter((p) => p.rating === botRatingOf(`resident:${roster[p.index]!.seed}`, { ratings: RESIDENTS.ratings }));
     const spread = profiles.filter((p) => !bell.includes(p));
     for (const p of profiles) expect(p.rating % 100).toBe(0);
     for (const p of bell) {
@@ -107,7 +117,7 @@ describe("residents' profiles", () => {
 
   it("each show a country of their home region, so a flag fits the hours its resident plays, spread over many countries", () => {
     for (const r of RESIDENTS.regions) for (const c of Object.keys(r.countries)) expect(COUNTRY_CODES).toContain(c);
-    const countries = profiles.map((p) => residentCountry(p.name));
+    const countries = profiles.map((p) => residentCountry(roster[p.index]!.seed));
     profiles.forEach((p, i) => expect(Object.keys(RESIDENTS.regions.find((r) => r.name === p.region)!.countries)).toContain(countries[i]));
     expect(new Set(countries).size).toBeGreaterThan(15);
     expect(countries.filter((c) => c === "US").length).toBeLessThan(profiles.length / 2);
@@ -192,7 +202,7 @@ describe("the schedule", () => {
   });
 
   it("never asks for more residents than there are", () => {
-    const few = profilesFor(names, 10);
+    const few = profilesFor(roster, 10);
     for (const s of planDay(few, DAY0, 30)) expect(s.resident).toBeLessThan(10);
     expect(new Scheduler(few, 30).runningAt(DAY0 * DAY + 20 * HOUR).size).toBeLessThanOrEqual(10);
   });
@@ -200,7 +210,12 @@ describe("the schedule", () => {
 
 describe("how a resident plays", () => {
   const rng = mulberry32(7);
-  const base = { clockMs: 180_000, incrementMs: 2000, inCheck: false, close: false, behavior: "normal" as const };
+  const pace = { spread: 1, hurryMs: 180_000, quickMs: 500 };
+  const base = { clockMs: 180_000, incrementMs: 2000, inCheck: false, close: false, behavior: "normal" as const, pace };
+  /** The quickest and the slowest pace a resident can have in a game. */
+  const d = RESIDENTS.duel.pace;
+  // (Every mix of the slowest and the quickest a resident can be, in its slowest and its quickest game.)
+  const paces = [0, 1].flatMap((a) => [0, 1].flatMap((b) => [0, 1].map((c) => ({ spread: d.spread[a]! * d.game[a]!, hurryMs: d.hurryMs[b]! * d.game[b]!, quickMs: d.quickMs[c]! * d.game[c]! }))));
 
   it("counts material", () => {
     expect(material("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")).toEqual({ w: 39, b: 39 });
@@ -220,19 +235,41 @@ describe("how a resident plays", () => {
     for (let i = 0; i < 2000; i++) {
       const clockMs = 2000 + rng() * 600_000;
       const ms = thinkMs({ ...base, ply: 2 + (i % 120), clockMs, inCheck: i % 3 === 0, close: i % 5 === 0 }, rng);
-      expect(ms).toBeGreaterThanOrEqual(0);
-      expect(ms).toBeLessThanOrEqual(Math.max(0, clockMs - RESIDENTS.duel.safetyMs));
+      expect(ms).toBeGreaterThanOrEqual(d.floorMs);
+      expect(ms).toBeLessThanOrEqual(Math.max(pace.quickMs * 1.5, clockMs - RESIDENTS.duel.safetyMs));
+    }
+  });
+
+  it("never answers quicker than a person's hand, its last second included, and never twice alike", () => {
+    for (const p of paces) for (const clockMs of [100, 900, 1400, 1600, 3000]) for (const incrementMs of [0, 1000]) {
+      const all = Array.from({ length: 200 }, () => thinkMs({ ...base, ply: 80, clockMs, incrementMs, pace: p }, rng));
+      expect(Math.min(...all)).toBeGreaterThanOrEqual(d.floorMs);
+      expect(new Set(all).size).toBeGreaterThan(20);
+    }
+  });
+
+  it("each has a pace of its own, a little different each game", () => {
+    for (const key of ["spread", "hurryMs", "quickMs"] as const) {
+      const of = profiles.map((p) => p.pace[key]);
+      expect(new Set(of).size, key).toBeGreaterThan(100);
+      for (const v of of) {
+        expect(v).toBeGreaterThanOrEqual(d[key][0]);
+        expect(v).toBeLessThanOrEqual(d[key][1]);
+      }
+      const games = Array.from({ length: 50 }, () => gamePlan("normal", rng, RESIDENTS, profiles[0]!.pace).pace[key]);
+      expect(new Set(games).size, key).toBeGreaterThan(10);
+      for (const v of games) expect(Math.abs(v / profiles[0]!.pace[key] - 1)).toBeLessThan(0.09);
     }
   });
 
   it("gets through a 90-move game on Rapid 10+0, with no increment to live on, and on 7+2 (Dec 28: at 12 moves to the end every one lost on time)", () => {
-    for (const [clock, incrementMs] of [[600_000, 0], [420_000, 2000]] as const) {
+    for (const [clock, incrementMs] of [[600_000, 0], [420_000, 2000]] as const) for (const pace of paces) {
       let flagged = 0;
       for (let g = 0; g < 200; g++) {
         let clockMs = clock;
         // (Each move takes at least 250 ms with the network, and 60 ms on top of its think.)
         for (let m = 1; m < 90 && clockMs > 0; m++) {
-          clockMs -= Math.max(250, thinkMs({ ...base, ply: 2 * m, clockMs, incrementMs, inCheck: m % 16 === 0, close: m % 3 === 0 }, rng)) + 60;
+          clockMs -= Math.max(250, thinkMs({ ...base, ply: 2 * m, clockMs, incrementMs, inCheck: m % 16 === 0, close: m % 3 === 0, pace }, rng)) + 60;
           if (clockMs > 0) clockMs += incrementMs;
         }
         if (clockMs <= 0) flagged++;
@@ -241,18 +278,29 @@ describe("how a resident plays", () => {
     }
   });
 
-  it("a slow resident's pace alone gets through 90 moves on Rapid 10+0 too (its deliberate `slowFlagChance` aside; `hurryMs`)", () => {
+  it("a slow resident's pace alone gets through 90 moves on Rapid 10+0 too (its deliberate `slowFlagChance` aside; `pace.hurryMs`)", () => {
     const steady = { ...RESIDENTS, duel: { ...RESIDENTS.duel, slowFlagChance: 0 } } as unknown as typeof RESIDENTS;
-    let flagged = 0;
-    for (let g = 0; g < 200; g++) {
-      let clockMs = 600_000;
-      // (The same 250 ms at least and 60 ms on top as above.)
-      for (let m = 1; m < 90 && clockMs > 0; m++) {
-        clockMs -= Math.max(250, thinkMs({ ...base, behavior: "slow", ply: 2 * m, clockMs, incrementMs: 0, inCheck: m % 16 === 0, close: m % 3 === 0 }, rng, steady)) + 60;
+    for (const pace of paces) {
+      let flagged = 0;
+      for (let g = 0; g < 200; g++) {
+        let clockMs = 600_000;
+        // (The same 250 ms at least and 60 ms on top as above.)
+        for (let m = 1; m < 90 && clockMs > 0; m++) {
+          clockMs -= Math.max(250, thinkMs({ ...base, behavior: "slow", ply: 2 * m, clockMs, incrementMs: 0, inCheck: m % 16 === 0, close: m % 3 === 0, pace }, rng, steady)) + 60;
+        }
+        if (clockMs <= 0) flagged++;
       }
-      if (clockMs <= 0) flagged++;
+      expect(flagged).toBeLessThanOrEqual(2);
     }
-    expect(flagged).toBeLessThanOrEqual(2);
+  });
+
+  it("a slow resident runs its clock down only with under `slowFlagUnderMs` left", () => {
+    const always = { ...RESIDENTS, duel: { ...RESIDENTS.duel, slowFlagChance: 1 } } as unknown as typeof RESIDENTS;
+    const think = (clockMs: number) => thinkMs({ ...base, behavior: "slow", ply: 40, clockMs, pace: paces[0]! }, rng, always);
+    const under = RESIDENTS.duel.slowFlagUnderMs;
+    expect(under).toBe(30_000);
+    for (const clockMs of [600_000, 60_000, under]) expect(think(clockMs), String(clockMs)).toBeLessThan(clockMs);
+    expect(think(under - 1)).toBeGreaterThan(under - 1);
   });
 
   it("spends more of its clock in a long game than a short one, and a slow resident more again", () => {
@@ -303,16 +351,16 @@ describe("how a resident plays", () => {
     const tally = { noShow: 0, stall: 0, leave: 0, drop: 0 };
     for (const b of ["normal", "slow", "chatty", "rageQuit"] as const) {
       for (let i = 0; i < 500; i++) {
-        const g = gamePlan(b, rng);
+        const g = gamePlan(b, rng, RESIDENTS, pace);
         expect(g.noShow || g.stallAfter !== null || g.leaveAfter !== null).toBe(false);
         if (g.dropAfter !== null) tally.drop++;
       }
     }
     for (let i = 0; i < 2000; i++) {
-      const afk = gamePlan("afk", rng);
+      const afk = gamePlan("afk", rng, RESIDENTS, pace);
       if (afk.noShow) tally.noShow++;
       if (afk.stallAfter !== null) tally.stall++;
-      if (gamePlan("leaver", rng).leaveAfter !== null) tally.leave++;
+      if (gamePlan("leaver", rng, RESIDENTS, pace).leaveAfter !== null) tally.leave++;
     }
     expect(tally.noShow / 2000).toBeGreaterThan(0.04);
     expect(tally.noShow / 2000).toBeLessThan(0.13);
@@ -381,7 +429,7 @@ describe("the program on the host (lifecycle.ts)", () => {
 
 describe("the program, started with RESIDENTS_PLAY 0", () => {
   /** Runs it as the host does against a stand-in server whose heartbeat answers `play`: every request, and its exit code. `stop`: SIGTERM once all three check lists were asked for. */
-  async function run(beatSays: boolean, stop: boolean) {
+  async function run(beatSays: boolean, stop: boolean, play = false) {
     const asked: string[] = [];
     const beats: Record<string, unknown>[] = [];
     const server = createServer((req, res) => {
@@ -392,7 +440,9 @@ describe("the program, started with RESIDENTS_PLAY 0", () => {
       req.on("end", () => {
         const at = path.replace("/api/admin/residents", "");
         if (at === "/beat") beats.push(JSON.parse(body) as Record<string, unknown>);
-        const answer = at === "" ? { paused: false, play: false, beat: null } : at === "/beat" ? { ok: true, at: 1, play: beatSays } : at === "/version.json" ? { version: "aaaaaaaaaaaa" } : { games: [], sides: [], jobs: [] };
+        const answer = at === "" ? { paused: false, play, beat: null } : at === "/beat" ? { ok: true, at: 1, play: beatSays } : at === "/version.json" ? { version: "aaaaaaaaaaaa" } : { games: [], sides: [], jobs: [] };
+        // (A server from before the roster: not one of its routes.)
+        if (at === "/roster") res.statusCode = 404;
         res.setHeader("content-type", "application/json");
         res.end(JSON.stringify(answer));
         // (Once: a second SIGTERM makes the program exit at once, with 1.)
@@ -433,6 +483,14 @@ describe("the program, started with RESIDENTS_PLAY 0", () => {
     expect(code, out).toBe(75);
     expect(out).toContain("stopping (residents play again (RESIDENTS_PLAY))");
     expect(beats.at(-1)).toMatchObject({ play: false, stopped: true });
+    expect(asked).not.toContain("POST /api/admin/residents");
+  }, 60_000);
+
+  it("residents play but their roster doesn't come: every check is still asked for, and nobody is made or signed in", async () => {
+    const { asked, code, out } = await run(true, true, true);
+    expect(code, out).toBe(0);
+    expect(out).toContain("no residents until their roster comes: only checking games meanwhile");
+    expect(asked).toEqual(expect.arrayContaining(["POST /api/admin/residents/roster", "GET /api/admin/residents/judge", "GET /api/admin/residents/human", "GET /api/admin/residents/replay"]));
     expect(asked).not.toContain("POST /api/admin/residents");
   }, 60_000);
 });

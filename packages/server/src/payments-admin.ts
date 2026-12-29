@@ -516,7 +516,7 @@ const chargebackList = (sql: Sql, n: number) =>
 const holdList = (sql: Sql, n: number) =>
   sql.all<HoldRow>("SELECT id, name, refund_count, hold_until, held_taps FROM users WHERE hold_until IS NOT NULL ORDER BY hold_until DESC, id LIMIT ? OFFSET ?", ...page(n));
 const closureList = (sql: Sql, n: number) =>
-  sql.all<ClosureRow>("SELECT id, name, closed_at, closed_reason FROM users WHERE closed_at IS NOT NULL ORDER BY closed_at DESC, id LIMIT ? OFFSET ?", ...page(n));
+  sql.all<ClosureRow>("SELECT id, name, closed_at, closed_reason FROM users WHERE closed_at IS NOT NULL AND resident IS NOT 1 ORDER BY closed_at DESC, id LIMIT ? OFFSET ?", ...page(n));
 const recentActions = (sql: Sql) =>
   sql.all<LogRow>("SELECT l.at, l.by, l.user_id, l.action, l.detail, l.reason, u.name FROM payments_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.at DESC, l.id DESC LIMIT 20");
 

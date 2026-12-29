@@ -1058,24 +1058,31 @@ test("the speech tail points at the picked boss's mouth: its tip within 24 px of
   await page.goto("/?mode=raid");
   await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   for (const [name, id] of [["Ginger", "gingerbread"], ["Hollow", "hollow"]] as const) {
-    await tile(page, name).click();
-    await expect(page.locator(".bs-name")).toHaveText(name);
-    await expect(bubble(page)).toBeVisible();
-    // (The figure comes with the match's screens, loaded as this screen opens (lazy-game.ts): the first tap can beat it, and the tail is
-    // placed as it lands. CI main Nov 20: measured before it, the figure was null. Wait for its paint, as the other stage checks do.)
-    await expect.poll(() => figureDrawn(page), { timeout: 15_000, message: `${name}'s figure drawn` }).toBe(true);
     const at = SAY_AT[id] ?? SAY_AT_DEFAULT;
-    const { tipX, mouthX } = await page.evaluate(
-      ({ x }) => {
-        const sprite = document.querySelector(".bs-spot:not(.bs-mine) .bs-sprite")!.getBoundingClientRect();
-        const bub = document.querySelector(".bs-say .bs-bubble") as HTMLElement;
-        const b = bub.getBoundingClientRect();
-        // (The tail is the bubble's ::after, 12 px square with its borders: its middle sits 7.5 px in from its `right`.)
-        const right = parseFloat(getComputedStyle(bub, "::after").right);
-        return { tipX: b.right - right - 7.5, mouthX: sprite.left + x * sprite.width };
-      },
-      { x: at.x },
-    );
+    // (The figure comes with the match's screens, loaded as this screen opens (lazy-game.ts): the first tap can beat it, and on a slow
+    // machine his one line is over before it's drawn (CI main Nov 20 and Dec 29). Both are measured in one step, and a line already gone
+    // is said again by another tap, as a player would hear it.)
+    let tail: { tipX: number; mouthX: number } | null = null;
+    await expect(async () => {
+      await tile(page, name).click();
+      await expect(page.locator(".bs-name")).toHaveText(name);
+      await expect(bubble(page)).toBeVisible();
+      await expect.poll(() => figureDrawn(page), { timeout: 15_000, message: `${name}'s figure drawn` }).toBe(true);
+      tail = await page.evaluate(
+        ({ x }) => {
+          const sprite = document.querySelector(".bs-spot:not(.bs-mine) .bs-sprite")?.getBoundingClientRect();
+          const bub = document.querySelector(".bs-say .bs-bubble");
+          if (!sprite || !bub) return null;
+          const b = bub.getBoundingClientRect();
+          // (The tail is the bubble's ::after, 12 px square with its borders: its middle sits 7.5 px in from its `right`.)
+          const right = parseFloat(getComputedStyle(bub, "::after").right);
+          return { tipX: b.right - right - 7.5, mouthX: sprite.left + x * sprite.width };
+        },
+        { x: at.x },
+      );
+      expect(tail, `${name}'s line still up with him drawn`).not.toBeNull();
+    }).toPass({ timeout: 45_000 });
+    const { tipX, mouthX } = tail!;
     expect(Math.abs(tipX - mouthX)).toBeLessThanOrEqual(24);
   }
 });

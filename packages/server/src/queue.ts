@@ -59,7 +59,7 @@ export const PAIR_BY_RATING: MatchRules = {
       // left its 2 to 5 minutes at the widest range, and the penalty landed on whoever met it.)
       .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: Math.max(t.at, Number(t.info?.notBefore) || 0), pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
     noteMet(entries, now);
-    return pairUp(entries, now, RANKED_1V1, (a, b) => poolMayMeet(a, b) && residentMayJoin({ ...a, met: met.has(a.t) }, { ...b, met: met.has(b.t) }, now), residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
+    return pairUp(entries, now, RANKED_1V1, (a, b) => poolMayMeet(a, b) && residentMayJoin({ ...a, met: met.has(a.t), more: moreOf(a.t) }, { ...b, met: met.has(b.t), more: moreOf(b.t) }, now), residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
   },
 };
 
@@ -85,13 +85,23 @@ export function poolMayMeet(a: { pool: boolean; resident: boolean }, b: { pool: 
 
 /**
  * People first (Eric, Dec 29: "it should be a 1-minute idle until a bot"): a resident may take a person's game only once that person has
- * waited RESIDENTS.duel.joinAfterMs, or once someone they'd have met has come (`met`, noteMet). Two people, or two residents, may meet at
+ * waited RESIDENTS.duel.joinAfterMs and their search's own `more` (moreOf), or once someone they'd have met has come (`met`, noteMet). Two people, or two residents, may meet at
  * once.
  */
-export function residentMayJoin(a: { resident: boolean; at: number; met?: boolean }, b: { resident: boolean; at: number; met?: boolean }, now: number): boolean {
+export function residentMayJoin(a: { resident: boolean; at: number; met?: boolean; more?: number }, b: { resident: boolean; at: number; met?: boolean; more?: number }, now: number): boolean {
   if (a.resident === b.resident) return true;
   const person = a.resident ? b : a;
-  return person.met === true || now - person.at >= RESIDENTS.duel.joinAfterMs;
+  return person.met === true || now - person.at >= RESIDENTS.duel.joinAfterMs + (person.more ?? 0);
+}
+
+/** Each search's own time past the minute (ms, up to RESIDENTS.duel.joinSpreadMs), drawn once. Never on the ticket, so no answer can carry it. */
+const more = new WeakMap<Ticket, number>();
+function moreOf(t: Ticket): number {
+  const kept = more.get(t);
+  if (kept !== undefined) return kept;
+  const drawn = Math.random() * RESIDENTS.duel.joinSpreadMs;
+  more.set(t, drawn);
+  return drawn;
 }
 
 /** Tickets in line with a person they'd have been paired with but for the pool (noteMet). Never on the ticket, so no answer can carry it. */
@@ -274,6 +284,7 @@ export class QueueCore {
     const t: Ticket = { id: this.newId(), at, seenAt: now, ...(info ? { info } : {}), ...(before ? { searches: new Map(before) } : {}) };
     joins(t, search);
     if (w && info?.pool && met.has(w)) met.add(t);
+    if (w) more.set(t, moreOf(w));
     this.line.push(t);
     this.byId.set(t.id, t);
     return t;

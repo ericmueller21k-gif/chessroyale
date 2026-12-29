@@ -1950,6 +1950,9 @@ async function ratedPlayers(sql: Sql, now: number): Promise<Rated> {
   return read;
 }
 
+/** When an account was made, as others are told: its month (the middle of it, so it reads the same in every time zone). */
+const joinedMonth = (at: number): number => Date.UTC(new Date(at).getUTCFullYear(), new Date(at).getUTCMonth(), 15, 12);
+
 export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
   const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null; test_ladder: number | null }>(
@@ -1990,7 +1993,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
     look: locker.look,
     ...wornEtchings(locker),
     pawn: pawnColorOf(u.pawn_color),
-    joinedAt: u.created_at,
+    joinedAt: joinedMonth(u.created_at),
     // (A friend bot's from its schedule, as its friends list shows it: friend-bot-schedule.ts.)
     lastSeen: u.hide_online ? null : bot ? bot.lastSeen : u.last_seen,
     online: bot ? bot.online : !u.hide_online && u.last_seen !== null && now - u.last_seen < FRONT_DOOR.onlineWindowMs,

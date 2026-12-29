@@ -100,7 +100,7 @@ export interface DuelOutcome {
   conduct?: { kind: "dodge" | "leave"; rp: number };
   /**
    * An unranked game: a test's clock on a server without test switches (nothing recorded), a Weekly Cup game (never rated), or since Dec 3
-   * the same two players past their day's ranked games (RANKED_1V1.pair) or a resident's game with a person (kept, nothing of a rank moved).
+   * the same two players past their day's ranked games (RANKED_1V1.pair; kept, nothing of a rank moved).
    */
   unranked?: boolean;
   /** The game's XP (Nov 9; server/xp.ts), for the result screen's XP box. Missing: an older server, or none decided (no database). */
