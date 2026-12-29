@@ -46,7 +46,7 @@ export interface ChampionVoice {
 /** A silly champion who doesn't speak English. */
 export const onlyNoise = (v: ChampionVoice): boolean => v.line === "silly" && !v.talks;
 
-export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "reina" | "god-queen" | "goose" | "bunny" | "baboon" | "turtle" | "abominable-snowman";
+export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "reina" | "god-queen" | "goose" | "bunny" | "baboon" | "turtle" | "sumo" | "abominable-snowman";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
@@ -59,6 +59,7 @@ export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   bunny: { title: "Bunny", name: "Bunny", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
   baboon: { title: "Baboon", name: "Baboon", pronoun: "he", line: "silly", lines: null, sounds: null },
   turtle: { title: "Turtle", name: "Turtle", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
+  sumo: { title: "Sumo Wrestler", name: "Sumo Wrestler", pronoun: "he", line: "classic", lines: null, sounds: null },
   // (Won, never sold: core SNOWMAN_PRIZE.champion.)
   "abominable-snowman": { title: "Abominable Snowman", name: "Snowman", pronoun: "he", line: "silly", talks: true, lines: null, sounds: null },
 };
