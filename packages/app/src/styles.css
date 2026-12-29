@@ -26469,6 +26469,10 @@ button.sq-tiny {
   align-items: center;
   gap: 8px;
 }
+/* (A phone's line under the board is as wide as its panel, so longer words in it never move what's beside them.) */
+p.dv-status {
+  align-self: stretch;
+}
 .dv-status {
   margin: 0;
   font-weight: 700;
