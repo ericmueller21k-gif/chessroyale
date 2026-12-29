@@ -65,3 +65,6 @@ The pages must show no blank for these. Don't ask him about them again until the
 - **Dec 29, tested on a build:** the five public pages need `assets/*` public too (with only the five paths, each shows "Couldn't load the game."), and `fonts/*` for
   the right letters. They turn into /handbook#hb-… and show the game's menu; everything under /api stays behind the login. Cloudflare's way since Dec 9, 2026: on the
   site's own Access app, Destinations → Manage public paths (no second Bypass app). Asked him for a screenshot of the Applications list (step 1).
+- **Dec 29, step 2 DONE and checked:** /terms /privacy /refunds /prices /contact answer 200 with no sign-in and show in a plain browser; /assets/* and /fonts/* open; /, /api/*
+  and /admin/* still ask for the sign-in (public path overrides on the "hunchess.com" Access app, no Bypass app). **Step 3 asked:** open Stripe's activation and send a
+  screenshot of the first page (remind him: no screenshot showing the EIN, SSN or an account number).
