@@ -13,6 +13,11 @@ the same count, and on a stalled machine all three can come before the numbers. 
 Seen once: "a dungeon minion beaten", Russian, desktop, in a full run in a cloud session (Dec 28). It passed when run again. Not seen on
 GitHub so far.
 
+**Dec 29: seen on GitHub, main c1ec7dad (#1887's merge), red.** "1 v 1: a loss's end page" failed twice (fr, laptop, then fr, small phone) and
+"a win's end page" once (es, tablet). The machine wasn't slow. The numbers wait for `/api/quests` (`ready` in `EndScreen.tsx`, at most
+`questWaitMs` 4 s); it usually answers in about 0.1 s, and in the failed retry it hadn't after 0.7 s (the trace). Forced: that answer held 2 s
+in French, five end pages at two sizes: today's test 5 of 5 fail with this very error, the patched one 5 of 5 pass. The patch applies on 3c6195ac.
+
 ## The forced case
 
 Each of the 17 end pages in English, on a phone and on a desktop (34 pages), three at a time, with the CPU slowed 8 times (CDP

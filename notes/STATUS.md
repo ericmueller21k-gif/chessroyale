@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, 13:00Z: main is RED on c1ec7dad (#1887): the languages guard measured 1 v 1 end pages before their XP counted.** Cause proven, not the game's fault, not #1887's: `notes/briefs/languages-xp-wait.patch.md` fixes it but edits a guard test, so it WAITS FOR ERIC'S OK (asked ~13:00Z). Until then no other game change merges. Main on 3c6195ac (#1888) had one retry: Bramble's swing count in king-attack.spec, a wrong number in the test; its fix PR is open.
+
 - **Dec 29, 11:30Z: #1888 MERGED (3c6195ac):** CI drops a silent checkout after 60 s; the setting is seen in the checkout step's log, the retry itself unproven until a real stall. No open work of mine left but main's runs on c1ec7dad and 3c6195ac. No helper running.
 
 - **Dec 29, 11:16Z: #1887 MERGED and LIVE (c1ec7dad): the finisher's hits end at the ground; three lines reworded.** Main's full run on 38a0c405 (#1886) was 2,305/0/0; the one on c1ec7dad is being watched. **#1888** open: a hung `git fetch` in CI is dropped after 60 s and retried (shard 12 of #1887 hung 53 min in checkout; same kind of stall the day before). Merge when green.
