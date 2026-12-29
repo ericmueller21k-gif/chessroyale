@@ -752,7 +752,8 @@ const markFailed = (sql: Sql, id: string, now: number, days: number) =>
  * Reopen, then erased"; 7 for a player under the age, Dec 24), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), at most PAYMENTS.closed.erasePerRun a
  * run, each in its own batch (one transaction), so a run stays well inside D1's limits. The oldest closing first, but an account whose
  * erase failed before goes after every other one due (ERASE_FAILED_OP), so one that keeps failing never holds up the rest, in a run or
- * across runs; and a resident (residents.ts) after every person's due. Each is an EraseBy "schedule": refused when the account was reopened or erased meanwhile (two runs at once erase it
+ * across runs; and a resident (residents.ts) after every person's due, so practice accounts wait
+ * for as long as a run's worth of people's erases (erasePerRun, 5) keep failing. Each is an EraseBy "schedule": refused when the account was reopened or erased meanwhile (two runs at once erase it
  * once). A banned one keeps fair play's file while the ban stands, as Delete account keeps it. `forget`: the live hub forgets the
  * account (its chat lines and presence), as Delete account's route has it do. Answers how many this run erased, and how many failed: each
  * failure is passed to `failed` (logged and counted on /admin/ops) and leaves its mark; the account is tried again on a later run.

@@ -640,6 +640,19 @@ describe("residents: their names", () => {
     expect(new Set(all.map((n) => nameKeyOf(n))).size).toBe(45);
   });
 
+  it("a listed name for what they are, or for the game's own parts, is never taken; the log says how many came from the list, naming none", async () => {
+    const { sql } = await world();
+    await keep(sql, ["chessbot99", "resident4", "stockfish", "Quiet Lantern", "Mossy Harbor"]);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const names = (await residentRoster(sql, 6, T0, undefined, 2)).map((x) => x.name);
+    await residentRoster(sql, 6, T0, undefined, 2);
+    const lines = log.mock.calls.map((c) => String(c[0]));
+    log.mockRestore();
+    expect(names.slice(0, 2).sort()).toEqual(["Mossy Harbor", "Quiet Lantern"]);
+    expect(names.join(" ")).not.toMatch(/chessbot99|resident4|stockfish/);
+    expect(lines).toEqual(["roster 2: 2 names from the list, 4 made"]);
+  });
+
   it("a list that can't be read is an error that quotes none of it, and no roster is made", async () => {
     const { sql } = await world();
     await keep(sql, '["Quiet Rook", "Mossy');

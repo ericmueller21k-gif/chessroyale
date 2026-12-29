@@ -505,7 +505,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     `residentRoster`): names from the database's list if it has one (D1 `meta` `residents:names`, a JSON array, at random), else made at random
     from ordinary words (`resident-names.ts`), and a random seed each (its rating, region, pace and country), made
     once and kept in `meta` `residents:roster` with its number, `RESIDENTS.roster` (raised, the next start makes another roster and retires the
-    accounts of the one before; lowered, the kept one stays); the program asks for it as it starts, and a resident not on it is retired then
+    accounts of the one before; lowered, the kept one stays. Before raising it, the
+    database's list should hold at least `RESIDENTS.accounts` usable names that aren't on the current roster, and be there before the raise
+    deploys; the log then says how many came from it: "roster 2: 190 names from the list, 10 made"); the program asks for it as it starts, and a resident not on it is retired then
     (`retireResidents`: its account closed, 25 at a time, against the roster as it's kept then; its games kept; erased after every person's due account). On the host fair play's checks begin before the sign-ins and go
     on if the roster doesn't come (asked for again every `versionCheckMinutes`). Tests: `residents.test.ts`, `residents-program.test.ts` (names, profiles, the
     schedule's waves and caps, think times, behaviors).

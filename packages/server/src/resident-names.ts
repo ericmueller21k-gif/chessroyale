@@ -19,7 +19,7 @@ const WORDS = (
   "galaxy garden garlic gazelle gecko gentle giant giraffe glacier glitter goblin golden goose gopher granite gravel " +
   "gravity grizzly groovy grumpy guitar hammer hammock hamster happy harbor hazy hedgehog helmet heron hidden highway hiker hollow " +
   "horizon hornet hungry hurricane iceberg icicle iguana inkwell island jacket jaguar jelly jester jigsaw jolly " +
-  "jumper jungle jupiter kayak kettle kingdom kitchen kite kiwi koala ladder lagoon lantern lazy leaf lemon lemur lentil leopard " +
+  "jumper jupiter kayak kettle kingdom kitchen kite kiwi koala ladder lagoon lantern lazy leaf lemon lemur lentil leopard " +
   "library lightning lime lizard llama lobster locket lonely lotus lucky lumber lunar magenta magnet mango maple marble marmot " +
   "maroon marsh mellow meteor mighty minnow minty mirror misty mitten mocha monsoon moose morning mosaic " +
   "moss mountain muffin museum mushroom mustard mystic nacho nebula nectar needle neon nickel nimble noodle north notebook nutmeg oak oatmeal " +
@@ -34,12 +34,12 @@ const WORDS = (
   "teacup tempo temple tender tennis thimble thistle thunder ticket tidal timber tiny toast toffee tomato tornado tortoise toucan tractor " +
   "trail treasure trombone trophy tropic trout truffle trumpet tundra tunnel turbo turnip turtle twilight twister ultra umbrella " +
   "urban valley vapor velvet viking village vinyl violin vivid volcano voyage waffle wagon walnut walrus wander warm wasabi water weasel whale " +
-  "wheat whisker wicked wild window winter wizard wolf wombat wonder wooden yellow yeti yogurt zebra zen zesty zigzag zipper " +
-  "bishop rook pawn gambit checkmate endgame opening castle tactic fork skewer blitz"
+  "wheat whisker wicked wild window winter wizard wolf wombat wonder wooden yeti yogurt zebra zen zesty zigzag zipper " +
+  "bishop rook pawn gambit checkmate endgame opening castle tactic skewer blitz"
 ).split(" ");
 
 /** What people put before or after a word. */
-const BEFORE = "the mr its just not big little old my such only super mega so no".split(" ");
+const BEFORE = "the mr its just not big little old my such only super so no".split(" ");
 const AFTER = "chess king fan time life man plays club".split(" ");
 
 const LONGEST = 16;
@@ -62,8 +62,8 @@ function written(rng: Rng, words: readonly string[]): string {
   return words.join("_");
 }
 
-/** Never a word for what they are, or for the game's own parts; nor a number with a meaning of its own. */
-const NOT_THESE = /bot|resident|npc|fake|maia|stockfish|engine|auto|cpu|droid|cyber|dummy|test|guest|player|practice|admin|^ai|ai\d*$|69|88|420|666/i;
+/** Never, in a made name or a listed one: a word for what they are, or for the game's own parts; nor a number with a meaning of its own. */
+export const NOT_THESE = /bot|resident|npc|fake|maia|stockfish|engine|auto|cpu|droid|cyber|dummy|test|guest|player|practice|admin|^ai|ai\d*$|69|88|420|666/i;
 
 /** One name: 4 to 16 letters, digits and underscores, with nothing the filter lists read across its words (text-filter.ts). */
 export function residentName(rng: Rng): string {

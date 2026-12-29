@@ -48,7 +48,7 @@ import { applyOp, cond, keyFor, leg, ledgerAccount } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
 import { replayList, replayQueue, replayVerdict } from "./judge-replays.ts";
 import { claimIfFree, fillNameKeys, nameKeyOf } from "./names.ts";
-import { residentName } from "./resident-names.ts";
+import { NOT_THESE, residentName } from "./resident-names.ts";
 
 export { RESIDENTS_PAUSED };
 
@@ -347,7 +347,7 @@ export const ROSTER_KEY = "residents:roster";
 export const ROSTER_MAX = 1000;
 const ROSTER_NUMBER = RESIDENT_SETTINGS.roster;
 
-/** The names a roster is made from first, when the database has any (D1 `meta`: a JSON array); never in an answer or a log. */
+/** The names a roster is made from first, when the database has any (D1 `meta`: a JSON array). The list is never in an answer or a log. */
 export const NAMES_KEY = "residents:names";
 
 /** The roster as kept: its number (RESIDENTS.roster as it was made), and each resident with the address its account has. */
@@ -378,7 +378,7 @@ async function keptRoster(sql: Sql): Promise<KeptRoster | null> {
 }
 
 /**
- * Who the residents are, at least `count` of them: names nobody has that the name filter allows, from the database's own list at random
+ * Who the residents are, at least `count` of them: names nobody has that the name filter and NOT_THESE allow, from the database's own list at random
  * (NAMES_KEY), then, with none there or none left, made (resident-names.ts); each with a random seed. Made once and kept; asked for more,
  * the rest are added. Two asks at once keep one roster, the first written. `number` (RESIDENTS.roster) above the kept one's: another roster
  * is made in its place, with none of its names; lower: the kept one stays.
@@ -395,23 +395,23 @@ export async function residentRoster(sql: Sql, count: number, now: number, rng: 
     const used = [...(old?.residents ?? []), ...kept.residents];
     const keys = new Set(used.map((x) => nameKeyOf(x.name)));
     const emails = new Set(used.map((x) => x.email));
-    const fresh: { name: string; key: string; email: string }[] = [];
-    const add = (name: unknown): boolean => {
-      const key = typeof name === "string" && cleanName(name) === name ? nameKeyOf(name) : null;
+    const fresh: { name: string; key: string; email: string; listed: boolean }[] = [];
+    const add = (name: unknown, listed: boolean): boolean => {
+      const key = typeof name === "string" && cleanName(name) === name && !NOT_THESE.test(name) ? nameKeyOf(name) : null;
       const email = key ? residentEmail(name as string) : null;
       if (!key || !email || keys.has(key) || emails.has(email)) return false;
       keys.add(key);
       emails.add(email);
-      return !!fresh.push({ name: name as string, key, email });
+      return !!fresh.push({ name: name as string, key, email, listed });
     };
     const names = await keptText(sql, NAMES_KEY);
-    for (const name of names === null ? [] : shuffled(readKept(names, "names", isNames), rng)) add(name);
+    for (const name of names === null ? [] : shuffled(readKept(names, "names", isNames), rng)) add(name, true);
     // (Made ones after them, no two beginning alike while there are such to find.)
     const starts = new Set(kept.residents.map((x) => startOf(x.name)));
     for (let made = 0, alike = 0; made < need; ) {
       const name = residentName(rng);
       if (starts.has(startOf(name)) && alike++ < 5000) continue;
-      if (!add(name)) continue;
+      if (!add(name, false)) continue;
       starts.add(startOf(name));
       made++;
     }
@@ -427,8 +427,12 @@ export async function residentRoster(sql: Sql, count: number, now: number, rng: 
     );
     const free = fresh.filter((f) => !taken.has(f.key) && !taken.has(f.email)).slice(0, need);
     const next = JSON.stringify({ number: kept.number, residents: [...kept.residents, ...free.map(({ name, email }) => ({ name, seed: randomToken(18), email }))] } satisfies KeptRoster);
-    if (text !== null) await sql.run("UPDATE meta SET value = ? WHERE key = ? AND value = ?", next, ROSTER_KEY, text);
-    else await sql.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", ROSTER_KEY, next);
+    const written =
+      text !== null
+        ? await sql.all("UPDATE meta SET value = ? WHERE key = ? AND value = ? RETURNING key", next, ROSTER_KEY, text)
+        : await sql.all("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING RETURNING key", ROSTER_KEY, next);
+    const listed = free.filter((f) => f.listed).length;
+    if (written.length) console.log(`roster ${kept.number}: ${listed} names from the list, ${free.length - listed} made`);
   }
   throw new Error("the residents' roster couldn't be made");
 }
@@ -470,7 +474,7 @@ export async function retireResidents(sql: Sql, now: number): Promise<number> {
       stmt(`UPDATE users SET closed_at = ?, closed_reason = 'retired' WHERE id IN (SELECT value FROM json_each(?)) AND ${OLD}`, now, ids, ROSTER_KEY, ROSTER_KEY),
     ]);
     sessionEnded();
-    retired += old.length;
+    retired += (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE closed_at = ? AND id IN (SELECT value FROM json_each(?))", now, ids))!.n;
   }
 }
 
@@ -681,7 +685,7 @@ export async function handleResidents(
   // program's first GET /api/me, so the first-seen guess never gives every resident the residents' host's country. The review of #1290, M1.)
   const seed = (await keptRoster(sql))?.residents.find((x) => x.name === cleanName(body?.name))?.seed ?? randomToken(18);
   await sql.run("UPDATE users SET country = ? WHERE id = ? AND country IS NULL", residentCountry(seed), r.user.id);
-  if (r.created) console.log(`resident ${r.user.id} (${r.user.name}) made by ${who}, ${r.seeded.length} items`);
+  if (r.created) console.log(`resident ${r.user.id} made by ${who}, ${r.seeded.length} items`);
   const answer: ResidentAnswer = { id: r.user.id, name: r.user.name, email: r.user.email!, created: r.created, seeded: r.seeded };
   // (An admin on the site isn't signed in as it: that would sign them out of their own account in that browser.)
   if (who.startsWith("admin:")) return json(answer);
