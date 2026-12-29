@@ -1548,7 +1548,7 @@ Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-1
 ### Bramble on screen (Dec 28, admins first)
 
 `components/Bramble.tsx`, its clock in `bramble-show.ts` and his hunt's places in `characters/bramble-hunt.ts` (pure): the bubble and the comb are board layers on the page's own clock, the comb and
-the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them); the wild bear is drawn ahead from the comb's first turn (`drawWild`). The comb's canvas lies under the pieces and every square's marks (z-index 1).
+the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them); the wild bear is drawn ahead from your first turn with the comb down, a slice a frame (`drawWild`; jobs drawing ahead share one slice a frame, `sliceEachFrame`, Dec 29). The comb's canvas lies under the pieces and every square's marks (z-index 1).
 **His honey meter** (Eric, Dec 28; [2026-12-28-bramble-honey-meter.md](../decisions/2026-12-28-bramble-honey-meter.md)): under the rage meter
 and its size, in the color of his honey (`HoneyMeter`, `honeyFill`): a minute to his next bubble, empty again as he dips his wand, full while one that's due can't come yet.
 His song is `bramble` in themes.json. His home, crate, token and ride: docs/areas/town-square.md, "Bramble's Honey Tree". Left to do: the Battle Tower, the God King's drawings. [Decision](../decisions/2026-12-27-bramble-wired.md).
