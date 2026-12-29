@@ -461,6 +461,8 @@ describe("residents: the roster (POST /api/admin/residents/roster)", () => {
     // (Another start, with other luck: the ones kept.)
     expect((await ask(w, 200, 2)).body.residents).toEqual(first.body.residents);
     expect((await ask(w, 50, 3)).body).toEqual({ residents: first.body.residents.slice(0, 50), retired: 0 });
+    // (No two begin alike.)
+    expect(new Set(first.body.residents.map((x) => x.name.toLowerCase().replace(/[^a-z]/g, "").slice(0, 5))).size).toBe(200);
     const more = (await ask(w, 210, 4)).body.residents;
     expect(more).toHaveLength(210);
     expect(more.slice(0, 200)).toEqual(first.body.residents);
@@ -486,6 +488,17 @@ describe("residents: the roster (POST /api/admin/residents/roster)", () => {
     expect(got).toHaveLength(30);
     expect(got).not.toContain(wanted[0]);
     expect(got).toContain(wanted[1]);
+  });
+
+  it("is the program's alone: an admin's session gets no roster, and one that can't be read is an error that quotes none of it, retiring nobody", async () => {
+    const w = await world();
+    const admin = await signedIn(w.sql, ADMIN);
+    expect((await w.call("POST", { cookie: admin.cookie }, { count: 5 }, { path: "/roster" }))!.status).toBe(405);
+    await w.make("Mossy Bishop");
+    await w.sql.run("INSERT INTO meta (key, value) VALUES ('residents:roster', '[{\"name\":\"Quiet Rook\",\"seed\":\"abc')");
+    const why = await ask(w, 5).then(() => "", (e: unknown) => String(e));
+    expect(why).toBe("Error: the residents' roster can't be read");
+    expect(await w.sql.first("SELECT COUNT(*) AS n FROM users WHERE closed_at IS NOT NULL")).toEqual({ n: 0 });
   });
 
   it("a resident's id is like anyone's, and its first rating is its label", async () => {
@@ -538,6 +551,27 @@ describe("residents: the roster (POST /api/admin/residents/roster)", () => {
     expect(await retireResidents(sql, body.residents, T0)).toBe(0);
     const report = (await (await w.call("GET", {}, undefined, { access: RESIDENTS_CLIENT }))!.json()) as ResidentsReport;
     expect(JSON.stringify(report)).not.toContain(old.id);
+  });
+});
+
+describe("residents: retiring them", () => {
+  it("goes a few at a time, takes up again where it stopped, and never closes a person's account, whatever its email", async () => {
+    const { sql, make } = await world();
+    for (let i = 0; i < 60; i++) await make(`Res ${i}`);
+    const person = await signedIn(sql, "someone@resident.hunchess");
+    const roster = await residentRoster(sql, 3, T0);
+    // (Stopped after its first step.)
+    let steps = 0;
+    const cut: Sql = { ...sql, batch: async (b) => (steps++ ? Promise.reject(new Error("reset")) : sql.batch(b)) };
+    await expect(retireResidents(cut, roster, T0)).rejects.toThrow("reset");
+    const closed = async () => (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE closed_at IS NOT NULL"))!.n;
+    expect(await closed()).toBe(25);
+    expect(await retireResidents(sql, roster, T0 + 1)).toBe(35);
+    expect(await closed()).toBe(60);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM users WHERE closed_at IS NOT NULL AND resident IS NOT 1")).toEqual({ n: 0 });
+    expect(await userFromToken(sql, person.cookie.slice("hc_session=".length), T0)).toMatchObject({ id: person.user.id });
+    // (Nobody at all on an empty list.)
+    expect(await retireResidents(sql, [], T0)).toBe(0);
   });
 });
 

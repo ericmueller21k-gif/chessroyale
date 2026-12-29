@@ -389,10 +389,13 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
       now - (3 - k) * 600_000,
       JSON.stringify({ w: { r: 1500, rd: 120, g: 10 + k }, b: { r: 1500, rd: 120, g: 30 + k } }),
     );
-    // Both devices post with their build (the answer says only whether it settled); the second settles it at once.
+    // Both devices post with their build (the answer says only that it came); the second settles it at once.
     const version = { app: "e2e", engine: duelJudgeVersion() };
-    expect(await (await page.request.post("/api/1v1/judge", { data: { game: id, reports, version } })).json()).toEqual({ ok: true, settled: false });
-    expect(await (await other.request.post("/api/1v1/judge", { data: { game: id, reports, version } })).json()).toEqual({ ok: true, settled: true });
+    const settled = async () => (await localSql<{ at: number | null }>(page, "SELECT fair_at AS at FROM ranked_1v1_games WHERE id = ?", id))[0]!.at !== null;
+    for (const [p, after] of [[page, false], [other, true]] as const) {
+      expect(await (await p.request.post("/api/1v1/judge", { data: { game: id, reports, version } })).json()).toEqual({ ok: true });
+      expect(await settled()).toBe(after);
+    }
   }
   // Our residents' program prices the moves (the human-move check, v2): a person at Ed's level almost never finds his, Hal's are plain.
   const program = { "x-e2e-sql": process.env.E2E_SQL_KEY ?? "" };

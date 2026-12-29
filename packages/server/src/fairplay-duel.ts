@@ -407,7 +407,8 @@ async function takeNumbers(sql: Sql, row: GameRow & { fair_at: number | null }, 
 
 /**
  * A device's numbers for some of a finished game's plies (POST /api/1v1/judge, `{ game, reports: { [ply]: JudgeReport }, version: { app,
- * engine } }`): only a player in the game, only while it hasn't settled (takeNumbers). Answers only whether it has settled.
+ * engine } }`): only a player in the game, only while it hasn't settled (takeNumbers). Whether it has settled is told here, never to the app
+ * (index.ts answers `{ ok }`).
  */
 export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unknown, now: number): Promise<{ ok: true; settled: boolean } | { ok: false; status: number; message: string }> {
   const b = body as { game?: unknown; reports?: unknown; version?: { app?: unknown; engine?: unknown } | null } | null;

@@ -38,8 +38,7 @@
  * program exits.
  *
  * Exit codes (lifecycle.ts; the host's start.sh acts on them): 0 stopped, 75 a new version is live and its games are done (or residents
- * play again), 78 Access
- * turned the service token away (at the start or later), 1 anything else (another program playing, Maia, no answer, …).
+ * play again, or their roster came), 78 Access turned the service token away (at the start or later), 1 anything else (another program playing, Maia, no answer, …).
  *
  * Logs: one line per event on stdout (never a cookie or token), and a summary every RESIDENTS.summaryMinutes.
  */
@@ -298,6 +297,17 @@ function summary(): string {
   ].join("\n");
 }
 
+/** Who the residents are, from the server (it also retires those no longer on it), or null: no answer. Never logged. */
+async function askRoster(): Promise<RosterEntry[] | null> {
+  const r = await admin.request("POST", "/api/admin/residents/roster", { admin: true, body: { count: accounts } });
+  if (r.status !== 200 || !Array.isArray(r.body?.residents)) {
+    log(`the residents' roster didn't come (${r.status} ${r.body?.message ?? ""})`);
+    return null;
+  }
+  if (r.body.retired) log(`${r.body.retired} earlier residents retired`);
+  return r.body.residents as RosterEntry[];
+}
+
 // ---------------- Start ----------------
 
 try {
@@ -313,10 +323,11 @@ try {
   if (other) log(`--force: starting beside another program (${other})`);
   // (Who they are: the server's roster, made there once. Asked only by the one program that plays: it also retires those no longer on it.)
   if (play) {
-    const who = await admin.request("POST", "/api/admin/residents/roster", { admin: true, body: { count: accounts } });
-    if (who.status !== 200 || !Array.isArray(who.body?.residents)) fail(`the residents' roster didn't come (${who.status} ${who.body?.message ?? ""}).`);
-    profiles = profilesFor(who.body.residents as RosterEntry[], accounts);
-    if (who.body.retired) log(`${who.body.retired} earlier residents retired`);
+    const roster = await askRoster();
+    if (roster) profiles = profilesFor(roster, accounts);
+    // (On the host fair play's checks go on without them, and the roster is asked for again: a server not on this version yet, say.)
+    else if (follow) log("no residents until their roster comes: only checking games meanwhile");
+    else fail("the residents' roster didn't come.");
   }
 } catch (e) {
   if (e instanceof AccessRefused) fail(e.message, ACCESS_REFUSED_EXIT);
@@ -333,10 +344,22 @@ if (follow) {
   log(`following deploys: the live version is ${live ?? `unknown${own ? ` (counted as this program's own, ${own})` : " (read again in a moment)"}`}${own ? `, this program is ${own}` : ""}`);
 }
 
-if (play && !(await world.engine.start())) fail("Maia didn't load: residents play Maia's moves, so not starting (packages/maia-worker: npm run build -w maia-worker?).");
+if (residents.length && !(await world.engine.start())) fail("Maia didn't load: residents play Maia's moves, so not starting (packages/maia-worker: npm run build -w maia-worker?).");
+
+// Fair play's 1 v 1 check: the people's moves in games against residents, scored here (judge.ts), in the background until the stop,
+// begun before the sign-ins so the checks never wait for them: one loop per core but one, each its own share of the games.
+{
+  const loops = judgeLoops(availableParallelism());
+  const jw = { stopping: () => stopping, error: (e: string) => world.stats.error(e), log, paused: (w: string) => world.paused(w) };
+  for (let k = 0; k < loops; k++) void judgeLoop(admin, jw, k, loops).catch((e: unknown) => log(`judge ${k} stopped: ${String(e)}`));
+  // The human-move check: every ranked game's moves priced with Maia (human.ts), one loop on its own Maia process.
+  void humanLoop(admin, jw).catch((e: unknown) => log(`human stopped: ${String(e)}`));
+  // The judges' checks the day's budget couldn't make live, replayed on the engine server's own Stockfish (replay.ts), at low priority.
+  void replayLoop(admin, jw).catch((e: unknown) => log(`replay stopped: ${String(e)}`));
+}
 
 // Every account made (or found) and signed in, four at a time.
-if (play) {
+if (residents.length) {
   let next = 0;
   let made = 0;
   const failures: string[] = [];
@@ -364,24 +387,13 @@ if (play) {
   if (failures.length) world.stats.errors["sign-in"] = failures.length;
 }
 
-// Fair play's 1 v 1 check: the people's moves in games against residents, scored here (judge.ts), in the background until the stop:
-// one loop per core but one, each its own share of the games.
-{
-  const loops = judgeLoops(availableParallelism());
-  const jw = { stopping: () => stopping, error: (e: string) => world.stats.error(e), log, paused: (w: string) => world.paused(w) };
-  for (let k = 0; k < loops; k++) void judgeLoop(admin, jw, k, loops).catch((e: unknown) => log(`judge ${k} stopped: ${String(e)}`));
-  // The human-move check: every ranked game's moves priced with Maia (human.ts), one loop on its own Maia process.
-  void humanLoop(admin, jw).catch((e: unknown) => log(`human stopped: ${String(e)}`));
-  // The judges' checks the day's budget couldn't make live, replayed on the engine server's own Stockfish (replay.ts), at low priority.
-  void replayLoop(admin, jw).catch((e: unknown) => log(`replay stopped: ${String(e)}`));
-}
-
 const scheduler = new Scheduler(profiles, targetOnline);
 /** Sessions already begun (resident:start), so one that ended early (a rage-quit, a lockout) isn't begun again. */
 const begun = new Set<string>();
 const endAt = hours > 0 ? t0 + hours * 3_600_000 : Infinity;
 let nextBeat = Date.now();
 let nextSummary = Date.now() + RESIDENTS.summaryMinutes * 60_000;
+let nextRoster = Date.now() + RESIDENTS.host.versionCheckMinutes * 60_000;
 let nextVersion = Date.now() + RESIDENTS.host.versionCheckMinutes * 60_000;
 
 while (!stopping) {
@@ -405,6 +417,15 @@ while (!stopping) {
     }
   } else if (!play) {
     // (The check loops run by themselves.)
+  } else if (!residents.length) {
+    // (No roster at the start: once it comes the program starts over and they play.)
+    if (now >= nextRoster) {
+      nextRoster = now + RESIDENTS.host.versionCheckMinutes * 60_000;
+      if (await askRoster()) {
+        await shutdown("the residents' roster came", NEW_VERSION_EXIT);
+        break;
+      }
+    }
   } else if (flat) {
     for (const r of residents.slice(0, targetOnline)) if (r.id && !r.busy && r.lockedUntil <= now) r.startSession(endAt === Infinity ? now + 365 * 86_400_000 : endAt);
   } else {

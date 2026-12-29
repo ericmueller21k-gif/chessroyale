@@ -38,7 +38,7 @@ describe("residents' names", () => {
   });
 
   it("never say what they are", () => {
-    for (const n of names) expect(n.toLowerCase()).not.toMatch(/bot|resident|npc|fake/);
+    for (const n of names) expect(n.toLowerCase()).not.toMatch(/bot|resident|npc|fake|engine|cpu|dummy|^ai|ai\d*$/);
   });
 
   it("use icons from the free set every account may pick", () => {
@@ -420,7 +420,7 @@ describe("the program on the host (lifecycle.ts)", () => {
 
 describe("the program, started with RESIDENTS_PLAY 0", () => {
   /** Runs it as the host does against a stand-in server whose heartbeat answers `play`: every request, and its exit code. `stop`: SIGTERM once all three check lists were asked for. */
-  async function run(beatSays: boolean, stop: boolean) {
+  async function run(beatSays: boolean, stop: boolean, play = false) {
     const asked: string[] = [];
     const beats: Record<string, unknown>[] = [];
     const server = createServer((req, res) => {
@@ -431,7 +431,9 @@ describe("the program, started with RESIDENTS_PLAY 0", () => {
       req.on("end", () => {
         const at = path.replace("/api/admin/residents", "");
         if (at === "/beat") beats.push(JSON.parse(body) as Record<string, unknown>);
-        const answer = at === "" ? { paused: false, play: false, beat: null } : at === "/beat" ? { ok: true, at: 1, play: beatSays } : at === "/version.json" ? { version: "aaaaaaaaaaaa" } : { games: [], sides: [], jobs: [] };
+        const answer = at === "" ? { paused: false, play, beat: null } : at === "/beat" ? { ok: true, at: 1, play: beatSays } : at === "/version.json" ? { version: "aaaaaaaaaaaa" } : { games: [], sides: [], jobs: [] };
+        // (A server from before the roster: not one of its routes.)
+        if (at === "/roster") res.statusCode = 404;
         res.setHeader("content-type", "application/json");
         res.end(JSON.stringify(answer));
         // (Once: a second SIGTERM makes the program exit at once, with 1.)
@@ -472,6 +474,14 @@ describe("the program, started with RESIDENTS_PLAY 0", () => {
     expect(code, out).toBe(75);
     expect(out).toContain("stopping (residents play again (RESIDENTS_PLAY))");
     expect(beats.at(-1)).toMatchObject({ play: false, stopped: true });
+    expect(asked).not.toContain("POST /api/admin/residents");
+  }, 60_000);
+
+  it("residents play but their roster doesn't come: every check is still asked for, and nobody is made or signed in", async () => {
+    const { asked, code, out } = await run(true, true, true);
+    expect(code, out).toBe(0);
+    expect(out).toContain("no residents until their roster comes: only checking games meanwhile");
+    expect(asked).toEqual(expect.arrayContaining(["POST /api/admin/residents/roster", "GET /api/admin/residents/judge", "GET /api/admin/residents/human", "GET /api/admin/residents/replay"]));
     expect(asked).not.toContain("POST /api/admin/residents");
   }, 60_000);
 });

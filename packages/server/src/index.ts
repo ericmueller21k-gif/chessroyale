@@ -911,7 +911,8 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
     const sql = d1Sql(env.DB);
     await ensureSchema(sql, env.DB);
     const r = await acceptJudging(sql, me, body, Date.now());
-    return r.ok ? json(r) : json({ message: r.message }, r.status);
+    // (Only that they came: whether the game has settled is fair play's own, never the app's.)
+    return r.ok ? json({ ok: true }) : json({ message: r.message }, r.status);
   }
   if (url.pathname === "/api/1v1/cancel" && request.method === "POST") {
     if (!ticket) return json({});

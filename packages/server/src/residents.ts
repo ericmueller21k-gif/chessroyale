@@ -9,7 +9,7 @@
  *   POST /api/admin/residents {name, look?}  → makes the resident (or finds it) and signs the program in as it (the session cookie);
  *                                               an admin is answered without being signed in (their own browser stays theirs)
  *   POST /api/admin/residents/roster {count} → who the residents are: each one's name and its own random seed, made here once and kept
- *                                               (residentRoster); accounts no longer on it are retired (retireResidents)
+ *                                               (residentRoster); accounts no longer on it are retired (retireResidents). The program's alone
  *   GET  /api/admin/residents                → every resident, today's numbers, fair play's "would have" counts, the last heartbeat
  *   POST /api/admin/residents/beat {…}       → the program's heartbeat (its own numbers), kept in D1 `meta` (the latest only)
  *   GET  /api/admin/residents/judge?limit=N[&slot=K&slots=N] → fair play's 1 v 1: games whose people's plies the program must score (a
@@ -346,10 +346,21 @@ export interface RosterEntry {
 export const ROSTER_KEY = "residents:roster";
 export const ROSTER_MAX = 1000;
 
-/** The roster as kept, or null for none yet. One that won't read throws: a new one in its place would retire every resident. */
+/** A roster's text read. One that won't read throws (a new one in its place would retire every resident), without quoting any of it. */
+function readRoster(text: string): RosterEntry[] {
+  try {
+    const list = JSON.parse(text) as unknown;
+    if (Array.isArray(list)) return list as RosterEntry[];
+  } catch {
+    // (JSON.parse's own message quotes the text.)
+  }
+  throw new Error("the residents' roster can't be read");
+}
+
+/** The roster as kept, or null for none yet. */
 async function keptRoster(sql: Sql): Promise<RosterEntry[] | null> {
   const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", ROSTER_KEY);
-  return row ? (JSON.parse(row.value) as RosterEntry[]) : null;
+  return row ? readRoster(row.value) : null;
 }
 
 /**
@@ -360,17 +371,19 @@ export async function residentRoster(sql: Sql, count: number, now: number, rng: 
   await fillNameKeys(sql, now);
   for (let tries = 0; tries < 20; tries++) {
     const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", ROSTER_KEY);
-    const kept = row ? (JSON.parse(row.value) as RosterEntry[]) : [];
+    const kept = row ? readRoster(row.value) : [];
     if (kept.length >= count) return kept;
     const keys = new Set(kept.map((x) => nameKeyOf(x.name)));
+    const starts = new Set(kept.map((x) => startOf(x.name)));
     const emails = new Set(kept.map((x) => residentEmail(x.name)));
     const fresh: { name: string; key: string; email: string }[] = [];
     while (fresh.length < count - kept.length) {
       const name = residentName(rng);
       const key = nameKeyOf(name);
       const email = residentEmail(name);
-      if (cleanName(name) !== name || !key || !email || keys.has(key) || emails.has(email)) continue;
+      if (cleanName(name) !== name || !key || !email || keys.has(key) || emails.has(email) || starts.has(startOf(name))) continue;
       keys.add(key);
+      starts.add(startOf(name));
       emails.add(email);
       fresh.push({ name, key, email });
     }
@@ -391,25 +404,35 @@ export async function residentRoster(sql: Sql, count: number, now: number, rng: 
   throw new Error("the residents' roster couldn't be made");
 }
 
+/** How a name begins, its first five letters: no two on the roster begin alike. */
+const startOf = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, "").slice(0, 5);
+
 /** Every draw from the server's own randomness. */
 const randomRng: Rng = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 
+/** How many accounts are retired in one step. */
+const RETIRE_STEP = 25;
+
 /**
- * Retires the residents not on the roster: closed as a closed account is (closings.ts: off the ladder, the search and profiles, no way to
- * sign in, erased by the schedule after its days), every session ended. Their games stay, and they stay residents, so a check of one of their
- * games goes on as it was. How many it retired.
+ * Retires every resident not on the stored roster: signed out and closed as any account is closed (closings.ts: off the ladder, the search
+ * and profiles; its games and records stay). A few at a time, each step whole in itself, so one that stops halfway is finished by the next
+ * ask. Each write checks `resident = 1` itself: no person's account is ever closed here. How many it retired.
  */
 export async function retireResidents(sql: Sql, roster: readonly RosterEntry[], now: number): Promise<number> {
+  if (!roster.length) return 0;
   const emails = JSON.stringify(roster.map((x) => residentEmail(x.name)));
-  const old = "SELECT id FROM users WHERE resident = 1 AND closed_at IS NULL AND email NOT IN (SELECT value FROM json_each(?))";
-  const n = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM (${old})`, emails))?.n ?? 0;
-  if (!n) return 0;
-  await sql.batch([
-    stmt(`DELETE FROM sessions WHERE user_id IN (${old})`, emails),
-    stmt(`UPDATE users SET closed_at = ?, closed_reason = 'retired' WHERE id IN (${old})`, now, emails),
-  ]);
-  sessionEnded();
-  return n;
+  const OLD = "resident = 1 AND closed_at IS NULL AND email NOT IN (SELECT value FROM json_each(?))";
+  let retired = 0;
+  for (;;) {
+    const ids = JSON.stringify((await sql.all<{ id: string }>(`SELECT id FROM users WHERE ${OLD} ORDER BY id LIMIT ?`, emails, RETIRE_STEP)).map((r) => r.id));
+    if (ids === "[]") return retired;
+    await sql.batch([
+      stmt(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?)) AND ${OLD})`, ids, emails),
+      stmt(`UPDATE users SET closed_at = ?, closed_reason = 'retired' WHERE id IN (SELECT value FROM json_each(?)) AND ${OLD}`, now, ids, emails),
+    ]);
+    sessionEnded();
+    retired += (JSON.parse(ids) as string[]).length;
+  }
 }
 
 /**
@@ -600,6 +623,8 @@ export async function handleResidents(
   if (!residentsPlay(env)) return residentsPausedResponse();
   const body = (await request.json().catch(() => null)) as { name?: unknown; look?: unknown; label?: unknown; count?: unknown } | null;
   if (url.pathname.endsWith("/roster")) {
+    // (The program's alone, as its numbers are: never shown in an admin's browser.)
+    if (who.startsWith("admin:")) return json({ message: "POST from the program" }, 405);
     const count = Number(body?.count);
     if (!Number.isInteger(count) || count < 1 || count > ROSTER_MAX) return json({ message: `count: 1 to ${ROSTER_MAX}` }, 400);
     const roster = await residentRoster(sql, count, now, opts.rng);

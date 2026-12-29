@@ -32,8 +32,8 @@ async function run(req: { game: string; plies: readonly number[] }, moves: reado
     batch = {};
     if (!Object.keys(reports).length) return;
     const res = await fetch("/api/1v1/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ game: req.game, reports, version: { app: APP_VERSION, engine: duelJudgeVersion() } }) });
-    // (Settled already, or not this account's game: nothing more to send.)
-    if (!res.ok || ((await res.json().catch(() => ({}))) as { settled?: boolean }).settled) throw new Error(`answered ${res.status}`);
+    // (Not this account's game, or not taken: nothing more to send.)
+    if (!res.ok) throw new Error(`answered ${res.status}`);
   };
   for (const ply of req.plies) {
     if (ply < 0 || ply >= moves.length) continue;
