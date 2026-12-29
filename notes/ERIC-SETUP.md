@@ -62,3 +62,6 @@ The pages must show no blank for these. Don't ask him about them again until the
   public pages, (2) Stripe activation, payouts set to manual so money waits in the Stripe balance (US limit in Stripe's docs: 2 years, written for
   platforms), (3) live payment methods and receipts, (4) live webhook, (5) bank account when ready, then opening day's own steps. UptimeRobot only works once
   the site is open. Stripe's help pages: an LLC's bank account in the company's name; one page also allows the representative's name for a single-member LLC.
+- **Dec 29, tested on a build:** the five public pages need `assets/*` public too (with only the five paths, each shows "Couldn't load the game."), and `fonts/*` for
+  the right letters. They turn into /handbook#hb-… and show the game's menu; everything under /api stays behind the login. Cloudflare's way since Dec 9, 2026: on the
+  site's own Access app, Destinations → Manage public paths (no second Bypass app). Asked him for a screenshot of the Applications list (step 1).
