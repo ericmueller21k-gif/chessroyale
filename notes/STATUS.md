@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, 13:00Z: #1889 MERGED (24b71512): Bramble's Last Stand test counts his splats.** Main's run on 3c6195ac: 2,305 passed, 2 retries (this one, and the languages guard's end page again, 'a climb over', same cause). The languages guard's XP wait still needs ERIC'S OK (asked in chat). After his yes: apply `languages-xp-wait.patch.md`, PR, merge when green.
+
 - **Dec 29, 13:00Z: main is RED on c1ec7dad (#1887): the languages guard measured 1 v 1 end pages before their XP counted.** Cause proven, not the game's fault, not #1887's: `notes/briefs/languages-xp-wait.patch.md` fixes it but edits a guard test, so it WAITS FOR ERIC'S OK (asked ~13:00Z). Until then no other game change merges. Main on 3c6195ac (#1888) had one retry: Bramble's swing count in king-attack.spec, a wrong number in the test; its fix PR is open.
 
 - **Dec 29, 11:30Z: #1888 MERGED (3c6195ac):** CI drops a silent checkout after 60 s; the setting is seen in the checkout step's log, the retry itself unproven until a real stall. No open work of mine left but main's runs on c1ec7dad and 3c6195ac. No helper running.
