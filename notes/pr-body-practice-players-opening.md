@@ -6,7 +6,7 @@ Branch `claude/practice-players-opening`. Practice players stay when the game op
 - Their names, ratings and flags come from a roster made at random on the server once and kept in D1 `meta`. `names.json` is gone.
 - The accounts made before are retired when the program next starts (closed, 25 at a time; their games and records stay), and new ones take their places. Each write checks `resident = 1`.
 - Each plays at its own pace, a little different each game, and speeds up as its clock runs low, down to a person's quickest.
-- A search waits 60 to 80 s before a practice player may join, drawn once for each search (measured medians 73 to 77 s).
+- A search waits 60 to 70 s before a practice player may join, drawn once for each search (measured medians 67 to 70 s).
 - Profiles give the month an account was made. After a ranked game both apps are asked for the same check in every game, and are told only that their numbers came.
 - On the host, fair play's checks begin before the sign-ins and go on if the roster doesn't come.
 
