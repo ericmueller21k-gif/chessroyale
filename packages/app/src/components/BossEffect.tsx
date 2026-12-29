@@ -24,10 +24,14 @@ import { cueHaptic } from "../haptics.ts";
 /** One animation-frame loop for every sprite on the page (a dozen effects cost one callback a frame, not a dozen). */
 const ticks = new Set<() => void>();
 let loopId = 0;
+/** Whether this frame has had its slice of drawing ahead. */
+let sliced = false;
 function tick() {
   loopId = 0;
+  sliced = false;
   for (const t of ticks) t();
   if (ticks.size) loopId = requestAnimationFrame(tick);
+  else sliced = false;
 }
 export function onEachFrame(fn: () => void): () => void {
   ticks.add(fn);
@@ -37,9 +41,21 @@ export function onEachFrame(fn: () => void): () => void {
     if (!ticks.size && loopId) {
       cancelAnimationFrame(loopId);
       loopId = 0;
+      sliced = false;
     }
   };
 }
+
+/**
+ * As onEachFrame, for drawing ahead: one job's slice a frame, the first that asked (four at once stalled Bramble's catch on a slow phone, Dec 29).
+ * Returns a cancel.
+ */
+export const sliceEachFrame = (fn: () => void): (() => void) =>
+  onEachFrame(() => {
+    if (sliced) return;
+    sliced = true;
+    fn();
+  });
 
 /** What shows at `now`: `anim` once from `since`, then `then` by the clock (or `anim`'s last frame held). */
 export function spriteFrameAt(ch: Character, anim: string, then: string | undefined, now: number, since: number): Shown {
@@ -105,7 +121,7 @@ export function prewarm(name: EffectName, frames: readonly (readonly [string, nu
   const ch = EFFECTS[name].ch;
   let i = 0;
   let stop = () => {};
-  stop = onEachFrame(() => {
+  stop = sliceEachFrame(() => {
     const t0 = performance.now();
     do {
       const f = frames[i] && ch.anims[frames[i]![0]]?.frames[frames[i]![1]];
@@ -133,6 +149,8 @@ export function prewarmAnims(anims: readonly WarmStep[], done?: () => void): () 
   let i = 0;
   let timer = 0;
   const slice = () => {
+    // (A frame's slice goes first: never two jobs in one frame.)
+    if (sliced) return void (timer = window.setTimeout(slice, 50));
     const t0 = performance.now();
     do {
       const a = queue[i++];
@@ -165,7 +183,7 @@ export const artSteps = (chs: readonly Character[]): WarmStep[] =>
 export function prewarmSprite(ch: Character, frames: readonly Frame[], look?: string, done?: () => void): () => void {
   let i = 0;
   let stop = () => {};
-  stop = onEachFrame(() => {
+  stop = sliceEachFrame(() => {
     const t0 = performance.now();
     do {
       const f = frames[i];

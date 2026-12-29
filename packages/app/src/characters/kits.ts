@@ -28,7 +28,7 @@ import { GARDENER, GARDENER_ATTACK, GARDENER_PORTRAIT } from "./gardener.ts";
 import { GARDENER_BAR } from "./gardener-bar.ts";
 import { GARDENER_CHANCE, GARDENER_LINES } from "./gardener-lines.ts";
 import { TIGER_ATTACK, TIGER_PORTRAIT } from "./tiger.ts";
-import { BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "./bramble.ts";
+import { BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "./bramble-circus.ts";
 import { BRAMBLE_CHANCE, BRAMBLE_LINES } from "./bramble-lines.ts";
 import { TIGER_FIGURE } from "./tiger-figure.ts";
 import { TIGER_CHANCE, TIGER_LINES } from "./tiger-lines.ts";
@@ -188,6 +188,12 @@ export interface BossKit extends BeatLines {
    * See docs/decisions/2026-11-12-boss-card-height.md.
    */
   barScale?: number;
+  /**
+   * How much of the drawing rises over a phone's bar, art px (Bramble's hat and the wheel under him: Eric, Dec 28, his exception to "as tall
+   * as their container"): the bar's size is fitted to the rest of him, so the bear is as big as ever, and the title over the bar starts
+   * level with his name (Hud.tsx), clear of him. All of him stays on the screen. Undefined: 0.
+   */
+  barOver?: number;
   /**
    * Casting on a phone, it stands where it fits (Dec 5; Chandy first, the rule every boss is to take: notes/briefs job G): drawn in its
    * own frame's shape at its bar's size (barScale), whole over the board's top, on the side away from what it acts on and facing it
@@ -1394,9 +1400,11 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // Bramble, the honey bear: docs/decisions/2026-12-27-bramble-wired.md. His wild self is drawn by components/Bramble.tsx (bramble-wild.ts).
   "Bramble": {
+    // (His hat and the wheel, 44 px, rise over the bar: Eric's exception, Dec 28. The bear is the size he was.)
+    barOver: 44,
     barScale: 1.02,
-    barShift: -3,
-    barName: 41,
+    barShift: 6,
+    barName: 18,
     ch: BRAMBLE,
     anims: {
       strike: "capture",
@@ -1436,7 +1444,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     },
     lines: BRAMBLE_LINES,
     chance: BRAMBLE_CHANCE,
-    portrait: { ...BRAMBLE_PORTRAIT, anim: "idle", frame: 0 },
+    portrait: { ...BRAMBLE_PORTRAIT, anim: "dip", frame: 8 },
     tall: true,
     wide: true,
     // He drops in and beats the king with his sticky wand (bramble.ts BRAMBLE_ATTACK). Facing our left, 36 frame pixels a square, 1.8 off.

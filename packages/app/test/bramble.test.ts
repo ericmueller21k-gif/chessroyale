@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { KING_ATTACK, kingAttackHits } from "@chessroyale/chess";
-import { BRAMBLE, BRAMBLE_ANIMS, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "../src/characters/bramble.ts";
+import { BRAMBLE_ANIMS } from "../src/characters/bramble.ts";
+import { BRAMBLE, BRAMBLE_ATTACK, BRAMBLE_PORTRAIT } from "../src/characters/bramble-circus.ts";
+import { BRAMBLE_THINGS, BRAMBLE_WILD } from "../src/characters/bramble-circus-wild.ts";
+import { huntAt } from "../src/characters/bramble-hunt.ts";
+import { HUNT } from "../src/bramble-show.ts";
 import { HONEY_PIECES } from "../src/characters/bramble-honey.ts";
 import { BRAMBLE_CUES, BRAMBLE_FX_CUES, BRAMBLE_SOUNDS, BRAMBLE_TRAP_CUES, BRAMBLE_WILD_CUES, brambleSound } from "../src/characters/bramble-sounds.ts";
-import { BRAMBLE_JAWS, BRAMBLE_THINGS, BRAMBLE_WILD, BRAMBLE_WILD_ANIMS, WILD_LEAP, WILD_REACH, wildLanding, wildStand } from "../src/characters/bramble-wild.ts";
+import { BRAMBLE_JAWS, BRAMBLE_WILD_ANIMS, WILD_LEAP, WILD_REACH, wildLanding, wildStand } from "../src/characters/bramble-wild.ts";
 import { ALL_CORNERS, combAnim, combCells, HONEY_COMB, HONEY_LUMP, HONEY_NET, netAnim } from "../src/characters/effects/bramble-trap.ts";
 import { HONEY_BORN, HONEY_FLY, HONEY_HIT, HONEY_LAND, HONEY_POP } from "../src/characters/effects/bramble.ts";
+import { BOSS_KITS } from "../src/characters/kits.ts";
+import { SELECT_FRAMING } from "../src/characters/boss-select.ts";
 import { frameKeys, type Character } from "../src/characters/sprite.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 
@@ -23,6 +29,28 @@ describe("Bramble's art", () => {
     expect(p.y + p.h).toBeLessThanOrEqual(BRAMBLE.h);
   });
 
+  it("shows his whole hat in his portrait and in his select tile, his nose and his collar too (Eric, Dec 28: never cut off)", () => {
+    // (The picture's foot is his chest: only its top and its sides hold him whole.)
+    const { x, y, w, h, anim, frame } = BOSS_KITS.Bramble!.portrait;
+    const f = BRAMBLE.anims[anim]!.frames[frame]!;
+    const box = (names: RegExp) => {
+      const [xs, ys]: [number[], number[]] = [[], []];
+      frameKeys(BRAMBLE, { ...f, layers: f.layers.filter((l) => names.test(l.part)) }).forEach((row, j) => row.forEach((k, i) => k && (xs.push(i), ys.push(j))));
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1] as const;
+    };
+    const head = box(/^(hat|pom|head|ear)/);
+    expect([head[0] >= x, head[1] >= y, head[2] <= x + w]).toEqual([true, true, true]);
+    // (The rows of him in the picture: none reaches past its sides.)
+    frameKeys(BRAMBLE, f).slice(y, y + h).forEach((row, j) => row.forEach((k, i) => k && expect(i >= x && i < x + w, `${i}, ${y + j}`).toBe(true)));
+    // The tile's shape: `span` across, as tall as wide, 2 px of line round it at its smallest (56 px), its left edge slanted by a fifth.
+    const { neck, span, at } = SELECT_FRAMING.bramble!;
+    const [left, top, line] = [neck[0] - span / 2, neck[1] - at * span, (2 / 56) * span];
+    const hat = box(/^(hat|pom)/);
+    expect(hat[1]).toBeGreaterThanOrEqual(top + line);
+    expect(hat[0]).toBeGreaterThanOrEqual(left + line + 0.2 * span);
+    expect(hat[2]).toBeLessThanOrEqual(left + span - line - 0.2 * span * ((hat[3] - top) / span));
+  });
+
   it("touches no edge of its frame, in colors its palette holds", () => {
     for (const ch of [...FIGURES, BRAMBLE_WILD, BRAMBLE_THINGS, ...HONEY, HONEY_HIT, HONEY_LUMP]) {
       for (const [name, a] of Object.entries(ch.anims))
@@ -37,8 +65,8 @@ describe("Bramble's art", () => {
   });
 
   it("keeps clear of his name in a phone's bar: beside it nothing reaches farther out than he does standing still", () => {
-    // The name is 104 px in and ends (with his level's bar) 87 px down; his foot is at (47, 141) and a pixel of his is 1.12 (measured at 360 and 390 wide).
-    const [far, down] = [(104 - 47) / 1.12, BRAMBLE.foot[1] - (141 - 87) / 1.12];
+    // The name is 107 px in and ends (with his level's bar) 87 px down; his foot is at (48, 141) and a pixel of his is 1.02 (measured at 360 and 390 wide).
+    const [far, down] = [(107 - 48) / 1.02, BRAMBLE.foot[1] - (141 - 87) / 1.02];
     for (const [name, a] of Object.entries(BRAMBLE.anims))
       a.frames.forEach((f, i) => {
         const reach = Math.max(0, ...frameKeys(BRAMBLE, f).slice(0, Math.floor(down)).map((r) => { const x = r.findIndex(Boolean); return x < 0 ? 0 : BRAMBLE.foot[0] - x; }));
@@ -79,18 +107,18 @@ describe("Bramble's art", () => {
 
   it("takes him wild and back: he has dropped from beside his name as he goes down on all fours, and his jaws are known on every frame of the bite", () => {
     expect(Object.keys(BRAMBLE_WILD.anims)).toEqual([...BRAMBLE_WILD_ANIMS]);
-    // (Standing he's 27 px behind his foot; on all fours far more.)
+    // (On his wheel he's 36 px behind his foot; on all fours far more.)
     const frames = BRAMBLE_WILD.anims.turn!.frames;
-    const down = frames.findIndex((f) => span(f).r > 30);
+    const down = frames.findIndex((f) => span(f).r > 40);
     expect(frames.slice(0, down).reduce((t, f) => t + f.ms, 0)).toBe(WILD_LEAP.to);
     for (const n of ["grab", "reach", "thrash", "devour"]) expect(BRAMBLE_JAWS[n]).toHaveLength(BRAMBLE_WILD.anims[n]!.frames.length);
   });
 
   /** Each page as measured: his foot beside his name, his size, the board's left edge, top and width, and what he may cover. */
   const PAGES = [
-    { home: { x: 47, y: 141 }, k: 1.12, board: [41, 153, 232], page: { left: 6, right: 314, top: 88, bottom: 399 } },
-    { home: { x: 47, y: 141 }, k: 1.12, board: [25, 153, 304], page: { left: 6, right: 354, top: 88, bottom: 471 } },
-    { home: { x: 47, y: 141 }, k: 1.12, board: [14, 153, 360], page: { left: 6, right: 384, top: 88, bottom: 527 } },
+    { home: { x: 48, y: 141 }, k: 1.02, board: [41, 153, 232], page: { left: 6, right: 314, top: 88, bottom: 399 } },
+    { home: { x: 48, y: 141 }, k: 1.02, board: [25, 153, 304], page: { left: 6, right: 354, top: 88, bottom: 471 } },
+    { home: { x: 48, y: 141 }, k: 1.02, board: [14, 153, 360], page: { left: 6, right: 384, top: 88, bottom: 527 } },
     { home: { x: 378, y: 662 }, k: 3, board: [532, 63, 600], page: { left: 190, right: 1536, top: 46, bottom: 677 } },
   ] as const;
 
@@ -118,25 +146,20 @@ describe("Bramble's art", () => {
           // His jaws are on the piece, or within half a square of its middle.
           const [jx, jy] = BRAMBLE_JAWS[s.bite]![2]!;
           const side = s.turned ? 1 : -1;
-          expect(Math.hypot(s.x + side * (jx - BRAMBLE_WILD.foot[0]) * k - at.x, s.y + (jy - BRAMBLE_WILD.foot[1]) * k - at.y), why).toBeLessThan(q / 2);
+          expect(Math.hypot(s.x + side * jx * k - at.x, s.y + jy * k - at.y), why).toBeLessThan(q / 2);
         }
-      // Down from beside his name in `turn`, and back up in `settle`, moved as `WILD_LEAP` says: never past the left edge, nor over his name (on a phone: 104 px in, 88 down).
-      const go = (name: string, x: (t: number) => number, y: (t: number) => number) => {
-        let t = 0;
-        for (const f of BRAMBLE_WILD.anims[name]!.frames) {
-          const keys = page.right < 400 ? frameKeys(BRAMBLE_WILD, { ...f, specks: [] }) : [];
-          for (const u of [t, t + f.ms - 1]) {
-            expect(x(u) - span(f).r * k, `${page.right}: ${name} at ${u}`).toBeGreaterThanOrEqual(page.left - 1);
-            keys.forEach((row, py) => { const px = row.findIndex(Boolean); if (px >= 0 && y(u) + (py + 1 - BRAMBLE_WILD.foot[1]) * k < 88) expect(x(u) + (BRAMBLE_WILD.foot[0] - px) * k, `${page.right}: ${name} over his name at ${u}`).toBeLessThanOrEqual(104); });
-          }
-          t += f.ms;
-        }
-      };
-      const part = (a: number, b: number, u: number) => a + (b - a) * Math.max(0, Math.min(1, u));
-      const ease = (u: number) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
-      const leap = (t: number) => (t - WILD_LEAP.from) / (WILD_LEAP.to - WILD_LEAP.from);
-      go("turn", (t) => part(home.x, land.x, leap(t)), (t) => part(home.y, land.y, ease(leap(t))));
-      go("settle", (t) => part(land.x, home.x, t / WILD_LEAP.back), (t) => part(land.y, home.y, ease(t / WILD_LEAP.back)));
+      // Down from beside his name in `turn`, and back up in `settle`, as the game draws him: never past the left edge, nor over his name (on a phone: 107 px in, 88 down).
+      const name: string[] = [];
+      for (let t = 0; t < HUNT.total; t = t === HUNT.run ? HUNT.settle : t + 10) {
+        const h = huntAt(t, home, { x: bx + w / 2, y: by + w / 2 }, k, page, false, k);
+        const a = BRAMBLE_WILD.anims[h.anim]!;
+        let left = Math.min(t - h.since, a.frames.reduce((n, f) => n + f.ms, 0) - 1);
+        const f = a.frames.find((f) => (left -= f.ms) < 0)!;
+        expect(h.x - span(f).r * h.k, `${page.right}: ${h.anim} at ${t}`).toBeGreaterThanOrEqual(page.left - 1);
+        if (page.right < 400)
+          frameKeys(BRAMBLE_WILD, { ...f, specks: [] }).forEach((row, py) => { const px = row.findIndex(Boolean); if (px >= 0 && h.y + (py + 1 - BRAMBLE_WILD.foot[1]) * h.k < 88 && h.x + (BRAMBLE_WILD.foot[0] - px) * h.k > 107) name.push(`${h.anim} ${t}`); });
+      }
+      expect(name, `${page.right}: over his name`).toEqual([]);
     }
   });
 

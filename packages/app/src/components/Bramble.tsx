@@ -7,11 +7,14 @@ import { dockSay } from "../dock-lines.ts";
 import { pieceWord, ultimate } from "../boss-words.ts";
 import { drawAhead } from "../characters/drawn.ts";
 import { pickLine } from "../characters/boss-beats.ts";
+import { ACROSS_CLASS } from "../tablet-across.ts";
 import { rejoinedAt } from "../characters/moo-state.ts";
 import { bossKit, type BossKit } from "../characters/kits.ts";
 import { BLOW_AT } from "../characters/bramble.ts";
+import { SIDE_REACH } from "../characters/side-size.ts";
 import { PIECE_OFF_AT, THINGS_BACK_AT, huntAt } from "../characters/bramble-hunt.ts";
-import { WILD_REACH, BRAMBLE_THINGS, BRAMBLE_WILD, type WildPage } from "../characters/bramble-wild.ts";
+import { WILD_REACH, type WildPage } from "../characters/bramble-wild.ts";
+import { BRAMBLE_THINGS, BRAMBLE_WILD } from "../characters/bramble-circus-wild.ts";
 import { HONEY_CELL } from "../characters/effects/bramble.ts";
 import { combAnim, netAnim } from "../characters/effects/bramble-trap.ts";
 import { EFFECTS } from "../characters/power-art.ts";
@@ -24,7 +27,7 @@ import {
   BLOW_WAIT_MS, BORN_MS, FLY_MS, HONEY_ON, HONEY_PIECE, HUNT, LEAVE_AT, TORN_MS,
   bubbleNow, combShown, firstSeen, honeyFill, noteBramble, resetBramble, type BrambleShow, type BubbleShow, type HoneyEnd,
 } from "../bramble-show.ts";
-import { BoardEffects, BossEffect, SpriteAnim, artSteps, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
+import { BoardEffects, BossEffect, SpriteAnim, artSteps, sliceEachFrame, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { drawnMirrored, figureBusy, figurePoint, playInPlace, stopInPlace } from "./BossCharacter.tsx";
 import { InPlace, PIECE_WORD, onComputer, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownProps } from "./PowerParts.tsx";
 import { useWake } from "./Tiger.tsx";
@@ -95,6 +98,8 @@ function boardBox(root: HTMLElement | null) {
 /** The bubble's frame (effects/bramble.ts): a square is HONEY_CELL of its pixels, the piece's foot at `foot`, its middle half a square up. */
 const FLY = EFFECTS.honeyFly.ch;
 const BUBBLE_W = FLY.w / HONEY_CELL / 8;
+/** From its middle to its frame's side (squares): its frame, room for its wobble and all, stays off the board. */
+const HALF = (FLY.w - FLY.foot[0]) / HONEY_CELL;
 const MIDDLE = { x: FLY.foot[0] / FLY.w, y: (FLY.foot[1] - HONEY_CELL / 2) / FLY.h };
 
 /** Where it bobs, and the ring it leaves: each its middle in board units, and its size beside him against a square's. */
@@ -108,11 +113,10 @@ const WILD_SQUARES = 3;
 const wildScale = (k: number, square: number) => Math.max(k, (square * WILD_SQUARES) / (WILD_REACH.nose + WILD_REACH.rump));
 /** The wild bear keeps this far in from the page's sides (px). */
 const EDGE = 6;
-/** His words on a computer stand a tail's length over his head (speech-place.ts): his height with his breath (sprite px) and that length (px). */
-const HEAD_UP = 85;
+/** His words on a computer stand a tail's length over his head (speech-place.ts), which is his hat's top as he stands there (SIDE_REACH): that length (px). */
 const WORDS_OVER = 16;
-/** His longest line's box there (px): three rows, or more where his room is narrower (`--side-room`) than `ROOMY`. */
-const wordsTall = (room: number) => (room < ROOMY ? 104 : 68);
+/** His longest line's box there (px): three rows, or more where his room is narrower (`--side-room`) than `ROOMY`, or on a sideways tablet, whose letters are larger. */
+const wordsTall = (room: number) => (room < ROOMY || document.documentElement.classList.contains(ACROSS_CLASS) ? 104 : 68);
 const ROOMY = 120;
 /** Where it bobs without his figure on screen: over the board's top left. */
 const NOWHERE: Beside = { at: { x: 0.1, y: -0.08 }, ring: { x: 0.1, y: -0.08 }, scale: 0.8 };
@@ -133,7 +137,7 @@ function besideHim(root: HTMLElement | null, kit: BossKit, name: string): Beside
     const left = (root!.closest(".board-row")?.querySelector(".eval-bar") ?? root!.closest(".board-wrap"))!.getBoundingClientRect().left;
     const feet = figurePoint(fig, kit.ch, kit.ch.foot[0], kit.ch.foot[1]);
     const room = parseFloat(getComputedStyle(fig).getPropertyValue("--side-room")) || 220;
-    at = { x: Math.min(ring.x, left - size * 0.7), y: Math.max(size, feet.y - HEAD_UP * k - WORDS_OVER - wordsTall(room) - size * 0.8) };
+    at = { x: Math.min(ring.x, left - size * HALF), y: Math.max(size, feet.y - SIDE_REACH[kit.ch.id]![1] * k - WORDS_OVER - wordsTall(room) - size * 0.8) };
   } else at = { x: ring.x + size * 0.75, y: Math.max(Math.min(ring.y, board.top - size * 0.72), wordsBottom() + size * 0.55) };
   const units = (p: Point): Point => ({ x: (p.x - board.left) / board.size, y: (p.y - board.top) / board.size });
   return { at: units(at), ring: units(ring), scale: (size * 8) / board.size };
@@ -247,7 +251,7 @@ function CombLayer({ boss, p, orientation, moments }: BoardLayerProps) {
     } else items.push({ square: c.square, name: "honeyComb", anim: combAnim(c.anim, corners), then: undefined, since: c.since });
   }
   const cells = p.bramble?.comb?.cells ?? null;
-  usePrewarmCatch(boss, cells, orientation);
+  usePrewarmCatch(boss, lay ? null : cells, orientation);
   useWake([spreadAt, ...(rec?.gone ?? []).flatMap((g) => [g.at, g.at + 700])]);
   if (!items.length && !cells) return null;
   return <BoardEffects items={items} orientation={orientation} class="bm-comb" />;
@@ -263,11 +267,21 @@ function drawnAhead(list: readonly Draw[], done?: () => void): () => void {
     if (d) stop = prewarmSprite(d[0], d[1].flatMap((a) => a.frames), undefined, () => next(i + 1));
     else done?.();
   };
-  const cancel = prewarmAnims(steps, () => next(0));
-  return () => (cancel(), stop());
+  // (A slice every frame, as the frames themselves: with prewarmAnims' pauses his parts took ten seconds on a slow phone, into the hunt. Dec 29.)
+  let i = 0;
+  stop = sliceEachFrame(() => {
+    const t0 = performance.now();
+    while (i < steps.length && performance.now() - t0 < 7) {
+      const step = steps[i++]!;
+      const more = typeof step === "function" ? step() : null;
+      if (more) steps.splice(i, 0, ...more);
+    }
+    if (i >= steps.length) (stop(), next(0));
+  });
+  return () => stop();
 }
 
-/** The wild bear, what he puts down and the honey round your piece are drawn: once a battle, from the comb's first turn. */
+/** The wild bear, what he puts down and the honey round your piece are drawn: once a battle, from your first turn with the comb down. */
 let wildDrawn: Promise<void> | null = null;
 /** (Nothing stops it: his screen is mounted again at each turn, and a quick move left him to be drawn during the hunt. Dec 28.) */
 function drawWild(): Promise<void> {
@@ -279,11 +293,10 @@ function drawWild(): Promise<void> {
   return wildDrawn;
 }
 
-/** The catch drawn while the comb lies there: him first, then the net for each cell a move of yours can land on. */
+/** The catch drawn while the comb lies there and you think, never as it's laid: him first, then the net for each cell a move of yours can land on. */
 function usePrewarmCatch(boss: BossView, cells: readonly string[] | null, orientation: Orientation): void {
   const fen = boss.board.fen;
   const lies = !!cells?.length;
-  useEffect(() => void (lies && !reducedMotion() && drawWild()), [lies]);
   const key = lies && sideToMove(fen) === boss.crowdSide ? `${fen}|${orientation}` : "";
   useEffect(() => {
     if (!key || reducedMotion()) return;

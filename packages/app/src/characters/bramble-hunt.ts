@@ -4,7 +4,8 @@
  */
 import { BRAMBLE_BEATS } from "@chessroyale/chess";
 import { HUNT, TORN_MS } from "../bramble-show.ts";
-import { BRAMBLE_JAWS, BRAMBLE_WILD, WILD_LEAP, wildLanding, wildStand, type WildPage } from "./bramble-wild.ts";
+import { BRAMBLE_WILD } from "./bramble-circus-wild.ts";
+import { BRAMBLE_JAWS, WILD_LEAP, wildLanding, wildStand, type WildPage } from "./bramble-wild.ts";
 
 const B = BRAMBLE_BEATS;
 const msOf = (anim: string) => BRAMBLE_WILD.anims[anim]!.frames.reduce((t, f) => t + f.ms, 0);
@@ -16,6 +17,9 @@ const EATEN_AT = 330 + 455 + 90;
 export const PIECE_OFF_AT = HUNT.bite + TAKE_AT;
 /** When he has his jar and wand again: the frame he takes them up. */
 export const THINGS_BACK_AT = HUNT.settle + 860;
+
+/** How long he takes to grow, once down on the board. */
+const GROW_MS = 120;
 
 type Point = { x: number; y: number };
 export interface HuntShow {
@@ -42,8 +46,8 @@ const ease = (u: number) => {
 /**
  * The hunt at `t` ms: from his foot beside his name (`home`) to the piece whose middle is at `at`, his art at `small` px a pixel, on `page`
  * (wildLanding, wildStand: whole on the page, never over his name). `still` (reduced motion): two stills, wild where he comes down and
- * with the piece in his jaws, then himself. `k`: his scale on the board, when it's bigger than the scale he stands at (`small`): he grows in his leap
- * down and shrinks in his leap back.
+ * with the piece in his jaws, then himself. `k`: his scale on the board, when it's bigger than the scale he stands at (`small`): he grows once he's
+ * down, clear of the words, and shrinks before he's back up.
  */
 export function huntAt(t: number, home: Point, at: Point, small: number, page: WildPage, still = false, k = small): HuntShow {
   const land = wildLanding(home, k, page);
@@ -54,18 +58,18 @@ export function huntAt(t: number, home: Point, at: Point, small: number, page: W
     for (let end = frames[0]!.ms; t - since >= end && i < frames.length - 1; ) end += frames[++i]!.ms;
     const [jx, jy, tilt] = BRAMBLE_JAWS[anim]![i]!;
     const way = stand.turned ? 1 : -1;
-    return { x: stand.x + way * (jx - BRAMBLE_WILD.foot[0]) * k, y: stand.y + (jy - BRAMBLE_WILD.foot[1]) * k, tilt: way * tilt };
+    return { x: stand.x + way * jx * k, y: stand.y + jy * k, tilt: way * tilt };
   };
   if (still) {
     if (t < HUNT.bite) return { ...land, left: false, anim: "stillChange", since: 0, prey: null, k };
     const [jx, jy, tilt] = BRAMBLE_JAWS.grab![2]!;
     const way = stand.turned ? 1 : -1;
-    const prey = t >= PIECE_OFF_AT && t < HUNT.calm ? { x: stand.x + way * (jx - BRAMBLE_WILD.foot[0]) * k, y: stand.y + (jy - BRAMBLE_WILD.foot[1]) * k, tilt: way * tilt, torn: null } : null;
+    const prey = t >= PIECE_OFF_AT && t < HUNT.calm ? { x: stand.x + way * jx * k, y: stand.y + jy * k, tilt: way * tilt, torn: null } : null;
     return { x: stand.x, y: stand.y, left: stand.turned, anim: "stillBite", since: HUNT.bite, prey, k, ...(t >= HUNT.calm ? { himself: true as const } : {}) };
   }
   if (t < HUNT.run) {
     const u = (t - WILD_LEAP.from) / (WILD_LEAP.to - WILD_LEAP.from);
-    return { x: part(home.x, land.x, u), y: part(home.y, land.y, ease(u)), left: false, anim: "turn", since: 0, prey: null, k: part(small, k, u) };
+    return { x: part(home.x, land.x, u), y: part(home.y, land.y, ease(u)), left: false, anim: "turn", since: 0, prey: null, k: part(small, k, (t - WILD_LEAP.to) / GROW_MS) };
   }
   if (t < HUNT.bite) {
     const u = ease((t - HUNT.run) / B.run);
@@ -89,8 +93,9 @@ export function huntAt(t: number, home: Point, at: Point, small: number, page: W
     const u = ease((t - HUNT.back) / B.back);
     return { x: part(stand.x, land.x, u), y: part(stand.y, land.y, u), left: stand.x > land.x + 1, anim: "lope", since: HUNT.back, prey: null, k };
   }
+  // (Himself again in size before he's up beside his name, for the same reason.)
   const u = (t - HUNT.settle) / WILD_LEAP.back;
-  return { x: part(land.x, home.x, u), y: part(land.y, home.y, ease(u)), left: false, anim: "settle", since: HUNT.settle, prey: null, k: part(k, small, u) };
+  return { x: part(land.x, home.x, u), y: part(land.y, home.y, ease((u - 0.35) / 0.65)), left: false, anim: "settle", since: HUNT.settle, prey: null, k: part(k, small, u / 0.4) };
 }
 
 /** The hunt's own lengths against his art's (a test keeps them the same). */

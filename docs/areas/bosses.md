@@ -1548,10 +1548,14 @@ Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-1
 ### Bramble on screen (Dec 28, admins first)
 
 `components/Bramble.tsx`, its clock in `bramble-show.ts` and his hunt's places in `characters/bramble-hunt.ts` (pure): the bubble and the comb are board layers on the page's own clock, the comb and
-the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them); the wild bear is drawn ahead from the comb's first turn (`drawWild`). The comb's canvas lies under the pieces and every square's marks (z-index 1).
+the catch play while he thinks (`turnMoments`; `bossTurnHoldMs` waits for them); the wild bear is drawn ahead from your first turn with the comb down, a slice a frame (`drawWild`; jobs drawing ahead share one slice a frame, `sliceEachFrame`, Dec 29). The comb's canvas lies under the pieces and every square's marks (z-index 1).
 **His honey meter** (Eric, Dec 28; [2026-12-28-bramble-honey-meter.md](../decisions/2026-12-28-bramble-honey-meter.md)): under the rage meter
 and its size, in the color of his honey (`HoneyMeter`, `honeyFill`): a minute to his next bubble, empty again as he dips his wand, full while one that's due can't come yet.
 His song is `bramble` in themes.json. His home, crate, token and ride: docs/areas/town-square.md, "Bramble's Honey Tree". Left to do: the Battle Tower, the God King's drawings. [Decision](../decisions/2026-12-27-bramble-wired.md).
+
+**The circus** (Eric, Dec 28; [2026-12-28-bramble-circus.md](../decisions/2026-12-28-bramble-circus.md)): `characters/bramble-circus.ts` dresses the plain bear's poses (`bramble.ts`) with his party
+hat, collar and unicycle; he rides beside the board and is on foot on it. On a phone he rises over his bar (`barOver` in kits.ts) and the match's title starts level with his name (`.hud-past`); on a computer no frame of his reaches over the board (`SIDE_FEEL.offBoard`).
+**Every frame of his has to stay whole and cover no words**: `e2e/bramble-whole.spec.ts` checks each painted pixel on the real pages at 9 sizes. `?scene=boss-win&boss=bramble&draw` is a draw's end page; `?scene=tower-floor&boss=a,b&lost` a floor of any bosses.
 
 ### Adding a boss
 

@@ -95,6 +95,11 @@ export function EndHeadline({ title, en, line, lineEn = line, tone, plain = fals
 
 /** The lineup's box (px): its size, its row's height with your pawn, what the gap and your pawn add to its width (end-screen.css), the two behind lifted off its floor, the front one's middle (of two: a little right). Set inline. */
 const LINEUP = { w: 220, h: 104, row: 108, you: 92, backLift: 14, front: 0.5, frontOfTwo: 0.58 };
+/** The two behind, left and right. (Bramble stands on the left and is drawn over the front one, so nobody covers any of him; on the right Wrangler's rope did. Eric, Dec 28.) */
+const behind = (names: readonly string[]): readonly string[] => {
+  const two = names.slice(1, 3);
+  return two[1] && bossKit(two[1])?.barOver ? [two[1], two[0]!] : two;
+};
 const overOf = (result: EndTone) => (result === "win" ? "crowd" : result === "loss" ? "boss" : "draw");
 
 type Box = { top: number; bottom: number; left: number; right: number };
@@ -107,7 +112,9 @@ function lineupFigure(name: string, result: EndTone, box: { w: number; h: number
   const kit = bossKit(name);
   if (!kit) return null;
   const idleName = kit.anims.idle ?? "idle";
-  const idle = drawnBox(name, kit.ch, idleName);
+  const drawn = drawnBox(name, kit.ch, idleName);
+  // (Bramble: his hat rises over his place as it does over his bar, so he's as big as he was beside the others; `lineupRoom` keeps its room. Dec 28.)
+  const idle = { ...drawn, top: drawn.top + (kit.barOver ?? 0) };
   const all = drawnBox(name, kit.ch, [...new Set([idleName, ...resultFigures(kit, overOf(result))])]);
   const scale = Math.min(FX.bossMaxScale, box.w / (idle.right - idle.left), box.h / (idle.bottom - idle.top));
   return { kit, idle, all, scale, mirror: placeFacing(kit, kit.ch, "results").mirror };
@@ -118,7 +125,8 @@ function lineupFigure(name: string, result: EndTone, box: { w: number; h: number
  * rose 37 px into the XP line, Don Dough's reached 39 px right onto your pawn). Each figure stands where his idle puts him; only the room grows.
  */
 export function lineupRoom(names: readonly string[], result: EndTone): Box {
-  const [front, ...back] = names;
+  const front = names[0];
+  const back = behind(names);
   const room = { top: 0, bottom: 0, left: 0, right: 0 };
   const take = (f: ReturnType<typeof lineupFigure>, x: (w: number) => number, floor: number) => {
     if (!f) return;
@@ -134,7 +142,7 @@ export function lineupRoom(names: readonly string[], result: EndTone): Box {
   };
   const at = names.length === 2 ? LINEUP.frontOfTwo : LINEUP.front;
   if (front) take(lineupFigure(front, result, FX.frontBoss), (w) => at * LINEUP.w - w / 2, 0);
-  back.slice(0, 2).forEach((n, i) => take(lineupFigure(n, result, FX.backBoss), (w) => (i === 0 ? 0 : LINEUP.w - w), LINEUP.backLift));
+  back.forEach((n, i) => take(lineupFigure(n, result, FX.backBoss), (w) => (i === 0 ? 0 : LINEUP.w - w), LINEUP.backLift));
   for (const k of ["top", "bottom", "left", "right"] as const) room[k] = Math.ceil(room[k]);
   return room;
 }
@@ -167,7 +175,8 @@ function Figure({ name, result, box }: { name: string; result: EndTone; box: { w
  * reach past it (`lineupRoom`): its margins (under it, the row's padding, so its feet stay on your pawn's), so your pawn stands clear.
  */
 export function BossLineup({ names, result, room = lineupRoom(names, result) }: { names: readonly string[]; result: EndTone; room?: Box }) {
-  const [front, ...back] = names;
+  const front = names[0];
+  const back = behind(names);
   const at = names.length === 2 ? LINEUP.frontOfTwo : LINEUP.front;
   return (
     <div
@@ -176,8 +185,8 @@ export function BossLineup({ names, result, room = lineupRoom(names, result) }: 
       data-testid="es-lineup"
       style={{ width: `${LINEUP.w}px`, height: `${LINEUP.h}px`, margin: `${room.top}px ${room.right}px 0 ${room.left}px` }}
     >
-      {back.slice(0, 2).map((n, i) => (
-        <span key={n} class={`es-back es-back-${i}`} style={{ bottom: `${LINEUP.backLift}px` }}>
+      {back.map((n, i) => (
+        <span key={n} class={`es-back es-back-${i}`} style={{ bottom: `${LINEUP.backLift}px`, zIndex: bossKit(n)?.barOver ? 3 : undefined }}>
           <Figure name={n} result={result} box={FX.backBoss} />
         </span>
       ))}

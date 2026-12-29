@@ -518,4 +518,16 @@ describe("the large map's and the chips' faces (Nov 27: Chandy's hand-set box ha
       expect(bx >= 0 && by >= 0 && bx + bs <= ch.w && by + bs <= ch.h, `${id}'s box inside its frame`).toBe(true);
     }
   });
+
+  it("Bramble's whole hat, pom-pom and head are inside the round badge (Eric, Dec 28: never cut off)", async () => {
+    const { BOSS_ART, BOSS_FACE } = await import("../src/town/render.ts");
+    const { frameKeys } = await import("../src/characters/sprite.ts");
+    const [x, y, s] = BOSS_FACE.bramble;
+    const f = BOSS_ART.bramble.anims.idle!.frames[0]!;
+    const drawn = frameKeys(BOSS_ART.bramble, { ...f, layers: f.layers.filter((l) => /^(hat|pom|head|ear)/.test(l.part)) });
+    let far = 0;
+    drawn.forEach((row, j) => row.forEach((k, i) => k && (far = Math.max(far, Math.hypot(i + 0.5 - x - s / 2, j + 0.5 - y - s / 2)))));
+    expect(far).toBeGreaterThan(0);
+    expect(far).toBeLessThan(s / 2);
+  });
 });

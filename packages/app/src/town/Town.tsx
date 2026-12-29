@@ -3057,7 +3057,8 @@ function startTown(
     }
     cardEl.style.visibility = "";
     const left = Math.max(8, Math.min(r.W - cardW - 8, A.x - cardW / 2));
-    const top = Math.max(8, Math.min(r.H - cardH - 8, A.y - cardH - 14));
+    // (A boss's card gives up its 8 px at the view's top before its tail comes down on his head: Bramble's hat, a 900 x 700 window.)
+    const top = Math.max(card.kind === "boss" ? 0 : 8, Math.min(r.H - cardH - 8, A.y - cardH - 14));
     // (Written only when it has moved: a card over someone standing still writes nothing, and a change to `--ax`, which every
     // part of the card inherits, would make the browser work out the card's styles again every frame.)
     if (!(Math.abs(left - cardX) < 0.05 && Math.abs(top - cardY) < 0.05)) {

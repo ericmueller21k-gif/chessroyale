@@ -464,6 +464,8 @@ function BossEndScene({ end, stand, dungeon, finisher }: { end: BossEnd; stand?:
     const lastStand = stand ? { atMove: 1, move: "f2f3", loss: 2, bar: 1, charges: 0, fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", bestMove: "e2e4", before: 0.62, after: 0.2, reply: "e7e5" } : undefined;
     const boss = { ...bossAtEnd(settings, players), raid, ...(lastStand ? { lastStand } : {}) };
     const won = end !== "loss";
+    // (`&draw` in the address: his page after a draw.)
+    const draw = new URLSearchParams(location.search).has("draw");
     const standings = Array.from({ length: players }, (_, i) =>
       standing({ id: i === 0 ? "you" : `p${i}`, name: i === 0 ? youName() : CROWD_NAMES[i % CROWD_NAMES.length]!, placement: raid ? [3, 1, 2][i] ?? i + 1 : 1, isYou: i === 0, isBot: i > 0, rating: raid ? 1700 - i * 60 : 1640, look: i === 0 ? (youLook() ?? undefined) : undefined }),
     );
@@ -477,7 +479,7 @@ function BossEndScene({ end, stand, dungeon, finisher }: { end: BossEnd; stand?:
         boss,
         // (`&chat` in the address: an online raid's, whose page has the chat too, Dec 22, and why it didn't count, Dec 24.)
         ...(raid && new URLSearchParams(location.search).has("chat") ? { chat: sceneChat(), serverPaced: true, ranked: false } : {}),
-        phase: { kind: "results", placement, winner: raid ? CROWD_NAMES[1]! : youName(), youWon: won, bossResult: won ? "crowd" : "boss" },
+        phase: { kind: "results", placement, winner: raid ? CROWD_NAMES[1]! : youName(), youWon: won && !draw, bossResult: draw ? "draw" : won ? "crowd" : "boss" },
       },
       standings,
     );
@@ -488,13 +490,15 @@ function BossEndScene({ end, stand, dungeon, finisher }: { end: BossEnd; stand?:
   return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeTo={dungeon ? "dungeon" : undefined} />;
 }
 
-/** A Battle Tower floor won (or lost: `won`), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
+/** The floor's bosses the address asks for (`&boss=tiger,bramble`, the first in front), or `usual`. */
+const bossesAsked = (usual: readonly string[]): readonly string[] => new URLSearchParams(location.search).get("boss")?.split(",") ?? usual;
+/** A Battle Tower floor won (or lost: `won`, `&lost` in the address), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
  *  server's (no request: `settle` answers at once). `out`: the climb's last life spent on floor 22 (Dec 20: its summary), a new best
  *  with `newBest`. */
-function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false }: { ids?: readonly string[]; won?: boolean; out?: boolean; newBest?: boolean }) {
+function TowerScene({ ids = bossesAsked(["clown"]), won = !new URLSearchParams(location.search).has("lost"), out = false, newBest = false }: { ids?: readonly string[]; won?: boolean; out?: boolean; newBest?: boolean }) {
   const [match] = useState(() => {
     const n = out ? 22 : 4;
-    const settings = bossSettings(ids[0]!, { towerFloor: n, ...(ids.length > 1 ? { bossIds: ids } : {}) });
+    const settings = bossSettings(ids[0]!, { towerFloor: n, ...(ids.length > 1 ? { bossIds: ids } : {}), ...(new URLSearchParams(location.search).has("boss") ? { bossHidden: true } : {}) });
     const boss = bossAtEnd(settings, 1);
     // (A long climb's floors won: the summary's portraits, the last 9 and the rest counted.)
     const long = ["gingerbread", "grex", "clown", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio"];

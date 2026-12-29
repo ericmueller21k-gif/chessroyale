@@ -42,6 +42,8 @@ export const SIDE_FEEL = {
    */
   // (The Stranger, Nov 27: his crossed swords reach 101 wide at rest, past the 87 the rest fit: left out the same way.)
   overMenu: ["chandy", "stranger"] as readonly string[],
+  /** Bosses who never reach over the board, in any frame (Eric, Dec 28, Bramble: "don't want him getting cut off ever anywhere", and he covers nothing). */
+  offBoard: ["bramble"] as readonly string[],
   /** The God King and your pawn: the bosses' size over 2, at most this (15% under Nov 4's 2), the same in every fight. */
   kingMax: 1.7,
   /** The share of the room right of the board they fill at most (Nov 7: 15% smaller than they were, "so then the king fits"). */
@@ -82,8 +84,8 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   timber: [38, 84, 46, 4],
   dash: [39, 95, 28, 4],
   zebra: [33, 96, 51, 2],
-  // (Bramble: his wand out toward the board. The honey his jar spills as he's beaten lies over it: OVER_BOARD.)
-  bramble: [50, 95, 28, 3],
+  // (Bramble: his wand out toward the board. He stays off it in every frame, his jar spilled as he's beaten too: SIDE_FEEL.offBoard.)
+  bramble: [50, 132, 37, 3],
   recluse: [30, 135, 30, 2],
   // (Chandy at rest: his frames with the rifle held level, aiming and firing, lie over the board: OVER_BOARD.)
   chandy: [57, 117, 43, 3],
@@ -127,7 +129,7 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
   timber: [44, 47],
   dash: [39, 64],
   zebra: [33, 58],
-  bramble: [73, 35],
+  bramble: [50, 37],
   recluse: [31, 30],
   chandy: [57, 98],
   birdie: [37, 36],
@@ -143,10 +145,9 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
 
 /**
  * Animations whose drawing lies over the board on a computer, left out of a boss's SIDE_REACH (his room is his rest's): Chandy's level
- * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself; Santa's pose at the reins (Dec 18), drawn only in his sleigh on the board; Bramble's jar spilled as he's beaten (Dec 28). Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
- * whole in the window.
+ * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself; Santa's pose at the reins (Dec 18), drawn only in his sleigh on the board.
  */
-export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/, santa: /^drive$/, bramble: /^defeat$/ };
+export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/, santa: /^drive$/ };
 /** Scenes a boss plays only on the board, never in the phone's bar, so they don't size or place his bar (test/bar-fit.ts): the Stranger's Soul Blade (Dec 14); Santa's pose at the reins, drawn only in his sleigh (Dec 18). */
 export const BOARD_SCENES: Readonly<Record<string, RegExp>> = { stranger: /^soul[A-Z]\w*$/, santa: /^drive$/ };
 /** The God King's the same (characters/god-king.ts: his frame 108 × 104, his feet at 64, 99), measured by the same test. */
@@ -214,7 +215,10 @@ export function sideSizes(r: SideRoom, feel: typeof SIDE_FEEL = SIDE_FEEL, boss 
   // His swing toward the board (`bossSwing`) over it by `over` at most too: his far side then over the menu where his room is short.)
   const lean = feel.lean.includes(boss);
   const most = r.boardLeft + over - ((r.bossSwing ?? 0) / r.s) * s;
-  const bossRight = lean ? most : Math.min(most, Math.max(r.boardLeft - feel.gap, r.leftLimit + feel.margin + (lc + rc) * s));
+  // (One who keeps off the board: the gap there, or, where his room is short, half of what it leaves on each side of him.)
+  const spare = r.boardLeft - r.leftLimit - (lc + rc) * s;
+  const off = r.boardLeft - Math.max(((r.bossSwing ?? 0) / r.s) * s, spare < feel.gap + feel.margin ? Math.max(0, spare / 2) : feel.gap);
+  const bossRight = feel.offBoard.includes(boss) ? off : lean ? most : Math.min(most, Math.max(r.boardLeft - feel.gap, r.leftLimit + feel.margin + (lc + rc) * s));
   const bossMid = r.bossFixed ? null : r1(bossRight - rc * s);
   if (!r.right) return { s, k: 1, bossMid, firstMid: null };
   // Right of the board: your pawn and the God King the one size over 2, filling at most `kingFill` of their room.

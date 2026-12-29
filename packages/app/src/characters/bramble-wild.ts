@@ -9,14 +9,15 @@
  * pictures shown under reduced motion. What he bites is drawn by the board, under him: `BRAMBLE_JAWS` says where his mouth is.
  * On all fours he's too long to stay beside his name in a phone's bar: `wildLanding` is where he comes down (`WILD_LEAP`: when), and
  * `wildStand` where he stands to bite on any square, his whole outline always on the page and clear of the words.
- * `BRAMBLE_THINGS` is his jar with the wand standing in it, on the ground at his place while he's away.
+ * `BEAR_THINGS` is his jar with the wand standing in it, on the ground at his place while he's away. This is the bear himself: the game
+ * draws him with his hat and collar on (bramble-circus-wild.ts).
  */
 import { boxOf, furry, limb, round, smooth, type Painter, type Pt } from "./bramble-paint.ts";
-import { BRAMBLE, BRAMBLE_PALETTE, BRAMBLE_PARTS, GROUND, NECK, OX, OY, bearLayers, drops as dropsAt, dust as dustAt, ear, ease, head, id, part, spin, thingsLayers, unit, type BearPose, type Eyes } from "./bramble.ts";
+import { BEAR, BRAMBLE_PALETTE, BRAMBLE_PARTS, GROUND, NECK, OX, OY, bearLayers, drops as dropsAt, dust as dustAt, ear, ease, head, id, part, spin, thingsLayers, unit, type BearPose, type Eyes } from "./bramble.ts";
 import { lazyAnim, lazyTable, onUse, type Anim, type Character, type Frame, type Layer, type Speck } from "./sprite.ts";
 
 /** How much farther right than in his own frame he's drawn: on all fours he's longer. */
-const MORE = 26;
+export const MORE = 26;
 const W = OX + MORE + 120;
 const H = OY + GROUND + 6;
 
@@ -48,7 +49,7 @@ const PIVOT: Pt = [62, 52];
 /** His shoulder, his hip and where his neck leaves his chest. */
 const SHOULDER: Pt = [40, 50];
 const HIP: Pt = [84, 52];
-const NAPE: Pt = [30, 42];
+export const NAPE: Pt = [30, 42];
 const CALM = onUse(() => furry([[33, 31], [43, 27], [54, 29], [65, 33], [77, 32], [88, 36], [95, 45], [96, 57], [90, 66], [78, 68], [64, 69], [50, 70], [38, 68], [28, 60], [25, 49], [27, 38]], 3.6, 1.7));
 const WILD = onUse(() => furry([[31, 24], [43, 17], [55, 22], [65, 31], [77, 31], [88, 35], [95, 45], [96, 57], [90, 66], [78, 66], [64, 67], [50, 71], [36, 71], [23, 62], [20, 47], [23, 33]], 4.4, 3));
 /** The fur standing up along his back: each spike's foot, and its tip. */
@@ -145,6 +146,12 @@ const mouthOf = (q: Required<WildPose>): Pt => {
   return [x + n[0] - NAPE[0] + q.head[0] + q.dx, y + n[1] - NAPE[1] + q.head[1] - q.up];
 };
 
+/** How each drawing of him here is posed (for what he wears): `up`, on his hind legs, or his head and neck on all fours. */
+export type WildAt = { up: BearPose } | { head: Pt; tilt: number; pitch: number; neck: Pt; wild: boolean };
+const drawnAt = new WeakMap<readonly Layer[], WildAt>();
+export const wildAt = (layers: readonly Layer[]): WildAt | undefined => drawnAt.get(layers);
+const note = (layers: Layer[], at: WildAt): Layer[] => { drawnAt.set(layers, at); return layers; };
+
 /** The layers of him on all fours, back to front. */
 export function wildLayers(pose: WildPose = {}): Layer[] {
   const q = { ...REST, ...pose };
@@ -171,17 +178,20 @@ export function wildLayers(pose: WildPose = {}): Layer[] {
   }));
   layers.push(leg4(false, true, hip, step(q.nearH), is), leg4(true, true, sh, step(q.nearF), is));
   const [dx, dy] = [nape[0] - NAPE[0] + q.head[0], nape[1] - NAPE[1] + q.head[1]];
+  const nx = MORE + Math.round(q.dx);
+  let at: WildAt = { head: [dx + nx, dy], tilt, pitch, neck: [nape[0] - NAPE[0] + nx, nape[1] - NAPE[1]], wild: true };
   if (is) layers.push(wildHead(tilt, jaw, Math.round(q.drool), dx, dy));
   else {
     // (His own head, low in front of him.)
     const [hx, hy] = [dx + NAPE[0] - NECK[0] + 1, dy + NAPE[1] - NECK[1] + 4];
     const eyes = q.eyes === "blank" ? "open" : q.eyes;
+    at = { ...at, head: [hx + nx, hy], wild: false };
     layers.push(ear(false, tilt, 0, hx, hy), head(tilt, jaw, 0, eyes, "smile", hx, hy), ear(true, tilt, 0, hx, hy));
   }
-  return layers.map((l) => ({ ...l, x: l.x + MORE + Math.round(q.dx) }));
+  return note(layers.map((l) => ({ ...l, x: l.x + nx })), at);
 }
 /** Him on his hind legs, as his own pose, in this frame. */
-const standing = (pose: BearPose): Layer[] => bearLayers({ string: 0, dropped: true, ...pose }).map((l) => ({ ...l, x: l.x + MORE }));
+const standing = (pose: BearPose): Layer[] => note(bearLayers({ dropped: true, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), { up: { dropped: true, ...pose } });
 
 const moved = (s: readonly Speck[], dx = 0): Speck[] => s.map(([x, y, k]): Speck => [x + MORE + dx, y, k]).filter(([x, y]) => x > 1 && y > 1 && x < W - 2 && y < H - 2);
 const dust = (n: number, i: number, dx = 0) => moved(dustAt(n)(i), dx);
@@ -265,20 +275,20 @@ const BITES: Readonly<Record<"grab" | "reach" | "thrash" | "devour", readonly Bi
 const bite = (name: keyof typeof BITES): Anim =>
   lazyAnim(() => ({ loop: false, frames: BITES[name].map(({ ms, pose, more }): Frame => ({ ms, layers: wildLayers(pose), ...more?.(mouthOf({ ...REST, ...pose })) })) }));
 type Jaws = readonly [x: number, y: number, tilt: number];
-/** Where the middle of his mouth is on each frame of the bite, frame px: what he has in it goes there, under him, turned with his head. */
+/** Where the middle of his mouth is on each frame of the bite, art px from his foot: what he has in it goes there, under him, turned with his head. */
 export const BRAMBLE_JAWS = lazyTable((): Record<string, readonly Jaws[]> =>
-  Object.fromEntries(Object.entries(BITES).map(([name, list]) => [name, list.map(({ pose }): Jaws => { const [x, y] = mouthOf({ ...REST, ...pose }); return [Math.round(OX + MORE + x), Math.round(OY + y), pose.tilt ?? 0]; })])),
+  Object.fromEntries(Object.entries(BITES).map(([name, list]) => [name, list.map(({ pose }): Jaws => { const [x, y] = mouthOf({ ...REST, ...pose }); return [Math.round(x) - 52, Math.round(y) - GROUND, pose.tilt ?? 0]; })])),
 );
 
 /** How far his outline goes from his foot on all fours, art px: past his nose, past his rump, up and down (the test measures every frame). */
-export const WILD_REACH = { nose: 70, rump: 58, up: 91, down: 4 } as const;
+export const WILD_REACH = { nose: 70, rump: 58, up: 98, down: 4 } as const;
 /** What he may cover, in the page's px: the page's sides, the lowest words over the board and the highest under it. */
 export interface WildPage { left: number; right: number; top: number; bottom: number }
 
 /** Where he comes down from beside his name (`home`: his foot there), and where he goes back to it from: on the page, under the words. */
 export const wildLanding = (home: { x: number; y: number }, k: number, page: WildPage): { x: number; y: number } => ({
   x: Math.max(home.x, page.left + (WILD_REACH.rump + 1) * k),
-  y: Math.max(home.y, page.top + WILD_REACH.up * k),
+  y: Math.max(Math.min(home.y, page.bottom - WILD_REACH.down * k), page.top + WILD_REACH.up * k),
 });
 
 /**
@@ -289,7 +299,7 @@ export const wildLanding = (home: { x: number; y: number }, k: number, page: Wil
  */
 export function wildStand(at: { x: number; y: number }, k: number, page: WildPage): { x: number; y: number; turned: boolean; bite: "grab" | "reach" } {
   const { nose, rump, up, down } = WILD_REACH;
-  const from = (bite: "grab" | "reach") => { const [x, y] = BRAMBLE_JAWS[bite]![2]!; return { along: (OX + MORE + 52 - x) * k, high: (OY + GROUND - y) * k }; };
+  const from = (bite: "grab" | "reach") => { const [x, y] = BRAMBLE_JAWS[bite]![2]!; return { along: -x * k, high: -y * k }; };
   const bite = at.y + from("grab").high - up * k < page.top ? "reach" : "grab";
   const { along, high } = from(bite);
   const turned = at.x - along - rump * k < page.left;
@@ -314,7 +324,7 @@ const settle = lazyAnim((): Anim => {
   const f = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: standing(pose), ...more });
   /** The wand's paw up at his mouth. */
   const PAW: BearPose = { wand: [2, -8], jar: [6, 2], tilt: -6 };
-  const held = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: bearLayers({ string: 0, drip: 2, film: false, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), ...more });
+  const held = (ms: number, pose: BearPose, more: Partial<Frame> = {}): Frame => ({ ms, layers: note(bearLayers({ film: false, ...pose }).map((l) => ({ ...l, x: l.x + MORE })), { up: { film: false, ...pose } }), ...more });
   return {
     loop: false,
     frames: [
@@ -336,7 +346,8 @@ const settle = lazyAnim((): Anim => {
 const one = (pose: WildPose): Anim => lazyAnim(() => ({ loop: false, frames: [{ ms: 600, layers: wildLayers(pose) }] }));
 
 export const BRAMBLE_WILD_ANIMS = ["stand", "turn", "charge", "grab", "reach", "thrash", "devour", "calm", "lope", "settle", "stillChange", "stillBite"] as const;
-export const BRAMBLE_WILD: Character = {
+/** The wild bear without his hat and collar: the game draws bramble-circus-wild.ts's. */
+export const BEAR_WILD: Character = {
   id: "bramble-wild",
   boss: true,
   name: "Bramble",
@@ -354,9 +365,9 @@ export const BRAMBLE_WILD: Character = {
   },
 };
 
-/** His things at his place, in his own frame's place (`BRAMBLE`): `put` once as he lets go of them, `stand` till he takes them back. */
-export const BRAMBLE_THINGS: Character = {
-  ...BRAMBLE,
+/** His things at his place, in his own frame's place (`BEAR`): `put` once as he lets go of them, `stand` till he takes them back. */
+export const BEAR_THINGS: Character = {
+  ...BEAR,
   id: "bramble-things",
   anims: {
     put: lazyAnim(() => ({ loop: false, frames: [[9, 0], [3, 0], [0, 2], [2, 1], [0, 1]].map(([up, slosh], i): Frame => ({ ms: 60, layers: thingsLayers(up!, slosh!), ...(i === 2 ? { cue: "put" } : {}) })) })),

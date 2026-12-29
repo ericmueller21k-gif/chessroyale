@@ -19,7 +19,7 @@ import { DASH_FIGURE as DASH } from "./dash-figure.ts";
 import { BOSS_ZEBRA as ZEBRA } from "./zebra.ts";
 import { CHANDY } from "./chandy.ts";
 import { BIRDIE_FIGURE as BIRDIE } from "./birdie-figure.ts";
-import { BRAMBLE } from "./bramble.ts";
+import { BRAMBLE } from "./bramble-circus.ts";
 import { PIG } from "./pig.ts";
 import { RECLUSE } from "./recluse.ts";
 import type { Character } from "./sprite.ts";

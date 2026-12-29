@@ -73,12 +73,14 @@ export { BOSS_ART };
  * figure keeps room round it (on the right only: none).
  */
 const PORTRAIT_AT: Partial<Record<TownBossId, readonly [dx: number, dy: number]>> = { timber: [TIMBER_ROOM.left, TIMBER_ROOM.top], birdie: [YOUNG_DX, YOUNG_DY] };
+/** Room round a portrait whose corner matters in the round chip (px of its art): Bramble's pom-pom, never cut (Eric, Dec 28). */
+const FACE_ROOM: Partial<Record<TownBossId, number>> = { bramble: 4 };
 function portraitFace(h: Home & { id: TownBossId }): readonly [x: number, y: number, size: number] {
   const p = portraitOf(BOSS_ROSTER.find((b) => b.id === h.id)!.kit)!;
   const ch = BOSS_ART[h.id];
   const [dx, dy] = PORTRAIT_AT[h.id] ?? [0, 0];
   const [fx, fy, fw, fh] = p.face;
-  const size = Math.min(ch.w, ch.h, Math.max(fw, fh));
+  const size = Math.min(ch.w, ch.h, Math.max(fw, fh) + (FACE_ROOM[h.id] ?? 0));
   const at = (mid: number, len: number) => Math.max(0, Math.min(len - size, Math.round(mid - size / 2)));
   return [at(fx + fw / 2 - dx, ch.w), at(fy + fh / 2 - dy, ch.h), size];
 }
