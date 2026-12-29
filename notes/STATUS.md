@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, 09:29Z: the Sumo Wrestler and the T-Rex are joined in #1886** (my branch, cd945ce2; full-e2e). Pictures looked at, both fine. Reviewer session_01JuCWRrpyw64S8mAsQfH4fY running (brief review-sumo-trex.md). Merge when green and reviewed: Eric asked for both live overnight without waiting for him, 10% each. T-Rex helper session_01JuCWRs919eyBd1KwwHKRMK still sends his last report.
+
 **Dec 29, ~07:30Z. Eric tested Bramble: "Seems fine for now."** Then: two more champions overnight, live with no mockups to him (`notes/briefs/eric-dec29-sumo-trex.md`):
 the Sumo Wrestler (`claude/champion-sumo`) and the T-Rex (`claude/champion-t-rex`), briefs `champion-build-dec29.md`, `champion-sumo.md`, `champion-t-rex.md`.
 Ten champions, 10% each (the Snowman stays out). The director checks the looks, one independent review, then merge and tell him in the morning. Both helper places are taken: Sumo session_01JuCWRtsQM9hqMXn9ZMspsU, T-Rex session_01JuCWRs919eyBd1KwwHKRMK.
