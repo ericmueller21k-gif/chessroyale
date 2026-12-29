@@ -78,6 +78,35 @@ test("a win: he drops in, the boss falls on his third hit, and nothing on the pa
   expect(all.at(-1)!.boss).not.toBe(stood);
 });
 
+test("what flies off his hits is never drawn over your name under it (Dec 29: the Baboon's, Reina's and Turtle's crossed it)", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("hunchess.tutorial.dismissed", "1");
+    const w = window as unknown as { __under: { drawn: number; seen: number }[] };
+    w.__under = [];
+    const frame = () => {
+      const hits = document.querySelector<SVGElement>(".finisher > svg:last-child");
+      const name = document.querySelector(".es-level")?.parentElement?.getBoundingClientRect();
+      const parts = hits && name ? [...hits.querySelectorAll("rect, path")].map((e) => e.getBoundingClientRect()).filter((r) => r.height) : [];
+      if (parts.length) {
+        const layer = document.querySelector<HTMLElement>(".finisher")!;
+        const box = layer.getBoundingClientRect();
+        const cut = /100% - ([\d.]+)px/.exec(hits!.style.clipPath);
+        const end = cut ? box.top + (Number(cut[1]) * box.width) / layer.offsetWidth : Infinity;
+        const low = Math.max(...parts.map((r) => r.bottom));
+        w.__under.push({ drawn: low - name!.top, seen: Math.min(low, end) - name!.top });
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await page.goto("/?scene=boss-win&finisher&champion=baboon");
+  await expect(layer(page)).toBeAttached({ timeout: 30_000 });
+  await expect(layer(page)).toHaveCount(0, { timeout: 20_000 });
+  const under = await page.evaluate(() => (window as unknown as { __under: { drawn: number; seen: number }[] }).__under);
+  expect(Math.max(...under.map((u) => u.drawn)), "his hits do reach that far down, so the check means something").toBeGreaterThan(5);
+  expect(Math.max(...under.map((u) => u.seen)), "and end above the name").toBeLessThanOrEqual(0);
+});
+
 test("a loss: he helps your pawn up, hits nothing, and nothing on the page moves", async ({ page }) => {
   await watch(page);
   await page.goto("/?scene=boss-loss&finisher");

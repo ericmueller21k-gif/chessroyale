@@ -134,7 +134,7 @@ export const T_REX_LINES: ChampionLines = {
   stronger: [
     "Big deal. I was born big.",
     "Bigger? Good. Easier to stomp.",
-    "It's growing. My arms never did.",
+    "It got stronger. My arms never did.",
     "I'm still the tallest one here.",
     "Oh, come on! No fair growing!",
     "Fine. I'll roar a little louder.",
@@ -143,7 +143,7 @@ export const T_REX_LINES: ChampionLines = {
     "Ha! My hide is thicker than that.",
     "Was that it? I was yawning.",
     "I've had scarier sneezes.",
-    "Missed us! Roar!",
+    "Still here! Roar!",
     "Not a scratch on my airplane!",
     "That tickled. Do it again.",
   ],

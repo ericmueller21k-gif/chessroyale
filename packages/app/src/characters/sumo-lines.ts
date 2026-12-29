@@ -20,7 +20,7 @@ export const SUMO_LINES: ChampionLines = {
     "Hold the center. That's the whole secret.",
     "I've been pushed by better bosses than this one.",
     "Breathe. I'm not going anywhere.",
-    "I practiced one push ten thousand times. Watch.",
+    "I practiced one push all winter long. Watch this.",
     "Take your time to think. Then push with everything.",
     "I've stomped twice. It has begun.",
     "Watch your queen. Keep her well inside the ring.",

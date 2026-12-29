@@ -147,6 +147,8 @@ export function Finisher(props: FinisherProps) {
         // (His own hits, as on a battle's board, at the middle of the boss.)
         const tip = { x: at.x + (GOD_KING_BOX.x + c.tip.raised[0] * GOD_KING_BOX.size - fx) * s, y: at.foot + (GOD_KING_BOX.y + c.tip.raised[1] * GOD_KING_BOX.size - fy) * s };
         const mid = { x: at.bossX, y: at.foot - body * k * 0.52 };
+        // (Nothing of them is drawn under the ground: the player's name is right there.)
+        hits.current!.style.clipPath = `inset(-100vh -100vw calc(100% - ${at.foot}px))`;
         render(
           <>
             {plan.hits.map((h, i) => {
