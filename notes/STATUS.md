@@ -16,6 +16,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29 ~18:25Z. Where screen fitting would start** (measured, not built; Eric asked, no answer yet): a computer window stays as today at width 1315 to 1920, height 661 to 1080,
+  shape 1.5 to 2.3; or width 900 to 1023, height 640 to 860. Anything else is fitted. 1366x650 misses by 11 px (Settings runs off the side menu in a battle, today too): in the real
+  build tighten the menu at the laptop size itself, so the limit can be 650. 1280 wide misses only for the shop's 4 crates a row: fitted at 0.87 to 0.94. Past the point by
+  resizing: fitted at the next load. Helper waits for my word.
+
 - **Dec 29 ~18:20Z. Sizes proof done** (session_01JuCWRsqB7giXoVxEkmpWap, `claude/fit-real-sizes` 8d57ac3c, pictures `stills/fit-real-sizes` e30ca114): the game in a same-origin
   frame of exactly a real size, scaled with CSS `zoom` (a transform where that fails); no layout rule changes; Chromium only so far, try a real Mac and iPad. Sheets for 3440x1440
   and 1100x900 sent to Eric. My plan if he says yes: ordinary browser windows near a real size stay as today ("past a certain point, it's just supposed to scale"), the frame
