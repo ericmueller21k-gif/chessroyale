@@ -1,5 +1,6 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, TUTORIAL_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
+import { pageLocation } from "./fit/page.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { devicePawnColor, searchPuzzlesHidden, setDevicePawnColor } from "./prefs.ts";
@@ -1619,7 +1620,7 @@ export async function deleteLockerItems(items: string[]): Promise<void> {
  */
 export const signInWithGoogle = (next = location.pathname) => {
   void sendUnsentResult();
-  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+  pageLocation().href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
 };
 
 /** Online play needs signing in (once sign-in is set up). */
