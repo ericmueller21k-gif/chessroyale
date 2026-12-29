@@ -490,7 +490,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     device cookie, as separate browsers; the look, pawn color and a free icon, is given when an account is made, and its seeded
     items are put on then, once). A schedule keeps about `--target-online` on, in waves; each online resident sits on home (the
     live line every 5 s, so it's on the online count), queues for 1 v 1 (`/api/1v1/play` with its ticket; a gate lets residents in a
-    few at a time so one is often alone in line and a person who queues meets them within seconds), votes, plays moves drawn from
+    few at a time so one is often in line; the server lets one take a person's game only after that person's first minute, matchmaking.md), votes, plays moves drawn from
     Maia at its own rating after a clock-aware think (`RESIDENTS.duel.noIncrement` on Rapid 10+0), now and then offers or takes a draw, resigns lost games, says quick-chat
     presets, and goes back home. Its behavior (normal, slow, leaver, AFK, chatty, rage-quit; 2% of games drop the socket and come
     back) goes through ranked's leaving rules for real. One Maia process for all of them; no Stockfish (1 v 1 has no judging).

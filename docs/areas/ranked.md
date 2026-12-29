@@ -85,9 +85,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   `RANKED_1V1.newAccounts`; [the decision](../decisions/2026-12-02-rank-protection.md); numbers `reports/rank-protection.md`): an account
   with fewer than `games` (10) rated games is new (the ticket carries `games`, read by `duelEntrant`; a ticket without it is
   established, and so is a resident's; a pooled ticket keeps its games). Two new accounts meet within the range plus `widen` (300); a new account and an established player meet only when
-  neither has anyone of their own kind in range and the longer wait is `crossAfterMs` (20 s) or more. A resident takes a pooled new
-  account after `crossAfterMs` too, whatever else the resident could do (queue.ts `residentTakes`, core pairUp's `anyKind`): the pooled
-  meet nobody else, so the usual test would strand them in a busy queue, and no wait would be a tell (#1139's delta 2 review). Two accounts on one browser never meet (fair play's device
+  neither has anyone of their own kind in range and the longer wait is `crossAfterMs` (20 s) or more. A resident takes a person's
+  game only as matchmaking.md says (`residentMayJoin`; Eric, Dec 29), and a pooled new
+  account's whatever else the resident could do (queue.ts `residentTakes`, core pairUp's `anyKind`), as the pooled meet nobody else. Two accounts on one browser never meet (fair play's device
   cookie, hashed, on the ticket); it's a cookie the browser sends, so another browser, a private window or cleared cookies get past it
   (Dec 3: the page said "one device"). A ticket is only made with its player: one being seated (its game opening) is
   still known, so its ask waits for the game; a game that couldn't be opened (`create` answered no, or the call threw)
