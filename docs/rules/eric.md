@@ -81,6 +81,15 @@ removed (old → new) and says whether any of them guards a rule here.
   - **Bramble (Eric, Dec 28):** "don't want him getting cut off ever anywhere". The one exception to every boss being as tall as his bar (Nov 12): on a
     phone, in his own battles, he rises over it. Guards: `e2e/bramble-whole.spec.ts`, `packages/app/test/boss-bar-same.test.ts`. [Decision](../decisions/2026-12-28-bramble-circus.md).
 
+- **Only the real sizes are built; every other window or screen is fitted to one of them (Eric, Nov 25, Dec 2, 13 and 29, a standing
+  rule).** "We're only supposed to have ... maybe like 8 or so actual screens that we're building that ... get real checks. And other than
+  that, if they're like, weird ratios, then they're automatically fitted to one of those other ratios." "It saves us every time having to
+  build a bunch of different things and break things."
+  - The real sizes are the key sizes below. Another size shows one of them, the whole page scaled as one piece, with blank space where the
+    shape differs: a wide monitor keeps a height that works and gets blank space at its sides; an iPad gets a smaller real screen.
+  - Never design, build or fix a layout for a size in between. Something wrong at an odd window size is fixed by fitting it to a real one.
+  - Today: a sideways tablet is the laptop's screen with bars above and below (`tablet-across.ts`). Computer windows between the key sizes
+    still rearrange themselves; fitting them is planned work (`docs/decisions/2026-12-29-only-real-sizes.md`), with its guard test.
 - **Every screen change is looked at in every key size, and the idea holds in all of them (Eric, Dec 4, a standing rule).**
   "For any UI change, it has to go through every single thing we've discussed. The tablet, the phone sizes, the desktop sizes ...
   They all have to be observed based on what I'm saying, and then what like the approved fix looks like roughly ... you got to like

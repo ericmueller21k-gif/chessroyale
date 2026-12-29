@@ -1,4 +1,4 @@
-import { CAPACITY, RANKED_1V1, pairUp } from "@chessroyale/core";
+import { CAPACITY, RANKED_1V1, RESIDENTS, pairUp } from "@chessroyale/core";
 
 /**
  * The matchmaker's queue, as pure logic (the Durable Object in matchmaker.ts does the calls). See DECISIONS.md,
@@ -58,7 +58,7 @@ export const PAIR_BY_RATING: MatchRules = {
       // (A delayed ticket's wait counts from when its delay ends, Dec 3: the ranked audit's section 2. Counted from its first press, it
       // left its 2 to 5 minutes at the widest range, and the penalty landed on whoever met it.)
       .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: Math.max(t.at, Number(t.info?.notBefore) || 0), pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
-    return pairUp(entries, now, RANKED_1V1, poolMayMeet, residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
+    return pairUp(entries, now, RANKED_1V1, (a, b) => poolMayMeet(a, b) && residentMayJoin(a, b, now), residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
   },
 };
 
@@ -73,13 +73,21 @@ const ticketGames = (g: unknown): number | undefined => (typeof g === "number" &
 /**
  * HunChess AntiCheat's silent pool in ranked 1 v 1 (Eric, Dec 2): a pooled player (the ticket's `pool`, set by the server from the account
  * on every ask, never the browser) meets only another pooled player or a resident (`resident`), with no wait of its own: a resident in
- * range takes a pooled ticket as it would anyone's (pairUp: the longest-waiting first, the closest rating; a pooled new account after
- * `crossAfterMs`, as an honest one meets an established player: residentTakes), and two pooled players in line meet as any two players
+ * range takes a pooled ticket as it would anyone's (residentMayJoin, then pairUp: the longest-waiting first, the closest rating; a new
+ * account's `crossAfterMs` is over by then: residentTakes), and two pooled players in line meet as any two players
  * do. Any wait of the pool's own would be slower than an honest player's, a tell (the #1139 delta review's D3). Everyone else meets
  * everyone else, residents included.
  */
 export function poolMayMeet(a: { pool: boolean; resident: boolean }, b: { pool: boolean; resident: boolean }): boolean {
   return a.pool === b.pool || (a.pool ? b.resident : a.resident);
+}
+
+/**
+ * People first (Eric, Dec 29: "it should be a 1-minute idle until a bot"): a resident may take a person's game only once that person has
+ * waited RESIDENTS.duel.joinAfterMs, the same for everyone. Two people, or two residents, may meet at once.
+ */
+export function residentMayJoin(a: { resident: boolean; at: number }, b: { resident: boolean; at: number }, now: number): boolean {
+  return a.resident === b.resident || now - (a.resident ? b : a).at >= RESIDENTS.duel.joinAfterMs;
 }
 
 /**

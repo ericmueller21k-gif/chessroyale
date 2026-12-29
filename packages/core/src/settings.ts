@@ -9401,7 +9401,7 @@ export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7,
  *   dropping and coming back.
  * - `duel`: ranked 1 v 1. `zones`: the shares of Bullet, Blitz and Rapid as a resident's favorite (a slow resident's is Rapid).
  *   `queue`: how residents enter the queue (at most `maxWaiting` of them unpaired at once, each `gapSeconds` apart), so one is
- *   often alone in line and a person who queues meets them within seconds. `bands`: the line's rating bands (each number starts the
+ *   often in line when a person's `joinAfterMs` is over. `bands`: the line's rating bands (each number starts the
  *   next): the gate lets in a resident of a band nobody in line holds first, so a player at any rating finds one near (Dec 2). Think times, resigning and draws: see each field.
  * - `beatSeconds`: the heartbeat to the server; `summaryMinutes`: the log's summary; `homePollMs` / `gamePollMs`: the live line
  *   (/api/live) on home and during a game, as the app polls it (FRONT_DOOR.livePollMs, the 30 s heartbeat).
@@ -9442,6 +9442,11 @@ export const RESIDENTS = {
   duel: {
     zones: { bullet: 25, blitz: 50, rapid: 25 },
     queue: { maxWaiting: 5, gapSeconds: [2, 25] as readonly [number, number], bands: [1400, 1900, 2300, 2600] as readonly number[] },
+    /**
+     * A person waits this long (ms) for another person before a resident may take their game (Eric, Dec 29: "a 1-minute idle until a bot");
+     * two people, or two residents, meet as ever. The server's rule (queue.ts residentMayJoin), whatever the residents' program does.
+     */
+    joinAfterMs: 60_000,
     /**
      * A resident's vote comes this long after the vote opens (ms): as a person's, so the other player sees its pawn move (Nov 25: the
      * vote now closes a beat after both have picked, RANKED_1V1.voteBothPickedMs). The app's bot game picks the same way.
