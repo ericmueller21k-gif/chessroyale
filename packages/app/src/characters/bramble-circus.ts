@@ -52,21 +52,34 @@ export function frill(i: number, turn: number, flap: number, sway: number, dx: n
       const h = f.up - (f.droop - flap) * u * u + f.wave * u * Math.cos(f.n * t + sway + i * 1.6);
       return [0, 1, 2].map((k) => d * (Math.cos(t) * U[k]! + Math.sin(t) * V[k]!) + h * N[k]!) as unknown as V3;
     };
-    const deep = new Map<number, number>();
-    for (let t = 0; t < Math.PI * 2; t += 0.006)
+    // (The nearest point at each pixel first, in plain numbers, then only those are shaded: a tilt of it is painted in a millisecond.)
+    const deep = new Float64Array(box[2] * box[3]).fill(-1e9);
+    const [atT, atU] = [new Float64Array(deep.length), new Float64Array(deep.length)];
+    for (let t = 0; t < Math.PI * 2; t += 0.012) {
+      const [ct, st, crest] = [Math.cos(t), Math.sin(t), Math.cos(f.n * t + sway + i * 1.6)];
+      const [ax, ay, az] = [ct * U[0] + st * V[0], ct * U[1] + st * V[1], ct * U[2] + st * V[2]];
       for (let u = 0; u <= 1; u += 0.04) {
-        const q = place(t, u);
-        const [x, y] = [Math.floor(COLLAR_AT[0] + q[0]), Math.floor(COLLAR_AT[1] + q[1])];
-        const o = y * 200 + x;
-        if ((deep.get(o) ?? -1e9) >= q[2]) continue;
-        deep.set(o, q[2]);
-        const [a1, a2] = [place(t + 0.02, u), place(t, u + 0.05)];
-        let n = unit3(cross([a1[0] - q[0], a1[1] - q[1], a1[2] - q[2]], [a2[0] - q[0], a2[1] - q[1], a2[2] - q[2]]));
-        if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
-        const crest = Math.cos(f.n * t + sway + i * 1.6);
-        const v = 0.24 + 0.42 * dot3(n, LIGHT) + 0.3 * crest + 0.14 * u;
-        p.dot(x, y, u > 0.94 && crest > -0.5 ? "J" : pick("DEHJ", v));
+        const d = f.inner + (f.r - f.inner) * u;
+        const h = f.up - (f.droop - flap) * u * u + f.wave * u * crest;
+        const z = d * az + h * N[2];
+        const [x, y] = [Math.floor(COLLAR_AT[0] + d * ax + h * N[0]) - box[0], Math.floor(COLLAR_AT[1] + d * ay + h * N[1]) - box[1]];
+        const o = y * box[2] + x;
+        if (x < 0 || x >= box[2] || y < 0 || y >= box[3] || deep[o]! >= z) continue;
+        deep[o] = z;
+        atT[o] = t;
+        atU[o] = u;
       }
+    }
+    for (let o = 0; o < deep.length; o++) {
+      if (deep[o] === -1e9) continue;
+      const [t, u] = [atT[o]!, atU[o]!];
+      const [q, a1, a2] = [place(t, u), place(t + 0.02, u), place(t, u + 0.05)];
+      let n = unit3(cross([a1[0] - q[0], a1[1] - q[1], a1[2] - q[2]], [a2[0] - q[0], a2[1] - q[1], a2[2] - q[2]]));
+      if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+      const crest = Math.cos(f.n * t + sway + i * 1.6);
+      const v = 0.24 + 0.42 * dot3(n, LIGHT) + 0.3 * crest + 0.14 * u;
+      p.dot(box[0] + (o % box[2]), box[1] + Math.floor(o / box[2]), u > 0.94 && crest > -0.5 ? "J" : pick("DEHJ", v));
+    }
   }, dx, dy);
 }
 

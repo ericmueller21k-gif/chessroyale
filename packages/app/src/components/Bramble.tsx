@@ -25,7 +25,7 @@ import {
   BLOW_WAIT_MS, BORN_MS, FLY_MS, HONEY_ON, HONEY_PIECE, HUNT, LEAVE_AT, TORN_MS,
   bubbleNow, combShown, firstSeen, honeyFill, noteBramble, resetBramble, type BrambleShow, type BubbleShow, type HoneyEnd,
 } from "../bramble-show.ts";
-import { BoardEffects, BossEffect, SpriteAnim, artSteps, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
+import { BoardEffects, BossEffect, SpriteAnim, artSteps, sliceEachFrame, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { drawnMirrored, figureBusy, figurePoint, playInPlace, stopInPlace } from "./BossCharacter.tsx";
 import { InPlace, PIECE_WORD, onComputer, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownProps } from "./PowerParts.tsx";
 import { useWake } from "./Tiger.tsx";
@@ -248,7 +248,7 @@ function CombLayer({ boss, p, orientation, moments }: BoardLayerProps) {
     } else items.push({ square: c.square, name: "honeyComb", anim: combAnim(c.anim, corners), then: undefined, since: c.since });
   }
   const cells = p.bramble?.comb?.cells ?? null;
-  usePrewarmCatch(boss, cells, orientation);
+  usePrewarmCatch(boss, lay ? null : cells, orientation);
   useWake([spreadAt, ...(rec?.gone ?? []).flatMap((g) => [g.at, g.at + 700])]);
   if (!items.length && !cells) return null;
   return <BoardEffects items={items} orientation={orientation} class="bm-comb" />;
@@ -264,11 +264,21 @@ function drawnAhead(list: readonly Draw[], done?: () => void): () => void {
     if (d) stop = prewarmSprite(d[0], d[1].flatMap((a) => a.frames), undefined, () => next(i + 1));
     else done?.();
   };
-  const cancel = prewarmAnims(steps, () => next(0));
-  return () => (cancel(), stop());
+  // (A slice every frame, as the frames themselves: with prewarmAnims' pauses his parts took ten seconds on a slow phone, into the hunt. Dec 29.)
+  let i = 0;
+  stop = sliceEachFrame(() => {
+    const t0 = performance.now();
+    while (i < steps.length && performance.now() - t0 < 7) {
+      const step = steps[i++]!;
+      const more = typeof step === "function" ? step() : null;
+      if (more) steps.splice(i, 0, ...more);
+    }
+    if (i >= steps.length) (stop(), next(0));
+  });
+  return () => stop();
 }
 
-/** The wild bear, what he puts down and the honey round your piece are drawn: once a battle, from the comb's first turn. */
+/** The wild bear, what he puts down and the honey round your piece are drawn: once a battle, from your first turn with the comb down. */
 let wildDrawn: Promise<void> | null = null;
 /** (Nothing stops it: his screen is mounted again at each turn, and a quick move left him to be drawn during the hunt. Dec 28.) */
 function drawWild(): Promise<void> {
@@ -280,11 +290,10 @@ function drawWild(): Promise<void> {
   return wildDrawn;
 }
 
-/** The catch drawn while the comb lies there: him first, then the net for each cell a move of yours can land on. */
+/** The catch drawn while the comb lies there and you think, never as it's laid: him first, then the net for each cell a move of yours can land on. */
 function usePrewarmCatch(boss: BossView, cells: readonly string[] | null, orientation: Orientation): void {
   const fen = boss.board.fen;
   const lies = !!cells?.length;
-  useEffect(() => void (lies && !reducedMotion() && drawWild()), [lies]);
   const key = lies && sideToMove(fen) === boss.crowdSide ? `${fen}|${orientation}` : "";
   useEffect(() => {
     if (!key || reducedMotion()) return;
