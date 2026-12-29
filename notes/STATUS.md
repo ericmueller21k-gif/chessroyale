@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 29, ~06:35Z.** Main 7ebb2d91 (#1884, tower tests `playTo`, on top of Bramble): full run CLEAN, 2,297 passed, 0/0. The run before (1e8c8f77, Bramble):
+2,296 passed, 1 retry, not his: `town-controls.spec.ts:265` "a run steers", the page got to the finger's press late; fix = **#1885** (tests only), checks going.
+Still unread: `tutorial-kit.spec.ts:630` "duel: its card" (once, on #1883).
+Waiting on Eric: his Bramble playtest, German/Russian screenshots, his setup page, the "Meet in the middle" question (asked 4 times, don't nag).
+
+
 **Dec 29, ~05:22Z.** **Bramble's circus look is LIVE** (#1883 merged as 1e8c8f77, admins only); told Eric he can fight him, and asked: strength, song
 volume, choppiness. On the way: his waiting honey bubble's frame lay ~10 px over the board on computers (fixed: over his words, off the board);
 the town card check went from 8 tests to 2 (GitHub draws a 1920 x 1080 town too slowly).
