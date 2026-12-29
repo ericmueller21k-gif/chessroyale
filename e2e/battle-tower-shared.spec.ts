@@ -38,6 +38,20 @@ async function still(page: Page, name: string) {
 /** playQuiet's options for a move of yours here: the first of these quiet openers the bosses' powers allow (runner), else a quiet one. */
 const A_MOVE = { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"], timeout: false } as const;
 /**
+ * Your move played and the bosses' answered: your turn again with `n` moves made. A blunder the champion saves you from (once a floor, after
+ * your first five moves) is taken back and counts for nothing, so another is played (Dec 29: Na4, a test's sixth move, taken back, and the
+ * wait for a sixth ran out).
+ */
+async function playTo(page: Page, n: number) {
+  const now = () => page.evaluate(() => ({ moves: (window as any).match?.boss?.crowdMoves ?? null, back: !!(window as any).match?.boss?.barred }));
+  await playQuiet(page, A_MOVE);
+  let at = await now();
+  await expect.poll(async () => (await phase(page)) === "play" && ((at = await now()).moves === n || (at.back && at.moves === n - 1)), { timeout: 90_000 }).toBe(true);
+  if (at.moves === n) return;
+  await playQuiet(page, A_MOVE);
+  await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
+}
+/**
  * Into the tower's lobby from the street (its card's Go in). `fromHome`: from home, as a player comes (Eric's phone, Dec 9): home loads
  * the match's chunk a moment after it shows, so its stylesheets go in before the town's (the order the menu's icons broke in); then Chess
  * Town. (Its code in, `<html data-match-chunk>`, its stylesheets with it: not a file's name, which the build picks. Dec 11: the same
@@ -345,8 +359,7 @@ test("a shared floor of Babur and Wrangler (Eric, Nov 20): Babur's pump in his p
   const pig = () => page.evaluate(() => (window as any).match.boss.side.bosses.find((b: any) => b.id === "pig").powers);
   let balloon = "";
   for (let n = 1; n <= 4 && !balloon; n++) {
-    await playQuiet(page, A_MOVE);
-    await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
+    await playTo(page, n);
     balloon = (await pump.getAttribute("data-balloon")) ?? "";
     const p = await pig();
     expect(p.ultAt).toBeNull();
@@ -380,8 +393,7 @@ test("a floor of three (Eric, Nov 22: \"they only ult once each at most\"): Big 
   // Your moves until his Bounce has come and is over (it lasts its own turn), then one more: his meter empty, dimmed, never filling.
   let after = 0;
   for (let n = 1; n <= 8 && after < 2; n++) {
-    await playQuiet(page, A_MOVE);
-    await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
+    await playTo(page, n);
     const p = await big();
     expect(p.ults).toBeLessThanOrEqual(1);
     if (p.ults !== 1 || p.ultAt !== null) continue;
@@ -453,8 +465,7 @@ test("a floor of Alfil and Big Boy (Eric, Dec 10: \"elephant ulted and didnt eve
   const fronts: string[] = [];
   let spots: number[] | null = null;
   for (let n = 1; n <= 8 && !(await alfil()).ults; n++) {
-    await playQuiet(page, A_MOVE);
-    await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
+    await playTo(page, n);
     if (!desk) continue;
     // Two (Eric, Dec 10): the boss to move front and on the right, full size; the other behind him on the left, smaller; the same two
     // places every turn, the two trading them; the front one's body no further over the board than a lone boss's `over` (0.05 of it).
@@ -551,8 +562,7 @@ test("a shared floor of Puddles and Babur (Eric, Nov 20: one boss adds pieces, t
   const powers = () => page.evaluate(() => Object.fromEntries((window as any).match.boss.side.bosses.map((b: any) => [b.id, { noAdd: !!b.powers.noAdd, placed: b.powers.balloons?.placed ?? 0 }])));
   // (Two of your moves: Babur's turn comes and goes with nothing on his pump.)
   for (let n = 1; n <= 2; n++) {
-    await playQuiet(page, A_MOVE);
-    await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
+    await playTo(page, n);
     await off();
   }
   expect(await powers()).toEqual({ gardener: { noAdd: false, placed: 0 }, tiger: { noAdd: true, placed: 0 } });
