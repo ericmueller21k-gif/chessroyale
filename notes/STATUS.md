@@ -3,21 +3,23 @@
 **New entries go right under "Newest first" below.** Older than Dec 26: `STATUS-archive.md` (search it, don't read it whole). When this file
 passes about 400 lines, move everything older than a week to the top of the archive.
 
-## Where things stand (Dec 28, 06:15Z)
+## Where things stand (Dec 29, 16:00Z)
 
-- **Main** bbc67e9c (Bramble's house, smaller first download). Green after one re-run; `town-tags.spec.ts:86` had failed, a known test fault whose fix waits for Eric's yes.
-- **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide boss columns (waits for his tick).
-- **No PR:** `claude/languages-in` (five languages; needs the new texts translated; PR text `pr-body-languages-in.md`).
-- **Waiting on Eric:** his setup page "Opening HunChess: your steps" (claude.ai/artifact/EL6rZyiYdgDowGyNcRct2F, doc 6bf18ad1-2cca-49b1-9272-c1632bae828c, read at
-  rev 36): ten "Tick for yes" items and "Try these". What each yes starts, by session or patch: his font session_01JuCWRugVYLwajbCi37cV6K; held
-  items on rides session_01JuCWRvrrf52wieQG6zF3vz; map names session_01JuCWRtv1MdFXphBqG55r5w; ban screen code `briefs/ban-screen-code.patch.md`; wide columns
-  #1679; champion's save session_01JuCWRvSHoGo7nhdAWUgQQY; guard tests session_01JuCWRsBTUxJ7Smdi7VUfAx and languages session_01JuCWRtnGXsfP9u5UEav24e; bots in
-  ranked, the tower's stalemate rule and the free Epic skin are settings.
+- **Main** 31328171 (ban screen code, #1892), live; its full run is going.
+- **Open PRs:** #1893 bots after a minute + the size rule (b63d33f6, full run; delta reviewer session_01JuCWRuiSs95vcgU1ghxApf); #1894 held items on rides
+  (982b2cf8, full run); #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
+- **Helper running:** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`). Next slot: `briefs/town-map-names.md`, then the opening's private fixes,
+  then the sizes proof.
+- **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Now on step 2: public paths on the hunchess.com Access app.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
 
 ## Newest first
 
+- **Dec 29 ~16:00Z.** Eric (153): bank account, Stripe activation and live webhook are NOT done (page and ERIC-SETUP corrected); wants one step at a time. His Applications list
+  shows three apps: Stripe webhook, bc-kb (not ours), hunchess.com; the public pages' app was never made. Told him: hunchess.com app → Edit → Destinations → Manage
+  public paths → /terms /privacy /refunds /prices /contact /assets/* /fonts/* → Apply → Save. When he says saved: check those from here with no headers (200), and that / and
+  /api/status still answer 302. Then step 3: Stripe activation. Sent him Bramble's and Santa's songs. #1893's delta review: no blocker, small fixes in b63d33f6.
 - **Dec 29 ~15:45Z. Eric's answers (messages 150, 151):** practice bots STAY for the opening, but join a person's 1 v 1 only after a minute → #1893
   (full lane; reviewer session_01JuCWRuiSs95vcgU1ghxApf). NO to the champion's save stepping in more often and NO to the stalemate replay: one save a
   game and chess's own rules stay; never raise either again. Wide columns out (#1679 parked). **Only the 8 real screen sizes are built; every other
