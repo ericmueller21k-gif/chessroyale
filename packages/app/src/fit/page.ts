@@ -1,7 +1,7 @@
 import { fitSize, type Fit } from "./fit-size.ts";
 
 /**
- * A proof (Dec 29), off for everyone: `?fit=1` on the dev server puts the game in a frame of exactly a real size (fit-size.ts), scaled as
+ * A proof (Dec 29), off for everyone: `?fit=1` on the dev server (or a build made with VITE_FIT=1) puts the game in a frame of exactly a real size (fit-size.ts), scaled as
  * one piece in the middle of the window, blank around it. Inside the frame every media query, `vw`, `innerWidth` and tap reads the real
  * size, so no layout knows. Not on a phone. start.ts asks this before the game loads.
  *
@@ -18,7 +18,7 @@ const BLANK = { light: "#f4f2ee", dark: "#14161b" };
 export const inFrame = (): boolean => window !== window.top && window.frameElement?.id === ID;
 
 function asked(): string | null {
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV && import.meta.env.VITE_FIT !== "1") return null;
   const q = new URLSearchParams(location.search).get("fit");
   if (q !== null) sessionStorage.setItem(KEY, q);
   return sessionStorage.getItem(KEY);
