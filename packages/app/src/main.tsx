@@ -178,7 +178,9 @@ async function openApp() {
   if ((window as { hcLoadFailed?: boolean }).hcLoadFailed) return;
   const asked = new URLSearchParams(location.search);
   // (The language first, so the first screen is already in it: the pick, else the browser's; a `?lang=` frame's at once, not kept.)
-  await loadLang(matchLang(asked.get("lang")) ?? chosenLang());
+  // (With the page's letters, so no screen shows the device's own first; Russian's too. A font that won't load leaves the device's.)
+  const lang = matchLang(asked.get("lang")) ?? chosenLang();
+  await Promise.all([loadLang(lang), document.fonts?.load('16px "Archivo Game"', lang === "ru" ? "Aя" : "A").catch(() => [])]);
   void loadServerWords();
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
