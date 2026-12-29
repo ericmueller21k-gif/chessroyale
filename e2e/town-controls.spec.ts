@@ -63,6 +63,8 @@ async function open(page: Page) {
  * for at most a second. (Dec 18, PR #1477's run: the phone page drew no frame for about 10 s just as the run began. Your square is
  * written in a drawn frame, so none showed it moving, and the first frame after put you 30 squares on, at the run's end ("no run 1 from
  * 36,28 (at 12,28)"). The game can't show a run while the device draws nothing, as with a power's beat: 2026-12-13-scene-stalls.md.)
+ * They count from the frame that has the finger's press (Dec 29: under load the page got to a press up to 2.5 s after it was sent, and
+ * a wait that ran out on main's run, 1e8c8f77, fits a longer one); until then only the test's own timeout does.
  */
 const ranOn = (page: Page, from: readonly number[], axis: 0 | 1, n: number, drawnMs = 10_000) =>
   page.waitForFunction(
@@ -70,7 +72,7 @@ const ranOn = (page: Page, from: readonly number[], axis: 0 | 1, n: number, draw
       const w = window as unknown as { __ranOn?: { at: number; drawn: number } };
       const now = performance.now();
       const t = (w.__ranOn ??= { at: now, drawn: 0 });
-      t.drawn += Math.min(now - t.at, 1000);
+      if ((window as unknown as W).__townCam().gesture !== "idle") t.drawn += Math.min(now - t.at, 1000);
       t.at = now;
       const v = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!.dataset.you!.split(",").map(Number);
       const ran = Math.abs(v[a]! - f[a]!) >= k;
