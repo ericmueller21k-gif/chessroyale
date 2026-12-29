@@ -155,6 +155,7 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | challenge (of a match) / Required | desafio / Principal | |
 | naughty / nice pawn | peão travesso / peão bonzinho | "levado" also means "taken" |
 | town square / Colosseum | praça da vila / Coliseu | |
+| the big map's names: Colosseum, the park, Dungeon | Coliseu, O parque, Masmorra | |
 | Dice Block, Roadblock, Lullaby | Bloco-Dado, Barreira, Cantiga | the tower's items are translated; crate items aren't |
 | claw machine | máquina de garra | |
 | checkout / Pay | pagamento / Pagar | |
