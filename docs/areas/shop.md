@@ -367,7 +367,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `components/rides/` (`kit.ts`: the types; `load.ts`: each drawing its own chunk, loaded when a ride is drawn, Nov 1: town-square.md,
   "Rides"); only their import lines changed and the `!`s the app's typecheck asks for, and
   The old cat, `hollow-steed`, isn't one. Each is a `Back` and a `Front` with the pawn
-  between them, raised onto its seat, maybe tilted and hidden below the seat (`pose`), and two animations: `idle` and `move` (one
+  between them, raised onto its seat, maybe tilted and hidden below the seat (`pose`; what it holds is never cut there, only the `Front` hides
+  any of it: Dec 29, [2026-12-29-rides-whole-item.md](../decisions/2026-12-29-rides-whole-item.md)), and two animations: `idle` and `move` (one
   square of the town's walk): its side; all also have `views` (its back, walking up the screen, and its front, walking
   down) and a `trail` mark (town-square.md, "Rides"). Drawn: the locker's tile (`ItemArt`: the ride with a white pawn on it), the
   locker's preview and the profiles' pawn (`Avatar`'s `ride`: the pawn and its items on its ride's side, its idle playing, fitted into

@@ -2175,12 +2175,13 @@ function seatsAt(id: string, c: RideCells, k: number) {
 /**
  * A ride with its rider, on the pawn's square (rides/kit.ts): the ride's back, then the rider (`children`: the pawn and what
  * it wears, on its own square) raised onto the seat, tilted round its base and hidden below the seat (the pose's `cut`),
- * then the ride's front. The ride's own move across a square (`dx`, `dy`) isn't drawn here: the town moves it. `k` (Nov 1):
+ * then the ride's front. What it holds (`held`, Dec 29) sits on the same seat but is never cut: only the ride's front, drawn over
+ * it, hides any of it. The ride's own move across a square (`dx`, `dy`) isn't drawn here: the town moves it. `k` (Nov 1):
  * the ride's size, drawn about its saddle, the pawn at its own size on the scaled saddle (rides/scale.ts); the tiles keep 1.
  * Where the pawn sits comes from the ride's measured numbers (`c`, ride-cells.ts), so until its drawing `d` has loaded (its own
  * chunk: rides/load.ts) the pawn sits there whole, and the ride appears under it (Nov 1, rides lazy: nothing moves).
  */
-export function RideLayers({ id, c, d, finish, side, anim, f, k = 1, children }: { id: string; c: RideCells; d: RiderDraft | undefined; finish: Finish & { def: string }; side: "w" | "b"; anim: "idle" | "move"; f: number; k?: number; children: ComponentChildren }) {
+export function RideLayers({ id, c, d, finish, side, anim, f, k = 1, held, children }: { id: string; c: RideCells; d: RiderDraft | undefined; finish: Finish & { def: string }; side: "w" | "b"; anim: "idle" | "move"; f: number; k?: number; held?: ComponentChildren; children: ComponentChildren }) {
   const p = paintIn(finish, c.frame as [number, number, number, number]);
   const p2 = paintIn({ color: secondColor(finish) ?? finish.color, blemish: finish.blemish, seed: finish.seed + 101, blemishes: finish.blemishes }, c.frame as [number, number, number, number]);
   const [pawnX, pawnY, tilt, cut] = seatsAt(id, c, k)[anim][f]!;
@@ -2189,6 +2190,7 @@ export function RideLayers({ id, c, d, finish, side, anim, f, k = 1, children }:
   const seat = `${p.id}-seat`;
   // (A ride that hides its rider by a shape of its own, behind its seat's lip, in place of the straight cut: the pose's `hide`.)
   const hide = d?.pose(anim, f).hide;
+  const seated = `translate(${pawnX} ${pawnY}) rotate(${tilt} 50 88)`;
   return (
     <g>
       <defs>
@@ -2201,15 +2203,20 @@ export function RideLayers({ id, c, d, finish, side, anim, f, k = 1, children }:
       {d ? <g transform={sized}>{d.Back({ p, p2, side, f, anim })}</g> : null}
       {hide ? (
         <g clip-path={`url(#${seat})`}>
-          <g class="ride-pawn" transform={`translate(${pawnX} ${pawnY}) rotate(${tilt} 50 88)`}>
+          <g class="ride-pawn" transform={seated}>
             {children}
           </g>
         </g>
       ) : (
-        <g class="ride-pawn" transform={`translate(${pawnX} ${pawnY}) rotate(${tilt} 50 88)`}>
+        <g class="ride-pawn" transform={seated}>
           <g clip-path={d ? `url(#${seat})` : undefined}>{children}</g>
         </g>
       )}
+      {held ? (
+        <g class="ride-held" transform={seated}>
+          {held}
+        </g>
+      ) : null}
       {d ? <g transform={sized}>{d.Front({ p, p2, side, f, anim })}</g> : null}
       {d ? (
         <g transform={sized}>
@@ -2285,7 +2292,7 @@ function useIdleFrame(ms: readonly number[]): number {
  * Its box and the pawn's seat are measured ahead (ride-cells.ts): until the ride's drawing has loaded (rides/load.ts) the pawn
  * sits in place and the ride appears under it (`data-drawn` once it has).
  */
-function RidingAvatar({ id, c, mount, side, rider, live }: { id: string; c: RideCells; mount: NonNullable<ItemLook["ride"]>; side: "w" | "b"; rider: ComponentChildren; live?: boolean }) {
+function RidingAvatar({ id, c, mount, side, rider, held, live }: { id: string; c: RideCells; mount: NonNullable<ItemLook["ride"]>; side: "w" | "b"; rider: ComponentChildren; held: ComponentChildren; live?: boolean }) {
   const d = useRide(id);
   const f = useIdleFrame(idleMs(id, c));
   // (Its size: RIDES.scale, or an admin's `?rideScale=`.)
@@ -2298,7 +2305,7 @@ function RidingAvatar({ id, c, mount, side, rider, live }: { id: string; c: Ride
             <rect x="-12" y={CAP} width="124" height="112" />
           </clipPath>
         </defs>
-        <RideLayers id={id} c={c} d={d} finish={mount} side={side} anim="idle" f={f} k={k}>
+        <RideLayers id={id} c={c} d={d} finish={mount} side={side} anim="idle" f={f} k={k} held={held}>
           {rider}
         </RideLayers>
       </svg>
@@ -2329,17 +2336,20 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
     })
     .sort((a, b) => order(a.slot, a.it.def) - order(b.slot, b.it.def));
   // (Items may rise a little above the square, never more: the clip caps their height.)
-  const items = (back: boolean) => (
-    <g clip-path="url(#avatar-cap)">
-      {worn
-        .filter(({ it }) => behindPiece(it.def) === back)
-        .map(({ slot, it }) => (
+  // Behind the piece, worn on it, or held in front of it: a ride hides what sits in its seat, never what's held (Dec 29).
+  const partOf = ({ slot, it }: (typeof worn)[number]) => (behindPiece(it.def) ? "back" : slot === "weapon" ? "held" : "worn");
+  const items = (part: "back" | "worn" | "held") => {
+    const these = worn.filter((w) => partOf(w) === part);
+    return these.length ? (
+      <g key={part} clip-path="url(#avatar-cap)" data-part={part}>
+        {these.map(({ slot, it }) => (
           <g key={slot} transform={fitOn(skin?.def, slot, it.def)}>
             <ItemLayer def={it.def} finish={it} side={side} skin={skin?.def} />
           </g>
         ))}
-    </g>
-  );
+      </g>
+    ) : null;
+  };
   const mount = at("outfit") ?? (ride ? at("ride") : undefined);
   const c = rideCells(mount?.def);
   if (mount && c)
@@ -2352,11 +2362,12 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
         live={live}
         rider={
           <>
-            {items(true)}
+            {items("back")}
             {skin ? <ItemLayer def={skin.def} finish={skin} side={side} /> : <PawnShape side={side} outlined={outlined} />}
-            {items(false)}
+            {items("worn")}
           </>
         }
+        held={items("held")}
       />
     );
   // (A layer with nothing worn in it isn't drawn: it drew nothing, and a crowd of a hundred pawns built two, each with its clip. Dec 11.)
@@ -2368,7 +2379,7 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
             <rect x="-12" y={CAP} width="124" height="112" />
           </clipPath>
         </defs>
-        {items(back)}
+        {back ? items("back") : [items("worn"), items("held")]}
       </svg>
     );
   return (

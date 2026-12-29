@@ -21,6 +21,7 @@ import { h } from "preact";
 import { hunchessBase } from "@chessroyale/core";
 import { RIDE_PX, type RideCell, type RideCells } from "./ride-cells.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import type { SplitPawn } from "./render.ts";
 import { rideScale, scaledAt, scaledSeat, seatAnchor } from "../components/rides/scale.ts";
 import { FACINGS, HIDE_ALL, viewOf, type RiderDraft, type RiderFacing } from "../components/rides/kit.ts";
 import { loadRide, rideCells } from "../components/rides/load.ts";
@@ -39,6 +40,8 @@ export interface RiderPawn {
   box?: readonly [number, number, number, number];
   /** Its shapes (YouArt's `svg`): drawn turned in a frame that tilts it. */
   svg?: string;
+  /** Holding something: the picture in two (YouArt's `split`), so the seat hides the pawn and never what it holds (Dec 29). */
+  split?: SplitPawn;
 }
 
 /** A ride (its item id) and its measured views (ride-cells.ts: all a rider's numbers; its drawing loads as its frames are composed). */
@@ -115,7 +118,14 @@ export class RiderView {
     this.x0 = fx - out(fx - left);
     this.y0 = fy - out(fy - high);
     this.w = out(right - this.x0);
-    this.h = out(cy + ch - this.y0);
+    // Its foot: the ride's, or the lowest corner of what's held where that reaches lower (it's never cut: Dec 29).
+    let low = cy + ch;
+    if (pawn.split) {
+      const [hl, , hr, hb] = pawn.split.held.box.map(at) as [number, number, number, number];
+      for (const [, sy, tilt] of [...this.seats.idle, ...this.seats.move] as (readonly [number, number, number, number])[])
+        for (const x of [hl, hr]) low = Math.max(low, sy + 88 + (x - 50) * Math.sin((tilt * Math.PI) / 180) + (hb - 88) * Math.cos((tilt * Math.PI) / 180) + 1);
+    }
+    this.h = out(low - this.y0);
     this.footX = (fx - this.x0) / this.w;
     this.footY = (fy - this.y0) / this.h;
     // Its top standing: the ride's highest drawn row, or its pawn's top raised onto the seat, whichever is higher.
@@ -277,10 +287,11 @@ export class Rider {
           // (A ride that hides its rider by a shape of its own, behind its seat's lip: the pose's `hide`, in place of the straight cut.)
           const hide = viewOf(d, rv.facing).pose(anim, i).hide;
           // (A tilted pawn: its shapes drawn turned, never its picture.)
-          const turned = rv.seats[anim][i]![2] && rv.pawn.svg ? this.turned(rv, anim, i, rv.pawn.svg) : null;
+          const { split, svg } = rv.pawn;
+          const tilted = !!rv.seats[anim][i]![2] && !!svg;
           jobs.push({
-            make: () => [layer("Back"), layer("Front"), ...(turned ? [turned] : [])],
-            done: ([b, f, t]) => (noteRideFrame(), (rv.frames[anim][i] = this.frame(rv, anim, i, b!, f!, t, hide))),
+            make: () => [layer("Back"), layer("Front"), ...(tilted ? (split ? [split.body.svg, split.held.svg] : [svg]).map((x) => this.turned(rv, anim, i, x)) : [])],
+            done: ([b, f, body, held]) => (noteRideFrame(), (rv.frames[anim][i] = this.frame(rv, anim, i, b!, f!, body, held, hide))),
           });
         }
     }
@@ -372,8 +383,11 @@ export class Rider {
         // (Upright, the pawn's own margin starts on a whole pixel of the frame, as its picture is put down.)
         const p = 100 * rv.pawn.pad;
         const on = (u: number, at0: number) => (tilt ? 0 : Math.round((u - at0 - p) * this.s) / this.s - (u - at0 - p));
-        const pawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rv.x0} ${rv.y0} ${rv.w} ${rv.h}" width="${W}" height="${H}"><clipPath id="seat">${clip}</clipPath><g clip-path="url(#seat)"><g transform="translate(${on(px, rv.x0)} ${on(py, rv.y0)}) ${seat}">${rv.pawn.svg ?? ""}</g></g></svg>`;
-        return [layer("Back"), pawn, layer("Front")];
+        const { split } = rv.pawn;
+        const seated = (svg: string) => `<g transform="translate(${on(px, rv.x0)} ${on(py, rv.y0)}) ${seat}">${svg}</g>`;
+        const whole = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rv.x0} ${rv.y0} ${rv.w} ${rv.h}" width="${W}" height="${H}">${inside}</svg>`;
+        const pawn = whole(`<clipPath id="seat">${clip}</clipPath><g clip-path="url(#seat)">${seated(split?.body.svg ?? rv.pawn.svg ?? "")}</g>`);
+        return [layer("Back"), pawn, ...(split ? [whole(seated(split.held.svg))] : []), layer("Front")];
       }
     return null;
   }
@@ -398,10 +412,10 @@ export class Rider {
   }
   /**
    * One frame of a view: the ride's back, the pawn raised onto its seat, tilted and hidden below the seat (its straight cut, or the
-   * ride's own `hide`: a shape on the ride's square, at the ride's size), the ride's front. Every picture in it was made at the frame's
+   * ride's own `hide`: a shape on the ride's square, at the ride's size), what it holds, whole (Dec 29), the ride's front. Every picture in it was made at the frame's
    * own pixels and is put down one for one: nothing is stretched (Dec 22).
    */
-  private frame(rv: RiderView, anim: "idle" | "move", i: number, back: HTMLImageElement, front: HTMLImageElement, turned?: HTMLImageElement, hide?: string): HTMLCanvasElement {
+  private frame(rv: RiderView, anim: "idle" | "move", i: number, back: HTMLImageElement, front: HTMLImageElement, turned?: HTMLImageElement, turnedHeld?: HTMLImageElement, hide?: string): HTMLCanvasElement {
     const s = this.s;
     const pawn = rv.pawn;
     const c = upName(document.createElement("canvas"), "ride frame");
@@ -429,10 +443,12 @@ export class Rider {
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
     const p = 100 * pawn.pad;
-    if (turned) g.drawImage(turned, 0, 0);
+    const { split } = pawn;
     // (Upright, its own picture, made at the same size, on whole pixels: a seat's fraction of a pixel would blur it, Dec 17.)
-    else g.drawImage(pawn.img, Math.round((px - rv.x0 - p) * s), Math.round((py - rv.y0 - p) * s));
+    const put = (t: HTMLImageElement | undefined, img: CanvasImageSource) => (t ? g.drawImage(t, 0, 0) : g.drawImage(img, Math.round((px - rv.x0 - p) * s), Math.round((py - rv.y0 - p) * s)));
+    put(turned, split?.body.img ?? pawn.img);
     g.restore();
+    if (split) put(turnedHeld, split.held.img);
     g.drawImage(front, 0, 0);
     return c;
   }
