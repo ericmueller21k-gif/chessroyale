@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, 11:16Z: #1887 MERGED and LIVE (c1ec7dad): the finisher's hits end at the ground; three lines reworded.** Main's full run on 38a0c405 (#1886) was 2,305/0/0; the one on c1ec7dad is being watched. **#1888** open: a hung `git fetch` in CI is dropped after 60 s and retried (shard 12 of #1887 hung 53 min in checkout; same kind of stall the day before). Merge when green.
+
 - **Dec 29, 10:16Z: #1886 MERGED and LIVE (38a0c405): the Sumo Wrestler and the T-Rex, ten champions at 10% each.** Reviewed (MERGE), PR run 2,305/0/0, both found in the live site's files, no new errors, practice bots playing. Nobody has listened to their sounds: ask Eric. **#1887** open (c. 10:12Z): the finisher's hits end at the ground above the name (four champions crossed it), three lines reworded; merge when green. Main's full run on 38a0c405 being watched. Helpers for both champions and their reviewer are done and idle.
 
 - **Dec 29, 09:29Z: the Sumo Wrestler and the T-Rex are joined in #1886** (my branch, cd945ce2; full-e2e). Pictures looked at, both fine. Reviewer session_01JuCWRrpyw64S8mAsQfH4fY running (brief review-sumo-trex.md). Merge when green and reviewed: Eric asked for both live overnight without waiting for him, 10% each. T-Rex helper session_01JuCWRs919eyBd1KwwHKRMK still sends his last report.
