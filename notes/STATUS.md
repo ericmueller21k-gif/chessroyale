@@ -5,13 +5,13 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Where things stand (Dec 29, 16:00Z)
 
-- **Main** 31328171 (ban screen code, #1892), live. Its full run: 2,306 passed, 0 failed, 1 retry (languages-shop "a crate's page, its odds open", phone: the browser
+- **Main** bd6cef37 (held items on rides, #1894, its own run 2,307/0/0), merged ~16:26Z; deploy and full run going. 31328171's full run: 2,306 passed, 0 failed, 1 retry (languages-shop "a crate's page, its odds open", phone: the browser
   hung closing a page for 14 minutes, passed in 1.7 on the retry; #1892's own run on the same code was clean). Known browser hang, not the game: merges stay open.
-- **Open PRs:** #1893 bots after a minute + the size rule (tip of claude/gallant-hamilton-laoi45, full run; both delta reviews read, nothing left to fix before merging); #1894 held items on rides
-  (982b2cf8, full run); #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
+- **Open PRs:** #1893 bots after a minute + the size rule (tip of claude/gallant-hamilton-laoi45, full run; both delta reviews read, nothing left to fix before merging);
+  #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
 - **#1895 map names OPEN** (dd54131e, light lane; every cell looked at: fine; helper session_01JuCWRtu1akVkYycHyAG4yz done).
-- **Helper running:** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`). Next slot (free): the opening's private fixes,
-  then the sizes proof.
+- **Helper running:** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`). and practice players' opening clean-up session_01JuCWRvKBA7BMmoZRQktQss
+  (`claude/practice-players-opening`; its brief is private, in its own chat; full lane, needs a reviewer). Next slot: the sizes proof.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
