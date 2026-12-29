@@ -273,7 +273,7 @@ export class QueueCore {
     const at = w ? Math.min(now, Math.max(w.at, Number(w.info?.notBefore) || 0)) : now;
     const t: Ticket = { id: this.newId(), at, seenAt: now, ...(info ? { info } : {}), ...(before ? { searches: new Map(before) } : {}) };
     joins(t, search);
-    if (w && met.has(w)) met.add(t);
+    if (w && info?.pool && met.has(w)) met.add(t);
     this.line.push(t);
     this.byId.set(t.id, t);
     return t;

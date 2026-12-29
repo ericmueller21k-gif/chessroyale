@@ -274,15 +274,17 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
       q.expire(T0 + 56_000);
       expect(q.enqueue(t.id, T0 + 56_000, { ...info("d", 1500), ...one }).at).toBe(T0 + at);
     }
-    // (And a minute that had ended early stays ended.)
-    const q3 = new QueueCore(cfg(), T0, nextId);
-    const m = q3.enqueue(null, T0, { ...info("m", 1500), ...one, pool: true });
-    q3.enqueue(null, T0, info("h", 1500));
-    q3.admit(T0, 0, PAIR_BY_RATING);
-    q3.expire(T0 + 16_000);
-    q3.enqueue(m.id, T0 + 17_000, { ...info("m", 1500), ...one, pool: true });
-    q3.enqueue(null, T0 + 17_000, { ...info("r", 1500), resident: true });
-    expect(q3.admit(T0 + 17_000, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["m", "r"]]);
+    // (And a minute that had ended early stays ended, for the same line only.)
+    for (const pool of [true, false]) {
+      const q3 = new QueueCore(cfg(), T0, nextId);
+      const m = q3.enqueue(null, T0, { ...info("m", 1500), ...one, pool: true });
+      q3.enqueue(null, T0, info("h", 1500));
+      q3.admit(T0, 0, PAIR_BY_RATING);
+      q3.expire(T0 + 16_000);
+      q3.enqueue(m.id, T0 + 17_000, { ...info("m", 1500), ...one, ...(pool ? { pool } : {}) });
+      q3.enqueue(null, T0 + 17_000, { ...info("r", 1500), resident: true });
+      expect(q3.admit(T0 + 17_000, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual(pool ? [["m", "r"]] : []);
+    }
     for (const drop of [false, true]) {
       const q = new QueueCore(cfg(), T0, nextId);
       const t = q.enqueue(null, T0, info("a", 1500));
