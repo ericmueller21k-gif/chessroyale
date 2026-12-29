@@ -5,11 +5,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Where things stand (Dec 29, 16:00Z)
 
-- **Main** 6d9ca8f4 = #1897 (boss-select.spec's speech tail test, its timing). Before it 621875d6 (#1893 bots after a minute, #1894 rides, #1895 map names): live, its full run
-  2,308 passed, 0 failed, 0 retries.
-- **Open PRs:** #1896 practice players (reviewed twice, nothing left that must change; last small fixes coming from the author, then a new full run and merge), #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **Helpers running (2 of 2):** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`, last language checks) and the sizes proof (session_01JuCWRsqB7giXoVxEkmpWap, `claude/fit-real-sizes`,
-  brief `fit-real-sizes.md`: pictures to Eric before anything is built). Practice players: author session_01JuCWRvKBA7BMmoZRQktQss done (#1896 at eda0c6ec, full run going), reviewer done.
+- **Main** ad6a9a2d = #1896 practice players' new accounts (a675d496, live ~18:36Z; the program restarts itself once its games end, then retires the 200 old accounts) + #1898 (signup.spec's
+  second username, a test only). Main's full run on 6d9ca8f4: 2,308 passed, 0 failed, 0 retries. To read: a675d496 and ad6a9a2d.
+- **Check after the restart:** D1 `users` resident=1: 200 closed 'retired', 200 open; `residents:beat` accounts 200, playing.
+- **Before opening:** put a private name list in D1 meta `residents:names` (Eric's OK first), THEN raise `RESIDENTS.roster` in a PR (ops.md says how many names).
+- **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
+- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`, report due). Sizes proof session_01JuCWRsqB7giXoVxEkmpWap waits for Eric's yes. One slot free.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
