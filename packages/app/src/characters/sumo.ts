@@ -539,8 +539,8 @@ const BRACED: Pose = {
   x: -2,
   y: 5,
   lean: -4,
-  armR: [[6, 27], [-2, 27]],
-  armL: [[27, 36], [6, 36]],
+  armR: [[7, 27], [1, 27]],
+  armL: [[28, 36], [9, 36]],
   handR: "push",
   handL: "push",
   legR: [[9, 50], [9, 55]],
@@ -594,7 +594,8 @@ function lastStandFrame(name: "lastStand" | "lastStandAttacked"): (b: KingBeat, 
       const tired = b.flame === "dim";
       const p: Pose = { ...BRACED, y: 5 + (b.bob ?? 0), lean: b.hit ? -2 : -4, phase: i, worn: b.cracks, eyes: b.hit ? "hurt" : "set", hit: b.hit, swell: !b.hit && i % 12 > 6 ? 1 : 0, lift: b.hit ? 3 : 2 };
       const skid = b.hit ? dust(0.55, i, 50, 1, 2).filter(([x]) => x < OX + 60) : [];
-      const pushed = slid(draw(p, [...(b.hit ? slap([-6, 34], 7, 3, 7, i * 20) : []), ...(tired && !b.hit ? sweat(28, 14, (i % 4) / 4) : [])]), -4 + 12 * far);
+      // (On the a-file of a phone he's by the screen's edge: he starts no further left than this, so his palm isn't cut.)
+      const pushed = slid(draw(p, [...(b.hit ? slap([-6, 34], 7, 3, 7, i * 20) : []), ...(tired && !b.hit ? sweat(28, 14, (i % 4) / 4) : [])]), -1 + 9 * far);
       return inRing({ ...pushed, specks: [...pushed.specks!, ...(b.hit ? dust(0.55, i, 50, 1, 2) : [])] });
     }
     // His heel is over the rope: he teeters on one leg, his arms going round.
