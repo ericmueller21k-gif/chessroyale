@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, 14:00Z: #1890 MERGED (tower save's test).** Left to do: Eric's yes for the two guard patches (`languages-xp-wait.patch.md`, `bramble-land.patch.md`; the latter's plain run passes at all 10 sizes). After his yes: both in ONE PR from my branch, note + PR list of changed checks, merge when green.
+
 - **Dec 29, ~14:00Z: main's run on 24b71512 (#1889): 2,305 passed, 2 retries, both causes proven, both tests' own.** (1) tower save's test looked once a second for a 0.86 s moment: fix PR open. (2) `bramble-whole.spec.ts` measured him mid-drop: `notes/briefs/bramble-land.patch.md`, a guard, WAITS FOR ERIC with the languages XP wait (asked together).
 
 - **Dec 29, 13:00Z: #1889 MERGED (24b71512): Bramble's Last Stand test counts his splats.** Main's run on 3c6195ac: 2,305 passed, 2 retries (this one, and the languages guard's end page again, 'a climb over', same cause). The languages guard's XP wait still needs ERIC'S OK (asked in chat). After his yes: apply `languages-xp-wait.patch.md`, PR, merge when green.
