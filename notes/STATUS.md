@@ -23,7 +23,7 @@ passes about 400 lines, move everything older than a week to the top of the arch
   game and chess's own rules stay; never raise either again. Wide columns out (#1679 parked). **Only the 8 real screen sizes are built; every other
   window is fitted to one, scaled as one piece, blank space around it** (standing rule, eric.md, CLAUDE.md, in #1893). A wide monitor: same height,
   blank sides. iPads: a smaller real screen (sideways built Dec 8 and 13). Next: a small proof for in-between computer windows and tall monitors,
-  pictures to him first. The Epic skin question is explained again with a picture; waits. Setup page rev 40: bots ticked, the three no's and picture 5 gone.
+  pictures to him first. The chest's Epic outfit: "Sure, whatever. That's fine" (stays as built; ticked). Setup page rev 40: bots ticked, the three no's and picture 5 gone.
 - **#1892 (ban code) MERGED (31328171) and live**, its own run 2,307/0/0. **#1894 (held items on rides) OPEN**, full run; its helper is done
   (session_01JuCWRw2DyDdkc6Z4xQkFco). Lettering still running. Next slot: town map names, then the opening's other private fixes, then the sizes proof.
 - **Dec 29, ~15:05Z: running.** Main 0280a01b's full run CLEAN (2,307, 0 retries); db6c51ab's run going. #1892 ban screen code OPEN (full-e2e, 29471d45; read line by line by the
