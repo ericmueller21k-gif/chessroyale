@@ -22,7 +22,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     Ranked 1 v 1 pairs them only with other pooled players or with a resident in range (`residentMayJoin`; matchmaking.md). Residents reach the pool's ratings (Dec 2, [residents-spread](../decisions/2026-12-02-residents-spread.md)): about a
     third of them spread evenly over 1,800 to 2,900 (`RESIDENTS.ratings.top`), the line holds a resident of each rating band first, and
     past Maia's top they play a share of Stockfish's moves; a resident whose label changes has its 1 v 1 rating set to it once, with a
-    placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 74 s for one (the minute and the search's own extra),
+    placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 68 s for one (the minute and the search's own extra),
     as long as one at 1,600 does; every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles), and anchored against their record when pooled, the one that level was set

@@ -9448,7 +9448,7 @@ export const RESIDENTS = {
      */
     joinAfterMs: 60_000,
     /** And up to this much longer (ms), drawn for each search: never sooner than `joinAfterMs`. */
-    joinSpreadMs: 20_000,
+    joinSpreadMs: 10_000,
     /**
      * A resident's vote comes this long after the vote opens (ms): as a person's, so the other player sees its pawn move (Nov 25: the
      * vote now closes a beat after both have picked, RANKED_1V1.voteBothPickedMs). The app's bot game picks the same way.
