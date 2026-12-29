@@ -25,7 +25,6 @@ export const SUMO_PALETTE = {
   c: "#dc9c74",
   d: "#b06f50",
   e: "#7d4836",
-  r: "#f2a088", // his cheeks
   1: "#ff9a6b", // paint and headband, light to dark
   2: "#ee4f2c",
   3: "#bd2f22",
@@ -52,7 +51,7 @@ export const SUMO_PALETTE = {
 } as const;
 
 /** Dark skin, and paint that shows on it: white, with a red belt. */
-const DARK = { a: "#c98a5e", b: "#9c6240", c: "#74442c", d: "#52301f", e: "#351d14", r: "#b0603f" } as const;
+const DARK = { a: "#c98a5e", b: "#9c6240", c: "#74442c", d: "#52301f", e: "#351d14" } as const;
 export const SUMO_BLACK = { ...DARK, 1: "#ffffff", 2: "#f3ead9", 3: "#cdbfa8", 4: "#978871", 5: "#ff8a66", 6: "#dc3f2b", 7: "#a42822", 8: "#6d1b1c" } as const;
 
 type Pt = readonly [number, number];
@@ -130,9 +129,12 @@ const paintHead = (eyes: Eyes, mouth: Mouth): Part => {
     for (let y = 0; y < 3; y++) if (cv[top + y]![x] !== ".") cv[top + y]![x] = y === 0 ? (x < 16 ? "1" : "2") : y === 1 ? (x < 22 ? "2" : "3") : x < 8 ? "2" : "3";
   }
   EYES[eyes].forEach((row, y) => [...row].forEach((k, x) => k !== "." && (cv[13 + y]![6 + x] = k)));
-  // His nose, and his cheeks.
+  // His nose, and a stroke of paint on each cheek.
   for (const [x, y, k] of [[13, 17, "b"], [14, 17, "c"], [12, 18, "c"], [13, 18, "b"], [14, 18, "c"], [15, 18, "d"], [13, 19, "d"], [14, 19, "d"]] as const) cv[y]![x] = k;
-  for (const [x, y] of [[5, 19], [6, 19], [7, 19], [20, 19], [21, 19], [22, 19]] as const) cv[y]![x] = "r";
+  for (const [x, y] of [[6, 19], [7, 19], [8, 19], [5, 20], [6, 20], [7, 20]] as const) {
+    cv[y]![x] = "2";
+    cv[y]![27 - x] = "3";
+  }
   MOUTHS[mouth].forEach((row, y) => [...row].forEach((k, x) => k !== "." && (cv[21 + y]![9 + x] = k)));
   return { grid: toGrid(cv) };
 };
@@ -143,12 +145,12 @@ const knot: Part = { grid: ["..hhhHHu..", "hhhHHHHHuu", ".uHHHHHuu.", "...1223..
 /** The two short ends of his headband, from its knot; `lift` 0 hanging to 3 flying. */
 const paintTails = (lift: number, phase: number): Part => {
   const cv = canvas(12, 16);
-  for (const [n, drop, seed] of [[9, 0, 0], [7, 3, 2]] as const)
+  for (const [n, drop, seed, colors] of [[7, 3, 2, "333"], [9, 0, 0, "223"]] as const)
     for (let x = 0; x < n; x++) {
       const y = 7 + drop + x * (0.9 - lift * 0.55) + Math.sin(phase * (Math.PI / 2) + seed - x * 0.7) * 0.9 * (x / n);
       for (let d = 0; d < 3; d++) {
         const Y = round(y) + d;
-        if (Y >= 0 && Y < 16) cv[Y]![x] = "123"[d]!;
+        if (Y >= 0 && Y < 16) cv[Y]![x] = colors[d]!;
       }
     }
   return { grid: toGrid(cv) };
@@ -161,19 +163,19 @@ const TRUNK_MID = 21 + PAD;
 const TRUNK_H = 37;
 /** Half his width, from his shoulders down. */
 const HALF = [8, 12, 14.5, 16, 17, 17.6, 18, 18, 17.8, 17.6, 17.6, 17.9, 18.3, 18.8, 19.3, 19.7, 20, 20.1, 20.1, 20, 19.7, 19.3, 18.8, 18.2, 17.6, 17, 16.4, 15.6, 14.6] as const;
-/** Is this a painted stroke of his trunk? `x` from his middle, `y` from his shoulders. */
+/** The brush's short strokes, high on each side of his chest: from its press to its lift, clear of his arms. */
+const STROKES = [[[3.2, 5.8], [6.2, 4]], [[3.2, 11], [6.2, 9.2]]] as const;
+/** Is this paint on his trunk? `x` from his middle, `y` from his shoulders. */
 function painted(x: number, y: number): boolean {
-  const ax = Math.abs(x);
-  // Two broad strokes from his shoulders to the middle of his chest.
-  const mid = 14.2 - 0.78 * ax + 0.012 * ax * ax;
-  const wide = 1.3 + 0.12 * ax;
-  if (y > mid - wide - 0.6 && y < mid + wide && ax < 17.5) return true;
-  // And one round each side of his belly, drawn to a point.
-  for (const [at, from, thick] of [[16.4, 5, 1.9]] as const) {
-    const t = (ax - from) / (20 - from);
-    if (t > 0 && Math.abs(y - (at + 1.4 * (1 - t))) < thick * Math.min(1, 0.25 + t * 1.6)) return true;
-  }
-  return false;
+  // One thick ring on his belly, its bottom behind his belt: thicker on one side, where the brush pressed.
+  const [rx, ry] = [x / 12.6, (y - 22) / 8.2];
+  const r = Math.hypot(rx, ry);
+  if (r < 1 && r > 0.58 + 0.08 * rx) return true;
+  return STROKES.some(([[ax, ay], [bx, by]]) => {
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, ((Math.abs(x) - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(Math.abs(x) - ax - dx * t, y - ay - dy * t) < 1.3 - 0.2 * t;
+  });
 }
 /** His shoulders `lean` pixels to a side of his hips; `swell`, his breath in. */
 const paintTrunk = (lean: number, swell: number, rows: number): Part => {
@@ -326,9 +328,9 @@ const HIP_R: Pt = [21, 45];
 const HIP_L: Pt = [39, 45];
 /** Where the blows have rubbed his paint off, at each level, in his drawing space. */
 const WORN: readonly (readonly Pt[])[] = [
-  [[24, 29], [25, 29], [24, 28], [25, 30], [23, 29], [35, 36], [36, 36]],
-  [[36, 28], [37, 28], [36, 29], [38, 27], [35, 30], [22, 35], [23, 35], [22, 36], [24, 36]],
-  [[29, 32], [30, 33], [29, 33], [31, 32], [28, 32], [21, 27], [22, 27], [21, 26], [39, 35], [40, 36], [39, 36], [40, 26], [41, 26]],
+  [[24, 25], [25, 24], [24, 24], [35, 28], [36, 28], [21, 37], [22, 36]],
+  [[35, 24], [36, 24], [36, 23], [37, 27], [27, 34], [28, 34], [28, 35], [38, 37], [38, 36]],
+  [[25, 28], [26, 29], [24, 29], [33, 26], [32, 26], [34, 34], [35, 35], [35, 34], [20, 39], [21, 39], [40, 39], [39, 39]],
 ];
 
 const key = (l: Limb) => l.flat().map((n) => round(n * 2) / 2).join(",");
