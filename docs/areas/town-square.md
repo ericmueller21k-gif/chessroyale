@@ -180,7 +180,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   first. Of two homes, the nearer door. It walks you to the door square and opens its card, as a tap on the building does. Test
   hook `__townPick(x, y)` (its key, where you'd walk, the card). Tests: `packages/app/test/town-door-tap.test.ts`,
   `town-world.test.ts`, `e2e/town-street.spec.ts` ("Alfil's Pyramid"). [2026-11-12-town-door-tap.md](../decisions/2026-11-12-town-door-tap.md).
-- **Cards** (the prototype's, inside the world's box, over the boss's head or above the home's name, placed every frame;
+- **Cards** (the prototype's, inside the world's box, over the boss's head or above the home's name, placed every frame, 8 px inside the box; a boss's may touch the box's top when the view is too short, so its tail stays off his head, Dec 29;
   a tap anywhere else, or Escape, closes one; a card whose place is off the screen is hidden and takes no tap, Dec 24). **Every card is dark** (Eric's mockup, Oct 28: "dark card" with a "thin warm-gold
   border"): `#20212a`, a 1.5 px `#d9bb8c` border, rounded corners, a tail with the same border pointing at what it's about, white
   words, gold primary buttons (a gradient, dark words), plain buttons dark gray with white words, greyed ones dimmer and flat,
