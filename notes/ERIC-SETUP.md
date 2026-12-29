@@ -56,3 +56,9 @@ The pages must show no blank for these. Don't ask him about them again until the
   Before the live keys go in: clear the test sales first (he tells me).
 
 - **Dec 29:** Eric said yes to pictures 1 to 4 (lettering, held items on rides, town map names, ban screen code): ticked. Picture 5 (wide columns): not now. The five public pages still ask for a sign-in (checked Dec 29).
+- **Dec 29 (~16:00Z), CORRECTION from Eric:** the business bank account is NOT open, and nothing is done on Stripe's live side ("All I've done is the Stripe payments on the dev"):
+  no activation, no live webhook, no live keys. The Dec 27 ticks for those were wrong. The setup page (rev 43) lists them as to do. He wants to be walked
+  through **one small step at a time** (he gets overwhelmed): give one step, wait for his answer, then the next. Order: (1) Cloudflare Bypass for the five
+  public pages, (2) Stripe activation, payouts set to manual so money waits in the Stripe balance (US limit in Stripe's docs: 2 years, written for
+  platforms), (3) live payment methods and receipts, (4) live webhook, (5) bank account when ready, then opening day's own steps. UptimeRobot only works once
+  the site is open. Stripe's help pages: an LLC's bank account in the company's name; one page also allows the representative's name for a single-member LLC.
