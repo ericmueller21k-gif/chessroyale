@@ -856,6 +856,21 @@ button.town-pic.player {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   opacity: 0.96;
 }
+/* A name on the large map (Eric, Dec 29): a small dark plate under its face or door (map-names.ts places it). */
+.tm-name {
+  position: absolute;
+  border-radius: 3px;
+  background: rgba(31, 37, 48, 0.92);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* (Over your dot's arrow, as in his picture: you start just south of it. Your dot is over every other name, so you're seen at a door.) */
+.tm-name[data-name="park"] {
+  z-index: 1;
+}
 /* A boss's portrait on the large map: the chip's face in a ring of its home's color, its middle on the home. */
 .tm-face {
   position: absolute;

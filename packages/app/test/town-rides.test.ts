@@ -156,6 +156,39 @@ describe("a rider", () => {
     }
   });
 
+  it("holding something (Dec 29), its frames have room for all of it on every frame of every view, its foot and its size where they were", () => {
+    // (The longest: the Gift-Wrap Tube's box on the pawn's square, x 65 to 99, y 10 to 101, as shares of the picture.)
+    const on = (x: number) => (x + 15) / 130;
+    const box = [on(65), on(10), on(99), on(101)] as const;
+    const half = { img: pawn.img, svg: "" };
+    const holding = { ...pawn, box: [on(22), on(10), on(99), on(101)] as const, split: { body: half, held: { ...half, box } } };
+    for (const id of RIDE_IDS)
+      for (const k of [0.75, 1]) {
+        const empty = new Rider(art(id), RED, { ...holding, split: undefined }, undefined, false, k);
+        const rd = new Rider(art(id), RED, holding, holding, false, k);
+        rd.views.forEach((rv, i) => {
+          for (const [sx, sy, tilt] of [...rv.seats.idle, ...rv.seats.move] as [number, number, number][])
+            for (const [x, y] of [[65, 10], [99, 10], [65, 101], [99, 101]] as const) {
+              const r = (tilt * Math.PI) / 180;
+              const X = sx + 50 + (x - 50) * Math.cos(r) - (y - 88) * Math.sin(r);
+              const Y = sy + 88 + (x - 50) * Math.sin(r) + (y - 88) * Math.cos(r);
+              expect(X, `${id} ${rv.facing} left`).toBeGreaterThanOrEqual(rv.x0);
+              expect(X, `${id} ${rv.facing} right`).toBeLessThanOrEqual(rv.x0 + rv.w);
+              expect(Y, `${id} ${rv.facing} top`).toBeGreaterThanOrEqual(rv.y0);
+              expect(Y, `${id} ${rv.facing} bottom`).toBeLessThanOrEqual(rv.y0 + rv.h);
+            }
+          // (The box only grows down: nothing else of the rider moves.)
+          const was = empty.views[i]!;
+          expect([rv.x0, rv.y0, rv.w]).toEqual([was.x0, was.y0, was.w]);
+          expect(rv.h).toBeGreaterThanOrEqual(was.h);
+          expect(rv.footY * rv.h).toBeCloseTo(was.footY * was.h);
+          expect(rv.top * rv.h).toBeCloseTo(was.top * was.h);
+        });
+        empty.drop();
+        rd.drop();
+      }
+  });
+
   it("from behind, its pawn is the one with its face items left off (the director's call); from the side and the front, the pawn as dressed", () => {
     const back = { ...pawn, top: 0.25 };
     const rd = new Rider(art("riding-chirp"), RED, pawn, back, false);

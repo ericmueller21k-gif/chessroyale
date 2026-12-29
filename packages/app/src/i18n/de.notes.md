@@ -30,6 +30,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | Chess Town, town square | Schachdorf, Dorfplatz | |
 | Holiday Dungeon | Weihnachts-Dungeon | |
 | Colosseum | Kolosseum | |
+| the big map's names: the park, Dungeon | Der Park, Dungeon | |
 | Weekly Cup | Wochencup | |
 | Enter, check in, unregister, withdraw | Teilnehmen, einchecken, abmelden, aussteigen | In the Weekly Cup. |
 | bye, standings, bracket | Freilos, Tabelle, Turnierbaum | |

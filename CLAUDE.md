@@ -60,6 +60,9 @@ writing any game text, Handbook, legal page or line a player sees.
   applies. Exceptions are Eric's to name. **Eric's standing rules** are in
   `docs/rules/eric.md`, each with the test that guards it: a change that breaks one, or edits a guard test, needs Eric's OK
   first, and every PR lists the test checks it changed or removed.
+- **Only the real sizes are built (Eric, Dec 29, a standing rule he first set in November).** The 8 `KEY_SIZES` get real layouts and real
+  checks. Any other window or screen is fitted to one of them, scaled as one piece, with blank space where the shape differs. Never build or
+  fix a layout for a size in between. `docs/rules/eric.md`.
 - **Every key size, every screen change (Eric, Dec 4, a standing rule).** A change a player sees is looked at in every key size
   (`KEY_SIZES`, `packages/app/src/sizes/key-sizes.json`, read by `scripts/key-sizes.mjs`: three phones, a tablet both ways, three computer windows), and the idea Eric asked for holds
   in all of them. The PR carries the sheet (`node scripts/key-sizes.mjs <out.png> <path>`, or `--scene <id>` for any screen behind a game:

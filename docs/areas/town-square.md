@@ -506,7 +506,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   own worn ride's is asked for as the app starts, after its first paint: `components/rides/load.ts`,
   [2026-11-01-rides-lazy.md](../decisions/2026-11-01-rides-lazy.md)). A rider's frames are composed once from the ride's own drawing (`components/rides/draw.tsx`: each layer of each frame as SVG,
   made into an image, in the ride's colors at the rider's size, as `dressedPawn` makes your dressed pawn), with the pawn on its seat
-  (its back, the pawn, its front), **one frame an animation frame** (`Rider` in `town/rides.ts`), every view, then its trail marks
+  (its back, the pawn, what it holds, whole, with room for it in the frame (Dec 29), its front), **one frame an animation frame** (`Rider` in `town/rides.ts`), every view, then its trail marks
 (**yours all at once, before the town shows**, Nov 10: `readyYou` in Town.tsx, `Rider.hurry`; the town waits up to `TOWN_FEEL.youWaitMs`,
 1 s, so its first frame has you on your ride: [2026-11-10-town-rider.md](../decisions/2026-11-10-town-rider.md)); each
   view's box comes from `town/ride-cells.ts` (measured ahead by `scripts/measure-rides.ts`, with each view's frames' seats, times and lift,
@@ -1453,7 +1453,9 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     picture; each frame your dot is drawn over it on the map's own canvas, only when it moves (`MapDot`, `mapFrame`; Dec 6, round 3:
     until then an element moved by a transform). The map button (`TownChatTools`) turns it off and on,
     stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
-    chip portrait, the park (a small chessboard) and Colosseum icons, your dot; no names); a tap anywhere closes it; a tap on the park's
+    chip portrait, the park (a small chessboard) and Colosseum icons, your dot, and since Dec 29 each one's name on a small dark plate
+    under it, the shop's over it: `town/map-names.ts` breaks a name onto two lines or moves its plate sideways where it would touch
+    another plate or face; [2026-12-29-town-map-names.md](../decisions/2026-12-29-town-map-names.md)); a tap anywhere closes it; a tap on the park's
     icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)); the shop is a
     block, and its bag on the large map walks you to its door (Dec 17: "The shop", "Out front"). A tap on a boss's portrait or its home's
     block (within 2 squares of its middle, the nearest) also walks you to that home as a tap on it in the town would, by its door, with

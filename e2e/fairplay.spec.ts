@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { devices, expect, type Page } from "@playwright/test";
-import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
+import { BANNED_LINE, RESIDENTS, SUPPORT_CODE_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { asServerAdmin, asSignedIn, localSql, named, test, pickMode, pageAccountId } from "./helpers.ts";
@@ -14,12 +14,15 @@ const REVIEW = { authorization: "Bearer e2e-review-token-0123456789" };
  */
 const myId = pageAccountId;
 
-/** The ban screen and nothing else (Eric, Nov 13): only the line, its address a mailto link; no button, menu or board; no sideways scroll. */
-async function onlyTheBan(page: Page) {
+/** The ban screen and nothing else (Eric, Nov 13): only the line, its address a mailto link; no button, menu or board; no sideways scroll.
+ * `code`: who just proved the account is theirs also sees its support code under the line (Dec 24). */
+async function onlyTheBan(page: Page, code = false) {
   await expect(page.locator(".ban-screen")).toBeVisible();
   await expect(page.locator(".ban-line")).toHaveText(BANNED_LINE);
   await expect(page.getByRole("link", { name: SUPPORT_EMAIL })).toHaveAttribute("href", `mailto:${SUPPORT_EMAIL}`);
-  expect((await page.evaluate(() => document.body.innerText)).trim()).toBe(BANNED_LINE);
+  const words = (await page.evaluate(() => document.body.innerText)).trim().replace(/\s+/g, " ");
+  if (code) expect(words.replace(/ [0-9A-Z]{5}-[0-9A-Z]{5}$/, " (code)")).toBe(`${BANNED_LINE} ${SUPPORT_CODE_LINE} (code)`);
+  else expect(words).toBe(BANNED_LINE);
   await expect(page.getByRole("button")).toHaveCount(0);
   await expect(page.locator("canvas, .fd-home, .landing, .board-wrap")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
@@ -147,11 +150,11 @@ test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban 
   await page.close();
   const fresh = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await emailSignIn(fresh, email, "424242");
-  await onlyTheBan(fresh);
+  await onlyTheBan(fresh, true);
   expect(await localSql(fresh, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", id)).toEqual([{ n: 0 }]);
   await fresh.unrouteAll();
   await fresh.goto("/town");
-  await onlyTheBan(fresh);
+  await onlyTheBan(fresh, true);
 
   // Lifted (an appeal by email, answered by a person): the next load is the game again, and the account signs in as before.
   expect(await (await decide("clear")).json()).toMatchObject({ ok: true, status: "cleared" });
@@ -213,8 +216,8 @@ test("the engine pool (Nov 10): pooled accounts' PLAY seats them together, apart
   expect(await code(a)).not.toBe(await code(clean));
 });
 
-test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts meet each other, never an honest one; a pooled one alone meets a resident at once; the answers look the same", { tag: "@phone-only" }, async ({ page, browser }) => {
-  test.setTimeout(2 * 60_000);
+test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts meet each other, never an honest one; a pooled one alone meets a resident once they've waited a minute, as anyone does (Eric, Dec 29); the answers look the same", { tag: "@phone-only" }, async ({ page, browser }) => {
+  test.setTimeout(4 * 60_000);
   const q = `ap-${Date.now().toString(36).slice(-6)}`;
   // (Each player an account of its own, in the pool or a resident as fair play would have them: read from the account on every ask.)
   const player = async (name: string, as: "honest" | "pooled" | "resident") => {
@@ -249,20 +252,19 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   expect(hc).toBeNull();
   // (Out of line, so the resident below can't take the honest player instead: residents meet everyone.)
   await honest.request.post(`/api/1v1/cancel?pool=${q}&ticket=${h.ticket}`);
-  // A pooled player alone: a resident in line takes the game at once, as anyone's, so the queue screen's counter shows no tell (the #1139
-  // delta review's D3: a wait of 2 to 8 s was still slower than ranked's 0 s median).
-  // (Lone is established: 40 rated games. A pooled new account waits for a resident as long as an honest new one does, crossAfterMs:
-  // Rank Protection's pool tell, tested in duel-queue.test.ts.)
+  // A pooled player alone: a resident in line takes their game once they've waited a minute, as anyone's (RESIDENTS.duel.joinAfterMs; an
+  // honest player's minute, the same rule, is in duel-queue.test.ts). (Lone is established: 40 rated games.)
   const p3 = await player("Lone", "pooled");
   await localSql(p3, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1500, 60, 40, 20, 20, 0, 1000, ?, 1000, 0)", await myId(p3), Date.now());
   const res = await player("Rez", "resident");
-  const c = await ask(p3);
-  expect(c.code).toBeUndefined();
-  // No wait of its own: the resident's first ask is answered with the game, so the batch its arrival started paired them inside the
-  // server's hold (CAPACITY.queue.holdMs). The server's own measure, never the runner's clock (a loaded runner's round trips took 4.8 s).
-  const r = await ask(res);
-  expect(r.code).toBeTruthy();
-  expect(await search(p3, c, 10_000)).toBe(r.code);
+  const began = Date.now();
+  const [c, r] = [await ask(p3), await ask(res)];
+  expect([c.code, r.code]).toEqual([undefined, undefined]);
+  const found = async (p: Page, first: Answer) => ({ code: await search(p, first, 100_000), took: Date.now() - began });
+  const [lone, rez] = await Promise.all([found(p3, c), found(res, r)]);
+  expect(lone.code).toBeTruthy();
+  expect(rez.code).toBe(lone.code);
+  expect(lone.took).toBeGreaterThanOrEqual(RESIDENTS.duel.joinAfterMs);
 });
 
 test("the boss results guard (Nov 30): Boss alone results the server records, weighed from the review page, flagged on its bosses tab and cleared by a person; never a ban or the pool", async ({ page, browser }) => {

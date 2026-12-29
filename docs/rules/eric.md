@@ -81,6 +81,15 @@ removed (old → new) and says whether any of them guards a rule here.
   - **Bramble (Eric, Dec 28):** "don't want him getting cut off ever anywhere". The one exception to every boss being as tall as his bar (Nov 12): on a
     phone, in his own battles, he rises over it. Guards: `e2e/bramble-whole.spec.ts`, `packages/app/test/boss-bar-same.test.ts`. [Decision](../decisions/2026-12-28-bramble-circus.md).
 
+- **Only the real sizes are built; every other window or screen is fitted to one of them (Eric, Nov 25, Dec 2, 13 and 29, a standing
+  rule).** "We're only supposed to have ... maybe like 8 or so actual screens that we're building that ... get real checks. And other than
+  that, if they're like, weird ratios, then they're automatically fitted to one of those other ratios." "It saves us every time having to
+  build a bunch of different things and break things."
+  - The real sizes are the key sizes below. Another size shows one of them, the whole page scaled as one piece, with blank space where the
+    shape differs: a wide monitor keeps a height that works and gets blank space at its sides; an iPad gets a smaller real screen.
+  - Never design, build or fix a layout for a size in between. Something wrong at an odd window size is fixed by fitting it to a real one.
+  - Today: a sideways tablet is the laptop's screen with bars above and below (`tablet-across.ts`). Computer windows between the key sizes
+    still rearrange themselves; fitting them is planned work (`docs/decisions/2026-12-29-only-real-sizes.md`), with its guard test.
 - **Every screen change is looked at in every key size, and the idea holds in all of them (Eric, Dec 4, a standing rule).**
   "For any UI change, it has to go through every single thing we've discussed. The tablet, the phone sizes, the desktop sizes ...
   They all have to be observed based on what I'm saying, and then what like the approved fix looks like roughly ... you got to like
@@ -325,7 +334,7 @@ removed (old → new) and says whether any of them guards a rule here.
   menus, town, solo or chat, and no appeal box in the game (appeals come by email, a person answers them). Enforced on the
   server; the account's own sign-in cookie never gets it past. A lifted ban signs in as before. The engine pool is unchanged.
   A guest (no session where sign-in is set up, Dec 14) passes the ban gate to its own few routes; the guest gate answers the rest with the
-  sign-up line, never the ban line (guest-gate.ts). "No URLs work" covers the whole device (Eric, Nov 13, "so be it"): the browser the banned account was used or signed
+  sign-up line, never the ban line (guest-gate.ts). Under the line, for 10 minutes after a sign-in that proves the account is the player's, comes a short support code to send with their username (Eric's yes, Dec 29; [decision](../decisions/2026-12-29-ban-screen-code.md)): nothing else, and it opens nothing. "No URLs work" covers the whole device (Eric, Nov 13, "so be it"): the browser the banned account was used or signed
   in to on shows only the line to everyone who uses it, sign-in included, whatever account they bring (a session of another
   account on it is ended), until the ban is lifted.
   - Eric, Nov 13: "When I think of the word banned, I think of you can't sign in anymore. Just like every other game works."

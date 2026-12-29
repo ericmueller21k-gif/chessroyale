@@ -55,9 +55,9 @@ let biggest = 0;
  */
 export const dressed = (wear: ItemLook | null, plain: PlainPawn, riding: boolean, side: "w" | "b" = "w", play = !riding, px = PAWN_PX): Promise<[YouArt | null, YouArt | null]> => {
   // (`play`, Nov 27: an item that plays in the town painted as its loop's frames too. Not on a ride: the rider's frames carry the still.)
-  const front = dressedPawn(wear, plain, px, side, play && !riding);
+  const front = dressedPawn(wear, plain, px, side, play && !riding, riding);
   if (!riding || !wear?.face) return front.then((a) => [a, a]);
-  return Promise.all([front, dressedPawn(offFace(wear), plain, px, side)]);
+  return Promise.all([front, dressedPawn(offFace(wear), plain, px, side, false, true)]);
 };
 /**
  * A rider (rides.ts) for a pawn wearing `ride`: its dressed picture (or the plain pawn) on it, and from behind (`back`), shared

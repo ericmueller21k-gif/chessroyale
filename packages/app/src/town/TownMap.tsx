@@ -3,7 +3,7 @@
  * see-through, the whole town from above with your dot; a tap opens it large in the middle of the town's box (Eric: "If you tap the
  * minimap, it comes to the center of your screen … all of Chess Town … put the little icon of which boss is at which shop … the Colosseum,
  * the park … tap it again or tap away, back to normal size"), each boss home with its boss's small portrait (the chips' faces), the
- * Colosseum and the park as small icons, you as the dot; no names. A tap on it or anywhere outside it closes it; a tap on a boss's
+ * Colosseum and the park as small icons, you as the dot, each with its name on a small plate (Eric, Dec 29; map-names.ts). A tap on it or anywhere outside it closes it; a tap on a boss's
  * portrait or its home's block (Eric, Nov 11) closes it and walks you to that home, as a tap on the home in the town would; a tap on
  * the park's icon walks you to the park (Nov 27); the shop (Dec 17) is a block as the homes are, and on the large map the bar's shop bag
  * in a ring, a tap on it walking you to the shop's door (`onHome("shop")`). While the Holiday Dungeon is open (Dec 18, `dungeon`:
@@ -14,11 +14,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
 import { t } from "../i18n/index.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import { nameFont, nameLine, namePlates, type NameSpot } from "./map-names.ts";
 import { MAP_BOX, MAP_DOTS, MAP_DUNGEON, MAP_SHOP, MapDot, colosseumPoint, drawMap, dungeonPoint, mapHeight, mapOn, mapPoint, mapScale, onMapOn, parkPoint, shopPoint } from "./minimap.ts";
 
 /** A home's portrait on the large map: where (in squares), its ring's color, and its face (the chip's: its boss's first idle frame). */
 export interface MapFace {
   id: string;
+  /** What its plate says: the boss's name, or the building's where nobody is out front. */
+  name: string;
   x: number;
   y: number;
   color: string;
@@ -157,6 +160,16 @@ export function TownMap({ hidden, faces, onHome, dungeon = false }: { hidden: bo
   const shop = (shopPoint(bs, pt), { x: Math.max(iconPx / 2, Math.min(bw - iconPx / 2, pt.x)), y: pt.y });
   // (The Holiday Dungeon's gate, while it's open: a wreath on the map's top edge, west of the Colosseum's.)
   const gate = dungeon && MAP_DUNGEON ? (dungeonPoint(bs, pt), { x: pt.x, y: pt.y + iconPx / 4 }) : null;
+  // The names, each on its plate. (Measured as they're drawn: the page's own font.)
+  const nameSpots: NameSpot[] = big && show ? [
+    ...spots.map((m) => ({ id: m.face.id, name: m.face.name, x: m.x, y: m.y, r: faceSize / 2 })),
+    { id: "park", name: t("town.mapPark"), ...park, r: iconPx / 2 },
+    { id: "colosseum", name: t("town.mapColosseum"), ...col, r: iconPx / 2 },
+    ...(MAP_SHOP ? [{ id: "shop", name: t("town.shop"), ...shop, r: iconPx / 2, over: true }] : []),
+    ...(gate ? [{ id: "dungeon", name: t("town.mapDungeon"), ...gate, r: iconPx / 2 }] : []),
+  ] : [];
+  const font = nameFont(bs);
+  const names = nameSpots.length ? namePlates(nameSpots, bw, font, textWidth(`700 ${font}px ${getComputedStyle(anchor.current!).fontFamily}`)) : [];
   // A tap closes the large map; on a boss's portrait or the park's icon or its home's block (within 2 squares of the home's middle, or the portrait's
   // reach if that's more), the nearest such home (or the park) is walked to.
   const tapBig = (e: MouseEvent) => {
@@ -190,6 +203,14 @@ export function TownMap({ hidden, faces, onHome, dungeon = false }: { hidden: bo
           <OnTop close={() => setBig(false)} />
           <div class="tm-big" ref={bigBox} style={{ width: `${bw}px`, height: `${mapHeight(bw)}px` }}>
             <canvas ref={bigCv} aria-hidden="true" />
+            {/* (Before the faces, so a face is always over a plate.) */}
+            {names.map((n) => (
+              <div class="tm-name" key={n.id} data-name={n.id} style={{ left: `${n.x}px`, top: `${n.y}px`, width: `${n.w}px`, height: `${n.h}px`, fontSize: `${font}px`, lineHeight: `${nameLine(font)}px` }}>
+                {n.lines.map((l) => (
+                  <div key={l}>{l}</div>
+                ))}
+              </div>
+            ))}
             {spots.map((m) => (
               <Face key={m.face.id} face={m.face} x={m.x} y={m.y} size={faceSize} />
             ))}
@@ -203,6 +224,13 @@ export function TownMap({ hidden, faces, onHome, dungeon = false }: { hidden: bo
       )}
     </div>
   );
+}
+
+/** How wide a text is drawn in `font`. */
+function textWidth(font: string): (text: string) => number {
+  const g = document.createElement("canvas").getContext("2d")!;
+  g.font = font;
+  return (text) => g.measureText(text).width;
 }
 
 /** A boss's portrait in a ring of its home's color, as its chip shows it (drawn once, as the large map opens). */
