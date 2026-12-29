@@ -5,12 +5,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Where things stand (Dec 29, 16:00Z)
 
-- **Main** bd6cef37 (held items on rides, #1894, its own run 2,307/0/0), merged ~16:26Z; deploy and full run going. 31328171's full run: 2,306 passed, 0 failed, 1 retry (languages-shop "a crate's page, its odds open", phone: the browser
-  hung closing a page for 14 minutes, passed in 1.7 on the retry; #1892's own run on the same code was clean). Known browser hang, not the game: merges stay open.
-- **Open PRs:** #1893 bots after a minute + the size rule (tip of claude/gallant-hamilton-laoi45, full run; both delta reviews read, nothing left to fix before merging);
-  #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **#1895 map names OPEN** (dd54131e, light lane; every cell looked at: fine; helper session_01JuCWRtu1akVkYycHyAG4yz done).
-- **Helper running:** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`). and practice players' opening clean-up session_01JuCWRvKBA7BMmoZRQktQss
+- **Main** 621875d6 = #1894 rides (live, looked at) + #1895 town map names (live) + #1893 bots after a minute and the size rule (deploying ~16:46Z). Each PR's own run: 0 failed,
+  0 retries. Main's full run on 621875d6 to read (it covers all three).
+- **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
+- **Helpers running (2 of 2):** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`) and practice players' opening clean-up session_01JuCWRvKBA7BMmoZRQktQss
   (`claude/practice-players-opening`; its brief is private, in its own chat; full lane, needs a reviewer). Next slot: the sizes proof.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
