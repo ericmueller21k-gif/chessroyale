@@ -68,3 +68,7 @@ The pages must show no blank for these. Don't ask him about them again until the
 - **Dec 29, step 2 DONE and checked:** /terms /privacy /refunds /prices /contact answer 200 with no sign-in and show in a plain browser; /assets/* and /fonts/* open; /, /api/*
   and /admin/* still ask for the sign-in (public path overrides on the "hunchess.com" Access app, no Bypass app). **Step 3 asked:** open Stripe's activation and send a
   screenshot of the first page (remind him: no screenshot showing the EIN, SSN or an account number).
+- **Dec 29 ~16:21Z: Stripe is ACTIVATED ("Activate Payments" done, live balance page seen).** He entered HunChess LLC and https://hunchess.com (front page is behind the
+  sign-in; Stripe wants a page without a password) → next: change the website to https://hunchess.com/prices, and check the public details carry no home address or
+  cell phone. Not known yet: whether the form asked for a bank account. Never open "/" to the public early: the sign-in on it is how he and the testers get in.
+  After that: payouts to manual, payment methods, receipts, Stripe Tax off, live webhook; live key only on opening day. He needs QUICK answers here: prepare the next step ahead.
