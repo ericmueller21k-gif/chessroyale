@@ -538,7 +538,8 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
     if (i === 1) return show(THROW, { specks: dust(0.4, 11, 14, 24) });
     if (i === 2) return show({ ...THROW, x: k ? -5 : -4, sink: 3, head: [-1, k ? 4 : 3], open: k ? 5 : 7, step: k ? [7, -8] : [6, -6], hand: k ? [9, 34] : [10, 32] }, { specks: k ? [] : dust(0.7, 11, 16, 24) });
     if (i === 3) return show({ x: k ? 0 : -2, sink: 1, eyes: "happy", open: k ? 3 : 4, tail: k ? "rest" : "up", hand: [16, 30], handFar: [12, 29], fly: null });
-    return show({ ...HELD, eyes: "bright", fly: { at: "snout", up: 7, spin: 1 } });
+    // (Nose up for it; it's back on it as he stands by again, once the one he threw is off the board.)
+    return show({ ...HELD, eyes: "bright", fly: null });
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // One a hit: his airplane up off his nose, both claws across, his foot down; and he's under it again as it lands.
   slash: like("slash", (_, i, k) => {
