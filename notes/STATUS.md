@@ -7,7 +7,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 - **Main** 621875d6 = #1894 rides (live, looked at) + #1895 town map names (live) + #1893 bots after a minute and the size rule (deploying ~16:46Z). Each PR's own run: 0 failed,
   0 retries. Main's full run on 621875d6 to read (it covers all three).
-- **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
+- **Open PRs:** #1897 (boss-select.spec's speech tail test: main's run on bd6cef37 passed it only on a retry; cause proven, test's timing; merge first), #1896 practice players
+  (author fixing the review's findings, then a delta review by session_01JuCWRsnTQvyEfqHXx7mQJz), #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
 - **Helpers running (2 of 2):** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`) and practice players' opening clean-up session_01JuCWRvKBA7BMmoZRQktQss
   (built, 7eaf0380, a last small change coming; body `pr-body-practice-players-opening.md`; its brief is private); its reviewer session_01JuCWRsnTQvyEfqHXx7mQJz
   is reading it. PR opens when the new sha comes (label full-e2e). Next slot: the sizes proof.
