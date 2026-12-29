@@ -221,7 +221,7 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(two.admit(T0, 0, PAIR_BY_RATING)).toHaveLength(1);
   });
 
-  it("a pooled player's minute ends as someone they'd have met comes; out of range, or two people apart from the pool, change nothing", () => {
+  it("the minute ends early as someone they'd have met comes, never for one out of range; nothing of it is on the ticket", () => {
     const line = (other: number) => {
       const q = new QueueCore(cfg(), T0, nextId);
       const p = q.enqueue(null, T0, { ...info("p", 1500), pool: true });
@@ -245,7 +245,7 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(q.admit(T0 + 8_000, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p", "r"]]);
   });
 
-  it("a search whose ticket left the line without a Cancel goes on with its wait; a Cancel, a new search, a lockout or a minute away starts afresh", () => {
+  it("a search whose ticket left the line without a Cancel goes on with its wait; a Cancel, a new search, the app opened again, a lockout or a minute away starts afresh", () => {
     const one = { search: { tab: "t", n: 1 } };
     const asleep = () => {
       const q = new QueueCore(cfg(), T0, nextId);
@@ -262,8 +262,27 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(cancelled.q.enqueue(null, T0 + 57_000, info("a", 1500)).at).toBe(T0 + 57_000);
     const next = asleep();
     expect(next.q.enqueue(null, T0 + 57_000, { ...info("a", 1500), search: { tab: "t", n: 2 } }).at).toBe(T0 + 57_000);
+    const reopened = asleep();
+    expect(reopened.q.enqueue(null, T0 + 57_000, { ...info("a", 1500), search: { tab: "u", n: 1 } }).at).toBe(T0 + 57_000);
     const away = asleep();
-    expect(away.q.enqueue(null, T0 + 117_000, info("a", 1500)).at).toBe(T0 + 117_000);
+    expect(away.q.enqueue(away.t.id, T0 + 117_000, { ...info("a", 1500), ...one }).at).toBe(T0 + 117_000);
+    // (Ranked's delay is never counted as waiting: from its end, or from now while it lasts.)
+    for (const [ends, at] of [[30_000, 30_000], [90_000, 56_000]] as const) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const t = q.enqueue(null, T0, { ...info("d", 1500), ...one, notBefore: T0 + ends });
+      q.enqueue(t.id, T0 + 40_000);
+      q.expire(T0 + 56_000);
+      expect(q.enqueue(t.id, T0 + 56_000, { ...info("d", 1500), ...one }).at).toBe(T0 + at);
+    }
+    // (And a minute that had ended early stays ended.)
+    const q3 = new QueueCore(cfg(), T0, nextId);
+    const m = q3.enqueue(null, T0, { ...info("m", 1500), ...one, pool: true });
+    q3.enqueue(null, T0, info("h", 1500));
+    q3.admit(T0, 0, PAIR_BY_RATING);
+    q3.expire(T0 + 16_000);
+    q3.enqueue(m.id, T0 + 17_000, { ...info("m", 1500), ...one, pool: true });
+    q3.enqueue(null, T0 + 17_000, { ...info("r", 1500), resident: true });
+    expect(q3.admit(T0 + 17_000, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["m", "r"]]);
     for (const drop of [false, true]) {
       const q = new QueueCore(cfg(), T0, nextId);
       const t = q.enqueue(null, T0, info("a", 1500));

@@ -221,8 +221,8 @@ export class QueueCore {
   /** Accounts whose latest game `expire` let go of (PLAYING_KEEP_MS old), for the matchmaker to delete its stored copy. */
   private forgottenPlaying: string[] = [];
   /**
-   * Ranked 1 v 1: an account's ticket that left the line without a Cancel (its phone asleep, or restrict's), remembered WAITED_KEEP_MS, so
-   * the same search asking again goes on with its wait, as its screen's clock does.
+   * A 1 v 1 account's ticket that left the line without a Cancel (its phone asleep, or restrict's), remembered WAITED_KEEP_MS, so the
+   * very same search asking again goes on with its wait, as its screen's clock does. (The app opened again is a new search.)
    */
   private waited = new Map<string, { t: Ticket; until: number }>();
   private tokens: number;
@@ -268,8 +268,12 @@ export class QueueCore {
       return seating;
     }
     if (ticketId && this.placed.has(ticketId)) return { id: ticketId, at: now, seenAt: now };
-    const t: Ticket = { id: this.newId(), at: (uid ? this.waitedSince(uid, search, now) : null) ?? now, seenAt: now, ...(info ? { info } : {}), ...(before ? { searches: new Map(before) } : {}) };
+    const w = uid ? this.sameSearch(uid, ticketId, search, now) : null;
+    // (A delay served counts as no wait, and a wait never begins later than now.)
+    const at = w ? Math.min(now, Math.max(w.at, Number(w.info?.notBefore) || 0)) : now;
+    const t: Ticket = { id: this.newId(), at, seenAt: now, ...(info ? { info } : {}), ...(before ? { searches: new Map(before) } : {}) };
     joins(t, search);
+    if (w && met.has(w)) met.add(t);
     this.line.push(t);
     this.byId.set(t.id, t);
     return t;
@@ -279,11 +283,12 @@ export class QueueCore {
     if (duelTicketComplete(t)) this.waited.set(t.info!.uid as string, { t, until: now + WAITED_KEEP_MS });
   }
 
-  /** When the account's remembered search began, if this is still that one (read once). */
-  private waitedSince(uid: string, search: SearchId | undefined, now: number): number | null {
+  /** The account's remembered ticket, if this ask is that very search's: its ticket, or its tab and number (read once). */
+  private sameSearch(uid: string, ticketId: string | null | undefined, search: SearchId | undefined, now: number): Ticket | null {
     const w = this.waited.get(uid);
     this.waited.delete(uid);
-    return w && w.until >= now && !isNext(w.t, search) ? w.t.at : null;
+    if (!w || w.until < now) return null;
+    return (search ? w.t.searches?.get(search.tab) === search.n : w.t.id === ticketId) ? w.t : null;
   }
 
   /** Whether this queue knows the ticket: in line (even past its time, until it's dropped), being seated, or placed. */
