@@ -18,6 +18,16 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 29, ~02:12Z.** Bramble's circus look: PR #1883 (head 66270ce8), full run going; reviewed by session_01JuCWRucGYeJnaUGVP5gNJx (68d23f17), nothing
+blocking. Merge when clean, then tell Eric he can fight him (he's impatient: no more pictures first).
+**Before Bramble leaves `BOSS_ADMIN_FIRST`:** (1) on a 360 px phone a tower floor with him as the only boss runs "Battle Tower · Floor 12" under the
+hearts (`Hud.tsx:160`, `over` should be for his own battles and raids, never the tower); (2) `battle-desktop.test.ts` should pin
+`SIDE_FEEL.offBoard` to exactly bramble. Accepted: the title also moves in a raid against him (he stands there too); his "WHO TOUCHED IT?" bubble
+over the wild bear's muzzle for 0.7 s; on his end page the champion covers more of your pawn on a win (like Big Boy's).
+Known fault, not his: Chandy's @perf at `perf.spec.ts:538` fails on main too in a helper's container.
+Languages: main 2e9ba4b7's full run clean (2,275). Waiting for Eric's OK, asked together with the next test question: `briefs/languages-xp-wait.patch.md`.
+
+
 **Dec 28, ~23:50Z.** Languages LIVE (#1879, main 2e9ba4b7; clean full run 2,275; looked at live in all five, phone and computer). Main 8c0c7f80's run
 was clean too. From now on every new English text needs its five translations in the same PR. Asked Eric to look at fitted words on his iPhone.
 The languages helper leaves `briefs/languages-xp-wait.patch.md` (a boss end page measured before its XP count: a rare false red; guard list, needs
