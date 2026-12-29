@@ -477,7 +477,7 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   await expect(page.locator(".tm-big [data-icon=park]")).toHaveCount(1);
   await expect(page.locator(".tm-big [data-icon=colosseum]")).toHaveCount(1);
   await expect(page.locator(".tm-big .tm-you")).toHaveCount(1);
-  await expect(page.locator(".tm-name[data-name=park], .tm-name[data-name=colosseum], .tm-name[data-name=shop]"), "their names").toHaveText(["The park", "Colosseum", "Shop"]);
+  for (const [id, name] of [["park", "The park"], ["colosseum", "Colosseum"], ["shop", "Shop"]]) await expect(page.locator(`.tm-name[data-name=${id}]`), "its name").toHaveText(name!);
   // A tap on it closes it, and walks you nowhere.
   await page.locator(".tm-big").click();
   await expect(big).toHaveCount(0);
