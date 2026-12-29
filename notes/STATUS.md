@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, ~15:05Z: running.** Main 0280a01b's full run CLEAN (2,307, 0 retries); db6c51ab's run going. #1892 ban screen code OPEN (full-e2e, 29471d45; read line by line by the
+  director, every code path sits behind a proven sign-in). Helpers: lettering session_01JuCWRrWWC9BFZauxun14qF (claude/game-lettering), rides session_01JuCWRw2DyDdkc6Z4xQkFco
+  (claude/rides-whole-item). Next slot: town map names.
+
 - **Dec 29, afternoon: Eric went through the pictures on his setup page.** YES to 1 lettering, 2 held items on rides, 3 town map names, 4 ban screen code (ticked,
   rev 38). Helpers: `briefs/game-lettering.md` and `briefs/rides-whole-item.md` now; `briefs/town-map-names.md` next; ban code is the director's (full lane, reviewed).
   **5 (#1679, wide columns): NOT NOW** ("not worth trying to fix now"): stays a parked draft, never merged without a new yes. **His idea of sizes (his words):** only
