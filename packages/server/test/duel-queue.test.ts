@@ -193,28 +193,112 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(both.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p1", "p2"], ["h1", "h2"]]);
   });
 
-  it("a resident in range takes a pooled ticket at once, as it would anyone's: no wait, so a pooled search is as quick as anyone's (the #1139 delta review's D3)", () => {
-    const q = new QueueCore(cfg(), T0, nextId);
-    // (A pooled player alone with an honest player: nobody. A resident in line: the first batch pairs it with the pooled player, who
-    // waited longest, the closest rating; the honest player waits for the next resident, as anyone does.)
-    q.enqueue(null, T0, { ...info("p3", 1500), pool: true });
-    q.enqueue(null, T0, info("h3", 1500));
-    expect(q.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
-    q.enqueue(null, T0 + 1, { ...info("r3", 1490), resident: true });
-    expect(q.admit(T0 + 1, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p3", "r3"]]);
-    // (The same at the same moment they press: a pooled ticket and a resident's, in one batch.)
-    const t = new QueueCore(cfg(), T0, nextId);
-    t.enqueue(null, T0, { ...info("p4", 1500), pool: true });
-    t.enqueue(null, T0, { ...info("r4", 1520), resident: true });
-    expect(t.admit(T0, 0, PAIR_BY_RATING).map((g) => g.tickets.map((x) => x.info?.uid))).toEqual([["p4", "r4"]]);
+  it("people first (Eric, Dec 29): a resident takes a person's game only once they've waited joinAfterMs, pooled or not; two people, or two residents, meet at once", () => {
+    const wait = RESIDENTS.duel.joinAfterMs;
+    expect(wait).toBe(60_000);
+    for (const pool of [false, true]) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const p = q.enqueue(null, T0, { ...info("p3", 1500), ...(pool ? { pool: true } : {}) });
+      const r = q.enqueue(null, T0, { ...info("r3", 1500), resident: true });
+      for (const ms of [0, 5_000, 30_000, wait - 1]) {
+        for (const t of [p, r]) q.enqueue(t.id, T0 + ms);
+        expect(q.admit(T0 + ms, 0, PAIR_BY_RATING), `${pool ? "pooled" : "honest"} at ${ms} ms`).toEqual([]);
+      }
+      for (const t of [p, r]) q.enqueue(t.id, T0 + wait);
+      expect(q.admit(T0 + wait, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid)), pool ? "pooled" : "honest").toEqual([["p3", "r3"]]);
+    }
+    // (The person's own wait counts, not the resident's: one long in line still waits for someone who just came.)
+    const late = new QueueCore(cfg(), T0, nextId);
+    const old = late.enqueue(null, T0, { ...info("old", 1500), resident: true });
+    late.enqueue(null, T0 + wait, info("new", 1500));
+    late.enqueue(old.id, T0 + wait);
+    expect(late.admit(T0 + wait, 0, PAIR_BY_RATING)).toEqual([]);
+    // (Another person in range goes first, however long the resident has been there.)
+    late.enqueue(null, T0 + wait + 1, info("new2", 1560));
+    expect(late.admit(T0 + wait + 1, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["new", "new2"]]);
+    const two = new QueueCore(cfg(), T0, nextId);
+    for (const id of ["ra", "rb"]) two.enqueue(null, T0, { ...info(id, 1500), resident: true });
+    expect(two.admit(T0, 0, PAIR_BY_RATING)).toHaveLength(1);
   });
 
-  it("a pooled new account still meets a resident in a busy queue: after crossAfterMs, whatever else the resident could do (residentTakes; the review of #1143, P4; #1139's delta 2 review)", () => {
+  it("the minute ends early as someone they'd have met comes, never for one out of range; nothing of it is on the ticket", () => {
+    const line = (other: number) => {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const p = q.enqueue(null, T0, { ...info("p", 1500), pool: true });
+      const r = q.enqueue(null, T0, { ...info("r", 1500), resident: true });
+      q.enqueue(null, T0 + 5_000, info("h", other));
+      for (const t of [p, r]) q.enqueue(t.id, T0 + 5_000);
+      return { q, p, r, groups: q.admit(T0 + 5_000, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid)) };
+    };
+    expect(line(1520).groups).toEqual([["p", "r"]]);
+    expect(line(2500).groups).toEqual([]);
+    // (Noted for good: the other one gone since, a resident may still come. And nothing of it is on the ticket.)
     const q = new QueueCore(cfg(), T0, nextId);
-    // A pooled account with 3 rated games (new) waits 25 s; then a resident and an established player join, all near one rating: the
+    const p = q.enqueue(null, T0, { ...info("p", 1500), pool: true });
+    const h = q.enqueue(null, T0, info("h", 1500));
+    const before = JSON.stringify(p);
+    expect(q.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
+    expect(JSON.stringify(p)).toBe(before);
+    q.cancel(h.id);
+    q.enqueue(p.id, T0 + 8_000);
+    q.enqueue(null, T0 + 8_000, { ...info("r", 1500), resident: true });
+    expect(q.admit(T0 + 8_000, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p", "r"]]);
+  });
+
+  it("a search whose ticket left the line without a Cancel goes on with its wait; a Cancel, a new search, the app opened again, a lockout or a minute away starts afresh", () => {
+    const one = { search: { tab: "t", n: 1 } };
+    const asleep = () => {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const t = q.enqueue(null, T0, { ...info("a", 1500), ...one });
+      q.enqueue(t.id, T0 + 40_000);
+      q.expire(T0 + 56_000);
+      expect(q.inLine(t.id)).toBeUndefined();
+      return { q, t };
+    };
+    const back = asleep();
+    expect(back.q.enqueue(back.t.id, T0 + 56_000, { ...info("a", 1500), ...one }).at).toBe(T0);
+    const cancelled = asleep();
+    cancelled.q.cancel(cancelled.t.id);
+    expect(cancelled.q.enqueue(null, T0 + 57_000, info("a", 1500)).at).toBe(T0 + 57_000);
+    const next = asleep();
+    expect(next.q.enqueue(null, T0 + 57_000, { ...info("a", 1500), search: { tab: "t", n: 2 } }).at).toBe(T0 + 57_000);
+    const reopened = asleep();
+    expect(reopened.q.enqueue(null, T0 + 57_000, { ...info("a", 1500), search: { tab: "u", n: 1 } }).at).toBe(T0 + 57_000);
+    const away = asleep();
+    expect(away.q.enqueue(away.t.id, T0 + 117_000, { ...info("a", 1500), ...one }).at).toBe(T0 + 117_000);
+    // (Ranked's delay is never counted as waiting: from its end, or from now while it lasts.)
+    for (const [ends, at] of [[30_000, 30_000], [90_000, 56_000]] as const) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const t = q.enqueue(null, T0, { ...info("d", 1500), ...one, notBefore: T0 + ends });
+      q.enqueue(t.id, T0 + 40_000);
+      q.expire(T0 + 56_000);
+      expect(q.enqueue(t.id, T0 + 56_000, { ...info("d", 1500), ...one }).at).toBe(T0 + at);
+    }
+    // (And a minute that had ended early stays ended, for the same line only.)
+    for (const pool of [true, false]) {
+      const q3 = new QueueCore(cfg(), T0, nextId);
+      const m = q3.enqueue(null, T0, { ...info("m", 1500), ...one, pool: true });
+      q3.enqueue(null, T0, info("h", 1500));
+      q3.admit(T0, 0, PAIR_BY_RATING);
+      q3.expire(T0 + 16_000);
+      q3.enqueue(m.id, T0 + 17_000, { ...info("m", 1500), ...one, ...(pool ? { pool } : {}) });
+      q3.enqueue(null, T0 + 17_000, { ...info("r", 1500), resident: true });
+      expect(q3.admit(T0 + 17_000, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual(pool ? [["m", "r"]] : []);
+    }
+    for (const drop of [false, true]) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const t = q.enqueue(null, T0, info("a", 1500));
+      expect(q.restrict(t.id, "a", { drop, notBefore: null, pool: true }, T0 + 50_000)).toBe(true);
+      expect(q.enqueue(t.id, T0 + 50_000, { ...info("a", 1500), pool: true }).at).toBe(drop ? T0 + 50_000 : T0);
+    }
+  });
+
+  it("a pooled new account still meets a resident in a busy queue: after joinAfterMs, whatever else the resident could do (residentTakes; the review of #1143, P4; #1139's delta 2 review)", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    // A pooled account with 3 rated games (new) waits its minute; then a resident and an established player join, all near one rating: the
     // resident could meet the established player, its own kind, but takes the pooled one (who can meet nobody else).
     const fresh = q.enqueue(null, T0, { ...info("fresh", 1500), games: 3, pool: true });
-    const late = T0 + 25_000;
+    const late = T0 + RESIDENTS.duel.joinAfterMs;
     // (Its app asks again, as it does every few seconds: the ticket stays in line.)
     q.enqueue(fresh.id, late);
     q.enqueue(null, late, { ...info("rez", 1510), games: 400, resident: true });
@@ -228,8 +312,9 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(q2.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
   });
 
-  it("an honest and a pooled new account, each alone with a resident, pair at crossAfterMs (20 s) and not before: the pool's search is as long as anyone's (#1139's delta 2 review)", () => {
-    const cross = RANKED_1V1.newAccounts.crossAfterMs;
+  it("an honest and a pooled new account, each alone with a resident, pair at joinAfterMs (a minute; crossAfterMs is over by then) and not before: the pool's search is as long as anyone's (#1139's delta 2 review)", () => {
+    const cross = RESIDENTS.duel.joinAfterMs;
+    expect(RANKED_1V1.newAccounts.crossAfterMs).toBeLessThan(cross);
     for (const pool of [false, true]) {
       const q = new QueueCore(cfg(), T0, nextId);
       const n = q.enqueue(null, T0, { ...info("newbie", 1500), games: 3, ...(pool ? { pool: true } : {}) });
@@ -246,10 +331,9 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     }
   });
 
-  it("the residents' spread (Dec 2): a pooled ticket at 2,600 meets the resident the gate holds for its band within an honest player's wait; at 1,200 as before", () => {
-    // (An honest player's wait: ranked's measured 90th percentile, 28 s with 4 players queueing; docs/decisions/2026-10-16-ranked-1v1.md.
-    // Residents' tickets settled, as a pooled player's: rd 60. The line holds one resident of each band first: scripts/residents nextInLine.)
-    const honestMs = 28_000;
+  it("the residents' spread (Dec 2): a pooled ticket at 2,600 meets the resident the gate holds for its band as soon as anyone may meet one (joinAfterMs), as at 1,200", () => {
+    // (Residents' tickets settled, as a pooled player's: rd 60. The line holds one resident of each band first: scripts/residents nextInLine.)
+    const most = RESIDENTS.duel.joinAfterMs;
     const names = JSON.parse(readFileSync(new URL("../../../scripts/residents/names.json", import.meta.url), "utf8")) as string[];
     const residents = profilesFor(names, RESIDENTS.accounts);
     const waitFor = (pooled: number, resident: number): number => {
@@ -263,13 +347,13 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
       }
       return Infinity;
     };
-    for (const [rating, most] of [[2600, honestMs], [1200, 0]] as const) {
+    for (const rating of [2600, 1200]) {
       const band = residents.filter((x) => lineBandOf(x.rating) === lineBandOf(rating));
       expect(band.length, `residents in ${rating}'s band`).toBeGreaterThanOrEqual(10);
-      // (At 1,200 the residents near it, as before the spread: at once.)
+      // (At 1,200 the residents near it, as before the spread.)
       const near = rating === 1200 ? band.filter((x) => Math.abs(x.rating - rating) <= 100) : band;
       expect(near.length).toBeGreaterThan(0);
-      for (const x of near) expect(waitFor(rating, x.rating), `pooled ${rating}, resident ${x.rating}`).toBeLessThanOrEqual(most);
+      for (const x of near) expect(waitFor(rating, x.rating), `pooled ${rating}, resident ${x.rating}`).toBe(most);
     }
   });
 

@@ -11,9 +11,9 @@ import { readFileSync } from "node:fs";
 import { lineBandOf, nextInLine, profilesFor } from "./profiles.ts";
 
 // (The server's own rules, loaded at run time: this folder is type-checked with the sim's settings, which don't know the Worker's types.)
-type Who = { pool: boolean; resident: boolean };
+type Who = { pool: boolean; resident: boolean; at: number };
 const QUEUE: string = "../../packages/server/src/queue.ts";
-const { poolMayMeet, residentTakes } = (await import(QUEUE)) as { poolMayMeet: (a: Who, b: Who) => boolean; residentTakes: (a: Who, b: Who) => boolean };
+const { poolMayMeet, residentMayJoin, residentTakes } = (await import(QUEUE)) as { poolMayMeet: (a: Who, b: Who) => boolean; residentMayJoin: (a: Who, b: Who, now: number) => boolean; residentTakes: (a: Who, b: Who) => boolean };
 // (SPREAD='{"top":{…},"queue":{…},"online":N}' tries other numbers without editing settings.ts.)
 const X = process.env.SPREAD ? JSON.parse(process.env.SPREAD) : null;
 if (X) { const R = RESIDENTS as any; R.ratings = { ...R.ratings, top: { ...R.ratings.top, ...X.top } }; R.duel = { ...R.duel, queue: { ...R.duel.queue, ...X.queue } }; R.targetOnline = X.online ?? R.targetOnline; }
@@ -49,7 +49,7 @@ function trial(rating: number, seed: number, capS = 300): number {
     }
     const entries = rs.filter((r) => r.state === "line").map((r) => ({ id: r.id, uid: r.id, rating: r.rating, rd, games: undefined, device: null, at: r.at * 1000, pool: false, resident: true }));
     if (pooled) entries.push({ id: "pooled", uid: "pooled", rating, rd, games: undefined, device: null, at: pooled.at * 1000, pool: true, resident: false });
-    for (const [a, b] of pairUp(entries, t * 1000, RANKED_1V1, poolMayMeet, residentTakes)) {
+    for (const [a, b] of pairUp(entries, t * 1000, RANKED_1V1, (a, b) => poolMayMeet(a, b) && residentMayJoin(a, b, t * 1000), residentTakes)) {
       if (a.id === "pooled" || b.id === "pooled") return t - warm;
       for (const e of [a, b]) {
         const r = rs.find((x) => x.id === e.id)!;
