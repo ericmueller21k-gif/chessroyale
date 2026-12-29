@@ -43,7 +43,7 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   await window_.getByRole("button", { name: "Show odds" }).click();
   const odds = page.getByRole("dialog", { name: "Champion odds" });
   await expect(odds.locator("section").first().locator("dt")).toHaveText(["Storm Wizard", "Ninja", "Reina", "God Queen", "Goose", "Bunny", "Baboon", "Turtle", "T-Rex"]);
-  await expect(odds.locator("section").first().locator("dd")).toHaveText(Array(9).fill("11.11%"));
+  await expect(odds.locator("section").first().locator("dd")).toHaveText(Array(9).fill("11.1%"));
   for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
     await leave();
     await expect(odds).toHaveCount(0);
