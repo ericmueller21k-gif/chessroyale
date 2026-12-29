@@ -5780,7 +5780,7 @@ export const CLAUS_CRATE_ODDS = {
  * The champions that are ready for players, by their ids in the app's champion-voices.ts: the Shop's random champion (`SHOP.champions.roll`)
  * and the Welcome Champion Capsule (`WELCOME_GIFT.championCapsule`) both draw from them. To change one alone, give it its own list there.
  */
-const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon", "turtle", "sumo"];
+const READY_CHAMPIONS: readonly string[] = ["storm-wizard", "ninja", "reina", "god-queen", "goose", "bunny", "baboon", "turtle", "sumo", "t-rex"];
 
 /**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
