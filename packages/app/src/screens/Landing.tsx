@@ -1,6 +1,7 @@
-import { t } from "../i18n/index.ts";
+import { asEnglish, t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { FitWords } from "../components/Fit.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
 import { AntiCheatIcon, ChessFirstIcon, RankProtectionIcon } from "../components/LandingIcons.tsx";
@@ -108,7 +109,7 @@ function ModeCarousel() {
         {LANDING_SLIDES.map((s, i) => (
           <p key={s.id} class={i === at ? "lp-blurb on" : "lp-blurb"} aria-hidden={i !== at}>
             {/* (The mode's name in the caption line, off the clip: on the slide it covered the board's corner.) */}
-            <span class="lp-chip">{s.title}</span> <span class="lp-words">{s.blurb}</span>
+            <span class="lp-chip"><FitWords words={s.title} en={asEnglish(() => s.title)} /></span> <span class="lp-words">{s.blurb}</span>
           </p>
         ))}
       </div>
