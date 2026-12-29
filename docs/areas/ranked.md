@@ -86,7 +86,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   with fewer than `games` (10) rated games is new (the ticket carries `games`, read by `duelEntrant`; a ticket without it is
   established, and so is a resident's; a pooled ticket keeps its games). Two new accounts meet within the range plus `widen` (300); a new account and an established player meet only when
   neither has anyone of their own kind in range and the longer wait is `crossAfterMs` (20 s) or more. A resident takes a person's
-  game only after that person's first minute (`RESIDENTS.duel.joinAfterMs`, everyone alike; Eric, Dec 29; matchmaking.md), and a pooled new
+  game only after that person's first minute (`RESIDENTS.duel.joinAfterMs`; Eric, Dec 29; matchmaking.md), and a pooled new
   account's whatever else the resident could do (queue.ts `residentTakes`, core pairUp's `anyKind`), as the pooled meet nobody else. Two accounts on one browser never meet (fair play's device
   cookie, hashed, on the ticket); it's a cookie the browser sends, so another browser, a private window or cleared cookies get past it
   (Dec 3: the page said "one device"). A ticket is only made with its player: one being seated (its game opening) is

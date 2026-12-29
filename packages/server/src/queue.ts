@@ -1,4 +1,4 @@
-import { CAPACITY, RANKED_1V1, RESIDENTS, pairUp } from "@chessroyale/core";
+import { CAPACITY, RANKED_1V1, RESIDENTS, pairUp, type PairingEntry } from "@chessroyale/core";
 
 /**
  * The matchmaker's queue, as pure logic (the Durable Object in matchmaker.ts does the calls). See DECISIONS.md,
@@ -58,7 +58,8 @@ export const PAIR_BY_RATING: MatchRules = {
       // (A delayed ticket's wait counts from when its delay ends, Dec 3: the ranked audit's section 2. Counted from its first press, it
       // left its 2 to 5 minutes at the widest range, and the penalty landed on whoever met it.)
       .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: Math.max(t.at, Number(t.info?.notBefore) || 0), pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
-    return pairUp(entries, now, RANKED_1V1, (a, b) => poolMayMeet(a, b) && residentMayJoin(a, b, now), residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
+    noteMet(entries, now);
+    return pairUp(entries, now, RANKED_1V1, (a, b) => poolMayMeet(a, b) && residentMayJoin({ ...a, met: met.has(a.t) }, { ...b, met: met.has(b.t) }, now), residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
   },
 };
 
@@ -72,7 +73,7 @@ const ticketGames = (g: unknown): number | undefined => (typeof g === "number" &
 
 /**
  * HunChess AntiCheat's silent pool in ranked 1 v 1 (Eric, Dec 2): a pooled player (the ticket's `pool`, set by the server from the account
- * on every ask, never the browser) meets only another pooled player or a resident (`resident`), with no wait of its own: a resident in
+ * on every ask, never the browser) meets only another pooled player or a resident (`resident`): a resident in
  * range takes a pooled ticket as it would anyone's (residentMayJoin, then pairUp: the longest-waiting first, the closest rating; a new
  * account's `crossAfterMs` is over by then: residentTakes), and two pooled players in line meet as any two players
  * do. Any wait of the pool's own would be slower than an honest player's, a tell (the #1139 delta review's D3). Everyone else meets
@@ -84,10 +85,23 @@ export function poolMayMeet(a: { pool: boolean; resident: boolean }, b: { pool: 
 
 /**
  * People first (Eric, Dec 29: "it should be a 1-minute idle until a bot"): a resident may take a person's game only once that person has
- * waited RESIDENTS.duel.joinAfterMs, the same for everyone. Two people, or two residents, may meet at once.
+ * waited RESIDENTS.duel.joinAfterMs, or once someone they'd have met has come (`met`, noteMet). Two people, or two residents, may meet at
+ * once.
  */
-export function residentMayJoin(a: { resident: boolean; at: number }, b: { resident: boolean; at: number }, now: number): boolean {
-  return a.resident === b.resident || now - (a.resident ? b : a).at >= RESIDENTS.duel.joinAfterMs;
+export function residentMayJoin(a: { resident: boolean; at: number; met?: boolean }, b: { resident: boolean; at: number; met?: boolean }, now: number): boolean {
+  if (a.resident === b.resident) return true;
+  const person = a.resident ? b : a;
+  return person.met === true || now - person.at >= RESIDENTS.duel.joinAfterMs;
+}
+
+/** Tickets in line with a person they'd have been paired with but for the pool (noteMet). Never on the ticket, so no answer can carry it. */
+const met = new WeakSet<Ticket>();
+
+/** Notes each pooled ticket a person in line now would have been paired with (core pairUp, those two alone): its minute is over. */
+function noteMet(entries: readonly (PairingEntry & { pool: boolean; resident: boolean; t: Ticket })[], now: number): void {
+  const people = entries.filter((e) => !e.resident);
+  for (const p of people)
+    if (p.pool && !met.has(p.t) && people.some((h) => !h.pool && pairUp([p, h], now).length > 0)) met.add(p.t);
 }
 
 /**
@@ -164,6 +178,9 @@ const SEATING_KEEP_MS = 60_000;
  */
 export const PLAYING_KEEP_MS = 3 * 3_600_000;
 
+/** Ranked 1 v 1: a search whose ticket left the line without a Cancel goes on with its wait if it asks again within this long. */
+export const WAITED_KEEP_MS = 60_000;
+
 export const queueConfig = (): QueueConfig => ({ ...CAPACITY.queue, maxPlayers: CAPACITY.overload.maxPlayers });
 
 /**
@@ -203,6 +220,11 @@ export class QueueCore {
   private endedInvites: { from: string; to: string; code: string }[] = [];
   /** Accounts whose latest game `expire` let go of (PLAYING_KEEP_MS old), for the matchmaker to delete its stored copy. */
   private forgottenPlaying: string[] = [];
+  /**
+   * Ranked 1 v 1: an account's ticket that left the line without a Cancel (its phone asleep, or restrict's), remembered WAITED_KEEP_MS, so
+   * the same search asking again goes on with its wait, as its screen's clock does.
+   */
+  private waited = new Map<string, { t: Ticket; until: number }>();
   private tokens: number;
   private refilledAt: number;
   /** Recent admissions per second (for the wait estimate when the player cap, not the rate, holds the line). */
@@ -246,11 +268,22 @@ export class QueueCore {
       return seating;
     }
     if (ticketId && this.placed.has(ticketId)) return { id: ticketId, at: now, seenAt: now };
-    const t: Ticket = { id: this.newId(), at: now, seenAt: now, ...(info ? { info } : {}), ...(before ? { searches: new Map(before) } : {}) };
+    const t: Ticket = { id: this.newId(), at: (uid ? this.waitedSince(uid, search, now) : null) ?? now, seenAt: now, ...(info ? { info } : {}), ...(before ? { searches: new Map(before) } : {}) };
     joins(t, search);
     this.line.push(t);
     this.byId.set(t.id, t);
     return t;
+  }
+
+  private keepWait(t: Ticket, now: number): void {
+    if (duelTicketComplete(t)) this.waited.set(t.info!.uid as string, { t, until: now + WAITED_KEEP_MS });
+  }
+
+  /** When the account's remembered search began, if this is still that one (read once). */
+  private waitedSince(uid: string, search: SearchId | undefined, now: number): number | null {
+    const w = this.waited.get(uid);
+    this.waited.delete(uid);
+    return w && w.until >= now && !isNext(w.t, search) ? w.t.at : null;
   }
 
   /** Whether this queue knows the ticket: in line (even past its time, until it's dropped), being seated, or placed. */
@@ -347,6 +380,7 @@ export class QueueCore {
   cancel(ticketId: string, search?: SearchId): string | undefined {
     const t = this.byId.get(ticketId);
     if (isReplaced(t ?? this.placed.get(ticketId), search)) return undefined;
+    for (const [uid, w] of this.waited) if (w.t.id === ticketId) this.waited.delete(uid);
     if (t) {
       this.line = this.line.filter((x) => x !== t);
       this.byId.delete(ticketId);
@@ -417,12 +451,13 @@ export class QueueCore {
    * ticket made before the account was pooled or released is dropped, so the app's next ask makes one with the account as it is now.
    * Only the account's own ticket, and only while in line (one being seated or placed keeps its game). Answers whether it was dropped.
    */
-  restrict(ticketId: string, uid: string, o: { drop: boolean; notBefore: number | null; pool?: boolean }): boolean {
+  restrict(ticketId: string, uid: string, o: { drop: boolean; notBefore: number | null; pool?: boolean }, now = Date.now()): boolean {
     const t = this.byId.get(ticketId);
     if (!t || t.info?.uid !== uid) return false;
     if (o.drop || (o.pool !== undefined && (t.info.pool === true) !== o.pool)) {
       this.line = this.line.filter((x) => x !== t);
       this.byId.delete(ticketId);
+      if (!o.drop) this.keepWait(t, now);
       return true;
     }
     if (o.notBefore !== null && t.info.notBefore === undefined) t.info = { ...t.info, notBefore: o.notBefore };
@@ -462,10 +497,12 @@ export class QueueCore {
         if (!keep) {
           this.byId.delete(t.id);
           this.inviteEnds(t);
+          this.keepWait(t, now);
         }
         return keep;
       });
     }
+    for (const [uid, w] of this.waited) if (w.until < now) this.waited.delete(uid);
     for (const [id, p] of this.placed) if (p.until < now) this.placed.delete(id);
     for (const [uid, p] of this.playing)
       if (now - p.at > PLAYING_KEEP_MS) {

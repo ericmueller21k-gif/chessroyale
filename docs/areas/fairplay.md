@@ -19,8 +19,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   pooled them (`decide.ts`, `fairplay-pool.ts`):
   - **Pooled** quietly (`setCase` opens the pool's row, `fairplay-pool.ts`: when, the `mode` that pooled them ("1v1", "crowd", or none: a
     person's, evasion's, a pooling from a review, a row adopted from before Dec 2), a second pooling, the lock, their 1 v 1 record then).
-    Ranked 1 v 1 pairs them only with other pooled players or with a resident in range, as a resident takes anyone's ticket: after
-    the same minute (`RESIDENTS.duel.joinAfterMs`, Eric, Dec 29), with no wait of the pool's own (the delta review's D3; matchmaking.md). Residents reach the pool's ratings (Dec 2, [residents-spread](../decisions/2026-12-02-residents-spread.md)): about a
+    Ranked 1 v 1 pairs them only with other pooled players or with a resident in range (`residentMayJoin`; matchmaking.md). Residents reach the pool's ratings (Dec 2, [residents-spread](../decisions/2026-12-02-residents-spread.md)): about a
     third of them spread evenly over 1,800 to 2,900 (`RESIDENTS.ratings.top`), the line holds a resident of each rating band first, and
     past Maia's top they play a share of Stockfish's moves; a resident whose label changes has its 1 v 1 rating set to it once, with a
     placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 60 s for one (the minute itself),
@@ -539,10 +538,6 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 - **The one look reaches few crowd poolings:** a case in review pools with no mode (D5), so the one look applies only to crowd poolings
   that skip a review, such as a deep read that lifts a watch to the ban level (the #1139 delta 2 review).
-- **Pooled new accounts and who is in line:** where honest new accounts are in range (most of the queue at launch), an honest new account
-  meets one at once, and a pooled one waits a minute for a resident unless another pooled new account is in range. Residents
-  standing in as new accounts would remove it, at the cost of more rules in `pairUp`: the director's call
-  ([2026-12-02-rank-protection-pool-tell.md](../decisions/2026-12-02-rank-protection-pool-tell.md)).
 - **Ranked 1 v 1 after N unranked games for a linked account** (Fable 1.4): not built. A gate only a pooled player's new account meets is a
   tell; one for every new account changes the front door for everyone, which is Eric's call.
 - **1 v 1, the engine's 1st and 2nd/3rd choices mixed:** a cheater who plays both splits the evidence across two mixtures that never
@@ -684,7 +679,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   account's device markers kept at a decision), `fairplay-deep.test.ts` (a linked account's match read at peak hours, in full),
   `fairplay-duel-detection.test.ts` (a linked account's games at tier 0), core `duel-fairplay.test.ts`.
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
-  one, and a pooled one alone meets a resident after the minute anyone waits; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
+  one, and a pooled one alone meets a resident after a minute; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and
   computer; reporting; the engine pool; the boss results guard; 1 v 1: two real browsers score a finished game alike, and a cheating
   account's games, posted through `/api/1v1/judge` by both devices, put it in the silent pool on their own, on the `1v1` tab; the review token
