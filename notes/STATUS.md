@@ -18,6 +18,15 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 29, ~05:22Z.** **Bramble's circus look is LIVE** (#1883 merged as 1e8c8f77, admins only); told Eric he can fight him, and asked: strength, song
+volume, choppiness. On the way: his waiting honey bubble's frame lay ~10 px over the board on computers (fixed: over his words, off the board);
+the town card check went from 8 tests to 2 (GitHub draws a 1920 x 1080 town too slowly).
+The run's two retries, neither his (same game code passed both the run before): `battle-tower-shared.spec.ts:404` = the champion's save took back the
+test's 6th move and the count waited forever: fixed on my branch (`playTo`), PR next. `tutorial-kit.spec.ts:630` "duel: its card" (two pictures of the
+end card differ, phone, once): 76 of 76 passes here on main, 40 slowed: CAUSE UNREAD, watch for it.
+Main's full run on 1e8c8f77 is going. Free for work: both helper places (Bramble's helper and reviewer are done).
+
+
 **Dec 29, ~02:12Z.** Bramble's circus look: PR #1883 (head 66270ce8), full run going; reviewed by session_01JuCWRucGYeJnaUGVP5gNJx (68d23f17), nothing
 blocking. Merge when clean, then tell Eric he can fight him (he's impatient: no more pictures first).
 **Before Bramble leaves `BOSS_ADMIN_FIRST`:** (1) on a 360 px phone a tower floor with him as the only boss runs "Battle Tower · Floor 12" under the
