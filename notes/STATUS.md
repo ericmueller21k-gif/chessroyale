@@ -9,7 +9,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
   0 retries. Main's full run on 621875d6 to read (it covers all three).
 - **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
 - **Helpers running (2 of 2):** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`) and practice players' opening clean-up session_01JuCWRvKBA7BMmoZRQktQss
-  (`claude/practice-players-opening`; its brief is private, in its own chat; full lane, needs a reviewer). Next slot: the sizes proof.
+  (built, 7eaf0380, a last small change coming; body `pr-body-practice-players-opening.md`; its brief is private); its reviewer session_01JuCWRsnTQvyEfqHXx7mQJz
+  is reading it. PR opens when the new sha comes (label full-e2e). Next slot: the sizes proof.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
