@@ -195,8 +195,9 @@ const ASSAULTS = [
   // (Don Dough, Nov 11: "firing off a bunch of shots with this loaf of bread": ten pops of his roll. Faces our right, as drawn. Admins
   // first, as Timber.)
   { id: "zebra", name: "Don Dough", facesLeft: false, sounds: ["zebraPop"], admin: true },
-  // (Bramble, Dec 28: his sticky wand. Admins first, as Timber.)
-  { id: "bramble", name: "Bramble", facesLeft: true, sounds: ["brambleSwing", "brambleSplat"], admin: true },
+  // (Bramble, Dec 28: his sticky wand, a splat on every hit. Not his swing: the attack has three, and four were asked for, so his drop into
+  // the battle 14 s before had to be heard too. Dec 29. Admins first, as Timber.)
+  { id: "bramble", name: "Bramble", facesLeft: true, sounds: ["brambleSplat"], admin: true },
 ];
 /** How many squares wide a boss's attack figure is drawn (its kit's: before the shrink near the board's top). */
 const attackWidth = (id: string) => {
