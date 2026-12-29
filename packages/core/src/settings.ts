@@ -9403,6 +9403,8 @@ export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7,
  *   `queue`: how residents enter the queue (at most `maxWaiting` of them unpaired at once, each `gapSeconds` apart), so one is
  *   often in line when a person's `joinAfterMs` is over. `bands`: the line's rating bands (each number starts the
  *   next): the gate lets in a resident of a band nobody in line holds first, so a player at any rating finds one near (Dec 2). Think times, resigning and draws: see each field.
+ * - `roster`: the roster's number (the server's, residents.ts residentRoster). Raised, the next start makes a new roster and retires the
+ *   accounts of the one before; lowered, nothing changes.
  * - `beatSeconds`: the heartbeat to the server; `summaryMinutes`: the log's summary; `homePollMs` / `gamePollMs`: the live line
  *   (/api/live) on home and during a game, as the app polls it (FRONT_DOOR.livePollMs, the 30 s heartbeat).
  * - `host`: the always-on host (the Cloudflare Container `ResidentsHost`, packages/server/src/residents-host.ts; docs/areas/ops.md,
@@ -9414,6 +9416,7 @@ export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7,
  */
 export const RESIDENTS = {
   accounts: 200,
+  roster: 1,
   targetOnline: 30,
   wave: { min: 0.5, max: 1.8, amplitude: 0.25, periodMinutes: 90 },
   startsPerMinute: 3,
@@ -9484,10 +9487,11 @@ export const RESIDENTS = {
     checkFactor: 1.5,
     closeGap: 0.1,
     closeFactor: 1.6,
-    /** Planned never closer to the flag than this (ms; a slow resident: sometimes closer, `slowFlagChance`). */
+    /** Planned never closer to the flag than this (ms; a slow resident: with under `slowFlagUnderMs` left, sometimes past it, `slowFlagChance`). */
     safetyMs: 1500,
     slowFactor: 2.2,
     slowFlagChance: 0.01,
+    slowFlagUnderMs: 30_000,
     /**
      * Resigning a lost game, by the resident's rating (Eric, Nov 25: "can't we just make them not forfeit for a bit longer?"): the first
      * band whose `upTo` holds: material down by `lostBy` or more, from its own `afterMove`th move, this `chance` a move. Players under

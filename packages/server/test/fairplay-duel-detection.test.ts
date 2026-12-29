@@ -413,7 +413,8 @@ describe("a resident retired (residents.ts retireResidents)", () => {
     await sql.run("UPDATE users SET resident = 1, email = 'old@resident.hunchess' WHERE id = ?", bob.id);
     const moves = line(90);
     const waiting = await play(moves, T0);
-    expect(await retireResidents(sql, [{ name: "Quiet Rook", seed: "x" }], T0 + MIN)).toBe(1);
+    await sql.run("INSERT INTO meta (key, value) VALUES ('residents:roster', ?)", JSON.stringify({ number: 1, residents: [{ name: "Quiet Rook", seed: "x", email: "quietrook@resident.hunchess" }] }));
+    expect(await retireResidents(sql, T0 + MIN)).toBe(1);
     // (Ended after the closing: rated for both, as any game.)
     const games = async (id: string) => (await sql.first<{ games: number }>("SELECT games FROM ranked_1v1 WHERE user_id = ?", id))!.games;
     const before = [await games(ann.id), await games(bob.id)];

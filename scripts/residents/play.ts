@@ -51,7 +51,7 @@ export interface ThinkInput {
  * How long to think before moving (ms). The first moves come within RESIDENTS.duel.firstMoveMs (the 20 s rule); later ones spread the
  * clock over the moves likely left (its own `pace`), plus most of the increment, scattered (a lognormal spread), quicker in the opening,
  * slower in check or with a close choice, a slow resident's slower still. Never past `safetyMs` before the flag, except a slow resident now
- * and then (`slowFlagChance`: it runs its clock down). Never quicker than a person's hand (quickestMs), even when that costs it the game.
+ * and then with little time left (`slowFlagChance`: it runs its clock down). Never quicker than a person's hand (quickestMs), even when that costs it the game.
  */
 export function thinkMs(x: ThinkInput, rng: Rng, s: ResidentSettings = RESIDENTS): number {
   const d = s.duel;
@@ -67,7 +67,7 @@ export function thinkMs(x: ThinkInput, rng: Rng, s: ResidentSettings = RESIDENTS
   if (x.close) ms *= d.closeFactor;
   if (x.behavior === "slow") {
     if (!bare || x.clockMs > x.pace.hurryMs) ms *= d.slowFactor;
-    if (rng() < d.slowFlagChance) return Math.round(x.clockMs + 500);
+    if (x.clockMs < d.slowFlagUnderMs && rng() < d.slowFlagChance) return Math.round(x.clockMs + 500);
   }
   return Math.floor(Math.max(quickestMs(x.pace, x.clockMs, rng, s), Math.min(ms, x.clockMs - d.safetyMs)));
 }

@@ -294,6 +294,15 @@ describe("how a resident plays", () => {
     }
   });
 
+  it("a slow resident runs its clock down only with under `slowFlagUnderMs` left", () => {
+    const always = { ...RESIDENTS, duel: { ...RESIDENTS.duel, slowFlagChance: 1 } } as unknown as typeof RESIDENTS;
+    const think = (clockMs: number) => thinkMs({ ...base, behavior: "slow", ply: 40, clockMs, pace: paces[0]! }, rng, always);
+    const under = RESIDENTS.duel.slowFlagUnderMs;
+    expect(under).toBe(30_000);
+    for (const clockMs of [600_000, 60_000, under]) expect(think(clockMs), String(clockMs)).toBeLessThan(clockMs);
+    expect(think(under - 1)).toBeGreaterThan(under - 1);
+  });
+
   it("spends more of its clock in a long game than a short one, and a slow resident more again", () => {
     const avg = (x: Partial<Parameters<typeof thinkMs>[0]>) => {
       let sum = 0;

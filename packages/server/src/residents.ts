@@ -33,7 +33,7 @@
  * in is refused the same way, whoever asks; the check routes and the heartbeat work as ever.
  */
 
-import { BOT_LOOKS, CRATES, JUDGE_REPLAY, RANKED_1V1, championAsset, residentCountry, rollChampion, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
+import { BOT_LOOKS, CRATES, JUDGE_REPLAY, RANKED_1V1, RESIDENTS as RESIDENT_SETTINGS, championAsset, residentCountry, rollChampion, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
 import { cleanName, createSession, d1Sql, ensureSchema, getUser, randomToken, sessionEnded, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { adminSession, type AdminEnv } from "./admin.ts";
@@ -345,49 +345,77 @@ export interface RosterEntry {
 /** Where the roster is kept (D1 `meta`), and the most it holds. */
 export const ROSTER_KEY = "residents:roster";
 export const ROSTER_MAX = 1000;
+const ROSTER_NUMBER = RESIDENT_SETTINGS.roster;
 
-/** A roster's text read. One that won't read throws (a new one in its place would retire every resident), without quoting any of it. */
-function readRoster(text: string): RosterEntry[] {
+/** The names a roster is made from first, when the database has any (D1 `meta`: a JSON array); never in an answer or a log. */
+export const NAMES_KEY = "residents:names";
+
+/** The roster as kept: its number (RESIDENTS.roster as it was made), and each resident with the address its account has. */
+interface KeptRoster {
+  number: number;
+  residents: (RosterEntry & { email: string })[];
+}
+
+/** A kept list's text read. One that won't read throws (another roster in its place would retire every resident), quoting none of it. */
+function readKept<T>(text: string, what: string, right: (x: unknown) => x is T): T {
+  let x: unknown;
   try {
-    const list = JSON.parse(text) as unknown;
-    if (Array.isArray(list)) return list as RosterEntry[];
+    x = JSON.parse(text);
   } catch {
     // (JSON.parse's own message quotes the text.)
   }
-  throw new Error("the residents' roster can't be read");
+  if (!right(x)) throw new Error(`the residents' ${what} can't be read`);
+  return x;
 }
+const isRoster = (x: unknown): x is KeptRoster => !!x && typeof x === "object" && Number.isInteger((x as KeptRoster).number) && Array.isArray((x as KeptRoster).residents);
+const isNames = (x: unknown): x is unknown[] => Array.isArray(x);
+const keptText = async (sql: Sql, key: string) => (await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", key))?.value ?? null;
 
 /** The roster as kept, or null for none yet. */
-async function keptRoster(sql: Sql): Promise<RosterEntry[] | null> {
-  const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", ROSTER_KEY);
-  return row ? readRoster(row.value) : null;
+async function keptRoster(sql: Sql): Promise<KeptRoster | null> {
+  const text = await keptText(sql, ROSTER_KEY);
+  return text === null ? null : readKept(text, "roster", isRoster);
 }
 
 /**
- * Who the residents are, at least `count` of them: names made at random (resident-names.ts), each one the name filter allows and no account
- * has, with a random seed. Made once and kept; asked for more, the rest are added. Two asks at once keep one roster, the first written.
+ * Who the residents are, at least `count` of them: names nobody has that the name filter allows, from the database's own list at random
+ * (NAMES_KEY), then, with none there or none left, made (resident-names.ts); each with a random seed. Made once and kept; asked for more,
+ * the rest are added. Two asks at once keep one roster, the first written. `number` (RESIDENTS.roster) above the kept one's: another roster
+ * is made in its place, with none of its names; lower: the kept one stays.
  */
-export async function residentRoster(sql: Sql, count: number, now: number, rng: Rng = randomRng): Promise<RosterEntry[]> {
+export async function residentRoster(sql: Sql, count: number, now: number, rng: Rng = randomRng, number: number = ROSTER_NUMBER): Promise<RosterEntry[]> {
   await fillNameKeys(sql, now);
   for (let tries = 0; tries < 20; tries++) {
-    const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", ROSTER_KEY);
-    const kept = row ? readRoster(row.value) : [];
-    if (kept.length >= count) return kept;
-    const keys = new Set(kept.map((x) => nameKeyOf(x.name)));
-    const starts = new Set(kept.map((x) => startOf(x.name)));
-    const emails = new Set(kept.map((x) => residentEmail(x.name)));
+    const text = await keptText(sql, ROSTER_KEY);
+    const old = text === null ? null : readKept(text, "roster", isRoster);
+    const kept: KeptRoster = old && old.number >= number ? old : { number, residents: [] };
+    const need = count - kept.residents.length;
+    if (need <= 0) return kept.residents.map(({ name, seed }) => ({ name, seed }));
+    // (Those before it included: another roster takes none of their names.)
+    const used = [...(old?.residents ?? []), ...kept.residents];
+    const keys = new Set(used.map((x) => nameKeyOf(x.name)));
+    const emails = new Set(used.map((x) => x.email));
     const fresh: { name: string; key: string; email: string }[] = [];
-    while (fresh.length < count - kept.length) {
-      const name = residentName(rng);
-      const key = nameKeyOf(name);
-      const email = residentEmail(name);
-      if (cleanName(name) !== name || !key || !email || keys.has(key) || emails.has(email) || starts.has(startOf(name))) continue;
+    const add = (name: unknown): boolean => {
+      const key = typeof name === "string" && cleanName(name) === name ? nameKeyOf(name) : null;
+      const email = key ? residentEmail(name as string) : null;
+      if (!key || !email || keys.has(key) || emails.has(email)) return false;
       keys.add(key);
-      starts.add(startOf(name));
       emails.add(email);
-      fresh.push({ name, key, email });
+      return !!fresh.push({ name: name as string, key, email });
+    };
+    const names = await keptText(sql, NAMES_KEY);
+    for (const name of names === null ? [] : shuffled(readKept(names, "names", isNames), rng)) add(name);
+    // (Made ones after them, no two beginning alike while there are such to find.)
+    const starts = new Set(kept.residents.map((x) => startOf(x.name)));
+    for (let made = 0, alike = 0; made < need; ) {
+      const name = residentName(rng);
+      if (starts.has(startOf(name)) && alike++ < 5000) continue;
+      if (!add(name)) continue;
+      starts.add(startOf(name));
+      made++;
     }
-    // (Those an account has already are left out, and the next turn makes others in their place.)
+    // (Those an account has already are left out; still too few, the next turn finds others.)
     const taken = new Set(
       (
         await sql.all<{ x: string }>(
@@ -397,41 +425,52 @@ export async function residentRoster(sql: Sql, count: number, now: number, rng: 
         )
       ).map((r) => r.x),
     );
-    const next = [...kept, ...fresh.filter((f) => !taken.has(f.key) && !taken.has(f.email)).map(({ name }) => ({ name, seed: randomToken(18) }))];
-    if (row) await sql.run("UPDATE meta SET value = ? WHERE key = ? AND value = ?", JSON.stringify(next), ROSTER_KEY, row.value);
-    else await sql.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", ROSTER_KEY, JSON.stringify(next));
+    const free = fresh.filter((f) => !taken.has(f.key) && !taken.has(f.email)).slice(0, need);
+    const next = JSON.stringify({ number: kept.number, residents: [...kept.residents, ...free.map(({ name, email }) => ({ name, seed: randomToken(18), email }))] } satisfies KeptRoster);
+    if (text !== null) await sql.run("UPDATE meta SET value = ? WHERE key = ? AND value = ?", next, ROSTER_KEY, text);
+    else await sql.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", ROSTER_KEY, next);
   }
   throw new Error("the residents' roster couldn't be made");
 }
 
-/** How a name begins, its first five letters: no two on the roster begin alike. */
+/** How a name begins, its first five letters: no two made names on the roster begin alike. */
 const startOf = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, "").slice(0, 5);
 
 /** Every draw from the server's own randomness. */
 const randomRng: Rng = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+function shuffled<T>(list: readonly T[], rng: Rng): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const k = Math.floor(rng() * (i + 1));
+    [out[i], out[k]] = [out[k]!, out[i]!];
+  }
+  return out;
+}
 
 /** How many accounts are retired in one step. */
 const RETIRE_STEP = 25;
+/** The roster's addresses, read where they're kept (?: ROSTER_KEY). */
+const ON_ROSTER = "SELECT r.value ->> 'email' FROM meta m, json_each(m.value, '$.residents') r WHERE m.key = ?";
 
 /**
- * Retires every resident not on the stored roster: signed out and closed as any account is closed (closings.ts: off the ladder, the search
+ * Retires every resident not on the kept roster: signed out and closed as any account is closed (closings.ts: off the ladder, the search
  * and profiles; its games and records stay). A few at a time, each step whole in itself, so one that stops halfway is finished by the next
- * ask. Each write checks `resident = 1` itself: no person's account is ever closed here. How many it retired.
+ * ask. Each write reads the roster and `resident = 1` itself: no account on the roster as it is then, and no person's, is ever closed
+ * here; with no roster, none is. How many it retired.
  */
-export async function retireResidents(sql: Sql, roster: readonly RosterEntry[], now: number): Promise<number> {
-  if (!roster.length) return 0;
-  const emails = JSON.stringify(roster.map((x) => residentEmail(x.name)));
-  const OLD = "resident = 1 AND closed_at IS NULL AND email NOT IN (SELECT value FROM json_each(?))";
+export async function retireResidents(sql: Sql, now: number): Promise<number> {
+  const OLD = `resident = 1 AND closed_at IS NULL AND EXISTS (${ON_ROSTER}) AND email NOT IN (${ON_ROSTER})`;
   let retired = 0;
   for (;;) {
-    const ids = JSON.stringify((await sql.all<{ id: string }>(`SELECT id FROM users WHERE ${OLD} ORDER BY id LIMIT ?`, emails, RETIRE_STEP)).map((r) => r.id));
-    if (ids === "[]") return retired;
+    const old = await sql.all<{ id: string }>(`SELECT id FROM users WHERE ${OLD} ORDER BY id LIMIT ?`, ROSTER_KEY, ROSTER_KEY, RETIRE_STEP);
+    if (!old.length) return retired;
+    const ids = JSON.stringify(old.map((r) => r.id));
     await sql.batch([
-      stmt(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?)) AND ${OLD})`, ids, emails),
-      stmt(`UPDATE users SET closed_at = ?, closed_reason = 'retired' WHERE id IN (SELECT value FROM json_each(?)) AND ${OLD}`, now, ids, emails),
+      stmt(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?)) AND ${OLD})`, ids, ROSTER_KEY, ROSTER_KEY),
+      stmt(`UPDATE users SET closed_at = ?, closed_reason = 'retired' WHERE id IN (SELECT value FROM json_each(?)) AND ${OLD}`, now, ids, ROSTER_KEY, ROSTER_KEY),
     ]);
     sessionEnded();
-    retired += (JSON.parse(ids) as string[]).length;
+    retired += old.length;
   }
 }
 
@@ -515,15 +554,17 @@ export async function hostHealth(sql: Sql, env: object): Promise<HostHealth> {
   const play = residentsPlay(env);
   const host = hostPlan(env as ResidentsHostEnv);
   let beat: HostHealth["beat"] = null;
+  let noRoster = false;
   try {
     const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", BEAT_KEY);
-    const b = row ? (JSON.parse(row.value) as { at?: unknown; beat?: { play?: unknown } }) : null;
+    const b = row ? (JSON.parse(row.value) as { at?: unknown; beat?: { play?: unknown; accounts?: unknown } }) : null;
     if (typeof b?.at === "number") beat = { at: b.at, play: typeof b.beat?.play === "boolean" ? b.beat.play : null };
+    noRoster = b?.beat?.play === true && b.beat.accounts === 0;
   } catch {
     // (No answer, or a beat that won't read: none.)
   }
   const says =
-    host.action === "none" ? "There is no host here." : host.action === "stop" ? `The host is stopped, so no games are checked: ${host.why}.` : play ? "Residents play, and the host checks games." : "Residents don't play. The host only checks games.";
+    host.action === "none" ? "There is no host here." : host.action === "stop" ? `The host is stopped, so no games are checked: ${host.why}.` : play && noRoster ? "Residents have no roster yet, so none play. The host checks games." : play ? "Residents play, and the host checks games." : "Residents don't play. The host only checks games.";
   return { play, host, beat, says };
 }
 
@@ -628,7 +669,7 @@ export async function handleResidents(
     const count = Number(body?.count);
     if (!Number.isInteger(count) || count < 1 || count > ROSTER_MAX) return json({ message: `count: 1 to ${ROSTER_MAX}` }, 400);
     const roster = await residentRoster(sql, count, now, opts.rng);
-    const retired = await retireResidents(sql, roster, now);
+    const retired = await retireResidents(sql, now);
     if (retired) console.log(`residents: ${retired} retired, asked by ${who}`);
     return json({ residents: roster.slice(0, count), retired });
   }
@@ -638,7 +679,7 @@ export async function handleResidents(
   await seedChampion(sql, r.user.id, now, opts.rng);
   // (Its 1 v 1 flag's country, once: its own (core's residentCountry, from its seed, as the program's profile is), saved before the
   // program's first GET /api/me, so the first-seen guess never gives every resident the residents' host's country. The review of #1290, M1.)
-  const seed = (await keptRoster(sql))?.find((x) => x.name === cleanName(body?.name))?.seed ?? randomToken(18);
+  const seed = (await keptRoster(sql))?.residents.find((x) => x.name === cleanName(body?.name))?.seed ?? randomToken(18);
   await sql.run("UPDATE users SET country = ? WHERE id = ? AND country IS NULL", residentCountry(seed), r.user.id);
   if (r.created) console.log(`resident ${r.user.id} (${r.user.name}) made by ${who}, ${r.seeded.length} items`);
   const answer: ResidentAnswer = { id: r.user.id, name: r.user.name, email: r.user.email!, created: r.created, seeded: r.seeded };

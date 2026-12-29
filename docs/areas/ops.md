@@ -502,9 +502,11 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     and how they ended, rank changes, lockouts) and a summary every 5 minutes. Never a cookie or a token.
   - **Settings:** `RESIDENTS` in `settings.ts` (accounts, target and waves, time zones and daily shape, sessions, behaviors' shares,
     think times, resigning, draws, chat). Who they are is the **roster** (Dec 29; `POST /api/admin/residents/roster`,
-    `residentRoster`): names made at random on the server (`resident-names.ts`) and a random seed each (its rating, region, pace and country), made
-    once and kept in D1 `meta` `residents:roster`; the program asks for it as it starts, and a resident not on it is retired then
-    (`retireResidents`: its account closed, 25 at a time, its games kept). On the host fair play's checks begin before the sign-ins and go
+    `residentRoster`): names from the database's list if it has one (D1 `meta` `residents:names`, a JSON array, at random), else made at random
+    from ordinary words (`resident-names.ts`), and a random seed each (its rating, region, pace and country), made
+    once and kept in `meta` `residents:roster` with its number, `RESIDENTS.roster` (raised, the next start makes another roster and retires the
+    accounts of the one before; lowered, the kept one stays); the program asks for it as it starts, and a resident not on it is retired then
+    (`retireResidents`: its account closed, 25 at a time, against the roster as it's kept then; its games kept; erased after every person's due account). On the host fair play's checks begin before the sign-ins and go
     on if the roster doesn't come (asked for again every `versionCheckMinutes`). Tests: `residents.test.ts`, `residents-program.test.ts` (names, profiles, the
     schedule's waves and caps, think times, behaviors).
 - **Residents, the host** (Nov 25; `residents-host.ts`, its plain logic `residents-host-plan.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones

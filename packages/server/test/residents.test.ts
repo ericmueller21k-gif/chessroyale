@@ -18,6 +18,8 @@ import { championsOf } from "../src/champions-schema.ts";
 import { duelEntrant, rankedRecordOf } from "../src/ranked.ts";
 import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, hostHealth, residentEmail, residentRoster, retireResidents, seedChampion, type ResidentAnswer, type ResidentsReport, type RosterEntry } from "../src/residents.ts";
 import { claimIfFree, nameKeyOf } from "../src/names.ts";
+import { residentName } from "../src/resident-names.ts";
+import { ACROSS, LIST, SWEARS } from "../src/text-filter-list.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -495,7 +497,7 @@ describe("residents: the roster (POST /api/admin/residents/roster)", () => {
     const admin = await signedIn(w.sql, ADMIN);
     expect((await w.call("POST", { cookie: admin.cookie }, { count: 5 }, { path: "/roster" }))!.status).toBe(405);
     await w.make("Mossy Bishop");
-    await w.sql.run("INSERT INTO meta (key, value) VALUES ('residents:roster', '[{\"name\":\"Quiet Rook\",\"seed\":\"abc')");
+    await w.sql.run("INSERT INTO meta (key, value) VALUES ('residents:roster', '{\"number\":1,\"residents\":[{\"name\":\"Quiet Rook\",\"seed\":\"abc')");
     const why = await ask(w, 5).then(() => "", (e: unknown) => String(e));
     expect(why).toBe("Error: the residents' roster can't be read");
     expect(await w.sql.first("SELECT COUNT(*) AS n FROM users WHERE closed_at IS NOT NULL")).toEqual({ n: 0 });
@@ -548,7 +550,7 @@ describe("residents: the roster (POST /api/admin/residents/roster)", () => {
     expect(await userFromToken(sql, tokenOf(made.res), T0)).toMatchObject({ resident: 1 });
     expect(await userFromToken(sql, person.cookie.slice("hc_session=".length), T0)).toMatchObject({ id: person.user.id });
     expect((await ask(w, 10)).body.retired).toBe(0);
-    expect(await retireResidents(sql, body.residents, T0)).toBe(0);
+    expect(await retireResidents(sql, T0)).toBe(0);
     const report = (await (await w.call("GET", {}, undefined, { access: RESIDENTS_CLIENT }))!.json()) as ResidentsReport;
     expect(JSON.stringify(report)).not.toContain(old.id);
   });
@@ -559,19 +561,103 @@ describe("residents: retiring them", () => {
     const { sql, make } = await world();
     for (let i = 0; i < 60; i++) await make(`Res ${i}`);
     const person = await signedIn(sql, "someone@resident.hunchess");
-    const roster = await residentRoster(sql, 3, T0);
+    // (No roster kept: nobody.)
+    expect(await retireResidents(sql, T0)).toBe(0);
+    await residentRoster(sql, 3, T0);
     // (Stopped after its first step.)
     let steps = 0;
     const cut: Sql = { ...sql, batch: async (b) => (steps++ ? Promise.reject(new Error("reset")) : sql.batch(b)) };
-    await expect(retireResidents(cut, roster, T0)).rejects.toThrow("reset");
+    await expect(retireResidents(cut, T0)).rejects.toThrow("reset");
     const closed = async () => (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE closed_at IS NOT NULL"))!.n;
     expect(await closed()).toBe(25);
-    expect(await retireResidents(sql, roster, T0 + 1)).toBe(35);
+    expect(await retireResidents(sql, T0 + 1)).toBe(35);
     expect(await closed()).toBe(60);
     expect(await sql.first("SELECT COUNT(*) AS n FROM users WHERE closed_at IS NOT NULL AND resident IS NOT 1")).toEqual({ n: 0 });
     expect(await userFromToken(sql, person.cookie.slice("hc_session=".length), T0)).toMatchObject({ id: person.user.id });
-    // (Nobody at all on an empty list.)
-    expect(await retireResidents(sql, [], T0)).toBe(0);
+    // (Nobody at all with an empty roster.)
+    await sql.run("UPDATE meta SET value = '{\"number\":1,\"residents\":[]}' WHERE key = 'residents:roster'");
+    await sql.run("UPDATE users SET closed_at = NULL WHERE resident = 1");
+    expect(await retireResidents(sql, T0)).toBe(0);
+  });
+
+  it("goes by the roster as it's kept when each account is closed, though it grew since the ask began", async () => {
+    const { sql, make } = await world();
+    await residentRoster(sql, 5, T0);
+    let grown: RosterEntry[] = [];
+    // (Another start asks for more, and signs them in, between this one's reading of who to retire and its writes.)
+    for (let i = 0; i < 3; i++) await make(`Res ${i}`);
+    const slow: Sql = {
+      ...sql,
+      batch: async (b) => {
+        if (!grown.length) {
+          grown = await residentRoster(sql, 20, T0);
+          for (const r of grown) await make(r.name);
+        }
+        return sql.batch(b);
+      },
+    };
+    expect(await retireResidents(slow, T0)).toBe(3);
+    const open = (await sql.all<{ name: string }>("SELECT name FROM users WHERE resident = 1 AND closed_at IS NULL")).map((r) => r.name);
+    expect(open.sort()).toEqual(grown.map((r) => r.name).sort());
+  });
+
+  it("a higher roster number makes another roster and retires the accounts of the one before; the same or a lower one keeps it", async () => {
+    const { sql, make } = await world();
+    const roster = (count: number, number: number) => residentRoster(sql, count, T0, undefined, number);
+    const one = await roster(12, 1);
+    for (const r of one) await make(r.name);
+    expect(await roster(12, 1)).toEqual(one);
+    expect(await retireResidents(sql, T0)).toBe(0);
+    const [two, same] = await Promise.all([roster(12, 2), roster(12, 2)]);
+    expect(same).toEqual(two);
+    expect(two.filter((r) => one.some((o) => o.name === r.name || o.seed === r.seed))).toEqual([]);
+    expect(await retireResidents(sql, T0)).toBe(12);
+    for (const r of two) expect((await make(r.name)).res.status).toBe(200);
+    // (Rolled back, and forward again.)
+    for (const number of [1, 2]) {
+      expect(await roster(12, number)).toEqual(two);
+      expect(await retireResidents(sql, T0)).toBe(0);
+    }
+  });
+});
+
+describe("residents: their names", () => {
+  const keep = (sql: Sql, names: unknown) => sql.run("INSERT INTO meta (key, value) VALUES ('residents:names', ?)", typeof names === "string" ? names : JSON.stringify(names));
+
+  it("come from the database's list when it has one, at random, but none refused, taken or there twice; made ones only once it runs out", async () => {
+    const { sql } = await world();
+    const listed = Array.from({ length: 40 }, (_, i) => `Listed ${String.fromCharCode(65 + (i % 26))}${i}`);
+    await keep(sql, [...listed, "Moderator", 7, null, "listed a0", "a name far too long to be one"]);
+    await claimIfFree(sql, listed[3]!, (await signedIn(sql, "player@example.com")).user.id, T0);
+    const first = (await residentRoster(sql, 20, T0, mulberry32(1))).map((x) => x.name);
+    expect(first).toHaveLength(20);
+    for (const n of first) expect(listed.map((l) => l.toLowerCase())).toContain(n.toLowerCase());
+    expect(first).not.toEqual(listed.slice(0, 20));
+    const all = (await residentRoster(sql, 45, T0, mulberry32(2))).map((x) => x.name);
+    expect(all.slice(0, 20)).toEqual(first);
+    expect(all.filter((n) => /^listed /i.test(n))).toHaveLength(39);
+    expect(all).not.toContain(listed[3]);
+    expect(new Set(all.map((n) => nameKeyOf(n))).size).toBe(45);
+  });
+
+  it("a list that can't be read is an error that quotes none of it, and no roster is made", async () => {
+    const { sql } = await world();
+    await keep(sql, '["Quiet Rook", "Mossy');
+    await expect(residentRoster(sql, 5, T0)).rejects.toThrow(/^the residents' names can't be read$/);
+    expect(await sql.first("SELECT value FROM meta WHERE key = 'residents:roster'")).toBeNull();
+  });
+
+  it("100,000 made names hold no word the filter lists, read across their words too", () => {
+    const bad = [LIST.hate, LIST.selfHarm, LIST.threats, LIST.sexual, SWEARS].flatMap((e) => [...("anywhere" in e ? (e.anywhere ?? []) : []), ...(e.words ?? [])]).concat(ACROSS).map((w) => w.replace(/ /g, "")).filter((w) => w.length >= 3);
+    expect(bad.length).toBeGreaterThan(50);
+    const re = new RegExp(bad.join("|"));
+    const rng = mulberry32(11);
+    const held: string[] = [];
+    for (let i = 0; i < 100_000; i++) {
+      const name = residentName(rng);
+      if (re.test(name.toLowerCase().replace(/[^a-z]/g, "")) || !/^\w{4,16}$/.test(name)) held.push(name);
+    }
+    expect(held).toEqual([]);
   });
 });
 
@@ -663,6 +749,8 @@ describe("residents: they don't play, RESIDENTS_PLAY 0 (the host only checks gam
     const HOST = { RESIDENTS_HOST: {}, RESIDENTS_HOST_IMAGE: "1", RESIDENTS_HOST_ON: "1", RESIDENTS_CLIENT_SECRET: "not-real" };
     expect(await hostHealth(sql, { ...env, ...HOST })).toMatchObject({ play: false, beat: { at: T0, play: false }, says: "Residents don't play. The host only checks games." });
     expect((await hostHealth(sql, { ...env, ...HOST, RESIDENTS_PLAY: "1" })).says).toBe("Residents play, and the host checks games.");
+    await call("POST", {}, { play: true, accounts: 0 }, { access: RESIDENTS_CLIENT, path: "/beat" });
+    expect((await hostHealth(sql, { ...env, ...HOST, RESIDENTS_PLAY: "1" })).says).toBe("Residents have no roster yet, so none play. The host checks games.");
     expect((await hostHealth(sql, { ...env, ...HOST, PAUSE_RESIDENTS: "1" })).says).toBe("The host is stopped, so no games are checked: paused (PAUSE_RESIDENTS).");
   });
 

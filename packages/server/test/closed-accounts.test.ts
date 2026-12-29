@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BUY_LINES, PAYMENTS, RANKED_1V1, topPercent, towerPool } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, PLAYER_AGE, RANKED_1V1, topPercent, towerPool } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, identityHashes, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount, eraseClosed } from "../src/account-data.ts";
 import { esc, handleAdmin } from "../src/admin.ts";
@@ -219,6 +219,33 @@ describe("a closed account is erased once its 90 days pass (the Worker's schedul
     const left = await sql.all<{ id: string }>("SELECT id FROM users WHERE closed_at IS NOT NULL ORDER BY closed_at");
     expect(left.map((r) => r.id)).toEqual([users[1]!.id, users[0]!.id]);
     expect(await eraseClosed(sql, now)).toEqual({ erased: 2, failed: 0 });
+  });
+
+  it("every person's due account before any resident's, however long ago those closed and though its own erase failed before", async () => {
+    const { sql } = await world();
+    const per = PAYMENTS.closed.erasePerRun;
+    const residents = [];
+    for (let i = 0; i < per + 1; i++) {
+      const u = await closed(sql, `r${i}@resident.hunchess`, T0 + i);
+      await sql.run("UPDATE users SET resident = 1, closed_reason = 'retired' WHERE id = ?", u.id);
+      residents.push(u);
+    }
+    // (Closed for its player's age, due the day the residents are.)
+    const now = T0 + KEEP + DAY;
+    const kid = await closed(sql, "kid@example.com", now - PLAYER_AGE.closedDays * DAY);
+    await sql.run("UPDATE users SET closed_reason = 'under 13' WHERE id = ?", kid.id);
+    expect(await eraseClosed(erasesFail(sql, new Set([kid.id])), now)).toEqual({ erased: per - 1, failed: 1 });
+    expect(await exists(sql, kid.id)).toBe(true);
+    // (Marked as failed, it still goes first.)
+    const again = [];
+    for (let i = 0; i < per; i++) {
+      const u = await closed(sql, `q${i}@resident.hunchess`, T0);
+      await sql.run("UPDATE users SET resident = 1, closed_reason = 'retired' WHERE id = ?", u.id);
+      again.push(u);
+    }
+    expect(await eraseClosed(sql, now + 1)).toEqual({ erased: per, failed: 0 });
+    expect(await exists(sql, kid.id)).toBe(false);
+    expect((await Promise.all([...residents, ...again].map((u) => exists(sql, u.id)))).filter(Boolean)).toHaveLength(3);
   });
 
   it("erases that keep failing never hold up the rest: each failure is passed to `failed`, marked, and tried after every other one due (the review of #1154, S2)", async () => {
