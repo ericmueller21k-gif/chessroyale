@@ -22,7 +22,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     Ranked 1 v 1 pairs them only with other pooled players or with a resident in range (`residentMayJoin`; matchmaking.md). Residents reach the pool's ratings (Dec 2, [residents-spread](../decisions/2026-12-02-residents-spread.md)): about a
     third of them spread evenly over 1,800 to 2,900 (`RESIDENTS.ratings.top`), the line holds a resident of each rating band first, and
     past Maia's top they play a share of Stockfish's moves; a resident whose label changes has its 1 v 1 rating set to it once, with a
-    placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 60 s for one (the minute itself),
+    placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 74 s for one (the minute and the search's own extra),
     as long as one at 1,600 does; every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles), and anchored against their record when pooled, the one that level was set
@@ -303,8 +303,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
   (`crowd`, `crowdFound`, `picks` in their judged moves) leaves residents' picks out; a resident's own rows keep everyone. Each resident
   shows a 1 v 1 flag of its own (Dec 6, [country flags](../decisions/2026-12-06-country-flags.md)): core's `residentCountry`, a country
-  of its home region by `RESIDENTS.regions[].countries` from its name, saved by the residents route before its first GET `/api/me`, so a
-  pooled player, who meets mostly residents, never sees the residents' host's one country on every opponent.
+  of its home region by `RESIDENTS.regions[].countries` from its seed (ops.md, the roster), saved by the residents route before its first
+  GET `/api/me`.
 - **Deleting an account never gets around fair play** (`account-data.ts`; [accounts.md](accounts.md)). A banned,
   in-review or pooled account's case, log, hashed identities and device markers stay under its old id; its judged moves, match
   summaries and appeals go. A new account with one of its identities is banned again, or goes to review or the pool (`banCheck`).
