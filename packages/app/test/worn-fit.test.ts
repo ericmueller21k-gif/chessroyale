@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { h, render } from "preact";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ITEM_DEFS, type ItemLook } from "@chessroyale/core";
-import { CAP, FRAMES, HOOD_EARS, TALL, fitOn, frameOn, hatAtCap, headTop, hoodEars } from "../src/components/Items.tsx";
+import { CAP, FRAMES, HOOD_EARS, RideLayers, TALL, fitOn, frameOn, hatAtCap, headTop, hoodEars } from "../src/components/Items.tsx";
+import { RIDE_IDS, loadRide, rideCells } from "../src/components/rides/load.ts";
+import { El, stubPage } from "./fake-page.ts";
 
 /** Where a height in a drawing lands under its transform. */
 const under = (transform: string | undefined, y: number) => {
@@ -41,5 +44,32 @@ describe("head items on every skin (Dec 24: bunny ears, the bunny hood and the h
     for (const s of skins) expect(hatAtCap(look(s)), s ?? "the pawn").toBe(false);
     expect(hatAtCap(look(undefined, "santa-hat"))).toBe(false);
     expect(hatAtCap(look("snowman", HOOD, "moon-ride"))).toBe(false);
+  });
+});
+
+describe("what a pawn holds on a ride (Dec 29: a briefcase on the Pogo or the Shopping Cart lost its bottom half at the seat)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is drawn whole on every ride, moving or still: the seat cuts the pawn, never the held item, and only the ride's front is drawn over it", async () => {
+    stubPage();
+    const mark = (id: string) => h("g", { id });
+    for (const id of RIDE_IDS) {
+      const d = (await loadRide(id))!;
+      // (Each drawing's two halves stand in as marks: what's looked at is the order, and what the seat cuts.)
+      const marked = { ...d, Back: () => mark("back"), Front: () => mark("front") };
+      for (const anim of ["idle", "move"] as const)
+        for (let f = 0; f < d[anim].ms.length; f++) {
+          const root = new El("svg");
+          render(h(RideLayers, { id, c: rideCells(id)!, d: marked, finish: { def: id, color: "red", blemish: 0, seed: 1 }, side: "w", anim, f, k: 0.75, held: mark("held"), children: mark("pawn") }), root as never);
+          const seen: string[] = [];
+          const walk = (e: El, cut: boolean): void => {
+            const now = cut || !!e.attrs["clip-path"];
+            if (["back", "pawn", "held", "front"].includes(e.attrs.id!)) seen.push(`${e.attrs.id}${now ? " cut" : ""}`);
+            e.childNodes.forEach((c) => walk(c, now));
+          };
+          walk(root, false);
+          expect(seen, `${id} ${anim} ${f}`).toEqual(["back", "pawn cut", "held", "front"]);
+        }
+    }
   });
 });
