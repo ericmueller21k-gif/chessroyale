@@ -55,6 +55,9 @@ env:
   TOWN_DOUBLED: "1"
   PLAYWRIGHT_HTML_OPEN: never
   WRANGLER_SEND_METRICS: "false"
+  # A download of the code that goes silent for a minute is dropped, and actions/checkout tries again (Dec 29: one hung for 53 minutes).
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "60"
 
 jobs:
   # Every job runs on ubuntu-24.04, pinned (Oct 28, 2026): ubuntu-latest became 26.04, where Playwright 1.56.1 can't

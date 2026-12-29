@@ -132,7 +132,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     layout, the board, home, desktop input (mouse drags, the wheel, arrow keys) and every guard test of `docs/rules/eric.md` run
     on both (Nov 10: long boss intros, room tours and town flows went phone-only). No spec file over about 6 minutes a project:
     split a long one in two (autochess, crowd; Nov 10). 2 workers per runner, as locally
-    (half the runner's 4 CPUs). Setup (checkout, npm ci, the build) takes about a minute per shard.
+    (half the runner's 4 CPUs). Setup (checkout, npm ci, the build) takes about a minute per shard. A checkout
+    that goes silent for a minute is dropped and tried again (`GIT_HTTP_LOW_SPEED_*`, Dec 29).
   - **Reading a run:** `result`'s summary on the run's page (each shard's reporter, `e2e/ci-summary.ts`, writes a
     record; `e2e/ci-summary-merge.mjs` renders them): the plan's line (what this run tested and why), flaky tests,
     then failed ones, each with its shard, `file:line`, project, the line it failed on and the gist of its error;

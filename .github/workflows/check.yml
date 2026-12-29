@@ -13,6 +13,11 @@ on:
 concurrency:
   group: ${{ github.event_name == 'push' && 'check-main' || format('check-{0}', github.event.pull_request.number || github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # A download of the code that goes silent for a minute is dropped, and actions/checkout tries again (Dec 29: one hung for 53 minutes).
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "60"
+
 jobs:
   # (Two halves since Dec 24: one runner took 9 to 14.5 minutes, and a slow one was cut off at 15. Half 1 is packages/app, half 2 every other
   # package: every test still runs, once. The pull request's own checks below run on half 1.)
