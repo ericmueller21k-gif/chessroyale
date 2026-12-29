@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { devices, expect, type Page } from "@playwright/test";
-import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
+import { BANNED_LINE, SUPPORT_CODE_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { asServerAdmin, asSignedIn, localSql, named, test, pickMode, pageAccountId } from "./helpers.ts";
@@ -14,12 +14,15 @@ const REVIEW = { authorization: "Bearer e2e-review-token-0123456789" };
  */
 const myId = pageAccountId;
 
-/** The ban screen and nothing else (Eric, Nov 13): only the line, its address a mailto link; no button, menu or board; no sideways scroll. */
-async function onlyTheBan(page: Page) {
+/** The ban screen and nothing else (Eric, Nov 13): only the line, its address a mailto link; no button, menu or board; no sideways scroll.
+ * `code`: who just proved the account is theirs also sees its support code under the line (Dec 24). */
+async function onlyTheBan(page: Page, code = false) {
   await expect(page.locator(".ban-screen")).toBeVisible();
   await expect(page.locator(".ban-line")).toHaveText(BANNED_LINE);
   await expect(page.getByRole("link", { name: SUPPORT_EMAIL })).toHaveAttribute("href", `mailto:${SUPPORT_EMAIL}`);
-  expect((await page.evaluate(() => document.body.innerText)).trim()).toBe(BANNED_LINE);
+  const words = (await page.evaluate(() => document.body.innerText)).trim().replace(/\s+/g, " ");
+  if (code) expect(words.replace(/ [0-9A-Z]{5}-[0-9A-Z]{5}$/, " (code)")).toBe(`${BANNED_LINE} ${SUPPORT_CODE_LINE} (code)`);
+  else expect(words).toBe(BANNED_LINE);
   await expect(page.getByRole("button")).toHaveCount(0);
   await expect(page.locator("canvas, .fd-home, .landing, .board-wrap")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
@@ -147,11 +150,11 @@ test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban 
   await page.close();
   const fresh = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await emailSignIn(fresh, email, "424242");
-  await onlyTheBan(fresh);
+  await onlyTheBan(fresh, true);
   expect(await localSql(fresh, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", id)).toEqual([{ n: 0 }]);
   await fresh.unrouteAll();
   await fresh.goto("/town");
-  await onlyTheBan(fresh);
+  await onlyTheBan(fresh, true);
 
   // Lifted (an appeal by email, answered by a person): the next load is the game again, and the account signs in as before.
   expect(await (await decide("clear")).json()).toMatchObject({ ok: true, status: "cleared" });
