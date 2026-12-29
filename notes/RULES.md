@@ -224,6 +224,14 @@ asked plainly, and his silence is not a yes. Nov 26: Eric asked for Birdie's ult
 boss in #968 and merged it; Eric asked three times where he had said every boss (he hadn't). Reverted in #970. When Eric asks "did I
 say X?", answer yes or no in the first line, before anything else.
 
+## Only the real screen sizes are built (Eric, Dec 29: "make sure that this is clear"; first said Nov 25)
+The 8 key sizes get real layouts and real checks. Every other window or screen is fitted to one of them: the whole page scaled as one piece,
+blank space where the shape differs. A wide monitor keeps a height that works and gets blank sides; an iPad gets a smaller real screen. Never
+design, build, fix or ask Eric about a layout for a size in between. A finding at an odd size (hunts, layout watch) is closed with this rule.
+
+## Never propose changing chess's own rules or a rule Eric set (Dec 29)
+"That's like literally changing the rule of the game." One champion's save a game, whatever the boss.
+
 ## Every screen size, every change (Eric, Dec 11, restating Dec 4)
 "Everything we do, we have to check all the different screen sizes." Every brief asks for the key-sizes sheet
 (`node scripts/key-sizes.mjs <out.png> <path>`: three phones, the upright tablet, the sideways tablet, three computer windows), and the
