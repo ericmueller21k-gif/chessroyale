@@ -22,7 +22,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     Ranked 1 v 1 pairs them only with other pooled players or with a resident in range (`residentMayJoin`; matchmaking.md). Residents reach the pool's ratings (Dec 2, [residents-spread](../decisions/2026-12-02-residents-spread.md)): about a
     third of them spread evenly over 1,800 to 2,900 (`RESIDENTS.ratings.top`), the line holds a resident of each rating band first, and
     past Maia's top they play a share of Stockfish's moves; a resident whose label changes has its 1 v 1 rating set to it once, with a
-    placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 60 s for one (the minute itself),
+    placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 68 s for one (the minute and the search's own extra),
     as long as one at 1,600 does; every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles), and anchored against their record when pooled, the one that level was set
@@ -35,9 +35,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     #1155 review's M1; core `duelLockSettings`,
     `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
     matches since the pooling at the ban level again (`crowdPoolAct`: playerLevel over those alone). Pooled until a person removes them
-    (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer,
-    always "not settled" as a game still open answers (no tell: a game between two locked players settles at once; the delta review's
-    D4), then treats them as a resident (nothing priced or deep-read, the opponent's moves scored by our program); the crowd's deep
+    (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer (any
+    device is told only that its numbers came, Dec 29), then treats them as a resident (nothing priced or deep-read, the opponent's moves scored by our program); the crowd's deep
     re-check skips them. A person reviews them for a ban.
   - **1 v 1's release** (a "1v1" row): their newest `release.games` (10) *solid* pool games (`release.minCounted` (12) counted moves each
     and the deep check's read) below watch together, nothing waiting for prices or the deep check. Short games (a resignation, a quick
@@ -303,8 +302,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
   (`crowd`, `crowdFound`, `picks` in their judged moves) leaves residents' picks out; a resident's own rows keep everyone. Each resident
   shows a 1 v 1 flag of its own (Dec 6, [country flags](../decisions/2026-12-06-country-flags.md)): core's `residentCountry`, a country
-  of its home region by `RESIDENTS.regions[].countries` from its name, saved by the residents route before its first GET `/api/me`, so a
-  pooled player, who meets mostly residents, never sees the residents' host's one country on every opponent.
+  of its home region by `RESIDENTS.regions[].countries` from its seed (ops.md, the roster), saved by the residents route before its first
+  GET `/api/me`.
 - **Deleting an account never gets around fair play** (`account-data.ts`; [accounts.md](accounts.md)). A banned,
   in-review or pooled account's case, log, hashed identities and device markers stay under its old id; its judged moves, match
   summaries and appeals go. A new account with one of its identities is banned again, or goes to review or the pool (`banCheck`).

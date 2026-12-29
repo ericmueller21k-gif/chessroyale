@@ -308,9 +308,9 @@ async function residentsOf(sql: Sql, ids: readonly string[]): Promise<Set<string
 const unchecked = (col: string) => `(COALESCE(${col}.resident, 0) = 1 OR EXISTS (SELECT 1 FROM anticheat_pool p WHERE p.user_id = ${col}.id AND p.locked_at IS NOT NULL))`;
 
 /**
- * What each player's device is asked to score once a ranked game ends (duel-do.ts, the outcome's `judge`): between two people, both
- * devices every ply. Against a resident, neither: our residents' program scores the person's moves (`residentsJudgeList`), and the
- * person's own device has nothing to add. Between two players nobody checks (residents, or locked in the pool) the game is marked settled
+ * What each player's device is asked to score once a ranked game ends (duel-do.ts, the outcome's `judge`): both devices, every ply, in every
+ * game. Against a resident our residents' program scores the person's moves (`residentsJudgeList`), and the device's answer is dropped
+ * (acceptJudging). Between two players nobody checks (residents, or locked in the pool) the game is marked settled
  * at once. A player locked in the pool is asked as anyone is, and their answer dropped (acceptJudging): a game with no job would tell them
  * (the #1139 review's m4).
  */
@@ -319,8 +319,7 @@ export async function judgeAsks(sql: Sql, game: { id: string; moves: readonly st
   if (!req) return {};
   const ids = [game.players.w, game.players.b];
   if ((await residentsOf(sql, ids)).size === 2) await sql.run("UPDATE ranked_1v1_games SET fair_at = ended_at WHERE id = ? AND fair_at IS NULL", game.id);
-  const residents = await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE resident = 1 AND id IN (?, ?)", ...ids);
-  return residents?.n ? {} : { w: req, b: req };
+  return { w: req, b: req };
 }
 
 /** The most a device posts at once (POST /api/1v1/judge): its body's size and plies. */
@@ -408,7 +407,8 @@ async function takeNumbers(sql: Sql, row: GameRow & { fair_at: number | null }, 
 
 /**
  * A device's numbers for some of a finished game's plies (POST /api/1v1/judge, `{ game, reports: { [ply]: JudgeReport }, version: { app,
- * engine } }`): only a player in the game, only while it hasn't settled (takeNumbers). Answers only whether it has settled.
+ * engine } }`): only a player in the game, only while it hasn't settled (takeNumbers). Whether it has settled is told here, never to the app
+ * (index.ts answers `{ ok }`).
  */
 export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unknown, now: number): Promise<{ ok: true; settled: boolean } | { ok: false; status: number; message: string }> {
   const b = body as { game?: unknown; reports?: unknown; version?: { app?: unknown; engine?: unknown } | null } | null;
@@ -422,6 +422,8 @@ export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unkn
   if ((await residentsOf(sql, [user.id])).size) return { ok: true, settled: false };
   // (Settled already, or from before the checks: nothing more is taken.)
   if (row.fair_at !== null || row.pre === null) return { ok: true, settled: true };
+  // (Against a resident: our program's numbers are the ones used, so the device's aren't kept.)
+  if (await isResident(sql, side === "w" ? row.black_id : row.white_id)) return { ok: true, settled: false };
   const version = { engine: versionOf(b.version?.engine, 80), app: versionOf(b.version?.app, 40) };
   return { ok: true, settled: await takeNumbers(sql, row, side, b.reports as Record<string, unknown>, version, now) };
 }

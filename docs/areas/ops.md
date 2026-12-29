@@ -490,8 +490,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     device cookie, as separate browsers; the look, pawn color and a free icon, is given when an account is made, and its seeded
     items are put on then, once). A schedule keeps about `--target-online` on, in waves; each online resident sits on home (the
     live line every 5 s, so it's on the online count), queues for 1 v 1 (`/api/1v1/play` with its ticket; a gate lets residents in a
-    few at a time so one is often in line; the server lets one take a person's game only after that person's first minute, matchmaking.md), votes, plays moves drawn from
-    Maia at its own rating after a clock-aware think (`RESIDENTS.duel.noIncrement` on Rapid 10+0), now and then offers or takes a draw, resigns lost games, says quick-chat
+    few at a time so one is often in line; the server lets one take a person's game only once that person has waited a minute or a little more, matchmaking.md), votes, plays moves drawn from
+    Maia at its own rating after a clock-aware think at its own pace, a little different each game (`RESIDENTS.duel.pace`; `noIncrement` on Rapid 10+0), now and then offers or takes a draw, resigns lost games, says quick-chat
     presets, and goes back home. Its behavior (normal, slow, leaver, AFK, chatty, rage-quit; 2% of games drop the socket and come
     back) goes through ranked's leaving rules for real. One Maia process for all of them; no Stockfish (1 v 1 has no judging).
   - **The switch:** `PAUSE_RESIDENTS` (the server's; PR 1). While it's on the program won't start; when it comes on (any answer
@@ -501,8 +501,15 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     games against people, moves, errors by kind, Maia's state, the queue gate), and on stdout one line per event (sessions, games
     and how they ended, rank changes, lockouts) and a summary every 5 minutes. Never a cookie or a token.
   - **Settings:** `RESIDENTS` in `settings.ts` (accounts, target and waves, time zones and daily shape, sessions, behaviors' shares,
-    think times, resigning, draws, chat). The names: `scripts/residents/names.json` (200 handles, reviewed: never a real person's
-    name or a hint of one, never "bot" or "resident"). Tests: `packages/server/test/residents-program.test.ts` (names, profiles, the
+    think times, resigning, draws, chat). Who they are is the **roster** (Dec 29; `POST /api/admin/residents/roster`,
+    `residentRoster`): names from the database's list if it has one (D1 `meta` `residents:names`, a JSON array, at random), else made at random
+    from ordinary words (`resident-names.ts`), and a random seed each (its rating, region, pace and country), made
+    once and kept in `meta` `residents:roster` with its number, `RESIDENTS.roster` (raised, the next start makes another roster and retires the
+    accounts of the one before; lowered, the kept one stays. Before raising it, the
+    database's list should hold at least `RESIDENTS.accounts` usable names that aren't on the current roster, and be there before the raise
+    deploys; the log then says how many came from it: "roster 2: 190 names from the list, 10 made"); the program asks for it as it starts, and a resident not on it is retired then
+    (`retireResidents`: its account closed, 25 at a time, against the roster as it's kept then; its games kept; erased after every person's due account). On the host fair play's checks begin before the sign-ins and go
+    on if the roster doesn't come (asked for again every `versionCheckMinutes`). Tests: `residents.test.ts`, `residents-program.test.ts` (names, profiles, the
     schedule's waves and caps, think times, behaviors).
 - **Residents, the host** (Nov 25; `residents-host.ts`, its plain logic `residents-host-plan.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
   `main` and runs the program `--follow-deploys` (a deploy: games finish, exit 75, start again). Once `RESIDENTS_HOST_IMAGE` is "1",

@@ -432,7 +432,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Fair play** ([fairplay.md](fairplay.md), "1 v 1"; Dec 1): every ranked game is checked. Between two people its outcome asks
   both players' apps to score its positions after the book and opening theory (`DuelOutcome.judge`; app `duel-judge.ts`, in the background on its own
   engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
-  neither app is asked: the residents' program scores the person's moves (`judgeAsks`), as it scores any ply two people's devices didn't
+  both are asked as ever and the residents' program's scores of the person's moves are the ones used (`judgeAsks`, `acceptJudging`), as it scores any ply two people's devices didn't
   agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an
   engine's goes to review (off the ladder while it's open, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
   it). The game's row keeps each side's hidden rating, deviation and games before it (`pre`, written by `recordDuel`).

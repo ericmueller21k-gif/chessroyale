@@ -7,6 +7,7 @@ import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
 import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { retireResidents } from "../src/residents.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { purgeDuelGames, recordDuel, type FinishedDuel } from "../src/ranked.ts";
@@ -367,17 +368,20 @@ describe("both devices score a finished game, and our residents' program what th
 });
 
 describe("games against a resident (the review of #1120, M3)", () => {
-  it("nobody's device is asked; our residents' program scores the person's moves, counted as ours", async () => {
+  it("both devices are asked as in any game, and the numbers used are our residents' program's, counted as ours", async () => {
     const { sql, ann, bob, play } = await setup();
     await sql.run("UPDATE users SET resident = 1 WHERE id = ?", bob.id);
     const moves = line(90);
     const id = await play(moves, T0);
-    expect(await judgeAsks(sql, { id, moves, players: { w: ann.id, b: bob.id } })).toEqual({});
+    const req = judgeRequest(id, moves);
+    expect(await judgeAsks(sql, { id, moves, players: { w: ann.id, b: bob.id } })).toEqual({ w: req, b: req });
     const list = await residentsJudgeList(sql);
     expect(list.games).toEqual([{ game: id, moves, plies: duelJudgePlies(moves).filter((p) => p % 2 === 0) }]);
     // Ann's own post changes nothing (the resident's numbers are ours).
-    await post(sql, ann, id, reports(moves, { w: human, b: human }), T0 + MIN);
-    expect((await row(sql, id))!.fair_at).toBeNull();
+    const before = await row(sql, id);
+    expect(await post(sql, ann, id, reports(moves, { w: human, b: human }), T0 + MIN)).toEqual({ ok: true, settled: false });
+    expect(await row(sql, id)).toEqual(before);
+    expect(before!.fair_at).toBeNull();
     expect(await residentJudging(sql, { game: id, reports: reports(moves, { w: () => engine, b: human }), version: { engine: duelJudgeVersion() } }, T0 + 2 * MIN)).toEqual({ ok: true, settled: true });
     await price(sql, { w: RARE, b: PLAIN }, T0 + 3 * MIN);
     expect(await side(sql, id, "w")).toMatchObject({ src: "resident", done: true, n: { agreed: 0, ours: list.games[0]!.plies.length, missing: 0 } });
@@ -396,9 +400,35 @@ describe("games against a resident (the review of #1120, M3)", () => {
     await sql.run("UPDATE users SET resident = 1 WHERE id = ?", ann.id);
     const moves = line(93);
     const both = await play(moves, T0 + 10 * MIN);
-    expect(await judgeAsks(sql, { id: both, moves, players: { w: ann.id, b: bob.id } })).toEqual({});
+    const req = judgeRequest(both, moves);
+    expect(await judgeAsks(sql, { id: both, moves, players: { w: ann.id, b: bob.id } })).toEqual({ w: req, b: req });
     expect((await row(sql, both))!.fair_at).not.toBeNull();
     expect(await residentJudging(sql, { game: both, reports: {} }, T0 + 11 * MIN)).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("a resident retired (residents.ts retireResidents)", () => {
+  it("a check waiting on a game against it still finishes, and a game going on as it's retired is recorded and rated as ever", async () => {
+    const { sql, ann, bob, play } = await setup();
+    await sql.run("UPDATE users SET resident = 1, email = 'old@resident.hunchess' WHERE id = ?", bob.id);
+    const moves = line(90);
+    const waiting = await play(moves, T0);
+    await sql.run("INSERT INTO meta (key, value) VALUES ('residents:roster', ?)", JSON.stringify({ number: 1, residents: [{ name: "Quiet Rook", seed: "x", email: "quietrook@resident.hunchess" }] }));
+    expect(await retireResidents(sql, T0 + MIN)).toBe(1);
+    // (Ended after the closing: rated for both, as any game.)
+    const games = async (id: string) => (await sql.first<{ games: number }>("SELECT games FROM ranked_1v1 WHERE user_id = ?", id))!.games;
+    const before = [await games(ann.id), await games(bob.id)];
+    const later = await play(line(91), T0 + 10 * MIN);
+    expect([await games(ann.id), await games(bob.id)]).toEqual(before.map((n) => n + 1));
+    expect(await sql.first("SELECT unrated FROM ranked_1v1_games WHERE id = ?", later)).toEqual({ unrated: null });
+    expect((await residentsJudgeList(sql)).games.map((g) => g.game).sort()).toEqual([waiting, later].sort());
+    for (const [id, m] of [[waiting, moves], [later, line(91)]] as const) {
+      expect(await residentJudging(sql, { game: id, reports: reports(m, { w: () => engine, b: human }), version: { engine: duelJudgeVersion() } }, T0 + 20 * MIN)).toEqual({ ok: true, settled: true });
+    }
+    await price(sql, { w: RARE, b: PLAIN }, T0 + 21 * MIN);
+    expect(await side(sql, waiting, "w")).toMatchObject({ src: "resident", done: true, n: { missing: 0 } });
+    expect((await caseOf(sql, ann.id))?.status).toBe("pool");
+    expect(await caseOf(sql, bob.id)).toBeNull();
   });
 });
 

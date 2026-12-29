@@ -1,6 +1,7 @@
 /**
- * Who each resident is: a fixed rating, home time zone, keenness, behavior, favorite time control and look, all drawn from its name
- * alone, so the same resident is the same person on every run and every machine (RESIDENTS in packages/core/src/settings.ts).
+ * Who each resident is: a fixed rating, home time zone, keenness, behavior, pace, favorite time control and look, all drawn from its own
+ * seed (the server's roster, residents.ts residentRoster: made at random once, kept in the database), so the same resident is the same
+ * person on every run and every machine (RESIDENTS in packages/core/src/settings.ts).
  * Pure: no network, no clock. Tested in packages/server/test/residents-program.test.ts.
  */
 import { RESIDENTS, botRatingOf, hashString, mulberry32, residentRegion, residentSeed, type DuelZone, type PawnColor, type Rng } from "@chessroyale/core";
@@ -9,15 +10,13 @@ export type ResidentSettings = typeof RESIDENTS;
 export type Behavior = keyof ResidentSettings["behaviors"];
 
 export interface Profile {
-  /** Its place in names.json (the first `accounts` names are used). */
+  /** Its place on the roster (the first `accounts` of it play). */
   index: number;
   name: string;
-  /** Its seed: every draw about it starts here. */
+  /** Its seed as a number (core residentSeed): every draw about it starts here. */
   seed: number;
   /** The rating it plays at (BOT_LOBBY's bell curve, or the top spread: ratingOf; steps of 100). */
   rating: number;
-  /** The bots' bell curve's rating for its name: what it played at before the top spread (Dec 2). */
-  bellRating: number;
   region: string;
   /** Its home time zone: hours from UTC. */
   utcOffset: number;
@@ -26,9 +25,27 @@ export interface Profile {
   behavior: Behavior;
   /** Its favorite 1 v 1 time control (the vote's zone). */
   zone: DuelZone;
+  /** Its own pace (play.ts gamePlan varies it a little by game). */
+  pace: Pace;
   /** Its look, set once when the account is made. */
   pawn: PawnColor;
   icon: string;
+}
+
+/** How fast someone plays (RESIDENTS.duel.pace), for thinkMs. */
+export interface Pace {
+  /** Times the moves the clock is spread over: over 1 plays quicker. */
+  spread: number;
+  /** With no increment, a slow resident plays at everyone's pace under this (ms). */
+  hurryMs: number;
+  /** Its quickest answers (ms): each about this, never sooner than `pace.floorMs`. */
+  quickMs: number;
+}
+
+/** A resident as the roster names it. */
+export interface RosterEntry {
+  name: string;
+  seed: string;
 }
 
 /** A seed from several parts (a resident's seed, a day, a minute…). */
@@ -48,8 +65,8 @@ export function drawShare<K extends string>(rng: Rng, shares: Readonly<Record<K,
 /** A number between `min` and `max`, drawn with `rng`. */
 export const between = (rng: Rng, min: number, max: number) => min + rng() * (max - min);
 
-export function profileOf(name: string, index: number, s: ResidentSettings = RESIDENTS): Profile {
-  const seed = residentSeed(name);
+export function profileOf(who: RosterEntry, index: number, s: ResidentSettings = RESIDENTS): Profile {
+  const seed = residentSeed(who.seed);
   const rng = mulberry32(seed);
   // (Its region is the server's draw too: its flag's country is one of the region's (core's residentCountry).)
   const { name: region, offsets } = residentRegion(rng, s.regions);
@@ -60,28 +77,28 @@ export function profileOf(name: string, index: number, s: ResidentSettings = RES
   const zone: DuelZone = behavior === "slow" ? "rapid" : drawShare(rng, s.duel.zones);
   const pawn: PawnColor = rng() < 0.5 ? "white" : "black";
   const icon = s.icons[Math.floor(rng() * s.icons.length)]!;
-  // (The bots' curve, keyed by this resident's own name: a different draw from any bot's of the same name.)
-  const rating = ratingOf(name, s);
-  const bellRating = botRatingOf(`resident:${name}`, { ratings: s.ratings });
-  return { index, name, seed, rating, bellRating, region, utcOffset, keenness, behavior, zone, pawn, icon };
+  const rating = ratingOf(who.seed, s);
+  const p = s.duel.pace;
+  const pace: Pace = { spread: between(rng, ...p.spread), hurryMs: Math.round(between(rng, ...p.hurryMs)), quickMs: Math.round(between(rng, ...p.quickMs)) };
+  return { index, name: who.name, seed, rating, region, utcOffset, keenness, behavior, zone, pace, pawn, icon };
 }
 
 /**
- * A resident's rating, from its name alone: the bots' bell curve (`ratings`), keyed by its own name, or, for the `top.share` of names,
+ * A resident's rating, from its seed alone: the bots' bell curve (`ratings`), or, for the `top.share` of residents,
  * an even spread over `top.min`-`top.max` (in `step`s) so pooled players far above the bell meet residents as fast as honest ones meet
- * anyone (docs/decisions/2026-12-02-residents-spread.md). Its own seed, so the rest of the profile is the same as before.
+ * anyone (docs/decisions/2026-12-02-residents-spread.md). Its own draw, apart from the rest of the profile.
  */
-export function ratingOf(name: string, s: ResidentSettings = RESIDENTS): number {
+export function ratingOf(seed: string, s: ResidentSettings = RESIDENTS): number {
   const { top, step } = s.ratings;
-  const rng = mulberry32(hashString(`resident-top:${name}`));
+  const rng = mulberry32(hashString(`resident-top:${seed}`));
   if (rng() < top.share) return top.min + Math.floor(rng() * ((top.max - top.min) / step + 1)) * step;
-  return botRatingOf(`resident:${name}`, { ratings: s.ratings });
+  return botRatingOf(`resident:${seed}`, { ratings: s.ratings });
 }
 
-/** The first `count` residents of `names`. */
-export function profilesFor(names: readonly string[], count: number, s: ResidentSettings = RESIDENTS): Profile[] {
-  if (count > names.length) throw new Error(`only ${names.length} names for ${count} accounts (scripts/residents/names.json)`);
-  return names.slice(0, count).map((n, i) => profileOf(n, i, s));
+/** The first `count` residents of the roster. */
+export function profilesFor(roster: readonly RosterEntry[], count: number, s: ResidentSettings = RESIDENTS): Profile[] {
+  if (count > roster.length) throw new Error(`only ${roster.length} on the roster for ${count} accounts`);
+  return roster.slice(0, count).map((r, i) => profileOf(r, i, s));
 }
 
 /** Which of the gate's rating bands (RESIDENTS.duel.queue.bands: each number starts the next band) a rating is in: 0 is the lowest. */
