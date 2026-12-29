@@ -109,13 +109,15 @@ const bit = (key: number, x: number, y: number, s: number, color: string, { at, 
   board && (at.x + x * u < board.x || at.x + (x + s) * u > board.x + 800 * u || at.y + y * u < board.y || at.y + (y + s) * u > board.y + 800 * u) ? null : (
     <rect key={key} x={x} y={y} width={s} height={s} fill={colors[color]} />
   );
+/** The ground, down from the target's middle: nothing falls below it (on the end page, the player's name is right under it). */
+const GROUND = 56;
 /** Bits thrown up and out from the middle, `far` of the way (0 to 1) to `r`, falling as they go. */
 const bits = (n: number, r: number, far: number, size: number, turn: number, keys: string, fx: FxAt) =>
   Array.from({ length: n }, (_, i) => {
     const angle = ((i + turn) / n) * 2 * Math.PI;
     const d = r * far * (0.55 + 0.45 * hash(i, n));
     const s = i % 3 ? size : size * 1.7;
-    return bit(i, Math.cos(angle) * d - s / 2, Math.min(r - s, Math.sin(angle) * d - s / 2 + 14 * far * far), s, keys[i % keys.length]!, fx);
+    return bit(i, Math.cos(angle) * d - s / 2, Math.min(GROUND - s, Math.sin(angle) * d - s / 2 + 14 * far * far), s, keys[i % keys.length]!, fx);
   });
 /** Dust rolling out along the ground on both sides, `t` from 0 to 1, `big` puffs that shrink as they go. */
 const dust = (t: number, wide: number, foot: number, big: number, fx: FxAt) =>
@@ -180,7 +182,7 @@ export const T_REX_FX: ChampionFx = {
             <g opacity={fade(t, 270, 368)}>
               {t > 150 && <g transform="translate(0 6) scale(6)">{picture(PRINT, colors)}</g>}
               {bits(18, 97, Math.min(1, 0.45 + t / 230), 9, 0.2, "cCc1g", fx)}
-              {dust(Math.min(1, t / 280), 88, 56, 25, fx)}
+              {dust(Math.min(1, t / 280), 88, GROUND, 25, fx)}
             </g>
           )}
           <g transform={`translate(${shake} ${-drop - up + 7 * flat - 2}) scale(${6.9 * (1 + 0.14 * flat)} ${6.9 * (1 - 0.16 * flat)})`} opacity={t < 0 ? 0.6 + (t + 60) / 150 : fade(t, 190, 290)}>
