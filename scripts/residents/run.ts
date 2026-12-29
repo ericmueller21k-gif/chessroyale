@@ -230,8 +230,15 @@ function counts(): Record<State, number> {
 }
 
 let lastBeatOk = 0;
-/** The heartbeat; `last` on a clean stop (it says `stopped`, so the next program to start knows this one is gone). */
+/** The heartbeat on its way, if any. */
+let beatSent: Promise<unknown> = Promise.resolve();
+/**
+ * The heartbeat; `last` on a clean stop (it says `stopped`, so the next program to start knows this one is gone). The last one lands last:
+ * none starts once stopping, and it waits (5 s at most) for the one on its way, which would say this program still runs.
+ */
 async function beat(last = false): Promise<void> {
+  if (stopping && !last) return;
+  if (last) await Promise.race([beatSent, new Promise((r) => setTimeout(r, 5_000))]);
   const c = counts();
   const s = world.stats;
   const body = {
@@ -269,7 +276,9 @@ async function beat(last = false): Promise<void> {
     commit: own,
     follow: follow ? { version: startVersion, draining: draining ? { since: draining.since, to: draining.to } : null } : null,
   };
-  const r = await admin.request("POST", "/api/admin/residents/beat", { admin: true, body });
+  const sending = admin.request("POST", "/api/admin/residents/beat", { admin: true, body });
+  beatSent = sending.catch(() => undefined);
+  const r = await sending;
   if (isPausedAnswer(r)) return world.paused("POST /api/admin/residents/beat");
   if (r.status === 200) lastBeatOk = Date.now();
   // (Turned back on while this program only checks: start over, as it reads the switch only at its start.)
