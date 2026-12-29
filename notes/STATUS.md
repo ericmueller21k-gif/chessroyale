@@ -8,9 +8,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 - **Main** 6d9ca8f4 = #1897 (boss-select.spec's speech tail test, its timing). Before it 621875d6 (#1893 bots after a minute, #1894 rides, #1895 map names): live, its full run
   2,308 passed, 0 failed, 0 retries.
 - **Open PRs:** #1896 practice players (reviewed twice, nothing left that must change; last small fixes coming from the author, then a new full run and merge), #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **Helpers running (2 of 2):** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`) and practice players' opening clean-up session_01JuCWRvKBA7BMmoZRQktQss
-  (built, 7eaf0380, a last small change coming; body `pr-body-practice-players-opening.md`; its brief is private); its reviewer session_01JuCWRsnTQvyEfqHXx7mQJz
-  is reading it. PR opens when the new sha comes (label full-e2e). Next slot: the sizes proof.
+- **Helpers running (2 of 2):** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`, last language checks) and the sizes proof (session_01JuCWRsqB7giXoVxEkmpWap, `claude/fit-real-sizes`,
+  brief `fit-real-sizes.md`: pictures to Eric before anything is built). Practice players: author session_01JuCWRvKBA7BMmoZRQktQss done (#1896 at eda0c6ec, full run going), reviewer done.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
