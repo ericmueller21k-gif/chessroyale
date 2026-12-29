@@ -6,12 +6,12 @@ passes about 400 lines, move everything older than a week to the top of the arch
 ## Where things stand (Dec 29, 16:00Z)
 
 - **Main** 9484bd02 = #1899 game lettering (Archivo everywhere, LIVE ~23:03Z; own full run 2,308 passed, 1 retry = the crate odds page's browser freeze) + #1901 (the bots' program's last heartbeat lands last; it caused #1899's `unit (2)` failure) + #1900 (checklist: bots stay on, docs) + #1896 practice players' new accounts (a675d496, live ~18:36Z; the program restarts itself once its games end, then retires the 200 old accounts) + #1898 (signup.spec's
-  second username, a test only). Main's full run on 6d9ca8f4: 2,308 passed, 0 failed, 0 retries. a675d496: 2,308 passed, 0 failed, 0 retries. To read: 899f9922.
+  second username, a test only). Main's full run on 6d9ca8f4: 2,308 passed, 0 failed, 0 retries. a675d496: 2,308 passed, 0 failed, 0 retries.
 - **Bots' switch DONE ~18:49Z, checked:** 200 old accounts retired, 200 new ones signed in and playing, 97 other accounts untouched, no errors.
 - **Before opening:** put a private name list in D1 meta `residents:names` (Eric's OK first), THEN raise `RESIDENTS.roster` in a PR (ops.md says how many names).
 - **To ask Eric when he next writes, as ONE question (three guard tests):** (1) `launch-flags.test.ts` stops asking for `RESIDENTS_PLAY` "0" (the bots stay on, his Dec 29 word); (2) the knocked-out card is measured
   once its XP is counted (`briefs/knocked-out-guard.patch.md`); (3) "chat off" (`briefs/chat-off-hold.patch.md`).
-- **Main's runs:** 9484bd02: to read. 899f9922: 2,308 passed, 0 failed, 0 retries. b73f7fa8: 2,307 passed, 1 retry = (2) above.
+- **Main's runs:** 9484bd02: 2,309 passed, 0 failed, 0 retries. 899f9922: 2,308 passed, 0 failed, 0 retries. b73f7fa8: 2,307 passed, 1 retry = (2) above.
 - **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
 - **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. Sizes proof session_01JuCWRsqB7giXoVxEkmpWap waits for Eric's yes. Two slots free. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
   (home's chat box "turn on chat" missing in one language): its ready check needs that wait; the file is a guard, so the fix needs Eric's OK if it ever fails in CI.
