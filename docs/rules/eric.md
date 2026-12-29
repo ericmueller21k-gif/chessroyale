@@ -325,7 +325,7 @@ removed (old → new) and says whether any of them guards a rule here.
   menus, town, solo or chat, and no appeal box in the game (appeals come by email, a person answers them). Enforced on the
   server; the account's own sign-in cookie never gets it past. A lifted ban signs in as before. The engine pool is unchanged.
   A guest (no session where sign-in is set up, Dec 14) passes the ban gate to its own few routes; the guest gate answers the rest with the
-  sign-up line, never the ban line (guest-gate.ts). "No URLs work" covers the whole device (Eric, Nov 13, "so be it"): the browser the banned account was used or signed
+  sign-up line, never the ban line (guest-gate.ts). Under the line, for 10 minutes after a sign-in that proves the account is the player's, comes a short support code to send with their username (Eric's yes, Dec 29; [decision](../decisions/2026-12-29-ban-screen-code.md)): nothing else, and it opens nothing. "No URLs work" covers the whole device (Eric, Nov 13, "so be it"): the browser the banned account was used or signed
   in to on shows only the line to everyone who uses it, sign-in included, whatever account they bring (a session of another
   account on it is ended), until the ban is lifted.
   - Eric, Nov 13: "When I think of the word banned, I think of you can't sign in anymore. Just like every other game works."
