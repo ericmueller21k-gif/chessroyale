@@ -54,3 +54,5 @@ The pages must show no blank for these. Don't ask him about them again until the
 - Dec 27, 05:30Z: his setup page has these ticked by him: spending alerts, support@ test email, business bank account, Stripe activated, the public pages' Bypass, the live webhook, the last test payment. NOT ticked: Stripe's live-mode settings, the live keys.
   Checked from here: the test payment is in the records (Dec 25 06:30Z, test mode, paid, 6,550 coins). The public pages are NOT open: /terms, /privacy, /refunds, /prices and /contact still send a visitor to the Access sign-in (302), so the Bypass app isn't working. The webhook path is open. The rest can't be seen from here.
   Before the live keys go in: clear the test sales first (he tells me).
+
+- **Dec 29:** Eric said yes to pictures 1 to 4 (lettering, held items on rides, town map names, ban screen code): ticked. Picture 5 (wide columns): not now. The five public pages still ask for a sign-in (checked Dec 29).

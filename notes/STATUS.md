@@ -18,6 +18,13 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, afternoon: Eric went through the pictures on his setup page.** YES to 1 lettering, 2 held items on rides, 3 town map names, 4 ban screen code (ticked,
+  rev 38). Helpers: `briefs/game-lettering.md` and `briefs/rides-whole-item.md` now; `briefs/town-map-names.md` next; ban code is the director's (full lane, reviewed).
+  **5 (#1679, wide columns): NOT NOW** ("not worth trying to fix now"): stays a parked draft, never merged without a new yes. **His idea of sizes (his words):** only
+  "maybe like 8 or so actual screens" are built and checked, and "weird ratios ... automatically fitted to one of those". That was NEVER BUILT: the 8 key sizes are what we
+  check; in between the page flows and the board changes size. Dec 2's "4 to 5 different known like ratios" became a list for checking only. Told him; a job for after the opening if he wants it.
+  Until then: don't propose or build fixes for single in-between window sizes. Still to answer on the page: practice bots, champion's save, stalemate, Epic skin.
+
 - **Dec 29, 14:18Z: #1891 MERGED: both guard tests wait for the right moment (Eric's yes).** `languages-xp-wait.patch.md` and `bramble-land.patch.md` are used up. Main's full run on the merge being watched; once it's clean, main is no longer red and game changes merge again. Still waiting for his OK some day: the 'chat off' test (`chat-off-hold.patch.md`).
 
 - **Dec 29, ~14:02Z: Eric said "Yea" to both guard changes** (languages XP wait, Bramble's landing). In one PR from my branch; merge when green.
