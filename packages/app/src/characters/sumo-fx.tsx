@@ -7,8 +7,12 @@ import type { ChampionFx, FxAt } from "./champion-fx.tsx";
 
 /** A picture as one SVG path per color, a unit a pixel, its middle at (0, 0). */
 type Art = readonly (readonly [key: string, d: string])[];
-/** Drawn by `key(x, y)` for each pixel's middle, from the picture's middle; "" is nothing. */
-function art(w: number, h: number, key: (x: number, y: number) => string): Art {
+/** Drawn by `key(x, y)` for each pixel's middle, from the picture's middle; "" is nothing. Painted the first time it's shown. */
+function art(w: number, h: number, key: (x: number, y: number) => string): () => Art {
+  let made: Art | undefined;
+  return () => (made ??= painted(w, h, key));
+}
+function painted(w: number, h: number, key: (x: number, y: number) => string): Art {
   const paths = new Map<string, string>();
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; ) {
@@ -51,7 +55,7 @@ const RING = art(17, 17, (x, y) => {
 
 /** A paint color of his; in Stained Glass a pane's (stained-glass.ts), a different one for each hand `n`. */
 const paint = (colors: FxAt["colors"], key: string, n: number) => (colors[`${key}${n}` in colors ? `${key}${n}` : key]);
-const picture = (a: Art, colors: FxAt["colors"], n = 0) => a.map(([k, d]) => <path key={k} d={d} fill={/[1-3]/.test(k) ? paint(colors, k, n) : colors[k]} />);
+const picture = (a: () => Art, colors: FxAt["colors"], n = 0) => a().map(([k, d]) => <path key={k} d={d} fill={/[1-3]/.test(k) ? paint(colors, k, n) : colors[k]} />);
 const fade = (t: number, from: number, to: number) => Math.max(0, Math.min(1, (to - t) / (to - from)));
 /** Eight ways out from the middle, starting a little turned. */
 const WAYS = [[0.38, -0.92], [0.92, -0.38], [0.92, 0.38], [0.38, 0.92], [-0.38, 0.92], [-0.92, 0.38], [-0.92, -0.38], [-0.38, -0.92]] as const;
