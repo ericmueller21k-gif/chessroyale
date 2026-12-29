@@ -1,3 +1,4 @@
+import KEY_SIZES from "../sizes/key-sizes.json" with { type: "json" };
 import { fitSize, type Fit } from "./fit-size.ts";
 
 /**
@@ -26,11 +27,23 @@ function asked(): string | null {
 
 const touch = () => matchMedia("(pointer: coarse) and (hover: none)").matches;
 
-/** This window should show the frame: the switch is on, it's the page itself, and not a phone. (/sizes draws frames of its own.) */
+/** This window's own size: a touch screen's is its screen's (its page may be laid out at another width already, tablet-across.ts). */
+function windowSize(): [number, number] {
+  if (!touch()) return [innerWidth, innerHeight];
+  const [long, short] = [Math.max(screen.width, screen.height), Math.min(screen.width, screen.height)];
+  return innerWidth > innerHeight ? [long, short] : [short, long];
+}
+
+/**
+ * This window opens in the frame: the switch is on, it's the page itself, not a phone, and not already a real size (those never get the
+ * frame: the page is as it is today). Asked once, as the page opens: moving a running game into a frame would load it again.
+ */
 export function framesHere(): boolean {
   if (window !== window.top || location.pathname === "/sizes") return false;
   const on = asked();
-  return !!on && on !== "0" && !(touch() && Math.min(screen.width, screen.height) < 600);
+  if (!on || on === "0" || (touch() && Math.min(screen.width, screen.height) < 600)) return false;
+  const [w, h] = windowSize();
+  return !KEY_SIZES.some((k) => k.width === w && k.height === h);
 }
 
 /** The page becomes the frame's holder: nothing of the game runs in it. */
@@ -48,10 +61,7 @@ export function openFrame(): void {
 
   let shown: Fit | null = null;
   const place = () => {
-    // (A touch screen's page may be laid out at another width already: its own size is the screen's.)
-    const across = innerWidth > innerHeight;
-    const [long, short] = [Math.max(screen.width, screen.height), Math.min(screen.width, screen.height)];
-    const [w, h] = touch() ? (across ? [long, short] : [short, long]) : [innerWidth, innerHeight];
+    const [w, h] = windowSize();
     shown = fitSize(w, h, touch(), shown?.name ?? null);
     let k = shown.scale;
     let [pw, ph] = [w, h];
