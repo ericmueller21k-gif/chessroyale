@@ -8,7 +8,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 - **Main** 31328171 (ban screen code, #1892), live; its full run is going.
 - **Open PRs:** #1893 bots after a minute + the size rule (tip of claude/gallant-hamilton-laoi45, full run; both delta reviews read, nothing left to fix before merging); #1894 held items on rides
   (982b2cf8, full run); #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **Helper running:** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`). Next slot: `briefs/town-map-names.md`, then the opening's private fixes,
+- **Helpers running (2 of 2):** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`); map names session_01JuCWRtu1akVkYycHyAG4yz
+  (`claude/town-map-names`). Next slot: the opening's private fixes,
   then the sizes proof.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Now on step 2: public paths on the hunchess.com Access app.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
