@@ -16,6 +16,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29 ~18:20Z. Sizes proof done** (session_01JuCWRsqB7giXoVxEkmpWap, `claude/fit-real-sizes` 8d57ac3c, pictures `stills/fit-real-sizes` e30ca114): the game in a same-origin
+  frame of exactly a real size, scaled with CSS `zoom` (a transform where that fails); no layout rule changes; Chromium only so far, try a real Mac and iPad. Sheets for 3440x1440
+  and 1100x900 sent to Eric. My plan if he says yes: ordinary browser windows near a real size stay as today ("past a certain point, it's just supposed to scale"), the frame
+  is for wide, squarish and very big windows; phones never. Costs: Back/address, sign-in, Stripe and installing go through the outer page; little old code is deleted.
+
 - **Dec 29 ~16:00Z.** Eric (153): bank account, Stripe activation and live webhook are NOT done (page and ERIC-SETUP corrected); wants one step at a time. His Applications list
   shows three apps: Stripe webhook, bc-kb (not ours), hunchess.com; the public pages' app was never made. Told him: hunchess.com app → Edit → Destinations → Manage
   public paths → /terms /privacy /refunds /prices /contact /assets/* /fonts/* → Apply → Save. When he says saved: check those from here with no headers (200), and that / and
