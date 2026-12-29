@@ -976,6 +976,12 @@ test("the champion saves you on a floor (Eric, Dec 23) and gets up again, his me
       const k = w.match?.phase?.kind;
       if (k && w.__kinds[w.__kinds.length - 1] !== k) w.__kinds.push(k);
     }, 50);
+    // (What the dock shows of him, each change: he's seen getting up for 0.86 s and his words for 1.2 s, and a wait looks once a second.)
+    w.__dock = [];
+    new MutationObserver(() => {
+      const d = `${document.querySelector(".boss-dock .god-king")?.getAttribute("data-anim")}: ${document.querySelector(".boss-dock-status")?.textContent}`;
+      if (w.__dock.at(-1) !== d) w.__dock.push(d);
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   });
   await intoTower(page, "&laststand=1");
   const clerk = await tapRoom(page, "keeper", "Clerk");
@@ -984,8 +990,7 @@ test("the champion saves you on a floor (Eric, Dec 23) and gets up again, his me
   await playQuiet(page, A_MOVE);
   // (?laststand=1: this move calls him, whatever it is.) He takes the blow, then gets up in the dock: never lying fallen there.
   await expect(page.getByRole("alert", { name: /The God King's Last Stand/ })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.boss-dock .god-king[data-anim="rise"]')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(".boss-dock-status")).toContainText("is back up");
+  await expect.poll(() => page.evaluate(() => (window as any).__dock as string[]), { timeout: 20_000 }).toContainEqual(expect.stringMatching(/^rise: .*is back up/));
   // Your turn again without that move: his 3 charges still his, his menu open to you, no power-ups in their place.
   await expect.poll(() => phase(page), { timeout: 20_000 }).toBe("play");
   const saved = await page.evaluate(() => {
