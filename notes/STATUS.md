@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+**Dec 29, ~07:30Z. Eric tested Bramble: "Seems fine for now."** Then: two more champions overnight, live with no mockups to him (`notes/briefs/eric-dec29-sumo-trex.md`):
+the Sumo Wrestler (`claude/champion-sumo`) and the T-Rex (`claude/champion-t-rex`), briefs `champion-build-dec29.md`, `champion-sumo.md`, `champion-t-rex.md`.
+Ten champions, 10% each (the Snowman stays out). The director checks the looks, one independent review, then merge and tell him in the morning. Both helper places are taken.
+
+
 **Dec 29, ~06:35Z.** Main 7ebb2d91 (#1884, tower tests `playTo`, on top of Bramble): full run CLEAN, 2,297 passed, 0/0. The run before (1e8c8f77, Bramble):
 2,296 passed, 1 retry, not his: `town-controls.spec.ts:265` "a run steers", the page got to the finger's press late; fix = **#1885** (tests only), MERGED as 7eb951f3 (61 passed, 0/0); main's run on it is going.
 Still unread: `tutorial-kit.spec.ts:630` "duel: its card" (once, on #1883).
