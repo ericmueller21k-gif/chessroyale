@@ -307,13 +307,15 @@ test("an account from before that shares its name sets its first password: signe
   await set();
   await expect(page.getByRole("heading", { name: SIGN_UP_LINES.pickTitle })).toBeVisible();
   await expect(page.locator("#pick-line")).toHaveText(SIGN_UP_LINES.pickFirst);
-  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(`${name}2`);
+  // (Another checked name, never this one with a "2" after it: about 1 in 200 of those the name filter refuses. CI Dec 29.)
+  const picked = `Dot${tag()}`;
+  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(picked);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await card.getByLabel(PASSWORD_CARD_LINES.next).fill(PASS);
   await card.getByRole("button", { name: "Save password" }).click();
   await expect(card).toHaveCount(0);
   const now = await me(page);
-  expect(now).toMatchObject({ id, name: `${name}2`, password: true });
+  expect(now).toMatchObject({ id, name: picked, password: true });
   expect(now.nameUsed).toBeUndefined();
 });
 
