@@ -24,7 +24,6 @@ Branch `claude/practice-players-opening`. Practice players stay when the game op
 - `fairplay-duel-detection`: no app is asked in a game against a resident → both are, and the answer isn't kept.
 - `e2e/fairplay.spec.ts` (a cheating account's games): the answer `{ok, settled}` → `{ok}`, and settling is read from the database.
 - `duel-queue`: the exact 60 s checks run with the extra wait drawn as 0; a new check covers the extra wait.
-
 - `residents` and `fairplay-duel-detection`: `retireResidents` is given a roster → it reads the kept one, so the tests keep one first; "nobody on an empty list" → nobody with no roster or an empty one.
 - `residents`: the unreadable roster in the test has the new shape.
 
@@ -33,7 +32,7 @@ Branch `claude/practice-players-opening`. Practice players stay when the game op
 **Rollback:** the version before this can't sign the retired accounts in, so no practice player plays; people's games and the checks go on. Rolling forward again brings the same roster back.
 
 Lane: full (stored data, fair play). Decision note: `docs/decisions/2026-12-29-practice-players-roster.md`.
-Local: typecheck clean; the unit tests of what changed pass (the last round: 22 files); `e2e/fairplay.spec.ts` passed on the phone, and its two 1 v 1 checks on the computer, and the program ran against a local server (30 old accounts retired, 10 made, a second start changed nothing), all three before the last round.
+Local: typecheck clean; the unit tests of what changed pass (the last round: 23 files); `e2e/fairplay.spec.ts` passed on the phone, and its two 1 v 1 checks on the computer, and the program ran against a local server (30 old accounts retired, 10 made, a second start changed nothing), all three before the last round.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
