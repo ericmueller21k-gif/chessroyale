@@ -1482,10 +1482,14 @@ test("challenging Bramble in an admin's town (Dec 28): into his Honey Tree, his 
 /** The first drawn row of his town figure in any frame, a share of his picture's height: his pom-pom's top. */
 const hatTop = () => Math.min(...BRAMBLE_TOWN.anims.idle!.frames.map((f) => frameKeys(BRAMBLE_TOWN, f).findIndex((row) => row.some(Boolean)))) / BRAMBLE_TOWN.h;
 
-for (const s of KEY_SIZES)
-  test(`the "Challenge Bramble?" card stays on the screen and clear of his hat at every zoom, ${s.width} x ${s.height}`, { tag: "@phone-only" }, async ({ browser, baseURL }) => {
+/**
+ * The town opened, the camera brought to him and his card tapped open once, in a small window, then each key size measured by resizing it
+ * (Dec 29: the runners draw the town without a graphics chip, and at 1920 x 1080 the camera's way to him outlasted the tap's wait).
+ */
+for (const [kind, mobile, width, height] of [["phone and tablet", true, 390, 844], ["computer", false, 900, 700]] as const)
+  test(`the "Challenge Bramble?" card stays on the screen and clear of his hat at every ${kind} size and zoom`, { tag: "@phone-only" }, async ({ browser, baseURL }) => {
     test.setTimeout(240_000);
-    const ctx = await browser.newContext({ baseURL, viewport: { width: s.width, height: s.height }, isMobile: s.mobile, hasTouch: s.mobile });
+    const ctx = await browser.newContext({ baseURL, viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
     const page = await ctx.newPage();
     // (The chat's box takes no taps, as in this file's beforeEach, which is for its own page.)
     await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: ".town-chat,.town-chat *{pointer-events:none!important}" }))));
@@ -1494,32 +1498,63 @@ for (const s of KEY_SIZES)
     await expect(town(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     await toConfirm(page, "bramble", "Bramble");
     const hat = hatTop();
-    const read = () =>
-      page.evaluate((hat) => {
-        const el = document.querySelector<HTMLElement>(".town-card")!;
-        const c = document.querySelector("canvas.town-canvas")!.getBoundingClientRect();
-        const cam = (window as any).__townCam();
-        const him = cam.figures.find((f: { name: string }) => f.name === "Bramble");
-        const card = el.getBoundingClientRect();
-        // (The tail's point is 8 px under the card: town.css `.town-card::after`. Hidden: too near the view's side, he isn't drawn.)
-        return { still: cam.zoom === cam.zoomTarget, shown: getComputedStyle(el).visibility === "visible", down: Math.round(card.top - c.top), gap: him ? Math.round(c.top + him.y0 + hat * (him.y1 - him.y0) - card.bottom - 8) : null };
-      }, hat);
-    const [closer, farther] = ["Zoom in", "Zoom out"].map((name) => page.getByRole("button", { name }));
-    let shown = 0;
-    while (await closer!.isEnabled()) await closer!.click();
-    for (let zoom = 0; ; zoom++) {
-      // (The zoom's glide over, the card where the last frames put it.)
-      await expect.poll(async () => { const a = await read(); await page.waitForTimeout(150); const b = await read(); return a.still && JSON.stringify(a) === JSON.stringify(b); }, { timeout: 15_000 }).toBe(true);
-      const g = await read();
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/card-${s.width}-${zoom}.png` });
-      if (g.shown) {
-        shown++;
-        expect(g.down, `zoom ${zoom}: the card is on the screen`).toBeGreaterThanOrEqual(0);
-        expect(g.gap, `zoom ${zoom}: its tail is clear of his hat`).toBeGreaterThanOrEqual(3);
+    /**
+     * Presses − or + (`press`; null: neither), then the card and his hat once the view rests: the zoom's glide over and nothing moved for two
+     * frames, however long a frame takes. `end`: the button greyed, no zoom left that way. (Pressed in the page: a tap's own checks take
+     * seconds at a slow frame rate, and the buttons' taps are town-controls.spec.ts's.)
+     */
+    const rested = (press: "Zoom in" | "Zoom out" | null, way: "Zoom in" | "Zoom out") =>
+      page.evaluate(
+        async ([hat, press, way]) => {
+          const button = (name: string) => document.querySelector<HTMLButtonElement>(`.town-zoom button[aria-label="${name}"]`)!;
+          const frame = () => new Promise((done) => requestAnimationFrame(done));
+          const read = () => {
+            const el = document.querySelector<HTMLElement>(".town-card")!;
+            const c = document.querySelector("canvas.town-canvas")!.getBoundingClientRect();
+            const cam = (window as any).__townCam();
+            const him = cam.figures.find((f: { name: string }) => f.name === "Bramble");
+            const card = el.getBoundingClientRect();
+            // (The tail's point is 8 px under the card: town.css `.town-card::after`. Hidden: too near the view's side, he isn't drawn.)
+            return { still: cam.zoom === cam.zoomTarget, shown: getComputedStyle(el).visibility === "visible", down: Math.round(card.top - c.top), gap: him ? Math.round(c.top + him.y0 + hat * (him.y1 - him.y0) - card.bottom - 8) : null, wide: innerWidth };
+          };
+          if (press) button(press).click();
+          await frame();
+          await frame();
+          for (let last = read(), same = 0; ; ) {
+            await frame();
+            const now = read();
+            same = now.still && JSON.stringify(now) === JSON.stringify(last) ? same + 1 : 0;
+            last = now;
+            if (same >= 2) return { ...now, end: button(way).disabled };
+          }
+        },
+        [hat, press, way] as const,
+      );
+    const wrong: string[] = [];
+    // (In to the closest zoom, then out through all five at one size and back in through them at the next.)
+    let way: "Zoom in" | "Zoom out" = "Zoom out";
+    for (let left = !(await rested(null, "Zoom in")).end; left; ) left = !(await rested("Zoom in", "Zoom in")).end;
+    for (const s of KEY_SIZES.filter((k) => k.mobile === mobile)) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      let shown = 0;
+      let zooms = 0;
+      for (let press: typeof way | null = null; ; press = way) {
+        const g = await rested(press, way);
+        const zoom = way === "Zoom out" ? zooms : 4 - zooms;
+        zooms++;
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/card-${s.width}-${zoom}.png` });
+        if (g.shown) {
+          shown++;
+          const where = `${s.width} x ${s.height}, zoom ${zoom}`;
+          if (g.down < 0) wrong.push(`${where}: the card is ${-g.down} px over the view's top`);
+          if (g.gap === null || g.gap < 3) wrong.push(`${where}: its tail is ${g.gap} px from his hat (3 at least)`);
+        }
+        if (g.end) break;
       }
-      if (!(await farther!.isEnabled())) break;
-      await farther!.click();
+      if (zooms !== 5) wrong.push(`${s.width} x ${s.height}: ${zooms} zooms, not 5`);
+      if (shown < 3) wrong.push(`${s.width} x ${s.height}: his card shows at ${shown} zooms (3 at least)`);
+      way = way === "Zoom out" ? "Zoom in" : "Zoom out";
     }
-    expect(shown, "zooms with his card").toBeGreaterThanOrEqual(3);
+    expect(wrong).toEqual([]);
     await ctx.close();
   });
