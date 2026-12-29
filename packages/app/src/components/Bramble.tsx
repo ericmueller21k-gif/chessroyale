@@ -7,9 +7,11 @@ import { dockSay } from "../dock-lines.ts";
 import { pieceWord, ultimate } from "../boss-words.ts";
 import { drawAhead } from "../characters/drawn.ts";
 import { pickLine } from "../characters/boss-beats.ts";
+import { ACROSS_CLASS } from "../tablet-across.ts";
 import { rejoinedAt } from "../characters/moo-state.ts";
 import { bossKit, type BossKit } from "../characters/kits.ts";
 import { BLOW_AT } from "../characters/bramble.ts";
+import { SIDE_REACH } from "../characters/side-size.ts";
 import { PIECE_OFF_AT, THINGS_BACK_AT, huntAt } from "../characters/bramble-hunt.ts";
 import { WILD_REACH, type WildPage } from "../characters/bramble-wild.ts";
 import { BRAMBLE_THINGS, BRAMBLE_WILD } from "../characters/bramble-circus-wild.ts";
@@ -96,6 +98,8 @@ function boardBox(root: HTMLElement | null) {
 /** The bubble's frame (effects/bramble.ts): a square is HONEY_CELL of its pixels, the piece's foot at `foot`, its middle half a square up. */
 const FLY = EFFECTS.honeyFly.ch;
 const BUBBLE_W = FLY.w / HONEY_CELL / 8;
+/** From its middle to its frame's side (squares): its frame, room for its wobble and all, stays off the board. */
+const HALF = (FLY.w - FLY.foot[0]) / HONEY_CELL;
 const MIDDLE = { x: FLY.foot[0] / FLY.w, y: (FLY.foot[1] - HONEY_CELL / 2) / FLY.h };
 
 /** Where it bobs, and the ring it leaves: each its middle in board units, and its size beside him against a square's. */
@@ -109,11 +113,10 @@ const WILD_SQUARES = 3;
 const wildScale = (k: number, square: number) => Math.max(k, (square * WILD_SQUARES) / (WILD_REACH.nose + WILD_REACH.rump));
 /** The wild bear keeps this far in from the page's sides (px). */
 const EDGE = 6;
-/** His words on a computer stand a tail's length over his head (speech-place.ts): his height with his breath (sprite px) and that length (px). */
-const HEAD_UP = 85;
+/** His words on a computer stand a tail's length over his head (speech-place.ts), which is his hat's top as he stands there (SIDE_REACH): that length (px). */
 const WORDS_OVER = 16;
-/** His longest line's box there (px): three rows, or more where his room is narrower (`--side-room`) than `ROOMY`. */
-const wordsTall = (room: number) => (room < ROOMY ? 104 : 68);
+/** His longest line's box there (px): three rows, or more where his room is narrower (`--side-room`) than `ROOMY`, or on a sideways tablet, whose letters are larger. */
+const wordsTall = (room: number) => (room < ROOMY || document.documentElement.classList.contains(ACROSS_CLASS) ? 104 : 68);
 const ROOMY = 120;
 /** Where it bobs without his figure on screen: over the board's top left. */
 const NOWHERE: Beside = { at: { x: 0.1, y: -0.08 }, ring: { x: 0.1, y: -0.08 }, scale: 0.8 };
@@ -134,7 +137,7 @@ function besideHim(root: HTMLElement | null, kit: BossKit, name: string): Beside
     const left = (root!.closest(".board-row")?.querySelector(".eval-bar") ?? root!.closest(".board-wrap"))!.getBoundingClientRect().left;
     const feet = figurePoint(fig, kit.ch, kit.ch.foot[0], kit.ch.foot[1]);
     const room = parseFloat(getComputedStyle(fig).getPropertyValue("--side-room")) || 220;
-    at = { x: Math.min(ring.x, left - size * 0.7), y: Math.max(size, feet.y - HEAD_UP * k - WORDS_OVER - wordsTall(room) - size * 0.8) };
+    at = { x: Math.min(ring.x, left - size * HALF), y: Math.max(size, feet.y - SIDE_REACH[kit.ch.id]![1] * k - WORDS_OVER - wordsTall(room) - size * 0.8) };
   } else at = { x: ring.x + size * 0.75, y: Math.max(Math.min(ring.y, board.top - size * 0.72), wordsBottom() + size * 0.55) };
   const units = (p: Point): Point => ({ x: (p.x - board.left) / board.size, y: (p.y - board.top) / board.size });
   return { at: units(at), ring: units(ring), scale: (size * 8) / board.size };

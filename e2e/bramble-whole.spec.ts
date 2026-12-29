@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { frameKeys, type Character } from "../packages/app/src/characters/sprite.ts";
 import { BRAMBLE } from "../packages/app/src/characters/bramble-circus.ts";
 import { BRAMBLE_WILD } from "../packages/app/src/characters/bramble-circus-wild.ts";
+import { BRAMBLE_LINES } from "../packages/app/src/characters/bramble-lines.ts";
+import { HONEY_BORN, HONEY_FLY } from "../packages/app/src/characters/effects/bramble.ts";
 import { huntAt } from "../packages/app/src/characters/bramble-hunt.ts";
 import { WILD_REACH } from "../packages/app/src/characters/bramble-wild.ts";
 import { HUNT } from "../packages/app/src/bramble-show.ts";
@@ -14,8 +16,9 @@ import { yourMove } from "./boss-battle.ts";
  * ever anywhere"; docs/decisions/2026-12-28-bramble-circus.md). Each place that draws him keeps one canvas at one spot whatever he plays, so
  * the page is asked where that canvas is, how big, turned or not, and what clips it, and every pixel of every frame of every animation he
  * plays there is checked against it: inside the screen and every box that clips him, and over no word, button or number.
+ * His honey bubble too (Dec 29), as it leaves his wand and as it waits beside him: off the board, and clear of his head, his hat and his words.
  */
-const SIZES = [...KEY_SIZES, { name: "Laptop", width: 1536, height: 730, mobile: false }, { name: "Small phone", width: 360, height: 640, mobile: true }].concat((process.env.WHOLE_MORE ?? "").split(",").filter(Boolean).map((v) => ({ name: v, width: Number(v.split("x")[0]), height: Number(v.split("x")[1]), mobile: false }))).filter((s, i, a) => a.findIndex((o) => o.width === s.width && o.height === s.height) === i);
+const SIZES = [...KEY_SIZES, { name: "Small laptop", width: 1280, height: 720, mobile: false }, { name: "Laptop", width: 1536, height: 730, mobile: false }, { name: "Small phone", width: 360, height: 640, mobile: true }].concat((process.env.WHOLE_MORE ?? "").split(",").filter(Boolean).map((v) => ({ name: v, width: Number(v.split("x")[0]), height: Number(v.split("x")[1]), mobile: false }))).filter((s, i, a) => a.findIndex((o) => o.width === s.width && o.height === s.height) === i);
 
 type Rect = [left: number, top: number, right: number, bottom: number];
 interface Place { at: Rect; turned: boolean; clips: { by: string; box: Rect }[]; words: { text: string; box: Rect }[] }
@@ -198,5 +201,71 @@ for (const s of SIZES) {
     await look("boss select", ["idle"]);
     await ctx.close();
     expect(found).toEqual([]);
+  });
+}
+
+/** His longest line, for the most room his words take. */
+const LONGEST = Object.values(BRAMBLE_LINES).flatMap((l) => l ?? []).sort((a, b) => b.length - a.length)[0]!;
+/** His head and hat in these frames, as pixels of his frame. */
+const HEAD = /^(head|hat|ear)/;
+const head = new Set(Object.values(BRAMBLE.anims).flatMap((a) => a!.frames.flatMap((f) => frameKeys(BRAMBLE, { ...f, specks: undefined, layers: f.layers.filter((l) => HEAD.test(l.part)) }).flatMap((row, y) => row.flatMap((k, x) => (k ? [y * BRAMBLE.w + x] : []))))));
+for (const s of SIZES) {
+  test(`Bramble's honey bubble leaves his wand and waits beside him, whole and off the board, ${s.width} x ${s.height}`, async ({ browser }) => {
+    test.setTimeout(90_000);
+    const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, isMobile: s.mobile, hasTouch: s.mobile });
+    const page = await ctx.newPage();
+    await asAdmin(page);
+    await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=bramble&stage=4&balloon=fakequeen");
+    await bossAloneFromHome(page);
+    await yourMove(page);
+    const bob = page.locator('[data-bubble="bob"]');
+    await expect(bob).toBeVisible({ timeout: 20_000 });
+    // (On a computer his words are over his head, by the bubble. On a phone they're in his bar, over whatever is there, for as long as he says them.)
+    const talks = (await page.locator(".boss-char.place-side").count()) > 0;
+    if (talks) {
+      await page.evaluate((l) => (window as unknown as { sayBoss: (l: string) => void }).sayBoss(l), LONGEST);
+      await expect(page.locator(".place-side .bc-bubble:visible").first()).toBeVisible();
+      await page.waitForTimeout(300);
+    }
+    if (process.env.WHOLE_STILLS) await page.screenshot({ path: `${process.env.WHOLE_STILLS}/bubble-${s.width}x${s.height}.png` });
+    const [him] = await places(page, BRAMBLE.w, BRAMBLE.h);
+    const [there] = await places(page, HONEY_FLY.w, HONEY_FLY.h);
+    const g = await bob.evaluate((e: HTMLElement) => {
+      const r = (b: DOMRect) => [b.left, b.top, b.right, b.bottom] as [number, number, number, number];
+      const v = (n: string) => Number(e.style.getPropertyValue(n));
+      return {
+        // (From its place back to the ring, as `bm-born` moves it: shares of its own box before its scale.)
+        ring: [v("--dx") * e.offsetWidth, v("--dy") * e.offsetHeight] as const,
+        frame: r(e.getBoundingClientRect()),
+        board: r(document.querySelector(".hb-board")!.getBoundingClientRect()),
+        says: [...document.querySelectorAll(".place-side .bc-bubble")].map((b) => b.getBoundingClientRect()).filter((b) => b.width > 0).map(r),
+      };
+    });
+    const found = new Set<string>();
+    if (g.frame[2] > g.board[0] + 2 && g.frame[3] > g.board[1] + 2) found.add(`waiting: its frame is over the board by ${Math.min(g.frame[2] - g.board[0], g.frame[3] - g.board[1]).toFixed(1)} px`);
+    const k = (him!.at[2] - him!.at[0]) / BRAMBLE.w;
+    const onHead = (l: number, t: number, r: number, b: number) => {
+      for (let y = Math.floor((t - him!.at[1]) / k); y <= (b - him!.at[1]) / k; y++)
+        for (let x = Math.floor((l - him!.at[0]) / k); x <= (r - him!.at[0]) / k; x++) if (x >= 0 && x < BRAMBLE.w && head.has(y * BRAMBLE.w + (him!.turned ? BRAMBLE.w - 1 - x : x))) return true;
+      return false;
+    };
+    const check = (what: string, ch: Character, share: number, near: boolean) => {
+      const at = there!.at.map((v, i) => v + g.ring[i % 2]! * share) as Rect;
+      for (const f of faults({ ...there!, at, words: near ? there!.words : [] }, ch, Object.keys(ch.anims))) found.add(`${what}: ${f}`);
+      const q = (at[2] - at[0]) / ch.w;
+      for (const n of pixels(ch, Object.keys(ch.anims)).keys()) {
+        const [l, t] = [at[0] + (n % ch.w) * q, at[1] + Math.floor(n / ch.w) * q];
+        const over = ([a, b, c, d]: Rect) => l + q > a + 0.5 && l < c - 0.5 && t + q > b + 0.5 && t < d - 0.5;
+        if (over(g.board) && t + q > g.board[1] + 2) found.add(`${what}: over the board`);
+        if (near && g.says.some(over)) found.add(`${what}: over his words`);
+        if (near && onHead(l, t, l + q, t + q)) found.add(`${what}: over his head or hat`);
+      }
+    };
+    check("waiting", HONEY_FLY, 0, true);
+    // (Out of his breath, at the ring by his mouth, and up to its place.)
+    for (let i = 0; i <= 10; i++) check("leaving his wand", HONEY_BORN, i / 10, false);
+    for (const f of found) console.log(`${s.width}x${s.height} ${f}`);
+    await ctx.close();
+    expect([...found]).toEqual([]);
   });
 }
