@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPACITY, RANKED_1V1, RESIDENTS, TOWN_TABLES, rankView } from "@chessroyale/core";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
@@ -18,6 +17,10 @@ const nextId = () => `t${++ids}`;
 const info = (uid: string, rating: number, rd?: number) => ({ uid, rating, ...(rd === undefined ? {} : { rd }), player: { uid, name: uid, look: null, rank: rankView(null) } satisfies DuelPlayerView });
 
 describe("pairing in the queue (PAIR_BY_RATING)", () => {
+  // (Each search's own time past joinAfterMs, none here but where a test says: it's drawn with Math.random.)
+  beforeEach(() => void vi.spyOn(Math, "random").mockReturnValue(0));
+  afterEach(() => void vi.restoreAllMocks());
+
   it("close ratings pair at once; far ones only once the range has widened; the rest keep their place", () => {
     const q = new QueueCore(cfg(), T0, nextId);
     const a = q.enqueue(null, T0, info("a", 1500));
@@ -193,6 +196,30 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(both.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p1", "p2"], ["h1", "h2"]]);
   });
 
+  it("each search's wait for a resident is its own, joinAfterMs to joinSpreadMs more, kept while it lasts (a phone asleep for a moment too)", () => {
+    const { joinAfterMs, joinSpreadMs } = RESIDENTS.duel;
+    for (const pool of [false, true]) for (const draw of [0.25, 0.75]) {
+      vi.mocked(Math.random).mockReturnValueOnce(draw);
+      const q = new QueueCore(cfg({ ticketTtlMs: 15_000 }), T0, nextId);
+      const one = { ...info("p", 1500), search: { tab: "t", n: 1 }, ...(pool ? { pool: true } : {}) };
+      let p = q.enqueue(null, T0, one);
+      let r = q.enqueue(null, T0, { ...info("r", 1500), resident: true });
+      const before = JSON.stringify(p);
+      expect(q.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
+      expect(JSON.stringify(p)).toBe(before);
+      // (Asleep past its time in line, then back.)
+      q.expire(T0 + 16_000);
+      const at = (ms: number) => {
+        p = q.enqueue(p.id, T0 + ms, one);
+        r = q.enqueue(r.id, T0 + ms, { ...info("r", 1500), resident: true });
+        return q.admit(T0 + ms, 0, PAIR_BY_RATING).length;
+      };
+      const due = joinAfterMs + draw * joinSpreadMs;
+      for (const ms of [17_000, joinAfterMs, due - 1]) expect(at(ms), `${draw} at ${ms}`).toBe(0);
+      expect(at(due), `${draw}`).toBe(1);
+    }
+  });
+
   it("people first (Eric, Dec 29): a resident takes a person's game only once they've waited joinAfterMs, pooled or not; two people, or two residents, meet at once", () => {
     const wait = RESIDENTS.duel.joinAfterMs;
     expect(wait).toBe(60_000);
@@ -334,8 +361,8 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
   it("the residents' spread (Dec 2): a pooled ticket at 2,600 meets the resident the gate holds for its band as soon as anyone may meet one (joinAfterMs), as at 1,200", () => {
     // (Residents' tickets settled, as a pooled player's: rd 60. The line holds one resident of each band first: scripts/residents nextInLine.)
     const most = RESIDENTS.duel.joinAfterMs;
-    const names = JSON.parse(readFileSync(new URL("../../../scripts/residents/names.json", import.meta.url), "utf8")) as string[];
-    const residents = profilesFor(names, RESIDENTS.accounts);
+    const roster = Array.from({ length: RESIDENTS.accounts }, (_, i) => ({ name: `Test${i}`, seed: `test-seed-${i}` }));
+    const residents = profilesFor(roster, RESIDENTS.accounts);
     const waitFor = (pooled: number, resident: number): number => {
       const q = new QueueCore(cfg(), T0, nextId);
       const p = q.enqueue(null, T0, { ...info("pooled", pooled, 60), pool: true });

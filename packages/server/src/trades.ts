@@ -236,7 +236,7 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
   // review's N4. An account in fair play's review or silent pool trades as anyone does until a ban: the pool is quiet, so nothing here
   // may differ for it (the delta review of #1438 reverted a gate only pooled accounts met).)
   if (me.closed_at !== null || me.banned) return { message: TRADE_LINES.accountCant, status: 403 };
-  if (!them || them.closed_at !== null || them.banned || them.resident) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
+  if (!them || them.closed_at !== null || them.banned) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
   // (Theirs, a hold: the same line, which never says why.)
   if (heldAt(them.hold_until, ctx.now)) return { message: TRADE_LINES.cantTrade(them.name), status: 403 };
   // (Coins below zero aren't said of the other person: they're only never Ready, isReady.)
@@ -246,6 +246,7 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
   // make reaches a player's locker. The review's M1. While the switch is off, only admins trade anyway.)
   if (ctx.isAdmin(me) !== ctx.isAdmin(them)) return { message: TRADE_LINES.adminsOnly, status: 403 };
   if (!(await areFriends(sql, me.id, them.id))) return { message: TRADE_LINES.notFriends, status: 403 };
+  if (them.resident) return { message: TRADE_LINES.cantTrade(them.name), status: 403 };
   const hold = holdOf(me, ctx);
   if (hold) return { message: holdLine(hold), status: 403 };
   return null;

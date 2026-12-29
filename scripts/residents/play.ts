@@ -4,7 +4,7 @@
  * Tested in packages/server/test/residents-program.test.ts.
  */
 import { RESIDENTS, type DuelZone, type Rng } from "@chessroyale/core";
-import { between, type Behavior, type Profile, type ResidentSettings } from "./profiles.ts";
+import { between, type Behavior, type Pace, type Profile, type ResidentSettings } from "./profiles.ts";
 
 const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -43,19 +43,21 @@ export interface ThinkInput {
   /** Maia's top two moves are close (a real choice to make). */
   close: boolean;
   behavior: Behavior;
+  /** Its pace in this game (gamePlan). */
+  pace: Pace;
 }
 
 /**
  * How long to think before moving (ms). The first moves come within RESIDENTS.duel.firstMoveMs (the 20 s rule); later ones spread the
- * clock over the moves likely left, plus most of the increment, scattered (a lognormal spread), quicker in the opening, slower in
- * check or with a close choice, a slow resident's slower still. Never under `minThinkMs`, and never past `safetyMs` before the flag,
- * except a slow resident now and then (`slowFlagChance`: it runs its clock down).
+ * clock over the moves likely left (its own `pace`), plus most of the increment, scattered (a lognormal spread), quicker in the opening,
+ * slower in check or with a close choice, a slow resident's slower still. Never past `safetyMs` before the flag, except a slow resident now
+ * and then (`slowFlagChance`: it runs its clock down). Never quicker than a person's hand (quickestMs), even when that costs it the game.
  */
 export function thinkMs(x: ThinkInput, rng: Rng, s: ResidentSettings = RESIDENTS): number {
   const d = s.duel;
   if (x.ply < 2) return Math.round(between(rng, d.firstMoveMs[0], d.firstMoveMs[1]));
   const bare = x.incrementMs === 0;
-  const movesLeft = Math.max(bare ? d.noIncrement.minMovesLeft : d.minMovesLeft, d.movesLeft - Math.floor(x.ply / 2) * 0.5);
+  const movesLeft = Math.max(bare ? d.noIncrement.minMovesLeft : d.minMovesLeft, d.movesLeft - Math.floor(x.ply / 2) * 0.5) * x.pace.spread;
   let ms = x.clockMs / movesLeft + x.incrementMs * 0.8;
   // (A lognormal spread around it: most moves near, a few much longer, as people think.)
   const z = Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-9))) * Math.cos(2 * Math.PI * rng());
@@ -64,12 +66,18 @@ export function thinkMs(x: ThinkInput, rng: Rng, s: ResidentSettings = RESIDENTS
   if (x.inCheck) ms *= d.checkFactor;
   if (x.close) ms *= d.closeFactor;
   if (x.behavior === "slow") {
-    if (!bare || x.clockMs > d.noIncrement.hurryMs) ms *= d.slowFactor;
+    if (!bare || x.clockMs > x.pace.hurryMs) ms *= d.slowFactor;
     if (rng() < d.slowFlagChance) return Math.round(x.clockMs + 500);
   }
-  const latest = x.clockMs - d.safetyMs;
-  return Math.floor(Math.max(Math.min(d.minThinkMs, Math.max(0, latest)), Math.min(ms, latest)));
+  return Math.floor(Math.max(quickestMs(x.pace, x.clockMs, rng, s), Math.min(ms, x.clockMs - d.safetyMs)));
 }
+
+/**
+ * The quickest a move comes this time (ms): about the pace's `quickMs`, less as the clock runs low (a `pace.quickShare` of it), scattered,
+ * never under `pace.floorMs`.
+ */
+export const quickestMs = (pace: Pace, clockMs: number, rng: Rng, s: ResidentSettings = RESIDENTS): number =>
+  Math.max(s.duel.pace.floorMs, Math.min(pace.quickMs, clockMs * s.duel.pace.quickShare)) * between(rng, 1, 1.5);
 
 /** Whether to resign now: well behind in material, well into the game, by the resident's rating (weaker ones play on longer; a rage-quitter: sooner). */
 export function shouldResign(edge: number, myMoves: number, behavior: Behavior, rating: number, rng: Rng, s: ResidentSettings = RESIDENTS): boolean {
@@ -102,9 +110,11 @@ export interface GamePlan {
   /** Says hello at the start, and gg at the end. */
   greet: boolean;
   gg: boolean;
+  /** How fast it plays this one: its own pace, a little different each game (`pace.game`). */
+  pace: Pace;
 }
 
-export function gamePlan(behavior: Behavior, rng: Rng, s: ResidentSettings = RESIDENTS): GamePlan {
+export function gamePlan(behavior: Behavior, rng: Rng, s: ResidentSettings, own: Pace): GamePlan {
   const d = s.duel;
   const afk = behavior === "afk";
   const noShow = afk && rng() < d.afkNoShow;
@@ -114,7 +124,9 @@ export function gamePlan(behavior: Behavior, rng: Rng, s: ResidentSettings = RES
   const chatty = behavior === "chatty";
   const greet = chatty && rng() < d.chat.greet;
   const gg = rng() < (chatty ? d.chat.gg : d.chat.normalGg);
-  return { noShow, stallAfter, leaveAfter, dropAfter, greet, gg };
+  const vary = () => between(rng, ...d.pace.game);
+  const pace: Pace = { spread: own.spread * vary(), hurryMs: Math.round(own.hurryMs * vary()), quickMs: Math.round(own.quickMs * vary()) };
+  return { noShow, stallAfter, leaveAfter, dropAfter, greet, gg, pace };
 }
 
 /** After a game: whether the session ends now (a rage-quitter after a loss). */

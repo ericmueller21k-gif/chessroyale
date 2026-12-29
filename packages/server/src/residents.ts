@@ -8,6 +8,8 @@
  *
  *   POST /api/admin/residents {name, look?}  → makes the resident (or finds it) and signs the program in as it (the session cookie);
  *                                               an admin is answered without being signed in (their own browser stays theirs)
+ *   POST /api/admin/residents/roster {count} → who the residents are: each one's name and its own random seed, made here once and kept
+ *                                               (residentRoster); accounts no longer on it are retired (retireResidents)
  *   GET  /api/admin/residents                → every resident, today's numbers, fair play's "would have" counts, the last heartbeat
  *   POST /api/admin/residents/beat {…}       → the program's heartbeat (its own numbers), kept in D1 `meta` (the latest only)
  *   GET  /api/admin/residents/judge?limit=N[&slot=K&slots=N] → fair play's 1 v 1: games whose people's plies the program must score (a
@@ -32,7 +34,7 @@
  */
 
 import { BOT_LOOKS, CRATES, JUDGE_REPLAY, RANKED_1V1, championAsset, residentCountry, rollChampion, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
-import { cleanName, createSession, d1Sql, ensureSchema, getUser, sessionEnded, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
+import { cleanName, createSession, d1Sql, ensureSchema, getUser, randomToken, sessionEnded, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { adminSession, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
@@ -45,7 +47,8 @@ import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host
 import { applyOp, cond, keyFor, leg, ledgerAccount } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
 import { replayList, replayQueue, replayVerdict } from "./judge-replays.ts";
-import { claimIfFree } from "./names.ts";
+import { claimIfFree, fillNameKeys, nameKeyOf } from "./names.ts";
+import { residentName } from "./resident-names.ts";
 
 export { RESIDENTS_PAUSED };
 
@@ -56,11 +59,10 @@ export interface ResidentRequest {
   /** Only when it's made (ignored for one that exists): its default pawn color and its icon (one of the free emoji icons, or a drawn one). */
   look?: { pawn?: "white" | "black"; icon?: string };
   /**
-   * The rating it plays at (its label, RESIDENTS.ratings), and the label it played at before labels were kept here (`before`: its bell
-   * rating, Dec 2). A label unlike the last one kept sets its ranked 1 v 1 rating to it, once (residentLabel).
+   * The rating it plays at (its label, RESIDENTS.ratings). A label unlike the last one kept sets its ranked 1 v 1 rating to it, once
+   * (residentLabel).
    */
   label?: number;
-  before?: number;
 }
 
 /** A label the route takes: a whole number in Maia's and Stockfish's reach. */
@@ -70,16 +72,15 @@ const isLabel = (n: unknown): n is number => typeof n === "number" && Number.isI
 
 /**
  * A resident's label (the rating it plays at) as its ranked 1 v 1 rating (docs/decisions/2026-12-02-residents-spread.md, the director's
- * follow-up): when the label differs from the last one kept (D1 `meta`, `resident-label:<id>`; none kept yet: `before`, the label it
- * played at until Dec 2), its 1 v 1 rating becomes the label with a placement's deviation (RANKED_1V1.rating.startRd), once; its games,
- * results and ladder stay. So a resident moved up the spread is paired and rated where it now plays, and never takes honest players'
+ * follow-up): when the label differs from the last one kept (D1 `meta`, `resident-label:<id>`; a new resident has none), its 1 v 1 rating
+ * becomes the label with a placement's deviation (RANKED_1V1.rating.startRd), once; its games, results and ladder stay. So a resident moved up the spread is paired and rated where it now plays, and never takes honest players'
  * rank points at its old rating while it climbs. True when it set the rating.
  */
-export async function residentLabel(sql: Sql, userId: string, label: unknown, before: unknown, now: number): Promise<boolean> {
+export async function residentLabel(sql: Sql, userId: string, label: unknown, now: number): Promise<boolean> {
   if (!isLabel(label)) return false;
   const key = `resident-label:${userId}`;
   const kept = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", key);
-  const last = kept ? Number(kept.value) : isLabel(before) ? before : label;
+  const last = kept ? Number(kept.value) : null;
   const reset = last !== label;
   await sql.batch([
     ...(reset
@@ -96,7 +97,7 @@ export async function residentLabel(sql: Sql, userId: string, label: unknown, be
       : []),
     stmt("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, String(label)),
   ]);
-  if (reset) console.log(`resident ${userId}: 1 v 1 rating set to its label ${label} (was ${last}) at ${now}`);
+  if (reset) console.log(`resident ${userId}: 1 v 1 rating set to its label ${label} (was ${last ?? "none"}) at ${now}`);
   return reset;
 }
 
@@ -317,10 +318,12 @@ export async function residentAccount(
   const clean = cleanName(name);
   const email = clean ? residentEmail(clean) : null;
   if (!clean || !email) return { error: "a name is required (letters or digits, at most 16 characters, and one the name filter allows)", status: 400 };
-  const found = await sql.first<{ id: string; resident: number | null }>("SELECT id, resident FROM users WHERE email = ?", email);
+  const found = await sql.first<{ id: string; resident: number | null; closed_at: number | null }>("SELECT id, resident, closed_at FROM users WHERE email = ?", email);
   if (found && found.resident !== 1) return { error: "that address belongs to an account that isn't a resident", status: 409 };
+  if (found && found.closed_at !== null) return { error: "that resident is retired", status: 410 };
   if (found) return { user: (await getUser(sql, found.id))!, created: false, seeded: [] };
-  const id = `res-${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+  // (An id as every account's: `users.resident` alone says what it is.)
+  const id = randomToken(12);
   // (One statement: two calls making the same name at once make one account; the second finds it.)
   await sql.run("INSERT INTO users (id, name, email, created_at, last_seen, resident) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (email) DO NOTHING", id, clean, email, now, now);
   const made = await sql.first<{ id: string; resident: number | null }>("SELECT id, resident FROM users WHERE email = ?", email);
@@ -331,6 +334,82 @@ export async function residentAccount(
   const user = l.pawn !== undefined || l.icon !== undefined ? await updateProfile(sql, id, { pawn: l.pawn, icon: l.icon }) : (await getUser(sql, id))!;
   const seeded = await seedLocker(sql, id, now, rng);
   return { user, created: true, seeded };
+}
+
+/** One resident on the roster: its name, and the random seed everything about it is drawn from (core residentSeed; the program's profiles.ts). */
+export interface RosterEntry {
+  name: string;
+  seed: string;
+}
+
+/** Where the roster is kept (D1 `meta`), and the most it holds. */
+export const ROSTER_KEY = "residents:roster";
+export const ROSTER_MAX = 1000;
+
+/** The roster as kept, or null for none yet. One that won't read throws: a new one in its place would retire every resident. */
+async function keptRoster(sql: Sql): Promise<RosterEntry[] | null> {
+  const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", ROSTER_KEY);
+  return row ? (JSON.parse(row.value) as RosterEntry[]) : null;
+}
+
+/**
+ * Who the residents are, at least `count` of them: names made at random (resident-names.ts), each one the name filter allows and no account
+ * has, with a random seed. Made once and kept; asked for more, the rest are added. Two asks at once keep one roster, the first written.
+ */
+export async function residentRoster(sql: Sql, count: number, now: number, rng: Rng = randomRng): Promise<RosterEntry[]> {
+  await fillNameKeys(sql, now);
+  for (let tries = 0; tries < 20; tries++) {
+    const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", ROSTER_KEY);
+    const kept = row ? (JSON.parse(row.value) as RosterEntry[]) : [];
+    if (kept.length >= count) return kept;
+    const keys = new Set(kept.map((x) => nameKeyOf(x.name)));
+    const emails = new Set(kept.map((x) => residentEmail(x.name)));
+    const fresh: { name: string; key: string; email: string }[] = [];
+    while (fresh.length < count - kept.length) {
+      const name = residentName(rng);
+      const key = nameKeyOf(name);
+      const email = residentEmail(name);
+      if (cleanName(name) !== name || !key || !email || keys.has(key) || emails.has(email)) continue;
+      keys.add(key);
+      emails.add(email);
+      fresh.push({ name, key, email });
+    }
+    // (Those an account has already are left out, and the next turn makes others in their place.)
+    const taken = new Set(
+      (
+        await sql.all<{ x: string }>(
+          "SELECT key AS x FROM name_keys WHERE key IN (SELECT value FROM json_each(?1)) UNION ALL SELECT email AS x FROM users WHERE email IN (SELECT value FROM json_each(?2))",
+          JSON.stringify(fresh.map((f) => f.key)),
+          JSON.stringify(fresh.map((f) => f.email)),
+        )
+      ).map((r) => r.x),
+    );
+    const next = [...kept, ...fresh.filter((f) => !taken.has(f.key) && !taken.has(f.email)).map(({ name }) => ({ name, seed: randomToken(18) }))];
+    if (row) await sql.run("UPDATE meta SET value = ? WHERE key = ? AND value = ?", JSON.stringify(next), ROSTER_KEY, row.value);
+    else await sql.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", ROSTER_KEY, JSON.stringify(next));
+  }
+  throw new Error("the residents' roster couldn't be made");
+}
+
+/** Every draw from the server's own randomness. */
+const randomRng: Rng = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+
+/**
+ * Retires the residents not on the roster: closed as a closed account is (closings.ts: off the ladder, the search and profiles, no way to
+ * sign in, erased by the schedule after its days), every session ended. Their games stay, and they stay residents, so a check of one of their
+ * games goes on as it was. How many it retired.
+ */
+export async function retireResidents(sql: Sql, roster: readonly RosterEntry[], now: number): Promise<number> {
+  const emails = JSON.stringify(roster.map((x) => residentEmail(x.name)));
+  const old = "SELECT id FROM users WHERE resident = 1 AND closed_at IS NULL AND email NOT IN (SELECT value FROM json_each(?))";
+  const n = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM (${old})`, emails))?.n ?? 0;
+  if (!n) return 0;
+  await sql.batch([
+    stmt(`DELETE FROM sessions WHERE user_id IN (${old})`, emails),
+    stmt(`UPDATE users SET closed_at = ?, closed_reason = 'retired' WHERE id IN (${old})`, now, emails),
+  ]);
+  sessionEnded();
+  return n;
 }
 
 /**
@@ -357,7 +436,7 @@ export async function residentsReport(sql: Sql, env: object, now: number): Promi
   const since = Math.floor(now / DAY) * DAY;
   const [users, perUser, byMode, duels, fairCount, would, beat, replays] = await Promise.all([
     sql.all<{ id: string; name: string; created_at: number; last_seen: number | null; rating: number | null; duel: number | null }>(
-      "SELECT u.id, u.name, u.created_at, u.last_seen, u.rating, r.rating AS duel FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.resident = 1 ORDER BY u.name COLLATE NOCASE, u.id",
+      "SELECT u.id, u.name, u.created_at, u.last_seen, u.rating, r.rating AS duel FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.resident = 1 AND u.closed_at IS NULL ORDER BY u.name COLLATE NOCASE, u.id",
     ),
     sql.all<{ user_id: string; n: number }>(`SELECT user_id, COUNT(*) AS n FROM results WHERE online = 1 AND played_at >= ? AND user_id IN (${RESIDENTS}) GROUP BY user_id`, since),
     sql.all<{ mode: string; n: number }>(`SELECT mode, COUNT(*) AS n FROM results WHERE online = 1 AND played_at >= ? AND user_id IN (${RESIDENTS}) GROUP BY mode`, since),
@@ -448,7 +527,7 @@ export async function keepBeat(sql: Sql, text: string, by: string, now: number):
  * residents' program calls is one of them (residents.test.ts): the deep check's was left out of a hand-kept list beside the branches, so
  * its GET and POST were 404 and no 1 v 1 deep check ran (the outside audit of Dec 4, pass 2a, finding 1).
  */
-export const RESIDENT_ROUTES = ["/api/admin/residents", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human", "/api/admin/residents/deep", "/api/admin/residents/replay"] as const;
+export const RESIDENT_ROUTES = ["/api/admin/residents", "/api/admin/residents/roster", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human", "/api/admin/residents/deep", "/api/admin/residents/replay"] as const;
 
 /** The routes (null: not one of them). */
 export async function handleResidents(
@@ -506,8 +585,9 @@ export async function handleResidents(
     return r.ok ? json(r) : json({ message: r.message }, r.status);
   }
   const beat = url.pathname.endsWith("/beat");
-  if (request.method === "GET" && !beat) return json(await residentsReport(sql, env, now));
-  if (request.method !== "POST") return json({ message: beat ? "POST" : "GET or POST" }, 405);
+  const postOnly = beat || url.pathname.endsWith("/roster");
+  if (request.method === "GET" && !postOnly) return json(await residentsReport(sql, env, now));
+  if (request.method !== "POST") return json({ message: postOnly ? "POST" : "GET or POST" }, 405);
   // (The kill switch: nothing new while it's on. The report still answers, so the dashboard shows the switch.)
   if (residentsPaused(env)) return residentsPausedResponse();
   if (beat) {
@@ -518,15 +598,23 @@ export async function handleResidents(
   }
   // (Residents don't play: none is made and none is signed in, for any caller.)
   if (!residentsPlay(env)) return residentsPausedResponse();
-  const body = (await request.json().catch(() => null)) as { name?: unknown; look?: unknown; label?: unknown; before?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { name?: unknown; look?: unknown; label?: unknown; count?: unknown } | null;
+  if (url.pathname.endsWith("/roster")) {
+    const count = Number(body?.count);
+    if (!Number.isInteger(count) || count < 1 || count > ROSTER_MAX) return json({ message: `count: 1 to ${ROSTER_MAX}` }, 400);
+    const roster = await residentRoster(sql, count, now, opts.rng);
+    const retired = await retireResidents(sql, roster, now);
+    if (retired) console.log(`residents: ${retired} retired, asked by ${who}`);
+    return json({ residents: roster.slice(0, count), retired });
+  }
   const r = await residentAccount(sql, body?.name, body?.look, now, opts.rng);
   if ("error" in r) return json({ message: r.error }, r.status);
-  await residentLabel(sql, r.user.id, body?.label, body?.before, now);
+  await residentLabel(sql, r.user.id, body?.label, now);
   await seedChampion(sql, r.user.id, now, opts.rng);
-  // (Its 1 v 1 flag's country, once: its own (core's residentCountry, from its name, as the program's profile is), saved before the
-  // program's first GET /api/me, so the first-seen guess never gives every resident the residents' host's country. A player in fair
-  // play's silent pool meets mostly residents, and one flag on nearly every opponent would tell them so. The review of #1290, M1.)
-  await sql.run("UPDATE users SET country = ? WHERE id = ? AND country IS NULL", residentCountry(cleanName(body?.name)!), r.user.id);
+  // (Its 1 v 1 flag's country, once: its own (core's residentCountry, from its seed, as the program's profile is), saved before the
+  // program's first GET /api/me, so the first-seen guess never gives every resident the residents' host's country. The review of #1290, M1.)
+  const seed = (await keptRoster(sql))?.find((x) => x.name === cleanName(body?.name))?.seed ?? randomToken(18);
+  await sql.run("UPDATE users SET country = ? WHERE id = ? AND country IS NULL", residentCountry(seed), r.user.id);
   if (r.created) console.log(`resident ${r.user.id} (${r.user.name}) made by ${who}, ${r.seeded.length} items`);
   const answer: ResidentAnswer = { id: r.user.id, name: r.user.name, email: r.user.email!, created: r.created, seeded: r.seeded };
   // (An admin on the site isn't signed in as it: that would sign them out of their own account in that browser.)

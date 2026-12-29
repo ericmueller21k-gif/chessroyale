@@ -5,7 +5,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import { DUEL_PROTOCOL } from "@chessroyale/chess/duel";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { forgetAccessKeys } from "../src/access.ts";
-import { createGuest, createSession, ensureSchema, getUser, profile, publicProfile, recordResult, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
+import { cleanName, createGuest, createSession, ensureSchema, getUser, profile, publicProfile, recordResult, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
 import { banCheck, caseOf, decide, raiseCase, recordFairPlay, relevel, reportPlayer, setCase } from "../src/fairplay.ts";
 import { deepCheckRun } from "../src/fairplay-deep.ts";
 import { searchPlayers } from "../src/friends.ts";
@@ -16,7 +16,8 @@ import { ladderTop } from "../src/ladder.ts";
 import { forgetTopPlaces, rankedSummary, topPlace } from "../src/ranked-schema.ts";
 import { championsOf } from "../src/champions-schema.ts";
 import { duelEntrant, rankedRecordOf } from "../src/ranked.ts";
-import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, hostHealth, residentEmail, seedChampion, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
+import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, hostHealth, residentEmail, residentRoster, retireResidents, seedChampion, type ResidentAnswer, type ResidentsReport, type RosterEntry } from "../src/residents.ts";
+import { claimIfFree, nameKeyOf } from "../src/names.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -116,8 +117,8 @@ describe("residents: every route the program calls is served (the outside audit 
       expect(RESIDENT_ROUTES as readonly string[], path).toContain(path);
       const res = await call("GET", {}, undefined, { access: RESIDENTS_CLIENT, path: path.slice("/api/admin/residents".length) });
       expect(res, path).not.toBeNull();
-      // (The heartbeat is POST only: its GET is 405, a route all the same.)
-      expect(res!.status, path).toBe(path.endsWith("/beat") ? 405 : 200);
+      // (The heartbeat and the roster are POST only: their GET is 405, a route all the same.)
+      expect(res!.status, path).toBe(/\/(beat|roster)$/.test(path) ? 405 : 200);
     }
   });
 
@@ -149,24 +150,27 @@ describe("residents: making one and signing in", () => {
   });
 
   it("gives each its own country before its first GET /api/me: two can differ, each keeps its own, the host's is never taken (#1290's review, M1)", async () => {
-    const { sql, make } = await world();
+    const { sql, call, make } = await world();
     const countryOf = async (id: string) => (await sql.first<{ country: string | null }>("SELECT country FROM users WHERE id = ?", id))!.country;
-    const first = "Mossy Bishop";
-    const second = ["PawnStorm77", "quietrook", "Kingside Kate", "Endgame Ed"].find((n) => residentCountry(n) !== residentCountry(first))!;
+    // (The country comes from the resident's own seed on the roster, never from its name.)
+    const { residents } = (await (await call("POST", {}, { count: 20 }, { access: RESIDENTS_CLIENT, path: "/roster" }))!.json()) as { residents: RosterEntry[] };
+    const a = residents[0]!;
+    const b = residents.find((x) => residentCountry(x.seed) !== residentCountry(a.seed))!;
+    const [first, second] = [a.name, b.name];
     const one = await make(first);
     const two = await make(second);
-    expect(await countryOf(one.body.id)).toBe(residentCountry(first));
-    expect(await countryOf(two.body.id)).toBe(residentCountry(second));
+    expect(await countryOf(one.body.id)).toBe(residentCountry(a.seed));
+    expect(await countryOf(two.body.id)).toBe(residentCountry(b.seed));
     expect(await countryOf(one.body.id)).not.toBe(await countryOf(two.body.id));
     // The program's GET /api/me from the residents' host (Kosovo here, a country no resident is given) keeps the resident's own.
     const me = await profile(sql, (await getUser(sql, one.body.id))!, undefined, { country: "XK" });
-    expect(me.flag).toEqual({ show: true, country: residentCountry(first) });
+    expect(me.flag).toEqual({ show: true, country: residentCountry(a.seed) });
     // Signing in again keeps it; a resident made before flags (no country yet) gets its own at its next sign-in.
     await make(first);
-    expect(await countryOf(one.body.id)).toBe(residentCountry(first));
+    expect(await countryOf(one.body.id)).toBe(residentCountry(a.seed));
     await sql.run("UPDATE users SET country = NULL WHERE id = ?", two.body.id);
     await make(second);
-    expect(await countryOf(two.body.id)).toBe(residentCountry(second));
+    expect(await countryOf(two.body.id)).toBe(residentCountry(b.seed));
   });
 
   it("refuses a name the filter refuses, an empty one, and an address a real account has", async () => {
@@ -400,15 +404,16 @@ describe("residents: on rankings, as anyone", () => {
 describe("residents: a changed label is its 1 v 1 rating, once (Dec 2, the residents' spread)", () => {
   it("a resident moved up the spread has its first ranked game paired and rated at its new label, not its old earned rating", async () => {
     const { sql, call } = await world();
-    const signIn = async (label: number, before: number) => {
-      const res = (await call("POST", {}, { name: "Mossy Bishop", label, before }, { access: RESIDENTS_CLIENT }))!;
+    const signIn = async (label: number) => {
+      const res = (await call("POST", {}, { name: "Mossy Bishop", label }, { access: RESIDENTS_CLIENT }))!;
       expect(res.status).toBe(200);
       return ((await res.json()) as ResidentAnswer).id;
     };
-    // Before Dec 2: a bell resident at 1,200 with an earned rating of 1,480 over 50 games. Its label unchanged: nothing written.
-    const id = await signIn(1200, 1200);
-    await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1480, 60, 50, 26, 24, 0, 1300, ?)", id, T0);
-    await signIn(1200, 1200);
+    // A bell resident at 1,200, which is where its first game starts, with an earned rating of 1,480 over 50 games. Its label unchanged: nothing written.
+    const id = await signIn(1200);
+    expect((await rankedRecordOf(sql, id)).record).toMatchObject({ rating: 1200, rd: RANKED_1V1.rating.startRd, games: 0 });
+    await sql.run("UPDATE ranked_1v1 SET rating = 1480, rd = 60, games = 50, wins = 26, losses = 24, ladder = 1300, last_at = ? WHERE user_id = ?", T0, id);
+    await signIn(1200);
     expect((await rankedRecordOf(sql, id)).record).toMatchObject({ rating: 1480, rd: 60 });
     const user = (await getUser(sql, id))!;
     const honest = { id: "h", uid: "h", rating: 1500, rd: 60, at: T0, device: null };
@@ -416,7 +421,7 @@ describe("residents: a changed label is its 1 v 1 rating, once (Dec 2, the resid
     // (At its earned 1,480 it meets an honest 1,500 at once: a 2,700-strength player taking their points, if left there.)
     expect(pairUp([honest, await ticket()], T0)).toHaveLength(1);
     // Moved to 2,700 on the spread: its 1 v 1 rating is the label, as uncertain as a placement's; its games, results and ladder stay.
-    await signIn(2700, 1200);
+    await signIn(2700);
     expect((await rankedRecordOf(sql, id)).record).toMatchObject({ rating: 2700, rd: RANKED_1V1.rating.startRd, games: 50, wins: 26, ladder: 1300 });
     const t = await ticket();
     expect(t.rating).toBe(2700);
@@ -425,14 +430,114 @@ describe("residents: a changed label is its 1 v 1 rating, once (Dec 2, the resid
     expect(pairUp([{ ...honest, rating: 2600 }, t], T0)).toHaveLength(1);
     // Once: its next sign-in with the same label leaves the rating its games have earned since.
     await sql.run("UPDATE ranked_1v1 SET rating = 2650, rd = 200 WHERE user_id = ?", id);
-    await signIn(2700, 1200);
+    await signIn(2700);
     expect((await rankedRecordOf(sql, id)).record).toMatchObject({ rating: 2650, rd: 200 });
-    // A resident new to 1 v 1 that's moved: its first game starts at the label too (no row yet: the label, not the 1,500 start).
-    const fresh = (await (await call("POST", {}, { name: "Quiet Rook", label: 2400, before: 1100 }, { access: RESIDENTS_CLIENT }))!.json()) as ResidentAnswer;
+    // A new resident: its first game starts at the label too (no row yet: the label, not the 1,500 start).
+    const fresh = (await (await call("POST", {}, { name: "Quiet Rook", label: 2400 }, { access: RESIDENTS_CLIENT }))!.json()) as ResidentAnswer;
     expect((await rankedRecordOf(sql, fresh.id)).record).toMatchObject({ rating: 2400, rd: RANKED_1V1.rating.startRd, games: 0 });
     // A label the route can't take is ignored.
-    await call("POST", {}, { name: "Quiet Rook", label: 99999, before: 1100 }, { access: RESIDENTS_CLIENT });
+    await call("POST", {}, { name: "Quiet Rook", label: 99999 }, { access: RESIDENTS_CLIENT });
     expect((await rankedRecordOf(sql, fresh.id)).record.rating).toBe(2400);
+  });
+});
+
+describe("residents: the roster (POST /api/admin/residents/roster)", () => {
+  const ask = async (w: Awaited<ReturnType<typeof world>>, count: unknown, seed?: number) => {
+    const res = (await w.call("POST", {}, { count }, { access: RESIDENTS_CLIENT, path: "/roster", seed }))!;
+    return { status: res.status, body: (await res.json()) as { residents: RosterEntry[]; retired: number } };
+  };
+
+  it("names each resident once, with a seed of its own: the same answer every time, more added when more are asked for", async () => {
+    const w = await world();
+    const first = await ask(w, 200, 1);
+    expect(first.status).toBe(200);
+    expect(first.body.residents).toHaveLength(200);
+    expect(new Set(first.body.residents.map((x) => nameKeyOf(x.name))).size).toBe(200);
+    expect(new Set(first.body.residents.map((x) => x.seed)).size).toBe(200);
+    for (const { name, seed } of first.body.residents) {
+      expect(cleanName(name)).toBe(name);
+      expect(seed).not.toContain(name);
+    }
+    // (Another start, with other luck: the ones kept.)
+    expect((await ask(w, 200, 2)).body.residents).toEqual(first.body.residents);
+    expect((await ask(w, 50, 3)).body).toEqual({ residents: first.body.residents.slice(0, 50), retired: 0 });
+    const more = (await ask(w, 210, 4)).body.residents;
+    expect(more).toHaveLength(210);
+    expect(more.slice(0, 200)).toEqual(first.body.residents);
+    for (const bad of [0, -1, 1.5, "x", null, 100_000]) expect((await ask(w, bad)).status, String(bad)).toBe(400);
+  });
+
+  it("two databases never share a name list, and two asks at once keep one", async () => {
+    const [a, b] = [await world(), await world()];
+    const names = async (sql: Sql) => (await residentRoster(sql, 100, T0)).map((x) => x.name);
+    const [one, two] = [await names(a.sql), await names(b.sql)];
+    expect(one.filter((n) => two.includes(n)).length).toBeLessThan(5);
+    const c = await world();
+    const [x, y] = await Promise.all([residentRoster(c.sql, 100, T0), residentRoster(c.sql, 100, T0)]);
+    expect(x).toEqual(y);
+  });
+
+  it("never gives a name an account has", async () => {
+    const dry = await world();
+    const wanted = (await residentRoster(dry.sql, 30, T0, mulberry32(9))).map((x) => x.name);
+    const { sql } = await world();
+    await claimIfFree(sql, wanted[0]!, (await signedIn(sql, "player@example.com")).user.id, T0);
+    const got = (await residentRoster(sql, 30, T0, mulberry32(9))).map((x) => x.name);
+    expect(got).toHaveLength(30);
+    expect(got).not.toContain(wanted[0]);
+    expect(got).toContain(wanted[1]);
+  });
+
+  it("a resident's id is like anyone's, and its first rating is its label", async () => {
+    const w = await world();
+    const { user: person } = await createGuest(w.sql, T0, "Ann");
+    const shape = (id: string) => [id.length, /^[A-Za-z0-9_-]+$/.test(id)];
+    for (const { name } of (await ask(w, 20)).body.residents) {
+      const { body } = await w.make(name);
+      expect(shape(body.id)).toEqual(shape(person.id));
+      expect(body.id).not.toMatch(/^res/i);
+    }
+  });
+
+  it("a profile says the month an account was made, never the moment", async () => {
+    const { sql } = await world();
+    for (const at of [T0, Date.UTC(2026, 10, 1), Date.UTC(2026, 11, 1) - 1]) {
+      const { user } = await createGuest(sql, at, "Ann");
+      expect((await publicProfile(sql, user.id, T0))!.joinedAt).toBe(Date.UTC(2026, 10, 15, 12));
+    }
+  });
+
+  it("retires every resident not on it: signed out, off the ladder, the search and profiles, their games and fair play's records kept; the new ones and people untouched", async () => {
+    const w = await world();
+    const { sql } = w;
+    const person = await signedIn(sql, "player@example.com");
+    const olds = await Promise.all(["Mossy Bishop", "Quiet Rook"].map(async (n) => {
+      const { res, body } = await w.make(n);
+      return { id: body.id, token: tokenOf(res) };
+    }));
+    const old = olds[0]!;
+    await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 3000, ?)", old.id, T0);
+    expect((await ladderTop(sql)).rows.map((r) => r.name)).toContain("Mossy Bishop");
+    const { body } = await ask(w, 10);
+    expect(body.retired).toBe(2);
+    const made = await w.make(body.residents[0]!.name);
+    expect(made.res.status).toBe(200);
+    for (const o of olds) {
+      expect(await userFromToken(sql, o.token, T0)).toBeNull();
+      expect(await publicProfile(sql, o.id, T0)).toBeNull();
+      expect(await sql.first("SELECT resident FROM users WHERE id = ? AND closed_at = ?", o.id, T0)).toEqual({ resident: 1 });
+    }
+    expect((await ladderTop(sql)).rows.map((r) => r.name)).not.toContain("Mossy Bishop");
+    expect((await searchPlayers(sql, person.user.id, "Mossy", true)).map((p) => p.name)).toEqual([]);
+    expect(await sql.first("SELECT games FROM ranked_1v1 WHERE user_id = ?", old.id)).toEqual({ games: 40 });
+    // It can't be signed in again; the new one, and the person, still are.
+    expect((await w.make("Mossy Bishop")).res.status).toBe(410);
+    expect(await userFromToken(sql, tokenOf(made.res), T0)).toMatchObject({ resident: 1 });
+    expect(await userFromToken(sql, person.cookie.slice("hc_session=".length), T0)).toMatchObject({ id: person.user.id });
+    expect((await ask(w, 10)).body.retired).toBe(0);
+    expect(await retireResidents(sql, body.residents, T0)).toBe(0);
+    const report = (await (await w.call("GET", {}, undefined, { access: RESIDENTS_CLIENT }))!.json()) as ResidentsReport;
+    expect(JSON.stringify(report)).not.toContain(old.id);
   });
 });
 

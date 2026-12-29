@@ -9386,7 +9386,7 @@ export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7,
  *   `wave`: the online target moves with the residents' own daily shapes (more when more of their evenings overlap) and a slow
  *   swell of `amplitude` every `periodMinutes`, held between `min` and `max` times the target (30: about 15 to 54), so the count
  *   comes in waves, not a flat line. At most `startsPerMinute` sessions begin in a minute.
- * - `ratings`: each resident's rating, fixed by its name: the bots' bell curve (BOT_LOBBY.ratings), or, for `top.share` of the names,
+ * - `ratings`: each resident's rating, fixed by its seed (the server's roster): the bots' bell curve (BOT_LOBBY.ratings), or, for `top.share` of them,
  *   an even spread over `top.min`-`top.max` in `step`s (Dec 2, AntiCheat's delta 2 review: the pool's players are mostly rated high and
  *   meet nobody but residents, so residents reach them; docs/decisions/2026-12-02-residents-spread.md). Up to `strength.maiaTop` a
  *   resident plays Maia at its rating; past it, Maia at the top with a share of Stockfish's moves (`strength`).
@@ -9447,6 +9447,8 @@ export const RESIDENTS = {
      * two people, or two residents, meet as ever. The server's rule (queue.ts residentMayJoin), whatever the residents' program does.
      */
     joinAfterMs: 60_000,
+    /** And up to this much longer (ms), drawn for each search: never sooner than `joinAfterMs`. */
+    joinSpreadMs: 20_000,
     /**
      * A resident's vote comes this long after the vote opens (ms): as a person's, so the other player sees its pawn move (Nov 25: the
      * vote now closes a beat after both have picked, RANKED_1V1.voteBothPickedMs). The app's bot game picks the same way.
@@ -9459,9 +9461,22 @@ export const RESIDENTS = {
     minMovesLeft: 12,
     /**
      * With no increment (Rapid 10+0, Dec 28) nothing comes back on the clock, so it's spread over at least `minMovesLeft` moves to the end,
-     * and a slow resident plays at everyone's pace under `hurryMs`. (At 12 every resident lost on time by its 100th move.)
+     * and a slow resident plays at everyone's pace under its `pace.hurryMs`. (At 12 every resident lost on time by its 100th move.)
      */
-    noIncrement: { minMovesLeft: 35, hurryMs: 180_000 },
+    noIncrement: { minMovesLeft: 35 },
+    /**
+     * Each resident's own pace, drawn once (profiles.ts) and varied by `game` times in each game: `spread` times the moves above, the clock
+     * (ms) under which a slow one hurries with no increment, and its quickest answers (`quickMs`, or `quickShare` of its clock once that's
+     * less; never under `floorMs`: a person's hand).
+     */
+    pace: {
+      spread: [1.15, 1.55] as readonly [number, number],
+      hurryMs: [140_000, 250_000] as readonly [number, number],
+      quickMs: [350, 750] as readonly [number, number],
+      quickShare: 0.015,
+      game: [0.93, 1.08] as readonly [number, number],
+      floorMs: 250,
+    },
     /** The book moves (the first plies): quicker, this fraction of the usual think. */
     openingPlies: 10,
     openingFactor: 0.4,
@@ -9469,8 +9484,7 @@ export const RESIDENTS = {
     checkFactor: 1.5,
     closeGap: 0.1,
     closeFactor: 1.6,
-    /** Never less than this (ms), and never closer to the flag than `safetyMs` (a slow resident: sometimes closer, `slowFlagChance`). */
-    minThinkMs: 400,
+    /** Planned never closer to the flag than this (ms; a slow resident: sometimes closer, `slowFlagChance`). */
     safetyMs: 1500,
     slowFactor: 2.2,
     slowFlagChance: 0.01,

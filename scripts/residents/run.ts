@@ -12,7 +12,7 @@
  *   --base URL           the site (default https://hunchess.com: Cloudflare Access's service token from CF_ACCESS_CLIENT_ID and
  *                        CF_ACCESS_CLIENT_SECRET, sent as headers, never printed). A local server (http://localhost:8787, wrangler dev)
  *                        takes the e2e's key for the admin route instead (E2E_SQL_KEY, the server's E2E_SQL).
- *   --accounts N         how many residents (the first N of names.json; default RESIDENTS.accounts)
+ *   --accounts N         how many residents (the first N of the server's roster; default RESIDENTS.accounts)
  *   --target-online N    about how many online at once (default RESIDENTS.targetOnline; the schedule's waves move around it)
  *   --hours H            stop after H hours (default 0: run until stopped)
  *   --modes LIST         the modes they play (only "1v1" so far)
@@ -44,7 +44,6 @@
  * Logs: one line per event on stdout (never a cookie or token), and a summary every RESIDENTS.summaryMinutes.
  */
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { RESIDENTS, mulberry32 } from "@chessroyale/core";
 import { AccessRefused, Api, CookieJar, isPausedAnswer, targetFrom, type Answer, type Target } from "./client.ts";
@@ -53,7 +52,7 @@ import { judgeLoop, judgeLoops, judgeStats } from "./judge.ts";
 import { replayLoop, replayStats } from "./replay.ts";
 import { MoveSource } from "./engine.ts";
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "./lifecycle.ts";
-import { profilesFor } from "./profiles.ts";
+import { profilesFor, type Profile, type RosterEntry } from "./profiles.ts";
 import { QueueGate } from "./gate.ts";
 import { Resident, Stats, type State, type World } from "./resident.ts";
 import { Scheduler } from "./schedule.ts";
@@ -93,14 +92,6 @@ const force = !!arg("force");
 const modes = (arg("modes", "1v1") ?? "").split(",").map((m) => m.trim());
 if (modes.some((m) => m !== "1v1")) fail('only "--modes 1v1" so far (50 v 50 comes in a later PR).');
 if (accounts < 1) fail("--accounts must be at least 1.");
-
-const names = JSON.parse(readFileSync(new URL("./names.json", import.meta.url), "utf8")) as string[];
-let profiles: ReturnType<typeof profilesFor>;
-try {
-  profiles = profilesFor(names, accounts);
-} catch (e) {
-  fail((e as Error).message);
-}
 
 // ---------------- The log ----------------
 
@@ -175,8 +166,9 @@ const world: World = {
 };
 world.engine.onNote = (l) => log(l);
 
-/** Every resident (none when they don't play). */
+/** Every resident, and who each is (none when they don't play). */
 let residents: Resident[] = [];
+let profiles: Profile[] = [];
 
 let shuttingDown: Promise<void> | null = null;
 function shutdown(why: string, code: number): Promise<void> {
@@ -319,11 +311,18 @@ try {
   const other = otherProgram(r.body?.beat, Date.now(), RESIDENTS.beatSeconds);
   if (other && !force) fail(`another residents program is playing (${other}; if it's this host's own last run, stopped without its last beat, this passes in about 2 minutes): stop it first (the host: RESIDENTS_HOST_ON "0", or PAUSE_RESIDENTS; DEPLOY.md, "Residents"), or start with --force.`);
   if (other) log(`--force: starting beside another program (${other})`);
+  // (Who they are: the server's roster, made there once. Asked only by the one program that plays: it also retires those no longer on it.)
+  if (play) {
+    const who = await admin.request("POST", "/api/admin/residents/roster", { admin: true, body: { count: accounts } });
+    if (who.status !== 200 || !Array.isArray(who.body?.residents)) fail(`the residents' roster didn't come (${who.status} ${who.body?.message ?? ""}).`);
+    profiles = profilesFor(who.body.residents as RosterEntry[], accounts);
+    if (who.body.retired) log(`${who.body.retired} earlier residents retired`);
+  }
 } catch (e) {
   if (e instanceof AccessRefused) fail(e.message, ACCESS_REFUSED_EXIT);
   fail(`couldn't reach ${target!.origin}: ${String(e)}`);
 }
-if (play) residents = profiles!.map((p) => new Resident(p, world));
+if (play) residents = profiles.map((p) => new Resident(p, world));
 // (A first heartbeat at once, so a program starting from now on sees this one, during Maia's load and the sign-ins too.)
 await beat().catch(() => undefined);
 if (!play) log(`only checking games (RESIDENTS_PLAY is 0 on the server): no resident signs in, ${hours ? `for ${hours} h` : "until stopped"}, at ${target!.origin}, instance ${instance}`);
@@ -377,7 +376,7 @@ if (play) {
   void replayLoop(admin, jw).catch((e: unknown) => log(`replay stopped: ${String(e)}`));
 }
 
-const scheduler = new Scheduler(profiles!, targetOnline);
+const scheduler = new Scheduler(profiles, targetOnline);
 /** Sessions already begun (resident:start), so one that ended early (a rage-quit, a lockout) isn't begun again. */
 const begun = new Set<string>();
 const endAt = hours > 0 ? t0 + hours * 3_600_000 : Infinity;

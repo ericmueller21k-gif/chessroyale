@@ -332,7 +332,7 @@ export class DuelGameClient {
     const inc = (v.clock?.incrementSeconds ?? 0) * 1000;
     const choice = await this.engine.choose(v.fen, this.profile.rating, this.rng);
     if (this.finished) return;
-    const think = thinkMs({ ply, clockMs, incrementMs: inc, inCheck: inCheck(v.fen), close: choice.close, behavior: this.profile.behavior }, this.rng);
+    const think = thinkMs({ ply, clockMs, incrementMs: inc, inCheck: inCheck(v.fen), close: choice.close, behavior: this.profile.behavior, pace: this.plan.pace }, this.rng);
     this.later(think - (Date.now() - began), () => {
       const now = this.view;
       // (The game moved on meanwhile: a sync, a resend, the end.)

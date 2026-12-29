@@ -191,7 +191,6 @@ export class DuelGame extends DurableObject<Env> {
         // (A finished ranked game: maybe the Welcome Crate for either player, once ever: welcome.ts.)
         if (outcomes && played) for (const uid of [finished.players.w, finished.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
         // (Fair play's check: both devices score the game's positions and post their numbers; fairplay-duel.ts.)
-        // (Against a resident, our residents' program scores the person's moves instead: neither device is asked. fairplay-duel.ts judgeAsks.)
         const judge = outcomes && played ? await judgeAsks(sql, finished).catch(() => ({ w: judgeRequest(finished.id, finished.moves) ?? undefined, b: judgeRequest(finished.id, finished.moves) ?? undefined })) : null;
         if (outcomes && judge) outcomes = { w: judge.w ? { ...outcomes.w, judge: judge.w } : outcomes.w, b: judge.b ? { ...outcomes.b, judge: judge.b } : outcomes.b };
       }

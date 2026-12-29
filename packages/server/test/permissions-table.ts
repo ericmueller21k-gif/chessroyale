@@ -433,6 +433,7 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/admin/residents", who: "admin", stale: "hidden" },
   { method: "POST", path: "/api/admin/residents", who: "admin", body: { name: "Resi" }, stale: "hidden" },
   { method: "POST", path: "/api/admin/residents/beat", who: "admin", body: {}, stale: "hidden" },
+  { method: "POST", path: "/api/admin/residents/roster", who: "admin", body: { count: 1 }, stale: "hidden" },
   // (Read by an admin, posted only by the program with its own token.)
   ...["human", "deep", "replay", "judge"].flatMap((r): Row[] => [
     { method: "GET", path: `/api/admin/residents/${r}`, who: "admin", stale: "hidden" },
