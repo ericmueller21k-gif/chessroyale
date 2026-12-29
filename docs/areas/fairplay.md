@@ -35,9 +35,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     #1155 review's M1; core `duelLockSettings`,
     `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
     matches since the pooling at the ban level again (`crowdPoolAct`: playerLevel over those alone). Pooled until a person removes them
-    (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer,
-    always "not settled" as a game still open answers (no tell: a game between two locked players settles at once; the delta review's
-    D4), then treats them as a resident (nothing priced or deep-read, the opponent's moves scored by our program); the crowd's deep
+    (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer (any
+    device is told only that its numbers came, Dec 29), then treats them as a resident (nothing priced or deep-read, the opponent's moves scored by our program); the crowd's deep
     re-check skips them. A person reviews them for a ban.
   - **1 v 1's release** (a "1v1" row): their newest `release.games` (10) *solid* pool games (`release.minCounted` (12) counted moves each
     and the deep check's read) below watch together, nothing waiting for prices or the deep check. Short games (a resignation, a quick
