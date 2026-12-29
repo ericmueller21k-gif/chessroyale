@@ -7,10 +7,11 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 - **Main** ad6a9a2d = #1896 practice players' new accounts (a675d496, live ~18:36Z; the program restarts itself once its games end, then retires the 200 old accounts) + #1898 (signup.spec's
   second username, a test only). Main's full run on 6d9ca8f4: 2,308 passed, 0 failed, 0 retries. To read: a675d496 and ad6a9a2d.
-- **Check after the restart:** D1 `users` resident=1: 200 closed 'retired', 200 open; `residents:beat` accounts 200, playing.
+- **Bots' switch DONE ~18:49Z, checked:** 200 old accounts retired, 200 new ones signed in and playing, 97 other accounts untouched, no errors.
 - **Before opening:** put a private name list in D1 meta `residents:names` (Eric's OK first), THEN raise `RESIDENTS.roster` in a PR (ops.md says how many names).
-- **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF (`claude/game-lettering`, report due). Sizes proof session_01JuCWRsqB7giXoVxEkmpWap waits for Eric's yes. One slot free.
+- **Open PRs:** #1899 game lettering (e08a7ba0, full run going; code and all 40 cells read), #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
+- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. Sizes proof session_01JuCWRsqB7giXoVxEkmpWap waits for Eric's yes. Two slots free. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
+  (home's chat box "turn on chat" missing in one language): its ready check needs that wait; the file is a guard, so the fix needs Eric's OK if it ever fails in CI.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
