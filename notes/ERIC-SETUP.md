@@ -72,3 +72,5 @@ The pages must show no blank for these. Don't ask him about them again until the
   sign-in; Stripe wants a page without a password) → next: change the website to https://hunchess.com/prices, and check the public details carry no home address or
   cell phone. Not known yet: whether the form asked for a bank account. Never open "/" to the public early: the sign-in on it is how he and the testers get in.
   After that: payouts to manual, payment methods, receipts, Stripe Tax off, live webhook; live key only on opening day. He needs QUICK answers here: prepare the next step ahead.
+- **Dec 29 ~16:23Z, step 5 asked:** Stripe → Settings → Business → Business details: Public details had his home address and cell phone as the customers' support details → clear both,
+  support@hunchess.com; descriptor "HUNCHESS LLC" → HUNCHESS.COM; website → https://hunchess.com/prices (the address in the top box stays: Stripe needs the real one).
