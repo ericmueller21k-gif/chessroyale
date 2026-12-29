@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 29, 14:18Z: #1891 MERGED: both guard tests wait for the right moment (Eric's yes).** `languages-xp-wait.patch.md` and `bramble-land.patch.md` are used up. Main's full run on the merge being watched; once it's clean, main is no longer red and game changes merge again. Still waiting for his OK some day: the 'chat off' test (`chat-off-hold.patch.md`).
+
 - **Dec 29, ~14:02Z: Eric said "Yea" to both guard changes** (languages XP wait, Bramble's landing). In one PR from my branch; merge when green.
 
 - **Dec 29, 14:00Z: #1890 MERGED (tower save's test).** Left to do: Eric's yes for the two guard patches (`languages-xp-wait.patch.md`, `bramble-land.patch.md`; the latter's plain run passes at all 10 sizes). After his yes: both in ONE PR from my branch, note + PR list of changed checks, merge when green.
