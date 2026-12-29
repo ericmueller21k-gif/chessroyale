@@ -2,6 +2,10 @@ import type { Page } from "@playwright/test";
 import type { Area } from "../packages/app/src/i18n/areas.ts";
 import { measureScreens, type Screen } from "./languages-guard.ts";
 
+/** An end page is measured once its XP, RP and coins are counted (they land together, a moment after the page is drawn, and add no elements, so
+ * the guard's three quiet looks could all come before them: Dec 28). */
+const counted = (ready: string) => `body:has(.es-track-xp .es-gain.on) ${ready}`;
+
 /** The languages guard (languages-guard.ts) on the coins' pop-ups, trades and the Forge. */
 const shop = (name: string, areas: readonly Area[], open?: Screen["open"]): Screen => ({ path: "/shop", ready: ".shop-cards", name, areas, open });
 /** A screen behind a game or another player, straight from its scene (packages/app/src/scenes.ts). */
@@ -75,6 +79,6 @@ measureScreens([
   scene("forge-pick", "the Forge: pick an item", ".fg-pick-grid", ["scoresheets"]),
   scene("forge-replace", "the Forge: pick one to replace", ".fg-replace", ["scoresheets"]),
   scene("forge-reveal", "the Forge: the etching named", ".fg-reveal", ["scoresheets"]),
-  scene("scoresheet-end-open", "the end page's scoresheets", ".ss-pop", ["scoresheets"]),
+  scene("scoresheet-end-open", "the end page's scoresheets", counted(".ss-pop"), ["scoresheets"]),
   scene("forger-done", "Item Forger, done", ".fg-first-done", ["scoresheets"]),
 ]);

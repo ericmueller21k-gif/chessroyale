@@ -198,6 +198,8 @@ for (const s of SIZES) {
     }
     await page.goto("/boss?nolanding&debug");
     await page.getByRole("radio", { name: "Bramble", exact: true }).click();
+    // (Once he has landed: he drops onto the stage from above it, and measured on the way down he's over the tiles. Dec 29.)
+    await expect.poll(() => page.locator(".bs-stage").evaluate((e) => !!e.querySelector(".bs-sprite") && !e.getAnimations({ subtree: true }).some((a) => a.playState !== "finished" && Number(a.effect?.getComputedTiming().endTime) < 5000)), { timeout: 10_000 }).toBe(true);
     await look("boss select", ["idle"]);
     await ctx.close();
     expect(found).toEqual([]);
