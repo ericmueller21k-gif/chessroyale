@@ -57,8 +57,9 @@
   /* The window's width the game screens lay out in: all of it, less the side menu on a computer (game-frame.css). */
   --win-w: 100vw;
   /* The page's letters, the game screens' with it (Eric, Dec 29): Archivo, fitted to the room those screens were laid out with: a little
-     narrower, no bolder than 700, Arial's line height and digits of one width (`scripts/build-game-font.py`). The device's own letters draw only the signs Archivo lacks (✓, ▶). main.tsx has it in before
-     the first screen. A rule that writes a whole `font:` uses `var(--face)`. docs/decisions/2026-12-29-game-lettering.md */
+     narrower, no bolder than 700, Arial's line height and digits of one width (`scripts/build-game-font.py`). The device's own letters draw
+     only the signs Archivo lacks (✓, ▶). main.tsx has it in before the first screen. A rule that writes a whole `font:` uses
+     `var(--face)`. docs/decisions/2026-12-29-game-lettering.md */
   --face: "Archivo Game", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-family: var(--face);
   color-scheme: dark;
@@ -15843,7 +15844,7 @@ a.fd-row-link {
 .results-unranked {
   margin: 0 auto;
   max-width: 34em;
-  padding: 6px 12px;
+  padding: 6px 15px;
   border-radius: 12px;
   background: var(--surface-2);
   color: var(--muted);
@@ -26482,6 +26483,10 @@ button.sq-tiny {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+}
+/* (A phone's line under the board is as wide as its panel, so longer words in it never move what's beside them.) */
+p.dv-status {
+  align-self: stretch;
 }
 .dv-status {
   margin: 0;
