@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 06:56Z.** **PR #1921** (party-hidden-2 5be62989, Kicks and marks of a party of four, targeted) going. **etchings-blacksmith (A)** 915fcf206: looks checked by me on every sheet, fine ("4/3 etched" is meant: a crate-found etching sits outside the three); the reviewer's delta is under way → then PR full-e2e.
+
 - **Dec 30 06:50Z.** **#1909** (50 v 50 party) new sha 9977d3e4, full run going. **PR #1920** (other-browsers 9231be41: Language, Country and birthday menus 44 px in Safari on a Mac; the other browser faults were the test browsers' own; targeted) going. **wake-fresh** 69a40320: the reviewer found two ways a lost link drops engine work (a judge's quick answer, the boss's checker); both being fixed, then PR full-e2e.
 
 - **Dec 30 06:40Z.** **PR #1919** (test-retries part A: closed notices stay closed after a reload; "Turn on chat?" closes on the tap; 3fb68040, targeted, runs every spec). Part B `claude/test-retries-guards` 69f5abbc is ready but edits guard files: **needs Eric's OK** (ask once, plainly, after his Focus mode pick). **party-tower** 4d42270a (main merged in): plays four more things, then final sha + body + stills → reviewer's look → PR full-e2e. For the party-together design: Invite greyed for a friend who was kicked.
