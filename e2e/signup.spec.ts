@@ -650,3 +650,24 @@ test("signing out while your Squads party's lobby waits leaves the lobby too: it
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^brc\.(squads\.|party\.)/.test(k)))).toEqual([]);
   await page.context().close();
 });
+
+test("signing out on Settings loaded again gives up the lobby seat this device only remembers (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {
+  await signInOn(page);
+  await page.goto("/");
+  await signUp(page, `Rem${tag()}`);
+  await closeWelcome(page);
+  // (In the lobby, then Settings opened by its address: the page isn't in the lobby, its seat still is.)
+  await page.goto(`/?nolanding&debug&pool=rem-${Date.now().toString(36).slice(-6)}`);
+  await pickMode(page, "50 v 50");
+  await play(page).click();
+  await expect(page.locator(".fd-count-of")).toHaveText("/ 100", { timeout: 15_000 });
+  const code = await page.evaluate(() => localStorage.getItem("brc.current"));
+  expect(code).toMatch(/^[A-Z2-9]{5}$/);
+  const said: string[] = [];
+  page.on("websocket", (ws) => ws.url().includes(`/api/lobby/${code}`) && ws.on("framesent", (f) => said.push(String(f.payload))));
+  await page.goto("/settings?nolanding");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 10_000 });
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  await expect.poll(() => said.filter((m) => m === '{"t":"leave"}').length, { message: "the lobby is told, once" }).toBe(1);
+  expect(await page.evaluate((c) => Object.keys(localStorage).filter((k) => k === "brc.current" || k === `brc.lobby.${c}`), code)).toEqual([]);
+});

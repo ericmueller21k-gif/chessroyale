@@ -1,7 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { tokenGotLine, tokenSpendLine } from "@chessroyale/core";
-import { battleToken, tokenSeen, type TokenMatch } from "../boss-tokens.ts";
+import { battleToken, tokenGotLine, tokenSeen, tokenSpendLine, type TokenMatch } from "../boss-tokens.ts";
 import { play } from "../sound.ts";
 import { TokenArt } from "./TokenArt.tsx";
 

@@ -34063,6 +34063,9 @@ body.mo-on .mm-scrim {
   width: 19px;
   height: 19px;
 }
+:is(.qo-bub, .qo-streak-art) .boss-crate-plate {
+  display: none;
+}
 .qo-step.done .qo-bub,
 .qo-step.pick .qo-bub {
   background: var(--fd-gold);

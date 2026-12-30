@@ -2811,10 +2811,13 @@ export function BossCrateArt({ boss }: { boss?: string }) {
         ) : (
           <QuestionSeal cy={58} gold="bc-gold" />
         )}
-        <rect x="36" y="78" width="28" height="8" rx="2" fill="#1d1d1f" />
-        <text x="50" y="84.6" text-anchor="middle" font-size="6.6" font-weight="900" letter-spacing="1.6" fill="#f2c14e" font-family="ui-monospace, Menlo, Consolas, monospace">
-          BOSS
-        </text>
+        {/* (Its letters 8 px or more wherever the shop shows it, from 80 px up; a prize's tiny crate, in Daily Quests, leaves the plate out.) */}
+        <g class="boss-crate-plate">
+          <rect x="33" y="76" width="34" height="11.6" rx="2" fill="#1d1d1f" />
+          <text x="50" y="85.5" text-anchor="middle" font-size="10.6" font-weight="900" letter-spacing="0.6" fill="#f2c14e" font-family="ui-monospace, Menlo, Consolas, monospace">
+            BOSS
+          </text>
+        </g>
       </svg>
       {boss && (
         <span class="boss-crate-seal">

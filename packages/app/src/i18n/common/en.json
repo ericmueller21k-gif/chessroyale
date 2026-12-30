@@ -45,7 +45,6 @@
   "common.difficulty.hardest": "Very hard",
   "common.screenFailed": "This screen didn't load",
   "common.screenFailedAbout": "Check your connection and try again.",
-  "common.failedCode": "Something went wrong ({code}).",
   "common.gotIt": "Got it",
   "common.done": "Done",
   "common.home": "Home",

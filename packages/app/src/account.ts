@@ -298,7 +298,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body: { message?: string } = read ?? {};
     // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
-    throw Object.assign(new Error(fromServer(body.message) ?? t("common.failedCode", { code: res.status })), {
+    throw Object.assign(new Error(fromServer(body.message) ?? t("common.wrong")), {
       status: res.status,
       ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
