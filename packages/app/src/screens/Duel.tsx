@@ -598,7 +598,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const endPage = over && !!snap.end && !snap.town && !snap.bot && snap.end.result !== "aborted" && !held;
   const cardOver = over && !!snap.end && !endPage && !held;
   const board = (
-    <Board fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
+    <Board live fen={snap.fen} orientation={orientation} lastMove={snap.lastMove} interactive={myTurn && !snap.pending} marks={waitMarks} arrows={arrows} onMove={(m) => session.move(m)} premove={premove}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
       {snap.loading && (
         <BrainLoadingCard
@@ -1058,7 +1058,7 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
       <div class="board-area">
         {strip("b")}
         <div class="board-row">
-          <Board fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false}>
+          <Board live fen={snap.fen} orientation="white" lastMove={snap.lastMove} interactive={false}>
             {who && !off && <BoardFinisher who={who} fen={snap.fen} orientation="white" after={FINISHER.board.pageAt} onFail={() => setOff(true)} />}
           </Board>
         </div>

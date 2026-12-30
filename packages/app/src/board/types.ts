@@ -53,6 +53,8 @@ export interface BoardProps {
   tut?: string;
   /** No move or capture sound, whatever the sound setting (the home's live window). Small boards are silent too. */
   silent?: boolean;
+  /** A game being played: every move is heard, one right after another too (a premove). Without it, fast ones are thinned out (a replay). */
+  live?: boolean;
   /** Animate changes (off for instant jumps). */
   animate?: boolean;
   /** Drawn over the board (e.g. everyone's picks as see-through pieces). */
