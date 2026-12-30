@@ -1702,6 +1702,10 @@ export function App() {
       };
       if (layerTakesPop()) return frontDoor.current ? undefined : keepAddress(false);
       if (townSkip.current) return void (townSkip.current = false);
+      // (Forward onto a closed window's step, in Auto chess, a watched game, the town or the dungeon: never this screen's Back, so nothing
+      // moves. The front door's and a game's are below.)
+      const world = townLive.current.maze || townLive.current.show || townGame.current;
+      if (forward && !viewOfStep() && (autoLive.current || watchingRef.current || world)) return;
       // (Auto chess: Back from its first page is the page it was opened from, as its own Back is. In a game or a search nothing moves: its
       // step goes back, its address with it, so a reload still comes back to it. Dec 24, Dec 30.)
       const auto = autoLive.current;
@@ -1723,7 +1727,7 @@ export function App() {
         history.pushState(TOWN_STEP, "", location.pathname === "/dungeon-tokens" ? location.href : "/dungeon-tokens");
         return closeOnTop() || askLeaveMaze(maze);
       }
-      if (dungeonReturn.current) mazeStepGone.current = true;
+      if (dungeonReturn.current && !forward) mazeStepGone.current = true;
       // The phone's or the browser's back in Chess Town (not at a table's game): Leave goes home (the front door).
       if (!townGame.current && townLive.current.show) {
         history.pushState(TOWN_STEP, "", location.pathname === "/town" ? location.href : `/town${location.search}`);

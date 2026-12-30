@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { backStays, historyGo, createLobbyFromHome, asAdmin, asSignedIn, bossAloneFromHome, giveItems, named, openBossRaid, switchesOff, test, openPlayWithFriends, pickMode, leaveQueue } from "./helpers.ts";
 
 const live = (p: import("@playwright/test").Page) => p.evaluate(() => fetch("/api/live").then((r) => r.json()));
@@ -626,6 +626,30 @@ test("Forward onto a screen that's gone moves nothing: a window closed, a queue 
   expect(await path()).toBe("/boss");
   await historyGo(page, -1);
   await expect(play).toBeVisible();
+});
+
+test("Forward after a window closed on Auto chess's first page, or in Chess Town, stays there and asks nothing (Dec 30)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "forward");
+  await page.goto("/?nolanding");
+  const windows = page.locator('[role="dialog"], [role="alertdialog"]').filter({ visible: true });
+  const stays = async (open: string, there: Locator, at: string) => {
+    await page.getByRole("button", { name: open, exact: true }).filter({ visible: true }).first().click();
+    await expect(windows.first()).toBeVisible();
+    await historyGo(page, -1);
+    await expect(windows).toHaveCount(0);
+    await historyGo(page, 1);
+    await expect(there).toBeVisible();
+    await expect(windows).toHaveCount(0);
+    expect(await page.evaluate(() => location.pathname)).toBe(at);
+  };
+  await page.getByRole("main").getByRole("button", { name: /^Auto chess/ }).click();
+  await stays("Invite a friend", page.getByRole("button", { name: "Play a bot" }), "/autochess");
+  await page.goto("/town");
+  const town = page.locator('[data-ready="1"]').first();
+  await expect(town).toBeVisible({ timeout: 60_000 });
+  await stays("Play with friends", town, "/town");
 });
 
 test("a 50 v 50 lobby on a computer, the queue not kept: Forward after its chat settings closed never leaves the queue (Dec 30)", async ({ page }) => {
