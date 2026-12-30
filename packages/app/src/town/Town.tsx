@@ -77,7 +77,7 @@ import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
 import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } from "./render.ts";
-import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
+import { dropRiders, leaveRider, rideBudget, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
@@ -3901,6 +3901,7 @@ function startTown(
     // (WebGL failed as the town started: its message shows, and nothing is fetched or decoded under it; the review of phase 1c.)
     if (failed) return;
     const t0 = performance.now();
+    rideBudget(true);
     streetWakes();
     // (The loading card's bar and lines (Eric, Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded"):
     // each piece of the load below says its line and moves the bar through its measured share, load-steps.ts.)
@@ -4044,6 +4045,7 @@ function startTown(
     if (!alive) return;
     loadMs = performance.now() - t0;
     loading = false;
+    rideBudget(false);
     bar.done();
     onLoading(null);
     // (A boss's goodbye as you come back from its battle, set as the town was made: its time starts with the first frame, not under the
