@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 06:42Z.** **#1914 (soundtrack page) MERGED, LIVE** at hunchess.com/soundtrack (main 12989192; 2,322 passed, 0 flaky; signed out it shows the sign-in page, as meant). Follow-up **PR #1918** (soundtrack-2, 2660bbe4, targeted) running. **party-hidden-2** ec4554c7: looks approved on all 8 sizes; merges main in once more (boss-party.spec.ts), then its PR. **gifts part 5** (three lines): `claude/gifts-5-lines`, session_01JuCWRsJpWGNmHoPqgJmHvY.
+
 - **Dec 30 06:32Z.** **#1913 (Squads party) MERGED, LIVE** (8b163dbf). **#1916 (Welcome Chest opens properly, gifts part 1) MERGED** (main 884a1ffc; admins only, like the tutorials; 0 flaky). `squads-party-seats` waits for #1909 only; `party-tower` merges main in (startQueue), then its last short look. Focus mode's option 1 or 2: asked, not answered.
 
 - **Dec 30 06:30Z.** **#1915 (Boss Battle with two bots) MERGED, LIVE** (main 6c031026). **Eric on Focus mode's phone screen (message 189): "Offer a draw" and "Your move" look out of place.** Mockups SENT (`notes/briefs/pics/focus-*.png`): 1 (my pick) = no "Your move" (the running clock is already dark), board centered, Offer a draw + Resign in one row at the very bottom; 2 = both in the gear menu. Computer: only the "Your move" pill goes. Waits for his pick; then a small light-lane job (where "Your first move: 19 s", "Reconnecting…" and a draw offer's Accept / Decline go must be settled in it).
