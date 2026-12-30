@@ -1943,7 +1943,7 @@ export function App() {
   // The shell (index.html) goes as the first screen that isn't the splash draws, in the same frame (shell.ts); home or the
   // landing page marks which one the next load's shell is.
   useLayoutEffect(() => {
-    if (document.querySelector("#app .fd-splash")) return;
+    if (document.querySelector("#app .fd-splash:not(.waits)")) return;
     dropShell();
     if (document.querySelector("#app .fd-home")) markHome(true);
     else if (document.querySelector("#app .landing")) markHome(false);
@@ -4288,10 +4288,10 @@ export function App() {
 
   /**
    * Going back into a match already being played: the splash until its screen comes (not the queue it started in). A tower party's floor
-   * always (a reload as it begins): nobody is invited into one, so its lobby is never shown.
+   * always (a reload as it begins), and the Hidden Boss's fight: nobody is invited into one, so its lobby is never shown.
    */
   const resumingSplash = (match: AnyMatch) =>
-    match instanceof NetMatch && (match.towerParty ? unmet(match) : match.resuming && (match.phase.kind === "loading" || (match.phase.kind === "lobby" && match.started)));
+    match instanceof NetMatch && (match.towerParty || match.hiddenRoom ? unmet(match) : match.resuming && (match.phase.kind === "loading" || (match.phase.kind === "lobby" && match.started)));
 
   /**
    * Waiting for a match to fill: a queue you joined with PLAY (from the tap, while connecting, and in its lobby), or
@@ -4311,12 +4311,23 @@ export function App() {
 
   function phaseScreen(match: AnyMatch, actions: { leave: () => void; again?: () => void; asking?: boolean; homeTo?: "dungeon" | "town"; /** Its screens are still loading (a tower party's floor), or your champion is. */ splash?: boolean }) {
     const p = match.phase;
-    if (actions.splash || resumingSplash(match))
+    if (actions.splash || resumingSplash(match)) {
+      // (The Hidden Boss's fight waits here for the four to arrive: `waits`, so the page's own loading cover goes, shell.ts.)
+      const waits = match instanceof NetMatch && match.hiddenRoom && p.kind === "lobby";
       return (
-        <div class="fd-splash">
+        <div class={`fd-splash${waits ? " waits" : ""}`}>
           <Logo />
+          {waits && (
+            <div class="mw-out" role="status">
+              <p>{t("match.waitingOthers")}</p>
+              <button type="button" class="btn btn-secondary" onClick={actions.leave}>
+                {t("match.leave")}
+              </button>
+            </div>
+          )}
         </div>
       );
+    }
     // (The queue, inQueue above, is the home screen's: see App.)
     switch (p.kind) {
       case "loading":

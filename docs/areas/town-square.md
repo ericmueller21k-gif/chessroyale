@@ -1074,7 +1074,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     leaves its seat empty: the others start at `joinWaitSec`.
   - **A page loaded again** (Dec 30; `town/hidden-fight.ts`): the device keeps your pass from the summoning's start until you're done with
     the lobby (`forgetSeat`), so a reload in the summoning goes on into the fight, and one in the fight is still his room's (no places in
-    the players box, "Back to town"). Only its own account uses it; a link in the address wins; refused, you're home with why. The count over
+    the players box, "Back to town"). Until the four are there it's one waiting page, the logo with "Waiting for other players" and Leave
+    (`resumingSplash`), never the queue's or the invite lobby. Only its own account uses it; a link in the address wins; refused, you're home with why. The count over
     the room reads "4 of 4" through the summoning.
   - **The cap:** not four by `capSec` (shown nowhere): everyone waiting gets "Sorry, not enough players." with OK, and stays in the room.
   - **At four:** the hub makes the fight (a party battle's lobby: `hiddenRoomSettings`, `PartyLobby.room`, each person's own pass into
