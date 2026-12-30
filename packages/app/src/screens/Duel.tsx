@@ -9,6 +9,7 @@ import { FINISHER, RANKED_1V1, duelControl, type RankView } from "@chessroyale/c
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
 import { useRedrawOn } from "../hooks.ts";
+import { takenIn, useMoveRows } from "../captures.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { Avatar } from "../components/Items.tsx";
@@ -454,6 +455,9 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
   // (An unranked game moved nothing: your rank as the game began is your rank as it stands.)
   const now = o?.unranked ? yourRankShown(snap.players[you].rank) : ranked1v1Rank();
   const steps = useSteps(snap.moves);
+  // (On a computer's strips: the pieces taken up to the position on the board.)
+  const rows = useMoveRows(snap.moves);
+  const taken = takenIn(rows.slice(0, steps.at + 1));
   // (He plays once, on the final position as the page opens: a step back stands the king up and ends it for good, and so does a window made
   // another layout's size.)
   const layout = `${computer}${wide}`;
@@ -524,13 +528,13 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
       <DuelWide
         class=" over dv-ended"
         exit={exit}
-        top={<DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
+        top={<DuelStrip ranked={ranked} taken={taken[them]} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
         board={
           <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false}>
             {layer}
           </Board>
         }
-        bottom={<DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />}
+        bottom={<DuelStrip ranked={ranked} taken={taken[you]} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
       />
     );
@@ -549,13 +553,13 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
           <MatchMenu exit={exit} />
         </div>
         <div class="board-area">
-          <DuelStrip ranked={ranked} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
+          <DuelStrip ranked={ranked} taken={taken[them]} p={side(them)} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} />
           <div class="board-row">
             <Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false}>
               {layer}
             </Board>
           </div>
-          <DuelStrip ranked={ranked} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />
+          <DuelStrip ranked={ranked} taken={taken[you]} p={side(you)} c={you} you ms={clockAt(snap, you, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} tail={<StepNav s={steps} />} />
         </div>
         {endCol}
       </div>

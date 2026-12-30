@@ -152,7 +152,7 @@ function finisherAsked(step: "win" | "loss") {
   };
 }
 
-type DuelStep = "versus" | "voting" | "play" | "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect";
+type DuelStep = "versus" | "voting" | "play" | "vote" | "countdown" | "win" | "loss" | "etch" | "etchLive" | "reconnect" | "mid";
 
 /**
  * Scoresheets in a 1 v 1 (part 3): the game as the scene opens (3 plies), then 4 more a moment later: Black's pawn takes on d4 (their Moon
@@ -166,6 +166,11 @@ const ETCHED: Record<"w" | "b", WornEtching[]> = {
   b: [{ slot: "ride", etching: "pawns", tier: "silver", count: 2086, moves: 0, checks: 0 }],
 };
 
+/** A game under way (`mid`): 13 moves each, pieces taken on both sides, and how long each move took. */
+const MID_SAN = "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7".split(" ");
+const MID_UCI = sanLineToUci(MID_SAN);
+const MID_TIMES = MID_SAN.map((_, i) => 1000 * (1 + ((i * 7) % 13)));
+
 /**
  * A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. `reconnect` (F04, Dec 17):
  * in play, your socket dropped, your Qh5 made meanwhile waiting on the server (in the premove color), your clock running, "Reconnecting…".
@@ -175,9 +180,13 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
   const etch = step === "etch" || step === "etchLive";
   // (The moments Focus mode changes: both pawns dressed, so what it takes off shows.)
-  const dressed = etch || step === "versus" || step === "voting" || step === "play";
-  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: dressed ? ETCH_LOOK.w : youLook(), rank: before, ...(etch ? { etchings: ETCHED.w } : {}) };
-  const them: DuelSide = { uid: null, name: "Knightowl", look: dressed ? ETCH_LOOK.b : null, rank: goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
+  const dressed = etch || step === "versus" || step === "voting" || step === "play" || step === "mid";
+  const mid = step === "mid";
+  // (`&offer`: their draw offer stands. `&long`: the longest names and rank a player can have.)
+  const q = new URLSearchParams(location.search);
+  const long = mid && q.has("long");
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: long ? "Bartholomew Fox1" : youName(), look: dressed ? ETCH_LOOK.w : youLook(), rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : before, ...(etch ? { etchings: ETCHED.w } : {}) };
+  const them: DuelSide = { uid: null, name: long ? "Maximilian Wolfe" : "Knightowl", ...(long ? { flag: "US" } : {}), look: dressed ? ETCH_LOOK.b : null, rank: long ? rankView({ games: 40, ladder: 5000, place: 50 }) : goldRank(31), ...(etch ? { etchings: ETCHED.b } : {}) };
   const ends = step === "win" || step === "loss";
   const fin = ends && !move ? finisherAsked(step) : null;
   if (fin) (step === "win" ? you : them).champion = fin.champion;
@@ -193,8 +202,8 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const etchMoves = () => (etch ? ETCH_GAME.slice(0, played) : null);
   const finMoves = () => fin && (ended && fin.reason === "checkmate" ? fin.moves : fin.moves.slice(0, -1));
   const over = () => ends && ended;
-  const moves = () => finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect || step === "play" ? UCI.slice(0, 4) : []);
-  const sans = () => (etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect || step === "play" ? SAN.slice(0, 4) : []);
+  const moves = () => (mid ? MID_UCI : null) ?? finMoves() ?? etchMoves() ?? (ends ? (step === "win" ? UCI : UCI.slice(0, 6)) : reconnect || step === "play" ? UCI.slice(0, 4) : []);
+  const sans = () => (mid ? MID_SAN : etch ? ETCH_SAN.slice(0, played) : ends ? (step === "win" ? SAN : SAN.slice(0, 6)) : reconnect || step === "play" ? SAN.slice(0, 4) : []);
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
     lines: () => [],
@@ -218,7 +227,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       code: "SCENE",
       bot: false,
       you: "w",
-      phase: over() ? "over" : step === "versus" ? "versus" : step === "voting" ? "vote" : etch || reconnect || fin || step === "play" ? "play" : "overlay",
+      phase: over() ? "over" : step === "versus" ? "versus" : step === "voting" ? "vote" : etch || reconnect || fin || step === "play" || mid ? "play" : "overlay",
       players: { w: you, b: them },
       versusAt: now - 30_000,
       voteAt: now - 20_000,
@@ -231,12 +240,13 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       moves: moves(),
       sans: sans(),
       lastMove: reconnect ? UCI[4]! : (moves().at(-1) ?? null),
-      clocks: { w: ends ? 142_000 : reconnect || step === "play" ? 151_000 : voted.baseSeconds * 1000, b: ends ? 151_000 : reconnect || step === "play" ? 162_000 : voted.baseSeconds * 1000 },
+      ...(mid ? { times: MID_TIMES } : {}),
+      clocks: { w: mid ? 151_300 : ends ? 142_000 : reconnect || step === "play" ? 151_000 : voted.baseSeconds * 1000, b: mid ? 162_300 : ends ? 151_000 : reconnect || step === "play" ? 162_000 : voted.baseSeconds * 1000 },
       turnAt: reconnect ? born - 4_000 : now,
-      running: reconnect,
+      running: reconnect || mid,
       firstMoveBy: null,
-      drawOffer: null,
-      canOffer: { w: reconnect, b: reconnect },
+      drawOffer: mid && q.has("offer") ? "b" : null,
+      canOffer: { w: reconnect || (mid && !q.has("offer")), b: reconnect || mid },
       connected: { w: true, b: true },
       ...(reconnect ? { pending: { move: UCI[4]!, at: born - 3_000 }, reconnecting: true } : {}),
       end: over() && fin ? { result: step === "win" ? "1-0" : "0-1", reason: fin.reason, by: fin.reason === "checkmate" ? null : step === "win" ? "b" : "w", at: now } : over() ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
@@ -255,7 +265,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
     listeners.add(fn);
     return () => void listeners.delete(fn);
   };
-  return { snapshot, subscribe, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: fin?.chat || step === "voting" || step === "play" ? sceneChat() : null, talk, dispose: noop };
+  return { snapshot, subscribe, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: fin?.chat || step === "voting" || step === "play" || mid ? sceneChat() : null, talk, dispose: noop };
 }
 
 function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?: boolean }) {
@@ -713,6 +723,7 @@ export const VIEWS: Record<string, () => VNode> = {
   duelVersus: () => <DuelScene step="versus" />,
   duelVoting: () => <DuelScene step="voting" />,
   duelPlay: () => <DuelScene step="play" />,
+  duelMid: () => <DuelScene step="mid" />,
   duelSearch: () => <DuelSearchScene step="start" />,
   duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
   duelSearchSolved: () => <DuelSearchScene step="solved" />,

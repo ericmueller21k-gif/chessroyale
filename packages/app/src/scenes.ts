@@ -45,6 +45,7 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-versus", name: "1 v 1: the versus moment (&focus: in Focus mode)", view: "duelVersus" },
   { id: "duel-voting", name: "1 v 1: the vote open, both picks in (&focus: in Focus mode)", view: "duelVoting" },
   { id: "duel-play", name: "1 v 1: in play (&focus: in Focus mode)", view: "duelPlay" },
+  { id: "duel-mid", name: "1 v 1: 13 moves in, pieces taken (&focus: in Focus mode; &offer: their draw offer; &long: the longest names)", view: "duelMid" },
   { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
   { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
   { id: "duel-reconnecting", name: "1 v 1: your socket dropped, your move waiting (Reconnecting…)", view: "duelReconnecting" },
