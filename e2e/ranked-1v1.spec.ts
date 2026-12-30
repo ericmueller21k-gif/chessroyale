@@ -1375,6 +1375,7 @@ test("the first search's bubble (Eric, Dec 30) at every key size, both searches,
               const arrow = b.right - 42;
               if (show.top - b.bottom < 4 || show.top - b.bottom > 14 || arrow < show.left || arrow > show.right) out.push("its arrow isn't on Show puzzles");
               if (bubble.scrollWidth > bubble.clientWidth) out.push("its words are cut");
+              if (!bubble.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))) out.push("a tap goes through it");
               const covers = (r: DOMRect) => r.width > 0 && r.height > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
               // Every word, button and figure on the page (their pages' boxes don't count, only what's drawn).
               const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

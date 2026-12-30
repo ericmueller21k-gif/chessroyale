@@ -26374,14 +26374,12 @@ button.sq-tiny {
   inset: -20px 0 0 -12px;
 }
 /* The first search's bubble over "Show puzzles" (Eric, Dec 30), its arrow on those words: in the free room the foot keeps, so it takes
-   none and covers nothing. One line, in the first vote's hint's look. */
-.dv-pz-offer {
+   none and covers nothing. One line, in the first vote's hint's look, but it takes a tap (that look lets taps through). */
+.first-vote-hint.dv-pz-offer {
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px);
-  max-width: 100%;
   min-height: 40px;
-  padding: 0 14px;
   border: 0;
   font-family: inherit;
   white-space: nowrap;
