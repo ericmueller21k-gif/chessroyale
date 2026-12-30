@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asSignedIn, chatTyper, named, test, pickMode, leaveQueue, expectSameBoxes, quickLine } from "./helpers.ts";
+import { asAdmin, asSignedIn, bossAloneFromHome, chatTyper, named, test, openPlayWithFriends, pickMode, leaveQueue, expectSameBoxes, quickLine, townReady } from "./helpers.ts";
 
 /**
  * Light or dark, and the computer's home with its queue in place (DECISIONS.md, "Light and dark, a switch", "A cleaner
@@ -933,6 +933,87 @@ test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a cra
   await back.click();
   await expect(play).toBeVisible();
 });
+
+/**
+ * Eric, Dec 30: "it keeps bringing up a pop-up of the friend code … I had already X'd out of it." A window home was asked to open (the side
+ * menu's Play with friends and Daily Quests, a phone's Private lobby, /bosses) opens once: closed, no way back to home opens it again.
+ */
+for (const kind of ["friends", "quests", "boss"] as const)
+  test(`a window you closed stays closed (Eric, Dec 30): ${{ friends: "Play with friends", quests: "Daily Quests", boss: "the /bosses picker" }[kind]}, closed by its X, a tap outside or Back; then Auto chess, the shop, the town or a battle and home again opens nothing`, async ({ page }) => {
+    await asAdmin(page);
+    await asSignedIn(page, `closed-${kind}`);
+    await page.goto("/?nolanding&debug&noevents");
+    const play = page.getByRole("button", { name: "PLAY", exact: true });
+    const main = page.getByRole("main");
+    const dialogs = page.getByRole("dialog");
+    const quests = page.getByRole("dialog", { name: "Daily Quests" });
+    const back = page.locator(".fd-center").getByRole("button", { name: "Back", exact: true }).first();
+    const shop = () => (desktop() ? page.getByRole("navigation", { name: "Menu" }) : page.locator(".fd-top")).getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+    const entry = page.getByRole("button", { name: /^(Daily )?Quests$/ });
+    await expect(play).toBeVisible();
+    // (The day's quests may open by themselves after a first game: opened and closed here, they wait their 48 hours.)
+    await expect(entry).toBeEnabled({ timeout: 20_000 });
+    await entry.click();
+    await quests.getByRole("button", { name: "Close" }).click();
+
+    const openIt = async () => {
+      if (kind === "quests") await entry.click();
+      else if (kind === "friends") await openPlayWithFriends(page);
+      else await page.goto("/bosses?nolanding&debug&noevents");
+      await expect(dialogs).toHaveCount(1);
+    };
+    const home = async (after: string) => {
+      await expect(play, after).toBeVisible({ timeout: 60_000 });
+      // (Anything that opens by itself does it as home shows.)
+      await page.waitForTimeout(600);
+      expect(await dialogs.count(), `nothing opened by itself after ${after}`).toBe(0);
+    };
+    const autoChess = async () => {
+      await main.getByRole("button", { name: /^Auto chess/ }).click();
+      await expect(play).toHaveCount(0);
+      await page.getByRole("button", { name: "Back", exact: true }).first().click();
+    };
+    const scrim = { friends: ".fd-sheet-scrim", quests: ".qo-back", boss: ".boss-menu-overlay" }[kind];
+    for (const how of ["its X", "a tap outside", "Back"]) {
+      // (A computer: asked for from the shop, so the browser's Back has a page of the site to go to.)
+      if (how === "Back" && kind === "friends" && desktop()) await shop();
+      await openIt();
+      if (how === "its X") await dialogs.getByRole("button", { name: "Close" }).click();
+      else if (how === "a tap outside") await page.locator(scrim).click({ position: { x: 4, y: 4 } });
+      // (The first step of the site, a page opened by /bosses, has no Back of its own: Escape.)
+      else if (kind === "boss") await page.keyboard.press("Escape");
+      else await page.goBack();
+      await expect(dialogs).toHaveCount(0);
+      // (Back is the page it was asked for from: the shop, or Friends for a phone's Private lobby.)
+      while (!(await play.isVisible())) (await back.click(), await page.waitForTimeout(300));
+      await home(how);
+      await autoChess();
+      await home(`${how}, then Auto chess`);
+      await shop();
+      await expect(page.getByRole("tab", { name: "Crates", exact: true })).toBeVisible();
+      await back.click();
+      await home(`${how}, then the shop`);
+    }
+    // The town, and a battle.
+    await openIt();
+    await dialogs.getByRole("button", { name: "Close" }).click();
+    await main.getByRole("button", { name: "Chess Town", exact: true }).click();
+    await townReady(page);
+    await page.goBack();
+    await page.getByRole("alertdialog", { name: "Leave Chess Town?" }).getByRole("button", { name: "Leave", exact: true }).click();
+    await home("the town");
+    await bossAloneFromHome(page);
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind ?? null), { timeout: 90_000 }).toBe("play");
+    await page.getByRole("button", { name: "Match options" }).click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /^(Resign|Leave)$/ }).click();
+    // (Resigned, its result's Home; left before a move, home at once or the Boss Battle screen it came from.)
+    const out = page.getByRole("button", { name: "Home", exact: true }).last();
+    await expect(out.or(play).or(back).first()).toBeVisible({ timeout: 60_000 });
+    if (await out.isVisible()) await out.click();
+    else if (!(await play.isVisible())) await back.click();
+    await home("a battle");
+  });
 
 test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card", async ({ page }) => {
   test.skip(desktop(), "a phone's widths");
