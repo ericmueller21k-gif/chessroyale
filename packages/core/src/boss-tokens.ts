@@ -1,6 +1,6 @@
 import { BOSS_ROSTER, adminFirstBosses, bossDef, isPlayable, type BossDef } from "./boss.ts";
 import { BOSS_TOKENS, CLAW } from "./settings.ts";
-import { BOSS_CRATES, type BossCrateDef } from "./crates.ts";
+import { BOSS_CRATES, bossCrateOf, type BossCrateDef } from "./crates.ts";
 
 /**
  * Boss tokens' rules (Eric, Nov 2; BOSS_TOKENS in settings.ts; docs/decisions/2026-11-02-boss-tokens.md). Pure: the server decides
@@ -36,6 +36,12 @@ export const tokenBossName = (id: string): string => BOSS_TOKENS.shortNames[id] 
 export function tokenGotLine(id: string): string {
   const n = tokenBossName(id);
   return `You got ${/^[aeiou]/i.test(n) ? "an" : "a"} ${n} token!`;
+}
+
+/** What to do with it, said after that line. Null for a boss whose shop sells no crate yet (Sawyer, Chub & Chirp, Moo & Moon). */
+export function tokenSpendLine(id: string): string | null {
+  const n = tokenBossName(id);
+  return bossCrateOf(id) ? `Spend it at ${n}${n.endsWith("s") ? "'" : "'s"} shop in Chess Town.` : null;
 }
 
 /** The claw machine's rule (CLAW): a roll (0 to 1, the server's) under CLAW.winChance wins that boss's crate. */
