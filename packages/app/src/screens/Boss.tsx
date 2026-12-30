@@ -163,9 +163,8 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
  * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone, Boingo's beside
  * "Strikes after this move") gets a smaller font, half a pixel at a time, only until it fits, never under 11 px. Measured before the paint, as
  * it shows and whenever its row or the status beside it changes size (Dec 22: it was cut when the status grew). Its line stays as tall, so
- * nothing under it moves; a name that fits is never touched. Still cut at 11 px (Boingo's on a small phone's shared floor, Dec 23), or at 12
- * in the lone bar, its row is marked `name-long`: the status then takes two rows (tower.css, styles.css), and the name is fitted to the room
- * that leaves.
+ * nothing under it moves; a name that fits is never touched. Still cut at 11 px (Boingo's on a small phone's shared floor, Dec 23), its row
+ * is marked `name-long`: a tower card's status then takes two rows (tower.css), and the name is fitted to the room that leaves.
  */
 export function BarName({ name }: { name: string }) {
   const ref = useRef<HTMLElement>(null);
@@ -178,18 +177,12 @@ export function BarName({ name }: { name: string }) {
     text.selectNodeContents(el);
     const cut = () => text.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;
     const fit = () => {
-      // (Under 360 px, no real phone's size, the lone bar keeps one row and goes to 11 px.)
-      const card = !!row.closest(".tw-bcard");
-      const alone = !card && window.innerWidth >= 360;
-      const least = alone ? 12 : 11;
-      for (const long of card || alone ? [false, true] : [false]) {
+      for (const long of [false, true]) {
         row.classList.toggle("name-long", long);
         el.style.fontSize = el.style.lineHeight = "";
         const { fontSize, lineHeight } = getComputedStyle(el);
-        // (Alone, beside two rows: small at once, so the status has the most room.)
-        if (long && alone) Object.assign(el.style, { fontSize: `${least}px`, lineHeight });
-        for (let size = parseFloat(fontSize); cut() && size > least; ) {
-          size = Math.max(least, size - 0.5);
+        for (let size = parseFloat(fontSize); cut() && size > 11; ) {
+          size = Math.max(11, size - 0.5);
           el.style.fontSize = `${size}px`;
           el.style.lineHeight = lineHeight;
         }

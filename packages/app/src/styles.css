@@ -3787,23 +3787,15 @@ button.history-label {
   }
   /* A boss fight: his bar over the drawn board, its width and `--edge` from it, the board where it was; the dock's row the same under it,
      past the captured pieces' line where that is a line of its own (`--cap-room`: captured.css). (BossDock's lineUpWithBoard writes
-     --board-x, --board-px and --board-slack. Two boards: their own, two-boards.css.) */
+     --board-x, --board-px and --board-slack. Two boards: their own, two-boards.css.) His name, his words and a floor's folded parts need
+     360 px, or the column of a phone narrower than that: over a smaller board (360 x 640) the bar is that wide, centered on it. */
+  .screen.game:has(> .boss-dock):not(.tb-screen) {
+    --bar-w: max(var(--board-px, 100%), min(100%, 360px));
+    --bar-x: calc(var(--board-x, 0px) + (var(--board-px, 100%) - var(--bar-w)) / 2);
+  }
   .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
-    width: var(--board-px, 100%);
-    margin: calc(6px - var(--edge)) 0 calc(var(--edge) - 6px) var(--board-x, 0px);
-  }
-  /* (Under 360 px, no real phone's size, the bar keeps the whole column, or the longest names don't fit.) */
-  @media (max-width: 359px) {
-    .screen.game:has(> .boss-dock):not(.tb-screen) > .boss-bar {
-      width: auto;
-      margin-left: 0;
-    }
-  }
-  /* (A floor of several bosses: its split bar keeps the room its parts need, up to 360 px, over a board narrower than that; centered on it.) */
-  .screen.game:has(> .boss-dock):not(.tb-screen) > .tw-bar {
-    --tw-w: max(var(--board-px, 100%), min(100%, 360px));
-    width: var(--tw-w);
-    margin-left: calc(var(--board-x, 0px) + (var(--board-px, 100%) - var(--tw-w)) / 2);
+    width: var(--bar-w);
+    margin: calc(6px - var(--edge)) 0 calc(var(--edge) - 6px) var(--bar-x);
   }
   .screen.game:has(> .boss-dock):not(.tb-screen) > .board-area {
     margin-bottom: calc(var(--edge) - 6px - var(--board-slack, 0px) + var(--cap-room, 0px));
@@ -19421,22 +19413,9 @@ img.qicon {
     /* (A figure that reaches past the usual name column moves it right: kits.ts barName, set on the bar as --bc-name.) */
     padding-left: var(--bc-name, 0px);
   }
-  /* (The smallest phone's bar, as wide as its board: beside a name still too long at 12 px the status takes two rows; Boss.tsx BarName.) */
-  .boss-bar.has-char:not(.tw-bcard) .boss-main.name-long {
-    grid-template-columns: minmax(0, max-content) 0 minmax(52px, 1fr);
-    column-gap: 2px;
-    padding-left: max(0px, var(--bc-name, 0px) - 6px);
-  }
-  .boss-bar.has-char:not(.tw-bcard) .name-long :is(.boss-name strong, .boss-next) {
-    letter-spacing: -0.4px;
-    text-wrap: balance;
-  }
-  .boss-bar.has-char:not(.tw-bcard) .name-long .boss-name strong {
-    white-space: nowrap;
-  }
   /* (The line over the bar of a boss who rises over it, Bramble: from his name's left edge, 89 px from the screen's, the line's own 16; Eric, Dec 28.) */
   .hud-past > .hud {
-    margin-left: calc(73px + var(--bc-name, 0px));
+    margin-left: calc(73px + var(--bar-x, 0px) + var(--bc-name, 0px));
   }
   .boss-bar.has-char .boss-name {
     justify-content: flex-start;
