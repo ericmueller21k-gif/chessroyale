@@ -54,8 +54,7 @@
     top: var(--banner-h);
     height: var(--app-h);
     flex-direction: column;
-    /* (22 px on the front door: 16 here, so Settings is whole in a window 650 px high, the least that opens as it is: FIT_WINDOWS.) */
-    gap: 16px;
+    gap: 22px;
     padding: 24px 14px;
     border-right: 1px solid var(--fd-line);
     background: var(--fd-bg);
@@ -103,6 +102,13 @@
   }
   .gm-frame .fd-menu-crest {
     margin: -3px;
+  }
+}
+/* (A laptop's: 16 px between its parts, not 22, so Settings is whole down to 650 px high, the lowest window that opens as it is: settings.ts
+   FIT_WINDOWS. Dec 30.) */
+@media (min-width: 1200px) and (max-width: 1599px) and (hover: hover) and (pointer: fine) {
+  .gm-frame > .fd-side {
+    gap: 16px;
   }
 }
 
