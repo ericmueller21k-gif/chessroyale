@@ -292,3 +292,27 @@
     --dv-w: calc(round(down, min(100%, var(--bd-h)), 8px / 1.5) + 1px / 64);
   }
 }
+/* (In the frame of a window that isn't a real size, fit/, the pixel ratio has the frame's scale in it, so none of the above is asked for:
+   the same rules at a plain screen's step, and the board's, page.ts `boardRatio`. The picture is the real size's, scaled whole.) */
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  :where(.in-fit) .screen.game:has(> .boss-dock) .board-area .board-wrap {
+    width: round(down, min(100% - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
+  }
+  :where(.in-fit) .screen.game:has(> .boss-dock) .board-row .eval-bar ~ .board-wrap {
+    width: round(down, min(100% - 48px - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
+  }
+  :where(.in-fit) .screen.game > .boss-dock,
+  :where(.in-fit) .screen.game:has(> .boss-dock) > .hud-row,
+  :where(.in-fit) .screen.game:has(> .boss-dock) > .boss-bar {
+    max-width: round(down, min(100% - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
+  }
+  /* (1 v 1's computer frame: its board, its strips and the panel beside it, which DuelWide lays out from the board's box.) */
+  :where(.in-fit) .screen.game.duel-screen.dv-frame {
+    --dv-w: round(down, min(100%, var(--bd-h)), 8px);
+  }
+  :where(.in-fit) .screen.game:has(.board-row > .eval-bar) > .boss-dock,
+  :where(.in-fit) .screen.game:has(> .boss-dock):has(.board-row > .eval-bar) > .hud-row,
+  :where(.in-fit) .screen.game:has(> .boss-dock):has(.board-row > .eval-bar) > .boss-bar {
+    max-width: round(down, min(100% - 48px - 2 * max(0px, var(--bs-need)), var(--bd-h)), 8px);
+  }
+}

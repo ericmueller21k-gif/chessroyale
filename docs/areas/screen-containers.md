@@ -11,7 +11,8 @@ in CSS px at 390 × 844 (phone), 768 × 1024 (tablet) and 1366 × 768 (laptop).
 A computer window that isn't near a real size (`FIT_WINDOWS`, settings.ts) loads the game in a frame of exactly the real size that fills it
 best, scaled as one piece, blank around it (`packages/app/src/fit/`: `page.ts` which windows, `fit-size.ts` which size, `open.ts` the frame).
 Decided as the page opens; a resize then fits the frame again. The page keeps the address, the history and the focus: code that leaves or
-reloads the page uses `pageLocation()`, never `location`. The e2e's build frames only where a test asks. `FIT_WINDOWS.on` false turns the
+reloads the page uses `pageLocation()`, never `location`. In the frame the board steps as on a plain screen
+(`boardRatio()`, `.in-fit`), so its picture is exactly the real size's. The e2e's build frames only where a test asks. `FIT_WINDOWS.on` false turns the
 fitting off, and a tab whose browser refuses the frame opens without it (`NO_FIT_KEY`). A script that opens another size (Playwright's own
 is 1280 x 720) gets the frame on a deploy build: use a real size, or a build with `FIT_ASKED=1`. Tests: `e2e/fit.spec.ts`, `test/fit-size.test.ts`.
 

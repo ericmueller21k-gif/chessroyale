@@ -121,6 +121,8 @@ function openFrame(): void {
  */
 function joinPage(): void {
   const page = window.parent;
+  // (The board's box steps as on a plain screen, at any scale: game-frame.css and board-size.css.)
+  document.documentElement.classList.add("in-fit");
   const own = history.replaceState.bind(history);
   if (page.location.href === location.href) own(page.history.state, "", location.href);
   else page.history.replaceState(null, "", location.href);

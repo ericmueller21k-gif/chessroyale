@@ -298,3 +298,62 @@ test("the game's script failing in the frame shows one loading line, the frame's
   await expect(page.frameLocator("iframe#fit").getByText("Couldn't load the game.")).toBeVisible();
   await expect(page.locator("#shell")).toHaveCount(0);
 });
+
+/** A game on each kind of board. `open` goes to a path and gives the game there: the page, or its frame. */
+const BOARDS = {
+  "1 v 1": async (open: (path: string) => Promise<Page>) => {
+    const g = await open(`/1v1?nolanding&pool=fit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}&fewAfter=2`);
+    await g.locator(".dv-search").getByRole("button", { name: /^Back/ }).click();
+    await g.locator(".fd-search-acts").getByRole("button", { name: /^Start with bots/ }).click();
+    await g.locator(".fd-search-acts").getByRole("button", { name: /^Yes/ }).click();
+    await expect(g.locator(".dv-status")).toContainText(/first move|Your move|Their move/, { timeout: 30_000 });
+    return g;
+  },
+  Squads: async (open: (path: string) => Promise<Page>) => {
+    const g = await open("/squads/test/pairs?nolanding&debug&clock=90,0,3,0");
+    await g.getByRole("button", { name: "Skip votes" }).click({ timeout: 40_000 });
+    return g;
+  },
+  "Boss Battle": async (open: (path: string) => Promise<Page>) => {
+    const g = await open("/boss?nolanding&debug");
+    await g.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio", { name: "Ginger", exact: true }).click();
+    await g.getByRole("button", { name: "START" }).first().click();
+    await yourMove(g);
+    return g;
+  },
+};
+
+for (const [mode, start] of Object.entries(BOARDS))
+  test(`${mode}: a fitted window's board is the real size's, filling its box at every scale, after a resize too`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    /** The squares' place in the game's own pixels, and what's left of their box to the right of them and under them. */
+    const board = (g: Page) =>
+      g.evaluate(() => {
+        const wrap = document.querySelector(".board-area .board-row > .board-wrap")!;
+        const box = wrap.getBoundingClientRect(), sq = wrap.querySelector(".hb-board")!.getBoundingClientRect();
+        return { x: sq.x, y: sq.y, size: sq.width, right: box.right - sq.right, under: box.bottom - sq.bottom };
+      });
+    const ready = (g: Page) => expect(g.locator(".board-area .board-row > .board-wrap .hb-board").first()).toBeVisible({ timeout: 40_000 });
+    // The real sizes themselves, in an ordinary window.
+    const plain = await windowOf(browser, 1366, 768, false);
+    await start(async (path) => (await plain.goto(path), plain));
+    await ready(plain);
+    const real: Record<string, Awaited<ReturnType<typeof board>>> = {};
+    for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
+      await plain.setViewportSize({ width: w, height: h });
+      await plain.waitForTimeout(500);
+      real[`${w}x${h}`] = await board(plain);
+    }
+    await plain.context().close();
+    const page = await windowOf(browser, 1280, 720);
+    const g = await start(async (path) => (await page.goto(path), gameIn(page)));
+    await ready(g);
+    for (const [w, h, size] of [[1280, 720, "1366x768"], [1600, 700, "1366x768"], [2560, 1440, "1920x1080"], [1366, 768, "1366x768"], [1280, 720, "1366x768"]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await expect.poll(() => inner(g), { message: `${w} x ${h}` }).toBe(size);
+      await page.waitForTimeout(500);
+      const b = await board(g), want = real[size]!;
+      for (const k of ["right", "under"] as const) expect(Math.abs(b[k]), `${w} x ${h}: the gap ${k}`).toBeLessThan(0.5);
+      for (const k of ["x", "y", "size", "right", "under"] as const) expect(Math.abs(b[k] - want[k]), `${w} x ${h}: ${k} as at ${size} (${b[k]} v ${want[k]})`).toBeLessThan(0.5);
+    }
+  });

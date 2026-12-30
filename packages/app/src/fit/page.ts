@@ -31,6 +31,12 @@ export const pageWindow = (): Window => (inFrame() ? window.parent : window);
 export const artRatio = (): number => pageWindow().devicePixelRatio || 1;
 
 /**
+ * The pixel ratio the board steps by (board/logic.ts `boardSize`): in the frame a plain screen's, as its box there does (`.in-fit`), so it's
+ * exactly the real size's board, scaled with everything else.
+ */
+export const boardRatio = (): number => (inFrame() ? 1 : window.devicePixelRatio || 1);
+
+/**
  * The page's own address. Everything that leaves or reloads the page goes through it (a unit test checks): Google's sign-in and Stripe's
  * Checkout may not be framed, and a reload has to load the page round the frame again too, or a deploy would leave the old one there.
  */
