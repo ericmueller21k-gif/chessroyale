@@ -20,6 +20,9 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 ~02:50Z. The party that stays together: design `notes/party-together-design.md`, pictures `stills/party-together`, SENT to Eric.** Asked one thing: build it like this, with your party's names always showing in Chess Town (exception to his near-only name rule)? My calls: up to 8; join by link too; the home button turns gold (not the pawns on the card).
+  After his yes: five parts in order, part 1 after the tower's lead fix and Squads' `placed` fix are merged. Full lane for 1 to 3.
+
 - **Dec 30 ~02:40Z. Five Mythic boards SENT to Eric** (`stills/mythic-boards` 4f9915a1): Fire & Ice (earned), Starlight, Firefly Garden, Colosseum, Crown Jewels. Asked: build all five at 800 coins, with the wider computer shop card? The helper waits; step 2 after board-per-color merges, full lane.
 - 50 v 50 party tester: friends get the queue's dashed ring in the cut grid (own last commit, Eric sees a still first).
 
