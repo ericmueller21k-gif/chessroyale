@@ -25,7 +25,7 @@ The second half of the Back sweep (#1928). Eric, Dec 30: "the back button is tak
 - Changed (approved by the director; not one of Eric's guards): `tutorial-kit.spec.ts`, "a match that starts closes a tutorial…: one Back leaves
   the match's page" → "…: Back stays in the match, and once it's over and left, one Back is the page before". Back never leaves a running game.
 - Removed: none. Run here: 265 tests at phone and computer size (front door, town, home, games, tower, dungeon, trades, tutorials), none failed; all unit
-  tests; the typecheck. The six Back-twice, new-tab, party, Forward and filled-lobby checks fail on the code before the fix.
+  tests; the typecheck. The seven Back-twice, new-tab, party, Forward and filled-lobby checks fail on the code before the fix.
 
 **Left as they are:** the crate opening, the Squads party window, notices that open by themselves, and the pawn's promotion picker.
 **Lane:** targeted (App.tsx, back-steps.ts, front-steps.ts and the windows). Decision: `docs/decisions/2026-12-30-back-queues.md`.
