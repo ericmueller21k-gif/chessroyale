@@ -2,15 +2,15 @@
 
 **Lane: targeted.** Branch `claude/party-crowd`, from main at `9484bd02`. Eric, Dec 30: "Send a helper to test parties in each mode …
 have it make sure there's no bugs." Eight real browsers, each its own account; the report is `notes/party-test-crowd.md` on
-`claude/director-notes`. No server change, stored data, money, odds or fair play. Signing out clears the device's parties (`account.ts`).
+`claude/director-notes`. No server change, stored data, money, odds or fair play. Signing out, or deleting the account, leaves the device's parties (`account.ts`).
 
 **What players see**
 - With your connection down, the party's screen says "Connecting…" and greys Find match and Cancel. It said nothing before, and a tap on
-  Find match was lost. Find match is also greyed from the tap until the party answers; if the link drops first, the line says "Your search
+  Find match was lost. Find match is also greyed from the tap until the party answers; if the link drops first, or no answer comes in 10 s, the line says "Your search
   didn't start: tap Find match", and nothing is sent later. Squads' PLAY greys the same way.
 - With every seat invited and not all in yet: "Wait for friends, or tap Find match". A full party reads "Your party is full: tap Find match". It still said to tap +, with no + left. Six languages.
 - Coming back from a match shows your party at once. It showed "1 / 8" and "the leader starts the search" for a moment.
-- The last commit, which can be left out: in the cut's grid your party's friends have the queue's dashed ring. Eric sees the stills first.
+- Its own commit (`0c674abbc`), which can be left out: in the cut's grid your party's friends have the queue's dashed ring. Eric sees the stills first.
 
 **Under the hood**
 - `packages/app/src/squads.ts` (every party's client): a 50 v 50 party is remembered on the device as a Squads one was. It is only what the
@@ -21,10 +21,11 @@ have it make sure there's no bugs." Eight real browsers, each its own account; t
 
 **Checks**
 - New: `e2e/friends.spec.ts`, the connection and the full party (fails on the old build, passes on this one), and the cut's rings;
-  `parting-word.test.ts`, six: leaving, a closed party, the rings, another account, a lost Find match; `account-load.test.ts`, signing out.
+  `parting-word.test.ts`, eight: leaving, a closed party, the rings, another account, a lost or unanswered Find match, signing out;
+  `account-load.test.ts`, what signing out forgets; `signup.spec.ts`, signing out with a party up (fails on the old build).
 - Changed: none. `party-line.test.ts`'s made-up party gained the two new fields, `live` and `down`. No guard test touched.
 
-**Run here:** typecheck; all of `packages/app/test`; `squads-play.spec.ts`'s party tests on phone (6); `friends.spec.ts`'s 50 v 50 party tests on phone (7)
+**Run here:** typecheck; all of `packages/app/test` and `packages/server/test`; `squads-play.spec.ts`'s party tests on phone (6); `friends.spec.ts`'s 50 v 50 party tests on phone (7)
 and desktop (6). Every key size, light and dark, on `stills/party-crowd`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
