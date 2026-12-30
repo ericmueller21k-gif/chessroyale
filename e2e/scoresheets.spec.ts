@@ -731,25 +731,42 @@ test("the tapped pawn's card (Dec 30): switched between the players it's whole b
   await expect(premoved, "the rest over, a tap there cancels a phone's premove as ever").toHaveCount(0);
 });
 
+/** The words a pop is over in each strip, by their own boxes, a faded one left out. Polled, until the fade is done. */
+const wordsCovered = (page: Page) =>
+  page.locator(".dv-strip").evaluateAll((strips) =>
+    strips.flatMap((s) => {
+      const at = s.querySelector(".ss-ping")!.getBoundingClientRect();
+      return [...s.querySelectorAll<HTMLElement>(".dv-name, .dv-rank, .dv-clock, .dv-status")]
+        .filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0")
+        .filter((e) => ((r) => r.left < at.right && r.right > at.left)(e.getBoundingClientRect()))
+        .map((e) => e.textContent);
+    }),
+  );
+
 test("a pop never covers a word (Dec 30): too long for the strip's free room, it's the mark and the count, and the rank's words make way for it", async ({ page }) => {
   for (const [width, height] of test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[360, 640], [390, 844]]) {
     await page.setViewportSize({ width: width!, height: height! });
     await page.goto("/?scene=duel-etch-pop");
     await expect(page.getByTestId("etch-pop")).toHaveCount(2, { timeout: 20_000 });
     for (const pop of await page.getByTestId("etch-pop").all()) await expect(pop).toBeVisible();
-    // (The words that show in each strip, by their own boxes, a faded one left out; asked again until the fade is done.)
-    const covered = () =>
-      page.locator(".dv-strip").evaluateAll((strips) =>
-        strips.flatMap((s) => {
-          const at = s.querySelector(".ss-ping")!.getBoundingClientRect();
-          return [...s.querySelectorAll<HTMLElement>(".dv-name, .dv-rank, .dv-clock, .dv-status")]
-            .filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0")
-            .filter((e) => ((r) => r.left < at.right && r.right > at.left)(e.getBoundingClientRect()))
-            .map((e) => e.textContent);
-        }),
-      );
-    await expect.poll(covered, { message: `at ${width} × ${height}` }).toEqual([]);
+    await expect.poll(() => wordsCovered(page), { message: `at ${width} × ${height}` }).toEqual([]);
   }
+});
+
+test("a pop up before its Russian letters are in (Dec 30) is measured again as they land, wider, and still covers no word", { tag: "@phone-only" }, async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.addInitScript(() => localStorage.setItem("brc.lang", "ru"));
+  let land = () => {};
+  const held = new Promise<void>((done) => (land = done));
+  await page.route("**/fonts/*cyrillic.woff2", async (r) => (await held, r.continue()));
+  // (The load event waits for the letters held back.)
+  await page.goto("/?scene=duel-etch-pop", { waitUntil: "commit" });
+  await expect(page.getByTestId("etch-pop")).toHaveCount(2, { timeout: 20_000 });
+  const yours = page.locator(".dv-strip.dv-you").getByTestId("etch-pop");
+  await expect(yours.locator(".ss-ping-words"), "its words fit in the device's letters").toBeVisible();
+  land();
+  await expect.poll(() => page.evaluate(() => document.fonts.check('8px "Press Start 2P"', "ЛАДЬИ"))).toBe(true);
+  await expect.poll(() => wordsCovered(page)).toEqual([]);
 });
 
 test("the end page names a round number reached, on one line of the same height, whole on the smallest phone (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {

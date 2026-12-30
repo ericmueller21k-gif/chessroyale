@@ -124,25 +124,35 @@ function PopTag({ pop, mine, onDone }: { pop: ShownPop; /** Yours: a soft sound 
     const strip = el?.parentElement;
     const who = strip?.querySelector<HTMLElement>(".dv-strip-who");
     if (!el || !strip || !who) return;
-    // (What follows the name's block: a computer's line before the clock, or the clock itself.)
-    let next = who.nextElementSibling as HTMLElement | null;
-    while (next && (next === el || next.classList.contains("ss-ping"))) next = next.nextElementSibling as HTMLElement | null;
-    const box = strip.getBoundingClientRect();
-    const end = (next ? next.getBoundingClientRect().left : box.right) - GAP;
-    const seen = [...who.querySelectorAll<HTMLElement>(":scope > :not(.dv-rank-btn), .dv-strip-emblem, .dv-rank")];
-    const room = (without: string) => end - Math.max(who.getBoundingClientRect().left, ...seen.filter((k) => !without || !k.matches(without)).map((k) => k.getBoundingClientRect().right)) - GAP;
-    el.style.right = `${Math.round(box.right - end)}px`;
-    // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
-    el.classList.remove("ss-small", "short");
-    if (el.offsetWidth <= room("")) return;
-    for (const less of ["ss-small", "short"]) {
-      el.classList.add(less);
+    const place = () => {
+      // (What follows the name's block: a computer's line before the clock, or the clock itself.)
+      let next = who.nextElementSibling as HTMLElement | null;
+      while (next && (next === el || next.classList.contains("ss-ping"))) next = next.nextElementSibling as HTMLElement | null;
+      const box = strip.getBoundingClientRect();
+      const end = (next ? next.getBoundingClientRect().left : box.right) - GAP;
+      const seen = [...who.querySelectorAll<HTMLElement>(":scope > :not(.dv-rank-btn), .dv-strip-emblem, .dv-rank")];
+      const room = (without: string) => end - Math.max(who.getBoundingClientRect().left, ...seen.filter((k) => !without || !k.matches(without)).map((k) => k.getBoundingClientRect().right)) - GAP;
+      el.style.right = `${Math.round(box.right - end)}px`;
+      // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
+      el.classList.remove("ss-small", "short");
+      el.hidden = false;
+      delete strip.dataset.pop;
       if (el.offsetWidth <= room("")) return;
-    }
-    strip.dataset.pop = el.offsetWidth <= room(".dv-rank") ? "word" : "rank";
-    el.hidden = el.offsetWidth > room(".dv-rank, .dv-strip-emblem, .dv-flag");
-    if (el.hidden) delete strip.dataset.pop;
-    return () => void delete strip.dataset.pop;
+      for (const less of ["ss-small", "short"]) {
+        el.classList.add(less);
+        if (el.offsetWidth <= room("")) return;
+      }
+      strip.dataset.pop = el.offsetWidth <= room(".dv-rank") ? "word" : "rank";
+      el.hidden = el.offsetWidth > room(".dv-rank, .dv-strip-emblem, .dv-flag");
+      if (el.hidden) delete strip.dataset.pop;
+    };
+    place();
+    // (Its own letters can come in after it: Russian ones are wider than the device's, Dec 30.)
+    document.fonts?.addEventListener("loadingdone", place);
+    return () => {
+      document.fonts?.removeEventListener("loadingdone", place);
+      delete strip.dataset.pop;
+    };
   }, [pop.key]);
   useLayoutEffect(() => {
     if (mine && !held && !ref.current?.hidden) play("etchPop");
