@@ -20,6 +20,14 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+### Dec 30, 15:22Z
+- **Merged and live:** #1940 (faster speech placing), #1937 (test clock); main 191eaead, its full run under way.
+- **Open:** #1942 Vela (targeted; director read the diff and sheets, no separate review), #1941 party seats (full), #1939 captured pieces (full run done: 2,417 passed, 6 failed, all its own: the end page's step box in other languages, two 16-letter names; one push coming, commented on the PR).
+- **Inventory** 9e3c8a71: complete in code, last local round running; body and final sha to come, then PR. Picture sent to Eric.
+- **Payment window** (`claude/stripe-new-tab`): switched from a new tab to Stripe's embedded Checkout in a window over the game; pictures at 390x844 and 1366x768 first, for Eric.
+- **signout-seat** under review; back-sweep-2, etchings-in-game, tower-party-words: authors merging main; crowd-party-lead waits for #1941.
+- **Stripe with Eric:** steps 1 to 3 done, step 4 (receipts) asked; then 5 (Tax off, description) and 6 (live webhook). Opening list: a Google Voice number in place of his before the first real sale.
+
 **Dec 30, 14:36Z.** Eric is awake; seven numbered questions out (mythic boards; rank boards 250; etchings list; the party that stays together; champion on check; gift clips; the three guard tests = `claude/test-retries-guards` 69f5abbc). Act on each by number; don't repeat them.
 - **New from him:** the locker becomes **Inventory** everywhere, with a row under "Shop & crates" in the left menu (`claude/inventory`, brief inventory.md, session_01JuCWRsZLs98qcVkFCySL4S). **Stargazer:** new name (offered Nova, Lyra, Eclipse, Stella), hair over the left eye, sleek star armor in place of the dress (`claude/stargazer-look`, brief stargazer-look.md, session_01JuCWRsYvp71ncg1HMro2wD; step 1 = three outfits for him to pick).
 - **Merged and live:** #1927, #1935, #1936, #1925 (main 97fc64373; its main run being watched). Main c5606d79 green, 2,408.
