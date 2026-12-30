@@ -13,13 +13,17 @@ passes about 400 lines, move everything older than a week to the top of the arch
   once its XP is counted (`briefs/knocked-out-guard.patch.md`); (3) "chat off" (`briefs/chat-off-hold.patch.md`).
 - **Main's runs:** 9484bd02: 2,309 passed, 0 failed, 0 retries. 899f9922: 2,308 passed, 0 failed, 0 retries. b73f7fa8: 2,307 passed, 1 retry = (2) above.
 - **Open PRs:** #1846 opening day (draft, never merged without Eric's go that day); #1679 wide columns (parked, Eric said no).
-- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. Sizes proof session_01JuCWRsqB7giXoVxEkmpWap waits for Eric's yes. Two slots free. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
+- **Helpers:** lettering session_01JuCWRrWWC9BFZauxun14qF done. **Screen fitting: Eric said YES (Dec 30, ~01:40Z).** Building: session_01JuCWRvhCES6zHsthTgyUCq, `claude/fit-screens`, `briefs/fit-screens-build.md` (full lane: a fresh reviewer after it). Proof's helper done. One slot free. Watch: languages-guard's Weekly Cup page can be measured before the account's answer
   (home's chat box "turn on chat" missing in one language): its ready check needs that wait; the file is a guard, so the fix needs Eric's OK if it ever fails in CI.
 - **Walking Eric through the opening setup, ONE step per message** (`notes/ERIC-SETUP.md`, end). Done: public pages, Stripe activated. Now: Stripe's public details.
 - **Limit: two helpers at once** (Eric, Dec 25), reviewers included; Opus 5.6 at high.
 - **To do after these:** raids' "cut" pop-up if Eric likes the 50 v 50 one; Bramble opened to players when Eric says.
 
 ## Newest first
+
+- **Dec 30 ~01:47Z. Screen fitting, calls made:** computer windows only (tablets and phones are scaled already); ordinary windows stay as today; the test build
+  frames nothing unless a test asks. Watch the small windows (1280x720, 1280x600): text may shrink; the helper stops and shows me if it reads worse. Later: move the
+  e2e computer project off 1280x800 (a layout players won't see once this is live; its guard specs need Eric's OK).
 
 - **Dec 29 ~18:25Z. Where screen fitting would start** (measured, not built; Eric asked, no answer yet): a computer window stays as today at width 1315 to 1920, height 661 to 1080,
   shape 1.5 to 2.3; or width 900 to 1023, height 640 to 860. Anything else is fitted. 1366x650 misses by 11 px (Settings runs off the side menu in a battle, today too): in the real
