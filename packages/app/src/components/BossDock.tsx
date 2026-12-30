@@ -972,7 +972,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
             {/* (Eric's layout, Dec 9: the icon and the name side by side, centered as one, the note centered under them.) */}
             <span class="gk-command-label">
               {/* (Each item's own icon, the shop's (Dec 7).) */}
-              {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} glow={false} class="gk-item-icon" />}
+              {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} class="gk-item-icon" />}
               <span class="gk-command-name">{it.label}</span>
             </span>
             <span class="gk-command-note">{it.note}</span>
