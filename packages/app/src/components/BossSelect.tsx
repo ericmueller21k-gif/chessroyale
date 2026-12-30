@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { newVisit } from "../characters/said.ts";
 import { BOSS_DIFFICULTY, SOLO_PARTY, botLook, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
 import { limitedGuest } from "../account.ts";
-import { isAdmin } from "../boss-brain.ts";
+import { adminTools } from "../admin-tools.ts";
 import { DressedPawn } from "./FrontDoor.tsx";
 import { rowSizes, SAY_AT, SAY_AT_DEFAULT, SELECT_SOUND, SELECT_TINT, selectLine, STAGE_MIN_SW, STAGE_RISE, STAGE_TILE_MIN, TILE_GAP, TILE_RATIO, TILES_PER_ROW } from "../characters/boss-select.ts";
 import { isPaused, useServerStatus } from "../status.ts";
@@ -54,7 +54,7 @@ const lastLine = new Map<string, string>();
  * meets the bosses in the game for admins first (BOSS_ADMIN_FIRST: Timber, until Eric says go), each a tile like any other;
  * nobody else sees them.
  */
-export function selectBosses(admin = isAdmin()): { bosses: BossDef[]; hidden: BossDef[]; unlock: BossDef[] } {
+export function selectBosses(admin = adminTools()): { bosses: BossDef[]; hidden: BossDef[]; unlock: BossDef[] } {
   const on = (b: BossDef) => !isPaused(`boss:${b.id}`);
   // (And the bosses unlocked by a win, the Stranger (Eric, Nov 27): a card each after the others, darkened and locked until won.)
   return { bosses: menuBosses({ admin, raid: true }).filter(on), hidden: hiddenBosses().filter(on), unlock: unlockBosses(undefined, unlockTest(), admin).filter(on) };
