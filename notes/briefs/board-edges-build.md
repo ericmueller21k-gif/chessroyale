@@ -16,6 +16,15 @@ This is new: the pictures show the board at its old size there, with everything 
 breaks two things at 360 x 640: the God King's longer lines no longer fit beside your row in a raid, and some of his tips don't show in the
 Hidden Boss's room. With the smaller board the raid check passes at that size and one tip is left to fix (step 7).
 
+**The two options are drawn in `edges-smallest-phone-choice.png`** (his speech bubbles are hidden in all six pictures). Squads follows whichever he picks.
+
+- **A, the board at 289 px, the pieces under it.** No row is lost: the moves list keeps 5 and the raid's scoreboard 3. The boss's bar, the lists and the
+  status box are about 20 px narrower, so long names are cut sooner ("Little Snow…", "Hedgehog …"). Keeping the bar at today's width would save the boss's name.
+- **B, the board stays at 310 px, the pieces beside the words, no box.** No row is lost there either, and no name is cut. The status line pays: with "Your move. 16/46 picked
+  0:55" whole, 27 px is left for both sides' pieces together, which is one or two pieces. All 15 on each side need 164 px at the smallest size
+  (16 px), so the words go and only the clock stays. Alone, "Your move." and an 11:49 clock leave 93 px, about three kinds a side. A language with longer words
+  has less. B was drawn, not built, so his lines beside your row should hold as today but weren't run.
+
 `docs/rules/eric.md` has no rule on the board's size that I could find.
 
 ## The numbers
@@ -74,8 +83,8 @@ Two boards stay at 280 px at 390 x 844. A lone pawn sits 8.5 to 9 px away, becau
      | Pairs, 768 x 1024 | 113.5 px | 4.5 px | about 23 px (694 to 671) |
      | Relay, 768 x 1024 | 158.5 px | 49.5 px | nothing |
 
-     That is the least for the panel after a round. Relay at 360 x 640 then shows about 5 of its 8 turn-order rows, 6 today. Giving up the
-     whole 21 px keeps 6 and is what I'd build.
+     That is the least for the panel after a round. Relay at 360 x 640 then shows about 5 of its 8 turn-order rows, 6 today, so the Relay board gives
+     up the whole 21 px and keeps 6 (the director, Dec 30).
    - The Hidden Boss's bar stays wider than his four boards.
 8. **Three PRs:** (1) the shared rule, the 50 v 50 and boss fights; (2) Squads, two boards, the Hidden Boss's four boards; (3) Auto Chess, puzzles, replays,
    watched games.
@@ -104,8 +113,8 @@ no real pieces, no removed boxes, and no changes to two boards, Auto Chess, puzz
 
 `board-layout.spec.ts` isn't named in `docs/rules/eric.md`. `desktop-board.spec.ts`'s column rule is.
 
-**The turn order needs a call from you.** Its test quotes Eric ("most phones we can squeeze in 6 or 7"), at sizes that aren't key sizes. I'd keep the test as it is
-and let the Relay board give up the line's height there too, about 21 px (272 to 251 at 390 x 664). Lowering the row counts would need Eric's OK.
+**The turn order's test stays as it is** (the director, Dec 30). It quotes Eric ("most phones we can squeeze in 6 or 7"), so the Relay board gives up the line's
+height, about 21 px (272 to 251 at 390 x 664, 248 to 227 at 360 x 640).
 
 **Not explained:** on the throwaway build the Hidden Boss's room on a computer failed once at its last line, a database read for who fought
 (`hidden-boss-room.spec.ts:433`), and the test with two players who never arrive timed out once on a disabled Challenge button (`:436`). Both passed
