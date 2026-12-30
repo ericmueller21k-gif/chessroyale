@@ -129,10 +129,22 @@
         }
         if (shell.querySelector(".fd-splash")) host();
         var fill = bar.firstChild.firstChild, line = bar.childNodes[1], at = 0.1, stall = 0;
-        bar.lastChild.onclick = function () { location.reload(); };
+        // (In the frame of a window that isn't a real size, fit/page.ts, the whole page loads again.)
+        var page = window.frameElement && window.frameElement.id === "fit" ? parent : window;
+        // The page round it: its frame never got here (a blocker, say), so Try again opens the game without one (fit/page.ts NO_FIT_KEY).
+        bar.lastChild.onclick = function () {
+          try { if (document.getElementById("fit")) sessionStorage.setItem("hunchess.noFit", "1"); } catch (e) {}
+          page.location.reload();
+        };
+        // (In the frame: this bar shows, so the page's own, under it, goes.)
+        function alone() {
+          var under = page !== window && page.document.getElementById("shell");
+          if (under) under.remove();
+        }
         function fail(text) {
           if (!shell.isConnected) return;
           host();
+          alone();
           line.textContent = text;
           bar.className = "hc-load on failed";
         }
@@ -144,6 +156,7 @@
         setTimeout(function () {
           if (!shell.isConnected || bar.className !== "hc-load") return;
           host();
+          alone();
           bar.className = "hc-load on";
         }, Math.max(0, AFTER - performance.now()));
         // Then the page loads again by itself, once (Dec 24: for some seconds after a deploy the script's name can be answered with this
@@ -155,7 +168,7 @@
               var KEY = "brc.staleReloadAt";
               if (!res.ok || !shell.isConnected || Date.now() - Number(sessionStorage.getItem(KEY)) < 60000) return;
               sessionStorage.setItem(KEY, Date.now());
-              location.reload();
+              page.location.reload();
             }).catch(function () {});
           }, AGAIN);
         };

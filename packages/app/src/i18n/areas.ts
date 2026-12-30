@@ -40,6 +40,7 @@ interface Files {
   dungeon: typeof import("./dungeon/en.json");
   colosseum: typeof import("./colosseum/en.json");
   claw: typeof import("./claw/en.json");
+  soundtrack: typeof import("./soundtrack/en.json");
   server: typeof import("./server/en.json");
 }
 export type Area = keyof Files;

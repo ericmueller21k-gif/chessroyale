@@ -1,3 +1,4 @@
+import { pageLocation } from "./fit/page.ts";
 import { useEffect, useState } from "preact/hooks";
 
 /**
@@ -49,5 +50,5 @@ export function useSiteSignedOut(): boolean {
  * at all (offline), so a reload is all it takes.
  */
 export function signInToSite(): void {
-  location.reload();
+  pageLocation().reload();
 }

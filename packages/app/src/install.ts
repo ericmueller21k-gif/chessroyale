@@ -1,6 +1,7 @@
 /** Install ("Add to Home Screen") support and service worker registration. */
 
 import { APP_WINDOW } from "@chessroyale/core";
+import { pageWindow } from "./fit/page.ts";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -31,12 +32,16 @@ export function whenNoWorker(fn: () => void): () => void {
 
 /** Call before rendering: Chrome fires beforeinstallprompt early. */
 export function setUpInstall() {
-  window.addEventListener("beforeinstallprompt", (e) => {
+  // (The page's own window hears it: in a frame, the one that holds it, which may have heard it already. fit/open.ts.)
+  const page = pageWindow() as Window & { hcInstall?: Event };
+  const offered = (e: Event) => {
     e.preventDefault();
     deferred = e as BeforeInstallPromptEvent;
     listeners.forEach((l) => l());
-  });
-  window.addEventListener("appinstalled", () => {
+  };
+  if (page.hcInstall) offered(page.hcInstall);
+  page.addEventListener("beforeinstallprompt", offered);
+  page.addEventListener("appinstalled", () => {
     deferred = null;
     listeners.forEach((l) => l());
   });

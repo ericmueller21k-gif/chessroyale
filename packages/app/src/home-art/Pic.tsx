@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { renderFrame, type Character } from "../characters/sprite.ts";
 import { sceneLayout } from "./layout.ts";
+import { artRatio } from "../fit/page.ts";
 
 /**
  * The home's pixel-art pictures (Chess Town's scene and crest, Boss Battle's and Auto chess's cards; the drawings are
@@ -73,13 +74,15 @@ function play(ch: Character, draw: (frame: HTMLCanvasElement) => void) {
 }
 
 /** Device pixels per art pixel for a picture drawn at `scale` CSS pixels per art pixel (a whole number, at least 1). */
-const wholePixels = (scale: number) => Math.max(1, Math.floor(scale * (window.devicePixelRatio || 1)));
+const wholePixels = (scale: number) => Math.max(1, Math.floor(scale * artRatio()));
 
 /** A picture at `scale` CSS pixels per art pixel (its own size: `ch.w` × `ch.h` times the scale, less on a fractional screen). */
 export function Pic({ ch, scale = 1, class: cls }: { ch: Character; scale?: number; class?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const dpr = window.devicePixelRatio || 1;
-  const d = wholePixels(scale);
+  const size = wholePixels(scale) / artRatio();
+  // (In a fitted window (fit/) the size isn't whole on the screen: drawn at the next whole one and shrunk smoothly.)
+  const shownAt = size * (window.devicePixelRatio || 1);
+  const d = Math.ceil(shownAt - 0.01);
   useEffect(() => {
     const cv = ref.current!;
     const g = cv.getContext("2d")!;
@@ -95,7 +98,7 @@ export function Pic({ ch, scale = 1, class: cls }: { ch: Character; scale?: numb
       class={cls}
       width={ch.w * d}
       height={ch.h * d}
-      style={{ width: `${(ch.w * d) / dpr}px`, height: `${(ch.h * d) / dpr}px`, imageRendering: "pixelated", display: "block" }}
+      style={{ width: `${ch.w * size}px`, height: `${ch.h * size}px`, imageRendering: d - shownAt < 0.01 ? "pixelated" : "auto", display: "block" }}
       aria-hidden="true"
     />
   );

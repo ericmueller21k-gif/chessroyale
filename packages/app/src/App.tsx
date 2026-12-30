@@ -178,6 +178,7 @@ const pageLoading = (
   </div>
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
+const SoundtrackScreen = lazyGroup(() => import("./screens/Soundtrack.tsx"), ["soundtrack"]).screen("SoundtrackScreen", pageLoading);
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "duel", "match"]).screen("AutoChessScreen", <GameWait code={autoChessCode()} else={pageLoading} />);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
@@ -650,6 +651,8 @@ export function App() {
   const [showFriends, setShowFriends] = useState(() => location.pathname === "/friends");
   /** The season ladder (/ladder: screens/Ladder.tsx; Eric, Nov 25). */
   const [showLadder, setShowLadder] = useState(() => location.pathname === "/ladder");
+  /** The game's songs (/soundtrack: screens/Soundtrack.tsx; Eric, Dec 30). By its address, and Settings' row. */
+  const [showSoundtrack, setShowSoundtrack] = useState(() => location.pathname === "/soundtrack");
   /** The Weekly Cup's pages (docs/areas/events.md): an event's (/events/ID; /events opens the live or next one) or Past winners (/events/past). */
   const [eventView, setEventView] = useState<{ id: string | null } | { past: true } | null>(() => {
     const m = location.pathname.match(/^\/events(?:\/(past|wc-\d{4}-\d{2}-\d{2}))?\/?$/);
@@ -914,7 +917,7 @@ export function App() {
     setRaidOpen(false);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
   }, [trialOver]);
-  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || !!eventView);
+  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || showSoundtrack || !!eventView);
   useEffect(() => {
     if (!guestOut) return;
     setShowShop(false);
@@ -923,6 +926,7 @@ export function App() {
     setShowAutoChess(false);
     setShowFriends(false);
     setShowLadder(false);
+    setShowSoundtrack(false);
     setEventView(null);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
     openSignUp();
@@ -1491,6 +1495,8 @@ export function App() {
       ? { page: "events", event: eventView }
       : showLadder
       ? { page: "ladder" }
+      : showSoundtrack
+      ? { page: "soundtrack" }
       : showFriends
       ? { page: "friends" }
       : showShop
@@ -1520,6 +1526,7 @@ export function App() {
     setShowSettings(v.page === "settings");
     setEventView(v.page === "events" ? v.event : null);
     setShowLadder(v.page === "ladder");
+    setShowSoundtrack(v.page === "soundtrack");
     setShowFriends(v.page === "friends");
     setShowShop(v.page === "shop" ? (v.tab ?? "shop") : false);
     setRaidOpen(v.page === "boss");
@@ -3002,6 +3009,7 @@ export function App() {
     setShowShop(false);
     setShowFriends(false);
     setShowLadder(false);
+    setShowSoundtrack(false);
     setEventView(null);
     // (Auto chess, the Colosseum and a game watched are left too: audit pass 3, item 31, a Weekly Cup game pulled you out of one, and
     // Back to the event or Home then landed back in it, a watched game's socket still open.)
@@ -3912,6 +3920,10 @@ export function App() {
         <SettingsScreen
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
+          onSoundtrack={() => {
+            setShowSettings(false);
+            setShowSoundtrack(true);
+          }}
         />
       </FrontFrame>
     );
@@ -3957,6 +3969,13 @@ export function App() {
         ) : (
           <EventLoading onBack={() => pageBack(nav.home)} />
         )}
+      </FrontFrame>
+    );
+  }
+  if (!match && showSoundtrack) {
+    return (
+      <FrontFrame nav={nav}>
+        <SoundtrackScreen onBack={() => pageBack(() => setShowSoundtrack(false))} />
       </FrontFrame>
     );
   }

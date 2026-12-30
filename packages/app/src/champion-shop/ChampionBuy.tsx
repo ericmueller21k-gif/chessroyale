@@ -4,6 +4,7 @@
  * gives way to it. Refused, or no answer: its line says so, and Buy asks about the same buy.
  * A price that changed since the page was opened: nothing charged, and the window has the new one (account.ts priceNow).
  */
+import { pageLocation } from "../fit/page.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PAYMENTS, type ChampionCopy } from "@chessroyale/core";
 import { championsOwned, priceNow } from "../account.ts";
@@ -81,7 +82,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
       <BuyOdds {...championFacts(championsOwned(), championRoll(), price, PAYMENTS.live || coinSalesAsked())} />
       <span class="shop-pop-note">{t("champions.noReturns")}</span>
       <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" autoFocus={!short} disabled={!!busy || short} onClick={() => (reload ? location.reload() : void buy())}>
+        <button type="button" class="ff-button small" autoFocus={!short} disabled={!!busy || short} onClick={() => (reload ? pageLocation().reload() : void buy())}>
           <Go />
           <Fit k={reload ? "notices.reload" : "shop.buy"} />
         </button>
