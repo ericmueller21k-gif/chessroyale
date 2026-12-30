@@ -6,10 +6,10 @@
  *   - **The pop** (`EtchPopTag`): the first time in a game that a move adds to a worn etching, a small tag in that player's strip, just before
  *     their clock (or a computer's line before it), seen by both players: its mark, its name and its count now, e.g. "ROOKS TAKEN 1,236".
  *     After that it's quiet until its count passes a round number (core `roundPassed`): the same tag in gold. It fades in, holds and fades out
- *     (TRACKERS.popMs), never moves anything, and never covers the board, the name or a clock: where there's no room for the words, it shows
+ *     (TRACKERS.popMs), never moves anything, and never covers the board, a clock or a word: where there's no room for its words, it shows
  *     the mark and the count. Pops that come together show one after another. A soft sound for your own.
  *   - **The tap view** (`EtchTapCard`): a tap on a player's pawn in their strip opens a small card with each worn item that has etchings, and
- *     each one's count now. A tap anywhere closes it, and that tap does nothing else.
+ *     each one's count now. Any tap closes it, and still counts where it lands (a piece on the board, a button); so do a move and your turn.
  *   - **The count** is the server's total as the game began (sent with the players' looks, `WornEtching`) plus what this game's moves have
  *     added, read on the device with core's counting (`etchPops`). The server's write at the game's end stays the truth.
  */
@@ -101,13 +101,14 @@ let held = false;
 export const holdPops = () => void (held = true);
 
 /** The gap the pop keeps from what's beside it (px). */
-const GAP = 6;
+const GAP = 4;
 
 /**
  * A pop in a player's strip (`.dv-strip`, its parent): it sits just before what follows the name (the clock, or a computer's line before
- * it). Where the strip's free room (between the rank and that) is too narrow, it reaches over the rank pill, as Eric's approved mockup
- * has it (Dec 16: "over the rank pill"), never over the name or the clock; too narrow even then for the words, it shows the mark and the
- * count only (`.short`). Taps go through it. It fades in, holds and fades out (TRACKERS.popMs), then calls `onDone`.
+ * it), in the strip's free room, and never over a word (Dec 30; it reached over the rank before). Too narrow for its words, it shows the mark
+ * and the count only (`.short`). Too narrow for that too (a phone with a long name), the rank's words fade out while it shows, then its
+ * emblem and the flag too (`data-pop` on the strip; nothing moves, and a tap there still opens Ranks). Beside a name that fills the strip it isn't
+ * drawn. Taps go through it. It fades in, holds and fades out (TRACKERS.popMs), then calls `onDone`.
  */
 export const EtchPopTag = worded(PopTag, ["scoresheets"], null);
 /** The words before a pop's count, in capitals (core's EtchPop `words`): the etching's name, and for a Transcendent which of its counts. */
@@ -119,9 +120,6 @@ export function popWords(pop: Pick<EtchPop, "etching" | "tier" | "words">): stri
 function PopTag({ pop, mine, onDone }: { pop: ShownPop; /** Yours: a soft sound with it (none for the other player's). */ mine: boolean; onDone: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    if (mine && !held) play("etchPop");
-  }, [pop.key]);
-  useLayoutEffect(() => {
     const el = ref.current;
     const strip = el?.parentElement;
     const who = strip?.querySelector<HTMLElement>(".dv-strip-who");
@@ -131,15 +129,20 @@ function PopTag({ pop, mine, onDone }: { pop: ShownPop; /** Yours: a soft sound 
     while (next && (next === el || next.classList.contains("ss-ping"))) next = next.nextElementSibling as HTMLElement | null;
     const box = strip.getBoundingClientRect();
     const end = (next ? next.getBoundingClientRect().left : box.right) - GAP;
-    const kids = [...who.children] as HTMLElement[];
-    const rank = kids.findIndex((k) => k.matches(".dv-rank-btn, .dv-rank"));
-    const right = (list: HTMLElement[]) => Math.max(who.getBoundingClientRect().left, ...list.map((k) => k.getBoundingClientRect().right));
-    // (The room past everything in the name's block, and the room past the name and its flag: over the rank.)
-    const free = end - right(kids) - GAP;
-    const overRank = end - right(rank < 0 ? kids : kids.slice(0, rank)) - GAP;
+    const seen = [...who.querySelectorAll<HTMLElement>(":scope > :not(.dv-rank-btn), .dv-strip-emblem, .dv-rank")];
+    const room = (without: string) => end - Math.max(who.getBoundingClientRect().left, ...seen.filter((k) => !without || !k.matches(without)).map((k) => k.getBoundingClientRect().right)) - GAP;
     el.style.right = `${Math.round(box.right - end)}px`;
     el.classList.remove("short");
-    if (el.offsetWidth > Math.max(free, overRank)) el.classList.add("short");
+    if (el.offsetWidth <= room("")) return;
+    el.classList.add("short");
+    if (el.offsetWidth <= room("")) return;
+    strip.dataset.pop = el.offsetWidth <= room(".dv-rank") ? "word" : "rank";
+    el.hidden = el.offsetWidth > room(".dv-rank, .dv-strip-emblem, .dv-flag");
+    if (el.hidden) delete strip.dataset.pop;
+    return () => void delete strip.dataset.pop;
+  }, [pop.key]);
+  useLayoutEffect(() => {
+    if (mine && !held && !ref.current?.hidden) play("etchPop");
   }, [pop.key]);
   useEffect(() => {
     if (held) return;
@@ -164,22 +167,28 @@ const ROOMY_ROWS = 6;
 
 /**
  * A player's pawn's card: each worn item that has etchings (its art and name) with each one and its count now. Placed by their strip
- * (`from`: the strip's box), under it at the top of the board, over it at the foot, and always whole in the window. A tap anywhere closes
- * it (and does nothing else).
+ * (`from`: the strip's box), under it at the top of the board, over it at the foot, and always whole in the window. Any tap closes
+ * it and still counts where it lands (one on the card itself only closes it: what's under it can't be seen); so does `at` changing (a
+ * move, your turn starting, the game's end). The pawn's own tap closes it too (`onPawn` in Duel.tsx).
  */
 export const EtchTapCard = worded(TapCard, ["scoresheets"], "over");
-function TapCard({ name, look, list, from, onClose }: { name: string; look: ItemLook | null; list: ReturnType<DuelEtchings["now"]>; from: DOMRect; onClose: () => void }) {
+function TapCard({ name, look, list, from, at, onClose }: { at: string; name: string; look: ItemLook | null; list: ReturnType<DuelEtchings["now"]>; from: DOMRect; onClose: () => void }) {
   // (Its listeners in a layout effect, there as soon as it is: .claude/LESSONS.md, "Escapes lost as a pop-up opened".)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const gone = () => onClose();
+    const tap = (e: PointerEvent) => !(e.target as Element | null)?.closest?.(".ss-tap, .ss-pawn-btn") && onClose();
+    addEventListener("pointerdown", tap, true);
     addEventListener("keydown", key);
     addEventListener("resize", gone);
     return () => {
+      removeEventListener("pointerdown", tap, true);
       removeEventListener("keydown", key);
       removeEventListener("resize", gone);
     };
   }, []);
+  const opened = useRef(at);
+  useEffect(() => void (at !== opened.current && onClose()), [at]);
   // (Placed from the back's own box, which covers the page: the app moves the page's body on some screens, a tablet across, and the back
   // moves with it.)
   const back = useRef<HTMLDivElement>(null);
@@ -196,8 +205,8 @@ function TapCard({ name, look, list, from, onClose }: { name: string; look: Item
     c.style.top = `${Math.round(Math.max(8, Math.min(top, b.height - 8 - h)))}px`;
   }, []);
   return createPortal(
-    <div ref={back} class="ss-tap-back" onClick={onClose} data-testid="etch-tap-back">
-      <div ref={card} class={`ss-tap${list.length > ROOMY_ROWS ? " ss-tap-full" : ""}`} role="dialog" aria-label={t("scoresheets.of", { name })} data-testid="etch-tap">
+    <div ref={back} class="ss-tap-back">
+      <div ref={card} onClick={onClose} class={`ss-tap${list.length > ROOMY_ROWS ? " ss-tap-full" : ""}`} role="dialog" aria-label={t("scoresheets.of", { name })} data-testid="etch-tap">
         {ITEM_SLOTS.filter((slot) => list.some((e) => e.slot === slot)).map((slot) => {
           const it = look?.[slot];
           return (

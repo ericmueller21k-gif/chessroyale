@@ -237,7 +237,7 @@ test("an etching's name is whole (Dec 24) in the end page's window and on an ite
     }
 });
 
-test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; Focus mode hides the pops; a tap on their pawn shows every etching", { tag: "@phone-only" }, async ({ browser }) => {
+test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by its player's clock for both players, then only as it passes a round number; Focus mode hides the pops; a tap on their pawn shows every etching, and a tap on the board or a move closes it", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   // Ann (an admin: scoresheets are off for others until launch) wears a crown with its crate's Pieces taken, 98 so far, and a
   // forged Pawns taken, 7. Bo wears none.
@@ -301,16 +301,24 @@ test("a 1 v 1 (part 3, Dec 17; Dec 30): each etching, forged too, pops once by i
   expect(await onAnn.seen()).toEqual({ pop: true, again: false });
   expect(await onBo.seen()).toEqual({ pop: false });
 
-  // Bo taps Ann's pawn: her crown and both its etchings with their counts now (as Black she took a second pawn); a tap anywhere closes it, and moves nothing.
+  // Bo taps Ann's pawn: her crown and both its etchings with their counts now (as Black she took a second pawn).
   await annStrip(bo).getByTestId("etch-pawn").click();
   const card = bo.getByTestId("etch-tap");
   await expect(card).toContainText("Fire & Ice Crown");
   await expect(card.getByTestId("etch-row")).toHaveText([/Pieces taken\s*100$/, annWhite ? /Pawns taken\s*8$/ : /Pawns taken\s*9$/]);
-  const fen = await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen);
-  const box = (await bo.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
-  await bo.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // Any tap closes it, and the same tap still counts (Dec 30; it did nothing else before): Bo's move by two taps with the card open is played.
+  // Open again (its own pawn's tap opens and closes it), Ann's move closes it.
+  await play(bo, annWhite ? "a6a5" : "h2h3", annWhite ? 8 : 7);
   await expect(card).toHaveCount(0);
-  expect(await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen)).toBe(fen);
+  const pawn = annStrip(bo).getByTestId("etch-pawn");
+  await pawn.click();
+  await expect(card).toBeVisible();
+  await pawn.click();
+  await expect(card).toHaveCount(0);
+  await pawn.click();
+  await expect(card).toBeVisible();
+  await play(ann, annWhite ? "h2h3" : "h7h6", annWhite ? 9 : 8);
+  await expect(card).toHaveCount(0);
   // (Bo wears none: his pawn is a picture, as before.)
   await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
 
@@ -365,9 +373,30 @@ test("every slot full of etchings (Dec 30): the tapped pawn's card is whole on t
   await expect(card.getByTestId("etch-row")).toHaveCount(16);
   const m = await card.evaluate((c) => {
     const r = c.getBoundingClientRect();
-    return { in: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, scroll: c.scrollHeight - c.clientHeight, cut: [...c.querySelectorAll<HTMLElement>(".ss-row-name, .ss-grand-counts")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) };
+    return { in: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, scroll: c.scrollHeight - c.clientHeight, cut: [...c.querySelectorAll<HTMLElement>(".ss-row-name, .ss-grand-counts")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent), small: [...c.querySelectorAll(".ss-grand-counts *, .ss-row-name, .ss-row-count, strong")].filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11).length };
   });
-  expect(m).toEqual({ in: true, scroll: 0, cut: [] });
+  expect(m).toEqual({ in: true, scroll: 0, cut: [], small: 0 });
+});
+
+test("a pop never covers a word (Dec 30): too long for the strip's free room, it's the mark and the count, and the rank's words make way for it", async ({ page }) => {
+  for (const [width, height] of test.info().project.name === "desktop" ? [[900, 700], [1366, 768]] : [[360, 640], [390, 844]]) {
+    await page.setViewportSize({ width: width!, height: height! });
+    await page.goto("/?scene=duel-etch-pop");
+    await expect(page.getByTestId("etch-pop")).toHaveCount(2, { timeout: 20_000 });
+    for (const pop of await page.getByTestId("etch-pop").all()) await expect(pop).toBeVisible();
+    // (The words that show in each strip, by their own boxes, a faded one left out; asked again until the fade is done.)
+    const covered = () =>
+      page.locator(".dv-strip").evaluateAll((strips) =>
+        strips.flatMap((s) => {
+          const at = s.querySelector(".ss-ping")!.getBoundingClientRect();
+          return [...s.querySelectorAll<HTMLElement>(".dv-name, .dv-rank, .dv-clock, .dv-status")]
+            .filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0")
+            .filter((e) => ((r) => r.left < at.right && r.right > at.left)(e.getBoundingClientRect()))
+            .map((e) => e.textContent);
+        }),
+      );
+    await expect.poll(covered, { message: `at ${width} × ${height}` }).toEqual([]);
+  }
 });
 
 test("the end page names a round number reached, on one line of the same height, whole on the smallest phone (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {

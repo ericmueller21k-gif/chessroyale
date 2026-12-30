@@ -329,9 +329,9 @@
 .dv-strip {
   position: relative;
 }
-/* The pop: a slip of scoresheet paper edged in its tier's color, before the clock (over the rank pill where the room is short, never over the
-   name or the clock). It fades in (the menus' fade, mm-fade), holds and fades out by itself; taps pass through it. Too narrow for the words,
-   `.short` shows the mark and the count. */
+/* The pop: a slip of scoresheet paper edged in its tier's color, before the clock, never over a word (Dec 30). It fades in (the menus' fade,
+   mm-fade), holds and fades out by itself; taps pass through it. Too narrow for the words, `.short` shows the mark and the count; too narrow
+   for that too, the strip's rank fades out meanwhile (`data-pop`), its words first, in place. */
 .ss-ping {
   position: absolute;
   top: 50%;
@@ -356,6 +356,16 @@
     mm-fade 220ms ease-out,
     ss-ping-out 400ms ease-in calc(var(--pop-ms) - 400ms) forwards;
 }
+.ss-ping[hidden] {
+  display: none;
+}
+.dv-strip :is(.dv-rank, .dv-strip-emblem, .dv-flag) {
+  transition: opacity 200ms;
+}
+.dv-strip[data-pop] .dv-rank,
+.dv-strip[data-pop="rank"] :is(.dv-strip-emblem, .dv-flag) {
+  opacity: 0;
+}
 @keyframes ss-ping-out {
   to {
     opacity: 0;
@@ -371,8 +381,8 @@
   display: none;
 }
 .ss-ping.short {
-  gap: 3px;
-  padding: 2px 5px 2px 4px;
+  gap: 2px;
+  padding: 2px 3px;
 }
 /* A round number passed: the same tag, in gold with a light passing over it once. */
 .ss-ping.ss-round {
@@ -412,13 +422,15 @@
   position: absolute;
   inset: -5px;
 }
-/* The card: over everything, from the player's strip; a tap anywhere (the back) closes it. */
+/* The card: over everything, from the player's strip; any tap closes it, and one beside it still lands on the board (the back takes none). */
 .ss-tap-back {
   position: fixed;
   inset: 0;
   z-index: 60;
+  pointer-events: none;
 }
 .ss-tap {
+  pointer-events: auto;
   position: absolute;
   display: grid;
   gap: 8px;
@@ -481,7 +493,7 @@
 .ss-tap-full .ss-grand-counts {
   gap: 4px;
   flex-wrap: nowrap;
-  font-size: 10px;
+  padding-left: 0;
 }
 .ss-tap-full .ss-row-count {
   font-size: 12px;

@@ -543,9 +543,9 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer, arr
   const [tap, setTap] = useState<{ c: Color; from: DOMRect } | null>(null);
   const stripEtch = (c: Color): StripEtch => {
     const pop = etch.pop[c];
-    return { pop: pop && <EtchPopTag key={pop.key} pop={pop} mine={c === you} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
+    return { pop: pop && <EtchPopTag key={pop.key} pop={pop} mine={c === you} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap((t) => (t?.c === c ? null : { c, from })) } : {}) };
   };
-  const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} onClose={() => setTap(null)} />;
+  const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} at={`${snap.phase} ${snap.moves.length} ${over}`} onClose={() => setTap(null)} />;
   const exit = duelExit(session);
   // The test ladder (an admin's own, server test-ladder.ts): Win and Lose in the match menu, beside Resign, greyed until both first moves
   // are made. Win: the bot resigns; Lose: you resign, with no leave fee.
