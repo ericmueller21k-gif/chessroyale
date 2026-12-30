@@ -25,6 +25,7 @@ import { ON_SHOW, onShow } from "./odds.ts";
 import { OddsPop } from "./OddsPop.tsx";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned, priceNow } from "../account.ts";
+import { adminTools } from "../admin-tools.ts";
 import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
 import { ChampionBuyPop } from "../champion-shop/ChampionBuy.tsx";
 import { ChampionGot } from "../champion-shop/ChampionGot.tsx";
@@ -49,7 +50,7 @@ const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
   const { profile } = useAccount();
-  const shown = onShow(championsOwned(), !!profile?.admin).join();
+  const shown = onShow(championsOwned(), adminTools()).join();
   // (One whose drawing fails is left out of the display: a champion never breaks a page.)
   const ids = useMemo(
     () =>

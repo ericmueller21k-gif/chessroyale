@@ -12,6 +12,7 @@ import { Fit, useFitLines } from "../components/Fit.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import type { VoteFrameProps } from "../components/VoteFrame.tsx";
 import { clockAt, controlShown, linkShown, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
+import { seeingAsPlayer } from "../admin-tools.ts";
 import { duelExit, yourRankShown } from "../ranked.ts";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
@@ -292,7 +293,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   const exit = duelExit(session);
   // The test ladder (an admin's own, server test-ladder.ts): Win and Lose in the match menu, beside Resign, greyed until both first moves
   // are made. Win: the bot resigns; Lose: you resign, with no leave fee.
-  const testRows = snap.testLadder === you && session.testEnd && (
+  const testRows = snap.testLadder === you && session.testEnd && !seeingAsPlayer() && (
     <>
       <ActionRow label={t("duel.testWin")} disabled={over || snap.phase !== "play" || snap.moves.length < 2} onClick={() => session.testEnd?.(true)} />
       <ActionRow label={t("duel.testLose")} disabled={over || snap.phase !== "play" || snap.moves.length < 2} onClick={() => session.testEnd?.(false)} />

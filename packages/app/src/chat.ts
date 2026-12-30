@@ -84,6 +84,8 @@ export function typeLockNow(): "quick" | "wait" | "off" | "guest" | null {
 export class MatchChat {
   /** The server opened chat for this match (Crowd and boss raids, once the match has begun). */
   enabled = false;
+  /** Its panel is on screen before the chat has come (`open`): greyed until then. */
+  private opening = false;
   /** The packs the server knows this player owns (their buttons). */
   packs: string[] = ownedChatPacks([]);
   /** Who this player's lines go to (only Hello and Sporting lines, and emoji, can go to everyone). */
@@ -136,9 +138,17 @@ export class MatchChat {
 
   // ---------------- From the server ----------------
 
+  /** The match is on screen and its chat is on its way (a 1 v 1's): its panel shows in its place, greyed, until `onLog`. `packs`: this account's. */
+  open(packs: string[]) {
+    if (this.enabled) return;
+    this.enabled = this.opening = true;
+    this.packs = packs;
+  }
+
   /** Chat opened, or this player (re)joined: the recent lines and their packs. */
   onLog(lines: NetChatLine[], packs: string[]) {
     this.enabled = true;
+    this.opening = false;
     this.packs = packs.length ? packs : ownedChatPacks([]);
     const now = Date.now();
     const known = new Map(this.list.map((l) => [l.n, l]));
@@ -164,7 +174,7 @@ export class MatchChat {
 
   /** The server dropped a line: gray the buttons until it says (or, your chat banned, say why instead of them). */
   onRefused(say: string, reason: ChatRefusal, retryAt: number, block?: ChatBlock, message?: string) {
-    if (message && (reason === "typed" || reason === "text" || (reason === "gap" && !say))) this.setNote(fromServer(message));
+    if (message && (reason === "typed" || reason === "text" || reason === "gap")) this.setNote(fromServer(message));
     if (reason === "gap" && !say) this.typedAt = this.host.local(retryAt) - GLOBAL_CHAT.gapMs;
     if (reason === "mod") setChatBlock(block ? { ...block, until: block.until === null ? null : this.host.local(block.until) } : { until: null });
     if (reason === "gap" || reason === "burst") this.blockedUntil = Math.max(this.blockedUntil, this.host.local(retryAt));
@@ -211,7 +221,7 @@ export class MatchChat {
    * off everywhere (CHAT_TYPED), the preset lines for everyone.
    */
   typeLock(): "quick" | "wait" | "off" | "guest" | null {
-    return typeLockNow();
+    return typeLockNow() ?? (this.opening ? "wait" : null);
   }
 
   /** When a typed message can go again (local time). */
@@ -222,7 +232,7 @@ export class MatchChat {
   /** Sends what you typed (to your team, or everyone with the switch on All). False when it can't go now. */
   type(text: string, now = Date.now()): boolean {
     const t = text.trim();
-    if (!this.enabled || !t || !this.mayType() || chatOff() || this.banned(now) || now < this.typedReadyAt()) return false;
+    if (!this.enabled || this.opening || !t || !this.mayType() || chatOff() || this.banned(now) || now < this.typedReadyAt()) return false;
     const to: ChatTo = this.to === "all" && this.host.teams() ? "all" : "team";
     this.host.send({ t: "chat", say: "", text: t, to });
     this.typedAt = now;
@@ -274,7 +284,7 @@ export class MatchChat {
   /** Whether this line's button works right now (chat open, owned, the switch allows it, within the limits). */
   canSay(id: string, now = Date.now()): boolean {
     const say = chatSay(id);
-    if (!this.enabled || !say || !this.packs.includes(say.pack) || chatOff() || this.banned(now)) return false;
+    if (!this.enabled || this.opening || !say || !this.packs.includes(say.pack) || chatOff() || this.banned(now)) return false;
     if (this.to === "all" && this.host.teams() && !canSayToAll(id)) return false;
     return now >= this.blockedUntil && chatCheck(this.sent, id, now).ok;
   }

@@ -78,7 +78,10 @@ export function VoteFrame({ you, picks, voteAt, voteEndsAt, startsAt, control, f
   }, [won]);
   const mine = picks[you];
   // (The flash's three blinks from the vote's close, so a layer drawn again in the middle of it carries on, never starts again.)
-  const winDelay = `${Math.min(0, useStartDelay(voteEndsAt))}ms`;
+  // (Its start holds once the vote has closed: the times on screen can still be put right by a moment, and a new delay would retime it.)
+  const closedAt = useRef(voteEndsAt);
+  if (!closed) closedAt.current = voteEndsAt;
+  const winDelay = `${Math.min(0, useStartDelay(closedAt.current))}ms`;
   const state = !closed ? (open ? "" : " leaving") : counting ? " dv-sx dv-sx-count" : " dv-sx dv-sx-result";
 
   return (
