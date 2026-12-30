@@ -1433,7 +1433,7 @@ export interface ResultRankPart {
   guard?: Stmt;
   rp: number | null;
   waits?: boolean;
-  /** How many opponents the rank points were measured against (null: none moved), and the player's party in the lobby (null: none). */
+  /** How many opponents the rank was measured against, a placement match's too (null: it didn't move), and the player's party in the lobby (null: none). */
   opponents?: number | null;
   party?: string | null;
 }
@@ -1519,7 +1519,7 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       formsBeaten,
       part?.rp ?? null,
       part?.waits ? 1 : null,
-      part?.rp == null ? null : (part.opponents ?? null),
+      part?.opponents ?? null,
       part?.party ?? null,
       // (An account deleted mid-match gets nothing new.)
       userId,
@@ -1885,6 +1885,7 @@ interface ResultRow {
   ranked: number | null;
   held: number | null;
   rp?: number | null;
+  rp_opponents?: number | null;
 }
 
 /** The sum of a column over the rows that have it (null if none do). */
@@ -1966,7 +1967,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   if (!u) return null;
   const rows = await sql.all<ResultRow>(
     `SELECT mode, online, placement, players, team, team_won, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes,
-       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held, rp
+       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held, rp, rp_opponents
      FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC`,
     userId,
   );
@@ -2034,7 +2035,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       // (His fights' only: null on an older row of his, as on everyone else's.)
       formsBeaten: r.forms_beaten ?? null,
       playedAt: r.played_at,
-      ranked: r.ranked === null ? null : r.ranked === 1,
+      // (A 50 v 50 that moved their rank was ranked, however few people it had: the row's own flag is the older rating's, 30 of 100. Dec 30.)
+      ranked: shown(r.mode) && (r.rp_opponents ?? 0) > 0 ? true : r.ranked === null ? null : r.ranked === 1,
       rp: !banned && shown(r.mode) ? (r.rp ?? null) : null,
     })),
   };

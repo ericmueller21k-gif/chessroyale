@@ -390,6 +390,20 @@ describe("each match room's XP", () => {
     rec.humans[0]!.practice = false;
     rec.left = [{ id: "p1", name: "Ann", token: "t", how: "resigned", at: T0, result: null }];
     expect(x().facts.resigned).toBe(true);
+    // (What the room says of a cut and of how far the game got goes on to core's gameXp: Dec 30.)
+    const cut = lobbyXpGame(rec, { playerId: "p1", placement: 60, teamWon: false }, "ua", { moves: 6, ms: 6 * MIN, cutTurns: 6, pastMin: true }, "crowd", [], true, T0);
+    expect(cut.facts).toMatchObject({ moves: 6, cutTurns: 6, pastMin: true });
+  });
+
+  it("cut from a 50 v 50 at 7 of 10 turns: its XP and coins, no daily reward (that still needs 15 moves); at 2 of 5, none of them", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const paid = (await grantXp(sql, ann.id, game("lobby:CUTAA:1", {}, { ms: 6 * MIN, moves: 7, cutTurns: 10, pastMin: true })))!;
+    expect(paid).toMatchObject({ before: 0, after: 60, parts: [{ label: "6 min", xp: 60 }] });
+    expect(paid.none).toBeUndefined();
+    expect(paid.coins!.play).toBeGreaterThan(0);
+    const none = (await grantXp(sql, ann.id, game("lobby:CUTBB:1", {}, { ms: 6 * MIN, moves: 2, cutTurns: 5, pastMin: true })))!;
+    expect(none).toMatchObject({ before: 60, after: 60, none: "few", coins: { play: 0, none: "few" } });
   });
 
   it("SOLO_PAY's rooms (the director's call 1, Dec 3): a Boss Battle party, a tower party's floor, the Hidden Boss's room and a raid with one person pay as a device's game; a raid of two (one who left after move 1 too) and an honest room that lost its checker don't", async () => {

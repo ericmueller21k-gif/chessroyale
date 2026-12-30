@@ -255,6 +255,7 @@ export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
   paused: "Rewards are paused for a moment.",
   held: "No coins while your account is in review.",
   unchecked: "No coins: we couldn't check this game.",
+  few: `No coins: under ${XP.minMoves} moves.`,
   // (SOLO_PAY, Dec 3.)
   device: "Games on your device don't earn coins.",
   party: "Boss battles with friends don't earn coins.",
