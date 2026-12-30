@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { loadAccount, onAccountChange } from "../account.ts";
-import { isAdmin } from "../boss-brain.ts";
+import { adminTools } from "../admin-tools.ts";
 import { SCENES, sceneOf } from "../scenes.ts";
 import { KEY_SIZES, type KeySize } from "./key-sizes.ts";
 import { frameSize } from "./frame-size.ts";
@@ -128,7 +128,7 @@ export function openSizesPage(app: HTMLElement) {
   app.textContent = "";
   let shown = false;
   const show = () => {
-    if (shown || !isAdmin()) return;
+    if (shown || !adminTools()) return;
     shown = true;
     off();
     render(<SizesPage />, app);
