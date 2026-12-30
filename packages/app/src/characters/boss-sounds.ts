@@ -28,6 +28,7 @@ import { clawSound } from "../claw/sounds.ts";
 import { crateSound } from "../crate-open/sounds.ts";
 import { menuSound } from "../menu-sounds.ts";
 import { ticketSound } from "../tickets-sounds.ts";
+import { walrusSound } from "./walrus-sounds.ts";
 
 /**
  * The bosses' synthesized sounds by module, each name its cache's (synth.ts, soundCache): one table for the page and
@@ -71,6 +72,8 @@ const MAKERS = {
   menu: menuSound,
   // (The Battle Tower's tickets', Dec 7: a buy at the seal's counter, a pile's riffle on the result screen.)
   tickets: ticketSound,
+  // (The town shop's blacksmith's hammer, Dec 30.)
+  walrus: walrusSound,
 } as const;
 
 /** One boss sound: its module and its name there. */

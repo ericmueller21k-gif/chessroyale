@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { squareAt } from "./SquadsBlocks.tsx";
 import { COACH_MARKS, coachDone, coachDue, nextCoachMark, nextReplayMode, onReplayChange, replayMode, setReplayMode, tagText, type ReplayMode } from "../move-replay.ts";
 import { t, told, type Key } from "../i18n/index.ts";
+import { ACROSS_CLASS } from "../tablet-across.ts";
 
 /**
  * Move replay on screen (Eric, Nov 5; move-replay.ts): the replay button by the gear, its icon, the name tag over a
@@ -101,12 +102,21 @@ interface Spot {
   h: number;
 }
 
+/** The page's frame, which the marks fill: the window, or on a tablet on its side the laptop's page between its black bars (tablet-across.ts). */
+function pageFrame(): Spot {
+  const root = document.documentElement;
+  if (!root.classList.contains(ACROSS_CLASS)) return { x: 0, y: 0, w: innerWidth, h: innerHeight };
+  const b = root.getBoundingClientRect();
+  return { x: b.x, y: b.y, w: b.width, h: b.height };
+}
+
 function spotOf(sel: string): Spot | null {
   const el = document.querySelector(sel);
   if (!el) return null;
   const b = el.getBoundingClientRect();
   if (!b.width) return null;
-  return { x: b.left - 4, y: b.top - 4, w: b.width + 8, h: b.height + 8 };
+  const f = pageFrame();
+  return { x: b.left - f.x - 4, y: b.top - f.y - 4, w: b.width + 8, h: b.height + 8 };
 }
 
 /**
@@ -139,8 +149,7 @@ export function CoachMarks({ code, at = 0, paused = false }: { code: string | nu
     if (n === null) coachDone(never);
     setI(n);
   };
-  const w = innerWidth;
-  const h = innerHeight;
+  const { w, h } = pageFrame();
   // The box under the thing (or over it, low on the screen), as wide as fits; the pointer from the box to the thing.
   const boxW = Math.min(300, w - 32);
   const below = spot.y + spot.h + 150 < h;

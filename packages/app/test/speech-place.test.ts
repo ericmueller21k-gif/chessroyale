@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_DIP, BUBBLE_GAP, choosePlace, liftOver, searchOnce, type Box, type Search } from "../src/speech-place.ts";
+import { BUBBLE_DIP, BUBBLE_GAP, MATES_ROOM, TAIL_TIP, choosePlace, firstFit, liftOver, searchOnce, sizesOf, type Box, type Search } from "../src/speech-place.ts";
 
 /** The shared placement of a figure's words (Eric, Dec 2): above his head when the room is there, else beside it, never over it. */
 const screen: Box = { left: 4, top: 4, right: 1362, bottom: 764 };
@@ -87,6 +87,19 @@ describe("choosePlace", () => {
     expect(tops[0], "the same place for either frame").toBe(tops[1]);
   });
 
+  it("fits two rows between the chat and a short champion's head with teammates there (the ninja, 1366 x 768, Dec 30)", () => {
+    const ninja: Box = { left: 1040, top: 543, right: 1165, bottom: 590 };
+    const chat: Box = { left: 1044, top: 325, right: 1324, bottom: 487 };
+    const mates: Box[] = [{ left: 1192, top: 553, right: 1220, bottom: 569 }, { left: 1266, top: 553, right: 1294, bottom: 569 }];
+    const window: Box = { left: 72, top: 4, right: 1340, bottom: 764 };
+    const at = (room?: { up: number; down: number }) => choosePlace(260, 43, ninja, window, [{ left: 447, top: 103, right: 1031, bottom: 687 }], [chat], mates, BUBBLE_GAP, null, room);
+    expect(at()?.tail, "as before: not above him").not.toBe("down");
+    const p = at(MATES_ROOM)!;
+    expect(p.tail).toBe("down");
+    for (const o of [chat, ...mates]) expect(overlaps(box(p, 260, 43), o)).toBe(false);
+    expect(ninja.top - (p.top + 43)).toBeGreaterThanOrEqual(TAIL_TIP);
+  });
+
   it("never over your pawn: past it, beside the God King's head, when it stands right beside him (a phone's strip, 360 x 640, Dec 5)", () => {
     // (Measured in Boss alone: his head, your clock's row above them, the moves panel, your pawn left of him. His words fell back to their
     // own place, left of him over your pawn, as the pawn was soft beside him.)
@@ -149,5 +162,32 @@ describe("searchOnce: a line no place fits (the ninja's on a phone, Dec 24)", ()
     look(him, []);
     look(him, []);
     expect(searches()).toBe(2);
+  });
+});
+
+describe("firstFit and sizesOf: a search lays the box out as little as it can (Dec 30, main's e2e run)", () => {
+  // 240 px of words, 20 px a row: 1 row at 240, 2 at 120.
+  const run = () => {
+    let laid = 0;
+    const at = sizesOf((_fit, width = 240) => (laid++, { w: width, h: 20 * Math.ceil(240 / width) }));
+    return { at, laid: () => laid };
+  };
+  const widths = [224, 200, 160, 120, 96];
+  const place = { left: 0, top: 0, tail: "down" as const, at: 10 };
+  const room = (w: number, h: number) => (mw: number, mh: number) => (mw <= w && mh <= h ? place : null);
+  it("no place even for its fewest rows: no width is laid out, however often it's looked for", () => {
+    const { at, laid } = run();
+    const low = at(true).h;
+    for (let i = 0; i < 3; i++) expect(firstFit(widths, low, (x) => at(true, x), room(300, 10))).toBeNull();
+    expect(laid()).toBe(1);
+  });
+  it("the first width that fits, those too wide never laid out, and each size laid out once", () => {
+    const { at, laid } = run();
+    const low = at(true).h;
+    for (let i = 0; i < 3; i++) expect(firstFit(widths, low, (x) => at(true, x), room(130, 40))).toEqual({ place, width: 120 });
+    expect(laid()).toBe(2);
+    // (Too tall at 160 and 120: laid out to know it, once.)
+    for (let i = 0; i < 3; i++) expect(firstFit([160, 120], low, (x) => at(true, x), room(170, 30))).toBeNull();
+    expect(laid()).toBe(3);
   });
 });

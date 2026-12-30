@@ -1,7 +1,7 @@
 import { TRADE_LINES, SERVER_LINES } from "@chessroyale/core";
 import { CODE_LINES, codeState, d1Sql, ensureSchema, sha256, verifyEmailCode } from "./accounts.ts";
 import { SENDS_FROM_HERE, SESSION_COOKIE, accountOf, callerMaySend, isSignedIn, longCodeRefused, readCookie, type AccountEnv, type WaitUntil } from "./api.ts";
-import { isAdmin, type AdminEnv } from "./admin.ts";
+import { isAdmin, playsAsAdmin, seenAsPlayer, type AdminEnv } from "./admin.ts";
 import { isPaused } from "./kill-switches.ts";
 import { liveHub } from "./live-hub.ts";
 import { pausedLine } from "@chessroyale/core";
@@ -47,7 +47,7 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   }
   const token = readCookie(request, SESSION_COOKIE);
   const session = token ? await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token)) : null;
-  const ctx: TradeCtx = { now, sessionAt: session?.created_at ?? null, isAdmin: (u) => isAdmin(env, u) };
+  const ctx: TradeCtx = { now, sessionAt: session?.created_at ?? null, isAdmin: (u) => isAdmin(env, u), asPlayer: seenAsPlayer(request) };
   const body = request.method === "GET" ? null : ((await request.json().catch(() => null)) as Record<string, unknown> | null);
   // (A change reaches the other person's app at once: their live line's inbox grows, and their app reads its trades again (the badge).)
   const hub = env.LIVE ? liveHub(env as Required<Pick<AccountEnv, "LIVE">>) : null;
@@ -70,7 +70,7 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   if (parts.length > 2 || !/^[a-f0-9]{24}$/.test(id)) return json({ message: "Not found" }, 404);
   if (!action) {
     if (request.method === "GET") {
-      const one = await oneTrade(sql, me.id, id, now, isAdmin(env, me));
+      const one = await oneTrade(sql, me.id, id, now, playsAsAdmin(env, me, request));
       return one ? json({ ...one, ...(paused ? { paused: true } : {}) }) : json({ message: TRADE_LINES.gone }, 404);
     }
     if (request.method === "PUT") return answer(await setOffer(sql, me.id, id, body, ctx));
@@ -98,7 +98,7 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
       return json({ message: state.ended ? CODE_LINES.wrongDay : SERVER_LINES.wrongCode, ...(state.long ? { long: true } : {}) }, 400);
     }
     await checkPassed(sql, me.id, id, now);
-    return json({ trade: (await oneTrade(sql, me.id, id, now, isAdmin(env, me)))!.trade });
+    return json({ trade: (await oneTrade(sql, me.id, id, now, playsAsAdmin(env, me, request)))!.trade });
   }
   if (action === "cancel") return answer(await cancelTrade(sql, me.id, id, now));
   return json({ message: "Not found" }, 404);

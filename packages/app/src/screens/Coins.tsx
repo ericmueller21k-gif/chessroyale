@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { pageLocation } from "../fit/page.ts";
 import { MONTHS, PAYMENTS, PLAYER_AGE, SHOP, ageClosedLine, birthYears, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { account, accountUnknown, limitedGuest, showClosed } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
@@ -264,7 +265,7 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
     setMsg(null);
     startStripeCheckout(pack, request)
       // (Closed before the answer came: the player stays here.)
-      .then((url) => void (closed.current || location.assign(url)))
+      .then((url) => void (closed.current || pageLocation().assign(url)))
       .catch((e: unknown) => {
         if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
         if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());

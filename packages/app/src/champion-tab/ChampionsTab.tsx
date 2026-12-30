@@ -8,7 +8,6 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
-import { BackStep } from "../back-steps.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions-all.ts";
 import { GOD_KING } from "../characters/god-king.ts";
@@ -23,6 +22,7 @@ import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
 import { ON_SHOW, onShow } from "./odds.ts";
 import { OddsPop } from "./OddsPop.tsx";
+import { artRatio } from "../fit/page.ts";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned, priceNow } from "../account.ts";
 import { adminTools } from "../admin-tools.ts";
@@ -43,9 +43,9 @@ const REACH = 60;
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The largest size not over `want` that shows each of his pixels as a whole number of the screen's. */
-const crisp = (want: number) => Math.max(1, Math.floor(want * devicePixelRatio + 0.01)) / devicePixelRatio;
+const crisp = (want: number) => Math.max(1, Math.floor(want * artRatio() + 0.01)) / artRatio();
 /** The same, but the next size up where that would lose over a quarter (a plain computer screen, where the sizes are 1, 2, 3). */
-const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 / devicePixelRatio) : crisp(want));
+const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1 / artRatio()) : crisp(want));
 
 export function ChampionsTab() {
   const pictures = useMemo(() => new Pictures(), []);
@@ -238,7 +238,6 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const { title } = CHAMPION_VOICES[id];
   return (
     <ShopPop label={title} class="ct-preview" onClose={onClose}>
-      <BackStep onClose={onClose} />
       <h2 class="ff-title shop-pop-title">{title}</h2>
       <div class="ct-stage" ref={stage}>
         <canvas ref={canvas} width={W} height={H} data-look={lookOf(on.chroma, on.colors) ?? ""} role="img" aria-label={title} />

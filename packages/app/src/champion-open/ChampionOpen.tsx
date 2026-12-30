@@ -97,6 +97,17 @@ function figure(id: ChampionId, chroma: ChromaId) {
   return { ch, at, image, dark, warm, reach };
 }
 
+/** The next one, drawn ahead (`drawChampion`). */
+let next: { of: string; fig: ReturnType<typeof figure> } | null = null;
+/** Draws him and makes his sounds before his opening is asked for (the Welcome Chest's, while its items are up): once this answers, it starts on its first frame. */
+export function drawChampion(id: ChampionId, chroma: ChromaId): Promise<unknown> {
+  const fig = figure(id, chroma);
+  next = { of: `${id}:${chroma}`, fig };
+  return drawable(fig, id, chroma);
+}
+const drawable = (fig: ReturnType<typeof figure>, id: ChampionId, chroma: ChromaId, sounds = true) =>
+  Promise.all([fig.warm(), masksDrawn(), document.fonts?.ready, sounds ? warmChampionOpen(openCues(chroma).map((c) => c.sound), id, 4000) : null]);
+
 /**
  * `odds`: his color's chance as the odds window had it before you got him (left out: a new account's).
  * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `noTrade`: a champion that can
@@ -113,7 +124,7 @@ export function ChampionOpen({ champion, chroma, odds, noTrade, won, onDone, onU
   const [failed, setFailed] = useState<{ error: unknown } | null>(null);
   if (failed) throw failed.error;
   const skip = useRef<() => void>(() => undefined);
-  const [fig] = useState(() => figure(champion, chroma));
+  const [fig] = useState(() => (next?.of === `${champion}:${chroma}` ? next.fig : figure(champion, chroma)));
   const [reduced] = useState(reducedMotion);
   const tier = chromaTier(chroma);
   const lights = chromaLight(chroma);
@@ -134,11 +145,11 @@ export function ChampionOpen({ champion, chroma, odds, noTrade, won, onDone, onU
     return () => removeEventListener("resize", fit);
   }, []);
 
-  // Everything first: his frames, the fonts and the sounds. Then the pawn shows, and two frames on it starts.
-  useEffect(() => {
+  // Everything first: his frames, the fonts and the sounds. Then the pawn shows, and two frames on it starts. (Drawn ahead, all of it is there before the first frame.)
+  useLayoutEffect(() => {
     let here = true;
-    const names = openCues(chroma).map((c) => c.sound);
-    void Promise.all([fig.warm(), masksDrawn(), document.fonts?.ready, still === undefined ? warmChampionOpen(names, champion, 4000) : null]).then(() => {
+    next = null;
+    void drawable(fig, champion, chroma, still === undefined).then(() => {
       if (!here) return;
       const first = fig.at(0, reduced);
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
@@ -236,7 +247,7 @@ export function ChampionOpen({ champion, chroma, odds, noTrade, won, onDone, onU
   }, [ended, onDone]);
 
   return (
-    <OpenLayer label={`${title}, ${colorWord(chroma)}`}>
+    <OpenLayer label={`${title}, ${colorWord(chroma)}`} back={() => ended && onDone()}>
       <div
         class={`cho${ready ? " ready" : ""}`}
         style={{ ...maskVars(), "--tier": lights[0], "--tier2": lights[1], "--power": String(TIER_POWER[tier]), ...(lights.length > 2 && { "--panes": `linear-gradient(90deg, ${lights.join(", ")})` }) }}

@@ -6,7 +6,7 @@ import { named, test, watchFor, openBossRaid, pickMode, leaveQueue, localSql, pa
 /**
  * Matchmaking types (DECISIONS.md, "Matchmaking types"): Default (bots after the fill time; 8 s locally), Bots off
  * (people only, until full; one tap switches to Default keeping your place) and Solo (you and bots, the seats fill
- * fast). Fewer than 30% real players (30 of 100), or Solo: unranked, said in words. Opening the app from scratch during a live match puts
+ * fast). Solo, or a 50 v 50 with nobody to compare your rank with: unranked, said in words. Opening the app from scratch during a live match puts
  * you back in it, unless you left on purpose.
  */
 
@@ -131,6 +131,8 @@ test("Bots off: people only, it waits; one tap switches to Default, keeping your
   await def.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect.poll(() => code(def)).toBeTruthy();
   expect(await code(def)).not.toBe(first);
+  // (Out of the queue, its seat free again: a seat kept would be someone to compare ranks with, and the match would count.)
+  await leaveQueue(def);
   await def.close();
 
   // One tap: Default, your place kept (you've waited more than a minute's worth here, so the bots come in moments).
@@ -145,7 +147,7 @@ test("Bots off: people only, it waits; one tap switches to Default, keeping your
   // The bots fill in, and it says this one won't count.
   await expect(page.locator(".fd-count-n")).toHaveText("100", { timeout: 15_000 });
   await expect(page.locator(".fd-queue-rank")).toBeVisible();
-  await expect(page.locator(".fd-queue-rank")).toHaveText("Unranked: fewer than 30 real players");
+  await expect(page.locator(".fd-queue-rank")).toHaveText("Unranked match");
   expect(Math.abs((await seatsTop()) - kept), "the seats where they were").toBeLessThanOrEqual(1);
   await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("vote");
   // The other one is still waiting, people only, in their lobby.
@@ -241,6 +243,32 @@ test("Boss raid: its screen has the three types too (and Boss alone); a Solo rai
   }
   expect(await phase(page)).toBe("results");
   // (Nov 8, Eric: no solo "Unranked" line on a boss battle's results; it says nothing of ranking.)
+  await expect(page.locator(".results-unranked")).toHaveCount(0);
+});
+
+test("two people and 98 bots: the 50 v 50 moves both ranks, so the queue never says Unranked and the end page shows your rank (Dec 30)", { tag: "@phone-only" }, async ({ page, browser }) => {
+  test.setTimeout(4 * 60_000);
+  const q = pool("mm-two");
+  const other = await (await browser.newContext()).newPage();
+  for (const [p, name] of [[page, "Counted"], [other, "Also counted"]] as const) {
+    await named(p, name);
+    await p.goto(`/?debug&pool=${q}`);
+    await pickMode(p);
+    await p.getByRole("button", { name: "PLAY", exact: true }).click();
+    await expect.poll(() => code(p)).toBeTruthy();
+  }
+  expect(await code(other)).toBe(await code(page));
+  const seen = await watchFor(page, { unranked: { selector: ".fd-queue-rank", text: /Unranked match/ } });
+  await expect(page.locator(".fd-count-n")).toHaveText("100", { timeout: 20_000 });
+  await expect(page.locator(".fd-queue-rank"), "its room is kept, with nothing said").toBeHidden();
+  await expect.poll(() => phase(page), { timeout: 90_000 }).toMatch(/^(play|watching)$/);
+  expect((await seen.seen()).unranked, "never said on the way").toBe(false);
+  // Leaving is a loss that moves the rank: the page shows it like any ranked game's, with no word of "Unranked".
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  await expect(page.locator(".results h1")).toHaveText("You resigned", { timeout: 30_000 });
+  await expect(page.getByTestId("es-now-rp")).toHaveText(`1 of ${MODE_RANKS.crowd.placements} placement games`, { timeout: 20_000 });
   await expect(page.locator(".results-unranked")).toHaveCount(0);
 });
 

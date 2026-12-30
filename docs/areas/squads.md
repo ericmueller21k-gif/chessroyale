@@ -145,7 +145,7 @@ move.
     differ (`choose`: "no_tokens"). After the half the server asks the judge (`judgeTokenUse` over the bot engine's
     top moves for the position, from players' devices): the best move, and every other worse by `refundGap` (0.37 of
     expected score, about two pawns from level), refunds it (`settleTokenUse`); no judge, no refund. Every use, its
-    verdict and its numbers (pawns' worth: the gap over `pawnWorth`) make the post-match breakdown.
+    verdict and its numbers (pawns' worth: the gap over `pawnWorth`) make the post-match breakdown (a better rival under 0.1: two decimals).
   - **The final** (one board): the whole squad to move votes (one duty, four players). Every pick made in time counts
     once; the most picked move plays; a tie for the most, a seeded coin between the tied moves; nobody picked, the
     timeout move (the "vote" event, `random: true`). Picks show live to their own squad only. No tokens.
@@ -331,9 +331,10 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   (`fairHoldMs`, 18 s) outlasts the spot wait by 3 s.
   [decision](../decisions/2026-12-17-squads-server-top.md).
 - **Parties.** `POST /api/squads/party` makes one (a 5-character code; the invite link is `/squads/party/CODE`). Up to
-  4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave or drop) sends `queue`:
+  4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave, or are away past `PARTY_LEAD`'s hold after the game or a drop: [party-lead](../decisions/2026-12-30-party-lead.md)) sends `queue`:
   the party asks the matchmaker for seats for everyone connected under a fresh pass (again every
-  `partyRetryMs` while busy), then tells everyone `placed { lobby, pass }`. Each joins the lobby with
+  `partyRetryMs` while busy), then tells them `placed { lobby, pass }`; a member who was away, or joined after PLAY, has no seat and
+  stays in the party, open to them (`placedFor`, Dec 30). Each joins the lobby with
   `hello { party: pass }` and sits in one squad. The leader can queue again after a lobby. A party closes after
   `partyIdleMinutes` with nobody in it. **Boss Battle's party** (Oct 30) is the same `PartyCore` and Durable Object with kind
   "boss" (`/api/boss/party`): up to 3 in seats, READY, the leader's boss and difficulty, Kick, Promote, admins' bot
@@ -398,6 +399,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
 - **Who's watching** (Eric, Oct 14; DECISIONS.md, "Squads: jump to my next board, and who's watching"). Each screen
   sends `view` (the match and board it shows full size, or none) only when that changes, and again after a reconnect.
   A dropped connection says "Reconnecting…" in the status line (`link.ts`, shared with every match, Dec 21), and a choice, lock or vote the server missed goes again, a Leave too (`partingWord`, Dec 24; a party's socket is watched the same way).
+  Shown again after more than `WAKE.awayMs` hidden, it asks for the lobby afresh (`sync`) on the same socket, so a phone's clocks are right after a sleep (Dec 30).
   The lobby keeps each person's board in the record (`views`; a view naming no board here counts as none). Each screen
   hears only about the board it shows: `viewers` with the people showing it now (people only: bots never send `view`;
   you among them), when that changes, and whole (`full`) when it has just moved there. At once if the last round went
@@ -552,12 +554,13 @@ door's look; every class is `sq-`.
   the party sheet at once, as does "Play with friends", and PLAY opens it while picked): create a party (its code and invite link,
   `/squads/party/CODE`, copy or share), or join by code or link; the members (leader, connected); the leader presses
   PLAY for everyone. When the party is placed, everyone joins the lobby with its pass, the party's socket closes, and
-  after the lobby "Back to your party" reconnects (the leader queues again). The card of a party you're in shows from its first frame as
+  after the lobby "Back to your party" reconnects (the leader queues again; a reload in the lobby keeps it, `seatPartyKey`). A full party sends
+  you back to the join form with why. The card of a party you're in shows from its first frame as
   this device last knew it (`PartyClient.last`), PLAY greyed until the server answers, and is one size whoever leads and in line (Dec 24). A party found closed (Squads', Boss Battle's or
   50 v 50's) is forgotten by this device at once (`forgetParty`, squads.ts), so "That party has closed." shows once, never on
   the next visit (Nov 18, `2026-11-18-closed-party-once.md`). Escape closes the sheet as ✕ does, from
   its first frame (leaving a party made while it was open; `2026-10-16-flaky-e2e-batch-4.md`).
-- **The waiting room** is the home screen's queue (as Crowd's), 32 seats: people as they join (your party's dashed),
+- **The waiting room** is the home screen's queue (as Crowd's), 32 seats: you, then your party (dashed), then people as they join (`waitingOrder`),
   then the eight squads of four once bots fill, in one box that keeps the larger size of the two from the start, so nothing moves (Dec 17,
   `.sq-room`; the count keeps room for two digits, Dec 22; a computer's squads span the column, four across). Its Exit with "Keep me in the queue" (Nov 10, [matchmaking.md](matchmaking.md)) lets you
   browse still queued: home's rows say "Searching · Squads", "Solo queue · 5 of 32" (or Party, with "Bots fill the empty seats in your lobby after 60 s" over PLAY); Start with bots greys ("Soon"). **The votes** use Crowd's vote board (`VoteScreen`, given Squads' own

@@ -652,6 +652,121 @@ test("50 v 50 Party: a search stopped because everyone was away says so on the p
   await same();
 });
 
+test("50 v 50 Party (Dec 30): with your connection down the screen says so and Find match is greyed (a tap was lost, with no word), and a tap lost with it is told; a full party isn't told to tap +", async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  const ann = await player(browser, "Ann Link");
+  // (Seven friends in, added to the party's own messages once `full` is set: the server's eight are crowd-party.test.ts's.)
+  let full = false;
+  // (Seven invites out and nobody in, the same way.)
+  let sent = false;
+  // (A link that died without a word: what's said on it goes nowhere.)
+  let silent = false;
+  // (Its connection down: closed, and each new one closed too, until `down` ends.)
+  let down = false;
+  let hangUp = () => {};
+  await ann.page.routeWebSocket(/\/api\/crowd\/party\/[A-Z2-9]{5}\/ws/, (ws) => {
+    if (down) return void ws.close();
+    const server = ws.connectToServer();
+    hangUp = () => (server.close(), ws.close());
+    ws.onMessage((m) => silent || server.send(m));
+    server.onMessage((m) => {
+      if (silent) return;
+      const msg = typeof m === "string" && m.startsWith("{") ? JSON.parse(m) : null;
+      if (sent && msg?.t === "party") msg.party.invited = Array.from({ length: 7 }, (_, i) => ({ uid: `i${i}`, name: `Asked ${i}`, expiresAt: msg.now + 60_000 }));
+      const friends = Array.from({ length: 7 }, (_, i) => ({ id: `f${i}`, name: `Friend ${i}`, connected: true }));
+      ws.send(full && msg?.t === "party" ? JSON.stringify({ ...msg, party: { ...msg.party, members: [...msg.party.members, ...friends] } }) : msg ? JSON.stringify(msg) : m);
+    });
+  });
+  await ann.page.goto(`/?nolanding&debug&pool=plk-${test.info().project.name[0]}${Date.now().toString(36).slice(-5)}`);
+  await pickMode(ann.page, "50 v 50");
+  await ann.page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+  await ann.page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const find = ann.page.getByRole("button", { name: "Find match" });
+  const line = ann.page.locator(".fd-queue-line");
+  await expect(find).toBeEnabled();
+  await expect(line).toHaveText("Tap + to invite friends, then Find match");
+  const at = async () => [await find.boundingBox(), await ann.page.locator(".fd-seats").boundingBox()];
+  const before = await at();
+  // Tapped on a link that has died: greyed at once. The link found dead: no search began, it says so, and none begins by itself.
+  silent = true;
+  await find.click();
+  await expect(find).toBeDisabled();
+  [silent, down] = [false, true];
+  hangUp();
+  await expect(line).toHaveText("Connecting…");
+  down = false;
+  await expect(line).toHaveText("Your search didn't start: tap Find match", { timeout: 30_000 });
+  await expect(find).toBeEnabled();
+  expectSameBoxes(await at(), before, "nothing moves");
+  // Back in with seven invites out and nobody in: not a full party.
+  sent = true;
+  await ann.page.reload();
+  await expect(line).toHaveText("Wait for friends, or tap Find match", { timeout: 20_000 });
+  await expect(ann.page.locator(".fd-queue-count")).toHaveText("1 / 8");
+  [down, full, sent] = [true, true, false];
+  hangUp();
+  await expect(line).toHaveText("Connecting…");
+  await expect(find).toBeDisabled();
+  expectSameBoxes(await at(), before, "nothing moves");
+  down = false;
+  await expect(find).toBeEnabled({ timeout: 30_000 });
+  await expect(ann.page.locator(".fd-queue-count")).toHaveText("8 / 8");
+  await expect(line).toHaveText("Your party is full: tap Find match");
+  expectSameBoxes(await at(), before, "nothing moves");
+});
+
+test("50 v 50 Party: Leave while the party you were in is still connecting goes home, and makes no new party (Dec 30)", async ({ browser }) => {
+  const { page } = await player(browser, "Ann Waits");
+  let silent = false;
+  await page.routeWebSocket(/\/api\/crowd\/party\/[A-Z2-9]{5}\/ws/, (ws) => {
+    if (silent) return;
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => ws.send(m));
+  });
+  const made: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && /\/api\/crowd\/party/.test(r.url()) && made.push(r.url()));
+  const party = async () => {
+    await pickMode(page, "50 v 50");
+    await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  };
+  for (const back of ["a reload with its screen up", "home's Party"]) {
+    silent = false;
+    made.length = 0;
+    await party();
+    await expect(page.getByRole("button", { name: "Find match" })).toBeEnabled();
+    expect(made, back).toHaveLength(1);
+    // (Its server says nothing from here.)
+    silent = true;
+    if (back === "home's Party") {
+      // (Home with the party remembered, as after its match. The mark that brings its screen back goes as the new page starts: the old one
+      // writes it again whenever it draws, so taken off there it could be back by the load. Dec 30, #1927's retry.)
+      await page.addInitScript(() => localStorage.removeItem("brc.crowdparty.screen"));
+      await page.goto("/?nolanding");
+      await party();
+    } else await page.reload();
+    await expect(page.locator(".fd-queue-line"), back).toHaveText("Connecting…", { timeout: 10_000 });
+    await page.locator(".fd-party-leave").click();
+    await expect(page.getByRole("button", { name: "PLAY", exact: true }), back).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(made, `${back}: no new party`).toHaveLength(1);
+    await expect(page.locator(".fd-party-leave"), back).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("brc.crowdparty.current")), back).toBeNull();
+  }
+});
+
+test("50 v 50's cut: your party's friends have the queue's dashed ring on their seats, inside them; you keep yours (Dec 30)", async ({ page }) => {
+  await page.goto("/?scene=crowd-cut");
+  const rings = page.locator(".crowd-cut .grid-pawn.friend");
+  await expect(rings).toHaveCount(4);
+  await expect(page.locator(".crowd-cut .grid-pawn.you:not(.friend)")).toHaveCount(1);
+  for (const r of await rings.evaluateAll((els) => els.map((e) => ((s) => ({ style: s.outlineStyle, out: parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset) }))(getComputedStyle(e))))) {
+    expect(r.style).toBe("dashed");
+    // (Seats are 2 px apart: a ring reaches at most half of that.)
+    expect(r.out, "how far the ring reaches out of its seat (px)").toBeLessThanOrEqual(1);
+  }
+});
 test("50 v 50 Party: Play again on the results goes back to the party you came with, ready to find another match (Dec 21: it went home)", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const { page } = await player(browser, "Ann Again");
@@ -769,4 +884,37 @@ test("a 50 v 50 party with 16-letter names (Dec 24): Invite moves no row of the 
     await whole(bo.page.locator(".fd-party-wait"), `the button at ${width} × ${height}`);
     if (isComputer()) await whole(bo.page.locator(".fd-wait-side .fd-hero-name"), `your card at ${width} × ${height}`);
   }
+});
+
+test("a Squads party (Dec 30): the friends sheet says a friend is in once they've joined; a code pasted with a space in front joins; one no party has says so", { tag: "@phone-only" }, async ({ browser }) => {
+  const [ann, bo] = await Promise.all([player(browser, "Ann Squads"), player(browser, "Bo Squads")]);
+  await befriend(ann, bo);
+  for (const p of [ann.page, bo.page]) {
+    await p.goto("/?nolanding");
+    await pickMode(p, "Squads");
+    await p.getByRole("radio", { name: /^Party/ }).click();
+  }
+  await ann.page.getByRole("button", { name: "Create a party" }).click();
+  const code = (await ann.page.locator(".sq-invite-code").textContent({ timeout: 15_000 }))!.trim();
+  await ann.page.getByRole("button", { name: "Invite friends" }).click();
+  const row = ann.page.getByRole("dialog", { name: "Invite friends" }).locator(".fr-row", { hasText: "Bo Squads" });
+  await row.getByRole("button", { name: "Invite" }).click();
+  await expect(row.getByRole("button", { name: "Invited" })).toBeVisible();
+
+  // Bo types a code first, one letter off; then pastes the right one, with a space in front (the box took it as " ABCD").
+  const box = bo.page.locator(".sq-party .fd-code");
+  const join = bo.page.getByRole("button", { name: "Join party" });
+  await box.fill("ZZZZZ");
+  const card = () => bo.page.locator(".sq-party").boundingBox();
+  const before = await card();
+  await join.click();
+  await expect(bo.page.locator(".sq-party .fd-error")).toHaveText("There's no party with that code.");
+  // (The card keeps its size and place as it says so: Dec 30.)
+  expect(await card()).toEqual(before);
+  await box.selectText();
+  await bo.page.keyboard.insertText(` ${code.toLowerCase()} `);
+  await expect(box).toHaveValue(code);
+  await join.click();
+  await expect(bo.page.locator(".sq-party-members li:not(.empty)")).toHaveCount(2);
+  await expect(row.getByRole("button", { name: "In party" })).toBeDisabled();
 });

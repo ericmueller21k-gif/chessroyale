@@ -11,10 +11,16 @@ export function useHistoryView(history: readonly string[], bases?: readonly Base
   const [ply, setPly] = useState<number | null>(null);
   const live = history.length;
   const at = ply ?? live;
-  const go = (p: number) => setPly(p >= live ? null : Math.max(0, p));
+  // (Before any move there is nothing to look back at.)
+  const go = (p: number) => setPly(p >= live || live === 0 ? null : Math.max(0, p));
   useLayoutEffect(() => {
     // Desktop: arrow keys step through the game.
     const onKey = (e: KeyboardEvent) => {
+      // (Words being written keep their arrows; an empty box doesn't, as the chat's keeps the focus once a line is sent. Alt and Left
+      // stays the browser's own, and nothing steps behind a question over the board: Resign's.)
+      const on = e.target;
+      if (e.altKey || e.ctrlKey || e.metaKey || (on instanceof HTMLElement && (on.isContentEditable || on.closest<HTMLInputElement>("input, textarea, select")?.value))) return;
+      if (document.querySelector("[role=alertdialog][aria-modal=true]")) return;
       if (e.key === "ArrowLeft") go(at - 1);
       else if (e.key === "ArrowRight") go(at + 1);
       else return;

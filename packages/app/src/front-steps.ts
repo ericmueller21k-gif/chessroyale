@@ -21,6 +21,7 @@ export type FrontView =
   | { page: "shop"; tab?: "locker" | "chat" | "crates" | "champions" }
   | { page: "friends" }
   | { page: "ladder" }
+  | { page: "soundtrack" }
   | { page: "events"; event: { id: string | null } | { past: true } }
   | { page: "handbook"; from: "home" | "settings" | "link"; section?: string }
   | { page: "profile"; target: ProfileTarget };
@@ -50,6 +51,8 @@ function keptSearch(full = false): string {
   q.delete("at");
   // (The shop's Crates tab link is the shop's, read as it opens.)
   q.delete("crates");
+  // (Auto chess's own: its first page, or a game.)
+  if (onAutoChess()) for (const k of ["start", "game"]) q.delete(k);
   if (!full) q.delete("mode");
   else q.set("mode", "raid");
   // (As it was written: "?nolanding", not "?nolanding=".)
@@ -94,12 +97,16 @@ export function viewUrl(v: FrontView): string | null {
 /** Screens that aren't pages, with addresses of their own. */
 const SCREENS = /^\/(town|tower|colosseum|autochess)\/?$/;
 
+/** The step on top is Auto chess's own (its address, no page in it). */
+export const onAutoChess = (): boolean => !viewOfStep() && /^\/autochess\/?$/.test(location.pathname);
+
 /** The page an address opens (a step with no page of its own: one from before this, or a link): every page's address, else home. */
 export function viewOfAddress(path: string): FrontView {
   if (path === "/settings") return { page: "settings" };
   if (path === "/shop") return { page: "shop" };
   if (path === "/friends") return { page: "friends" };
   if (path === "/ladder") return { page: "ladder" };
+  if (path === "/soundtrack") return { page: "soundtrack" };
   if (path === "/boss") return { page: "boss", full: new URLSearchParams(location.search).get("mode") === "raid" || undefined };
   const ev = path.match(/^\/events(?:\/(past|wc-\d{4}-\d{2}-\d{2}))?\/?$/);
   if (ev) return { page: "events", event: ev[1] === "past" ? { past: true } : { id: ev[1] ?? null } };
@@ -131,6 +138,8 @@ export function syncStep(v: FrontView): void {
     if (JSON.stringify(cur) !== JSON.stringify(v)) history.replaceState({ ...s, front: v }, "", location.href);
     return;
   }
+  // (Out of Auto chess by the side menu: its step stays under the page, so Back is Auto chess. Dec 30.)
+  if (!cur && drawn && onAutoChess()) return history.pushState({ front: v, under: s?.under ?? { page: "home" } }, "", viewUrl(v) ?? "/");
   if (!cur) {
     // (A town's step it replaces isn't the town's any more: the town pushes its own again if it opens from here.)
     const { townStep: _, ...rest } = s ?? {};
@@ -157,6 +166,15 @@ export function syncStep(v: FrontView): void {
     return;
   }
   history.pushState({ front: v, under: cur }, "", url);
+}
+
+/**
+ * A screen that isn't a page, opened from the page `under` (Auto chess's): a step of its own, so Back is that page (Dec 30). Over a
+ * window's or an inner view's step it takes that one, as a page does (`syncStep`).
+ */
+export function screenStep(url: string, under: FrontView): void {
+  if (stepState()?.pageLayer) history.replaceState({ under }, "", url);
+  else history.pushState({ under }, "", url);
 }
 
 /** A Back on its way (the step taken, its popstate not here yet): a second tap waits, so a double tap never goes back twice. */

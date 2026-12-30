@@ -154,6 +154,18 @@ export function gestureMoves(fen: string, only: readonly string[] | undefined, f
 }
 
 /**
+ * The king taken onto its own rook means castling that way, as chess.com and Lichess have it (Dec 30): the square the king goes to (g1 or
+ * c1; g8, c8), for the caller to check like any other. Anything else: `to` as it is. Not for a Chess960 position, whose castling is
+ * written that way already (`gestureMoves`).
+ */
+export function castleAim(pieces: ReadonlyMap<string, PieceCode>, from: string, to: string): string {
+  const king = pieces.get(from);
+  const home = king === "wk" ? "1" : king === "bk" ? "8" : null;
+  if (!home || from !== `e${home}` || pieces.get(to) !== `${king![0]}r`) return to;
+  return to === `h${home}` ? `g${home}` : to === `a${home}` ? `c${home}` : to;
+}
+
+/**
  * A piece taken from one square to another that chess allows but `moves` doesn't (a boss power stops it: Sawyer's saw,
  * a pie, a toy block, a frozen piece): that move (a promotion's first), for the screen to say why; null for anything
  * else (allowed, not a move at all, or nothing limits the moves).
@@ -351,6 +363,10 @@ export interface DrawnArrow {
   y1: number;
   x2: number;
   y2: number;
+  /** The line's width in 64ths of a square (the head grows with it): its brush's, less where teammates pick the same move (drawArrows). */
+  width: number;
+  /** Its brush's; 1 for one inside another, or the colors would mix. */
+  opacity: number;
   /** A label at the junction of shaft and head. */
   label?: { text: string; x: number; y: number; size: number; textY: number };
   /** A circle on one square (an arrow from a square to itself). */
@@ -360,7 +376,12 @@ export interface DrawnArrow {
 /** An arrow's direction as one of 16 slots (arrows into one square from directions this close shorten). */
 const slot = (dx: number, dy: number) => (Math.round(((Math.atan2(dy, dx) + Math.PI) * 8) / Math.PI) + 16) % 16;
 
-/** The arrows drawn for a list of moves, in squares from the board's center (the old board's arrows, measured). */
+const isParty = (b: Brush) => b.startsWith("party");
+
+/**
+ * The arrows drawn for a list of moves, in squares from the board's center (the old board's arrows, measured). Teammates who picked the
+ * same move share one arrow, each color inside the last (the first at full width), so every color shows and nothing moves.
+ */
 export function drawArrows(arrows: readonly ArrowShape[], orientation: Orientation, turn: QuarterTurn = 0): DrawnArrow[] {
   const at = (sq: string) => {
     const { col, row } = cellOf(sq, orientation, turn);
@@ -380,7 +401,9 @@ export function drawArrows(arrows: readonly ArrowShape[], orientation: Orientati
     const slots = into.get(a.move.slice(2, 4))!;
     const short = slots.size > 1;
     const key = `${i}:${a.move}:${a.brush}:${a.label ?? ""}`;
-    const out: DrawnArrow = { key, brush: a.brush, x1: f.x, y1: f.y, x2: t.x, y2: t.y };
+    const same = isParty(a.brush) ? arrows.filter((b) => isParty(b.brush) && b.move.slice(0, 4) === a.move.slice(0, 4)) : [a];
+    const width = (BRUSHES[a.brush].width * (same.length - same.indexOf(a))) / same.length;
+    const out: DrawnArrow = { key, brush: a.brush, x1: f.x, y1: f.y, x2: t.x, y2: t.y, width, opacity: same[0] === a ? BRUSHES[a.brush].opacity : 1 };
     if (f.x === t.x && f.y === t.y) out.circle = { x: f.x, y: f.y, r: 0.5 - 4 / 64 / 2 };
     else {
       const angle = Math.atan2(t.y - f.y, t.x - f.x);
@@ -657,6 +680,10 @@ export const promoPremoveAt = (key: string | undefined, on: boolean): string | n
 /** The picker that shows now (null: none): the one open, if it opened where the board still stands (a premove's: `premoveAt`). */
 export const promoNow = <P extends { at: string; premove?: unknown }>(p: P | null, at: string, premoveAt: string | null = null): P | null =>
   p && p.at === (p.premove ? premoveAt : at) ? p : null;
+
+/** The picker's pieces, each with its square (Eric, Dec 30): the queen on the promotion square, the others down the pawn's own file from it. */
+export const promoPicks = (to: string): readonly { piece: "q" | "n" | "r" | "b"; square: string }[] =>
+  (["q", "n", "r", "b"] as const).map((piece, i) => ({ piece, square: `${to[0]}${to[1] === "8" ? 8 - i : 1 + i}` }));
 
 // ---------------- When the board draws again ----------------
 

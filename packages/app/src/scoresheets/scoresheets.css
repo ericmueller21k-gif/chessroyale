@@ -41,6 +41,16 @@
   width: 1.4em;
   height: 1.4em;
 }
+/* (In a list's rows every mark takes the widest one's room, a piece × a piece, so the names start under each other; Dec 30. The crate's
+   reveal card has one row, so its name keeps that room, and its "In game" stays beside a name on two rows.) */
+:not(.reveal-etch) > .ss-row > .ss-mark {
+  justify-content: center;
+  width: 43px;
+}
+/* (A name on two rows fills the row's height: no "In game" under it.) */
+:not(.reveal-etch) > .ss-row > .ss-row-words > .ss-row-name.fit-two + .ss-own {
+  display: none;
+}
 .ss-mark.ss-many img + img {
   margin-left: -0.75em;
 }
@@ -364,6 +374,12 @@
 @keyframes ss-ping-out {
   to {
     opacity: 0;
+  }
+}
+/* (A laptop's: 10 px, so it's about 8 in a window fitted to the laptop's size, 1280 x 600. The slip is as high as it was. Dec 30.) */
+@media (min-width: 1200px) and (max-width: 1599px) and (hover: hover) and (pointer: fine) {
+  .ss-ping:not(.ss-small) {
+    font-size: 10px;
   }
 }
 .ss-ping .ss-mark {

@@ -11,7 +11,6 @@ import { FdButton } from "./FrontDoor.tsx";
  * Settings). [Not now] closes it; [Turn on chat] turns chat on for the account (chat-on.ts). Escape or a tap outside is Not now.
  */
 export function ChatOptIn({ onClose }: { onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", key);
@@ -28,10 +27,11 @@ export function ChatOptIn({ onClose }: { onClose: () => void }) {
           <FdButton onClick={onClose}>{t("common.notNow")}</FdButton>
           <FdButton
             primary
-            disabled={busy}
             onClick={() => {
-              setBusy(true);
-              void setChatOn(true).finally(onClose);
+              // (Closed at once, the save behind it: closing goes back a step in the history, and once the save's answer did it, it
+              // canceled a reload made in between. Dec 30.)
+              onClose();
+              void setChatOn(true);
             }}
           >
             {t("notices.chatTurnOn")}

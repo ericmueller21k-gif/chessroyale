@@ -28,7 +28,7 @@ export { BackStep, layerTakesPop, useBackStep, useInnerStep } from "../back-step
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || !!t.closest('[role="textbox"]'));
 
-export function PageLayer({ label, testid, town = false, inColumn = false, see = false, onClose, children }: {
+export function PageLayer({ label, testid, town = false, inColumn = false, see = false, atOnce = false, onClose, children }: {
   label: string;
   testid: string;
   /** Chess Town's (a phone's, a computer's): under the town's "Leave Chess Town?", which a page in it can ask. */
@@ -37,6 +37,8 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
   inColumn?: boolean;
   /** No background of its own: a pop-up's card (Daily Quests, Play with friends) over its own dimmed back, the town under it. */
   see?: boolean;
+  /** Its page is there whole in its first frame, with no fade: it takes over from a dark opening. */
+  atOnce?: boolean;
   onClose: () => void;
   children: ComponentChildren;
 }) {
@@ -73,7 +75,7 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
     <div
       ref={root}
       tabIndex={-1}
-      class={`page-layer${town ? " in-town" : ""}${inColumn ? " in-column" : ""}${see ? " see" : ""}`}
+      class={`page-layer${town ? " in-town" : ""}${inColumn ? " in-column" : ""}${see ? " see" : ""}${atOnce ? " at-once" : ""}`}
       role="dialog"
       aria-modal={inColumn ? undefined : "true"}
       aria-label={label}
@@ -90,9 +92,9 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
 
 /** Your inventory as a layer: the shop screen in the shop page's own frame, over whatever you're on (RewardBox's "Go to inventory"; its "Open it now" opens it at
  *  one crate's page, `crate`, whose Back is the screen under the layer). */
-export function InventoryLayer({ onClose, initial = "crates", crate }: { onClose: () => void; initial?: "crates" | "locker"; crate?: string }) {
+export function InventoryLayer({ onClose, initial = "crates", crate, atOnce }: { onClose: () => void; initial?: "crates" | "locker"; crate?: string; atOnce?: boolean }) {
   return (
-    <PageLayer label={t("home.inventory")} testid="inventory-layer" onClose={onClose}>
+    <PageLayer label={t("home.inventory")} testid="inventory-layer" atOnce={atOnce} onClose={onClose}>
       {/* (The shop page's own frame (App.tsx's FrontFrame page="shop"), so it looks the same as from the main menu (Eric, Nov 22: "I
           don't want it to look like it's just some pop-up"): its font, colors and column. No side menu: its links would leave.) */}
       <div class="fd-root framed fd-on-shop">

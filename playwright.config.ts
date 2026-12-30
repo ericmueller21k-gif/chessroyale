@@ -49,7 +49,7 @@ if (!process.env.E2E_STATE_DIR && process.env.E2E_KEEP_STATE !== "1") {
 process.env.E2E_STATE_DIR ||= ".wrangler/state";
 
 /** The local Worker's admins (asServerAdmin, e2e/helpers.ts): one address per lane, spec file and project, as files run side by side. */
-const ADMINS = [["ops", "admin-tools"], ["ops", "problems"], ["ops", "profile"], ["chat", "chat-mod"], ["chat", "town-chat"], ["chat", "town-chat-history"], ["ops", "shop"], ["ops", "claw"], ["ops", "xp-rewards"], ["ops", "fairplay"], ["ops", "hidden-boss-room"], ["ops", "battle-tower"], ["ops", "tower-party"], ["ops", "ranked-1v1"], ["ops", "trades"], ["chat", "trades"], ["ops", "scoresheets"], ["chat", "scoresheets"], ["ops", "testers"], ["ops", "welcome-chest"], ["ops", "tutorial-crates"]]
+const ADMINS = [["ops", "admin-tools"], ["ops", "problems"], ["ops", "profile"], ["chat", "chat-mod"], ["chat", "town-chat"], ["chat", "town-chat-history"], ["ops", "shop"], ["ops", "claw"], ["ops", "xp-rewards"], ["ops", "fairplay"], ["ops", "hidden-boss-room"], ["ops", "battle-tower"], ["ops", "tower-party"], ["ops", "ranked-1v1"], ["ops", "trades"], ["chat", "trades"], ["ops", "scoresheets"], ["chat", "scoresheets"], ["ops", "testers"], ["ops", "welcome-chest"], ["ops", "tutorial-crates"], ["ops", "soundtrack"]]
   .flatMap(([who, file]) => ["phone", "desktop"].map((project) => `${who}-admin-${file}-${project}@e2e.test`))
   .join(",");
 
@@ -104,6 +104,30 @@ function noIdleReuse() {
 }
 noIdleReuse();
 
+/**
+ * A page's fake clock (`page.clock`) never goes back (Dec 30, docs/decisions/2026-12-30-four-retried-tests.md). Playwright runs the page's
+ * due timers with a real task between each, then sets the clock to the time that run was for (clockSource `_runTo`), though a `fastForward`
+ * may have moved it on meanwhile: the whole jump was undone (landing.spec, #1935; town-afk and town-chat-box hold the clock for the same
+ * reason). 8 of 400 jumps were lost on a quiet page. A Playwright whose clock changed stops the run here, so an upgrade can't drop this unseen.
+ */
+function steadyClock() {
+  const require = createRequire(import.meta.url);
+  const lib = join(dirname(require.resolve("playwright-core/package.json")), "lib");
+  const [file, source] = [join(lib, "server", "clock.js"), join(lib, "generated", "clockSource.js")];
+  type Clock = { _initScripts: unknown[]; _browserContext: { addInitScript(progress: unknown, script: string): Promise<unknown> }; _installIfNeeded(progress: unknown): Promise<void>; _evaluateInFrames(script: string): Promise<void> };
+  const clock: Clock | undefined = existsSync(file) ? require(file).Clock?.prototype : undefined;
+  if (!clock?._installIfNeeded || !clock._evaluateInFrames || !/_advanceNow\(to\) \{/.test(existsSync(source) ? require(source).source : "")) throw new Error(`playwright.config.ts: Playwright's page clock is no longer ${file}'s; update steadyClock for this Playwright.`);
+  const install = clock._installIfNeeded;
+  const script = "{ const c = globalThis.__pwClock.controller; if (!Object.hasOwn(c, '_advanceNow')) { const on = c._advanceNow; c._advanceNow = (to) => { if (to > c._now.ticks) on.call(c, to); }; } }";
+  clock._installIfNeeded = async function (progress) {
+    if (this._initScripts.length) return;
+    await install.call(this, progress);
+    this._initScripts.push(await this._browserContext.addInitScript(progress, script));
+    await this._evaluateInFrames(script);
+  };
+}
+steadyClock();
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 300_000,
@@ -118,7 +142,8 @@ export default defineConfig({
     // E2E_PREBUILT=1: the app is already built (CI builds it in its own step), so start wrangler at once.
     // (e2e/dev-proxy-retry.mjs first: the dev proxy sends a request again after a dropped connection, a POST too, Nov 14.)
     // (`TOWN_DOUBLED=1`: the build bakes the test plan's town too, the town twice, for `?towndouble`; a deploy's build never does.)
-    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var SALES_TEST:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var SIGNIN_KEY:" + E2E_SIGNIN_KEY + " --var PASSWORD_KEY:" + E2E_PASSWORD_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
+    // (`FIT_ASKED=1`: a window is fitted to a real size only in a test that asks, e2e/fit.spec.ts; a deploy's build never has it.)
+    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 FIT_ASKED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var SALES_TEST:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var SIGNIN_KEY:" + E2E_SIGNIN_KEY + " --var PASSWORD_KEY:" + E2E_PASSWORD_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !!process.env.E2E_REUSE,
     timeout: 120_000,

@@ -2300,6 +2300,8 @@ function startRoom(
   const asideEnds: Record<string, number[]> = asideFr ? Object.fromEntries(Object.entries(asideFr).map(([a, x]) => [a, x.ms.reduce<number[]>((l, ms) => (l.push((l[l.length - 1] ?? 0) + ms), l), [])])) : {};
   /** What he plays now, and since when (his idle runs on the clock); his line and till when it shows; his last line. */
   let asidePlay: { anim: (typeof ASIDE_ANIMS)[number]; t0: number } = { anim: "idle", t0: 0 };
+  /** The frame of his whose cue has been heard (each frame's once as it comes round). */
+  let asideCued = -1;
   let asideSay: { text: string; until: number } | null = null;
   let asideSaid: string | null = null;
   /**
@@ -2334,6 +2336,11 @@ function startRoom(
     const t = (now - asidePlay.t0) % e[e.length - 1]!;
     let i = 0;
     while (i < e.length - 1 && t >= e[i]!) i++;
+    // (His work's sound, Dec 30: the blacksmith's hammer as each strike's frame comes round, softer the farther you stand.)
+    if (i !== asideCued) {
+      asideCued = i;
+      if (asidePlay.anim === "idle" && !ci && da.work && asideCh.anims.idle!.frames[i]!.cue) da.work(Math.hypot(you.here().c - da.at[0], you.here().r - da.at[1]));
+    }
     const img = an.frames[i]!;
     const s = pt.k / SQ;
     const x0 = pt.x - asideCh.foot[0] * s;

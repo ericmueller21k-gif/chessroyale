@@ -16,6 +16,7 @@
  */
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BackStep } from "../back-steps.ts";
 import { TRACKERS, addMove, emptyStats, etchPops, etchingDef, etchingNow, itemName, type EtchPop, type GameStats, type ItemLook, type WornEtching } from "@chessroyale/core";
 import { etchMove } from "@chessroyale/chess";
 import { ItemArt } from "../components/Items.tsx";
@@ -131,8 +132,9 @@ function PopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void }) {
     const free = end - right(kids) - GAP;
     const overRank = end - right(rank < 0 ? kids : kids.slice(0, rank)) - GAP;
     el.style.right = `${Math.round(box.right - end)}px`;
-    el.classList.remove("short");
-    if (el.offsetWidth > Math.max(free, overRank)) el.classList.add("short");
+    // (A laptop's pop is 10 px: 8, as elsewhere, before its words go.)
+    el.classList.remove("ss-small", "short");
+    for (const less of ["ss-small", "short"]) if (el.offsetWidth > Math.max(free, overRank)) el.classList.add(less);
   }, [pop.key]);
   useEffect(() => {
     if (held) return;
@@ -185,6 +187,7 @@ function TapCard({ name, look, list, from, onClose }: { name: string; look: Item
   }, []);
   return createPortal(
     <div ref={back} class="ss-tap-back" onClick={onClose} data-testid="etch-tap-back">
+      <BackStep onClose={onClose} />
       <div ref={card} class="ss-tap" role="dialog" aria-label={t("scoresheets.of", { name })} data-testid="etch-tap">
         {list.map((e) => {
           const it = look?.[e.slot];

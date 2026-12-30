@@ -1,7 +1,6 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { tokenGotLine } from "@chessroyale/core";
-import { battleToken, tokenSeen, type TokenMatch } from "../boss-tokens.ts";
+import { battleToken, tokenGotLine, tokenSeen, tokenSpendLine, type TokenMatch } from "../boss-tokens.ts";
 import { play } from "../sound.ts";
 import { TokenArt } from "./TokenArt.tsx";
 
@@ -34,13 +33,14 @@ export function TokenBox({ match }: { match: TokenMatch & object }) {
   }, [token]);
   if (!token) return null;
   const line = tokenGotLine(token);
+  const spend = tokenSpendLine(token);
   return (
     <div class="locker-dialog-back" onClick={close}>
       <div class="ff-window locker-dialog gamble-dialog token-box" role="dialog" aria-modal="true" aria-label={line} onClick={(e) => e.stopPropagation()}>
         <span class="token-box-art">
           <TokenArt boss={token} animate />
         </span>
-        <p>{line}</p>
+        <p>{spend ? `${line} ${spend}` : line}</p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
             {t("notices.okArrow")}

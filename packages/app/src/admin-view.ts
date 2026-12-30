@@ -17,9 +17,24 @@ let chosen: boolean | null = (() => {
 /** Whether an admin on this device sees their tools (false: they see the game as a player). Says nothing about who is an admin. */
 export const toolsShown = (): boolean => chosen ?? ADMIN.toolsShown;
 
+/**
+ * The choice as the server reads it, sent with every request and live connection (server admin.ts `seenAsPlayer`): what an admin plays from
+ * here is then a player's. Only a device that made the choice has the cookie, so only an admin's.
+ */
+function tellServer(on: boolean): void {
+  try {
+    document.cookie = `${ADMIN.viewCookie}=${on ? 1 : 0}; Path=/; SameSite=Lax; Max-Age=${400 * 86_400}${location.protocol === "https:" ? "; Secure" : ""}`;
+  } catch {
+    // (No page, or no cookies: the server goes by the setting.)
+  }
+}
+// (Again as each page opens: a device that chose before the server was told, and a cookie never runs out while it's in use.)
+if (chosen !== null) tellServer(chosen);
+
 /** This device's choice from here on. */
 export function setToolsShown(on: boolean): void {
   chosen = on;
+  tellServer(on);
   try {
     localStorage.setItem(KEY, on ? "1" : "0");
   } catch {
@@ -35,8 +50,9 @@ export function playerView({ admin: _admin, autochessOpen: _autochess, ...p }: P
   const { shop, locker } = p;
   if (shop) {
     const { admin: copies = [], ...rest } = shop;
+    const yours = (board: string | null) => (isAdminCopy(board) ? null : board);
     const equipped = Object.fromEntries(Object.entries(shop.equipped).map(([slot, id]) => [slot, copies.includes(id) ? starterItem(slot as EquipSlot).id : id])) as typeof shop.equipped;
-    p.shop = { ...rest, owned: shop.owned.filter((id) => !copies.includes(id)), equipped, board: isAdminCopy(shop.board) ? null : shop.board };
+    p.shop = { ...rest, owned: shop.owned.filter((id) => !copies.includes(id)), equipped, board: yours(shop.board), ...(shop.boards ? { boards: { w: yours(shop.boards.w), b: yours(shop.boards.b) } } : {}) };
   }
   if (locker) {
     const { scoresheets, chest, tutorialCrates, ...rest } = locker;

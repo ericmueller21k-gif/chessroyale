@@ -1,7 +1,7 @@
 import { ChallengeResultCard } from "../components/MatchChallenges.tsx";
 import { applyMove } from "@chessroyale/chess";
 import { MiniBoard } from "../components/MiniBoard.tsx";
-import { bossAlone, bossEndAlone, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
+import { bossAlone, bossEndAlone, bossTogether, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
@@ -55,8 +55,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
   // (A 50 v 50's rank, asked with its XP: R2, Dec 5.)
   const rank = useGameRank(match, xpAsk);
   // (The 50 v 50's rank row on the end page (Eric, Dec 13: mockup B on every end page): decided as the page first draws, so the plate keeps
-  // its size: an online 50 v 50 that can move your rank, signed in. A match that moved nothing shows your rank still.)
-  const [rankRow] = useState(() => practice || (isCrowdFifty(match) && !!match.serverPaced && match.ranked !== false && !match.partied && !!yourModeRank("crowd")));
+  // its size: an online 50 v 50 that counts for the rank (its own rule, which the lobby says: any number of people, Dec 30), signed in.)
+  const fifty = isCrowdFifty(match) && !!match.serverPaced;
+  const fiftyCounts = fifty && !!match.modeRanked && !match.unvouched && !match.unaudited && !match.partied;
+  const [rankRow] = useState(() => practice || (fiftyCounts && !!yourModeRank("crowd")));
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
   const sidebar = useMedia(GAME_MENU);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
@@ -276,17 +278,20 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
     </div>
   );
   const overChat = !!bossResult && !!chatOf(match);
-  // Whether it counted for your ranking, in words (the rule: RANKING in settings.ts).
+  // Whether it counted, in words: a 50 v 50 by its rank's rule (the row above it shows what it moved), a raid and Classic by the older
+  // rating's (RANKING in settings.ts).
   const counted = (
     <>
-      {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24; nor does the Hidden Boss's fight from his room, whose four real players read "fewer than 2 real players", Dec 30.) */}
+      {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's, and a tower party's floor: no floor counts for it, Dec 24; nor two or more real people against a boss (bossTogether), nor the Hidden Boss's fight from his room, Dec 30.) */}
       {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
       {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{t(match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE)}</p>}
-      {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !match.hiddenRoom && !oneSeat(match) && (
+      {(fifty ? !fiftyCounts : match.ranked === false) && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !tower && !bossTogether(match) && !match.hiddenRoom && !oneSeat(match) && (
         <p class="results-unranked">
           {match.partied
             ? t(PARTIED_LINE)
-            : match.serverPaced
+            : fifty
+              ? t("results.unrankedRank")
+              : match.serverPaced
               ? t("results.unrankedFew", { n: rankedMinHumans(match.settings.lobbySize) })
               : t("results.unrankedSolo")}
         </p>

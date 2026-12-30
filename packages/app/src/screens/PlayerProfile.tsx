@@ -5,6 +5,7 @@ import { useKeyboardRoom } from "../keyboard-room.ts";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
+import { BackStep } from "../back-steps.ts";
 import { useEscape, useRedrawOn } from "../hooks.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
@@ -216,6 +217,7 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
   };
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackStep onClose={onClose} />
       <div ref={box} class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
         <div class="fd-sheet-head">
           <h2 id="edit-title">{t("profile.edit")}</h2>

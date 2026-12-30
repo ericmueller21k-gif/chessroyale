@@ -16,6 +16,7 @@
  * same moment (sound.ts `playCrateCues`, timeline.ts `cues`): no frame loop anywhere. Reduced motion: no blur, shake or jolt; the box
  * fades in and the beam fades up.
  */
+import { OnTop } from "../back-steps.ts";
 import "./crate-open.css";
 import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
@@ -55,9 +56,10 @@ const DESK_TILES = 7;
 
 /**
  * The opening's layer: on the body, over everything; on a computer (the frame's three columns) only the middle column, read from the
- * frame it was opened in. Nothing under it scrolls or hears a tap.
+ * frame it was opened in. Nothing under it scrolls or hears a tap. `back`: what the back gesture does over Chess Town (its Later or Done;
+ * none, or nothing to close yet, and nothing happens): never "Leave Chess Town?" under it (Dec 30).
  */
-export function OpenLayer({ label, children }: { label: string; children: ComponentChildren }) {
+export function OpenLayer({ label, back, children }: { label: string; back?: () => void; children: ComponentChildren }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const root = useRef<HTMLDivElement>(null);
   // (A layout effect: placed in the commit that shows it, so it never shows a frame over the whole window first.)
@@ -114,8 +116,12 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
       release();
     };
   }, []);
-  // (A wheel or a drag on it moves nothing, under it or in it.)
-  const still = (e: Event) => e.preventDefault();
+  // (A wheel or a drag on it moves nothing under it, and in it only a list longer than its room: the blacksmith's items. Such a list keeps
+  // the scroll to itself at its ends, `overscroll-behavior: contain`.)
+  const still = (e: Event) => {
+    for (let el = e.target as Element | null; el && el !== root.current; el = el.parentElement) if (el.scrollHeight > el.clientHeight && getComputedStyle(el).overscrollBehaviorY === "contain") return;
+    e.preventDefault();
+  };
   useEffect(() => {
     const el = root.current!;
     el.addEventListener("wheel", still, { passive: false });
@@ -127,6 +133,7 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
   }, []);
   return (
     <>
+      <OnTop close={() => back?.()} />
       <span ref={anchor} hidden />
       {createPortal(
         <div ref={root} class="cox-layer crate-opening" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} data-testid="crate-opening">
@@ -371,15 +378,15 @@ export function CrateStage({
  * Nothing of it shows until all of it can be drawn (Dec 27, docs/decisions/2026-12-27-tutorial-crate-start.md): the card's picture, the
  * fonts, the light's masks and its sound. Then the stage fades in as one, the solid card over the beam's foot, on one clock. Transform and
  * opacity alone, which go on in step while the page is busy (the card was un-hidden by the page itself, so the beam stood there without it).
- * `onUp`: it starts. `clear`: there's no item's stage under it, so its dim goes with its card.
+ * `wait`: what comes after its card, waited for too. `onUp`: it starts. `clear`: there's no item's stage under it, so its dim goes with its card.
  */
-export function BonusStage({ children, clear = false, onUp, onGone }: { children: ComponentChildren; clear?: boolean; onUp?: () => void; onGone: () => void }) {
+export function BonusStage({ children, clear = false, wait, onUp, onGone }: { children: ComponentChildren; clear?: boolean; wait?: Promise<unknown>; onUp?: () => void; onGone: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
   useEffect(() => {
     let here = true;
     const pictures = [...stage.current!.querySelectorAll("img")].map((i) => i.decode().catch(() => undefined));
-    const all = Promise.all([...pictures, masksDrawn(), document.fonts?.ready, crateSoundsReady(1500, true)]);
+    const all = Promise.all([wait, ...pictures, masksDrawn(), document.fonts?.ready, crateSoundsReady(1500, true)]);
     void Promise.race([all, new Promise((ok) => setTimeout(ok, PICTURE_WAIT_MS))]).then(() => here && setUp(true));
     return () => void (here = false);
   }, []);

@@ -48,3 +48,13 @@ test("no font's line height comes from the styles", () => {
 test("the board isn't stretched by its row, so it gets smaller with the window", () => {
   expect(sheets.map((s) => s.css).join("")).toMatch(/\.board-row > \.board-wrap \{\s*align-self: flex-start;\s*\}/);
 });
+
+/** Safari on a Mac draws its own menu for a `select`, 22 px tall whatever height it's given (Dec 30): a player's menus draw their own look. */
+test("a menu a player picks from has its look and height from us", () => {
+  const all = sheets.map((s) => s.css).join("");
+  for (const menu of [".fd-country select", ".coin-born select"]) {
+    const own = [...all.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, s]) => s!.split(",").some((one) => one.trim() === menu)).map(([, , body]) => body).join("");
+    expect(own, menu).toMatch(/[^-]appearance: none/);
+    expect(own, menu).toMatch(/min-height: 44px/);
+  }
+});

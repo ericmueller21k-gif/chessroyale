@@ -31,7 +31,7 @@ import { SIGNED_IN } from "./friends.ts";
 import { identityHashes } from "./identity.ts";
 import { RateLimiter } from "./limits.ts";
 import { heldTradesOff } from "./trades.ts";
-import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, giveBackLegs, spendLegs, takeBackLegs, type Cond, type Leg, type LedgerAccount, type Op, type Outcome } from "./ledger.ts";
+import { BOARD_SLOT, NO_BOARD, applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, giveBackLegs, spendLegs, takeBackLegs, type Cond, type Leg, type LedgerAccount, type Op, type Outcome } from "./ledger.ts";
 import { isSignedIn, type WaysIn } from "./signed-in.ts";
 
 /**
@@ -1717,7 +1717,11 @@ export async function returnItem(sql: Sql, userId: string, itemId: unknown, now:
         ),
       ),
       legs: [leg.shopItemOut(userId, item), leg.coins(userId, price, item), ...back.map((d) => leg.purchase(userId, d.ref, d.take, item))],
-      also: (ours) => [stmt(`DELETE FROM equipped WHERE user_id = ? AND item_id = ? AND ${ours.sql}`, userId, item, ...ours.params)],
+      also: (ours) => [
+        // (A board in Black's place: set free, its row kept, as a traded one's is: ledger.ts moveItems.)
+        stmt(`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE user_id = ? AND slot = '${BOARD_SLOT.b}' AND item_id = ? AND ${ours.sql}`, userId, item, ...ours.params),
+        stmt(`DELETE FROM equipped WHERE user_id = ? AND item_id = ? AND ${ours.sql}`, userId, item, ...ours.params),
+      ],
     });
     if (done === "applied") return { ok: true, coins: price };
     // (A replay: this buy was returned by another tap just now. Refused: the count, the item or a purchase changed since the read.)

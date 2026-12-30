@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { bossAloneFromHome, named, openBossRaid, pickMode, test } from "./helpers.ts";
+import { bossAloneFromHome, chatTyper, named, openBossRaid, pickMode, test } from "./helpers.ts";
 
 /**
  * Coming back into an online game (packages/app/src/match-wait.tsx; docs/decisions/2026-12-24-back-into-a-match.md): from the app's first
@@ -121,6 +121,15 @@ test("back into a 50 v 50, by a reload and from home: its own page from the firs
   await out.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
+  // (And loaded again in a window of another size, so the logo from the start: the page's loading cover goes as the way home comes, never over it: Dec 30.)
+  await page.setViewportSize({ width: size.width, height: size.height - 60 });
+  await page.reload();
+  await expect(out).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#shell")).toHaveCount(0);
+  await expect(page.locator(".fd-splash")).toBeVisible();
+  await out.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await page.setViewportSize(size);
   late.ms = 0;
   await page.reload();
   await expect(page.locator(".screen.game .board-row > .board-wrap .hb-container")).toBeVisible({ timeout: 30_000 });
@@ -383,4 +392,152 @@ test("PLAY answered by something that isn't ours (a bare 500): the app's own lin
   await page.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect(page.getByText("Can't reach HunChess right now. Check your connection, then try again.")).toBeVisible();
   await expect(page.getByText("Unexpected token")).toHaveCount(0);
+});
+
+/**
+ * A phone put to sleep and woken, for the page under test: its own clock (`performance.now`) stands still while it sleeps, and what the
+ * server says meanwhile lands all at once as it wakes. `down`: the frames that said "Reconnecting…"; `made`: the sockets opened to the match;
+ * `syncs`: the times it asked for the match afresh on the socket it had (Squads).
+ */
+async function sleeper(page: Page, socket: RegExp) {
+  const held: (() => void)[] = [];
+  const s = { asleep: false, made: 0, syncs: 0 };
+  await page.routeWebSocket(socket, (ws) => {
+    s.made++;
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      if (/"t":"sync"/.test(String(m))) s.syncs++;
+      server.send(m);
+    });
+    server.onMessage((m) => (s.asleep ? void held.push(() => ws.send(m)) : ws.send(m)));
+  });
+  await page.addInitScript(() => {
+    const w = window as any;
+    const real = performance.now.bind(performance);
+    let [lag, stopped, state] = [0, null as number | null, "visible"];
+    performance.now = () => stopped ?? real() - lag;
+    const raf = requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf(() => cb(performance.now()));
+    Object.defineProperty(document, "visibilityState", { get: () => state });
+    Object.defineProperty(document, "hidden", { get: () => state === "hidden" });
+    w.__down = 0;
+    const look = () => {
+      if (document.body?.innerText.includes("Reconnecting…")) w.__down++;
+      raf(look);
+    };
+    raf(look);
+    w.__show = (on: boolean) => {
+      if (on) lag = real() - stopped!;
+      stopped = on ? null : performance.now();
+      state = on ? "visible" : "hidden";
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+  });
+  return {
+    get made() {
+      return s.made;
+    },
+    get syncs() {
+      return s.syncs;
+    },
+    async sleep(ms: number) {
+      s.asleep = true;
+      await page.evaluate(() => (window as any).__show(false));
+      await page.waitForTimeout(ms);
+    },
+    async wake() {
+      s.asleep = false;
+      const late = held.splice(0);
+      for (const send of late) send();
+      await page.evaluate(() => (window as any).__show(true));
+      return late.length;
+    },
+    down: () => page.evaluate(() => (window as any).__down as number),
+  };
+}
+
+/** The furthest apart two players' clocks are, over the deadlines both have (`null`: none in common yet). Both pages run on this computer's time. */
+const apart = async (a: Page, b: Page, ends: () => Record<string, number>): Promise<number | null> => {
+  const [x, y] = await Promise.all([a.evaluate(ends), b.evaluate(ends)]);
+  const both = Object.keys(x).filter((k) => k in y);
+  return both.length ? Math.max(...both.map((k) => Math.abs(x[k]! - y[k]!))) : null;
+};
+
+/** Two players into one match by PLAY, the first of them the one whose phone sleeps. */
+async function twoIn(page: Page, other: Page, mode: "50 v 50" | "Squads", pool: string) {
+  for (const [p, name] of [[page, "Ann Wake"], [other, "Bo Wake"]] as const) {
+    await named(p, name);
+    await p.goto(`/?nolanding&debug&afk=0&pool=${pool}`);
+  }
+  await chatTyper(page);
+  for (const p of [page, other]) {
+    await pickMode(p, mode);
+    await p.getByRole("button", { name: "PLAY", exact: true }).click();
+  }
+}
+
+test("a phone asleep in a 50 v 50 wakes: its clock is the other player's, nothing says Reconnecting, and what you were doing is still there", async ({ page, browser }) => {
+  test.setTimeout(4 * 60_000);
+  const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  const phone = await sleeper(page, /\/ws(\?|$)/);
+  await twoIn(page, other, "50 v 50", `wake-${test.info().project.name}-${test.info().repeatEachIndex}`);
+  const ends = () => {
+    const phase = (window as any).match?.phase;
+    return (phase?.kind === "play" || phase?.kind === "watching" ? { [phase.board.fen]: phase.deadline } : {}) as Record<string, number>;
+  };
+  await expect.poll(() => apart(page, other, ends), { timeout: 90_000 }).not.toBeNull();
+  // (A chat line half typed, on a computer, where the chat is beside the board; the way out asked, and left open.)
+  const typed = test.info().project.name === "desktop" ? page.locator(".qchat-side").getByRole("textbox") : null;
+  await typed?.fill("Castle and th");
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign|Leave/ }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  const made = phone.made;
+  // Looking away and back quickly, again and again: the same socket.
+  for (let i = 0; i < 6; i++) {
+    await phone.sleep(150);
+    await phone.wake();
+  }
+  expect(phone.made, "sockets after quick looks away").toBe(made);
+  // Asleep as a turn begins, and awake 2 s into it: that turn's clock is the one a late message used to set.
+  await phone.sleep(6_000);
+  const turn = async () => Object.keys(await other.evaluate(ends))[0];
+  const was = await turn();
+  await expect.poll(async () => ![was, undefined].includes(await turn()), { timeout: 60_000, intervals: [100] }).toBe(true);
+  await page.waitForTimeout(2_000);
+  expect(await phone.wake(), "messages that waited for the phone").toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await expect.poll(() => apart(page, other, ends), { timeout: 20_000, intervals: [100] }).not.toBeNull();
+  expect(await apart(page, other, ends), "ms between the two clocks").toBeLessThanOrEqual(250);
+  await page.waitForTimeout(2_000);
+  expect(phone.made, "one socket for one waking").toBe(made + 1);
+  expect(await phone.down(), "frames that said Reconnecting…").toBe(0);
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  if (typed) await expect(typed).toHaveValue("Castle and th");
+  await other.context().close();
+});
+
+test("a phone asleep in Squads wakes: it asks for the match afresh, once, on the same socket; its clocks are the other player's, and nothing says Reconnecting", { tag: "@phone-only" }, async ({ page, browser }) => {
+  test.setTimeout(6 * 60_000);
+  const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  const phone = await sleeper(page, /\/api\/squads\/(?!party).*\/ws/);
+  await twoIn(page, other, "Squads", `wake-sq-${test.info().repeatEachIndex}`);
+  const ends = () => {
+    const all: Record<string, number> = {};
+    for (const m of (window as any).squads?.matches.values() ?? []) for (const d of (m.state === "half" && m.current?.duties) || []) all[`${m.key}/${m.current.seq}/${d.board}`] = d.deadline;
+    return all;
+  };
+  await expect.poll(() => apart(page, other, ends), { timeout: 180_000 }).not.toBeNull();
+  const { made, syncs } = phone;
+  expect(made).toBeGreaterThan(0);
+  await phone.sleep(7_000);
+  expect(await phone.wake(), "messages that waited for the phone").toBeGreaterThan(0);
+  await page.waitForTimeout(1_000);
+  await expect.poll(() => apart(page, other, ends), { timeout: 60_000 }).not.toBeNull();
+  expect(await apart(page, other, ends), "ms between the two clocks").toBeLessThanOrEqual(250);
+  await page.waitForTimeout(2_000);
+  expect(phone.made, "the same socket").toBe(made);
+  expect(phone.syncs, "the match asked for afresh, once").toBe(syncs + 1);
+  expect(await phone.down(), "frames that said Reconnecting…").toBe(0);
+  await other.context().close();
 });

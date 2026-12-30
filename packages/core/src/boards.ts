@@ -7,6 +7,7 @@
  * (shop.ts `SHOP_ITEMS`, id `board-<id>`): owned in the inventory, the one on your board in `equipped`. Hex values: the mockup's
  * NOTE (stills/town-shop-mockup), checked there for contrast.
  */
+import { hashPick } from "./rng.ts";
 import { CHRISTMAS_BOARD, RANKED_1V1, SHOP } from "./settings.ts";
 
 /**
@@ -283,4 +284,26 @@ export function boardVars(b: Pick<BoardSkin, "light" | "dark" | "last" | "ink" |
     "--sq-twinkle-a": b.edge?.twinkle?.[0] ?? "none",
     "--sq-twinkle-b": b.edge?.twinkle?.[1] ?? "none",
   };
+}
+
+/** The color you play: the board you see as White, and the one you see as Black (Eric, Dec 30: "select a default board for W and B"). */
+export type BoardSide = "w" | "b";
+/** A place's "?" (Eric, Dec 30): a random one of the boards you own, a new one each game (randomBoard). Stored in the place of an item. */
+export const RANDOM_BOARD = "random";
+/** What each place holds: a board keeper's item id, a crate board's copy id, RANDOM_BOARD, or null: the free colors this device picked. */
+export type BoardPicks = Record<BoardSide, string | null>;
+
+/**
+ * The board "?" shows in the game `game` for the place `side`: one of `owned` (color ids), each as likely as another, from the game's id
+ * alone, so a reload shows the same one. Each board draws its own number and the highest wins, so a board won or traded away during the
+ * game changes nothing unless it is the one on the board, or the new one draws highest.
+ */
+export function randomBoard(game: string, side: BoardSide, owned: readonly string[]): string {
+  let best = owned[0] ?? "classic";
+  let top = -1;
+  for (const id of owned) {
+    const n = hashPick(`${game}|${side}|${id}`, 2 ** 32);
+    if (n > top) [best, top] = [id, n];
+  }
+  return best;
 }

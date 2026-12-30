@@ -28,10 +28,13 @@ const sentences = (...all: (string | false)[]): string => all.filter(Boolean).jo
  * on the review of #835, finding 10, asked first as for an end). The line names your own climb's floor and counts the others' (the delta
  * review of #835, finding 3: named with their floors, a four-member party's line grew past the three lines the clerk's card keeps for it,
  * and everything under it moved); who's in the party shows on its seats, and each is asked about their own climb as they READY.
+ * `away`: the leader's name while they're away and may still come back to lead (Dec 30): a plan that isn't your run on together is theirs
+ * to say (it may be their own solo climb), so it waits for them, never a new climb that would end yours.
  * A pure module (no app state), so the e2e measures these very words in the card's box (`say`: its own way to the words, outside the app).
  */
-export function planWords(plan: NetTowerPlan | undefined, me: string | null, say = t): { line: string; up: string; ask: PlanAsk | null; ok: boolean } {
+export function planWords(plan: NetTowerPlan | undefined, me: string | null, say = t, away: string | null = null): { line: string; up: string; ask: PlanAsk | null; ok: boolean } {
   if (!plan) return { line: "", up: say("tower.startParty"), ask: null, ok: false };
+  if (away && plan.kind !== "continue") return { line: say("tower.waitingFor", { names: away }), up: say("tower.startParty"), ask: null, ok: false };
   if (plan.kind === "wait") return { line: fromServer(plan.message), up: say("tower.startParty"), ask: null, ok: false };
   // (Dec 4: the party plays its leader's solo climb, saved for them alone. Their START onto a floor after 10 turns it squad: the heads-up.)
   if (plan.kind === "host") {
@@ -66,6 +69,12 @@ export function planWords(plan: NetTowerPlan | undefined, me: string | null, say
     ok: true,
   };
 }
+
+/** The party's leader's name while they're away (planWords' `away`), or null. */
+export const leaderAway = (p: { leaderId: string | null; members: readonly { id: string; name: string; connected: boolean }[] } | null): string | null => {
+  const lead = p?.members.find((m) => m.id === p.leaderId);
+  return lead && !lead.connected ? lead.name : null;
+};
 
 /** The leader's plan line while some of the others haven't readied (START greyed): the plan, then how many (the seats' ✓ show who). */
 export const planWaiting = (line: string, waiting: number, say = t): string => sentences(line, say("tower.notReady", { n: waiting }));

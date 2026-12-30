@@ -156,7 +156,9 @@ test("an email typed at sign-up is confirmed by its code on a small card home sh
   const next = `Max${tag()}`;
   await sheet.getByLabel("Your name").fill(next);
   await sheet.getByRole("button", { name: "Save name" }).click();
-  await expect.poll(async () => (await me(other)).name).toBe(next);
+  // (The window closes as the answer lands, and takes its step in the history with it: a reload under way then is canceled. Dec 30.)
+  await expect(sheet).toHaveCount(0);
+  expect((await me(other)).name).toBe(next);
   await other.reload();
   await edit.click();
   await expect(sheet).toContainText(NAME_CHANGE_LINES.used);
@@ -575,4 +577,99 @@ test("a 1 v 1 under way, on an account with no username yet: a reload and the fr
   await a!.goto("/?nolanding&debug");
   await expect(a!.locator(".pick-name")).toBeVisible({ timeout: 20_000 });
   for (const p of [a!, b!]) await p.context().close();
+});
+
+test("signing out with your 50 v 50 party up, searching or not, leaves it first: this page stays at the front door, never in the party's match, and nothing of the party is kept (Dec 30)", async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  // (A computer's window: its side menu has Settings beside the party.)
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await signInOn(page);
+  const name = `Pia${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  // (A lobby of its own, filled 25 s after it opens.)
+  const home = `/?nolanding&debug&pool=so-${Date.now().toString(36).slice(-6)}&partyfill=25`;
+  await page.goto(home);
+  // (What this page says to its party, and to the lobby its search found.)
+  let said: string[] = [];
+  page.on("websocket", (ws) => /\/api\/(crowd\/party|lobby)\//.test(ws.url()) && ws.on("framesent", (f) => said.push(String(f.payload))));
+  const party = () => page.evaluate(() => localStorage.getItem("brc.crowdparty.current"));
+  for (const searching of [false, true]) {
+    await pickMode(page, "50 v 50");
+    await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+    await play(page).click();
+    const find = page.getByRole("button", { name: "Find match" });
+    await expect(find).toBeEnabled();
+    expect(await party()).toMatch(/^[A-Z2-9]{5}$/);
+    said = [];
+    if (searching) {
+      await find.click();
+      await expect(page.locator(".fd-count-of")).toHaveText("/ 100", { timeout: 15_000 });
+    }
+    await page.locator(".fd-side").getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 10_000 });
+    await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("brc.crowdparty.")))).toEqual([]);
+    expect(said.filter((m) => m === '{"t":"leave"}'), "the party is told, once, and so is the lobby").toHaveLength(searching ? 2 : 1);
+    // (Past the lobby's fill: its match begins without this page.)
+    if (searching) await page.waitForTimeout(30_000);
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    if (searching) break;
+    // (Signed in with no page up: a guest page's answer still on its way would put its guest's cookie over the account's.)
+    await page.goto("about:blank");
+    expect((await page.request.post("/api/auth/password", { data: { who: name, password: PASS } })).status()).toBe(200);
+    expect((await me(page)).signedIn).toBe(true);
+    await page.goto(home);
+  }
+  await page.context().close();
+});
+
+test("signing out while your Squads party's lobby waits leaves the lobby too: its match begins without this page (Dec 30)", async ({ browser }) => {
+  test.setTimeout(2 * 60_000);
+  // (A computer's window: its side menu has Settings beside the lobby.)
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await signInOn(page);
+  await page.goto("/");
+  await signUp(page, `Sol${tag()}`);
+  await closeWelcome(page);
+  const said: string[] = [];
+  page.on("websocket", (ws) => /\/api\/squads\/lobby\//.test(ws.url()) && ws.on("framesent", (f) => said.push(String(f.payload))));
+  await page.goto(`/?nolanding&debug&pool=sq-${Date.now().toString(36).slice(-6)}`);
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("dialog", { name: "Squads party" }).getByRole("button", { name: "Create a party" }).click();
+  await page.getByRole("button", { name: /^PLAY · 1 player/ }).click();
+  await expect(page.locator(".fd-queue-mode")).toHaveText("Squads · 8 squads of 4", { timeout: 20_000 });
+  await page.locator(".fd-side").getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 5_000 });
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  expect(said.filter((m) => m === '{"t":"leave"}'), "the lobby is told, once").toHaveLength(1);
+  // (Past the lobby's fill, 8 s here.)
+  await page.waitForTimeout(15_000);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/settings");
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^brc\.(squads\.|party\.)/.test(k)))).toEqual([]);
+  await page.context().close();
+});
+
+test("signing out on Settings loaded again gives up the lobby seat this device only remembers (Dec 30)", { tag: "@phone-only" }, async ({ page }) => {
+  await signInOn(page);
+  await page.goto("/");
+  await signUp(page, `Rem${tag()}`);
+  await closeWelcome(page);
+  // (In the lobby, then Settings opened by its address: the page isn't in the lobby, its seat still is.)
+  await page.goto(`/?nolanding&debug&pool=rem-${Date.now().toString(36).slice(-6)}`);
+  await pickMode(page, "50 v 50");
+  await play(page).click();
+  await expect(page.locator(".fd-count-of")).toHaveText("/ 100", { timeout: 15_000 });
+  const code = await page.evaluate(() => localStorage.getItem("brc.current"));
+  expect(code).toMatch(/^[A-Z2-9]{5}$/);
+  const said: string[] = [];
+  page.on("websocket", (ws) => ws.url().includes(`/api/lobby/${code}`) && ws.on("framesent", (f) => said.push(String(f.payload))));
+  await page.goto("/settings?nolanding");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click({ timeout: 10_000 });
+  await expect.poll(async () => (await me(page)).signedIn).toBe(false);
+  await expect.poll(() => said.filter((m) => m === '{"t":"leave"}').length, { message: "the lobby is told, once" }).toBe(1);
+  expect(await page.evaluate((c) => Object.keys(localStorage).filter((k) => k === "brc.current" || k === `brc.lobby.${c}`), code)).toEqual([]);
 });

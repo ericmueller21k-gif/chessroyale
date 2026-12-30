@@ -31,6 +31,8 @@ export interface KeptPage {
   labels: boolean;
   frame?: number;
   board: Box;
+  /** The board's colors, as it was drawn (its `data-board-colors`): the same on the way back. Unset (kept before Dec 30): White's. */
+  colors?: string;
   /** Where the game says "Reconnecting…" and whose move it is: "Connecting…" shows there. */
   status: Box | null;
   panels: Box[];
@@ -95,7 +97,7 @@ function keepPage(code: string): void {
   for (let el = squares.closest(".board-wrap")!; el !== main; el = el.parentElement!)
     for (const beside of el.parentElement!.children) if (beside !== el) panels.push(...panelsIn(beside, boxOf(beside)));
   const status = main.querySelector(".play-slot, .dk-text, .dv-status, .sq-status-row");
-  const page: KeptPage = { code, at: Date.now(), win: win(), labels: !!main.closest(".gm-labels"), frame: main.closest(".gm-frame")?.getBoundingClientRect().width, board: boxOf(squares), status: status && boxOf(status), panels };
+  const page: KeptPage = { code, at: Date.now(), win: win(), labels: !!main.closest(".gm-labels"), frame: main.closest(".gm-frame")?.getBoundingClientRect().width, board: boxOf(squares), colors: squares.closest("[data-board-colors]")?.getAttribute("data-board-colors") ?? undefined, status: status && boxOf(status), panels };
   try {
     localStorage.setItem(KEY, JSON.stringify(page));
   } catch {
@@ -183,7 +185,7 @@ function MatchWait({ page, onHome }: { page: KeptPage; onHome?: () => void }) {
       {page.panels.map((p, i) => (
         <div key={i} class="mw-panel" style={at(p)} />
       ))}
-      <div class="mw-board" style={at(page.board)} />
+      <div class="mw-board" data-board-colors={page.colors} style={at(page.board)} />
       <div class="mw-status" role="status" style={at(page.status ?? page.board)}>
         <span class={page.status ? undefined : "mw-on-board"}>{t("notices.connecting")}</span>
       </div>

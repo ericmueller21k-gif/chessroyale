@@ -45,7 +45,6 @@
   "common.difficulty.hardest": "Muito difícil",
   "common.screenFailed": "Esta tela não carregou",
   "common.screenFailedAbout": "Confira sua conexão e tente de novo.",
-  "common.failedCode": "Algo deu errado ({code}).",
   "common.gotIt": "Entendi",
   "common.done": "Pronto",
   "common.home": "Início",

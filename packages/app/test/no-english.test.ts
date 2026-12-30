@@ -24,7 +24,7 @@ const FILES: readonly (readonly [RegExp, string])[] = [
 const TESTERS: Readonly<Record<string, readonly string[]>> = {
   "components/BossDock.tsx": ["UltimateTest", "EngineMove", "BrainDebug"],
   "screens/Crates.tsx": ["AdminGrants"],
-  "screens/Settings.tsx": ["ChampionOpening", "ChampionChoice", "SoundReport", "TowerFloorJump", "TestLadder", "SantaUnlock"],
+  "screens/Settings.tsx": ["ChampionOpening", "ChampionChoice", "SoundReport", "TowerFloorJump", "TestLadder", "LadderWhileAPlayer", "SantaUnlock"],
   "screens/SquadsMatch.tsx": ["CheatLines"],
 };
 /** The characters speak English in every language: what these say isn't looked at. */
