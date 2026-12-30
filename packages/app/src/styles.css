@@ -37232,6 +37232,7 @@ html:has(.coins-scrim) {
 }
 .stripe-window-form > div {
   position: relative;
+  background: #fff;
 }
 .refund-comment {
   width: 100%;

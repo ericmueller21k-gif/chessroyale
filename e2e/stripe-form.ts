@@ -16,6 +16,8 @@ export type Till = {
   hold?: Promise<void>;
   refuse?: string;
   offline?: boolean;
+  /** This page's account isn't the one that opened the checkout any more. */
+  switched?: boolean;
 };
 const FORM = `<!doctype html><title>Stripe's form, stood in</title><style>
 *{box-sizing:border-box}body{margin:0;padding:24px 20px;font:14px -apple-system,Arial,sans-serif;color:#30313d}label,b{display:block;margin:18px 0 6px;font-weight:600}
@@ -48,6 +50,8 @@ export async function till(ctx: BrowserContext, stripeKey: string | undefined = 
     at.checkouts.push(asked);
     const session = `cs_test_window${at.checkouts.length}`;
     await at.hold;
+    // (As the server: the last one paid, it says so instead of opening another.)
+    if (asked.after && at.paid.has(asked.after)) return r.fulfill({ status: 409, json: { message: BUY_LINES.wentThrough, ended: true } });
     if (at.refuse) return r.fulfill({ status: 409, json: { message: at.refuse } });
     await r.fulfill({ json: asked.embedded ? { secret: `${session}_secret_x`, session } : { url: `https://checkout.stripe.com/c/pay/${session}`, session } });
   });
@@ -55,6 +59,7 @@ export async function till(ctx: BrowserContext, stripeKey: string | undefined = 
     const { session } = r.request().postDataJSON() as { session: string };
     at.asked.push(session);
     if (at.offline) return r.abort();
+    if (at.switched) return r.fulfill({ json: { status: "ended", message: BUY_LINES.paidUnknown } });
     // (As the server: a new checkout closes the one before it.)
     const closed = at.checkouts.length > Number(/\d+$/.exec(session)![0]);
     await r.fulfill({ json: at.paid.has(session) ? { status: "paid", coins: 200, first: false } : closed ? { status: "ended", message: BUY_LINES.paidEnded } : { status: "pending", message: BUY_LINES.paidPending } });

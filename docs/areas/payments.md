@@ -24,10 +24,11 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   order number, newest first). A guest where sign-in is set up sees the line and Settings → Purchases greyed, and a tap opens the sign-up
   prompt. **The order number** comes from the checkout's session (`orderNumber`: the first 12 bytes of its SHA-256, in fours); support finds
   a purchase by it with `findOrder`, a deleted account's kept sale too. The ledger `ref` is never shown, emailed or sent to Stripe (review
-  M1). **The checkout is Stripe's page** (PR 8, Dec 13; [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md);
-  `checkout.ts`, `stripe.ts`; the app's `StripeCheckout`; right under Pay, live and test mode alike, "You'll be redirected to Stripe for
-  payment.", Eric, Dec 13): Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id} and goes
-  to Stripe; back at `/shop?paid=<session>` the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
+  M1). **The checkout is Stripe's form in a window over the game** (Dec 30; [2026-12-30-stripe-window.md](../decisions/2026-12-30-stripe-window.md);
+  the app's `StripeCheckout`, `StripeWindow`, `stripe-form.ts`; `checkout.ts`, `stripe.ts`): the card loads Stripe's script, Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id, embedded}
+  and the window opens on the answer's secret; its ✕, Escape or one Back closes only it, and a payment that went through anyway still shows. It needs `STRIPE_PUBLISHABLE_KEY` of the secret key's
+  own kind (`publishableKey`; `GET /api/buy` `stripeKey`). Without it, or when the script or the form takes over `PAYMENTS.stripeWaitMs`, Pay goes to **Stripe's own page** as before (PR 8, Dec 13; [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md)). Under Pay: "Stripe takes the payment."
+  After the form, or back at `/shop?paid=<session>`, the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
   address's: "N coins added."; `?paid=canceled`: no money taken; no answer, or not paid yet: it keeps asking as `PAYMENTS.paidAsk` says, `watchPaid`, Dec 23). Then **the coin reveal** (Dec 13,
   [2026-12-13-coin-reveal-and-best-value.md](../decisions/2026-12-13-coin-reveal-and-best-value.md); `components/CoinReveal.tsx`,
   `PAYMENTS.reveal`): coins drop onto the pack's pile and a bonus pile beside it (`revealSplit`: the base at the 200 pack's rate, so the
@@ -369,6 +370,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   a return check at once), the return check without the webhook and only for the owner; a wrong currency or amount (refunded whole); a
   card from abroad refunded at once; the sweep; refunds' call shape and never twice; Dashboard refunds, and one sent by hand for a pending
   or failed refund of ours settling it (the webhook, and the retry posting nothing); a dispute; the admin-only gate through the API.
+- `e2e/stripe-window.spec.ts` (Dec 30; Stripe stood in by `e2e/stripe-form.ts`): the window, closed, reloaded, offline, two tabs, a search under it, Stripe's page instead; `fit.spec.ts` opens it in the fitted frame.
 - `packages/server/test/money-stories.test.ts` (Dec 24): all of it as random stories beside a small model, one step at a time and at once with failing calls;
   `STORY_SEEDS=2000 STORY_FROM=1` runs more ([2026-12-24-money-and-trade-stories.md](../decisions/2026-12-24-money-and-trade-stories.md)).
 - `packages/server/test/purchases.test.ts`: the migration on a copy of the schema from before (`test/fixtures/schema-2026-11-26.json`),

@@ -307,8 +307,8 @@ function StripeCheckout({ pack, test, stripeKey, onCancel, onReload, onDone }: {
       }
       if ("url" in start) pageLocation().assign(start.url);
     } catch (e) {
-      if (closed.current) return;
       if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
+      if (closed.current) return;
       if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());
       setMsg((e as Error).message);
       setBusy(false);

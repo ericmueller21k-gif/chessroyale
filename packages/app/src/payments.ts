@@ -299,6 +299,8 @@ export type PaidAnswer = { status: "paid"; coins: number; first: boolean } | { s
 /** Back from Stripe's page: the server credits the account's own checkout from Stripe's word (never from this address's). */
 export async function confirmPaid(session: string): Promise<PaidAnswer> {
   const r = await api<PaidAnswer>("/api/buy/paid", { method: "POST", body: JSON.stringify({ session }) });
+  // (Settled and told, so the next Buy on this page doesn't ask about it again: the server would say so instead of opening it. Dec 30.)
+  if (r.status !== "pending" && session === last) last = undefined;
   if (r.status !== "paid") return { ...r, message: fromServer(r.message) };
   await refreshProfile().catch(() => undefined);
   return r;

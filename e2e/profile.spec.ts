@@ -838,7 +838,7 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes 
   await expect(card).toContainText("200 coins for $1.99");
   // Right under Pay, in test mode too (Eric, Dec 13).
   const under = card.locator(".coin-checkout-redirect");
-  await expect(under).toHaveText("You'll be redirected to Stripe for payment.");
+  await expect(under).toHaveText("Stripe takes the payment.");
   // (Once the card's slide-in (fd-sheet-in, 220 ms) is over: the two boxes are read one after the other, and mid-slide the card moved
   // between them, the line reading above Pay's foot. Dec 19.)
   await card.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
