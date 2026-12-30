@@ -1408,7 +1408,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
     ch: BRAMBLE,
     anims: {
       strike: "capture",
-      // A bubble (components/Bramble.tsx: `dip`, then `blow`), and what became of it (`cheer`, a rook the same; `wince`).
+      // A bubble (components/Bramble.tsx: `dip`, then `blow`), and what became of it (`cheer`, `wince`).
       power: "blow",
       place: "blow",
       ultimateWarn: "check",
@@ -1416,7 +1416,6 @@ export const BOSS_KITS: Record<string, BossKit> = {
       ultimate: "sweep",
       ultimateHit: "notice",
       cheer: "cheer",
-      bigCheer: "cheer",
       wince: "wince",
     },
     loops: { victory: "victoryLoop" },

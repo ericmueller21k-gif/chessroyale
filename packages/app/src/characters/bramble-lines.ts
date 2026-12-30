@@ -2,7 +2,7 @@
  * Bramble's lines (docs/decisions/2026-12-27-bramble-wired.md), as the brief wrote them, seven cut to fit two rows at 320 px: slow, friendly and polite, and all about his honey,
  * until somebody steps in it. None says his name.
  *
- * - `power`: a bubble blown, said rarely; `cheer`: it landed; `bigCheer`: it landed a rook; `wince`: it popped.
+ * - `power`: a bubble blown, said rarely; `cheer`: it landed; `wince`: it popped.
  * - `ultimate`: his comb laid; `caught`: the net closes and he's wild; `sorry`: himself again after the bite; `dryUp`: nobody was caught.
  * - The rest are every boss's beats.
  */
@@ -25,7 +25,6 @@ export const BRAMBLE_LINES: Partial<Record<Beat, readonly string[]>> = {
   sorry: ["Oh no. Did I do that?", "Excuse me. I get so silly about honey.", "…Anyway. Whose move is it?"],
   dryUp: ["Nobody touched it? How polite.", "It dried up. What a waste of honey.", "Aw. I was hoping somebody would slip."],
   cheer: ["It held! It held!", "A real one! Look at it!", "Fresh from the jar."],
-  bigCheer: ["A rook! I blew a whole rook!", "That's my biggest bubble ever!", "Look at the size of that one!"],
   wince: ["Pop. They do that.", "Aw. I liked that one.", "There's more where that came from."],
   victory: ["Good game. Honey for everyone! Well, me.", "I won? I won! Snack time.", "That was fun. Now I need a nap."],
   defeat: ["At least I still have my jar.", "You were too good. No honey today.", "Good game. Wake me up in spring."],
@@ -37,6 +36,6 @@ export const BRAMBLE_LINES: Partial<Record<Beat, readonly string[]>> = {
 /** How often a line comes (Babur's numbers); his own moments: the comb and the catch every time, a pop 0.4, a bubble blown 0.15. */
 export const BRAMBLE_CHANCE: Partial<Record<Beat, number>> = {
   entrance: 1, move: 0.12, capture: 0.6, check: 0.75, hurt: 0.6, thinking: 0.08, smug: 0.8, rattled: 0.8, defeat: 1, victory: 1, strike: 0.8, kingAttack: 1,
-  place: 0.15, cheer: 0.6, bigCheer: 1, wince: 0.4,
+  place: 0.15, cheer: 0.6, wince: 0.4,
   ultimateWarn: 1, ultimate: 1, caught: 1, sorry: 0.8, dryUp: 1,
 };

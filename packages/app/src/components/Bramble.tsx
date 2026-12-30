@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { BRAMBLE_BEATS, bannerLeadMs, honeyBobs, legalMoves, pieceAt, sideToMove, withPiece } from "@chessroyale/chess";
-import { BOSS_POWERS } from "@chessroyale/core";
+import { BRAMBLE_BEATS, bannerLeadMs, honeyBobs, honeyDueAt, legalMoves, pieceAt, sideToMove, withPiece } from "@chessroyale/chess";
 import { t as say } from "../i18n/index.ts";
 import { dockSay } from "../dock-lines.ts";
 import { pieceWord, ultimate } from "../boss-words.ts";
@@ -169,7 +168,7 @@ function blow(kit: BossKit, rec: BrambleShow, name: string): boolean {
   return true;
 }
 
-/** Its end: a bubble still in his breath goes now; his cheer (a big one for a rook) or his wince as it ends, and his line. */
+/** Its end: a bubble still in his breath goes now; his cheer or his wince as it ends, and his line. */
 function actEnd(kit: BossKit, rec: BrambleShow, end: HoneyEnd, boss: BossView): void {
   const id = `${rec.key}:${end.key}`;
   const b = rec.bubble;
@@ -179,7 +178,7 @@ function actEnd(kit: BossKit, rec: BrambleShow, end: HoneyEnd, boss: BossView): 
     later(`${id}:go`, end.at, () => stopInPlace(blowKey(rec, b.n)));
   }
   if (!once(`${id}:${end.at}`)) return;
-  const beat = end.kind === "pop" ? "wince" : end.shape === "r" ? "bigCheer" : "cheer";
+  const beat = end.kind === "pop" ? "wince" : "cheer";
   const at = end.at + FLY_MS + (end.kind === "pop" ? 150 : HONEY_ON + 250);
   later(id, at, () => {
     if (!figureBusy(kit.ch)) playInPlace(`bramble:end:${id}`, [kit.anims[beat] ?? beat], Date.now(), undefined, boss.name);
@@ -404,8 +403,7 @@ function BrambleLayer({ boss, p, orientation, moments }: BoardLayerProps) {
       wake.push(g.at, g.at + TORN_MS);
     }
   // (The next bubble's time, on the battle's clock.)
-  const every = BOSS_POWERS.bramble.honeyEverySec * 1000;
-  const due = v && !p.noAdd && !boss.result && !honeyBobs(v, clock) ? now + realMs(v.since + (v.sent + 1) * every - clock) + 30 : null;
+  const due = v && !p.noAdd && !boss.result && !honeyBobs(v, clock) ? now + realMs(honeyDueAt(v.since, v.sent) - clock) + 30 : null;
   useWake([due, bubble?.next ?? null, rec?.bubble?.at ?? null, rec?.end ? rec.end.at : null, ...wake.filter((t) => t === null || Number.isFinite(t))]);
   return (
     <div class="tg-layer" ref={root} data-comb={v?.comb?.cells.length ?? 0} data-sealed={v?.sealed ?? ""}>
@@ -568,7 +566,9 @@ function prewarmBramble(kit: BossKit): void {
   const { honeyBorn, honeyFly, honeyPop, honeyLand } = EFFECTS;
   const queue: (readonly [BossKit["ch"], readonly string[]])[] = [
     [kit.ch, ["dip", "blow", "cheer", "wince", "sweep", "notice"]],
-    [honeyBorn.ch, ["bornPawn"]], [honeyFly.ch, ["flyPawn"]], [honeyPop.ch, ["popPawn"]], [honeyLand.ch, ["landPawn"]],
+    // (Any piece may be his first bubble's, a minute in; only a pawn lands.)
+    ...["Pawn", "Rook", "Queen", "Knight", "Bishop"].flatMap((p) => [[honeyBorn.ch, [`born${p}`]], [honeyFly.ch, [`fly${p}`]], [honeyPop.ch, [`pop${p}`]]] as const),
+    [honeyLand.ch, ["landPawn"]],
   ];
   const next = (i: number) => void (queue[i] && prewarmSprite(queue[i]![0], frames(queue[i]![0], queue[i]![1]), undefined, () => next(i + 1)));
   next(0);
@@ -577,8 +577,8 @@ function prewarmBramble(kit: BossKit): void {
 /** How often his honey meter is drawn again (its width slides between: styles.css). */
 const METER_MS = 500;
 /**
- * His honey meter, under the rage meter and its size (Eric, Dec 28): it fills in the color of his honey toward his next bubble, a minute
- * on the battle's clock, and starts over as he dips his wand. It draws itself (the bar around it draws only now and then), and stops where
+ * His honey meter, under the rage meter and its size (Eric, Dec 28): it fills in the color of his honey toward his next bubble,
+ * on the battle's clock (the first after 60 s, then one every 90 s: settings), and starts over as he dips his wand. It draws itself (the bar around it draws only now and then), and stops where
  * it is as the battle ends.
  */
 function HoneyMeter({ boss }: { boss: BossView }) {

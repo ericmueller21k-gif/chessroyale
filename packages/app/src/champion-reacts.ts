@@ -175,7 +175,7 @@ export const POWER_REACTS: Readonly<Record<PowerEventKind, Answer | ((m: Facts, 
   avalanche: (m) => (m.squares?.length ? "stuck" : "shrugged"),
   // Bramble
   honeyLand: "stronger",
-  honeyPop: null, // (Most of them pop, about one a minute.)
+  honeyPop: null, // (Most of them pop, one every 90 s.)
   comb: "closed",
   combSeal: "stuck",
   combEat: "hurt",
