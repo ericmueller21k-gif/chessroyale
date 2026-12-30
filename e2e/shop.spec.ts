@@ -2069,12 +2069,12 @@ test("Bramble's Honey Tree (Dec 28): in at its door, his bee sells Bramble's Bos
 test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a box twice its old height, a W and B picker bottom right: B is black and saved (it survives a reload), W is white again (Eric, Nov 7)", async ({ page }) => {
   await asSignedIn(page, "pawn");
   await page.goto("/shop");
-  for (const tab of ["Shop", "Crates", "Locker"]) {
+  for (const tab of ["Shop", "Crates", "Inventory"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expect(page.locator(".shop-head h1")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toHaveCount(0);
   }
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride", "Boards", "Champions"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
   // Eight tabs since Champions (Dec 21), in even rows that never leave one stretched alone (the layout sweep, Dec 2: at 360 px "Ride" wrapped
@@ -2152,7 +2152,7 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { user: { pawn: string } }).user.pawn).toBe("black");
   await page.reload();
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(page.locator(".locker-preview svg.default-black")).toHaveCount(1);
   await expect(B).toHaveAttribute("aria-pressed", "true");
   // W: white again, saved.
@@ -2544,7 +2544,7 @@ test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 
     // The Shop tab's page (Nov 9): the special offer's banner and its cards (paused Nov 8 while nothing was for sale).
     { tab: "Shop", shot: "shop", chips: null, box: ".shop-offer", card: ".shop-card", grid: ".shop-cards" },
     { tab: "Crates", shot: "crates", chips: null, box: null, card: ".crates .crate-row", grid: ".crates" },
-    { tab: "Locker", shot: "locker-W", chips: ".locker-tabs", box: ".locker-preview", card: ".locker-item", grid: ".locker-grid" },
+    { tab: "Inventory", shot: "locker-W", chips: ".locker-tabs", box: ".locker-preview", card: ".locker-item", grid: ".locker-grid" },
   ] as const;
   const rect = (sel: string) =>
     page.locator(sel).first().evaluate((el) => {
@@ -2615,7 +2615,7 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
     { def: "riding-chirp", color: "red" },
   ]);
   await page.reload();
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   const tile = (name: string) => page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}, `) }) });
   await expect(tile("Beanie").locator(".locker-item")).not.toHaveClass(/frame-/);
   await expect(tile("Candy Cane").locator(".locker-item")).toHaveClass(/frame-gold/);
@@ -2682,7 +2682,7 @@ test("locker: a copy that never trades says Not tradeable, stacks apart, and its
     await route.fulfill({ response: res, json: "items" in body ? withEtching(body) : { ...body, locker: withEtching(body.locker) } });
   });
   await page.reload();
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   const tiles = page.locator(".locker-item");
   await expect(tiles).toHaveCount(3);
   const never = page.getByRole("button", { name: /^Beanie, Red, purity [\d.]+%, not tradeable\./ });
@@ -2721,7 +2721,7 @@ test.describe(() => {
       { def: "candy-cane", color: "red" },
     ]);
     await page.reload();
-    await page.getByRole("tab", { name: "Locker", exact: true }).click();
+    await page.getByRole("tab", { name: "Inventory", exact: true }).click();
     const tile = (name: string) => page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}, `) }) });
     const worn = page.locator(".locker-avatar svg.avatar-items > g > g");
     const line = page.locator(".locker-saving");
@@ -2763,7 +2763,7 @@ test.describe(() => {
     await expect(worn).toHaveCount(1);
     await page.unroute("**/api/locker/equip");
     await page.reload();
-    await page.getByRole("tab", { name: "Locker", exact: true }).click();
+    await page.getByRole("tab", { name: "Inventory", exact: true }).click();
     await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
     await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
     // A failed save: the old look back, and the line says so.
@@ -2870,7 +2870,7 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
     await expect(page.locator(".tier-items")).toHaveCount(2);
     if (leave === "back") await page.getByRole("button", { name: "‹ Crates" }).click();
     else {
-      await page.getByRole("tab", { name: "Locker", exact: true }).click();
+      await page.getByRole("tab", { name: "Inventory", exact: true }).click();
       await page.getByRole("tab", { name: "Crates", exact: true }).click();
     }
     await row.click();

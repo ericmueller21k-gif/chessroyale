@@ -32891,11 +32891,6 @@ body.mo-on .mm-scrim {
   justify-content: center;
   pointer-events: none;
 }
-/* An etched copy that never trades: its scoresheet corner mark (scoresheets.css .ss-corner, after the ribbon in the tile) lifts clear of the
-   ribbon, ring and all (the review of the ribbon, S1; e2e/shop.spec.ts). */
-.locker-never ~ .ss-corner {
-  bottom: 11px;
-}
 /* On a series crate's page whose items never trade (the Claus Crate, Dec 18): centered under its name, its own width. */
 .crate-room > .not-tradeable {
   justify-self: center;

@@ -445,7 +445,7 @@ test("the shop over the town (Dec 13): the side menu and the chat keep their col
   await menu.getByRole("button", { name: "Shop & crates", exact: true }).click();
   const layer = page.getByTestId("town-layer");
   await expect(layer).toHaveAttribute("aria-label", "Shop & crates");
-  for (const tab of ["Shop", "Crates", "Locker"]) {
+  for (const tab of ["Shop", "Crates", "Inventory"]) {
     await layer.getByRole("tab", { name: tab, exact: true }).click();
     await expect(layer.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
     await page.waitForTimeout(400);

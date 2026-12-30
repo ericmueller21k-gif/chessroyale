@@ -68,14 +68,14 @@ const worn = (): string => {
 
 const noop = () => undefined;
 /** The side menu's taps: nowhere to go in the tutorial. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** The shop's page as it is from the main menu, a computer's side columns too: FrontFrame's, without its boxes that open by themselves. */
 function Locker({ demo: d }: { demo: Demo }) {
   const computer = useMedia("(min-width: 1024px)");
   return (
     <div class="fd-root framed fd-on-shop locker-walk">
-      {computer && <SideMenu page="shop" nav={NO_NAV} />}
+      {computer && <SideMenu page="inventory" nav={NO_NAV} />}
       <main class="fd-center">
         <ShopScreen initial="locker" onBack={noop} demo={{ items: walk.items, equipped: d.equipped, look: d.look, pick: pick().id }} />
       </main>

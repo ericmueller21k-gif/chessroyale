@@ -64,7 +64,7 @@ test("light or dark lives in Settings (Match device / Light / Dark), not on home
   }
   // (The Shop's four tabs sit on the page's own color since Dec 22, SHOP_COLORS: each had a fade of its own from Dec 13.)
   await page.goto("/shop");
-  for (const tab of ["Shop", "Crates", "Champions", "Locker"]) {
+  for (const tab of ["Shop", "Crates", "Champions", "Inventory"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     const layer = page.locator(".crates-bg-plain");
     await expect(layer, tab).toHaveCount(1);
@@ -885,7 +885,7 @@ test("every page is a step in the history (Dec 3): Profile → Settings, the bac
   expect(path()).toBe("/town");
 });
 
-test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a crate's page, Back is the Crates list, again home; Profile → Open locker → Crates → a crate, Back is the list, then Profile; a crate's page is a step of the back gesture too", async ({ page }) => {
+test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a crate's page, Back is the Crates list, again home; Profile → Open inventory → Crates → a crate, Back is the list, then Profile; a crate's page is a step of the back gesture too", async ({ page }) => {
   await asSignedIn(page, "oneback");
   await page.goto("/");
   const play = page.getByRole("button", { name: "PLAY", exact: true });
@@ -914,8 +914,8 @@ test("Back is one screen back (Eric, Dec 21): home → Shop → Crates → a cra
   await back.click();
   await expect(play).toBeVisible();
   expect(path()).toBe("/");
-  // From a page that isn't home: Profile → Open locker (the shop on its Locker tab) → Crates → a crate. Back: the list, then Profile.
-  const profile = page.locator(".fd-center").getByRole("button", { name: "Open locker", exact: true });
+  // From a page that isn't home: Profile → Open locker (the shop on its Inventory tab) → Crates → a crate. Back: the list, then Profile.
+  const profile = page.locator(".fd-center").getByRole("button", { name: "Open inventory", exact: true });
   await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
   await profile.click();
   await openCrate();
@@ -1187,7 +1187,7 @@ test("quests (Nov 9, phase 3; real quests set by ?quests=): the Quests entry ope
   await expect(page.locator(".fd-hero button.fd-quests-btn, .fd-hero [aria-label=Quests]")).toHaveCount(0);
   if (computer) {
     await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(0);
-    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Events", "Daily Quests", "Shop & crates", "Profile", "Settings"]);
+    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Events", "Daily Quests", "Shop & crates", "Inventory", "Profile", "Settings"]);
   } else await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(1);
   await entry.click();
   await expect(quests).toBeVisible();

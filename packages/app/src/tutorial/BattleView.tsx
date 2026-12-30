@@ -17,7 +17,7 @@ export async function loadBattle(): Promise<Screens> {
 }
 
 const noop = () => undefined;
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /**
  * A scripted battle (solo-demo.ts) on the game's own screens, in the frame App.tsx gives a battle alone, with its boss's music from his entrance's

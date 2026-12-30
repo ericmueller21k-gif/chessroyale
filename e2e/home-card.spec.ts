@@ -18,7 +18,7 @@ test("the viewport forbids zoom", async ({ page }) => {
 test("a tap on your pawn opens your inventory; a tap on your icon opens the icon picker", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Open your inventory" }).click();
-  await expect(page.getByRole("tab", { name: "Locker" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Inventory" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
 
   await page.goto("/");

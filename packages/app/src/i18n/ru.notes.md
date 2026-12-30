@@ -83,7 +83,7 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | key | ключ | |
 | chest | сундук | |
 | Welcome Crate, Champion Capsule, Forge Crate | unchanged | names of crates |
-| inventory / locker | инвентарь / гардероб | |
+| inventory | инвентарь | |
 | to resign, forfeit | сдаться, сдача | |
 | brilliant / blunder | блестящий ход / зевок | |
 | cut (in a match) | отсев | |

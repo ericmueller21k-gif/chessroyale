@@ -294,7 +294,7 @@ test("your default pawn color goes with you (Eric, Nov 7): you're black in your 
   // You, signed in: B in the locker makes your pawn black, saved on your account.
   const id = await asSignedIn(page, "pawn");
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await page.getByRole("button", { name: "Black", exact: true }).click();
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { user: { pawn: string } }).user.pawn).toBe("black");
   // Bo, signed in, in the same town (a room of this test's own).
@@ -308,7 +308,7 @@ test("your default pawn color goes with you (Eric, Nov 7): you're black in your 
   await expect.poll(async () => (await them(bo, id))?.pawn, { timeout: 20_000, message: "Bo sees you black" }).toBe("black");
   // W in the locker: white, for you and for Bo.
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await page.getByRole("button", { name: "White", exact: true }).click();
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { user: { pawn: string } }).user.pawn).toBe("white");
   await page.goto(`/town?sky=day&townroom=${r}&townafk=off`);
