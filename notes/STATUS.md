@@ -20,6 +20,8 @@ passes about 400 lines, move everything older than a week to the top of the arch
 
 ## Newest first
 
+- **Dec 30 06:32Z.** **#1913 (Squads party) MERGED, LIVE** (8b163dbf). **#1916 (Welcome Chest opens properly, gifts part 1) MERGED** (main 884a1ffc; admins only, like the tutorials; 0 flaky). `squads-party-seats` waits for #1909 only; `party-tower` merges main in (startQueue), then its last short look. Focus mode's option 1 or 2: asked, not answered.
+
 - **Dec 30 06:30Z.** **#1915 (Boss Battle with two bots) MERGED, LIVE** (main 6c031026). **Eric on Focus mode's phone screen (message 189): "Offer a draw" and "Your move" look out of place.** Mockups SENT (`notes/briefs/pics/focus-*.png`): 1 (my pick) = no "Your move" (the running clock is already dark), board centered, Offer a draw + Resign in one row at the very bottom; 2 = both in the gear menu. Computer: only the "Your move" pill goes. Waits for his pick; then a small light-lane job (where "Your first move: 19 s", "Reconnecting…" and a draw offer's Accept / Decline go must be settled in it).
 
 - **Dec 30 06:20Z.** Causes read for three retries, none their PR's own: `boss-powers.spec.ts:175` (no move keeps the freeze possible in some positions), `fairplay.spec.ts:432` (a notice's OK is lost by a reload right after: a real small fault, `keepalive`), Chess Town in the languages guard (a boss spoke in the town chat while one page was slower). So #1915 and #1913 may merge with these. Helper on all of them: `notes/briefs/test-retries.md`; its guard-file part waits for Eric's OK.
