@@ -172,6 +172,87 @@ describe("lobby", () => {
     expect(L.last("p1", "reveal")).toBeTruthy();
   });
 
+  describe("a private lobby's maker keeps Start (Dec 30)", () => {
+    const made = () => {
+      const L = setup();
+      L.core.connect(undefined, "Ann", "phone");
+      L.core.connect(undefined, "Bo", "computer");
+      L.core.connect(undefined, "Cy", "computer");
+      const token = L.core.record.humans[0]!.token;
+      return { L, back: () => L.core.connect(token, undefined, "phone"), host: () => L.last("p2", "lobby")!.hostId };
+    };
+
+    it("a reload, or a longer drop: a friend has Start meanwhile, and it's the maker's again as they return, everyone told", () => {
+      const { L, back, host } = made();
+      for (const away of [0, 5 * 60_000]) {
+        L.core.disconnect("p1");
+        expect(host(), "a friend's meanwhile").toBe("p2");
+        L.advance(away);
+        back();
+        expect(L.core.record.hostId).toBe("p1");
+        expect(host()).toBe("p1");
+        expect(L.last("p1", "lobby")!.hostId).toBe("p1");
+      }
+      L.core.message("p2", { t: "start" });
+      expect(L.core.record.phase, "the friend's Start does nothing now").toBe("lobby");
+      L.core.message("p1", { t: "start" });
+      expect(L.core.record.phase).toBe("opening");
+    });
+
+    it("everyone drops and a friend is back first: the maker's again when they return; a friend's own drop and return changes nothing", () => {
+      const { L, back, host } = made();
+      const bo = L.core.record.humans[1]!.token;
+      for (const id of ["p1", "p3", "p2"]) L.core.disconnect(id);
+      L.core.connect(bo, undefined, "computer");
+      expect(L.core.record.hostId).toBe("p2");
+      back();
+      expect(host()).toBe("p1");
+      L.core.disconnect("p2");
+      L.core.connect(bo, undefined, "computer");
+      expect(host()).toBe("p1");
+    });
+
+    it("the friend starts while the maker is away: the match goes on with the friend's device scoring, and the maker comes back into it", () => {
+      const { L, back } = made();
+      L.core.disconnect("p1");
+      L.core.message("p2", { t: "start" });
+      expect(L.core.record.phase).toBe("opening");
+      expect(back()).toMatchObject({ ok: true, playerId: "p1" });
+      expect(L.core.record.hostId).toBe("p2");
+      L.advance(6000);
+      L.advance(DEFAULT_SETTINGS.moveClockSeconds * 1000 + 400);
+      expect(L.hostScores("p2")).toBe(true);
+    });
+
+    it("the maker returns just as the friend presses Start: whichever the server hears first, one match starts or the maker has Start", () => {
+      const one = made();
+      one.L.core.disconnect("p1");
+      one.back();
+      one.L.core.message("p2", { t: "start" });
+      expect(one.L.core.record.phase).toBe("lobby");
+      expect(one.host()).toBe("p1");
+      const two = made();
+      two.L.core.disconnect("p1");
+      two.L.core.message("p2", { t: "start" });
+      two.back();
+      expect(two.L.core.record.phase).toBe("opening");
+      expect(two.L.last("p1", "opening"), "the maker is shown the match").toBeTruthy();
+    });
+
+    it("the maker leaves on purpose: the friend keeps Start, the maker back by the link or not", () => {
+      const { L, host } = made();
+      L.core.leave("p1");
+      expect(host()).toBe("p2");
+      L.core.connect(undefined, "Ann", "computer");
+      expect(host()).toBe("p2");
+      const bo = L.core.record.humans.find((h) => h.id === "p2")!.token;
+      L.core.disconnect("p2");
+      expect(L.core.record.hostId).toBe("p3");
+      L.core.connect(bo, undefined, "computer");
+      expect(L.core.record.hostId, "only the maker's comes back").toBe("p3");
+    });
+  });
+
   /** A resident's hello (residents.ts: the Durable Object marks its seat from its session). */
   const resident = (L: ReturnType<typeof setup>, name: string) => L.core.connect(undefined, name, "computer", false, null, undefined, undefined, null, null, false, {}, false, true);
 

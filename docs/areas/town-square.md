@@ -292,6 +292,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     tags go. **"Everyone"** (Town settings, under Chat: "Names", the choices "Near you" and "Everyone", the line "Near you: names show within 5
     squares of you.") is exactly the old behavior. Remembered on this device (localStorage `brc.townNames`, `near` or `everyone`, in a try/catch).
     Test hook: `__townTags()` lists the tags drawn in the last frame.
+    In a crowd (Dec 30) a nearer figure's tag is drawn over a farther one's, yours over all, and one more than half under nearer ones fades
+    (`coverTags`; never yours, an open card's or anyone's with Everyone on).
 - **The tables' boards** (Oct 27; docs/decisions/2026-10-27-park-tables-live.md): each table's top is a flat slab drawn
   through the camera (`drawBoard` in `render.ts`; sizes `TABLE_BOARD`, pieces `TABLE_PIECES`, the clock's digits
   `TABLE_DIGITS` in `houses/park.ts`; timings in `TOWN_FEEL`'s `table*`), its 8 x 8 board lying flat between the stools and
@@ -515,7 +517,9 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   `ridersSoon`), so the ride appears in place and nothing moves. A picture (or the drawing's chunk) that fails is forgotten, so a later
   rider tries again. **Riders who
   look the same share one set of frames** (the ride, its colors, the pawn's side, tint and items, its size: `shareRider`), each set freed
-  when no one rides on it and all of them when the town closes (`dropRiders`). A ride shows its colors (both, for a two-color ride),
+  when no one rides on it and all of them when the town closes (`dropRiders`). **In a crowd** (Dec 30,
+  [2026-12-30-crowded-town.md](../decisions/2026-12-30-crowded-town.md)) the 12 nearest different ones besides yours show, a friend's first, and
+  the rest walk (`town/ride-seats.ts`, `TOWN_FEEL.ridersMost`); their frames share 4 ms a frame, and the loading card waits only for yours. A ride shows its colors (both, for a two-color ride),
   not its copy's blotches or its shine (the sets are shared by color). **Taps** take only the pawn's own box across (as on foot), not
   the ride's reach, so a tap on the square beside a rider walks there; a rider is drawn from 1.5 squares off the box's sides (a pawn
   from 1; more for a ride drawn bigger than 1), its ride reaching about 1.46 squares from its foot.

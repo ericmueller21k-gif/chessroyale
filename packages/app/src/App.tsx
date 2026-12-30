@@ -69,6 +69,7 @@ import { EventLoading, NoEvents, EventPage, PastPage } from "./events/EventsUI.t
 import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
+import { FriendToast } from "./components/Friends.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
 import { handbookPathOf, leaveLink } from "./handbook/route.ts";
@@ -3470,14 +3471,18 @@ export function App() {
   }
   if (!match && showColosseum) {
     // (Its own Stockfish, started and ended with it: the pool isn't warmed here.)
+    // (An invite's notice shows over it, as over the town: you only watch here, no game of yours is on. Dec 30.)
     return (
-      <ColosseumPage
-        onExit={() => {
-          setShowColosseum(false);
-          setShowTown(true);
-          history.replaceState(null, "", "/town");
-        }}
-      />
+      <>
+        <ColosseumPage
+          onExit={() => {
+            setShowColosseum(false);
+            setShowTown(true);
+            history.replaceState(null, "", "/town");
+          }}
+        />
+        <FriendToast />
+      </>
     );
   }
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
