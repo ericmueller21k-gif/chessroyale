@@ -90,5 +90,8 @@
   "common.threat": "Threat {n}",
   "common.yourProfile": "Your profile",
   "common.profileOf": "{name}'s profile",
-  "common.difficultyLabel": "Difficulty"
+  "common.difficultyLabel": "Difficulty",
+  "common.focusMode": "Focus mode",
+  "common.focusWhat": "What Focus mode does",
+  "common.focusAbout": "Your 1 v 1 games show only the board, the names and the clocks, with chat and notifications off until the game is over."
 }

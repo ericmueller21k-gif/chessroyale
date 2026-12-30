@@ -45,6 +45,7 @@
   "duel.thinking": "{name} is thinking",
   "duel.loadingBot": "Loading the bot…",
   "duel.dragToVote": "Drag your pawn to vote",
+  "duel.tapToVote": "Tap a time to vote",
   "duel.accept": "Accept",
   "duel.decline": "Decline",
   "duel.declinedDraw": "{name} declined the draw",
