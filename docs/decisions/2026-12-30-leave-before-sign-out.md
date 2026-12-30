@@ -11,9 +11,9 @@ Which one CI met isn't known. Both are fixed.
 (4 s, a resign's wait), leave once more for a queue joined meanwhile, and then end the session. A connected page doesn't wait.
 
 **Calls made.**
-- With no way through the sign-out goes on, and the seat is kept as before. Several seats share one wait. A closed place has nobody to tell.
+- With no way through the sign-out goes on, and the seat is kept as before. A closed place has nobody to tell.
 - Hiding or closing the page ends the wait, and the sign-out still goes.
 - A sign-out or a delete is for the account the page shows. A page from before that said so can still sign out, and reloads to delete.
-- The parties and lobby a device goes back to are forgotten as the leaving starts, and put back if the sign-out fails.
+- The parties and lobby to go back to are forgotten as the leaving starts, and put back if the sign-out fails.
 
-**The lesson.** What must be said as this account is waited for before its session ends. Sending it first isn't enough on two connections.
+**The lesson.** What must be said as this account is waited for before its session ends.
